@@ -208,4 +208,6 @@ DWORD WINAPI PlantStateThread(LPVOID arg);
 // VOTVCOOP_RUN_SV_REQUEST, both peers -- harness/autotest/autotest_sv_request.cpp
 DWORD WINAPI SvRequestThread(LPVOID arg);
 
+// VOTVCOOP_RUN_DISC_RACE, both peers -- harness/autotest/autotest_disc_race.cpp
+DWORD WINAPI DiscRaceThread(LPVOID arg);
 }  // namespace harness::autotest
