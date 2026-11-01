@@ -105,6 +105,7 @@ ALLOWLIST = [
     "src/ui/player_tools_pane.cpp",
     "src/ui/scoreboard.cpp",
     "src/ui/server_browser_actions.cpp",
+    "src/ui/server_browser_filter.cpp",
     "src/ui/server_browser_native.cpp",
     "src/ui/server_browser_panels.cpp",
     "src/ui/server_browser_rows.cpp",
