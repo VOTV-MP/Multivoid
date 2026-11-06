@@ -1655,6 +1655,13 @@ enum class ReliableKind : uint16_t {
     // reach of a live pile) and runs the pile's turnIntoScrap on its copy; the scrap and the pile's end cross as props.
     // Never relayed; not pre-world. Late join: none, an ask is an act. ChipScrapAskPayload.
     ChipScrapAsk = 303,
+    // HOST->ALL: a finished garden hose of the host's, as its own save record, when it is new or changed, or its key once
+    // when it went. A client lays it on its copy, tied to its faucet and sprinkler. Not relayed, not pre-world. Late
+    // join: every hose again at the ready edge. BlobChunkPayload: [u8 op 1 state | 2 gone][wstr key][record if state].
+    GroundHoseState = 312,
+    // CLIENT->HOST: a hose this client's player finished laying or changed (op 1, its record), or took up (op 2). Never
+    // relayed; the host lays or takes up its own and its next GroundHoseState answers. BlobChunkPayload, as above.
+    GroundHoseIntent = 313,
 };
 
 #pragma pack(push, 1)

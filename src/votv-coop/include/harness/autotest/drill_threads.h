@@ -200,6 +200,8 @@ DWORD WINAPI RunEndDrillThread(LPVOID arg);
 DWORD WINAPI SpillThread(LPVOID arg);
 // VOTVCOOP_RUN_CONTAINER_GAPS, both peers -- harness/autotest/autotest_container_gaps.cpp
 DWORD WINAPI ContainerGapsThread(LPVOID arg);
+// VOTVCOOP_RUN_GROUND_HOSE, both peers -- harness/autotest/autotest_ground_hose.cpp
+DWORD WINAPI GroundHoseThread(LPVOID arg);
 
 // VOTVCOOP_RUN_AMBIENT_CREATURE -- the ambient creatures: one set of deer and walking trees, the host's
 DWORD WINAPI AmbientCreatureThread(LPVOID arg);

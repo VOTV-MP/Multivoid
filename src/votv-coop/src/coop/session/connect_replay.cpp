@@ -102,6 +102,7 @@
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
 #include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
+#include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
@@ -263,6 +264,7 @@ void ConnectReplayForSlot(int slot) {
     // you were not in across your screen; it is there when you open the chat.
     coop::chat_sync::QueueConnectBroadcastForSlot(slot);
     coop::spill_sync::QueueConnectBroadcastForSlot(slot);  // every live spill again
+    coop::ground_hose_sync::QueueConnectBroadcastForSlot(slot);  // every hose again
     coop::vent_crawler_sync::QueueConnectBroadcastForSlot(slot);  // the vent crawl's state, when one began in this world
     coop::desk_short_sync::SendCurrentToSlot(slot);  // the base computer, when the host's is shorting at this ready edge
 }

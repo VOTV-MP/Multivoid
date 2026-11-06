@@ -154,6 +154,7 @@
 #include "coop/items/hook_sync.h"  // the hook lane: owner-phase stream, mirrors, the tick park
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
+#include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
 
@@ -304,6 +305,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::rider_hold::OnDisconnect();  // last: any movement still held ticks again
     coop::balance_sync::OnDisconnect();  // reset the balance broadcast dedup
     coop::spill_sync::OnDisconnect();
+    coop::ground_hose_sync::OnDisconnect();
     // Last, after every element drain: the client's transfer state, its received identity map (whose binds resolve
     // against Elements, so it must outlive their drain) and the ephemeral zcoop_<pid> slot the join wrote, which the
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
