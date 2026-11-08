@@ -130,6 +130,8 @@ DWORD WINAPI DeskViewThread(LPVOID arg);
 
 // cap_label_drill, both peers -- harness/autotest/autotest_cap_label.cpp
 DWORD WINAPI CapLabelThread(LPVOID arg);
+// VOTVCOOP_RUN_MUSHROOM, both peers -- harness/autotest/autotest_mushroom.cpp
+DWORD WINAPI MushroomThread(LPVOID arg);
 
 // VOTVCOOP_RUN_DISH_SOUND, both peers -- harness/autotest/autotest_dish_sound.cpp
 DWORD WINAPI DishSoundThread(LPVOID arg);
