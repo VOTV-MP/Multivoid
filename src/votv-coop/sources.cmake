@@ -258,6 +258,8 @@ set(VOTVCOOP_SOURCES
     src/coop/world/plant_sync.cpp
     src/coop/interactables/desk_short_sync.cpp
     src/coop/interactables/cargo_lift.cpp
+    src/coop/world/media_device_sync.cpp
+    src/ue_wrap/world/media_device.cpp
     src/coop/world/plant_edit_gate.cpp
     src/coop/interactables/atv_riders.cpp
     src/coop/interactables/atv_rider_watch.cpp
@@ -627,6 +629,8 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_roomba.cpp
     src/harness/autotest/autotest_container_gaps.cpp
     src/harness/autotest/autotest_container_gaps_bin.cpp
+    src/harness/autotest/autotest_radio_state.cpp
+    src/harness/autotest/autotest_tv_state.cpp
     src/ui/input_focus.cpp
     src/harness/screenshot.cpp
     src/harness/mod_environment.cpp

@@ -111,6 +111,7 @@
 #include "coop/interactables/woodchipper_gate.h"  // the chipper bodies a client refuses: its counts end with the session
 #include "coop/world/plant_sync.h"
 #include "coop/props/prop_tool_flags.h"
+#include "coop/world/media_device_sync.h"
 #include "coop/props/prop_stick_sync.h"  // wall-attachable stick mirror (camera-on-wall)
 #include "coop/props/prop_pry_host.h"  // the host's judge of a client's pry
 #include "coop/props/prop_pry_sync.h"  // a crowbar's pry of a prop with no wall-attach component
@@ -333,6 +334,7 @@ void Install(coop::net::Session& session) {
     coop::fireext_sync::Install(&session);  // an extinguisher: a spray is told the host, a client's damage asks it, every peer shows the foam
     coop::miner_sync::Install(&session);  // a mining rig: a client refuses its tick, its uses and claims are asked of the host
     coop::plant_sync::Install(&session);  // the host runs every plant
+    coop::media_device_sync::Install(&session);  // a placed radio's track and play state
     coop::props::prop_food_state::Install();  // the food family claims its own live state off the record lane
     coop::subsystems::desk::Install(session);
     coop::oven_progress_sync::Install(&session);  // the oven's screws and lid: each screen's bits, merged
@@ -524,6 +526,7 @@ DisconnectStats DisconnectAll() {
     coop::plant_gate::OnDisconnect();  // say the refused counts, start the next session from zero
     coop::woodchipper_gate::OnDisconnect();  // say the refused ticks and the asks, start the next session from zero
     coop::plant_sync::OnDisconnect();
+    coop::media_device_sync::OnDisconnect();
     coop::world_sound_sync::OnDisconnect();
     coop::garbage_bin_sync::OnDisconnect();
     coop::sleepingbag_sync::OnDisconnect();
@@ -694,6 +697,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     coop::plant_sync::Tick();  // the plants' poll
     coop::building_adopt::Tick();  // a piece the key index could not answer for is asked again (a counter compare while none waits)
     coop::building_join::Tick();  // the watch the nail's suppressed drop stands on settles
+    coop::media_device_sync::Tick();  // the radios' poll
     coop::moderation::cremate::Tick();  // HOST: the begin-overlap watch until registered, then the trips' recorded events
     coop::dev::dev_lanes::TickDrills(session);  // [dev] the drills' and censuses' legs (a single read each when off)
     coop::player_damage::Tick();  // impact-entry PRE cancels lazy install (non-local bodies)

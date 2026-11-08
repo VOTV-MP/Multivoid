@@ -1353,6 +1353,11 @@ enum class ReliableKind : uint16_t {
     // for it (op 6, with a request id). Never relayed, never relayable; the host judges it on the game thread, writes its
     // own copy and answers every request. AtvHostPayload. The syncer's horn is no message: it rides AtvState's stateBits.
     AtvRequest = 239,
+    // HOST->ALL: a placed radio's or TV's track, time, play state and mode, and a TV's channel and picture, on a change and
+    // every few seconds while it plays. A track is a hash a peer looks up in its own catalog. CLIENT->HOST: what this
+    // client's player changed through its interface; never relayed, the host's next state answers. Not pre-world. Late
+    // join: every device again at the ready edge. MediaDeviceStatePayload.
+    MediaDeviceState = 304,
 
     // CLIENT->HOST: this client pressed a coffee vending machine or a coffee maker (action 4), which its own copy
     // refused to run. The host resolves the device by its key, judges the sender's reach and that the key is
@@ -2381,6 +2386,22 @@ struct FoodStatePayload {
 };
 static_assert(sizeof(FoodStatePayload) == 52, "FoodStatePayload must be 52 bytes");
 static_assert(sizeof(FoodStatePayload) <= 256 - 20 - 8, "FoodStatePayload must fit in one reliable datagram");
+
+// A placed radio or TV (MediaDeviceState).
+struct MediaDeviceStatePayload {
+    WireKey  key;      // 32 -- the device's Key
+    uint64_t track;    // 8  -- ue_wrap::media_device::TrackId, 0 for none
+    int64_t  ticks;    // 8  -- the player's time, 100 ns
+    uint8_t  playing;  // 1
+    uint8_t  mode;     // 1  -- playmode, 0 to 3
+    uint8_t  _pad[2];  // 2  -- zero
+    int32_t  channel;     // 4  -- a TV's, -1 for none
+    float    volume;      // 4  -- a TV's
+    float    brightness;  // 4  -- a TV's
+    float    squeezeX;    // 4  -- a TV's
+    float    squeezeY;    // 4  -- a TV's
+};
+static_assert(sizeof(MediaDeviceStatePayload) == 72, "MediaDeviceStatePayload must be 72 bytes");
 
 // A client's bite of a world food (FoodBite).
 struct FoodBitePayload {
