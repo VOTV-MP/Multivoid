@@ -177,8 +177,9 @@ this client holds no copy of yet is kept, the newest of 8 ATVs, and applied at t
 
 The host publishes an ATV's state at one point: when a write to its copy changed the fuel, health, modules, `empty` or
 `brokenn`, the ATV's state sequence is bumped and the state goes to every client, with no timer; a joiner is sent every
-ATV's state at its ready edge. The map is a display of the ATV's own place, and its module is a module. The padlock and
-the crowbar have no body on the ATV. `[?]` built to the design, not yet run.
+ATV's state at its ready edge. The ATV's radio is a placed radio's lane ([props.md](props.md)), named by the ATV's key.
+The map is a display of the ATV's own place, and its module is a module. The padlock and the crowbar have no body on the
+ATV. `[?]` built to the design, not yet run.
 
 ### Who rides
 
