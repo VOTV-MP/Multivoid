@@ -223,6 +223,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfRow(coop::config_registry::rows::cargo_lift_drill, "cargo lift drill", &CargoLiftThread, role);
     // The signal desk's back plates and a station's door, as each peer sees them.
     SpawnIfEnum(coop::config_registry::rows::cover_drill, "cover drill", &CoverThread, role);
+    SpawnIf("VOTVCOOP_RUN_FARM_HARVEST", "farm harvest drill", &FarmHarvestThread, role);
     SpawnIf("VOTVCOOP_RUN_SV_REQUEST", "sv.request drill", &SvRequestThread, role);
     SpawnIf("VOTVCOOP_RUN_MODULE_BUY", "module row drill", &ModuleBuyThread, role);
     // A device's claim when its user ragdolls.
