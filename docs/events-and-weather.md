@@ -204,6 +204,18 @@ its own. A copy the host ends first gives back the event entry its script would 
 (`coop/world/ufo_sync`) `[?]` (`harness/autotest/autotest_ufo.cpp`, `ufo_drill`: the host's ball path reaches a client's copy, and a
 joiner's at its ready edge; the boo's path sync is `[?]`, the gamemode's boo needing day 21 and a night hour, which the drill cannot set; first rig run pending).
 
+### The stolen radio tower
+
+Every hour the gamemode's `ticker_radiotowerPoof` may (chance 0.005) spawn a `radiotowerPoof_C`. After a delay it checks
+each second whether its peer's view has rendered the radio tower lately; once it has not, it hides the tower through
+the tower's own `setHidden` and takes the collision of the tower, its ladder and its two segments away, and later, again
+unseen, gives them back and goes. It ran on the one machine, so one player saw the tower gone with only its repair box
+in the air, and the other saw it stand (VOTV-MP/Multivoid issue 63). The stolen tower is the host's: a client refuses its
+own ticker at the script-body gate, the host's radio tower row on the fuse tower lane carries the hidden state
+(`kFuseTowerStolen`), and a client whose tower differs makes the event's own calls (`coop/world/fuse_tower_ops`,
+`coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`) `[V]` (`coop/dev/tower_poof_probe`, `VOTVCOOP_TOWER_POOF_PROBE=1`:
+before, the host's tower went for 40 s and the client's stood; after, the client's went and came back in the same
+second as the host's). A joiner gets the host's rows at its ready edge.
 ### The base alarm
 
 One trigger actor is the base alarm: the siren, every red beacon, the ceiling flicker, the
@@ -306,6 +318,7 @@ harvest leaves the host's plant empty and the item with the harvester. Tests: `h
 | the in-flight registry | the game, on each peer | mirrored to a joiner as a snapshot |
 | an event's actors | the host | the world-actor mirror |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
+| the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
 | the base alarm | whoever transitions | polled; the host canonicalises |
 | the basement's pipes and flood | the host | a client's `addDamage`, `addWater` and `setLevel` refused outside the lane's apply; the bit and the level sent as they change; a client's repair asked |
@@ -373,6 +386,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
 | event actors and the pyramid | `coop/world/world_actor_sync`, `coop/world/world_actor_mirror`, `coop/creatures/piramid_sync` |
 | the ambient UFOs | `coop/world/ufo_sync`, `coop/world/spawn_authority` (the gamemode's five timers); `harness/autotest/autotest_ufo.cpp` (`ufo_drill`) |
+| the stolen radio tower | `coop/world/fuse_tower_ops` (the ticker's refusal), `coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`; `coop/dev/tower_poof_probe` |
 | the alarm, emails, the task | `coop/world/alarm_sync`, `coop/world/email_sync`, `coop/world/daily_task_sync`, `ue_wrap/world/email` |
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |

@@ -327,6 +327,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"maingamemode_c", L"ufo_joel", L"maingamemode_c.ufo_joel", 0x6a2d5d90ab51fa2dull, 0x58eef297d5b16489ull},
     {L"maingamemode_c", L"ufo_midas", L"maingamemode_c.ufo_midas", 0x6a2d5d90ab51fa2dull, 0x2dc8a121ef80170full},
     {L"maingamemode_c", L"ufo_pill", L"maingamemode_c.ufo_pill", 0x6a2d5d90ab51fa2dull, 0x3cdb2f412fb38432ull},
+    {L"maingamemode_c", L"ticker_radiotowerpoof", L"maingamemode_c.ticker_radiotowerpoof", 0x6a2d5d90ab51fa2dull, 0x2ff6fe0a5c0cdbd9ull},
     {L"maingamemode_c", L"wakeup", L"maingamemode_c.wakeup", 0x6a2d5d90ab51fa2dull, 0xb876852794cf4a1full},
     {L"mainplayer_c", L"adddamage", L"mainplayer_c.adddamage", 0xe50b54b843ee9d53ull, 0x907fde98864c031aull},
     {L"mainplayer_c", L"attack", L"mainplayer_c.attack", 0xfca17530188fe47eull, 0x85f1a4e9464951c2ull},
