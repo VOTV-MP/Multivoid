@@ -1,13 +1,15 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
-// cleaner (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent) and a placed radio or TV
-// (MediaDeviceState, one kind both ways). Each case validates at the trust boundary and hands off to its module. The
-// switch below is the family's membership declaration; nothing re-lists it.
+// cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
+// (WoodchipperState, WoodchipperIntent) and a placed radio or TV (MediaDeviceState, one kind both ways). Each case
+// validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration;
+// nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
+#include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/props/miner_bounds.h"  // what a mining rig can hold
 #include "coop/props/miner_sync.h"   // a GPU mining rig's counts and points, the host's
@@ -130,6 +132,24 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::roomba_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::roomba_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::GeneratorState:
+    case net::ReliableKind::GeneratorIntent: {
+        // GeneratorState HOST->ALL, GeneratorIntent CLIENT->HOST.
+        const bool intent = msg.kind == net::ReliableKind::GeneratorIntent;
+        if (intent != (session.role() == net::Role::Host) || msg.payloadLen < sizeof(net::GeneratorPayload)) {
+            UE_LOGW("event_feed: a generator message the wrong way or too short from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        net::GeneratorPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.active > 1 || p.op > net::kGeneratorOpPress || !std::isfinite(p.fuel)) {
+            UE_LOGW("event_feed: generator message malformed -- dropping");
+            break;
+        }
+        if (intent) ::coop::generator_sync::OnIntent(msg.senderPeerSlot, p);
+        else ::coop::generator_sync::OnState(p);
         break;
     }
     case net::ReliableKind::WoodchipperState:

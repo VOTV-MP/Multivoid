@@ -129,6 +129,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FloodIntent:
     case ReliableKind::KerfurDressIntent:
     case ReliableKind::SoundAt:
+    case ReliableKind::GeneratorIntent:
     case ReliableKind::AtvRequest:
     case ReliableKind::UpgradeIntent:
     case ReliableKind::WindowStroke:
@@ -211,6 +212,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::WoodchipperState:
     case ReliableKind::FloodState:
     case ReliableKind::KerfurDressState:
+    case ReliableKind::GeneratorState:
     case ReliableKind::AtvHostState:
     case ReliableKind::SkySignalState:
     case ReliableKind::EmailAppend:
