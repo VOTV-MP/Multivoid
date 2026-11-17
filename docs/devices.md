@@ -247,32 +247,27 @@ past a bound are refused with a log naming the prop and size, the contents or pr
 
 ### Keypads and locks
 
-A keypad is a typed buffer and a verdict, and the verdict is also the power it hands on to its pair
-and its gated door. The host's copy decides. Every change goes through one of the keypad's own
-verbs -- a digit, an open with its verdict, the scripted guesser, the set-new-code mode, a false
-entry -- and the script-body gate watches them by name (`coop/interactables/keypad_verbs`): before
-each body on the host the verb goes to every client, which runs the same verb on its own copy, so
-the keypad's own chain plays its sounds and lands the same state; after it the state the chain
-settled on goes too -- at the keypad's setActive, its pair's with it and the password in it; at a
-digit or a reset that started no open -- and a joiner gets each keypad's state in its snapshot
-(`coop/interactables/keypad_sync`), handed on to its pair and door where the host's already hold
-it, so a door ends as the host's even when a chain ran after the host's save was taken. A client's
-copy is written to that state whatever its own
-replay met, but one that arrives while the copy's own replayed open, on the keypad or its pair, is
-still in its 0.2 s wait is written at that chain's end, so it never lands under the tail that
-reads the set-new-code mode and writes the pair. On a client every call of those
-verbs is refused but the lane's own; a player's own entries -- a digit, the accept or cancel key,
-the numpad's (told apart by the key, since the numpad's accept passes the copy's own verdict), a
-keycard's swipe, a pass changer -- go to the host as an intent, and the host runs the verb on its
-copy, judging a submit against its own password. A digit clicked on the keys needs the light's power
-on the presser's own copy, as single player's click does, and a client's copy holds the host's
-light power, since a client applies the host's canonical through the panel's own buttonsVisibility,
-whose tail runs setPower once the panel is enabled and its generators read whole: a client's clicks
-stop in a blackout and come back with the power. The entries run in order, and the next one waits
-while the host has no body for the sender and while the keypad's open is in the 0.2 s tail that
-clears its buffer, so none is lost to either wait (a full queue still refuses). A keycard's
-verdict is taken only while the sender holds a keycard. An accept unlocks a door; opening it is
-an ordinary press of the door.
+A keypad is a typed buffer and a verdict, and the verdict is also the power it hands on to its pair and its gated
+door. The host's copy decides. Every change goes through one of the keypad's own verbs -- a digit, an open with its
+verdict, the scripted guesser, the set-new-code mode, a false entry -- and the script-body gate watches them by name
+(`coop/interactables/keypad_verbs`): before each body on the host the verb goes to every client, which runs the same
+verb on its own copy, so the keypad's own chain plays its sounds and lands the same state; after it the state the
+chain settled on goes too -- at the keypad's setActive, its pair's with it and the password in it; at a digit or a
+reset that started no open -- and a joiner gets each keypad's state in its snapshot
+(`coop/interactables/keypad_sync`), handed on to its pair and door where the host's already hold it, so a door ends as
+the host's even when a chain ran after the host's save was taken. A client's copy is written to that state whatever
+its own replay met, but one that arrives while the copy's own replayed open, on the keypad or its pair, is still in
+its 0.2 s wait is written at that chain's end, so it never lands under the tail that reads the set-new-code mode and
+writes the pair. On a client every call of those verbs is refused but the lane's own; a player's own entries -- a
+digit, the accept or cancel key, the numpad's (told apart by the key, since the numpad's accept passes the copy's own
+verdict), a keycard's swipe, a pass changer -- go to the host as an intent, and the host runs the verb on its copy,
+judging a submit against its own password. A digit clicked on the keys needs the light's power on the presser's own
+copy, as single player's click does, and a client's copy holds the host's light power, since a client applies the
+host's canonical through the panel's own buttonsVisibility, whose tail runs setPower once the panel is enabled and its
+generators read whole: a client's clicks stop in a blackout and come back with the power. The entries run in order,
+and the next one waits while the host has no body for the sender and while the keypad's open is in the 0.2 s tail that
+clears its buffer, so none is lost to either wait (a full queue still refuses). A keycard's verdict is taken only
+while the sender holds a keycard. An accept unlocks a door; opening it is an ordinary press of the door.
 
 ### Power, turbine, windows, grime
 
@@ -326,7 +321,12 @@ transform, so the grime lane's position key names it on both and a partial wipe 
 removes a decal its own projectile leaves; when the liquid was in its player's hand it sends the decal first
 (`SpillIntent`), and the host checks its class and that it lies within 15 m of the sender, makes it and sends it back.
 A spill wiped away is said by whoever wiped it, the host's to everyone and a client's to the host, which wipes its own
-within reach. Fallen leaves ride the same lane: the wind's timer has every `autumnLeafSpawner_C` trace a random spot and spawn a `grime_fallenLeaves_C` there on each machine, so each peer grew its own; the host's go out as its spills, without a splash, and a client's own are removed `[V]` (`coop/dev/clean_drill`'s `leaves` arm, build 4be79d00, three peers: the host's 3 leaves stood on every client at the host's places and none of a client's own; with the leaf lane off all 3 of a client's own stood on it alone). The leaves have a pending list and a record for a joiner's replay of their own, so a wind burst neither goes untaken nor pushes a spill out of it, and a leaf's end is the grime lane's alone `[?]` (the `leaves_join` arm, a client rejoining after they fell, is built and not yet run). A spill that just landed carries its splash: every peer whose own flight did not land it plays the
+within reach.
+Blood rides the same lane (Ghezra/Multivoid#38): the marks of falling drops (`bloodDecalMaster_C`'s `grime_blood`
+decals) and the blood event's (`blooder_C`) were each machine's alone. The host sends its own as spills; a client's
+own drops go to the host as a held spill's would, its own mark staying where it fell. Blood plays no splash `[V]`
+(`coop/dev/blood_probe`: five drops from each peer left the same five marks on both, none twice).
+Fallen leaves ride the same lane: the wind's timer has every `autumnLeafSpawner_C` trace a random spot and spawn a `grime_fallenLeaves_C` there on each machine, so each peer grew its own; the host's go out as its spills, without a splash, and a client's own are removed `[V]` (`coop/dev/clean_drill`'s `leaves` arm, build 4be79d00, three peers: the host's 3 leaves stood on every client at the host's places and none of a client's own; with the leaf lane off all 3 of a client's own stood on it alone). The leaves have a pending list and a record for a joiner's replay of their own, so a wind burst neither goes untaken nor pushes a spill out of it, and a leaf's end is the grime lane's alone `[?]` (the `leaves_join` arm, a client rejoining after they fell, is built and not yet run). A spill that just landed carries its splash: every peer whose own flight did not land it plays the
 game's `water_splash_Cue` there, as the projectile does at its hit, and a replay plays none. A copy lies at the host's
 own floats, so a peer keeps one spill per message and checks only a replay against a decal already there; a bottle's
 pours land a millimetre apart and stack. A world cup or bottle does not spill on a client, whose copy of a food is
