@@ -2,6 +2,7 @@
 
 #include "coop/building/building_adopt.h"
 
+#include "coop/building/building_join.h"  // DestroyPiece
 #include "coop/element/building.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -23,13 +24,14 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace KI = coop::prop_key_index;
 
-// One piece the host named, and the key it is being looked for by.
+// One piece the host named (or one it says is gone), and the key it is being looked for by.
 struct Entry {
     uint32_t     eid;
     std::wstring key;
     std::wstring orig;
     std::wstring cls;
     bool         byOrig;  // asked by `orig`: `key` read no copy here
+    bool         gone;    // the host's `gone` for `key`: a copy found is destroyed, not bound
 };
 
 enum class Outcome : uint8_t { Done, Pending, Absent, Refused };
@@ -42,7 +44,7 @@ uint64_t g_triedVersion = 0;    // the index's table, as it stood when the pendi
 
 // The tally of the replay in progress.
 struct Tally {
-    int adopted = 0, byOrig = 0, lacking = 0, refused = 0, unresolved = 0;
+    int adopted = 0, byOrig = 0, lacking = 0, refused = 0, unresolved = 0, deleted = 0, goneAbsent = 0;
 };
 Tally g_tally;
 constexpr int kNamedLacking = 20;  // the first few absent pieces are named; the rest are counted
@@ -84,12 +86,22 @@ Outcome Bind(const Entry& e, void* actor) {
     return Outcome::Done;
 }
 
+// The host lost this piece since the joiner's capture: the copy goes, the nail's drop with it suppressed.
+Outcome Delete(const Entry& e, void* actor) {
+    if (!coop::building_join::DestroyPiece(actor)) {
+        UE_LOGW("building_adopt: the host's gone for key='%ls' did not destroy the copy here", e.key.c_str());
+        return Outcome::Refused;
+    }
+    UE_LOGI("building_adopt: key='%ls' is gone on the host -- the copy here is destroyed", e.key.c_str());
+    return Outcome::Done;
+}
+
 Outcome TryOnce(const Entry& e) {
     void* actor = nullptr;
     switch (KI::ResolveIn(KI::Lane::Building, e.byOrig ? e.orig : e.key, &actor)) {
     case KI::Read::Pending: return Outcome::Pending;
     case KI::Read::Miss:    return Outcome::Absent;
-    case KI::Read::Hit:     return Bind(e, actor);
+    case KI::Read::Hit:     return e.gone ? Delete(e, actor) : Bind(e, actor);
     }
     return Outcome::Pending;
 }
@@ -105,6 +117,10 @@ void Settle(Entry e, Outcome o, bool ended) {
     for (;;) {
         switch (o) {
         case Outcome::Done:
+            if (e.gone) {
+                ++g_tally.deleted;
+                return;
+            }
             ++g_tally.adopted;
             if (e.byOrig) ++g_tally.byOrig;
             return;
@@ -115,6 +131,10 @@ void Settle(Entry e, Outcome o, bool ended) {
             g_pending.push_back(std::move(e));
             return;
         case Outcome::Absent:
+            if (e.gone) {  // the copy is not here either: nothing to delete
+                ++g_tally.goneAbsent;
+                return;
+            }
             if (e.byOrig || e.orig == e.key) {
                 NoteLacking(e);
                 return;
@@ -134,8 +154,9 @@ void SettleIfDue() {
     if (!g_endSeen || !g_pending.empty() || g_settledSaid) return;
     g_settledSaid = true;
     UE_LOGI("building_adopt: the host's replay settled: %d adopted (%d by the key they were found with), %d with no copy "
-            "here, %d refused, %d unresolved",
-            g_tally.adopted, g_tally.byOrig, g_tally.lacking, g_tally.refused, g_tally.unresolved);
+            "here, %d copies destroyed as gone (%d already absent), %d refused, %d unresolved",
+            g_tally.adopted, g_tally.byOrig, g_tally.lacking, g_tally.deleted, g_tally.goneAbsent, g_tally.refused,
+            g_tally.unresolved);
 }
 
 }  // namespace
@@ -143,7 +164,15 @@ void SettleIfDue() {
 void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls) {
     UE_ASSERT_GAME_THREAD("building_adopt::OnPiece");
     BeginReplayIfNew();
-    Entry e{eid, key, origKey, cls, false};
+    Entry e{eid, key, origKey, cls, false, false};
+    const Outcome o = TryOnce(e);
+    Settle(std::move(e), o, g_endSeen);
+}
+
+void OnGone(const std::wstring& key) {
+    UE_ASSERT_GAME_THREAD("building_adopt::OnGone");
+    BeginReplayIfNew();
+    Entry e{0, key, key, std::wstring(), false, true};
     const Outcome o = TryOnce(e);
     Settle(std::move(e), o, g_endSeen);
 }
@@ -177,8 +206,8 @@ void Tick() {
     }
     if (last) {
         for (const Entry& e : g_pending)
-            UE_LOGW("building_adopt: the host's '%ls' eid=%u key='%ls' could not be looked up here (the key index could not "
-                    "answer) -- left as it is", e.cls.c_str(), e.eid, (e.byOrig ? e.orig : e.key).c_str());
+            UE_LOGW("building_adopt: the host's %s for key='%ls' (eid=%u) could not be looked up here (the key index could not "
+                    "answer) -- left as it is", e.gone ? "gone" : "piece", (e.byOrig ? e.orig : e.key).c_str(), e.eid);
         g_tally.unresolved += static_cast<int>(g_pending.size());
         g_pending.clear();
     }

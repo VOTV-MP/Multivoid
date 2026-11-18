@@ -106,6 +106,15 @@ void SendPiecesToSlot(int slot) {
             slot, sent, dead, failed, endSent ? "" : " -- the end did not send");
 }
 
+bool SendGone(int slot, const std::wstring& key) {
+    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    if (!s || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
+    N::BuildingSnapshotPayload p{};
+    p.op = N::kBuildingSnapshotGone;
+    N::WireKeyFromString(key, p.key);
+    return Send(*s, slot, p);
+}
+
 void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
     UE_ASSERT_GAME_THREAD("building_snapshot::OnMsg");
     if (senderPeerSlot != 0 || !coop::building_lifecycle::ActiveSession(N::Role::Client)) {
@@ -129,6 +138,7 @@ void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
     case N::kBuildingSnapshotGone:
         if (!ReadKey(p.key, key)) return Refuse("a key that names no piece", p);
         ++g_tally.gones;
+        coop::building_adopt::OnGone(key);
         return;
     case N::kBuildingSnapshotEnd:
         UE_LOGI("building_snapshot: the host's replay ended: %d piece(s), %d gone, %d dropped", g_tally.pieces,

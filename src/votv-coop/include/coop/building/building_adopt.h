@@ -9,7 +9,8 @@
 // index cannot answer yet is retried when the index's table moves, and once more when the replay has ended and the
 // load tail has settled; one that still cannot be answered, or that names no copy here, is logged and left: nothing
 // is ever destroyed or spawned for want of an answer (spawning a piece the client lacks is the birth lane's).
-// Game thread.
+// The host's `gone` for a key is looked up the same way and, on a copy, destroys it (building_join); an unanswered
+// one waits and is left like an unanswered piece. Game thread.
 
 #pragma once
 
@@ -20,6 +21,9 @@ namespace coop::building_adopt {
 
 // A `piece` op of the host's replay, checked by building_snapshot.
 void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls);
+
+// A `gone` op of the host's replay, checked by building_snapshot: the copy that carries `key` is destroyed.
+void OnGone(const std::wstring& key);
 
 // The replay's end op: the pieces whose key read no copy are tried by the key they were found with.
 void OnEnd();

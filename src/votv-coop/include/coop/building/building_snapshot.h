@@ -20,6 +20,10 @@ namespace coop::building_snapshot {
 // the snapshot scope, so the slot's join gate holds them behind the prop snapshot's spawns.
 void SendPiecesToSlot(int slot);
 
+// HOST, the connect replay's deletes (inside the snapshot scope): the joiner's copy of the piece named `key` goes.
+// False when the send did not go.
+bool SendGone(int slot, const std::wstring& key);
+
 // CLIENT: a BuildingSnapshot arrived from the host. The dispatcher has checked its length and op; the sender, the
 // ranges and the class are checked here.
 void OnMsg(const coop::net::BuildingSnapshotPayload& p, int senderPeerSlot);
