@@ -16,6 +16,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"  // DestroyActor
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <algorithm>
@@ -35,6 +36,11 @@ constexpr int kTag = 0x424A4F4E;  // 'BJON'
 
 // The keys the world's pieces held at each slot's capture, sorted and unique.
 std::vector<std::wstring> g_cut[coop::players::kMaxPeers];
+
+// The world generation each slot's cut was taken in: a cut belongs to one world, and the keys of another world's pieces
+// read against it would all read as lost (hook_retrieve scopes its in-flight latch by the same stamp,
+// src/coop/items/hook_retrieve.cpp).
+uint32_t g_cutGen[coop::players::kMaxPeers] = {};
 
 // Destroys under way inside DestroyPiece: while any is, a nail's destroy body is refused.
 int g_dropScope = 0;
@@ -81,6 +87,7 @@ void CaptureJoinPieces(int slot) {
         return;
     }
     SortUnique(cut);
+    g_cutGen[slot] = ue_wrap::world_identity::Generation();  // after the walk, which refreshed the world
     UE_LOGI("building_join: slot %d's save cut with %zu piece key(s) standing", slot, cut.size());
 }
 
@@ -89,6 +96,12 @@ void SendJoinGone(int slot) {
     std::vector<std::wstring> cut;
     cut.swap(g_cut[slot]);
     if (cut.empty() || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return;
+    ue_wrap::world_identity::CurrentWorld();  // refreshes the generation: a change of world is observed on a read
+    if (g_cutGen[slot] != ue_wrap::world_identity::Generation()) {
+        UE_LOGW("building_join: the world changed between slot %d's save cut and its connect replay -- no piece is named "
+                "gone to it", slot);
+        return;
+    }
     std::vector<std::wstring> held;
     if (!coop::building_enrol::WalkLivePieces(&CollectHeld, &held)) {
         UE_LOGW("building_join: the world could not be walked at slot %d's connect replay -- no piece is named gone to it",

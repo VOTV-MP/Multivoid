@@ -23,7 +23,8 @@ namespace coop::building_join {
 void CaptureJoinPieces(int slot);
 
 // HOST, the slot's connect replay, inside the snapshot scope and before the host enrols its rows: each captured key no
-// live piece holds is sent gone to `slot`. Consumes the capture.
+// live piece holds is sent gone to `slot`. Consumes the capture. A cut is stamped with the world it was taken in; one read
+// after the world changed names nothing gone.
 void SendJoinGone(int slot);
 
 // A peer left, or the session ended: its kept keys go.
