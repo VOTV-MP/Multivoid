@@ -1,18 +1,18 @@
 // coop/building/building_state.h -- the host's walls and posters, born, changed and ended on every client
-// (ReliableKind::BuildingState): the wire body of each op, its encoder, and the receive edge that assembles, decodes
-// and bounds it.
+// (ReliableKind::BuildingState): each op's wire body, its encoder, and the receive edge that assembles, decodes and
+// bounds it.
 //
-// Every op is one blob of coop/net/blob_chunks, the whole op, header first, so a `destroy` is a one-chunk blob and the
-// ops of one eid reach a client in the order the host sent them (one reliable lane). The header is
-// {u8 op, u32 eid} and, for a birth and a state, u8 damagedSinceLoad, little-endian; then by op:
+// Every op is one blob of coop/net/blob_chunks, header first, so one eid's ops arrive in the order the host sent them.
+// The header is {u8 op, u32 eid} and, for a birth and a state, u8 damagedSinceLoad, little-endian; then by op:
 //   birth    1  WireKey key, WireClassName class, the record (save_record_wire::SerSave)
-//   state    2  the record
+//   state    2  the record; for an id nothing holds it births the piece, as an add would
 //   destroy  3  nothing
 //   mark     4  [dev] u8 step, u8 present, WireKey key, f32 health, f32 crack, f32 loc[3], f32 yaw, f32 scale[3]
 // A WireKey is a u8 length and 31 bytes, a WireClassName a u8 length and 63 bytes. A join carries a piece's identity on
 // BuildingSnapshot's `piece` and its state on a `state`; a birth after the join carries both. The host sends only while a
-// client is ready, one seq counter for the whole kind; the client owns one Assembler. Wall and poster classes only: the
-// seven names of IsFamilyName. A client-sent op is refused at the receive edge (client_authorship.h).
+// client is ready. Wall and poster classes only (IsFamilyName); a client-sent op is refused (client_authorship.h).
+// MTA sends one RPC per property (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:1832);
+// a state is the whole record, the unit the game's getData and loadData read and write.
 
 #pragma once
 

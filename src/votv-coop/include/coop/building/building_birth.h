@@ -9,8 +9,10 @@
 // DamagedSinceLoad, which every state and birth carries. The end of a piece's play is announced by the death seam: a wall
 // or poster row sends a destroy, a nail row and a stream-out send nothing. Ops go out only while a client is ready; with
 // none, the owed ones are dropped, since a joiner is told every piece at its connect replay, a state after each piece
-// (SendReplayState). A send the transport takes is the delivery: no retry. A record past the blob ceiling is not synced,
-// said once. The drain sends a few births and states a tick. Game thread.
+// (SendReplayState), as MTA's BroadcastOnlyJoined reaches joined players only
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CPlayerManager.cpp:159-172). A send the transport takes is the
+// delivery: no retry. A record past the blob ceiling is not synced, said once. The drain sends a few births and states a
+// tick. Game thread.
 
 #pragma once
 

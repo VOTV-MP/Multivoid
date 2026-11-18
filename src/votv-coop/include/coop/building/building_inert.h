@@ -6,7 +6,10 @@
 // wall's brick overlap and its buildWall, and the poster's take and change actions. building_apply's own calls pass.
 // The calls the lane does not cover are a stated limit until the client's own acts are sent to the host: the wallbuilder's
 // dismantle, the cheat wallfixer's direct health write, and a wall or poster the client's own tool places, which the host
-// never learns of and which these rows leave as inert as the rest. Game thread.
+// never learns of and which these rows leave as inert as the rest.
+// MTA lets a client predict a change and corrects it by the server's word
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723); the game's own body would diverge here, so
+// it is cancelled. Game thread.
 
 #pragma once
 
