@@ -119,6 +119,22 @@ struct Field {
 // super, so a None answered for a subclass is never the result of a base still to come.
 std::unordered_map<void*, Field> g_fieldOf;
 uint64_t g_fieldOfVersion = 0;
+uint64_t g_fieldOfLaneEpoch = 0;
+
+// The lanes registered with RegisterLane, by Lane value; the Prop lane's slot stays empty.
+struct LaneReg {
+    bool (*isClass)(void*) = nullptr;
+    uint64_t (*epoch)() = nullptr;
+};
+LaneReg g_laneReg[2];
+
+// The registered lanes' epochs added: it moves whenever any of them does.
+uint64_t LaneEpoch() {
+    uint64_t sum = 0;
+    for (const LaneReg& r : g_laneReg)
+        if (r.epoch) sum += r.epoch();
+    return sum;
+}
 
 // Both classes a key field can come from are loaded: until then a class asked may read as keyless only because
 // its base is still loading.
@@ -126,19 +142,30 @@ bool KeyBasesLoaded() {
     return OI::ClassByName(ue_wrap::profile::name::PropClass) && OI::ClassByName(L"trashBitsPile_C");
 }
 
-// Every class the index keys today is of the Prop lane.
+// The Prop lane's own test first, then each registered lane's.
 Field FieldOf(void* cls) {
     if (!cls) return Field{KeyField::None, Lane::Prop};
     const uint64_t v = OI::ClassUnlistVersion();
-    if (v != g_fieldOfVersion) {
+    const uint64_t e = LaneEpoch();
+    if (v != g_fieldOfVersion || e != g_fieldOfLaneEpoch) {
         g_fieldOf.clear();
         g_fieldOfVersion = v;
+        g_fieldOfLaneEpoch = e;
     }
     const auto it = g_fieldOf.find(cls);
     if (it != g_fieldOf.end()) return it->second;
-    const Field fl{ue_wrap::prop::KeyFieldOf(cls), Lane::Prop};
-    // A None is kept only once both bases are loaded: one still loading reads as absent, and a subclass
-    // asked in that moment would stay out for good.
+    Field fl{ue_wrap::prop::KeyFieldOf(cls), Lane::Prop};
+    if (fl.f == KeyField::None) {
+        for (int i = 0; i < 2; ++i) {
+            if (g_laneReg[i].isClass && g_laneReg[i].isClass(cls)) {
+                fl = Field{KeyField::ActorSave, static_cast<Lane>(i)};
+                break;
+            }
+        }
+    }
+    // A None is kept only once both prop bases are loaded: one still loading reads as absent, and a subclass
+    // asked in that moment would stay out for good. A registered lane's roots load one by one, so its None does
+    // not wait for them: the lane's epoch moving drops the memo when a root first publishes.
     if (fl.f != KeyField::None || KeyBasesLoaded())
         g_fieldOf.emplace(cls, fl);
     return fl;
@@ -432,8 +459,8 @@ Read Ask(const std::wstring& key, void* skip, void** out, bool catchUp, int lane
 bool ParityReady() { return g_live; }
 bool ParityIsInstance(void* obj) { return FieldOf(R::ClassOf(obj)).f != KeyField::None; }  // class-pure
 // FieldOf answers None for a class asked while a base is still loading, without keeping it; the hub keeps its
-// verdicts, so it takes them again when both bases have loaded.
-uint64_t ParityBasesLoaded() { return KeyBasesLoaded() ? 1 : 0; }
+// verdicts, so it takes them again when both bases have loaded and each time a registered lane's epoch moves.
+uint64_t ParityBasesLoaded() { return KeyBasesLoaded() ? 1 + LaneEpoch() : 0; }
 void ParityBegin(void*, bool) {}
 
 void ParityMatch(void*, void* obj) {
@@ -570,7 +597,16 @@ void SummaryIfDue() {
 
 }  // namespace
 
+void RegisterLane(Lane lane, bool (*isClass)(void* cls), uint64_t (*epoch)()) {
+    const int i = static_cast<int>(lane);
+    if (i < 0 || i >= 2 || lane == Lane::Prop || !isClass || !epoch) return;
+    g_laneReg[i] = LaneReg{isClass, epoch};
+}
+
 void Install() {
+    // The building pieces are the one lane beside the props: the four roots resolve through the piece test, and its
+    // epoch tells the index when a root first published.
+    RegisterLane(Lane::Building, &ue_wrap::prop::IsClassBuildPiece, &ue_wrap::prop::PieceRootsEpoch);
     if (g_installed) {
         // A name watch resolves on the game thread when someone drives it; until all four have settled
         // (live, or dead for good), this tick does.
@@ -688,7 +724,7 @@ uint64_t Version() { return g_version; }
 
 void DebugCollect(std::vector<DebugEntry>& out) {
     for (const auto& [key, holders] : g_byKey)
-        for (const Holder& h : holders) out.push_back(DebugEntry{h.obj, h.idx, key});
+        for (const Holder& h : holders) out.push_back(DebugEntry{h.obj, h.idx, key, h.lane});
 }
 
 }  // namespace coop::prop_key_index

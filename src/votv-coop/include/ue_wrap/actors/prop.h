@@ -121,6 +121,11 @@ std::wstring GetActorSaveKeyString(void* obj);
 // reads its actor_save key. False for null.
 bool IsClassBuildPiece(void* cls);
 
+// A counter that moves each time one of the four roots is published (first resolved, or again after the class index
+// unlisted a class). A class asked before its root was published may read "not a piece" only for that reason, so a
+// memo of the answer is dropped when this moves. Any thread.
+uint64_t PieceRootsEpoch();
+
 // [dev] false makes GetInteractableKey answer None for a building piece again (the building identity drill's red).
 // On by default; any thread.
 void SetBuildPieceKeyRead(bool on);
@@ -129,8 +134,9 @@ void SetBuildPieceKeyRead(bool on);
 // actor_save_C's. None for every other class, the chip pile and the garbage clump included: they have
 // no key field and answer only through their blueprint getKey. Class-pure, so a caller may memoise
 // it per class pointer. The trash base resolves through the object index, one lookup whether or not
-// it is loaded. The building pieces are keyed (GetInteractableKey reads them) but not indexed: this answers
-// None for them until the building package that judges by-key receives takes them in. Game thread.
+// it is loaded. The building pieces are keyed (GetInteractableKey reads them) but this answers None for them:
+// the key index asks the lanes registered with it (prop_key_index::RegisterLane) for the classes this does not
+// own. Game thread.
 enum class KeyField : uint8_t { None, Prop, ActorSave };
 KeyField KeyFieldOf(void* cls);
 

@@ -46,9 +46,16 @@ void Tick();
 enum class Read : uint8_t { Hit, Miss, Pending };
 
 // The family of keyed actors a holder belongs to. Prop is the index's own: a prop_C and the trash pile, each
-// with its key field; every holder is of it today. Resolve and Find read the Prop lane; ResolveIn and FindIn
-// read the lane named.
+// with its key field. Building is a lane registered with RegisterLane: the nail, wall, unfinished wall and poster,
+// which keep their key in actor_save's field. Resolve and Find read the Prop lane; ResolveIn and FindIn read the
+// lane named; AnotherHolder reads every lane.
 enum class Lane : uint8_t { Prop, Building };
+
+// Register a lane other than Prop: `isClass` says a class (that no other lane owns) is of it, and `epoch` is a
+// counter that moves whenever `isClass` may answer differently for a class already asked (a lane whose roots load
+// one by one), so the index drops what it memoised. A registered lane's holders are read from actor_save's key
+// field. Idempotent per lane; the Prop lane takes no registration. Game thread.
+void RegisterLane(Lane lane, bool (*isClass)(void* cls), uint64_t (*epoch)());
 
 // The live actor of the current world that holds `key` in the Prop lane, the lowest slot of those that do; a
 // child actor and a player's hand are never one. `out` is set on Hit only.
@@ -90,11 +97,13 @@ size_t Size();
 // answer otherwise until then. Game thread.
 uint64_t Version();
 
-// [dev] Every entry as the store holds it, for the parity probe's stale count.
+// [dev] Every entry as the store holds it, for the parity probe's stale count, each with its lane: a reader that
+// treats the actor as a prop skips the other lanes'.
 struct DebugEntry {
     void*        actor;
     int32_t      idx;
     std::wstring key;
+    Lane         lane;
 };
 void DebugCollect(std::vector<DebugEntry>& out);
 

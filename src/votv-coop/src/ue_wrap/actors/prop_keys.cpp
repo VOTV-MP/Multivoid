@@ -53,6 +53,7 @@ constexpr int kPieceRootCount = static_cast<int>(sizeof(kPieceRootNames) / sizeo
 std::atomic<void*> g_pieceRoot[kPieceRootCount];
 std::atomic<bool>  g_pieceRootsAll{false};
 std::atomic<bool>  g_pieceKeyRead{true};
+std::atomic<uint64_t> g_pieceRootsEpoch{0};  // moves at each root publication (PieceRootsEpoch)
 class_reask::Latch g_pieceLatch;  // game thread only
 uint64_t g_pieceRootsVersion = ~0ull;  // game thread only: the ClassUnlistVersion the roots were resolved under
 
@@ -70,8 +71,12 @@ void ResolvePieceRoots() {
     bool all = true;
     for (int i = 0; i < kPieceRootCount; ++i) {
         if (g_pieceRoot[i].load(std::memory_order_acquire)) continue;
-        if (void* cls = object_index::ClassByName(kPieceRootNames[i])) g_pieceRoot[i].store(cls, std::memory_order_release);
-        else all = false;
+        if (void* cls = object_index::ClassByName(kPieceRootNames[i])) {
+            g_pieceRoot[i].store(cls, std::memory_order_release);
+            g_pieceRootsEpoch.fetch_add(1, std::memory_order_release);
+        } else {
+            all = false;
+        }
     }
     if (all) g_pieceRootsAll.store(true, std::memory_order_release);
 }
@@ -108,6 +113,8 @@ bool IsClassBuildPiece(void* cls) {
         if (WalksToBase(cls, g_pieceRoot[i].load(std::memory_order_acquire))) return true;
     return false;
 }
+
+uint64_t PieceRootsEpoch() { return g_pieceRootsEpoch.load(std::memory_order_acquire); }
 
 void SetBuildPieceKeyRead(bool on) { g_pieceKeyRead.store(on, std::memory_order_release); }
 
