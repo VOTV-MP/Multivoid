@@ -131,3 +131,16 @@ CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|en
     "the joiner binds nothing, j1 FAILs. gone_off: the host names nothing gone, j2 FAILs. nail_drop_off: the joiner "
     "destroys the nail without suppressing its drop, j2b FAILs. Lines tagged building-join; the "
     "host ends on rig: VERDICT building-join PASS.")
+CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
+    "off|green|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|replay_state_off",
+    "VOTVCOOP_BUILDING_STATE_DRILL",
+    "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
+    "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
+    "removed on every client, and a client cannot change one. Each host act is followed by a mark the first client judges "
+    "at: a wall and an unfinished wall built as the wallbuilder builds them (h1), a damage (h2), a poster (h3), a client's "
+    "own damage call that must change nothing (h4), the wall destroyed (h5); then the second client rejoins and, inside its "
+    "join window, the host builds a wall and damages it (h6). green: judge it. birth_off: the host sends no birth, h1 FAILs. "
+    "xform_off: the client spawns at the origin, h1 FAILs. record_off: the host sends no state, h2 FAILs. crack_off: the "
+    "client writes no crack, h2 FAILs. inert_off: a client's damage runs, h4 FAILs. destroy_off: the host sends no destroy, "
+    "h5 FAILs. replay_state_off: the join replay sends no state, h6 FAILs. Lines tagged building-state; the host ends on "
+    "rig: VERDICT building-state PASS.")

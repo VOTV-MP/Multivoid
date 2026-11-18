@@ -1613,6 +1613,15 @@ enum class ReliableKind : uint16_t {
     // copy. op 2 end: the last op of the replay for the slot. Every piece the host holds is sent at every replay.
     // Never relayed; refused from a client; not pre-world. Late join: this is it. BuildingSnapshotPayload.
     BuildingSnapshot = 300,
+
+    // Host to every ready client (and to a joiner behind its join gate), as chunked blobs (coop/net/blob_chunks), one
+    // op per blob (coop/building/building_state): a wall or poster is born (op 1: its element id, key, class and
+    // record, the record carrying the transform), its record changes (op 2, the record again), or it is destroyed
+    // (op 3); a join sends op 2 after each piece of BuildingSnapshot, which carries the identity; op 4 is a dev mark
+    // the building state drill sends and a peer accepts only while that drill is on. A birth and a state carry whether
+    // the host's wall took damage since it loaded, which decides the crack a client shows. Never relayed; refused
+    // from a client; not pre-world. Late join: the join's op 2 per piece, before BuildingSnapshot's end. kBuildingState*.
+    BuildingState = 301,
 };
 
 #pragma pack(push, 1)
@@ -3442,6 +3451,12 @@ struct BuildingSnapshotPayload {
 static_assert(sizeof(BuildingSnapshotPayload) == 148, "BuildingSnapshotPayload must be 148 bytes");
 static_assert(sizeof(BuildingSnapshotPayload) <= 256 - 20 - 8,
               "BuildingSnapshotPayload must fit in one reliable datagram");
+
+// BuildingState: the op byte at the head of each blob (the layout of every op is in coop/building/building_state.h).
+inline constexpr uint8_t kBuildingStateBirth   = 1;  // a wall or poster is born: identity and record
+inline constexpr uint8_t kBuildingStateState   = 2;  // its record changed, or the join's copy of it
+inline constexpr uint8_t kBuildingStateDestroy = 3;  // it ended
+inline constexpr uint8_t kBuildingStateMark    = 4;  // [dev] the building state drill's expected state
 
 // One chunk of a serialized blob, shared by every chunked kind; the assembly key is (sender slot,
 // kind, blobSeq); chunks arrive in order; coop/blob_chunks owns send and reassembly. The email

@@ -8,6 +8,7 @@
 #include "coop/element/registry.h"
 
 #include "coop/building/building_snapshot.h"  // the host's building pieces, to a joiner
+#include "coop/building/building_state.h"     // the host's walls and posters, born, changed and ended
 #include "coop/comms/chat_sync.h"
 #include "coop/commands/command_sync.h"
 #include "coop/world/alarm_sync.h"
@@ -557,6 +558,20 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         }
         const int slot = msg.senderPeerSlot;
         ue_wrap::game_thread::Post([p, slot] { ::coop::building_snapshot::OnMsg(p, slot); });
+        break;
+    }
+    case net::ReliableKind::BuildingState: {
+        // One op of the host's wall and poster births, changes and ends, a chunked blob. The chunk is assembled, the sender
+        // and every field judged on the game thread (coop/building/building_state).
+        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) {
+            UE_LOGW("event_feed: BuildingState payload too short (%zu < %zu)", static_cast<size_t>(msg.payloadLen),
+                    sizeof(net::BlobChunkPayload));
+            break;
+        }
+        net::BlobChunkPayload chunk{};
+        std::memcpy(&chunk, msg.payload, sizeof(chunk));
+        const int slot = msg.senderPeerSlot;
+        ue_wrap::game_thread::Post([chunk, slot] { ::coop::building_state::OnChunk(chunk, slot); });
         break;
     }
     default:
