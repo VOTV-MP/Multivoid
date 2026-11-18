@@ -494,6 +494,7 @@ DisconnectStats DisconnectAll() {
     coop::npc_adoption::OnSessionEnd();  // drop pending deferred adoptions + reset latches
     coop::building_adopt::Reset();  // the pieces still being looked up
     coop::building_join::OnSessionEnd();  // the piece keys kept at each joiner's save cut
+    coop::building_lifecycle::OnSessionEnd();  // the piece rows, never the actors
     coop::kerfur_prop_adoption::OnSessionEnd();  // drop pending prop-form kerfur adoptions
     coop::dev::dev_lanes::EndSession();  // [dev] the probes' verdicts, before the prop seams reset below, then each drill back to its first step
     coop::rig_verdict::Rearm();  // a drill that restarts after this says its own verdict, after the probes said theirs

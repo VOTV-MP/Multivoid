@@ -19,6 +19,8 @@ namespace EP = ue_wrap::actor_end_play;
 
 // One table per element type, indexed by the enum's value; the types fit in eight.
 constexpr int kTypes = 8;
+static_assert(static_cast<int>(ElementType::Building) < kTypes,
+              "death_seam indexes its handler tables by the element type's value; a type past eight needs a wider table");
 Handler g_handlers[kTypes][kMaxHandlersPerType] = {};
 int     g_handlerCount[kTypes] = {};
 bool    g_anyElementHandler = false;
