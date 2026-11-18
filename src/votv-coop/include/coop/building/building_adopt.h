@@ -1,6 +1,4 @@
-// coop/building/building_adopt.h -- a joiner binds its own copies of the host's building pieces.
-//
-// The joiner's world is a capture of the host's, so it already holds a copy of each piece the host had when the
+// coop/building/building_adopt.h -- a joiner binds its own copies of the host's building pieces. The joiner's world is a capture of the host's, so it already holds a copy of each piece the host had when the
 // capture was cut, under the key the piece carried then. For each piece the host names (building_snapshot) the
 // joiner finds its copy by that key in the key index's Building lane and binds it to the host's element id, as an NPC
 // is adopted by its twin: one id per actor, the copy never replaced. A piece the host re-keyed when it made the row

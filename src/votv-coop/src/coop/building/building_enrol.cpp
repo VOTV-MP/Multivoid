@@ -62,38 +62,6 @@ struct Candidate {
 
 void Collect(void* ctx, void* actor, void*) { static_cast<std::vector<Candidate>*>(ctx)->push_back({actor}); }
 
-// What enrolling one piece came to.
-enum class Enrolled : uint8_t { Made, Already, Unnamed, Failed };
-
-// One piece's row: the key it carries, made unique when another live actor holds it (the host is the key authority), the
-// row typed by its class, and the key the piece was found with kept when it was re-keyed. `eid` is the row's id when the
-// result is Made or Already. A re-key runs a Blueprint body, so a walk's callback never calls this.
-Enrolled EnrolOne(void* actor, coop::element::ElementId& eid, bool& rekeyed) {
-    rekeyed = false;
-    eid = coop::element::Registry::Get().EidForActor(actor);
-    if (eid != coop::element::kInvalidId) return Enrolled::Already;
-    const std::wstring cls = R::ClassNameOf(actor);
-    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
-    if (!coop::building_enrol::WireableKey(key)) return Enrolled::Unnamed;
-    const std::wstring enrolKey = coop::prop_element_tracker::EnsureUniqueKey(actor, key, cls, /*contentSource=*/true);
-    if (!coop::building_enrol::WireableKey(enrolKey)) return Enrolled::Unnamed;
-    auto row = std::make_unique<coop::element::Building>();
-    row->SetName(Narrow(enrolKey));
-    row->SetTypeName(Narrow(cls));
-    if (enrolKey != key) {
-        row->SetOrigKey(Narrow(key));
-        rekeyed = true;
-    }
-    row->SetActor(actor, R::InternalIndexOf(actor));
-    eid = coop::element::BuildingMirrors().AllocAndInstall(std::move(row), /*isHost=*/true);
-    if (eid == coop::element::kInvalidId) {
-        UE_LOGW("building_enrol: no element id for '%ls' key='%ls' (the registry's host range is full?)", cls.c_str(),
-                enrolKey.c_str());
-        return Enrolled::Failed;
-    }
-    return Enrolled::Made;
-}
-
 }  // namespace
 
 bool WireableKey(const std::wstring& key) {
@@ -130,9 +98,22 @@ bool WalkLivePieces(PieceFn fn, void* ctx) {
 coop::element::ElementId EnrolPiece(void* actor) {
     if (!actor || !R::IsLive(actor) || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host))
         return coop::element::kInvalidId;
-    coop::element::ElementId eid = coop::element::kInvalidId;
-    bool rekeyed = false;
-    EnrolOne(actor, eid, rekeyed);  // Unnamed and Failed leave `eid` invalid
+    const coop::element::ElementId held = coop::element::Registry::Get().EidForActor(actor);
+    if (held != coop::element::kInvalidId) return held;
+    const std::wstring cls = R::ClassNameOf(actor);
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
+    if (!WireableKey(key)) return coop::element::kInvalidId;
+    const std::wstring enrolKey = coop::prop_element_tracker::EnsureUniqueKey(actor, key, cls, /*contentSource=*/true);
+    if (!WireableKey(enrolKey)) return coop::element::kInvalidId;
+    auto row = std::make_unique<coop::element::Building>();
+    row->SetName(Narrow(enrolKey));
+    row->SetTypeName(Narrow(cls));
+    if (enrolKey != key) row->SetOrigKey(Narrow(key));
+    row->SetActor(actor, R::InternalIndexOf(actor));
+    const coop::element::ElementId eid = coop::element::BuildingMirrors().AllocAndInstall(std::move(row), /*isHost=*/true);
+    if (eid == coop::element::kInvalidId)
+        UE_LOGW("building_enrol: no element id for '%ls' key='%ls' (the registry's host range is full?)", cls.c_str(),
+                enrolKey.c_str());
     return eid;
 }
 
@@ -152,23 +133,26 @@ int EnrolLivePieces() {
         UE_LOGW("building_enrol: the world could not be walked for building pieces now -- no row was made this time");
         return 0;
     }
-    int made = 0, rekeyed = 0, already = 0, unnamed = 0, failed = 0;
+    int made = 0, rekeyed = 0, already = 0, unmade = 0;
     for (const Candidate& c : found) {
         void* actor = c.actor;
         if (!R::IsLive(actor)) continue;
-        coop::element::ElementId eid = coop::element::kInvalidId;
-        bool wasRekeyed = false;
-        switch (EnrolOne(actor, eid, wasRekeyed)) {
-        case Enrolled::Made:    ++made; break;
-        case Enrolled::Already: ++already; break;
-        case Enrolled::Unnamed: ++unnamed; break;
-        case Enrolled::Failed:  ++failed; break;
+        if (coop::element::Registry::Get().EidForActor(actor) != coop::element::kInvalidId) {
+            ++already;
+            continue;
         }
-        if (wasRekeyed) ++rekeyed;
+        const coop::element::ElementId eid = EnrolPiece(actor);
+        if (eid == coop::element::kInvalidId) {
+            ++unmade;
+            continue;
+        }
+        ++made;
+        const coop::element::Building* row = coop::element::BuildingMirrors().Get(eid);
+        if (row && !row->OrigKey().empty()) ++rekeyed;
     }
-    UE_LOGI("building_enrol: %d piece row(s) made (%d re-keyed), %d already held one, %d with no usable key, %d failed, "
-            "of %zu live piece(s)",
-            made, rekeyed, already, unnamed, failed, found.size());
+    UE_LOGI("building_enrol: %d piece row(s) made (%d re-keyed), %d already held one, %d got none (no usable key, or no "
+            "element id left), of %zu live piece(s)",
+            made, rekeyed, already, unmade, found.size());
     return made;
 }
 
