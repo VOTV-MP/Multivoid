@@ -33,4 +33,7 @@ bool InApply();
 // Whether the op for `eid` still waits in the table (a drill reads this).
 bool IsPending(uint32_t eid);
 
+// Whether a destroy for `eid` is held for the nail watch to settle (a drill reads this).
+bool DestroyHeld(uint32_t eid);
+
 }  // namespace coop::building_apply

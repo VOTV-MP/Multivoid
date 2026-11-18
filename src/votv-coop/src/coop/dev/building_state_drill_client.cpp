@@ -1,5 +1,5 @@
-// coop/dev/building_state_drill_client.cpp -- the building state drill's client legs: each mark is judged where it is read,
-// after the op before it on the same lane has been applied or parked; see coop/dev/building_state_drill.h.
+// coop/dev/building_state_drill_client.cpp -- the building state drill's client legs: each mark is judged once the op before
+// it on the same lane has been applied, never while that op is parked or held; see coop/dev/building_state_drill.h.
 
 #include "building_state_drill_detail.h"
 
@@ -8,6 +8,7 @@
 #include "coop/building/building_enrol.h"  // WalkLivePieces
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
+#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "harness/autotest/peer_signal.h"
@@ -22,6 +23,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace coop::dev::building_state_drill::detail {
 namespace {
@@ -40,8 +42,14 @@ constexpr uint64_t kSettleBoundMs = 420000;
 
 bool     g_readySaid = false;
 uint32_t g_wallEid = 0;          // the wall the host built, as the marks named it
-bool     g_h6Held = false;       // the rejoined client holds the join-window mark until its replay settled
-BS::Decoded g_h6;
+
+// A mark read off the wire, kept until the op before it on the lane has been applied: a birth can be parked for its class
+// to load, a destroy held for the nail watch, a rejoined client's piece waits for its replay.
+struct Held {
+    BS::Decoded op;
+    uint64_t    atMs;
+};
+std::vector<Held> g_held;
 
 // Where this client's signals are named: its own slot.
 std::string Named(const char* base) { return std::string(base) + "-" + std::to_string(coop::players::Registry::Get().LocalPeerId()); }
@@ -158,18 +166,16 @@ bool JudgeJoinWall(const BS::Decoded& op) {
     return JudgeStands(op, "h6");
 }
 
-}  // namespace
+// Whether the op the mark follows has still to be applied: a piece waiting in the table, a destroy held for the nail watch,
+// or, on the rejoined client, a replay that has not settled.
+bool Waits(const BS::Decoded& op) {
+    if (IsRejoined() && !BA::ReplaySettled()) return true;
+    if (coop::building_apply::IsPending(op.eid)) return true;
+    return !op.mark.present && coop::building_apply::DestroyHeld(op.eid);
+}
 
-void ClientOnMark(const BS::Decoded& op) {
-    if (Done()) return;
-    const uint8_t step = op.mark.step;
-    if (IsRejoined()) {
-        if (step != kStepJoinWall) return;  // the first life's marks went to the first life
-        g_h6 = op;
-        g_h6Held = true;
-        return;
-    }
-    switch (step) {
+void Judge(const BS::Decoded& op) {
+    switch (op.mark.step) {
     case kStepUnfinished:
         JudgeStands(op, "h1");
         return;
@@ -189,8 +195,40 @@ void ClientOnMark(const BS::Decoded& op) {
             UE_LOGI("building-state: client life 1 done");
         }
         return;
-    default: return;  // step 6 belongs to the rejoined life
+    case kStepJoinWall:
+        if (JudgeJoinWall(op)) {
+            PS::Mark("bsd-h6-ok");
+            UE_LOGI("building-state: client life 2 done");
+        }
+        return;
+    default: return;
     }
+}
+
+// Judges the held marks in the order they came, each once its op has been applied; a mark whose op never is says INVALID.
+void DrainHeld() {
+    while (!g_held.empty() && !Done()) {
+        const BS::Decoded& op = g_held.front().op;
+        if (Waits(op)) {
+            if (coop::net::NowMs() - g_held.front().atMs >= kSettleBoundMs)
+                End(Outcome::Invalid, "the op for eid=%u was still not applied %llu s after its mark of step %u", op.eid,
+                    static_cast<unsigned long long>(kSettleBoundMs / 1000), static_cast<unsigned>(op.mark.step));
+            return;
+        }
+        const BS::Decoded judged = op;
+        g_held.erase(g_held.begin());
+        Judge(judged);
+    }
+}
+
+}  // namespace
+
+void ClientOnMark(const BS::Decoded& op) {
+    if (Done()) return;
+    const uint8_t step = op.mark.step;
+    // The first life's marks went to the first life; the join-window wall's is the rejoined life's.
+    const bool mine = IsRejoined() ? step == kStepJoinWall : step <= kStepGone;
+    if (mine) g_held.push_back(Held{op, coop::net::NowMs()});
 }
 
 void ClientTick(coop::net::Session&) {
@@ -202,13 +240,7 @@ void ClientTick(coop::net::Session&) {
         PS::Mark(Named("bsd-ready").c_str());
         UE_LOGI("building-state: client slot %u settled its first replay", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
     }
-    if (g_h6Held && BA::ReplaySettled() && !coop::building_apply::IsPending(g_h6.eid)) {
-        g_h6Held = false;
-        if (JudgeJoinWall(g_h6)) {
-            PS::Mark("bsd-h6-ok");
-            UE_LOGI("building-state: client life 2 done");
-        }
-    }
+    DrainHeld();
 }
 
 }  // namespace coop::dev::building_state_drill::detail

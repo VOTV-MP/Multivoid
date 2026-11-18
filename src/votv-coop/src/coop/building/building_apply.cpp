@@ -383,4 +383,10 @@ bool InApply() { return g_applying > 0; }
 
 bool IsPending(uint32_t eid) { return g_pending.find(eid) != g_pending.end(); }
 
+bool DestroyHeld(uint32_t eid) {
+    for (uint32_t held : g_heldDestroys)
+        if (held == eid) return true;
+    return false;
+}
+
 }  // namespace coop::building_apply
