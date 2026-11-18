@@ -5,6 +5,7 @@
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_apply.h"
 #include "coop/building/building_birth.h"
+#include "coop/building/building_inert.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/identity_destroy.h"  // RetireMirror
 #include "coop/element/mirror_managers.h"   // BuildingMirrors
@@ -64,6 +65,7 @@ coop::net::Session* ActiveSession(coop::net::Role role) {
 void Tick() {
     coop::building_birth::TickWatches();
     coop::building_apply::Tick();
+    coop::building_inert::TickWatches();
 }
 
 void OnSessionEnd() {

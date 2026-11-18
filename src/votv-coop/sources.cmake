@@ -293,6 +293,7 @@ set(VOTVCOOP_SOURCES
     src/coop/building/building_birth.cpp
     src/coop/building/building_watch.cpp
     src/coop/building/building_apply.cpp
+    src/coop/building/building_inert.cpp
     src/coop/element/element.cpp
     src/coop/element/object_scan_hub.cpp
     src/coop/element/element_deleter.cpp
