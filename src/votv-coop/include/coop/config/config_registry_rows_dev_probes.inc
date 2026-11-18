@@ -103,6 +103,13 @@ CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PRO
     "wall's health; then both peers spawn an unfinished wall at one place and the client throws a brick into its own, "
     "each logging whether the overlap delegate fired on its copy. Observe only: it cancels nothing. Lines tagged "
     "build-probe; ends on build-probe: DONE.")
+CFG_FLAG(build_state_probe, "build_state_probe", "dev", false, "VOTVCOOP_BUILD_STATE_PROBE",
+    "Probe (BOTH peers, the peers' folder VOTVCOOP_CAN_DIR absolute; a fresh host): how a nail, a wall and a poster are "
+    "born, changed and found. Once the join is over the host puts in nails by the projectile and the held verbs, breaks "
+    "them three ways, applies a record to a live nail, makes an unfinished and a finished wall the wallbuilder's way, reads "
+    "the level's wall and poster, and applies a record to a damaged wall; the client asks the game's key registry for a "
+    "mirrored prop and a save-loaded one. Observe only: it cancels nothing. Lines tagged build-probe, ordered by a "
+    "sequence number; ends on build-probe: DONE.")
 CFG_ENUM(build_identity_drill, "build_identity_drill", "dev", "off", "off|green|key_read_off|settle_count_off",
     "VOTVCOOP_BUILD_IDENTITY_DRILL",
     "Drill (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run with --rejoin and "
