@@ -213,10 +213,10 @@ void SendState(N::Session& s, void* actor, uint32_t eid, const coop::element::Bu
     Send(s, blob, N::kBuildingStateState, eid);
 }
 
-// Takes up to kPerTick queued pieces off the front of `q` and calls `fn` for each that is still live.
+// Takes up to `limit` queued pieces off the front of `q` and calls `fn` for each that is still live.
 template <class Fn>
-void Drain(std::vector<Queued>& q, Fn fn) {
-    const size_t take = q.size() < kPerTick ? q.size() : kPerTick;
+void Drain(std::vector<Queued>& q, size_t limit, Fn fn) {
+    const size_t take = q.size() < limit ? q.size() : limit;
     for (size_t i = 0; i < take; ++i) {
         void* const actor = q[i].actor.Get();
         if (actor) fn(actor, q[i].damaged);
@@ -228,12 +228,14 @@ void OnDrain(N::Session* s) {
     UE_ASSERT_GAME_THREAD("building_birth::OnDrain");
     if (g_births.empty() && g_dirty.empty()) return;
     const bool ready = s->AnyWorldReadyPeer();
-    Drain(g_births, [&](void* actor, bool) {
+    Drain(g_births, kPerTick, [&](void* actor, bool) {
         uint32_t eid = coop::element::kInvalidId;
         coop::element::Building* row = RowOf(actor, eid);  // enrolled whether or not anyone is ready to hear of it
         if (row && ready) SendBirth(*s, actor, eid, *row);
     });
-    Drain(g_dirty, [&](void* actor, bool damaged) {
+    // With nobody to tell the whole dirty set is walked before it is dropped: a damage latches on its row whether or not it
+    // is sent, since the joiner's replay carries the latch.
+    Drain(g_dirty, ready ? kPerTick : g_dirty.size(), [&](void* actor, bool damaged) {
         uint32_t eid = coop::element::kInvalidId;
         coop::element::Building* row = RowOf(actor, eid);
         if (!row) return;
