@@ -163,7 +163,14 @@ On the ready announce the host runs the replay for that slot, in this order
 
 1. **Explicit deletes.** One destroy per keyed prop the joiner's blob had and the host's live
    world lacks (grabbed, eaten, converted during the download). The joiner drops exactly
-   those instead of inferring them.
+   those instead of inferring them. A wall, nail or poster is deleted the same way, by its
+   own `BuildingSnapshot` op: the host keeps the keys of the pieces its world holds when the
+   joiner's save is cut and names each one no live piece holds at the replay, both sets read
+   from walks of the world and never from element rows, so a piece the host never made a
+   row for cannot read as gone (`coop/building/building_join`). The joiner destroys its copy
+   with the nail's drop suppressed. The host's pieces themselves follow in the replay's
+   state step: one `piece` op each, the joiner binds its own copy by key and the op `end`
+   closes the list `[?]`.
 2. **The snapshot bracket.** A begin marker, one spawn per live keyed prop, an end marker. On the
    client an existing actor is adopted by key, a missing one is created, and a transform that
    differs converges to the host's. A prop whose class keeps save state of its own has its record
@@ -458,6 +465,7 @@ and it is the reason the relay's own silence stays.
 | `JoinPhaseNote` | host to one client | once a second while the host is working a phase of this join, or its link is delivering the bracket (`Draining`, `done` = KiB delivered): which phase, and how far in |
 | `SnapshotBegin`, `PropSpawn`, `PropSnapPos`, `PropDestroy`, `SnapshotComplete` | host to one client | the bracket; a `PropSnapPos` carries the host's drive context for its prop, and the client drops one older than a drive END still on its copy `[?]` |
 | `EventSnapshot` | host to one client | one per in-flight event |
+| `BuildingSnapshot` | host to one client | the host's walls, nails and posters: one `piece` op each (element id, key, found-with key, class), a `gone` op for a piece the joiner's save held that the host lost, and an `end` op last |
 | `ChatLine` | host to one client | the retained chat record, one line each |
 | `WorldSaved` | host to all | the host saved its world or tried to: saved, an event was running, or written with the event state unreadable ("may not have taken"); the host's count of its attempts this session |
 
@@ -513,6 +521,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | the world-load episode and the probe | `coop/session/world_load_episode`, `coop/session/save_replay_watch` |
 | the announce, the placement, the edges | `coop/session/net_pump`, `coop/session/teleport_client` |
 | the connect replay | `coop/session/subsystems`, `coop/props/prop_snapshot`, `coop/props/snapshot_census`, `coop/session/join_seed` |
+| the building pieces | `coop/building/building_enrol`, `coop/building/building_snapshot`, `coop/building/building_adopt`, `coop/building/building_join`, `coop/building/building_lifecycle` |
 | the reconcile | `coop/props/join_membership_sweep`, `coop/props/pile_spawn_bind`, `coop/element/quiescence_drain`, `coop/creatures/kerfur_reconcile`, `coop/element/mirror_defer` |
 | the pre-world set and the lanes | `coop/net/session_lanes.h` |
 | tests | the two-peer join scenario, `harness/autotest/autotest_reloadchurn.cpp` (world-change churn) |
