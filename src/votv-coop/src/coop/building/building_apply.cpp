@@ -218,6 +218,11 @@ Spawn SpawnPiece(uint32_t eid) {
         E::DestroyActor(actor);
         return Spawn::Failed;
     }
+    if (!R::IsLive(actor)) {  // its own begin play ended it
+        ++g_stats.refused;
+        UE_LOGW("building_apply: the copy built for eid=%u ended in its finish -- no record applied", eid);
+        return Spawn::Failed;
+    }
     ApplyToLive(actor, p.cls, p.rec, p.damaged);
     ++g_stats.spawned;
     UE_LOGI("building_apply: built '%ls' eid=%u key='%ls' at (%.1f,%.1f,%.1f)", p.cls.c_str(), eid, p.key.c_str(),
