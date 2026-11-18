@@ -165,7 +165,8 @@ bool Send(N::Session& s, std::vector<uint8_t>& blob, uint8_t op, uint32_t eid) {
     return sent;
 }
 
-bool DevOff(BSD::Arm arm, const char* name) {
+// The drill's red that skips a send: said once, and the sent hook told the send point was reached with nothing sent (op 0: no hook).
+bool DevOff(BSD::Arm arm, const char* name, uint8_t op, uint32_t eid) {
     if (BSD::CurrentArm() != arm) return false;
     static bool sSaid[16] = {};
     const size_t i = static_cast<size_t>(arm);
@@ -173,6 +174,7 @@ bool DevOff(BSD::Arm arm, const char* name) {
         sSaid[i] = true;
         UE_LOGW("building_birth: [dev] building_state_drill=%s -- the host skips that send", name);
     }
+    if (op != 0 && g_sentHook) g_sentHook(op, eid, false);
     return true;
 }
 
@@ -189,7 +191,7 @@ coop::element::Building* RowOf(void* actor, uint32_t& eid) {
 }
 
 void SendBirth(N::Session& s, void* actor, uint32_t eid, const coop::element::Building& row) {
-    if (DevOff(BSD::Arm::BirthOff, "birth_off")) return;
+    if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid)) return;
     SR::SaveRecord rec;
     std::vector<uint8_t> blob;
     if (!Capture(actor, rec) ||
@@ -201,7 +203,7 @@ void SendBirth(N::Session& s, void* actor, uint32_t eid, const coop::element::Bu
 }
 
 void SendState(N::Session& s, void* actor, uint32_t eid, const coop::element::Building& row) {
-    if (DevOff(BSD::Arm::RecordOff, "record_off")) return;
+    if (DevOff(BSD::Arm::RecordOff, "record_off", N::kBuildingStateState, eid)) return;
     SR::SaveRecord rec;
     std::vector<uint8_t> blob;
     if (!Capture(actor, rec) || !BS::EncodeState(eid, row.DamagedSinceLoad(), rec, blob)) {
@@ -271,14 +273,14 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
     if (!s) return;
     const coop::element::Building* row = coop::element::BuildingMirrors().Get(death.eid);
     if (!row || !BS::IsFamilyName(Widen(row->GetTypeName())) || !s->AnyWorldReadyPeer()) return;
-    if (DevOff(BSD::Arm::DestroyOff, "destroy_off")) return;
+    if (DevOff(BSD::Arm::DestroyOff, "destroy_off", N::kBuildingStateDestroy, death.eid)) return;
     std::vector<uint8_t> blob;
     BS::EncodeDestroy(death.eid, blob);
     Send(*s, blob, N::kBuildingStateDestroy, death.eid);
 }
 
 bool SendReplayState(N::Session& session, int slot, void* actor, const coop::element::Building& row) {
-    if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off")) return true;
+    if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off", 0, 0)) return true;
     SR::SaveRecord rec;
     std::vector<uint8_t> blob;
     const uint32_t eid = static_cast<uint32_t>(row.GetId());

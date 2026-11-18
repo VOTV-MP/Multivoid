@@ -1,0 +1,222 @@
+// coop/dev/building_state_drill_client.cpp -- the building state drill's client legs: each mark is judged where it is read,
+// after the op before it on the same lane has been applied or parked; see coop/dev/building_state_drill.h.
+
+#include "building_state_drill_detail.h"
+
+#include "coop/building/building_adopt.h"
+#include "coop/building/building_apply.h"
+#include "coop/building/building_enrol.h"  // WalkLivePieces
+#include "coop/building/building_join.h"   // NailWatchSettled
+#include "coop/element/building.h"
+#include "coop/element/mirror_managers.h"  // BuildingMirrors
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "harness/autotest/peer_signal.h"
+#include "ue_wrap/actors/custom_wall.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+
+#include <cmath>
+#include <cstdio>
+#include <cstdint>
+#include <string>
+#include <utility>
+
+namespace coop::dev::building_state_drill::detail {
+namespace {
+
+namespace PS = harness::autotest::peer_signal;
+namespace R  = ue_wrap::reflection;
+namespace CW = ue_wrap::custom_wall;
+namespace BS = coop::building_state;
+namespace BA = coop::building_adopt;
+using coop::rig_verdict::Outcome;
+
+constexpr const wchar_t* kNailPath = L"/Game/objects/nail.nail_C";
+constexpr float kHealthTol = 0.01f;
+constexpr float kCrackTol = 0.001f;
+constexpr float kOwnDamage = 10.f;       // the client's own damage call, which must change nothing
+constexpr uint64_t kSettleBoundMs = 420000;
+
+bool     g_readySaid = false;
+uint32_t g_wallEid = 0;          // the wall the host built, as the marks named it
+bool     g_h6Held = false;       // the rejoined client holds the join-window mark until its replay settled
+BS::Decoded g_h6;
+
+// Where this client's signals are named: its own slot.
+std::string Named(const char* base) { return std::string(base) + "-" + std::to_string(coop::players::Registry::Get().LocalPeerId()); }
+
+void* CopyOf(uint32_t eid) {
+    auto* row = coop::element::BuildingMirrors().Get(eid);
+    return row ? row->LiveActor() : nullptr;
+}
+
+// How many live pieces carry `key`: a copy built beside one the adoption bound is the second the join drill's FAIL names.
+void CountKey(void* ctx, void* actor, void*) {
+    auto* c = static_cast<std::pair<const std::wstring*, int>*>(ctx);
+    if (ue_wrap::prop::GetInteractableKeyString(actor) == *c->first) ++c->second;
+}
+
+// The mark's piece as this client holds it, against what the host said it is. Empty when they agree.
+std::string Differ(void* actor, const BS::Mark& m) {
+    if (ue_wrap::prop::GetInteractableKeyString(actor) != m.key) return "its key is not the host's";
+    Pose pose;
+    if (!ReadPose(actor, pose)) return "its pose could not be read";
+    std::string diff = PoseDiff(pose, m);
+    if (!diff.empty()) return diff;
+    char buf[160];
+    float have = 0.f;
+    if (m.health >= 0.f) {
+        if (!CW::ReadHealth(actor, have)) return "its health could not be read";
+        if (std::fabs(have - m.health) > kHealthTol) {
+            std::snprintf(buf, sizeof(buf), "health %.3f is not the host's %.3f", static_cast<double>(have),
+                          static_cast<double>(m.health));
+            return buf;
+        }
+    }
+    if (m.crack >= 0.f) {
+        if (!CW::ReadCrack(actor, have)) return "its crack could not be read";
+        if (std::fabs(have - m.crack) > kCrackTol) {
+            std::snprintf(buf, sizeof(buf), "crack %.4f is not the host's %.4f", static_cast<double>(have),
+                          static_cast<double>(m.crack));
+            return buf;
+        }
+    }
+    return std::string();
+}
+
+void Ok(const char* leg, uint8_t step) {
+    UE_LOGI("building-state: %s ok at the mark of step %u", leg, static_cast<unsigned>(step));
+}
+
+// A mark for a piece that must stand.
+bool JudgeStands(const BS::Decoded& op, const char* leg) {
+    void* const copy = CopyOf(op.eid);
+    if (!copy) {
+        End(Outcome::Fail, "%s: no copy of eid=%u key '%s' stands at the mark of step %u", leg, op.eid,
+            Narrow(op.mark.key).c_str(), static_cast<unsigned>(op.mark.step));
+        return false;
+    }
+    const std::string diff = Differ(copy, op.mark);
+    if (!diff.empty()) {
+        End(Outcome::Fail, "%s: the copy of eid=%u key '%s' differs at the mark of step %u: %s", leg, op.eid,
+            Narrow(op.mark.key).c_str(), static_cast<unsigned>(op.mark.step), diff.c_str());
+        return false;
+    }
+    Ok(leg, op.mark.step);
+    return true;
+}
+
+// h4: the client's own damage call on the host's wall must change nothing; decided when the call returns.
+bool JudgeOwnDamage() {
+    void* const wall = CopyOf(g_wallEid);
+    float before = 0.f, after = 0.f;
+    void* const fn = wall ? R::FindDispatchFunctionCached(R::ClassOf(wall), L"damage") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!wall || !fn || !f.valid() || !CW::ReadHealth(wall, before) || !f.Set<float>(L"damage", kOwnDamage) ||
+        !ue_wrap::Call(wall, f) || !CW::ReadHealth(wall, after)) {
+        End(Outcome::Invalid, "h4: the client could not call damage on its copy of the host's wall");
+        return false;
+    }
+    if (std::fabs(before - after) > kHealthTol) {
+        End(Outcome::Fail, "h4: the client's own damage call changed its copy's health from %.3f to %.3f",
+            static_cast<double>(before), static_cast<double>(after));
+        return false;
+    }
+    UE_LOGI("building-state: h4 ok -- a client's own damage call left its copy's health at %.3f", static_cast<double>(after));
+    return true;
+}
+
+// h5: the destroyed wall's copy is gone.
+bool JudgeGone(const BS::Decoded& op) {
+    void* const copy = CopyOf(op.eid);
+    int standing = 0;
+    std::pair<const std::wstring*, int> c{&op.mark.key, 0};
+    coop::building_enrol::WalkLivePieces(&CountKey, &c);
+    standing = c.second;
+    if (copy || standing > 0) {
+        End(Outcome::Fail, "h5: the host destroyed the wall and its copy still stands at the mark (bound=%d, carrying the key=%d)",
+            copy ? 1 : 0, standing);
+        return false;
+    }
+    Ok("h5", op.mark.step);
+    return true;
+}
+
+// h6: after the replay settled, the join-window wall stands once with the host's health and crack.
+bool JudgeJoinWall(const BS::Decoded& op) {
+    std::pair<const std::wstring*, int> c{&op.mark.key, 0};
+    if (!coop::building_enrol::WalkLivePieces(&CountKey, &c)) {
+        End(Outcome::Invalid, "h6: the client's world could not be walked at the mark");
+        return false;
+    }
+    if (c.second != 1) {
+        End(Outcome::Fail, "h6: %d piece(s) carry the join-window wall's key '%s' after the replay settled, expected 1", c.second,
+            Narrow(op.mark.key).c_str());
+        return false;
+    }
+    return JudgeStands(op, "h6");
+}
+
+}  // namespace
+
+void ClientOnMark(const BS::Decoded& op) {
+    if (Done()) return;
+    const uint8_t step = op.mark.step;
+    if (IsRejoined()) {
+        if (step != kStepJoinWall) return;  // the first life's marks went to the first life
+        g_h6 = op;
+        g_h6Held = true;
+        return;
+    }
+    switch (step) {
+    case kStepUnfinished:
+        JudgeStands(op, "h1");
+        return;
+    case kStepWall:
+        g_wallEid = op.eid;
+        if (JudgeStands(op, "h1")) PS::Mark(Named("bsd-ok2").c_str());
+        return;
+    case kStepDamaged:
+        if (JudgeStands(op, "h2")) PS::Mark(Named("bsd-ok3").c_str());
+        return;
+    case kStepPoster:
+        if (JudgeStands(op, "h3") && JudgeOwnDamage()) PS::Mark(Named("bsd-ok4").c_str());
+        return;
+    case kStepGone:
+        if (JudgeGone(op)) {
+            PS::Mark(Named("bsd-ok5").c_str());
+            UE_LOGI("building-state: client life 1 done");
+        }
+        return;
+    default: return;  // step 6 belongs to the rejoined life
+    }
+}
+
+void ClientTick(coop::net::Session&) {
+    if (Done()) return;
+    // The apply destroys a wall only while the watch that holds a nail's drop back is live, which needs nail_C loaded: a New
+    // Game has not loaded it, so the drill loads it, and says ready once that watch has settled.
+    static bool sNailLoaded = false;
+    if (!sNailLoaded) {
+        sNailLoaded = true;
+        ue_wrap::asset_load::LoadObjectByPath(kNailPath);
+    }
+    if (!g_readySaid && BA::ReplaySettled() && coop::building_join::NailWatchSettled()) {
+        g_readySaid = true;
+        PS::Mark(Named("bsd-ready").c_str());
+        UE_LOGI("building-state: client slot %u settled its first replay", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
+    }
+    if (g_h6Held && BA::ReplaySettled() && !coop::building_apply::IsPending(g_h6.eid)) {
+        g_h6Held = false;
+        if (JudgeJoinWall(g_h6)) {
+            PS::Mark("bsd-h6-ok");
+            UE_LOGI("building-state: client life 2 done");
+        }
+    }
+}
+
+}  // namespace coop::dev::building_state_drill::detail

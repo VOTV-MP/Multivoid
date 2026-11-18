@@ -43,7 +43,8 @@ bool SendReplayState(coop::net::Session& session, int slot, void* actor, const c
 void Clear();
 
 namespace dev {
-// Called after each op the lane sent, with whether the transport took it (the building state drill waits on its leg's op).
+// Called after each op the lane sent, with whether the transport took it (false too where a drill red skipped the send):
+// the building state drill waits on its leg's op.
 using SentFn = void (*)(uint8_t op, uint32_t eid, bool sent);
 SentFn& SentHook();
 // The drill's expected state for `eid`, on the wire kind, host only and only while the drill is on.

@@ -12,6 +12,10 @@ namespace ue_wrap::custom_wall {
 // The wall's `health` field. False when `wall` is not live or its class has no such field.
 bool ReadHealth(void* wall, float& out);
 
+// The `crack` scalar of the wall mesh's first material, once a body has made that material dynamic. False when it cannot
+// be read: no mesh, or a material that is not yet a dynamic one (a wall nothing has damaged or loaded).
+bool ReadCrack(void* wall, float& out);
+
 // The `crack` scalar of the wall's mesh materials set to `value`, as the wall's damage body writes it, and nothing else:
 // no sound, no emitter and no health change. False when the wall has no mesh or the call did not run.
 bool SetCrack(void* wall, float value);

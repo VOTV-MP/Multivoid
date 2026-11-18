@@ -1,19 +1,37 @@
-// coop/dev/building_state_drill.h -- [dev] the building state drill's setting: the host's walls and posters are born,
-// changed and removed on every client, and a client cannot change one itself. Ini building_state_drill / env
-// VOTVCOOP_BUILDING_STATE_DRILL, on every peer of the run. The building lane reads the arm where a red skips one step of
-// it, and the wire kind's receive edge accepts a `mark` op (coop/building/building_state.h) only while the drill is on.
-// Values: off | green | birth_off (the host sends no birth) | xform_off (the client spawns at the origin) | record_off (the
-// host sends no state) | crack_off (the client writes no crack) | inert_off (a client's damage runs) | destroy_off (the host
-// sends no destroy) | replay_state_off (the join replay sends no state). Game thread.
+// coop/dev/building_state_drill.h -- [dev] the building state drill: the host's walls and posters are born, changed and
+// removed on every client, and a client cannot change one. Ini building_state_drill / env VOTVCOOP_BUILDING_STATE_DRILL on
+// all three peers (a host and two clients), VOTVCOOP_CAN_DIR absolute, a fresh host world, the second client rejoining
+// (its second life sets VOTVCOOP_BUILDING_STATE_REJOIN=1). Events only; a FAIL ends the drill, a bound says INVALID. Each
+// host act is followed by a `mark` op on the wire kind, on the lane of the op before it, so the client judges at the mark.
+//   h1 an unfinished wall and a wall as addWall builds them: each copy has the host's key and transform and health.
+//   h2 the host damages the wall: the copy's health and crack are the mark's. h3 a poster: its transform is the mark's.
+//   h4 a client's own damage call on its copy returns with the health unchanged. h5 the host destroys the wall: it is gone.
+//   h6 the second client rejoins; the host builds and damages a wall at its world cut: it stands once, health and crack.
+// Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
+// (h5) | replay_state_off (h6): each skips one step of the lane and its leg FAILs. The host ends on
+// `rig: VERDICT building-state PASS` once the rejoined client has said its h6 ok. Game thread.
 
 #pragma once
 
 #include <cstdint>
+
+namespace coop::net { class Session; }
 
 namespace coop::dev::building_state_drill {
 
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff };
 Arm CurrentArm();
+
+// Once at harness boot, on every peer; a latched read when off. Starts the peer signal's clock and takes the wire kind's
+// mark ops.
+void Init();
+
+// Every pump tick, any role, while a session runs. A latched read when off.
+void Tick(coop::net::Session& session);
+
+// HOST, save_transfer: slot `slot`'s world was just captured. The capture after the first join's legs is the rejoin's: the
+// host builds and damages the join-window wall right after it.
+void NoteCaptured(int slot);
 
 }  // namespace coop::dev::building_state_drill

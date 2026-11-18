@@ -30,6 +30,7 @@
 #include "coop/dev/spawn_menu_unlock.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
 #include "coop/dev/building_join_drill.h"  // the building join drill's signal clock, started at boot
+#include "coop/dev/building_state_drill.h"  // the building state drill's signal clock and mark op
 #include "coop/dev/spawn_npc.h"
 #include "coop/dev/world_first_check.h"
 #include "coop/session/teleport_client.h"
@@ -525,6 +526,7 @@ void Start() {
     // The building join drill's peer-signal clock, at boot, for the same reason: the host leaves its signal when the
     // rejoiner's world is cut.
     coop::dev::building_join_drill::Init();
+    coop::dev::building_state_drill::Init();  // the same, and the wire kind's mark op
 
     // The other dev features (snow, restore vitals, teleport clients, the position and camera
     // overlay, spawn NPC) are driven from the F1 menu; their SetSession calls ran above.

@@ -159,6 +159,7 @@
 #include "coop/dev/build_state_probe.h"  // [dev] how a nail, a wall and a poster are born, changed and found
 #include "coop/dev/build_identity_drill.h"  // [dev] the nail, wall and poster pieces carry keys the prop lane reads, across a rejoin
 #include "coop/dev/building_join_drill.h"  // [dev] the host's walls and posters bound on a joiner, a lost one deleted by name
+#include "coop/dev/building_state_drill.h"  // [dev] the host's walls and posters born, changed and removed on every client
 #include "coop/dev/prop_birth_key_probe.h"  // the place/birth seam's key timing and drain exits
 #include "coop/dev/oven_progress_drill.h"  // [dev] the oven's screws and lid raised on one screen, read on the other
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
@@ -554,6 +555,7 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::build_state_probe::Tick(session);  // [dev] the building-state probe, with or without a session (a latched read when off)
     coop::dev::build_identity_drill::Tick(session);  // [dev] the building identity drill (a latched read when off)
     coop::dev::building_join_drill::Tick(session);  // [dev] the building join drill (a latched read when off)
+    coop::dev::building_state_drill::Tick(session);  // [dev] the building state drill (a latched read when off)
 }
 
 }  // namespace coop::dev::dev_lanes

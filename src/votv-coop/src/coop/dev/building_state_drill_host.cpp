@@ -1,0 +1,371 @@
+// coop/dev/building_state_drill_host.cpp -- the building state drill's host legs: each act, the wait for the lane to have
+// sent it, and the mark behind it; see coop/dev/building_state_drill.h.
+
+#include "building_state_drill_detail.h"
+
+#include "coop/building/building_birth.h"
+#include "coop/dev/building_state_drill.h"
+#include "coop/element/registry.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/host_spawn_watcher.h"
+#include "harness/autotest/peer_signal.h"
+#include "ue_wrap/actors/custom_wall.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace coop::dev::building_state_drill::detail {
+namespace {
+
+namespace PS = harness::autotest::peer_signal;
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace CW = ue_wrap::custom_wall;
+namespace BS = coop::building_state;
+namespace BB = coop::building_birth;
+namespace N  = coop::net;
+using coop::rig_verdict::Outcome;
+
+constexpr const wchar_t* kUnfinishedPath = L"/Game/objects/customWall_unfinished.customWall_unfinished_C";
+constexpr const wchar_t* kPosterPath = L"/Game/objects/poster_c.poster_c_C";
+constexpr float kAheadCm = 350.f;  // the first lane is this far ahead of the host's player
+constexpr float kLiftCm = 150.f;   // and this far above its feet, so a piece stands in air
+constexpr float kLaneCm = 250.f;   // each lane is this far to the side of the one before
+constexpr float kDamage = 40.f;    // the damage the host's wall takes: a share of its health, never its death
+constexpr uint64_t kPeerBoundMs = 420000;  // a bound says INVALID, never a verdict
+constexpr uint64_t kPollMs = 250;
+constexpr int kClients = 2;
+
+enum class Phase : uint8_t { WaitClients, H1Sent, H1Ok, H2Sent, H2Ok, H3Sent, H3Ok, H5Sent, H5Ok, H6Capture, H6Sent, H6Ready, H6Ok };
+
+Phase    g_phase = Phase::WaitClients;
+uint64_t g_phaseMs = 0;
+uint64_t g_polledMs = 0;
+int      g_captureSlot = 0;  // the slot whose world the join-window wall is staged after
+
+// The pieces the legs act on, held by slot and serial, and the id each got when the drain enrolled it.
+ue_wrap::CachedObjRef g_unfinished, g_wall, g_poster, g_joinWall;
+uint32_t     g_unfinishedEid = 0, g_wallEid = 0, g_posterEid = 0, g_joinEid = 0;
+std::wstring g_wallKey;  // the wall the host destroys: its key, for the mark that says it is gone
+
+// What the lane's send point said since the last act, in order: an op and the id it was for.
+struct Sent {
+    uint8_t  op;
+    uint32_t eid;
+    bool     sent;
+};
+std::vector<Sent> g_sent;
+
+void OnSent(uint8_t op, uint32_t eid, bool sent) { g_sent.push_back(Sent{op, eid, sent}); }
+
+void Enter(Phase p) {
+    g_phase = p;
+    g_phaseMs = coop::net::NowMs();
+    g_sent.clear();
+}
+
+// Whether the lane has sent `op` for `eid` (in a red arm: skipped it). A send the transport refused while the drill is green
+// leaves no client told, which is a bound: INVALID.
+bool HasSent(uint8_t op, uint32_t eid) {
+    for (const Sent& s : g_sent) {
+        if (s.op != op || s.eid != eid) continue;
+        if (!s.sent && CurrentArm() == Arm::Green)
+            End(Outcome::Invalid, "the lane's op %u for eid=%u was refused by the transport, so no client was told",
+                static_cast<unsigned>(op), eid);
+        return true;
+    }
+    return false;
+}
+
+bool Bounded(uint64_t now, const char* what) {
+    if (now - g_phaseMs < kPeerBoundMs) return false;
+    End(Outcome::Invalid, "%s within %llu s", what, static_cast<unsigned long long>(kPeerBoundMs / 1000));
+    return true;
+}
+
+// Both clients have posted `base`-<their slot>.
+bool ClientsSaid(const char* base) {
+    std::string text;
+    for (int slot = 1; slot <= kClients; ++slot) {
+        const std::string name = std::string(base) + "-" + std::to_string(slot);
+        if (!PS::Peek(name.c_str(), text)) return false;
+    }
+    return true;
+}
+
+uint32_t EidOf(void* actor) { return actor ? static_cast<uint32_t>(coop::element::Registry::Get().EidForActor(actor)) : 0; }
+
+// The place the next piece stands: ahead of the host's own player, `lane` to its side.
+bool Spot(int lane, ue_wrap::FVector& at) {
+    void* const player = coop::players::Registry::Get().Local();
+    ue_wrap::FVector here;
+    if (!player || !E::TryGetActorLocation(player, here)) return false;
+    const ue_wrap::FVector fwd = E::GetActorForwardVector(player);
+    const float side = static_cast<float>(lane) * kLaneCm;
+    at = {here.X + fwd.X * kAheadCm - fwd.Y * side, here.Y + fwd.Y * kAheadCm + fwd.X * side, here.Z + kLiftCm};
+    return true;
+}
+
+bool WriteInt(void* obj, const wchar_t* name, int32_t value) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(obj) + off, &value, sizeof(value));
+    return true;
+}
+
+// An unfinished wall as the wallbuilder's addWall spawns it: the tool's scale and a turn, `shape` and `material` written
+// between the begin and the finish.
+void* SpawnUnfinished(int lane) {
+    ue_wrap::FVector at;
+    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kUnfinishedPath);
+    if (!cls || !Spot(lane, at)) return nullptr;
+    const ue_wrap::FVector scale{2.f, 0.2f, 1.f};
+    const ue_wrap::FRotator rot{0.f, 37.f, 0.f};
+    void* const w = E::BeginDeferredSpawn(cls, at, rot, 1, &scale);
+    if (!w) return nullptr;
+    WriteInt(w, L"shape", 0);
+    WriteInt(w, L"material", -1);
+    return E::FinishDeferredSpawn(w, at, rot, &scale) ? w : nullptr;
+}
+
+// The wall an unfinished wall becomes by its buildWall (the cheat path): the spawn it makes is the one recorded at the finish.
+void* BuildWall(void* unfinished) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(unfinished), L"buildWall");
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.Set<bool>(L"isCheat", true)) return nullptr;
+    coop::host_spawn_watcher::dev::CaptureBirths(true);
+    const bool ran = ue_wrap::Call(unfinished, f);
+    coop::host_spawn_watcher::dev::CaptureBirths(false);
+    if (!ran) return nullptr;
+    for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::dev::CapturedBirths()) {
+        void* const a = born.Get();
+        if (a && R::ClassNameOf(a) == L"customWall_C") return a;
+    }
+    return nullptr;
+}
+
+void* MakeWall(int lane) {
+    void* const u = SpawnUnfinished(lane);
+    return u ? BuildWall(u) : nullptr;
+}
+
+bool Damage(void* wall) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(wall), L"damage");
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<float>(L"damage", kDamage) && ue_wrap::Call(wall, f);
+}
+
+void* SpawnPoster(int lane) {
+    ue_wrap::FVector at;
+    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kPosterPath);
+    if (!cls || !Spot(lane, at)) return nullptr;
+    const ue_wrap::FVector scale{1.f, 1.f, 1.f};
+    const ue_wrap::FRotator rot{0.f, 90.f, 0.f};
+    void* const p = E::BeginDeferredSpawn(cls, at, rot, 1, &scale);
+    return p && E::FinishDeferredSpawn(p, at, rot, &scale) ? p : nullptr;
+}
+
+// The mark that says `actor` stands as it does now (health and crack -1 where the piece has none to read).
+BS::Mark MarkOf(uint8_t step, void* actor) {
+    BS::Mark m;
+    m.step = step;
+    m.present = true;
+    m.key = ue_wrap::prop::GetInteractableKeyString(actor);
+    Pose pose;
+    if (ReadPose(actor, pose)) {
+        m.loc[0] = pose.loc.X;
+        m.loc[1] = pose.loc.Y;
+        m.loc[2] = pose.loc.Z;
+        m.yaw = pose.yaw;
+        m.scale[0] = pose.scale.X;
+        m.scale[1] = pose.scale.Y;
+        m.scale[2] = pose.scale.Z;
+    }
+    float v = 0.f;
+    m.health = CW::ReadHealth(actor, v) ? v : -1.f;
+    m.crack = CW::ReadCrack(actor, v) ? v : -1.f;
+    return m;
+}
+
+bool SayMark(uint32_t eid, const BS::Mark& m) {
+    if (BB::dev::SendMark(eid, m)) return true;
+    End(Outcome::Invalid, "the mark of step %u for eid=%u could not be sent", static_cast<unsigned>(m.step), eid);
+    return false;
+}
+
+void StageH1() {
+    void* const u = SpawnUnfinished(0);
+    void* const w = MakeWall(1);
+    if (!u || !w) {
+        End(Outcome::Invalid, "h1: the host could not build an unfinished wall and a wall (unfinished=%d wall=%d)", u ? 1 : 0,
+            w ? 1 : 0);
+        return;
+    }
+    g_unfinished.Set(u);
+    g_wall.Set(w);
+    UE_LOGI("building-state: h1 staged an unfinished wall and a wall");
+    Enter(Phase::H1Sent);
+}
+
+void StageH2() {
+    void* const w = g_wall.Get();
+    if (!w || !Damage(w)) {
+        End(Outcome::Invalid, "h2: the host could not damage its wall");
+        return;
+    }
+    UE_LOGI("building-state: h2 damaged the wall");
+    Enter(Phase::H2Sent);
+}
+
+void StageH3() {
+    void* const p = SpawnPoster(0);
+    if (!p) {
+        End(Outcome::Invalid, "h3: the host could not place a poster_c_C");
+        return;
+    }
+    g_poster.Set(p);
+    UE_LOGI("building-state: h3 placed a poster");
+    Enter(Phase::H3Sent);
+}
+
+void StageH5() {
+    void* const w = g_wall.Get();
+    if (w) g_wallKey = ue_wrap::prop::GetInteractableKeyString(w);
+    if (!w || !E::DestroyActor(w)) {
+        End(Outcome::Invalid, "h5: the host could not destroy its wall");
+        return;
+    }
+    UE_LOGI("building-state: h5 destroyed the wall");
+    Enter(Phase::H5Sent);
+}
+
+}  // namespace
+
+void HostTick(coop::net::Session& session) {
+    const uint64_t now = coop::net::NowMs();
+    if (g_phaseMs == 0) g_phaseMs = now;
+    if (now - g_polledMs < kPollMs) return;
+    g_polledMs = now;
+    if (BB::dev::SentHook() != &OnSent) BB::dev::SentHook() = &OnSent;
+    switch (g_phase) {
+    case Phase::WaitClients:
+        if (!session.IsSlotWorldReady(1) || !session.IsSlotWorldReady(2) || !ClientsSaid("bsd-ready")) {
+            Bounded(now, "no word that both clients' replays settled");
+            return;
+        }
+        StageH1();
+        return;
+    case Phase::H1Sent:
+        g_unfinishedEid = EidOf(g_unfinished.Get());
+        g_wallEid = EidOf(g_wall.Get());
+        if (!g_unfinishedEid || !g_wallEid || !HasSent(N::kBuildingStateBirth, g_unfinishedEid) ||
+            !HasSent(N::kBuildingStateBirth, g_wallEid)) {
+            Bounded(now, "h1: the lane sent no birth of the host's pieces");
+            return;
+        }
+        if (SayMark(g_unfinishedEid, MarkOf(kStepUnfinished, g_unfinished.Get())) &&
+            SayMark(g_wallEid, MarkOf(kStepWall, g_wall.Get())))
+            Enter(Phase::H1Ok);
+        return;
+    case Phase::H1Ok:
+        if (ClientsSaid("bsd-ok2")) StageH2();
+        else Bounded(now, "h1: no word of both clients judging the marks");
+        return;
+    case Phase::H2Sent:
+        if (!HasSent(N::kBuildingStateState, g_wallEid)) {
+            Bounded(now, "h2: the lane sent no state of the damaged wall");
+            return;
+        }
+        if (SayMark(g_wallEid, MarkOf(kStepDamaged, g_wall.Get()))) Enter(Phase::H2Ok);
+        return;
+    case Phase::H2Ok:
+        if (ClientsSaid("bsd-ok3")) StageH3();
+        else Bounded(now, "h2: no word of both clients judging the mark");
+        return;
+    case Phase::H3Sent:
+        g_posterEid = EidOf(g_poster.Get());
+        if (!g_posterEid || !HasSent(N::kBuildingStateBirth, g_posterEid)) {
+            Bounded(now, "h3: the lane sent no birth of the poster");
+            return;
+        }
+        if (SayMark(g_posterEid, MarkOf(kStepPoster, g_poster.Get()))) Enter(Phase::H3Ok);
+        return;
+    case Phase::H3Ok:
+        if (ClientsSaid("bsd-ok4")) StageH5();
+        else Bounded(now, "h3: no word of both clients judging the mark and their own damage call");
+        return;
+    case Phase::H5Sent: {
+        if (!HasSent(N::kBuildingStateDestroy, g_wallEid)) {
+            Bounded(now, "h5: the lane sent no destroy of the wall");
+            return;
+        }
+        BS::Mark gone;
+        gone.step = kStepGone;
+        gone.present = false;
+        gone.key = g_wallKey;
+        if (SayMark(g_wallEid, gone)) Enter(Phase::H5Ok);
+        return;
+    }
+    case Phase::H5Ok:
+        if (ClientsSaid("bsd-ok5")) {
+            Enter(Phase::H6Capture);
+            UE_LOGI("building-state: h1-h5 judged on both clients; waiting for the rejoined client's world cut");
+        } else {
+            Bounded(now, "h5: no word of both clients judging the mark");
+        }
+        return;
+    case Phase::H6Capture: Bounded(now, "h6: no world cut of a rejoining client"); return;
+    case Phase::H6Sent:
+        g_joinEid = EidOf(g_joinWall.Get());
+        if (!g_joinEid || !HasSent(N::kBuildingStateState, g_joinEid)) {
+            Bounded(now, "h6: the lane sent no state of the join-window wall");
+            return;
+        }
+        Enter(Phase::H6Ready);
+        return;
+    case Phase::H6Ready:
+        if (!session.IsSlotWorldReady(g_captureSlot)) {
+            Bounded(now, "h6: the rejoining client was never ready");
+            return;
+        }
+        if (SayMark(g_joinEid, MarkOf(kStepJoinWall, g_joinWall.Get()))) Enter(Phase::H6Ok);
+        return;
+    case Phase::H6Ok: {
+        std::string text;
+        if (PS::Peek("bsd-h6-ok", text)) {
+            End(Outcome::Pass, "the host's walls and posters are born, changed and removed on every client, a client cannot "
+                               "change one, and a join-window wall arrives once with its health and crack");
+            return;
+        }
+        Bounded(now, "h6: no word of the rejoined client judging the mark");
+        return;
+    }
+    }
+}
+
+void HostNoteCaptured(int slot) {
+    if (g_phase != Phase::H6Capture) return;  // the cuts of the first joins are not the rejoin's
+    void* const w = MakeWall(0);
+    if (!w || !Damage(w)) {
+        End(Outcome::Invalid, "h6: the host could not build and damage a wall after slot %d's world cut", slot);
+        return;
+    }
+    g_joinWall.Set(w);
+    g_captureSlot = slot;
+    UE_LOGI("building-state: h6 staged a damaged wall after slot %d's world cut", slot);
+    Enter(Phase::H6Sent);
+}
+
+}  // namespace coop::dev::building_state_drill::detail
