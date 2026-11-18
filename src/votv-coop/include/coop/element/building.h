@@ -8,6 +8,7 @@
 
 #include "coop/element/element.h"
 
+#include <cstdint>
 #include <string>
 
 namespace coop::element {
@@ -27,9 +28,15 @@ public:
     bool DamagedSinceLoad() const { return m_damagedSinceLoad; }
     void SetDamagedSinceLoad() { m_damagedSinceLoad = true; }
 
+    // A digest of the record and damage latch the host last sent to every client for this piece, 0 when none is known to
+    // be held: a changed piece whose record digests the same sends nothing.
+    uint64_t SentDigest() const { return m_sentDigest; }
+    void SetSentDigest(uint64_t digest) { m_sentDigest = digest; }
+
 private:
     std::string m_origKey;
     bool        m_damagedSinceLoad = false;
+    uint64_t    m_sentDigest = 0;
 };
 
 }  // namespace coop::element

@@ -186,7 +186,18 @@ coop::element::Building* RowOf(void* actor, uint32_t& eid) {
     return coop::element::BuildingMirrors().Get(eid);
 }
 
-void SendBirth(N::Session& s, void* actor, uint32_t eid, const coop::element::Building& row) {
+// FNV-1a over a state blob (its header carries the damage latch): what the clients hold of a piece, for the next state to
+// be compared against. Never 0, which means none is known.
+uint64_t Digest(const std::vector<uint8_t>& stateBlob) {
+    uint64_t h = 14695981039346656037ull;
+    for (uint8_t b : stateBlob) {
+        h ^= b;
+        h *= 1099511628211ull;
+    }
+    return h ? h : 1;
+}
+
+void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
     if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid)) return;
     SR::SaveRecord rec;
     std::vector<uint8_t> blob;
@@ -195,10 +206,14 @@ void SendBirth(N::Session& s, void* actor, uint32_t eid, const coop::element::Bu
         UE_LOGW("building_birth: the birth of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
         return;
     }
-    Send(s, blob, N::kBuildingStateBirth, eid);
+    if (!Send(s, blob, N::kBuildingStateBirth, eid)) return;
+    std::vector<uint8_t> asState;  // a birth carries the record a state would
+    if (BS::EncodeState(eid, row.DamagedSinceLoad(), rec, asState)) row.SetSentDigest(Digest(asState));
 }
 
-void SendState(N::Session& s, void* actor, uint32_t eid, const coop::element::Building& row) {
+// A piece whose record is what the clients were last sent is not sent again: a brick that rolls over an unfinished wall
+// announces a change and changes nothing.
+void SendState(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
     if (DevOff(BSD::Arm::RecordOff, "record_off", N::kBuildingStateState, eid)) return;
     SR::SaveRecord rec;
     std::vector<uint8_t> blob;
@@ -206,7 +221,9 @@ void SendState(N::Session& s, void* actor, uint32_t eid, const coop::element::Bu
         UE_LOGW("building_birth: the state of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
         return;
     }
-    Send(s, blob, N::kBuildingStateState, eid);
+    const uint64_t digest = Digest(blob);
+    if (digest == row.SentDigest()) return;
+    if (Send(s, blob, N::kBuildingStateState, eid)) row.SetSentDigest(digest);
 }
 
 // Takes up to `limit` queued pieces off the front of `q` and calls `fn` for each that is still live.
@@ -236,7 +253,11 @@ void OnDrain(N::Session* s) {
         coop::element::Building* row = RowOf(actor, eid);
         if (!row) return;
         if (damaged) row->SetDamagedSinceLoad();
-        if (ready) SendState(*s, actor, eid, *row);
+        if (ready) {
+            SendState(*s, actor, eid, *row);
+        } else {
+            row->SetSentDigest(0);  // a change nobody was told of: the next state must go whatever it digests to
+        }
     });
     if (!ready) {  // nobody to tell: a joiner gets every live piece through the replay
         g_births.clear();
