@@ -8,11 +8,21 @@
 
 #include "coop/element/element.h"
 
+#include <string>
+
 namespace coop::element {
 
 class Building : public Element {
 public:
     Building() : Element(ElementType::Building) {}
+
+    // The key the piece was found with when the host made it unique (the name is the key it carries now), empty when
+    // it was never re-keyed. A joiner's copy of the piece carries this one.
+    const std::string& OrigKey() const { return m_origKey; }
+    void SetOrigKey(std::string key) { m_origKey = std::move(key); }
+
+private:
+    std::string m_origKey;
 };
 
 }  // namespace coop::element
