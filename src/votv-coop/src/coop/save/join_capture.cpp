@@ -29,4 +29,8 @@ void TakeAtCut(int peerSlot) {
     coop::download_arm_sync::CaptureJoinSnapshot(peerSlot);
 }
 
+void NoteStale(int peerSlot) {
+    coop::building_join::ClearJoinPieces(peerSlot);  // a stale join is named no piece gone
+}
+
 }  // namespace coop::join_capture

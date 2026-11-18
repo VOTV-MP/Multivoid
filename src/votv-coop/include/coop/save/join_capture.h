@@ -13,4 +13,8 @@ namespace coop::join_capture {
 // pieces, the meadow, signal, email and download-arm seeds, and runs the dev drills that act right after the cut.
 void TakeAtCut(int peerSlot);
 
+// HOST: slot `peerSlot`'s join falls to the stale fallback and takes no capture. A record an earlier capture of this slot
+// left is dropped, so the join keeps none and is told nothing by it.
+void NoteStale(int peerSlot);
+
 }  // namespace coop::join_capture

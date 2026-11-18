@@ -166,21 +166,22 @@ void CaptureJoinPieces(int slot) {
 
 void SendJoinGone(int slot) {
     if (!ue_wrap::game_thread::IsGameThread() || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    std::vector<Spot> cut;
-    cut.swap(g_cut[slot]);
-    if (cut.empty() || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return;
+    if (g_cut[slot].empty() || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return;
     ue_wrap::world_identity::CurrentWorld();  // refreshes the generation: a change of world is observed on a read
     if (g_cutGen[slot] != ue_wrap::world_identity::Generation()) {
         UE_LOGW("building_join: the world changed between slot %d's save cut and its connect replay -- no piece is named "
                 "gone to it", slot);
+        g_cut[slot].clear();  // a cut of another world is read by no later replay either
         return;
     }
     std::vector<Spot> held;
     if (!coop::building_enrol::WalkLivePieces(&CollectHeld, &held)) {
-        UE_LOGW("building_join: the world could not be walked at slot %d's connect replay -- no piece is named gone to it",
-                slot);
+        UE_LOGW("building_join: the world could not be walked at slot %d's connect replay -- no piece is named gone to it "
+                "now, and its cut is kept for the next replay", slot);
         return;
     }
+    std::vector<Spot> cut;  // the walk answered: the capture is consumed
+    cut.swap(g_cut[slot]);
     std::sort(held.begin(), held.end(), &SpotLess);
     std::vector<Spot> lost;
     LostSpots(cut, held, lost);
@@ -198,7 +199,7 @@ void SendJoinGone(int slot) {
             sent, cut.size(), failed ? " (some did not send)" : "");
 }
 
-void OnPeerLeftSlot(int slot) {
+void ClearJoinPieces(int slot) {
     if (slot >= 0 && slot < static_cast<int>(coop::players::kMaxPeers)) g_cut[slot].clear();
 }
 

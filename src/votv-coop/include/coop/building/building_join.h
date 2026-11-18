@@ -23,12 +23,15 @@ namespace coop::building_join {
 void CaptureJoinPieces(int slot);
 
 // HOST, the slot's connect replay, inside the snapshot scope and before the host enrols its rows: each captured key no
-// live piece holds is sent gone to `slot`. Consumes the capture. A cut is stamped with the world it was taken in; one read
-// after the world changed names nothing gone.
+// live piece holds is sent gone to `slot`. Consumes the capture once a walk of the world has answered; a walk that cannot
+// answer keeps it for the next replay. A cut is stamped with the world it was taken in; one read after the world changed
+// names nothing gone and is dropped.
 void SendJoinGone(int slot);
 
-// A peer left, or the session ended: its kept keys go.
-void OnPeerLeftSlot(int slot);
+// A peer left, or its join fell to the stale fallback: the pieces kept for its slot go, so no earlier capture is read
+// against a world it does not describe.
+void ClearJoinPieces(int slot);
+// The session ended: every slot's kept pieces go.
 void OnSessionEnd();
 
 // What DestroyPiece did. A nail, or a wall whose nails go with it, is destroyed only while the watch on nail_C's

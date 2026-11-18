@@ -438,6 +438,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
     // The live capture is unavailable (no live gamemode, unresolved save UFunctions, an unreadable
     // scratch): the canonical on-disk slot goes out behind the torn-read guard, since a stale world
     // still beats no world and the reconcile covers it.
+    coop::join_capture::NoteStale(peerSlot);  // this join keeps no capture of the host's pieces
     if (g_hostSlot.empty()) { ArmBeginNoSave_(peerSlot); return; }
     hs.active = true;  // TickHost::TryCaptureBlob_ captures the canonical slot
     UE_LOGW("save_transfer: slot %d -- LIVE capture unavailable; falling back to canonical "
