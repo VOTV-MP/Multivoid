@@ -12,7 +12,9 @@
 #include "coop/player/players_registry.h"  // kMaxPeers
 #include "ue_wrap/actors/prop.h"           // GetInteractableKeyString
 #include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/class_reask.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"  // DestroyActor
@@ -134,6 +136,19 @@ SG::Verdict OnNailDestroyedPre(const SG::Call&) {
     return g_dropScope > 0 ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
 
+// A piece is waiting on the watch to settle: its poll runs every tick until it has.
+bool g_watchWanted = false;
+
+// Whether destroying `actor` can run a nail's destroy body: a nail, or a wall, whose nails go with it through the
+// delegates they hold on the props they join (d1, d2).
+bool MayRunNailBody(void* actor) {
+    void* bases[3];
+    size_t n = 0;
+    for (const wchar_t* name : {L"nail_C", L"customWall_C", L"customWall_unfinished_C"})
+        if (void* cls = ue_wrap::object_index::ClassByName(name)) bases[n++] = cls;
+    return n > 0 && R::IsDescendantOfAny(R::ClassOf(actor), bases, n);
+}
+
 }  // namespace
 
 void CaptureJoinPieces(int slot) {
@@ -191,17 +206,33 @@ void OnSessionEnd() {
     for (auto& cut : g_cut) cut.clear();
 }
 
-bool DestroyPiece(void* actor) {
-    if (!actor || !R::IsLive(actor)) return false;
-    ++g_dropScope;
+Destroy DestroyPiece(void* actor) {
+    if (!actor || !R::IsLive(actor)) return Destroy::Failed;
+    if (MayRunNailBody(actor) && !SG::NameWatchLive(kRowNailDestroyed, kTag)) {
+        if (SG::NameWatchSettled(kRowNailDestroyed, kTag)) return Destroy::WatchDead;
+        g_watchWanted = true;
+        return Destroy::WaitsOnWatch;
+    }
+    const bool scoped = BJD::CurrentArm() != BJD::Arm::NailDropOff;  // [dev] the join drill's red destroys without the scope
+    if (!scoped) {
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("building_join: [dev] building_join_drill=nail_drop_off -- a piece is destroyed without the nail drop suppressed");
+        }
+    }
+    if (scoped) ++g_dropScope;
     const bool ok = ue_wrap::engine::DestroyActor(actor);
-    --g_dropScope;
-    return ok;
+    if (scoped) --g_dropScope;
+    return ok ? Destroy::Done : Destroy::Failed;
 }
+
+bool NailWatchSettled() { return SG::NameWatchSettled(kRowNailDestroyed, kTag); }
 
 void Tick() {
     static bool sTaken = false;
     static bool sSettled = false;
+    static ue_wrap::class_reask::Latch sLatch;
     if (sSettled) return;
     if (!sTaken) {
         sTaken = SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr);
@@ -210,10 +241,13 @@ void Tick() {
         sSaid = !sTaken;
         return;
     }
+    // The name resolves when its class has loaded, and a class that never loads costs no work here: the gate asks the
+    // class set's moves, and for the load window after one, unless a piece is already waiting on the watch.
+    if (!g_watchWanted && !sLatch.Due()) return;
     SG::ResolvePendingNames();
     sSettled = SG::NameWatchSettled(kRowNailDestroyed, kTag);
     if (sSettled && !SG::NameWatchLive(kRowNailDestroyed, kTag))
-        UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail destroyed by the host's word drops its item");
+        UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail or wall the host names gone is left standing");
 }
 
 }  // namespace coop::building_join

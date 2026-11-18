@@ -7,9 +7,12 @@
 //   j1 first join: the wall and the five posters are each bound to a host row.
 //   j2 rejoin: the host destroys one level poster right after the capture (a call after CaptureJoinPieces) and leaves its
 //      key as a signal; the rejoined client held it when ready (INVALID if not) and must no longer hold it.
+//   j2b the same capture window: the host destroys a nail it put between two props before the capture, and leaves its
+//      key. The rejoined client must no longer hold the nail, and no nailDrop may have been spawned on it by the destroy.
 //   j3 the wall and the four other posters stand, bound.
-// Values: off | green | enrol_off (no rows: j1) | adopt_off (nothing bound: j1) | gone_off (nothing named gone: j2). The
-// host ends `rig: VERDICT building-join PASS` once the client has posted both halves. Game thread.
+// Values: off | green | enrol_off (no rows: j1) | adopt_off (nothing bound: j1) | gone_off (nothing named gone: j2) |
+// nail_drop_off (the nail destroyed without its drop suppressed: j2b). The host ends `rig: VERDICT building-join PASS` once
+// the client has posted both halves. Game thread.
 
 #pragma once
 
@@ -21,7 +24,7 @@ namespace coop::dev::building_join_drill {
 
 // The drill's setting (ini building_join_drill / env VOTVCOOP_BUILDING_JOIN_DRILL), read once: Off, Green (judge the join
 // as built), or a red that skips one step of it. The building lane's own code reads it where it skips that step.
-enum class Arm : uint8_t { Off, Green, EnrolOff, AdoptOff, GoneOff };
+enum class Arm : uint8_t { Off, Green, EnrolOff, AdoptOff, GoneOff, NailDropOff };
 Arm CurrentArm();
 
 // Once at harness boot; a latched read when off. Starts the peer signal's clock there: the host leaves its staging signal
@@ -32,11 +35,11 @@ void Init();
 void Tick(coop::net::Session& session);
 
 // HOST, save_transfer: slot `slot`'s world was just captured. The run's second capture (the rejoin's) is followed by the
-// staged loss.
+// staged loss of the poster and of the nail.
 void NoteCaptured(int slot);
 
-// CLIENT, the world-ready announce, ahead of the host's replay: the rejoined client reads the staging signal and checks
-// it holds the poster.
+// CLIENT, the world-ready announce, ahead of the host's replay: the rejoined client reads the staging signals and checks
+// it holds the poster and the nail.
 void NoteWorldReady();
 
 // CLIENT, building_adopt: the host's replay ended and nothing is still being looked up. Judges.

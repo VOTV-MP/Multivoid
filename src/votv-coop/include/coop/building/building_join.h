@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::building_join {
 
 // HOST, the capture instant (save_transfer, beside hook_retrieve::CaptureJoinHooks): the keys and places of the pieces the
@@ -29,10 +31,19 @@ void SendJoinGone(int slot);
 void OnPeerLeftSlot(int slot);
 void OnSessionEnd();
 
-// CLIENT: the host's `gone` for this copy. Destroys it with the nail drop suppressed. False when the destroy did not run.
-bool DestroyPiece(void* actor);
+// What DestroyPiece did. A nail, or a wall whose nails go with it, is destroyed only while the watch on nail_C's
+// ReceiveDestroyed is live, since without it the destroy would spawn the nail's drop: while the watch has not settled the
+// piece waits (WaitsOnWatch), and one whose watch settled dead is left standing (WatchDead).
+enum class Destroy : uint8_t { Done, Failed, WaitsOnWatch, WatchDead };
 
-// Settles the watch the nail scope stands on, until it is live. Per tick; a latched read after.
+// CLIENT: the host's `gone` for this copy. Destroys it with the nail drop suppressed.
+Destroy DestroyPiece(void* actor);
+
+// Whether the watch the nail scope stands on has settled (live, or dead for good). Any thread.
+bool NailWatchSettled();
+
+// Settles the watch the nail scope stands on, until it is live: asked on the class set's moves, and on every tick while a
+// piece waits on it. Per tick; a latched read after.
 void Tick();
 
 }  // namespace coop::building_join

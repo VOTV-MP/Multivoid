@@ -10,8 +10,9 @@
 // whose key the index cannot answer yet is retried when the index's table moves, and once more when the replay has ended
 // and the load tail has settled; one that still cannot be answered, or that names no copy here, is logged and left:
 // nothing is ever destroyed or spawned for want of an answer (spawning a piece the client lacks is the birth lane's).
-// The host's `gone` for a key is looked up the same way and, on a copy, destroys it (building_join); an unanswered
-// one waits and is left like an unanswered piece. Game thread.
+// The host's `gone` for a key is looked up the same way and, on a copy, destroys it (building_join: a nail, or a wall,
+// only while the watch that suppresses the nail's drop is live); an unanswered one waits and is left like a piece.
+// Game thread.
 
 #pragma once
 

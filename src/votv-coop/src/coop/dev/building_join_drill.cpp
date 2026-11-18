@@ -17,9 +17,12 @@
 #include "harness/autotest/peer_signal.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/engine/engine.h"  // DestroyActor
+#include "ue_wrap/engine/engine.h"  // DestroyActor, SpawnActor
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cstdint>
@@ -31,10 +34,17 @@ namespace {
 
 namespace PS = harness::autotest::peer_signal;
 namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
 using coop::rig_verdict::Outcome;
 
 constexpr const char* kTag = "building-join";
 constexpr const char* kPosterSignal = "bjd-poster";  // the host: the key of the poster it destroyed after the capture
+constexpr const char* kNailSignal = "bjd-nail";      // the host: the key of the nail it destroyed after the capture
+constexpr const wchar_t* kNailPath = L"/Game/objects/nail.nail_C";
+constexpr const wchar_t* kPropPath = L"/Game/objects/prop_box.prop_box_C";
+constexpr float kStageAboveCm = 150.f;  // the staged nail stands this far above a level piece
+constexpr float kPropGapCm = 60.f;      // and a prop stands this far either side of it
 constexpr uint64_t kRejoinBoundMs = 420000;          // the host: the rejoined client's word, past its leaving, boot and join
 constexpr uint64_t kPollMs = 250;                    // the host reads its peer's signals this often
 
@@ -49,6 +59,9 @@ uint64_t    g_polledMs = 0;
 int         g_captures = 0;      // HOST: captures this process has taken; the second is the rejoin's
 std::wstring g_posterKey;        // CLIENT: the poster the host destroyed
 bool        g_pre = false;       // CLIENT: it held that poster when it was ready
+ue_wrap::CachedObjRef g_nail;    // HOST: the nail put between two props after the first join
+std::wstring g_nailKey;          // CLIENT: the nail the host destroyed
+int         g_dropsPre = 0;      // CLIENT: the nailDrops no element row holds, when it was ready
 
 bool Armed() { return CurrentArm() != Arm::Off; }
 
@@ -124,6 +137,46 @@ const Item* FirstUnbound(const Census& c) {
     return nullptr;
 }
 
+// HOST: a nail between two props, put in the world after the first join and before the rejoiner's world is cut, so that
+// the cut holds it. The nail is spawned by the game's own class and carries the key its own begin-play gives it.
+bool StageNail() {
+    Census c;
+    ue_wrap::FVector at;
+    if (!Collect(c) || c.items.empty() || !E::TryGetActorLocation(c.items.front().actor, at)) {
+        End(Outcome::Invalid, "the host could not read where a level piece stands to stage a nail by it");
+        return false;
+    }
+    at.Z += kStageAboveCm;
+    void* const nailCls = ue_wrap::asset_load::LoadObjectByPath(kNailPath);
+    void* const propCls = ue_wrap::asset_load::LoadObjectByPath(kPropPath);
+    void* const nail = nailCls ? E::SpawnActor(nailCls, at) : nullptr;
+    const ue_wrap::FVector west{at.X - kPropGapCm, at.Y, at.Z}, east{at.X + kPropGapCm, at.Y, at.Z};
+    void* const a = propCls ? E::SpawnActor(propCls, west) : nullptr;
+    void* const b = propCls ? E::SpawnActor(propCls, east) : nullptr;
+    const std::wstring key = nail ? ue_wrap::prop::GetInteractableKeyString(nail) : std::wstring();
+    if (!nail || !a || !b || !coop::building_enrol::WireableKey(key)) {
+        End(Outcome::Invalid, "the host could not stage a nail between two props (nail=%d props=%d,%d key '%s')", nail ? 1 : 0,
+            a ? 1 : 0, b ? 1 : 0, Narrow(key).c_str());
+        return false;
+    }
+    g_nail.Set(nail);
+    UE_LOGI("building-join: STAGED a nail key='%ls' between two props at (%.0f,%.0f,%.0f), ahead of the rejoiner's world cut",
+            key.c_str(), static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z));
+    return true;
+}
+
+// The nailDrops (prop_nail_C) in the world that no element row holds: one the host spawned is bound to its id when its
+// spawn reaches the client, one the client's own destroy of a nail spawned is not.
+void CountLooseDrop(void* ctx, void* obj, int32_t) {
+    if (coop::element::Registry::Get().EidForActor(obj) == coop::element::kInvalidId) ++*static_cast<int*>(ctx);
+}
+
+int LooseNailDrops() {
+    int n = 0;
+    if (void* cls = OI::ClassByName(L"prop_nail_C")) OI::ForEachInstance(cls, &CountLooseDrop, &n);
+    return n;
+}
+
 void AtSettledFirstJoin() {
     Census c;
     if (!Collect(c)) {
@@ -158,6 +211,23 @@ void AtSettledRejoin() {
         return;
     }
     UE_LOGI("building-join: j2 ok -- the poster the host lost after the capture is gone from the rejoined client");
+    void* nailStanding = nullptr;
+    if (coop::prop_key_index::ResolveIn(coop::prop_key_index::Lane::Building, g_nailKey, &nailStanding) ==
+            coop::prop_key_index::Read::Hit &&
+        nailStanding && R::IsLive(nailStanding)) {
+        End(Outcome::Fail, "j2b: the nail '%s' the host destroyed after the capture still stands at the rejoined client's end op",
+            Narrow(g_nailKey).c_str());
+        return;
+    }
+    const int dropsNow = LooseNailDrops();
+    if (dropsNow > g_dropsPre) {
+        End(Outcome::Fail,
+            "j2b: the destroy of the nail '%s' spawned a nailDrop on the rejoined client: %d loose at its end op, %d at its ready edge",
+            Narrow(g_nailKey).c_str(), dropsNow, g_dropsPre);
+        return;
+    }
+    UE_LOGI("building-join: j2b ok -- the nail the host lost after the capture is gone from the rejoined client and its destroy "
+            "spawned no nailDrop (%d loose, %d at ready)", dropsNow, g_dropsPre);
     Census c;
     if (!Collect(c)) {
         End(Outcome::Invalid, "the rejoined client's world could not be walked at the end op");
@@ -188,6 +258,7 @@ void HostStep(uint64_t now) {
         UE_LOGI("building-join: the client's first join adopted the level pieces");
         g_phase = Phase::HostLife2;
         g_phaseMs = now;
+        StageNail();  // says INVALID and ends the drill when it cannot
         return;
     }
     if (g_phase == Phase::HostLife2) {
@@ -210,6 +281,7 @@ Arm CurrentArm() {
         if (v == "enrol_off") return Arm::EnrolOff;
         if (v == "adopt_off") return Arm::AdoptOff;
         if (v == "gone_off") return Arm::GoneOff;
+        if (v == "nail_drop_off") return Arm::NailDropOff;
         return Arm::Off;
     }();
     return arm;
@@ -233,12 +305,22 @@ void NoteCaptured(int slot) {
         End(Outcome::Invalid, "the host's world could not be walked to stage the loss");
         return;
     }
+    void* const nail = g_nail.Get();
+    if (!nail) {
+        End(Outcome::Invalid, "the nail staged between two props is gone before the capture's loss: nothing to lose");
+        return;
+    }
+    const std::wstring nailKey = ue_wrap::prop::GetInteractableKeyString(nail);
     for (const Item& i : c.items) {
         if (!IsPoster(i.cls) || !coop::building_enrol::WireableKey(i.key)) continue;
-        ue_wrap::engine::DestroyActor(i.actor);
+        E::DestroyActor(i.actor);
         PS::Mark(kPosterSignal, Narrow(i.key));
         UE_LOGI("building-join: STAGED slot=%d poster '%ls' key='%ls' destroyed on the host after the capture of slot %d's "
                 "world; the rejoiner's copy of it must be deleted by name", slot, i.cls.c_str(), i.key.c_str(), slot);
+        E::DestroyActor(nail);
+        PS::Mark(kNailSignal, Narrow(nailKey));
+        UE_LOGI("building-join: STAGED slot=%d nail key='%ls' destroyed on the host after the capture of slot %d's world; the "
+                "rejoiner's copy of it must be deleted by name, with no nailDrop", slot, nailKey.c_str(), slot);
         return;
     }
     End(Outcome::Invalid, "the host holds no keyed level poster to lose");
@@ -262,6 +344,23 @@ void NoteWorldReady() {
     }
     g_pre = true;
     UE_LOGI("building-join: the rejoined client holds the poster '%s' before the host's replay", text.c_str());
+    std::string nailText;
+    if (!PS::Peek(kNailSignal, nailText)) {
+        End(Outcome::Invalid, "no nail staging signal from the host at the rejoined client's ready edge");
+        return;
+    }
+    g_nailKey.assign(nailText.begin(), nailText.end());
+    void* heldNail = nullptr;
+    if (coop::prop_key_index::ResolveIn(coop::prop_key_index::Lane::Building, g_nailKey, &heldNail) !=
+        coop::prop_key_index::Read::Hit) {
+        End(Outcome::Invalid,
+            "the rejoined client holds no nail '%s' at its ready edge: its world was cut after the host lost it, so there is "
+            "nothing to delete", nailText.c_str());
+        return;
+    }
+    g_dropsPre = LooseNailDrops();
+    UE_LOGI("building-join: the rejoined client holds the nail '%s' before the host's replay (%d loose nailDrop(s))",
+            nailText.c_str(), g_dropsPre);
 }
 
 void NoteSettled() {
