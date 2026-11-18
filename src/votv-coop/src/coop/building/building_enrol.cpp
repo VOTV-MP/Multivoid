@@ -3,6 +3,7 @@
 #include "coop/building/building_enrol.h"
 
 #include "coop/building/building_lifecycle.h"
+#include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/element/registry.h"
@@ -23,9 +24,10 @@
 namespace coop::building_enrol {
 namespace {
 
-namespace R  = ue_wrap::reflection;
-namespace OI = ue_wrap::object_index;
-namespace WI = ue_wrap::world_identity;
+namespace R   = ue_wrap::reflection;
+namespace OI  = ue_wrap::object_index;
+namespace WI  = ue_wrap::world_identity;
+namespace BJD = coop::dev::building_join_drill;
 
 // WireKey::data, which names a piece on the wire.
 constexpr size_t kMaxKeyChars = 31;
@@ -91,7 +93,7 @@ bool WalkLivePieces(PieceFn fn, void* ctx) {
 
 int EnrolLivePieces() {
     if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return 0;
-    if (coop::building_lifecycle::DrillArm() == coop::building_lifecycle::Arm::EnrolOff) {  // [dev] the join drill's red
+    if (BJD::CurrentArm() == BJD::Arm::EnrolOff) {  // [dev] the join drill's red
         static bool sSaid = false;
         if (!sSaid) {
             sSaid = true;

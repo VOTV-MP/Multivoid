@@ -4,7 +4,6 @@
 #include "coop/dev/building_join_drill.h"
 
 #include "coop/building/building_enrol.h"
-#include "coop/building/building_lifecycle.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/building.h"
@@ -32,7 +31,6 @@ namespace {
 
 namespace PS = harness::autotest::peer_signal;
 namespace R  = ue_wrap::reflection;
-namespace BL = coop::building_lifecycle;
 using coop::rig_verdict::Outcome;
 
 constexpr const char* kTag = "building-join";
@@ -52,7 +50,7 @@ int         g_captures = 0;      // HOST: captures this process has taken; the s
 std::wstring g_posterKey;        // CLIENT: the poster the host destroyed
 bool        g_pre = false;       // CLIENT: it held that poster when it was ready
 
-bool Armed() { return BL::DrillArm() != BL::Arm::Off; }
+bool Armed() { return CurrentArm() != Arm::Off; }
 
 // The rejoined client is a second process of the run: the rig sets the rejoin variable for it alone.
 int LifeOf() {
@@ -204,6 +202,18 @@ void HostStep(uint64_t now) {
 }
 
 }  // namespace
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::building_join_drill);
+        if (v == "green") return Arm::Green;
+        if (v == "enrol_off") return Arm::EnrolOff;
+        if (v == "adopt_off") return Arm::AdoptOff;
+        if (v == "gone_off") return Arm::GoneOff;
+        return Arm::Off;
+    }();
+    return arm;
+}
 
 void Init() {
     if (!Armed() || g_tried) return;

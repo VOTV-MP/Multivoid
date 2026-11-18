@@ -3,8 +3,6 @@
 #include "coop/building/building_lifecycle.h"
 
 #include "coop/building/building_adopt.h"
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/identity_destroy.h"  // RetireMirror
 #include "coop/element/mirror_managers.h"   // BuildingMirrors
@@ -13,7 +11,6 @@
 #include "ue_wrap/engine/world_identity.h"
 
 #include <atomic>
-#include <string>
 
 namespace coop::building_lifecycle {
 namespace {
@@ -52,18 +49,6 @@ void Install(coop::net::Session* session) {
 coop::net::Session* ActiveSession(coop::net::Role role) {
     auto* s = g_session.load(std::memory_order_acquire);
     return (s && s->connected() && s->role() == role) ? s : nullptr;
-}
-
-Arm DrillArm() {
-    static const Arm arm = [] {
-        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::building_join_drill);
-        if (v == "green") return Arm::Green;
-        if (v == "enrol_off") return Arm::EnrolOff;
-        if (v == "adopt_off") return Arm::AdoptOff;
-        if (v == "gone_off") return Arm::GoneOff;
-        return Arm::Off;
-    }();
-    return arm;
 }
 
 void OnSessionEnd() {

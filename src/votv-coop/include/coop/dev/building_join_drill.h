@@ -13,9 +13,16 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::dev::building_join_drill {
+
+// The drill's setting (ini building_join_drill / env VOTVCOOP_BUILDING_JOIN_DRILL), read once: Off, Green (judge the join
+// as built), or a red that skips one step of it. The building lane's own code reads it where it skips that step.
+enum class Arm : uint8_t { Off, Green, EnrolOff, AdoptOff, GoneOff };
+Arm CurrentArm();
 
 // Once at harness boot; a latched read when off. Starts the peer signal's clock there: the host leaves its staging signal
 // when the rejoiner's world is cut, long before that process has a pawn, and the helper takes only a later signal.

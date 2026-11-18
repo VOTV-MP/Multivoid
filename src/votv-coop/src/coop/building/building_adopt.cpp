@@ -3,7 +3,6 @@
 #include "coop/building/building_adopt.h"
 
 #include "coop/building/building_join.h"  // DestroyPiece
-#include "coop/building/building_lifecycle.h"  // DrillArm
 #include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
@@ -23,8 +22,9 @@
 namespace coop::building_adopt {
 namespace {
 
-namespace R  = ue_wrap::reflection;
-namespace KI = coop::prop_key_index;
+namespace R   = ue_wrap::reflection;
+namespace KI  = coop::prop_key_index;
+namespace BJD = coop::dev::building_join_drill;
 
 // One piece the host named (or one it says is gone), and the key it is being looked for by.
 struct Entry {
@@ -167,7 +167,7 @@ void SettleIfDue() {
 void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls) {
     UE_ASSERT_GAME_THREAD("building_adopt::OnPiece");
     BeginReplayIfNew();
-    if (coop::building_lifecycle::DrillArm() == coop::building_lifecycle::Arm::AdoptOff) {  // [dev] the join drill's red
+    if (BJD::CurrentArm() == BJD::Arm::AdoptOff) {  // [dev] the join drill's red
         static bool sSaid = false;
         if (!sSaid) {
             sSaid = true;
@@ -205,6 +205,8 @@ void OnEnd() {
 void Tick() {
     if (g_pending.empty()) return;
     UE_ASSERT_GAME_THREAD("building_adopt::Tick");
+    // The table's version is read each tick, as cord_sync, garbage_bin_sync, woodchipper_sync and glowstick_struck read it
+    // for the keys they wait on (src/coop/interactables/cord_sync.cpp): the index offers no callback for it.
     const uint64_t v = KI::Version();
     const bool last = g_endSeen && coop::join_membership_sweep::HasLoadTailQuiesced();
     if (v == g_triedVersion && !last) return;

@@ -5,6 +5,7 @@
 #include "coop/building/building_enrol.h"
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_snapshot.h"
+#include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/element/registry.h"
@@ -24,8 +25,9 @@
 namespace coop::building_join {
 namespace {
 
-namespace R  = ue_wrap::reflection;
-namespace SG = ue_wrap::script_gate;
+namespace R   = ue_wrap::reflection;
+namespace SG  = ue_wrap::script_gate;
+namespace BJD = coop::dev::building_join_drill;
 
 // A nail's own destroy body: it plays a sound and spawns the nail's drop, the item that gives it back.
 UE_FACT_FN(kRowNailDestroyed, "building_join", L"nail_C", L"ReceiveDestroyed", Declared);
@@ -95,7 +97,7 @@ void SendJoinGone(int slot) {
     }
     SortUnique(held);
     size_t sent = 0, failed = 0;
-    const bool goneOff = coop::building_lifecycle::DrillArm() == coop::building_lifecycle::Arm::GoneOff;  // [dev] the join drill's red
+    const bool goneOff = BJD::CurrentArm() == BJD::Arm::GoneOff;  // [dev] the join drill's red
     for (const std::wstring& key : cut) {
         if (std::binary_search(held.begin(), held.end(), key)) continue;  // still stands: the joiner's copy is right
         if (goneOff) {
