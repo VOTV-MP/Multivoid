@@ -14,7 +14,6 @@
 #include "coop/config/config_registry.h"  // [dev] stall_world_stream_at_pct, the stalled-download drill
 #include "coop/dev/atv_spawn_drill.h"  // [dev] the ATV spawn drill's divergence arm acts as a stream ends
 #include "coop/dev/host_settle_drill.h"  // [dev] the settle drill's hold and capture readings
-#include "coop/dev/pile_orphan_drill.h"  // [dev] the orphan drill's host half, right after the capture
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
@@ -28,9 +27,7 @@
 #include "coop/session/join_beacon.h"  // the joiner hears which phase this stream is in
 #include "coop/session/host_world_settle.h"  // whether the host's world has finished starting
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
-#include "coop/items/hook_retrieve.h"  // the anchored hooks standing at the cut
-#include "coop/building/building_join.h"  // the building pieces standing at the cut
-#include "coop/dev/building_join_drill.h"
+#include "coop/save/join_capture.h"  // everything the join's reconcile records at the cut
 #include "coop/save/save_guard.h"
 #include "coop/save/save_indicator_suppress.h"  // detect the SAVED HUD across the join scratch save
 #include "coop/save/slot_file_read.h"  // the torn-read guard and the stream's CRC
@@ -428,21 +425,8 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
                     "crc=0x%08X, sidecar=%u B)",
                     peerSlot, static_cast<uint32_t>(hs.blob.size()), hs.chunkCount, crc, sidecarBytes);
             // THE CAPTURE INSTANT. Every baseline the join reconcile reads is taken here, in the
-            // same breath as the blob, by whoever owns it. Live-capture path only: the stale
-            // fallback leaves each one empty and the divergence sweep keeps full responsibility
-            // for that join.
-            coop::join_window_baseline::CaptureForSlot(peerSlot);  // keyed keys + save-time xforms
-            coop::dev::pile_orphan_drill::NoteCaptured(peerSlot);  // [dev] the host loses a pile and a clump after the cut (a latched bool read when off)
-            coop::hook_retrieve::CaptureJoinHooks(peerSlot);  // the anchored hooks this blob holds, for the join's removes
-            coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails and posters this blob holds, for the join's removes
-            coop::dev::building_join_drill::NoteCaptured(peerSlot);  // [dev] the host loses a poster after the cut, on the rejoin (a latched bool read when off)
-            // The meadow-DB content-hash multiset; the ready-edge seed diffs it against the
-            // then-live store. The stale fallback leaves it invalid, so no seed.
-            coop::meadow_db_sync::CaptureJoinSnapshot(peerSlot);
-            // The signal and email seeds capture at the same instant.
-            coop::signal_sync::CaptureJoinSnapshot(peerSlot);
-            coop::email_sync::CaptureJoinSnapshot(peerSlot);
-            coop::download_arm_sync::CaptureJoinSnapshot(peerSlot);
+            // same breath as the blob, by whoever owns it (coop/save/join_capture).
+            coop::join_capture::TakeAtCut(peerSlot);
             return;
         }
         // Only when the read itself failed: the plausibility gate above has already said why.

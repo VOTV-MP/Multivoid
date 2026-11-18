@@ -305,6 +305,7 @@ set(VOTVCOOP_SOURCES
     src/coop/element/portable_identity.cpp
     src/ue_wrap/core/component_calls.cpp
     src/ue_wrap/core/kismet_timer.cpp
+    src/coop/save/join_capture.cpp
     src/coop/save/join_window_baseline.cpp
     src/coop/save/save_transfer.cpp
     src/coop/save/slot_file_read.cpp
