@@ -264,7 +264,7 @@ void SettleIfDue() {
             "here, %d copies destroyed as gone (%d already absent), %d refused, %d unresolved",
             g_tally.adopted, g_tally.byOrig, g_tally.lacking, g_tally.deleted, g_tally.goneAbsent, g_tally.refused,
             g_tally.unresolved);
-    coop::dev::building_join_drill::NoteSettled();  // [dev] the join drill's verdict point (a latched read when off)
+    coop::dev::building_join_drill::NoteSettled(g_tally.unresolved);  // [dev] the join drill's verdict point (a latched read when off)
 }
 
 }  // namespace

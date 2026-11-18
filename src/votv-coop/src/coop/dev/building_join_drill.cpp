@@ -45,8 +45,10 @@ constexpr const wchar_t* kNailPath = L"/Game/objects/nail.nail_C";
 constexpr const wchar_t* kPropPath = L"/Game/objects/prop_box.prop_box_C";
 constexpr float kStageAboveCm = 150.f;  // the staged nail stands this far above a level piece
 constexpr float kPropGapCm = 60.f;      // and a prop stands this far either side of it
-constexpr uint64_t kRejoinBoundMs = 420000;          // the host: the rejoined client's word, past its leaving, boot and join
-constexpr uint64_t kPollMs = 250;                    // the host reads its peer's signals this often
+// A bound says INVALID, never a verdict. The host's: its client's word, past that client's boot and join (a rejoiner's: past
+// its leaving too). The client's: the key index's answer for a staged piece, after the replay's end.
+constexpr uint64_t kPeerBoundMs = 420000;
+constexpr uint64_t kPollMs = 250;  // the host reads its peer's signals this often
 
 enum class Role : uint8_t { Solo, Host, Client };
 enum class Phase : uint8_t { Waiting, HostLife2, Done };
@@ -62,6 +64,10 @@ bool        g_pre = false;       // CLIENT: it held that poster when it was read
 ue_wrap::CachedObjRef g_nail;    // HOST: the nail put between two props after the first join
 std::wstring g_nailKey;          // CLIENT: the nail the host destroyed
 int         g_dropsPre = 0;      // CLIENT: the nailDrops no element row holds, when it was ready
+bool        g_settled = false;   // CLIENT: the replay ended and nothing is still being looked up; the verdict may still wait
+int         g_unresolved = 0;    // CLIENT: the lookups the lane gave up on when it settled
+uint64_t    g_settledMs = 0;
+bool        g_j2Said = false;    // CLIENT: the poster's line was said (the verdict can be asked again, and says it once)
 
 bool Armed() { return CurrentArm() != Arm::Off; }
 
@@ -177,75 +183,104 @@ int LooseNailDrops() {
     return n;
 }
 
-void AtSettledFirstJoin() {
+// A verdict is said (true), or the drill cannot say it yet (false: the key index has no answer for a staged piece).
+bool AtSettledFirstJoin() {
     Census c;
     if (!Collect(c)) {
         End(Outcome::Invalid, "the client's world could not be walked at the end op");
-        return;
+        return true;
     }
     if (c.walls != 1 || c.posters != 5) {
         End(Outcome::Invalid, "the client's world is not a New Game's: %d level wall(s) and %d level poster(s), expected 1 and 5",
             c.walls, c.posters);
-        return;
+        return true;
     }
     if (const Item* bad = FirstUnbound(c)) {
-        End(Outcome::Fail, "j1: the client's %s key '%s' holds no host Building row at the end op of the host's replay",
-            Narrow(bad->cls).c_str(), Narrow(bad->key).c_str());
-        return;
+        // A lookup the lane gave up on is a bound it hit, and says INVALID: the piece may be unbound for that reason.
+        End(g_unresolved > 0 ? Outcome::Invalid : Outcome::Fail,
+            "j1: the client's %s key '%s' holds no host Building row at the end op of the host's replay (%d lookup(s) left "
+            "unresolved)", Narrow(bad->cls).c_str(), Narrow(bad->key).c_str(), g_unresolved);
+        return true;
     }
     PS::Mark("bjd-ok-1");
     UE_LOGI("building-join: j1 ok -- the level wall and the five posters are bound to host rows");
     UE_LOGI("building-join: client life 1 done");
     g_phase = Phase::Done;
+    return true;
 }
 
-void AtSettledRejoin() {
-    if (!g_pre) return;  // INVALID was said at the ready edge
-    void* standing = nullptr;
-    if (coop::prop_key_index::ResolveIn(coop::prop_key_index::Lane::Building, g_posterKey, &standing) ==
-            coop::prop_key_index::Read::Hit &&
-        standing && R::IsLive(standing)) {
+// Whether the Building lane's key read for a staged piece still stands it: a Pending answer is not an answer.
+enum class Standing : uint8_t { Gone, Stands, NotYet };
+
+Standing StandingOf(const std::wstring& key) {
+    void* actor = nullptr;
+    switch (coop::prop_key_index::ResolveIn(coop::prop_key_index::Lane::Building, key, &actor)) {
+    case coop::prop_key_index::Read::Pending: return Standing::NotYet;
+    case coop::prop_key_index::Read::Hit:     return actor && R::IsLive(actor) ? Standing::Stands : Standing::Gone;
+    case coop::prop_key_index::Read::Miss:    break;
+    }
+    return Standing::Gone;
+}
+
+bool AtSettledRejoin() {
+    if (!g_pre) return true;  // INVALID was said at the ready edge
+    const Standing poster = StandingOf(g_posterKey);
+    if (poster == Standing::NotYet) return false;
+    if (poster == Standing::Stands) {
         End(Outcome::Fail,
             "j2: the poster '%s' the host destroyed after the capture still stands at the rejoined client's end op",
             Narrow(g_posterKey).c_str());
-        return;
+        return true;
     }
-    UE_LOGI("building-join: j2 ok -- the poster the host lost after the capture is gone from the rejoined client");
-    void* nailStanding = nullptr;
-    if (coop::prop_key_index::ResolveIn(coop::prop_key_index::Lane::Building, g_nailKey, &nailStanding) ==
-            coop::prop_key_index::Read::Hit &&
-        nailStanding && R::IsLive(nailStanding)) {
+    const Standing nail = StandingOf(g_nailKey);
+    if (nail == Standing::NotYet) return false;
+    if (!g_j2Said) {
+        g_j2Said = true;
+        UE_LOGI("building-join: j2 ok -- the poster the host lost after the capture is gone from the rejoined client");
+    }
+    if (nail == Standing::Stands) {
         End(Outcome::Fail, "j2b: the nail '%s' the host destroyed after the capture still stands at the rejoined client's end op",
             Narrow(g_nailKey).c_str());
-        return;
+        return true;
     }
     const int dropsNow = LooseNailDrops();
     if (dropsNow > g_dropsPre) {
         End(Outcome::Fail,
             "j2b: the destroy of the nail '%s' spawned a nailDrop on the rejoined client: %d loose at its end op, %d at its ready edge",
             Narrow(g_nailKey).c_str(), dropsNow, g_dropsPre);
-        return;
+        return true;
     }
     UE_LOGI("building-join: j2b ok -- the nail the host lost after the capture is gone from the rejoined client and its destroy "
             "spawned no nailDrop (%d loose, %d at ready)", dropsNow, g_dropsPre);
     Census c;
     if (!Collect(c)) {
         End(Outcome::Invalid, "the rejoined client's world could not be walked at the end op");
-        return;
+        return true;
     }
     if (c.walls != 1 || c.posters != 4) {
         End(Outcome::Fail, "j3: the rejoined client holds %d level wall(s) and %d level poster(s), expected 1 and 4", c.walls,
             c.posters);
-        return;
+        return true;
     }
     if (const Item* bad = FirstUnbound(c)) {
         End(Outcome::Fail, "j3: the rejoined client's %s key '%s' holds no host Building row at the end op",
             Narrow(bad->cls).c_str(), Narrow(bad->key).c_str());
-        return;
+        return true;
     }
     PS::Mark("bjd-ok-2");
     UE_LOGI("building-join: j3 ok -- the wall and the four other posters stand, bound");
     g_phase = Phase::Done;
+    return true;
+}
+
+// CLIENT: the verdict at the replay's end, asked again each tick while the key index has no answer for a staged piece; its
+// bound says INVALID.
+void Judge() {
+    if (g_phase == Phase::Done) return;
+    const bool said = LifeOf() == 1 ? AtSettledFirstJoin() : AtSettledRejoin();
+    if (!said && coop::net::NowMs() - g_settledMs >= kPeerBoundMs)
+        End(Outcome::Invalid, "the key index gave no answer for a staged piece within %llu s of the host's replay ending",
+            static_cast<unsigned long long>(kPeerBoundMs / 1000));
 }
 
 // The host's wait for its peer's word, polled; a bound says INVALID.
@@ -254,7 +289,12 @@ void HostStep(uint64_t now) {
     g_polledMs = now;
     std::string text;
     if (g_phase == Phase::Waiting) {
-        if (!PS::Peek("bjd-ok-1", text)) return;
+        if (!PS::Peek("bjd-ok-1", text)) {
+            if (now - g_phaseMs >= kPeerBoundMs)
+                End(Outcome::Invalid, "no word of the client's first end op within %llu s",
+                    static_cast<unsigned long long>(kPeerBoundMs / 1000));
+            return;
+        }
         UE_LOGI("building-join: the client's first join adopted the level pieces");
         g_phase = Phase::HostLife2;
         g_phaseMs = now;
@@ -266,9 +306,9 @@ void HostStep(uint64_t now) {
             End(Outcome::Pass, "the host's level pieces are bound on a joiner, and a piece lost after the capture is deleted by name");
             return;
         }
-        if (now - g_phaseMs >= kRejoinBoundMs)
+        if (now - g_phaseMs >= kPeerBoundMs)
             End(Outcome::Invalid, "no word of the rejoined client's end op within %llu s",
-                static_cast<unsigned long long>(kRejoinBoundMs / 1000));
+                static_cast<unsigned long long>(kPeerBoundMs / 1000));
     }
 }
 
@@ -363,10 +403,12 @@ void NoteWorldReady() {
             nailText.c_str(), g_dropsPre);
 }
 
-void NoteSettled() {
+void NoteSettled(int unresolved) {
     if (!Armed() || !g_tried || g_phase == Phase::Done) return;
-    if (LifeOf() == 1) AtSettledFirstJoin();
-    else AtSettledRejoin();
+    g_settled = true;
+    g_unresolved = unresolved;
+    g_settledMs = coop::net::NowMs();
+    Judge();
 }
 
 void Tick(coop::net::Session& session) {
@@ -383,7 +425,12 @@ void Tick(coop::net::Session& session) {
         End(Outcome::Invalid, "a host and a client run this drill: this process has no role");
         return;
     }
-    if (role == Role::Host) HostStep(coop::net::NowMs());
+    if (role == Role::Host) {
+        if (g_phaseMs == 0) g_phaseMs = coop::net::NowMs();  // the first wait's bound counts from here
+        HostStep(coop::net::NowMs());
+    } else if (g_settled) {
+        Judge();
+    }
 }
 
 }  // namespace coop::dev::building_join_drill
