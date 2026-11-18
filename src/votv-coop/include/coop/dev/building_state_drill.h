@@ -6,10 +6,12 @@
 //   h1 an unfinished wall and a wall as addWall builds them: each copy has the host's key and transform and health.
 //   h2 the host damages the wall: the copy's health and crack are the mark's. h3 a poster: its transform is the mark's.
 //   h4 a client's own damage call on its copy returns with the health unchanged. h5 the host destroys the wall: it is gone.
-//   h6 the second client rejoins; the host builds and damages a wall at its world cut: it stands once, health and crack.
+//   h7 the host builds a wall from an unfinished wall the clients have confirmed they hold: the unfinished copy is gone and
+//   the wall stands once. h6 the second client rejoins; the host builds and damages a wall at its world cut: it and every
+//   piece that survived the first life stands exactly once, health and crack as the host's.
 // Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
-// (h5) | replay_state_off (h6): each skips one step of the lane and its leg FAILs. The host ends on
-// `rig: VERDICT building-state PASS` once the rejoined client has said its h6 ok. Game thread.
+// (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6): each skips one step of the lane and its leg
+// FAILs. The host ends on `rig: VERDICT building-state PASS` once the rejoined client has said its h6 ok. Game thread.
 
 #pragma once
 
@@ -20,8 +22,13 @@ namespace coop::net { class Session; }
 namespace coop::dev::building_state_drill {
 
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
-enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff };
+enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
+                           SwapDestroyOff, DupeOnRejoin };
 Arm CurrentArm();
+
+// The dupe_on_rejoin red, on the rejoined client only: the host's replay pieces are answered as lacking with no lookup, so
+// a state spawns a second copy beside the one its world holds.
+bool SkipsAdoption();
 
 // Once at harness boot, on every peer; a latched read when off. Starts the peer signal's clock and takes the wire kind's
 // mark ops.

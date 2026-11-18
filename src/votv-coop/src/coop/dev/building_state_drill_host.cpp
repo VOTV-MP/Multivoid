@@ -48,7 +48,8 @@ constexpr uint64_t kPeerBoundMs = 420000;  // a bound says INVALID, never a verd
 constexpr uint64_t kPollMs = 250;
 constexpr int kClients = 2;
 
-enum class Phase : uint8_t { WaitClients, H1Sent, H1Ok, H2Sent, H2Ok, H3Sent, H3Ok, H5Sent, H5Ok, H6Capture, H6Sent, H6Ready, H6Ok };
+enum class Phase : uint8_t { WaitClients, H1Sent, H1Ok, H2Sent, H2Ok, H3Sent, H3Ok, H5Sent, H5Ok, H7Staged, H7Told, H7Sent, H7Ok,
+                             H6Capture, H6Sent, H6Ready, H6Ok };
 
 Phase    g_phase = Phase::WaitClients;
 uint64_t g_phaseMs = 0;
@@ -56,8 +57,8 @@ uint64_t g_polledMs = 0;
 int      g_captureSlot = 0;  // the slot whose world the join-window wall is staged after
 
 // The pieces the legs act on, held by slot and serial, and the id each got when the drain enrolled it.
-ue_wrap::CachedObjRef g_unfinished, g_wall, g_poster, g_joinWall;
-uint32_t     g_unfinishedEid = 0, g_wallEid = 0, g_posterEid = 0, g_joinEid = 0;
+ue_wrap::CachedObjRef g_unfinished, g_wall, g_poster, g_joinWall, g_swapUnfinished, g_swapWall;
+uint32_t     g_unfinishedEid = 0, g_wallEid = 0, g_posterEid = 0, g_joinEid = 0, g_swapUnfinishedEid = 0, g_swapWallEid = 0;
 std::wstring g_wallKey;  // the wall the host destroys: its key, for the mark that says it is gone
 
 // What the lane's send point said since the last act, in order: an op and the id it was for.
@@ -251,6 +252,41 @@ void StageH5() {
     Enter(Phase::H5Sent);
 }
 
+// h7, first half: an unfinished wall nothing has built from yet, so the clients can confirm they hold it.
+void StageH7Unfinished() {
+    void* const u = SpawnUnfinished(2);
+    if (!u) {
+        End(Outcome::Invalid, "h7: the host could not build an unfinished wall");
+        return;
+    }
+    g_swapUnfinished.Set(u);
+    UE_LOGI("building-state: h7 staged an unfinished wall");
+    Enter(Phase::H7Staged);
+}
+
+// h7, second half: the wall that unfinished wall becomes by its buildWall, the replacement the game makes in play.
+void StageH7Build() {
+    void* const u = g_swapUnfinished.Get();
+    void* const w = u ? BuildWall(u) : nullptr;
+    if (!w) {
+        End(Outcome::Invalid, "h7: the host could not build a wall from its unfinished wall (unfinished=%d)", u ? 1 : 0);
+        return;
+    }
+    g_swapWall.Set(w);
+    UE_LOGI("building-state: h7 built a wall from the unfinished wall");
+    Enter(Phase::H7Sent);
+}
+
+// A mark for a piece that survives into the rejoined world; INVALID when the host no longer holds it.
+bool SayPiece(uint8_t step, uint32_t eid, const ue_wrap::CachedObjRef& ref, const char* what) {
+    void* const actor = ref.Get();
+    if (!actor) {
+        End(Outcome::Invalid, "h6: the host's %s is gone before its mark", what);
+        return false;
+    }
+    return SayMark(eid, MarkOf(step, actor));
+}
+
 }  // namespace
 
 void HostTick(coop::net::Session& session) {
@@ -319,11 +355,42 @@ void HostTick(coop::net::Session& session) {
         return;
     }
     case Phase::H5Ok:
-        if (ClientsSaid("bsd-ok5")) {
+        if (ClientsSaid("bsd-ok5")) StageH7Unfinished();
+        else Bounded(now, "h5: no word of both clients judging the mark");
+        return;
+    case Phase::H7Staged:
+        g_swapUnfinishedEid = EidOf(g_swapUnfinished.Get());
+        if (!g_swapUnfinishedEid || !HasSent(N::kBuildingStateBirth, g_swapUnfinishedEid)) {
+            Bounded(now, "h7: the lane sent no birth of the unfinished wall");
+            return;
+        }
+        if (SayMark(g_swapUnfinishedEid, MarkOf(kStepSwapUnfinished, g_swapUnfinished.Get()))) Enter(Phase::H7Told);
+        return;
+    case Phase::H7Told:
+        if (ClientsSaid("bsd-ok6")) StageH7Build();
+        else Bounded(now, "h7: no word of both clients confirming the unfinished wall");
+        return;
+    case Phase::H7Sent: {
+        void* const wall = g_swapWall.Get();
+        if (!wall) {
+            End(Outcome::Invalid, "h7: the host's built wall is gone before its mark");
+            return;
+        }
+        g_swapWallEid = EidOf(wall);
+        if (!g_swapWallEid || !HasSent(N::kBuildingStateBirth, g_swapWallEid) ||
+            !HasSent(N::kBuildingStateDestroy, g_swapUnfinishedEid)) {
+            Bounded(now, "h7: the lane sent no destroy of the unfinished wall and birth of the wall");
+            return;
+        }
+        if (SayMark(g_swapWallEid, MarkOf(kStepSwapWall, wall))) Enter(Phase::H7Ok);
+        return;
+    }
+    case Phase::H7Ok:
+        if (ClientsSaid("bsd-ok7")) {
             Enter(Phase::H6Capture);
-            UE_LOGI("building-state: h1-h5 judged on both clients; waiting for the rejoined client's world cut");
+            UE_LOGI("building-state: h1-h7 judged on both clients; waiting for the rejoined client's world cut");
         } else {
-            Bounded(now, "h5: no word of both clients judging the mark");
+            Bounded(now, "h7: no word of both clients judging the mark");
         }
         return;
     case Phase::H6Capture: Bounded(now, "h6: no world cut of a rejoining client"); return;
@@ -340,7 +407,12 @@ void HostTick(coop::net::Session& session) {
             Bounded(now, "h6: the rejoining client was never ready");
             return;
         }
-        if (SayMark(g_joinEid, MarkOf(kStepJoinWall, g_joinWall.Get()))) Enter(Phase::H6Ok);
+        // Each piece that survived the first life, then the join-window wall last: the rejoined client judges them in this order.
+        if (SayPiece(kStepJoinUnfinished, g_unfinishedEid, g_unfinished, "unfinished wall") &&
+            SayPiece(kStepJoinPoster, g_posterEid, g_poster, "poster") &&
+            SayPiece(kStepJoinSwapWall, g_swapWallEid, g_swapWall, "wall built from an unfinished one") &&
+            SayPiece(kStepJoinWall, g_joinEid, g_joinWall, "join-window wall"))
+            Enter(Phase::H6Ok);
         return;
     case Phase::H6Ok: {
         std::string text;

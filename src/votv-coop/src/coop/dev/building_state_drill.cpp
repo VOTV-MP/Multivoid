@@ -49,10 +49,14 @@ Arm CurrentArm() {
         if (v == "inert_off") return Arm::InertOff;
         if (v == "destroy_off") return Arm::DestroyOff;
         if (v == "replay_state_off") return Arm::ReplayStateOff;
+        if (v == "swap_destroy_off") return Arm::SwapDestroyOff;
+        if (v == "dupe_on_rejoin") return Arm::DupeOnRejoin;
         return Arm::Off;
     }();
     return arm;
 }
+
+bool SkipsAdoption() { return CurrentArm() == Arm::DupeOnRejoin && detail::IsRejoined(); }
 
 namespace detail {
 

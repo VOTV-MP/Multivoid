@@ -23,6 +23,11 @@ constexpr uint8_t kStepDamaged = 3;     // h2: the wall's health and crack are t
 constexpr uint8_t kStepPoster = 4;      // h3: the poster stands with the host's transform
 constexpr uint8_t kStepGone = 5;        // h5: the destroyed wall is gone
 constexpr uint8_t kStepJoinWall = 6;    // h6: the wall built and damaged inside the join window stands once
+constexpr uint8_t kStepSwapUnfinished = 7;  // h7: the unfinished wall the host will build from stands: it is synced
+constexpr uint8_t kStepSwapWall = 8;        // h7: the wall it became stands once, and the unfinished copy is gone
+constexpr uint8_t kStepJoinUnfinished = 9;  // h6: the first life's unfinished wall stands once in the rejoined world
+constexpr uint8_t kStepJoinPoster = 10;     // h6: the first life's poster stands once in the rejoined world
+constexpr uint8_t kStepJoinSwapWall = 11;   // h6: the wall h7 built stands once in the rejoined world
 
 // The location, yaw and scale of an actor, as a mark carries them.
 struct Pose {

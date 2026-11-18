@@ -6,6 +6,7 @@
 #include "coop/building/building_join.h"  // DestroyPiece
 #include "coop/building/building_lifecycle.h"  // Tick
 #include "coop/dev/building_join_drill.h"
+#include "coop/dev/building_state_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -33,6 +34,7 @@ namespace {
 namespace R   = ue_wrap::reflection;
 namespace KI  = coop::prop_key_index;
 namespace BJD = coop::dev::building_join_drill;
+namespace BSD = coop::dev::building_state_drill;
 
 // One piece the host named (or one it says is gone), and the key it is being looked for by.
 struct Entry {
@@ -322,6 +324,15 @@ void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey,
         return;
     }
     Entry e{eid, key, origKey, cls, at, false, false};
+    if (BSD::SkipsAdoption()) {  // [dev] the building state drill's red: the piece is answered as lacking, no copy looked up
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("building_adopt: [dev] building_state_drill=dupe_on_rejoin -- no piece of the replay is bound");
+        }
+        Record(e, Resolution::Lacking);
+        return;
+    }
     const Outcome o = TryOnce(e, /*catchUp=*/true);
     Settle(std::move(e), o, g_endSeen, /*catchUp=*/true);
 }

@@ -274,6 +274,10 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
     const coop::element::Building* row = coop::element::BuildingMirrors().Get(death.eid);
     if (!row || !BS::IsFamilyName(Widen(row->GetTypeName())) || !s->AnyWorldReadyPeer()) return;
     if (DevOff(BSD::Arm::DestroyOff, "destroy_off", N::kBuildingStateDestroy, death.eid)) return;
+    // [dev] the swap's red: an unfinished wall the toolgun replaced is not announced as gone, a wall's destroy still is.
+    if (row->GetTypeName() == "customWall_unfinished_C" &&
+        DevOff(BSD::Arm::SwapDestroyOff, "swap_destroy_off", N::kBuildingStateDestroy, death.eid))
+        return;
     std::vector<uint8_t> blob;
     BS::EncodeDestroy(death.eid, blob);
     Send(*s, blob, N::kBuildingStateDestroy, death.eid);

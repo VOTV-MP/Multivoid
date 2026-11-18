@@ -42,6 +42,8 @@ constexpr uint64_t kSettleBoundMs = 420000;
 
 bool     g_readySaid = false;
 uint32_t g_wallEid = 0;          // the wall the host built, as the marks named it
+uint32_t g_swapEid = 0;          // the unfinished wall h7 builds a wall from, as its mark named it
+std::wstring g_swapKey;
 
 // A mark read off the wire, kept until the op before it on the lane has been applied: a birth can be parked for its class
 // to load, a destroy held for the nail watch, a rejoined client's piece waits for its replay.
@@ -151,19 +153,47 @@ bool JudgeGone(const BS::Decoded& op) {
     return true;
 }
 
-// h6: after the replay settled, the join-window wall stands once with the host's health and crack.
-bool JudgeJoinWall(const BS::Decoded& op) {
-    std::pair<const std::wstring*, int> c{&op.mark.key, 0};
-    if (!coop::building_enrol::WalkLivePieces(&CountKey, &c)) {
-        End(Outcome::Invalid, "h6: the client's world could not be walked at the mark");
+// How many live pieces carry `key`; -1 when the world could not be walked.
+int CountOf(const std::wstring& key) {
+    std::pair<const std::wstring*, int> c{&key, 0};
+    return coop::building_enrol::WalkLivePieces(&CountKey, &c) ? c.second : -1;
+}
+
+// h6: after the replay settled, a piece of the rejoined world stands once, as the host's mark says it is.
+bool JudgeJoinPiece(const BS::Decoded& op) {
+    const int n = CountOf(op.mark.key);
+    if (n < 0) {
+        End(Outcome::Invalid, "h6: the client's world could not be walked at the mark of step %u",
+            static_cast<unsigned>(op.mark.step));
         return false;
     }
-    if (c.second != 1) {
-        End(Outcome::Fail, "h6: %d piece(s) carry the join-window wall's key '%s' after the replay settled, expected 1", c.second,
-            Narrow(op.mark.key).c_str());
+    if (n != 1) {
+        End(Outcome::Fail, "h6: %d piece(s) carry the key '%s' of the mark of step %u after the replay settled, expected 1", n,
+            Narrow(op.mark.key).c_str(), static_cast<unsigned>(op.mark.step));
         return false;
     }
     return JudgeStands(op, "h6");
+}
+
+// h7: the host built a wall from the unfinished wall this client confirmed it holds: that copy is gone, the wall stands once.
+bool JudgeSwapped(const BS::Decoded& op) {
+    const int n = CountOf(op.mark.key);
+    if (n < 0) {
+        End(Outcome::Invalid, "h7: the client's world could not be walked at the mark");
+        return false;
+    }
+    const bool unfinishedStands = CopyOf(g_swapEid) != nullptr || (g_swapKey != op.mark.key && CountOf(g_swapKey) > 0);
+    if (unfinishedStands) {
+        End(Outcome::Fail, "h7: the host built a wall from the unfinished wall (eid=%u key '%s') and its copy still stands at the "
+                           "mark of step %u", g_swapEid, Narrow(g_swapKey).c_str(), static_cast<unsigned>(op.mark.step));
+        return false;
+    }
+    if (n > 1) {
+        End(Outcome::Fail, "h7: %d pieces carry the built wall's key '%s' at the mark of step %u, expected 1", n,
+            Narrow(op.mark.key).c_str(), static_cast<unsigned>(op.mark.step));
+        return false;
+    }
+    return JudgeStands(op, "h7");  // a missing wall, or one that differs
 }
 
 // Whether the op the mark follows has still to be applied: a piece waiting in the table, a destroy held for the nail watch,
@@ -171,6 +201,8 @@ bool JudgeJoinWall(const BS::Decoded& op) {
 bool Waits(const BS::Decoded& op) {
     if (IsRejoined() && !BA::ReplaySettled()) return true;
     if (coop::building_apply::IsPending(op.eid)) return true;
+    // The successor's mark follows the destroy of the unfinished wall it replaced.
+    if (op.mark.step == kStepSwapWall && coop::building_apply::DestroyHeld(g_swapEid)) return true;
     return !op.mark.present && coop::building_apply::DestroyHeld(op.eid);
 }
 
@@ -190,13 +222,26 @@ void Judge(const BS::Decoded& op) {
         if (JudgeStands(op, "h3") && JudgeOwnDamage()) PS::Mark(Named("bsd-ok4").c_str());
         return;
     case kStepGone:
-        if (JudgeGone(op)) {
-            PS::Mark(Named("bsd-ok5").c_str());
+        if (JudgeGone(op)) PS::Mark(Named("bsd-ok5").c_str());
+        return;
+    case kStepSwapUnfinished:
+        if (JudgeStands(op, "h7")) {
+            g_swapEid = op.eid;
+            g_swapKey = op.mark.key;
+            PS::Mark(Named("bsd-ok6").c_str());
+        }
+        return;
+    case kStepSwapWall:
+        if (JudgeSwapped(op)) {
+            PS::Mark(Named("bsd-ok7").c_str());
             UE_LOGI("building-state: client life 1 done");
         }
         return;
+    case kStepJoinUnfinished:
+    case kStepJoinPoster:
+    case kStepJoinSwapWall: JudgeJoinPiece(op); return;
     case kStepJoinWall:
-        if (JudgeJoinWall(op)) {
+        if (JudgeJoinPiece(op)) {  // the last mark of the rejoin: the pieces before it were judged
             PS::Mark("bsd-h6-ok");
             UE_LOGI("building-state: client life 2 done");
         }
@@ -226,8 +271,9 @@ void DrainHeld() {
 void ClientOnMark(const BS::Decoded& op) {
     if (Done()) return;
     const uint8_t step = op.mark.step;
-    // The first life's marks went to the first life; the join-window wall's is the rejoined life's.
-    const bool mine = IsRejoined() ? step == kStepJoinWall : step <= kStepGone;
+    // The first life's marks went to the first life; the rejoin's are the join-window wall's and the survivors'.
+    const bool rejoinStep = step == kStepJoinWall || step >= kStepJoinUnfinished;
+    const bool mine = IsRejoined() ? rejoinStep : !rejoinStep;
     if (mine) g_held.push_back(Held{op, coop::net::NowMs()});
 }
 
