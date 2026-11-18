@@ -20,8 +20,9 @@ namespace coop::net { struct BuildingSnapshotPayload; }
 
 namespace coop::building_snapshot {
 
-// HOST, the connect replay: every piece with a live row, one `piece` op each, then `end`, to `slot` alone. Sent outside
-// the snapshot scope, so the slot's join gate holds them behind the prop snapshot's spawns.
+// HOST, the connect replay: every piece with a live row, one `piece` op each (and for a wall or poster its BuildingState
+// `state` right behind it), then `end`, to `slot` alone. Sent outside the snapshot scope, so the slot's join gate holds
+// them behind the prop snapshot's spawns.
 void SendPiecesToSlot(int slot);
 
 // HOST, the connect replay's deletes (inside the snapshot scope): the joiner's copy of the piece named `key` that stood

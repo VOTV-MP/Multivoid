@@ -27,6 +27,7 @@ namespace N  = coop::net;
 constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
                                       L"customWall_rad_C", L"poster_C",                L"poster_c_C",
                                       L"poster_treehouse_C"};
+static_assert(sizeof(kFamily) / sizeof(kFamily[0]) == kFamilyCount, "kFamilyCount names the family's classes");
 constexpr float kMaxScale = 100.f;  // a sanity bound on a record's scale components, no measurement behind it
 constexpr size_t kKeyBytes = 31;    // a WireKey's data
 constexpr size_t kClassBytes = 63;  // a WireClassName's data
@@ -119,6 +120,8 @@ bool IsFamilyName(const std::wstring& name) {
         if (name == f) return true;
     return false;
 }
+
+const wchar_t* FamilyName(size_t index) { return index < kFamilyCount ? kFamily[index] : nullptr; }
 
 bool IsHealthWallName(const std::wstring& name) {
     return name == L"customWall_C" || name == L"customWall_wetConcrete_C" || name == L"customWall_rad_C";

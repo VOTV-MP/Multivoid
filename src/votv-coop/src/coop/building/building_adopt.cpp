@@ -4,6 +4,7 @@
 
 #include "coop/building/building_enrol.h"  // WalkLivePieces, WireableKey
 #include "coop/building/building_join.h"  // DestroyPiece
+#include "coop/building/building_lifecycle.h"  // Tick
 #include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
@@ -349,6 +350,7 @@ void OnEnd() {
 }
 
 void Tick() {
+    coop::building_lifecycle::Tick();  // the lane's own per-tick work rides this call, the lane's one carrier in the pump
     if (g_pending.empty()) return;
     UE_ASSERT_GAME_THREAD("building_adopt::Tick");
     // The table's version is read each tick, as cord_sync, garbage_bin_sync, woodchipper_sync and glowstick_struck read it

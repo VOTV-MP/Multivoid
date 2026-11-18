@@ -50,6 +50,8 @@ struct Decoded {
 // Whether `name` is one of the seven wall and poster classes: customWall_C, customWall_unfinished_C,
 // customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C.
 bool IsFamilyName(const std::wstring& name);
+inline constexpr size_t kFamilyCount = 7;
+const wchar_t* FamilyName(size_t index);  // the names above, in order; null past kFamilyCount
 
 // The wall classes that carry health (a negative one is refused).
 bool IsHealthWallName(const std::wstring& name);

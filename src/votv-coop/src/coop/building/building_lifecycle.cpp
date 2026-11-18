@@ -3,6 +3,7 @@
 #include "coop/building/building_lifecycle.h"
 
 #include "coop/building/building_adopt.h"
+#include "coop/building/building_birth.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/identity_destroy.h"  // RetireMirror
 #include "coop/element/mirror_managers.h"   // BuildingMirrors
@@ -21,12 +22,17 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_listening = false;   // the world-change listener is registered
 bool g_subscribed = false;  // the death seam takes the lane's handler
 
-// A piece's actor ended its play, destroyed or streamed out with its level: its row is released. A streamed-out piece
-// comes back as a new actor, which the host's next walk enrols and a joiner's next replay binds.
-void OnPieceEnd(const EL::death_seam::Death& death) { EL::RetireMirror(death.eid); }
+// A piece's actor ended its play, destroyed or streamed out with its level: its row is released, after the host's wall or
+// poster has told the clients (building_birth). A streamed-out piece comes back as a new actor, which the host's next walk
+// enrols and a joiner's next replay binds.
+void OnPieceEnd(const EL::death_seam::Death& death) {
+    coop::building_birth::OnPieceEnd(death);
+    EL::RetireMirror(death.eid);
+}
 
 // The world changed: the rows named actors of the world left, and the copies still being looked up were looked up in it.
 void OnWorldChange() noexcept {
+    coop::building_birth::Clear();
     EL::BuildingMirrors().DrainAll();
     coop::building_adopt::Reset();
 }
@@ -35,6 +41,7 @@ void OnWorldChange() noexcept {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    coop::building_birth::Install();
     if (!g_listening) {
         g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
         if (!g_listening) UE_LOGE("building_lifecycle: the world-change list is full -- rows end only with their session");
@@ -51,7 +58,10 @@ coop::net::Session* ActiveSession(coop::net::Role role) {
     return (s && s->connected() && s->role() == role) ? s : nullptr;
 }
 
+void Tick() { coop::building_birth::TickWatches(); }
+
 void OnSessionEnd() {
+    coop::building_birth::Clear();
     const size_t rows = EL::BuildingMirrors().DrainAll();
     if (rows > 0) UE_LOGI("building_lifecycle: session end -- %zu piece row(s) dropped, the actors left as they are", rows);
 }

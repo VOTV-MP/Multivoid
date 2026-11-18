@@ -21,8 +21,15 @@ public:
     const std::string& OrigKey() const { return m_origKey; }
     void SetOrigKey(std::string key) { m_origKey = std::move(key); }
 
+    // Whether the host's wall took damage since this process loaded it: the game's damage body shows a crack of
+    // health/100 where a load restores health/maxHealth, so a peer applying the wall's record needs to know which the
+    // host's wall shows. Set by the damage watch, never cleared.
+    bool DamagedSinceLoad() const { return m_damagedSinceLoad; }
+    void SetDamagedSinceLoad() { m_damagedSinceLoad = true; }
+
 private:
     std::string m_origKey;
+    bool        m_damagedSinceLoad = false;
 };
 
 }  // namespace coop::element

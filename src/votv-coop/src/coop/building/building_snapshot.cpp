@@ -3,6 +3,7 @@
 #include "coop/building/building_snapshot.h"
 
 #include "coop/building/building_adopt.h"
+#include "coop/building/building_birth.h"  // IsWallOrPoster, SendReplayState
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_lifecycle.h"
 #include "coop/element/building.h"
@@ -17,6 +18,7 @@
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"  // TryGetActorLocation
 
 #include <cmath>
@@ -103,7 +105,7 @@ void SendPiecesToSlot(int slot) {
     if (!s) return;
     std::vector<coop::element::Building*> rows;
     coop::element::BuildingMirrors().Snapshot(rows);
-    int sent = 0, dead = 0, failed = 0, unplaced = 0;
+    int sent = 0, dead = 0, failed = 0, unplaced = 0, stateFailed = 0;
     for (coop::element::Building* row : rows) {
         void* const actor = row->LiveActor();
         if (!actor) {  // its actor is gone: the row is released at the death seam
@@ -123,13 +125,17 @@ void SendPiecesToSlot(int slot) {
         FillClass(p.cls, row->GetTypeName());
         if (Send(*s, slot, p)) ++sent;
         else ++failed;
+        // A wall or poster's state follows its identity, before the end op: the joiner holds both when it settles.
+        if (coop::building_birth::IsWallOrPoster(ue_wrap::reflection::ClassOf(actor)) &&
+            !coop::building_birth::SendReplayState(*s, slot, actor, *row))
+            ++stateFailed;
     }
     N::BuildingSnapshotPayload end{};
     end.op = N::kBuildingSnapshotEnd;
     const bool endSent = Send(*s, slot, end);
     UE_LOGI("building_snapshot: slot %d is told %d piece(s) (%d with a dead actor left out, %d with no readable location, "
-            "%d did not send), then the end%s",
-            slot, sent, dead, unplaced, failed, endSent ? "" : " -- the end did not send");
+            "%d did not send, %d states did not send), then the end%s",
+            slot, sent, dead, unplaced, failed, stateFailed, endSent ? "" : " -- the end did not send");
 }
 
 bool SendGone(int slot, const std::wstring& key, const ue_wrap::FVector& at) {

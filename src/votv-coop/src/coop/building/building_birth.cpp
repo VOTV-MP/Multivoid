@@ -1,0 +1,315 @@
+// coop/building/building_birth.cpp -- see coop/building/building_birth.h.
+
+#include "coop/building/building_birth.h"
+
+#include "coop/building/building_enrol.h"
+#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_watch.h"
+#include "coop/dev/building_state_drill.h"
+#include "coop/element/mirror_managers.h"  // BuildingMirrors
+#include "coop/element/registry.h"
+#include "coop/net/blob_chunks.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/props/host_spawn_watcher.h"
+#include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/facts/function_row.h"
+
+#include <cstdint>
+#include <string>
+#include <unordered_set>
+#include <vector>
+
+namespace coop::building_birth {
+namespace {
+
+namespace R   = ue_wrap::reflection;
+namespace SG  = ue_wrap::script_gate;
+namespace SR  = ue_wrap::save_record;
+namespace BS  = coop::building_state;
+namespace BE  = coop::building_enrol;
+namespace BW  = coop::building_watch;
+namespace BSD = coop::dev::building_state_drill;
+namespace N   = coop::net;
+
+// The bodies that change a piece's record. The wet and the radioactive wall inherit the damage and fix bodies, and the
+// posters inherit the poster's.
+UE_FACT_FN(kRowDamage, "building_birth", L"customWall_C", L"damage", Declared);
+UE_FACT_FN(kRowFix, "building_birth", L"customWall_C", L"fix", Declared);
+// One literal on one line: the fact-row tools read a row's function name from a single string.
+UE_FACT_FN(kRowOverlap, "building_birth", L"customWall_unfinished_C", L"BndEvt__customWall_unfinished_overlap_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowPicker, "building_birth", L"poster_C", L"intComs_texturePickerApply", Declared);
+UE_FACT_FN(kRowPosterAction, "building_birth", L"poster_C", L"actionOptionIndex", Declared);
+
+constexpr int kTagDamage = 0x42424430;  // 'BBD0'
+constexpr int kTagFix = 0x42424431;
+constexpr int kTagOverlap = 0x42424432;
+constexpr int kTagPicker = 0x42424433;
+constexpr int kTagAction = 0x42424434;
+constexpr uint8_t kActionPicker = 4;  // the poster's change action: it opens the picker
+
+constexpr size_t kMaxQueued = 256;    // a runaway backstop for the birth queue and the dirty set
+constexpr size_t kPerTick = 8;        // births, and states, sent in one tick
+
+// A piece queued for its birth, or marked changed: the actor held by slot and serial, and for a change whether it was a damage.
+struct Queued {
+    ue_wrap::CachedObjRef actor;
+    bool                  damaged = false;
+};
+std::vector<Queued> g_births;
+std::vector<Queued> g_dirty;
+uint32_t g_seq = 1;  // one counter for every blob the host sends under the kind
+unsigned long long g_oversize = 0, g_refusedSends = 0, g_overflow = 0, g_unenrolled = 0, g_sent = 0;
+std::unordered_set<uint32_t> g_oversizeSaid;
+bool g_refusedSaid = false;
+dev::SentFn g_sentHook = nullptr;
+
+R::FName g_familyNames[BS::kFamilyCount];
+bool g_familyBuilt = false;
+
+std::wstring Widen(const std::string& s) {
+    std::wstring w;
+    w.reserve(s.size());
+    for (char c : s) w.push_back(static_cast<wchar_t>(static_cast<unsigned char>(c)));
+    return w;
+}
+
+bool Hit(std::vector<Queued>& into, void* actor, bool damaged) {
+    for (Queued& e : into)
+        if (e.actor.Get() == actor) {
+            e.damaged = e.damaged || damaged;
+            return true;
+        }
+    return false;
+}
+
+void Enqueue(std::vector<Queued>& into, void* actor, bool damaged) {
+    Queued q;
+    if (Hit(into, actor, damaged)) return;
+    if (into.size() >= kMaxQueued) {
+        ++g_overflow;
+        return;
+    }
+    q.actor.Set(actor);
+    q.damaged = damaged;
+    into.push_back(std::move(q));
+}
+
+// A body that changes a piece's record ran on the host: the piece is marked, and a damage latches on its row at the drain.
+void MarkDirty(void* actor, bool damaged) {
+    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (!IsWallOrPoster(R::ClassOf(actor))) return;
+    Enqueue(g_dirty, actor, damaged);
+}
+
+void OnDamagePost(const SG::Call& c) { MarkDirty(c.object, /*damaged=*/true); }
+void OnFixPost(const SG::Call& c) { MarkDirty(c.object, false); }
+void OnOverlapPost(const SG::Call& c) { MarkDirty(c.object, false); }
+void OnPickerPost(const SG::Call& c) { MarkDirty(c.object, false); }
+
+R::ParamOffset g_actionOff{L"action"};
+void OnPosterActionPost(const SG::Call& c) {
+    const int32_t off = g_actionOff.Of(c.function);
+    if (off >= 0 && c.locals && c.locals[off] == kActionPicker) MarkDirty(c.object, false);
+}
+
+BW::Row g_rows[] = {
+    {&kRowDamage, kTagDamage, nullptr, &OnDamagePost},
+    {&kRowFix, kTagFix, nullptr, &OnFixPost},
+    {&kRowOverlap, kTagOverlap, nullptr, &OnOverlapPost},
+    {&kRowPicker, kTagPicker, nullptr, &OnPickerPost},
+    {&kRowPosterAction, kTagAction, nullptr, &OnPosterActionPost},
+};
+BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_birth"};
+
+void OnBirth(void* actor) {
+    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    Enqueue(g_births, actor, false);
+}
+
+bool Capture(void* actor, SR::SaveRecord& rec) {
+    void* const getFn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"getData");
+    return getFn && SR::CaptureRecordVia(actor, getFn, rec);
+}
+
+// One blob of the kind to every ready client. A record past the transport's ceiling is not sent, said once per piece; a
+// send with a ready client that fails is a dying link, said once, and not retried.
+bool Send(N::Session& s, std::vector<uint8_t>& blob, uint8_t op, uint32_t eid) {
+    if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
+        ++g_oversize;
+        if (g_oversizeSaid.insert(eid).second)
+            UE_LOGW("building_birth: the record of eid=%u is %zu bytes, past the %zu the transport carries -- this piece is "
+                    "not synced",
+                    eid, blob.size(), coop::blob_chunks::MaxBlobBytes());
+        return false;
+    }
+    const bool sent = coop::blob_chunks::SendBlob(&s, N::ReliableKind::BuildingState, g_seq++, blob);
+    if (!sent) {
+        ++g_refusedSends;
+        if (!g_refusedSaid) {
+            g_refusedSaid = true;
+            UE_LOGW("building_birth: a send to the ready clients was refused (op %u eid=%u) -- not retried: a joiner is told "
+                    "every piece at its replay", static_cast<unsigned>(op), eid);
+        }
+    } else {
+        ++g_sent;
+    }
+    if (g_sentHook) g_sentHook(op, eid, sent);
+    return sent;
+}
+
+bool DevOff(BSD::Arm arm, const char* name) {
+    if (BSD::CurrentArm() != arm) return false;
+    static bool sSaid[16] = {};
+    const size_t i = static_cast<size_t>(arm);
+    if (!sSaid[i]) {
+        sSaid[i] = true;
+        UE_LOGW("building_birth: [dev] building_state_drill=%s -- the host skips that send", name);
+    }
+    return true;
+}
+
+// The row of `actor`: the one it holds, or one made now (a piece whose birth drained while no client was ready, or a level
+// piece changed before any join). Null when the piece cannot be named on the wire.
+coop::element::Building* RowOf(void* actor, uint32_t& eid) {
+    eid = coop::element::Registry::Get().EidForActor(actor);
+    if (eid == coop::element::kInvalidId) eid = BE::EnrolPiece(actor);
+    if (eid == coop::element::kInvalidId) {
+        ++g_unenrolled;
+        return nullptr;
+    }
+    return coop::element::BuildingMirrors().Get(eid);
+}
+
+void SendBirth(N::Session& s, void* actor, uint32_t eid, const coop::element::Building& row) {
+    if (DevOff(BSD::Arm::BirthOff, "birth_off")) return;
+    SR::SaveRecord rec;
+    std::vector<uint8_t> blob;
+    if (!Capture(actor, rec) ||
+        !BS::EncodeBirth(eid, row.DamagedSinceLoad(), Widen(row.GetName()), Widen(row.GetTypeName()), rec, blob)) {
+        UE_LOGW("building_birth: the birth of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
+        return;
+    }
+    Send(s, blob, N::kBuildingStateBirth, eid);
+}
+
+void SendState(N::Session& s, void* actor, uint32_t eid, const coop::element::Building& row) {
+    if (DevOff(BSD::Arm::RecordOff, "record_off")) return;
+    SR::SaveRecord rec;
+    std::vector<uint8_t> blob;
+    if (!Capture(actor, rec) || !BS::EncodeState(eid, row.DamagedSinceLoad(), rec, blob)) {
+        UE_LOGW("building_birth: the state of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
+        return;
+    }
+    Send(s, blob, N::kBuildingStateState, eid);
+}
+
+// Takes up to kPerTick queued pieces off the front of `q` and calls `fn` for each that is still live.
+template <class Fn>
+void Drain(std::vector<Queued>& q, Fn fn) {
+    const size_t take = q.size() < kPerTick ? q.size() : kPerTick;
+    for (size_t i = 0; i < take; ++i) {
+        void* const actor = q[i].actor.Get();
+        if (actor) fn(actor, q[i].damaged);
+    }
+    q.erase(q.begin(), q.begin() + static_cast<std::ptrdiff_t>(take));
+}
+
+void OnDrain(N::Session* s) {
+    UE_ASSERT_GAME_THREAD("building_birth::OnDrain");
+    if (g_births.empty() && g_dirty.empty()) return;
+    const bool ready = s->AnyWorldReadyPeer();
+    Drain(g_births, [&](void* actor, bool) {
+        uint32_t eid = coop::element::kInvalidId;
+        coop::element::Building* row = RowOf(actor, eid);  // enrolled whether or not anyone is ready to hear of it
+        if (row && ready) SendBirth(*s, actor, eid, *row);
+    });
+    Drain(g_dirty, [&](void* actor, bool damaged) {
+        uint32_t eid = coop::element::kInvalidId;
+        coop::element::Building* row = RowOf(actor, eid);
+        if (!row) return;
+        if (damaged) row->SetDamagedSinceLoad();
+        if (ready) SendState(*s, actor, eid, *row);
+    });
+    if (!ready) {  // nobody to tell: a joiner gets every live piece through the replay
+        g_births.clear();
+        g_dirty.clear();
+    }
+}
+
+}  // namespace
+
+bool IsWallOrPoster(void* cls) {
+    if (!cls) return false;
+    if (!g_familyBuilt) {
+        for (size_t i = 0; i < BS::kFamilyCount; ++i) {
+            g_familyNames[i] = ue_wrap::fname_utils::StringToFName(BS::FamilyName(i));
+            if (g_familyNames[i].ComparisonIndex == 0 && g_familyNames[i].Number == 0) return false;  // the string library is not ready
+        }
+        g_familyBuilt = true;
+    }
+    const R::FName& n = R::NameOf(cls);
+    for (const R::FName& f : g_familyNames)
+        if (n.ComparisonIndex == f.ComparisonIndex && n.Number == f.Number) return true;
+    return false;
+}
+
+void Install() { coop::host_spawn_watcher::RegisterFamily(&IsWallOrPoster, &OnBirth, &OnDrain); }
+
+void TickWatches() { BW::Drive(g_set); }
+
+void OnPieceEnd(const coop::element::death_seam::Death& death) {
+    if (death.mirror || death.streamedOut) return;  // a stream-out comes back as a new actor: nothing is said of it
+    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    if (!s) return;
+    const coop::element::Building* row = coop::element::BuildingMirrors().Get(death.eid);
+    if (!row || !BS::IsFamilyName(Widen(row->GetTypeName())) || !s->AnyWorldReadyPeer()) return;
+    if (DevOff(BSD::Arm::DestroyOff, "destroy_off")) return;
+    std::vector<uint8_t> blob;
+    BS::EncodeDestroy(death.eid, blob);
+    Send(*s, blob, N::kBuildingStateDestroy, death.eid);
+}
+
+bool SendReplayState(N::Session& session, int slot, void* actor, const coop::element::Building& row) {
+    if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off")) return true;
+    SR::SaveRecord rec;
+    std::vector<uint8_t> blob;
+    const uint32_t eid = static_cast<uint32_t>(row.GetId());
+    if (!Capture(actor, rec) || !BS::EncodeState(eid, row.DamagedSinceLoad(), rec, blob)) return false;
+    if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
+        ++g_oversize;
+        if (g_oversizeSaid.insert(eid).second)
+            UE_LOGW("building_birth: the record of eid=%u is %zu bytes, past the %zu the transport carries -- this piece is "
+                    "not synced",
+                    eid, blob.size(), coop::blob_chunks::MaxBlobBytes());
+        return false;
+    }
+    return coop::blob_chunks::SendBlobToSlot(&session, slot, N::ReliableKind::BuildingState, g_seq++, blob);
+}
+
+void Clear() {
+    g_births.clear();
+    g_dirty.clear();
+    g_oversizeSaid.clear();
+}
+
+namespace dev {
+SentFn& SentHook() { return g_sentHook; }
+
+bool SendMark(uint32_t eid, const coop::building_state::Mark& mark) {
+    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
+    std::vector<uint8_t> blob;
+    if (!BS::EncodeMark(eid, mark, blob)) return false;
+    return coop::blob_chunks::SendBlob(s, N::ReliableKind::BuildingState, g_seq++, blob);
+}
+}  // namespace dev
+
+}  // namespace coop::building_birth
