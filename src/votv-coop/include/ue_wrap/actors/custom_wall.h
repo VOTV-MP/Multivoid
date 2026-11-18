@@ -17,7 +17,8 @@ bool ReadHealth(void* wall, float& out);
 bool ReadCrack(void* wall, float& out);
 
 // The `crack` scalar of the wall's mesh materials set to `value`, as the wall's damage body writes it, and nothing else:
-// no sound, no emitter and no health change. False when the wall has no mesh or the call did not run.
+// no sound, no emitter and no health change. The value is read back through ReadCrack's path: False when the wall has no
+// mesh, the call did not run, the material is not a dynamic one, or the scalar did not take.
 bool SetCrack(void* wall, float value);
 
 }  // namespace ue_wrap::custom_wall

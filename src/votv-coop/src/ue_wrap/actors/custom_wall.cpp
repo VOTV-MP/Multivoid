@@ -9,6 +9,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine_component.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 
@@ -19,6 +20,8 @@ namespace R = reflection;
 
 R::InstanceOffset g_health{L"health"};
 R::InstanceOffset g_mesh{L"mesh"};
+
+constexpr float kCrackTolerance = 1e-4f;  // a scalar written and read back is the same float; this is rounding room
 
 }  // namespace
 
@@ -57,7 +60,11 @@ bool SetCrack(void* wall, float value) {
     if (!fn || !f.valid()) return false;
     const R::FName name = fname_utils::StringToFName(L"crack");
     if (!f.SetRaw(L"ParameterName", &name, sizeof(name)) || !f.Set<float>(L"ParameterValue", value)) return false;
-    return Call(mesh, f);
+    if (!Call(mesh, f)) return false;
+    // The component call writes only materials that are dynamic instances and skips the rest without saying so: read the
+    // scalar back to know it took.
+    float written = 0.f;
+    return ReadCrack(wall, written) && std::fabs(written - value) <= kCrackTolerance;
 }
 
 }  // namespace ue_wrap::custom_wall
