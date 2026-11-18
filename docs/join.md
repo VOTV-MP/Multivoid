@@ -509,6 +509,9 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | NOTHING stands behind the phase tokens. The whole-join failsafe is deleted (WP-B2): a join ends when a phase's token stops or the transport dies, never because a sum of independent durations crossed a number | `[V]` `coop/session/join_progress` |
 | The tokens are driven from `harness::TickPumpWatchdogs`, on the timeline thread, NOT from the render: an overlay that fails to install is non-fatal and the game boots on without it, which would otherwise leave every join budget dead for that session | `[V]` `harness/session_runtime.cpp`, `harness.cpp` logs the non-fatal install failure |
 | The divergence sweep aborts at its half-of-the-world valve and leaves the joiner's excess keyed props in place, unbound | `[V]` `coop/props/join_membership_sweep` |
+| A wall, nail or poster with no usable key (empty, `None`, or over 31 characters) is given no row by the host and named by no op: the host counts it, and both peers keep their own copy from the save, a copy the host destroys in the join window included | `[V]` `coop/building/building_enrol` counts it, `coop/building/building_join` leaves it out |
+| A join on the stale fallback keeps no capture of the host's pieces, so it is told no `gone`: a piece the host lost since its last save stands on that joiner, whose `piece` ops still bind the copies the host holds | `[V]` `coop/building/building_join`, `coop/save/save_transfer` take the capture on the live path only |
+| A nail, or a wall, named gone is destroyed on the joiner only while the watch on `nail_C`'s destroy is live: while it has not settled the `gone` waits, and when the load tail ends first or the watch is dead the copy stands, logged | `[?]` until the building join drill's j2b runs; `coop/building/building_join`, `coop/building/building_adopt` |
 
 ## Code map
 
