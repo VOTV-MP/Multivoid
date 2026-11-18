@@ -33,14 +33,4 @@ bool InApply();
 // Whether the op for `eid` still waits in the table (a drill reads this).
 bool IsPending(uint32_t eid);
 
-// What the module did, for the drill's line and its reds.
-struct Stats {
-    unsigned long long applied = 0;         // a record went into a bound copy
-    unsigned long long spawned = 0;         // a copy was built
-    unsigned long long destroyed = 0;       // a copy was destroyed
-    unsigned long long unknownDestroy = 0;  // a destroy for an id nothing here holds, after the settle
-    unsigned long long refused = 0;         // left alone: refused or unresolved adoption, mismatched class or key, a failed spawn
-};
-const Stats& GetStats();
-
 }  // namespace coop::building_apply

@@ -63,6 +63,14 @@ std::unordered_set<uint32_t> g_parked;       // spawns waiting for their class t
 std::vector<uint32_t> g_heldDestroys;        // a destroy waiting for the nail watch to settle
 std::vector<uint32_t> g_waitAdopt;           // a lookup that had no answer yet
 uint64_t g_askedVersion = 0;                 // the key index's table when g_waitAdopt was last asked
+// What the module did since the session or world began, said when it ends.
+struct Stats {
+    unsigned long long applied = 0;         // a record went into a bound copy
+    unsigned long long spawned = 0;         // a copy was built
+    unsigned long long destroyed = 0;       // a copy was destroyed
+    unsigned long long unknownDestroy = 0;  // a destroy for an id nothing here holds, after the settle
+    unsigned long long refused = 0;         // left alone: refused or unresolved adoption, mismatched class or key, a failed spawn
+};
 Stats g_stats;
 int g_applying = 0;
 
@@ -364,12 +372,15 @@ void Clear() {
     g_heldDestroys.clear();
     g_waitAdopt.clear();
     coop::building_state::Clear();
+    if (g_stats.applied || g_stats.spawned || g_stats.destroyed || g_stats.unknownDestroy || g_stats.refused)
+        UE_LOGI("building_apply: %llu record(s) applied, %llu piece(s) built, %llu destroyed, %llu destroy(s) for an id nothing "
+                "held, %llu left alone", g_stats.applied, g_stats.spawned, g_stats.destroyed, g_stats.unknownDestroy,
+                g_stats.refused);
+    g_stats = Stats{};
 }
 
 bool InApply() { return g_applying > 0; }
 
 bool IsPending(uint32_t eid) { return g_pending.find(eid) != g_pending.end(); }
-
-const Stats& GetStats() { return g_stats; }
 
 }  // namespace coop::building_apply
