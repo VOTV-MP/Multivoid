@@ -51,6 +51,9 @@ std::vector<Entry> g_pending;   // the key index could not answer yet, or the na
 std::vector<Entry> g_origPass;  // `key` read no copy: asked by `orig` at the end op
 bool     g_endSeen = false;     // the replay's end op arrived
 bool     g_settledSaid = false;
+void (*g_onSettled)() = nullptr;  // OnReplaySettled: the lane that spawns the pieces no copy answered for
+// How each piece the host named came out, by its element id (Resolution). Cleared with each new replay and by Reset.
+std::unordered_map<uint32_t, Resolution> g_resolution;
 uint64_t g_triedVersion = 0;    // the index's table, as it stood when the pending were last asked
 bool     g_triedWatch = false;  // whether the nail watch had settled when they were last asked
 
@@ -74,6 +77,11 @@ void BeginReplayIfNew() {
     g_endSeen = false;
     g_settledSaid = false;
     g_tally = Tally{};
+    g_resolution.clear();
+}
+
+void Record(const Entry& e, Resolution r) {
+    if (!e.gone) g_resolution[e.eid] = r;
 }
 
 // Bind `actor`, found by `e`'s key, to the host's id. One id per actor, and the copy is never replaced.
@@ -225,16 +233,20 @@ void Settle(Entry e, Outcome o, bool ended, bool catchUp) {
             }
             ++g_tally.adopted;
             if (e.byOrig) ++g_tally.byOrig;
+            Record(e, Resolution::Bound);
             return;
         case Outcome::Refused:
             ++g_tally.refused;
+            Record(e, Resolution::Refused);
             return;
         case Outcome::Pending:
             e.onWatch = false;
+            Record(e, Resolution::Pending);
             g_pending.push_back(std::move(e));
             return;
         case Outcome::WatchWait:
             e.onWatch = true;
+            Record(e, Resolution::Pending);
             g_pending.push_back(std::move(e));
             return;
         case Outcome::Absent:
@@ -244,9 +256,11 @@ void Settle(Entry e, Outcome o, bool ended, bool catchUp) {
             }
             if (e.byOrig || e.orig == e.key) {
                 NoteLacking(e);
+                Record(e, Resolution::Lacking);
                 return;
             }
             if (!ended) {
+                Record(e, Resolution::Pending);
                 g_origPass.push_back(std::move(e));
                 return;
             }
@@ -265,9 +279,34 @@ void SettleIfDue() {
             g_tally.adopted, g_tally.byOrig, g_tally.lacking, g_tally.deleted, g_tally.goneAbsent, g_tally.refused,
             g_tally.unresolved);
     coop::dev::building_join_drill::NoteSettled(g_tally.unresolved);  // [dev] the join drill's verdict point (a latched read when off)
+    if (g_onSettled) g_onSettled();
 }
 
 }  // namespace
+
+Resolution ResolutionOf(uint32_t eid) {
+    const auto it = g_resolution.find(eid);
+    return it == g_resolution.end() ? Resolution::Unknown : it->second;
+}
+
+bool ReplaySettled() { return g_settledSaid; }
+
+void OnReplaySettled(void (*fn)()) { g_onSettled = fn; }
+
+Resolution AdoptLive(uint32_t eid, const std::wstring& key, const std::wstring& cls, const ue_wrap::FVector& at) {
+    UE_ASSERT_GAME_THREAD("building_adopt::AdoptLive");
+    const Entry e{eid, key, key, cls, at, false, false};
+    Resolution r = Resolution::Pending;
+    switch (TryOnce(e, /*catchUp=*/true)) {
+    case Outcome::Done:    r = Resolution::Bound; break;
+    case Outcome::Absent:  r = Resolution::Lacking; break;
+    case Outcome::Refused: r = Resolution::Refused; break;
+    case Outcome::Pending:
+    case Outcome::WatchWait: return Resolution::Pending;  // not an answer yet: the caller asks again
+    }
+    Record(e, r);
+    return r;
+}
 
 void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls,
              const ue_wrap::FVector& at) {
@@ -330,11 +369,13 @@ void Tick() {
         Settle(std::move(e), o, g_endSeen, /*catchUp=*/false);
     }
     if (last) {
-        for (const Entry& e : g_pending)
+        for (const Entry& e : g_pending) {
+            Record(e, Resolution::Unresolved);
             UE_LOGW("building_adopt: the host's %s for key='%ls' (eid=%u) %s -- left as it is", e.gone ? "gone" : "piece",
                     (e.byOrig ? e.orig : e.key).c_str(), e.eid,
                     e.onWatch ? "waited for the nail watch to settle and it did not before the load tail ended"
                               : "could not be looked up here (the key index could not answer)");
+        }
         g_tally.unresolved += static_cast<int>(g_pending.size());
         g_pending.clear();
     }
@@ -350,6 +391,7 @@ void Reset() {
     g_triedWatch = false;
     g_tally = Tally{};
     g_copies = Copies{};
+    g_resolution.clear();
 }
 
 }  // namespace coop::building_adopt

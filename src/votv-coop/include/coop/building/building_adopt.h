@@ -8,8 +8,9 @@
 // itself. The index names one holder of a key and two copies can share a baked key, so the copies that carry it are
 // read from the world: the host's piece takes the nearest to where it stands among those no other piece holds. A piece
 // whose key the index cannot answer yet is retried when the index's table moves, and once more when the replay has ended
-// and the load tail has settled; one that still cannot be answered, or that names no copy here, is logged and left:
-// nothing is ever destroyed or spawned for want of an answer (spawning a piece the client lacks is the birth lane's).
+// and the load tail has settled; one that still cannot be answered, or that names no copy here, is logged and left.
+// Nothing is destroyed or spawned here for want of an answer: Resolution says how each piece came out, and spawning the
+// ones that found no copy is building_apply's, on that word.
 // The host's `gone` for a key is looked up the same way and, on a copy, destroys it (building_join: a nail, or a wall,
 // only while the watch that suppresses the nail's drop is live); an unanswered one waits and is left like a piece.
 // Game thread.
@@ -38,6 +39,26 @@ void OnEnd();
 // it costs two counter reads while nothing is waiting. One retry asks every waiting piece after one catch-up of the
 // object index, never one catch-up per piece.
 void Tick();
+
+// How the host's piece `eid` came out of the replay in progress or the last one. Bound: its copy is bound to the id.
+// Lacking: no copy here answered to its key. Pending: still being looked up. Refused: a copy answers to it that was not
+// bound (another class, or every copy held by another piece). Unresolved: the key index never answered. Unknown: no op of
+// this replay named it (a piece born after it).
+enum class Resolution : uint8_t { Unknown, Bound, Lacking, Pending, Refused, Unresolved };
+Resolution ResolutionOf(uint32_t eid);
+
+// Whether the host's replay has settled: its end op arrived and nothing is being looked up. False again at the first op
+// of the next replay and after Reset.
+bool ReplaySettled();
+
+// The one lane that acts on the settle (building_apply) registers here; called once per replay, where the settle is said.
+// Survives Reset. A second call replaces the first.
+void OnReplaySettled(void (*fn)());
+
+// A piece born after the replay, named by a live op: the same lookup as a replay's piece, by the key it carries, with no
+// part in the replay's counts, queues or settle. Returns how it came out and records it for ResolutionOf; Pending is no
+// answer yet (nothing is recorded: the caller asks again).
+Resolution AdoptLive(uint32_t eid, const std::wstring& key, const std::wstring& cls, const ue_wrap::FVector& at);
 
 // This client's world was announced to the host, the session ended, or the world changed: what waits is dropped.
 void Reset();
