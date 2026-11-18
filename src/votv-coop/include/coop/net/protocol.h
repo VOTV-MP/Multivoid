@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 318;
+inline constexpr uint16_t kProtocolVersion = 319;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -3434,11 +3434,12 @@ struct BuildingSnapshotPayload {
     uint8_t       op;       // 1 -- kBuildingSnapshot*
     uint8_t       pad[3];   // 3 -- zero
     uint32_t      eid;      // 4 -- piece: the host's element id; else 0
+    float         locX, locY, locZ;  // 12 -- world cm: piece: where it stands; gone: where the lost copy stood at the cut; end: 0
     WireKey       key;      // 32 -- piece: the key it carries now; gone: the key the joiner's copy holds; end: empty
     WireKey       origKey;  // 32 -- piece: the key it was found with, equal to `key` unless the host re-keyed it; else empty
     WireClassName cls;      // 64 -- piece: its class; else empty
 };
-static_assert(sizeof(BuildingSnapshotPayload) == 136, "BuildingSnapshotPayload must be 136 bytes");
+static_assert(sizeof(BuildingSnapshotPayload) == 148, "BuildingSnapshotPayload must be 148 bytes");
 static_assert(sizeof(BuildingSnapshotPayload) <= 256 - 20 - 8,
               "BuildingSnapshotPayload must fit in one reliable datagram");
 

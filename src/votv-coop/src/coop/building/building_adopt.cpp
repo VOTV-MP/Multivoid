@@ -2,6 +2,7 @@
 
 #include "coop/building/building_adopt.h"
 
+#include "coop/building/building_enrol.h"  // WalkLivePieces, WireableKey
 #include "coop/building/building_join.h"  // DestroyPiece
 #include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
@@ -10,12 +11,18 @@
 #include "coop/element/registry.h"
 #include "coop/props/join_membership_sweep.h"  // HasLoadTailQuiesced
 #include "coop/props/prop_key_index.h"
+#include "ue_wrap/actors/prop.h"  // GetInteractableKeyString
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"  // TryGetActorLocation
+#include "ue_wrap/engine/world_identity.h"
 
 #include <cstdint>
+#include <limits>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -32,6 +39,7 @@ struct Entry {
     std::wstring key;
     std::wstring orig;
     std::wstring cls;
+    ue_wrap::FVector at;  // where the host's piece stands (a gone: where the lost copy stood)
     bool         byOrig;  // asked by `orig`: `key` read no copy here
     bool         gone;    // the host's `gone` for `key`: a copy found is destroyed, not bound
 };
@@ -98,14 +106,93 @@ Outcome Delete(const Entry& e, void* actor) {
     return Outcome::Done;
 }
 
+// ---- the copies that carry one key ----
+//
+// The key index names one holder of a key, the lowest slot's. Two copies can share a baked key, and a key is not an
+// identity, so a key the index answers for is read again from the world: every live piece, by the key it carries. The table
+// is built once for a state of the index (its version and the world) and not per op.
+struct Copies {
+    uint64_t version = 0;
+    uint32_t generation = 0;
+    bool     built = false;
+    std::unordered_map<std::wstring, std::vector<ue_wrap::CachedObjRef>> byKey;  // slot-checked: the table outlives a tick
+};
+Copies g_copies;
+
+void CollectCopy(void* ctx, void* actor, void*) {
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
+    if (!coop::building_enrol::WireableKey(key)) return;
+    ue_wrap::CachedObjRef ref;
+    ref.Set(actor);
+    (*static_cast<decltype(Copies::byKey)*>(ctx))[key].push_back(ref);
+}
+
+// The pieces carrying `key` as the table last read them, null when the world could not be walked or none does.
+const std::vector<ue_wrap::CachedObjRef>* CopiesOf(const std::wstring& key) {
+    const uint64_t v = KI::Version();
+    const uint32_t g = ue_wrap::world_identity::Generation();
+    if (!g_copies.built || g_copies.version != v || g_copies.generation != g) {
+        g_copies.byKey.clear();
+        g_copies.built = coop::building_enrol::WalkLivePieces(&CollectCopy, &g_copies.byKey);
+        g_copies.version = v;
+        g_copies.generation = ue_wrap::world_identity::Generation();  // after the walk, which refreshed the world
+    }
+    const auto it = g_copies.byKey.find(key);
+    return g_copies.built && it != g_copies.byKey.end() ? &it->second : nullptr;
+}
+
+float Dist2(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+// The copy that is `e`'s own among the live copies carrying `key`: one already bound to its id, else the nearest to where
+// the host's piece stands of those bound to no id, so each copy is bound at most once. `indexed` is the index's answer, kept
+// when the world read finds nothing; null when every copy is bound to another piece. A `gone` names no class, so any copy of
+// the key counts for it.
+void* OwnCopy(const Entry& e, const std::wstring& key, void* indexed) {
+    const std::vector<ue_wrap::CachedObjRef>* copies = CopiesOf(key);
+    if (!copies) return indexed;
+    void* best = nullptr;
+    float bestDist = 0.f;
+    bool anyLive = false;
+    for (const ue_wrap::CachedObjRef& ref : *copies) {
+        void* const c = ref.Get();
+        if (!c) continue;
+        anyLive = true;
+        if (!e.gone && R::ClassNameOf(c) != e.cls) continue;
+        const coop::element::ElementId held = coop::element::Registry::Get().EidForActor(c);
+        if (held != coop::element::kInvalidId) {
+            if (!e.gone && held == e.eid) return c;
+            continue;  // bound to another piece
+        }
+        ue_wrap::FVector there;
+        const float d = ue_wrap::engine::TryGetActorLocation(c, there) ? Dist2(there, e.at) : std::numeric_limits<float>::max();
+        if (!best || d < bestDist) {
+            best = c;
+            bestDist = d;
+        }
+    }
+    if (best) return best;
+    return anyLive ? nullptr : indexed;
+}
+
 Outcome TryOnce(const Entry& e) {
+    const std::wstring& key = e.byOrig ? e.orig : e.key;
     void* actor = nullptr;
-    switch (KI::ResolveIn(KI::Lane::Building, e.byOrig ? e.orig : e.key, &actor)) {
+    switch (KI::ResolveIn(KI::Lane::Building, key, &actor)) {
     case KI::Read::Pending: return Outcome::Pending;
     case KI::Read::Miss:    return Outcome::Absent;
-    case KI::Read::Hit:     return e.gone ? Delete(e, actor) : Bind(e, actor);
+    case KI::Read::Hit:     break;
     }
-    return Outcome::Pending;
+    void* const own = OwnCopy(e, key, actor);
+    if (!own) {
+        if (e.gone) return Outcome::Absent;  // every copy of the key is a piece the host named: none is the lost one
+        UE_LOGW("building_adopt: eid=%u key='%ls' -- every copy here is bound to another piece or is another class -- not bound",
+                e.eid, key.c_str());
+        return Outcome::Refused;
+    }
+    return e.gone ? Delete(e, own) : Bind(e, own);
 }
 
 void NoteLacking(const Entry& e) {
@@ -164,7 +251,8 @@ void SettleIfDue() {
 
 }  // namespace
 
-void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls) {
+void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls,
+             const ue_wrap::FVector& at) {
     UE_ASSERT_GAME_THREAD("building_adopt::OnPiece");
     BeginReplayIfNew();
     if (BJD::CurrentArm() == BJD::Arm::AdoptOff) {  // [dev] the join drill's red
@@ -175,15 +263,15 @@ void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey,
         }
         return;
     }
-    Entry e{eid, key, origKey, cls, false, false};
+    Entry e{eid, key, origKey, cls, at, false, false};
     const Outcome o = TryOnce(e);
     Settle(std::move(e), o, g_endSeen);
 }
 
-void OnGone(const std::wstring& key) {
+void OnGone(const std::wstring& key, const ue_wrap::FVector& at) {
     UE_ASSERT_GAME_THREAD("building_adopt::OnGone");
     BeginReplayIfNew();
-    Entry e{0, key, key, std::wstring(), false, true};
+    Entry e{0, key, key, std::wstring(), at, false, true};
     const Outcome o = TryOnce(e);
     Settle(std::move(e), o, g_endSeen);
 }
@@ -234,6 +322,7 @@ void Reset() {
     g_settledSaid = false;
     g_triedVersion = 0;
     g_tally = Tally{};
+    g_copies = Copies{};
 }
 
 }  // namespace coop::building_adopt

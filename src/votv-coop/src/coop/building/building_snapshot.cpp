@@ -16,7 +16,9 @@
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/engine/engine.h"  // TryGetActorLocation
 
+#include <cmath>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -56,6 +58,15 @@ bool ReadKey(const N::WireKey& k, std::wstring& out) {
     return coop::building_enrol::WireableKey(out);
 }
 
+// The op's location: finite, and within the world's extent (net::kMaxCoord, as every world position on the wire).
+bool ReadLocation(const N::BuildingSnapshotPayload& p, ue_wrap::FVector& out) {
+    const float v[3] = {p.locX, p.locY, p.locZ};
+    for (float f : v)
+        if (!std::isfinite(f) || std::fabs(f) > N::kMaxCoord) return false;
+    out = ue_wrap::FVector{p.locX, p.locY, p.locZ};
+    return true;
+}
+
 bool ReadClass(const N::WireClassName& c, std::wstring& out) {
     if (c.len == 0 || c.len > sizeof(c.data)) return false;
     out.clear();
@@ -84,15 +95,21 @@ void SendPiecesToSlot(int slot) {
     if (!s) return;
     std::vector<coop::element::Building*> rows;
     coop::element::BuildingMirrors().Snapshot(rows);
-    int sent = 0, dead = 0, failed = 0;
+    int sent = 0, dead = 0, failed = 0, unplaced = 0;
     for (coop::element::Building* row : rows) {
-        if (!row->LiveActor()) {  // its actor is gone: the row is released at the death seam
+        void* const actor = row->LiveActor();
+        if (!actor) {  // its actor is gone: the row is released at the death seam
             ++dead;
             continue;
         }
         N::BuildingSnapshotPayload p{};
         p.op = N::kBuildingSnapshotPiece;
         p.eid = static_cast<uint32_t>(row->GetId());
+        ue_wrap::FVector at;  // the world origin when the read fails: counted, and the joiner then has only the key
+        if (!ue_wrap::engine::TryGetActorLocation(actor, at)) ++unplaced;
+        p.locX = at.X;
+        p.locY = at.Y;
+        p.locZ = at.Z;
         N::WireKeyFromString(Widen(row->GetName()), p.key);
         N::WireKeyFromString(Widen(row->OrigKey().empty() ? row->GetName() : row->OrigKey()), p.origKey);
         FillClass(p.cls, row->GetTypeName());
@@ -102,15 +119,19 @@ void SendPiecesToSlot(int slot) {
     N::BuildingSnapshotPayload end{};
     end.op = N::kBuildingSnapshotEnd;
     const bool endSent = Send(*s, slot, end);
-    UE_LOGI("building_snapshot: slot %d is told %d piece(s) (%d with a dead actor left out, %d did not send), then the end%s",
-            slot, sent, dead, failed, endSent ? "" : " -- the end did not send");
+    UE_LOGI("building_snapshot: slot %d is told %d piece(s) (%d with a dead actor left out, %d with no readable location, "
+            "%d did not send), then the end%s",
+            slot, sent, dead, unplaced, failed, endSent ? "" : " -- the end did not send");
 }
 
-bool SendGone(int slot, const std::wstring& key) {
+bool SendGone(int slot, const std::wstring& key, const ue_wrap::FVector& at) {
     auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
     if (!s || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
     N::BuildingSnapshotPayload p{};
     p.op = N::kBuildingSnapshotGone;
+    p.locX = at.X;
+    p.locY = at.Y;
+    p.locZ = at.Z;
     N::WireKeyFromString(key, p.key);
     return Send(*s, slot, p);
 }
@@ -122,23 +143,26 @@ void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
         return;
     }
     std::wstring key;
+    ue_wrap::FVector at;
     switch (p.op) {
     case N::kBuildingSnapshotPiece: {
         std::wstring orig, cls;
         if (!coop::element::Registry::IsAllowedHostAllocatedEid(p.eid)) return Refuse("an element id outside the host's range", p);
         if (!ReadKey(p.key, key) || !ReadKey(p.origKey, orig)) return Refuse("a key that names no piece", p);
         if (!ReadClass(p.cls, cls)) return Refuse("a class name that is not one", p);
+        if (!ReadLocation(p, at)) return Refuse("a location that is not finite or is outside the world", p);
         // The class resolves on the game thread: a subclass of a root is a piece by its chain, not its name.
         void* const klass = OI::ClassByName(cls.c_str());
         if (!klass || !ue_wrap::prop::IsClassBuildPiece(klass)) return Refuse("a class that is no building piece here", p);
         ++g_tally.pieces;
-        coop::building_adopt::OnPiece(p.eid, key, orig, cls);
+        coop::building_adopt::OnPiece(p.eid, key, orig, cls, at);
         return;
     }
     case N::kBuildingSnapshotGone:
         if (!ReadKey(p.key, key)) return Refuse("a key that names no piece", p);
+        if (!ReadLocation(p, at)) return Refuse("a location that is not finite or is outside the world", p);
         ++g_tally.gones;
-        coop::building_adopt::OnGone(key);
+        coop::building_adopt::OnGone(key, at);
         return;
     case N::kBuildingSnapshotEnd:
         UE_LOGI("building_snapshot: the host's replay ended: %d piece(s), %d gone, %d dropped", g_tally.pieces,

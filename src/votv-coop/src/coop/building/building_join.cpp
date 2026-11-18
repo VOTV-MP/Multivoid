@@ -34,8 +34,27 @@ namespace BJD = coop::dev::building_join_drill;
 UE_FACT_FN(kRowNailDestroyed, "building_join", L"nail_C", L"ReceiveDestroyed", Declared);
 constexpr int kTag = 0x424A4F4E;  // 'BJON'
 
-// The keys the world's pieces held at each slot's capture, sorted and unique.
-std::vector<std::wstring> g_cut[coop::players::kMaxPeers];
+// A piece's key and where it stands. A key is not an identity (two copies can share a baked key), so the pieces of one key
+// are told apart by where they stand.
+struct Spot {
+    std::wstring key;
+    float        x = 0.f, y = 0.f, z = 0.f;
+};
+
+bool SpotLess(const Spot& a, const Spot& b) {
+    if (a.key != b.key) return a.key < b.key;
+    if (a.x != b.x) return a.x < b.x;
+    if (a.y != b.y) return a.y < b.y;
+    return a.z < b.z;
+}
+
+float Dist2(const Spot& a, const Spot& b) {
+    const float dx = a.x - b.x, dy = a.y - b.y, dz = a.z - b.z;
+    return dx * dx + dy * dy + dz * dz;
+}
+
+// The spots the world's pieces held at each slot's capture, sorted.
+std::vector<Spot> g_cut[coop::players::kMaxPeers];
 
 // The world generation each slot's cut was taken in: a cut belongs to one world, and the keys of another world's pieces
 // read against it would all read as lost (hook_retrieve scopes its in-flight latch by the same stamp,
@@ -52,24 +71,63 @@ std::wstring Widen(const std::string& s) {
     return w;
 }
 
-// The key a live piece carries now.
-void CollectCurrent(void* ctx, void* actor, void*) {
-    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
-    if (coop::building_enrol::WireableKey(key)) static_cast<std::vector<std::wstring>*>(ctx)->push_back(key);
+void AddSpot(std::vector<Spot>& out, const std::wstring& key, void* actor) {
+    ue_wrap::FVector at;  // the world origin when the read fails: such a piece pairs by key and count alone
+    ue_wrap::engine::TryGetActorLocation(actor, at);
+    out.push_back(Spot{key, at.X, at.Y, at.Z});
 }
 
-// The key a live piece carries now, and the one its row found it with.
+// The key a live piece carries now, and where it stands.
+void CollectCurrent(void* ctx, void* actor, void*) {
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
+    if (coop::building_enrol::WireableKey(key)) AddSpot(*static_cast<std::vector<Spot>*>(ctx), key, actor);
+}
+
+// The key a live piece carries now, and the one its row found it with, each where the piece stands.
 void CollectHeld(void* ctx, void* actor, void* cls) {
     CollectCurrent(ctx, actor, cls);
     const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
     if (eid == coop::element::kInvalidId) return;
     const coop::element::Building* row = coop::element::BuildingMirrors().Get(eid);
-    if (row && !row->OrigKey().empty()) static_cast<std::vector<std::wstring>*>(ctx)->push_back(Widen(row->OrigKey()));
+    if (row && !row->OrigKey().empty()) AddSpot(*static_cast<std::vector<Spot>*>(ctx), Widen(row->OrigKey()), actor);
 }
 
-void SortUnique(std::vector<std::wstring>& v) {
-    std::sort(v.begin(), v.end());
-    v.erase(std::unique(v.begin(), v.end()), v.end());
+// The captured spots no held spot answers for. Of one key the captured and the held spots are paired nearest first, one
+// each; a captured spot left without a partner is a copy the host lost (a key held by fewer pieces than were captured under
+// it), and it is named by where it stood.
+void LostSpots(const std::vector<Spot>& cut, const std::vector<Spot>& held, std::vector<Spot>& lost) {
+    size_t c0 = 0;
+    while (c0 < cut.size()) {
+        size_t c1 = c0;
+        while (c1 < cut.size() && cut[c1].key == cut[c0].key) ++c1;
+        const auto hb = std::lower_bound(held.begin(), held.end(), cut[c0], [](const Spot& a, const Spot& b) { return a.key < b.key; });
+        size_t h0 = static_cast<size_t>(hb - held.begin()), h1 = h0;
+        while (h1 < held.size() && held[h1].key == cut[c0].key) ++h1;
+        std::vector<bool> usedC(c1 - c0, false), usedH(h1 - h0, false);
+        for (size_t pairs = std::min(c1 - c0, h1 - h0); pairs > 0; --pairs) {
+            float best = 0.f;
+            size_t bc = 0, bh = 0;
+            bool any = false;
+            for (size_t i = 0; i < usedC.size(); ++i) {
+                if (usedC[i]) continue;
+                for (size_t j = 0; j < usedH.size(); ++j) {
+                    if (usedH[j]) continue;
+                    const float d = Dist2(cut[c0 + i], held[h0 + j]);
+                    if (!any || d < best) {
+                        best = d;
+                        bc = i;
+                        bh = j;
+                        any = true;
+                    }
+                }
+            }
+            usedC[bc] = true;
+            usedH[bh] = true;
+        }
+        for (size_t i = 0; i < usedC.size(); ++i)
+            if (!usedC[i]) lost.push_back(cut[c0 + i]);
+        c0 = c1;
+    }
 }
 
 SG::Verdict OnNailDestroyedPre(const SG::Call&) {
@@ -86,14 +144,14 @@ void CaptureJoinPieces(int slot) {
         UE_LOGW("building_join: the world could not be walked at slot %d's save cut -- no piece is named gone to it", slot);
         return;
     }
-    SortUnique(cut);
+    std::sort(cut.begin(), cut.end(), &SpotLess);
     g_cutGen[slot] = ue_wrap::world_identity::Generation();  // after the walk, which refreshed the world
-    UE_LOGI("building_join: slot %d's save cut with %zu piece key(s) standing", slot, cut.size());
+    UE_LOGI("building_join: slot %d's save cut with %zu piece(s) standing", slot, cut.size());
 }
 
 void SendJoinGone(int slot) {
     if (!ue_wrap::game_thread::IsGameThread() || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    std::vector<std::wstring> cut;
+    std::vector<Spot> cut;
     cut.swap(g_cut[slot]);
     if (cut.empty() || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return;
     ue_wrap::world_identity::CurrentWorld();  // refreshes the generation: a change of world is observed on a read
@@ -102,25 +160,26 @@ void SendJoinGone(int slot) {
                 "gone to it", slot);
         return;
     }
-    std::vector<std::wstring> held;
+    std::vector<Spot> held;
     if (!coop::building_enrol::WalkLivePieces(&CollectHeld, &held)) {
         UE_LOGW("building_join: the world could not be walked at slot %d's connect replay -- no piece is named gone to it",
                 slot);
         return;
     }
-    SortUnique(held);
+    std::sort(held.begin(), held.end(), &SpotLess);
+    std::vector<Spot> lost;
+    LostSpots(cut, held, lost);
     size_t sent = 0, failed = 0;
     const bool goneOff = BJD::CurrentArm() == BJD::Arm::GoneOff;  // [dev] the join drill's red
-    for (const std::wstring& key : cut) {
-        if (std::binary_search(held.begin(), held.end(), key)) continue;  // still stands: the joiner's copy is right
+    for (const Spot& s : lost) {
         if (goneOff) {
-            UE_LOGW("building_join: [dev] building_join_drill=gone_off -- key '%ls' is not named gone to slot %d", key.c_str(), slot);
+            UE_LOGW("building_join: [dev] building_join_drill=gone_off -- key '%ls' is not named gone to slot %d", s.key.c_str(), slot);
             continue;
         }
-        if (coop::building_snapshot::SendGone(slot, key)) ++sent;
+        if (coop::building_snapshot::SendGone(slot, s.key, ue_wrap::FVector{s.x, s.y, s.z})) ++sent;
         else ++failed;
     }
-    UE_LOGI("building_join: slot %d's connect replay -- %zu of its %zu piece key(s) are gone since its save was cut%s", slot,
+    UE_LOGI("building_join: slot %d's connect replay -- %zu of its %zu piece(s) are gone since its save was cut%s", slot,
             sent, cut.size(), failed ? " (some did not send)" : "");
 }
 
