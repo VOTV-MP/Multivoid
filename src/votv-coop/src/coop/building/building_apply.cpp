@@ -1,0 +1,375 @@
+// coop/building/building_apply.cpp -- see coop/building/building_apply.h.
+
+#include "coop/building/building_apply.h"
+
+#include "coop/building/building_adopt.h"
+#include "coop/building/building_birth.h"  // IsWallOrPoster
+#include "coop/building/building_join.h"   // DestroyPiece
+#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_state.h"
+#include "coop/dev/building_state_drill.h"
+#include "coop/element/bind_wait.h"
+#include "coop/element/building.h"
+#include "coop/element/class_load_wait.h"
+#include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
+#include "coop/element/mirror_managers.h"  // BuildingMirrors
+#include "coop/props/prop_key_index.h"
+#include "coop/props/prop_synth_key.h"  // ResolveSetKeyFn
+#include "ue_wrap/actors/custom_wall.h"
+#include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/hot_path_guard.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
+
+namespace coop::building_apply {
+namespace {
+
+namespace R   = ue_wrap::reflection;
+namespace E   = ue_wrap::engine;
+namespace SR  = ue_wrap::save_record;
+namespace CW  = ue_wrap::custom_wall;
+namespace CR  = ue_wrap::class_resolve;
+namespace BS  = coop::building_state;
+namespace BA  = coop::building_adopt;
+namespace KI  = coop::prop_key_index;
+namespace BSD = coop::dev::building_state_drill;
+
+constexpr const char* kSite = "BuildingState";  // class_load_wait's name for this module's parked spawns
+// A runaway backstop: the host's id range holds fewer ids than this and a piece is one entry.
+constexpr size_t kMaxPending = 4096;
+
+// An op waiting for its piece: what the host said it is, and its record.
+struct Pending {
+    std::wstring     cls;
+    std::wstring     key;
+    SR::SaveRecord   rec;
+    bool             damaged = false;
+};
+
+std::unordered_map<uint32_t, Pending> g_pending;
+std::unordered_set<uint32_t> g_tombstones;   // a destroy for an id nothing held, until the replay settled
+std::unordered_set<uint32_t> g_parked;       // spawns waiting for their class to load (class_load_wait)
+std::vector<uint32_t> g_heldDestroys;        // a destroy waiting for the nail watch to settle
+std::vector<uint32_t> g_waitAdopt;           // a lookup that had no answer yet
+uint64_t g_askedVersion = 0;                 // the key index's table when g_waitAdopt was last asked
+Stats g_stats;
+int g_applying = 0;
+
+struct Scope {
+    Scope() { ++g_applying; }
+    ~Scope() { --g_applying; }
+    Scope(const Scope&) = delete;
+    Scope& operator=(const Scope&) = delete;
+};
+
+std::string Narrow(const std::wstring& w) {
+    std::string s;
+    s.reserve(w.size());
+    for (wchar_t c : w) s.push_back(static_cast<char>(c & 0xFF));
+    return s;
+}
+
+bool AcceptsClass(void* cls) { return coop::building_birth::IsWallOrPoster(cls); }
+
+// What a client loads for a wire class name: the seven wall and poster classes, judged before a load from the registry's
+// own parent tags and again on the class the load yields.
+const CR::Family& BuildingFamily() {
+    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
+    static const CR::Family family{L"wall or poster", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
+    return family;
+}
+
+// The bound copy of `eid`: its live actor, or null.
+coop::element::Building* BoundRow(uint32_t eid, void*& actor) {
+    auto* row = coop::element::BuildingMirrors().Get(eid);
+    actor = row ? row->LiveActor() : nullptr;
+    return actor ? row : nullptr;
+}
+
+// The record into the actor by its own loadData, up the class chain; then the crack a damaged host's wall shows.
+bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec, bool damaged) {
+    Scope scope;
+    void* const loadFn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"loadData");
+    if (!loadFn || !SR::ApplyRecordVia(actor, loadFn, rec, SR::ClassLoad::Immediate)) {
+        ++g_stats.refused;
+        UE_LOGW("building_apply: loadData did not run on the copy of '%ls' key='%ls'", cls.c_str(), rec.key.c_str());
+        return false;
+    }
+    if (damaged && BS::IsHealthWallName(cls)) {
+        if (BSD::CurrentArm() == BSD::Arm::CrackOff) {
+            static bool sSaid = false;
+            if (!sSaid) {
+                sSaid = true;
+                UE_LOGW("building_apply: [dev] building_state_drill=crack_off -- no crack is written");
+            }
+        } else {
+            float health = 0.f;
+            if (!CW::ReadHealth(actor, health) || !CW::SetCrack(actor, health / 100.f)) {
+                ++g_stats.refused;
+                UE_LOGW("building_apply: the crack of the copy of '%ls' key='%ls' could not be written", cls.c_str(),
+                        rec.key.c_str());
+            }
+        }
+    }
+    ++g_stats.applied;
+    return true;
+}
+
+// The op for a piece this client holds a bound copy of, checked against what the row says it is.
+void ApplyBound(const coop::element::Building& row, void* actor, uint32_t eid, const std::wstring& cls, const SR::SaveRecord& rec,
+                bool damaged) {
+    if (row.GetTypeName() != Narrow(cls) || row.GetName() != Narrow(rec.key)) {
+        ++g_stats.refused;
+        UE_LOGW("building_apply: eid=%u names a '%ls' key='%ls' and its copy here is a '%s' key='%s' -- not applied", eid,
+                cls.c_str(), rec.key.c_str(), row.GetTypeName().c_str(), row.GetName().c_str());
+        return;
+    }
+    ApplyToLive(actor, cls, rec, damaged);
+}
+
+// The key the piece carries, written before the finish as the game's own spawns of keyed classes are.
+void WriteKey(void* actor, void* cls, const std::wstring& key) {
+    void* const setKey = coop::prop_synth_key::ResolveSetKeyFn(cls);
+    const R::FName name = ue_wrap::fname_utils::StringToFName(key);
+    ue_wrap::ParamFrame f(setKey);
+    if (!setKey || !f.valid() || !f.SetRaw(L"Key", &name, sizeof(name)) || !ue_wrap::Call(actor, f))
+        UE_LOGW("building_apply: setKey did not run on the copy being built for key='%ls'", key.c_str());
+}
+
+enum class Spawn : uint8_t { Built, Parked, Failed };
+
+// A piece nothing here answers for: built at the record's transform, keyed, bound to the host's id, finished, loaded.
+Spawn SpawnPiece(uint32_t eid);
+
+void RetrySpawn(uint32_t eid) {
+    g_parked.erase(eid);
+    if (g_pending.find(eid) == g_pending.end()) return;  // a destroy took it
+    if (SpawnPiece(eid) != Spawn::Parked) g_pending.erase(eid);
+}
+
+Spawn SpawnPiece(uint32_t eid) {
+    const auto it = g_pending.find(eid);
+    if (it == g_pending.end()) return Spawn::Failed;
+    const Pending& p = it->second;
+    const CR::Resolved resolved = CR::ResolveClass(p.cls.c_str(), BuildingFamily(), CR::Load::Budgeted);
+    if (resolved.state == CR::ClassState::Pending) {
+        g_parked.insert(eid);
+        coop::element::class_load_wait::ParkSpawn(
+            kSite, p.cls, eid, [eid] { RetrySpawn(eid); },
+            [eid] { return coop::element::BuildingMirrors().Get(eid) != nullptr; });
+        return Spawn::Parked;
+    }
+    if (resolved.state != CR::ClassState::Found) {
+        ++g_stats.refused;
+        UE_LOGW("building_apply: eid=%u '%ls' is not a class that can be built here (%s) -- not built", eid, p.cls.c_str(),
+                resolved.state == CR::ClassState::Absent ? "absent" : "refused");
+        return Spawn::Failed;
+    }
+    const auto& x = p.rec.xform;  // quat(x,y,z,w), location, scale
+    ue_wrap::FVector loc{x[4], x[5], x[6]};
+    ue_wrap::FRotator rot = E::QuatToRotator(x[0], x[1], x[2], x[3]);
+    ue_wrap::FVector scale{x[7], x[8], x[9]};
+    if (BSD::CurrentArm() == BSD::Arm::XformOff) {  // [dev] the drill's red: the copy is built at the origin
+        loc = ue_wrap::FVector{0.f, 0.f, 0.f};
+        rot = ue_wrap::FRotator{0.f, 0.f, 0.f};
+        scale = ue_wrap::FVector{1.f, 1.f, 1.f};
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("building_apply: [dev] building_state_drill=xform_off -- a copy is built at the origin");
+        }
+    }
+    void* const actor = E::BeginDeferredSpawn(resolved.cls, loc, rot, 1, &scale);
+    if (!actor) {
+        ++g_stats.refused;
+        UE_LOGW("building_apply: the spawn of '%ls' for eid=%u did not begin", p.cls.c_str(), eid);
+        return Spawn::Failed;
+    }
+    WriteKey(actor, resolved.cls, p.key);
+    const bool bound = coop::element::CreateOrAdoptBuildingMirror(eid, actor, p.key, p.cls, /*senderSlot=*/0);
+    {
+        Scope scope;
+        E::FinishDeferredSpawn(actor, loc, rot, &scale);
+    }
+    if (!bound) {
+        ++g_stats.refused;
+        UE_LOGW("building_apply: eid=%u is bound to another actor here -- the copy just built is destroyed", eid);
+        E::DestroyActor(actor);
+        return Spawn::Failed;
+    }
+    ApplyToLive(actor, p.cls, p.rec, p.damaged);
+    ++g_stats.spawned;
+    UE_LOGI("building_apply: built '%ls' eid=%u key='%ls' at (%.1f,%.1f,%.1f)", p.cls.c_str(), eid, p.key.c_str(),
+            static_cast<double>(loc.X), static_cast<double>(loc.Y), static_cast<double>(loc.Z));
+    return Spawn::Built;
+}
+
+// Asks how the adoption came out for the waiting piece and acts on it. True when the entry is finished with.
+bool ResolveOne(uint32_t eid) {
+    const auto it = g_pending.find(eid);
+    if (it == g_pending.end()) return true;
+    Pending& p = it->second;
+    BA::Resolution r = BA::ResolutionOf(eid);
+    if (r == BA::Resolution::Unknown) {  // no op of the replay named it: a piece born after, looked up by its key
+        const auto& x = p.rec.xform;
+        r = BA::AdoptLive(eid, p.key, p.cls, ue_wrap::FVector{x[4], x[5], x[6]});
+    }
+    switch (r) {
+    case BA::Resolution::Bound: {
+        void* actor = nullptr;
+        if (auto* row = BoundRow(eid, actor)) ApplyBound(*row, actor, eid, p.cls, p.rec, p.damaged);
+        else ++g_stats.refused;
+        g_pending.erase(eid);
+        return true;
+    }
+    case BA::Resolution::Lacking:
+    case BA::Resolution::Unknown:
+        if (SpawnPiece(eid) == Spawn::Parked) return false;  // its entry stays for the retry
+        g_pending.erase(eid);
+        return true;
+    case BA::Resolution::Pending:
+        return false;
+    case BA::Resolution::Refused:
+    case BA::Resolution::Unresolved:
+        ++g_stats.refused;
+        UE_LOGW("building_apply: eid=%u '%ls' key='%ls' -- the adoption %s a copy here, so none is built beside it", eid,
+                p.cls.c_str(), p.key.c_str(), r == BA::Resolution::Refused ? "refused" : "could not look up");
+        g_pending.erase(eid);
+        return true;
+    }
+    return true;
+}
+
+void DestroyOne(uint32_t eid, void* actor) {
+    switch (coop::building_join::DestroyPiece(actor)) {
+    case coop::building_join::Destroy::Done:
+        ++g_stats.destroyed;
+        return;
+    case coop::building_join::Destroy::WaitsOnWatch:
+        g_heldDestroys.push_back(eid);
+        return;
+    case coop::building_join::Destroy::WatchDead:
+        UE_LOGW("building_apply: the host's destroy of eid=%u is not applied: the watch that holds a nail's drop back is dead, "
+                "so the copy here stands", eid);
+        return;
+    case coop::building_join::Destroy::Failed:
+        break;
+    }
+    UE_LOGW("building_apply: the host's destroy of eid=%u did not destroy the copy here", eid);
+}
+
+void OnDestroy(uint32_t eid) {
+    g_pending.erase(eid);
+    if (g_parked.erase(eid) > 0) {
+        coop::element::class_load_wait::Cancel(kSite, eid);
+        coop::element::bind_wait::GiveUp(eid, "the host destroyed it before it was built");
+    }
+    void* actor = nullptr;
+    if (BoundRow(eid, actor)) {
+        DestroyOne(eid, actor);
+        return;
+    }
+    if (!BA::ReplaySettled()) {  // the adoption may still bind a copy to this id: it goes when it does
+        g_tombstones.insert(eid);
+        return;
+    }
+    ++g_stats.unknownDestroy;
+}
+
+void Put(const coop::building_state::Decoded& op) {
+    void* actor = nullptr;
+    if (auto* row = BoundRow(op.eid, actor)) {
+        ApplyBound(*row, actor, op.eid, op.cls, op.rec, op.damaged);
+        return;
+    }
+    if (g_pending.size() >= kMaxPending && g_pending.find(op.eid) == g_pending.end()) {
+        ++g_stats.refused;
+        return;
+    }
+    g_pending[op.eid] = Pending{op.cls, op.key, op.rec, op.damaged};
+    if (BA::ReplaySettled() && !ResolveOne(op.eid) && BA::ResolutionOf(op.eid) == BA::Resolution::Unknown)
+        g_waitAdopt.push_back(op.eid);
+}
+
+void OnOp(const coop::building_state::Decoded& op) {
+    UE_ASSERT_GAME_THREAD("building_apply::OnOp");
+    switch (op.op) {
+    case coop::net::kBuildingStateBirth:
+    case coop::net::kBuildingStateState: Put(op); return;
+    case coop::net::kBuildingStateDestroy: OnDestroy(op.eid); return;
+    default: return;
+    }
+}
+
+// The replay settled: every waiting piece is resolved, and every destroy remembered for it is applied.
+void OnSettled() {
+    UE_ASSERT_GAME_THREAD("building_apply::OnSettled");
+    std::vector<uint32_t> eids;
+    eids.reserve(g_pending.size());
+    for (const auto& kv : g_pending) eids.push_back(kv.first);
+    for (uint32_t eid : eids)
+        if (!ResolveOne(eid) && BA::ResolutionOf(eid) == BA::Resolution::Unknown) g_waitAdopt.push_back(eid);
+    for (uint32_t eid : g_tombstones) {
+        void* actor = nullptr;
+        if (BoundRow(eid, actor)) DestroyOne(eid, actor);
+        else ++g_stats.unknownDestroy;
+    }
+    g_tombstones.clear();
+}
+
+}  // namespace
+
+void Install() {
+    coop::building_state::SetReceiver(&OnOp);
+    coop::building_adopt::OnReplaySettled(&OnSettled);
+}
+
+void Tick() {
+    if (!g_heldDestroys.empty() && coop::building_join::NailWatchSettled()) {
+        std::vector<uint32_t> held;
+        held.swap(g_heldDestroys);
+        for (uint32_t eid : held) {
+            void* actor = nullptr;
+            if (BoundRow(eid, actor)) DestroyOne(eid, actor);
+        }
+    }
+    if (!g_waitAdopt.empty() && KI::Version() != g_askedVersion) {
+        g_askedVersion = KI::Version();
+        std::vector<uint32_t> again;
+        again.swap(g_waitAdopt);
+        for (uint32_t eid : again)
+            if (!ResolveOne(eid)) g_waitAdopt.push_back(eid);
+    }
+}
+
+void Clear() {
+    for (uint32_t eid : g_parked) {
+        coop::element::class_load_wait::Cancel(kSite, eid);
+        coop::element::bind_wait::GiveUp(eid, "the world changed or the session ended");
+    }
+    g_parked.clear();
+    g_pending.clear();
+    g_tombstones.clear();
+    g_heldDestroys.clear();
+    g_waitAdopt.clear();
+    coop::building_state::Clear();
+}
+
+bool InApply() { return g_applying > 0; }
+
+bool IsPending(uint32_t eid) { return g_pending.find(eid) != g_pending.end(); }
+
+const Stats& GetStats() { return g_stats; }
+
+}  // namespace coop::building_apply
