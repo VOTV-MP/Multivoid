@@ -95,8 +95,13 @@ void SendJoinGone(int slot) {
     }
     SortUnique(held);
     size_t sent = 0, failed = 0;
+    const bool goneOff = coop::building_lifecycle::DrillArm() == coop::building_lifecycle::Arm::GoneOff;  // [dev] the join drill's red
     for (const std::wstring& key : cut) {
         if (std::binary_search(held.begin(), held.end(), key)) continue;  // still stands: the joiner's copy is right
+        if (goneOff) {
+            UE_LOGW("building_join: [dev] building_join_drill=gone_off -- key '%ls' is not named gone to slot %d", key.c_str(), slot);
+            continue;
+        }
         if (coop::building_snapshot::SendGone(slot, key)) ++sent;
         else ++failed;
     }

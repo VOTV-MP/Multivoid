@@ -8,6 +8,8 @@
 
 #include "coop/net/session_config.h"  // Role
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::building_lifecycle {
@@ -21,5 +23,11 @@ coop::net::Session* ActiveSession(coop::net::Role role);
 
 // The session ended: every row goes, the actors stay.
 void OnSessionEnd();
+
+// [dev] The building join drill's setting (ini building_join_drill / env VOTVCOOP_BUILDING_JOIN_DRILL), read once: Off,
+// Green (judge the join as built), or a red that skips one step of it: EnrolOff (the host makes no rows), AdoptOff (the
+// joiner binds nothing), GoneOff (the host names nothing gone).
+enum class Arm : uint8_t { Off, Green, EnrolOff, AdoptOff, GoneOff };
+Arm DrillArm();
 
 }  // namespace coop::building_lifecycle

@@ -1,0 +1,38 @@
+// coop/dev/building_join_drill.h -- [dev] the building join drill: the host's existing walls and posters are bound on a
+// joiner by their keys, and a piece the host loses after the joiner's world was cut is deleted by name. Ini
+// building_join_drill / env VOTVCOOP_BUILDING_JOIN_DRILL on BOTH peers, VOTVCOOP_CAN_DIR absolute, a fresh host world,
+// mp.py --rejoin with the rejoined client's VOTVCOOP_BUILDING_JOIN_REJOIN=1. A New Game holds one level wall and five
+// posters. Events only; a FAIL ends the drill. The client judges at the end op of the host's BuildingSnapshot replay once
+// nothing is still being looked up, never at its ready announce, which comes before the host's replay.
+//   j1 first join: the wall and the five posters are each bound to a host row.
+//   j2 rejoin: the host destroys one level poster right after the capture (a call after CaptureJoinPieces) and leaves its
+//      key as a signal; the rejoined client held it when ready (INVALID if not) and must no longer hold it.
+//   j3 the wall and the four other posters stand, bound.
+// Values: off | green | enrol_off (no rows: j1) | adopt_off (nothing bound: j1) | gone_off (nothing named gone: j2). The
+// host ends `rig: VERDICT building-join PASS` once the client has posted both halves. Game thread.
+
+#pragma once
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::building_join_drill {
+
+// Once at harness boot; a latched read when off. Starts the peer signal's clock there: the host leaves its staging signal
+// when the rejoiner's world is cut, long before that process has a pawn, and the helper takes only a later signal.
+void Init();
+
+// Every pump tick, any role, with or without a session. A latched read when off.
+void Tick(coop::net::Session& session);
+
+// HOST, save_transfer: slot `slot`'s world was just captured. The run's second capture (the rejoin's) is followed by the
+// staged loss.
+void NoteCaptured(int slot);
+
+// CLIENT, the world-ready announce, ahead of the host's replay: the rejoined client reads the staging signal and checks
+// it holds the poster.
+void NoteWorldReady();
+
+// CLIENT, building_adopt: the host's replay ended and nothing is still being looked up. Judges.
+void NoteSettled();
+
+}  // namespace coop::dev::building_join_drill

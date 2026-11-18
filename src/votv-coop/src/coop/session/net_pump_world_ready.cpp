@@ -11,6 +11,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/building/building_adopt.h"
+#include "coop/dev/building_join_drill.h"
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"  // OnClientWorldReady: the deferred-adoption per-world reset
 #include "coop/element/bind_wait.h"  // Clear: the messages held for the old world's binds
@@ -208,6 +209,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 // state so the new world re-adopts its save NPCs and re-sweeps orphans.
                 coop::npc_adoption::OnClientWorldReady();
                 coop::building_adopt::Reset();  // the pieces still being looked up for the old world's replay go
+                coop::dev::building_join_drill::NoteWorldReady();  // [dev] the rejoined client reads what the host lost (a latched read when off)
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::element::bind_wait::Clear("the world changed");  // the messages held for the old world's binds

@@ -112,3 +112,13 @@ CFG_ENUM(build_identity_drill, "build_identity_drill", "dev", "off", "off|green|
     "with no piece unsettled (i4). green: judge it. key_read_off: a piece reads keyless again, i1 FAILs. "
     "settle_count_off: the settle count ignores the key read, i4 FAILs. Lines tagged build-identity; the host ends on "
     "rig: VERDICT build-identity PASS.")
+CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|enrol_off|adopt_off|gone_off",
+    "VOTVCOOP_BUILDING_JOIN_DRILL",
+    "Drill (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host world with "
+    "--rejoin and --rejoin-env VOTVCOOP_BUILDING_JOIN_REJOIN=1): the host's existing walls and posters are bound on a "
+    "joiner, and a piece the host loses after the joiner's world is cut is deleted by name. At the end op of the host's "
+    "piece replay the first join's level wall and five posters are each bound to a host row (j1); in the rejoin the host "
+    "destroys one poster right after the capture, which the rejoined client must no longer hold (j2), the wall and the "
+    "four other posters standing and bound (j3). green: judge it. enrol_off: the host makes no rows, j1 FAILs. adopt_off: "
+    "the joiner binds nothing, j1 FAILs. gone_off: the host names nothing gone, j2 FAILs. Lines tagged building-join; the "
+    "host ends on rig: VERDICT building-join PASS.")

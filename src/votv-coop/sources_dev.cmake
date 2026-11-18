@@ -26,6 +26,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/nail_act.cpp
     src/coop/dev/build_identity_census.cpp
     src/coop/dev/build_identity_drill.cpp
+    src/coop/dev/building_join_drill.cpp
     src/coop/dev/feedback_probe.cpp
     src/coop/dev/kerfur_seat_probe.cpp
     src/coop/dev/requester_feedback_exercise.cpp

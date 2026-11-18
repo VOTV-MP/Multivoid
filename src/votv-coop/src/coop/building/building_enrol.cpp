@@ -91,6 +91,14 @@ bool WalkLivePieces(PieceFn fn, void* ctx) {
 
 int EnrolLivePieces() {
     if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return 0;
+    if (coop::building_lifecycle::DrillArm() == coop::building_lifecycle::Arm::EnrolOff) {  // [dev] the join drill's red
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("building_enrol: [dev] building_join_drill=enrol_off -- no row is made");
+        }
+        return 0;
+    }
     // The walk first, the rows after: a re-key runs a Blueprint body, which a walk's callback must not.
     std::vector<Candidate> found;
     if (!WalkLivePieces(&Collect, &found)) {

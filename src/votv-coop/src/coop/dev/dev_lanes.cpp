@@ -157,6 +157,7 @@
 #include "coop/dev/impact_damage_probe.h"  // [dev] what impactDamage receives, logged per call
 #include "coop/dev/build_probe.h"  // [dev] the nail, wall and poster measured: damage routes, brick overlap
 #include "coop/dev/build_identity_drill.h"  // [dev] the nail, wall and poster pieces carry keys the prop lane reads, across a rejoin
+#include "coop/dev/building_join_drill.h"  // [dev] the host's walls and posters bound on a joiner, a lost one deleted by name
 #include "coop/dev/prop_birth_key_probe.h"  // the place/birth seam's key timing and drain exits
 #include "coop/dev/oven_progress_drill.h"  // [dev] the oven's screws and lid raised on one screen, read on the other
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
@@ -549,6 +550,7 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::keypad_probe::Tick();  // synthetic inputNumber sequence -> does it append inPassword + flip isAcc
     coop::dev::build_probe::Tick(session);  // [dev] the building probe, with or without a session (a latched read when off)
     coop::dev::build_identity_drill::Tick(session);  // [dev] the building identity drill (a latched read when off)
+    coop::dev::building_join_drill::Tick(session);  // [dev] the building join drill (a latched read when off)
 }
 
 }  // namespace coop::dev::dev_lanes

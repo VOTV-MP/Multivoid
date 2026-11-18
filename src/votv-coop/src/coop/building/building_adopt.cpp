@@ -3,6 +3,8 @@
 #include "coop/building/building_adopt.h"
 
 #include "coop/building/building_join.h"  // DestroyPiece
+#include "coop/building/building_lifecycle.h"  // DrillArm
+#include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -157,6 +159,7 @@ void SettleIfDue() {
             "here, %d copies destroyed as gone (%d already absent), %d refused, %d unresolved",
             g_tally.adopted, g_tally.byOrig, g_tally.lacking, g_tally.deleted, g_tally.goneAbsent, g_tally.refused,
             g_tally.unresolved);
+    coop::dev::building_join_drill::NoteSettled();  // [dev] the join drill's verdict point (a latched read when off)
 }
 
 }  // namespace
@@ -164,6 +167,14 @@ void SettleIfDue() {
 void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey, const std::wstring& cls) {
     UE_ASSERT_GAME_THREAD("building_adopt::OnPiece");
     BeginReplayIfNew();
+    if (coop::building_lifecycle::DrillArm() == coop::building_lifecycle::Arm::AdoptOff) {  // [dev] the join drill's red
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("building_adopt: [dev] building_join_drill=adopt_off -- no piece is bound");
+        }
+        return;
+    }
     Entry e{eid, key, origKey, cls, false, false};
     const Outcome o = TryOnce(e);
     Settle(std::move(e), o, g_endSeen);

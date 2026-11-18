@@ -30,6 +30,7 @@
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/items/hook_retrieve.h"  // the anchored hooks standing at the cut
 #include "coop/building/building_join.h"  // the building pieces standing at the cut
+#include "coop/dev/building_join_drill.h"
 #include "coop/save/save_guard.h"
 #include "coop/save/save_indicator_suppress.h"  // detect the SAVED HUD across the join scratch save
 #include "coop/save/slot_file_read.h"  // the torn-read guard and the stream's CRC
@@ -434,6 +435,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
             coop::dev::pile_orphan_drill::NoteCaptured(peerSlot);  // [dev] the host loses a pile and a clump after the cut (a latched bool read when off)
             coop::hook_retrieve::CaptureJoinHooks(peerSlot);  // the anchored hooks this blob holds, for the join's removes
             coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails and posters this blob holds, for the join's removes
+            coop::dev::building_join_drill::NoteCaptured(peerSlot);  // [dev] the host loses a poster after the cut, on the rejoin (a latched bool read when off)
             // The meadow-DB content-hash multiset; the ready-edge seed diffs it against the
             // then-live store. The stale fallback leaves it invalid, so no seed.
             coop::meadow_db_sync::CaptureJoinSnapshot(peerSlot);

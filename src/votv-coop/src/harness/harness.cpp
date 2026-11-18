@@ -29,6 +29,7 @@
 #include "coop/save/save_transfer.h"
 #include "coop/dev/spawn_menu_unlock.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
+#include "coop/dev/building_join_drill.h"  // the building join drill's signal clock, started at boot
 #include "coop/dev/spawn_npc.h"
 #include "coop/dev/world_first_check.h"
 #include "coop/session/teleport_client.h"
@@ -520,6 +521,10 @@ void Start() {
     // The pile orphan drill's peer-signal clock, at boot: the host writes its staging signal when the joiner's
     // world is cut, before the joiner has a pawn, and the helper takes only a signal written after its Begin.
     coop::dev::pile_orphan_drill::Init();
+
+    // The building join drill's peer-signal clock, at boot, for the same reason: the host leaves its signal when the
+    // rejoiner's world is cut.
+    coop::dev::building_join_drill::Init();
 
     // The other dev features (snow, restore vitals, teleport clients, the position and camera
     // overlay, spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
