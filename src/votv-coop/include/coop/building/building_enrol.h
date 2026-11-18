@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "coop/element/element.h"  // ElementId
+
 #include <string>
 
 namespace coop::building_enrol {
@@ -26,6 +28,13 @@ using PieceFn = void (*)(void* ctx, void* actor, void* cls);
 // nothing called, when the walk cannot answer now (no current world, or off the game thread): a caller that turns
 // the walk into a decision takes false as "decide nothing". Game thread; `fn` creates and destroys nothing.
 bool WalkLivePieces(PieceFn fn, void* ctx);
+
+// HOST: the row of one live piece, made when it has none (the key it carries, made unique when another live actor holds
+// it, as for the walk below). Returns the row's element id, the one it already held or the one made; kInvalidId off the
+// host, for a dead actor, for a piece with no key a joiner could be told, and when the registry has no id left. The
+// birth lane enrols a piece the moment it finishes; the walk below calls the same body per candidate. Runs a Blueprint
+// body on a re-key, so never from a walk's callback.
+coop::element::ElementId EnrolPiece(void* actor);
 
 // HOST: a row for every live piece that has none. Returns how many rows were made. Called from the connect replay and
 // the registry's re-seed; idempotent. A no-op off the host.
