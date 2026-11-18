@@ -190,6 +190,7 @@
 #include "coop/session/player_handshake.h"  // TickSkinConverge
 #include "coop/player/skin_preview.h"
 #include "coop/net/session.h"
+#include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/building_lifecycle.h"  // the building lane's session
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"
@@ -489,6 +490,7 @@ DisconnectStats DisconnectAll() {
     coop::piramid_sync::OnDisconnect();  // drop pending gather + gather-edge map + restored-tick set (hooks stay latched)
     coop::geom_octa_sync::OnDisconnect();  // the host's verdict counts and the counters (the watches stay latched)
     coop::npc_adoption::OnSessionEnd();  // drop pending deferred adoptions + reset latches
+    coop::building_adopt::Reset();  // the pieces still being looked up
     coop::kerfur_prop_adoption::OnSessionEnd();  // drop pending prop-form kerfur adoptions
     coop::dev::dev_lanes::EndSession();  // [dev] the probes' verdicts, before the prop seams reset below, then each drill back to its first step
     coop::rig_verdict::Rearm();  // a drill that restarts after this says its own verdict, after the probes said theirs
@@ -686,6 +688,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     coop::miner_sync::Tick();  // the host's owed states, the client's waiting ones
     coop::dingus_sync::Tick();  // the class table and the watch's settle; the host's dingus births read (a read of one atomic while none is queued)
     coop::plant_sync::Tick();  // the plants' poll
+    coop::building_adopt::Tick();  // a piece the key index could not answer for is asked again (a counter compare while none waits)
     coop::moderation::cremate::Tick();  // HOST: the begin-overlap watch until registered, then the trips' recorded events
     coop::dev::dev_lanes::TickDrills(session);  // [dev] the drills' and censuses' legs (a single read each when off)
     coop::player_damage::Tick();  // impact-entry PRE cancels lazy install (non-local bodies)

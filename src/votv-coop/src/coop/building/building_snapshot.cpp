@@ -2,6 +2,7 @@
 
 #include "coop/building/building_snapshot.h"
 
+#include "coop/building/building_adopt.h"
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_lifecycle.h"
 #include "coop/element/building.h"
@@ -122,6 +123,7 @@ void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
         void* const klass = OI::ClassByName(cls.c_str());
         if (!klass || !ue_wrap::prop::IsClassBuildPiece(klass)) return Refuse("a class that is no building piece here", p);
         ++g_tally.pieces;
+        coop::building_adopt::OnPiece(p.eid, key, orig, cls);
         return;
     }
     case N::kBuildingSnapshotGone:
@@ -132,6 +134,7 @@ void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
         UE_LOGI("building_snapshot: the host's replay ended: %d piece(s), %d gone, %d dropped", g_tally.pieces,
                 g_tally.gones, g_tally.refused);
         g_tally = Tally{};
+        coop::building_adopt::OnEnd();
         return;
     default:
         return Refuse("an op that is not one", p);
