@@ -142,6 +142,9 @@ bool g_watchWanted = false;
 // Whether destroying `actor` can run a nail's destroy body: a nail, or a wall, whose nails go with it through the
 // delegates they hold on the props they join (d1, d2).
 bool MayRunNailBody(void* actor) {
+    // A nail exists only once its class has loaded: with nail_C absent no nail stands to drop anything, so a wall's or a
+    // poster's destroy never waits on a watch that a fresh world would never settle.
+    if (!ue_wrap::object_index::ClassByName(L"nail_C")) return false;
     void* bases[3];
     size_t n = 0;
     for (const wchar_t* name : {L"nail_C", L"customWall_C", L"customWall_unfinished_C"})
