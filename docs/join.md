@@ -173,7 +173,7 @@ On the ready announce the host runs the replay for that slot, in this order
    with the nail's drop suppressed. The host's pieces themselves follow in the replay's
    state step: one `piece` op each, the joiner binds its own copy by key (the one nearest the
    host's place when copies share the key, each copy at most once) and the op `end`
-   closes the list `[?]`. For a wall or poster each `piece` is followed by its `BuildingState` state op (the record and whether the wall was damaged since it loaded), before the `end`; a copy the joiner has no match for is built from it once the replay has settled `[?]`.
+   closes the list `[?]`. For a wall or poster each `piece` is followed by its `BuildingState` state op (the record and whether the wall was damaged since it loaded), before the `end`; a copy the joiner has no match for is built from it once the replay has settled and the join's load tail has quiesced `[?]`.
 2. **The snapshot bracket.** A begin marker, one spawn per live keyed prop, an end marker. On the
    client an existing actor is adopted by key, a missing one is created, and a transform that
    differs converges to the host's. A prop whose class keeps save state of its own has its record
