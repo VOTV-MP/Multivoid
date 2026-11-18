@@ -173,7 +173,7 @@ On the ready announce the host runs the replay for that slot, in this order
    with the nail's drop suppressed. The host's pieces themselves follow in the replay's
    state step: one `piece` op each, the joiner binds its own copy by key (the one nearest the
    host's place when copies share the key, each copy at most once) and the op `end`
-   closes the list `[?]`.
+   closes the list `[?]`. For a wall or poster each `piece` is followed by its `BuildingState` state op (the record and whether the wall was damaged since it loaded), before the `end`; a copy the joiner has no match for is built from it once the replay has settled `[?]`.
 2. **The snapshot bracket.** A begin marker, one spawn per live keyed prop, an end marker. On the
    client an existing actor is adopted by key, a missing one is created, and a transform that
    differs converges to the host's. A prop whose class keeps save state of its own has its record
@@ -469,6 +469,7 @@ and it is the reason the relay's own silence stays.
 | `SnapshotBegin`, `PropSpawn`, `PropSnapPos`, `PropDestroy`, `SnapshotComplete` | host to one client | the bracket; a `PropSnapPos` carries the host's drive context for its prop, and the client drops one older than a drive END still on its copy `[?]` |
 | `EventSnapshot` | host to one client | one per in-flight event |
 | `BuildingSnapshot` | host to one client | the host's walls, nails and posters: one `piece` op each (element id, key, found-with key, class, where it stands), a `gone` op (key, where the copy stood) for a piece the joiner's save held that the host lost, and an `end` op last |
+| `BuildingState` | host to every ready client | one chunked blob per op: a wall or poster born (id, key, class, record), its record changed (the record, and whether the wall took damage since it loaded), destroyed (id); the join sends the changed-record op after each `BuildingSnapshot` piece |
 | `ChatLine` | host to one client | the retained chat record, one line each |
 | `WorldSaved` | host to all | the host saved its world or tried to: saved, an event was running, or written with the event state unreadable ("may not have taken"); the host's count of its attempts this session |
 
