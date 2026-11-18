@@ -128,13 +128,6 @@ float OthersCm2(const Body& b, const FVector& at) {
 // The squared distance from `at` to the nearest body this peer watches round: its own, and on the host every puppet's.
 float NearestCm2(const Body& b, const FVector& at) { return std::fmin(BodyCm2(b, at), OthersCm2(b, at)); }
 
-float TurnDeg(const FRotator& a, const FRotator& b) {
-    const float p = std::fabs(ue_wrap::NormalizeAxis(a.Pitch - b.Pitch));
-    const float y = std::fabs(ue_wrap::NormalizeAxis(a.Yaw - b.Yaw));
-    const float r = std::fabs(ue_wrap::NormalizeAxis(a.Roll - b.Roll));
-    return std::fmax(p, std::fmax(y, r));
-}
-
 struct ListCtx {
     const Body* body;
     std::vector<Watched>* out;
