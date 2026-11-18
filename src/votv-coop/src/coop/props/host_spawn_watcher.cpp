@@ -244,6 +244,14 @@ size_t g_capDrops = 0;  // births the cap refused, for the settle drill
 bool g_captureBirths = false;
 std::vector<ue_wrap::CachedObjRef> g_capturedBirths;
 
+// The one registered family (RegisterFamily): the classes it owns, its birth callback and its drain.
+struct Family {
+    FamilyIsClassFn isClass = nullptr;
+    FamilyBirthFn   onBirth = nullptr;
+    FamilyDrainFn   onDrain = nullptr;
+};
+Family g_family;
+
 void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
     if (!GT::IsGameThread()) return;
     auto* s = LoadSession();
@@ -258,6 +266,11 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
     // Wire and display mirror spawns are marked before the finish and never enqueued, since
     // expressing a mirror as a fresh world prop is the dupe.
     if (coop::prop_echo_suppress::IsMirrorSpawn(actor)) return;
+    // A registered family takes its births before the prop filter drops them: its classes are not Aprop_C.
+    if (g_family.isClass && g_family.isClass(R::ClassOf(actor))) {
+        g_family.onBirth(actor);
+        return;
+    }
     if (!ue_wrap::prop::IsDescendantOfProp(actor)) return;  // KEYED Aprop_C lineage only
     if (coop::level_visit::InVisitedMap(actor)) return;    // a visited map's own prop
     // An actor the init seam already tracked has its row out; only a fall and a container's contents
@@ -283,6 +296,12 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
 
 void SetSession(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+}
+
+void RegisterFamily(FamilyIsClassFn isClass, FamilyBirthFn onBirth, FamilyDrainFn onDrain) {
+    UE_ASSERT_GAME_THREAD("host_spawn_watcher::RegisterFamily");
+    if (!isClass || !onBirth || !onDrain) return;
+    g_family = Family{isClass, onBirth, onDrain};
 }
 
 void Install(coop::net::Session* session) {
@@ -420,6 +439,9 @@ void CoastIfFalling(void* actor) {
 
 void DrainPendingSpawns(coop::net::Session* s) {
     UE_ASSERT_GAME_THREAD("host_spawn_watcher::DrainPendingSpawns");
+    // The family's drain runs before the empty-queue return below: a tick with no prop birth is the usual one, and a
+    // family's change is sent in it. Host only; the prop queue's own role guard follows.
+    if (g_family.onDrain && s && s->connected() && s->role() == coop::net::Role::Host) g_family.onDrain(s);
     if (g_pendingFinished.empty()) return;
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) {
         g_pendingFinished.clear();

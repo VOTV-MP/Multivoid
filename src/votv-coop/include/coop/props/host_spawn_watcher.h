@@ -57,6 +57,17 @@ void Install(coop::net::Session* session);
 // (net-pump tick).
 void DrainPendingSpawns(coop::net::Session* session);
 
+// A family of actors that are not Aprop_C and still owe the peers their births (the building lane's walls and
+// posters). `isClass` says whether a class is the family's; `onBirth` is called at the finish of a spawn of such an
+// actor, host only, before the prop filter would drop it, and only queues (the actor's own body has not finished);
+// `onDrain` is called once per pump tick on the host, before the prop queue's empty return, so a tick with no prop
+// birth still drains the family. The family keeps its own queues and clears them with its own session end. One family;
+// a second call replaces the first. Game thread.
+using FamilyIsClassFn = bool (*)(void* cls);
+using FamilyBirthFn   = void (*)(void* actor);
+using FamilyDrainFn   = void (*)(coop::net::Session* session);
+void RegisterFamily(FamilyIsClassFn isClass, FamilyBirthFn onBirth, FamilyDrainFn onDrain);
+
 // Per-tick death-watch. PEER-SYMMETRIC, like the broadcaster: each peer watches the ambient
 // props IT broadcast, and the list only ever holds its own spawns. When the engine has
 // destroyed one (SetLifeSpan expiry or consumption -- a spawner-spawned actor has no observable
