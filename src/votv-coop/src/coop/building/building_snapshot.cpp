@@ -21,6 +21,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"  // TryGetActorLocation
 
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -103,6 +104,7 @@ void SendPiecesToSlot(int slot) {
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
     auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
     if (!s) return;
+    const auto began = std::chrono::steady_clock::now();
     std::vector<coop::element::Building*> rows;
     coop::element::BuildingMirrors().Snapshot(rows);
     int sent = 0, dead = 0, failed = 0, unplaced = 0, stateFailed = 0;
@@ -133,9 +135,11 @@ void SendPiecesToSlot(int slot) {
     N::BuildingSnapshotPayload end{};
     end.op = N::kBuildingSnapshotEnd;
     const bool endSent = Send(*s, slot, end);
+    // The pieces and their states go in one frame: the cost is said per join, before any budget is designed for it.
+    const double elapsedMs = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - began).count();
     UE_LOGI("building_snapshot: slot %d is told %d piece(s) (%d with a dead actor left out, %d with no readable location, "
-            "%d did not send, %d states did not send), then the end%s",
-            slot, sent, dead, unplaced, failed, stateFailed, endSent ? "" : " -- the end did not send");
+            "%d did not send, %d states did not send), then the end%s, in %.2f ms",
+            slot, sent, dead, unplaced, failed, stateFailed, endSent ? "" : " -- the end did not send", elapsedMs);
 }
 
 bool SendGone(int slot, const std::wstring& key, const ue_wrap::FVector& at) {
