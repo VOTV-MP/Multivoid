@@ -5,9 +5,9 @@
 // and three posters declare none), and a wall the host damaged since it loaded gets the crack the host's damage body writes,
 // health/100 (ue_wrap/actors/custom_wall): the load restores health/maxHealth. A piece with none waits in a table keyed by
 // the id, never as a row before an actor exists. The table is resolved when the replay has settled
-// (building_adopt::OnReplaySettled), or at once if it has: a copy found is bound and updated; a piece no copy answered for,
-// or no replay named, is spawned at the record's transform; a refused or unresolved one is counted and left, since a second
-// copy is worse than a missing one. A destroy goes through building_join::DestroyPiece (a nail's drop held back), is held
+// (building_adopt::OnReplaySettled), or at once if it has: a copy found is bound and updated; a piece no replay named is
+// spawned at the record's transform, and so is a replay's that no copy answered for, once the join's load tail has settled;
+// a refused or unresolved one is counted and left, since a second copy is worse than a missing one. A destroy goes through building_join::DestroyPiece (a nail's drop held back), is held
 // and retried while that watch settles, and is remembered until the settle for an id nothing holds yet. building_inert
 // cancels the client's own bodies and lets this module's calls through (InApply). Game thread.
 
@@ -20,8 +20,9 @@ namespace coop::building_apply {
 // Registers with the wire's receive edge and the adoption's settle. Idempotent; called once when the lane is installed.
 void Install();
 
-// Per tick: held destroys are retried when the nail watch has settled, and a lookup that had no answer is asked again
-// when the key index's table moved. A flag read while nothing waits.
+// Per tick: held destroys are retried when the nail watch has settled, a lookup that had no answer is asked again when the
+// key index's table moved, and a replay's piece waiting for the load tail is asked again once it has. A flag read while
+// nothing waits.
 void Tick();
 
 // The session ended or the world changed: the table, the remembered destroys and what is held go.

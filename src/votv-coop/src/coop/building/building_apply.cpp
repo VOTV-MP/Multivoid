@@ -13,6 +13,7 @@
 #include "coop/element/class_load_wait.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
+#include "coop/props/join_membership_sweep.h"  // HasLoadTailQuiesced
 #include "coop/props/prop_key_index.h"
 #include "coop/props/prop_synth_key.h"  // ResolveSetKeyFn
 #include "ue_wrap/actors/custom_wall.h"
@@ -62,6 +63,7 @@ std::unordered_set<uint32_t> g_tombstones;   // a destroy for an id nothing held
 std::unordered_set<uint32_t> g_parked;       // spawns waiting for their class to load (class_load_wait)
 std::vector<uint32_t> g_heldDestroys;        // a destroy waiting for the nail watch to settle
 std::vector<uint32_t> g_waitAdopt;           // a lookup that had no answer yet
+std::unordered_set<uint32_t> g_waitTail;     // a replay's piece no copy answered for, waiting for the load tail to settle
 uint64_t g_askedVersion = 0;                 // the key index's table when g_waitAdopt was last asked
 // What the module did since the session or world began, said when it ends.
 struct Stats {
@@ -229,6 +231,7 @@ bool ResolveOne(uint32_t eid) {
     if (it == g_pending.end()) return true;
     Pending& p = it->second;
     BA::Resolution r = BA::ResolutionOf(eid);
+    const bool replayLacking = r == BA::Resolution::Lacking;  // the replay named it and no copy answered
     if (r == BA::Resolution::Unknown) {  // no op of the replay named it: a piece born after, looked up by its key
         const auto& x = p.rec.xform;
         r = BA::AdoptLive(eid, p.key, p.cls, ue_wrap::FVector{x[4], x[5], x[6]});
@@ -242,6 +245,13 @@ bool ResolveOne(uint32_t eid) {
         return true;
     }
     case BA::Resolution::Lacking:
+        // A miss is decided once the join's load tail has settled: a copy the game still loads would stand beside the one
+        // built here (the shape of creatures/kerfur_prop_adoption). The entry waits, and Tick asks again.
+        if (replayLacking && !coop::join_membership_sweep::HasLoadTailQuiesced()) {
+            g_waitTail.insert(eid);
+            return false;
+        }
+        [[fallthrough]];
     case BA::Resolution::Unknown:
         if (SpawnPiece(eid) == Spawn::Parked) return false;  // its entry stays for the retry
         g_pending.erase(eid);
@@ -279,6 +289,7 @@ void DestroyOne(uint32_t eid, void* actor) {
 
 void OnDestroy(uint32_t eid) {
     g_pending.erase(eid);
+    g_waitTail.erase(eid);
     if (g_parked.erase(eid) > 0) {
         coop::element::class_load_wait::Cancel(kSite, eid);
         coop::element::bind_wait::GiveUp(eid, "the host destroyed it before it was built");
@@ -352,6 +363,12 @@ void Tick() {
             if (BoundRow(eid, actor)) DestroyOne(eid, actor);
         }
     }
+    // The settle is a level the join sweep raises once and nothing announces to us: read only while such a piece waits.
+    if (!g_waitTail.empty() && coop::join_membership_sweep::HasLoadTailQuiesced()) {
+        std::vector<uint32_t> waiting(g_waitTail.begin(), g_waitTail.end());
+        g_waitTail.clear();
+        for (uint32_t eid : waiting) ResolveOne(eid);
+    }
     if (!g_waitAdopt.empty() && KI::Version() != g_askedVersion) {
         g_askedVersion = KI::Version();
         std::vector<uint32_t> again;
@@ -371,6 +388,7 @@ void Clear() {
     g_tombstones.clear();
     g_heldDestroys.clear();
     g_waitAdopt.clear();
+    g_waitTail.clear();
     coop::building_state::Clear();
     if (g_stats.applied || g_stats.spawned || g_stats.destroyed || g_stats.unknownDestroy || g_stats.refused)
         UE_LOGI("building_apply: %llu record(s) applied, %llu piece(s) built, %llu destroyed, %llu destroy(s) for an id nothing "
