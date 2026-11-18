@@ -6,7 +6,6 @@
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_apply.h"
 #include "coop/building/building_enrol.h"  // WalkLivePieces
-#include "coop/building/building_join.h"   // NailWatchSettled
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/net/session.h"
@@ -14,7 +13,6 @@
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/actors/custom_wall.h"
 #include "ue_wrap/actors/prop.h"
-#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -35,7 +33,6 @@ namespace BS = coop::building_state;
 namespace BA = coop::building_adopt;
 using coop::rig_verdict::Outcome;
 
-constexpr const wchar_t* kNailPath = L"/Game/objects/nail.nail_C";
 constexpr float kHealthTol = 0.01f;
 constexpr float kCrackTol = 0.001f;
 constexpr float kOwnDamage = 10.f;       // the client's own damage call, which must change nothing
@@ -198,14 +195,9 @@ void ClientOnMark(const BS::Decoded& op) {
 
 void ClientTick(coop::net::Session&) {
     if (Done()) return;
-    // The apply destroys a wall only while the watch that holds a nail's drop back is live, which needs nail_C loaded: a New
-    // Game has not loaded it, so the drill loads it, and says ready once that watch has settled.
-    static bool sNailLoaded = false;
-    if (!sNailLoaded) {
-        sNailLoaded = true;
-        ue_wrap::asset_load::LoadObjectByPath(kNailPath);
-    }
-    if (!g_readySaid && BA::ReplaySettled() && coop::building_join::NailWatchSettled()) {
+    // A New Game never loads nail_C, and the drill keeps it that way: a host wall's destroy must apply on a client whose
+    // world has no nail class, the play case.
+    if (!g_readySaid && BA::ReplaySettled()) {
         g_readySaid = true;
         PS::Mark(Named("bsd-ready").c_str());
         UE_LOGI("building-state: client slot %u settled its first replay", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
