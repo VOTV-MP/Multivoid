@@ -47,8 +47,6 @@ namespace KI  = coop::prop_key_index;
 namespace BSD = coop::dev::building_state_drill;
 
 constexpr const char* kSite = "BuildingState";  // class_load_wait's name for this module's parked spawns
-// A runaway backstop: the host's id range holds fewer ids than this and a piece is one entry.
-constexpr size_t kMaxPending = 4096;
 
 // An op waiting for its piece: what the host said it is, and its record.
 struct Pending {
@@ -317,10 +315,7 @@ void Put(const coop::building_state::Decoded& op) {
         ApplyBound(*row, actor, op.eid, op.cls, op.rec, op.damaged);
         return;
     }
-    if (g_pending.size() >= kMaxPending && g_pending.find(op.eid) == g_pending.end()) {
-        ++g_stats.refused;
-        return;
-    }
+    // A piece is one entry by its id, and the receive edge bounds the id to the host's element range: that is the table's bound.
     g_pending[op.eid] = Pending{op.cls, op.key, op.rec, op.damaged};
     if (BA::ReplaySettled() && !ResolveOne(op.eid) && BA::ResolutionOf(op.eid) == BA::Resolution::Unknown)
         g_waitAdopt.push_back(op.eid);

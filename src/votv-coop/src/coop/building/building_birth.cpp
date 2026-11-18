@@ -55,7 +55,6 @@ constexpr int kTagPicker = 0x42424433;
 constexpr int kTagAction = 0x42424434;
 constexpr uint8_t kActionPicker = 4;  // the poster's change action: it opens the picker
 
-constexpr size_t kMaxQueued = 256;    // a runaway backstop for the birth queue and the dirty set
 constexpr size_t kPerTick = 8;        // births, and states, sent in one tick
 
 // A piece queued for its birth, or marked changed: the actor held by slot and serial, and for a change whether it was a damage.
@@ -66,7 +65,7 @@ struct Queued {
 std::vector<Queued> g_births;
 std::vector<Queued> g_dirty;
 uint32_t g_seq = 1;  // one counter for every blob the host sends under the kind
-unsigned long long g_oversize = 0, g_refusedSends = 0, g_overflow = 0, g_unenrolled = 0, g_sent = 0;
+unsigned long long g_oversize = 0, g_refusedSends = 0, g_unenrolled = 0, g_sent = 0;
 std::unordered_set<uint32_t> g_oversizeSaid;
 bool g_refusedSaid = false;
 dev::SentFn g_sentHook = nullptr;
@@ -90,13 +89,10 @@ bool Hit(std::vector<Queued>& into, void* actor, bool damaged) {
     return false;
 }
 
+// One entry per actor: the dedupe is the bound, since a queue holds at most the pieces the world holds.
 void Enqueue(std::vector<Queued>& into, void* actor, bool damaged) {
     Queued q;
     if (Hit(into, actor, damaged)) return;
-    if (into.size() >= kMaxQueued) {
-        ++g_overflow;
-        return;
-    }
     q.actor.Set(actor);
     q.damaged = damaged;
     into.push_back(std::move(q));
@@ -306,6 +302,10 @@ void Clear() {
     g_births.clear();
     g_dirty.clear();
     g_oversizeSaid.clear();
+    if (g_sent || g_oversize || g_unenrolled || g_refusedSends)
+        UE_LOGI("building_birth: %llu op(s) sent, %llu record(s) past the blob ceiling, %llu piece(s) that could not be named, "
+                "%llu send(s) the transport refused", g_sent, g_oversize, g_unenrolled, g_refusedSends);
+    g_sent = g_oversize = g_unenrolled = g_refusedSends = 0;
 }
 
 namespace dev {
