@@ -44,7 +44,7 @@ native `[V]` (the body-push drill's HITS lines, on both peers). A coast that res
 resend: the joiner's snapshot is cut after the rest and carries it `[V]` (the coast drill's join arm: the joiner's copy
 rests within 1 cm of the host's with no End sent to it). A push or a runaway thrust in flight when a peer joins is the
 same stream, which every drive row of the prop joins the peer to, so nothing more is owed `[?]` until a join arm reads
-it. A prop that a pushed prop knocks has no verb of its own and is not streamed. A prop a physics constraint ties to a
+it. A prop that a pushed prop knocks, or whose support is taken away, is the settle watch's below. A prop a physics constraint ties to a
 driven one is the sixth feeder: a partner that the constraint drags. When a prop gets a row, or a hand (the host's, or a
 client's at its first pose) takes it, every keyed prop a constraint ties to it, transitively, through bodies that
 simulate physics (props, cord and wire segments, a hook), gets a coasting row of its own (`CoastCause::Joined`,
@@ -75,3 +75,28 @@ release and lifts it there, so the row parks the copy and its End applies where 
 release is the host's "taken by a hand" End and is dropped (`coop/props/prop_drive_stream`) `[V]` (the coast drill's let-go
 arm with `letgo_release_delay_ms` 250: the yield was kept and lifted at the release and the copies rest within 1 cm; with
 `letgo_unyield_off` too, the same arm fails with the copies 2.4 cm apart).
+
+## A prop that moves on its own, and a copy that rests apart
+
+The seventh feeder is the settle: a prop that moves with no hand, no row and no host body on it -- the plate on a chair a
+client picked up, a can a thrown box knocked, a drive left on a table a client dragged. Before it every peer's copy fell by
+its own physics: the plate came to rest 55 cm and 110 degrees from the host's, and the drives on a dragged table 29 to 122
+cm from it, on both clients. The host's body-push list takes the props near every player's puppet as well as its own (64
+per body), and a move there over 3 cm, or a fall anywhere in it, that no hand, row or host body explains is a Settle coast
+(`prop_drive_host::CoastCause::Settle`), which opens a row only where none stands, as a push does, under the same cap; a
+move a client's own body makes near its puppet is left to that client's push claim. The prop accuracy drill
+(`VOTVCOOP_PROP_ACC`, with the drift census `VOTVCOOP_PROP_DRIFT`; `VOTVCOOP_SETTLE_OFF=1` is its red arm) drags that
+table from a client: with the watch every item ends within 1 cm of the host's on both clients `[V]`.
+
+Some copies still rest apart with no stream to correct them: a joiner's world settles as it loads (110 of 1100 props near
+the base over 5 cm off, a kerfur 49 cm), a thin prop an End teleports onto a table top can be pushed through it (a drive
+fell 100 cm to the floor on one client), and a client's own body can move its copy alone. The host is the truth of where a
+prop rests (`coop/props/prop_rest_sync`): 30 s after a joiner's world is ready the host sends it the rest pose of every
+keyed prop at rest, in no hand and under no row (PropRestPose, nine to a message, 150 a second: about 2300 props in 15 s),
+and a client asks for a prop by eid (PropRestQuery) once its own copy has moved with no stream on it and rested a second --
+one its body-push list saw move, and any copy that moves over 2 cm or 3 degrees in the 6 s after an End put it at the host's
+pose. A client puts a resting copy that is over 2 cm or 3 degrees from a row where the row says, with the host's static,
+frozen and sleep, asleep, and leaves alone one it corrected three times in a minute. In the drill's session the observing
+client's worst resting prop ends 1.5 cm from the host's, p95 0.12 cm `[V]`; props that fell out of the world (two glowsticks
+under the floor) and a kerfur are what the other client still holds apart.
+

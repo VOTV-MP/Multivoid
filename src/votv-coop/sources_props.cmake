@@ -106,6 +106,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/trash_sweep.cpp
     src/coop/props/prop_drive_host.cpp
     src/coop/props/prop_drive_rules_selftest.cpp
+    src/coop/props/prop_rest_sync.cpp
     src/coop/props/prop_drive_stream.cpp
     src/coop/props/prop_syncer_host.cpp
     src/coop/props/prop_syncer_client.cpp

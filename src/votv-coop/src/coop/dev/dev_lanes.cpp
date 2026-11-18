@@ -182,6 +182,8 @@
 #include "coop/dev/crowbarpry_drill.h"   // [dev] a client pries a board, its crowbar judged on the host
 #include "coop/dev/clean_drill.h"  // [dev] the grime lane's clean and leaves drill arms
 #include "coop/dev/bucket_drill.h"  // [dev] a bucket's water and a bag's units are the host's: each verb judged on both peers
+#include "coop/dev/prop_accuracy_drill.h"   // [dev] a client handles props for the drift census
+#include "coop/dev/prop_census_drift.h"   // [dev] the keyed props' places on every peer
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/walk_timer.h"
@@ -496,6 +498,8 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::crowbarpry_drill::Tick(&session);  // [dev] the crowbar pry drill (a latched read when off)
     coop::dev::clean_drill::Tick(&session);  // [dev] the grime lane's clean and leaves arms (a latched enum read when off)
     coop::dev::bucket_drill::Tick(&session);  // [dev] the bucket drill (a latched enum read when off)
+    coop::dev::prop_accuracy_drill::Tick(&session);  // VOTVCOOP_PROP_ACC: slot 1 carries, shelves, throws, drags a table
+    coop::dev::prop_census_drift::Tick(&session);  // [dev] the prop drift census (a latched read when off)
     coop::dev::drive_selftest::Tick();  // [dev] rack-lane e2e circles (single bool read when off; 5 s self-throttle)
     coop::dev::rack_birth_drill::Tick();  // [dev] the rack birth drill (a latched read when off)
     coop::dev::burn_revive_drill::Tick();  // [dev] the burn revive drill (a latched read when off)
