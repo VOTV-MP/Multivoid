@@ -49,7 +49,8 @@ enum class Read : uint8_t { Hit, Miss, Pending };
 // with its key field. Building is a lane registered with RegisterLane: the nail, wall, unfinished wall and poster,
 // which keep their key in actor_save's field. Resolve and Find read the Prop lane; ResolveIn and FindIn read the
 // lane named; AnotherHolder reads every lane.
-enum class Lane : uint8_t { Prop, Building };
+// Count is the number of lanes, never a lane itself.
+enum class Lane : uint8_t { Prop, Building, Count };
 
 // Register a lane other than Prop: `isClass` says a class (that no other lane owns) is of it, and `epoch` is a
 // counter that moves whenever `isClass` may answer differently for a class already asked (a lane whose roots load

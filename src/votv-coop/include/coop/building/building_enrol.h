@@ -22,7 +22,7 @@ bool WireableKey(const std::wstring& key);
 using PieceFn = void (*)(void* ctx, void* actor, void* cls);
 
 // Every live building piece of the current world (nail_C, customWall_C, customWall_unfinished_C, poster_C and their
-// subclasses), one call each. By the object index when it holds the world, else by the object array. False, and
+// subclasses; never a child actor), one call each. By the object index when it holds the world, else by the object array. False, and
 // nothing called, when the walk cannot answer now (no current world, or off the game thread): a caller that turns
 // the walk into a decision takes false as "decide nothing". Game thread; `fn` creates and destroys nothing.
 bool WalkLivePieces(PieceFn fn, void* ctx);

@@ -14,6 +14,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"  // IsChildActor
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cstdint>
@@ -49,6 +50,9 @@ void OnInstance(void* c, void* obj, int32_t) {
     auto* w = static_cast<WalkCtx*>(c);
     if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     if (w->world && WI::WorldOf(obj) != w->world) return;  // a dying world's piece is not this world's
+    // A child actor carries no cross-peer identity, and the key index never reads one: a row or an op for it could not be
+    // answered by a joiner, so the walk does not meet it.
+    if (ue_wrap::engine::IsChildActor(obj)) return;
     w->fn(w->ctx, obj, R::ClassOf(obj));
 }
 

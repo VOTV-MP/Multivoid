@@ -126,7 +126,8 @@ struct LaneReg {
     bool (*isClass)(void*) = nullptr;
     uint64_t (*epoch)() = nullptr;
 };
-LaneReg g_laneReg[2];
+constexpr int kLaneCount = static_cast<int>(Lane::Count);
+LaneReg g_laneReg[kLaneCount];
 
 // The registered lanes' epochs added: it moves whenever any of them does.
 uint64_t LaneEpoch() {
@@ -156,7 +157,7 @@ Field FieldOf(void* cls) {
     if (it != g_fieldOf.end()) return it->second;
     Field fl{ue_wrap::prop::KeyFieldOf(cls), Lane::Prop};
     if (fl.f == KeyField::None) {
-        for (int i = 0; i < 2; ++i) {
+        for (int i = 0; i < kLaneCount; ++i) {
             if (g_laneReg[i].isClass && g_laneReg[i].isClass(cls)) {
                 fl = Field{KeyField::ActorSave, static_cast<Lane>(i)};
                 break;
@@ -599,7 +600,15 @@ void SummaryIfDue() {
 
 void RegisterLane(Lane lane, bool (*isClass)(void* cls), uint64_t (*epoch)()) {
     const int i = static_cast<int>(lane);
-    if (i < 0 || i >= 2 || lane == Lane::Prop || !isClass || !epoch) return;
+    if (i < 0 || i >= kLaneCount || lane == Lane::Prop || !isClass || !epoch) {
+        static bool sSaid = false;  // Install asks again each tick until the index is seeded: said once
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("prop_key_index: RegisterLane refused lane %d (the Prop lane, a lane outside the enum, or no class test or "
+                    "epoch) -- its keys are read from no lane", i);
+        }
+        return;
+    }
     g_laneReg[i] = LaneReg{isClass, epoch};
 }
 

@@ -6,6 +6,7 @@
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_lifecycle.h"
 #include "coop/element/building.h"
+#include "coop/element/element.h"  // kHostRangeSize
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -34,8 +35,15 @@ struct Tally {
     int pieces = 0;
     int gones = 0;
     int refused = 0;  // ops that failed a bound
+    int ops = 0;      // piece and gone ops that arrived, whatever became of them
+    bool capSaid = false;
 };
 Tally g_tally;
+
+// A replay names a piece once per host element id and a lost copy once per piece it cut, so no honest replay carries more
+// piece and gone ops than the host range holds ids; a count past that is refused, so a peer that sends without end cannot
+// grow the lane's queues without bound.
+constexpr int kMaxOpsPerReplay = static_cast<int>(coop::element::kHostRangeSize);
 
 std::wstring Widen(const std::string& s) {
     std::wstring w;
@@ -140,6 +148,15 @@ void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
     UE_ASSERT_GAME_THREAD("building_snapshot::OnMsg");
     if (senderPeerSlot != 0 || !coop::building_lifecycle::ActiveSession(N::Role::Client)) {
         Refuse("not the host's word to a client", p);
+        return;
+    }
+    if ((p.op == N::kBuildingSnapshotPiece || p.op == N::kBuildingSnapshotGone) &&
+        ++g_tally.ops > kMaxOpsPerReplay) {
+        ++g_tally.refused;  // counted, and said once
+        if (!g_tally.capSaid) {
+            g_tally.capSaid = true;
+            UE_LOGW("building_snapshot: past %d piece and gone ops in one replay -- the rest are dropped", kMaxOpsPerReplay);
+        }
         return;
     }
     std::wstring key;
