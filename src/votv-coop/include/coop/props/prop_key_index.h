@@ -64,6 +64,13 @@ Read Resolve(const std::wstring& key, void** out);
 // Resolve for a lane named.
 Read ResolveIn(Lane lane, const std::wstring& key, void** out);
 
+// For a caller that asks about many keys at one instant: CatchUp catches the object index up and reads the births that have
+// finished loading, once, and ResolveInNow then reads each key as the index stands, a miss catching up no further (Pending
+// while a young birth is still loading, as ResolveIn reads it after its own catch-up). False when the catch-up could not
+// run (no session index, or inside an object-index drain): the reads after it answer from what the index holds.
+bool CatchUp();
+Read ResolveInNow(Lane lane, const std::wstring& key, void** out);
+
 // Resolve for a caller whose "not yet" and "not here" are the same answer: the actor on Hit, else null. A
 // Pending answered so is counted in the summary, and the first of a session is named. A wire message whose key
 // names no prop is then dropped, as MTA drops a packet naming an element it does not hold

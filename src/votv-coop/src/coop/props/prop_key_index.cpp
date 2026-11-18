@@ -681,6 +681,18 @@ Read ResolveIn(Lane lane, const std::wstring& key, void** out) {
     return Ask(key, nullptr, out, /*catchUp=*/true, static_cast<int>(lane));
 }
 
+bool CatchUp() {
+    if (!ue_wrap::game_thread::IsGameThread() || !g_live) return false;
+    ++g_sum.catchUps;
+    if (OI::DrainAll() == SIZE_MAX) return false;
+    if (!g_parked.empty()) ReadParked();
+    return true;
+}
+
+Read ResolveInNow(Lane lane, const std::wstring& key, void** out) {
+    return Ask(key, nullptr, out, /*catchUp=*/false, static_cast<int>(lane));
+}
+
 void* Find(const std::wstring& key) { return FindIn(Lane::Prop, key); }
 
 void* FindIn(Lane lane, const std::wstring& key) {

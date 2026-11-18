@@ -177,10 +177,11 @@ void* OwnCopy(const Entry& e, const std::wstring& key, void* indexed) {
     return anyLive ? nullptr : indexed;
 }
 
-Outcome TryOnce(const Entry& e) {
+// `catchUp`: a miss first catches the object index up (one op, asked alone). A batch catches it up once and asks without.
+Outcome TryOnce(const Entry& e, bool catchUp) {
     const std::wstring& key = e.byOrig ? e.orig : e.key;
     void* actor = nullptr;
-    switch (KI::ResolveIn(KI::Lane::Building, key, &actor)) {
+    switch (catchUp ? KI::ResolveIn(KI::Lane::Building, key, &actor) : KI::ResolveInNow(KI::Lane::Building, key, &actor)) {
     case KI::Read::Pending: return Outcome::Pending;
     case KI::Read::Miss:    return Outcome::Absent;
     case KI::Read::Hit:     break;
@@ -202,7 +203,7 @@ void NoteLacking(const Entry& e) {
 
 // Settle one entry's outcome into the tally and the queues. `ended`: the end op has arrived, so a key that read no copy
 // goes on to its origKey now instead of waiting for the end.
-void Settle(Entry e, Outcome o, bool ended) {
+void Settle(Entry e, Outcome o, bool ended, bool catchUp) {
     for (;;) {
         switch (o) {
         case Outcome::Done:
@@ -233,7 +234,7 @@ void Settle(Entry e, Outcome o, bool ended) {
                 return;
             }
             e.byOrig = true;
-            o = TryOnce(e);
+            o = TryOnce(e, catchUp);
             continue;
         }
     }
@@ -264,16 +265,16 @@ void OnPiece(uint32_t eid, const std::wstring& key, const std::wstring& origKey,
         return;
     }
     Entry e{eid, key, origKey, cls, at, false, false};
-    const Outcome o = TryOnce(e);
-    Settle(std::move(e), o, g_endSeen);
+    const Outcome o = TryOnce(e, /*catchUp=*/true);
+    Settle(std::move(e), o, g_endSeen, /*catchUp=*/true);
 }
 
 void OnGone(const std::wstring& key, const ue_wrap::FVector& at) {
     UE_ASSERT_GAME_THREAD("building_adopt::OnGone");
     BeginReplayIfNew();
     Entry e{0, key, key, std::wstring(), at, false, true};
-    const Outcome o = TryOnce(e);
-    Settle(std::move(e), o, g_endSeen);
+    const Outcome o = TryOnce(e, /*catchUp=*/true);
+    Settle(std::move(e), o, g_endSeen, /*catchUp=*/true);
 }
 
 void OnEnd() {
@@ -282,10 +283,11 @@ void OnEnd() {
     g_endSeen = true;
     std::vector<Entry> pass;
     pass.swap(g_origPass);
+    if (!pass.empty()) KI::CatchUp();  // one catch-up for the batch, not one per entry that misses
     for (Entry& e : pass) {
         e.byOrig = true;
-        const Outcome o = TryOnce(e);
-        Settle(std::move(e), o, true);
+        const Outcome o = TryOnce(e, /*catchUp=*/false);
+        Settle(std::move(e), o, true, /*catchUp=*/false);
     }
     SettleIfDue();
 }
@@ -301,9 +303,10 @@ void Tick() {
     g_triedVersion = v;
     std::vector<Entry> again;
     again.swap(g_pending);
+    KI::CatchUp();  // one catch-up for the batch, not one per entry that misses
     for (Entry& e : again) {
-        const Outcome o = TryOnce(e);
-        Settle(std::move(e), o, g_endSeen);
+        const Outcome o = TryOnce(e, /*catchUp=*/false);
+        Settle(std::move(e), o, g_endSeen, /*catchUp=*/false);
     }
     if (last) {
         for (const Entry& e : g_pending)

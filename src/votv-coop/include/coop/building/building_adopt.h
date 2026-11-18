@@ -34,7 +34,8 @@ void OnEnd();
 
 // Per tick: a piece the index could not answer is asked again when its table has moved, and once after the end. A
 // poll, because a parked birth that has waited out its bound ends its hold on a miss with no change of the table;
-// it costs two counter reads while nothing is waiting.
+// it costs two counter reads while nothing is waiting. One retry asks every waiting piece after one catch-up of the
+// object index, never one catch-up per piece.
 void Tick();
 
 // This client's world was announced to the host, the session ended, or the world changed: what waits is dropped.
