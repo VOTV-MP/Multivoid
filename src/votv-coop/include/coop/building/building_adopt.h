@@ -1,14 +1,15 @@
-// coop/building/building_adopt.h -- a joiner binds its own copies of the host's building pieces. The joiner's world is a capture of the host's, so it already holds a copy of each piece the host had when the
-// capture was cut, under the key the piece carried then. For each piece the host names (building_snapshot) the
-// joiner finds its copy by that key in the key index's Building lane and binds it to the host's element id, as an NPC
-// is adopted by its twin: one id per actor, the copy never replaced. A piece the host re-keyed when it made the row
-// is found by the key it was found with, tried once the replay's end op has shown which keys the replay names
-// itself. The index names one holder of a key and two copies can share a baked key, so the copies that carry it are
-// read from the world: the host's piece takes the nearest to where it stands among those no other piece holds. A piece
-// whose key the index cannot answer yet is retried when the index's table moves, and once more when the replay has ended
-// and the load tail has settled; one that still cannot be answered, or that names no copy here, is logged and left.
-// Nothing is destroyed or spawned here for want of an answer: Resolution says how each piece came out, and spawning the
-// ones that found no copy is building_apply's, on that word.
+// coop/building/building_adopt.h -- a joiner binds its own copies of the host's building pieces.
+//
+// The joiner's world is a capture of the host's, so it already holds a copy of each piece the host had when the capture
+// was cut, under the key the piece carried then. For each piece the host names (building_snapshot) the joiner finds its
+// copy by that key in the key index's Building lane and binds it to the host's element id, as an NPC is adopted by its
+// twin: one id per actor, the copy never replaced. A piece the host re-keyed when it made the row is found by the key it
+// was found with, tried once the replay's end op has shown which keys the replay names itself. The index names one holder
+// of a key and two copies can share a baked key, so the copies that carry it are read from the world: the host's piece
+// takes the nearest to where it stands among those no other piece holds. A piece whose key the index cannot answer yet is
+// retried when the index's table moves, and once more when the replay has ended and the load tail has settled; one that
+// still cannot be answered, or that names no copy here, is logged and left. Nothing is destroyed or spawned here for want
+// of an answer: Resolution says how each piece came out, and spawning the ones that found no copy is building_apply's.
 // The host's `gone` for a key is looked up the same way and, on a copy, destroys it (building_join: a nail, or a wall,
 // only while the watch that suppresses the nail's drop is live); an unanswered one waits and is left like a piece.
 // Game thread.
