@@ -1604,6 +1604,15 @@ enum class ReliableKind : uint16_t {
     // other client; the host's own goes to every client, which plays it as it stands. Not pre-world. Late join: none, a
     // sound is a one-shot. SoundAtPayload.
     SoundAt = 282,
+
+    // Host to one joining client, at its connect replay (coop/building/building_snapshot): the walls, nails and
+    // posters the host holds, each named by its save key, and the pieces its save held that the host has lost
+    // since. op 0 piece: one the host holds now, with its element id, the key it carries, the key it was found with
+    // (the same unless the host made it unique) and its class; the joiner binds its own copy of it to that id. op 1
+    // gone: the joiner's save held a piece under this key that the host no longer holds; the joiner destroys its
+    // copy. op 2 end: the last op of the replay for the slot. Every piece the host holds is sent at every replay.
+    // Never relayed; refused from a client; not pre-world. Late join: this is it. BuildingSnapshotPayload.
+    BuildingSnapshot = 300,
 };
 
 #pragma pack(push, 1)
@@ -3416,6 +3425,22 @@ struct HookRetrievePayload {
     uint8_t pad[2];  // 2 -- zero
 };
 static_assert(sizeof(HookRetrievePayload) == 36, "HookRetrievePayload must be 36 bytes");
+
+// BuildingSnapshot. A piece is named by its save key; the host's element id binds the joiner's copy.
+inline constexpr uint8_t kBuildingSnapshotPiece = 0;  // a piece the host holds
+inline constexpr uint8_t kBuildingSnapshotGone  = 1;  // a piece the joiner's save held that the host has lost
+inline constexpr uint8_t kBuildingSnapshotEnd   = 2;  // the replay's last op for the slot
+struct BuildingSnapshotPayload {
+    uint8_t       op;       // 1 -- kBuildingSnapshot*
+    uint8_t       pad[3];   // 3 -- zero
+    uint32_t      eid;      // 4 -- piece: the host's element id; else 0
+    WireKey       key;      // 32 -- piece: the key it carries now; gone: the key the joiner's copy holds; end: empty
+    WireKey       origKey;  // 32 -- piece: the key it was found with, equal to `key` unless the host re-keyed it; else empty
+    WireClassName cls;      // 64 -- piece: its class; else empty
+};
+static_assert(sizeof(BuildingSnapshotPayload) == 136, "BuildingSnapshotPayload must be 136 bytes");
+static_assert(sizeof(BuildingSnapshotPayload) <= 256 - 20 - 8,
+              "BuildingSnapshotPayload must fit in one reliable datagram");
 
 // One chunk of a serialized blob, shared by every chunked kind; the assembly key is (sender slot,
 // kind, blobSeq); chunks arrive in order; coop/blob_chunks owns send and reassembly. The email
