@@ -109,6 +109,7 @@
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV: the asks end with the session
+#include "coop/props/printer_sync.h"            // a 3D print and its printed object
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/keypad_sync.h"
@@ -273,6 +274,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::generator_sync::OnDisconnect();
     coop::atv_spawn_ask::OnDisconnect();  // the asks' pace and tally
     coop::soltomia_sync::OnDisconnect();
+    coop::printer_sync::OnDisconnect();
     coop::upgrade_sync::OnDisconnect();  // and its own upgrade panel buys locally again
     coop::device_occupancy::OnDisconnect();
     coop::notebook_sync::OnDisconnect();  // and its last-published text

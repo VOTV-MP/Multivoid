@@ -57,6 +57,7 @@
 #include "coop/world/wanderer_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
 #include "coop/interactables/generator_sync.h"
+#include "coop/props/printer_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/keypad_sync.h"
@@ -169,6 +170,7 @@ void ConnectReplayForSlot(int slot) {
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
+    coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm

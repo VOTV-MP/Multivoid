@@ -146,6 +146,7 @@
 #include "coop/world/soltomia_sync.h"   // the garage Soltomia on every machine
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
+#include "coop/props/printer_sync.h"            // a 3D print and its printed object
 #include "coop/props/glowstick_sync.h"   // a glowstick stuck to a surface, on every peer
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -302,6 +303,7 @@ void Install(coop::net::Session& session) {
     coop::flood_sync::Install(&session);        // the basement's burst pipes and flood
     coop::atv_spawn_ask::Install(&session);     // a client's spawn-menu ATV, asked of the host
     coop::soltomia_sync::Install(&session);  // the garage Soltomia on every machine
+    coop::printer_sync::Install(&session);  // a 3D print, the host's, and the object it prints
     coop::glowstick_sync::Install(&session);    // a glowstick's stick, through its record
     coop::generator_sync::Install(&session);    // the host's portable generators
     coop::atv_host_sync::Install(&session);  // what of an ATV is the host's beyond its rig
@@ -531,6 +533,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_pry"}; coop::prop_pry_host::Tick(session); }  // HOST: judges one queued pry ask a tick a client (an empty queue costs one size check)
     coop::vent_crawler_sync::Tick();  // a client's crawl sounds as their times come
     coop::bucket_sync::Tick();  // the host's rows of the buckets that changed, a client's asks
+    coop::printer_sync::Tick();  // the print checks, and the host's printed objects and where they rest
     coop::props::prop_can_state::Tick();  // the init watch's names resolve until it is live
     coop::props::prop_food_sync::Tick();  // the host's poll, the client's wait list
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:hand_record"}; coop::hand_record_sync::Tick(); }  // the owner's hand read and sent, the host's parked records judged, the mirrors written
