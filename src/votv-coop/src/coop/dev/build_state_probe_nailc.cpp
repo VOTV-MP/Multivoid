@@ -11,7 +11,6 @@
 #include "coop/net/net_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_drive_host.h"
-#include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/remote_prop.h"
 
@@ -23,9 +22,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
-#include "ue_wrap/engine/engine_pawn.h"
 
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
@@ -52,7 +49,6 @@ constexpr const char* kPairSeen = "nc_pair_seen";         // client to host: "bo
 constexpr const char* kCarriedSig = "nc_carried";         // host to client: both boxes' final places, or "none"
 constexpr const char* kClientDone = "nc_client_done";     // client to host: every sample is taken
 
-constexpr uint64_t kPollMs = 250;
 constexpr uint64_t kFirstBoundMs = 900000;   // the client: the host reaches this round within this
 constexpr uint64_t kPeerBoundMs = 300000;    // either peer: the other's next word comes within this
 constexpr uint64_t kMirrorBoundMs = 90000;   // the client: both props are mirrors within this of the host's word
@@ -71,7 +67,6 @@ constexpr float    kStandReachCm = 30.f;     // the walk to the box stops this n
 constexpr float    kStandGapCm = 80.f;       // the standpoint is this far from the box's face, on the side away from the other box
 constexpr float    kCarryCm = 300.f;
 constexpr float    kCarryReachCm = 30.f;
-constexpr float    kLiftViewPitchDeg = 15.f;
 constexpr float    kHeldOffCm = 30.f;        // the held box has left the floor when it stands this far from where it rested
 
 enum class HS : uint8_t {
@@ -84,8 +79,8 @@ CS       g_client = CS::WaitPair;
 uint32_t g_setupTick = 0;
 uint32_t g_t0 = 0, g_lastLine = 0;
 uint32_t g_nextMark = 0;
-uint64_t g_nextPollMs = 0, g_waitStartMs = 0, g_stepMs = 0;
-std::string g_text;
+uint64_t g_stepMs = 0;
+PeerWait g_wait;
 
 // The host's acts.
 void*    g_boxCls = nullptr;
@@ -108,59 +103,10 @@ ue_wrap::FVector g_hostA{}, g_hostB{};
 bool     g_carried = false;
 uint32_t g_carriedTick = 0;
 
-bool Due(uint64_t now) {
-    if (now < g_nextPollMs) return false;
-    g_nextPollMs = now + kPollMs;
-    return true;
-}
+// The waits here speak under the act's name.
+bool Due(uint64_t now) { return PollDue(g_wait, now); }
 
-// 1 when `signal` is there (its text in g_text), 0 while waiting, -1 when the wait gave up (said).
-int Await(const char* signal, const char* what, uint64_t boundMs) {
-    const uint64_t now = coop::net::NowMs();
-    if (g_waitStartMs == 0) g_waitStartMs = now;
-    if (Due(now) && PS::Peek(signal, g_text)) {
-        g_waitStartMs = 0;
-        return 1;
-    }
-    if (now - g_waitStartMs >= boundMs) {
-        g_waitStartMs = 0;
-        Unmeasured("m12", "%s never came", what);
-        return -1;
-    }
-    return 0;
-}
-
-std::string Loc(void* actor) {
-    ue_wrap::FVector v{};
-    if (!actor || !R::IsLive(actor) || !E::TryGetActorLocation(actor, v)) return "gone";
-    char b[96];
-    std::snprintf(b, sizeof(b), "(%.1f,%.1f,%.1f)", static_cast<double>(v.X), static_cast<double>(v.Y),
-                  static_cast<double>(v.Z));
-    return b;
-}
-
-bool LocOf(void* actor, ue_wrap::FVector& v) { return actor && R::IsLive(actor) && E::TryGetActorLocation(actor, v); }
-
-// The prop lane's view of one box: whether a drive is open on it and its cause, whether a hand holds it, and the engine's own
-// answer on its body (awake, and how fast).
-std::string BodyOf(void* actor, uint32_t eid) {
-    if (!actor || !R::IsLive(actor)) return "gone";
-    const PD::DriveContext ctx = PD::ContextOf(actor, eid);
-    PD::CoastCause cause{};
-    const bool hasCause = eid && PD::OpenCoastCause(eid, cause);
-    ue_wrap::FVector lin{}, ang{};
-    char speed[24] = "unread";
-    if (E::GetActorRootPhysicsVelocity(actor, lin, ang))
-        std::snprintf(speed, sizeof(speed), "%.1f",
-                      static_cast<double>(std::sqrt(lin.X * lin.X + lin.Y * lin.Y + lin.Z * lin.Z)));
-    char b[220];
-    std::snprintf(b, sizeof(b), "drive=%s gen=%u driven=%d cause=%s inHand=%d awake=%d speed=%s cm/s",
-                  ctx.open ? "open" : "closed", static_cast<unsigned>(ctx.gen), PD::IsDriven(actor) ? 1 : 0,
-                  hasCause ? (cause == PD::CoastCause::Verb ? "Verb" : cause == PD::CoastCause::LetGo ? "LetGo" : "BodyPush")
-                           : "none",
-                  PD::InAHand(actor) ? 1 : 0, E::ReadActorRootBodyAwake(actor), speed);
-    return b;
-}
+int Await(const char* signal, const char* what, uint64_t boundMs) { return AwaitPeer(g_wait, "m12", signal, what, boundMs); }
 
 void BeginTail() {
     g_t0 = PumpTick();
@@ -221,21 +167,6 @@ void Abort(const char* why) {
         g_carriedSent = true;
     }
     To(HS::WaitClient);
-}
-
-// The prop lane's element id of a box this host made, once it holds one.
-uint32_t EidOf(void* actor) {
-    const auto id = coop::prop_element_tracker::GetPropElementIdForActor(actor);
-    return id == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(id);
-}
-
-// The held box is drawn up off the floor by raising the view, as a player lifts what it holds.
-void RaiseView(void* player) {
-    if (void* ctrl = player ? E::GetController(player) : nullptr) {
-        ue_wrap::FRotator view = E::GetControlRotation(ctrl);
-        view.Pitch = kLiftViewPitchDeg;
-        E::SetControlRotation(ctrl, view);
-    }
 }
 
 // A line every kSampleEvery ticks while the box is carried.
@@ -342,7 +273,7 @@ Res HostStep() {
     case HS::WaitSeen: {
         const int w = Await(kPairSeen, "the client's read of the pair", kPeerBoundMs);
         if (w == 0) return Res::Working;
-        if (w < 0 || g_text.rfind("both", 0) != 0) {
+        if (w < 0 || g_wait.text.rfind("both", 0) != 0) {
             Abort(w < 0 ? "the client's read of the pair never came" : "the client did not find both mirrors");
             return Res::Working;
         }
@@ -503,19 +434,19 @@ Res ClientStep() {
     case CS::WaitPair: {
         const int w = Await(kPairSig, "the host's nailed pair", kFirstBoundMs);
         if (w == 0) return Res::Working;
-        std::istringstream words(g_text);
+        std::istringstream words(g_wait.text);
         std::string keyA, keyB;
         uint32_t eidA = 0, eidB = 0;
         words >> keyA >> keyB >> eidA >> eidB;
         if (w < 0 || words.fail()) {
-            if (w > 0) Unmeasured("m12c", "the host made no pair (%s)", g_text.c_str());
+            if (w > 0) Unmeasured("m12c", "the host made no pair (%s)", g_wait.text.c_str());
             return ClientEnd();
         }
         g_wKeyA = Widen(keyA);
         g_wKeyB = Widen(keyB);
         g_hostEidA = eidA;
         g_hostEidB = eidB;
-        g_waitStartMs = coop::net::NowMs();
+        g_wait.startMs = coop::net::NowMs();
         g_client = CS::WaitMirrors;
         return Res::Working;
     }
@@ -525,7 +456,7 @@ Res ClientStep() {
         void* a = PK::Find(g_wKeyA);
         void* b = PK::Find(g_wKeyB);
         if (!a || !b) {
-            if (now - g_waitStartMs < kMirrorBoundMs) return Res::Working;
+            if (now - g_wait.startMs < kMirrorBoundMs) return Res::Working;
             Unmeasured("m12c", "a box was never on the client (A %s, B %s)", a ? "yes" : "no", b ? "yes" : "no");
             PS::Mark(kPairSeen, "unresolved");
             return ClientEnd();
@@ -539,7 +470,7 @@ Res ClientStep() {
         g_t0 = g_lastLine = PumpTick();
         ClientLine("seen", 0);
         g_carried = false;
-        g_waitStartMs = coop::net::NowMs();
+        g_wait.startMs = coop::net::NowMs();
         g_client = CS::Sample;
         return Res::Working;
     }
@@ -551,12 +482,12 @@ Res ClientStep() {
         }
         if (!g_carried) {
             const uint64_t now = coop::net::NowMs();
-            if (Due(now) && PS::Peek(kCarriedSig, g_text)) {
+            if (Due(now) && PS::Peek(kCarriedSig, g_wait.text)) {
                 float v[6] = {};
-                std::istringstream nums(g_text);
+                std::istringstream nums(g_wait.text);
                 nums >> v[0] >> v[1] >> v[2] >> v[3] >> v[4] >> v[5];
                 if (nums.fail()) {
-                    if (g_text != "none") Unmeasured("m12c", "the host's final places did not parse: %s", g_text.c_str());
+                    if (g_wait.text != "none") Unmeasured("m12c", "the host's final places did not parse: %s", g_wait.text.c_str());
                     return ClientEnd();
                 }
                 g_hostA = {v[0], v[1], v[2]};
@@ -565,7 +496,7 @@ Res ClientStep() {
                 g_carriedTick = PumpTick();
                 return Res::Working;
             }
-            if (now - g_waitStartMs >= kFirstBoundMs) {
+            if (now - g_wait.startMs >= kFirstBoundMs) {
                 Unmeasured("m12c", "the host's carry never ended");
                 return ClientEnd();
             }
@@ -590,8 +521,8 @@ void ResetNailsC() {
     g_host = HS::Setup;
     g_client = CS::WaitPair;
     g_setupTick = g_t0 = g_lastLine = g_nextMark = 0;
-    g_nextPollMs = g_waitStartMs = g_stepMs = 0;
-    g_text.clear();
+    g_wait = PeerWait{};
+    g_stepMs = 0;
     g_boxCls = g_nailCls = nullptr;
     g_pair = Pair{};
     g_a.Reset();

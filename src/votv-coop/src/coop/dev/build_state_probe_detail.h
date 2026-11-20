@@ -132,6 +132,43 @@ Res TickNailsCHost();
 Res TickNailsCClient();
 void ResetNailsC();
 
+// ---- build_state_probe_carry.cpp ----
+
+// What the third and fourth nail rounds share: a box's place, the prop lane's view of a box this host made, the engine's own
+// answer on a body, a prop's element id, and a held box's view raised off the floor.
+std::string Loc(void* actor);
+bool LocOf(void* actor, ue_wrap::FVector& v);
+std::string BodyOf(void* actor, uint32_t eid);
+std::string MotionOf(void* actor);
+uint32_t EidOf(void* actor);
+void RaiseView(void* player);
+
+// A bounded wait on a peer's signal: the signal's text, when the wait began (0 while none is open) and the next poll.
+struct PeerWait {
+    uint64_t    nextPollMs = 0;
+    uint64_t    startMs = 0;
+    std::string text;
+};
+// True at most every 250 ms.
+bool PollDue(PeerWait& w, uint64_t nowMs);
+// 1 when `signal` is there (its text in w.text), 0 while waiting, -1 when the wait gave up: said under `act` as
+// UNMEASURED "<what> never came".
+int AwaitPeer(PeerWait& w, const char* act, const char* signal, const char* what, uint64_t boundMs);
+
+// ---- build_state_probe_constraints.cpp ----
+
+// Every live PhysicsConstraintComponent (the class and its subclasses), counted and said: the total, the count per owner class,
+// the walk's microseconds, and for each one a nail owns, what it holds. `when` labels the lines. Game thread.
+void SayConstraintCensus(const char* when);
+
+// ---- build_state_probe_naild.cpp ----
+
+// The fourth nail round: the constraint census at its start and its end, and a nailed pair a CLIENT carries by the real verb.
+// Both roles, over the folder handshake.
+Res TickNailsDHost();
+Res TickNailsDClient();
+void ResetNailsD();
+
 // ---- build_state_probe_wall.cpp ----
 
 Res TickWalls();

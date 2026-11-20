@@ -25,9 +25,12 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/build_probe_watch.cpp
     src/coop/dev/nail_act.cpp
     src/coop/dev/build_state_probe.cpp
+    src/coop/dev/build_state_probe_carry.cpp
+    src/coop/dev/build_state_probe_constraints.cpp
     src/coop/dev/build_state_probe_keys.cpp
     src/coop/dev/build_state_probe_log.cpp
     src/coop/dev/build_state_probe_nailb.cpp
+    src/coop/dev/build_state_probe_naild.cpp
     src/coop/dev/build_state_probe_nailc.cpp
     src/coop/dev/build_state_probe_nail.cpp
     src/coop/dev/build_state_probe_place.cpp
