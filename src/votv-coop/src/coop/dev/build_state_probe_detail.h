@@ -124,6 +124,14 @@ Res TickNailsBHost();
 Res TickNailsBClient();
 void ResetNailsB();
 
+// ---- build_state_probe_nailc.cpp ----
+
+// The third nail round: a nailed pair, one box carried by the host's hand, and what the prop lane streams of the other. Both
+// roles, over the folder handshake.
+Res TickNailsCHost();
+Res TickNailsCClient();
+void ResetNailsC();
+
 // ---- build_state_probe_wall.cpp ----
 
 Res TickWalls();
