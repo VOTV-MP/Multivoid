@@ -78,7 +78,10 @@ bool WalkLivePieces(PieceFn fn, void* ctx) {
     WalkCtx w{fn, ctx, world};
     // The object index lists each class's instances, so the walk reads the few classes that are pieces; while it trails
     // the engine its membership is not the array's, and the array is walked (world_load_episode's census does the same).
-    if (OI::IsSeeded() && OI::Backlog() == 0) {
+    // Every caller decides a miss from the walk (a joiner's copy lacking, a key no piece holds), so the index first
+    // takes every birth the engine announced: a piece spawned earlier in this frame is still in the listener queue,
+    // where Backlog() cannot see it (object_index.h, DrainAll).
+    if (OI::IsSeeded() && OI::DrainAll() != SIZE_MAX && OI::Backlog() == 0) {
         OI::ForEachClass(
             [](void* c, void* cls, void*) {
                 if (ue_wrap::prop::IsClassBuildPiece(cls)) OI::ForEachInstance(cls, &OnInstance, c);
