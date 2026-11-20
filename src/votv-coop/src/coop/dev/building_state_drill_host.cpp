@@ -178,7 +178,10 @@ void* SpawnPoster(int lane) {
     return p && E::FinishDeferredSpawn(p, at, rot, &scale) ? p : nullptr;
 }
 
-// The mark that says `actor` stands as it does now (health and crack -1 where the piece has none to read).
+// The mark that says `actor` stands as it does now (health and crack -1 where the piece has none to read). Crack
+// is judged only at the steps after a damage: an undamaged wall's crack is the game's own look, the material's
+// default on a wall the host built and health/maxHealth on a copy that ran loadData (SHEET-P2.3a F-b), so the two
+// differ in single player too; its health says its state.
 BS::Mark MarkOf(uint8_t step, void* actor) {
     BS::Mark m;
     m.step = step;
@@ -196,7 +199,8 @@ BS::Mark MarkOf(uint8_t step, void* actor) {
     }
     float v = 0.f;
     m.health = CW::ReadHealth(actor, v) ? v : -1.f;
-    m.crack = CW::ReadCrack(actor, v) ? v : -1.f;
+    const bool damaged = step == kStepDamaged || step == kStepJoinWall;
+    m.crack = damaged && CW::ReadCrack(actor, v) ? v : -1.f;
     return m;
 }
 
