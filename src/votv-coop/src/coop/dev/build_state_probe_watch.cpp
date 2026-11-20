@@ -32,6 +32,11 @@ UE_FACT_FN(kRowAssign, "build_state_probe", L"nail_C", L"assign", Declared);
 UE_FACT_FN(kRowAddDamage, "build_state_probe", L"nail_C", L"addDamage", Declared);
 // One literal on one line: the fact-row tools read a row's function name from a single string.
 UE_FACT_FN(kRowBroken, "build_state_probe", L"nail_C", L"BndEvt__PhysicsConstraint_K2Node_ComponentBoundEvent_0_ConstraintBrokenSignature__DelegateSignature", Declared);
+// The nail's end of life: the delegates it holds on its ends' OnDestroyed (d1, d2) and its own destroy body. The product
+// holds a row on the last one too; the gate fires every watch of a name, and these cancel nothing.
+UE_FACT_FN(kRowD1, "build_state_probe", L"nail_C", L"d1", Declared);
+UE_FACT_FN(kRowD2, "build_state_probe", L"nail_C", L"d2", Declared);
+UE_FACT_FN(kRowDestroyed, "build_state_probe", L"nail_C", L"ReceiveDestroyed", Declared);
 UE_FACT_FN(kRowFinish, "build_state_probe", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
 constexpr int      kTagBase = 0x42535030;   // 'BSP0'; a row's tag is the base plus its index
@@ -54,8 +59,10 @@ Row g_rows[] = {
     {&kRowProcessKeys, "processKeys"},   {&kRowFrameDelay, "frameDelay"}, {&kRowAea, "aea"},
     {&kRowAssign, "assign"},             {&kRowAddDamage, "addDamage"},
     {&kRowBroken, "ConstraintBroken"},
+    {&kRowD1, "d1"},                     {&kRowD2, "d2"},             {&kRowDestroyed, "ReceiveDestroyed"},
 };
 constexpr int kBrokenIndex = 8;
+constexpr int kEndIndex = 9;   // d1, d2, ReceiveDestroyed: the rows NailEnd names, in its order
 constexpr int kRowCount = static_cast<int>(sizeof(g_rows) / sizeof(g_rows[0]));
 
 uint64_t g_nextTryMs = 0;
@@ -64,6 +71,7 @@ bool     g_finishHooked = false;
 bool     g_finishSettled = false;
 int      g_finishTries = 0;
 uint32_t g_brokenFires = 0;
+uint32_t g_endFires[3] = {};
 
 const char* NameOfTag(int tag) {
     const int i = tag - kTagBase;
@@ -71,14 +79,16 @@ const char* NameOfTag(int tag) {
 }
 
 void Say(const char* phase, const SG::Call& c) {
-    Event("%s %s on %s ours=%d depth=%d caller=%s: %s", phase, NameOfTag(c.tag), LabelOf(c.object).c_str(),
-          c.fromOurCode ? 1 : 0, c.depth,
+    Event("%s %s on %s class=%s ours=%d depth=%d caller=%s: %s", phase, NameOfTag(c.tag), LabelOf(c.object).c_str(),
+          ClassOrNull(c.object).c_str(), c.fromOurCode ? 1 : 0, c.depth,
           c.callerFunction ? Narrow(R::ToString(R::NameOf(c.callerFunction))).c_str() : "native",
           NailState(c.object).c_str());
 }
 
 SG::Verdict OnPre(const SG::Call& c) {
-    if (c.tag - kTagBase == kBrokenIndex) ++g_brokenFires;
+    const int row = c.tag - kTagBase;
+    if (row == kBrokenIndex) ++g_brokenFires;
+    if (row >= kEndIndex && row < kEndIndex + 3) ++g_endFires[row - kEndIndex];
     Say("PRE", c);
     return SG::Verdict::Run;
 }
@@ -135,5 +145,7 @@ bool InstallWatches() {
 }
 
 uint32_t BreakBodyFires() { return g_brokenFires; }
+
+uint32_t NailEndFires(NailEnd which) { return g_endFires[static_cast<int>(which)]; }
 
 }  // namespace coop::dev::build_state_probe::detail

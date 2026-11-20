@@ -97,6 +97,12 @@ std::string Narrow(const std::wstring& w) {
     return s;
 }
 
+std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+
+bool WireableKey(const std::wstring& k) {
+    return !k.empty() && k != L"None" && k.find(L' ') == std::wstring::npos;
+}
+
 std::string ClassOrNull(void* obj) {
     return Plausible(obj) ? Narrow(R::ClassNameOf(obj)) : std::string("null");
 }

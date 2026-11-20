@@ -9,6 +9,9 @@
 //            record with `broken` set, applied to a live nail.
 //   walls -- an unfinished wall and a finished one made the wallbuilder's way, a level wall and a level poster: transform
 //            and record; then a record applied to a damaged wall against the game's own setters.
+//   nailsB -- over the peers' folder: a pair of boxes nailed while the client holds them as mirrors, the client's copy of
+//            that nail built from the host's record, the pair moved, an end destroyed; then a subclass nail, a nail with
+//            nothing behind it, one straight down, and the held way with its prop destroyed.
 // Off, nothing is registered. Game thread.
 #pragma once
 

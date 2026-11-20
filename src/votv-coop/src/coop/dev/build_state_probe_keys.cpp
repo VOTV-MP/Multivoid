@@ -49,16 +49,10 @@ uint32_t   g_firstTick = 0;
 std::wstring g_boxKey, g_loadedKey;
 std::string  g_firstReading;
 
-std::wstring Widen(const std::string& s) { return std::wstring(s.begin(), s.end()); }
-
 bool Due(uint64_t now) {
     if (now < g_nextPollMs) return false;
     g_nextPollMs = now + kPollMs;
     return true;
-}
-
-bool WireableKey(const std::wstring& k) {
-    return !k.empty() && k != L"None" && k.find(L' ') == std::wstring::npos;
 }
 
 // A save-loaded prop's key: the first prop in the key index that is not the probe's box.

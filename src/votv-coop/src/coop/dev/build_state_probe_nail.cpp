@@ -46,23 +46,16 @@ void*    g_boxCls = nullptr;
 ue_wrap::FVector      g_at{}, g_forward{};
 ue_wrap::CachedObjRef g_n1, g_n2, g_n3, g_n4, g_n5;
 
-// Two props of one class standing side by side along the world X axis, touching.
-struct Pair {
-    void*            a = nullptr;
-    void*            b = nullptr;
-    float            halfX = 0.f;
-    ue_wrap::FVector centreA{};
-};
+}  // namespace
 
-bool MakePair(const char* tag, int lane, Pair& p) {
-    const ue_wrap::FVector at = Spot(g_at, g_forward, lane);
-    p.a = E::SpawnActor(g_boxCls, at);
+bool MakePair(void* boxCls, const ue_wrap::FVector& at, const char* tag, Pair& p) {
+    p.a = E::SpawnActor(boxCls, at);
     ue_wrap::FVector ext{};
     if (!p.a || !E::GetActorBounds(p.a, true, p.centreA, ext) || !(ext.X > 1.f)) return false;
     p.halfX = ext.X;
-    p.b = E::SpawnActor(g_boxCls, {at.X + 2.f * ext.X + kPropGapCm, at.Y, at.Z});
+    p.b = E::SpawnActor(boxCls, {at.X + 2.f * ext.X + kPropGapCm, at.Y, at.Z});
     if (!p.b) return false;
-    char name[8];
+    char name[16];
     std::snprintf(name, sizeof(name), "%sA", tag);
     Label(p.a, name);
     std::snprintf(name, sizeof(name), "%sB", tag);
@@ -76,11 +69,8 @@ bool MakePair(const char* tag, int lane, Pair& p) {
     return true;
 }
 
-// A deferred spawn of the nail class at `loc`, with a `length` written before the finish when it is positive (as the
-// projectile writes its own), labelled before the finish so the watches name it.
-void* SpawnNail(const char* label, const ue_wrap::FVector& loc, float length) {
-    const ue_wrap::FRotator rot{};
-    void* nail = E::BeginDeferredSpawn(g_nailCls, loc, rot);
+void* SpawnNail(void* nailCls, const char* label, const ue_wrap::FVector& loc, float length, const ue_wrap::FRotator& rot) {
+    void* nail = E::BeginDeferredSpawn(nailCls, loc, rot);
     if (!nail) return nullptr;
     Label(nail, label);
     if (length > 0.f && !WriteFloatField(nail, L"length", length)) Warn("nail %s: no `length` field to write", label);
@@ -88,7 +78,6 @@ void* SpawnNail(const char* label, const ue_wrap::FVector& loc, float length) {
     return nail;
 }
 
-// nailNail and attach take `a` and answer `fail`.
 bool CallVerb(void* nail, const wchar_t* name, bool& fail) {
     void* fn = FnOf(nail, name);
     if (!fn) return false;
@@ -113,6 +102,59 @@ void SaySegment(void* nail) {
          static_cast<double>(b.Z));
 }
 
+bool NailThePair(const char* act, const char* label, void* nailCls, const Pair& p, void*& nail) {
+    ue_wrap::FVector ca{}, ea{}, cb{}, eb{};
+    if (!p.a || !p.b || !E::GetActorBounds(p.a, true, ca, ea) || !E::GetActorBounds(p.b, true, cb, eb) || !(ea.X > 1.f)) {
+        Unmeasured(act, "the two props are not there to nail (a=%d b=%d)", p.a ? 1 : 0, p.b ? 1 : 0);
+        return false;
+    }
+    const float length = kTipGapCm + (cb.X - ca.X) + 2.f * ea.X + kTailCm;
+    nail = SpawnNail(nailCls, label, {ca.X - ea.X - kTipGapCm, ca.Y, ca.Z}, length);
+    if (!nail) {
+        Unmeasured(act, "the nail did not spawn");
+        return false;
+    }
+    Event("act %s: %s spawned at %s", act, label, TransformOf(nail).c_str());
+    SaySegment(nail);
+    bool fail = false;
+    if (!CallVerb(nail, L"nailNail", fail)) {
+        Unmeasured(act, "nailNail did not run on %s", label);
+        return false;
+    }
+    Event("act %s: nailNail returned fail=%d, intended ends %s and %s: %s", act, fail ? 1 : 0, LabelOf(p.a).c_str(),
+          LabelOf(p.b).c_str(), NailState(nail).c_str());
+    return true;
+}
+
+bool PutHeldNail(const char* act, const char* tag, void* nailCls, void* boxCls, const ue_wrap::FVector& at, void*& nail,
+                 void*& box) {
+    box = E::SpawnActor(boxCls, at);
+    ue_wrap::FVector c{}, ext{};
+    if (!box || !E::GetActorBounds(box, true, c, ext) || !(ext.X > 1.f)) {
+        Unmeasured(act, "the prop did not stand");
+        return false;
+    }
+    char name[16];
+    std::snprintf(name, sizeof(name), "%sA", tag);
+    Label(box, name);
+    nail = SpawnNail(nailCls, tag, {c.X - ext.X - kTipGapCm, c.Y, c.Z}, 0.f);
+    if (!nail) {
+        Unmeasured(act, "the nail did not spawn");
+        return false;
+    }
+    Event("act %s: %s spawned at %s, prop half extent x=%.1f", act, tag, TransformOf(nail).c_str(), static_cast<double>(ext.X));
+    SaySegment(nail);
+    bool fail = false;
+    if (!CallVerb(nail, L"attach", fail)) {
+        Unmeasured(act, "attach did not run on %s", tag);
+        return false;
+    }
+    Event("act %s: attach returned fail=%d: %s", act, fail ? 1 : 0, NailState(nail).c_str());
+    return true;
+}
+
+namespace {
+
 void Begin(uint32_t& t0) {
     t0 = PumpTick();
     g_sampled = false;
@@ -130,57 +172,26 @@ bool Window(const char* act, void* nail) {
     return true;
 }
 
-// A nail the two-prop way, as the projectile puts one in: a spawn with a length that reaches the second prop, then nailNail.
+// A nail the two-prop way: two props stand, then the nail goes through them.
 bool PutProjectileNail(const char* act, const char* label, const char* tag, int lane, ue_wrap::CachedObjRef& slot) {
     Pair p;
-    if (!MakePair(tag, lane, p)) {
+    if (!MakePair(g_boxCls, Spot(g_at, g_forward, lane), tag, p)) {
         Unmeasured(act, "the two props did not stand (a=%d b=%d half=%.1f)", p.a ? 1 : 0, p.b ? 1 : 0,
                    static_cast<double>(p.halfX));
         return false;
     }
-    const float length = kTipGapCm + 4.f * p.halfX + kPropGapCm + kTailCm;
-    void* nail = SpawnNail(label, {p.centreA.X - p.halfX - kTipGapCm, p.centreA.Y, p.centreA.Z}, length);
-    if (!nail) {
-        Unmeasured(act, "the nail did not spawn");
-        return false;
-    }
+    void* nail = nullptr;
+    if (!NailThePair(act, label, g_nailCls, p, nail)) return false;
     slot.Set(nail);
-    Event("act %s: %s spawned at %s", act, label, TransformOf(nail).c_str());
-    SaySegment(nail);
-    bool fail = false;
-    if (!CallVerb(nail, L"nailNail", fail)) {
-        Unmeasured(act, "nailNail did not run on %s", label);
-        return false;
-    }
-    Event("act %s: nailNail returned fail=%d, intended ends %s and %s: %s", act, fail ? 1 : 0, LabelOf(p.a).c_str(),
-          LabelOf(p.b).c_str(), NailState(nail).c_str());
     return true;
 }
 
-bool PutHeldNail(const char* act) {
-    const ue_wrap::FVector at = Spot(g_at, g_forward, 1);
-    void* box = E::SpawnActor(g_boxCls, at);
-    ue_wrap::FVector c{}, ext{};
-    if (!box || !E::GetActorBounds(box, true, c, ext) || !(ext.X > 1.f)) {
-        Unmeasured(act, "the prop did not stand");
-        return false;
-    }
-    Label(box, "N2A");
-    void* nail = SpawnNail("N2", {c.X - ext.X - kTipGapCm, c.Y, c.Z}, 0.f);
-    if (!nail) {
-        Unmeasured(act, "the nail did not spawn");
-        return false;
-    }
-    g_n2.Set(nail);
-    Event("act %s: N2 spawned at %s, prop half extent x=%.1f", act, TransformOf(nail).c_str(), static_cast<double>(ext.X));
-    SaySegment(nail);
-    bool fail = false;
-    if (!CallVerb(nail, L"attach", fail)) {
-        Unmeasured(act, "attach did not run on N2");
-        return false;
-    }
-    Event("act %s: attach returned fail=%d: %s", act, fail ? 1 : 0, NailState(nail).c_str());
-    return true;
+bool PutHeldNailN2(const char* act) {
+    void* nail = nullptr;
+    void* box = nullptr;
+    const bool ok = PutHeldNail(act, "N2", g_nailCls, g_boxCls, Spot(g_at, g_forward, 1), nail, box);
+    if (nail) g_n2.Set(nail);
+    return ok;
 }
 
 // The constraint component's own BreakConstraint, called directly.
@@ -287,7 +298,7 @@ Res TickNails() {
     case Step::HeldNail:
         g_firesBefore = BreakBodyFires();
         Begin(g_t0);
-        g_step = PutHeldNail("m1b") ? Step::HeldWait : Step::BreakConstraint;
+        g_step = PutHeldNailN2("m1b") ? Step::HeldWait : Step::BreakConstraint;
         return Res::Working;
     case Step::HeldWait:
         if (Window("m1b", g_n2.Get())) g_step = Step::BreakConstraint;

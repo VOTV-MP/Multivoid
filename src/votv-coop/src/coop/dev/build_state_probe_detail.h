@@ -34,6 +34,9 @@ uint32_t PumpTick();
 void ResetLog();
 
 std::string Narrow(const std::wstring& w);
+std::wstring Widen(const std::string& s);
+// A key a wire field and a one-line signal can carry: not empty, not "None", no space.
+bool WireableKey(const std::wstring& k);
 std::string ClassOrNull(void* obj);
 
 // A name for an actor of the probe's own, so a line can say which nail it is about.
@@ -78,11 +81,48 @@ ue_wrap::FVector Spot(const ue_wrap::FVector& at, const ue_wrap::FVector& forwar
 bool InstallWatches();
 // How many times the nail's constraint-broken body ran.
 uint32_t BreakBodyFires();
+// How many times each of the nail's end-of-life bodies ran on any nail: the delegate on its first end, on its second,
+// and its own destroy body.
+enum class NailEnd : uint8_t { D1, D2, Destroyed };
+uint32_t NailEndFires(NailEnd which);
 
 // ---- build_state_probe_nail.cpp ----
 
 Res TickNails();
 void ResetNails();
+
+// The verbs the nail acts put a nail in by, shared with the second nail round.
+// Two props of one class standing side by side along the world X axis, touching.
+struct Pair {
+    void*                 a = nullptr;
+    void*                 b = nullptr;
+    float                 halfX = 0.f;
+    ue_wrap::FVector      centreA{};
+};
+// `tag` + "A" and `tag` + "B" label the two; false when the first did not stand.
+bool MakePair(void* boxCls, const ue_wrap::FVector& at, const char* tag, Pair& p);
+// A deferred spawn of the nail class at `loc`, a `length` written before the finish when positive, labelled before the
+// finish so the watches name it.
+void* SpawnNail(void* nailCls, const char* label, const ue_wrap::FVector& loc, float length,
+                const ue_wrap::FRotator& rot = {});
+// nailNail and attach take `a` and answer `fail`.
+bool CallVerb(void* nail, const wchar_t* name, bool& fail);
+// The nail's own n(): where its segment runs.
+void SaySegment(void* nail);
+// A nail the two-prop way, as the projectile puts one in: a spawn with a length that reaches the second prop, read from
+// the pair's bounds as they stand now, then nailNail. Says its own UNMEASURED line under `act` when it cannot.
+bool NailThePair(const char* act, const char* label, void* nailCls, const Pair& p, void*& nail);
+// A nail the held way, as the held prop puts one in: a prop, a nail before its face, then attach. Labels `tag` and `tag` + "A".
+bool PutHeldNail(const char* act, const char* tag, void* nailCls, void* boxCls, const ue_wrap::FVector& at, void*& nail,
+                 void*& box);
+
+// ---- build_state_probe_nailb.cpp ----
+
+// The second nail round: a pair nailed over mirrors, moved, an end destroyed, and the other births. Both roles, over the
+// folder handshake.
+Res TickNailsBHost();
+Res TickNailsBClient();
+void ResetNailsB();
 
 // ---- build_state_probe_wall.cpp ----
 
