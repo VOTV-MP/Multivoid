@@ -53,7 +53,8 @@ ue_wrap::script_gate::Verdict HostPre(void* target);
 // The row of the verb a record replays. kUnpack is an open whose contents the host rolls: an MRE, a first aid kit.
 // kFamily is a family registered in coop/props/prop_act_families (the Omega's put-on and take-off): its replay or its
 // apply at the grant is the family's own, found by the record's `family` byte.
-enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSoap, kSnack, kFamily };
+// kConvert is a cooking food's own action 4 that turns it into another (prop_act_host's kConverts), run on the host.
+enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSoap, kSnack, kFamily, kConvert };
 
 // The pending record: the target's element id and the call's arguments, as the replay needs them.
 struct Pending {
