@@ -157,7 +157,7 @@ const std::vector<ue_wrap::CachedObjRef>* CopiesOf(const std::wstring& key) {
     if (!g_copies.built || g_copies.version != v || g_copies.generation != g) {
         g_copies.byKey.clear();
         g_copies.built = coop::building_enrol::WalkLivePieces(&CollectCopy, &g_copies.byKey);
-        g_copies.version = v;
+        g_copies.version = KI::Version();  // after the walk, whose drain may have moved it
         g_copies.generation = ue_wrap::world_identity::Generation();  // after the walk, which refreshed the world
     }
     const auto it = g_copies.byKey.find(key);
