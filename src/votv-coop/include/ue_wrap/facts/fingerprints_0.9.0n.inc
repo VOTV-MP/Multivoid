@@ -365,6 +365,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"nail_c", L"assign", L"nail_c.assign", 0x6a2d5d90ab51fa2dull, 0x6542b2596d52fc14ull},
     {L"nail_c", L"attach", L"nail_c.attach", 0xdd8738c3f46211b3ull, 0x8adfdb13aa87f89eull},
     {L"nail_c", L"bndevt__physicsconstraint_k2node_componentboundevent_0_constraintbrokensignature__delegatesignature", L"nail_c.bndevt__physicsconstraint_k2node_componentboundevent_0_constraintbrokensignature__delegatesignature", 0xd633de7968e01078ull, 0xeef26949b8c5e9abull},
+    {L"nail_c", L"d1", L"nail_c.d1", 0xd6526904072ca96cull, 0xfc35cd3fba2eee63ull},
+    {L"nail_c", L"d2", L"nail_c.d2", 0xd6526904072ca96cull, 0xfc35cd3fba2eee63ull},
     {L"nail_c", L"framedelay", L"nail_c.framedelay", 0x6a2d5d90ab51fa2dull, 0x78f7c32cc5e5ea44ull},
     {L"nail_c", L"nailnail", L"nail_c.nailnail", 0xdd8738c3f46211b3ull, 0xedf5ec2f55b8adecull},
     {L"nail_c", L"processkeys", L"nail_c.processkeys", 0xc21e751d1577ea29ull, 0xc42944b5d2ca2271ull},
