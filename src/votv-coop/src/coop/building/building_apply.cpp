@@ -113,7 +113,7 @@ coop::element::Building* BoundRow(uint32_t eid, void*& actor) {
 bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec, bool damaged) {
     Scope scope;
     void* const loadFn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"loadData");
-    if (!loadFn || !SR::ApplyRecordVia(actor, loadFn, rec, SR::ClassLoad::Immediate)) {
+    if (!loadFn || !SR::ApplyRecordVia(actor, loadFn, rec, SR::ClassLoad::Immediate, BuildingFamily())) {
         ++g_stats.refused;
         UE_LOGW("building_apply: loadData did not run on the copy of '%ls' key='%ls'", cls.c_str(), rec.key.c_str());
         return false;
