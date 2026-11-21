@@ -1,6 +1,6 @@
 // coop/building/building_watch.h -- the building lane's script-gate watches, installed and settled the one way.
 //
-// The lane watches Blueprint bodies of walls and posters on both sides: the host marks a piece changed after a body ran,
+// The lane watches Blueprint bodies of walls, posters and nails on both sides: the host marks a piece changed after a body ran,
 // a client cancels the bodies that would change one. A name watch resolves on the game thread once its class has loaded
 // (ue_wrap/core/script_gate.h), and a class the world has not loaded yet answers later, so each set of rows is
 // registered and its names resolved by Drive until every row has settled, live or dead. Game thread.

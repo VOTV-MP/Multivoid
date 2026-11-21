@@ -7,6 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"
+#include "coop/net/protocol.h"  // ReliableKind
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 
@@ -25,7 +26,7 @@ namespace BW = coop::element::bind_wait;
 // Synthetic ids: above kMaxElements (65536) and below kInvalidId, away from bind_wait_selftest's 0xFFFE0000 block.
 constexpr uint32_t kEnd = 0xFFFD0000u;   // end ids kEnd .. kEnd+15
 constexpr uint32_t kNail = 0xFFFD1000u;  // nail ids kNail .. kNail+15
-constexpr uint16_t kKind = 301;          // BuildingState's kind, the one the link holds under
+constexpr uint16_t kKind = static_cast<uint16_t>(coop::net::ReliableKind::BuildingState);  // the kind the link holds under
 
 std::vector<uint32_t> g_boundEnds;  // the ends the stand-in registry says are bound
 std::vector<uint32_t> g_links;      // the nails the link ran on, in order

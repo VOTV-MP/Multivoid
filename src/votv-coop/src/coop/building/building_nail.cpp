@@ -9,6 +9,7 @@
 #include "coop/building/building_watch.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
+#include "coop/net/protocol.h"  // ReliableKind
 #include "coop/element/registry.h"
 #include "coop/props/host_spawn_watcher.h"  // IsPendingSpawn
 #include "ue_wrap/actors/nail.h"
@@ -39,7 +40,7 @@ namespace NL  = ue_wrap::nail;
 namespace SG  = ue_wrap::script_gate;
 namespace R   = ue_wrap::reflection;
 
-constexpr uint16_t kHoldKind = 301;      // BuildingState's reliable kind: the holds are this lane's
+constexpr uint16_t kHoldKind = static_cast<uint16_t>(coop::net::ReliableKind::BuildingState);  // the holds are this lane's
 constexpr float kPoseTolerance = 0.01f;  // cm and degrees: a copy within it of the host's attachment is left alone
 
 // The bodies this lane watches. nail_C owns the first six and no subclass overrides them; the balloon's setNail ties it to a nail.
