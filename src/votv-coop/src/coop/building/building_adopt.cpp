@@ -5,6 +5,7 @@
 #include "coop/building/building_enrol.h"  // WalkLivePieces, WireableKey
 #include "coop/building/building_join.h"  // DestroyPiece
 #include "coop/building/building_lifecycle.h"  // Tick
+#include "coop/building/building_nail.h"  // OnAdopted
 #include "coop/dev/building_join_drill.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
@@ -108,11 +109,12 @@ Outcome Bind(const Entry& e, void* actor) {
     if (e.orig != e.key)
         if (auto* row = coop::element::BuildingMirrors().Get(e.eid)) row->SetOrigKey(Narrow(e.orig));
     coop::element::bind_wait::OnBound(e.eid);  // what waited for this piece's bind (a nail's end) replays at the next Pump
+    coop::building_nail::OnAdopted(actor);  // a joiner's own nail between two props holds no constraint
     return Outcome::Done;
 }
 
-// The host lost this piece since the joiner's capture: the copy goes, the nail's drop with it suppressed. A nail, or a wall
-// that takes its nails with it, waits for the watch that suppresses the drop, and is left standing when that watch is dead.
+// The host lost this piece since the joiner's capture: the copy goes, the nail's drop with it suppressed. A nail waits for
+// the watch that suppresses the drop, and is left standing when that watch is dead.
 Outcome Delete(const Entry& e, void* actor) {
     switch (coop::building_join::DestroyPiece(actor)) {
     case coop::building_join::Destroy::Done:

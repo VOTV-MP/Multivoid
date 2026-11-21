@@ -40,23 +40,7 @@ constexpr int kTagAction = 0x42494E35;
 constexpr uint8_t kActionTake = 7;
 constexpr uint8_t kActionPicker = 4;
 
-// Whether this call is a client's own change to a piece: on a client during a session, and not the apply's own. The
-// building state drill's red lets it through.
-bool MustCancel() {
-    if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Client)) return false;
-    if (coop::building_apply::InApply()) return false;
-    if (BSD::CurrentArm() == BSD::Arm::InertOff) {
-        static bool sSaid = false;
-        if (!sSaid) {
-            sSaid = true;
-            UE_LOGW("building_inert: [dev] building_state_drill=inert_off -- a client's own change to a piece runs");
-        }
-        return false;
-    }
-    return true;
-}
-
-SG::Verdict Verdict() { return MustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run; }
+SG::Verdict Verdict() { return ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run; }
 
 SG::Verdict OnDamagePre(const SG::Call&) { return Verdict(); }
 SG::Verdict OnWetTickPre(const SG::Call&) { return Verdict(); }
@@ -67,7 +51,7 @@ SG::Verdict OnBuildWallPre(const SG::Call&) { return Verdict(); }
 // concrete on a wall the host did not ask it to fix: `isFine` is written true, "this wall needs nothing".
 R::ParamOffset g_isFineOff{L"isFine"};
 SG::Verdict OnFixPre(const SG::Call& c) {
-    if (!MustCancel()) return SG::Verdict::Run;
+    if (!ClientMustCancel()) return SG::Verdict::Run;
     const int32_t off = g_isFineOff.Of(c.function);
     if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) *out = 1;
     return SG::Verdict::Cancel;
@@ -95,5 +79,19 @@ BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_inert"};
 }  // namespace
 
 void TickWatches() { BW::Drive(g_set); }
+
+bool ClientMustCancel() {
+    if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Client)) return false;
+    if (coop::building_apply::InApply()) return false;
+    if (BSD::CurrentArm() == BSD::Arm::InertOff) {
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGW("building_inert: [dev] building_state_drill=inert_off -- a client's own change to a piece runs");
+        }
+        return false;
+    }
+    return true;
+}
 
 }  // namespace coop::building_inert

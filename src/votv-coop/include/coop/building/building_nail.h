@@ -8,7 +8,10 @@
 // host's relative transform. An end whose birth is not here yet is waited on by event, never by a clock: its element id is
 // marked deferred in coop/element/bind_wait and ONE hold per end id replays when the end binds; an end that never binds
 // (destroyed, the world changed) leaves the copy unlinked where it stands. MTA links an attach after its target exists
-// (reference/mtasa-blue/Client/mods/deathmatch/logic/rpc/CElementRPCs.cpp:313-335). Game thread.
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/rpc/CElementRPCs.cpp:313-335). A client's nail whose ends are both
+// props holds no PhysX constraint: the host's is the only one, and it streams the pair through the constraint join
+// (coop/props/prop_drive_join); a nail pinned to anything else keeps its own. A client's nails are inert: the destroy of
+// an end no longer destroys one (d1, d2) and addDamage is cancelled, so the host's destroy is the only one. Game thread.
 
 #pragma once
 
@@ -31,8 +34,15 @@ bool SuffixOf(void* nail, coop::building_state::NailSuffix& out);
 // if its ends are not the suffix's. Waits on the ends not bound here, links the copy when both are, and attaches it.
 void OnApplied(uint32_t nailEid, void* actor, const coop::building_state::NailSuffix& suffix, bool built);
 
+// building_adopt bound a joiner's own nail to the host's id: the client holds no constraint between two props.
+void OnAdopted(void* actor);
+
 // The copy's row ended (the death seam): its table entry and the holds only it waited on go.
 void OnCopyEnd(uint32_t nailEid);
+
+// This client announced its world to the host: ONE sweep of the live nails breaks the constraint of every nail between
+// two props, the nails the game built before the session could see them.
+void OnClientWorldReady();
 
 // Per tick: the watches on the nail's bodies are registered and settled. A latched read once they have.
 void TickWatches();

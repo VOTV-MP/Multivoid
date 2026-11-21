@@ -34,9 +34,9 @@ void ClearJoinPieces(int slot);
 // The session ended: every slot's kept pieces go.
 void OnSessionEnd();
 
-// What DestroyPiece did. A nail, or a wall whose nails go with it, is destroyed only while the watch on nail_C's
-// ReceiveDestroyed is live, since without it the destroy would spawn the nail's drop: while the watch has not settled the
-// piece waits (WaitsOnWatch), and one whose watch settled dead is left standing (WatchDead).
+// What DestroyPiece did. A nail is destroyed only while the watch on nail_C's ReceiveDestroyed is live, since without it
+// the destroy would spawn the nail's drop: while the watch has not settled the piece waits (WaitsOnWatch), and one whose
+// watch settled dead is left standing (WatchDead).
 enum class Destroy : uint8_t { Done, Failed, WaitsOnWatch, WatchDead };
 
 // CLIENT: the host's `gone` for this copy. Destroys it with the nail drop suppressed.

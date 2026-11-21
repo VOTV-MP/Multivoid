@@ -3,14 +3,18 @@
 #include "coop/building/building_nail.h"
 
 #include "coop/building/building_birth.h"  // MarkChanged
+#include "coop/building/building_enrol.h"  // WalkLivePieces
+#include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_watch.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "ue_wrap/actors/nail.h"
+#include "ue_wrap/actors/prop.h"  // IsDescendantOfProp
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_attach.h"
@@ -35,15 +39,23 @@ namespace R   = ue_wrap::reflection;
 constexpr uint16_t kHoldKind = 301;      // BuildingState's reliable kind: the holds are this lane's
 constexpr float kPoseTolerance = 0.01f;  // cm and degrees: a copy within it of the host's attachment is left alone
 
-// The bodies this lane watches. nail_C owns all three and no subclass overrides them.
+// The bodies this lane watches. nail_C owns the first six and no subclass overrides them; the balloon's setNail ties it to a nail.
 UE_FACT_FN(kRowAea, "building_nail", L"nail_C", L"aea", Declared);
+UE_FACT_FN(kRowNailNail, "building_nail", L"nail_C", L"nailNail", Declared);
 UE_FACT_FN(kRowAddDamage, "building_nail", L"nail_C", L"addDamage", Declared);
+UE_FACT_FN(kRowD1, "building_nail", L"nail_C", L"d1", Declared);
+UE_FACT_FN(kRowD2, "building_nail", L"nail_C", L"d2", Declared);
 // One literal on one line: the fact-row tools read a row's function name from a single string.
 UE_FACT_FN(kRowBroken, "building_nail", L"nail_C", L"BndEvt__PhysicsConstraint_K2Node_ComponentBoundEvent_0_ConstraintBrokenSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowSetNail, "building_nail", L"prop_balloon_C", L"setNail", Declared);
 
 constexpr int kTagAea = 0x424E4C30;  // 'BNL0'
+constexpr int kTagNailNail = 0x424E4C31;
 constexpr int kTagAddDamage = 0x424E4C32;
+constexpr int kTagD1 = 0x424E4C33;
+constexpr int kTagD2 = 0x424E4C34;
 constexpr int kTagBroken = 0x424E4C35;
+constexpr int kTagSetNail = 0x424E4C36;
 
 // A copy of the host's nail: the host's last suffix, which ends are not bound here yet, and where its link stands.
 struct Copy {
@@ -62,7 +74,7 @@ struct EndWait {
 };
 std::unordered_map<uint32_t, EndWait> g_ends;  // by the end's element id
 
-uint32_t g_holdsTaken = 0, g_linked = 0;
+uint32_t g_holdsTaken = 0, g_linked = 0, g_unconstrained = 0;
 
 // ---- the engine reads and actions the link makes (the selftest replaces them) ----
 
@@ -196,9 +208,22 @@ void Reattach(const Copy& c) {
         UE_LOGW("building_nail: the copy %p could not be attached to its host parent (eid=%u)", nail, c.suffix.parentEid);
 }
 
-// The copy's aea ran, which is the game's own link of the ends: the host's attachment is set.
+// ---- the constraint ----
+
+// A nail whose two ends are both props holds no constraint on a client: the host's is the only one, and it streams the pair.
+void UnconstrainIfProps(void* nail) {
+    void* a = nullptr;
+    void* b = nullptr;
+    if (!NL::EndActors(nail, a, b) || !a || !b || !ue_wrap::prop::IsDescendantOfProp(a) || !ue_wrap::prop::IsDescendantOfProp(b))
+        return;
+    if (NL::BreakConstraintOf(nail, L"PhysicsConstraint")) ++g_unconstrained;
+    else UE_LOGW("building_nail: BreakConstraint did not run on the nail %p between two props", nail);
+}
+
+// The copy's aea ran, which is the game's own link of the ends: the constraint goes, then the host's attachment is set.
 void OnAeaPost(const SG::Call& c) {
     if (!ActiveClient()) return;
+    UnconstrainIfProps(c.object);
     const uint32_t eid = coop::element::Registry::Get().EidForActor(c.object);
     const auto it = g_copies.find(eid);
     if (it == g_copies.end() || !it->second.linking) return;
@@ -210,7 +235,29 @@ void OnAeaPost(const SG::Call& c) {
             it->second.suffix.parentEid);
 }
 
-// ---- the host's changes ----
+// A nail built on a client (the projectile's, the held prop's) is a pair of props too.
+void OnNailNailPost(const SG::Call& c) {
+    if (ActiveClient()) UnconstrainIfProps(c.object);
+}
+
+// The balloon's constraint ties it to the nail's A root: both props, so the host's is the only one.
+R::ParamOffset g_nailParam{L"nail"};
+void OnSetNailPost(const SG::Call& c) {
+    if (!ActiveClient()) return;
+    const int32_t off = g_nailParam.Of(c.function);
+    void* nail = nullptr;
+    if (off < 0 || !c.locals) return;
+    std::memcpy(&nail, c.locals + off, sizeof(nail));
+    void* a = nullptr;
+    void* b = nullptr;
+    if (!nail || !NL::EndActors(nail, a, b) || !a || !ue_wrap::prop::IsDescendantOfProp(a) ||
+        !ue_wrap::prop::IsDescendantOfProp(c.object))
+        return;
+    if (NL::BreakConstraintOf(c.object, L"PhysicsConstraint")) ++g_unconstrained;
+    else UE_LOGW("building_nail: BreakConstraint did not run on the balloon %p tied to a prop", c.object);
+}
+
+// ---- the host's changes, the client's cancels ----
 
 // The host's `broken` body set the flag and moved the attachment to A; addDamage re-traces and may pair or end the nail.
 void OnChangePost(const SG::Call& c) { coop::building_birth::MarkChanged(c.object, false); }
@@ -219,12 +266,25 @@ void OnAddDamagePost(const SG::Call& c) {
     if (R::IsLive(c.object)) OnChangePost(c);  // a nail that ended in its own addDamage is announced as a destroy
 }
 
+// The host's destroy is the only one: a client's addDamage and the destroy of an end (d1, d2) do not end or change a nail.
+SG::Verdict OnClientPre(const SG::Call&) {
+    return coop::building_inert::ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run;
+}
+
 BW::Row g_rows[] = {
     {&kRowAea, kTagAea, nullptr, &OnAeaPost},
+    {&kRowNailNail, kTagNailNail, nullptr, &OnNailNailPost},
     {&kRowBroken, kTagBroken, nullptr, &OnChangePost},
-    {&kRowAddDamage, kTagAddDamage, nullptr, &OnAddDamagePost},
+    {&kRowAddDamage, kTagAddDamage, &OnClientPre, &OnAddDamagePost},
+    {&kRowD1, kTagD1, &OnClientPre, nullptr},
+    {&kRowD2, kTagD2, &OnClientPre, nullptr},
+    {&kRowSetNail, kTagSetNail, nullptr, &OnSetNailPost},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_nail"};
+
+void CollectNail(void* ctx, void* actor, void* cls) {
+    if (NL::IsNailClass(cls)) static_cast<std::vector<ue_wrap::CachedObjRef>*>(ctx)->emplace_back().Set(actor);
+}
 
 // Forgets the copy's table entry and what it alone waited on.
 void Forget(uint32_t nailEid, const char* why) {
@@ -282,7 +342,21 @@ void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool buil
     if (c.linked) Reattach(c);
 }
 
+void OnAdopted(void* actor) {
+    if (ActiveClient() && NL::IsNailClass(R::ClassOf(actor))) UnconstrainIfProps(actor);
+}
+
 void OnCopyEnd(uint32_t nailEid) { Forget(nailEid, "the copy ended"); }
+
+void OnClientWorldReady() {
+    if (!ActiveClient()) return;
+    std::vector<ue_wrap::CachedObjRef> nails;
+    if (!coop::building_enrol::WalkLivePieces(&CollectNail, &nails)) return;
+    const uint32_t before = g_unconstrained;
+    for (const ue_wrap::CachedObjRef& ref : nails)
+        if (void* nail = ref.Get()) UnconstrainIfProps(nail);
+    UE_LOGI("building_nail: world-ready sweep: %zu nail(s) live, %u constraint(s) broken", nails.size(), g_unconstrained - before);
+}
 
 void TickWatches() { BW::Drive(g_set); }
 
@@ -293,9 +367,10 @@ void Clear() {
     }
     g_ends.clear();
     g_copies.clear();
-    if (g_holdsTaken || g_linked)
-        UE_LOGI("building_nail: %u end hold(s) taken, %u copy(ies) linked", g_holdsTaken, g_linked);
-    g_holdsTaken = g_linked = 0;
+    if (g_holdsTaken || g_linked || g_unconstrained)
+        UE_LOGI("building_nail: %u end hold(s) taken, %u copy(ies) linked, %u constraint(s) broken", g_holdsTaken, g_linked,
+                g_unconstrained);
+    g_holdsTaken = g_linked = g_unconstrained = 0;
 }
 
 bool IsLinked(uint32_t nailEid) {

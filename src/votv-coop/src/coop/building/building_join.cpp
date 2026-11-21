@@ -10,11 +10,11 @@
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "ue_wrap/actors/nail.h"  // IsNailClass
 #include "ue_wrap/actors/prop.h"           // GetInteractableKeyString
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/class_reask.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"  // DestroyActor
@@ -139,18 +139,10 @@ SG::Verdict OnNailDestroyedPre(const SG::Call&) {
 // A piece is waiting on the watch to settle: its poll runs every tick until it has.
 bool g_watchWanted = false;
 
-// Whether destroying `actor` can run a nail's destroy body: a nail, or a wall, whose nails go with it through the
-// delegates they hold on the props they join (d1, d2).
-bool MayRunNailBody(void* actor) {
-    // A nail exists only once its class has loaded: with nail_C absent no nail stands to drop anything, so a wall's or a
-    // poster's destroy never waits on a watch that a fresh world would never settle.
-    if (!ue_wrap::object_index::ClassByName(L"nail_C")) return false;
-    void* bases[3];
-    size_t n = 0;
-    for (const wchar_t* name : {L"nail_C", L"customWall_C", L"customWall_unfinished_C"})
-        if (void* cls = ue_wrap::object_index::ClassByName(name)) bases[n++] = cls;
-    return n > 0 && R::IsDescendantOfAny(R::ClassOf(actor), bases, n);
-}
+// Whether destroying `actor` can run a nail's destroy body: only a nail's own destroy does, since a client's nails no
+// longer follow their ends' destroy (building_nail cancels d1 and d2). With nail_C not loaded no nail stands to drop
+// anything, so a wall's or a poster's destroy never waits on a watch that a fresh world would never settle.
+bool MayRunNailBody(void* actor) { return ue_wrap::nail::IsNailClass(R::ClassOf(actor)); }
 
 }  // namespace
 
@@ -251,7 +243,7 @@ void Tick() {
     SG::ResolvePendingNames();
     sSettled = SG::NameWatchSettled(kRowNailDestroyed, kTag);
     if (sSettled && !SG::NameWatchLive(kRowNailDestroyed, kTag))
-        UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail or wall the host names gone is left standing");
+        UE_LOGE("building_join: the watch on the nail's destroy is dead -- a nail the host names gone is left standing");
 }
 
 }  // namespace coop::building_join
