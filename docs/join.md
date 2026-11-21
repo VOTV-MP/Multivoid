@@ -173,7 +173,7 @@ On the ready announce the host runs the replay for that slot, in this order
    with the nail's drop suppressed. The host's pieces themselves follow in the replay's
    state step: one `piece` op each, the joiner binds its own copy by key (the one nearest the
    host's place when copies share the key, each copy at most once) and the op `end`
-   closes the list `[?]`. For a wall or poster each `piece` is followed by its `BuildingState` state op (the record and whether the wall was damaged since it loaded), before the `end`; a copy the joiner has no match for is built from it once the replay has settled and the join's load tail has quiesced `[?]`.
+   closes the list `[?]`. For a wall, poster or nail each `piece` is followed by its `BuildingState` state op (the record, whether the wall was damaged since it loaded, and a nail's suffix: the host ids of its ends and attachment); a nail copy links when both its ends are bound here, before the `end`; a copy the joiner has no match for is built from it once the replay has settled and the join's load tail has quiesced `[?]`.
 2. **The snapshot bracket.** A begin marker, one spawn per live keyed prop, an end marker. On the
    client an existing actor is adopted by key, a missing one is created, and a transform that
    differs converges to the host's. A prop whose class keeps save state of its own has its record
@@ -469,7 +469,7 @@ and it is the reason the relay's own silence stays.
 | `SnapshotBegin`, `PropSpawn`, `PropSnapPos`, `PropDestroy`, `SnapshotComplete` | host to one client | the bracket; a `PropSnapPos` carries the host's drive context for its prop, and the client drops one older than a drive END still on its copy `[?]` |
 | `EventSnapshot` | host to one client | one per in-flight event |
 | `BuildingSnapshot` | host to one client | the host's walls, nails and posters: one `piece` op each (element id, key, found-with key, class, where it stands), a `gone` op (key, where the copy stood) for a piece the joiner's save held that the host lost, and an `end` op last |
-| `BuildingState` | host to every ready client | one chunked blob per op: a wall or poster born (id, key, class, record), its record changed (the record, and whether the wall took damage since it loaded), destroyed (id); the join sends the changed-record op after each `BuildingSnapshot` piece |
+| `BuildingState` | host to every ready client | one chunked blob per op: a wall, poster or nail born (id, key, class, record, and a nail's suffix), its record changed (the record, whether the wall took damage since it loaded, and a nail's suffix), destroyed (id); the join sends the changed-record op after each `BuildingSnapshot` piece |
 | `ChatLine` | host to one client | the retained chat record, one line each |
 | `WorldSaved` | host to all | the host saved its world or tried to: saved, an event was running, or written with the event state unreadable ("may not have taken"); the host's count of its attempts this session |
 
@@ -512,7 +512,7 @@ after the leaves fell and must hold the host's at the host's places) `[?]`: buil
 | The divergence sweep aborts at its half-of-the-world valve and leaves the joiner's excess keyed props in place, unbound | `[V]` `coop/props/join_membership_sweep` |
 | A wall, nail or poster with no usable key (empty, `None`, or over 31 characters) is given no row by the host and named by no op: the host counts it, and both peers keep their own copy from the save, a copy the host destroys in the join window included | `[V]` `coop/building/building_enrol` counts it, `coop/building/building_join` leaves it out |
 | A join on the stale fallback keeps no capture of the host's pieces, so it is told no `gone`: a piece the host lost since its last save stands on that joiner, whose `piece` ops still bind the copies the host holds | `[V]` `coop/building/building_join`, `coop/save/save_transfer` take the capture on the live path only |
-| A nail, or a wall, named gone is destroyed on the joiner only while the watch on `nail_C`'s destroy is live: while it has not settled the `gone` waits, and when the load tail ends first or the watch is dead the copy stands, logged | `[?]` until the building join drill's j2b runs; `coop/building/building_join`, `coop/building/building_adopt` |
+| A nail named gone is destroyed on the joiner only while the watch on `nail_C`'s destroy is live: while it has not settled the `gone` waits, and when the load tail ends first or the watch is dead the copy stands, logged | `[?]` until the building join drill's j2b runs; `coop/building/building_join`, `coop/building/building_adopt` |
 
 ## Code map
 
