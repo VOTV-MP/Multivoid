@@ -27,6 +27,11 @@ namespace coop::building_nail {
 // Landscape, a tree) reads as 0. False when the nail's ends, attachment or root cannot be read.
 bool SuffixOf(void* nail, coop::building_state::NailSuffix& out);
 
+// Whether `nail` has an end that is a prop the host has not expressed yet (it waits in host_spawn_watcher's queue, so
+// it has no element id): the nail is sent at a later drain, not with that end as 0. False for any other nail and for an
+// end that has no element for another reason (level geometry, a None key, a tree), which are sent as 0.
+bool EndPending(void* nail);
+
 // ---- client ----
 
 // A nail copy took the host's record (building_apply). `built`: this client made the copy for the host's birth, so it

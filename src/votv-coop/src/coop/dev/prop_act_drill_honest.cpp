@@ -562,7 +562,7 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
         // The watcher's drain is what sends a birth's spawn (or the init seam did, inside the roll): a birth that has left
         // its pending queue holding an eid and no send will never be sent (the drain skips a tracked birth, and the census
         // expresses only a prop with no eid), so the verdict is known and said now.
-        const bool pending = coop::host_spawn_watcher::dev::StillPending(actor);
+        const bool pending = coop::host_spawn_watcher::IsPendingSpawn(actor);
         const EL::ElementId id = EL::Registry::Get().EidForActor(actor);
         if (id == EL::kInvalidId) {
             ready = false;   // a straggler with no eid yet may still be minted and sent by the periodic census

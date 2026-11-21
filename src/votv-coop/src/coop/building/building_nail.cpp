@@ -10,6 +10,7 @@
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
+#include "coop/props/host_spawn_watcher.h"  // IsPendingSpawn
 #include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/prop.h"  // IsDescendantOfProp
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -338,6 +339,15 @@ bool SuffixOf(void* nail, BS::NailSuffix& out) {
     out.relRot[1] = rot.Yaw;
     out.relRot[2] = rot.Roll;
     return true;
+}
+
+bool EndPending(void* nail) {
+    if (!NL::IsNailClass(R::ClassOf(nail))) return false;
+    void* a = nullptr;
+    void* b = nullptr;
+    if (!NL::EndActors(nail, a, b)) return false;
+    return (a && EidOf(a) == 0 && coop::host_spawn_watcher::IsPendingSpawn(a)) ||
+           (b && EidOf(b) == 0 && coop::host_spawn_watcher::IsPendingSpawn(b));
 }
 
 void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool built) {

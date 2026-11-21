@@ -502,6 +502,12 @@ void DrainPendingSpawns(coop::net::Session* s) {
 
 size_t PendingCapDrops() { return g_capDrops; }
 
+bool IsPendingSpawn(void* actor) {
+    for (const PendingFinishedSpawn& e : g_pendingFinished)
+        if (e.actor == actor) return true;
+    return false;
+}
+
 namespace dev {
 void CaptureBirths(bool on) {
     g_captureBirths = on;
@@ -523,12 +529,6 @@ void ArmSpawnRecord(bool on) {
     g_spawnSent.clear();
     g_spawnRefused.clear();
     coop::net::prop_spawn_hook::PropSpawnSentHook() = on ? &OnPropSpawnSent : nullptr;
-}
-
-bool StillPending(void* actor) {
-    for (const PendingFinishedSpawn& e : g_pendingFinished)
-        if (e.actor == actor) return true;
-    return false;
 }
 
 bool SpawnSent(uint32_t eid) { return g_spawnSent.count(eid) != 0; }

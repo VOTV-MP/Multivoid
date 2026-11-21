@@ -238,38 +238,47 @@ void SendState(N::Session& s, void* actor, uint32_t eid, coop::element::Building
     if (Send(s, blob, N::kBuildingStateState, eid)) row.SetSentDigest(digest);
 }
 
-// Takes up to `limit` queued pieces off the front of `q` and calls `fn` for each that is still live.
+// Takes up to `limit` queued pieces off the front of `q` and calls `fn` for each that is still live. `fn` answers true for a
+// piece that is not ready to be told: it goes back to the end of the queue for the next drain.
 template <class Fn>
 void Drain(std::vector<Queued>& q, size_t limit, Fn fn) {
     const size_t take = q.size() < limit ? q.size() : limit;
+    std::vector<Queued> later;
     for (size_t i = 0; i < take; ++i) {
         void* const actor = q[i].actor.Get();
-        if (actor) fn(actor, q[i].damaged);
+        if (actor && fn(actor, q[i].damaged)) later.push_back(std::move(q[i]));
     }
     q.erase(q.begin(), q.begin() + static_cast<std::ptrdiff_t>(take));
+    for (Queued& e : later) q.push_back(std::move(e));
 }
 
 void OnDrain(N::Session* s) {
     UE_ASSERT_GAME_THREAD("building_birth::OnDrain");
     if (g_births.empty() && g_dirty.empty()) return;
     const bool ready = s->AnyWorldReadyPeer();
+    // A nail whose end is a prop the host has not expressed yet waits for the next drain, in births and in states, so its
+    // suffix names the end and the birth still precedes its state; an end that died meanwhile reads as no element.
     Drain(g_births, kPerTick, [&](void* actor, bool) {
+        if (ready && coop::building_nail::EndPending(actor)) return true;
         uint32_t eid = coop::element::kInvalidId;
         coop::element::Building* row = RowOf(actor, eid);  // enrolled whether or not anyone is ready to hear of it
         if (row && ready) SendBirth(*s, actor, eid, *row);
+        return false;
     });
     // With nobody to tell the whole dirty set is walked before it is dropped: a damage latches on its row whether or not it
     // is sent, since the joiner's replay carries the latch.
     Drain(g_dirty, ready ? kPerTick : g_dirty.size(), [&](void* actor, bool damaged) {
+        if (ready && coop::building_nail::EndPending(actor)) return true;
         uint32_t eid = coop::element::kInvalidId;
         coop::element::Building* row = RowOf(actor, eid);
-        if (!row) return;
+        if (!row) return false;
         if (damaged) row->SetDamagedSinceLoad();
         if (ready) {
             SendState(*s, actor, eid, *row);
         } else {
             row->SetSentDigest(0);  // a change nobody was told of: the next state must go whatever it digests to
         }
+        return false;
     });
     if (!ready) {  // nobody to tell: a joiner gets every live piece through the replay
         g_births.clear();

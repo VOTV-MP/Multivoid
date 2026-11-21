@@ -79,6 +79,12 @@ void TickWatchedProps(coop::net::Session* session);
 // it: with the start-up burst gated off, a drop here is a live burst the cap could not hold.
 size_t PendingCapDrops();
 
+// Is this birth still in the watcher's pending-finished queue, waiting for its drain (the express that sends its
+// spawn)? A birth is queued where it finishes, inside the roll that made it, so once the roll has returned a birth that
+// is not here has been drained or was never queued: nothing will send it later. A prop here has no element id yet unless
+// the init seam tracked it first, so a nail's end in it is expressed at a later drain (building_nail::EndPending). Game thread.
+bool IsPendingSpawn(void* actor);
+
 // Clear per-session state: the death-watch list, the pending queue and the session pointer. The
 // POST observer stays registered -- it self-gates on connected() and on not being inside a
 // mirror-spawn scope, which is all it needs, since every connected peer broadcasts its own
@@ -97,10 +103,6 @@ const std::vector<ue_wrap::CachedObjRef>& CapturedBirths();
 void ArmSpawnRecord(bool on);
 bool SpawnSent(uint32_t eid);
 bool SpawnRefused(uint32_t eid);
-// Is this birth still in the watcher's pending-finished queue, waiting for its drain (the express that sends its
-// spawn)? A birth is queued where it finishes, inside the roll that made it, so once the roll has returned a birth that
-// is not here has been drained or was never queued: nothing will send it later. Game thread.
-bool StillPending(void* actor);
 }  // namespace dev
 
 }  // namespace coop::host_spawn_watcher
