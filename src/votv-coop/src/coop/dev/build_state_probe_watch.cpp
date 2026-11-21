@@ -61,6 +61,7 @@ Row g_rows[] = {
     {&kRowBroken, "ConstraintBroken"},
     {&kRowD1, "d1"},                     {&kRowD2, "d2"},             {&kRowDestroyed, "ReceiveDestroyed"},
 };
+constexpr int kAeaIndex = 5;
 constexpr int kBrokenIndex = 8;
 constexpr int kEndIndex = 9;   // d1, d2, ReceiveDestroyed: the rows NailEnd names, in its order
 constexpr int kRowCount = static_cast<int>(sizeof(g_rows) / sizeof(g_rows[0]));
@@ -71,6 +72,7 @@ bool     g_finishHooked = false;
 bool     g_finishSettled = false;
 int      g_finishTries = 0;
 uint32_t g_brokenFires = 0;
+uint32_t g_aeaFires = 0;
 uint32_t g_endFires[3] = {};
 
 const char* NameOfTag(int tag) {
@@ -88,6 +90,7 @@ void Say(const char* phase, const SG::Call& c) {
 SG::Verdict OnPre(const SG::Call& c) {
     const int row = c.tag - kTagBase;
     if (row == kBrokenIndex) ++g_brokenFires;
+    if (row == kAeaIndex) ++g_aeaFires;
     if (row >= kEndIndex && row < kEndIndex + 3) ++g_endFires[row - kEndIndex];
     Say("PRE", c);
     return SG::Verdict::Run;
@@ -145,6 +148,8 @@ bool InstallWatches() {
 }
 
 uint32_t BreakBodyFires() { return g_brokenFires; }
+
+uint32_t NailAeaFires() { return g_aeaFires; }
 
 uint32_t NailEndFires(NailEnd which) { return g_endFires[static_cast<int>(which)]; }
 

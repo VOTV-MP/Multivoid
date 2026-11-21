@@ -81,6 +81,8 @@ ue_wrap::FVector Spot(const ue_wrap::FVector& at, const ue_wrap::FVector& forwar
 bool InstallWatches();
 // How many times the nail's constraint-broken body ran.
 uint32_t BreakBodyFires();
+// How many times the nail's aea body ran, on any nail.
+uint32_t NailAeaFires();
 // How many times each of the nail's end-of-life bodies ran on any nail: the delegate on its first end, on its second,
 // and its own destroy body.
 enum class NailEnd : uint8_t { D1, D2, Destroyed };
@@ -168,6 +170,14 @@ void SayConstraintCensus(const char* when);
 Res TickNailsDHost();
 Res TickNailsDClient();
 void ResetNailsD();
+
+// ---- build_state_probe_naile.cpp ----
+
+// The fifth nail round: a broken nail's joint (a client's copy of it, a constraint break, the constraint-broken body) and a
+// nail put in straight down into the ground. Both roles, over the folder handshake.
+Res TickNailsEHost();
+Res TickNailsEClient();
+void ResetNailsE();
 
 // ---- build_state_probe_wall.cpp ----
 

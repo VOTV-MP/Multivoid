@@ -31,7 +31,7 @@ namespace D  = detail;
 using D::Res;
 
 enum class Role : uint8_t { Solo, Host, Client };
-enum class Phase : uint8_t { WaitJoin, Keys, Nails, Walls, NailsB, NailsC, NailsD, WaitClient, WaitHost, Done };
+enum class Phase : uint8_t { WaitJoin, Keys, Nails, Walls, NailsB, NailsC, NailsD, NailsE, WaitClient, WaitHost, Done };
 
 constexpr uint64_t kJoinBoundMs = 300000;     // the host: a client's join is over within this
 constexpr uint64_t kClientBoundMs = 180000;   // the host: the client's key readings come within this of its own acts' end
@@ -111,7 +111,10 @@ void HostStep(coop::net::Session& s, uint64_t now) {
         if (D::TickNailsCHost() == Res::Done) To(Phase::NailsD, now);
         return;
     case Phase::NailsD:
-        if (D::TickNailsDHost() == Res::Done) To(Phase::WaitClient, now);
+        if (D::TickNailsDHost() == Res::Done) To(Phase::NailsE, now);
+        return;
+    case Phase::NailsE:
+        if (D::TickNailsEHost() == Res::Done) To(Phase::WaitClient, now);
         return;
     case Phase::WaitClient:
         if (!D::KeysSent() || D::KeysHostReplied()) {
@@ -147,7 +150,10 @@ void ClientStep(uint64_t now) {
         if (D::TickNailsCClient() == Res::Done) To(Phase::NailsD, now);
         return;
     case Phase::NailsD:
-        if (D::TickNailsDClient() == Res::Done) To(Phase::WaitHost, now);
+        if (D::TickNailsDClient() == Res::Done) To(Phase::NailsE, now);
+        return;
+    case Phase::NailsE:
+        if (D::TickNailsEClient() == Res::Done) To(Phase::WaitHost, now);
         return;
     case Phase::WaitHost: {
         // The client's DONE follows the host's, so a rig that ends on the first DONE has every act's lines.
@@ -203,6 +209,7 @@ void OnDisconnect() {
     D::ResetNailsB();
     D::ResetNailsC();
     D::ResetNailsD();
+    D::ResetNailsE();
     D::ResetWalls();
     D::ResetKeys();
     D::ResetLog();
