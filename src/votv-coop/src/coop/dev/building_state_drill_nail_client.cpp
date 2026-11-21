@@ -75,6 +75,14 @@ struct Held {
 };
 std::vector<Held> g_held;
 uint32_t g_tick = 0;
+uint32_t g_holdsBase = 0;  // BN::HoldsTaken() when the previous step was decided: a step reports the holds taken since
+
+// The end holds taken since the previous step was decided (the lane's count restarts at a world change).
+uint32_t StepHolds() {
+    const uint32_t now = BN::HoldsTaken();
+    if (now < g_holdsBase) g_holdsBase = 0;
+    return now - g_holdsBase;
+}
 uint32_t g_eidA = 0, g_eidB = 0;   // n1's pair, as its mark named it
 uint64_t g_sinceMs = 0;            // an End counts only from here (GetTickCount64, the clock RecentEnds stamps in)
 FVector  g_endSpot{};              // n6: where the pair's copy stood
@@ -258,7 +266,7 @@ bool JudgePair(Held& h) {
             static_cast<double>(moved), static_cast<double>(kMovedCm));
         return true;
     }
-    UE_LOGI("building-state: n1 ok -- the copy links the two mirrors, attached as the host's, no tie; end holds taken=%u", BN::HoldsTaken());
+    UE_LOGI("building-state: n1 ok -- the copy links the two mirrors, attached as the host's, no tie; end holds taken=%u", StepHolds());
     g_eidA = m.ends.eidA;
     g_eidB = m.ends.eidB;
     g_sinceMs = ::GetTickCount64();
@@ -421,8 +429,8 @@ bool JudgeHammer(const Held& h) {
 }
 
 // n8: a box pinned to the Landscape (`wall` false) or to a wall the host built (`wall` true) holds still under a push, and its
-// nail's copy stands where the host's does. The wall's B end is a building element: the copy's link waited on the wall's bind
-// (the mark's wait is the copy's LINKED event), and the copy's B end is the wall's copy.
+// nail's copy stands where the host's does. The wall's B end is a building element: the copy's B end is the wall's copy. The
+// wall is bound by the time the nail arrives, so the copy links with no hold.
 bool JudgePinned(Held& h, const char* step, const char* signal, bool wall) {
     const BS::NailMark& m = h.m;
     void* const copy = LinkedCopy(step, m.nailEid);
@@ -456,7 +464,11 @@ bool JudgePinned(Held& h, const char* step, const char* signal, bool wall) {
         End(Outcome::Fail, "%s: the Landscape nail's copy stands %.2f cm from the host's", step, static_cast<double>(off));
         return true;
     }
-    if (wall) UE_LOGI("building-state: %s link: held=%u end hold(s) taken, B end is the wall (eid %u)", step, BN::HoldsTaken(), m.ends.eidB);
+    // The wall is bound before the nail arrives, so no hold is expected: this step does not reach the building's bind (the
+    // nail selftest covers a hold that waits on one).
+    if (wall)
+        UE_LOGI("building-state: %s link: held=%u by this step (0 expected: the wall was bound first), B end is the wall (eid %u)",
+                step, StepHolds(), m.ends.eidB);
     Ok(step);
     PS::Mark(Named(signal).c_str());
     return true;
@@ -486,7 +498,7 @@ bool JudgeJoin(const Held& h) {
         End(Outcome::Fail, "n9: the rejoined client's tie index holds %zu tie(s) on mirror A and %zu on mirror B", ta, tb);
         return true;
     }
-    UE_LOGI("building-state: %s ok -- the copy stands once, linked, as the host's; end holds taken=%u", step, BN::HoldsTaken());
+    UE_LOGI("building-state: %s ok -- the copy stands once, linked, as the host's; end holds taken=%u", step, StepHolds());
     if (m.step == kStepJoinNew) PS::Mark(Named("bsd-n9").c_str());
     return true;
 }
@@ -547,6 +559,7 @@ void ClientTick() {
             return;
         }
         g_held.erase(g_held.begin());
+        g_holdsBase = BN::HoldsTaken();
     }
 }
 
