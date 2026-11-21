@@ -47,6 +47,24 @@ void End(coop::rig_verdict::Outcome o, const char* fmt, Args... args) {
     Finish();
 }
 
+// The drill is the green (a refused send is a bound: INVALID) and not a red that skips a send on purpose.
+bool IsGreenArm();
+// The host element id of a piece or prop actor, 0 when it has none.
+uint32_t EidOf(void* actor);
+// HOST: what the lane's send point (building_birth::dev::SentHook) said since the last ForgetSends, in order. HasSent says
+// whether `op` for `eid` reached it (in a red arm: was skipped there). A send the transport refused while green leaves no
+// client told, which is a bound: INVALID.
+void WatchSends();
+void ForgetSends();
+bool HasSent(uint8_t op, uint32_t eid);
+
+// The angle between two headings in degrees, 0..180.
+float AngleDiff(float a, float b);
+// How many live pieces carry `key`; -1 when the world could not be walked.
+int CountOf(const std::wstring& key);
+// Where this client's signals are named: `base` and its own slot.
+std::string Named(const char* base);
+
 std::string Narrow(const std::wstring& w);
 // 1 for the rejoined client's second life (the rig sets the variable for that process alone), else 0.
 bool IsRejoined();
@@ -65,5 +83,33 @@ void HostNoteCaptured(int slot);
 void ClientTick(coop::net::Session& session);
 // A mark came off the wire (building_state::SetMarkReceiver), judged here, at the mark.
 void ClientOnMark(const coop::building_state::Decoded& op);
+
+// ---- building_state_drill_nail_host.cpp and _client.cpp: the nail steps (n1..n9) run in place of the wall's ----
+
+namespace nail {
+// What each nail mark (op 5) judges (the `step` of a building_state::NailMark). The first client judges steps 1..10, the
+// rejoined client 14 and 15; steps 3 and 6 are a go and a setup, not judgements, and step 13 tells both clients that the
+// first life is done.
+constexpr uint8_t kStepPair = 1;        // n1: the pair's copy links to its two mirrors, attached as the host's, no tie
+constexpr uint8_t kStepHostCarry = 2;   // n2: the host carried box A and let go: the pair follows
+constexpr uint8_t kStepClientGo = 3;    // the first client takes box A and carries it (n3's act)
+constexpr uint8_t kStepClientCarry = 4; // n3: the client's carry ended: the pair follows
+constexpr uint8_t kStepBroken = 5;      // n4: the host ran the broken body: the copy is broken and attached as the host's
+constexpr uint8_t kStepPair2 = 6;       // n6's pair stands and its copy links (no judgement)
+constexpr uint8_t kStepEndGone = 7;     // n6: the pair's B was destroyed: the nail is gone, one drop stands
+constexpr uint8_t kStepSingle = 8;      // n7: a single nail carried with its box: the copy rode the box's mirror
+constexpr uint8_t kStepHammer = 9;      // n7: addDamage paired it: the copy's ends are both mirrors, no tie
+constexpr uint8_t kStepPinned = 10;     // n8: a box nailed into the Landscape holds still under a push
+constexpr uint8_t kStepLife1Done = 13;  // the host staged the join; every client's first life is over
+constexpr uint8_t kStepJoinFirst = 14;  // n9: the first pair, broken, stands once in the rejoined world
+constexpr uint8_t kStepJoinNew = 15;    // n9: the pair nailed in the join window stands once
+
+void HostTick(coop::net::Session& session);
+// The slot's world was captured just now: the rejoin's capture is the one the host nails the join-window pair after.
+void HostNoteCaptured(int slot);
+// A nail mark came off the wire: queued for the judge, which waits on the named product events.
+void ClientOnMark(const coop::building_state::Decoded& op);
+void ClientTick();
+}  // namespace nail
 
 }  // namespace coop::dev::building_state_drill::detail

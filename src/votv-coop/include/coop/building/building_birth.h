@@ -55,6 +55,8 @@ using SentFn = void (*)(uint8_t op, uint32_t eid, bool sent);
 SentFn& SentHook();
 // The drill's expected state for `eid`, on the wire kind, host only and only while the drill is on.
 bool SendMark(uint32_t eid, const coop::building_state::Mark& mark);
+// The same for a nail's expected state (op 5).
+bool SendNailMark(const coop::building_state::NailMark& mark);
 }  // namespace dev
 
 }  // namespace coop::building_birth

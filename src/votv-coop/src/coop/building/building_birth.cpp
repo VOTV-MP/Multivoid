@@ -158,7 +158,8 @@ bool Send(N::Session& s, std::vector<uint8_t>& blob, uint8_t op, uint32_t eid) {
 // The drill's red that skips a send: said once, and the sent hook told the send point was reached with nothing sent (op 0: no hook).
 bool DevOff(BSD::Arm arm, const char* name, uint8_t op, uint32_t eid) {
     if (BSD::CurrentArm() != arm) return false;
-    static bool sSaid[16] = {};
+    static bool sSaid[BSD::kArmCount] = {};
+    static_assert(static_cast<size_t>(BSD::Arm::NailReplayStateOff) < BSD::kArmCount, "an arm past Count has no said-once latch");
     const size_t i = static_cast<size_t>(arm);
     if (!sSaid[i]) {
         sSaid[i] = true;
@@ -205,7 +206,9 @@ bool ReadPiece(void* actor, const coop::element::Building& row, Piece& p) {
 }
 
 void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
-    if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid)) return;
+    if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid) ||
+        DevOff(BSD::Arm::NailBirthOff, "nail_birth_off", N::kBuildingStateBirth, eid))
+        return;
     Piece p;
     std::vector<uint8_t> blob;
     if (!ReadPiece(actor, row, p) ||
@@ -221,7 +224,9 @@ void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building
 // A piece whose record is what the clients were last sent is not sent again: a brick that rolls over an unfinished wall
 // announces a change and changes nothing.
 void SendState(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
-    if (DevOff(BSD::Arm::RecordOff, "record_off", N::kBuildingStateState, eid)) return;
+    if (DevOff(BSD::Arm::RecordOff, "record_off", N::kBuildingStateState, eid) ||
+        DevOff(BSD::Arm::NailStateOff, "nail_state_off", N::kBuildingStateState, eid))
+        return;
     Piece p;
     std::vector<uint8_t> blob;
     if (!ReadPiece(actor, row, p) || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) {
@@ -305,7 +310,9 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
     if (!s) return;
     const coop::element::Building* row = coop::element::BuildingMirrors().Get(death.eid);
     if (!row || !BS::IsFamilyName(Widen(row->GetTypeName())) || !s->AnyWorldReadyPeer()) return;
-    if (DevOff(BSD::Arm::DestroyOff, "destroy_off", N::kBuildingStateDestroy, death.eid)) return;
+    if (DevOff(BSD::Arm::DestroyOff, "destroy_off", N::kBuildingStateDestroy, death.eid) ||
+        DevOff(BSD::Arm::NailDestroyOff, "nail_destroy_off", N::kBuildingStateDestroy, death.eid))
+        return;
     // [dev] the swap's red: an unfinished wall the toolgun replaced is not announced as gone, a wall's destroy still is.
     if (row->GetTypeName() == "customWall_unfinished_C" &&
         DevOff(BSD::Arm::SwapDestroyOff, "swap_destroy_off", N::kBuildingStateDestroy, death.eid))
@@ -316,7 +323,9 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
 }
 
 bool SendReplayState(N::Session& session, int slot, void* actor, const coop::element::Building& row) {
-    if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off", 0, 0)) return true;
+    if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off", 0, 0) ||
+        DevOff(BSD::Arm::NailReplayStateOff, "nail_replay_state_off", 0, 0))
+        return true;
     Piece p;
     std::vector<uint8_t> blob;
     const uint32_t eid = static_cast<uint32_t>(row.GetId());
@@ -350,6 +359,14 @@ bool SendMark(uint32_t eid, const coop::building_state::Mark& mark) {
     if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
     std::vector<uint8_t> blob;
     if (!BS::EncodeMark(eid, mark, blob)) return false;
+    return coop::blob_chunks::SendBlob(s, N::ReliableKind::BuildingState, g_seq++, blob);
+}
+
+bool SendNailMark(const coop::building_state::NailMark& mark) {
+    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
+    std::vector<uint8_t> blob;
+    if (!BS::EncodeNailMark(mark, blob)) return false;
     return coop::blob_chunks::SendBlob(s, N::ReliableKind::BuildingState, g_seq++, blob);
 }
 }  // namespace dev

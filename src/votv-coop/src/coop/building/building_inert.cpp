@@ -83,11 +83,12 @@ void TickWatches() { BW::Drive(g_set); }
 bool ClientMustCancel() {
     if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Client)) return false;
     if (coop::building_apply::InApply()) return false;
-    if (BSD::CurrentArm() == BSD::Arm::InertOff) {
+    if (BSD::CurrentArm() == BSD::Arm::InertOff || BSD::CurrentArm() == BSD::Arm::NailInertOff) {
         static bool sSaid = false;
         if (!sSaid) {
             sSaid = true;
-            UE_LOGW("building_inert: [dev] building_state_drill=inert_off -- a client's own change to a piece runs");
+            UE_LOGW("building_inert: [dev] building_state_drill=%s -- a client's own change to a piece runs",
+                    BSD::CurrentArm() == BSD::Arm::InertOff ? "inert_off" : "nail_inert_off");
         }
         return false;
     }

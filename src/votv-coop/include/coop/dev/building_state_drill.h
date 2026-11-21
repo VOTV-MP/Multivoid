@@ -15,16 +15,34 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
 
 namespace coop::dev::building_state_drill {
 
+// The nail steps run under `nail` (the green) and the nail_ reds, in place of the wall's (building_state_drill_nail_host.cpp,
+// _client.cpp): the first client judges n1 a pair nailed (the copy links to its two mirrors, attached as the host's, no tie
+// on either), n2 the host carries a box and the pair follows, n3 the client carries it and the pair follows (and a push on
+// mirror A leaves B where it is), n4 the broken body, n5 a client's addDamage and d2 change nothing, n6 an end destroyed
+// takes the nail with it and leaves one drop, n7 a single nail carried and then paired by a hammer, n8 a box pinned to the
+// Landscape holds still; the second client rejoins with 40 loose boxes in the world and a pair nailed in its join window
+// and judges n9. nail_birth_off (n1), nail_unconstrain_off (n1), nail_attach_off (n1), nail_state_off (n4), nail_inert_off
+// (n5), nail_dcancel_off (n6), nail_destroy_off (n6), nail_pin_break (n8), nail_replay_state_off (n9) each skip one step of
+// the lane; nail_hold_off is the boot selftest's red (building_nail_selftest), no rig arm.
+
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
-                           SwapDestroyOff, DupeOnRejoin };
+                           SwapDestroyOff, DupeOnRejoin,
+                           Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
+                           NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
+                           Count };
+inline constexpr size_t kArmCount = static_cast<size_t>(Arm::Count);
 Arm CurrentArm();
+
+// Whether the arm is one of the nail steps' (Nail, the green, and every nail_ red): the nail steps run instead of the wall's.
+bool IsNailArm();
 
 // The dupe_on_rejoin red, on the rejoined client only: the host's replay pieces are answered as lacking with no lookup, so
 // a state spawns a second copy beside the one its world holds.

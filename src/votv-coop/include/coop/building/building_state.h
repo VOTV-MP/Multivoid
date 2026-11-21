@@ -94,6 +94,8 @@ bool EncodeState(uint32_t eid, bool damaged, const ue_wrap::save_record::SaveRec
                  std::vector<uint8_t>& out);
 void EncodeDestroy(uint32_t eid, std::vector<uint8_t>& out);
 bool EncodeMark(uint32_t eid, const Mark& mark, std::vector<uint8_t>& out);
+// [dev] op 5, headed by the nail's element id.
+bool EncodeNailMark(const NailMark& mark, std::vector<uint8_t>& out);
 
 // The receive edge's judge on a whole op, before any field is used: the op is one of the five, the eid is in the host's
 // element range, a class is exactly one of the fourteen, a key is one a piece can carry, a birth's header key and class

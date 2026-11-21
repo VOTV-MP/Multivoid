@@ -44,6 +44,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/building_state_drill.cpp
     src/coop/dev/building_state_drill_host.cpp
     src/coop/dev/building_state_drill_client.cpp
+    src/coop/dev/building_state_drill_nail_acts.cpp
+    src/coop/dev/building_state_drill_nail_client.cpp
+    src/coop/dev/building_state_drill_nail_host.cpp
     src/coop/dev/feedback_probe.cpp
     src/coop/dev/kerfur_seat_probe.cpp
     src/coop/dev/requester_feedback_exercise.cpp

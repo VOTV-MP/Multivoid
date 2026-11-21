@@ -4,10 +4,13 @@
 
 #include "coop/dev/building_state_drill.h"
 
+#include "coop/building/building_birth.h"
 #include "coop/building/building_state.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/registry.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
 #include "building_state_drill_detail.h"
 #include "harness/autotest/peer_signal.h"
@@ -18,6 +21,7 @@
 #include <cmath>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace coop::dev::building_state_drill {
 namespace {
@@ -29,12 +33,6 @@ bool g_tried = false;   // PS::Begin ran
 bool g_done = false;
 bool g_armedSaid = false;
 
-float YawDiff(float a, float b) {
-    float d = std::fmod(a - b, 360.f);
-    if (d > 180.f) d -= 360.f;
-    if (d < -180.f) d += 360.f;
-    return std::fabs(d);
-}
 
 }  // namespace
 
@@ -51,14 +49,74 @@ Arm CurrentArm() {
         if (v == "replay_state_off") return Arm::ReplayStateOff;
         if (v == "swap_destroy_off") return Arm::SwapDestroyOff;
         if (v == "dupe_on_rejoin") return Arm::DupeOnRejoin;
+        if (v == "nail") return Arm::Nail;
+        if (v == "nail_birth_off") return Arm::NailBirthOff;
+        if (v == "nail_unconstrain_off") return Arm::NailUnconstrainOff;
+        if (v == "nail_attach_off") return Arm::NailAttachOff;
+        if (v == "nail_state_off") return Arm::NailStateOff;
+        if (v == "nail_inert_off") return Arm::NailInertOff;
+        if (v == "nail_dcancel_off") return Arm::NailDcancelOff;
+        if (v == "nail_destroy_off") return Arm::NailDestroyOff;
+        if (v == "nail_pin_break") return Arm::NailPinBreak;
+        if (v == "nail_hold_off") return Arm::NailHoldOff;
+        if (v == "nail_replay_state_off") return Arm::NailReplayStateOff;
         return Arm::Off;
     }();
     return arm;
 }
 
+bool IsNailArm() { return CurrentArm() >= Arm::Nail && CurrentArm() < Arm::Count; }
+
 bool SkipsAdoption() { return CurrentArm() == Arm::DupeOnRejoin && detail::IsRejoined(); }
 
 namespace detail {
+
+bool IsGreenArm() { return CurrentArm() == Arm::Green || CurrentArm() == Arm::Nail; }
+
+uint32_t EidOf(void* actor) {
+    if (!actor) return 0;
+    const coop::element::ElementId id = coop::element::Registry::Get().EidForActor(actor);
+    return id == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(id);
+}
+
+namespace {
+// What the lane's send point said since the last act, in order: an op and the id it was for.
+struct Sent {
+    uint8_t  op;
+    uint32_t eid;
+    bool     sent;
+};
+std::vector<Sent> g_sent;
+void OnSent(uint8_t op, uint32_t eid, bool sent) { g_sent.push_back(Sent{op, eid, sent}); }
+}  // namespace
+
+void WatchSends() {
+    if (coop::building_birth::dev::SentHook() != &OnSent) coop::building_birth::dev::SentHook() = &OnSent;
+}
+
+void ForgetSends() { g_sent.clear(); }
+
+bool HasSent(uint8_t op, uint32_t eid) {
+    for (const Sent& s : g_sent) {
+        if (s.op != op || s.eid != eid) continue;
+        if (!s.sent && IsGreenArm())
+            End(coop::rig_verdict::Outcome::Invalid, "the lane's op %u for eid=%u was refused by the transport, so no client was told",
+                static_cast<unsigned>(op), eid);
+        return true;
+    }
+    return false;
+}
+
+float AngleDiff(float a, float b) {
+    float d = std::fmod(a - b, 360.f);
+    if (d > 180.f) d -= 360.f;
+    if (d < -180.f) d += 360.f;
+    return std::fabs(d);
+}
+
+std::string Named(const char* base) {
+    return std::string(base) + "-" + std::to_string(coop::players::Registry::Get().LocalPeerId());
+}
 
 bool Done() { return g_done; }
 void Finish() { g_done = true; }
@@ -91,7 +149,7 @@ std::string PoseDiff(const Pose& have, const coop::building_state::Mark& want) {
                       static_cast<double>(want.loc[0]), static_cast<double>(want.loc[1]), static_cast<double>(want.loc[2]));
         return buf;
     }
-    if (YawDiff(have.yaw, want.yaw) > 0.5f) {
+    if (AngleDiff(have.yaw, want.yaw) > 0.5f) {
         std::snprintf(buf, sizeof(buf), "yaw %.2f is not the host's %.2f", static_cast<double>(have.yaw),
                       static_cast<double>(want.yaw));
         return buf;
@@ -122,7 +180,8 @@ void Init() {
 
 void NoteCaptured(int slot) {
     if (CurrentArm() == Arm::Off || !g_tried || g_done) return;
-    detail::HostNoteCaptured(slot);
+    if (IsNailArm()) detail::nail::HostNoteCaptured(slot);
+    else detail::HostNoteCaptured(slot);
 }
 
 void Tick(coop::net::Session& session) {
@@ -136,8 +195,12 @@ void Tick(coop::net::Session& session) {
         UE_LOGI("building-state: armed role=%s rejoined=%d", session.role() == coop::net::Role::Host ? "host" : "client",
                 detail::IsRejoined() ? 1 : 0);
     }
-    if (session.role() == coop::net::Role::Host) detail::HostTick(session);
-    else detail::ClientTick(session);
+    if (session.role() == coop::net::Role::Host) {
+        if (IsNailArm()) detail::nail::HostTick(session);
+        else detail::HostTick(session);
+    } else {
+        detail::ClientTick(session);
+    }
 }
 
 }  // namespace coop::dev::building_state_drill

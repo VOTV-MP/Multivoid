@@ -54,6 +54,9 @@ void Clear();
 // holds this process has taken (a drill reads both).
 bool IsLinked(uint32_t nailEid);
 uint32_t HoldsTaken();
+// Whether a state or birth of the host's nail `nailEid` has been applied here and its copy is in the table (linked or on its
+// way to it): a copy the join bound with no state behind it is not.
+bool Tracks(uint32_t nailEid);
 
 namespace selftest {
 // The three reads and actions the link makes on the engine, replaceable by building_nail_selftest. Defaults: an end is

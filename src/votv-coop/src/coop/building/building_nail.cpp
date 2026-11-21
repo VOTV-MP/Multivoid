@@ -7,6 +7,7 @@
 #include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_watch.h"
+#include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "ue_wrap/actors/nail.h"
@@ -30,6 +31,7 @@ namespace coop::building_nail {
 namespace {
 
 namespace BS  = coop::building_state;
+namespace BSD = coop::dev::building_state_drill;
 namespace BWT = coop::element::bind_wait;
 namespace BW  = coop::building_watch;
 namespace NL  = ue_wrap::nail;
@@ -75,6 +77,18 @@ struct EndWait {
 std::unordered_map<uint32_t, EndWait> g_ends;  // by the end's element id
 
 uint32_t g_holdsTaken = 0, g_linked = 0, g_unconstrained = 0;
+
+// [dev] Whether the building state drill's red `arm` is the setting: said once per arm.
+bool Red(BSD::Arm arm, const char* name) {
+    if (BSD::CurrentArm() != arm) return false;
+    static bool sSaid[BSD::kArmCount] = {};
+    bool& said = sSaid[static_cast<size_t>(arm)];
+    if (!said) {
+        said = true;
+        UE_LOGW("building_nail: [dev] building_state_drill=%s -- that step of the lane is skipped", name);
+    }
+    return true;
+}
 
 // ---- the engine reads and actions the link makes (the selftest replaces them) ----
 
@@ -191,6 +205,7 @@ bool EndsMatch(void* actor, const BS::NailSuffix& s) {
 // The copy attached to the element the host's is attached to, at the host's relative transform: neither a carry in flight
 // nor a settle moves it off the host's spot, and a broken copy rides the host's end. A parent not bound here leaves it where it is.
 void Reattach(const Copy& c) {
+    if (Red(BSD::Arm::NailAttachOff, "nail_attach_off")) return;
     void* const nail = c.actor.Get();
     void* const parent = c.suffix.parentEid != 0 ? BoundActor(c.suffix.parentEid) : nullptr;
     if (!nail || !parent) return;
@@ -214,8 +229,10 @@ void Reattach(const Copy& c) {
 void UnconstrainIfProps(void* nail) {
     void* a = nullptr;
     void* b = nullptr;
-    if (!NL::EndActors(nail, a, b) || !a || !b || !ue_wrap::prop::IsDescendantOfProp(a) || !ue_wrap::prop::IsDescendantOfProp(b))
-        return;
+    if (!NL::EndActors(nail, a, b) || !a || Red(BSD::Arm::NailUnconstrainOff, "nail_unconstrain_off")) return;
+    // [dev] nail_pin_break: a nail pinned to anything else is unconstrained too, so a pinned box falls.
+    const bool bothProps = b && ue_wrap::prop::IsDescendantOfProp(a) && ue_wrap::prop::IsDescendantOfProp(b);
+    if (!bothProps && !Red(BSD::Arm::NailPinBreak, "nail_pin_break")) return;
     if (NL::BreakConstraintOf(nail, L"PhysicsConstraint")) ++g_unconstrained;
     else UE_LOGW("building_nail: BreakConstraint did not run on the nail %p between two props", nail);
 }
@@ -271,13 +288,18 @@ SG::Verdict OnClientPre(const SG::Call&) {
     return coop::building_inert::ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
 
+// d1 and d2 are the destroy of an end: [dev] nail_dcancel_off lets them run, so the end's destroy takes the copy and its drop.
+SG::Verdict OnClientPreEnd(const SG::Call& c) {
+    return Red(BSD::Arm::NailDcancelOff, "nail_dcancel_off") ? SG::Verdict::Run : OnClientPre(c);
+}
+
 BW::Row g_rows[] = {
     {&kRowAea, kTagAea, nullptr, &OnAeaPost},
     {&kRowNailNail, kTagNailNail, nullptr, &OnNailNailPost},
     {&kRowBroken, kTagBroken, nullptr, &OnChangePost},
     {&kRowAddDamage, kTagAddDamage, &OnClientPre, &OnAddDamagePost},
-    {&kRowD1, kTagD1, &OnClientPre, nullptr},
-    {&kRowD2, kTagD2, &OnClientPre, nullptr},
+    {&kRowD1, kTagD1, &OnClientPreEnd, nullptr},
+    {&kRowD2, kTagD2, &OnClientPreEnd, nullptr},
     {&kRowSetNail, kTagSetNail, nullptr, &OnSetNailPost},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_nail"};
@@ -330,7 +352,7 @@ void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool buil
     if (relink && !fresh) StopWaitingAll(nailEid, c, "the host's nail changed its ends");
     c.suffix = s;
     if (relink) {
-        c.waiting = UnboundMask(s);
+        c.waiting = Red(BSD::Arm::NailHoldOff, "nail_hold_off") ? 0 : UnboundMask(s);  // [dev] the red links at once
         c.linked = false;
         c.linking = false;
         if ((c.waiting & 1) != 0) WaitOn(nailEid, s.eidA);
@@ -377,6 +399,8 @@ bool IsLinked(uint32_t nailEid) {
     const auto it = g_copies.find(nailEid);
     return it != g_copies.end() && it->second.linked;
 }
+
+bool Tracks(uint32_t nailEid) { return g_copies.find(nailEid) != g_copies.end(); }
 
 uint32_t HoldsTaken() { return g_holdsTaken; }
 

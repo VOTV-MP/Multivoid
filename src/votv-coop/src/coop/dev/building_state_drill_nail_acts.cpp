@@ -1,0 +1,366 @@
+// coop/dev/building_state_drill_nail_acts.cpp -- the acts the nail steps' host is made of: the boxes it spawns and watches at
+// rest, the nail it puts in, the carries, and the nail mark that follows each; the order of the steps is
+// building_state_drill_nail_host.cpp. See coop/dev/building_state_drill.h.
+
+#include "building_state_drill_nail_host.h"
+
+#include "build_state_probe_detail.h"  // the probe's spawn, nail and read helpers: one copy of each
+
+#include "coop/building/building_birth.h"
+#include "coop/building/building_nail.h"
+#include "coop/dev/nail_act.h"
+#include "coop/net/net_clock.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_host.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/trace.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+
+#include <cmath>
+#include <cstdint>
+#include <string>
+
+namespace coop::dev::building_state_drill::detail::nail::host {
+namespace {
+
+namespace BP = coop::dev::build_state_probe::detail;
+namespace CJ = coop::dev::constraint_join_drill::detail;
+namespace DG = coop::dev::drill_ground;
+namespace NA = coop::dev::nail_act;
+namespace PD = coop::prop_drive_host;
+namespace E  = ue_wrap::engine;
+namespace BS = coop::building_state;
+namespace BB = coop::building_birth;
+namespace N  = coop::net;
+using coop::rig_verdict::Outcome;
+using ue_wrap::FVector;
+
+constexpr const wchar_t* kBrokenBody =
+    L"BndEvt__PhysicsConstraint_K2Node_ComponentBoundEvent_0_ConstraintBrokenSignature__DelegateSignature";
+constexpr float    kFootCm = 250.f;         // the open footprint kept clear round a pair, the carry's path included
+constexpr float    kCrowdCm = 400.f;        // another box within this of a spot turns it away
+constexpr float    kHammerDamage = 100.f;
+constexpr float    kDownTailCm = 30.f;      // the straight-down nail reaches this far past the box's foot
+constexpr float    kDropAboveCm = 60.f;     // the pinned box starts this far above the Landscape point
+constexpr float    kReachDownCm = 2500.f;
+constexpr float    kLooseStepCm = 130.f;
+constexpr int      kLooseBoxes = 40;
+constexpr int      kLooseCols = 8;
+constexpr int      kLandTries = 12;
+
+class Voice final : public NA::Voice {
+public:
+    void Info(const char* line) override { UE_LOGI("%s %s", kLog, line); }
+    void Warn(const char* line) override { UE_LOGW("%s %s", kLog, line); }
+    void Event(const char* line) override { UE_LOGI("%s %s", kLog, line); }
+    void Unmeasured(const char* act, const char* line) override { End(Outcome::Invalid, "%s: %s", act, line); }
+    std::string TransformOf(void* actor) override { return BP::TransformOf(actor); }
+    std::string LabelOf(void* actor) override { return BP::LabelOf(actor); }
+    std::string NailState(void* nail) override { return BP::NailState(nail); }
+};
+
+Voice g_voice;
+
+void Report(char, const char* why) { End(Outcome::Invalid, "%s", why); }
+
+}  // namespace
+
+State g;
+
+bool Bounded(uint64_t now, const char* what) {
+    if (now - g.phaseMs < kBoundMs) return false;
+    End(Outcome::Invalid, "%s within %llu s", what, static_cast<unsigned long long>(kBoundMs / 1000));
+    return true;
+}
+
+bool Due(uint64_t now) {
+    if (now - g.polledMs < kPollMs) return false;
+    g.polledMs = now;
+    return true;
+}
+
+void SetBoxes(void* a, void* b) {
+    g.nb = b ? 2 : 1;
+    g.box[0] = Box{};
+    g.box[1] = Box{};
+    g.box[0].ref.Set(a);
+    if (b) g.box[1].ref.Set(b);
+}
+
+// Every box is alive and its prop element id is read. False says INVALID.
+bool Refresh() {
+    for (size_t i = 0; i < g.nb; ++i) {
+        void* b = g.box[i].ref.Get();
+        if (!b) {
+            End(Outcome::Invalid, "box %c died", static_cast<char>('A' + i));
+            return false;
+        }
+        g.box[i].eid = BP::EidOf(b);
+    }
+    return true;
+}
+
+bool AllBound() {
+    for (size_t i = 0; i < g.nb; ++i)
+        if (g.box[i].eid == 0u) return false;
+    return true;
+}
+
+bool AllClosed() {
+    for (size_t i = 0; i < g.nb; ++i)
+        if (PD::ContextOf(g.box[i].ref.Get(), g.box[i].eid).open) return false;
+    return true;
+}
+
+// Every box has stood still for `ticks` ticks (each box's own count advances every call).
+bool AllStable(int ticks) {
+    bool all = true;
+    for (size_t i = 0; i < g.nb; ++i) {
+        FVector at{};
+        void* b = g.box[i].ref.Get();
+        all = (E::TryGetActorLocation(b, at) && DG::Stable(g.box[i].rest, at, DG::Quiet(b), ticks)) && all;
+    }
+    return all;
+}
+
+void RestartRest() {
+    for (size_t i = 0; i < g.nb; ++i) DG::Restart(g.box[i].rest);
+}
+
+bool AllEnded() {
+    for (size_t i = 0; i < g.nb; ++i)
+        if (!g.box[i].ended) return false;
+    return true;
+}
+
+void ClearEnded() {
+    for (size_t i = 0; i < g.nb; ++i) g.box[i].ended = false;
+}
+
+// prop_drive_host's End listener: a box's row closed with a final pose told to the clients.
+void OnEnd(uint32_t eid, uint32_t) {
+    if (Done()) return;
+    for (size_t i = 0; i < g.nb; ++i)
+        if (g.box[i].eid == eid) g.box[i].ended = true;
+}
+
+// remote_prop's release listener: the first client let go of box A (n3), so the Ends that follow are the carry's.
+void OnRelease(uint32_t eid, uint8_t slot) {
+    if (Done() || !g.watchRelease || g.nb == 0 || eid != g.box[0].eid || slot != 1) return;
+    g.letGo = true;
+    ClearEnded();
+    RestartRest();
+    UE_LOGI("%s box A is let go (slot 1's release reached the host)", kLog);
+}
+
+// ---- the nail and its marks ----
+
+void PoseOf(void* actor, float (&p)[6]) {
+    FVector at{};
+    ue_wrap::FRotator rot{};
+    if (!actor || !E::TryGetActorLocation(actor, at) || !E::TryGetActorRotation(actor, rot)) return;
+    p[0] = at.X;
+    p[1] = at.Y;
+    p[2] = at.Z;
+    p[3] = rot.Pitch;
+    p[4] = rot.Yaw;
+    p[5] = rot.Roll;
+}
+
+// The mark that says the nail `nl` (null: it is gone) and the two actors `a` and `b` stand as they do now.
+bool SayNail(uint8_t step, void* nl, uint32_t nailEid, void* a, void* b, uint32_t dropEid) {
+    BS::NailMark m;
+    m.step = step;
+    m.nailEid = nailEid;
+    m.dropEid = dropEid;
+    if (nl) {
+        const int nailed = BP::ReadBoolField(nl, L"nailed"), broken = BP::ReadBoolField(nl, L"broken");
+        if (!coop::building_nail::SuffixOf(nl, m.ends) || nailed < 0 || broken < 0) {
+            End(Outcome::Invalid, "the nail's state could not be read for the mark of step %u", static_cast<unsigned>(step));
+            return false;
+        }
+        m.nailed = static_cast<uint8_t>(nailed);
+        m.broken = static_cast<uint8_t>(broken);
+    }
+    PoseOf(a, m.poseA);
+    PoseOf(b, m.poseB);
+    if (BB::dev::SendNailMark(m)) return true;
+    End(Outcome::Invalid, "the nail mark of step %u for eid=%u could not be sent", static_cast<unsigned>(step), nailEid);
+    return false;
+}
+
+bool FindGround(FVector& spot) {
+    void* host = coop::players::Registry::Get().Local();
+    FVector at{};
+    if (!host || !E::TryGetActorLocation(host, at)) return false;
+    if (DG::FindSpot(host, at, kFootCm, CJ::kBoxClass, kCrowdCm, "BUILDING-STATE-DRILL", spot)) return true;
+    End(Outcome::Invalid, "no level open ground with a clear footprint and no other box near");
+    return false;
+}
+
+bool SpawnPair(const FVector& spot, const char* tag) {
+    BP::Pair p;
+    if (!BP::MakePair(g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, tag, p) || !p.a || !p.b) {
+        End(Outcome::Invalid, "%s: the pair of boxes did not stand", tag);
+        return false;
+    }
+    SetBoxes(p.a, p.b);
+    return true;
+}
+
+// The pair at rest with its drives closed and its element ids read. False while it settles (and when a bound ends it).
+bool Rested(uint64_t now, const char* what) {
+    if (!Refresh()) return false;
+    if (AllBound() && AllStable(kQuietTicks) && AllClosed()) return true;
+    Bounded(now, what);
+    return false;
+}
+
+bool NailPair(const char* tag) {
+    void* nl = nullptr;
+    if (!NA::NailThePair(g_voice, tag, tag, g.nailCls, g.box[0].ref.Get(), g.box[1].ref.Get(), nl)) return false;
+    g.nail.Set(nl);
+    g.nailEid = 0;
+    RestartRest();
+    return true;
+}
+
+// The nail's element id is read and its birth has been sent.
+bool BirthSent() {
+    g.nailEid = EidOf(g.nail.Get());
+    return g.nailEid != 0 && HasSent(N::kBuildingStateBirth, g.nailEid);
+}
+
+void BeginCarry(float cm) {
+    g.carry.Begin(g.box[0].ref.Get(), FVector{-1.f, 0.f, 0.f}, 'H', cm, &Report);
+    g.carryDone = false;
+}
+
+// The carry has ended and every box's row has closed after the let-go and the set rests: true when the mark may go.
+bool CarryRested(uint64_t now, const char* what) {
+    if (!Refresh()) return false;
+    if (!g.carryDone) {
+        const CJ::CarryAct::Status st = g.carry.Tick();
+        if (st == CJ::CarryAct::Status::Failed) return false;
+        if (st == CJ::CarryAct::Status::Working) {
+            Bounded(now, "the carry");
+            return false;
+        }
+        g.carryDone = true;
+        ClearEnded();
+        RestartRest();
+    }
+    if (AllEnded() && AllStable(kQuietTicks) && AllClosed()) return true;
+    Bounded(now, what);
+    return false;
+}
+
+// n4: the nail's own body for a broken constraint, as the engine's delegate calls it.
+bool RunBrokenBody(void* nl) {
+    void* fn = BP::FnOf(nl, kBrokenBody);
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<int32_t>(L"ConstraintIndex", 0) && ue_wrap::Call(nl, f);
+}
+
+bool CallDamage(void* nl) {
+    void* fn = BP::FnOf(nl, L"addDamage");
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<float>(L"damage", kHammerDamage) && ue_wrap::Call(nl, f);
+}
+
+// n7: where the nail's segment runs, from its own n().
+bool SegmentOf(void* nl, FVector& a, FVector& b) {
+    void* fn = BP::FnOf(nl, L"n");
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid() || !ue_wrap::Call(nl, f)) return false;
+    a = f.Get<FVector>(L"A");
+    b = f.Get<FVector>(L"B");
+    return true;
+}
+
+// n7: the second box, on the nail's line past the first box's far face, so the hammer's re-trace finds it.
+bool PlaceSecondBox() {
+    void* box = g.box[0].ref.Get();
+    void* nl = g.nail.Get();
+    FVector a{}, b{}, c{}, ext{};
+    if (!nl || !SegmentOf(nl, a, b) || !E::GetActorBounds(box, true, c, ext) || !(ext.X > 1.f)) {
+        End(Outcome::Invalid, "n7: the nail's segment or its box's bounds could not be read");
+        return false;
+    }
+    const float len = std::sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y) + (b.Z - a.Z) * (b.Z - a.Z));
+    if (!(len > 1.f)) {
+        End(Outcome::Invalid, "n7: the nail's segment has no length");
+        return false;
+    }
+    const float step = 2.f * ext.X + 1.f;
+    void* second = E::SpawnActor(g.boxCls, {c.X + (b.X - a.X) / len * step, c.Y + (b.Y - a.Y) / len * step,
+                                            c.Z + (b.Z - a.Z) / len * step});
+    if (!second) {
+        End(Outcome::Invalid, "n7: the second box did not stand on the nail's line");
+        return false;
+    }
+    g.box[1] = Box{};
+    g.box[1].ref.Set(second);
+    g.nb = 2;
+    RestartRest();
+    return true;
+}
+
+// n8: one lane tried a call, over open ground whose first hit straight down is the Landscape: the box starts above it.
+bool FindLandscape(FVector& at) {
+    void* host = coop::players::Registry::Get().Local();
+    FVector me{}, spot{};
+    if (!host || !E::TryGetActorLocation(host, me)) return false;
+    if (g.landTry >= kLandTries) {
+        End(Outcome::Invalid, "n8: no open ground near the host has the Landscape as its first hit straight down");
+        return false;
+    }
+    const float ang = static_cast<float>(g.landTry) * 0.5236f;
+    const float ring = 600.f + 150.f * static_cast<float>(g.landTry++);
+    const FVector around{me.X + std::cos(ang) * ring, me.Y + std::sin(ang) * ring, me.Z};
+    if (!DG::FindSpot(host, around, 100.f, CJ::kBoxClass, kCrowdCm, "BUILDING-STATE-DRILL", spot)) return false;
+    ue_wrap::trace::Hit h;
+    const FVector air{spot.X, spot.Y, spot.Z + 300.f};
+    if (!ue_wrap::trace::LineHitStatDyn(host, air, {air.X, air.Y, air.Z - kReachDownCm}, &h) || !h.blocked || !h.actor) return false;
+    if (BP::ClassOrNull(h.actor).find("Landscape") == std::string::npos) return false;
+    at = {air.X, air.Y, h.point.Z + kDropAboveCm};
+    return true;
+}
+
+// n8: the nail straight down through the box into the ground, by the projectile verb.
+bool NailDown() {
+    void* box = g.box[0].ref.Get();
+    FVector c{}, ext{};
+    if (!E::GetActorBounds(box, true, c, ext) || !(ext.Z > 1.f)) {
+        End(Outcome::Invalid, "n8: the box's bounds could not be read");
+        return false;
+    }
+    void* nl = BP::SpawnNail(g.nailCls, "N8", {c.X, c.Y, c.Z + ext.Z + 1.f}, 1.f + 2.f * ext.Z + kDownTailCm,
+                             ue_wrap::FRotator{-90.f, 0.f, 0.f});
+    bool fail = false;
+    if (!nl || !BP::CallVerb(nl, L"nailNail", fail) || BP::ReadBoolField(nl, L"nailed") != 1) {
+        End(Outcome::Invalid, "n8: the nail did not pin the box to the ground (spawned=%d fail=%d)", nl ? 1 : 0, fail ? 1 : 0);
+        return false;
+    }
+    g.nail.Set(nl);
+    RestartRest();
+    return true;
+}
+
+// n9: forty loose boxes in a grid, so the prop snapshot of a rejoining client runs many frames at its budget.
+bool SpawnLooseBoxes(const FVector& spot) {
+    int made = 0;
+    for (int i = 0; i < kLooseBoxes; ++i) {
+        const FVector at{spot.X + static_cast<float>(i % kLooseCols) * kLooseStepCm,
+                         spot.Y + static_cast<float>(i / kLooseCols) * kLooseStepCm, spot.Z + kLiftCm};
+        if (E::SpawnActor(g.boxCls, at)) ++made;
+    }
+    UE_LOGI("%s n9 staged %d of %d loose boxes", kLog, made, kLooseBoxes);
+    if (made > 0) return true;
+    End(Outcome::Invalid, "n9: no loose box stood");
+    return false;
+}
+
+}  // namespace coop::dev::building_state_drill::detail::nail::host

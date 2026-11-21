@@ -5,6 +5,7 @@
 
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_apply.h"
+#include "coop/dev/building_state_drill.h"
 #include "coop/building/building_enrol.h"  // WalkLivePieces
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -52,9 +53,6 @@ struct Held {
     uint64_t    atMs;
 };
 std::vector<Held> g_held;
-
-// Where this client's signals are named: its own slot.
-std::string Named(const char* base) { return std::string(base) + "-" + std::to_string(coop::players::Registry::Get().LocalPeerId()); }
 
 void* CopyOf(uint32_t eid) {
     auto* row = coop::element::BuildingMirrors().Get(eid);
@@ -154,14 +152,14 @@ bool JudgeGone(const BS::Decoded& op) {
 }
 
 // How many live pieces carry `key`; -1 when the world could not be walked.
-int CountOf(const std::wstring& key) {
+int CountPieces(const std::wstring& key) {
     std::pair<const std::wstring*, int> c{&key, 0};
     return coop::building_enrol::WalkLivePieces(&CountKey, &c) ? c.second : -1;
 }
 
 // h6: after the replay settled, a piece of the rejoined world stands once, as the host's mark says it is.
 bool JudgeJoinPiece(const BS::Decoded& op) {
-    const int n = CountOf(op.mark.key);
+    const int n = CountPieces(op.mark.key);
     if (n < 0) {
         End(Outcome::Invalid, "h6: the client's world could not be walked at the mark of step %u",
             static_cast<unsigned>(op.mark.step));
@@ -177,12 +175,12 @@ bool JudgeJoinPiece(const BS::Decoded& op) {
 
 // h7: the host built a wall from the unfinished wall this client confirmed it holds: that copy is gone, the wall stands once.
 bool JudgeSwapped(const BS::Decoded& op) {
-    const int n = CountOf(op.mark.key);
+    const int n = CountPieces(op.mark.key);
     if (n < 0) {
         End(Outcome::Invalid, "h7: the client's world could not be walked at the mark");
         return false;
     }
-    const bool unfinishedStands = CopyOf(g_swapEid) != nullptr || (g_swapKey != op.mark.key && CountOf(g_swapKey) > 0);
+    const bool unfinishedStands = CopyOf(g_swapEid) != nullptr || (g_swapKey != op.mark.key && CountPieces(g_swapKey) > 0);
     if (unfinishedStands) {
         End(Outcome::Fail, "h7: the host built a wall from the unfinished wall (eid=%u key '%s') and its copy still stands at the "
                            "mark of step %u", g_swapEid, Narrow(g_swapKey).c_str(), static_cast<unsigned>(op.mark.step));
@@ -268,8 +266,15 @@ void DrainHeld() {
 
 }  // namespace
 
+int CountOf(const std::wstring& key) { return CountPieces(key); }
+
 void ClientOnMark(const BS::Decoded& op) {
-    if (Done() || op.op != coop::net::kBuildingStateMark) return;  // a nail mark (op 5) is the nail steps'
+    if (Done()) return;
+    if (op.op == coop::net::kBuildingStateNailMark) {  // the nail steps' mark
+        if (IsNailArm()) nail::ClientOnMark(op);
+        return;
+    }
+    if (op.op != coop::net::kBuildingStateMark || IsNailArm()) return;
     const uint8_t step = op.mark.step;
     // The first life's marks went to the first life; the rejoin's are the join-window wall's and the survivors'.
     const bool rejoinStep = step == kStepJoinWall || step >= kStepJoinUnfinished;
@@ -279,14 +284,15 @@ void ClientOnMark(const BS::Decoded& op) {
 
 void ClientTick(coop::net::Session&) {
     if (Done()) return;
-    // A New Game never loads nail_C, and the drill keeps it that way: a host wall's destroy must apply on a client whose
+    // A New Game never loads nail_C, and the wall arms keep it that way: a host wall's destroy must apply on a client whose
     // world has no nail class, the play case.
     if (!g_readySaid && BA::ReplaySettled()) {
         g_readySaid = true;
         PS::Mark(Named("bsd-ready").c_str());
         UE_LOGI("building-state: client slot %u settled its first replay", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
     }
-    DrainHeld();
+    if (IsNailArm()) nail::ClientTick();
+    else DrainHeld();
 }
 
 }  // namespace coop::dev::building_state_drill::detail

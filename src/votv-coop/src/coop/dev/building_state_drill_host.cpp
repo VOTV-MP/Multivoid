@@ -5,7 +5,6 @@
 
 #include "coop/building/building_birth.h"
 #include "coop/dev/building_state_drill.h"
-#include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -24,7 +23,6 @@
 #include <cstdint>
 #include <cstring>
 #include <string>
-#include <vector>
 
 namespace coop::dev::building_state_drill::detail {
 namespace {
@@ -61,33 +59,10 @@ ue_wrap::CachedObjRef g_unfinished, g_wall, g_poster, g_joinWall, g_swapUnfinish
 uint32_t     g_unfinishedEid = 0, g_wallEid = 0, g_posterEid = 0, g_joinEid = 0, g_swapUnfinishedEid = 0, g_swapWallEid = 0;
 std::wstring g_wallKey;  // the wall the host destroys: its key, for the mark that says it is gone
 
-// What the lane's send point said since the last act, in order: an op and the id it was for.
-struct Sent {
-    uint8_t  op;
-    uint32_t eid;
-    bool     sent;
-};
-std::vector<Sent> g_sent;
-
-void OnSent(uint8_t op, uint32_t eid, bool sent) { g_sent.push_back(Sent{op, eid, sent}); }
-
 void Enter(Phase p) {
     g_phase = p;
     g_phaseMs = coop::net::NowMs();
-    g_sent.clear();
-}
-
-// Whether the lane has sent `op` for `eid` (in a red arm: skipped it). A send the transport refused while the drill is green
-// leaves no client told, which is a bound: INVALID.
-bool HasSent(uint8_t op, uint32_t eid) {
-    for (const Sent& s : g_sent) {
-        if (s.op != op || s.eid != eid) continue;
-        if (!s.sent && CurrentArm() == Arm::Green)
-            End(Outcome::Invalid, "the lane's op %u for eid=%u was refused by the transport, so no client was told",
-                static_cast<unsigned>(op), eid);
-        return true;
-    }
-    return false;
+    ForgetSends();
 }
 
 bool Bounded(uint64_t now, const char* what) {
@@ -105,8 +80,6 @@ bool ClientsSaid(const char* base) {
     }
     return true;
 }
-
-uint32_t EidOf(void* actor) { return actor ? static_cast<uint32_t>(coop::element::Registry::Get().EidForActor(actor)) : 0; }
 
 // The place the next piece stands: ahead of the host's own player, `lane` to its side.
 bool Spot(int lane, ue_wrap::FVector& at) {
@@ -298,7 +271,7 @@ void HostTick(coop::net::Session& session) {
     if (g_phaseMs == 0) g_phaseMs = now;
     if (now - g_polledMs < kPollMs) return;
     g_polledMs = now;
-    if (BB::dev::SentHook() != &OnSent) BB::dev::SentHook() = &OnSent;
+    WatchSends();
     switch (g_phase) {
     case Phase::WaitClients:
         if (!session.IsSlotWorldReady(1) || !session.IsSlotWorldReady(2) || !ClientsSaid("bsd-ready")) {

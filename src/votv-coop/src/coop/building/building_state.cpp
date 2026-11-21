@@ -239,6 +239,19 @@ bool EncodeMark(uint32_t eid, const Mark& m, std::vector<uint8_t>& out) {
     return true;
 }
 
+bool EncodeNailMark(const NailMark& m, std::vector<uint8_t>& out) {
+    Header(out, N::kBuildingStateNailMark, m.nailEid);
+    W::AppU8(out, m.step);
+    W::AppU32(out, m.nailEid);
+    PutSuffix(out, m.ends);
+    W::AppU8(out, m.nailed);
+    W::AppU8(out, m.broken);
+    W::AppU32(out, m.dropEid);
+    for (float f : m.poseA) W::AppF32(out, f);
+    for (float f : m.poseB) W::AppF32(out, f);
+    return true;
+}
+
 bool Decode(const std::vector<uint8_t>& b, Decoded& out, const char*& why) {
     out = Decoded{};
     size_t o = 0;
