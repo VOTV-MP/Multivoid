@@ -14,6 +14,8 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/element/death_seam.h"
+#include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/remote_prop.h"
@@ -53,7 +55,7 @@ enum class Phase : uint8_t {
     N7Start, N7Rest, N7Carry, N7Told, N7Box2, N7Hammer, N7Told2,
     N8Start, N8Rest, N8Nailed, N8Told,
     N8WallStart, N8WallBorn, N8WallRest, N8WallNailed, N8WallTold,
-    N9Start, N9Rest, N9Capture, N9Nailed, N9Ready, N9Told
+    N9Start, N9Rest, N9Capture, N9Again, N9AgainRest, N9Nailed, N9Ready, N9Told
 };
 
 
@@ -101,6 +103,10 @@ void HostTick(N::Session& session) {
             return;
         }
         PD::SetEndListener(&OnEnd);
+        if (!coop::element::death_seam::Subscribe(coop::element::ElementType::Building, &OnNailEnd)) {
+            End(Outcome::Invalid, "the death seam's table for building pieces is full: n6 cannot hear the nail's end");
+            return;
+        }
         Enter(Phase::MoveHost);
         return;
 
@@ -129,7 +135,12 @@ void HostTick(N::Session& session) {
         Enter(Phase::N1Rest);
         return;
     case Phase::N1Rest:
-        if (Rested(now, "n1: the pair at rest") && NailPair("N1")) Enter(Phase::N1Nailed);
+        if (!Rested(now, "n1: the pair at rest")) return;
+        switch (NailPair("N1")) {
+        case Nailed::Yes: Enter(Phase::N1Nailed); break;
+        case Nailed::Again: Enter(Phase::N1Start); break;
+        case Nailed::Ended: break;
+        }
         return;
     case Phase::N1Nailed:
         if (!BirthSent()) {
@@ -217,7 +228,12 @@ void HostTick(N::Session& session) {
         Enter(Phase::N6Rest);
         return;
     case Phase::N6Rest:
-        if (Rested(now, "n6: the pair at rest") && NailPair("N6")) Enter(Phase::N6Nailed);
+        if (!Rested(now, "n6: the pair at rest")) return;
+        switch (NailPair("N6")) {
+        case Nailed::Yes: Enter(Phase::N6Nailed); break;
+        case Nailed::Again: Enter(Phase::N6Start); break;
+        case Nailed::Ended: break;
+        }
         return;
     case Phase::N6Nailed:
         if (!BirthSent()) {
@@ -235,6 +251,10 @@ void HostTick(N::Session& session) {
             Bounded(now, "n6: no word of the first client's copy linking");
             return;
         }
+        // The mark waits on the host's own events, never on the lane's send of the destroy: the nail's end (the death seam,
+        // OnNailEnd) and the drop's PropSpawn going out (armed here, before the box's destroy makes the drop).
+        g.nailDead = false;
+        coop::host_spawn_watcher::dev::ArmSpawnRecord(true);
         if (!E::TryGetActorLocation(g.nail.Get(), g.spot) || !E::DestroyActor(g.box[1].ref.Get())) {
             End(Outcome::Invalid, "n6: the host could not destroy the pair's second box");
             return;
@@ -243,12 +263,17 @@ void HostTick(N::Session& session) {
         Enter(Phase::N6Destroyed);
         return;
     case Phase::N6Destroyed: {
-        void* drop = DG::NearestOf(kDropClass, g.spot, kDropWithinCm);
-        const uint32_t dropEid = drop ? BP::EidOf(drop) : 0u;
-        if (!dropEid || !HasSent(N::kBuildingStateDestroy, g.nailEid)) {
-            Bounded(now, "n6: the lane's destroy of the nail and the host's drop");
+        if (!g.nailDead || !Due(now)) {
+            Bounded(now, "n6: the end of the host's nail and the host's drop");
             return;
         }
+        void* drop = DG::NearestOf(kDropClass, g.spot, kDropWithinCm);
+        const uint32_t dropEid = drop ? BP::EidOf(drop) : 0u;
+        if (!dropEid || !coop::host_spawn_watcher::dev::SpawnSent(dropEid)) {
+            Bounded(now, "n6: the end of the host's nail and the host's drop");
+            return;
+        }
+        coop::host_spawn_watcher::dev::ArmSpawnRecord(false);
         if (SayNail(kStepEndGone, nullptr, g.nailEid, g.box[0].ref.Get(), drop, dropEid)) Enter(Phase::N6Told);
         return;
     }
@@ -262,7 +287,7 @@ void HostTick(N::Session& session) {
         if (!Due(now) || !FindGround(spot)) return;
         void* nl = nullptr;
         void* box = nullptr;
-        if (!BP::PutHeldNail("n7", "N7", g.nailCls, g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, nl, box) || !nl || !box) {
+        if (!BP::PutHeldNail("n7", "N7", g.nailCls, g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, nl, box, kHeldNailCm) || !nl || !box) {
             End(Outcome::Invalid, "n7: the single box and its nail did not stand");
             return;
         }
@@ -420,6 +445,19 @@ void HostTick(N::Session& session) {
         return;
     }
     case Phase::N9Capture: Bounded(now, "n9: no world cut of a rejoining client"); return;
+    case Phase::N9Again:  // the window's nail went to something else: a new pair is set down and nailed after the cut
+        if (!Due(now) || !FindGround(spot) || !SpawnPair(spot, "N9")) return;
+        RestartRest();
+        Enter(Phase::N9AgainRest);
+        return;
+    case Phase::N9AgainRest:
+        if (!Rested(now, "n9: the join-window pair at rest")) return;
+        switch (NailPair("N9")) {
+        case Nailed::Yes: Enter(Phase::N9Nailed); break;
+        case Nailed::Again: Enter(Phase::N9Again); break;
+        case Nailed::Ended: break;
+        }
+        return;
     case Phase::N9Nailed:
         if (!BirthSent()) {
             Bounded(now, "n9: the lane sent no birth of the join-window nail");
@@ -450,10 +488,11 @@ void HostTick(N::Session& session) {
 
 void HostNoteCaptured(int slot) {
     if (g_phase != Phase::N9Capture) return;  // the cuts of the first joins are not the rejoin's
-    if (!NailPair("N9")) return;
+    const Nailed done = NailPair("N9");
+    if (done == Nailed::Ended) return;
     g.captureSlot = slot;
-    UE_LOGI("%s n9 nailed the pair after slot %d's world cut", kLog, slot);
-    Enter(Phase::N9Nailed);
+    UE_LOGI("%s n9 %s after slot %d's world cut", kLog, done == Nailed::Yes ? "nailed the pair" : "refused the pair's spot", slot);
+    Enter(done == Nailed::Yes ? Phase::N9Nailed : Phase::N9Again);
 }
 
 }  // namespace coop::dev::building_state_drill::detail::nail

@@ -115,8 +115,9 @@ void SaySegment(void* nail);
 // the pair's bounds as they stand now, then nailNail. Says its own UNMEASURED line under `act` when it cannot.
 bool NailThePair(const char* act, const char* label, void* nailCls, const Pair& p, void*& nail);
 // A nail the held way, as the held prop puts one in: a prop, a nail before its face, then attach. Labels `tag` and `tag` + "A".
+// `length` is written to the nail before its finish when positive (0: the nail's own default length).
 bool PutHeldNail(const char* act, const char* tag, void* nailCls, void* boxCls, const ue_wrap::FVector& at, void*& nail,
-                 void*& box);
+                 void*& box, float length = 0.f);
 
 // ---- build_state_probe_nailb.cpp ----
 

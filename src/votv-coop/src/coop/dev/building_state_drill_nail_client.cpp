@@ -356,28 +356,41 @@ float LocalDropNear(const FVector& at) {
     return -1.f;
 }
 
+// n5's verdict after one of the client's own calls: the copy still stands and no drop of this client's own does. FAILs (and
+// returns true) when the copy is gone or a nailDrop with no element id stands within kDropCm of where the copy was.
+bool InertBroken(uint32_t eid, const FVector& at, const char* after) {
+    const bool standing = NailCopy(eid) != nullptr;
+    const float drop = LocalDropNear(at);
+    if (standing && drop < 0.f) return false;
+    End(Outcome::Fail, "n5: after the client's own %s the copy is %s and a nailDrop with no element id stands %.1f cm from it", after,
+        standing ? "standing" : "gone", static_cast<double>(drop));
+    return true;
+}
+
 // n5: this client's own addDamage, then d2 on its copy: both cancelled, so the copy stands and no drop of its own is made.
+// Each call is judged at once: a copy that addDamage ended has no d2 to take, and its FAIL names addDamage.
 bool JudgeInert(const Held& h) {
     const BS::NailMark& m = h.m;
     void* const copy = NailCopy(m.nailEid);
     FVector at{};
-    void* b = nullptr;
-    void* a = nullptr;
     if (!copy || !E::TryGetActorLocation(copy, at)) {
         End(Outcome::Fail, "n5: the copy is gone before the client's own calls");
         return true;
     }
-    NL::EndActors(copy, a, b);
-    if (!CalledOn(copy, L"addDamage", L"damage", 100.f, nullptr) || !CalledOn(copy, L"d2", nullptr, 0.f, b)) {
-        End(Outcome::Invalid, "n5: addDamage or d2 could not be called on the copy");
+    if (!CalledOn(copy, L"addDamage", L"damage", 100.f, nullptr)) {
+        End(Outcome::Invalid, "n5: addDamage could not be called on the copy");
         return true;
     }
-    const float drop = LocalDropNear(at);
-    if (!NailCopy(m.nailEid) || drop >= 0.f) {
-        End(Outcome::Fail, "n5: after the client's own addDamage and d2 the copy is %s and a nailDrop with no element id stands %.1f cm from it",
-            NailCopy(m.nailEid) ? "standing" : "gone", static_cast<double>(drop));
+    if (InertBroken(m.nailEid, at, "addDamage")) return true;
+    void* const standing = NailCopy(m.nailEid);
+    void* a = nullptr;
+    void* b = nullptr;
+    NL::EndActors(standing, a, b);
+    if (!CalledOn(standing, L"d2", nullptr, 0.f, b)) {
+        End(Outcome::Invalid, "n5: d2 could not be called on the copy");
         return true;
     }
+    if (InertBroken(m.nailEid, at, "addDamage and d2")) return true;
     Ok("n5");
     PS::Mark(Named("bsd-n5").c_str());
     return true;

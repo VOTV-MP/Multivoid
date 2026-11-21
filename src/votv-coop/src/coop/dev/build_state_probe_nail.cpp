@@ -128,7 +128,7 @@ bool NailThePair(const char* act, const char* label, void* nailCls, const Pair& 
 }
 
 bool PutHeldNail(const char* act, const char* tag, void* nailCls, void* boxCls, const ue_wrap::FVector& at, void*& nail,
-                 void*& box) {
+                 void*& box, float length) {
     box = E::SpawnActor(boxCls, at);
     ue_wrap::FVector c{}, ext{};
     if (!box || !E::GetActorBounds(box, true, c, ext) || !(ext.X > 1.f)) {
@@ -138,7 +138,7 @@ bool PutHeldNail(const char* act, const char* tag, void* nailCls, void* boxCls, 
     char name[16];
     std::snprintf(name, sizeof(name), "%sA", tag);
     Label(box, name);
-    nail = SpawnNail(nailCls, tag, {c.X - ext.X - kTipGapCm, c.Y, c.Z}, 0.f);
+    nail = SpawnNail(nailCls, tag, {c.X - ext.X - kTipGapCm, c.Y, c.Z}, length);
     if (!nail) {
         Unmeasured(act, "the nail did not spawn");
         return false;

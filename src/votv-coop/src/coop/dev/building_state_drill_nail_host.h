@@ -10,6 +10,7 @@
 
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_ground.h"
+#include "coop/element/death_seam.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
@@ -23,6 +24,9 @@ constexpr const char*    kLog = "[BUILDING-STATE-DRILL] [nail H]";
 constexpr const wchar_t* kDropClass = L"prop_nail_C";
 constexpr float    kLiftCm = 60.f;          // a spawn's lift above the measured floor, so each box falls to rest
 constexpr float    kHeldCarryCm = 200.f;    // n7: the single box is carried this far
+constexpr float    kHeldNailCm = 110.f;     // n7: the held nail's length, as N1's and N6's nails run: it reaches well past its box
+constexpr float    kBox2PastTipCm = 5.f;    // n7: the second box's centre stands this far past the nail's tip along its segment
+constexpr int      kPairTries = 4;          // a pair whose nail ends on something else is torn down and set at a new spot, this often
 constexpr float    kDropWithinCm = 100.f;   // the host's drop stands this near the spot its nail was destroyed at
 constexpr int      kQuietTicks = 60;
 constexpr uint64_t kBoundMs = 420000;       // a bound says INVALID, never a verdict
@@ -55,6 +59,10 @@ struct State {
     bool     letGo = false;
     ue_wrap::FVector spot{};               // n6: where the nail was destroyed; n8: where the pinned box starts
     int      landTry = 0;
+    ue_wrap::FVector pairSpot{};           // where the pair now standing was set down
+    ue_wrap::FVector refused[kPairTries];  // spots whose pair was nailed to something else: no new pair goes near them
+    int      nRefused = 0;
+    bool     nailDead = false;             // n6: the death seam fired for the host's nail (set by OnNailEnd)
     int      captureSlot = 0;
     std::shared_ptr<coop::director::BackgroundWalk> bedWalk;   // the host's walk to the base bed, before n1
 };
@@ -78,6 +86,8 @@ void ClearEnded();
 // prop_drive_host's End listener and remote_prop's release listener.
 void OnEnd(uint32_t eid, uint32_t gen);
 void OnRelease(uint32_t eid, uint8_t slot);
+// The death seam's handler for building pieces: the end of the host's nail is the n6 mark's first event.
+void OnNailEnd(const coop::element::death_seam::Death& death);
 
 // The mark that says the nail `nl` (null: it is gone) and the actors `a` and `b` stand as they do now; false says INVALID.
 bool SayNail(uint8_t step, void* nl, uint32_t nailEid, void* a, void* b, uint32_t dropEid = 0);
@@ -88,11 +98,16 @@ std::shared_ptr<coop::director::BackgroundWalk> StartBedWalk(const char* who);
 // 0 while `walk` walks, 1 once it reached the anchor, -1 when it ended without (INVALID said, with the director's reason).
 int BedWalkState(coop::director::BackgroundWalk& walk, const char* who);
 
+// Level open ground, away from every spot a pair was refused at.
 bool FindGround(ue_wrap::FVector& spot);
 bool SpawnPair(const ue_wrap::FVector& spot, const char* tag);
 // The pair at rest with its drives closed and its element ids read. False while it settles (and when a bound ends it).
 bool Rested(uint64_t now, const char* what);
-bool NailPair(const char* tag);
+// How a pair's nailing ended: Nailed (the nail's two ends are the pair), Again (its ends were something else: the nail and
+// the pair are destroyed and the spot refused, so the step sets a new pair), Ended (INVALID said: the nail did not go in, or
+// kPairTries spots were refused).
+enum class Nailed { Yes, Again, Ended };
+Nailed NailPair(const char* tag);
 // The nail's element id is read and its birth has been sent.
 bool BirthSent();
 void BeginCarry(float cm);

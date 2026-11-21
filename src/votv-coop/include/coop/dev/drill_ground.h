@@ -16,9 +16,10 @@ constexpr float kQuietCmS = 2.f;   // a body moving slower than this reads as qu
 // from 400 cm above to 50 cm below the floor must each strike the floor itself, within 5 cm of its height, so a roof, a
 // ledge or a static body inside the footprint turns the spot away) and with no instance of `crowdClass` within `crowdCm`:
 // the other peer could not tell its copy from that one. `walker` is the actor the traces ignore. Logs each refusal under
-// `tag`. False when no spot qualifies. Game thread.
+// `tag`. `avoid` (`avoidN` spots) are spots a caller refused: a candidate within `crowdCm` of one is turned away too.
+// False when no spot qualifies. Game thread.
 bool FindSpot(void* walker, const ue_wrap::FVector& around, float halfCm, const wchar_t* crowdClass, float crowdCm,
-              const char* tag, ue_wrap::FVector& spot);
+              const char* tag, ue_wrap::FVector& spot, const ue_wrap::FVector* avoid = nullptr, int avoidN = 0);
 
 // True when `actor`'s body moves slower than kQuietCmS: a body can stay awake with a rotation that never settles, so the
 // engine's at-rest flag is not the test.

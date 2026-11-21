@@ -44,11 +44,20 @@ struct Accept {
     float half, crowdCm;
     const wchar_t* crowdClass;
     const char* tag;
+    const FVector* avoid;
+    int avoidN;
 };
 
 bool AcceptSpot(void* ctx, void* walker, const FVector& floorAt) {
     const auto* a = static_cast<const Accept*>(ctx);
     if (!FootprintClear(walker, floorAt, a->half, a->tag)) return false;
+    for (int i = 0; i < a->avoidN; ++i) {
+        if (Dist(a->avoid[i], floorAt) < a->crowdCm) {
+            UE_LOGI("[%s] spot at (%.0f, %.0f) refused: within %.0f cm of a spot the caller refused", a->tag, floorAt.X, floorAt.Y,
+                    a->crowdCm);
+            return false;
+        }
+    }
     for (void* o : R::FindObjectsByClass(a->crowdClass)) {
         FVector at{};
         if (E::TryGetActorLocation(o, at) && Dist(at, floorAt) < a->crowdCm) {
@@ -68,8 +77,8 @@ float Dist(const FVector& a, const FVector& b) {
 }
 
 bool FindSpot(void* walker, const FVector& around, float halfCm, const wchar_t* crowdClass, float crowdCm, const char* tag,
-              FVector& spot) {
-    Accept a{halfCm, crowdCm, crowdClass, tag};
+              FVector& spot, const FVector* avoid, int avoidN) {
+    Accept a{halfCm, crowdCm, crowdClass, tag, avoid, avoidN};
     return coop::dev::level_ground::FindFrom(walker, around, spot, &AcceptSpot, &a);
 }
 

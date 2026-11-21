@@ -14,6 +14,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/shelter_spot.h"
 #include "coop/props/prop_drive_host.h"
+#include "ue_wrap/actors/nail.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/trace.h"
@@ -34,6 +35,7 @@ namespace DG = coop::dev::drill_ground;
 namespace NA = coop::dev::nail_act;
 namespace PD = coop::prop_drive_host;
 namespace E  = ue_wrap::engine;
+namespace NL = ue_wrap::nail;
 namespace BS = coop::building_state;
 namespace DR = coop::director;
 namespace SS = coop::shelter_spot;
@@ -232,7 +234,7 @@ bool FindGround(FVector& spot) {
     void* host = coop::players::Registry::Get().Local();
     FVector at{};
     if (!host || !E::TryGetActorLocation(host, at)) return false;
-    if (DG::FindSpot(host, at, kFootCm, CJ::kBoxClass, kCrowdCm, "BUILDING-STATE-DRILL", spot)) return true;
+    if (DG::FindSpot(host, at, kFootCm, CJ::kBoxClass, kCrowdCm, "BUILDING-STATE-DRILL", spot, g.refused, g.nRefused)) return true;
     End(Outcome::Invalid, "no level open ground with a clear footprint and no other box near");
     return false;
 }
@@ -244,6 +246,7 @@ bool SpawnPair(const FVector& spot, const char* tag) {
         return false;
     }
     SetBoxes(p.a, p.b);
+    g.pairSpot = spot;
     return true;
 }
 
@@ -255,13 +258,50 @@ bool Rested(uint64_t now, const char* what) {
     return false;
 }
 
-bool NailPair(const char* tag) {
+namespace {
+// The nail's two ends are the pair's two boxes (either way round).
+bool EndsArePair(void* ea, void* eb) {
+    void* const a = g.box[0].ref.Get();
+    void* const b = g.box[1].ref.Get();
+    return a && b && ((ea == a && eb == b) || (ea == b && eb == a));
+}
+
+std::string Described(void* actor) { return BP::ClassOrNull(actor) + "/" + BP::LabelOf(actor); }
+}  // namespace
+
+Nailed NailPair(const char* tag) {
     void* nl = nullptr;
-    if (!NA::NailThePair(g_voice, tag, tag, g.nailCls, g.box[0].ref.Get(), g.box[1].ref.Get(), nl)) return false;
+    if (!NA::NailThePair(g_voice, tag, tag, g.nailCls, g.box[0].ref.Get(), g.box[1].ref.Get(), nl)) return Nailed::Ended;
+    void *ea = nullptr, *eb = nullptr;
+    NL::EndActors(nl, ea, eb);
+    if (!EndsArePair(ea, eb)) {
+        UE_LOGI("%s %s: the nail's ends are %s and %s, not the pair %s and %s: the nail and the pair are destroyed and the spot "
+                "(%.0f,%.0f,%.0f) is refused (try %d of %d)", kLog, tag, Described(ea).c_str(), Described(eb).c_str(),
+                Described(g.box[0].ref.Get()).c_str(), Described(g.box[1].ref.Get()).c_str(), static_cast<double>(g.pairSpot.X),
+                static_cast<double>(g.pairSpot.Y), static_cast<double>(g.pairSpot.Z), g.nRefused + 1, kPairTries);
+        g.refused[g.nRefused++] = g.pairSpot;
+        E::DestroyActor(nl);
+        E::DestroyActor(g.box[0].ref.Get());
+        E::DestroyActor(g.box[1].ref.Get());
+        g.nail.Reset();
+        g.nailEid = 0;
+        g.nb = 0;
+        g.box[0] = Box{};
+        g.box[1] = Box{};
+        if (g.nRefused < kPairTries) return Nailed::Again;
+        End(Outcome::Invalid, "%s: the nail ended on something other than the pair at all %d spots tried", tag, kPairTries);
+        return Nailed::Ended;
+    }
+    g.nRefused = 0;
     g.nail.Set(nl);
     g.nailEid = 0;
     RestartRest();
-    return true;
+    return Nailed::Yes;
+}
+
+// The death seam's handler for building pieces: the host's nail ending is the first event n6's mark waits on.
+void OnNailEnd(const coop::element::death_seam::Death& death) {
+    if (!death.mirror && !death.streamedOut && g.nailEid != 0 && death.eid == g.nailEid) g.nailDead = true;
 }
 
 // The nail's element id is read and its birth has been sent.
@@ -317,13 +357,13 @@ bool SegmentOf(void* nl, FVector& a, FVector& b) {
     return true;
 }
 
-// n7: the second box, on the nail's line past the first box's far face, so the hammer's re-trace finds it.
+// n7: the second box, centred kBox2PastTipCm past the nail's tip along its segment as it runs now (after the carry), so the
+// hammer's re-trace along that segment strikes it.
 bool PlaceSecondBox() {
-    void* box = g.box[0].ref.Get();
     void* nl = g.nail.Get();
-    FVector a{}, b{}, c{}, ext{};
-    if (!nl || !SegmentOf(nl, a, b) || !E::GetActorBounds(box, true, c, ext) || !(ext.X > 1.f)) {
-        End(Outcome::Invalid, "n7: the nail's segment or its box's bounds could not be read");
+    FVector a{}, b{};
+    if (!nl || !SegmentOf(nl, a, b)) {
+        End(Outcome::Invalid, "n7: the nail's segment could not be read");
         return false;
     }
     const float len = std::sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y) + (b.Z - a.Z) * (b.Z - a.Z));
@@ -331,9 +371,13 @@ bool PlaceSecondBox() {
         End(Outcome::Invalid, "n7: the nail's segment has no length");
         return false;
     }
-    const float step = 2.f * ext.X + 1.f;
-    void* second = E::SpawnActor(g.boxCls, {c.X + (b.X - a.X) / len * step, c.Y + (b.Y - a.Y) / len * step,
-                                            c.Z + (b.Z - a.Z) / len * step});
+    const FVector at{b.X + (b.X - a.X) / len * kBox2PastTipCm, b.Y + (b.Y - a.Y) / len * kBox2PastTipCm,
+                     b.Z + (b.Z - a.Z) / len * kBox2PastTipCm};
+    UE_LOGI("%s n7 segment from (%.1f,%.1f,%.1f) to (%.1f,%.1f,%.1f), %.1f cm long: the second box is set at (%.1f,%.1f,%.1f)", kLog,
+            static_cast<double>(a.X), static_cast<double>(a.Y), static_cast<double>(a.Z), static_cast<double>(b.X),
+            static_cast<double>(b.Y), static_cast<double>(b.Z), static_cast<double>(len), static_cast<double>(at.X),
+            static_cast<double>(at.Y), static_cast<double>(at.Z));
+    void* second = E::SpawnActor(g.boxCls, at);
     if (!second) {
         End(Outcome::Invalid, "n7: the second box did not stand on the nail's line");
         return false;
