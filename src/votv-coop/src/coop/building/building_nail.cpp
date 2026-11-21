@@ -67,6 +67,7 @@ struct Copy {
     uint8_t               waiting = 0;      // bit 0: end A is not bound here, bit 1: end B
     bool                  linking = false;  // processKeys ran: the copy's aea POST completes the link
     bool                  linked = false;
+    bool                  linkFailed = false;  // processKeys did not run: the next state links the copy again, whatever its ends
 };
 std::unordered_map<uint32_t, Copy> g_copies;  // by the nail's element id
 
@@ -170,9 +171,13 @@ void Link(uint32_t nailEid, Copy& c) {
     c.waiting = 0;
     c.linked = false;
     c.linking = false;
+    c.linkFailed = false;
     if (!g_hooks.copyLive(nailEid)) return;  // the copy is gone: nothing to link
     c.linking = g_hooks.link(nailEid);
-    if (!c.linking) UE_LOGW("building_nail: processKeys did not run on the copy of nail eid=%u", nailEid);
+    if (!c.linking) {
+        c.linkFailed = true;
+        UE_LOGW("building_nail: processKeys did not run on the copy of nail eid=%u -- the host's next state links it again", nailEid);
+    }
 }
 
 // The replay of an end's hold: it bound here. Each copy waiting on it clears that end, and links when none is left.
@@ -358,13 +363,15 @@ void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool buil
     Copy& c = fresh ? g_copies[nailEid] : it->second;
     if (fresh) c.actor.Set(actor);
     const BS::NailSuffix before = c.suffix;
-    const bool relink = fresh ? (built || (actor && !EndsMatch(actor, s))) : (before.eidA != s.eidA || before.eidB != s.eidB);
+    const bool relink = fresh ? (built || (actor && !EndsMatch(actor, s)))
+                              : (before.eidA != s.eidA || before.eidB != s.eidB || c.linkFailed);
     if (relink && !fresh) StopWaitingAll(nailEid, c, "the host's nail changed its ends");
     c.suffix = s;
     if (relink) {
         c.waiting = Red(BSD::Arm::NailHoldOff, "nail_hold_off") ? 0 : UnboundMask(s);  // [dev] the red links at once
         c.linked = false;
         c.linking = false;
+        c.linkFailed = false;
         if ((c.waiting & 1) != 0) WaitOn(nailEid, s.eidA);
         if ((c.waiting & 2) != 0 && !((c.waiting & 1) != 0 && s.eidB == s.eidA)) WaitOn(nailEid, s.eidB);
         if (c.waiting == 0) Link(nailEid, c);
