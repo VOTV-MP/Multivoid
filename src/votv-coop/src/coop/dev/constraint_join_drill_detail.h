@@ -81,20 +81,25 @@ void Pass(const char* fmt, ...);
 
 // One peer's carry of box A: the director walks it to a standpoint beside A on the side away from the chain, the use key's
 // grab takes A, the view is raised until A leaves the floor, a carry walk takes it kCarryCm further from the chain, and
-// dropGrabObject lets go. Says INVALID itself when a step cannot run. Game thread.
+// dropGrabObject lets go. Says INVALID itself when a step cannot run, through `bad` when the carrying drill gives one (the
+// building state drill carries too, and says its own verdict tag). Game thread.
 class CarryAct {
 public:
     enum class Status : uint8_t { Working, Done, Failed };
-    // `away` is the unit direction from the chain's A toward where it is carried, flat.
-    void Begin(void* boxA, const ue_wrap::FVector& away, char who);
+    using Reporter = void (*)(char who, const char* why);
+    // `away` is the unit direction from the chain's A toward where it is carried, flat, for `carryCm` cm.
+    void Begin(void* boxA, const ue_wrap::FVector& away, char who, float carryCm = kCarryCm, Reporter bad = nullptr);
     Status Tick();
     void Reset();
 private:
     enum class Step : uint8_t { Idle, Start, Walk, Grab, Lift, Carry, Done };
     void To(Step s);
     bool Expired() const;
+    void Bad(const char* fmt, ...);
     Step                                          step_ = Step::Idle;
     char                                          who_ = '?';
+    float                                         carryCm_ = kCarryCm;
+    Reporter                                      bad_ = nullptr;
     uint64_t                                      stepMs_ = 0;
     int                                           liftTicks_ = 0;
     ue_wrap::CachedObjRef                         box_;

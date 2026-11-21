@@ -137,13 +137,7 @@ void Missed(uint32_t bit, const char* act, const char* what) {
     Unmeasured(act, "%s could not be read", what);
 }
 
-bool Impulse(void* actor) {
-    void* root = E::RootComponentOf(actor);
-    void* fn = FnOf(root, L"AddImpulse");
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && f.Set<ue_wrap::FVector>(L"Impulse", ue_wrap::FVector{0.f, kPushCmPerS, 0.f}) &&
-           f.Set<bool>(L"bVelChange", true) && ue_wrap::Call(root, f);
-}
+bool Impulse(void* actor) { return PushRoot(actor, kPushCmPerS); }
 
 std::string ParentText(void* nail, void* a, void* b, const char* act) {
     void* parent = nullptr;

@@ -279,11 +279,7 @@ void PushPair() {
         return;
     }
     g_aBefore = before;
-    void* root = E::RootComponentOf(a);
-    void* fn = FnOf(root, L"AddImpulse");
-    ue_wrap::ParamFrame f(fn);
-    const bool pushed = fn && f.valid() && f.Set<ue_wrap::FVector>(L"Impulse", ue_wrap::FVector{0.f, kPushCmPerS, 0.f}) &&
-                        f.Set<bool>(L"bVelChange", true) && ue_wrap::Call(root, f);
+    const bool pushed = PushRoot(a, kPushCmPerS);
     Event("act m7: A at %s; %s", Loc(a).c_str(),
           pushed ? "AddImpulse(0,400,0) as a velocity change on its root" : "AddImpulse did not run: SetActorLocation instead");
     if (!pushed) E::SetActorLocation(a, {before.X, before.Y + kFallbackCm, before.Z});

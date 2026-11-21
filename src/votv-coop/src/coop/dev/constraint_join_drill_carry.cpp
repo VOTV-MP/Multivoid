@@ -12,6 +12,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
+#include <cstdarg>
 #include <cstdio>
 
 namespace coop::dev::constraint_join_drill::detail {
@@ -36,12 +37,25 @@ void CarryAct::To(Step s) {
 
 bool CarryAct::Expired() const { return coop::net::NowMs() - stepMs_ > kBoundMs; }
 
-void CarryAct::Begin(void* boxA, const ue_wrap::FVector& away, char who) {
+void CarryAct::Begin(void* boxA, const ue_wrap::FVector& away, char who, float carryCm, Reporter bad) {
     box_.Set(boxA);
     away_ = away;
     who_ = who;
+    carryCm_ = carryCm;
+    bad_ = bad;
     liftTicks_ = 0;
     To(Step::Start);
+}
+
+// A step that cannot run: the drill that carries says INVALID in its own words (the reporter), else this drill's.
+void CarryAct::Bad(const char* fmt, ...) {
+    char buf[400];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    if (bad_) bad_(who_, buf);
+    else Invalid(who_, "%s", buf);
 }
 
 void CarryAct::Reset() {
@@ -51,6 +65,8 @@ void CarryAct::Reset() {
     box_.Reset();
     step_ = Step::Idle;
     liftTicks_ = 0;
+    carryCm_ = kCarryCm;
+    bad_ = nullptr;
 }
 
 CarryAct::Status CarryAct::Tick() {
@@ -59,14 +75,14 @@ CarryAct::Status CarryAct::Tick() {
     void* box = box_.Get();
     if (!player || !R::IsLive(player)) { Wait(who_, "this peer's pawn"); return Status::Working; }
     if (!box) {
-        Invalid(who_, "box A died before the carry ended");
+        Bad("box A died before the carry ended");
         return Status::Failed;
     }
     switch (step_) {
     case Step::Start: {
         ue_wrap::FVector at{}, origin{}, ext{};
         if (!E::TryGetActorLocation(box, at) || !E::GetActorBounds(box, true, origin, ext)) {
-            Invalid(who_, "box A's place could not be read");
+            Bad("box A's place could not be read");
             return Status::Failed;
         }
         const float reach = ext.X + kStandGapCm;
@@ -82,11 +98,11 @@ CarryAct::Status CarryAct::Tick() {
         const int st = walk_ ? walk_->state.load() : 2;
         if (st == 0) {
             Wait(who_, "the director's walk to box A");
-            if (Expired()) { Invalid(who_, "the director's walk to box A never ended"); return Status::Failed; }
+            if (Expired()) { Bad("the director's walk to box A never ended"); return Status::Failed; }
             return Status::Working;
         }
         walk_.reset();
-        if (st != 1) { Invalid(who_, "the director could not reach box A"); return Status::Failed; }
+        if (st != 1) { Bad("the director could not reach box A"); return Status::Failed; }
         grab_ = std::make_unique<DR::AimedGrab>(player, box);
         To(Step::Grab);
         return Status::Working;
@@ -94,11 +110,11 @@ CarryAct::Status CarryAct::Tick() {
     case Step::Grab:
         switch (grab_->Tick()) {
         case DR::GrabState::Working:
-            if (Expired()) { Invalid(who_, "the grab of box A never took"); return Status::Failed; }
+            if (Expired()) { Bad("the grab of box A never took"); return Status::Failed; }
             return Status::Working;
         case DR::GrabState::Failed:
-            if (grab_->NoAim()) Invalid(who_, "no aim in the fan took box A: %s", grab_->Why());
-            else Invalid(who_, "the grab chain ran and left box A out of the hand: %s", grab_->Why());
+            if (grab_->NoAim()) Bad("no aim in the fan took box A: %s", grab_->Why());
+            else Bad("the grab chain ran and left box A out of the hand: %s", grab_->Why());
             return Status::Failed;
         case DR::GrabState::Grabbed:
             UE_LOGI("[CONSTRAINT-JOIN-DRILL] [%c] box A is in the hand after %d aim pose(s)", who_, grab_->AimPoses());
@@ -121,10 +137,10 @@ CarryAct::Status CarryAct::Tick() {
         if (!off)
             UE_LOGI("[CONSTRAINT-JOIN-DRILL] [%c] box A stands %.1f cm from where it rested after %d ticks of the raised view: "
                     "carried as it is", who_, static_cast<double>(DG::Dist(at, rest_)), kLiftBoundTicks);
-        if (!E::TryGetActorLocation(player, me)) { Invalid(who_, "the pawn's place could not be read"); return Status::Failed; }
-        const ue_wrap::FVector goal{me.X + away_.X * kCarryCm, me.Y + away_.Y * kCarryCm, me.Z};
+        if (!E::TryGetActorLocation(player, me)) { Bad("the pawn's place could not be read"); return Status::Failed; }
+        const ue_wrap::FVector goal{me.X + away_.X * carryCm_, me.Y + away_.Y * carryCm_, me.Z};
         walk_ = DR::StartBackgroundWalk(goal, kCarryReachCm, kWalkDeadlineS, /*carry=*/true);
-        UE_LOGI("[CONSTRAINT-JOIN-DRILL] [%c] carries box A %.0f cm to (%.0f,%.0f,%.0f)", who_, static_cast<double>(kCarryCm),
+        UE_LOGI("[CONSTRAINT-JOIN-DRILL] [%c] carries box A %.0f cm to (%.0f,%.0f,%.0f)", who_, static_cast<double>(carryCm_),
                 static_cast<double>(goal.X), static_cast<double>(goal.Y), static_cast<double>(goal.Z));
         To(Step::Carry);
         return Status::Working;
@@ -133,12 +149,12 @@ CarryAct::Status CarryAct::Tick() {
         const int st = walk_ ? walk_->state.load() : 2;
         if (st == 0) {
             Wait(who_, "the carry walk");
-            if (Expired()) { Invalid(who_, "the carry walk never ended"); return Status::Failed; }
+            if (Expired()) { Bad("the carry walk never ended"); return Status::Failed; }
             return Status::Working;
         }
         walk_.reset();
-        if (st != 1) { Invalid(who_, "the carry walk did not arrive"); return Status::Failed; }
-        if (!DR::CallOnPlayer(player, L"dropGrabObject")) { Invalid(who_, "dropGrabObject did not run"); return Status::Failed; }
+        if (st != 1) { Bad("the carry walk did not arrive"); return Status::Failed; }
+        if (!DR::CallOnPlayer(player, L"dropGrabObject")) { Bad("dropGrabObject did not run"); return Status::Failed; }
         UE_LOGI("[CONSTRAINT-JOIN-DRILL] [%c] box A is let go (a plain release)", who_);
         To(Step::Done);
         return Status::Done;

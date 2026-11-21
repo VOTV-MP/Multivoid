@@ -144,6 +144,8 @@ std::string BodyOf(void* actor, uint32_t eid);
 std::string MotionOf(void* actor);
 uint32_t EidOf(void* actor);
 void RaiseView(void* player);
+// AddImpulse on `actor`'s root, a velocity change of `cmPerS` along +Y. False when the call did not run.
+bool PushRoot(void* actor, float cmPerS);
 
 // A bounded wait on a peer's signal: the signal's text, when the wait began (0 while none is open) and the next poll.
 struct PeerWait {

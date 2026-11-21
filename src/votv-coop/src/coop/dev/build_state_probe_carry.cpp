@@ -10,8 +10,10 @@
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <cmath>
@@ -77,6 +79,14 @@ void RaiseView(void* player) {
         view.Pitch = kLiftViewPitchDeg;
         E::SetControlRotation(ctrl, view);
     }
+}
+
+bool PushRoot(void* actor, float cmPerS) {
+    void* root = E::RootComponentOf(actor);
+    void* fn = FnOf(root, L"AddImpulse");
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<ue_wrap::FVector>(L"Impulse", ue_wrap::FVector{0.f, cmPerS, 0.f}) &&
+           f.Set<bool>(L"bVelChange", true) && ue_wrap::Call(root, f);
 }
 
 bool PollDue(PeerWait& w, uint64_t nowMs) {
