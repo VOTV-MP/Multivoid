@@ -435,13 +435,9 @@ void CoastIfFalling(void* actor) {
     if (coop::prop_drive_host::CoastCapReached(actor, "host birth", /*birth=*/true)) return;
     coop::prop_drive_host::Coast(actor, "host birth");
 }
-}  // namespace
 
-void DrainPendingSpawns(coop::net::Session* s) {
-    UE_ASSERT_GAME_THREAD("host_spawn_watcher::DrainPendingSpawns");
-    // The family's drain runs before the empty-queue return below: a tick with no prop birth is the usual one, and a
-    // family's change is sent in it. Host only; the prop queue's own role guard follows.
-    if (g_family.onDrain && s && s->connected() && s->role() == coop::net::Role::Host) g_family.onDrain(s);
+// The tick's share of the prop births queued at their finish.
+void DrainPropQueue(coop::net::Session* s) {
     if (g_pendingFinished.empty()) return;
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) {
         g_pendingFinished.clear();
@@ -491,6 +487,17 @@ void DrainPendingSpawns(coop::net::Session* s) {
         }
     }
     g_pendingFinished.erase(g_pendingFinished.begin(), g_pendingFinished.begin() + static_cast<std::ptrdiff_t>(take));
+}
+
+}  // namespace
+
+void DrainPendingSpawns(coop::net::Session* s) {
+    UE_ASSERT_GAME_THREAD("host_spawn_watcher::DrainPendingSpawns");
+    DrainPropQueue(s);
+    // The family's drain runs after the tick's prop births, whether or not there were any: a prop first expressed in this
+    // tick has its element id when the family reads it (a nail's end), and a family's change is sent in a tick that
+    // had no prop birth, the usual one. Host only; the prop queue's own role guard ran above.
+    if (g_family.onDrain && s && s->connected() && s->role() == coop::net::Role::Host) g_family.onDrain(s);
 }
 
 size_t PendingCapDrops() { return g_capDrops; }

@@ -2,10 +2,15 @@
 
 #include "coop/building/building_nail.h"
 
+#include "coop/building/building_birth.h"  // MarkChanged
+#include "coop/building/building_watch.h"
 #include "coop/element/registry.h"
 #include "ue_wrap/actors/nail.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
 
@@ -13,7 +18,32 @@ namespace coop::building_nail {
 namespace {
 
 namespace BS = coop::building_state;
+namespace BW = coop::building_watch;
 namespace NL = ue_wrap::nail;
+namespace SG = ue_wrap::script_gate;
+namespace R  = ue_wrap::reflection;
+
+// The bodies that change a nail's record on the host: the broken delegate and addDamage. nail_C owns both and no subclass
+// overrides them.
+UE_FACT_FN(kRowAddDamage, "building_nail", L"nail_C", L"addDamage", Declared);
+// One literal on one line: the fact-row tools read a row's function name from a single string.
+UE_FACT_FN(kRowBroken, "building_nail", L"nail_C", L"BndEvt__PhysicsConstraint_K2Node_ComponentBoundEvent_0_ConstraintBrokenSignature__DelegateSignature", Declared);
+
+constexpr int kTagAddDamage = 0x424E4C32;  // 'BNL2'
+constexpr int kTagBroken = 0x424E4C35;
+
+// The host's `broken` body set the flag and moved the attachment to A; addDamage re-traces and may pair or end the nail.
+void OnChangePost(const SG::Call& c) { coop::building_birth::MarkChanged(c.object, false); }
+
+void OnAddDamagePost(const SG::Call& c) {
+    if (R::IsLive(c.object)) OnChangePost(c);  // a nail that ended in its own addDamage is announced as a destroy
+}
+
+BW::Row g_rows[] = {
+    {&kRowBroken, kTagBroken, nullptr, &OnChangePost},
+    {&kRowAddDamage, kTagAddDamage, nullptr, &OnAddDamagePost},
+};
+BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_nail"};
 
 // The host element id of `actor`, 0 when it is null or no element.
 uint32_t EidOf(void* actor) {
@@ -45,5 +75,7 @@ bool SuffixOf(void* nail, BS::NailSuffix& out) {
     out.relRot[2] = rot.Roll;
     return true;
 }
+
+void TickWatches() { BW::Drive(g_set); }
 
 }  // namespace coop::building_nail

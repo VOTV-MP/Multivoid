@@ -53,16 +53,16 @@ void Install(coop::net::Session* session);
 // on the driven-prop stream until it rests (prop_drive_host::Coast), at most prop_drive_rules::kMaxCoasting at once.
 // ONE express attempt per entry, eight entries a tick -- an entry is spent when drained, so a
 // still-unkeyed actor falls to the periodic safety census rather than being retried here, and a
-// burst waits its turn in the queue rather than costing one frame. Host-side express; game thread
-// (net-pump tick).
+// burst waits its turn in the queue rather than costing one frame. The registered family drains after the queue (see
+// RegisterFamily). Host-side express; game thread (net-pump tick).
 void DrainPendingSpawns(coop::net::Session* session);
 
-// A family of actors that are not Aprop_C and still owe the peers their births (the building lane's walls and
-// posters). `isClass` says whether a class is the family's; `onBirth` is called at the finish of a spawn of such an
+// A family of actors that are not Aprop_C and still owe the peers their births (the building lane's walls, posters and
+// nails). `isClass` says whether a class is the family's; `onBirth` is called at the finish of a spawn of such an
 // actor, host only, before the prop filter would drop it, and only queues (the actor's own body has not finished);
-// `onDrain` is called once per pump tick on the host, before the prop queue's empty return, so a tick with no prop
-// birth still drains the family. The family keeps its own queues and clears them with its own session end. One family;
-// a second call replaces the first. Game thread.
+// `onDrain` is called once per pump tick on the host, after the tick's prop queue, so a prop first expressed in that
+// tick has its element id and a tick with no prop birth still drains the family. The family keeps its own queues and
+// clears them with its own session end. One family; a second call replaces the first. Game thread.
 using FamilyIsClassFn = bool (*)(void* cls);
 using FamilyBirthFn   = void (*)(void* actor);
 using FamilyDrainFn   = void (*)(coop::net::Session* session);

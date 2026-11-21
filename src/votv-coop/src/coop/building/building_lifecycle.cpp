@@ -6,6 +6,7 @@
 #include "coop/building/building_apply.h"
 #include "coop/building/building_birth.h"
 #include "coop/building/building_inert.h"
+#include "coop/building/building_nail.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/identity_destroy.h"  // RetireMirror
 #include "coop/element/mirror_managers.h"   // BuildingMirrors
@@ -24,8 +25,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_listening = false;   // the world-change listener is registered
 bool g_subscribed = false;  // the death seam takes the lane's handler
 
-// A piece's actor ended its play, destroyed or streamed out with its level: its row is released, after the host's wall or
-// poster has told the clients (building_birth). A streamed-out piece comes back as a new actor, which the host's next walk
+// A piece's actor ended its play, destroyed or streamed out with its level: its row is released, after the host's piece has
+// told the clients (building_birth). A streamed-out piece comes back as a new actor, which the host's next walk
 // enrols and a joiner's next replay binds.
 void OnPieceEnd(const EL::death_seam::Death& death) {
     coop::building_birth::OnPieceEnd(death);
@@ -66,6 +67,7 @@ void Tick() {
     coop::building_birth::TickWatches();
     coop::building_apply::Tick();
     coop::building_inert::TickWatches();
+    coop::building_nail::TickWatches();
 }
 
 void OnSessionEnd() {

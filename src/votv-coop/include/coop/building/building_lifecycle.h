@@ -16,7 +16,7 @@ namespace coop::building_lifecycle {
 // are wired; idempotent.
 void Install(coop::net::Session* session);
 
-// Per pump tick (building_adopt::Tick is its carrier): the lane's watches on the Blueprint bodies of walls and posters are
+// Per pump tick (building_adopt::Tick is its carrier): the lane's watches on the Blueprint bodies of walls, posters and nails are
 // registered and settled, and its client side retried. A latched read once settled.
 void Tick();
 
