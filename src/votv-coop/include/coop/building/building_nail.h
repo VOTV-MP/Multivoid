@@ -7,17 +7,27 @@
 // (processKeys) once both ends are bound here, and the copy is attached to the element the host's is attached to, at the
 // host's relative transform. An end whose birth is not here yet is waited on by event, never by a clock: its element id is
 // marked deferred in coop/element/bind_wait and ONE hold per end id replays when the end binds; an end that never binds
-// (destroyed, the world changed) leaves the copy unlinked where it stands. MTA links an attach after its target exists
-// (reference/mtasa-blue/Client/mods/deathmatch/logic/rpc/CElementRPCs.cpp:313-335). A client's nail whose ends are both
-// props holds no PhysX constraint: the host's is the only one, and it streams the pair through the constraint join
+// (destroyed, the world changed) leaves the copy unlinked where it stands. A client's nail whose ends are both props holds
+// no PhysX constraint: the host's is the only one, and it streams the pair through the constraint join
 // (coop/props/prop_drive_join); a nail pinned to anything else keeps its own. A client's nails are inert: the destroy of
-// an end no longer destroys one (d1, d2) and addDamage is cancelled, so the host's destroy is the only one. Game thread.
+// an end no longer destroys one (d1, d2), addDamage is cancelled, and the broken body is cancelled (the host's break
+// crosses as a state), so the host's destroy and states are the only changes. Game thread.
 
 #pragma once
 
 #include "coop/building/building_state.h"
 
 #include <cstdint>
+
+// MTA links an attach in a second pass over the entities of ONE add packet and drops an AttachElements whose target is
+// absent (the client's CPacketHandler.cpp:4254-4274 and CElementRPCs.cpp:326-330). DIVERGENCE: a nail's ends ride other
+// kinds and lanes at their own budgets, so the link is held ACROSS packets, by event, on the end's element id. The deferred
+// mark that holds it also makes another lane's message for that id wait for its bind, where MTA drops what names a missing
+// element (CRPCFunctions.cpp:156-164). A parent that is neither end is not waited on: the copy stays where it is, as MTA
+// drops an attach whose target is absent.
+//
+// LIMIT, until a client's nail act is a request the host performs: a nail a client builds itself is local and unsent (as
+// an MTA client-created element), and a client cannot drive in, damage or destroy any nail.
 
 namespace coop::building_nail {
 

@@ -140,6 +140,7 @@ void WaitOn(uint32_t nailEid, uint32_t end) {
     EndWait& w = g_ends[end];
     if (w.nails.empty()) {
         w.marked = !BWT::IsDeferred(end);
+        // Other lanes' messages for this id now wait for its bind; MTA drops what names a missing element (CRPCFunctions.cpp:156-164).
         if (w.marked) BWT::MarkDeferred(end, "a nail's end whose birth is not here yet");
         if (BWT::Hold(end, kHoldKind, 0, &OnEndBound, &end, sizeof(end), /*coalesce=*/true)) ++g_holdsTaken;
         else UE_LOGW("building_nail: the hold for end eid=%u was refused -- the copy of nail eid=%u stays unlinked", end, nailEid);
