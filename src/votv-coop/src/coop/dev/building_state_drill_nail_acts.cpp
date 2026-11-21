@@ -46,6 +46,12 @@ constexpr float    kDownTailCm = 30.f;      // the straight-down nail reaches th
 constexpr float    kDropAboveCm = 60.f;     // the pinned box starts this far above the Landscape point
 constexpr float    kReachDownCm = 2500.f;
 constexpr float    kLooseStepCm = 130.f;
+constexpr float    kWallYawDeg = 90.f;      // n8's wall: turned a quarter, so its faces look along -X and +X and its bounds are exact
+constexpr float    kBoxGapCm = 5.f;         // the box is spawned this far from the wall's face, to rest against it
+constexpr float    kBoxHalfGuessCm = 30.f;  // a guess at the box's half width: only where it first stands (the nail reads its bounds at rest)
+constexpr float    kWallTailCm = 5.f;       // the nail reaches this far past the wall's face
+constexpr float    kFaceMaxCm = 60.f;       // the box's centre rests this near the wall's face, at most
+constexpr float    kPi = 3.14159265f;
 constexpr int      kLooseBoxes = 40;
 constexpr int      kLooseCols = 8;
 constexpr int      kLandTries = 12;
@@ -345,6 +351,87 @@ bool NailDown() {
         return false;
     }
     g.nail.Set(nl);
+    RestartRest();
+    return true;
+}
+
+// ---- n8's wall half ----
+
+namespace {
+// The wall's face normal: its local +Y (the thin side, scale 0.2) turned by the wall's yaw.
+FVector WallNormal() {
+    const float rad = kWallYawDeg * kPi / 180.f;
+    return {-std::sin(rad), std::cos(rad), 0.f};
+}
+
+// An axis-aligned box's half extent along the horizontal direction `n` (the wall stands at a right angle, so its bounds are exact).
+float HalfAlong(const FVector& ext, const FVector& n) { return std::fabs(n.X) * ext.X + std::fabs(n.Y) * ext.Y; }
+}  // namespace
+
+bool SpawnWall(const FVector& spot) {
+    void* const wall = MakeWallAt(spot, kWallYawDeg);
+    if (!wall) {
+        End(Outcome::Invalid, "n8: the host could not build a wall to nail a box to");
+        return false;
+    }
+    g.wall.Set(wall);
+    g.wallEid = 0;
+    g.spot = spot;
+    return true;
+}
+
+bool BoxByWall() {
+    void* const wall = g.wall.Get();
+    FVector c{}, ext{};
+    if (!wall || !E::GetActorBounds(wall, true, c, ext) || !(ext.X > 1.f)) {
+        End(Outcome::Invalid, "n8: the wall's bounds could not be read");
+        return false;
+    }
+    const FVector n = WallNormal();
+    const float out = HalfAlong(ext, n) + kBoxGapCm + kBoxHalfGuessCm;
+    void* const box = E::SpawnActor(g.boxCls, {c.X + n.X * out, c.Y + n.Y * out, g.spot.Z + kLiftCm});
+    if (!box) {
+        End(Outcome::Invalid, "n8: the box did not stand by the wall");
+        return false;
+    }
+    SetBoxes(box, nullptr);
+    return true;
+}
+
+bool NailWall() {
+    void* const box = g.box[0].ref.Get();
+    void* const wall = g.wall.Get();
+    FVector cb{}, eb{}, cw{}, ew{};
+    if (!box || !wall || !E::GetActorBounds(box, true, cb, eb) || !E::GetActorBounds(wall, true, cw, ew)) {
+        End(Outcome::Invalid, "n8: the box's or the wall's bounds could not be read");
+        return false;
+    }
+    const FVector n = WallNormal();
+    const float halfT = HalfAlong(ew, n);
+    const float extN = HalfAlong(eb, n);
+    const float toFace = (cb.X - cw.X) * n.X + (cb.Y - cw.Y) * n.Y - halfT;  // the box's centre, from the wall's face
+    if (toFace < 0.f || toFace > kFaceMaxCm || std::fabs(cb.Z - cw.Z) > ew.Z) {
+        End(Outcome::Invalid, "n8: the box does not rest against the wall's face (centre %.1f cm from it, %.1f cm off the wall's middle height)",
+            static_cast<double>(toFace), static_cast<double>(cb.Z - cw.Z));
+        return false;
+    }
+    // The nail starts outside the box's far face and runs along -n through the box (trace 1) into the wall (trace 2).
+    const FVector start{cb.X + n.X * (extN + 1.f), cb.Y + n.Y * (extN + 1.f), cb.Z};
+    const float length = extN + 1.f + toFace + kWallTailCm;
+    const float yaw = std::atan2(-n.Y, -n.X) * 180.f / kPi;
+    void* const nl = BP::SpawnNail(g.nailCls, "N8W", start, length, ue_wrap::FRotator{0.f, yaw, 0.f});
+    bool fail = false;
+    if (!nl || !BP::CallVerb(nl, L"nailNail", fail) || BP::ReadBoolField(nl, L"nailed") != 1) {
+        End(Outcome::Invalid, "n8: the nail did not pin the box to the wall (spawned=%d fail=%d)", nl ? 1 : 0, fail ? 1 : 0);
+        return false;
+    }
+    BS::NailSuffix ends;
+    if (!coop::building_nail::SuffixOf(nl, ends) || ends.eidA == 0 || ends.eidB != g.wallEid) {
+        End(Outcome::Invalid, "n8: the nail's ends (eid %u, %u) are not the box and the wall (eid %u)", ends.eidA, ends.eidB, g.wallEid);
+        return false;
+    }
+    g.nail.Set(nl);
+    g.nailEid = 0;
     RestartRest();
     return true;
 }

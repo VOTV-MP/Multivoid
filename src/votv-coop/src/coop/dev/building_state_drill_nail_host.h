@@ -42,6 +42,8 @@ struct State {
     void*    nailCls = nullptr;
     ue_wrap::CachedObjRef nail;            // the nail the step acts on
     uint32_t nailEid = 0;
+    ue_wrap::CachedObjRef wall;            // n8's wall half: the wall the box is nailed to
+    uint32_t wallEid = 0;
     ue_wrap::CachedObjRef nail1, p1[2];    // n1's nail and pair: they stand to the end, and the rejoined client is shown them
     uint32_t nail1Eid = 0;
     coop::dev::constraint_join_drill::detail::CarryAct carry;
@@ -91,6 +93,13 @@ bool CallDamage(void* nl);
 bool PlaceSecondBox();
 bool FindLandscape(ue_wrap::FVector& at);
 bool NailDown();
+// n8's wall half: a wall built as h1 builds one, standing on the floor `spot` names (it is held in g.wall).
+bool SpawnWall(const ue_wrap::FVector& spot);
+// The wall's birth has been sent: a box is spawned on the wall's face side, to fall and rest against it.
+bool BoxByWall();
+// The box at rest: the nail through it along the wall's normal into the wall, by the projectile verb. Ends INVALID when it does
+// not pin the box or its B end names no element.
+bool NailWall();
 bool SpawnLooseBoxes(const ue_wrap::FVector& spot);
 
 }  // namespace coop::dev::building_state_drill::detail::nail::host

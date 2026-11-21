@@ -99,19 +99,23 @@ bool WriteInt(void* obj, const wchar_t* name, int32_t value) {
     return true;
 }
 
-// An unfinished wall as the wallbuilder's addWall spawns it: the tool's scale and a turn, `shape` and `material` written
-// between the begin and the finish.
-void* SpawnUnfinished(int lane) {
-    ue_wrap::FVector at;
+// An unfinished wall as the wallbuilder's addWall spawns it, at a place and turned a yaw in degrees: the tool's scale,
+// with shape and material written between the begin and the finish.
+void* SpawnUnfinishedAt(const ue_wrap::FVector& at, float yaw) {
     void* const cls = ue_wrap::asset_load::LoadObjectByPath(kUnfinishedPath);
-    if (!cls || !Spot(lane, at)) return nullptr;
+    if (!cls) return nullptr;
     const ue_wrap::FVector scale{2.f, 0.2f, 1.f};
-    const ue_wrap::FRotator rot{0.f, 37.f, 0.f};
+    const ue_wrap::FRotator rot{0.f, yaw, 0.f};
     void* const w = E::BeginDeferredSpawn(cls, at, rot, 1, &scale);
     if (!w) return nullptr;
     WriteInt(w, L"shape", 0);
     WriteInt(w, L"material", -1);
     return E::FinishDeferredSpawn(w, at, rot, &scale) ? w : nullptr;
+}
+
+void* SpawnUnfinished(int lane) {
+    ue_wrap::FVector at;
+    return Spot(lane, at) ? SpawnUnfinishedAt(at, 37.f) : nullptr;
 }
 
 // The wall an unfinished wall becomes by its buildWall (the cheat path): the spawn it makes is the one recorded at the finish.
@@ -265,6 +269,12 @@ bool SayPiece(uint8_t step, uint32_t eid, const ue_wrap::CachedObjRef& ref, cons
 }
 
 }  // namespace
+
+// The nail steps' wall, for n8: built the way h1 builds one, at a place of the caller's and turned a yaw in degrees.
+void* MakeWallAt(const ue_wrap::FVector& at, float yaw) {
+    void* const u = SpawnUnfinishedAt(at, yaw);
+    return u ? BuildWall(u) : nullptr;
+}
 
 void HostTick(coop::net::Session& session) {
     const uint64_t now = coop::net::NowMs();

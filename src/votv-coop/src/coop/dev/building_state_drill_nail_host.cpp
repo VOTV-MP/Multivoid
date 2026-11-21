@@ -51,6 +51,7 @@ enum class Phase : uint8_t {
     N6Start, N6Rest, N6Nailed, N6Linked, N6Destroyed, N6Told,
     N7Start, N7Rest, N7Carry, N7Told, N7Box2, N7Hammer, N7Told2,
     N8Start, N8Rest, N8Nailed, N8Told,
+    N8WallStart, N8WallBorn, N8WallRest, N8WallNailed, N8WallTold,
     N9Start, N9Rest, N9Capture, N9Nailed, N9Ready, N9Told
 };
 
@@ -339,6 +340,47 @@ void HostTick(N::Session& session) {
     case Phase::N8Told:
         if (!PeerSaid("bsd-n8", 1)) {
             Bounded(now, "n8: no word of the first client judging the mark");
+            return;
+        }
+        Enter(Phase::N8WallStart);
+        return;
+
+    // ---- n8's wall half: a box pinned to a wall the host builds ----
+    case Phase::N8WallStart:
+        if (!Due(now) || !FindGround(spot) || !SpawnWall(spot)) return;
+        Enter(Phase::N8WallBorn);
+        return;
+    case Phase::N8WallBorn:
+        g.wallEid = EidOf(g.wall.Get());
+        if (!g.wall.Get()) {
+            End(Outcome::Invalid, "n8: the wall ended before its birth was sent");
+            return;
+        }
+        if (!g.wallEid || !HasSent(N::kBuildingStateBirth, g.wallEid)) {
+            Bounded(now, "n8: the lane's birth of the wall");
+            return;
+        }
+        if (!BoxByWall()) return;
+        RestartRest();
+        Enter(Phase::N8WallRest);
+        return;
+    case Phase::N8WallRest:
+        if (Rested(now, "n8: the box by the wall at rest") && NailWall()) Enter(Phase::N8WallNailed);
+        return;
+    case Phase::N8WallNailed:
+        if (!BirthSent()) {
+            Bounded(now, "n8: the lane sent no birth of the wall's nail");
+            return;
+        }
+        if (!Refresh() || !AllStable(kQuietTicks) || !AllClosed()) {
+            Bounded(now, "n8: the box at rest after the nail");
+            return;
+        }
+        if (SayNail(kStepPinnedWall, g.nail.Get(), g.nailEid, g.box[0].ref.Get(), g.wall.Get())) Enter(Phase::N8WallTold);
+        return;
+    case Phase::N8WallTold:
+        if (!PeerSaid("bsd-n8w", 1)) {
+            Bounded(now, "n8: no word of the first client judging the wall's mark");
             return;
         }
         Enter(Phase::N9Start);

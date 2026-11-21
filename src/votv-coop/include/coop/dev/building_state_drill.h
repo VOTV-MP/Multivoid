@@ -27,7 +27,8 @@ namespace coop::dev::building_state_drill {
 // on either), n2 the host carries a box and the pair follows, n3 the client carries it and the pair follows (and a push on
 // mirror A leaves B where it is), n4 the broken body, n5 a client's addDamage and d2 change nothing, n6 an end destroyed
 // takes the nail with it and leaves one drop, n7 a single nail carried and then paired by a hammer, n8 a box pinned to the
-// Landscape holds still; the second client rejoins with 40 loose boxes in the world and a pair nailed in its join window
+// Landscape and then a box pinned to a wall the host builds (its B end is a building element, linked on the wall's bind)
+// hold still; the second client rejoins with 40 loose boxes in the world and a pair nailed in its join window
 // and judges n9. nail_birth_off (n1), nail_unconstrain_off (n1), nail_attach_off (n1), nail_state_off (n4), nail_inert_off
 // (n5), nail_dcancel_off (n6), nail_destroy_off (n6), nail_pin_break (n8), nail_replay_state_off (n9) each skip one step of
 // the lane; nail_hold_off is the boot selftest's red (building_nail_selftest), no rig arm.

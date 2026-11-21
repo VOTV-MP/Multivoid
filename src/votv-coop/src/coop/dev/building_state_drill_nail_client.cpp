@@ -167,7 +167,7 @@ bool Waits(const Held& h) {
     if (IsRejoined() && !BA::ReplaySettled()) return true;
     if (coop::building_apply::IsPending(m.nailEid)) return true;
     switch (m.step) {
-    case kStepPair: case kStepPair2: case kStepSingle: case kStepHammer: case kStepPinned: case kStepJoinFirst:
+    case kStepPair: case kStepPair2: case kStepSingle: case kStepHammer: case kStepPinned: case kStepPinnedWall: case kStepJoinFirst:
     case kStepJoinNew:
         return AwaitsLink(m.nailEid);
     case kStepHostCarry:  // both boxes' rows have ended since the host's let-go
@@ -420,15 +420,21 @@ bool JudgeHammer(const Held& h) {
     return true;
 }
 
-// n8: a box pinned to the Landscape holds still under a push, and its nail's copy stands where the host's does.
-bool JudgePinned(Held& h) {
+// n8: a box pinned to the Landscape (`wall` false) or to a wall the host built (`wall` true) holds still under a push, and its
+// nail's copy stands where the host's does. The wall's B end is a building element: the copy's link waited on the wall's bind
+// (the mark's wait is the copy's LINKED event), and the copy's B end is the wall's copy.
+bool JudgePinned(Held& h, const char* step, const char* signal, bool wall) {
     const BS::NailMark& m = h.m;
-    void* const copy = LinkedCopy("n8", m.nailEid);
+    void* const copy = LinkedCopy(step, m.nailEid);
     if (!copy) return true;
     void* const box = PropOf(m.ends.eidA);
     if (h.stage == 0) {
+        if (wall && (m.ends.eidB == 0 || !EndsAre(step, copy, m.ends))) {
+            if (m.ends.eidB == 0) End(Outcome::Invalid, "%s: the host's nail names no wall element as its B end", step);
+            return true;
+        }
         if (!box || !E::TryGetActorLocation(box, h.p0) || !BP::PushRoot(box, kPushCmPerS)) {
-            End(Outcome::Invalid, "n8: the push on the pinned box's mirror could not be made");
+            End(Outcome::Invalid, "%s: the push on the pinned box's mirror could not be made", step);
             return true;
         }
         h.stage = 1;
@@ -442,15 +448,17 @@ bool JudgePinned(Held& h) {
     const float moved = DG::Dist(now, h.p0);
     const float off = DG::Dist(nail, FVector{m.poseB[0], m.poseB[1], m.poseB[2]});
     if (moved > kMovedCm) {
-        End(Outcome::Fail, "n8: a push moved the pinned box's mirror %.2f cm in %u ticks: its pin to the Landscape is gone", static_cast<double>(moved), kPushTicks);
+        End(Outcome::Fail, "%s: a push moved the pinned box's mirror %.2f cm in %u ticks: its pin to the %s is gone", step,
+            static_cast<double>(moved), kPushTicks, wall ? "wall" : "Landscape");
         return true;
     }
-    if (off > kWorldCm) {
-        End(Outcome::Fail, "n8: the Landscape nail's copy stands %.2f cm from the host's", static_cast<double>(off));
+    if (!wall && off > kWorldCm) {  // the wall mark's B pose is the wall's, not the nail's
+        End(Outcome::Fail, "%s: the Landscape nail's copy stands %.2f cm from the host's", step, static_cast<double>(off));
         return true;
     }
-    Ok("n8");
-    PS::Mark(Named("bsd-n8").c_str());
+    if (wall) UE_LOGI("building-state: %s link: held=%u end hold(s) taken, B end is the wall (eid %u)", step, BN::HoldsTaken(), m.ends.eidB);
+    Ok(step);
+    PS::Mark(Named(signal).c_str());
     return true;
 }
 
@@ -495,7 +503,8 @@ bool Judge(Held& h) {
     case kStepEndGone: return JudgeEndGone(h);
     case kStepSingle: return JudgeSingle(h);
     case kStepHammer: return JudgeHammer(h);
-    case kStepPinned: return JudgePinned(h);
+    case kStepPinned: return JudgePinned(h, "n8", "bsd-n8", false);
+    case kStepPinnedWall: return JudgePinned(h, "n8 (wall)", "bsd-n8w", true);
     case kStepLife1Done: UE_LOGI("building-state: client life 1 done"); return true;
     case kStepJoinFirst: case kStepJoinNew: return JudgeJoin(h);
     default: return true;

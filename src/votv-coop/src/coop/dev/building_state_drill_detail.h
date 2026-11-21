@@ -74,6 +74,10 @@ std::string PoseDiff(const Pose& have, const coop::building_state::Mark& want);
 
 // ---- building_state_drill_host.cpp ----
 
+// A customWall_C built as h1 builds one (an unfinished wall at `at`, turned `yaw` degrees, then its buildWall); null when it
+// did not stand. The nail steps' wall (n8) is made with it.
+void* MakeWallAt(const ue_wrap::FVector& at, float yaw);
+
 void HostTick(coop::net::Session& session);
 // The slot's world was captured just now: the rejoin's capture is the one the host stages the join-window wall after.
 void HostNoteCaptured(int slot);
@@ -87,7 +91,7 @@ void ClientOnMark(const coop::building_state::Decoded& op);
 // ---- building_state_drill_nail_host.cpp and _client.cpp: the nail steps (n1..n9) run in place of the wall's ----
 
 namespace nail {
-// What each nail mark (op 5) judges (the `step` of a building_state::NailMark). The first client judges steps 1..10, the
+// What each nail mark (op 5) judges (the `step` of a building_state::NailMark). The first client judges steps 1..11, the
 // rejoined client 14 and 15; steps 3 and 6 are a go and a setup, not judgements, and step 13 tells both clients that the
 // first life is done.
 constexpr uint8_t kStepPair = 1;        // n1: the pair's copy links to its two mirrors, attached as the host's, no tie
@@ -100,6 +104,7 @@ constexpr uint8_t kStepEndGone = 7;     // n6: the pair's B was destroyed: the n
 constexpr uint8_t kStepSingle = 8;      // n7: a single nail carried with its box: the copy rode the box's mirror
 constexpr uint8_t kStepHammer = 9;      // n7: addDamage paired it: the copy's ends are both mirrors, no tie
 constexpr uint8_t kStepPinned = 10;     // n8: a box nailed into the Landscape holds still under a push
+constexpr uint8_t kStepPinnedWall = 11; // n8: a box nailed to a wall the host built holds still under a push
 constexpr uint8_t kStepLife1Done = 13;  // the host staged the join; every client's first life is over
 constexpr uint8_t kStepJoinFirst = 14;  // n9: the first pair, broken, stands once in the rejoined world
 constexpr uint8_t kStepJoinNew = 15;    // n9: the pair nailed in the join window stands once
