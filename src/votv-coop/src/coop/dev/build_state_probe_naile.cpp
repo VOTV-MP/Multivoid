@@ -6,7 +6,8 @@
 //           A's physics switched off and on, and a second push.
 //   m16  -- a fresh pair; the nail's constraint-broken body run by reflection; its attach parent and relative pose before and after.
 //   m17  -- one box on the ground, a nail straight down through it into the ground; the nail's record, then a sideways push of the box.
-// The pair acts stand on measured open ground. Measures and judges nothing. See coop/dev/build_state_probe.h.
+// The pairs fall from the air above their lanes and are nailed once they rest; the m17 box falls onto a lane whose first
+// downward hit is the Landscape. Measures and judges nothing. See coop/dev/build_state_probe.h.
 
 #include "build_state_probe_detail.h"
 
@@ -27,6 +28,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 
@@ -52,7 +54,6 @@ namespace R  = ue_wrap::reflection;
 
 constexpr const wchar_t* kNailPath = L"/Game/objects/nail.nail_C";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
-constexpr const wchar_t* kBoxClass = L"prop_box_C";
 constexpr const wchar_t* kBrokenBody =
     L"BndEvt__PhysicsConstraint_K2Node_ComponentBoundEvent_0_ConstraintBrokenSignature__DelegateSignature";
 
@@ -71,9 +72,11 @@ constexpr uint32_t kAeaBoundTicks = 600;     // the client: the copy's aea runs 
 constexpr uint32_t kWindowTicks = 60;        // an act's window: a line at +1 and at this many ticks
 constexpr int      kRestTicks = 60;          // the pair still this many ticks before it is nailed
 constexpr int      kDriveEndTicks = 180;     // and this many after, with no drive open: the nail's own settling is over
-constexpr float    kHalfCm = 250.f;          // the footprint kept clear round the act
-constexpr float    kCrowdCm = 450.f;
-constexpr float    kLiftCm = 60.f;           // a spawn's lift above the measured floor
+constexpr int      kPairLanes[] = {-2, -3, -4};   // m15c, m15, m16: lanes to the side the earlier rounds' lanes do not use
+constexpr int      kGroundLane0 = -5;        // m17 tries this lane and the ones beyond it, to the same side
+constexpr int      kGroundLanes = 8;
+constexpr float    kReachDownCm = 2500.f;    // the trace for the Landscape under a lane
+constexpr float    kDropCm = 60.f;           // the box starts this far above the Landscape point
 constexpr float    kPushCmPerS = 400.f;      // a velocity change along +Y
 constexpr float    kTipGapCm = 1.f;
 constexpr float    kDownTailCm = 30.f;       // the straight-down nail reaches this far past the box's foot
@@ -109,6 +112,7 @@ void*    g_nailCls = nullptr;
 Pair     g_pair;
 ue_wrap::CachedObjRef g_a, g_b, g_nail;
 ue_wrap::FVector g_spot{}, g_nailSpawn{};
+int      g_laneTry = 0;
 DG::Settle g_restA, g_restB;
 int      g_driveFree = 0;
 bool     g_pairSent = false, g_nailSent = false;
@@ -370,16 +374,30 @@ Res HostStep() {
             Skip("the client's puppet or the host's pawn is gone");
             return Res::Working;
         }
-        if (!DG::FindSpot(player, at, kHalfCm, kBoxClass, kCrowdCm, kTag, g_spot)) {
-            Skip("no level open ground near the client's puppet with a clear footprint");
+        if (g_act != Act::M17) {   // a pair falls from the air above its lane, as NailsB's does
+            g_spot = Spot(at, forward, kPairLanes[static_cast<int>(g_act)]);
+            To(HS::Spawn);
             return Res::Working;
         }
+        // The box over a lane whose first hit straight down is the Landscape: one lane tried a tick.
+        if (g_laneTry >= kGroundLanes) {
+            Skip("no lane near the client's puppet has the Landscape as its first hit straight down");
+            return Res::Working;
+        }
+        const ue_wrap::FVector air = Spot(at, forward, kGroundLane0 - g_laneTry++);
+        ue_wrap::trace::Hit h;
+        if (!ue_wrap::trace::LineHitStatDyn(player, air, {air.X, air.Y, air.Z - kReachDownCm}, &h) || !h.blocked) return Res::Working;
+        const std::string cls = h.actor ? ClassOrNull(h.actor) : std::string("null");
+        Event("m17 ground check lane %d: first hit %s at z=%.1f", kGroundLane0 - (g_laneTry - 1), cls.c_str(),
+              static_cast<double>(h.point.Z));
+        if (cls.find("Landscape") == std::string::npos) return Res::Working;
+        g_spot = {air.X, air.Y, h.point.Z + kDropCm};
         To(HS::Spawn);
         return Res::Working;
     }
     case HS::Spawn: {
         static const char* const kTags[] = {"E1", "E2", "E3", "E4"};
-        const ue_wrap::FVector at{g_spot.X, g_spot.Y, g_spot.Z + kLiftCm};
+        const ue_wrap::FVector at = g_spot;
         const char* tag = kTags[static_cast<int>(g_act)];
         if (g_act == Act::M17) {
             g_pair.a = E::SpawnActor(g_boxCls, at);
@@ -713,6 +731,7 @@ void ResetNailsE() {
     g_b.Reset();
     g_nail.Reset();
     g_spot = g_nailSpawn = {};
+    g_laneTry = 0;
     DG::Restart(g_restA);
     DG::Restart(g_restB);
     g_driveFree = 0;
