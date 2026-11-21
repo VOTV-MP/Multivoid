@@ -426,6 +426,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"primitivecomponent", L"setcollisionenabled", L"primitivecomponent.setcollisionenabled", 0xa7e3c00da9693394ull, 0xcbf29ce484222325ull},
     {L"primitivecomponent", L"setphysicsangularvelocityindegrees", L"primitivecomponent.setphysicsangularvelocityindegrees", 0xe11ba67ff77558d6ull, 0xcbf29ce484222325ull},
     {L"primitivecomponent", L"setphysicslinearvelocity", L"primitivecomponent.setphysicslinearvelocity", 0x977a7e6c3b4e7196ull, 0xcbf29ce484222325ull},
+    {L"prop_balloon_c", L"setnail", L"prop_balloon_c.setnail", 0xbb43f6d54b25abbfull, 0x432c3a4600fd9a43ull},
     {L"prop_box_c", L"receiveactorbeginoverlap", L"prop_box_c.receiveactorbeginoverlap", 0x21b3fbf6adea9c01ull, 0xb226fa573bcd098full},
     {L"prop_box_c", L"upd", L"prop_box_c.upd", 0xaf92a12c06639e88ull, 0x311fac73bf63e88cull},
     {L"prop_bucket_c", L"deletealc", L"prop_bucket_c.deletealc", 0x6a2d5d90ab51fa2dull, 0xe8c65edf86cd413cull},
