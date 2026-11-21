@@ -14,6 +14,7 @@
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
@@ -563,8 +564,9 @@ void CopyLine(const char* act, uint32_t dt) {
         std::snprintf(off, sizeof(off), "(%.1f,%.1f,%.1f)", static_cast<double>(g_off6.X), static_cast<double>(g_off6.Y),
                       static_cast<double>(g_off6.Z));
     }
-    void* ea = c ? ReadObjectField(c, L"actor_A") : nullptr;
-    void* eb = c ? ReadObjectField(c, L"actor_B") : nullptr;
+    void* ea = nullptr;
+    void* eb = nullptr;
+    ue_wrap::nail::EndActors(c, ea, eb);
     Event("sample %s +%u: %s | actor_A is mirror A=%d actor_B is mirror B=%d | copy at %s attachParent=%s | mirror A at %s "
           "simulating=%d | mirror B at %s simulating=%d | copy minus A=%s | fires %s",
           act, dt, NailState(c).c_str(), ea && ea == a ? 1 : 0, eb && eb == b ? 1 : 0, Loc(c).c_str(), ParentOf(c).c_str(),
@@ -659,9 +661,7 @@ bool BuildCopy(const std::string& fileName) {
         return false;
     }
     Event("act m6c: after loadData: %s", NailState(nail).c_str());
-    void* keysFn = FnOf(nail, L"processKeys");
-    ue_wrap::ParamFrame f(keysFn);
-    if (!keysFn || !f.valid() || !ue_wrap::Call(nail, f)) {
+    if (!ue_wrap::nail::ProcessKeys(nail)) {
         Unmeasured("m6c", "processKeys did not run on the copy");
         return false;
     }

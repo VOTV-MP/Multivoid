@@ -5,6 +5,7 @@
 
 #include "build_state_probe_detail.h"
 
+#include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -197,12 +198,9 @@ bool PutHeldNailN2(const char* act) {
 // The constraint component's own BreakConstraint, called directly.
 void BreakByConstraint() {
     void* nail = g_n3.Get();
-    void* c = ReadObjectField(nail, L"PhysicsConstraint");
-    void* fn = FnOf(c, L"BreakConstraint");
-    ue_wrap::ParamFrame f(fn);
     Event("act m2b: before BreakConstraint: %s", NailState(nail).c_str());
-    if (!fn || !f.valid() || !ue_wrap::Call(c, f)) {
-        Unmeasured("m2b", "BreakConstraint did not run (constraint=%d fn=%d)", c ? 1 : 0, fn ? 1 : 0);
+    if (!ue_wrap::nail::BreakConstraintOf(nail, L"PhysicsConstraint")) {
+        Unmeasured("m2b", "BreakConstraint did not run");
         return;
     }
     Event("act m2b: after BreakConstraint: %s breakBodyFires=+%u", NailState(nail).c_str(), BreakBodyFires() - g_firesBefore);
@@ -257,9 +255,7 @@ void ApplyBrokenRecord() {
     }
     Event("act m5-nail: after loadData(broken=1): %s breakBodyFires=+%u", NailState(nail).c_str(),
           BreakBodyFires() - g_firesBefore);
-    void* keysFn = FnOf(nail, L"processKeys");
-    ue_wrap::ParamFrame f(keysFn);
-    if (!keysFn || !f.valid() || !ue_wrap::Call(nail, f)) {
+    if (!ue_wrap::nail::ProcessKeys(nail)) {
         Unmeasured("m5-nail", "processKeys did not run");
         return;
     }

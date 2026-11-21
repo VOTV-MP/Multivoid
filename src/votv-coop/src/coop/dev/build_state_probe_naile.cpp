@@ -21,6 +21,7 @@
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
@@ -144,14 +145,6 @@ bool Impulse(void* actor) {
            f.Set<bool>(L"bVelChange", true) && ue_wrap::Call(root, f);
 }
 
-// The constraint component's own BreakConstraint, called directly.
-bool BreakConstraintOf(void* nail) {
-    void* c = ReadObjectField(nail, L"PhysicsConstraint");
-    void* fn = FnOf(c, L"BreakConstraint");
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && ue_wrap::Call(c, f);
-}
-
 std::string ParentText(void* nail, void* a, void* b, const char* act) {
     void* parent = nullptr;
     if (!nail || !R::IsLive(nail)) return "gone";
@@ -167,20 +160,16 @@ std::string ParentText(void* nail, void* a, void* b, const char* act) {
 // The nail's root pose relative to what it is attached to (its own pose when it is attached to nothing).
 std::string RelText(void* nail, const char* act) {
     if (!nail || !R::IsLive(nail)) return "gone";
-    void* root = E::RootComponentOf(nail);
-    const int32_t offL = root ? R::FindPropertyOffset(R::ClassOf(root), L"RelativeLocation") : -1;
-    const int32_t offR = root ? R::FindPropertyOffset(R::ClassOf(root), L"RelativeRotation") : -1;
-    if (offL < 0 || offR < 0) {
+    ue_wrap::FVector l{};
+    ue_wrap::FRotator r{};
+    if (!ue_wrap::nail::ReadRelativeTransform(nail, l, r)) {
         Missed(kMissRel, act, "the nail root's relative pose");
         return "unread";
     }
-    float l[3] = {}, r[3] = {};
-    std::memcpy(l, static_cast<const uint8_t*>(root) + offL, sizeof(l));
-    std::memcpy(r, static_cast<const uint8_t*>(root) + offR, sizeof(r));
     char buf[120];
-    std::snprintf(buf, sizeof(buf), "loc=(%.1f,%.1f,%.1f) rot=(%.2f,%.2f,%.2f)", static_cast<double>(l[0]),
-                  static_cast<double>(l[1]), static_cast<double>(l[2]), static_cast<double>(r[0]), static_cast<double>(r[1]),
-                  static_cast<double>(r[2]));
+    std::snprintf(buf, sizeof(buf), "loc=(%.1f,%.1f,%.1f) rot=(%.2f,%.2f,%.2f)", static_cast<double>(l.X),
+                  static_cast<double>(l.Y), static_cast<double>(l.Z), static_cast<double>(r.Pitch),
+                  static_cast<double>(r.Yaw), static_cast<double>(r.Roll));
     return buf;
 }
 
@@ -495,7 +484,7 @@ Res HostStep() {
         if (g_act == Act::C15) {
             if (SendNail(nail)) To(HS::WaitCopy);
         } else if (g_act == Act::M15) {
-            if (!BreakConstraintOf(nail)) {
+            if (!ue_wrap::nail::BreakConstraintOf(nail, L"PhysicsConstraint")) {
                 Skip("BreakConstraint did not run on the nail's constraint");
                 return Res::Working;
             }
@@ -687,7 +676,7 @@ Res ClientStep() {
         if (!ran) Unmeasured("m15c", "the copy's aea never ran within %u ticks: broken where it stands", kAeaBoundTicks);
         void* nail = g_copy.Get();
         NailLine("m15c", ran ? "aea-ran" : "aea-missing", PumpTick() - g_copyTick, nail, g_mA.Get(), g_mB.Get());
-        if (!BreakConstraintOf(nail)) {
+        if (!ue_wrap::nail::BreakConstraintOf(nail, L"PhysicsConstraint")) {
             AbortC("BreakConstraint did not run on the copy's constraint");
             return Res::Working;
         }

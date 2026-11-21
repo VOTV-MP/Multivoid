@@ -4,6 +4,7 @@
 
 #include "build_state_probe_detail.h"
 
+#include "ue_wrap/actors/nail.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
@@ -191,8 +192,9 @@ int ConstraintBroken(void* nail) {
 
 std::string NailState(void* nail) {
     if (!Plausible(nail)) return "gone";
-    void* a = ReadObjectField(nail, L"actor_A");
-    void* b = ReadObjectField(nail, L"actor_B");
+    void* a = nullptr;
+    void* b = nullptr;
+    ue_wrap::nail::EndActors(nail, a, b);
     const int cb = ConstraintBroken(nail);
     char buf[420];
     std::snprintf(buf, sizeof(buf),

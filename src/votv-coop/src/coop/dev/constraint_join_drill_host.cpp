@@ -22,6 +22,7 @@
 
 #include "coop/text/utf8_codec.h"
 
+#include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -184,16 +185,6 @@ bool TiedPair(size_t k) {
     return false;
 }
 
-// A live object read from an object field of `obj` by reflection; null when the field or the object is not there.
-void* ObjectField(void* obj, const wchar_t* name) {
-    if (!obj || !SR::PlausibleObjPtr(obj) || !R::IsLive(obj)) return nullptr;
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
-    if (off < 0) return nullptr;
-    void* p = nullptr;
-    std::memcpy(&p, static_cast<const uint8_t*>(obj) + off, sizeof(p));
-    return p && SR::PlausibleObjPtr(p) && R::IsLive(p) ? p : nullptr;
-}
-
 std::string NameField(void* obj, const wchar_t* name) {
     if (!obj || !SR::PlausibleObjPtr(obj) || !R::IsLive(obj)) return "gone";
     const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
@@ -211,8 +202,9 @@ std::string BoxName(void* actor) {
 
 // The nail's real ends as its own fields hold them: each end's actor (which box, its class) and the key the nail recorded.
 std::string NailEnds(void* nail) {
-    void* a = ObjectField(nail, L"actor_A");
-    void* b = ObjectField(nail, L"actor_B");
+    void* a = nullptr;
+    void* b = nullptr;
+    ue_wrap::nail::EndActors(nail, a, b);
     char buf[400];
     std::snprintf(buf, sizeof(buf), "real ends actor_A=%s (%s, key %s) actor_B=%s (%s, key %s)", BoxName(a).c_str(),
                   a ? coop::text::ToUtf8Exact(R::ClassNameOf(a)).c_str() : "null", NameField(nail, L"actor_A_key").c_str(),
