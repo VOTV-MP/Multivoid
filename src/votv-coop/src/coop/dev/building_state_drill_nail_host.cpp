@@ -44,6 +44,7 @@ using namespace host;
 
 enum class Phase : uint8_t {
     WaitClients,
+    MoveHost, MoveClient,
     N1Start, N1Rest, N1Nailed, N1Told,
     N2Carry, N2Told,
     N3Carry, N3Told,
@@ -100,6 +101,24 @@ void HostTick(N::Session& session) {
             return;
         }
         PD::SetEndListener(&OnEnd);
+        Enter(Phase::MoveHost);
+        return;
+
+    // ---- the move: a fresh game stands the host on the KPP gate's booth, so each body walks to the base bed before n1's ground ----
+    case Phase::MoveHost:
+        if (!g.bedWalk) {
+            g.bedWalk = StartBedWalk("the host");  // null: INVALID said
+            return;
+        }
+        if (BedWalkState(*g.bedWalk, "the host") <= 0) return;
+        PS::Mark("bsd-bed-go");  // the first client walks next, so it stands beside the host and not on it
+        Enter(Phase::MoveClient);
+        return;
+    case Phase::MoveClient:
+        if (!PeerSaid("bsd-bed", 1)) {
+            Bounded(now, "no word of the first client at the base bed");
+            return;
+        }
         Enter(Phase::N1Start);
         return;
 

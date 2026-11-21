@@ -8,9 +8,11 @@
 
 #include "coop/building/building_birth.h"
 #include "coop/building/building_nail.h"
+#include "coop/dev/director/director.h"
 #include "coop/dev/nail_act.h"
 #include "coop/net/net_clock.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/shelter_spot.h"
 #include "coop/props/prop_drive_host.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -20,6 +22,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
 
 namespace coop::dev::building_state_drill::detail::nail::host {
@@ -32,6 +35,8 @@ namespace NA = coop::dev::nail_act;
 namespace PD = coop::prop_drive_host;
 namespace E  = ue_wrap::engine;
 namespace BS = coop::building_state;
+namespace DR = coop::director;
+namespace SS = coop::shelter_spot;
 namespace BB = coop::building_birth;
 namespace N  = coop::net;
 using coop::rig_verdict::Outcome;
@@ -55,6 +60,8 @@ constexpr float    kPi = 3.14159265f;
 constexpr int      kLooseBoxes = 40;
 constexpr int      kLooseCols = 8;
 constexpr int      kLandTries = 12;
+constexpr float    kBedReachCm = 150.f;     // a walk to the bed anchor ends this near it (the stage's own landing bound)
+constexpr int      kBedWalkS = 300;         // the director's deadline for it: the only clock of the move
 
 class Voice final : public NA::Voice {
 public:
@@ -195,6 +202,30 @@ bool SayNail(uint8_t step, void* nl, uint32_t nailEid, void* a, void* b, uint32_
     if (BB::dev::SendNailMark(m)) return true;
     End(Outcome::Invalid, "the nail mark of step %u for eid=%u could not be sent", static_cast<unsigned>(step), nailEid);
     return false;
+}
+
+std::shared_ptr<DR::BackgroundWalk> StartBedWalk(const char* who) {
+    void* me = coop::players::Registry::Get().Local();
+    const SS::Target t = me ? SS::Choose(me) : SS::Target{};
+    if (t.kind != SS::Kind::Bed) {
+        End(Outcome::Invalid, "%s: the nail steps need the base bed anchor and shelter_spot chose %s", who, SS::KindName(t.kind));
+        return nullptr;
+    }
+    UE_LOGI("%s %s walks to the base bed anchor (%.0f,%.0f,%.0f)", kLog, who, static_cast<double>(t.x), static_cast<double>(t.y),
+            static_cast<double>(t.z));
+    return DR::StartBackgroundWalk(FVector{t.x, t.y, t.z}, kBedReachCm, kBedWalkS);
+}
+
+int BedWalkState(DR::BackgroundWalk& walk, const char* who) {
+    const int s = walk.state.load();
+    if (s == 0) return 0;
+    if (s == 1) {
+        UE_LOGI("%s %s reached the base bed anchor", kLog, who);
+        return 1;
+    }
+    End(Outcome::Invalid, "%s could not reach the base bed anchor: the director's reason is '%s'", who,
+        walk.goal.failReason && walk.goal.failReason[0] ? walk.goal.failReason : "no reason given");
+    return -1;
 }
 
 bool FindGround(FVector& spot) {

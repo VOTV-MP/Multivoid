@@ -5,7 +5,8 @@
 
 #include "building_state_drill_detail.h"
 
-#include "build_state_probe_detail.h"      // ReadBoolField, FnOf and PushRoot: one copy of each
+#include "building_state_drill_nail_host.h"  // StartBedWalk: the host's move and this client's are one act
+#include "build_state_probe_detail.h"     // ReadBoolField, FnOf and PushRoot: one copy of each
 #include "constraint_join_drill_detail.h"  // the carry of a box by the bot director
 
 #include "coop/building/building_adopt.h"
@@ -33,6 +34,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -94,6 +96,23 @@ struct SeenEnd {
 std::vector<SeenEnd> g_ends;
 
 void Report(char, const char* why) { End(Outcome::Invalid, "%s", why); }
+
+// The first client's move: once the host stands at the base bed it walks there itself, and says so. The rejoined client and the
+// second client stay where they are.
+std::shared_ptr<coop::director::BackgroundWalk> g_bedWalk;
+bool g_bedSaid = false;
+
+void BedTick() {
+    if (g_bedSaid || IsRejoined() || coop::players::Registry::Get().LocalPeerId() != 1) return;
+    if (!g_bedWalk) {
+        std::string unused;
+        if (PS::Peek("bsd-bed-go", unused)) g_bedWalk = host::StartBedWalk("the first client");  // null: INVALID said
+        return;
+    }
+    if (host::BedWalkState(*g_bedWalk, "the first client") <= 0) return;
+    g_bedSaid = true;
+    PS::Mark(Named("bsd-bed").c_str());
+}
 
 void* NailCopy(uint32_t eid) {
     auto* row = coop::element::BuildingMirrors().Get(eid);
@@ -543,6 +562,7 @@ void ClientOnMark(const BS::Decoded& op) {
 void ClientTick() {
     if (Done()) return;
     ++g_tick;
+    BedTick();
     PollEnds();
     while (!g_held.empty() && !Done()) {
         Held& h = g_held.front();

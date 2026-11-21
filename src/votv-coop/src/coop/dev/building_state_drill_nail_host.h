@@ -1,18 +1,21 @@
 // coop/dev/building_state_drill_nail_host.h -- the private seam between the nail steps' two host files (src tree, not
 // include/): building_state_drill_nail_host.cpp holds the order of the steps, building_state_drill_nail_acts.cpp the acts they
-// are made of (the boxes, the nail, the marks); see coop/dev/building_state_drill.h.
+// are made of (the boxes, the nail, the marks, the walk to the base bed that the client's half shares); see
+// coop/dev/building_state_drill.h.
 
 #pragma once
 
 #include "building_state_drill_detail.h"
 #include "constraint_join_drill_detail.h"  // the carry of a box by the bot director
 
+#include "coop/dev/director/director.h"
 #include "coop/dev/drill_ground.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 
 namespace coop::dev::building_state_drill::detail::nail::host {
 
@@ -53,6 +56,7 @@ struct State {
     ue_wrap::FVector spot{};               // n6: where the nail was destroyed; n8: where the pinned box starts
     int      landTry = 0;
     int      captureSlot = 0;
+    std::shared_ptr<coop::director::BackgroundWalk> bedWalk;   // the host's walk to the base bed, before n1
 };
 extern State g;
 
@@ -77,6 +81,12 @@ void OnRelease(uint32_t eid, uint8_t slot);
 
 // The mark that says the nail `nl` (null: it is gone) and the actors `a` and `b` stand as they do now; false says INVALID.
 bool SayNail(uint8_t step, void* nl, uint32_t nailEid, void* a, void* b, uint32_t dropEid = 0);
+
+// The director starts walking this peer to the base bed anchor (coop::shelter_spot's bed target), `who` named in its lines. Null
+// says INVALID: the world has no bed anchor. A walk from the KPP gate is placed at the anchor by the director's stage.
+std::shared_ptr<coop::director::BackgroundWalk> StartBedWalk(const char* who);
+// 0 while `walk` walks, 1 once it reached the anchor, -1 when it ended without (INVALID said, with the director's reason).
+int BedWalkState(coop::director::BackgroundWalk& walk, const char* who);
 
 bool FindGround(ue_wrap::FVector& spot);
 bool SpawnPair(const ue_wrap::FVector& spot, const char* tag);
