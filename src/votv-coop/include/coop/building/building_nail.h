@@ -57,8 +57,9 @@ void OnAdopted(void* actor);
 void OnCopyEnd(uint32_t nailEid);
 
 // building_apply will not build the piece `endEid` here (the host destroyed it while it waited, or its adoption was refused
-// or unresolved): the hold and the mark this module took for it go, as a bind_wait GiveUp would end them. The copies that
-// waited on it stay unlinked where they stand.
+// or unresolved, or its spawn failed): the hold and the mark this module took for it are dropped and unmarked, and the id is
+// remembered until the world changes: a nail that names it later is left unlinked and takes no hold. The copies that waited
+// on it stay unlinked where they stand.
 void OnEndGivenUp(uint32_t endEid);
 
 // This client announced its world to the host: ONE sweep of the live nails breaks the constraint of every nail between

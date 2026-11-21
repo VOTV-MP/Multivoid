@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace coop::building_nail {
@@ -79,6 +80,10 @@ struct EndWait {
     bool                  marked = false;
 };
 std::unordered_map<uint32_t, EndWait> g_ends;  // by the end's element id
+
+// The end ids building_apply gave up on: no bind will come, so a nail that names one is left unlinked and takes no hold.
+// Bounded by the ids the session has seen; cleared with the rest of the module's state.
+std::unordered_set<uint32_t> g_givenUp;
 
 uint32_t g_holdsTaken = 0, g_linked = 0, g_unconstrained = 0;
 
@@ -135,8 +140,10 @@ uint8_t UnboundMask(const BS::NailSuffix& s) {
 
 void OnEndBound(const uint8_t* bytes, size_t n, int senderSlot);
 
-// The copy waits on `end`: the first one marks it deferred and holds one replay, which the end's bind runs.
+// The copy waits on `end`: the first one marks it deferred and holds one replay, which the end's bind runs. An end given up
+// never binds: the copy stays unlinked (its waiting bit stays set) and no hold or mark is taken.
 void WaitOn(uint32_t nailEid, uint32_t end) {
+    if (g_givenUp.count(end) != 0) return;
     EndWait& w = g_ends[end];
     if (w.nails.empty()) {
         w.marked = !BWT::IsDeferred(end);
@@ -415,9 +422,10 @@ void OnAdopted(void* actor) {
 void OnCopyEnd(uint32_t nailEid) { Forget(nailEid, "the copy ended"); }
 
 void OnEndGivenUp(uint32_t endEid) {
+    g_givenUp.insert(endEid);
     const auto it = g_ends.find(endEid);
     if (it == g_ends.end()) return;
-    // As bind_wait's GiveUp would: the hold and the mark this module took go, nothing replays; the copies waiting stay unlinked.
+    // A Drop and an Unmark: the hold and the mark this module took go, nothing replays; the copies waiting stay unlinked.
     BWT::Drop(endEid, kHoldKind, "the end will not be built here");
     if (it->second.marked) BWT::Unmark(endEid);
     g_ends.erase(it);
@@ -449,6 +457,7 @@ void Clear() {
         if (kv.second.marked) BWT::Unmark(kv.first);
     }
     g_ends.clear();
+    g_givenUp.clear();
     g_copies.clear();
     if (g_holdsTaken || g_linked || g_unconstrained)
         UE_LOGI("building_nail: %u end hold(s) taken, %u copy(ies) linked, %u constraint(s) broken", g_holdsTaken, g_linked,
