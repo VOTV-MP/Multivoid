@@ -5,6 +5,7 @@
 #include "ue_wrap/actors/save_record.h"  // PlausibleObjPtr
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -32,23 +33,34 @@ struct ClassOffset {
     uint64_t       listing;
     const wchar_t* prop;  // a literal of the caller's
     int32_t        off;
+    bool           said;  // a miss is logged once per (class, property)
 };
 std::vector<ClassOffset> g_offsets;
 
+// A class that declares no `prop` is said once, as reflection::InstanceOffset says it: a caller's "could not be written"
+// then has the missing property beside it.
+void SayMiss(ClassOffset& e, void* obj) {
+    if (e.off >= 0 || e.said) return;
+    e.said = true;
+    UE_LOGW("nail: the loaded %ls declares no '%ls'", R::ClassNameOf(obj).c_str(), e.prop);
+}
+
 int32_t OffsetOn(void* obj, const wchar_t* prop) {
     void* const cls = R::ClassOf(obj);
+    if (!cls) return -1;  // as InstanceOffset::Of: no class, nothing to key a cache or a line on
     const uint64_t listing = object_index::ClassListingId(cls);
     for (ClassOffset& e : g_offsets) {
         if (e.cls != cls || std::wcscmp(e.prop, prop) != 0) continue;
         if (e.listing != listing || listing == 0) {
             e.listing = listing;
             e.off = R::FindPropertyOffset(cls, prop);
+            SayMiss(e, obj);
         }
         return e.off;
     }
-    const int32_t off = R::FindPropertyOffset(cls, prop);
-    g_offsets.push_back({cls, listing, prop, off});
-    return off;
+    g_offsets.push_back({cls, listing, prop, R::FindPropertyOffset(cls, prop), false});
+    SayMiss(g_offsets.back(), obj);
+    return g_offsets.back().off;
 }
 
 // The object pointer stored at `off` in `obj`, null when it is not a live object.
@@ -67,14 +79,11 @@ bool SetRelative(void* root, const wchar_t* fnName, const wchar_t* param, const 
            f.Set<bool>(L"bTeleport", true) && Call(root, f);
 }
 
-// The seven nail classes: nail_C and the six below it.
-constexpr const wchar_t* kNailClasses[] = {L"nail_C",      L"nail_ax_C",    L"nail_ax_super_C", L"nail_ball_C",
-                                           L"nail_long_C", L"nail_super_C", L"nail_pin_C"};
-
 struct Walk {
     NailFn fn;
     void*  ctx;
     void*  world;  // the world a nail must belong to; null when it cannot be read (the world term fails open)
+    void*  root;   // nail_C: a listed class is a nail class when the chain from it reaches this
 };
 
 void OnNail(void* c, void* obj, int32_t) {
@@ -82,6 +91,11 @@ void OnNail(void* c, void* obj, int32_t) {
     if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     if (w->world && world_identity::WorldOf(obj) != w->world) return;  // a dying world's nail is not this world's
     w->fn(w->ctx, obj);
+}
+
+void OnClass(void* c, void* cls, void*) {
+    auto* w = static_cast<Walk*>(c);
+    if (R::IsDescendantOfAny(cls, &w->root, 1)) object_index::ForEachInstance(cls, &OnNail, w);
 }
 
 }  // namespace
@@ -93,9 +107,10 @@ bool ForEachLiveNail(NailFn fn, void* ctx) {
     // The object index lists each class's instances; while it is not seeded or trails the engine its membership is not the
     // array's, so the caller walks the array. A nail spawned earlier in this frame is still in the listener queue.
     if (!object_index::IsSeeded() || object_index::DrainAll() == SIZE_MAX || object_index::Backlog() != 0) return false;
-    Walk w{fn, ctx, world};
-    for (const wchar_t* name : kNailClasses)
-        if (void* const cls = object_index::ClassByName(name)) object_index::ForEachInstance(cls, &OnNail, &w);
+    void* const root = object_index::ClassByName(L"nail_C");
+    if (!root) return true;  // nail_C is not loaded, so no nail is
+    Walk w{fn, ctx, world, root};
+    object_index::ForEachClass(&OnClass, &w);
     return true;
 }
 

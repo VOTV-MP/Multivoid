@@ -11,8 +11,8 @@
 
 namespace ue_wrap::nail {
 
-// Every live nail of the current world (the seven classes, never a class default object), one call each, by the object
-// index's lists for those classes. False, and nothing called, when the index cannot answer now (not seeded, or behind the
+// Every live nail of the current world (nail_C and every class below it, never a class default object), one call each, by
+// the object index's lists of the classes that have instances. False, and nothing called, when the index cannot answer now (not seeded, or behind the
 // engine's births), when there is no world, or off the game thread: the caller decides what to do then. `fn` creates and
 // destroys nothing.
 using NailFn = void (*)(void* ctx, void* nail);
