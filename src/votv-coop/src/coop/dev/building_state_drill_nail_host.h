@@ -26,6 +26,8 @@ constexpr float    kLiftCm = 60.f;          // a spawn's lift above the measured
 constexpr float    kHeldCarryCm = 200.f;    // n7: the single box is carried this far
 constexpr float    kHeldNailCm = 110.f;     // n7: the held nail's length, as N1's and N6's nails run: it reaches well past its box
 constexpr float    kBox2PastTipCm = 5.f;    // n7: the second box's centre stands this far past the nail's tip along its segment
+constexpr float    kHeldAheadCm = 150.f;    // n7: the footprint's centre is this far west of the box's start: the square (half 250)
+                                            // spans the start and the nail on its east side and the whole carry on its west side
 constexpr int      kPairTries = 4;          // a pair whose nail ends on something else is torn down and set at a new spot, this often
 constexpr float    kDropWithinCm = 100.f;   // the host's drop stands this near the spot its nail was destroyed at
 constexpr int      kQuietTicks = 60;
@@ -63,6 +65,7 @@ struct State {
     ue_wrap::FVector refused[kPairTries];  // spots whose pair was nailed to something else: no new pair goes near them
     int      nRefused = 0;
     bool     nailDead = false;             // n6: the death seam fired for the host's nail (set by OnNailEnd)
+    bool     box2Replaced = false;         // n7: box 2 was set again on the tip's floor once, after it settled off the nail's line
     int      captureSlot = 0;
     std::shared_ptr<coop::director::BackgroundWalk> bedWalk;   // the host's walk to the base bed, before n1
 };
@@ -98,8 +101,9 @@ std::shared_ptr<coop::director::BackgroundWalk> StartBedWalk(const char* who);
 // 0 while `walk` walks, 1 once it reached the anchor, -1 when it ended without (INVALID said, with the director's reason).
 int BedWalkState(coop::director::BackgroundWalk& walk, const char* who);
 
-// Level open ground, away from every spot a pair was refused at.
-bool FindGround(ue_wrap::FVector& spot);
+// Level open ground, away from every spot a pair was refused at. `eastCm` shifts the returned spot east of the footprint's
+// centre (n7: the carry runs west from the spot, so the clear square must lie west of it).
+bool FindGround(ue_wrap::FVector& spot, float eastCm = 0.f);
 bool SpawnPair(const ue_wrap::FVector& spot, const char* tag);
 // The pair at rest with its drives closed and its element ids read. False while it settles (and when a bound ends it).
 bool Rested(uint64_t now, const char* what);
@@ -116,6 +120,11 @@ bool CarryRested(uint64_t now, const char* what);
 bool RunBrokenBody(void* nl);
 bool CallDamage(void* nl);
 bool PlaceSecondBox();
+// n7: whether the nail's segment (the hammer's re-trace) passes through box 2's bounds. On: it does. Replaced: it did not, and
+// box 2 was set again on the floor under the nail's tip (check again once it rests). Ended: INVALID said (the second miss
+// names its numbers).
+enum class Line { On, Replaced, Ended };
+Line CheckBox2Line();
 bool FindLandscape(ue_wrap::FVector& at);
 bool NailDown();
 // n8's wall half: a wall built as h1 builds one, standing on the floor `spot` names (it is held in g.wall).

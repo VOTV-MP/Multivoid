@@ -25,6 +25,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <utility>
 
 namespace coop::dev::building_state_drill::detail::nail::host {
 namespace {
@@ -58,6 +59,8 @@ constexpr float    kBoxGapCm = 5.f;         // the box is spawned this far from 
 constexpr float    kBoxHalfGuessCm = 30.f;  // a guess at the box's half width: only where it first stands (the nail reads its bounds at rest)
 constexpr float    kWallTailCm = 5.f;       // the nail reaches this far past the wall's face
 constexpr float    kFaceMaxCm = 60.f;       // the box's centre rests this near the wall's face, at most
+constexpr float    kTipFloorUpCm = 50.f;    // n7's second placement: the floor under the tip is traced from this far above it
+constexpr float    kTipFloorDownCm = 400.f; // ... to this far below it
 constexpr float    kPi = 3.14159265f;
 constexpr int      kLooseBoxes = 40;
 constexpr int      kLooseCols = 8;
@@ -230,11 +233,14 @@ int BedWalkState(DR::BackgroundWalk& walk, const char* who) {
     return -1;
 }
 
-bool FindGround(FVector& spot) {
+bool FindGround(FVector& spot, float eastCm) {
     void* host = coop::players::Registry::Get().Local();
     FVector at{};
     if (!host || !E::TryGetActorLocation(host, at)) return false;
-    if (DG::FindSpot(host, at, kFootCm, CJ::kBoxClass, kCrowdCm, "BUILDING-STATE-DRILL", spot, g.refused, g.nRefused)) return true;
+    if (DG::FindSpot(host, at, kFootCm, CJ::kBoxClass, kCrowdCm, "BUILDING-STATE-DRILL", spot, g.refused, g.nRefused)) {
+        spot.X += eastCm;
+        return true;
+    }
     End(Outcome::Invalid, "no level open ground with a clear footprint and no other box near");
     return false;
 }
@@ -385,8 +391,82 @@ bool PlaceSecondBox() {
     g.box[1] = Box{};
     g.box[1].ref.Set(second);
     g.nb = 2;
+    g.box2Replaced = false;
     RestartRest();
     return true;
+}
+
+namespace {
+// True when the segment a..b passes through the axis-aligned box (centre c, half extents e): the slab test on t in [0, 1].
+bool SegmentThroughBox(const FVector& a, const FVector& b, const FVector& c, const FVector& e) {
+    const float p[3] = {a.X, a.Y, a.Z}, d[3] = {b.X - a.X, b.Y - a.Y, b.Z - a.Z};
+    const float lo[3] = {c.X - e.X, c.Y - e.Y, c.Z - e.Z}, hi[3] = {c.X + e.X, c.Y + e.Y, c.Z + e.Z};
+    float t0 = 0.f, t1 = 1.f;
+    for (int i = 0; i < 3; ++i) {
+        if (std::fabs(d[i]) < 1e-6f) {
+            if (p[i] < lo[i] || p[i] > hi[i]) return false;
+            continue;
+        }
+        float ta = (lo[i] - p[i]) / d[i], tb = (hi[i] - p[i]) / d[i];
+        if (ta > tb) std::swap(ta, tb);
+        t0 = std::fmax(t0, ta);
+        t1 = std::fmin(t1, tb);
+        if (t0 > t1) return false;
+    }
+    return true;
+}
+}  // namespace
+
+// n7: box 2 has rested. The hammer's re-trace is the line n() gives (A to B, `length` long, the nail's own reach), so box 2's
+// bounds must meet it. A miss sets box 2 again once, on the floor under the tip; a second miss is INVALID with its numbers.
+Line CheckBox2Line() {
+    void* nl = g.nail.Get();
+    void* second = g.box[1].ref.Get();
+    FVector a{}, b{}, c{}, ext{};
+    if (!nl || !second || !SegmentOf(nl, a, b) || !E::GetActorBounds(second, true, c, ext)) {
+        End(Outcome::Invalid, "n7: the nail's segment or box 2's bounds could not be read for the line check");
+        return Line::Ended;
+    }
+    const bool on = SegmentThroughBox(a, b, c, ext);
+    const double top = static_cast<double>(c.Z + ext.Z), lineZ = static_cast<double>((a.Z + b.Z) * 0.5f);
+    UE_LOGI("%s n7 line check (%s%s): segment (%.1f,%.1f,%.1f) to (%.1f,%.1f,%.1f), box 2 centre (%.1f,%.1f,%.1f) half "
+            "(%.1f,%.1f,%.1f), top z=%.1f, line z=%.1f", kLog, on ? "on the line" : "off the line",
+            g.box2Replaced ? ", after the second placement" : "", static_cast<double>(a.X), static_cast<double>(a.Y),
+            static_cast<double>(a.Z), static_cast<double>(b.X), static_cast<double>(b.Y), static_cast<double>(b.Z),
+            static_cast<double>(c.X), static_cast<double>(c.Y), static_cast<double>(c.Z), static_cast<double>(ext.X),
+            static_cast<double>(ext.Y), static_cast<double>(ext.Z), top, lineZ);
+    if (on) return Line::On;
+    if (g.box2Replaced) {
+        End(Outcome::Invalid, "n7: box 2 settled off the nail's line (top z=%.1f, line z=%.1f)", top, lineZ);
+        return Line::Ended;
+    }
+    // The tip's ground: the floor straight under the tip's point, so box 2 starts resting on it, a centre's height up.
+    const float len = std::sqrt((b.X - a.X) * (b.X - a.X) + (b.Y - a.Y) * (b.Y - a.Y) + (b.Z - a.Z) * (b.Z - a.Z));
+    const FVector tip{b.X + (b.X - a.X) / len * kBox2PastTipCm, b.Y + (b.Y - a.Y) / len * kBox2PastTipCm,
+                      b.Z + (b.Z - a.Z) / len * kBox2PastTipCm};
+    void* host = coop::players::Registry::Get().Local();
+    ue_wrap::trace::Hit h;
+    if (!(len > 1.f) || !host ||
+        !ue_wrap::trace::LineHitStatDyn(host, {tip.X, tip.Y, tip.Z + kTipFloorUpCm}, {tip.X, tip.Y, tip.Z - kTipFloorDownCm}, &h) ||
+        !h.blocked) {
+        End(Outcome::Invalid, "n7: box 2 settled off the nail's line (top z=%.1f, line z=%.1f) and no floor was found under the tip",
+            top, lineZ);
+        return Line::Ended;
+    }
+    const FVector again{tip.X, tip.Y, h.point.Z + ext.Z + 1.f};
+    UE_LOGI("%s n7 box 2 is set again on the tip's floor (z=%.1f): at (%.1f,%.1f,%.1f)", kLog, static_cast<double>(h.point.Z),
+            static_cast<double>(again.X), static_cast<double>(again.Y), static_cast<double>(again.Z));
+    E::DestroyActor(second);
+    void* fresh = E::SpawnActor(g.boxCls, again);
+    if (!fresh) {
+        End(Outcome::Invalid, "n7: box 2 did not stand again on the tip's floor");
+        return Line::Ended;
+    }
+    g.box[1] = Box{};
+    g.box[1].ref.Set(fresh);
+    g.box2Replaced = true;
+    RestartRest();
+    return Line::Replaced;
 }
 
 // n8: one lane tried a call, over open ground whose first hit straight down is the Landscape: the box starts above it.

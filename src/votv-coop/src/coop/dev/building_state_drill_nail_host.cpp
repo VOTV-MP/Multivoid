@@ -284,7 +284,12 @@ void HostTick(N::Session& session) {
 
     // ---- n7: a single nail carried, then paired by the hammer ----
     case Phase::N7Start: {
-        if (!Due(now) || !FindGround(spot)) return;
+        // The carry runs west (BeginCarry): the box starts at the square's east side, so box A, the nail, the carry's end and
+        // box 2 all lie over the one level, clear floor the footprint measured.
+        if (!Due(now) || !FindGround(spot, kHeldAheadCm)) return;
+        UE_LOGI("%s n7 starts at (%.1f,%.1f,%.1f): the level footprint's centre is %.0f cm west of it", kLog,
+                static_cast<double>(spot.X), static_cast<double>(spot.Y), static_cast<double>(spot.Z),
+                static_cast<double>(kHeldAheadCm));
         void* nl = nullptr;
         void* box = nullptr;
         if (!BP::PutHeldNail("n7", "N7", g.nailCls, g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, nl, box, kHeldNailCm) || !nl || !box) {
@@ -322,6 +327,11 @@ void HostTick(N::Session& session) {
         return;
     case Phase::N7Box2:
         if (!Rested(now, "n7: the second box at rest")) return;
+        switch (CheckBox2Line()) {
+        case Line::On: break;
+        case Line::Replaced: Enter(Phase::N7Box2); return;
+        case Line::Ended: return;
+        }
         if (!CallDamage(g.nail.Get())) {
             End(Outcome::Invalid, "n7: addDamage did not run on the host's nail");
             return;
