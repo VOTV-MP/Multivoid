@@ -4,12 +4,14 @@
 
 #include "ue_wrap/actors/save_record.h"  // PlausibleObjPtr
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/world_identity.h"
 
 #include <cstdint>
 #include <cstring>
@@ -65,7 +67,37 @@ bool SetRelative(void* root, const wchar_t* fnName, const wchar_t* param, const 
            f.Set<bool>(L"bTeleport", true) && Call(root, f);
 }
 
+// The seven nail classes: nail_C and the six below it.
+constexpr const wchar_t* kNailClasses[] = {L"nail_C",      L"nail_ax_C",    L"nail_ax_super_C", L"nail_ball_C",
+                                           L"nail_long_C", L"nail_super_C", L"nail_pin_C"};
+
+struct Walk {
+    NailFn fn;
+    void*  ctx;
+    void*  world;  // the world a nail must belong to; null when it cannot be read (the world term fails open)
+};
+
+void OnNail(void* c, void* obj, int32_t) {
+    auto* w = static_cast<Walk*>(c);
+    if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+    if (w->world && world_identity::WorldOf(obj) != w->world) return;  // a dying world's nail is not this world's
+    w->fn(w->ctx, obj);
+}
+
 }  // namespace
+
+bool ForEachLiveNail(NailFn fn, void* ctx) {
+    if (!fn || !game_thread::IsGameThread()) return false;
+    void* const world = world_identity::CurrentWorld();
+    if (!world && !world_identity::Degraded()) return false;
+    // The object index lists each class's instances; while it is not seeded or trails the engine its membership is not the
+    // array's, so the caller walks the array. A nail spawned earlier in this frame is still in the listener queue.
+    if (!object_index::IsSeeded() || object_index::DrainAll() == SIZE_MAX || object_index::Backlog() != 0) return false;
+    Walk w{fn, ctx, world};
+    for (const wchar_t* name : kNailClasses)
+        if (void* const cls = object_index::ClassByName(name)) object_index::ForEachInstance(cls, &OnNail, &w);
+    return true;
+}
 
 bool IsNailClass(void* cls) {
     if (!cls) return false;

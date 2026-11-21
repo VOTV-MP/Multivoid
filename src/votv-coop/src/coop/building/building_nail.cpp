@@ -327,6 +327,10 @@ BW::Row g_rows[] = {
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_nail"};
 
+void CollectLiveNail(void* ctx, void* actor) {
+    static_cast<std::vector<ue_wrap::CachedObjRef>*>(ctx)->emplace_back().Set(actor);
+}
+
 void CollectNail(void* ctx, void* actor, void* cls) {
     if (NL::IsNailClass(cls)) static_cast<std::vector<ue_wrap::CachedObjRef>*>(ctx)->emplace_back().Set(actor);
 }
@@ -421,7 +425,15 @@ void OnEndGivenUp(uint32_t endEid) {
 void OnClientWorldReady() {
     if (!ActiveClient()) return;
     std::vector<ue_wrap::CachedObjRef> nails;
-    if (!coop::building_enrol::WalkLivePieces(&CollectNail, &nails)) return;
+    // The nail classes' own instance lists; only while the object index cannot answer, the walk of every piece answers.
+    if (!NL::ForEachLiveNail(&CollectLiveNail, &nails)) {
+        static bool sSaid = false;
+        if (!sSaid) {
+            sSaid = true;
+            UE_LOGI("building_nail: the object index cannot list the nail classes now -- the world-ready sweep walks every piece");
+        }
+        if (!coop::building_enrol::WalkLivePieces(&CollectNail, &nails)) return;
+    }
     const uint32_t before = g_unconstrained;
     for (const ue_wrap::CachedObjRef& ref : nails)
         if (void* nail = ref.Get()) UnconstrainIfProps(nail);

@@ -11,6 +11,13 @@
 
 namespace ue_wrap::nail {
 
+// Every live nail of the current world (the seven classes, never a class default object), one call each, by the object
+// index's lists for those classes. False, and nothing called, when the index cannot answer now (not seeded, or behind the
+// engine's births), when there is no world, or off the game thread: the caller decides what to do then. `fn` creates and
+// destroys nothing.
+using NailFn = void (*)(void* ctx, void* nail);
+bool ForEachLiveNail(NailFn fn, void* ctx);
+
 // Whether `cls` is nail_C or a class below it, by the class chain. False for null, and while nail_C is not loaded.
 bool IsNailClass(void* cls);
 
