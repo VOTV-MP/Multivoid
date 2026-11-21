@@ -491,6 +491,7 @@ and a client's verbs on them are asked of the host ([props-buckets.md](props-buc
 | notebook page text | the editing peer; the host takes it from the claim's holder, or from anyone while it is free | the notebook's own save record on the record lane, at the editor's commit and at the close |
 | a world bucket's water, a concrete bucket's concrete, a cement bag's units | the host | rows when they change; a client's verb is an asked family; a client's water bucket copy ticks on the host's last row |
 | a client's shared-world spawners | the host | refused on a client at the script-body gate; shared-world content arrives only from the host |
+| a starving player's food hallucination (`prop_burgerHallucinate_C`) | that player's machine | per-player: never broadcast or snapshot-expressed; before, the host's became a real prop on every client `[V]` (`coop/props/prop_lifecycle`) |
 
 ## Wire messages
 
