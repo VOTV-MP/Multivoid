@@ -278,6 +278,7 @@ bool ResolveOne(uint32_t eid) {
         UE_LOGW("building_apply: eid=%u '%ls' key='%ls' -- the adoption %s a copy here, so none is built beside it", eid,
                 p.cls.c_str(), p.key.c_str(), r == BA::Resolution::Refused ? "refused" : "could not look up");
         g_pending.erase(eid);
+        coop::building_nail::OnEndGivenUp(eid);
         return true;
     }
     return true;
@@ -302,7 +303,7 @@ void DestroyOne(uint32_t eid, void* actor) {
 }
 
 void OnDestroy(uint32_t eid) {
-    g_pending.erase(eid);
+    if (g_pending.erase(eid) > 0) coop::building_nail::OnEndGivenUp(eid);  // a nail waiting on it is not told by a bind
     g_waitTail.erase(eid);
     if (g_parked.erase(eid) > 0) {
         coop::element::class_load_wait::Cancel(kSite, eid);

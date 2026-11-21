@@ -45,6 +45,11 @@ void OnAdopted(void* actor);
 // The copy's row ended (the death seam): its table entry and the holds only it waited on go.
 void OnCopyEnd(uint32_t nailEid);
 
+// building_apply will not build the piece `endEid` here (the host destroyed it while it waited, or its adoption was refused
+// or unresolved): the hold and the mark this module took for it go, as a bind_wait GiveUp would end them. The copies that
+// waited on it stay unlinked where they stand.
+void OnEndGivenUp(uint32_t endEid);
+
 // This client announced its world to the host: ONE sweep of the live nails breaks the constraint of every nail between
 // two props, the nails the game built before the session could see them.
 void OnClientWorldReady();

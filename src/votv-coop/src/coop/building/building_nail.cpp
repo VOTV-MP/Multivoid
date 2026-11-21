@@ -380,6 +380,15 @@ void OnAdopted(void* actor) {
 
 void OnCopyEnd(uint32_t nailEid) { Forget(nailEid, "the copy ended"); }
 
+void OnEndGivenUp(uint32_t endEid) {
+    const auto it = g_ends.find(endEid);
+    if (it == g_ends.end()) return;
+    // As bind_wait's GiveUp would: the hold and the mark this module took go, nothing replays; the copies waiting stay unlinked.
+    BWT::Drop(endEid, kHoldKind, "the end will not be built here");
+    if (it->second.marked) BWT::Unmark(endEid);
+    g_ends.erase(it);
+}
+
 void OnClientWorldReady() {
     if (!ActiveClient()) return;
     std::vector<ue_wrap::CachedObjRef> nails;
