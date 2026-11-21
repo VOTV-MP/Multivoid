@@ -3,34 +3,214 @@
 #include "coop/building/building_nail.h"
 
 #include "coop/building/building_birth.h"  // MarkChanged
+#include "coop/building/building_lifecycle.h"
 #include "coop/building/building_watch.h"
+#include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "ue_wrap/actors/nail.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <unordered_map>
+#include <vector>
 
 namespace coop::building_nail {
 namespace {
 
-namespace BS = coop::building_state;
-namespace BW = coop::building_watch;
-namespace NL = ue_wrap::nail;
-namespace SG = ue_wrap::script_gate;
-namespace R  = ue_wrap::reflection;
+namespace BS  = coop::building_state;
+namespace BWT = coop::element::bind_wait;
+namespace BW  = coop::building_watch;
+namespace NL  = ue_wrap::nail;
+namespace SG  = ue_wrap::script_gate;
+namespace R   = ue_wrap::reflection;
 
-// The bodies that change a nail's record on the host: the broken delegate and addDamage. nail_C owns both and no subclass
-// overrides them.
+constexpr uint16_t kHoldKind = 301;      // BuildingState's reliable kind: the holds are this lane's
+constexpr float kPoseTolerance = 0.01f;  // cm and degrees: a copy within it of the host's attachment is left alone
+
+// The bodies this lane watches. nail_C owns all three and no subclass overrides them.
+UE_FACT_FN(kRowAea, "building_nail", L"nail_C", L"aea", Declared);
 UE_FACT_FN(kRowAddDamage, "building_nail", L"nail_C", L"addDamage", Declared);
 // One literal on one line: the fact-row tools read a row's function name from a single string.
 UE_FACT_FN(kRowBroken, "building_nail", L"nail_C", L"BndEvt__PhysicsConstraint_K2Node_ComponentBoundEvent_0_ConstraintBrokenSignature__DelegateSignature", Declared);
 
-constexpr int kTagAddDamage = 0x424E4C32;  // 'BNL2'
+constexpr int kTagAea = 0x424E4C30;  // 'BNL0'
+constexpr int kTagAddDamage = 0x424E4C32;
 constexpr int kTagBroken = 0x424E4C35;
+
+// A copy of the host's nail: the host's last suffix, which ends are not bound here yet, and where its link stands.
+struct Copy {
+    ue_wrap::CachedObjRef actor;
+    BS::NailSuffix        suffix;
+    uint8_t               waiting = 0;      // bit 0: end A is not bound here, bit 1: end B
+    bool                  linking = false;  // processKeys ran: the copy's aea POST completes the link
+    bool                  linked = false;
+};
+std::unordered_map<uint32_t, Copy> g_copies;  // by the nail's element id
+
+// The copies waiting on one end id, and whether this module marked the id deferred (another module's mark is not ours to end).
+struct EndWait {
+    std::vector<uint32_t> nails;
+    bool                  marked = false;
+};
+std::unordered_map<uint32_t, EndWait> g_ends;  // by the end's element id
+
+uint32_t g_holdsTaken = 0, g_linked = 0;
+
+// ---- the engine reads and actions the link makes (the selftest replaces them) ----
+
+void* BoundActor(uint32_t eid) {
+    const coop::element::Element* e = coop::element::Registry::Get().Get(eid);
+    return e ? e->LiveActor() : nullptr;
+}
+
+bool DefaultEndBound(uint32_t eid) { return BoundActor(eid) != nullptr; }
+
+bool DefaultCopyLive(uint32_t nailEid) {
+    const auto it = g_copies.find(nailEid);
+    return it != g_copies.end() && it->second.actor.Get() != nullptr;
+}
+
+bool DefaultLink(uint32_t nailEid) {
+    const auto it = g_copies.find(nailEid);
+    return it != g_copies.end() && NL::ProcessKeys(it->second.actor.Get());
+}
+
+selftest::Hooks g_hooks = {&DefaultEndBound, &DefaultCopyLive, &DefaultLink};
+
+// The host element id of `actor` on this peer, 0 when it is null or no element.
+uint32_t EidOf(void* actor) {
+    if (!actor) return 0;
+    const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
+    return coop::element::Registry::IsAllowedHostAllocatedEid(eid) ? eid : 0;
+}
+
+bool ActiveClient() { return coop::building_lifecycle::ActiveSession(coop::net::Role::Client) != nullptr; }
+
+// ---- the link ----
+
+uint8_t UnboundMask(const BS::NailSuffix& s) {
+    uint8_t m = 0;
+    if (s.eidA != 0 && !g_hooks.endBound(s.eidA)) m |= 1;
+    if (s.eidB != 0 && !g_hooks.endBound(s.eidB)) m |= 2;
+    return m;
+}
+
+void OnEndBound(const uint8_t* bytes, size_t n, int senderSlot);
+
+// The copy waits on `end`: the first one marks it deferred and holds one replay, which the end's bind runs.
+void WaitOn(uint32_t nailEid, uint32_t end) {
+    EndWait& w = g_ends[end];
+    if (w.nails.empty()) {
+        w.marked = !BWT::IsDeferred(end);
+        if (w.marked) BWT::MarkDeferred(end, "a nail's end whose birth is not here yet");
+        if (BWT::Hold(end, kHoldKind, 0, &OnEndBound, &end, sizeof(end), /*coalesce=*/true)) ++g_holdsTaken;
+        else UE_LOGW("building_nail: the hold for end eid=%u was refused -- the copy of nail eid=%u stays unlinked", end, nailEid);
+    }
+    w.nails.push_back(nailEid);
+}
+
+// The copy no longer waits on `end`; the last copy to go drops the hold and ends the mark this module took.
+void StopWaiting(uint32_t nailEid, uint32_t end, const char* why) {
+    const auto it = g_ends.find(end);
+    if (it == g_ends.end()) return;
+    auto& v = it->second.nails;
+    for (size_t i = 0; i < v.size(); ++i)
+        if (v[i] == nailEid) {
+            v.erase(v.begin() + static_cast<std::ptrdiff_t>(i));
+            break;
+        }
+    if (!v.empty()) return;
+    BWT::Drop(end, kHoldKind, why);
+    if (it->second.marked) BWT::Unmark(end);
+    g_ends.erase(it);
+}
+
+void StopWaitingAll(uint32_t nailEid, const Copy& c, const char* why) {
+    if (c.waiting & 1) StopWaiting(nailEid, c.suffix.eidA, why);
+    if ((c.waiting & 2) && !((c.waiting & 1) && c.suffix.eidB == c.suffix.eidA)) StopWaiting(nailEid, c.suffix.eidB, why);
+}
+
+// Every end is bound: the game resolves the keys, and the copy's own aea completes the link (OnAeaPost).
+void Link(uint32_t nailEid, Copy& c) {
+    c.waiting = 0;
+    c.linked = false;
+    c.linking = false;
+    if (!g_hooks.copyLive(nailEid)) return;  // the copy is gone: nothing to link
+    c.linking = g_hooks.link(nailEid);
+    if (!c.linking) UE_LOGW("building_nail: processKeys did not run on the copy of nail eid=%u", nailEid);
+}
+
+// The replay of an end's hold: it bound here. Each copy waiting on it clears that end, and links when none is left.
+void OnEndBound(const uint8_t* bytes, size_t n, int) {
+    uint32_t end = 0;
+    if (n != sizeof(end)) return;
+    std::memcpy(&end, bytes, sizeof(end));
+    const auto it = g_ends.find(end);
+    if (it == g_ends.end()) return;
+    std::vector<uint32_t> nails;
+    nails.swap(it->second.nails);
+    g_ends.erase(it);
+    for (uint32_t nailEid : nails) {
+        const auto c = g_copies.find(nailEid);
+        if (c == g_copies.end()) continue;
+        if (c->second.suffix.eidA == end) c->second.waiting &= static_cast<uint8_t>(~1);
+        if (c->second.suffix.eidB == end) c->second.waiting &= static_cast<uint8_t>(~2);
+        if (c->second.waiting == 0) Link(nailEid, c->second);
+    }
+}
+
+// Whether the copy's actual ends are the suffix's: an end the host names by element id is that element's actor here, and
+// an end it does not name is no element here.
+bool EndsMatch(void* actor, const BS::NailSuffix& s) {
+    void* a = nullptr;
+    void* b = nullptr;
+    NL::EndActors(actor, a, b);
+    return EidOf(a) == s.eidA && EidOf(b) == s.eidB;
+}
+
+// The copy attached to the element the host's is attached to, at the host's relative transform: neither a carry in flight
+// nor a settle moves it off the host's spot, and a broken copy rides the host's end. A parent not bound here leaves it where it is.
+void Reattach(const Copy& c) {
+    void* const nail = c.actor.Get();
+    void* const parent = c.suffix.parentEid != 0 ? BoundActor(c.suffix.parentEid) : nullptr;
+    if (!nail || !parent) return;
+    void* now = nullptr;
+    ue_wrap::FVector loc{};
+    ue_wrap::FRotator rot{};
+    if (ue_wrap::engine::GetAttachParentActor(nail, now) && now == parent && NL::ReadRelativeTransform(nail, loc, rot) &&
+        std::fabs(loc.X - c.suffix.relLoc[0]) <= kPoseTolerance && std::fabs(loc.Y - c.suffix.relLoc[1]) <= kPoseTolerance &&
+        std::fabs(loc.Z - c.suffix.relLoc[2]) <= kPoseTolerance && std::fabs(rot.Pitch - c.suffix.relRot[0]) <= kPoseTolerance &&
+        std::fabs(rot.Yaw - c.suffix.relRot[1]) <= kPoseTolerance && std::fabs(rot.Roll - c.suffix.relRot[2]) <= kPoseTolerance)
+        return;
+    const ue_wrap::FVector hostLoc{c.suffix.relLoc[0], c.suffix.relLoc[1], c.suffix.relLoc[2]};
+    const ue_wrap::FRotator hostRot{c.suffix.relRot[0], c.suffix.relRot[1], c.suffix.relRot[2]};
+    if (!NL::AttachToWithRelative(nail, parent, hostLoc, hostRot))
+        UE_LOGW("building_nail: the copy %p could not be attached to its host parent (eid=%u)", nail, c.suffix.parentEid);
+}
+
+// The copy's aea ran, which is the game's own link of the ends: the host's attachment is set.
+void OnAeaPost(const SG::Call& c) {
+    if (!ActiveClient()) return;
+    const uint32_t eid = coop::element::Registry::Get().EidForActor(c.object);
+    const auto it = g_copies.find(eid);
+    if (it == g_copies.end() || !it->second.linking) return;
+    it->second.linking = false;
+    it->second.linked = true;
+    Reattach(it->second);
+    ++g_linked;
+    UE_LOGI("building_nail: LINKED eid=%u (ends %u,%u parent %u)", eid, it->second.suffix.eidA, it->second.suffix.eidB,
+            it->second.suffix.parentEid);
+}
+
+// ---- the host's changes ----
 
 // The host's `broken` body set the flag and moved the attachment to A; addDamage re-traces and may pair or end the nail.
 void OnChangePost(const SG::Call& c) { coop::building_birth::MarkChanged(c.object, false); }
@@ -40,16 +220,18 @@ void OnAddDamagePost(const SG::Call& c) {
 }
 
 BW::Row g_rows[] = {
+    {&kRowAea, kTagAea, nullptr, &OnAeaPost},
     {&kRowBroken, kTagBroken, nullptr, &OnChangePost},
     {&kRowAddDamage, kTagAddDamage, nullptr, &OnAddDamagePost},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_nail"};
 
-// The host element id of `actor`, 0 when it is null or no element.
-uint32_t EidOf(void* actor) {
-    if (!actor) return 0;
-    const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
-    return coop::element::Registry::IsAllowedHostAllocatedEid(eid) ? eid : 0;
+// Forgets the copy's table entry and what it alone waited on.
+void Forget(uint32_t nailEid, const char* why) {
+    const auto it = g_copies.find(nailEid);
+    if (it == g_copies.end()) return;
+    StopWaitingAll(nailEid, it->second, why);
+    g_copies.erase(it);
 }
 
 }  // namespace
@@ -76,6 +258,55 @@ bool SuffixOf(void* nail, BS::NailSuffix& out) {
     return true;
 }
 
+void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool built) {
+    auto it = g_copies.find(nailEid);
+    if (it != g_copies.end() && actor && it->second.actor.Get() != actor) Forget(nailEid, "the copy's actor changed");
+    it = g_copies.find(nailEid);
+    const bool fresh = it == g_copies.end();
+    Copy& c = fresh ? g_copies[nailEid] : it->second;
+    if (fresh) c.actor.Set(actor);
+    const BS::NailSuffix before = c.suffix;
+    const bool relink = fresh ? (built || (actor && !EndsMatch(actor, s))) : (before.eidA != s.eidA || before.eidB != s.eidB);
+    if (relink && !fresh) StopWaitingAll(nailEid, c, "the host's nail changed its ends");
+    c.suffix = s;
+    if (relink) {
+        c.waiting = UnboundMask(s);
+        c.linked = false;
+        c.linking = false;
+        if ((c.waiting & 1) != 0) WaitOn(nailEid, s.eidA);
+        if ((c.waiting & 2) != 0 && !((c.waiting & 1) != 0 && s.eidB == s.eidA)) WaitOn(nailEid, s.eidB);
+        if (c.waiting == 0) Link(nailEid, c);
+        return;
+    }
+    if (fresh) c.linked = true;  // linked by the game's own load; only the attachment is the host's to set
+    if (c.linked) Reattach(c);
+}
+
+void OnCopyEnd(uint32_t nailEid) { Forget(nailEid, "the copy ended"); }
+
 void TickWatches() { BW::Drive(g_set); }
+
+void Clear() {
+    for (auto& kv : g_ends) {
+        BWT::Drop(kv.first, kHoldKind, "the world changed or the session ended");
+        if (kv.second.marked) BWT::Unmark(kv.first);
+    }
+    g_ends.clear();
+    g_copies.clear();
+    if (g_holdsTaken || g_linked)
+        UE_LOGI("building_nail: %u end hold(s) taken, %u copy(ies) linked", g_holdsTaken, g_linked);
+    g_holdsTaken = g_linked = 0;
+}
+
+bool IsLinked(uint32_t nailEid) {
+    const auto it = g_copies.find(nailEid);
+    return it != g_copies.end() && it->second.linked;
+}
+
+uint32_t HoldsTaken() { return g_holdsTaken; }
+
+void selftest::SetHooks(const Hooks* hooks) {
+    g_hooks = hooks ? *hooks : Hooks{&DefaultEndBound, &DefaultCopyLive, &DefaultLink};
+}
 
 }  // namespace coop::building_nail

@@ -3,19 +3,58 @@
 // HOST: a nail's birth and every state carry its suffix, read at the send (SuffixOf): the element ids of its two ends and
 // of the actor it is attached to, and its transform relative to that actor. A body that changes the nail's record (its
 // broken body, its addDamage) marks it changed (building_birth::MarkChanged).
-// Game thread.
+// CLIENT: a copy is LINKED from that suffix: the game resolves the copy's two end keys to this peer's mirrors
+// (processKeys) once both ends are bound here, and the copy is attached to the element the host's is attached to, at the
+// host's relative transform. An end whose birth is not here yet is waited on by event, never by a clock: its element id is
+// marked deferred in coop/element/bind_wait and ONE hold per end id replays when the end binds; an end that never binds
+// (destroyed, the world changed) leaves the copy unlinked where it stands. MTA links an attach after its target exists
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/rpc/CElementRPCs.cpp:313-335). Game thread.
 
 #pragma once
 
 #include "coop/building/building_state.h"
 
+#include <cstdint>
+
 namespace coop::building_nail {
 
-// HOST: `nail`'s suffix as it stands now. An end or an attachment that is no element (a None key, level geometry, the
+// ---- host ----
+
+// `nail`'s suffix as it stands now. An end or an attachment that is no element (a None key, level geometry, the
 // Landscape, a tree) reads as 0. False when the nail's ends, attachment or root cannot be read.
 bool SuffixOf(void* nail, coop::building_state::NailSuffix& out);
 
+// ---- client ----
+
+// A nail copy took the host's record (building_apply). `built`: this client made the copy for the host's birth, so it
+// has never been linked; a copy bound by the join's adoption was linked by the game's own load, and is linked again only
+// if its ends are not the suffix's. Waits on the ends not bound here, links the copy when both are, and attaches it.
+void OnApplied(uint32_t nailEid, void* actor, const coop::building_state::NailSuffix& suffix, bool built);
+
+// The copy's row ended (the death seam): its table entry and the holds only it waited on go.
+void OnCopyEnd(uint32_t nailEid);
+
 // Per tick: the watches on the nail's bodies are registered and settled. A latched read once they have.
 void TickWatches();
+
+// The session ended or the world changed: the table, the holds and the marks this module took go.
+void Clear();
+
+// Whether the copy of the host's nail `nailEid` is linked (its ends resolved, its attachment set), and how many end
+// holds this process has taken (a drill reads both).
+bool IsLinked(uint32_t nailEid);
+uint32_t HoldsTaken();
+
+namespace selftest {
+// The three reads and actions the link makes on the engine, replaceable by building_nail_selftest. Defaults: an end is
+// bound when the registry holds a live actor for its id, a copy is live while its actor is, and the link is the nail's
+// processKeys. SetHooks(nullptr) restores them.
+struct Hooks {
+    bool (*endBound)(uint32_t endEid);
+    bool (*copyLive)(uint32_t nailEid);
+    bool (*link)(uint32_t nailEid);
+};
+void SetHooks(const Hooks* hooks);
+}  // namespace selftest
 
 }  // namespace coop::building_nail

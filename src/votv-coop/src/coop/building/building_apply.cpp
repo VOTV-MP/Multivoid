@@ -6,6 +6,7 @@
 #include "coop/building/building_birth.h"  // IsFamilyPiece
 #include "coop/building/building_join.h"   // DestroyPiece
 #include "coop/building/building_lifecycle.h"
+#include "coop/building/building_nail.h"
 #include "coop/building/building_state.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
@@ -54,6 +55,9 @@ struct Pending {
     std::wstring     key;
     SR::SaveRecord   rec;
     bool             damaged = false;
+    bool             hasSuffix = false;  // a nail's op: its suffix follows the record
+    BS::NailSuffix   suffix;
+    const BS::NailSuffix* Suffix() const { return hasSuffix ? &suffix : nullptr; }
 };
 
 std::unordered_map<uint32_t, Pending> g_pending;
@@ -134,16 +138,22 @@ bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec
     return true;
 }
 
+// A nail's record is in, and the link follows: outside the apply's scope, since the link runs the game's own bodies.
+// `built`: this client made the copy for the host's birth.
+void NoteNail(uint32_t eid, void* actor, const BS::NailSuffix* suffix, bool built) {
+    if (suffix) coop::building_nail::OnApplied(eid, actor, *suffix, built);
+}
+
 // The op for a piece this client holds a bound copy of, checked against what the row says it is.
 void ApplyBound(const coop::element::Building& row, void* actor, uint32_t eid, const std::wstring& cls, const SR::SaveRecord& rec,
-                bool damaged) {
+                bool damaged, const BS::NailSuffix* suffix) {
     if (row.GetTypeName() != Narrow(cls) || row.GetName() != Narrow(rec.key)) {
         ++g_stats.refused;
         UE_LOGW("building_apply: eid=%u names a '%ls' key='%ls' and its copy here is a '%s' key='%s' -- not applied", eid,
                 cls.c_str(), rec.key.c_str(), row.GetTypeName().c_str(), row.GetName().c_str());
         return;
     }
-    ApplyToLive(actor, cls, rec, damaged);
+    if (ApplyToLive(actor, cls, rec, damaged)) NoteNail(eid, actor, suffix, /*built=*/false);
 }
 
 // The key the piece carries, written before the finish as the game's own spawns of keyed classes are.
@@ -221,7 +231,8 @@ Spawn SpawnPiece(uint32_t eid) {
         UE_LOGW("building_apply: the copy built for eid=%u ended in its finish -- no record applied", eid);
         return Spawn::Failed;
     }
-    ApplyToLive(actor, p.cls, p.rec, p.damaged);
+    coop::element::bind_wait::OnBound(eid);  // what waited for this piece's bind (a nail's end) replays at the next Pump
+    if (ApplyToLive(actor, p.cls, p.rec, p.damaged)) NoteNail(eid, actor, p.Suffix(), /*built=*/true);
     ++g_stats.spawned;
     UE_LOGI("building_apply: built '%ls' eid=%u key='%ls' at (%.1f,%.1f,%.1f)", p.cls.c_str(), eid, p.key.c_str(),
             static_cast<double>(loc.X), static_cast<double>(loc.Y), static_cast<double>(loc.Z));
@@ -242,7 +253,7 @@ bool ResolveOne(uint32_t eid) {
     switch (r) {
     case BA::Resolution::Bound: {
         void* actor = nullptr;
-        if (auto* row = BoundRow(eid, actor)) ApplyBound(*row, actor, eid, p.cls, p.rec, p.damaged);
+        if (auto* row = BoundRow(eid, actor)) ApplyBound(*row, actor, eid, p.cls, p.rec, p.damaged, p.Suffix());
         else ++g_stats.refused;
         g_pending.erase(eid);
         return true;
@@ -312,11 +323,11 @@ void OnDestroy(uint32_t eid) {
 void Put(const coop::building_state::Decoded& op) {
     void* actor = nullptr;
     if (auto* row = BoundRow(op.eid, actor)) {
-        ApplyBound(*row, actor, op.eid, op.cls, op.rec, op.damaged);
+        ApplyBound(*row, actor, op.eid, op.cls, op.rec, op.damaged, op.hasSuffix ? &op.suffix : nullptr);
         return;
     }
     // A piece is one entry by its id, and the receive edge bounds the id to the host's element range: that is the table's bound.
-    g_pending[op.eid] = Pending{op.cls, op.key, op.rec, op.damaged};
+    g_pending[op.eid] = Pending{op.cls, op.key, op.rec, op.damaged, op.hasSuffix, op.suffix};
     if (BA::ReplaySettled() && !ResolveOne(op.eid) && BA::ResolutionOf(op.eid) == BA::Resolution::Unknown)
         g_waitAdopt.push_back(op.eid);
 }

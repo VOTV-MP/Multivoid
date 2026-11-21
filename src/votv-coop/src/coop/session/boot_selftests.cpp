@@ -2,6 +2,7 @@
 
 #include "coop/session/boot_selftests.h"
 
+#include "coop/dev/building_nail_selftest.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/props/prop_drive_rules.h"
 #include "coop/session/join_beacon.h"
@@ -21,11 +22,15 @@ void RunOnce() {
     static const bool kNickSanitizerOk = coop::player_handshake::RunNicknameSanitizerSelftest();
     static const bool kNoveltyOk = coop::text::RunNoveltyLedgerSelftest();
     static const bool kTurnDegOk = coop::prop_drive_rules::RunTurnDegSelftest();
+    // And a client's nail link: a copy waiting on its two ends links only when both have bound, which no live run can force
+    // (a live run cannot make a nail arrive ahead of its ends). It drives game-thread state, so it is posted there.
+    static const bool kNailLinkOk = coop::dev::building_nail_selftest::RunOnce();
     (void)kJoinDrainingOk;
     (void)kNickArbiterOk;
     (void)kNickSanitizerOk;
     (void)kNoveltyOk;
     (void)kTurnDegOk;
+    (void)kNailLinkOk;
 }
 
 }  // namespace coop::boot_selftests

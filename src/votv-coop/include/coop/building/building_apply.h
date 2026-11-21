@@ -1,4 +1,4 @@
-// coop/building/building_apply.h -- a client builds and updates its copies of the host's walls and posters.
+// coop/building/building_apply.h -- a client builds and updates its copies of the host's walls, posters and nails.
 //
 // An op of the host's (building_state: birth, state, destroy) names a piece by its element id. A piece with a bound copy
 // takes its record at once through the actor's own loadData, resolved up the class chain (a wet wall, a radioactive wall
@@ -9,8 +9,8 @@
 // spawned at the record's transform, and so is a replay's that no copy answered for, once the join's load tail has settled;
 // a refused or unresolved one is counted and left, since a second copy is worse than a missing one. A destroy goes
 // through building_join::DestroyPiece, is held while the nail watch settles, and is remembered until the settle for an
-// id nothing holds. building_inert cancels the client's own bodies and lets this module's calls through (InApply).
-// MTA applies an add at once, its ids always resolving
+// id nothing holds. A nail copy's record is followed by its link (building_nail). building_inert cancels the client's own
+// bodies and lets this module's calls through (InApply). MTA applies an add at once, its ids always resolving
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723-2770); a table holds the ops of a piece the
 // joiner's world may not hold yet. Game thread.
 

@@ -30,6 +30,7 @@ bool g_subscribed = false;  // the death seam takes the lane's handler
 // enrols and a joiner's next replay binds.
 void OnPieceEnd(const EL::death_seam::Death& death) {
     coop::building_birth::OnPieceEnd(death);
+    coop::building_nail::OnCopyEnd(death.eid);
     EL::RetireMirror(death.eid);
 }
 
@@ -37,6 +38,7 @@ void OnPieceEnd(const EL::death_seam::Death& death) {
 void OnWorldChange() noexcept {
     coop::building_birth::Clear();
     coop::building_apply::Clear();
+    coop::building_nail::Clear();
     EL::BuildingMirrors().DrainAll();
     coop::building_adopt::Reset();
 }
@@ -73,6 +75,7 @@ void Tick() {
 void OnSessionEnd() {
     coop::building_birth::Clear();
     coop::building_apply::Clear();
+    coop::building_nail::Clear();
     const size_t rows = EL::BuildingMirrors().DrainAll();
     if (rows > 0) UE_LOGI("building_lifecycle: session end -- %zu piece row(s) dropped, the actors left as they are", rows);
 }

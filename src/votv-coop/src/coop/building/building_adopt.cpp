@@ -7,6 +7,7 @@
 #include "coop/building/building_lifecycle.h"  // Tick
 #include "coop/dev/building_join_drill.h"
 #include "coop/dev/building_state_drill.h"
+#include "coop/element/bind_wait.h"
 #include "coop/element/building.h"
 #include "coop/element/identity_create.h"  // CreateOrAdoptBuildingMirror
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -106,6 +107,7 @@ Outcome Bind(const Entry& e, void* actor) {
     }
     if (e.orig != e.key)
         if (auto* row = coop::element::BuildingMirrors().Get(e.eid)) row->SetOrigKey(Narrow(e.orig));
+    coop::element::bind_wait::OnBound(e.eid);  // what waited for this piece's bind (a nail's end) replays at the next Pump
     return Outcome::Done;
 }
 
