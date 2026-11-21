@@ -167,13 +167,21 @@ void WriteKey(void* actor, void* cls, const std::wstring& key) {
 
 enum class Spawn : uint8_t { Built, Parked, Failed };
 
+// A pending piece is finished with. One that ends unbuilt is told to the nail lane, which holds and marks the id for a copy
+// waiting on it: no bind will come, so every route that ends a piece unbuilt ends through here.
+void FinishPending(uint32_t eid, bool built) {
+    g_pending.erase(eid);
+    if (!built) coop::building_nail::OnEndGivenUp(eid);
+}
+
 // A piece nothing here answers for: built at the record's transform, keyed, bound to the host's id, finished, loaded.
 Spawn SpawnPiece(uint32_t eid);
 
 void RetrySpawn(uint32_t eid) {
     g_parked.erase(eid);
     if (g_pending.find(eid) == g_pending.end()) return;  // a destroy took it
-    if (SpawnPiece(eid) != Spawn::Parked) g_pending.erase(eid);
+    const Spawn s = SpawnPiece(eid);
+    if (s != Spawn::Parked) FinishPending(eid, s == Spawn::Built);
 }
 
 Spawn SpawnPiece(uint32_t eid) {
@@ -253,9 +261,10 @@ bool ResolveOne(uint32_t eid) {
     switch (r) {
     case BA::Resolution::Bound: {
         void* actor = nullptr;
-        if (auto* row = BoundRow(eid, actor)) ApplyBound(*row, actor, eid, p.cls, p.rec, p.damaged, p.Suffix());
+        auto* const row = BoundRow(eid, actor);
+        if (row) ApplyBound(*row, actor, eid, p.cls, p.rec, p.damaged, p.Suffix());
         else ++g_stats.refused;
-        g_pending.erase(eid);
+        FinishPending(eid, /*built=*/row != nullptr);
         return true;
     }
     case BA::Resolution::Lacking:
@@ -267,8 +276,11 @@ bool ResolveOne(uint32_t eid) {
         }
         [[fallthrough]];
     case BA::Resolution::Unknown:
-        if (SpawnPiece(eid) == Spawn::Parked) return false;  // its entry stays for the retry
-        g_pending.erase(eid);
+        {
+            const Spawn s = SpawnPiece(eid);
+            if (s == Spawn::Parked) return false;  // its entry stays for the retry
+            FinishPending(eid, s == Spawn::Built);
+        }
         return true;
     case BA::Resolution::Pending:
         return false;
@@ -277,8 +289,7 @@ bool ResolveOne(uint32_t eid) {
         ++g_stats.refused;
         UE_LOGW("building_apply: eid=%u '%ls' key='%ls' -- the adoption %s a copy here, so none is built beside it", eid,
                 p.cls.c_str(), p.key.c_str(), r == BA::Resolution::Refused ? "refused" : "could not look up");
-        g_pending.erase(eid);
-        coop::building_nail::OnEndGivenUp(eid);
+        FinishPending(eid, /*built=*/false);
         return true;
     }
     return true;
@@ -303,7 +314,7 @@ void DestroyOne(uint32_t eid, void* actor) {
 }
 
 void OnDestroy(uint32_t eid) {
-    if (g_pending.erase(eid) > 0) coop::building_nail::OnEndGivenUp(eid);  // a nail waiting on it is not told by a bind
+    if (g_pending.count(eid) > 0) FinishPending(eid, /*built=*/false);  // a nail waiting on it is not told by a bind
     g_waitTail.erase(eid);
     if (g_parked.erase(eid) > 0) {
         coop::element::class_load_wait::Cancel(kSite, eid);
