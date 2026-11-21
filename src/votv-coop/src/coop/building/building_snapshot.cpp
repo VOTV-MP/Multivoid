@@ -3,7 +3,7 @@
 #include "coop/building/building_snapshot.h"
 
 #include "coop/building/building_adopt.h"
-#include "coop/building/building_birth.h"  // IsWallOrPoster, SendReplayState
+#include "coop/building/building_birth.h"  // IsFamilyPiece, SendReplayState
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_lifecycle.h"
 #include "coop/element/building.h"
@@ -127,8 +127,8 @@ void SendPiecesToSlot(int slot) {
         FillClass(p.cls, row->GetTypeName());
         if (Send(*s, slot, p)) ++sent;
         else ++failed;
-        // A wall or poster's state follows its identity, before the end op: the joiner holds both when it settles.
-        if (coop::building_birth::IsWallOrPoster(ue_wrap::reflection::ClassOf(actor)) &&
+        // A piece's state follows its identity, before the end op: the joiner holds both when it settles.
+        if (coop::building_birth::IsFamilyPiece(ue_wrap::reflection::ClassOf(actor)) &&
             !coop::building_birth::SendReplayState(*s, slot, actor, *row))
             ++stateFailed;
     }

@@ -3,7 +3,7 @@
 #include "coop/building/building_apply.h"
 
 #include "coop/building/building_adopt.h"
-#include "coop/building/building_birth.h"  // IsWallOrPoster
+#include "coop/building/building_birth.h"  // IsFamilyPiece
 #include "coop/building/building_join.h"   // DestroyPiece
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_state.h"
@@ -88,13 +88,13 @@ std::string Narrow(const std::wstring& w) {
     return s;
 }
 
-bool AcceptsClass(void* cls) { return coop::building_birth::IsWallOrPoster(cls); }
+bool AcceptsClass(void* cls) { return coop::building_birth::IsFamilyPiece(cls); }
 
-// What a client loads for a wire class name: the seven wall and poster classes, judged before a load from the registry's
-// own parent tags and again on the class the load yields.
+// What a client loads for a wire class name: the fourteen wall, poster and nail classes, judged before a load from the
+// registry's own parent tags and again on the class the load yields.
 const CR::Family& BuildingFamily() {
-    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
-    static const CR::Family family{L"wall or poster", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
+    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"nail_C"};
+    static const CR::Family family{L"a building piece", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
     return family;
 }
 

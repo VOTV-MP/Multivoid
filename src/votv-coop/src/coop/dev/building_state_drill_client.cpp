@@ -269,7 +269,7 @@ void DrainHeld() {
 }  // namespace
 
 void ClientOnMark(const BS::Decoded& op) {
-    if (Done()) return;
+    if (Done() || op.op != coop::net::kBuildingStateMark) return;  // a nail mark (op 5) is the nail steps'
     const uint8_t step = op.mark.step;
     // The first life's marks went to the first life; the rejoin's are the join-window wall's and the survivors'.
     const bool rejoinStep = step == kStepJoinWall || step >= kStepJoinUnfinished;

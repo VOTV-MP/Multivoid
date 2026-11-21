@@ -4,6 +4,7 @@
 
 #include "coop/building/building_enrol.h"
 #include "coop/building/building_lifecycle.h"
+#include "coop/building/building_nail.h"
 #include "coop/building/building_watch.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -98,22 +99,15 @@ void Enqueue(std::vector<Queued>& into, void* actor, bool damaged) {
     into.push_back(std::move(q));
 }
 
-// A body that changes a piece's record ran on the host: the piece is marked, and a damage latches on its row at the drain.
-void MarkDirty(void* actor, bool damaged) {
-    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
-    if (!IsWallOrPoster(R::ClassOf(actor))) return;
-    Enqueue(g_dirty, actor, damaged);
-}
-
-void OnDamagePost(const SG::Call& c) { MarkDirty(c.object, /*damaged=*/true); }
-void OnFixPost(const SG::Call& c) { MarkDirty(c.object, false); }
-void OnOverlapPost(const SG::Call& c) { MarkDirty(c.object, false); }
-void OnPickerPost(const SG::Call& c) { MarkDirty(c.object, false); }
+void OnDamagePost(const SG::Call& c) { MarkChanged(c.object, /*damaged=*/true); }
+void OnFixPost(const SG::Call& c) { MarkChanged(c.object, false); }
+void OnOverlapPost(const SG::Call& c) { MarkChanged(c.object, false); }
+void OnPickerPost(const SG::Call& c) { MarkChanged(c.object, false); }
 
 R::ParamOffset g_actionOff{L"action"};
 void OnPosterActionPost(const SG::Call& c) {
     const int32_t off = g_actionOff.Of(c.function);
-    if (off >= 0 && c.locals && c.locals[off] == kActionPicker) MarkDirty(c.object, false);
+    if (off >= 0 && c.locals && c.locals[off] == kActionPicker) MarkChanged(c.object, false);
 }
 
 BW::Row g_rows[] = {
@@ -197,27 +191,40 @@ uint64_t Digest(const std::vector<uint8_t>& stateBlob) {
     return h ? h : 1;
 }
 
+// What an op carries of a piece, read now: its record and, for a nail, its suffix.
+struct Piece {
+    SR::SaveRecord rec;
+    BS::NailSuffix suffix;
+    bool           nail = false;
+    const BS::NailSuffix* Suffix() const { return nail ? &suffix : nullptr; }
+};
+
+bool ReadPiece(void* actor, const coop::element::Building& row, Piece& p) {
+    p.nail = BS::IsNailName(Widen(row.GetTypeName()));
+    return Capture(actor, p.rec) && (!p.nail || coop::building_nail::SuffixOf(actor, p.suffix));
+}
+
 void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
     if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid)) return;
-    SR::SaveRecord rec;
+    Piece p;
     std::vector<uint8_t> blob;
-    if (!Capture(actor, rec) ||
-        !BS::EncodeBirth(eid, row.DamagedSinceLoad(), Widen(row.GetName()), Widen(row.GetTypeName()), rec, blob)) {
+    if (!ReadPiece(actor, row, p) ||
+        !BS::EncodeBirth(eid, row.DamagedSinceLoad(), Widen(row.GetName()), Widen(row.GetTypeName()), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the birth of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
         return;
     }
     if (!Send(s, blob, N::kBuildingStateBirth, eid)) return;
     std::vector<uint8_t> asState;  // a birth carries the record a state would
-    if (BS::EncodeState(eid, row.DamagedSinceLoad(), rec, asState)) row.SetSentDigest(Digest(asState));
+    if (BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), asState)) row.SetSentDigest(Digest(asState));
 }
 
 // A piece whose record is what the clients were last sent is not sent again: a brick that rolls over an unfinished wall
 // announces a change and changes nothing.
 void SendState(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
     if (DevOff(BSD::Arm::RecordOff, "record_off", N::kBuildingStateState, eid)) return;
-    SR::SaveRecord rec;
+    Piece p;
     std::vector<uint8_t> blob;
-    if (!Capture(actor, rec) || !BS::EncodeState(eid, row.DamagedSinceLoad(), rec, blob)) {
+    if (!ReadPiece(actor, row, p) || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the state of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
         return;
     }
@@ -267,7 +274,7 @@ void OnDrain(N::Session* s) {
 
 }  // namespace
 
-bool IsWallOrPoster(void* cls) {
+bool IsFamilyPiece(void* cls) {
     if (!cls) return false;
     if (!g_familyBuilt) {
         for (size_t i = 0; i < BS::kFamilyCount; ++i) {
@@ -282,7 +289,13 @@ bool IsWallOrPoster(void* cls) {
     return false;
 }
 
-void Install() { coop::host_spawn_watcher::RegisterFamily(&IsWallOrPoster, &OnBirth, &OnDrain); }
+void MarkChanged(void* actor, bool damaged) {
+    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (!IsFamilyPiece(R::ClassOf(actor))) return;
+    Enqueue(g_dirty, actor, damaged);
+}
+
+void Install() { coop::host_spawn_watcher::RegisterFamily(&IsFamilyPiece, &OnBirth, &OnDrain); }
 
 void TickWatches() { BW::Drive(g_set); }
 
@@ -304,10 +317,10 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
 
 bool SendReplayState(N::Session& session, int slot, void* actor, const coop::element::Building& row) {
     if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off", 0, 0)) return true;
-    SR::SaveRecord rec;
+    Piece p;
     std::vector<uint8_t> blob;
     const uint32_t eid = static_cast<uint32_t>(row.GetId());
-    if (!Capture(actor, rec) || !BS::EncodeState(eid, row.DamagedSinceLoad(), rec, blob)) return false;
+    if (!ReadPiece(actor, row, p) || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) return false;
     if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
         ++g_oversize;
         if (g_oversizeSaid.insert(eid).second)
