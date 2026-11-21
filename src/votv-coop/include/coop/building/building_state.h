@@ -82,6 +82,11 @@ const wchar_t* FamilyName(size_t index);  // the names above, in order; null pas
 // The seven nail classes of the family (the last seven names): a record of one carries the nail's suffix.
 bool IsNailName(const std::wstring& name);
 
+// Whether a nail record's end key can be named on the wire: empty or "None" (a pin to the world records one of them), or a
+// key a piece can carry (a WireKey's data). The receive edge refuses a record that fails it, and the host checks it before it
+// sends, so a nail no client would take is counted and said on the host.
+bool NailEndKeyCarriable(const std::wstring& key);
+
 // The wall classes that carry health (a negative one is refused).
 bool IsHealthWallName(const std::wstring& name);
 

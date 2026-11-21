@@ -97,7 +97,7 @@ bool EidOrNone(uint32_t eid) { return eid == 0 || coop::element::Registry::IsAll
 bool NailRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     if (r.names.size() != 1 || r.names[0].size() != 2) return Bad(why, "a nail record whose names are not one group of two");
     for (const std::wstring& n : r.names[0])
-        if (!n.empty() && n != L"None" && !coop::building_enrol::WireableKey(n)) return Bad(why, "a nail end key that names nothing");
+        if (!NailEndKeyCarriable(n)) return Bad(why, "a nail end key that names nothing");
     if (r.bools.size() != 1 || r.bools[0].size() != 3) return Bad(why, "a nail record whose bools are not one group of three");
     for (uint8_t b : r.bools[0])
         if (b > 1) return Bad(why, "a nail flag that is not 0 or 1");
@@ -198,6 +198,10 @@ bool IsNailName(const std::wstring& name) {
     for (size_t i = kFamilyCount - kNailCount; i < kFamilyCount; ++i)
         if (name == kFamily[i]) return true;
     return false;
+}
+
+bool NailEndKeyCarriable(const std::wstring& key) {
+    return key.empty() || key == L"None" || coop::building_enrol::WireableKey(key);
 }
 
 bool IsHealthWallName(const std::wstring& name) {

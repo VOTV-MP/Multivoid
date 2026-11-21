@@ -66,8 +66,8 @@ struct Queued {
 std::vector<Queued> g_births;
 std::vector<Queued> g_dirty;
 uint32_t g_seq = 1;  // one counter for every blob the host sends under the kind
-unsigned long long g_oversize = 0, g_refusedSends = 0, g_unenrolled = 0, g_sent = 0;
-std::unordered_set<uint32_t> g_oversizeSaid;
+unsigned long long g_oversize = 0, g_refusedSends = 0, g_unenrolled = 0, g_sent = 0, g_badEndKey = 0;
+std::unordered_set<uint32_t> g_oversizeSaid, g_badEndKeySaid;
 bool g_refusedSaid = false;
 dev::SentFn g_sentHook = nullptr;
 
@@ -205,13 +205,31 @@ bool ReadPiece(void* actor, const coop::element::Building& row, Piece& p) {
     return Capture(actor, p.rec) && (!p.nail || coop::building_nail::SuffixOf(actor, p.suffix));
 }
 
+// A nail whose end key no client could take (the receive edge refuses it, BS::NailEndKeyCarriable) is not sent: counted, and
+// said once per piece, as an oversize record is.
+bool EndKeysSendable(const Piece& p, uint32_t eid) {
+    if (!p.nail || p.rec.names.empty()) return true;
+    for (const std::wstring& key : p.rec.names[0]) {
+        if (BS::NailEndKeyCarriable(key)) continue;
+        ++g_badEndKey;
+        if (g_badEndKeySaid.insert(eid).second)
+            UE_LOGW("building_birth: the nail eid=%u has an end key of %zu characters or unprintable, which no client takes -- this "
+                    "piece is not synced",
+                    eid, key.size());
+        return false;
+    }
+    return true;
+}
+
 void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
     if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid) ||
         DevOff(BSD::Arm::NailBirthOff, "nail_birth_off", N::kBuildingStateBirth, eid))
         return;
     Piece p;
     std::vector<uint8_t> blob;
-    if (!ReadPiece(actor, row, p) ||
+    const bool read = ReadPiece(actor, row, p);
+    if (read && !EndKeysSendable(p, eid)) return;
+    if (!read ||
         !BS::EncodeBirth(eid, row.DamagedSinceLoad(), Widen(row.GetName()), Widen(row.GetTypeName()), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the birth of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
         return;
@@ -229,7 +247,9 @@ void SendState(N::Session& s, void* actor, uint32_t eid, coop::element::Building
         return;
     Piece p;
     std::vector<uint8_t> blob;
-    if (!ReadPiece(actor, row, p) || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) {
+    const bool read = ReadPiece(actor, row, p);
+    if (read && !EndKeysSendable(p, eid)) return;
+    if (!read || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) {
         UE_LOGW("building_birth: the state of '%s' eid=%u could not be written -- not sent", row.GetTypeName().c_str(), eid);
         return;
     }
@@ -338,7 +358,9 @@ bool SendReplayState(N::Session& session, int slot, void* actor, const coop::ele
     Piece p;
     std::vector<uint8_t> blob;
     const uint32_t eid = static_cast<uint32_t>(row.GetId());
-    if (!ReadPiece(actor, row, p) || !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob)) return false;
+    if (!ReadPiece(actor, row, p) || !EndKeysSendable(p, eid) ||
+        !BS::EncodeState(eid, row.DamagedSinceLoad(), p.rec, p.Suffix(), blob))
+        return false;
     if (blob.size() > coop::blob_chunks::MaxBlobBytes()) {
         ++g_oversize;
         if (g_oversizeSaid.insert(eid).second)
@@ -354,10 +376,12 @@ void Clear() {
     g_births.clear();
     g_dirty.clear();
     g_oversizeSaid.clear();
-    if (g_sent || g_oversize || g_unenrolled || g_refusedSends)
+    g_badEndKeySaid.clear();
+    if (g_sent || g_oversize || g_unenrolled || g_refusedSends || g_badEndKey)
         UE_LOGI("building_birth: %llu op(s) sent, %llu record(s) past the blob ceiling, %llu piece(s) that could not be named, "
-                "%llu send(s) the transport refused", g_sent, g_oversize, g_unenrolled, g_refusedSends);
-    g_sent = g_oversize = g_unenrolled = g_refusedSends = 0;
+                "%llu send(s) the transport refused, %llu nail op(s) with an end key no client takes", g_sent, g_oversize,
+                g_unenrolled, g_refusedSends, g_badEndKey);
+    g_sent = g_oversize = g_unenrolled = g_refusedSends = g_badEndKey = 0;
 }
 
 namespace dev {
