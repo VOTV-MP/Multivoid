@@ -415,6 +415,19 @@ bool Tracks(uint32_t nailEid) { return g_copies.find(nailEid) != g_copies.end();
 uint32_t HoldsTaken() { return g_holdsTaken; }
 
 void selftest::SetHooks(const Hooks* hooks) {
+    // While test hooks stand, this module's counters are scratch: the selftest leaves no trace for a drill that reads them.
+    static uint32_t sSaved[3] = {};
+    static bool sHooked = false;
+    if (hooks && !sHooked) {
+        sSaved[0] = g_holdsTaken;
+        sSaved[1] = g_linked;
+        sSaved[2] = g_unconstrained;
+    } else if (!hooks && sHooked) {
+        g_holdsTaken = sSaved[0];
+        g_linked = sSaved[1];
+        g_unconstrained = sSaved[2];
+    }
+    sHooked = hooks != nullptr;
     g_hooks = hooks ? *hooks : Hooks{&DefaultEndBound, &DefaultCopyLive, &DefaultLink};
 }
 

@@ -158,11 +158,14 @@ void Run() {
         UE_LOGW("[BUILDING-NAIL-SELFTEST] SKIPPED: real holds present");
         return;
     }
+    // No trace: the holds and tallies the checks make are put back, so a drill's `held=` and the join proof read real holds.
+    const BW::Counters saved = BW::SaveCounters(kKind);
     const BN::selftest::Hooks hooks = {&TestEndBound, &TestCopyLive, &TestLink};
     BN::selftest::SetHooks(&hooks);
     int total = 0;
     const char* failed = Checks(total);
     BN::selftest::SetHooks(nullptr);
+    BW::RestoreCounters(kKind, saved);
     if (failed) UE_LOGE("[BUILDING-NAIL-SELFTEST] FAIL: %s", failed);
     else UE_LOGI("[BUILDING-NAIL-SELFTEST] PASS (%d checks)", total);
 }

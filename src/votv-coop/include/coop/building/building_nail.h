@@ -66,7 +66,8 @@ bool Tracks(uint32_t nailEid);
 namespace selftest {
 // The three reads and actions the link makes on the engine, replaceable by building_nail_selftest. Defaults: an end is
 // bound when the registry holds a live actor for its id, a copy is live while its actor is, and the link is the nail's
-// processKeys. SetHooks(nullptr) restores them.
+// processKeys. SetHooks(nullptr) restores them, and the module's counters (holds taken, copies linked, constraints
+// broken) to what they were when the hooks were set.
 struct Hooks {
     bool (*endBound)(uint32_t endEid);
     bool (*copyLive)(uint32_t nailEid);

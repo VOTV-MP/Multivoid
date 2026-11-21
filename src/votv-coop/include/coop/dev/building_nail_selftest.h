@@ -5,7 +5,10 @@
 // and coop/element/bind_wait with synthetic ids from outside every range the registry allocates (above kMaxElements, below
 // kInvalidId, clear of bind_wait_selftest's), with the link's three engine seams replaced (building_nail::selftest::Hooks).
 // bind_wait is game-thread state, so the boot call posts the checks to the game thread; with real holds in the wait the
-// pump would run them, so it says SKIPPED then and runs nothing.
+// pump would run them, so it says SKIPPED then and runs nothing. It runs once per process (boot_selftests::RunOnce's statics
+// and RunOnce's own latch) and leaves no trace: building_nail's counters and bind_wait's totals and kind tallies are put back
+// as they were. Like the other boot selftests it has no ini gate (bind_wait_selftest's own `bind_wait_selftest=1` key is not
+// the boot switch).
 // "[BUILDING-NAIL-SELFTEST] PASS" is the marker, "... FAIL" the fail marker. Not run with bind_wait_red=1, which refuses every
 // hold by design: then it says so and runs nothing.
 
