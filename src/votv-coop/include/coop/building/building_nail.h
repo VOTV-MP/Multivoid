@@ -37,7 +37,8 @@ bool EndPending(void* nail);
 // A nail copy took the host's record (building_apply). `built`: this client made the copy for the host's birth, so it
 // has never been linked; a copy bound by the join's adoption was linked by the game's own load, and is linked again only
 // if its ends are not the suffix's. Waits on the ends not bound here, links the copy when both are, and attaches it.
-void OnApplied(uint32_t nailEid, void* actor, const coop::building_state::NailSuffix& suffix, bool built);
+// `broken`: the record says the host's nail is broken; when that is new for the copy, a pin it holds is broken here too.
+void OnApplied(uint32_t nailEid, void* actor, const coop::building_state::NailSuffix& suffix, bool broken, bool built);
 
 // building_adopt bound a joiner's own nail to the host's id: the client holds no constraint between two props.
 void OnAdopted(void* actor);

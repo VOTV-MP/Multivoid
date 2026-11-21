@@ -81,7 +81,7 @@ const char* Checks(int& total) {
     };
 
     // 1. A copy that waits on two ends: both marked, both held, not linked.
-    BN::OnApplied(kNail + 1, nullptr, Ends(kEnd + 1, kEnd + 2), /*built=*/true);
+    BN::OnApplied(kNail + 1, nullptr, Ends(kEnd + 1, kEnd + 2), /*broken=*/false, /*built=*/true);
     expect(BW::IsDeferred(kEnd + 1) && BW::IsDeferred(kEnd + 2), "a copy's two unbound ends were not marked deferred");
     expect(BW::Holds(kEnd + 1, kKind) && BW::Holds(kEnd + 2, kKind), "a copy's two unbound ends were not held");
     expect(g_links.empty() && !BN::IsLinked(kNail + 1), "a copy linked before its ends had bound");
@@ -96,14 +96,14 @@ const char* Checks(int& total) {
 
     // 3. A give-up of one end leaves the copy unlinked where it stands, whatever binds after.
     g_links.clear();
-    BN::OnApplied(kNail + 2, nullptr, Ends(kEnd + 3, kEnd + 4), true);
+    BN::OnApplied(kNail + 2, nullptr, Ends(kEnd + 3, kEnd + 4), /*broken=*/false, true);
     BW::GiveUp(kEnd + 3, "selftest: the end was destroyed before its bind");
     Bound(kEnd + 4);
     expect(g_links.empty() && !BN::IsLinked(kNail + 2), "a copy linked after one of its ends was given up");
     BN::OnCopyEnd(kNail + 2);
 
     // 4. A copy's hold goes with the copy, and so does the mark this module took.
-    BN::OnApplied(kNail + 3, nullptr, Ends(kEnd + 5, kEnd + 6), true);
+    BN::OnApplied(kNail + 3, nullptr, Ends(kEnd + 5, kEnd + 6), /*broken=*/false, true);
     BN::OnCopyEnd(kNail + 3);
     expect(!BW::Holds(kEnd + 5, kKind) && !BW::Holds(kEnd + 6, kKind), "a copy that ended kept a hold");
     expect(!BW::IsDeferred(kEnd + 5) && !BW::IsDeferred(kEnd + 6), "a copy that ended kept a mark");
@@ -112,8 +112,8 @@ const char* Checks(int& total) {
     g_links.clear();
     g_boundEnds = {kEnd + 7, kEnd + 8};
     const uint32_t before = BN::HoldsTaken();
-    BN::OnApplied(kNail + 4, nullptr, Ends(0, 0), true);
-    BN::OnApplied(kNail + 5, nullptr, Ends(kEnd + 7, kEnd + 8), true);
+    BN::OnApplied(kNail + 4, nullptr, Ends(0, 0), /*broken=*/false, true);
+    BN::OnApplied(kNail + 5, nullptr, Ends(kEnd + 7, kEnd + 8), /*broken=*/false, true);
     expect(Links({kNail + 4, kNail + 5}), "a copy with no waiting end did not link at once");
     expect(BN::HoldsTaken() == before, "a copy with no waiting end took a hold");
     g_boundEnds.clear();
@@ -121,16 +121,16 @@ const char* Checks(int& total) {
     // 6. Copies that wait on one end share one hold, and one replay links them both.
     g_links.clear();
     const uint32_t beforeShared = BN::HoldsTaken();
-    BN::OnApplied(kNail + 6, nullptr, Ends(kEnd + 9, 0), true);
-    BN::OnApplied(kNail + 7, nullptr, Ends(kEnd + 9, 0), true);
+    BN::OnApplied(kNail + 6, nullptr, Ends(kEnd + 9, 0), /*broken=*/false, true);
+    BN::OnApplied(kNail + 7, nullptr, Ends(kEnd + 9, 0), /*broken=*/false, true);
     expect(BN::HoldsTaken() == beforeShared + 1, "two copies waiting on one end took more than one hold");
     Bound(kEnd + 9);
     expect(Links({kNail + 6, kNail + 7}), "one end's replay did not link every copy waiting on it");
 
     // 7. A state that changes a waiting copy's ends replaces what it waits on: the old end's hold goes.
     g_links.clear();
-    BN::OnApplied(kNail + 8, nullptr, Ends(kEnd + 10, kEnd + 11), true);
-    BN::OnApplied(kNail + 8, nullptr, Ends(kEnd + 10, 0), false);
+    BN::OnApplied(kNail + 8, nullptr, Ends(kEnd + 10, kEnd + 11), /*broken=*/false, true);
+    BN::OnApplied(kNail + 8, nullptr, Ends(kEnd + 10, 0), /*broken=*/false, false);
     expect(!BW::Holds(kEnd + 11, kKind) && !BW::IsDeferred(kEnd + 11), "a state that dropped an end left its hold behind");
     Bound(kEnd + 10);
     expect(Links({kNail + 8}), "a copy whose state replaced its ends did not link when the remaining end bound");
@@ -138,7 +138,7 @@ const char* Checks(int& total) {
     // 8. A copy that is gone when its ends bind is not linked.
     g_links.clear();
     g_goneNail = kNail + 9;
-    BN::OnApplied(kNail + 9, nullptr, Ends(kEnd + 12, 0), true);
+    BN::OnApplied(kNail + 9, nullptr, Ends(kEnd + 12, 0), /*broken=*/false, true);
     Bound(kEnd + 12);
     expect(g_links.empty(), "a link ran on a copy that was gone");
     g_goneNail = 0;

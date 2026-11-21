@@ -140,8 +140,8 @@ bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec
 
 // A nail's record is in, and the link follows: outside the apply's scope, since the link runs the game's own bodies.
 // `built`: this client made the copy for the host's birth.
-void NoteNail(uint32_t eid, void* actor, const BS::NailSuffix* suffix, bool built) {
-    if (suffix) coop::building_nail::OnApplied(eid, actor, *suffix, built);
+void NoteNail(uint32_t eid, void* actor, const BS::NailSuffix* suffix, const SR::SaveRecord& rec, bool built) {
+    if (suffix) coop::building_nail::OnApplied(eid, actor, *suffix, BS::NailBroken(rec), built);
 }
 
 // The op for a piece this client holds a bound copy of, checked against what the row says it is.
@@ -153,7 +153,7 @@ void ApplyBound(const coop::element::Building& row, void* actor, uint32_t eid, c
                 cls.c_str(), rec.key.c_str(), row.GetTypeName().c_str(), row.GetName().c_str());
         return;
     }
-    if (ApplyToLive(actor, cls, rec, damaged)) NoteNail(eid, actor, suffix, /*built=*/false);
+    if (ApplyToLive(actor, cls, rec, damaged)) NoteNail(eid, actor, suffix, rec, /*built=*/false);
 }
 
 // The key the piece carries, written before the finish as the game's own spawns of keyed classes are.
@@ -232,7 +232,7 @@ Spawn SpawnPiece(uint32_t eid) {
         return Spawn::Failed;
     }
     coop::element::bind_wait::OnBound(eid);  // what waited for this piece's bind (a nail's end) replays at the next Pump
-    if (ApplyToLive(actor, p.cls, p.rec, p.damaged)) NoteNail(eid, actor, p.Suffix(), /*built=*/true);
+    if (ApplyToLive(actor, p.cls, p.rec, p.damaged)) NoteNail(eid, actor, p.Suffix(), p.rec, /*built=*/true);
     ++g_stats.spawned;
     UE_LOGI("building_apply: built '%ls' eid=%u key='%ls' at (%.1f,%.1f,%.1f)", p.cls.c_str(), eid, p.key.c_str(),
             static_cast<double>(loc.X), static_cast<double>(loc.Y), static_cast<double>(loc.Z));

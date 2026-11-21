@@ -204,6 +204,8 @@ bool NailEndKeyCarriable(const std::wstring& key) {
     return key.empty() || key == L"None" || coop::building_enrol::WireableKey(key);
 }
 
+bool NailBroken(const SR::SaveRecord& rec) { return !rec.bools.empty() && !rec.bools[0].empty() && rec.bools[0][0] != 0; }
+
 bool IsHealthWallName(const std::wstring& name) {
     return name == L"customWall_C" || name == L"customWall_wetConcrete_C" || name == L"customWall_rad_C";
 }

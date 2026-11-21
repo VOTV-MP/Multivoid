@@ -87,6 +87,9 @@ bool IsNailName(const std::wstring& name);
 // sends, so a nail no client would take is counted and said on the host.
 bool NailEndKeyCarriable(const std::wstring& key);
 
+// Whether a nail record's `broken` flag is set: the first of the three flags its getData writes (broken, static, nailed).
+bool NailBroken(const ue_wrap::save_record::SaveRecord& rec);
+
 // The wall classes that carry health (a negative one is refused).
 bool IsHealthWallName(const std::wstring& name);
 

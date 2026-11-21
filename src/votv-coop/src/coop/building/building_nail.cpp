@@ -68,6 +68,7 @@ struct Copy {
     bool                  linking = false;  // processKeys ran: the copy's aea POST completes the link
     bool                  linked = false;
     bool                  linkFailed = false;  // processKeys did not run: the next state links the copy again, whatever its ends
+    bool                  broken = false;      // the host's last record said the nail is broken
 };
 std::unordered_map<uint32_t, Copy> g_copies;  // by the nail's element id
 
@@ -243,6 +244,18 @@ void UnconstrainIfProps(void* nail) {
     else UE_LOGW("building_nail: BreakConstraint did not run on the nail %p between two props", nail);
 }
 
+// The host's nail broke (its record says so). A pair of props holds no constraint here, but a pin to anything else keeps
+// one, and the delegate body that would break it is cancelled on a client: the break crosses as a state and is made here,
+// so the pinned box is freed where the host's is.
+void BreakHeldPin(void* nail) {
+    void* a = nullptr;
+    void* b = nullptr;
+    if (!NL::EndActors(nail, a, b)) return;
+    if (a && b && ue_wrap::prop::IsDescendantOfProp(a) && ue_wrap::prop::IsDescendantOfProp(b)) return;  // UnconstrainIfProps's
+    if (NL::BreakConstraintOf(nail, L"PhysicsConstraint")) ++g_unconstrained;
+    else UE_LOGW("building_nail: BreakConstraint did not run on the broken nail %p", nail);
+}
+
 // The copy's aea ran, which is the game's own link of the ends: the constraint goes, then the host's attachment is set.
 void OnAeaPost(const SG::Call& c) {
     if (!ActiveClient()) return;
@@ -250,6 +263,7 @@ void OnAeaPost(const SG::Call& c) {
     const uint32_t eid = coop::element::Registry::Get().EidForActor(c.object);
     const auto it = g_copies.find(eid);
     if (it == g_copies.end() || !it->second.linking) return;
+    if (it->second.broken) BreakHeldPin(c.object);
     it->second.linking = false;
     it->second.linked = true;
     Reattach(it->second);
@@ -289,7 +303,9 @@ void OnAddDamagePost(const SG::Call& c) {
     if (R::IsLive(c.object)) OnChangePost(c);  // a nail that ended in its own addDamage is announced as a destroy
 }
 
-// The host's destroy is the only one: a client's addDamage and the destroy of an end (d1, d2) do not end or change a nail.
+// The host's destroy is the only one: a client's addDamage and the destroy of an end (d1, d2) do not end or change a nail,
+// and a local PhysX break of a kept pin does not run the broken body (it would set `broken`, move the attachment and let
+// nail_pin_C destroy itself): the host's break arrives as a state.
 SG::Verdict OnClientPre(const SG::Call&) {
     return coop::building_inert::ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
@@ -302,7 +318,7 @@ SG::Verdict OnClientPreEnd(const SG::Call& c) {
 BW::Row g_rows[] = {
     {&kRowAea, kTagAea, nullptr, &OnAeaPost},
     {&kRowNailNail, kTagNailNail, nullptr, &OnNailNailPost},
-    {&kRowBroken, kTagBroken, nullptr, &OnChangePost},
+    {&kRowBroken, kTagBroken, &OnClientPre, &OnChangePost},
     {&kRowAddDamage, kTagAddDamage, &OnClientPre, &OnAddDamagePost},
     {&kRowD1, kTagD1, &OnClientPreEnd, nullptr},
     {&kRowD2, kTagD2, &OnClientPreEnd, nullptr},
@@ -355,7 +371,7 @@ bool EndPending(void* nail) {
            (b && EidOf(b) == 0 && coop::host_spawn_watcher::IsPendingSpawn(b));
 }
 
-void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool built) {
+void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool broken, bool built) {
     auto it = g_copies.find(nailEid);
     if (it != g_copies.end() && actor && it->second.actor.Get() != actor) Forget(nailEid, "the copy's actor changed");
     it = g_copies.find(nailEid);
@@ -367,6 +383,8 @@ void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool buil
                               : (before.eidA != s.eidA || before.eidB != s.eidB || c.linkFailed);
     if (relink && !fresh) StopWaitingAll(nailEid, c, "the host's nail changed its ends");
     c.suffix = s;
+    const bool brokeNow = broken && (fresh || !c.broken);  // a copy's first record that says broken counts as turning it
+    c.broken = broken;
     if (relink) {
         c.waiting = Red(BSD::Arm::NailHoldOff, "nail_hold_off") ? 0 : UnboundMask(s);  // [dev] the red links at once
         c.linked = false;
@@ -378,7 +396,10 @@ void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool buil
         return;
     }
     if (fresh) c.linked = true;  // linked by the game's own load; only the attachment is the host's to set
-    if (c.linked) Reattach(c);
+    if (c.linked) {
+        Reattach(c);
+        if (brokeNow) BreakHeldPin(c.actor.Get());  // an unlinked copy's aea POST does it once the ends resolve
+    }
 }
 
 void OnAdopted(void* actor) {
