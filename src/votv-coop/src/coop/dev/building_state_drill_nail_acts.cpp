@@ -67,6 +67,7 @@ constexpr int      kLooseCols = 8;
 constexpr int      kLandTries = 12;
 constexpr float    kBedReachCm = 150.f;     // a walk to the bed anchor ends this near it (the stage's own landing bound)
 constexpr int      kBedWalkS = 300;         // the director's deadline for it: the only clock of the move
+const FVector      kCarryAway{-1.f, 0.f, 0.f};  // the direction every carry of box A runs (the first client's n3 carry runs it too)
 
 class Voice final : public NA::Voice {
 public:
@@ -273,7 +274,54 @@ bool EndsArePair(void* ea, void* eb) {
 }
 
 std::string Described(void* actor) { return BP::ClassOrNull(actor) + "/" + BP::LabelOf(actor); }
+
+// The nail (null: none yet) and every box standing are destroyed and `spot` joins the refused ones. True while tries remain.
+bool TearDownAndRefuse(const FVector& spot, void* nl) {
+    g.refused[g.nRefused++] = spot;
+    if (nl) E::DestroyActor(nl);
+    for (size_t i = 0; i < g.nb; ++i) E::DestroyActor(g.box[i].ref.Get());
+    g.nail.Reset();
+    g.nailEid = 0;
+    g.nb = 0;
+    g.box[0] = Box{};
+    g.box[1] = Box{};
+    return g.nRefused < kPairTries;
+}
 }  // namespace
+
+Sight CheckGrabSight(const char* tag, const FVector& spot, void* nail) {
+    void* const box = g.box[0].ref.Get();
+    void* const me = coop::players::Registry::Get().Local();
+    FVector stand{}, mePos{}, c{}, ext{};
+    const float half = me ? E::GetActorCharacterHalfHeight(me) : 0.f;
+    if (!box || !me || !(half > 1.f) || !CJ::StandOf(box, kCarryAway, stand) || !E::TryGetActorLocation(me, mePos) ||
+        !E::GetActorBounds(box, true, c, ext)) {
+        End(Outcome::Invalid, "%s: the stand point, the eye height or box A's bounds could not be read for the grab's sight check", tag);
+        return Sight::Ended;
+    }
+    // The eye at the stand: the floor under box A (its bounds' foot), the capsule's half height, and this player's camera
+    // above its own pawn (the stand is a point on the level footprint the spot measured).
+    const float eyeUp = E::GetCameraLocation().Z - mePos.Z;
+    const FVector eye{stand.X, stand.Y, (c.Z - ext.Z) + half + eyeUp};
+    // The held nail runs from box A's face: it is part of what is grabbed, never an obstacle to the aim.
+    void* const ignore[1] = {nail};
+    const uint8_t types[2] = {0, 1};  // WorldStatic, WorldDynamic: the set the player's own reach trace shares (trace.h)
+    ue_wrap::trace::Hit h;
+    if (!ue_wrap::trace::LineHitForObjects(me, eye, c, types, 2, ignore, nail ? 1 : 0, &h)) {
+        End(Outcome::Invalid, "%s: the grab's sight trace could not run", tag);
+        return Sight::Ended;
+    }
+    const bool seen = !h.blocked || h.actor == box;
+    UE_LOGI("%s %s grab sight: stand (%.0f,%.0f,%.0f), eye z %.0f (%.0f above the floor), target box A's bounds centre (%.0f,%.0f,%.0f), "
+            "the trace hit %s: %s", kLog, tag, static_cast<double>(stand.X), static_cast<double>(stand.Y), static_cast<double>(stand.Z),
+            static_cast<double>(eye.Z), static_cast<double>(eye.Z - (c.Z - ext.Z)), static_cast<double>(c.X), static_cast<double>(c.Y),
+            static_cast<double>(c.Z), !h.blocked ? "nothing" : (h.actor ? Described(h.actor).c_str() : "an unnamed actor"),
+            seen ? "box A is in sight" : "the spot is refused");
+    if (seen) return Sight::Clear;
+    if (TearDownAndRefuse(spot, nail)) return Sight::Again;
+    End(Outcome::Invalid, "%s: the grab could not see box A from the carry's stand point at any of the %d spots tried", tag, kPairTries);
+    return Sight::Ended;
+}
 
 Nailed NailPair(const char* tag) {
     void* nl = nullptr;
@@ -285,16 +333,7 @@ Nailed NailPair(const char* tag) {
                 "(%.0f,%.0f,%.0f) is refused (try %d of %d)", kLog, tag, Described(ea).c_str(), Described(eb).c_str(),
                 Described(g.box[0].ref.Get()).c_str(), Described(g.box[1].ref.Get()).c_str(), static_cast<double>(g.pairSpot.X),
                 static_cast<double>(g.pairSpot.Y), static_cast<double>(g.pairSpot.Z), g.nRefused + 1, kPairTries);
-        g.refused[g.nRefused++] = g.pairSpot;
-        E::DestroyActor(nl);
-        E::DestroyActor(g.box[0].ref.Get());
-        E::DestroyActor(g.box[1].ref.Get());
-        g.nail.Reset();
-        g.nailEid = 0;
-        g.nb = 0;
-        g.box[0] = Box{};
-        g.box[1] = Box{};
-        if (g.nRefused < kPairTries) return Nailed::Again;
+        if (TearDownAndRefuse(g.pairSpot, nl)) return Nailed::Again;
         End(Outcome::Invalid, "%s: the nail ended on something other than the pair at all %d spots tried", tag, kPairTries);
         return Nailed::Ended;
     }
@@ -317,7 +356,7 @@ bool BirthSent() {
 }
 
 void BeginCarry(float cm) {
-    g.carry.Begin(g.box[0].ref.Get(), FVector{-1.f, 0.f, 0.f}, 'H', cm, &Report);
+    g.carry.Begin(g.box[0].ref.Get(), kCarryAway, 'H', cm, &Report);
     g.carryDone = false;
 }
 

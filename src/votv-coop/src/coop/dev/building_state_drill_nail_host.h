@@ -61,7 +61,7 @@ struct State {
     bool     letGo = false;
     ue_wrap::FVector spot{};               // n6: where the nail was destroyed; n8: where the pinned box starts
     int      landTry = 0;
-    ue_wrap::FVector pairSpot{};           // where the pair now standing was set down
+    ue_wrap::FVector pairSpot{};           // where the pair (n7: the single box) now standing was set down, as FindGround returned it
     ue_wrap::FVector refused[kPairTries];  // spots whose pair was nailed to something else: no new pair goes near them
     int      nRefused = 0;
     bool     nailDead = false;             // n6: the death seam fired for the host's nail (set by OnNailEnd)
@@ -112,6 +112,12 @@ bool Rested(uint64_t now, const char* what);
 // kPairTries spots were refused).
 enum class Nailed { Yes, Again, Ended };
 Nailed NailPair(const char* tag);
+// The grab's own precondition for the carry of box A (g.box[0]) toward kCarryAway: a trace from the eye at the carry's stand point
+// to box A's bounds centre. Clear: it reaches box A (the held `nail`, null for a pair not yet nailed, is ignored). Again: it
+// struck something else, so the nail and every box are destroyed and `spot` (the spot FindGround returned, unshifted) is
+// refused; the step sets a new one. Ended: INVALID said (a read failed, or kPairTries spots were refused).
+enum class Sight { Clear, Again, Ended };
+Sight CheckGrabSight(const char* tag, const ue_wrap::FVector& spot, void* nail);
 // The nail's element id is read and its birth has been sent.
 bool BirthSent();
 void BeginCarry(float cm);

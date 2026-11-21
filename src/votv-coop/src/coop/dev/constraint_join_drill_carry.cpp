@@ -37,6 +37,15 @@ void CarryAct::To(Step s) {
 
 bool CarryAct::Expired() const { return coop::net::NowMs() - stepMs_ > kBoundMs; }
 
+bool StandOf(void* boxA, const ue_wrap::FVector& away, ue_wrap::FVector& stand, ue_wrap::FVector* atOut) {
+    ue_wrap::FVector at{}, origin{}, ext{};
+    if (!E::TryGetActorLocation(boxA, at) || !E::GetActorBounds(boxA, true, origin, ext)) return false;
+    const float reach = ext.X + kStandGapCm;
+    stand = {at.X + away.X * reach, at.Y + away.Y * reach, at.Z};
+    if (atOut) *atOut = at;
+    return true;
+}
+
 void CarryAct::Begin(void* boxA, const ue_wrap::FVector& away, char who, float carryCm, Reporter bad) {
     box_.Set(boxA);
     away_ = away;
@@ -80,13 +89,11 @@ CarryAct::Status CarryAct::Tick() {
     }
     switch (step_) {
     case Step::Start: {
-        ue_wrap::FVector at{}, origin{}, ext{};
-        if (!E::TryGetActorLocation(box, at) || !E::GetActorBounds(box, true, origin, ext)) {
+        ue_wrap::FVector at{}, stand{};
+        if (!StandOf(box, away_, stand, &at)) {
             Bad("box A's place could not be read");
             return Status::Failed;
         }
-        const float reach = ext.X + kStandGapCm;
-        const ue_wrap::FVector stand{at.X + away_.X * reach, at.Y + away_.Y * reach, at.Z};
         walk_ = DR::StartBackgroundWalk(stand, kStandReachCm, kWalkDeadlineS, /*carry=*/false, box);
         UE_LOGI("[CONSTRAINT-JOIN-DRILL] [%c] walks to (%.0f,%.0f,%.0f), beside box A at (%.0f,%.0f,%.0f)", who_,
                 static_cast<double>(stand.X), static_cast<double>(stand.Y), static_cast<double>(stand.Z),

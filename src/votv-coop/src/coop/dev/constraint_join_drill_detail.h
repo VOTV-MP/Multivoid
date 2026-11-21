@@ -79,6 +79,10 @@ void Fail(char who, const char* leg, const char* fmt, ...);
 // PASS, once.
 void Pass(const char* fmt, ...);
 
+// Where a carry of `boxA` toward `away` stands to grab it: kStandGapCm past A's face on the side `away` points to, at A's
+// location's height. `at` (when given) is A's location. False when A's location or bounds cannot be read. Game thread.
+bool StandOf(void* boxA, const ue_wrap::FVector& away, ue_wrap::FVector& stand, ue_wrap::FVector* at = nullptr);
+
 // One peer's carry of box A: the director walks it to a standpoint beside A on the side away from the chain, the use key's
 // grab takes A, the view is raised until A leaves the floor, a carry walk takes it kCarryCm further from the chain, and
 // dropGrabObject lets go. Says INVALID itself when a step cannot run, through `bad` when the carrying drill gives one (the

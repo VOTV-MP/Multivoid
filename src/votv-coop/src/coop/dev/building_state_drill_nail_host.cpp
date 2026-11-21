@@ -136,6 +136,12 @@ void HostTick(N::Session& session) {
         return;
     case Phase::N1Rest:
         if (!Rested(now, "n1: the pair at rest")) return;
+        // n2 and n3 carry box A of this pair: a spot the grab cannot see it from is refused before the nail goes in.
+        switch (CheckGrabSight("N1", g.pairSpot, nullptr)) {
+        case Sight::Clear: break;
+        case Sight::Again: Enter(Phase::N1Start); return;
+        case Sight::Ended: return;
+        }
         switch (NailPair("N1")) {
         case Nailed::Yes: Enter(Phase::N1Nailed); break;
         case Nailed::Again: Enter(Phase::N1Start); break;
@@ -290,6 +296,7 @@ void HostTick(N::Session& session) {
         UE_LOGI("%s n7 starts at (%.1f,%.1f,%.1f): the level footprint's centre is %.0f cm west of it", kLog,
                 static_cast<double>(spot.X), static_cast<double>(spot.Y), static_cast<double>(spot.Z),
                 static_cast<double>(kHeldAheadCm));
+        g.pairSpot = {spot.X - kHeldAheadCm, spot.Y, spot.Z};  // the spot a refusal keeps away from is the footprint's centre
         void* nl = nullptr;
         void* box = nullptr;
         if (!BP::PutHeldNail("n7", "N7", g.nailCls, g.boxCls, {spot.X, spot.Y, spot.Z + kLiftCm}, nl, box, kHeldNailCm) || !nl || !box) {
@@ -310,6 +317,12 @@ void HostTick(N::Session& session) {
             Bounded(now, "n7: the lane's birth of the single nail and the box at rest");
             return;
         }
+        switch (CheckGrabSight("n7", g.pairSpot, g.nail.Get())) {
+        case Sight::Clear: break;
+        case Sight::Again: Enter(Phase::N7Start); return;
+        case Sight::Ended: return;
+        }
+        g.nRefused = 0;
         BeginCarry(kHeldCarryCm);
         Enter(Phase::N7Carry);
         return;
