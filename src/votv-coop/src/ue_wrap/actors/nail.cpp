@@ -13,6 +13,8 @@
 
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
+#include <vector>
 
 namespace ue_wrap::nail {
 namespace {
@@ -20,8 +22,32 @@ namespace {
 namespace R = reflection;
 namespace P = profile;
 
-reflection::InstanceOffset g_actorA{L"actor_A"};
-reflection::InstanceOffset g_actorB{L"actor_B"};
+// A property's offset on one class, kept per (class, property): the nail family is seven classes and a base's
+// walk touches them in index order, so a one-entry cache (reflection::InstanceOffset) would ask again at every change of
+// class. A class is held by its listing id, so one unloaded and loaded again, even at the same address, is asked again.
+struct ClassOffset {
+    void*          cls;
+    uint64_t       listing;
+    const wchar_t* prop;  // a literal of the caller's
+    int32_t        off;
+};
+std::vector<ClassOffset> g_offsets;
+
+int32_t OffsetOn(void* obj, const wchar_t* prop) {
+    void* const cls = R::ClassOf(obj);
+    const uint64_t listing = object_index::ClassListingId(cls);
+    for (ClassOffset& e : g_offsets) {
+        if (e.cls != cls || std::wcscmp(e.prop, prop) != 0) continue;
+        if (e.listing != listing || listing == 0) {
+            e.listing = listing;
+            e.off = R::FindPropertyOffset(cls, prop);
+        }
+        return e.off;
+    }
+    const int32_t off = R::FindPropertyOffset(cls, prop);
+    g_offsets.push_back({cls, listing, prop, off});
+    return off;
+}
 
 // The object pointer stored at `off` in `obj`, null when it is not a live object.
 void* ReadObject(void* obj, int32_t off) {
@@ -33,8 +59,7 @@ void* ReadObject(void* obj, int32_t off) {
 
 // USceneComponent's K2_SetRelativeLocation or K2_SetRelativeRotation on `root`, with no sweep and a teleport.
 bool SetRelative(void* root, const wchar_t* fnName, const wchar_t* param, const void* value, int32_t size) {
-    void* const sc = R::FindClass(L"SceneComponent");
-    void* const fn = sc ? R::FindFunction(sc, fnName) : nullptr;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(root), fnName);
     ParamFrame f(fn);
     return fn && f.valid() && f.SetRaw(param, value, size) && f.Set<bool>(L"bSweep", false) &&
            f.Set<bool>(L"bTeleport", true) && Call(root, f);
@@ -57,7 +82,7 @@ bool ProcessKeys(void* nail) {
 
 bool BreakConstraintOf(void* actor, const wchar_t* componentField) {
     if (!actor || !R::IsLive(actor)) return false;
-    void* const c = ReadObject(actor, R::FindPropertyOffset(R::ClassOf(actor), componentField));
+    void* const c = ReadObject(actor, OffsetOn(actor, componentField));
     void* const fn = c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"BreakConstraint") : nullptr;
     ParamFrame f(fn);
     return fn && f.valid() && Call(c, f);
@@ -66,8 +91,8 @@ bool BreakConstraintOf(void* actor, const wchar_t* componentField) {
 bool EndActors(void* nail, void*& a, void*& b) {
     a = b = nullptr;
     if (!nail || !R::IsLive(nail)) return false;
-    const int32_t offA = g_actorA.Of(nail);
-    const int32_t offB = g_actorB.Of(nail);
+    const int32_t offA = OffsetOn(nail, L"actor_A");
+    const int32_t offB = OffsetOn(nail, L"actor_B");
     if (offA < 0 && offB < 0) return false;
     a = ReadObject(nail, offA);
     b = ReadObject(nail, offB);
