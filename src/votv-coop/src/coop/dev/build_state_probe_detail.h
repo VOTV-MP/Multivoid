@@ -8,6 +8,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::dev::build_state_probe::detail {
 
@@ -186,6 +187,9 @@ void ResetNailsE();
 
 Res TickWalls();
 void ResetWalls();
+// An unfinished wall of `cls` (the customWall_unfinished_C class) spawned at `loc` as the wallbuilder's addWall spawns it,
+// scaled and turned as the wall acts' are, labelled `label`; null when it did not stand.
+void* SpawnUnfinishedWall(void* cls, const ue_wrap::FVector& loc, const char* label);
 
 // ---- build_state_probe_keys.cpp ----
 
@@ -198,5 +202,37 @@ bool KeysHostReplied();
 // The client's half: the two lookups, then the reply to the host.
 Res TickKeysClient();
 void ResetKeys();
+
+// ---- build_state_probe_p3a.cpp ----
+
+// The third part's measure: what the host can perform for a client's act on a piece that stands (fix, a poster's take,
+// dismantle, the toolgun's build, a swing's damage), and what a client's held wallfixer costs while its fix is cancelled.
+// Both roles, over the folder handshake.
+Res TickP3aHost();
+Res TickP3aClient();
+void ResetP3a();
+
+// What the third part's two files share: the live instances of a class (no default object), a piece's key a signal can
+// carry (else "none"), and a wall's health and crack in one line.
+std::vector<void*> Live(const wchar_t* cls);
+std::string Key(void* actor);
+std::string Health(void* wall);
+
+// ---- build_state_probe_p3a_fix.cpp: p6 and the customWall_C::fix watch ----
+
+// The fix watch, retried each tick: true once it has settled (live, or dead and said). It says every fix PRE under the act
+// P3aFixAct names.
+bool P3aWatchFix();
+void P3aFixAct(const char* act);
+// The host: a wall and a wallfixer before the client's puppet (false when they did not stand, said and the client told), the
+// client told their place once the tool has a key (1 sent, 0 waiting, -1 gave up, said and the client told), the client told
+// nothing was staged, and the wait for the client's p6 to end (AwaitPeer's answer).
+bool P3aFixStage(const ue_wrap::FVector& at, const ue_wrap::FVector& fwd);
+int P3aFixSend();
+void P3aFixNoStage();
+int P3aFixAwait(PeerWait& w);
+// The client: p6 from the host's word to the release, then it tells the host.
+Res P3aFixClient();
+void ResetP3aFix();
 
 }  // namespace coop::dev::build_state_probe::detail

@@ -46,17 +46,8 @@ ue_wrap::FVector      g_at{}, g_forward{};
 ue_wrap::CachedObjRef g_unfinished, g_built;
 std::vector<void*>    g_wallsBefore;
 
-// The unfinished wall spawned as addWall does: a deferred spawn at the tool's transform with its scale, `shape` and
-// `material` written before the finish.
 void* SpawnUnfinished(const char* label, int lane) {
-    const ue_wrap::FVector loc = Spot(g_at, g_forward, lane);
-    void* w = E::BeginDeferredSpawn(g_cls, loc, kRotation, 1, &kScale);
-    if (!w) return nullptr;
-    Label(w, label);
-    WriteIntField(w, L"shape", 0);
-    WriteIntField(w, L"material", -1);
-    if (!E::FinishDeferredSpawn(w, loc, kRotation, &kScale)) return nullptr;
-    return w;
+    return SpawnUnfinishedWall(g_cls, Spot(g_at, g_forward, lane), label);
 }
 
 void SayUnfinished(const char* label, void* w) {
@@ -202,6 +193,18 @@ void ApplyWall() {
 }
 
 }  // namespace
+
+// The unfinished wall spawned as addWall does: a deferred spawn at the tool's transform with its scale, `shape` and
+// `material` written before the finish.
+void* SpawnUnfinishedWall(void* cls, const ue_wrap::FVector& loc, const char* label) {
+    void* w = E::BeginDeferredSpawn(cls, loc, kRotation, 1, &kScale);
+    if (!w) return nullptr;
+    Label(w, label);
+    WriteIntField(w, L"shape", 0);
+    WriteIntField(w, L"material", -1);
+    if (!E::FinishDeferredSpawn(w, loc, kRotation, &kScale)) return nullptr;
+    return w;
+}
 
 Res TickWalls() {
     switch (g_step) {
