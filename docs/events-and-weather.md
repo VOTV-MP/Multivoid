@@ -255,6 +255,14 @@ host's push moves the props, and the props the copy's landing makes are ended at
 slot 1's copy fell from 10 km to the ground at the host's yaw, its landing's 71 props were ended, and every peer held
 the host's 136 rocks and one standing obelisk; before, slot 1 had no obelisk.
 
+A story event's trigger box (`trigger_box_N_C`) runs its targets when a player of its class list walks in, and the
+host's copy sees a client's puppet, a `mainPlayer_C`, as it sees its own player: a client standing in the obelisk's box
+ran the host's box and the obelisk fell on every peer (measured on the fork's build). A box whose row is replayed on
+clients is armed there too, and the dropped Ariral gun's (day 24, `TB_event_arirToe`) then ran on the client's copy as
+well, leaving that client a gun of its own beside the host's. A client's own copy of a box listed in
+`coop/world/event_box_authority` is refused, so only the host's runs. `[V]` on the fork's build of the same change:
+slot 1's walk-in into its own garage box left it a gun nobody else had; after, its box was refused and it had none.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's
@@ -417,6 +425,7 @@ change: the host's +7 reached every peer and a joiner, and slot 1's own +100 was
 | the garage Soltomia | the host | its show, its opened and its end sent, and a joiner answered at its ready edge; a client's copy shows, throws and ends, its gameplay refused |
 | the radio tower's Ariral ship | the host | its `appear` sent and rolled for every player in its box; a client's own refused |
 | the warning obelisk's fall | the host | its begin play sent; a client's own copy falls and lands, its push off and its prop births ended |
+| a story box whose walk-in makes shared props | the host | the host's box sees a client's puppet; a client's own copy of a listed box refused |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
