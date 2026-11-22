@@ -3,6 +3,7 @@
 // session-wide state is released here, in the order the calls stand.
 
 #include "coop/session/subsystems.h"
+#include "coop/world/obelisk_sync.h"   // the warning obelisk falls on every machine
 #include "coop/world/arir_tower_ship_sync.h"   // the tower's Ariral ship is the host's
 #include "coop/world/arir_rep_sync.h"   // the Arirals' reputation is the host's
 #include "coop/world/host_event_presence.h"   // a host-only event counts on every client
@@ -267,6 +268,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::host_event_presence::OnDisconnect();
     coop::arir_rep_sync::OnDisconnect();
     coop::arir_tower_ship_sync::OnDisconnect();
+    coop::obelisk_sync::OnDisconnect();
     coop::generator_sync::OnDisconnect();
     coop::atv_spawn_ask::OnDisconnect();  // the asks' pace and tally
     coop::soltomia_sync::OnDisconnect();

@@ -17,6 +17,7 @@
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_rep_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
+#include "coop/world/obelisk_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/world_sound_sync.h"
 
@@ -272,6 +273,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::host_event_presence::OnCue(payload)) return;  // a host-only event's count
     if (coop::arir_rep_sync::OnCue(payload)) return;  // the Arirals' reputation
     if (coop::arir_tower_ship_sync::OnCue(payload)) return;  // the tower's Ariral ship
+    if (coop::obelisk_sync::OnCue(payload)) return;  // the warning obelisk's fall
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter
     if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
