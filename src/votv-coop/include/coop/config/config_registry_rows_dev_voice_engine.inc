@@ -25,7 +25,7 @@ CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off", "off|near|laten
     "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
     "voice_engine_tone_* rows: 3000 Hz, 2000 ms on, 1000 ms off), the second client mutes its microphone, and the host listens: it reads "
     "its own master submix at the tone's frequency every tick and is walked by the director along a NavMesh bearing from the speaker's "
-    "puppet. Set voice.distance_cm to 1500 on the host. near -- in range: PASS at the first reading past 4x the silent baseline in a "
+    "puppet. The host sets voice.distance_cm to 1500 itself and resets it when the arm ends. near -- in range: PASS at the first reading past 4x the silent baseline in a "
     "spurt, FAIL at the spurt's end with none. latency -- as near, and the spurt's first decoded frame to that reading under 250 ms. far -- "
     "beyond the range: PASS at a spurt's end in which frames were appended and no reading passed 5% of the in-range reference, FAIL at "
     "the first that does. return -- (tone on 50000 ms) in one long spurt the host walks out of range and back: PASS when the voice is "

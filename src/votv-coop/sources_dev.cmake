@@ -363,6 +363,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/body_push_drill_client.cpp
     src/coop/dev/body_push_drill_host.cpp
     src/coop/dev/body_push_drill_hits.cpp
+    src/coop/dev/voice_engine_drill.cpp
+    src/coop/dev/voice_engine_drill_camcorder.cpp
+    src/coop/dev/voice_engine_drill_host.cpp
+    src/coop/dev/voice_engine_drill_walk.cpp
     src/coop/dev/collision_probe.cpp
     src/coop/dev/end_trace.cpp
     src/coop/dev/coast_drill.cpp
