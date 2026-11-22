@@ -145,6 +145,7 @@
 #include "coop/interactables/turbine_sync.h"
 #include "coop/world/flood_sync.h"   // the basement flood, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV, the host's to make
+#include "coop/world/soltomia_sync.h"   // the garage Soltomia on every machine
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/props/glowstick_sync.h"   // a glowstick stuck to a surface, on every peer
@@ -305,6 +306,7 @@ void Install(coop::net::Session& session) {
     coop::woodchipper_sync::Install(&session);  // the host's woodchippers
     coop::flood_sync::Install(&session);        // the basement's burst pipes and flood
     coop::atv_spawn_ask::Install(&session);     // a client's spawn-menu ATV, asked of the host
+    coop::soltomia_sync::Install(&session);  // the garage Soltomia on every machine
     coop::glowstick_sync::Install(&session);    // a glowstick's stick, through its record
     coop::generator_sync::Install(&session);    // the host's portable generators
     coop::atv_host_sync::Install(&session);  // what of an ATV is the host's beyond its rig
@@ -507,7 +509,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:atv"}; coop::atv_sync::Tick(); }  // ATV: the host judges its own seat and grab, a client asks the host; the syncer streams its pose (host+client)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:drone"}; coop::drone_sync::Tick(); }  // delivery drone: host streams transform / client suppresses tick + mirrors
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:turbine"}; coop::turbine_sync::Tick(); }  // wind turbines: host ~1 Hz driver-float poll / client deferred-apply retry
-    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:woodchipper"}; coop::woodchipper_sync::Tick(); coop::flood_sync::Tick(); coop::kerfur_dress_sync::Tick(); }  // woodchippers: the host's intents and its changed chippers, the burn read once a second / the client's held states; the Omega outfit watch settles
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:woodchipper"}; coop::woodchipper_sync::Tick(); coop::flood_sync::Tick(); coop::soltomia_sync::Tick(); coop::kerfur_dress_sync::Tick(); }  // woodchippers: the host's intents and its changed chippers, the burn read once a second / the client's held states; the Omega outfit watch settles
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:generator"}; coop::generator_sync::Tick(); }  // portable generators: the host serves its senders' intents and sends the changes its watches announced / the client retries the states it holds
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:chip_scrap"}; coop::chip_scrap_sync::Tick(); }  // a shovel's or rake's scoop: the watch settles, the host judges one queued ask a sender
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:glowstick"}; coop::glowstick_sync::Tick(); }  // a glowstick's stick: the sticks a player ended published, the waits for a struck prop retried

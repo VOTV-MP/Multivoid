@@ -198,6 +198,18 @@ the joiner's census-end ends the loaded arrows nothing named (`coop/world/ambien
 own player. `[RD]` on the fork's build of the same change: the host's picnic took every peer from 0 arrows to 2, a joiner
 after it had the same 2, and the clearing took all three to 0; before, a client saw none of the picnic's.
 
+The garage Soltomia (day 34, `soltomiaCleaning_C`) is spawned in the garage by its event on the host alone, hidden; its
+begin play cleans the ATV. A player in its box shows it, pulls the ATV into the garage, shuts the garage door and unjams
+the base's doors; the door opened, it plays its montage, whose throw hides its mesh and throws a `prop_sponge_solto_C`,
+and it ends at the montage's end. The ATV, the doors and the sponge reach a client through their own lanes; the
+Soltomia did not, so a client saw its ATV move and a sponge appear from nothing. The host sends its box's run once it is
+shown (`EventCue` 111 its yaw, then 110 its place) and its `opened` (112). A client spawns a copy there, its begin play,
+box and end refused, and shows it as the box's run does (its mesh, squeak, dust and talk); at 112 the copy plays the
+montage, and the sponge its throw makes is ended at its birth, since the host's crosses (`coop/world/soltomia_sync`). A
+joiner after it left gets the sponge. `[V]` on the fork's build of the same change: before, the
+host's Soltomia showed and threw and slot 1 had none; after, slot 1's copy showed at the host's place and yaw, played the
+throw, its own sponge was ended, and it ended with the host's one sponge.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's
@@ -345,6 +357,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the in-flight registry | the game, on each peer | mirrored to a joiner as a snapshot |
 | an event's actors | the host | the world-actor mirror |
 | the picnic's warp arrows | the host | each by its place and its end, on the fixture lane; a loaded one bound by place |
+| the garage Soltomia | the host | its show and its opened sent; a client's copy shows and throws, its gameplay refused |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
@@ -418,5 +431,6 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the stolen radio tower | `coop/world/fuse_tower_stolen` (the ticker's refusal), `coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`; `coop/dev/tower_drill_radio_stolen` |
 | the alarm, emails, the task | `coop/world/alarm_sync`, `coop/world/email_sync`, `coop/world/daily_task_sync`, `ue_wrap/world/email` |
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
+| the garage Soltomia | `coop/world/soltomia_sync` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_piramidforce.cpp`, `autotest_vent_crawler.cpp`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill` |
