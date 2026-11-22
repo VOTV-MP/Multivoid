@@ -470,6 +470,19 @@ the host as edits. `[V]` on the rig (`harness/autotest/autotest_farm_harvest.cpp
 and taken by each peer; a client's press on a crop takes and sends the ask, the host runs it, and the host's yield stands on the client. Tests:
 `harness/autotest/autotest_plant_state.cpp`, `harness/autotest/autotest_farm_harvest.cpp`.
 
+### The Arirals' shrimp
+
+From day 11 the Arirals eat a shrimp pack left out: `shrimpEaterMaster_C`'s `eat`, every 15 s, takes the shrimp nearest
+the last one it ate and, unless player 0 is within 100 m of that spot or the shrimp was rendered in the last 5 s, plays
+the eat sound, leaves an empty pack and destroys the shrimp (a loyal reputation stops it). Every peer ran its own against
+its own player: a client's eat destroyed the shrimp for everyone through the prop destroy seam, its empty pack stayed on
+that client, and a shrimp beside a client was eaten by the host's. The eater is the host's
+(`coop/props/shrimp_eater_authority`): a client's `eat` is refused, and the host's is refused as well for a shrimp a
+client's player is within 100 m of the spot, or had in view in the last 5 s (its streamed eye and aim, read twice a
+second); the host's own player stays the game's check. `[V]` on the fork's build of the same change: a shrimp beside slot
+1 was eaten within 15 s before and kept after; one 150 m from every player was eaten once, by the host, and all three
+peers ended on the same 2 shrimps and 9 empty packs, where before they ended on 10 and 11.
+
 ## Who owns what
 
 | State | Owner | Shape |
@@ -497,6 +510,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | emails, the daily task | the host | one reflected append; a change-hash poll |
 | the sleep events: a wake event run for a client, the waiting dreamer, a claim of its dream | the host | a client's wake and nightmare take them; the host runs the event and judges the claim |
 | a host-only event's count | the host | its first begin and last end sent; a client registers one stand-in event |
+| the Arirals' shrimp eater | the host | a client's `eat` refused; the host's refused near or in view of a client's player |
 
 ## Wire messages
 
@@ -572,4 +586,5 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the Cookier | `coop/world/cookier_sync` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
+| the Arirals' shrimp | `coop/props/shrimp_eater_authority` |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the lightning rod drill, `coop/dev/rod_strike_drill` (reds in `rod_strike_red`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |

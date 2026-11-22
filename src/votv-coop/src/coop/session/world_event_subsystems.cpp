@@ -6,6 +6,7 @@
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"  // the Thunder Wisp's zap for every player
 #include "coop/dev/perf_probe.h"
+#include "coop/props/shrimp_eater_authority.h"  // the Arirals eat a shrimp no player is near or watching
 #include "coop/world/ambient_births.h"
 #include "coop/world/ambient_fixture_sync.h"
 #include "coop/world/argy_spawner.h"  // the shrimp ritual's spawner, the host's
@@ -51,6 +52,7 @@ void Install(coop::net::Session& session) {
     coop::hexpillar_sync::Install(&session);  // the basalt pillars: their growth, and the standing ones
     coop::zero_gravity::Install(&session);  // the zero gravity event's props float on every machine
     coop::argy_spawner::Install(&session);  // HOST: the shrimp ritual's spawner reads the nearest player
+    coop::shrimp_eater_authority::Install(&session);  // the Arirals' shrimp eating
     coop::wisp_zap_sync::Install(&session);  // the Thunder Wisp's zap for every player
 }
 
@@ -62,6 +64,8 @@ void Tick(coop::net::Session& session) {
       coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:shrimp_eater"};
+      coop::shrimp_eater_authority::Tick(); }  // the eat's watch, until it is on; the host's reads of what a guest sees
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:wisp_zap_sync"};
       coop::wisp_zap_sync::Tick(); }  // the zap's two hooks, until both are on
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:spawner_roll_intent"};
@@ -89,6 +93,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::rod_strike::OnDisconnect();
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
     coop::hole_sync::OnDisconnect();
+    coop::shrimp_eater_authority::OnDisconnect();
     coop::wisp_zap_sync::OnDisconnect();
 }
 
