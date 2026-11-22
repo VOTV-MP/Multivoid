@@ -371,6 +371,10 @@ msgstr ""
 msgid "(no preview)"
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "(off while voices play through the game)"
+msgstr ""
+
 #: src/ui/scoreboard.cpp
 msgid "(others can find your game)"
 msgstr ""
@@ -950,6 +954,13 @@ msgstr ""
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid ""
+"Mainly for the in-game video camera: with this on, the camera records\n"
+"other players' voices, and voices come from where each player stands.\n"
+"Turn it off to send voices to a separate output device instead."
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr ""
@@ -1245,6 +1256,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Ping"
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "Play voices through the game's sound"
 msgstr ""
 
 #: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/scoreboard.cpp

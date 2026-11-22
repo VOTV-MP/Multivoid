@@ -317,6 +317,9 @@ CFG_FLAG(voice_test_tone, "voice.test_tone", "voice", false, "VOTVCOOP_VOICE_TES
     "Dev: replace the microphone with a generated test tone.")
 CFG_FLAG(voice_loopback, "voice.loopback", "voice", false, "VOTVCOOP_VOICE_LOOPBACK",
     "Dev: play your own transmitted voice back locally.")
+CFG_FLAG(voice_through_game, "voice.through_game", "voice", true, "VOTVCOOP_VOICE_THROUGH_GAME",
+    "Play other players' voices through the game's own sound (on, the default): the game's video camera records them and each voice "
+    "comes from where its player stands. Off, the voices go to the output device chosen in the voice panel instead.")
 
 // The [dev] section, its own file: it grows with every drill, and the rows above are the product's.
 #include "coop/config/config_registry_rows_dev.inc"
@@ -328,3 +331,5 @@ CFG_FLAG(voice_loopback, "voice.loopback", "voice", false, "VOTVCOOP_VOICE_LOOPB
 #include "coop/config/config_registry_rows_dev_farm.inc"
 // The garden hose drill's red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_hose.inc"
+// The voice engine's test tone and the reds of its drill: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_voice_engine.inc"

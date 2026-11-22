@@ -89,8 +89,9 @@ bool Capture::Start(const CaptureConfig& cfg) {
     if (toneMode_) {
         toneLastMs_ = NowMs();
         toneCarryMs_ = 0.0;
+        toneFrames_ = 0;
         running_ = true;
-        UE_LOGI("voice_capture: TONE mode (440 Hz synth; no device)");
+        UE_LOGI("voice_capture: TONE mode (%d Hz synth, %d ms on %d ms off; no device)", cfg.toneHz, cfg.toneOnMs, cfg.toneOffMs);
         return true;
     }
 
@@ -313,9 +314,14 @@ void Capture::TickTone() {
     while (elapsed >= 20.0) {
         elapsed -= 20.0;
         int16_t buf[kFrameSamples];
+        // A burst of tone then silence when the dev rows ask for it: the silent frames go through the activation state machine as a
+        // quiet microphone's do, so the hangover and the stop frame leave as they would for a talker who stopped.
+        const int64_t cycleFrames = static_cast<int64_t>(cfg_.toneOnMs + cfg_.toneOffMs) / 20;
+        const bool silent = cycleFrames > 0 && cfg_.toneOnMs > 0 && toneFrames_ % cycleFrames >= cfg_.toneOnMs / 20;
+        ++toneFrames_;
         for (int i = 0; i < kFrameSamples; ++i) {
-            buf[i] = static_cast<int16_t>(8192.0 * std::sin(tonePhase_));  // ~-12 dBFS
-            tonePhase_ += 2.0 * 3.14159265358979 * 440.0 / kSampleRate;
+            buf[i] = silent ? int16_t{0} : static_cast<int16_t>(8192.0 * std::sin(tonePhase_));  // ~-12 dBFS
+            tonePhase_ += 2.0 * 3.14159265358979 * cfg_.toneHz / kSampleRate;
         }
         if (tonePhase_ > 2.0 * 3.14159265358979)
             tonePhase_ = std::fmod(tonePhase_, 2.0 * 3.14159265358979);

@@ -1,0 +1,302 @@
+// coop/voice/voice_engine_play.cpp -- see coop/voice/voice_engine_play.h.
+
+#include "coop/voice/voice_engine_play.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/voice/voice_playback.h"
+
+#include "ue_wrap/actors/puppet.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/gc_pin.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine_audio_stream.h"
+
+#include <chrono>
+#include <cmath>
+#include <string>
+#include <vector>
+
+namespace coop::voice::engine_play {
+namespace {
+
+namespace ES = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
+
+constexpr int    kRate = 48000;
+constexpr int    kFrameSamples = 960;                          // 20 ms: voice_playback's decode size
+constexpr int    kPrimeFrames = 5;                             // the 100 ms prime (voice.prebuffer_frames' default)
+constexpr int    kSilenceEndSamples = kRate * 3 / 10;          // 300 ms of decoded silence ends a spurt
+constexpr double kNoFrameEndMs = 300.0;                        // so do 300 ms with no frame
+constexpr int64_t kCapSamples = int64_t{kRate} * 60;           // 60 s of sound in one wave
+constexpr float  kSilenceRms = 0.00316f;                       // -50 dBFS RMS, as the capture's default activation threshold
+constexpr float  kGainFloor = 0.001f;                          // -60 dB: the engine culls only at exactly zero
+constexpr float  kGainLatch = 0.002f;
+constexpr double kDrainMs = 500.0;                             // an ended spurt's backlog plays out this long before its Stop
+constexpr wchar_t kHeadSocket[] = L"head";                     // the puppet's head bone (the game attaches to it: mainPlayer.cpp:14329)
+
+double NowMs() {
+    using namespace std::chrono;
+    return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+}
+
+// Dev knobs of the voice engine drill's reds, latched on first use: no append at all, no floor under the gain, and the multiplier
+// held at 1 at every range.
+bool FeedOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_feed_off);  return v; }
+bool FloorOff() { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_floor_off); return v; }
+bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_gain_off);  return v; }
+
+struct Voice {
+    bool open = false, attached = false, primed = false;
+    ue_wrap::GcPin wave;
+    ue_wrap::CachedObjRef comp, actor;
+    std::vector<float> prime;
+    int primeFrames = 0;
+    int64_t silentSamples = 0, spurtSamples = 0;
+    float lastGain = -1.f;
+    double lastFrameMs = 0;
+    uint32_t spurtsOpened = 0, spurtsClosed = 0;
+    uint64_t framesAppended = 0;
+    uint64_t spurtFrames = 0;
+    double firstFrameMs = 0;
+};
+Voice g_voices[coop::players::kMaxPeers];
+
+// A component that has ended its spurt and plays out its backlog.
+struct Drain {
+    ue_wrap::GcPin wave;
+    ue_wrap::CachedObjRef comp;
+    double stopAtMs = 0;
+};
+std::vector<Drain> g_drains;
+
+float RmsOf(const int16_t* s, int n) {
+    double sum = 0.0;
+    for (int i = 0; i < n; ++i) sum += static_cast<double>(s[i]) * s[i];
+    return n > 0 ? static_cast<float>(std::sqrt(sum / n) / 32768.0) : 0.f;
+}
+
+// The speaker's puppet mesh to attach to, or null when there is none to attach to (the speaker is heard in 2D then).
+void* AttachTargetOf(int slot, void*& actorOut) {
+    actorOut = nullptr;
+    coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+    void* const actor = rp ? rp->GetActor() : nullptr;
+    if (!actor || !R::IsLive(actor)) return nullptr;
+    void* const mesh = ue_wrap::puppet::GetSkeletalMeshComponent(actor);
+    if (!mesh || !R::IsLive(mesh)) return nullptr;
+    actorOut = actor;
+    return mesh;
+}
+
+// The volume multiplier of a speaker now: voice_playback's gain (the shared distance gain, the master and per-player volumes), floored.
+// An attached speaker whose position has not been snapshotted yet is held at the floor (the next tick has it) rather than at full volume.
+float GainNow(const Playback& playback, int slot, bool attached) {
+    if (GainOff()) return 1.0f;
+    float g = 0.f;
+    const bool positioned = playback.SlotGain(slot, attached, g);
+    if (attached && !positioned) g = 0.f;
+    if (!FloorOff() && g < kGainFloor) g = kGainFloor;
+    return g;
+}
+
+void AppendFloats(Voice& v, const float* samples, int count) {
+    if (FeedOff() || count <= 0) return;
+    if (ES::AppendStreamingWavePcm(v.wave.Raw(), samples, count * static_cast<int>(sizeof(float)), ES::RawPcmFormat::Float32, kRate, 1)) {
+        const uint64_t frames = static_cast<uint64_t>((count + kFrameSamples - 1) / kFrameSamples);
+        v.framesAppended += frames;
+        v.spurtFrames += frames;
+    }
+}
+
+void FlushPrime(Voice& v) {
+    if (v.primed) return;
+    v.primed = true;
+    AppendFloats(v, v.prime.data(), static_cast<int>(v.prime.size()));
+    v.prime.clear();
+}
+
+// Ends a spurt: its unprimed frames are played, its component goes to the drain list, its wave stays pinned until the Stop.
+void EndSpurt(int slot, bool drain) {
+    Voice& v = g_voices[slot];
+    if (!v.open) return;
+    FlushPrime(v);
+    v.open = false;
+    ++v.spurtsClosed;
+    UE_LOGI("voice_engine: slot %d spurt %u ended (%llu frames appended in all, component %s)", slot, v.spurtsClosed,
+            static_cast<unsigned long long>(v.framesAppended), v.comp.Alive() ? "alive" : "gone");
+    if (drain && v.comp.Alive()) {
+        Drain d;
+        d.wave = std::move(v.wave);
+        d.comp = v.comp;
+        d.stopAtMs = NowMs() + kDrainMs;
+        g_drains.push_back(std::move(d));
+    } else {
+        if (void* c = v.comp.Get()) ES::AudioComponentStop(c);
+        v.wave.Release();
+    }
+    v.comp.Reset();
+    v.actor.Reset();
+    v.prime.clear();
+}
+
+bool OpenSpurt(const Playback& playback, int slot, double now) {
+    Voice& v = g_voices[slot];
+    void* actor = nullptr;
+    void* const mesh = AttachTargetOf(slot, actor);
+    void* const wave = ES::CreateStreamingSoundWave();
+    if (!wave) {
+        UE_LOGW("voice_engine: slot %d: CreateStreamingSoundWave returned null", slot);
+        return false;
+    }
+    v.wave.Pin(wave);
+    ES::SetStreamingWaveShape(wave, kRate, 1);
+    const float gain = GainNow(playback, slot, mesh != nullptr);
+    ES::SpawnSoundStage stage = ES::SpawnSoundStage::Spawned;
+    void* comp = nullptr;
+    if (mesh) {
+        comp = ES::SpawnSoundAttached(wave, mesh, kHeadSocket, gain, 1.f, true, true, &stage);
+        if (comp) {
+            // The engine's panning on and its distance term off, and the falloff the engine would use left at the session's range (unused with
+            // the term off). The component takes the override at its next Play: it was started by the spawn, so it is stopped and played once.
+            ES::AttenuationOverride cfg;
+            cfg.attenuate = false;
+            cfg.spatialize = true;
+            cfg.falloffCm = playback.DistanceCm() > 0.f ? playback.DistanceCm() : DefaultRangeCm();
+            const bool set = ES::SetAudioComponentAttenuationOverride(comp, cfg, nullptr);
+            ES::AudioComponentStop(comp);
+            if (ES::AudioComponentPlayState(comp) != ES::AudioPlayState::Playing) ES::AudioComponentPlay(comp, 0.f);   // a Play on a Playing one stops it
+            if (!set) UE_LOGW("voice_engine: slot %d: the attenuation override did not resolve; the engine's own distance term is on", slot);
+        }
+    } else if (void* const world = coop::players::Registry::Get().Local()) {
+        comp = ES::SpawnSound2D(world, wave, gain, 1.f, true, &stage);
+    }
+    if (!comp) {
+        UE_LOGW("voice_engine: slot %d: no component (spawn stage %d)", slot, static_cast<int>(stage));
+        v.wave.Release();
+        return false;
+    }
+    v.comp.Set(comp);
+    if (actor) v.actor.Set(actor);
+    // The first gain is set before the first append: a far speaker is not at full volume for its prime.
+    ue_wrap::component_calls::SetVolumeMultiplier(comp, gain);
+    v.lastGain = gain;
+    v.open = true;
+    v.attached = mesh != nullptr;
+    v.primed = false;
+    v.primeFrames = 0;
+    v.prime.clear();
+    v.prime.reserve(static_cast<size_t>(kPrimeFrames) * kFrameSamples);
+    v.silentSamples = 0;
+    v.spurtSamples = 0;
+    v.spurtFrames = 0;
+    v.firstFrameMs = now;
+    v.lastFrameMs = now;
+    ++v.spurtsOpened;
+    UE_LOGI("voice_engine: slot %d spurt %u opened (%s, gain %.3f)", slot, v.spurtsOpened, v.attached ? "attached to the puppet's head" : "2D", gain);
+    return true;
+}
+
+
+}  // namespace
+
+void Feed(const Playback& playback, int slot, const int16_t* samples, int count) {
+    if (slot < 0 || slot >= coop::players::kMaxPeers || !samples || count <= 0) return;
+    Voice& v = g_voices[slot];
+    const double now = NowMs();
+    const bool silent = RmsOf(samples, count) < kSilenceRms;
+    if (!v.open) {
+        if (silent) return;   // a spurt opens on sound: the tail of a hangover is not one
+        if (!OpenSpurt(playback, slot, now)) return;
+    }
+    v.lastFrameMs = now;
+    v.silentSamples = silent ? v.silentSamples + count : 0;
+    v.spurtSamples += count;
+
+    float chunk[kFrameSamples];
+    for (int at = 0; at < count; at += kFrameSamples) {
+        const int n = count - at < kFrameSamples ? count - at : kFrameSamples;
+        for (int i = 0; i < n; ++i) chunk[i] = static_cast<float>(samples[at + i]) / 32768.0f;
+        if (v.primed) {
+            AppendFloats(v, chunk, n);
+        } else {
+            v.prime.insert(v.prime.end(), chunk, chunk + n);
+            if (++v.primeFrames >= kPrimeFrames) FlushPrime(v);
+        }
+    }
+    if (v.silentSamples >= kSilenceEndSamples || v.spurtSamples >= kCapSamples) EndSpurt(slot, true);
+}
+
+void OnStop(int slot) {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    EndSpurt(slot, true);
+}
+
+void Tick(const Playback& playback) {
+    const double now = NowMs();
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        Voice& v = g_voices[slot];
+        if (!v.open) continue;
+        // No frame for 300 ms: checked here, after the drain, against the clock of the last frame DECODED, so a tick that was late
+        // does not end a burst whose frames are in the inbox it just drained.
+        if (now - v.lastFrameMs >= kNoFrameEndMs) {
+            EndSpurt(slot, true);
+            continue;
+        }
+        // The puppet: its end ends an attached spurt (the component goes with the actor); one's birth ends a 2D spurt, and the next frame
+        // opens attached.
+        void* actor = nullptr;
+        const bool hasPuppet = AttachTargetOf(slot, actor) != nullptr;
+        if (v.attached ? !(hasPuppet && v.actor.Is(actor) && v.actor.Alive()) : hasPuppet) {
+            EndSpurt(slot, true);
+            continue;
+        }
+        void* const comp = v.comp.Get();
+        if (!comp) continue;   // the engine destroyed it: the spurt runs on silently (see the header)
+        const float gain = GainNow(playback, slot, v.attached);
+        if (std::fabs(gain - v.lastGain) >= kGainLatch && ue_wrap::component_calls::SetVolumeMultiplier(comp, gain)) v.lastGain = gain;
+    }
+    for (size_t i = 0; i < g_drains.size();) {
+        Drain& d = g_drains[i];
+        if (now < d.stopAtMs) { ++i; continue; }
+        if (void* c = d.comp.Get()) ES::AudioComponentStop(c);
+        d.wave.Release();
+        g_drains[i] = std::move(g_drains.back());
+        g_drains.pop_back();
+    }
+}
+
+void EndSlot(int slot) {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    EndSpurt(slot, false);
+}
+
+void EndAll() {
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) EndSpurt(slot, false);
+    for (Drain& d : g_drains) {
+        if (void* c = d.comp.Get()) ES::AudioComponentStop(c);
+        d.wave.Release();
+    }
+    g_drains.clear();
+}
+
+SlotStatus StatusOf(int slot) {
+    SlotStatus s;
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return s;
+    const Voice& v = g_voices[slot];
+    s.open = v.open;
+    s.attached = v.attached;
+    s.componentAlive = v.open && v.comp.Alive();
+    s.spurtsOpened = v.spurtsOpened;
+    s.spurtsClosed = v.spurtsClosed;
+    s.framesAppended = v.framesAppended;
+    s.spurtFrames = v.spurtFrames;
+    s.firstFrameMs = v.firstFrameMs;
+    s.gain = v.lastGain;
+    return s;
+}
+
+}  // namespace coop::voice::engine_play

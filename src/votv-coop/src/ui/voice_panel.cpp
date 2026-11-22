@@ -317,8 +317,21 @@ void Render() {
         ImGui::SeparatorText(l10n::Label(l10n::T("Devices"), "devices"));
         DeviceCombo(l10n::T("Microphone"), "microphone", coop::config_registry::rows::voice_mic_device,
                     g_micCurrent, sizeof(g_micCurrent), g_micDevices);
+        bool throughGame = s.throughGame != 0;
+        if (ImGui::Checkbox(l10n::Label(l10n::T("Play voices through the game's sound"), "voices_through_game"), &throughGame))
+            coop::config::SetValue(::coop::config_registry::rows::voice_through_game, throughGame ? "1" : "0");
+        ImGui::SameLine();
+        ImGui::TextDisabled("(?)");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", l10n::T("Mainly for the in-game video camera: with this on, the camera records\n"
+                                            "other players' voices, and voices come from where each player stands.\n"
+                                            "Turn it off to send voices to a separate output device instead."));
+        // Shown, not removed: while the game plays the voices there is no device of ours to choose.
+        ImGui::BeginDisabled(throughGame);
         DeviceCombo(l10n::T("Output"), "output", coop::config_registry::rows::voice_output_device,
                     g_outCurrent, sizeof(g_outCurrent), g_outDevices);
+        ImGui::EndDisabled();
+        if (throughGame) ImGui::TextDisabled("%s", l10n::T("(off while voices play through the game)"));
         if (ImGui::SmallButton(l10n::Label(l10n::T("Rescan devices"), "rescan_devices")))
             RefreshDevices();
         ImGui::SameLine();

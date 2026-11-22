@@ -33,7 +33,10 @@ struct CaptureConfig {
     float       thresholdDb = -50.0f;    // activation-mode peak threshold
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
-    bool        testTone = false;        // dev: 440 Hz sine instead of a mic (no device opened)
+    bool        testTone = false;        // dev: a sine instead of a mic (no device opened)
+    int         toneHz = 440;            // dev: the test tone's frequency
+    int         toneOnMs = 0;            // dev: a burst of tone lasts this long (0 = the tone never stops)
+    int         toneOffMs = 0;           // dev: and silence this long follows it
 };
 
 // One encoded frame leaving the capture side (the VoiceFramePayload minus seq
@@ -97,6 +100,7 @@ private:
     // Tone mode.
     bool   toneMode_ = false;
     double tonePhase_ = 0.0;
+    int64_t toneFrames_ = 0;  // 20 ms frames synthesized: where the burst cycle stands
     int64_t toneLastMs_ = 0;
     double  toneCarryMs_ = 0.0;
 

@@ -301,6 +301,9 @@ msgstr "[[(no nick)]]"
 msgid "(no preview)"
 msgstr "[[(no preview)]]"
 
+msgid "(off while voices play through the game)"
+msgstr "[[(off while voices play through the game)]]"
+
 msgid "(others can find your game)"
 msgstr "[[(others can find your game)]]"
 
@@ -757,6 +760,15 @@ msgstr "[[MULTIPLAYER]]"
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
+msgid ""
+"Mainly for the in-game video camera: with this on, the camera records\n"
+"other players' voices, and voices come from where each player stands.\n"
+"Turn it off to send voices to a separate output device instead."
+msgstr ""
+"[[Mainly for the in-game video camera: with this on, the camera records\n"
+"other players' voices, and voices come from where each player stands.\n"
+"Turn it off to send voices to a separate output device instead.]]"
+
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
@@ -984,6 +996,9 @@ msgstr "[[Pick an item from the list.]]"
 
 msgid "Ping"
 msgstr "[[Ping]]"
+
+msgid "Play voices through the game's sound"
+msgstr "[[Play voices through the game's sound]]"
 
 msgid "Player"
 msgstr "[[Player]]"

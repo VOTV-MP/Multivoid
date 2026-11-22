@@ -1,0 +1,36 @@
+// coop/config/config_registry_rows_dev_voice_engine.inc -- the [dev] rows of the voice engine: the test tone's shape and the reds of
+// the voice engine drill. Included by config_registry_rows.inc after the item-spawn rows. The entry forms are config_registry_rows.inc's.
+
+CFG_INT(voice_engine_tone_hz, "voice_engine_tone_hz", "dev", 440, 100, 20000, "VOTVCOOP_VOICE_ENGINE_TONE_HZ",
+    "Test tone (with voice.test_tone): the sine's frequency in hertz. The default is the tone voice chat has always sent; the voice "
+    "engine drill sets 3000, where the game's own sound leaves the master mix quiet.")
+CFG_INT(voice_engine_tone_on_ms, "voice_engine_tone_on_ms", "dev", 0, 0, 600000, "VOTVCOOP_VOICE_ENGINE_TONE_ON_MS",
+    "Test tone (with voice.test_tone): how long each burst of tone lasts, in milliseconds; 0 = the tone never stops. With "
+    "voice_engine_tone_off_ms it makes the talk spurts of the voice engine drill, sent through the real capture, encode and send path: "
+    "the capture's own hangover keeps frames flowing for half a second after the tone, as a held key does.")
+CFG_INT(voice_engine_tone_off_ms, "voice_engine_tone_off_ms", "dev", 0, 0, 600000, "VOTVCOOP_VOICE_ENGINE_TONE_OFF_MS",
+    "Test tone (with voice_engine_tone_on_ms): the silence between two bursts, in milliseconds.")
+CFG_FLAG(voice_engine_feed_off, "voice_engine_feed_off", "dev", false, "VOTVCOOP_VOICE_ENGINE_FEED_OFF",
+    "Developer red arm of the voice engine drill (the listener's peer): never set. The engine voice makes its wave and component and "
+    "appends nothing to the wave, so a speaker in range is silent; the drill's near arm must say FAIL at the spurt's end.")
+CFG_FLAG(voice_engine_floor_off, "voice_engine_floor_off", "dev", false, "VOTVCOOP_VOICE_ENGINE_FLOOR_OFF",
+    "Developer red arm of the voice engine drill (the listener's peer): never set. The engine voice's volume multiplier may reach zero "
+    "beyond the voice range, where the engine culls the sound and does not play it again on the way back; the drill's return arm must "
+    "say FAIL.")
+CFG_FLAG(voice_engine_gain_off, "voice_engine_gain_off", "dev", false, "VOTVCOOP_VOICE_ENGINE_GAIN_OFF",
+    "Developer red arm of the voice engine drill (the listener's peer): never set. The engine voice's volume multiplier stays 1 at "
+    "every range, so a speaker beyond the voice range is heard in full; the drill's far arm must say FAIL.")
+CFG_ENUM(voice_engine_drill, "voice_engine_drill", "dev", "off", "off|near|latency|far|return|mute|switch|camcorder", "VOTVCOOP_VOICE_ENGINE_DRILL",
+    "Drill (BOTH peers, default off; mp.py smoke --clients 2 on a fresh game): voices played by the engine's own audio. The first client "
+    "speaks a test tone in spurts through the real capture and send path (its voice.test_tone, voice.mode=activation and the "
+    "voice_engine_tone_* rows: 3000 Hz, 2000 ms on, 1000 ms off), the second client mutes its microphone, and the host listens: it reads "
+    "its own master submix at the tone's frequency every tick and is walked by the director along a NavMesh bearing from the speaker's "
+    "puppet. Set voice.distance_cm to 1500 on the host. near -- in range: PASS at the first reading past 4x the silent baseline in a "
+    "spurt, FAIL at the spurt's end with none. latency -- as near, and the spurt's first decoded frame to that reading under 250 ms. far -- "
+    "beyond the range: PASS at a spurt's end in which frames were appended and no reading passed 5% of the in-range reference, FAIL at "
+    "the first that does. return -- (tone on 50000 ms) in one long spurt the host walks out of range and back: PASS when the voice is "
+    "heard within 300 ms of the expected reading crossing 3x the baseline. mute -- the speaker muted for me: silent through a spurt, "
+    "heard within 300 ms of the unmute. switch -- voice.through_game turned off mid-session: no engine voice for the next spurt, the "
+    "master mix silent while the speaker is heard talking. camcorder -- the host records with the game's camcorder while the speaker "
+    "speaks: PASS when the camcorder's wav holds the tone. Verdicts: 'rig: VERDICT voice-engine-<arm> PASS|FAIL|INVALID'. Reds, on the "
+    "host: voice_engine_feed_off (near), voice_engine_gain_off (far), voice_engine_floor_off (return).")
