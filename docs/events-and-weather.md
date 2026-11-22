@@ -232,6 +232,16 @@ first change: before, the host's Soltomia showed and threw and slot 1 had none; 
 place and yaw, played the throw, its own sponge was ended, and it ended with the host's one sponge. The drill is
 `soltomia_drill=show|join|end` (`coop/dev/soltomia_drill`; reds `soltomia_send_off`, `soltomia_join_off`,
 `soltomia_end_off`).
+The ship beside the radio tower's top from day 20 is an event actor of its own: `arirShip_tower_C` is placed there,
+and its begin play loops every 5 s. A shown ship fades out (its fade's end leaves a `ufoDreamer_C` and ends it), and a
+hidden one fades in on a 10% roll from 21:00 to 03:00 while player 0 stands in its box and has not just seen it; a radial
+force then pushes the props near it. Every peer rolled it for its own player, so a client's ship showed on that client
+alone and pushed its own copies of the props. The ship is the host's (`coop/world/arir_tower_ship_sync`): the host sends
+its `appear` as it changes the ship (`EventCue` 106), and to a joiner while it is up, and every 5 s it rolls the game's
+own odds for each client's player in the box who is not looking at it; a client's own `appear` is refused, and the
+host's runs on its copy. `[V]` on the fork's build of the same change: with slot 1's player in the box, the host's roll
+showed the ship on all three peers and took it away from all three, and slot 1's own `appear` was refused; before,
+slot 1's own showed on slot 1 alone.
 
 ### The ambient UFOs
 
@@ -393,6 +403,7 @@ change: the host's +7 reached every peer and a joiner, and slot 1's own +100 was
 | an event's actors | the host | the world-actor mirror |
 | the picnic's warp arrows | the host | each by its place and its end, on the fixture lane; a loaded one bound by place |
 | the garage Soltomia | the host | its show, its opened and its end sent, and a joiner answered at its ready edge; a client's copy shows, throws and ends, its gameplay refused |
+| the radio tower's Ariral ship | the host | its `appear` sent and rolled for every player in its box; a client's own refused |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
