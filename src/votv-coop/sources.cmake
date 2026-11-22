@@ -447,6 +447,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/comp_sync.cpp
     src/coop/voice/voice_chat.cpp
     src/coop/voice/voice_capture.cpp
+    src/coop/voice/voice_gain.cpp
     src/coop/voice/voice_playback.cpp
     src/ui/voice_icons.cpp
     src/ui/voice_panel.cpp

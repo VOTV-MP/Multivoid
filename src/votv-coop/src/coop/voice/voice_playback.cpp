@@ -343,23 +343,9 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             const float dy = ch.posY.load(std::memory_order_relaxed) - ly;
             const float dz = ch.posZ.load(std::memory_order_relaxed) - lz;
             const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-            // The range, four cases. range > 0, speaking: maxDist = range, the vertical fade
-            // spans range * kVerticalFadeRatio. range > 0, whispering: maxDist = range / 2 and
-            // the same fade (a whisper halves the reach, not the fade). range == 0 (unlimited),
-            // speaking: no attenuation and no fade. range == 0, whispering: as under the row's
-            // default range, so a whisper stays local on a server with global voice.
+            // The distance gain is voice_gain's, shared with the engine voice; the pan below is this mixer's own.
             const bool whispering = ch.whispering.load(std::memory_order_relaxed);
-            float att = 1.0f;    // SVC AL_LINEAR_DISTANCE: 1 - dist / maxDist
-            float vfade = 1.0f;  // SVC vertical fade: 1 - |dz| / fade
-            if (range > 0.0f || whispering) {
-                const float base = range > 0.0f ? range : DefaultRangeCm();
-                const float maxDist = whispering ? base * 0.5f : base;
-                att = 1.0f - dist / maxDist;
-                if (att < 0) att = 0;
-                if (att > 1) att = 1;
-                vfade = 1.0f - std::fabs(dz) / (base * kVerticalFadeRatio);
-                if (vfade < 0) vfade = 0;
-            }
+            const float g = DistanceGain(dist, dz, range, whispering);
             // SVC REDUCED-mode pan: lateral/forward in listener space (UE:
             // yaw 0 = +X, right = (-sin yaw, cos yaw)).
             const float fwd = dx * std::cos(yawRad) + dy * std::sin(yawRad);
@@ -376,7 +362,6 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             if (volL < 0.3f) volL = 0.3f;
             if (volR > 1) volR = 1;
             if (volR < 0.3f) volR = 0.3f;
-            const float g = att * vfade;
             gainL = g * volL;
             gainR = g * volR;
         }

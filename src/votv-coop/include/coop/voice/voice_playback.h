@@ -18,6 +18,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/voice/voice_gain.h"
 
 #include <atomic>
 #include <cstdint>
@@ -25,15 +26,6 @@
 #include <vector>
 
 namespace coop::voice {
-
-// The vertical fade scales with the range: 3200 cm of fade at the 4800 cm default (SVC's 32-block
-// fade over its 48-block range).
-constexpr float kVerticalFadeRatio = 3200.0f / 4800.0f;
-
-// The row's default range, read where it lives.
-inline float DefaultRangeCm() {
-    return ::coop::config_registry::rows::voice_distance_cm.row->defF;
-}
 
 struct PlaybackConfig {
     std::string device;          // output device name substring ("" = system default)
