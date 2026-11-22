@@ -3,6 +3,7 @@
 // session-wide state is released here, in the order the calls stand.
 
 #include "coop/session/subsystems.h"
+#include "coop/world/host_event_presence.h"   // a host-only event counts on every client
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
@@ -261,6 +262,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::woodchipper_sync::OnDisconnect();
     coop::atv_host_sync::OnDisconnect();
     coop::flood_sync::OnDisconnect();
+    coop::host_event_presence::OnDisconnect();
     coop::generator_sync::OnDisconnect();
     coop::atv_spawn_ask::OnDisconnect();  // the asks' pace and tally
     coop::soltomia_sync::OnDisconnect();
