@@ -3,6 +3,7 @@
 // session-wide state is released here, in the order the calls stand.
 
 #include "coop/session/subsystems.h"
+#include "coop/creatures/scout_target.h"   // the Rozital scouts hunt and pin any player
 #include "coop/world/event_box_authority.h"   // a shared event box fires on the host alone
 #include "coop/world/obelisk_sync.h"   // the warning obelisk falls on every machine
 #include "coop/world/arir_tower_ship_sync.h"   // the tower's Ariral ship is the host's
@@ -271,6 +272,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::arir_tower_ship_sync::OnDisconnect();
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
+    coop::scout_target::OnDisconnect();
     coop::generator_sync::OnDisconnect();
     coop::atv_spawn_ask::OnDisconnect();  // the asks' pace and tally
     coop::soltomia_sync::OnDisconnect();
