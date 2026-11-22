@@ -148,7 +148,6 @@ void PublishUiSnapshot(coop::net::Session* s) {
     for (int i = 0; i < coop::players::kMaxPeers; ++i) {
         snap.icons[i] = static_cast<uint8_t>(
             i == snap.localSlot ? LocalHudIcon() : IconForSlot(i));
-        snap.slotVolume[i] = g_playback.SlotVolume(i);
     }
     snap.localIcon = static_cast<uint8_t>(LocalHudIcon());
     snap.enabled = g_enabled ? 1 : 0;

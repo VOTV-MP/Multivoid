@@ -104,6 +104,7 @@ ALLOWLIST = [
     "src/ui/skins_panel.cpp",
     "src/ui/voice_icons.cpp",
     "src/ui/voice_panel.cpp",
+    "src/ui/voice_panel_players.cpp",
     "src/ui/world_rules_panel.cpp",
 ]
 # The layer itself, which looks strings up on purpose and extracts nothing.

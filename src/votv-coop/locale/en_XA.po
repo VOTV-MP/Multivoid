@@ -645,6 +645,9 @@ msgstr "[[Exchanging identities with the host]]"
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
 
+msgid "Filter by name"
+msgstr "[[Filter by name]]"
+
 #, c-format
 msgid "Finding a route to %s"
 msgstr "[[Finding a route to %s]]"
@@ -880,6 +883,9 @@ msgstr "[[No banned players.]]"
 
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
+
+msgid "No other players"
+msgstr "[[No other players]]"
 
 msgid "No output device -- you can't hear voice."
 msgstr "[[No output device -- you can't hear voice.]]"
@@ -1933,6 +1939,9 @@ msgstr "[[Your net.ice=relay allows only a relayed connection, and this session 
 
 msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
 msgstr "[[Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini.]]"
+
+msgid "Your own volume for each player's voice; only you hear the change."
+msgstr "[[Your own volume for each player's voice; only you hear the change.]]"
 
 #, c-format
 msgid "Your player id %s"
