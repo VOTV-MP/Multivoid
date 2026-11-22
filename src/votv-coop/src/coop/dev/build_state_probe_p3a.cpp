@@ -1,8 +1,9 @@
 // coop/dev/build_state_probe_p3a.cpp -- the building-state probe's third-part measure: what a host can perform for a client's
 // act on a piece that stands. Logs `p3 <act> ...` lines; measures, judges nothing; the host runs
 //   p1 -- customWall_C::fix by reflection on a damaged wall and on a full one.
-//   p2 -- poster_C::actionOptionIndex(7), the take, with the client's puppet as `player`, then with the host's own player;
-//         the client says what it sees of the new prop.
+//   p2 -- poster_C::actionOptionIndex(7), the take, with the client's puppet as `player`, then with the host's own player, then
+//         with the host's player put 4 m off the puppet and the poster 2 m from it; the take's finishes, destroys and
+//         pickupObjectDirect are said (build_state_probe_take.cpp), the client says what it sees of the new prop.
 //   p3 -- K2_DestroyActor of an unfinished wall (the dismantle's destroy).
 //   p4 -- buildWall(true) on an unfinished wall (the toolgun's build).
 //   p5 -- customWall_C::addDamage and nail_C::addDamage by reflection, with a hit and an impact.
@@ -20,6 +21,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/session/teleport_client.h"
 
 #include "harness/autotest/peer_signal.h"
 
@@ -35,6 +37,7 @@
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -58,8 +61,9 @@ constexpr const wchar_t* kPosterPath = L"/Game/objects/poster_c.poster_c_C";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 constexpr const wchar_t* kNailPath = L"/Game/objects/nail.nail_C";
 
-constexpr const char* kPosterSig[2] = {"p3_poster1", "p3_poster2"};   // host to client: the taken prop's key, or "none"
-constexpr const char* kPosterAck[2] = {"p3_ack1", "p3_ack2"};         // client to host: its lines are out
+constexpr int kRounds = 3;   // the poster's takes: the puppet, the host's player, the host's player off the puppet
+constexpr const char* kPosterSig[kRounds] = {"p3_poster1", "p3_poster2", "p3_poster3"};   // host to client: the prop's key, or "none"
+constexpr const char* kPosterAck[kRounds] = {"p3_ack1", "p3_ack2", "p3_ack3"};            // client to host: its lines are out
 
 constexpr uint64_t kFirstBoundMs = 900000;   // the client: the host reaches this part within this
 constexpr uint64_t kPeerBoundMs = 300000;    // either peer: the other's next word comes within this
@@ -68,6 +72,11 @@ constexpr uint32_t kSetupBoundTicks = 3000;
 constexpr uint32_t kStepBoundTicks = 3600;   // a step that waits on the game ends within this
 constexpr uint32_t kWindowTicks = 60;        // an act's window: a line when it ends
 constexpr int      kRestTicks = 60;
+constexpr float    kStandBackCm = 400.f;    // round 3: the host's player is put this far behind the client's puppet
+constexpr float    kStandLiftCm = 20.f;     // and this far above the puppet's own height, as the damage test frames its stand
+constexpr float    kStandTolCm = 100.f;     // it must rest this near the place it was put at
+constexpr float    kClearCm = 250.f;        // and this far from the puppet's capsule
+constexpr float    kPosterAheadCm = 200.f;  // the poster stands this far ahead of it
 constexpr float    kWallYawDeg = 37.f;
 const ue_wrap::FVector kImpact{0.f, 0.f, 100.f};
 
@@ -120,8 +129,8 @@ std::string HandText(void* player) {
 
 // ---- the host ----
 
-enum class HS : uint8_t { Setup, StageKey, P1, P2Take, P2Ack, P3, P4, P5Wall, P5Spawn, P5Rest, P5Nail, P5Settle, P5Hit, WaitFix,
-                          Window, End };
+enum class HS : uint8_t { Setup, StageKey, P1, P2Stand, P2Settle, P2Take, P2Plus1, P2Ack, P3, P4, P5Wall, P5Spawn, P5Rest, P5Nail,
+                          P5Settle, P5Hit, WaitFix, Window, End };
 
 struct Host {
     HS       st = HS::Setup;
@@ -130,7 +139,8 @@ struct Host {
     uint32_t setupTick = 0, stepTick = 0, winTick = 0;
     PeerWait wait;
     void *unfCls = nullptr, *posterCls = nullptr, *boxCls = nullptr, *nailCls = nullptr;
-    ue_wrap::FVector at{}, fwd{};
+    ue_wrap::FVector at{}, fwd{}, standAt{}, posterAt{};
+    std::wstring takenCls;   // the class the poster says its take makes (its posterClass)
     ue_wrap::CachedObjRef poster, newProp, unf, nail, wall;
     std::vector<void*> before;
     int      round = 0;
@@ -165,8 +175,7 @@ void* MakeWall(int lane) { return BSD::MakeWallAt(Lane(lane), kWallYawDeg); }
 // Nothing was staged: the client is told so it does not wait for words that will not come.
 void MarkNone() {
     P3aFixNoStage();
-    PS::Mark(kPosterSig[0], "none");
-    PS::Mark(kPosterSig[1], "none");
+    for (const char* sig : kPosterSig) PS::Mark(sig, "none");
 }
 
 // p1: a damaged wall and a full one, each fixed by reflection.
@@ -198,46 +207,98 @@ void DoP1() {
     To(HS::P2Take);
 }
 
-// p2: one poster take, round 0 with the client's puppet as `player`, round 1 with the host's own player.
+// p2: one poster take, round 0 with the client's puppet as `player`, round 1 with the host's own player, round 2 with the host's
+// own player put off the puppet (StandHost). The take's own finishes, destroys and pickup are said by TakeBegin's watches.
 void* Taker() { return g_h.round == 0 ? Puppet() : LocalPlayer(); }
 
 void ReportPoster() {
     void* nu = g_h.newProp.Get();
+    TakeSay("+60");
     Event("p3 p2 round %d +%u: poster %s | new prop %s attach=%s key=%s | %s | HeldClass(slot0)=%s HeldClass(slot1)=%s",
           g_h.round + 1, PumpTick() - g_h.winTick, Alive(g_h.poster.Get()) ? "LIVE" : "gone",
           nu ? TransformOf(nu).c_str() : "none", AttachText(nu).c_str(), Key(nu).c_str(), HandText(Taker()).c_str(),
           Narrow(HB::HeldClass(0)).c_str(), Narrow(HB::HeldClass(1)).c_str());
+    TakeEnd();
     PS::Mark(kPosterSig[g_h.round], Key(nu));
+}
+
+// A round that cannot run: said, and the client told there is no prop to look for.
+void RoundNone(const char* why) {
+    Unmeasured("p2", "round %d: %s", g_h.round + 1, why);
+    PS::Mark(kPosterSig[g_h.round], "none");
+    To(HS::P2Ack);
+}
+
+// Round 3: the host's player is put by the game's own teleport 4 m behind the client's puppet, facing it, so no other capsule
+// is near the place the take spawns at; it must rest there before the poster is set 2 m ahead of it.
+void StandHost() {
+    ue_wrap::FVector pup{}, fwd{};
+    if (!Alive(LocalPlayer()) || !Anchor(pup, fwd)) {
+        RoundNone("the host's player or the puppet was not there to place");
+        return;
+    }
+    g_h.standAt = {pup.X - fwd.X * kStandBackCm, pup.Y - fwd.Y * kStandBackCm, pup.Z + kStandLiftCm};
+    const bool reported = coop::teleport_client::ApplyLocally(
+        {g_h.standAt.X, g_h.standAt.Y, g_h.standAt.Z, 0.f, std::atan2(fwd.Y, fwd.X) * 57.29578f, 0.f});
+    Event("p3 p2 round 3: the host's player teleported to (%.1f,%.1f,%.1f), %.0f cm behind the puppet: reported=%d",
+          static_cast<double>(g_h.standAt.X), static_cast<double>(g_h.standAt.Y), static_cast<double>(g_h.standAt.Z),
+          static_cast<double>(kStandBackCm), reported ? 1 : 0);
+    DG::Restart(g_h.restA);
+    To(HS::P2Settle);
+}
+
+void SettleHost() {
+    ue_wrap::FVector me{}, pup{};
+    if (!LocOf(LocalPlayer(), me)) {
+        RoundNone("the host's player cannot be read at its stand");
+        return;
+    }
+    if (!DG::Stable(g_h.restA, me, true, kRestTicks)) {
+        if (Late()) RoundNone("the host's player never rested at its stand");
+        return;
+    }
+    const float fromStand = DG::Dist(me, g_h.standAt);
+    const float fromPuppet = LocOf(Puppet(), pup) ? DG::Dist(me, pup) : -1.f;
+    const ue_wrap::FVector f = E::GetActorForwardVector(LocalPlayer());
+    g_h.posterAt = {me.X + f.X * kPosterAheadCm, me.Y + f.Y * kPosterAheadCm, me.Z};
+    Event("p3 p2 round 3 stand: the host's player rests at (%.1f,%.1f,%.1f), %.0f cm from where it was put, %.0f cm from the puppet; "
+          "the poster is set %.0f cm ahead", static_cast<double>(me.X), static_cast<double>(me.Y), static_cast<double>(me.Z),
+          static_cast<double>(fromStand), static_cast<double>(fromPuppet), static_cast<double>(kPosterAheadCm));
+    if (fromStand > kStandTolCm || fromPuppet < kClearCm) RoundNone("the host's player does not stand clear at its stand");
+    else To(HS::P2Take);
 }
 
 void TakePoster() {
     P3aFixAct("p2");
     void* who = Taker();
-    const ue_wrap::FVector at = Lane(3 + g_h.round), scale{1.f, 1.f, 1.f};
+    const ue_wrap::FVector at = g_h.round < 2 ? Lane(3 + g_h.round) : g_h.posterAt, scale{1.f, 1.f, 1.f};
     const ue_wrap::FRotator rot{0.f, 90.f, 0.f};
     void* p = E::BeginDeferredSpawn(g_h.posterCls, at, rot, 1, &scale);
     void* fn = p && E::FinishDeferredSpawn(p, at, rot, &scale) ? FnOf(p, L"actionOptionIndex") : nullptr;
     ue_wrap::ParamFrame f(fn);
-    g_h.before = Live(L"prop_poster_C");
     g_h.poster.Set(p);
+    void* made = p ? ReadObjectField(p, L"posterClass") : nullptr;   // the take spawns this class, not a fixed one
+    g_h.takenCls = made ? R::ToString(R::NameOf(made)) : std::wstring();
     if (!who || !fn || !f.valid() || !f.Set<void*>(L"player", who) || !f.Set<uint8_t>(L"action", 7)) {
-        Unmeasured("p2", "round %d: the poster, the taker or actionOptionIndex was not there", g_h.round + 1);
-        PS::Mark(kPosterSig[g_h.round], "none");
-        To(HS::P2Ack);
+        RoundNone("the poster, the taker or actionOptionIndex was not there");
         return;
     }
-    Event("p3 p2 round %d: taker %s %s | %s | poster %s", g_h.round + 1, g_h.round == 0 ? "the client's puppet" : "the host's own player",
-          TransformOf(who).c_str(), HandText(who).c_str(), TransformOf(p).c_str());
-    if (!ue_wrap::Call(p, f)) {
-        Unmeasured("p2", "round %d: actionOptionIndex(7) did not run", g_h.round + 1);
-        PS::Mark(kPosterSig[g_h.round], "none");
-        To(HS::P2Ack);
+    Event("p3 p2 round %d: taker %s %s | %s | poster %s %s posterClass=%s", g_h.round + 1,
+          g_h.round == 0 ? "the client's puppet" : "the host's own player", TransformOf(who).c_str(), HandText(who).c_str(),
+          ClassOrNull(p).c_str(), TransformOf(p).c_str(), Narrow(g_h.takenCls).c_str());
+    TakeBegin();
+    const bool ran = ue_wrap::Call(p, f);
+    TakeCallEnd();
+    if (!ran) {
+        TakeEnd();
+        RoundNone("actionOptionIndex(7) did not run");
         return;
     }
-    const std::vector<void*> born = Born(L"prop_poster_C", g_h.before);
-    g_h.newProp.Set(born.empty() ? nullptr : born[0]);
-    Event("p3 p2 round %d after the call: %zu new prop_poster_C; poster %s", g_h.round + 1, born.size(), Alive(p) ? "LIVE" : "gone");
-    Delay(&ReportPoster, HS::P2Ack);
+    g_h.newProp.Set(TakeBirthOfClass(g_h.takenCls));
+    Event("p3 p2 round %d after the call: poster %s; the finished %s is %s", g_h.round + 1, Alive(p) ? "LIVE" : "gone",
+          Narrow(g_h.takenCls).c_str(), g_h.newProp.Get() ? "standing" : "not among the call's finishes");
+    TakeSay("+0");
+    To(HS::P2Plus1);
 }
 
 // p3 and p4: an unfinished wall destroyed, and one built by buildWall(true).
@@ -320,9 +381,10 @@ Res HostStep() {
     switch (h.st) {
     case HS::Setup: {
         if (h.setupTick == 0) h.setupTick = PumpTick();
-        if (!P3aWatchFix() || !Anchor(h.at, h.fwd) || !Alive(LocalPlayer()) || !Puppet()) {
+        const bool watched = P3aWatchFix() & TakeWatchSettled();   // both advance each tick
+        if (!watched || !Anchor(h.at, h.fwd) || !Alive(LocalPlayer()) || !Puppet()) {
             if (PumpTick() - h.setupTick < kSetupBoundTicks) return Res::Working;
-            Unmeasured("p3a", "the client's puppet, the host's pawn or the fix watch was never there");
+            Unmeasured("p3a", "the client's puppet, the host's pawn or a watch was never there");
             MarkNone();
             To(HS::End);
             return Res::Working;
@@ -347,14 +409,25 @@ Res HostStep() {
     case HS::P1:
         DoP1();
         return Res::Working;
+    case HS::P2Stand:
+        StandHost();
+        return Res::Working;
+    case HS::P2Settle:
+        SettleHost();
+        return Res::Working;
     case HS::P2Take:
         TakePoster();
+        return Res::Working;
+    case HS::P2Plus1:   // one tick past the call: the births read again, then the window to +60
+        if (PumpTick() == h.stepTick) return Res::Working;
+        TakeSay("+1");
+        Delay(&ReportPoster, HS::P2Ack);
         return Res::Working;
     case HS::P2Ack:
         if (AwaitPeer(h.wait, "p2", kPosterAck[h.round], "the client's poster lines", kPeerBoundMs) == 0) return Res::Working;
         h.poster.Reset();
         h.newProp.Reset();
-        To(++h.round < 2 ? HS::P2Take : HS::P3);
+        To(++h.round < kRounds ? (h.round == 2 ? HS::P2Stand : HS::P2Take) : HS::P3);
         return Res::Working;
     case HS::P3:
         DoUnfinished(false);
@@ -438,7 +511,7 @@ void CTo(CS s) {
 // The round's lines are out: the host is told, and the next round's word is waited for.
 void RoundDone(const char* ack) {
     PS::Mark(kPosterAck[g_c.round], ack);
-    CTo(++g_c.round >= 2 ? CS::Finished : CS::PosterSig);
+    CTo(++g_c.round >= kRounds ? CS::Finished : CS::PosterSig);
 }
 
 Res ClientStep() {
@@ -512,6 +585,7 @@ void ResetP3a() {
     g_h = Host{};
     g_c = Client{};
     ResetP3aFix();
+    ResetTake();
 }
 
 }  // namespace coop::dev::build_state_probe::detail

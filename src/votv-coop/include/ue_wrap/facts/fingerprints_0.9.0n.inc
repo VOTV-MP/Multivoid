@@ -346,6 +346,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"mainplayer_c", L"inpactevt_use_k2node_inputactionevent_41", L"mainplayer_c.inpactevt_use_k2node_inputactionevent_41", 0xba244dce9f431cf1ull, 0xef9ff7400e6b4662ull},
     {L"mainplayer_c", L"inpactevt_use_k2node_inputactionevent_42", L"mainplayer_c.inpactevt_use_k2node_inputactionevent_42", 0xba244dce9f431cf1ull, 0x67508ad087f97475ull},
     {L"mainplayer_c", L"makelookat", L"mainplayer_c.makelookat", 0xb525801d3a33ced4ull, 0x752f66ae8a9d1275ull},
+    {L"mainplayer_c", L"pickupobjectdirect", L"mainplayer_c.pickupobjectdirect", 0xbd18006792f49334ull, 0x49603193c2161d73ull},
     {L"mainplayer_c", L"punch", L"mainplayer_c.punch", 0x71009173e532f374ull, 0x36d37718bb46605aull},
     {L"mainplayer_c", L"putobjectinventory2", L"mainplayer_c.putobjectinventory2", 0xcdbeadfc8572f62cull, 0x09d61292a737b6efull},
     {L"mainplayer_c", L"ragdollmode", L"mainplayer_c.ragdollmode", 0xa16fdeed0dab78d2ull, 0x9500694e50accd0dull},

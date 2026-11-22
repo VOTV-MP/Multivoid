@@ -218,6 +218,23 @@ std::vector<void*> Live(const wchar_t* cls);
 std::string Key(void* actor);
 std::string Health(void* wall);
 
+// ---- build_state_probe_take.cpp: the poster take's watches ----
+
+// Registers the pickupObjectDirect watch and the finish and destroy hooks (disarmed), retried each tick: true once every one
+// has settled (live, or dead and said). Game thread.
+bool TakeWatchSettled();
+// Arms the finish and destroy hooks and clears the births; every finish, destroy and pickup is said until TakeCallEnd.
+void TakeBegin();
+// The take's call returned: the finishes stop being recorded, a destroy of one of them is still said.
+void TakeCallEnd();
+// One line per actor finished in the call: live or gone, its place.
+void TakeSay(const char* when);
+// The live actor of class `cls` the call finished, or null.
+void* TakeBirthOfClass(const std::wstring& cls);
+// Disarms the hooks and forgets the births.
+void TakeEnd();
+void ResetTake();
+
 // ---- build_state_probe_p3a_fix.cpp: p6 and the customWall_C::fix watch ----
 
 // The fix watch, retried each tick: true once it has settled (live, or dead and said). It says every fix PRE under the act

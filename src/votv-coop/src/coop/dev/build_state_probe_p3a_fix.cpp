@@ -1,7 +1,8 @@
 // coop/dev/build_state_probe_p3a_fix.cpp -- the building-state probe's p6: a client holds a wallfixer at a wall while the
 // product's cancel row answers its fix. Logs `p3 p6 ...` lines; measures, judges nothing. The host stages a wall and a
-// wallfixer before the client's puppet; the client takes the tool in hand, writes its `concrete` int (a fresh tool has none),
-// aims the camera at the wall with the director's fan and presses the left click by reflection: the tool's own 0.5 s timer then
+// wallfixer before the client's puppet; the client waits until its copy of the tool is no longer parked by the host's drive (Hold
+// Object refuses a body that is not simulating), takes it in hand, writes its `concrete` int (a fresh tool has none), aims the
+// camera at the wall with the director's fan and presses the left click by reflection: the tool's own 0.5 s timer then
 // calls `fixing`, which calls customWall_C::fix, and every fix PRE says its gap from the one before. The release follows the
 // fourth PRE. When the fan cannot aim, `fixing` is called twice 0.5 s of world time apart instead. The same watch says every
 // other fix PRE under the act the caller names (p1's by-reflection calls). See coop/dev/build_state_probe.h.
@@ -15,16 +16,19 @@
 #include "coop/net/net_clock.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_stream.h"
 #include "coop/props/prop_key_index.h"
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/actors/prop_flags.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -57,6 +61,7 @@ constexpr const char* kFixDone = "p3_fix_done";  // client to host: p6 is over
 constexpr uint64_t kFirstBoundMs = 900000;   // the client: the host reaches this part within this
 constexpr uint64_t kPeerBoundMs = 300000;    // the host: the client's p6 ends within this
 constexpr uint64_t kMirrorBoundMs = 90000;   // the client: the tool and the wall stand within this of the host's word
+constexpr uint64_t kGatherBoundMs = 90000;   // the client: its copy of the tool is free of the host's drive within this
 constexpr uint32_t kStepBoundTicks = 3600;   // a step that waits on the game ends within this
 constexpr uint32_t kFixPres = 4;             // the loop's fix PREs read before the release
 constexpr float    kFallbackGapS = 0.5f;     // the fallback's stimulus: the tool's own timer period, between two `fixing` calls
@@ -98,7 +103,7 @@ uint32_t g_stageTick = 0;
 
 // ---- the client's loop ----
 
-enum class CS : uint8_t { WaitStage, FindStage, WaitHand, Aim, Loop, FallbackWait, Report, Over };
+enum class CS : uint8_t { WaitStage, FindStage, Gather, WaitHand, Aim, Loop, FallbackWait, Report, Over };
 
 struct Client {
     CS       st = CS::WaitStage;
@@ -107,7 +112,7 @@ struct Client {
     PeerWait wait;
     std::wstring key;
     ue_wrap::FVector wallAt{};
-    ue_wrap::CachedObjRef wall;
+    ue_wrap::CachedObjRef wall, fixer;
     AF::AimFan fan;
     bool     fallback = false;
     float    fbWt = -1.f;
@@ -251,14 +256,35 @@ Res P3aFixClient() {
             if (coop::net::NowMs() - c.ms >= kMirrorBoundMs) Abort("the wallfixer or the wall never stood on the client");
             return Res::Working;
         }
-        bool collected = false;
         c.wall.Set(wall);
+        c.fixer.Set(fixer);
         Label(wall, "cW");
+        CTo(CS::Gather);
+        return Res::Working;
+    }
+    case CS::Gather: {   // as the prop drills' AwaitGather: a copy the host's drive still parks has physics off, and Hold Object refuses it
+        if (!PollDue(c.wait, coop::net::NowMs())) return Res::Working;
+        void* fixer = c.fixer.Get();
+        if (!fixer) {
+            Abort("the client's wallfixer copy was gone before it could be taken");
+            return Res::Working;
+        }
+        const bool parked = coop::prop_drive_stream::IsParked(fixer), simulating = E::IsActorRootSimulatingPhysics(fixer);
+        if (parked || !simulating) {
+            if (coop::net::NowMs() - c.ms >= kGatherBoundMs) {
+                Event("p3 p6 the wallfixer copy never became gatherable: parked=%d simulating=%d frozen=%d", parked ? 1 : 0,
+                      simulating ? 1 : 0, ue_wrap::prop::IsFrozen(fixer) ? 1 : 0);
+                Abort("the wallfixer copy stayed parked or without physics");
+            }
+            return Res::Working;
+        }
+        bool collected = false;
         if (!player || !E::CallMainPlayerHoldObject(player, fixer, collected)) {
             Abort("Hold Object did not run on the wallfixer");
             return Res::Working;
         }
-        Event("p3 p6 Hold Object on the wallfixer: collected=%d", collected ? 1 : 0);
+        Event("p3 p6 Hold Object on the wallfixer after %llu ms: collected=%d (a client's take answers 0 while the host's grant is out)",
+              static_cast<unsigned long long>(coop::net::NowMs() - c.ms), collected ? 1 : 0);
         CTo(CS::WaitHand);
         return Res::Working;
     }

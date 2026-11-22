@@ -36,6 +36,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/build_state_probe_nailc.cpp
     src/coop/dev/build_state_probe_p3a.cpp
     src/coop/dev/build_state_probe_p3a_fix.cpp
+    src/coop/dev/build_state_probe_take.cpp
     src/coop/dev/build_state_probe_nail.cpp
     src/coop/dev/build_state_probe_place.cpp
     src/coop/dev/build_state_probe_wall.cpp
