@@ -275,6 +275,18 @@ a client's puppet is refused on the host and sent to that client (`EventCue` 109
 from the scouts was seen, and before the chase walked 470 m to the host and pinned nobody; after, the balls hunted slot 1,
 one pinned it, and its own player played the pin for 762 frames.
 
+The sixth week's flyovers, the peeping UFO (`morningUfo_C`), the Rozital mothership (`rozitBorg_C`) and the drop
+saucers (`ufoDropper_body_C`, `ufoDropper_car_C`), are spawned by the dispatcher on the host alone, and reached no
+client. They are now among its mirrored outputs, and `coop/world/flyover_sync` carries what the actor pose does not.
+The mothership's copy runs its own tick, which flies its ships, and takes the host's `alpha` every 2 s (`EventCue` 115).
+The UFO's box is refused on a client, and the host sends its show (113); the UFO's look at player 0 is served the
+nearest player, so a client's player can scare it off. A saucer copy's begin play, box, deploy, drop and end are refused;
+at the host's deploy (114) it shows and plays its timeline, which lowers it and blinks this machine's lights, and the
+car or body it drops is the host's. A client ends a saucer it loaded from its save where the host's copy stands or the
+host has none (116). `[V]` on the fork's build of the same change: before, slot 1 had none of the four;
+with the lane off, its mothership stood at alpha 0 and its saucers never showed; after, its mothership tracked the host's
+alpha, its UFO showed and flew, its saucers showed and blinked its lights, and the host's car reached it.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's
@@ -448,6 +460,7 @@ change: the host's +7 reached every peer and a joiner, and slot 1's own +100 was
 | the warning obelisk's fall | the host | its begin play sent; a client's own copy falls and lands, its push off and its prop births ended |
 | a story box whose walk-in makes shared props | the host | the host's box sees a client's puppet; a client's own copy of a listed box refused |
 | the Rozital scouts' hunt and pin | the host | each hostile ball serves the nearest player; a client's pin is sent to it |
+| the sixth week's flyovers | the host | mirrored; the mothership's alpha, the UFO's show and the saucer's deploy sent |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
@@ -526,6 +539,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
 | the garage Soltomia | `coop/world/soltomia_sync` |
 | the Rozital scouts | `coop/creatures/scout_target`, `coop/creatures/served_player` |
+| the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
 | the Arirals' reputation | `coop/world/arir_rep_sync` |
