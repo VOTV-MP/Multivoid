@@ -22,6 +22,7 @@
 #include "coop/world/flyover_sync.h"
 #include "coop/world/sirenpost_sync.h"
 #include "coop/world/vent_crawler_sync.h"
+#include "coop/world/wanderer_sync.h"
 #include "coop/world/world_sound_sync.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -282,6 +283,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::scout_target::OnCue(payload)) return;  // the Rozital scouts hunt and pin any player
     if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
     if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
+    if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);

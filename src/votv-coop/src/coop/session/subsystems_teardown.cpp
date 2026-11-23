@@ -3,6 +3,7 @@
 // session-wide state is released here, in the order the calls stand.
 
 #include "coop/session/subsystems.h"
+#include "coop/world/wanderer_sync.h"     // the ghost log, booth, sheet ghost and William in one place
 #include "coop/world/sirenpost_sync.h"   // the siren post in one place for every player
 #include "coop/world/flyover_sync.h"   // the sixth week's flyovers on every machine
 #include "coop/creatures/scout_target.h"   // the Rozital scouts hunt and pin any player
@@ -267,6 +268,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::stat_orders::OnDisconnect();  // every order and query still waiting is answered Left, the kept session stays
     coop::turbine_sync::OnDisconnect();
     coop::woodchipper_sync::OnDisconnect();
+    coop::wanderer_sync::OnDisconnect();
     coop::atv_host_sync::OnDisconnect();
     coop::flood_sync::OnDisconnect();
     coop::host_event_presence::OnDisconnect();
