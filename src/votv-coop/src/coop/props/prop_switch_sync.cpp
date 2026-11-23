@@ -4,7 +4,9 @@
 // playerHandUse_RMB, the wall light in wirePass) and run `upd`; the hot plate's action 8 is its switch and its action 5 steps
 // its `power` (0..4). The spotlight head flips `active` in toggleLight, which its action, its right click and its tripod's
 // "use" end in; the tripod (prop_spotlight_C) holds the head as its child actor `lighhead`. The beacon sets `isActive` in
-// `open`. The host reads each switch where `upd` or `open` ends. A client's press is refused where it enters and asked of
+// `open`. prop_smokeDetec_C sets `isActive` from `alarm`'s `activate`: its once-a-second timer runs `check`, which sounds it
+// when `checkFire` finds a fire in its sphere, and its action 5 silences it; a client's own `check` is cancelled, since the
+// host's fires are the shared ones. The host reads each switch where `upd`, `open` or `alarm` ends. A client's press is refused where it enters and asked of
 // the host, as MTA's server judges a client's change and sends the value back when it cancels (CGame.cpp:2715-2790,
 // Packet_CustomData). The judge is the project's own (a per-sender IntentQueue, IntentTarget::Resolve), as
 // coop/interactables/coffee_intent. A joiner's states ride PropSwitchState apart from the prop's birth, where MTA puts them
@@ -57,6 +59,9 @@ UE_FACT_FN(kRowWall, "prop_switch_sync", L"prop_lightIntWall1_C", L"upd", Declar
 UE_FACT_FN(kRowSpot, "prop_switch_sync", L"prop_spotlightHead_C", L"upd", Declared);
 UE_FACT_FN(kRowPad, "prop_switch_sync", L"prop_cookingPad_C", L"upd", Declared);
 UE_FACT_FN(kRowBeacon, "prop_switch_sync", L"prop_beacon_C", L"Open", Declared);
+UE_FACT_FN(kRowSmoke, "prop_switch_sync", L"prop_smokeDetec_C", L"alarm", Declared);
+UE_FACT_FN(kRowSmokeCheck, "prop_switch_sync", L"prop_smokeDetec_C", L"check", Declared);
+constexpr int kTagSmokeCheck = 0x50535790;
 
 // The presses' entries, watched where the player's verb enters: the action menu's function by name (every class's, so the
 // callback gates on the switched classes first), the lamps' right click, and the spotlight head's own toggle, which its
@@ -70,18 +75,22 @@ struct Kind {
     const ue_wrap::facts::Function* row;
     const wchar_t* cls;
     const wchar_t* field;  // the switch
-    bool viaOpen;          // set through open(condition), not written then upd
+    const wchar_t* setFn;  // set through this function's bool `setParam`; null: the field written, then `upd` run
+    const wchar_t* setParam;
+    bool gateAtSetFn;      // the press is refused at `setFn`'s own pre (the beacon's `open`), not at the action menu
     bool level;            // carries the hot plate's heat level, its int `power`
-    uint8_t switchAction;  // the action menu's number that flips the switch (0: none, the beacon's `open` is gated)
+    uint8_t switchAction;  // the action menu's number that flips the switch (0: none; a `gateAtSetFn` kind is gated there)
     uint8_t levelAction;   // and the one that steps the level (0: none)
+    bool offOnly;          // a client may ask it off, never on (the smoke alarm: the host's fires sound it)
 };
 const Kind kKinds[] = {
-    {&kRowDesk, L"prop_deskLamp_C", L"active", false, false, 5, 0},
-    {&kRowFloor, L"prop_floorlamp_C", L"active", false, false, 4, 0},
-    {&kRowWall, L"prop_lightIntWall1_C", L"active", false, false, 4, 0},
-    {&kRowSpot, L"prop_spotlightHead_C", L"active", false, false, 4, 0},
-    {&kRowPad, L"prop_cookingPad_C", L"active", false, true, 8, 5},
-    {&kRowBeacon, L"prop_beacon_C", L"isActive", true, false, 0, 0},
+    {&kRowDesk, L"prop_deskLamp_C", L"active", nullptr, nullptr, false, false, 5, 0, false},
+    {&kRowFloor, L"prop_floorlamp_C", L"active", nullptr, nullptr, false, false, 4, 0, false},
+    {&kRowWall, L"prop_lightIntWall1_C", L"active", nullptr, nullptr, false, false, 4, 0, false},
+    {&kRowSpot, L"prop_spotlightHead_C", L"active", nullptr, nullptr, false, false, 4, 0, false},
+    {&kRowPad, L"prop_cookingPad_C", L"active", nullptr, nullptr, false, true, 8, 5, false},
+    {&kRowBeacon, L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false},
+    {&kRowSmoke, L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr size_t kSpotKind = 3;
@@ -231,10 +240,10 @@ void* Resolve(const N::PropSwitchPayload& p) {
 // animation plays.
 bool Apply(void* obj, int kind, const State& st) {
     void* const cls = R::ClassOf(obj);
-    if (kKinds[kind].viaOpen) {
-        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(cls, L"Open"));
+    if (kKinds[kind].setFn) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(cls, kKinds[kind].setFn));
         if (!f.valid()) return false;
-        f.Set<bool>(L"condition", st.on);
+        f.Set<bool>(kKinds[kind].setParam, st.on);
         return ue_wrap::Call(obj, f);
     }
     int32_t off = -1;
@@ -376,7 +385,7 @@ sg::Verdict RefusePress(void* obj, int kind, bool step) {
     if (!ReadState(obj, kind, cur)) return sg::Verdict::Run;
     State want = BaseState(obj, cur);
     if (step) want.level = static_cast<uint8_t>((want.level + 1) % (kMaxLevel + 1));
-    else want.on = !want.on;
+    else want.on = kKinds[kind].offOnly ? false : !want.on;  // a silence press asks off, whatever the copy reads
     if (!AskHost(obj, kind, want)) {
         UE_LOGW("prop_switch: CLIENT a press of %ls %p could not be asked of the host -- it is refused here", kKinds[kind].cls,
                 obj);
@@ -391,7 +400,7 @@ sg::Verdict OnPressPre(const sg::Call& c) {
     if (w < 0 || w >= static_cast<int>(kPressCount) || !IsClient() || !c.object || c.object == g_applying)
         return sg::Verdict::Run;
     const int kind = KindOf(c.object);
-    if (kind < 0 || kKinds[kind].viaOpen) return sg::Verdict::Run;  // another class's action, or the beacon's open() below
+    if (kind < 0 || kKinds[kind].gateAtSetFn) return sg::Verdict::Run;  // another class's action, or the beacon's open() below
     bool step = false;
     if (kPress[w].action) {
         const int32_t off = R::FindParamOffset(c.function, L"action");
@@ -402,6 +411,9 @@ sg::Verdict OnPressPre(const sg::Call& c) {
     }
     return RefusePress(c.object, kind, step);
 }
+
+// CLIENT: the smoke detector's once-a-second check for fire is the host's, whose fires are the shared ones.
+sg::Verdict OnSmokeCheckPre(const sg::Call&) { return IsClient() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
 // CLIENT: the beacon's `open(condition)`: the press asks for the state it wants. The host's own state applied here, and the
 // beacon's own restating of its field at its begin and its load, carry the state it holds and run.
@@ -495,7 +507,7 @@ void ForEachSwitched(F&& fn) {
 
 // ---- the host's judge -------------------------------------------------------------------------------------------
 
-enum class Why : uint8_t { Dead, QueueFull, NoProp, NotSwitched, OutOfReach, NoTarget, DevRefuse, NotRun };
+enum class Why : uint8_t { Dead, QueueFull, NoProp, NotSwitched, OutOfReach, NoTarget, DevRefuse, NotRun, OffOnly };
 
 const char* WhyName(Why w) {
     switch (w) {
@@ -507,6 +519,7 @@ const char* WhyName(Why w) {
     case Why::NoTarget:    return "the prop's place does not read, so its reach cannot be measured";
     case Why::DevRefuse:   return "prop_switch_host_refuse";
     case Why::NotRun:      return "the prop's own body left its switch as it was";
+    case Why::OffOnly:     return "the prop is sounded by the host's own check alone, and a client may only ask it off";
     }
     return "?";
 }
@@ -581,6 +594,10 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropSwitchPayload& p) {
     State want;
     want.on = p.on != 0;
     want.level = kKinds[kind].level && p.level <= kMaxLevel ? p.level : cur.level;
+    if (kKinds[kind].offOnly && want.on && !cur.on) {
+        RefuseAsk(slot, p, Why::OffOnly);
+        return true;
+    }
     if (cur == want) {
         Answer(obj, kind, slot);  // nothing to change: the asker's copy takes the host's
         return true;
@@ -605,7 +622,10 @@ void SettleWatches() {
         if (!sg::NameWatchSettled(*kKinds[i].row, kTagBase + static_cast<int>(i))) return;
     for (size_t i = 0; i < kPressCount; ++i)
         if (!sg::NameWatchSettled(*kPress[i].row, kTagPress + static_cast<int>(i))) return;
+    if (!sg::NameWatchSettled(kRowSmokeCheck, kTagSmokeCheck)) return;
     g_settled = true;
+    if (!sg::NameWatchLive(kRowSmokeCheck, kTagSmokeCheck))
+        UE_LOGE("prop_switch: the watch on the smoke detector's check is dead -- a client sounds its own alarm");
     int live = 0;
     for (size_t i = 0; i < kKindCount; ++i) {
         if (sg::NameWatchLive(*kKinds[i].row, kTagBase + static_cast<int>(i))) ++live;
@@ -617,7 +637,7 @@ void SettleWatches() {
         else UE_LOGE("prop_switch: the press watch on %ls is dead -- that press runs on a client's copy alone", kPress[i].row->Name());
     }
     UE_LOGI("prop_switch: %d of %zu switch watches and %d of %zu press watches are live (lamps, wall lights, spotlight, hot "
-            "plate, beacon)", live, kKindCount, pressLive, kPressCount);
+            "plate, beacon, smoke alarm)", live, kKindCount, pressLive, kPressCount);
 }
 
 // CLIENT: the states a body did not take, or a head not made, offered again.
@@ -643,8 +663,10 @@ void Install(N::Session* session) {
     // tripod's angle) stays the record lane's, and the hot plate's record carries no switch.
     for (const wchar_t* cls : kRecordCarriers)
         coop::prop_record_claims::DeclareFieldsOwnedElsewhere(cls, {{ue_wrap::save_record::RecordGroup::Bools, 1, 0, 1}});
+    if (!sg::WatchName(kRowSmokeCheck, kTagSmokeCheck, &OnSmokeCheckPre, nullptr))
+        UE_LOGE("prop_switch: the watch on the smoke detector's check was refused -- a client sounds its own alarm");
     for (size_t i = 0; i < kKindCount; ++i)
-        if (!sg::WatchName(*kKinds[i].row, kTagBase + static_cast<int>(i), kKinds[i].viaOpen ? &OnBeaconPre : nullptr,
+        if (!sg::WatchName(*kKinds[i].row, kTagBase + static_cast<int>(i), kKinds[i].gateAtSetFn ? &OnBeaconPre : nullptr,
                            &OnSwitchPost))
             UE_LOGE("prop_switch: the watch on %ls was refused -- its switch is each machine's own", kKinds[i].cls);
     for (size_t i = 0; i < kPressCount; ++i)

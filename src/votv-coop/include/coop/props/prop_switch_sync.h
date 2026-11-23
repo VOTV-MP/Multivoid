@@ -2,11 +2,11 @@
 //
 // The desk lamp, the floor lamp, the wall lights, the spotlight's head (alone or on its tripod) and the hot plate
 // flip their own `active` and run their `upd`, which shows the light, the glow or the heat (the hot plate's heat level,
-// its `power`, is stepped the same way and carried with its switch); the beacon sets its
-// `isActive` through `open`, which also lights its radar point. No lane carried the switch, so each peer's press was
-// its own: a client's lamp lit on its machine alone, and a client's hot plate cooked nothing on the host. Here the
-// host watches those bodies' ends: each change of the switch goes to every client (PropSwitchState), and a joiner gets
-// every switch at its ready edge.
+// its `power`, is stepped the same way and carried with its switch); the beacon sets its `isActive` through `open`, which
+// also lights its radar point; the smoke detector sounds through `alarm`, which a client's own fire check never runs and
+// a client may only ask silenced. No lane carried the switch, so each peer's press was its own: a client's lamp lit on
+// its machine alone, and a client's hot plate cooked nothing on the host. Here the host watches those bodies' ends: each
+// change goes to every client (PropSwitchState), and a joiner gets every switch at its ready edge.
 
 // A client's press is refused where the player's verb enters and asked of the host (PropSwitchIntent): nothing of it
 // runs on the client's copy until the host's state comes back. The host queues a sender's asks at a bounded rate and
