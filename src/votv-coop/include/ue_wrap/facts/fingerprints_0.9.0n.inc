@@ -8,6 +8,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"antibreather_low_test_skeleton_animblueprint_c", L"blueprintupdateanimation", L"antibreather_low_test_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf5ec444407b73527ull},
     {L"arirship_tower_c", L"appear", L"arirship_tower_c.appear", 0xedaeaffd1a5772c9ull, 0x130d716ea99aa621ull},
     {L"beacon_skeleton_animblueprint_c", L"blueprintupdateanimation", L"beacon_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xd65da5f81aa4b765ull},
+    {L"coordradardish_c", L"onnotifybegin_ef603e1346c61af058f04fa9fe5c1bde", L"coordradardish_c.onnotifybegin_ef603e1346c61af058f04fa9fe5c1bde", 0xbd4b34393d7d5e19ull, 0x5dda668576f84591ull},
+    {L"comp_gravitygun_c", L"receivetick", L"comp_gravitygun_c.receivetick", 0x6082ffdfa2cda429ull, 0xb10c6585612b1346ull},
     {L"deersk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deersk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xace20bbd0bb7f351ull},
     {L"deerzombsk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deerzombsk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa79fd56b6089193dull},
     {L"erielive_skeleton_animblueprint_c", L"blueprintupdateanimation", L"erielive_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x38cb1b4544d0c701ull},
