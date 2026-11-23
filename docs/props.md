@@ -481,7 +481,7 @@ made props, and it fails when they are left out of the snapshot (`coop/dev/prop_
 NPC lane's: the host's last client leaving drops its NPC elements, and the next join registers a standing NPC under a new id.
 
 A world bucket's water, a concrete bucket's concrete and a cement bag's units are the host's, the base's mop bucket among them,
-and a client's verbs on them are asked of the host ([props-buckets.md](props-buckets.md)). A placed radio or TV, and the ATV's radio, are the host's too ([radio-and-tv.md](radio-and-tv.md)).
+and a client's verbs on them are asked of the host ([props-buckets.md](props-buckets.md)). A placed radio or TV, and the ATV's radio, are the host's too ([radio-and-tv.md](radio-and-tv.md)). A light's switch and the hot plate's, with the plate's heat level, are the host's too, and a client's press is asked of the host ([props-switches.md](props-switches.md)).
 
 ## Who owns what
 
