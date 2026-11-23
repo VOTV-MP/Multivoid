@@ -89,6 +89,7 @@ set(VOTVCOOP_SOURCES
     src/coop/props/chip_scrap_sync.cpp
     src/coop/world/soltomia_sync.cpp
     src/coop/world/flyover_sync.cpp
+    src/coop/world/sirenpost_sync.cpp
     src/coop/world/sound_relay.cpp
     src/coop/world/sound_catalog.cpp
     src/coop/world/sound_judge.cpp

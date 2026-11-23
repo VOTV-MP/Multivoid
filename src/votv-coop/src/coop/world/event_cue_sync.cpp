@@ -20,6 +20,7 @@
 #include "coop/world/obelisk_sync.h"
 #include "coop/creatures/scout_target.h"
 #include "coop/world/flyover_sync.h"
+#include "coop/world/sirenpost_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/world_sound_sync.h"
 
@@ -280,6 +281,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine
     if (coop::scout_target::OnCue(payload)) return;  // the Rozital scouts hunt and pin any player
     if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
+    if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);
