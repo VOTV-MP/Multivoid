@@ -8,6 +8,7 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -113,6 +114,25 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::miner_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::miner_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PropSwitchState:
+    case net::ReliableKind::PropSwitchIntent: {
+        // PropSwitchState HOST->ALL, PropSwitchIntent CLIENT->HOST (coop/props/prop_switch_sync). Exact length.
+        const bool intent = msg.kind == net::ReliableKind::PropSwitchIntent;
+        net::PropSwitchPayload p{};
+        if (intent != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a light switch message the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.on > 1 || p.head > 1 || p.level > 4 || p.eid == 0) {
+            UE_LOGW("event_feed: a light switch message malformed -- dropping");
+            break;
+        }
+        if (intent) ::coop::prop_switch_sync::OnIntent(msg.senderPeerSlot, p);
+        else ::coop::prop_switch_sync::OnState(p);
         break;
     }
     case net::ReliableKind::RoombaState:
