@@ -53,6 +53,7 @@
 #include "coop/world/flood_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
+#include "coop/world/flyover_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
 #include "coop/interactables/generator_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
@@ -163,6 +164,7 @@ void ConnectReplayForSlot(int slot) {
     coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
     coop::arir_rep_sync::SendJoin(slot);                         // and the Arirals' reputation
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
+    coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm
