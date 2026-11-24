@@ -15,6 +15,7 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
+#include "coop/interactables/gasoline_sync.h"  // the cremator's fuel and a gas can's, the host's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
@@ -332,6 +333,41 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::CrematorFuel: {
+        // HOST->ALL (coop/interactables/gasoline_sync). Exact length.
+        net::CrematorFuelPayload p{};
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a cremator fuel row the wrong way or of %zu bytes -- dropping",
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.key.len > sizeof(p.key.data) || p.pouring > 1 || !std::isfinite(p.gas)) {
+            UE_LOGW("event_feed: a cremator fuel row malformed -- dropping");
+            break;
+        }
+        ::coop::gasoline_sync::OnCrematorFuel(p);
+        break;
+    }
+    case net::ReliableKind::GasCanState:
+    case net::ReliableKind::GasCanSpend: {
+        // HOST->ALL a can's fuel; CLIENT->HOST a client's spend of it (coop/interactables/gasoline_sync). Exact length.
+        net::GasCanPayload p{};
+        const bool state = msg.kind == net::ReliableKind::GasCanState;
+        if ((session.role() == net::Role::Host) == state || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a gas can row the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || !std::isfinite(p.amount)) {
+            UE_LOGW("event_feed: a gas can row malformed -- dropping");
+            break;
+        }
+        if (state) ::coop::gasoline_sync::OnCanState(p);
+        else ::coop::gasoline_sync::OnCanSpend(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:

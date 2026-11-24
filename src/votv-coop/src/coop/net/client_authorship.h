@@ -44,6 +44,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
     case ReliableKind::PropSwitchIntent:
+    case ReliableKind::GasCanSpend:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:
@@ -277,6 +278,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
     case ReliableKind::PropSwitchState:
+    case ReliableKind::CrematorFuel:
+    case ReliableKind::GasCanState:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:
