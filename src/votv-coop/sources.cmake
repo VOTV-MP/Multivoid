@@ -197,6 +197,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/sat_console_sync.cpp
     src/coop/interactables/window_sync.cpp
     src/coop/interactables/window_stroke_sync.cpp
+    src/coop/interactables/window_dirt_sync.cpp
     src/coop/interactables/grime_sync.cpp
     src/coop/interactables/grime_judge.cpp
     src/coop/session/boot_selftests.cpp

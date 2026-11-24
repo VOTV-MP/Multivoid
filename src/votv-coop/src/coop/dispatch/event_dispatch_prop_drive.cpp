@@ -15,6 +15,8 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
+#include "coop/props/custom_picture_sync.h"
+#include "coop/interactables/window_dirt_sync.h"  // the bay window's grime picture, the host's  // a frame's or poster's custom picture name, the host's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
@@ -332,6 +334,18 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::WindowImage: {
+        // HOST->ALL, chunked (coop/interactables/window_dirt_sync); the handler takes the host's alone.
+        if (session.role() == net::Role::Host || msg.payloadLen < sizeof(net::BlobChunkPayload)) {
+            UE_LOGW("event_feed: a window picture part the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::BlobChunkPayload chunk{};
+        std::memcpy(&chunk, msg.payload, sizeof(chunk));
+        ::coop::window_dirt_sync::OnChunk(chunk, msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::FloodState:

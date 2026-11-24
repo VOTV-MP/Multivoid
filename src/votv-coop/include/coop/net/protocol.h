@@ -34,6 +34,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
 inline constexpr uint16_t kProtocolVersion = 329;
+)
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1531,10 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // HOST->ALL, chunked (BlobChunkPayload): the bay window's whole grime picture in parts
+    // (coop/interactables/window_dirt_sync), after a dirt splotch or once the dabs on it stop; to a joiner, at its
+    // connect. Never relayed; not pre-world.
+    WindowImage = 340,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
