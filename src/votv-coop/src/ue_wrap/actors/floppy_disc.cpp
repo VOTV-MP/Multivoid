@@ -21,7 +21,6 @@ using field_io::WriteFStringArrayField;
 void*   g_cls          = nullptr;  // prop_floppyDisc_C
 int32_t g_offData      = -1;
 int32_t g_offReadWrites = -1;
-int32_t g_defaultReadWrites = -1;  // the class default, read from the default object on the first ask of a listing
 class_ready::Group* g_group = nullptr;
 
 bool OnReady(void*, void* const* classes) {
@@ -37,7 +36,7 @@ bool OnReady(void*, void* const* classes) {
 
 void OnGone(void*) {
     g_cls = nullptr;
-    g_offData = g_offReadWrites = g_defaultReadWrites = -1;
+    g_offData = g_offReadWrites = -1;
 }
 
 }  // namespace
@@ -65,15 +64,12 @@ bool ReadDiscContent(void* discActor, DiscContent& out) {
     return true;
 }
 
-bool ReadDefaultReadWrites(int32_t& out) {
-    if (!EnsureResolved()) return false;
-    if (g_defaultReadWrites < 0) {
-        // The default object is an instance, so it keeps its own ask (a miss answers false and the caller asks again).
-        void* cdo = object_index::DefaultObjectOf(g_cls);
-        if (!cdo) return false;
-        g_defaultReadWrites = *reinterpret_cast<const int32_t*>(reinterpret_cast<const uint8_t*>(cdo) + g_offReadWrites);
-    }
-    out = g_defaultReadWrites;
+bool ReadDefaultReadWrites(void* discClass, int32_t& out) {
+    if (!IsDiscClass(discClass)) return false;
+    // Read at each ask, a disc put into a container: a class unloads with its world, so nothing keyed by one is kept.
+    void* const cdo = object_index::DefaultObjectOf(discClass);
+    if (!cdo) return false;
+    out = *reinterpret_cast<const int32_t*>(reinterpret_cast<const uint8_t*>(cdo) + g_offReadWrites);
     return true;
 }
 
