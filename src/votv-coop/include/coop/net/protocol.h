@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 329;
+inline constexpr uint16_t kProtocolVersion = 330;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -3883,6 +3883,7 @@ static_assert(sizeof(FuseTowerPayload) <= 256 - 20 - 8, "FuseTowerPayload must f
 // physics running and is corrected: the velocity is written from the wire every packet, the
 // position error is closed by a bounded corrective velocity, and past a speed-scaled threshold the
 // game's own teleportVehicle re-places the whole rig.
+inline constexpr uint8_t kAtvThrottle = 1;  // AtvStatePayload::driveBits
 struct AtvStatePayload {
     WireKey  key;          // 32 -- the ATV's Key (FName string)
     float    x, y, z;      // 12 -- root body world location (cm; the root Mesh == the actor)
@@ -3904,6 +3905,8 @@ struct AtvStatePayload {
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CEntityAddPacket.cpp:874-884); ours rides the ATV's
     // stamp, since an ATV has one rider and the stamp already reaches the driver and every joiner.
     uint32_t riderEid;     // 4
+    uint8_t  driveBits;    // 1  -- bit0 kAtvThrottle: the driver's forward or back key is down (its engine's drive sound)
+    uint8_t  drivePad[3];  // 3  -- zero; the condition block below stays the struct's tail
     // The condition block: the tires' and dirt's accumulators travel from the syncer (fuel and health are the host
     // copy's absolute, a client syncer's burn taken only under its ack, see ackSeq); a mirror's own accrual is held at
     // zero, so overwriting never races an irreversible act. Presence (tiresMask, hasSpare) is consumed
@@ -3931,7 +3934,7 @@ struct AtvStatePayload {
                                   //      syncer's fuel and health only from a block whose ackSeq is its current stateSeq.
 };
 static_assert(offsetof(AtvStatePayload, riderEid) == 84, "riderEid must follow adopt at offset 84");
-static_assert(sizeof(AtvStatePayload) == 156, "AtvStatePayload must be 156 bytes");
+static_assert(sizeof(AtvStatePayload) == 160, "AtvStatePayload must be 160 bytes");
 
 // stateBits bit 3: the block is the syncer's, re-sent by the host (a client syncer's pose and condition), not the
 // host's own copy. A receiver applies the pose and condition of such a block to an ATV it does not sync; the host's
