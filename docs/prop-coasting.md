@@ -76,6 +76,18 @@ release is the host's "taken by a hand" End and is dropped (`coop/props/prop_dri
 arm with `letgo_release_delay_ms` 250: the yield was kept and lifted at the release and the copies rest within 1 cm; with
 `letgo_unyield_off` too, the same arm fails with the copies 2.4 cm apart).
 
+A copy parked for a coast could not be taken by its own client at all: a prop's `lookAt` answers only while its body
+simulates, the player's use picks up only what it is looking at, and the player's tick asks `lookAt` again only when what
+it looks at changes, so a client could not select a dropped trash bag or floppy disc until the coast's End, and never a
+bag bobbing in water, which never rests (Ghezra/Multivoid issue 45). Now the copy this player looks at gets back its physics
+and the stream yields it, and the player's cached look-at is cleared so its next look asks again; a press of use then takes
+it, and the hold's first pose ends the host's coast ("taken by a hand"). A copy looked away from for 1.5 s without being
+taken goes back to the coast, so its next pose parks it and its End applies, and asks the host where it rests
+(`coop/props/coast_grab`; the grab's prelude yields too). `[V]` (on the fork's build, a fork-only probe, three
+peers): slot 1 took a bag and a floppy disc the host had just dropped 0.3 s after aiming at them, the host's coast ending
+taken by a hand; with `VOTVCOOP_COAST_GRAB_OFF=1` neither was taken, and the same disc was once it rested. A bag in water is
+`[?]`: the drill could not stand slot 1 within reach of the water.
+
 ## A prop that moves on its own, and a copy that rests apart
 
 The seventh feeder is the settle: a prop that moves with no hand, no row and no host body on it -- the plate on a chair a
