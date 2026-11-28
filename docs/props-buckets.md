@@ -60,6 +60,68 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## A tipped bucket's pour
+
+A water bucket tipped while it simulates, in a player's grab, pours from its tick: 0.1 s after the tick cuts `height` to what
+the tipped rim holds, it spawns one `prop_sponge_bucketpour_C` per 2 of the eased drop at its `pour` point, with the bucket's
+velocity and a scatter. The tipped pour reads neither `soap` nor the brew, so plain, soapy and brewing water pour alike. A
+blob that lands cleans the grime whose box holds its hit point (`cleanSponge`), puts out fires near it and shorts a screen.
+A client's pour was its own world's (Ghezra/Multivoid issue 44): its blobs never crossed, its cleaning was a fall the host's
+judge refuses for want of a sponge (`coop/interactables/grime_judge`), and the host's copy, moved by the client's grab,
+never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a bucket the client moves, and not a host
+blob's copy (bound to an element by the next frame), is sent to the host with its place and velocity and the copy's level
+after the pour, and removed on the client. The host takes it when the bucket is in the sender's grab, the blob within 3 m
+of its copy and the sender within sixty blobs a second: it spawns the blob itself, so every peer sees it and its cleaning,
+fire and short are the host's, and takes its water to the client's level, at least 2 and at most 6 a blob, refusing blobs
+once it is empty. `[V]` (`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357): slot 1 grabbed
+a full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs and refused 3 past empty, its
+water fell to 0 on every peer, and the stain fell from 100 to 56.8 on the host, on slot 1 and on a slot that joined after.
+
+## A carried bucket's fill
+
+A bucket a client carries into water fills from the game's tick on the client's copy, and the host's row, written at that
+copy's next tick, took the water back. Now (`coop/props/bucket_sync`, `BucketFillAsk`) the pin reads the copy before it writes:
+a rise past the host's last row is asked of the host with the level reached, and the copy keeps its water until the host's
+answer, its row, which ends the ask; only a further rise asks again. A refused bucket waits 1 s before its next ask,
+doubling to 8 s on each refusal in a row (a copy floating in water fills at every tick of its own), and an ask with no
+answer in 3 s is given up. The host
+judges it on its own copy, by the game's own fill rule: the sender's body within 3 m of it, the copy upright, a water volume's
+box holding its bottom point, and the level no higher than that water's surface less its bottom point, nor `maxHeight`. Both
+the box and the surface are widened by 40 cm, as the host's copy of a carried bucket is its holder's hand mirror, which stands
+where the puppet's hand is. A fill is written, repainted (`upd`, which a copy in a client's hand does not tick) and sent as a
+row; a refusal sends the host's row to the sender, which puts its copy back.
+
+## A soap bar's uses
+
+A soap bar (`prop_food_soap_C`) used on a held dry sponge takes one of its `soapamount`, which its record keeps, and soaps
+the sponge; at none it goes. A client's use took one from its own copy alone, so the host's bar and the other copies kept
+the full count. Now (`coop/props/soap_sync`) a client's use that took one asks the host (`SoapUseAsk`, the bar's element
+id); the host judges it (a sponge in the sender's hand, its body within 6 m of the bar, four a second), takes one from its
+own bar while more than one is left, and sends the count to every client (`SoapCount`), as it does after its own use; a
+refused ask sends the host's count, which puts the asker's copy back. The last use, which destroys the bar, stays the prop
+lane's ask. A sponge's own soap is not shared, as the game keeps it in the hand: a held item is a view actor the hand
+respawns at every switch and its record has no soap, so the soap lasts while one player holds the sponge and every effect
+of it is that player's `[V]` (`coop/dev/entity_probe`, `soap`, three peers: slot 1's copy read 10 against the host's 5 and
+took the host's count at its first use, slot 1's two uses took the host's bar from 5 to 3, and the host's own use reached
+slot 1 at 2; slot 2 joined after the uses and is not read).
+
+## A workbench's craft
+
+A workbench (`prop_workbench_C`) crafts through its own `craftItem`, which the crafting menu's pick runs on the picking
+player's machine: the bench's `Update` reads the props in its box, and when the pick is one of the crafts they make, the
+recipe (`list_craftrecipes`) joins the save's learned recipes, its ingredients in the box are destroyed, its results
+spawned over the bench and a 2D sound played. A client's craft destroyed the ingredients for every player (a client's
+destroy of a prop crosses) but spawned its results on that client alone (a client's spawn of a shared prop never reaches
+the host), so the results were lost to the world `[V]` (before: slot 1's coalToSmall left its own copy four coal pieces
+and the host none, and the host's coal gone). Now (`coop/props/craft_sync`) a client's `craftItem` is refused and asked of
+the host (`CraftAsk`: the bench's element id and the pick); the client plays the craft sound for its own player. The host
+judges it (a workbench, the sender's body within 4 m of it, two a second, a pick of letters, digits and underscores) and
+runs the bench's own `craftItem` on its copy, whose destroys and spawns the prop lanes carry to every player, and its save
+learns the recipe. A refused craft, or one whose ingredients are not on the host's bench, does nothing, without a word to
+the asker `[V]` (`coop/dev/entity_probe`, `craft`, three peers: slot 1's coalToSmall ran on the host, which lost its coal
+and gained four pieces, as slot 1 did; the host's own craft then made one coal of the four on every peer, and slot 2,
+joining later, found the same two coals).
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

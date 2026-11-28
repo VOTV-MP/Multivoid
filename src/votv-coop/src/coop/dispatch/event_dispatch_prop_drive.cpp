@@ -36,6 +36,7 @@
 #include "coop/interactables/garbage_bin_sync.h"
 #include "coop/props/container_break.h"
 #include "coop/world/spill_sync.h"
+#include "coop/props/craft_sync.h"
 #include "coop/props/chip_scrap_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "ue_wrap/core/log.h"
@@ -332,6 +333,19 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::CraftAsk: {
+        // CLIENT->HOST a craft its player picked at a workbench (coop/props/craft_sync).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::CraftAskPayload)) {
+            UE_LOGW("event_feed: a craft ask the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::CraftAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        p.result[sizeof(p.result) - 1] = 0;
+        ::coop::craft_sync::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:
