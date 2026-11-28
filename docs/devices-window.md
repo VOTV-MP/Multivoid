@@ -94,12 +94,14 @@ The surface owns the render target the player paints into and the game's own ser
 `TextureToString` renders the target as base64 text, `stringToTexture` puts one back. The prop's `getData` banks that text
 in the save slot, so the text is the picture's identity on both ends.
 
-The lane reads each board's picture once a second, and four times a second while a stroke runs. Two encodes of the same
-untouched board are not byte-identical, so the comparison is the picture's **length**: a stroke, an eraser pass or a clear
-moves it, and a still board does not. A board's first read is its baseline, so a peer's world as it loaded is never sent.
-A picture whose length moved is sent to the host as `BoardImage`; the host judges it, applies it and forwards the same
-bytes to every other peer, which apply them the same way. A picture that came in over the wire is not sent back: for 2 s
-after an apply, this peer's own re-encode of the board is taken as its new baseline.
+A player changes a board one way, a stroke: the surface's `initDraw(true, pen)` starts it, its tick draws while the
+button is held (the wiper's pen rubs out the same way), and the board's `Release` ends it with `initDraw(false)`. The game
+has no full clear: the board's sprint-use serializes the picture while the surface's `texstring` is empty, and nothing
+fills it, so its `stringToTexture("")` branch never runs. The lane watches `initDraw` and sends the board's picture when
+a stroke ends, once per stroke and on no timer; nothing else on the board is read or sent. The picture goes to the host
+as `BoardImage`; the host judges it, applies it and forwards the same bytes to every other peer, which apply them the
+same way. Applying a picture is no stroke, so it is never sent back. Strokes ended within 0.2 s of the last send go out
+together, once the gap has passed.
 
 A picture that arrives while this peer is drawing on the board (the surface's `Active`), or while a finished stroke of
 its own is still to be sent, waits until that stroke ends; this peer's own picture then goes out and the waiting one is
@@ -132,9 +134,9 @@ mid-stroke sees the board as it stood at the last finished stroke.
 
 ### Known limits
 
-- One picture per change, not a live line: the surface draws inside its own Blueprint tick (`lineTrace`, `transformPoint`,
+- One picture per stroke, not a live line: the surface draws inside its own Blueprint tick (`lineTrace`, `transformPoint`,
   `makeTris`, `K2_DrawMaterialTriangle`), so replaying a stroke would re-implement that math. A stroke shows on the other
-  peers within about a second `[V]`, and the whole picture is re-sent each time.
+  peers when it ends, not while it is drawn, and the whole picture is re-sent each time.
 - A picture past the chunked lane's ceiling (255 parts, deflated when it fits) is refused once and named in the log.
 - A board keyed by its prop's sync key: a board destroyed and placed again is a new board to this lane.
 - Two players drawing on one board at once do not merge: the stroke that finishes last wins on every peer, and the other
@@ -146,7 +148,9 @@ mid-stroke sees the board as it stood at the last finished stroke.
 `initDraw` and Release. Slot 1's stroke reached the host and slot 2, the host's reached both clients, slot 2 joining
 later got the board's picture at its world-ready, and all three ended on the same picture with nothing sent afterwards.
 The host's stroke landing inside a 25 s stroke of slot 1's was held on slot 1 (nothing applied while it drew), and slot
-1's picture on release became every peer's.
+1's picture on release became every peer's. Sending on the stroke's end alone (the `initDraw(false)` watch, no timer),
+the same run sent one picture for each of the four strokes, at its end, and none while a stroke was drawn (a 25 s stroke
+of slot 1's included); all three ended on the same picture.
 
 ### Code map
 

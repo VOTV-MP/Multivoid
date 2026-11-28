@@ -22,7 +22,6 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
-#include <map>
 #include <string>
 #include <vector>
 
@@ -35,16 +34,19 @@ namespace BC = coop::blob_chunks;
 namespace sg = ue_wrap::script_gate;
 namespace E  = ue_wrap::engine;
 
-UE_FACT_FN(kRowRelease, "whiteboard_sync", L"prop_whiteboard_C", L"Release", Declared);
-constexpr int      kTagRelease = 0x57425031;  // 'WBP1'
+// 0.9.0n. A player changes a board's picture one way: a stroke. whiteboard_C::initDraw(true, pen) starts one, the
+// surface's tick draws while the button is held (a wiper's `erase` pen rubs out the same way), and the board's Release,
+// the button's release, ends it with initDraw(false). There is no clear: the board's sprint-use runs TextureToString
+// while the surface's `texstring` is empty, and nothing fills it, so its stringToTexture("") branch never runs. The only
+// other writes are the board's begin play (makeRT, blank) and its loadData (stringToTexture, the save's picture), which
+// every peer runs for itself.
+UE_FACT_FN(kRowInitDraw, "whiteboard_sync", L"whiteboard_C", L"initDraw", Declared);
+constexpr int      kTagInitDraw = 0x57425032;   // 'WBP2'
 constexpr size_t   kMaxBoards = 16;
 constexpr size_t   kBlobHead = 12;            // [u64 key][u32 picture length]
 constexpr uint64_t kSendGapMs = 200;          // one board's pictures, at most five a second
 constexpr uint64_t kRescanMs = 30000;         // a full object-array walk: rare, and the list survives it
 constexpr uint64_t kForcedRescanMs = 1000;    // a picture naming an unknown board rescans, at most once a second
-constexpr uint64_t kSafetyMs = 1000;          // idle: one read a second, which is the visible latency of a stroke
-constexpr uint64_t kActiveMs = 400;           // a stroke runs: two and a half reads a second
-constexpr uint64_t kEchoGraceMs = 2000;       // after the wire wrote a board, its own re-encode is not a change
 constexpr uint64_t kAskGapMs = 100;           // HOST: one sender's pictures, at most ten a second (a client sends five)
 constexpr float    kReachCm = 800.f;          // HOST: a sender's body within this of the board it drew on
 constexpr auto     kAssemblyTtl = std::chrono::seconds(20);
@@ -54,8 +56,7 @@ struct Board {
     void*       surface = nullptr;
     uint64_t    key = 0;
     uint64_t    sentAt = 0;
-    uint64_t    appliedAt = 0;      // when the wire last put a picture here, so a poll does not echo it back
-    bool        dirtyLocal = false; // this peer's own finished stroke is not sent yet
+    bool        dirtyLocal = false; // this peer's own change (a finished stroke, a clear) is not sent yet
     bool        said = false;       // the unreadable-board warning was given once
     bool        hasPending = false; // a picture from the wire, held while this peer draws on the board
     uint32_t    pendingLen = 0;
@@ -66,16 +67,12 @@ std::atomic<N::Session*> g_session{nullptr};
 std::vector<Board> g_boards;
 uint64_t g_rescanAt = 0;
 uint64_t g_forcedAt = 0;
-uint64_t g_safetyAt = 0;
 uint64_t g_sweepAt = 0;
 uint32_t g_blobSeq = 1;
 uint64_t g_lastAsk[N::kMaxPeers] = {};
 uint64_t g_counts[static_cast<size_t>(Count::kCount)] = {};
 BC::Assembler g_asm;
-// The last picture length per board key: kept outside the board list, which a rescan rebuilds, so a scan can never make
-// a board look changed and start an echo.
-std::map<uint64_t, size_t> g_lastSize;
-bool g_watchLive = false;
+bool g_watched = false, g_settled = false;
 
 uint64_t NowMs() { return ::GetTickCount64(); }
 bool IsHost() {
@@ -92,6 +89,11 @@ unsigned long long Hex(uint64_t k) { return static_cast<unsigned long long>(k); 
 Board* FindByProp(void* prop) {
     for (Board& b : g_boards)
         if (b.prop == prop) return &b;
+    return nullptr;
+}
+Board* FindBySurface(void* surface) {
+    for (Board& b : g_boards)
+        if (b.surface == surface) return &b;
     return nullptr;
 }
 Board* FindByKey(uint64_t key) {
@@ -140,7 +142,6 @@ bool Encode(Board& b, std::vector<uint8_t>& blob) {
     const uint32_t len = static_cast<uint32_t>(picture.size());
     std::memcpy(blob.data() + 8, &len, 4);
     std::memcpy(blob.data() + kBlobHead, picture.data(), picture.size());
-    g_lastSize[b.key] = picture.size();
     return true;
 }
 
@@ -160,9 +161,10 @@ bool SendBoardTo(Board& b, int slot) {
     return true;
 }
 
-// A picture this peer's own board gained: a client tells the host, and the host tells the world.
+// A stroke this peer finished on its own board (`dirtyLocal`): a client tells the host, and the host tells the world. Within
+// the gap after the last send the change stays marked, and the tick sends it once the gap has passed.
 void OnBoardChanged(Board& b, const char* how) {
-    if (b.sentAt && NowMs() < b.sentAt + kSendGapMs) return;   // coalesce a burst of strokes; the poll sends the last
+    if (b.sentAt && NowMs() < b.sentAt + kSendGapMs) return;
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !(IsHost() || IsClient())) return;
     if (!W::CanRead(b.surface)) {
@@ -213,8 +215,6 @@ bool Apply(Board& b, const std::string& picture, uint32_t len, int senderSlot) {
         return false;
     }
     b.dirtyLocal = false;
-    g_lastSize[b.key] = len;   // the length that came over the wire, whatever this peer's re-encode says
-    b.appliedAt = NowMs();
     Note(Count::Applied);
     UE_LOGI("whiteboard_sync: board %016llx took slot %d's picture (%u bytes)", Hex(b.key), senderSlot, len);
     return true;
@@ -253,13 +253,26 @@ void RelayToAll(const std::vector<uint8_t>& blob, int senderSlot) {
     }
 }
 
-// A stroke ended on `prop`: this peer's board changed.
-void OnReleasePost(const sg::Call& c) {
-    if (!c.object) return;
-    Board* const b = FindByProp(c.object);
+// This peer changed the board whose surface is `surface`.
+void MarkChanged(void* surface, const char* how) {
+    if (!surface || !(IsHost() || IsClient())) return;
+    Board* b = FindBySurface(surface);
+    if (!b) {   // a board placed after this peer's last scan
+        Rescan(NowMs(), true);
+        b = FindBySurface(surface);
+    }
     if (!b) return;
     b->dirtyLocal = true;
-    OnBoardChanged(*b, "stroke released");
+    OnBoardChanged(*b, how);
+}
+
+// initDraw(false): a stroke ended (a wiper's too).
+void OnInitDrawPost(const sg::Call& c) {
+    if (c.tag != kTagInitDraw || !c.locals || !c.function) return;
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!ue_wrap::reflection::FindBoolProperty(c.function, L"active", off, mask) || off < 0) return;
+    if ((c.locals[off] & mask) == 0) MarkChanged(c.object, "stroke ended");
 }
 
 }  // namespace
@@ -271,9 +284,18 @@ void Install(coop::net::Session* session) { g_session.store(session, std::memory
 void Tick() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!g_watchLive) {
-        g_watchLive = sg::WatchName(kRowRelease, kTagRelease, nullptr, &OnReleasePost);
-        if (g_watchLive) UE_LOGI("whiteboard_sync: the watch on prop_whiteboard_C.Release is live");
+    if (!g_watched) {   // once a process: the watch outlives the session, and its handler checks the role
+        g_watched = true;
+        if (!sg::WatchName(kRowInitDraw, kTagInitDraw, nullptr, &OnInitDrawPost))
+            UE_LOGE("whiteboard_sync: the watch on a board's stroke end was refused -- its strokes do not cross");
+    }
+    if (!g_settled) {
+        sg::ResolvePendingNames();
+        if (sg::NameWatchSettled(kRowInitDraw, kTagInitDraw)) {
+            g_settled = true;
+            if (sg::NameWatchLive(kRowInitDraw, kTagInitDraw)) UE_LOGI("whiteboard_sync: the watch on a board's stroke end is live");
+            else UE_LOGE("whiteboard_sync: the stroke-end watch is not live -- a board's strokes stay on its drawer's board");
+        }
     }
     const uint64_t now = NowMs();
     if (now >= g_sweepAt) {
@@ -282,51 +304,21 @@ void Tick() {
     }
     Rescan(now);
     if (g_boards.empty()) return;
-    // A picture the wire brought while this peer drew waits for the stroke to end. A finished stroke of this peer's own
-    // that is not sent yet is newer: it goes out first, and its send drops the held picture.
     for (Board& b : g_boards) {
-        if (!b.hasPending || W::IsActive(b.surface)) continue;
+        if (W::IsActive(b.surface)) continue;   // a stroke runs here: nothing is sent or applied until it ends
+        // A change of this peer's own that the send gap held back goes out now. It is newer than a picture the wire
+        // brought meanwhile: its send drops that one.
         if (b.dirtyLocal) {
-            OnBoardChanged(b, "stroke released");
+            OnBoardChanged(b, "held change");
             continue;
         }
-        const std::string picture = std::move(b.pending);
-        b.pending.clear();
-        b.hasPending = false;
-        Apply(b, picture, b.pendingLen, 0);
-    }
-    // The detector: a board's picture is read once a second on EVERY peer (more often while a stroke runs), and a picture
-    // whose length moved is sent. A stroke can end without announcing anything (a full clear), so the poll is the lane's
-    // floor; the Release watch above only makes a stroke's last picture go out sooner.
-    if (now < g_safetyAt) return;
-    bool active = false;
-    for (const Board& b : g_boards)
-        if (W::IsActive(b.surface)) active = true;
-    g_safetyAt = now + (active ? kActiveMs : kSafetyMs);
-    for (Board& b : g_boards) {
-        // The picture's LENGTH is the change signal: an identical board re-encodes to a different string but the same
-        // length, while a stroke, an eraser pass or a clear move it. Applying a picture from the wire refreshes this, so
-        // a board the wire wrote is never sent back.
-        if (!W::CanRead(b.surface) || b.hasPending) continue;
-        const std::string picture = W::PictureOf(b.surface);
-        if (picture.empty()) {
-            if (!b.said) {
-                b.said = true;
-                UE_LOGW("whiteboard_sync: board %016llx's picture did not read -- not synced", Hex(b.key));
-            }
-            continue;
+        // A picture the wire brought while this peer drew, applied now that the stroke has ended.
+        if (b.hasPending) {
+            const std::string picture = std::move(b.pending);
+            b.pending.clear();
+            b.hasPending = false;
+            Apply(b, picture, b.pendingLen, 0);
         }
-        if (now < b.appliedAt + kEchoGraceMs) {   // the wire just wrote this board: absorb this peer's own re-encode
-            g_lastSize[b.key] = picture.size();
-            continue;
-        }
-        const auto last = g_lastSize.find(b.key);
-        if (last != g_lastSize.end() && picture.size() == last->second) continue;
-        if (last == g_lastSize.end()) {   // first read of this board: its picture as it stands is no change
-            g_lastSize[b.key] = picture.size();
-            continue;
-        }
-        OnBoardChanged(b, "poll");
     }
 }
 
@@ -413,9 +405,7 @@ bool SlotReady(int slot) {
 }
 
 void OnDisconnect() {
-    g_watchLive = false;
     g_boards.clear();
-    g_lastSize.clear();
     g_asm.Clear();
     for (uint64_t& t : g_lastAsk) t = 0;
     if (g_counts[static_cast<size_t>(Count::Sent)] || g_counts[static_cast<size_t>(Count::Applied)])

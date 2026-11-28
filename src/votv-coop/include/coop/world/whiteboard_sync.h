@@ -1,11 +1,11 @@
 // coop/world/whiteboard_sync.h -- a whiteboard's picture is the world's, on every peer.
 //
-// A stroke on a board ends with prop_whiteboard_C::Release, and the game serializes the finished board through
-// whiteboard_C::TextureToString (a base64 picture) and puts one back through stringToTexture. This lane carries that
-// picture: the drawing peer sends it to the host, the host applies it to its own board and sends it to every other peer,
-// and a joiner is sent each board's picture at its world-ready. Erasing and a full clear are strokes too, so they cross
-// the same way. One picture per finished stroke, coalesced; a large board that does not fit the wire is refused once and
-// named in the log. The host takes a client's picture only from a body within reach of the board, at most ten a second,
+// The game serializes a board through whiteboard_C::TextureToString (a base64 picture) and puts one back through
+// stringToTexture. This lane carries that picture, sent on the board's own event and never on a timer: a stroke's end
+// (the surface's initDraw(false), a wiper's too), the only way a player changes a board. The drawing peer sends it to
+// the host, the host applies it to its own board and sends it to every other peer, and a
+// joiner is sent each board's picture at its world-ready. One picture per change; a large board that does not fit the
+// wire is refused once and named in the log. The host takes a client's picture only from a body within reach of the board, at most ten a second,
 // and answers a refused one with its own. A picture that arrives while this peer is drawing on the board waits for the
 // stroke to end, and is dropped when that stroke is sent: the last finished picture is every peer's. Game thread.
 
