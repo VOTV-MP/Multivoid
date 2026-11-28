@@ -68,6 +68,11 @@ std::unordered_map<uint32_t, EndOnActor> g_endOnActor;
 // whatever the hand did since, so a late end of it closes the generation and writes nothing -- except the client's
 // first-pose yield to a remote hand, which waits for that hand's release (PendYield).
 std::unordered_map<uint32_t, uint8_t> g_yieldedGen;
+// eid -> the generation this player's own grab took from the host's coast (YieldToLocalGrab): its later poses park nothing,
+// since the grab is under way and its hold's first pose ends the coast. A newer generation is a new coast.
+std::unordered_map<uint32_t, uint8_t> g_grabYieldedGen;
+// actor -> its eid, for each copy this player's look or grab took from the coast and still has.
+std::unordered_map<void*, uint32_t> g_grabYieldedActor;
 
 // A pose whose prop has not arrived here is retried on a throttle, never per tick: the host
 // re-sends every tick the prop moves, and though the resolve is two O(1) lookups, a line per
@@ -281,6 +286,10 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     // is a datagram that outlived its stream.
     auto ended = g_endedGen.find(eid);
     if (ended != g_endedGen.end() && !GenAfter(e.ctx, ended->second)) return;
+    if (auto gy = g_grabYieldedGen.find(eid); gy != g_grabYieldedGen.end()) {
+        if (!GenAfter(e.ctx, gy->second)) return;
+        g_grabYieldedGen.erase(gy);
+    }
     auto it = g_drives.find(eid);
     if (it != g_drives.end()) {
         if (GenAfter(it->second.gen, e.ctx)) return;
@@ -595,6 +604,41 @@ void PendingYieldCounts(uint32_t& pending, uint32_t& unyielded) {
     unyielded = g_unyieldedN;
 }
 
+bool YieldToLocalGrab(void* actor) {
+    UE_ASSERT_GAME_THREAD("prop_drive_stream::YieldToLocalGrab");
+    if (!actor) return false;
+    for (auto it = g_drives.begin(); it != g_drives.end(); ++it) {
+        Drive& dr = it->second;
+        if (dr.d.LiveActor() != actor) continue;
+        // The body simulates again whatever the park recorded: the grab holds only a body that simulates.
+        const bool simulate = !PhysicsStaysOff(actor);
+        coop::prop_park::Unpark(actor, dr.d.mesh, simulate);
+        dr.physicsParked = false;
+        AdvanceGen(g_yieldedGen, it->first, dr.gen);
+        g_grabYieldedGen[it->first] = dr.gen;
+        g_grabYieldedActor[actor] = it->first;
+        UE_LOGI("[PROP-DRIVE] CLIENT yield eid=%u -- this player's grab takes the host's coasting copy (simulating=%d)",
+                it->first, dr.d.mesh && E::IsComponentSimulatingPhysics(dr.d.mesh) ? 1 : 0);
+        g_drives.erase(it);
+        return true;
+    }
+    return false;
+}
+
+void RetakeFromLocalGrab(void* actor) {
+    UE_ASSERT_GAME_THREAD("prop_drive_stream::RetakeFromLocalGrab");
+    const auto a = g_grabYieldedActor.find(actor);
+    if (a == g_grabYieldedActor.end()) return;
+    const uint32_t eid = a->second;
+    g_grabYieldedActor.erase(a);
+    if (const auto gy = g_grabYieldedGen.find(eid); gy != g_grabYieldedGen.end()) {
+        if (const auto y = g_yieldedGen.find(eid); y != g_yieldedGen.end() && y->second == gy->second) g_yieldedGen.erase(y);
+        g_grabYieldedGen.erase(gy);
+    }
+    if (actor && R::IsLive(actor)) coop::prop_rest_sync::NoteLocalMove(actor);
+    UE_LOGI("[PROP-DRIVE] CLIENT eid=%u back to the host's coast -- this player looked away without taking it", eid);
+}
+
 bool IsParked(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_drive_stream::IsParked");
     if (!actor) return false;
@@ -626,6 +670,8 @@ void OnDisconnect() {
     g_endedGen.clear();
     g_endOnActor.clear();
     g_yieldedGen.clear();
+    g_grabYieldedGen.clear();
+    g_grabYieldedActor.clear();
     g_pending.clear();
     g_pendingN = g_unyieldedN = 0;
     std::memset(g_dropped, 0, sizeof g_dropped);

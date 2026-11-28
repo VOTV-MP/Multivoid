@@ -73,6 +73,17 @@ void PendingYieldCounts(uint32_t& pending, uint32_t& unyielded);
 // would move it or re-run its init() leaves it alone, as it leaves a held prop. Game thread.
 bool IsParked(void* actor);
 
+// CLIENT, game thread: this player looks at, or starts to grab, `actor` (coop/props/coast_grab). A copy this stream
+// has parked for the host's coast cannot be taken, since the game looks at and holds only a body that simulates: it gets
+// back its physics and the stream yields it, as it yields to a hand, so the player's look takes it and a grab holds it,
+// whose first pose ends the host's coast. False when this stream does not hold `actor`.
+bool YieldToLocalGrab(void* actor);
+
+// CLIENT, game thread: this player looked away from a copy YieldToLocalGrab gave it, without taking it. The copy goes
+// back to the host's coast: the yield is taken back, so the coast's next pose parks it again and its End applies, and it
+// asks the host where its prop rests (coop/props/prop_rest_sync) for the moment it simulated here.
+void RetakeFromLocalGrab(void* actor);
+
 // True when a join-window correction read under drive context (gen, open) is older than what this
 // copy holds of that prop's drive: a live drive row of a newer generation, or else the END pose
 // ApplyEnd wrote onto the eid's CURRENTLY bound actor, of a newer generation, or of the same one
