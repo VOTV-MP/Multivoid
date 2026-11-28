@@ -457,6 +457,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"primitivecomponent", L"setphysicslinearvelocity", L"primitivecomponent.setphysicslinearvelocity", 0x977a7e6c3b4e7196ull, 0xcbf29ce484222325ull},
     {L"prop_balloon_c", L"setnail", L"prop_balloon_c.setnail", 0xbb43f6d54b25abbfull, 0x432c3a4600fd9a43ull},
     {L"prop_beacon_c", L"open", L"prop_beacon_c.open", 0x9225a0602d9a2017ull, 0xcf479aa9b0460cf6ull},
+    {L"prop_bombbox_c", L"actionoptionindex", L"prop_bombbox_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xf64f79a32a354f9dull},
     {L"prop_box_c", L"receiveactorbeginoverlap", L"prop_box_c.receiveactorbeginoverlap", 0x21b3fbf6adea9c01ull, 0xb226fa573bcd098full},
     {L"prop_box_c", L"upd", L"prop_box_c.upd", 0xaf92a12c06639e88ull, 0x311fac73bf63e88cull},
     {L"prop_bucket_c", L"deletealc", L"prop_bucket_c.deletealc", 0x6a2d5d90ab51fa2dull, 0xe8c65edf86cd413cull},

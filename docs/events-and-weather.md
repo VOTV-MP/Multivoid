@@ -342,6 +342,14 @@ world-ready, past four a second per sender, or naming no pipe or another op is d
 The flood drill (`coop/dev/flood_drill`: `rig: VERDICT flood-burst`, `-mend`, `-far`, `-join`, `-mendold`) reads each of
 these on the peers' own copies, and its red arms withhold the send, the judge and the joiner's replay `[?]`.
 
+### The Arirals' bomb box
+
+The Arirals' bomb box (`prop_bombbox_C`, a `trigger_eventer` gift) spawns an explosion at its `exp` point on action 4 and
+destroys itself. A client's blast was its own world's, which the explosion lane removes there, and no request reached the
+host, so the box never exploded (Ghezra/Multivoid issue 64). A client's action 4 on the box is now asked of the host as a
+conversion is (`coop/props/prop_act_request`, `prop_act_host`): the host runs the box's own `actionOptionIndex`, its
+explosion reaches every peer through the explosion lane, and its destroy removes the box everywhere.
+
 ### Sounds played at a place
 
 `PlaySoundAtLocation` is a local one-shot, so a sound a Blueprint plays at a place on one machine is heard there alone:
