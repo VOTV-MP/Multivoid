@@ -161,6 +161,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
 #include "coop/world/fridge_knock_sync.h"  // the basement fridge's knocks are the host's
+#include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
 
 namespace coop::subsystems {
 
@@ -323,6 +324,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::save_transfer::OnDisconnect();
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
+    coop::skele_chair_sync::OnDisconnect();
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the

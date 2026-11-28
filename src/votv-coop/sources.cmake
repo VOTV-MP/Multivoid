@@ -437,6 +437,7 @@ set(VOTVCOOP_SOURCES
     src/coop/items/hotbar_icon_edge.cpp
     src/ue_wrap/actors/save_record.cpp
     src/coop/world/email_sync.cpp
+    src/coop/world/skele_chair_sync.cpp
     src/coop/interactables/signal_wire.cpp
     src/coop/interactables/meadow_db_sync.cpp
     src/coop/interactables/meadow_db_join.cpp

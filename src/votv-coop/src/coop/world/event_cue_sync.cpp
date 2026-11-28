@@ -24,6 +24,7 @@
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/wanderer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
+#include "coop/world/skele_chair_sync.h"
 #include "coop/world/world_sound_sync.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -297,6 +298,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
     if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
     if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks
+    if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);
