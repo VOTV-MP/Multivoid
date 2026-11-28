@@ -62,6 +62,8 @@ CFG_FLAG(window_stroke_log, "window_stroke_log", "dev", false, nullptr,
 #include "coop/config/config_registry_rows_dev_weather.inc"
 CFG_FLAG(meadow_selftest, "meadow_selftest", "dev", false, "VOTVCOOP_MEADOW_SELFTEST",
     "Autonomous selftest: the laptop signal database lane, every writer on the host and a client's row.")
+CFG_FLAG(board_drill_off, "board_drill_off", "dev", false, "VOTVCOOP_BOARD_DRILL_OFF",
+         "Drill RED arm: the whiteboard lane's join answer is skipped, so the board drill must FAIL on the client.")
 CFG_FLAG(lid_drill, "lid_drill", "dev", false, "VOTVCOOP_LID_DRILL",
     "Autonomous drill: the portable PC's lid, opened on the host and closed on the client.")
 CFG_FLAG(laptop_power_drill, "laptop_power_drill", "dev", false, "VOTVCOOP_LAPTOP_POWER_DRILL",
