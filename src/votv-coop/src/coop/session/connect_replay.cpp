@@ -102,7 +102,6 @@
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
 #include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
 #include "coop/interactables/window_dirt_sync.h"  // the bay window's grime picture
-)
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
@@ -237,7 +236,6 @@ void ConnectReplayForSlot(int slot) {
     coop::prop_switch_sync::SendJoinSnapshotForSlot(slot);
     // The bay window's grime as the host's window shows it now.
     coop::window_dirt_sync::SendJoinSnapshotForSlot(slot);
-)
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.

@@ -7,12 +7,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"animblueprint_kerfuromega_skerfuro_c", L"blueprintupdateanimation", L"animblueprint_kerfuromega_skerfuro_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x043f72b999157c31ull},
     {L"antibreather_low_test_skeleton_animblueprint_c", L"blueprintupdateanimation", L"antibreather_low_test_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf5ec444407b73527ull},
     {L"beacon_skeleton_animblueprint_c", L"blueprintupdateanimation", L"beacon_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xd65da5f81aa4b765ull},
-    {L"birch_c", L"sav", L"birch_c.sav", 0x6a2d5d90ab51fa2dull, 0xd17ee7d1271dc6d1ull},
-    {L"birchspawner_c", L"receivetick", L"birchspawner_c.receivetick", 0x6082ffdfa2cda429ull, 0x229c3f26ecc77f66ull},
-    {L"comp_gravitygun_c", L"receivetick", L"comp_gravitygun_c.receivetick", 0x6082ffdfa2cda429ull, 0xb10c6585612b1346ull},
-    {L"cremator_c", L"pourout", L"cremator_c.pourout", 0x6a2d5d90ab51fa2dull, 0x972ff012b98edb7bull},
     {L"d_window_c", L"dirtify", L"d_window_c.dirtify", 0x6a2d5d90ab51fa2dull, 0x866861a4f9204260ull},
-)
     {L"deersk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deersk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xace20bbd0bb7f351ull},
     {L"deerzombsk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deerzombsk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa79fd56b6089193dull},
     {L"erielive_skeleton_animblueprint_c", L"blueprintupdateanimation", L"erielive_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x38cb1b4544d0c701ull},

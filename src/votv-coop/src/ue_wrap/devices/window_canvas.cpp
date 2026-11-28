@@ -61,6 +61,20 @@ bool    g_drawSigOk      = false;
 
 ue_wrap::GcPin g_brush;  // our brush MaterialInstanceDynamic (outer = transient package)
 
+// A tile's render targets, one per size, kept for the session (ReadTile).
+struct TileTarget {
+    int32_t w = 0, h = 0;
+    ue_wrap::GcPin rt;
+};
+std::vector<TileTarget> g_tileTargets;
+
+void* SplotchMaterial() {
+    static void* s_mat = nullptr;
+    if (s_mat && R::IsLive(s_mat)) return s_mat;
+    s_mat = R::FindObject(L"mat_cleanbrush_glassdirt");
+    return s_mat && R::IsLive(s_mat) ? s_mat : nullptr;
+}
+
 bool EnsureSponge() {
     if (g_spongeCls) return true;
     void* cls = R::FindClass(L"prop_sponge_C");
@@ -255,7 +269,7 @@ bool IsSignalPlaying() {
 bool DrawDab(void* window, const Dab& d) {
     if (!window || !R::IsLive(window) || !g_resolved.load(std::memory_order_acquire)) return false;
     if (!DrawSignatureOk() || !EnsureMaterialFns()) return false;
-    void* brush = EnsureBrush(window);
+    void* const brush = d.splotch ? SplotchMaterial() : EnsureBrush(window);
     if (!brush) return false;
 
     ParamFrame open(g_canvasEvent);
@@ -263,20 +277,147 @@ bool DrawDab(void* window, const Dab& d) {
     void* canv = ReadField<void*>(window, g_offCanv);
     if (!canv || !R::IsLive(canv)) return false;
 
-    SetScalar(brush, NameOnce(g_nOpac, L"opac"), d.opac);
-    SetScalar(brush, NameOnce(g_nCol, L"col"), d.col);
+    if (!d.splotch) {
+        SetScalar(brush, NameOnce(g_nOpac, L"opac"), d.opac);
+        SetScalar(brush, NameOnce(g_nCol, L"col"), d.col);
+    }
     ParamFrame f(g_drawFn);
     f.Set<void*>(L"RenderMaterial", brush);
     f.Set<FVector2D>(L"ScreenPosition", FVector2D{d.x, d.y});
     f.Set<FVector2D>(L"ScreenSize", FVector2D{d.size, d.size});
     f.Set<FVector2D>(L"CoordinatePosition", FVector2D{0.f, 0.f});
     f.Set<FVector2D>(L"CoordinateSize", FVector2D{1.f, 1.f});
-    f.Set<float>(L"Rotation", 0.f);
+    f.Set<float>(L"Rotation", d.splotch ? d.rot : 0.f);
     f.Set<FVector2D>(L"PivotPoint", FVector2D{0.5f, 0.5f});
     return Call(canv, f);
 }
 
 bool SessionOpen(void* window) { return IsStrokeDraw(window); }
+
+void* SplotchFunction() {
+    static void* s_fn = nullptr;
+    if (!s_fn && g_resolved.load(std::memory_order_acquire)) s_fn = R::FindFunction(g_winCls, L"dirty");
+    return s_fn;
+}
+
+bool TargetSize(void* window, int32_t& w, int32_t& h) {
+    static int32_t s_offSize = -1;
+    if (!window || !g_resolved.load(std::memory_order_acquire)) return false;
+    if (s_offSize < 0) s_offSize = R::FindPropertyOffset(g_winCls, L"size");
+    if (s_offSize < 0) return false;
+    w = ReadField<int32_t>(window, s_offSize);
+    h = ReadField<int32_t>(window, s_offSize + 4);
+    return w > 0 && h > 0;
+}
+
+bool ReadTile(void* window, int32_t x, int32_t y, int32_t w, int32_t h, std::vector<uint8_t>& out) {
+    out.clear();
+    int32_t tw = 0, th = 0;
+    if (!window || !R::IsLive(window) || w <= 0 || h <= 0 || !TargetSize(window, tw, th)) return false;
+    static void* s_render = nullptr;   // Default__KismetRenderingLibrary
+    static void* s_create = nullptr;
+    static void* s_begin = nullptr;
+    static void* s_end = nullptr;
+    static void* s_drawTex = nullptr;
+    static void* s_lowEntry = nullptr;
+    static void* s_toBytes = nullptr;
+    static int32_t s_offRt = -1;
+    if (!s_toBytes) {
+        s_render = R::FindClassDefaultObject(L"KismetRenderingLibrary");
+        void* const rl = R::FindClass(L"KismetRenderingLibrary");
+        s_create = rl ? R::FindFunction(rl, L"CreateRenderTarget2D") : nullptr;
+        s_begin = rl ? R::FindFunction(rl, L"BeginDrawCanvasToRenderTarget") : nullptr;
+        s_end = rl ? R::FindFunction(rl, L"EndDrawCanvasToRenderTarget") : nullptr;
+        void* const canvasCls = R::FindClass(L"Canvas");
+        s_drawTex = canvasCls ? R::FindFunction(canvasCls, L"K2_DrawTexture") : nullptr;
+        s_lowEntry = R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary");
+        void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+        s_toBytes = le ? R::FindFunction(le, L"TextureRenderTarget2DToBytes") : nullptr;
+        s_offRt = R::FindPropertyOffset(g_winCls, L"rt_w");
+        if (!s_render || !s_create || !s_begin || !s_end || !s_drawTex || !s_lowEntry || !s_toBytes || s_offRt < 0)
+            UE_LOGE("window_canvas: the tile read did not resolve (render=%p create=%p begin=%p end=%p drawTex=%p "
+                    "lowEntry=%p toBytes=%p rt_w@%d)", s_render, s_create, s_begin, s_end, s_drawTex, s_lowEntry,
+                    s_toBytes, s_offRt);
+    }
+    if (!s_render || !s_create || !s_begin || !s_end || !s_drawTex || !s_lowEntry || !s_toBytes || s_offRt < 0)
+        return false;
+    void* const src = ReadField<void*>(window, s_offRt);
+    if (!src || !R::IsLive(src)) return false;
+    // The tile's target: one per size, made in the window's own format and kept for the session.
+    void* rt = nullptr;
+    for (TileTarget& t : g_tileTargets)
+        if (t.w == w && t.h == h && t.rt.Held() && R::IsLive(t.rt.Raw())) rt = t.rt.Raw();
+    if (!rt) {
+        static int32_t s_offFormat = -1;
+        if (s_offFormat < 0) s_offFormat = R::FindPropertyOffset(R::ClassOf(src), L"RenderTargetFormat");
+        ParamFrame c(s_create);
+        if (!c.valid()) return false;
+        c.Set<void*>(L"WorldContextObject", window);
+        c.Set<int32_t>(L"Width", w);
+        c.Set<int32_t>(L"Height", h);
+        if (s_offFormat >= 0) c.Set<uint8_t>(L"Format", ReadField<uint8_t>(src, s_offFormat));
+        c.Set<FLinearColor>(L"ClearColor", FLinearColor{0.f, 0.f, 0.f, 1.f});
+        if (!Call(s_render, c)) return false;
+        rt = c.Get<void*>(L"ReturnValue");
+        if (!rt || !R::IsLive(rt)) return false;
+        TileTarget t;
+        t.w = w;
+        t.h = h;
+        if (!t.rt.Pin(rt)) return false;
+        g_tileTargets.push_back(std::move(t));
+        UE_LOGI("window_canvas: a %dx%d tile target %p made", w, h, rt);
+    }
+    // The window's pixels x..x+w, y..y+h, copied whole into the tile's target.
+    struct Context {
+        void* target;
+        void* drawEvent;
+    };
+    ParamFrame b(s_begin);
+    if (!b.valid()) return false;
+    b.Set<void*>(L"WorldContextObject", window);
+    b.Set<void*>(L"TextureRenderTarget", rt);
+    if (!Call(s_render, b)) return false;
+    void* const canv = b.Get<void*>(L"Canvas");
+    const Context ctx = b.Get<Context>(L"Context");
+    bool drew = false;
+    if (canv && R::IsLive(canv)) {
+        ParamFrame f(s_drawTex);
+        if (f.valid()) {
+            f.Set<void*>(L"RenderTexture", src);
+            f.Set<FVector2D>(L"ScreenPosition", FVector2D{0.f, 0.f});
+            f.Set<FVector2D>(L"ScreenSize", FVector2D{static_cast<float>(w), static_cast<float>(h)});
+            f.Set<FVector2D>(L"CoordinatePosition",
+                             FVector2D{static_cast<float>(x) / static_cast<float>(tw), static_cast<float>(y) / static_cast<float>(th)});
+            f.Set<FVector2D>(L"CoordinateSize",
+                             FVector2D{static_cast<float>(w) / static_cast<float>(tw), static_cast<float>(h) / static_cast<float>(th)});
+            f.Set<FLinearColor>(L"RenderColor", FLinearColor{1.f, 1.f, 1.f, 1.f});
+            f.Set<uint8_t>(L"BlendMode", 0);
+            f.Set<float>(L"Rotation", 0.f);
+            f.Set<FVector2D>(L"PivotPoint", FVector2D{0.5f, 0.5f});
+            drew = Call(canv, f);
+        }
+    }
+    ParamFrame e(s_end);
+    if (!e.valid()) return false;
+    e.Set<void*>(L"WorldContextObject", window);
+    e.Set<Context>(L"Context", ctx);
+    if (!Call(s_render, e) || !drew) return false;
+    // Its bytes as getCode encodes the window's: image format 2 (JPEG), quality 90.
+    struct Arr {
+        uint8_t* data;
+        int32_t num, max;
+    };
+    ParamFrame j(s_toBytes);
+    if (!j.valid() || j.ParamOffset(L"ByteArray") < 0) return false;
+    j.Set<void*>(L"TextureRenderTarget2D", rt);
+    j.Set<uint8_t>(L"ImageFormat", 2);
+    j.Set<int32_t>(L"CompressionQuality", 90);
+    if (!Call(s_lowEntry, j)) return false;
+    const Arr a = j.Get<Arr>(L"ByteArray");
+    if (a.data && a.num > 0) out.assign(a.data, a.data + a.num);
+    if (a.data) R::EngineFree(a.data);
+    return !out.empty();
+}
 
 bool ReadImage(void* window, std::vector<uint8_t>& out) {
     out.clear();
@@ -296,24 +437,27 @@ bool ReadImage(void* window, std::vector<uint8_t>& out) {
 }
 
 bool DrawImage(void* window, const std::vector<uint8_t>& bytes) {
+    int32_t w = 0, h = 0;
+    return TargetSize(window, w, h) && DrawImageAt(window, bytes, 0, 0, w, h);
+}
+
+bool DrawImageAt(void* window, const std::vector<uint8_t>& bytes, int32_t x, int32_t y, int32_t w, int32_t h) {
     if (!window || !R::IsLive(window) || bytes.empty() || !g_resolved.load(std::memory_order_acquire)) return false;
     if (IsSignalPlaying()) return false;
     static void* s_libCdo = nullptr;
     static void* s_toImage = nullptr;
     static void* s_drawTex = nullptr;
-    static int32_t s_offSize = -1;
     if (!s_toImage) {
         s_libCdo = R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary");
         void* lib = R::FindClass(L"LowEntryExtendedStandardLibrary");
         s_toImage = lib ? R::FindFunction(lib, L"BytesToImage") : nullptr;
         void* canvasCls = R::FindClass(L"Canvas");
         s_drawTex = canvasCls ? R::FindFunction(canvasCls, L"K2_DrawTexture") : nullptr;
-        s_offSize = R::FindPropertyOffset(g_winCls, L"size");
-        if (!s_libCdo || !s_toImage || !s_drawTex || s_offSize < 0)
-            UE_LOGE("window_canvas: the image draw did not resolve (lib=%p BytesToImage=%p K2_DrawTexture=%p size@%d)",
-                    s_libCdo, s_toImage, s_drawTex, s_offSize);
+        if (!s_libCdo || !s_toImage || !s_drawTex)
+            UE_LOGE("window_canvas: the image draw did not resolve (lib=%p BytesToImage=%p K2_DrawTexture=%p)", s_libCdo,
+                    s_toImage, s_drawTex);
     }
-    if (!s_libCdo || !s_toImage || !s_drawTex || s_offSize < 0) return false;
+    if (!s_libCdo || !s_toImage || !s_drawTex) return false;
     struct Arr {
         const uint8_t* data;
         int32_t num, max;
@@ -331,11 +475,10 @@ bool DrawImage(void* window, const std::vector<uint8_t>& bytes) {
     if (!open.valid() || !Call(window, open)) return false;
     void* const canv = ReadField<void*>(window, g_offCanv);
     if (!canv || !R::IsLive(canv)) return false;
-    const int32_t w = ReadField<int32_t>(window, s_offSize), h = ReadField<int32_t>(window, s_offSize + 4);
     ParamFrame f(s_drawTex);
     if (!f.valid() || f.ParamOffset(L"RenderTexture") < 0 || f.ParamOffset(L"BlendMode") < 0) return false;
     f.Set<void*>(L"RenderTexture", tex);
-    f.Set<FVector2D>(L"ScreenPosition", FVector2D{0.f, 0.f});
+    f.Set<FVector2D>(L"ScreenPosition", FVector2D{static_cast<float>(x), static_cast<float>(y)});
     f.Set<FVector2D>(L"ScreenSize", FVector2D{static_cast<float>(w), static_cast<float>(h)});
     f.Set<FVector2D>(L"CoordinatePosition", FVector2D{0.f, 0.f});
     f.Set<FVector2D>(L"CoordinateSize", FVector2D{1.f, 1.f});
@@ -348,6 +491,7 @@ bool DrawImage(void* window, const std::vector<uint8_t>& bytes) {
 
 void ReleaseBrush() {
     g_brush.Release();
+    g_tileTargets.clear();
 }
 
 }  // namespace ue_wrap::window_canvas
