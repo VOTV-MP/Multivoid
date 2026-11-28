@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 328;
+inline constexpr uint16_t kProtocolVersion = 329;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1533,7 +1533,12 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: a craft this client's player picked at a workbench, its own run refused (coop/props/craft_sync); the
     // host judges it and runs the bench's own craftItem, whose destroys and spawns the prop lanes carry. Never relayed;
     // not pre-world. CraftAskPayload.
-    CraftAsk = 357,
+    CraftAsk = 319,
+
+    // HOST->ALL: a recipe the host's save learned (saveSlot_C::addRecipe), which each client's own save slot takes, as its
+    // crafting book shows it; to a joiner, every learned recipe at its world-ready (coop/props/craft_sync). Never
+    // relayed; not pre-world. CraftRecipePayload.
+    CraftRecipe = 320,
 
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
@@ -2552,6 +2557,12 @@ struct CraftAskPayload {
     uint32_t eid;
     char result[60];
 static_assert(sizeof(CraftAskPayload) == 64, "CraftAskPayload must be 64 bytes");
+
+// A recipe the host's save learned (CraftRecipe): a list_craftrecipes row name in ASCII, zero-terminated.
+struct CraftRecipePayload {
+    char name[64];
+};
+static_assert(sizeof(CraftRecipePayload) == 64, "CraftRecipePayload must be 64 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

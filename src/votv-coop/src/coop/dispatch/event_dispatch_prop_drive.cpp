@@ -335,6 +335,20 @@ bool HandlePropDriveEvent(net::Session& session,
         else ::coop::plant_sync::OnState(p);
         break;
     }
+    case net::ReliableKind::CraftRecipe: {
+        // HOST->ALL a recipe the host's save learned (coop/props/craft_sync).
+        if (session.role() == net::Role::Host || msg.senderPeerSlot != 0 ||
+            msg.payloadLen != sizeof(net::CraftRecipePayload)) {
+            UE_LOGW("event_feed: a learned recipe the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::CraftRecipePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        p.name[sizeof(p.name) - 1] = 0;
+        ::coop::craft_sync::OnRecipe(p);
+        break;
+    }
     case net::ReliableKind::CraftAsk: {
         // CLIENT->HOST a craft its player picked at a workbench (coop/props/craft_sync).
         if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::CraftAskPayload)) {

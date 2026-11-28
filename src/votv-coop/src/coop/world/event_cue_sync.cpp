@@ -15,6 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/vent_crawler_sync.h"
+#include "coop/props/craft_sync.h"
 #include "coop/world/world_sound_sync.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -268,6 +269,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::vent_crawler_sync::OnCue(payload)) return;  // a crawl's start
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter
     if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine
+    if (coop::craft_sync::OnCue(payload)) return;  // a workbench's craft sound
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);
