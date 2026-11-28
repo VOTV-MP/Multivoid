@@ -1,13 +1,13 @@
 // coop/world/whiteboard_sync.h -- a whiteboard's picture is the world's, on every peer.
 //
-// The game serializes a board through whiteboard_C::TextureToString (a base64 picture) and puts one back through
-// stringToTexture. This lane carries that picture, sent on the board's own event and never on a timer: a stroke's end
-// (the surface's initDraw(false), a wiper's too), the only way a player changes a board. The drawing peer sends it to
-// the host, the host applies it to its own board and sends it to every other peer, and a
-// joiner is sent each board's picture at its world-ready. One picture per change; a large board that does not fit the
-// wire is refused once and named in the log. The host takes a client's picture only from a body within reach of the board, at most ten a second,
-// and answers a refused one with its own. A picture that arrives while this peer is drawing on the board waits for the
-// stroke to end, and is dropped when that stroke is sent: the last finished picture is every peer's. Game thread.
+// The game serializes a board through whiteboard_C::TextureToString (base64) and puts one back through stringToTexture.
+// This lane sends that picture when a stroke ends (the surface's initDraw(false), a wiper's too), the only way a player
+// changes a board: one picture per stroke, on no timer. The host owns each board's picture and its revision, one more
+// for each change it takes. A client's picture names the revision it was drawn on; the host takes it only from a body
+// within reach, at most ten a second, on its current revision and while it is not drawing on that board itself, and
+// sends it on with the new revision. A refused one is answered with the host's picture and revision, which the sender's
+// board takes. A joiner gets each board's picture and revision at its world-ready. A host picture reaching a client
+// mid-stroke waits for the stroke to end and is dropped when that stroke is sent. Game thread.
 
 #pragma once
 
@@ -44,6 +44,6 @@ uint64_t SentCount();
 uint64_t AppliedCount();
 bool SlotReady(int slot);
 
-enum class Count : uint8_t { Sent, Applied, Refused, JoinSent, kCount };
+enum class Count : uint8_t { Sent, Applied, Refused, JoinSent, Stale, kCount };
 
 }  // namespace coop::whiteboard_sync

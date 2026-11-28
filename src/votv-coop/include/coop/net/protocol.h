@@ -35,6 +35,10 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // splitting it would put a kind's number in one file and its bytes in another.
 inline constexpr uint16_t kProtocolVersion = 329;
 )
+inline constexpr uint16_t kProtocolVersion = 327;
+inline constexpr uint16_t kProtocolVersion = 369;
+inline constexpr uint16_t kProtocolVersion = 370;
+)
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1534,6 +1538,9 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST a board's picture after a stroke, HOST->ALL the world's picture (coop/world/whiteboard_sync),
     // chunked (BlobChunkPayload): [u64 board key][u32 picture length][base64 text]. Never relayed past the host; not
     // pre-world.
+    // CLIENT->HOST a board's picture after a stroke, drawn on the revision named; HOST->ALL the world's picture at its
+    // revision (coop/world/whiteboard_sync), chunked (BlobChunkPayload): [u64 board key][u32 revision][u32 picture
+    // length][base64 text]. Never relayed past the host; not pre-world.
     BoardImage = 354,
 
 

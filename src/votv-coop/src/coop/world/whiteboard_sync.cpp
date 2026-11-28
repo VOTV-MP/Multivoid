@@ -43,7 +43,7 @@ namespace E  = ue_wrap::engine;
 UE_FACT_FN(kRowInitDraw, "whiteboard_sync", L"whiteboard_C", L"initDraw", Declared);
 constexpr int      kTagInitDraw = 0x57425032;   // 'WBP2'
 constexpr size_t   kMaxBoards = 16;
-constexpr size_t   kBlobHead = 12;            // [u64 key][u32 picture length]
+constexpr size_t   kBlobHead = 16;            // [u64 key][u32 revision][u32 picture length]
 constexpr uint64_t kSendGapMs = 200;          // one board's pictures, at most five a second
 constexpr uint64_t kRescanMs = 30000;         // a full object-array walk: rare, and the list survives it
 constexpr uint64_t kForcedRescanMs = 1000;    // a picture naming an unknown board rescans, at most once a second
@@ -56,7 +56,11 @@ struct Board {
     void*       surface = nullptr;
     uint64_t    key = 0;
     uint64_t    sentAt = 0;
-    bool        dirtyLocal = false; // this peer's own change (a finished stroke, a clear) is not sent yet
+    bool        dirtyLocal = false; // this peer's own finished stroke is not sent yet
+    // The board's revision. HOST: its own, one more for each change it takes. CLIENT: the host's revision its board
+    // shows, which its next stroke is drawn on; a sent stroke counts one on, as the host counts it when it takes it.
+    uint32_t    rev = 0;
+    uint32_t    pendingRev = 0;
     bool        said = false;       // the unreadable-board warning was given once
     bool        hasPending = false; // a picture from the wire, held while this peer draws on the board
     uint32_t    pendingLen = 0;
@@ -133,23 +137,24 @@ void Rescan(uint64_t now, bool force = false) {
     }
 }
 
-// The picture of one board as the wire carries it: [u64 key][u32 length][bytes].
-bool Encode(Board& b, std::vector<uint8_t>& blob) {
+// The picture of one board as the wire carries it: [u64 key][u32 revision][u32 length][bytes].
+bool Encode(Board& b, uint32_t rev, std::vector<uint8_t>& blob) {
     const std::string picture = W::PictureOf(b.surface);
     if (picture.empty()) return false;
     blob.assign(kBlobHead + picture.size(), 0);
     std::memcpy(blob.data(), &b.key, 8);
+    std::memcpy(blob.data() + 8, &rev, 4);
     const uint32_t len = static_cast<uint32_t>(picture.size());
-    std::memcpy(blob.data() + 8, &len, 4);
+    std::memcpy(blob.data() + 12, &len, 4);
     std::memcpy(blob.data() + kBlobHead, picture.data(), picture.size());
     return true;
 }
 
-// HOST: this board's picture to one slot (a joiner, or a sender whose picture was refused).
+// HOST: this board's picture and revision to one slot (a joiner, or a sender whose picture was refused).
 bool SendBoardTo(Board& b, int slot) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     std::vector<uint8_t> blob;
-    if (!s || !W::CanRead(b.surface) || !Encode(b, blob)) return false;
+    if (!s || !W::CanRead(b.surface) || !Encode(b, b.rev, blob)) return false;
     if (!BC::FitsWire(blob)) {
         UE_LOGW("whiteboard_sync: board %016llx's picture is %zu bytes and does not fit the wire -- not sent", Hex(b.key),
                 blob.size() - kBlobHead);
@@ -174,8 +179,11 @@ void OnBoardChanged(Board& b, const char* how) {
         }
         return;
     }
+    // The host's change is its next revision; a client's is drawn on the revision its board shows.
+    const bool client = IsClient();
+    const uint32_t rev = client ? b.rev : b.rev + 1;
     std::vector<uint8_t> blob;
-    if (!Encode(b, blob)) {
+    if (!Encode(b, rev, blob)) {
         if (!b.said) {
             b.said = true;
             UE_LOGW("whiteboard_sync: board %016llx's picture did not read", Hex(b.key));
@@ -189,7 +197,6 @@ void OnBoardChanged(Board& b, const char* how) {
         Note(Count::Refused);
         return;
     }
-    const bool client = IsClient();
     // A client's default route is the host; the host's is every client.
     const bool ok = BC::SendBlob(s, N::ReliableKind::BoardImage, g_blobSeq++, blob);
     if (!ok) {
@@ -198,30 +205,35 @@ void OnBoardChanged(Board& b, const char* how) {
     }
     b.sentAt = NowMs();
     b.dirtyLocal = false;
-    // This peer's picture is newer than any picture the wire brought while it drew: that one is dropped, not applied
-    // over the strokes just sent.
+    b.rev = rev + (client ? 1u : 0u);   // a client counts its stroke on as the host will; a refusal sets it back
+    // A picture the wire brought while this peer drew is dropped: the host's answer to this stroke (taken, or refused
+    // with the host's picture) is what this board shows next.
     b.hasPending = false;
     b.pending.clear();
     Note(Count::Sent);
-    UE_LOGI("whiteboard_sync: board %016llx changed (%s, %zu bytes) -- sent %s", Hex(b.key), how, bytes,
-            client ? "to the host" : "to every peer");
+    UE_LOGI("whiteboard_sync: board %016llx changed (%s, %zu bytes) -- sent %s, revision %u", Hex(b.key), how, bytes,
+            client ? "to the host" : "to every peer", b.rev);
 }
 
 // The wire's picture onto this peer's board.
-bool Apply(Board& b, const std::string& picture, uint32_t len, int senderSlot) {
+bool Apply(Board& b, const std::string& picture, uint32_t len, uint32_t rev, int senderSlot) {
     if (!W::ApplyPicture(b.surface, picture)) {
         Note(Count::Refused);
         UE_LOGW("whiteboard_sync: slot %d's picture did not apply here", senderSlot);
         return false;
     }
     b.dirtyLocal = false;
+    b.rev = rev;
     Note(Count::Applied);
-    UE_LOGI("whiteboard_sync: board %016llx took slot %d's picture (%u bytes)", Hex(b.key), senderSlot, len);
+    UE_LOGI("whiteboard_sync: board %016llx took slot %d's picture (%u bytes, revision %u)", Hex(b.key), senderSlot,
+            len, rev);
     return true;
 }
 
-// HOST: whether slot `slot` may have drawn on `b` now: its body within reach of the board, and not flooding.
-bool Judge(const Board& b, int slot) {
+// HOST: whether slot `slot` may have drawn on `b` now: its body within reach of the board, not flooding, and its stroke
+// drawn on the board as the host has it (`rev`, the revision the sender's board showed). A stroke drawn on an older
+// picture would undo every change taken since.
+bool Judge(const Board& b, int slot, uint32_t rev) {
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
     void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
     ue_wrap::FVector at{}, by{};
@@ -231,14 +243,22 @@ bool Judge(const Board& b, int slot) {
                            kReachCm * kReachCm;
     const uint64_t now = NowMs();
     const bool soon = g_lastAsk[slot] && now < g_lastAsk[slot] + kAskGapMs;
-    if (reach && !soon) {
+    const bool current = rev == b.rev;
+    // The host drawing on the board, or holding a finished stroke of its own back: its stroke goes out on the board as
+    // it stands, so a client's change taken now would be undone by it.
+    const bool busy = W::IsActive(b.surface) || b.dirtyLocal;
+    if (reach && !soon && current && !busy) {
         g_lastAsk[slot] = now;
         return true;
     }
+    if (!current) Note(Count::Stale);
     static uint32_t s_said = 0;
-    if (++s_said <= 4)
+    if (++s_said <= 8)
         UE_LOGW("whiteboard_sync: slot %d's picture for board %016llx refused (%s)", slot, Hex(b.key),
-                reach ? "too soon" : "not within reach of it");
+                !reach ? "not within reach of it" : soon ? "too soon" : !current ? "drawn on an older picture"
+                                                                          : "the host is drawing on it");
+    if (!current && s_said <= 8)
+        UE_LOGI("whiteboard_sync: slot %d drew on revision %u, the board is at %u", slot, rev, b.rev);
     return false;
 }
 
@@ -317,7 +337,7 @@ void Tick() {
             const std::string picture = std::move(b.pending);
             b.pending.clear();
             b.hasPending = false;
-            Apply(b, picture, b.pendingLen, 0);
+            Apply(b, picture, b.pendingLen, b.pendingRev, 0);
         }
     }
 }
@@ -330,9 +350,10 @@ void OnChunk(const N::BlobChunkPayload& chunk, int senderSlot) {
     if (!g_asm.OnChunk(chunk, static_cast<uint8_t>(senderSlot), blob)) return;   // inflates a deflated picture
     if (blob.size() <= kBlobHead) return;
     uint64_t key = 0;
-    uint32_t len = 0;
+    uint32_t rev = 0, len = 0;
     std::memcpy(&key, blob.data(), 8);
-    std::memcpy(&len, blob.data() + 8, 4);
+    std::memcpy(&rev, blob.data() + 8, 4);
+    std::memcpy(&len, blob.data() + 12, 4);
     if (len == 0 || len != blob.size() - kBlobHead) {
         UE_LOGW("whiteboard_sync: slot %d's picture header says %u bytes over %zu -- dropped", senderSlot, len,
                 blob.size() - kBlobHead);
@@ -349,10 +370,12 @@ void OnChunk(const N::BlobChunkPayload& chunk, int senderSlot) {
         return;
     }
     if (IsHost()) {
-        if (!Judge(*b, senderSlot)) {
-            SendBoardTo(*b, senderSlot);   // the sender's board back to the host's picture
+        if (!Judge(*b, senderSlot, rev)) {
+            SendBoardTo(*b, senderSlot);   // the sender's board back to the host's picture and revision
             return;
         }
+        rev = b->rev + 1;   // the change taken: the board's next revision, which the others are told
+        std::memcpy(blob.data() + 8, &rev, 4);
         RelayToAll(blob, senderSlot);
     }
     std::string picture(reinterpret_cast<const char*>(blob.data() + kBlobHead), len);
@@ -360,10 +383,11 @@ void OnChunk(const N::BlobChunkPayload& chunk, int senderSlot) {
     if (W::IsActive(b->surface) || b->dirtyLocal) {
         b->pending = std::move(picture);
         b->pendingLen = len;
+        b->pendingRev = rev;
         b->hasPending = true;
         return;
     }
-    Apply(*b, picture, len, senderSlot);
+    Apply(*b, picture, len, rev, senderSlot);
 }
 
 void OnPeerWorldReady(int slot) {
