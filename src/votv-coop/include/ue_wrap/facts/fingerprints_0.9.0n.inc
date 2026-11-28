@@ -43,6 +43,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"tentacleball_prot_skeleton_animblueprint1_c", L"blueprintupdateanimation", L"tentacleball_prot_skeleton_animblueprint1_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf253073b0390594dull},
     {L"tomtenisse1_skeleton_animblueprint_c", L"blueprintupdateanimation", L"tomtenisse1_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x092f0f854cd6a61cull},
     {L"trigger_box_n_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"trigger_box_n_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x195164057268e502ull},
+    {L"triggerbase_skelechair_c", L"runtrigger", L"triggerbase_skelechair_c.runtrigger", 0xce1a7ca786fd2555ull, 0x68744141d690d53full},
     {L"ui_console_c", L"coorddishbroken", L"ui_console_c.coorddishbroken", 0x57ecdeb235719b48ull, 0x32a1e65ddb6ef279ull},
     {L"ui_console_c", L"radiotowerbroken", L"ui_console_c.radiotowerbroken", 0x6a8831e17990f8fdull, 0x87c9e3180acc05beull},
     {L"ui_console_c", L"serverbroken", L"ui_console_c.serverbroken", 0xfe4e6ac80618a45eull, 0xfdd8e261c8863ab3ull},
