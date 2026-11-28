@@ -18,6 +18,8 @@
 #include "coop/player/remote_player.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -25,6 +27,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
@@ -163,6 +166,32 @@ void* Resolve(const N::PropSwitchPayload& p) {
     return ObjectAt(a, s_head);
 }
 
+// The switch's click, as the press plays it on the presser's machine (the floor lamp's and the wall lights' action, the
+// spotlight's toggleLight: `lightswitch` at the prop, volume 0.25, att_default). An apply writes the field and runs `upd`,
+// which plays nothing, so the click is played here for a switch another player pressed. The beacon's `open` plays its
+// own; the desk lamp and the hot plate have none.
+void PlayClick(void* obj, int kind) {
+    if (kind != 1 && kind != 2 && kind != static_cast<int>(kSpotKind)) return;
+    static ue_wrap::CachedObjRef s_sound, s_att;
+    void* sound = s_sound.Get();
+    if (!sound) {
+        for (const wchar_t* cls : {L"SoundCue", L"SoundWave"})
+            for (void* o : R::FindObjectsByClass(cls))
+                if (o && R::NameEquals(R::NameOf(o), L"lightswitch")) sound = o;
+        s_sound.Set(sound);
+    }
+    void* att = s_att.Get();
+    if (!att) {
+        att = ue_wrap::asset_load::LoadObjectByPath(L"/Game/audio/misc/att_default.att_default");
+        s_att.Set(att);
+    }
+    ue_wrap::FVector at{};
+    if (!sound || !E::TryGetActorLocation(obj, at)) return;
+    ue_wrap::engine::PlaySoundAtLocation(obj, sound, at, att, 0.25f, 1.f);
+    static uint32_t s_n = 0;
+    if (++s_n <= 8) UE_LOGI("prop_switch: the %ls's click played here at (%.0f,%.0f,%.0f) (#%u)", kKinds[kind].cls, at.X, at.Y, at.Z, s_n);
+}
+
 // The state set on this copy through the prop's own body: `open(condition)`, or the fields written and `upd` run.
 bool Apply(void* obj, int kind, const State& st) {
     void* const cls = R::ClassOf(obj);
@@ -251,7 +280,12 @@ void OnSwitchPost(const sg::Call& c) {
 }
 
 // CLIENT: the host's state on this copy.
-bool TakeState(const N::PropSwitchPayload& p) {
+// CLIENT: when this client's world was last ready. The host's states in the seconds after are its join's, which click
+// nothing: a joiner hears no burst of switches it never saw pressed.
+uint64_t g_readyAtMs = 0;
+constexpr uint64_t kQuietAfterReadyMs = 5000;
+
+bool TakeState(const N::PropSwitchPayload& p, bool live) {
     void* const obj = Resolve(p);
     const int kind = KindOf(obj);
     State cur;
@@ -264,6 +298,7 @@ bool TakeState(const N::PropSwitchPayload& p) {
     g_applying = obj;
     const bool ran = Apply(obj, kind, want);
     g_applying = nullptr;
+    if (ran && live && cur.on != want.on && ::GetTickCount64() - g_readyAtMs >= kQuietAfterReadyMs) PlayClick(obj, kind);
     UE_LOGI("prop_switch: CLIENT %ls eid %u%hs is %hs, level %u, as the host's (ran=%d)", kKinds[kind].cls, p.eid,
             p.head ? " (its head)" : "", want.on ? "on" : "off", want.level, ran ? 1 : 0);
     return true;
@@ -368,12 +403,13 @@ void OnIntent(int senderSlot, const N::PropSwitchPayload& p) {
         return;
     }
     const bool ran = Apply(obj, kind, want);  // the body's end is watched: its state goes to every client
+    if (ran && cur.on != want.on) PlayClick(obj, kind);
     UE_LOGI("prop_switch: HOST slot %d switched %ls eid %u%hs %hs, level %u (ran=%d)", senderSlot, kKinds[kind].cls,
             p.eid, p.head ? " (its head)" : "", want.on ? "on" : "off", want.level, ran ? 1 : 0);
 }
 
 void OnState(const N::PropSwitchPayload& p) {
-    if (!IsClient() || TakeState(p)) return;
+    if (!IsClient() || TakeState(p, /*live=*/true)) return;
     for (N::PropSwitchPayload& h : g_held)
         if (h.eid == p.eid && h.head == p.head) {
             h = p;
@@ -409,11 +445,12 @@ void OnBound(uint32_t eid, void* actor) {
         }
         const N::PropSwitchPayload h = g_held[i];
         g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
-        TakeState(h);
+        TakeState(h, /*live=*/false);
     }
 }
 
 void OnClientWorldReady() {
+    g_readyAtMs = ::GetTickCount64();
     g_held.clear();
     g_heldFullSaid = false;
     g_seen.clear();
