@@ -25,6 +25,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"marsstruct_test1_skeleton_animblueprint_c", L"blueprintupdateanimation", L"marsstruct_test1_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x0ffc590698427747ull},
     {L"mmann_rigg_skeleton_animblueprint_c", L"blueprintupdateanimation", L"mmann_rigg_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xe4ee9b42fe7fe767ull},
     {L"piramid_sk_prot_skeleton_animblueprint_c", L"blueprintupdateanimation", L"piramid_sk_prot_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x967dd224b19e6260ull},
+    {L"prop_bombbox_c", L"actionoptionindex", L"prop_bombbox_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xf64f79a32a354f9dull},
     {L"prop_cookingfood_doughburger_c", L"actionoptionindex", L"prop_cookingfood_doughburger_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x5dd319d14c3dd29eull},
     {L"prop_cookingfood_doughhotdog_c", L"actionoptionindex", L"prop_cookingfood_doughhotdog_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x6724b61f84263f16ull},
     {L"prop_cookingfood_rawpatty_c", L"actionoptionindex", L"prop_cookingfood_rawpatty_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x48e5e0ece4e85d2eull},
