@@ -59,6 +59,10 @@ constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken
 constexpr size_t kMaxLeaves = 512;       // the host's fallen leaves kept for a joiner
 constexpr size_t kMaxBlood = 512;        // the host's blood marks kept for a joiner
 const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
+// The monsters and bodies whose own graph stains the ground with grime_blood2_C: the killer birch at its victim, a
+// falling body at its impact, the meat eater, the killer Kerfur and the angry Erie flesh.
+constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C",
+                                          L"npc_angryErieFlesh_C"};
 constexpr float kGone = -1.f;            // a payload's process: the spill was wiped away (state) or taken (intent)
 
 // CLIENT: the blood drops of another source (an NPC or a fish bleeding in this world) the lane refused to let fall here, and
@@ -120,6 +124,7 @@ struct Landed {
     ue_wrap::CachedObjRef decal;
     bool held = false;
     bool blood = false;      // a bleeding body's mark (blooder_C, bloodDecalMaster_C): no splash
+    bool world = false;      // a monster's or a body's blood (kWorldBlood): the host's; a client's own copy goes
     int foreignSlot = 0;     // HOST: > 0 when the projectile was a foreign flight: the slot whose hold drove its prop
     std::wstring foreignCls;
 };
@@ -286,8 +291,21 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // Blood: the falling drops' marks (bloodDecalMaster_C, any bleeding body: on a client, its own player's bleeding) and
     // the blood event's (blooder_C, the host's) were each machine's alone. The host's go out as its
     // spills do, and a client's drops go to the host; the blood event runs on the host alone.
+    // A monster's or a body's blood (kWorldBlood) is the host's too: each machine's copy made its own where its own copy
+    // struck or fell, so the host sends its marks and a client's own copy's go. Not here: a chip pile's and a locker
+    // corpse's begin-play stains (the same place on every machine) and the Skerfuro's and the possessor's (one player's).
     if (source && GS::IsDecal(spawned) && !BloodLaneOff() && g_landed.size() < kCap) {
         const std::wstring src = R::ClassNameOf(source);
+        bool world = false;
+        for (const wchar_t* w : kWorldBlood) world = world || src == w;
+        if (world) {
+            Landed l;
+            l.decal.Set(spawned);
+            l.blood = true;
+            l.world = true;
+            g_landed.push_back(l);
+            return;
+        }
         const bool event = src == L"blooder_C", drops = src == L"bloodDecalMaster_C";
         if (event || drops) {
             if (event && !g_host.load(std::memory_order_relaxed)) return;
@@ -483,8 +501,9 @@ void ClientTick(coop::net::Session& s) {
             if (l.blood) ++g_bloodTaken;
             UE_LOGI("spill: this player %s a %ls -- the host makes it", l.blood ? "bled" : "spilled", sp.className.c_str());
         }
-        // This player's own blood stays where it fell; the host's copy of it finds it there and is not made twice.
-        if (!l.blood) RemoveOwn(d);
+        // This player's own blood stays where it fell; the host's copy of it finds it there and is not made twice. A
+        // monster's own copy's blood goes: the host's marks come instead.
+        if (!l.blood || l.world) RemoveOwn(d);
     }
     std::vector<ue_wrap::CachedObjRef> leaves;   // a client's own fallen leaves: the host's are the world's
     leaves.swap(g_leafLanded);
