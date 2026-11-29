@@ -45,7 +45,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::RoombaIntent:
     case ReliableKind::PropSwitchIntent:
     case ReliableKind::BoardImage:  // a board's finished picture, from the peer that drew it
-)
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:

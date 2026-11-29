@@ -111,7 +111,7 @@ void Rescan(uint64_t now, bool force = false) {
     if (force) {
         if (now < g_forcedAt) return;
         g_forcedAt = now + kForcedRescanMs;
-    } else if (now < g_rescanAt && !g_boards.empty()) {
+    } else if (now < g_rescanAt) {   // the timer holds while the list is empty too: the walk is the cost
         return;
     }
     g_rescanAt = now + kRescanMs;
