@@ -430,6 +430,8 @@ bool SlotReady(int slot) {
 
 void OnDisconnect() {
     g_boards.clear();
+    g_rescanAt = 0;   // the next session lists its boards at its first tick, not when this one's timer runs out
+    g_forcedAt = 0;
     g_asm.Clear();
     for (uint64_t& t : g_lastAsk) t = 0;
     if (g_counts[static_cast<size_t>(Count::Sent)] || g_counts[static_cast<size_t>(Count::Applied)])
