@@ -60,6 +60,136 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## A tipped bucket's pour
+
+A water bucket tipped while it simulates, in a player's grab, pours from its tick: 0.1 s after the tick cuts `height` to what
+the tipped rim holds, it spawns one `prop_sponge_bucketpour_C` per 2 of the eased drop at its `pour` point, with the bucket's
+velocity and a scatter. The tipped pour reads neither `soap` nor the brew, so plain, soapy and brewing water pour alike. A
+blob that lands cleans the grime whose box holds its hit point (`cleanSponge`), puts out fires near it and shorts a screen.
+A client's pour was its own world's (Ghezra/Multivoid issue 44): its blobs never crossed, its cleaning was a fall the host's
+judge refuses for want of a sponge (`coop/interactables/grime_judge`), and the host's copy, moved by the client's grab,
+never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a bucket the client moves, and not a host
+blob's copy (bound to an element by the next frame), is sent to the host with its place and velocity and the copy's level
+after the pour, and removed on the client. The host takes it when the bucket is in the sender's grab, the blob within 3 m
+of its copy and the sender within sixty blobs a second: it spawns the blob itself, so every peer sees it and its cleaning,
+fire and short are the host's, and takes its water to the client's level, at least 2 and at most 6 a blob, refusing blobs
+once it is empty. `[V]` (`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357): slot 1 grabbed
+a full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs and refused 3 past empty, its
+water fell to 0 on every peer, and the stain fell from 100 to 56.8 on the host, on slot 1 and on a slot that joined after.
+
+## A carried bucket's fill
+
+A bucket a client carries into water fills from the game's tick on the client's copy, and the host's row, written at that
+copy's next tick, took the water back. Now (`coop/props/bucket_sync`, `BucketFillAsk`) the pin reads the copy before it writes:
+a rise past the host's last row is asked of the host with the level reached, and the copy keeps its water until the host's
+answer, its row, which ends the ask; only a further rise asks again. A refused bucket waits 1 s before its next ask,
+doubling to 8 s on each refusal in a row (a copy floating in water fills at every tick of its own), and an ask with no
+answer in 3 s is given up. The host
+judges it on its own copy, by the game's own fill rule: the sender's body within 3 m of it, the copy upright, a water volume's
+box holding its bottom point, and the level no higher than that water's surface less its bottom point, nor `maxHeight`. Both
+the box and the surface are widened by 40 cm, as the host's copy of a carried bucket is its holder's hand mirror, which stands
+where the puppet's hand is. A fill is written, repainted (`upd`, which a copy in a client's hand does not tick) and sent as a
+row; a refusal sends the host's row to the sender, which puts its copy back.
+
+## A soap bar's uses
+
+A soap bar (`prop_food_soap_C`) used on a held dry sponge takes one of its `soapamount`, which its record keeps, and soaps
+the sponge; at none it goes. A client's use took one from its own copy alone, so the host's bar and the other copies kept
+the full count. Now (`coop/props/soap_sync`) a client's use that took one asks the host (`SoapUseAsk`, the bar's element
+id); the host judges it (a sponge in the sender's hand, its body within 6 m of the bar, four a second), takes one from its
+own bar while more than one is left, and sends the count to every client (`SoapCount`), as it does after its own use; a
+refused ask sends the host's count, which puts the asker's copy back. The last use, which destroys the bar, stays the prop
+lane's ask. A sponge's own soap is not shared, as the game keeps it in the hand: a held item is a view actor the hand
+respawns at every switch and its record has no soap, so the soap lasts while one player holds the sponge and every effect
+of it is that player's `[V]` (`coop/dev/entity_probe`, `soap`, three peers: slot 1's copy read 10 against the host's 5 and
+took the host's count at its first use, slot 1's two uses took the host's bar from 5 to 3, and the host's own use reached
+slot 1 at 2; slot 2 joined after the uses and is not read).
+
+## A workbench's craft
+
+A workbench (`prop_workbench_C`) crafts through its own `craftItem`, which the crafting menu's pick runs on the picking
+player's machine: the bench's `Update` reads the props in its box, and when the pick is one of the crafts they make, the
+recipe (`list_craftrecipes`) joins the save's learned recipes, its ingredients in the box are destroyed, its results
+spawned over the bench and a 2D sound played. A client's craft destroyed the ingredients for every player (a client's
+destroy of a prop crosses) but spawned its results on that client alone (a client's spawn of a shared prop never reaches
+the host), so the results were lost to the world `[V]` (before: slot 1's coalToSmall left its own copy four coal pieces
+and the host none, and the host's coal gone). Now (`coop/props/craft_sync`) a client's `craftItem` is refused and asked of
+the host (`CraftAsk`: the bench's element id and the pick). The host judges it (a workbench, the sender's body within 4 m
+of it, two a second, a pick of letters, digits and underscores) and runs the bench's own `craftItem` on its copy, whose
+destroys and spawns the prop lanes carry to every player. A refused craft, or one whose ingredients are not on the host's
+bench, does nothing, without a word to the asker.
+
+The learned recipes are the host's save's `crafts`, which `saveSlot_C::addRecipe` appends to (with its "New craft recipe
+added" hint and the crafting book's refresh); the workbench's craft is its only caller. Each recipe the host's save
+learns goes to every client (`CraftRecipe`), whose own save slot's `addRecipe` takes it, so every player's crafting book
+shows it; a joiner gets the host's whole list at its world-ready, and `addRecipe` does nothing for a name already known.
+The name is read from the list `addRecipe` appended to, as its parameter is a reference its frame does not hold.
+
+The craft sound was the game's 2D `craftsound`, played on the machine that ran the craft. A pre-hook on
+`GameplayStatics::PlaySound2D` refuses it on every peer when a workbench plays it; the host plays it at the bench instead,
+with the game's default attenuation, and sends the bench's place (`EventCue` 142), where every client plays it too, so
+every player near the bench hears every craft and no one far off does.
+
+`[V]` (`coop/dev/entity_probe`, `craft`, three peers, build 373): before, slot 1's coalToSmall left its own copy four coal
+pieces and the host none, and the host's coal gone. After, slot 1's craft ran on the host, which lost its coal and gained
+four pieces, as slot 1 did; the host's save learned coalToSmall and slot 1's took it; the host's own coalToBig then made
+one coal of the four on every peer and every save learned it; slot 2, joining between the two crafts, got the host's
+learned list at its world-ready and coalToBig live, and found the same two coals. Each craft played its sound once at the
+bench on all three peers, the host's 2D play refused each time.
+
+## Buried loot, digging and the metal detector
+
+The underground spawner (`undergroundGarbageSpawner_C::Timer`) buries a random item (a `dirthole_item_C`, ten minutes'
+life) near the gamemode's `mainPlayer`, so each machine buried its own loot around its own player. A shovel's dig
+(`mainPlayer_C`'s `dig` notify) spawns a `dirthole_C`. Its begin play is the reveal: the buried item within 40 cm gives
+up its item, and the buried item goes. A hole has no save. Before, the host's buried coal never reached slot 1, and slot
+1's dig revealed its own copy of an item on slot 1 alone `[V]`. Now:
+
+- **Spawner** (`coop/world/dig_sync`). A client's timer is refused. After its own run, the host runs it once for each
+  client's body, so loot still turns up around every player. Buried items cross on the build lane (`Kind::Buried`).
+  Their copies don't tick (so they never run out their own life), and get their key from the record, because the
+  item's own `loadData` doesn't set it.
+- **Dig**. A hole's reveal is refused on a client. A hole the client's own player dug goes to the host (`DigAsk`: place,
+  rotation, ground) and is taken away. The host checks it (the sender within 5 m, three a second) and digs the same
+  hole, whose reveal runs there and whose item crosses on the prop lanes.
+- **Holes**. The host names each of its holes to every client (`DigHole`, and to a joiner when its world is ready), and
+  names its going. A client shows a copy. A dirt ball touching a copy is refused, since the host's ball fills the
+  host's hole. If a client's player fills a copy by hand, the fill goes to the host, which fills its own hole when that
+  player is within 10 m. Otherwise the copy comes back.
+- **Detector** (`coop/props/detector_sync`). `comp_metalDetector_C::checkRadius` runs every 0.25 s while the detector is
+  on. It traces 5 m along the detector's own forward vector, finds the closest buried item within 25 m of the hit that
+  lies ahead of the hit along that vector, and sets the strength (`powr`) and the beep interval (`maxt`). It then shows
+  a pulse at the hit and beeps (`detectbeep`). After each of its own checks, the holder sends the hit, normal, strength
+  and found flag (`DetectorPulse`). The host plays a client's pulse, if its hit is within 10 m of the client's body, and
+  passes it on. The other players show the pulse and beep at the holder's body, with the game's own interval and pitch.
+
+On the rig (`VOTVCOOP_ENTITY_PROBE=dig`, three players) `[V]`:
+- The host's buried coal reached both clients.
+- Slot 1's dig reached the host: the host dug, revealed the coal, and its hole and coal showed on all three.
+- Slot 1's detector found the coal (strength 210), and the host and slot 2 showed its pulses and played the faster beep.
+
+Not checked on the rig: the real shovel montage (the drill's `useShovel` plays no notify there), a fill, or a bury.
+
+## A vending machine
+
+A vending machine (`prop_vending_C`, and the soda machine) keeps its balance and each item's stock in its own fields. A
+coin (`pmoney_`) used on it adds to the balance, action 4 buys the item the player looks at, and action 7 drops the
+balance back as coins. Each ran on the machine that did it, so every player had a different balance and stock, and a
+client's coins and purchases were its own. Now (`coop/props/vending_sync`):
+
+- **Client:** its coin, buy and change go to the host (`VendingAsk`), and its own copy runs none of them. The coin it
+  put in leaves its hand at once. A buy or change that its copy says would fail runs locally, only to show the game's
+  hint. Its restock timer is refused.
+- **Host:** checks each ask (a vending machine, the sender within 4 m, three a second, a coin by its name, the stock
+  and balance for a buy) and runs its own machine's verb. The coins and items that verb drops sync through the prop
+  lanes. It sends each machine's balance and stock (`VendingState`) when either changes and to a joiner, and a client
+  writes them and redraws the item boxes.
+
+`[V]` (`coop/dev/entity_probe`, `vend`, three peers, the machine powered for the drill): slot 1 put in three 5 coins
+(the host's balance went 5, 10, 15), bought chips (balance 5, stock 140 to 139) and took its change (one coin). The
+chips and the coin dropped on the host and appeared on both clients. Every peer showed the same balance and stock,
+including the client that joined after.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
