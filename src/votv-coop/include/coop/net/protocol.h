@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 340;
+inline constexpr uint16_t kProtocolVersion = 341;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1559,6 +1559,14 @@ enum class ReliableKind : uint16_t {
     // (coop/props/detector_sync): the hit, its normal, the strength and whether anything was found. Not pre-world.
     // DetectorPulsePayload.
     DetectorPulse = 356,
+    // CLIENT->HOST a vending machine's coin put in, buy or change (coop/props/vending_sync): the host judges it and runs
+    // its own machine's verb, whose coins and items the prop lanes carry. Never relayed; not pre-world. VendingAskPayload.
+    VendingAsk = 317,
+
+    // HOST->ALL a vending machine's balance and stock (coop/props/vending_sync), when either changes and to a joiner.
+    // Not pre-world. VendingStatePayload.
+    VendingState = 318,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2691,6 +2699,27 @@ struct DetectorPulsePayload {
     uint8_t _pad[2];
 };
 static_assert(sizeof(DetectorPulsePayload) == 20, "DetectorPulsePayload must be 20 bytes");
+
+// A vending machine ask (VendingAsk): the machine's element id, the op (1 a coin put in, 2 a buy, 3 change) and, for a
+// coin, its prop name (`pmoney_...`), for a buy, the item looked at.
+struct VendingAskPayload {
+    uint32_t eid;
+    uint8_t op;
+    uint8_t _pad[3];
+    char name[40];
+};
+static_assert(sizeof(VendingAskPayload) == 48, "VendingAskPayload must be 48 bytes");
+
+// A vending machine's state (VendingState): its element id, balance and the stock of each of its items in order.
+inline constexpr int kVendingMaxItems = 32;
+struct VendingStatePayload {
+    uint32_t eid;
+    int32_t balance;
+    uint8_t count;
+    uint8_t _pad[3];
+    int32_t amounts[kVendingMaxItems];
+};
+static_assert(sizeof(VendingStatePayload) == 140, "VendingStatePayload must be 140 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

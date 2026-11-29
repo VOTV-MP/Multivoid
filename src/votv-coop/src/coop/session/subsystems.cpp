@@ -238,6 +238,7 @@
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
 #include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
+#include "coop/props/vending_sync.h"  // a vending machine's coins, buys, balance and stock are the host's
 
 namespace coop::subsystems {
 
@@ -414,6 +415,7 @@ void Install(coop::net::Session& session) {
     coop::door_dent_sync::Install(&session);  // a hit door's leaves stand where the host's do
     coop::craft_sync::Install(&session);  // a workbench's crafting is the host's
     coop::detector_sync::Install(&session);  // a metal detector's beep and pulse, every player's
+    coop::vending_sync::Install(&session);  // a vending machine's coins, buys, balance and stock are the host's
     // The shutdown install and the window title are called from the boot timeline directly, not
     // here: they must work before the local player is possessed, since a player may close the
     // window on the splash.
@@ -589,6 +591,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:door_dent"}; coop::door_dent_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:craft_sync"}; coop::craft_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:detector_sync"}; coop::detector_sync::Tick(); }
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:vending_sync"}; coop::vending_sync::Tick(); }
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:grime"}; coop::grime_sync::Tick(); }  // surface grime: the lowering verbs' watches + the end-of-play subscription, until they take
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:movement_ledger"}; coop::movement_ledger::Tick(session); }  // HOST: throttled per-slot summary + the wire-vs-actor divergence sample (an ENGINE read, hence game thread)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:npc_host"}; coop::npc_sync::TickPoseStream(); }  // HOST: read NPCs -> publish EntityPose batch (host-only, no-op on client)
