@@ -44,6 +44,11 @@ DriveContext ContextOf(void* actor, uint32_t eid);
 // could not be read (#n)`. Game thread.
 bool BodyAsleepForEnd(void* actor);
 
+// A drive's end for a body that has stood still `stillMs`: BodyAsleepForEnd, or true past prop_drive_rules::kAwakeRestMs
+// still, so a body the engine keeps awake at rest (one leaned on, plugged in) ends its drive too. The first such end is said
+// once per class: `<class> rest awake: still <n> ms and its body still awake`. Both authors' coast ends. Game thread.
+bool RestsForEnd(void* actor, uint64_t stillMs);
+
 // A hand holds `actor`: this player's grab slot, a peer's held-prop stream, or the hotbar hand axis.
 // Game thread.
 bool InAHand(void* actor);

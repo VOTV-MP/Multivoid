@@ -62,10 +62,13 @@ a pose still in flight cannot park the prop again (`coop/props/prop_drive_stream
 the copy asleep at its pose, on the host after a client's row as on every receiver, so no second simulation settles it a
 centimetre away `[?]` until the body-push drill's rest compare reads it. The author sends that End only when its own
 body has stood still and is asleep, read from the engine's awake flag for that one prop while its row is open (the
-engine's sleep notification is a multicast no seam of ours sees), so a body still creeping on a support keeps streaming
-and no timer forces an End. The cost is bounded: an awake prop in contact with a pawn costs its syncer one 1 Hz beat
-(the row stays open), since a prop leaning on a player is not at rest, its support moves with the player; the row ends when
-the body sleeps. The body-push drill has the pusher step back 150 cm after each End before it marks the rest, so a prop is
+engine's sleep notification is a multicast no seam of ours sees), so a body still creeping on a support keeps streaming.
+A body the engine keeps awake while it stands still (not past the send epsilons for 5 s, `kAwakeRestMs`) ends too: a
+coffee maker plugged in with a coffee bag lying on it read 0 cm/s and about 180 contact hits a second on the host and
+never slept, so its coast never ended, every client's copy stayed parked and the maker's records waited there for good;
+with the rule its End goes 5 s after it stops and the records land `[V]` (`coffee_drill`, three peers, arm 2). Each class
+that first ends this way is said once (`<class> rest awake`). An awake prop in contact with a moving pawn moves past the
+epsilons and keeps its row, at one 1 Hz beat while it is still. The body-push drill has the pusher step back 150 cm after each End before it marks the rest, so a prop is
 not held awake by the pawn it was measured against; a dev row (`open_row_trace`, default off) says each open row's awake flag
 and pose delta once a second. A hand always wins: a claimed prop
 somebody grabs leaves the set and rides the held-prop stream, and a receiver yields at once to its own player's grab,
