@@ -209,6 +209,17 @@ __declspec(noinline) std::uintptr_t __fastcall LoopDetour(void* ctx, void* stack
         return g_trampoline(ctx, stack, result);
     }
     g_matched.fetch_add(1, std::memory_order_relaxed);
+    // A watched body nested this deep is a loop (a Blueprint re-entering itself through a watched call): said once, with
+    // the body, its object's class and the watch, before the stack runs out.
+    if (t_depth >= 256) {
+        static std::atomic<bool> s_said{false};
+        if (!s_said.exchange(true, std::memory_order_relaxed)) {
+            void* const obj = Read<void*>(stack, P::off::FFrame_Object);
+            UE_LOGE("script_gate: watched calls nested %d deep -- body '%ls' on a %ls, watch '%ls' tag=%d", t_depth,
+                    fn ? R::ToString(R::NameOf(fn)).c_str() : L"<null>", obj ? R::ClassNameOf(obj).c_str() : L"<null>",
+                    hit->name ? hit->name : L"<unnamed>", hit->tag);
+        }
+    }
 
     Call call{};
     call.object = Read<void*>(stack, P::off::FFrame_Object);
