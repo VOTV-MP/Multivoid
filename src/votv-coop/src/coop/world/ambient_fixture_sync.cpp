@@ -58,7 +58,7 @@ std::vector<AB::Event> g_events;  // reused by every drain
 Counters g_counters;              // the drill's read
 
 // The field drill's red arms, read once: no_bind leaves a loaded branch unbound by its key (the host's branch then comes as a
-// copy beside it), no_census makes the census-end end nothing.
+// copy beside it), no_census makes the census-end end nothing, no_ships makes the client take no warp arrow.
 bool RedArm(const char* arm) {
     static const std::string s_arm = coop::config::ResolveEnum(coop::config_registry::rows::ambient_field_red);
     return s_arm == arm;
@@ -525,6 +525,7 @@ void ApplyInbox() {
         }
         const bool branch = p.family == fam::kBranch;
         const bool ship = p.family == fam::kShip;
+        if (ship && RedArm("no_ships")) continue;
         auto it = g_copies.find(p.id);
         if (!p.alive) {
             if (it == g_copies.end()) continue;

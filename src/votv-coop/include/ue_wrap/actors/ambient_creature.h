@@ -70,6 +70,8 @@ void* WalkerClass();
 // A hexahive's and a sus hole's dirt holes, and the beehive spawner's branches.
 void ListHoles(std::vector<void*>& out);
 void ListBranches(std::vector<void*>& out);
+// The picnic's Ariral warp arrows (arirShipVanishing_C).
+void ListShips(std::vector<void*>& out);
 
 // A plain copy of either: a branch spawned this way makes no nest of its own.
 void* SpawnFixture(bool branch, const FVector& at, const FRotator& rot);

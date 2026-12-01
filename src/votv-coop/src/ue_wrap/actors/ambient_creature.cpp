@@ -282,6 +282,8 @@ void ListHoles(std::vector<void*>& out) { Collect(L"susDirtHole_C", out); }
 
 void ListBranches(std::vector<void*>& out) { Collect(L"beehiveBranch_C", out); }
 
+void ListShips(std::vector<void*>& out) { Collect(L"arirShipVanishing_C", out); }
+
 void* SpawnFixture(bool branch, const FVector& at, const FRotator& rot) {
     return SpawnFixtureOf(branch ? L"beehiveBranch_C" : L"susDirtHole_C", at, rot);
 }
