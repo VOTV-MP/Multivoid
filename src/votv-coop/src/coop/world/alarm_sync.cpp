@@ -157,6 +157,7 @@ bool ReadActive(void* trig, bool& out) {
 // recurring "op applied before the state it reads is ready" class; Tick drains it.
 int g_pendingApply = -1;  // -1 = none; 0/1 = desired state awaiting a ready trigger
 bool g_pendingSuppress = false;
+bool g_notTakenSaid = false;  // the "replay did not take" warning, said once a session
 
 // Reflected runTrigger(nullptr, active) on the local trigger -- the ONE call that replays the
 // whole native fanout (lamps, klaxon, grate, ceiling flicker, setEvent). `suppressDetection`:
@@ -189,9 +190,11 @@ void Apply(bool active, bool suppressDetection) {
         const bool read = ReadActive(trig, now);
         g_polledTrigger = trig;
         g_lastPolled = now ? 1 : 0;
-        if (read && now != active)
+        if (read && now != active && !g_notTakenSaid) {
+            g_notTakenSaid = true;  // once a session
             UE_LOGW("alarm_sync: the host's active=%d did not take here -- this copy stays at %d, and nothing is sent",
                     active ? 1 : 0, now ? 1 : 0);
+        }
     }
 }
 
@@ -375,6 +378,7 @@ void OnDisconnect() {
     g_lastPollMs = 0;
     g_pendingApply = -1;
     g_pendingSuppress = false;
+    g_notTakenSaid = false;
     g_session.store(nullptr, std::memory_order_release);
 }
 
