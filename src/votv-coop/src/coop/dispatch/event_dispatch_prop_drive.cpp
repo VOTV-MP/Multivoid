@@ -1,15 +1,9 @@
-// coop/dispatch/event_dispatch_prop_drive.cpp -- the driven prop's reliable kinds: PropDriveEnd (the
-// close of a prop's stream, the host's to all or a syncing client's to the host) and the prop
-// syncer's pair, PropSyncClaim (client to host) and PropSyncAnswer (host to one client), the host's refusal of
-// a second hold of one prop (PropHoldRefused, host to every client), a garbage container's state (GarbageBinState, host
-// to all), a container's break or a saw's cut asked of the host (ContainerBreakRequest), a plank's, radiator's or
-// security TV's pry asked of the host (PryAsk) and its state back to every client (PryState), a found dingus (DingusReport,
-// client to host; DingusFound, host to every client), and the developer
-// filler DevLoadFiller (host to one client), DevParityReport (a joiner's pose report to the host) and
-// DevContainerParity (a joiner's container content report to the host). Each case
-// validates at the trust boundary and hands off to its module. The switch below is the family's
-// membership declaration; nothing re-lists it. Family contract per coop/dispatch/event_dispatch.h:
-// returns true iff msg.kind is in this family.
+// coop/dispatch/event_dispatch_prop_drive.cpp -- the reliable kinds of world props and world state that no family file
+// of its own carries: a driven prop's stream and its syncer, a second hold refused, containers and pries, food and hand
+// records, covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets, ambient fixtures and creatures, sus
+// holes, the walker and the developer reports. The machines a player runs are event_dispatch_prop_device.cpp's. Each
+// case validates at the trust boundary and hands off to its module. The switch below is the family's membership
+// declaration; nothing re-lists it. Family contract per coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
