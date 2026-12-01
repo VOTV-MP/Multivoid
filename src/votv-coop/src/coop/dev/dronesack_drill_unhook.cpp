@@ -68,11 +68,11 @@ void UnhookHostTick(coop::net::Session* s) {
             return;
         }
         if (DR::IsActive(drone)) {   // a flying drone has no sack to unhook yet
-            if (now - g_hostMs > kParkBoundMs) HostEnd(Outcome::Invalid, "the drone did not park");
+            if (now - g_hostMs > kParkBoundMs) HostEnd(Outcome::Invalid, "the drone was not parked at world-ready and nothing here calls it (this arm assumes a parked drone with its sack)");
             return;
         }
         if (!(DR::ReadFxBits(drone) & DR::kFxHasSack)) {
-            HostEnd(Outcome::Invalid, "the parked drone holds no sack to unhook");
+            HostEnd(Outcome::Invalid, "the parked drone holds no sack to unhook (this arm assumes a drone parked with its sack)");
             return;
         }
         UE_LOGI("[SACK-DRILL] host: the drone is parked with its sack; waiting for the client's copy to show it");

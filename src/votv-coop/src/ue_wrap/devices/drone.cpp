@@ -350,6 +350,9 @@ void* SackMesh(void* drone, void*& setVis, void*& isVis) {
     if (!drone) return nullptr;
     if (s_sackOff == -2) {
         s_sackOff = R::FindPropertyOffset(R::ClassOf(drone), L"sack");
+        if (s_sackOff < 0) UE_LOGW("drone: drone_C has no `sack` property -- a copy's sack mesh is never shown or hidden");
+    }
+    if (!s_setVis || !s_isVis) {   // asked again while a class or function does not answer: the lookup is never latched null
         if (void* sc = R::FindClass(L"SceneComponent")) {
             s_setVis = R::FindFunction(sc, L"SetVisibility");
             s_isVis = R::FindFunction(sc, L"IsVisible");
