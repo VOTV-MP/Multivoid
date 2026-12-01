@@ -198,7 +198,9 @@ void RunHost() {
     // The loser's take of slot 0, as the client's rack sweep would send it, after its drive's row. It enters the rack lane
     // where a chunk from the wire does, so the lane runs its own deny.
     bool standing = false;
+    bool denied = false;
     OnGT([&] {
+        const uint64_t deniesBefore = DRS::HostDeniesRun();
         coop::net::RackStateHead head{};
         head.rackEid = eid;
         head.op = 1;
@@ -210,8 +212,14 @@ void RunHost() {
         chunk.chunkLen = static_cast<uint16_t>(sizeof(head));
         std::memcpy(chunk.data, &head, sizeof(head));
         DRS::OnRackStateChunk(chunk, kClientSlot);
+        denied = DRS::HostDeniesRun() > deniesBefore;
         standing = R::IsLive(copy.Get());
     });
+    if (!denied) {
+        PS::Mark("judged", "I");
+        RV::Say(kTag, RV::Outcome::Invalid, "the rack lane ran no deny for the loser's take (the chunk was dropped before its deny), so the reap was not asked");
+        return;
+    }
     UE_LOGI("drive-deny: HOST the take of slot 0 denied; the loser's drive %s", standing ? "STANDS" : "is destroyed");
     if (standing) {
         PS::Mark("judged", "F");

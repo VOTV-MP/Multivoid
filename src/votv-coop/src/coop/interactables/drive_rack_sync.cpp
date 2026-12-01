@@ -684,6 +684,10 @@ uint64_t HostCanonicalsSent() {
     return g_cRackCanon;
 }
 
+uint64_t HostDeniesRun() {
+    return g_cDenies;
+}
+
 uint64_t CanonicalsAppliedFor(uint32_t rackEid) {
     const auto it = g_appliedByEid.find(rackEid);
     return it == g_appliedByEid.end() ? 0 : it->second;

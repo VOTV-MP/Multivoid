@@ -56,6 +56,10 @@ bool TryConsumeDenyReap(uint8_t senderSlot, uint64_t rowHash);
 bool HostSeesRack(uint32_t rackEid);
 uint64_t HostCanonicalsSent();
 
+// Game thread, HOST, read by a drill: every deny this lane has run for a raced set or take since the process began (never
+// reset; a drill reads a delta), so a drill judges what the deny did only once the deny ran.
+uint64_t HostDeniesRun();
+
 // Game thread, CLIENT, read by a drill: the host's canonicals of the rack with this eid this lane has applied since the
 // session began (forgotten at a world change), so a drill waits on the one box's.
 uint64_t CanonicalsAppliedFor(uint32_t rackEid);
