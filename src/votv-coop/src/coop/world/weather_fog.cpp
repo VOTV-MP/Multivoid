@@ -2,6 +2,7 @@
 
 #include "coop/world/weather_fog.h"
 
+#include "coop/config/config.h"
 #include "coop/net/protocol.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
@@ -96,8 +97,18 @@ sg::Verdict OnSpawnGhostPre(const sg::Call&) {
     return g_isClient.load(std::memory_order_acquire) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+// The black fog drill's red arm: the host's weather state never carries the black fog bit.
+bool BlackFogLaneOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::blackfog_lane_off);
+    return off;
+}
+
 // Compute the host's active-fog bits from the live cycle. All reads are cheap: the fog slot
-// is a pointer read, super fog goes through the cache, the permanent flag is a bool read.
+// is a pointer read, the two singleton fogs a revalidated index slot, the permanent flag a bool read.
+// A read at the one 3 Hz edge detector, kept so on purpose: the bits are one byte of the weather state and the rolling-fog
+// and permanent-fog bits are read there too. The black fog's own birth and end are engine events (the births catch sees
+// the birth, the actor destroys itself at its end), and taking them would be a second writer of the same byte; the
+// cost is one cached-slot revalidate per detector pass.
 uint8_t ComputeHostFogBits(void* cycle) {
     using namespace coop::net::fog_flags2;
     auto* b = reinterpret_cast<uint8_t*>(cycle);
@@ -108,7 +119,7 @@ uint8_t ComputeHostFogBits(void* cycle) {
         f2 |= kSuperFogActive;
     if (*reinterpret_cast<bool*>(b + P::off::AdaynightCycle_permanentFog))
         f2 |= kPermanentFog;
-    if (HostHasBlackFog())
+    if (HostHasBlackFog() && !BlackFogLaneOff())
         f2 |= kBlackFogActive;
     return f2;
 }
@@ -313,7 +324,7 @@ bool MirrorEchoActive() {
 
 bool HostFogStateChanged(void* cycle) {
     if (!cycle || !R::IsLive(cycle)) return false;
-    // Throttle to 3 Hz: the super-fog check can walk the object array; never per frame.
+    // Throttle to 3 Hz, never per frame: each fog check is an index-slot revalidate, or the class's own instance list on a miss.
     const long long now = NowMs();
     if (now - g_lastDetectMs < 300) return false;
     g_lastDetectMs = now;
