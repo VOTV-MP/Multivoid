@@ -264,6 +264,12 @@ void Run() {
         if (g_me == kHost) RV::Say(kTag, RV::Outcome::Pass, "the host took a client's refuel from a carried can");
         return;
     }
+    if (TapeArm()) {
+        for (int i = 0; i < kTapeStepCount; ++i)
+            if (!RunStep(kTapeSteps[i])) return;
+        if (g_me == kHost) RV::Say(kTag, RV::Outcome::Pass, "the host took a client's repair with duct tape");
+        return;
+    }
     for (int i = 0; i < kStepCount; ++i)
         if (!RunStep(kSteps[i])) return;
     if (g_me == kClient) LeaveForRejoin();

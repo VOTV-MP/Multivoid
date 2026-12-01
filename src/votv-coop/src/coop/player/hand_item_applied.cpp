@@ -6,6 +6,8 @@
 
 #include "coop/player/hand_item.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/player/hand_history.h"
@@ -152,6 +154,11 @@ bool LastHeldClassIs(uint8_t slot, const wchar_t* cls) {
 bool LastHeldClassIsA(uint8_t slot, const wchar_t* base) {
     if (slot >= coop::players::kMaxPeers || !base) return false;
     return ClassNameIsA(g_hands[slot].lastCls, base);
+}
+
+bool HeldClassExactForDrill() {
+    static const bool exact = coop::config::ResolveFlag(coop::config_registry::rows::held_class_exact);
+    return exact;
 }
 
 void PayOwed(coop::net::Session& session) {

@@ -643,4 +643,10 @@ const Step kCanSteps[] = {
 };
 const int kCanStepCount = static_cast<int>(sizeof(kCanSteps) / sizeof(kCanSteps[0]));
 
+// The tape arm's one step: step 2's repair, with a roll of duct tape in the hand (atv_gate_drill_tape.cpp).
+const Step kTapeSteps[] = {
+    {"2t", kClient, "a client's repair with duct tape", &PreludeTape, nullptr, &ActTape, &D2, nullptr},
+};
+const int kTapeStepCount = static_cast<int>(sizeof(kTapeSteps) / sizeof(kTapeSteps[0]));
+
 }  // namespace coop::dev::atv_gate_drill::detail

@@ -66,6 +66,7 @@ Arm ArmOf() {
         if (v == "far") return Arm::Far;
         if (v == "join") return Arm::Join;
         if (v == "mendold") return Arm::MendOld;
+        if (v == "mend_tape") return Arm::MendTape;
         return Arm::Off;
     }();
     return a;
@@ -78,6 +79,7 @@ const char* ArmName() {
     case Arm::Far:   return "far";
     case Arm::Join:  return "join";
     case Arm::MendOld: return "mendold";
+    case Arm::MendTape: return "mend_tape";
     default:         return "off";
     }
 }

@@ -9,7 +9,9 @@
 
 #include "coop/dev/explosion_drill_internal.h"
 
-#include "explosion_drill_source.h"  // Guard, g_src (co-located private header)
+#include "explosion_drill_source.h"  // Guard, g_src, the rapid launcher's class (co-located private header)
+
+#include "coop/dev/drill_hand.h"
 
 #include <chrono>
 #include <cstdint>
@@ -34,9 +36,15 @@ Host g_h;
 
 unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 
+// A subclass arm's item class is listed on this host before its client's hand names it: a host's judge reads the held
+// class by a class it has loaded, and a host never loads a name a client sends.
+bool ItemClassListed(Arm arm) {
+    return arm != Arm::RequestRocketRapid || coop::dev::drill_hand::ClassListed(kRapidCls, kRapidPath);
+}
+
 }  // namespace
 
-bool RequestHostBegin() {
+bool RequestHostBegin(Arm arm) {
     Host& h = g_h;
     if (!h.began) {
         h.began = true;
@@ -44,10 +52,11 @@ bool RequestHostBegin() {
         h.req0 = ER::GetCounters();
         SnapshotPre();  // the projectiles the arm's PASS waits out are the ones born after this
     }
-    if (h.guarded) return true;
-    g_src.host = true;
-    h.guarded = Guard(true) == nullptr;  // a member that did not resolve is said once
-    return h.guarded;
+    if (!h.guarded) {
+        g_src.host = true;
+        h.guarded = Guard(true) == nullptr;  // a member that did not resolve is said once
+    }
+    return h.guarded && ItemClassListed(arm);
 }
 
 bool RequestHostTick(Arm arm) {

@@ -46,6 +46,7 @@ using coop::dev::atv_drive::WalkToAtv;                            // the directo
 // ---- the acts ----
 bool PourCan(const std::wstring& key, std::string& why);          // a gas can in the hand, the fire key held on the ATV
 bool UseToolbox(const std::wstring& key, std::string& why);       // a toolbox in the hand, the fire key held on the ATV
+bool UseDuctTape(const std::wstring& key, std::string& why);      // a roll of duct tape (a toolbox subclass) in the hand, the same
 bool FitModule(const std::wstring& key, std::string& why);        // a module in the hand, the fire key on the ATV
 bool TakeModuleOff(const std::wstring& key, std::string& why);    // the upgrades screen and a click on a module's button
 bool ModuleToHand(const std::wstring& key, std::string& why);     // the module in the hand, no act
@@ -185,5 +186,16 @@ bool SetupCarriedCan(Ctx& c, std::string& why);     // CLIENT: the can taken by 
 bool ActPourCarried(Ctx& c, std::string& why);      // CLIENT: the ATV's gascanFuel called with the carried can
 extern const Step kCanSteps[];
 extern const int kCanStepCount;
+
+// The tape arm (atv_gate_drill=tape_repair, atv_gate_drill_tape.cpp): one step, 2t, run alone with no rejoin. A client repairs the
+// ATV with a roll of duct tape, a prop_toolbox_C subclass with nothing of its own, and the host's judge must take it as the toolbox.
+inline constexpr const wchar_t* kTapeRow = L"ducttape";
+inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
+inline constexpr const wchar_t* kTapePath = L"/Game/objects/prop_ducttape.prop_ducttape_C";
+bool TapeArm();                                  // the arm is the row's value on this peer
+bool PreludeTape(Ctx& c, std::string& why);      // HOST: the ATV seeded damaged and the duct tape's class listed here
+bool ActTape(Ctx& c, std::string& why);          // CLIENT: the repair with the duct tape in the hand
+extern const Step kTapeSteps[];
+extern const int kTapeStepCount;
 
 }  // namespace coop::dev::atv_gate_drill::detail

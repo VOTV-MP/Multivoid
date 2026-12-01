@@ -4,6 +4,7 @@
 
 #include "flood_drill_detail.h"
 
+#include "coop/dev/drill_hand.h"
 #include "coop/net/session.h"
 #include "coop/save/save_transfer.h"
 #include "coop/world/flood_sync.h"
@@ -118,7 +119,7 @@ void AfterState1() {
         MendOnHost();
         return;
     }
-    if (ArmOf() == Arm::Mend || ArmOf() == Arm::Far) {
+    if (Mends(ArmOf()) || ArmOf() == Arm::Far) {
         HGo(HS::WaitJudge);
         return;
     }
@@ -183,6 +184,11 @@ void HostStep(coop::net::Session& s) {
             Late("the client never became world-ready", kJoinBoundMs);
             return;
         }
+        // The judge reads the client's held class by a class this host has loaded, and a host never loads a name a client sends.
+        if (ArmOf() == Arm::MendTape && !coop::dev::drill_hand::ClassListed(kTapeCls, kTapePath)) {
+            Late("this host never listed the duct tape's class");
+            return;
+        }
         StartBurst();
         return;
     case HS::WaitState1Ok:
@@ -227,10 +233,10 @@ void HostStep(coop::net::Session& s) {
         const FS::Counts c = FS::Read();
         if (c.judged == g_c0.judged) {
             // The mend waits out the client's walk; the far ask is sent the moment the client has read the burst.
-            Late("the client's repair never reached the host's judge", ArmOf() == Arm::Mend ? kWalkBoundMs : kBoundMs);
+            Late("the client's repair never reached the host's judge", Mends(ArmOf()) ? kWalkBoundMs : kBoundMs);
             return;
         }
-        if (ArmOf() == Arm::Mend) JudgedMend(c);
+        if (Mends(ArmOf())) JudgedMend(c);
         else JudgedFar(c);
         return;
     }

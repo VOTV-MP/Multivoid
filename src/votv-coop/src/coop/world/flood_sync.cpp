@@ -255,8 +255,11 @@ void Judge(N::Session& s, uint8_t slot, const Payload& p) {
             target = true;
         }
     }
-    // Any toolbox kind repairs: the duct tape is a prop_toolbox_C subclass with no body of its own.
-    if (!why && !coop::hand_item::HeldClassIsA(slot, kToolboxClass)) why = "no toolbox in the hand";
+    // Any toolbox kind repairs: the duct tape is a prop_toolbox_C subclass with no body of its own. The drill's red
+    // (held_class_exact) asks for the plain toolbox alone.
+    if (!why && !(coop::hand_item::HeldClassExactForDrill() ? coop::hand_item::HeldClassIs(slot, kToolboxClass)
+                                                            : coop::hand_item::HeldClassIsA(slot, kToolboxClass)))
+        why = "no toolbox in the hand";
     if (!why && (!Damaged(pipe, damaged) || !damaged)) why = "the pipe is whole";
     if (why && JudgeOff()) why = nullptr;   // the drill's red: every check passes
     if (why) {

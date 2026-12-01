@@ -142,6 +142,10 @@ bool LastHeldClassIs(uint8_t slot, const wchar_t* cls);
 // LastHeldClassIs for the class named `base` or any class descending from it (ClassNameIsA). Game thread only.
 bool LastHeldClassIsA(uint8_t slot, const wchar_t* base);
 
+// The dev red of the held-subclass arms (config row held_class_exact, never set in play): the host's judges of the rocket
+// shot, the pipe repair and the ATV repair ask the hand for the exact class, as before a subclass counted. Read once.
+bool HeldClassExactForDrill();
+
 // Host: how many hold announces (a state with an item in the hand) have been applied for `slot`'s occupant, and the holds
 // an owed empty merged away (the same item taken up again); it moves on every identity change the owner announces, never
 // on the pose stream. A verb that consumes the held item records the number it spent, and a later request counts the hold

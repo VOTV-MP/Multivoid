@@ -80,7 +80,11 @@ bool CheckLine(const char* head, const char* what, Reading* mine = nullptr) {
     return true;
 }
 
-bool OwnToolboxAnnounced() { return HB::OwnAnnounced(kToolbox); }
+// What the repairing client holds: a toolbox, or in mend_tape the roll of duct tape (a toolbox subclass).
+bool Taped() { return ArmOf() == Arm::MendTape; }
+const wchar_t* ItemRow() { return Taped() ? kTapeRow : L"toolbox"; }
+const wchar_t* ItemCls() { return Taped() ? kTapeCls : kToolbox; }
+bool OwnItemAnnounced() { return HB::OwnAnnounced(ItemCls()); }
 
 void StartWalk(void* me) {
     void* const pipe = FS::PipeByRank(0);
@@ -146,7 +150,7 @@ void ClientStep(coop::net::Session& s) {
     case CS::WaitState1:
         if (!CheckLine("h-state1", "the client reads the burst")) return;
         Say("c-ok 1");
-        if (arm == Arm::Mend) StartWalk(me);
+        if (Mends(arm)) StartWalk(me);
         else if (arm == Arm::Far) StartFar(me);
         else if (arm == Arm::MendOld) CGo(CS::WaitOld);
         else CGo(CS::WaitState2);
@@ -169,14 +173,14 @@ void ClientStep(coop::net::Session& s) {
             return;
         }
         if (st == 2) return Invalid("the walk to the pipe did not arrive");
-        if (!coop::dev::drill_hand::TakeIntoHandNow(L"toolbox", kToolbox)) return Invalid("a toolbox could not be taken into the hand");
+        if (!coop::dev::drill_hand::TakeIntoHandNow(ItemRow(), ItemCls())) return Invalid("the repair's item could not be taken into the hand");
         CGo(CS::WaitHand);
         return;
     }
     case CS::WaitHand: {
-        // The host has the hand first on the one ordered lane, so its judge finds the toolbox in it.
-        if (!OwnToolboxAnnounced()) {
-            Late("the hand's toolbox was never announced");
+        // The host has the hand first on the one ordered lane, so its judge finds the item in it.
+        if (!OwnItemAnnounced()) {
+            Late("the hand's item was never announced");
             return;
         }
         void* const pipe = FS::PipeByRank(0);
@@ -204,7 +208,7 @@ void ClientStep(coop::net::Session& s) {
         return;
     }
     case CS::WaitHandFar: {
-        if (!OwnToolboxAnnounced()) {
+        if (!OwnItemAnnounced()) {
             Late("the hand's toolbox was never announced");
             return;
         }

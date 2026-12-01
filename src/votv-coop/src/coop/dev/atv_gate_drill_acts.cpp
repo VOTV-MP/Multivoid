@@ -242,20 +242,26 @@ bool PourCan(const std::wstring& key, std::string& why) {
     return true;
 }
 
-bool UseToolbox(const std::wstring& key, std::string& why) {
-    if (!TakeHand(L"toolbox", kToolboxClass)) {
-        why = "the toolbox did not reach the hand";
+// The repair item in the hand (a toolbox, or a subclass of it: the duct tape), the fire key held on the ATV until the game
+// runs the ATV's toolboxFix.
+bool UseRepairItem(const std::wstring& key, const wchar_t* row, const wchar_t* cls, std::string& why) {
+    if (!TakeHand(row, cls)) {
+        why = "the repair item did not reach the hand";
         return false;
     }
     bool fixes = false;
     OnGt([&] { fixes = WriteInt(coop::hand_item::LocalHandActor(), L"fixes", kToolboxFixes); });
     if (!fixes) {
-        why = "the toolbox's fixes could not be set";
+        why = "the repair item's fixes could not be set";
         return false;
     }
     if (!AimAtAtv(key, why)) return false;
     return HoldFire(AG::kToolbox, kToolboxHoldS, why);
 }
+
+bool UseToolbox(const std::wstring& key, std::string& why) { return UseRepairItem(key, L"toolbox", kToolboxClass, why); }
+
+bool UseDuctTape(const std::wstring& key, std::string& why) { return UseRepairItem(key, kTapeRow, kTapeCls, why); }
 
 // A module in the hand, the fire key held on the ATV until the game answers: the player's own fit.
 bool FitModule(const std::wstring& key, std::string& why) {

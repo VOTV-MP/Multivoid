@@ -71,6 +71,8 @@ constexpr Spec kSpecs[] = {
     {"request_expiry", Arm::RequestExpiry, Flow::Expiry, {1, {0, 0, 0}, 0, 0, 1, 0}},
     // Fired before the client's streams start: the shot waits in the outbox for the hand announce, so no timing bound.
     {"request_rocket_early", Arm::RequestRocketEarly, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}, true},
+    // The rapid launcher is a subclass of the plain one: the host's judge must take its shot as the plain one's.
+    {"request_rocket_rapid", Arm::RequestRocketRapid, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}},
 };
 
 const Spec* SpecOf(Arm arm) {
@@ -94,6 +96,13 @@ LegDef LegFor(Arm arm) {
     case Arm::RequestDetonateSwitch: return *LegOf(Kind::Sticky);
     case Arm::RequestPipe: return *LegOf(Kind::Pipebomb);
     case Arm::RequestSelf: return *LegOf(Kind::SelfPill);
+    case Arm::RequestRocketRapid:
+        d = *LegOf(Kind::Rocket);
+        d.name = "rocket_rapid";
+        d.row = kRapidRow;
+        d.cls = kRapidCls;
+        d.path = kRapidPath;
+        return d;
     case Arm::RequestHandPoop:
         d = *LegOf(Kind::Grenade);
         d.name = "grenade_poop";

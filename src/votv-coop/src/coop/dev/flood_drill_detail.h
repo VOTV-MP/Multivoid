@@ -19,9 +19,15 @@ inline constexpr uint64_t kJoinBoundMs = 420000;   // a peer's boot, join and wo
 // of the two levels differed by 0 to 0.4 unit (the rise is about half a unit a second); the margin over that is 1.1.
 inline constexpr float kLevelTolUu = 1.5f;
 
-enum class Arm : uint8_t { Off, Burst, Mend, Far, Join, MendOld };
+enum class Arm : uint8_t { Off, Burst, Mend, Far, Join, MendOld, MendTape };
 Arm ArmOf();
 const char* ArmName();
+// The arms where the client walks to the pipe and repairs it: with a toolbox (mend) or a roll of duct tape (mend_tape).
+inline bool Mends(Arm a) { return a == Arm::Mend || a == Arm::MendTape; }
+// The duct tape: a prop_toolbox_C subclass with nothing of its own, mend_tape's item.
+inline constexpr const wchar_t* kTapeRow = L"ducttape";
+inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
+inline constexpr const wchar_t* kTapePath = L"/Game/objects/prop_ducttape.prop_ducttape_C";
 
 // ---- the log, the chat, the verdict and the bound ----
 void Fact(const char* fmt, ...);

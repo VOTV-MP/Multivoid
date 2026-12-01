@@ -12,4 +12,10 @@ namespace coop::dev::drill_hand {
 // `fuel`, when given, is the amount a gas can in the hand loads with (ue_wrap/actors/inventory::WriteHeldItem).
 bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel = nullptr);
 
+// Whether this peer's object index lists the class named `cls`, loading it by `path` when it does not yet. A host judges
+// a client's held class by a class it has loaded and never loads a name a client sends, so a drill that puts a subclass
+// in a client's hand has the host call this each tick until it is true (the index lists a loaded class at its next
+// drain). Game thread only.
+bool ClassListed(const wchar_t* cls, const wchar_t* path);
+
 }  // namespace coop::dev::drill_hand

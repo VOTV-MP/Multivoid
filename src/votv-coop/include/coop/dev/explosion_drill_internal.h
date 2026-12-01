@@ -38,7 +38,7 @@ constexpr int   kPapers = 4;
 enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient,
                            RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
-                           RequestExpiry, RequestRocketEarly, RequestWitch };
+                           RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid };
 inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient; }
 inline bool IsRequest(Arm a) { return a >= Arm::RequestRocket; }
 
@@ -140,8 +140,9 @@ bool RequestClientTick(Arm arm, const coop::explosion_sync::Counters& sync0,
 void RequestClientReset();
 
 // The host's half. Begin takes the baseline once and holds the gamemode's fungun rule (the client's launcher runs
-// on the host's world rule); true once held. Tick judges, true once it has printed its final line.
-bool RequestHostBegin();
+// on the host's world rule); true once held and, for an arm whose item is a subclass (request_rocket_rapid), once this
+// host lists that item's class. Tick judges, true once it has printed its final line.
+bool RequestHostBegin(Arm arm);
 bool RequestHostTick(Arm arm);
 void RequestHostReset();
 
