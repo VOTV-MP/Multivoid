@@ -182,7 +182,16 @@ SG::Verdict OnTryGetNailPre(const SG::Call& c) {
     const SG::Verdict v = CancelBuild(dev::Act::TryGetNail, "mainPlayer_C::tryGetNail");
     if (v != SG::Verdict::Cancel) return v;
     const int32_t off = g_successOff.Of(c.function);
-    if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) *out = 0;
+    if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) {
+        *out = 0;
+        return v;
+    }
+    static bool sSaid = false;
+    if (!sSaid) {
+        sSaid = true;
+        UE_LOGW("building_inert: tryGetNail's `success` out slot did not resolve (param offset %d) -- the cancel still runs, "
+                "but a stale true in the caller's frame can let a nailgun shot through (said once)", static_cast<int>(off));
+    }
     return v;
 }
 
@@ -190,11 +199,22 @@ SG::Verdict OnTryGetNailPre(const SG::Call& c) {
 // names. A normal fixer's loop still runs, so its repair of a grime crack is the grime lane's.
 SG::Verdict OnFixingPre(const SG::Call& c) {
     if (!c.object || !ClientMustCancel()) return SG::Verdict::Run;
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(c.object), L"cheat", off, mask) || off < 0 ||
-        (*(static_cast<const uint8_t*>(c.object) + off) & mask) == 0)
-        return SG::Verdict::Run;
+    // The slot is looked up once per class object, a miss included, so the loop's 2 Hz tick scans nothing.
+    static void*   sCls = nullptr;
+    static int32_t sOff = -1;
+    static uint8_t sMask = 0;
+    void* const cls = R::ClassOf(c.object);
+    if (cls != sCls) {
+        sCls = cls;
+        sOff = -1;
+        sMask = 0;
+        if (!R::FindBoolProperty(cls, L"cheat", sOff, sMask) || sOff < 0) {
+            sOff = -1;
+            UE_LOGW("building_inert: the wallfixer's `cheat` property did not resolve -- its loop runs, so a cheat fixer's "
+                    "health write is not cancelled (said once per class)");
+        }
+    }
+    if (sOff < 0 || (*(static_cast<const uint8_t*>(c.object) + sOff) & sMask) == 0) return SG::Verdict::Run;
     return CancelBuild(dev::Act::FixerFixing, "prop_wallfixer_C::fixing");
 }
 

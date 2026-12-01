@@ -26,8 +26,8 @@
 // element (CRPCFunctions.cpp:156-164). A parent that is neither end is not waited on: the copy stays where it is, as MTA
 // drops an attach whose target is absent.
 //
-// LIMIT, until a client's nail act is a request the host performs: a nail a client builds itself is local and unsent (as
-// an MTA client-created element), and a client cannot drive in, damage or destroy any nail.
+// LIMIT, until P3 (a client's nail act is a request the host performs): a client's own nail acts are inert, its tools'
+// under building_inert and a nail's own bodies here, so a client cannot build, drive in, damage or destroy any nail.
 
 namespace coop::building_nail {
 

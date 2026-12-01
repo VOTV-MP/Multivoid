@@ -24,7 +24,14 @@ namespace coop::building_inert {
 void TickWatches();
 
 // Whether a body of the game's that would change a piece is a client's own and must not run: on a client during a session,
-// and not the apply's own call. The building state drill's red lets it through.
+// and not the apply's own call. The building state drill's reds let it through: inert_off and nail_inert_off also free the
+// six tool rows below.
+//
+// Mid-join (principle 8): the rows hold no state, they test the session at each call. A press made before a join or the
+// session meets the cancelled addWall, which clears `editing`; a session's end restores nothing, since nothing was built.
+// Two lookups can miss, each said once as a warning: the `success` out slot of tryGetNail (the cancel still runs, but a stale
+// true may stay in the caller), and the wallfixer's `cheat` property (that row fails OPEN: a normal fixer must keep
+// repairing a grime crack, and a cheat one then writes its health).
 bool ClientMustCancel();
 
 // [dev] The rows this lane added for a client's own tools, for the building state drill: how many cancels each answered, and
