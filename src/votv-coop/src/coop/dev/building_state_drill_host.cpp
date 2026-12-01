@@ -259,7 +259,7 @@ void StageH7Build() {
     Enter(Phase::H7Sent);
 }
 
-// h8: one of each tool a client builds with, standing for the first client to take (building_state_drill_h8.cpp), in the
+// h8: one of each tool a client builds with, standing for the first client to call (building_state_drill_h8.cpp), in the
 // order its stage line names them.
 constexpr const wchar_t* kToolPaths[] = {
     L"/Game/objects/prop_wallfixer.prop_wallfixer_C", L"/Game/objects/prop_wallbuilder.prop_wallbuilder_C",
@@ -289,7 +289,7 @@ bool SayH8Stage() {
         void* const tool = g_tools[i].Get();
         const std::wstring key = tool ? ue_wrap::prop::GetInteractableKeyString(tool) : std::wstring();
         if (!tool) {
-            End(Outcome::Invalid, "h8: a staged tool is gone before the first client could take it");
+            End(Outcome::Invalid, "h8: a staged tool is gone before the first client could call it");
             return false;
         }
         if (key.empty() || key == L"None" || key.find(L' ') != std::wstring::npos) return false;

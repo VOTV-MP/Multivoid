@@ -1,25 +1,21 @@
 // coop/dev/building_state_drill_h8.cpp -- the building state drill's h8, on the first client: a client's own building tools
-// are cancelled and ask for the hint (building_inert's six rows). Each tool is one the host stood and this client took in hand
-// as the probe's p6 does (its mirror unparked, then Hold Object); the drill then calls the row's function by reflection, and
-// the verdict is read from the row's own counters and from the pieces standing, never from a hint on the screen. All the
-// tools' calls run, then one verdict; see coop/dev/building_state_drill.h.
+// are cancelled and ask for the hint (building_inert's six rows). Every row cancels at its PRE, before the body, so the tools
+// need no hand: once the mirrors of the four tools the host stood are bound here, the drill calls the six functions by
+// reflection in ONE frame, and decides at once from the rows' own counters, the pieces standing, the wallbuilder's `editing`
+// and tryGetNail's `success` -- never from a hint on the screen. See coop/dev/building_state_drill.h.
 
 #include "building_state_drill_detail.h"
 
 #include "coop/building/building_enrol.h"
 #include "coop/building/building_inert.h"
 #include "coop/net/net_clock.h"
-#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/prop_drive_stream.h"
 #include "coop/props/prop_key_index.h"
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
-#include "ue_wrap/engine/engine_attach.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 
 #include <cstdint>
 #include <sstream>
@@ -30,35 +26,33 @@ namespace {
 
 namespace PS = harness::autotest::peer_signal;
 namespace R  = ue_wrap::reflection;
-namespace E  = ue_wrap::engine;
-namespace HB = coop::hand_item;
 namespace PK = coop::prop_key_index;
 namespace BI = coop::building_inert;
 using coop::rig_verdict::Outcome;
 using BI::dev::Act;
 
 constexpr int      kTools = 4;
-constexpr uint64_t kBoundMs = 90000;   // a tool's mirror stands, is free, and is in the hand within this: a bound says INVALID
-constexpr const char* kStageSig = "bsd-h8-stage";   // host to first client: the four tools' keys, in kToolClass order
+constexpr uint64_t kBoundMs = 90000;   // the stage line and the four mirrors come within this: a bound says INVALID
+constexpr const char* kStageSig = "bsd-h8-stage";   // host to first client: the four tools' keys, in the order below
 
-// The tools in the order the host stands them, and the class each becomes in the hand.
-constexpr const wchar_t* kToolClass[kTools] = {L"prop_wallfixer_C", L"prop_wallbuilder_C", L"prop_poster_C", L"prop_nail_C"};
+// The tools in the order the host stands them.
+enum Tool : int { Fixer, Builder, Poster, Nail };
 
 constexpr const char* kToolName[kTools] = {"cheat wallfixer", "wallbuilder", "poster", "nail"};
 
 constexpr const char* kActName[static_cast<size_t>(Act::Count)] = {
     "wallbuilder press", "wallbuilder addWall", "poster put", "held nail press", "tryGetNail", "cheat wallfixer loop"};
 
-enum class St : uint8_t { Idle, WaitStage, Find, Gather, WaitHand, Over };
+enum class St : uint8_t { Idle, WaitStage, Bind, Over };
 
 struct H8 {
     St           st = St::Idle;
-    int          tool = 0;
     uint64_t     sinceMs = 0;
     std::wstring keys[kTools];
     uint32_t     baseCancelled[static_cast<size_t>(Act::Count)] = {};
     uint32_t     baseRequested[static_cast<size_t>(Act::Count)] = {};
-    std::string  fails;     // every act that went wrong, said together in the one verdict
+    std::string  fails;      // every act that went wrong, said together in the one verdict
+    std::string  couldNot;   // every call that could not run: INVALID, unless an act already failed
 } g;
 
 void To(St s) {
@@ -68,14 +62,17 @@ void To(St s) {
 
 bool Late() { return coop::net::NowMs() - g.sinceMs >= kBoundMs; }
 
-void Fail(const char* act, const char* what) {
-    if (!g.fails.empty()) g.fails += "; ";
-    g.fails += std::string(act) + ": " + what;
+void Append(std::string& to, const char* act, const char* what) {
+    if (!to.empty()) to += "; ";
+    to += std::string(act) + ": " + what;
 }
+
+void Fail(const char* act, const char* what) { Append(g.fails, act, what); }
+void CouldNot(const char* act, const char* what) { Append(g.couldNot, act, what); }
 
 void Invalid(const char* what) {
     To(St::Over);
-    End(Outcome::Invalid, "h8: %s (tool %d of %d)", what, g.tool + 1, kTools);
+    End(Outcome::Invalid, "h8: %s", what);
 }
 
 void CountPiece(void* ctx, void*, void*) { ++*static_cast<int*>(ctx); }
@@ -110,44 +107,45 @@ bool CallNamed(void* obj, const wchar_t* name, void* player) {
     return ue_wrap::Call(obj, f);
 }
 
-// The calls on tool `i`, in the hand. A piece born in them is a fail of the act; false when a call could not run.
-bool ActOn(int i, void* hand, void* player) {
+// The calls on one tool's mirror, bracketed by a count of the building pieces: a piece born in them is a fail of the tool.
+// A call that cannot run is said as such and the next tool goes on.
+void ActOn(Tool t, void* mirror, void* player) {
     const int before = Pieces();
-    if (before < 0) return false;
-    switch (i) {
-    case 0:   // the cheat fixer's loop: `cheat` written true, as a cheat fixer holds it
-        if (!SetBool(hand, L"cheat", true) || !CallNamed(hand, L"fixing", nullptr)) return false;
+    bool ran = before >= 0;
+    switch (t) {
+    case Fixer:   // the cheat fixer's loop: `cheat` written true, as a cheat fixer holds it
+        ran = ran && SetBool(mirror, L"cheat", true) && CallNamed(mirror, L"fixing", nullptr);
         break;
-    case 1: {  // the wallbuilder's press, and addWall with `editing` set as a held press leaves it
+    case Builder: {  // the press, then addWall with `editing` set as a held press leaves it
         bool editing = true;
-        if (!CallNamed(hand, L"playerHandUse_LMB", player) || !SetBool(hand, L"editing", true) ||
-            !CallNamed(hand, L"addWall", nullptr) || !GetBool(hand, L"editing", editing))
-            return false;
-        if (editing) Fail(kActName[static_cast<size_t>(Act::BuilderAdd)], "the tool's editing was left set");
+        ran = ran && CallNamed(mirror, L"playerHandUse_LMB", player) && SetBool(mirror, L"editing", true) &&
+              CallNamed(mirror, L"addWall", nullptr) && GetBool(mirror, L"editing", editing);
+        if (ran && editing) Fail(kActName[static_cast<size_t>(Act::BuilderAdd)], "the tool's editing was left set");
         break;
     }
-    case 2:    // a poster put by the held poster prop
-        if (!CallNamed(hand, L"put", nullptr)) return false;
+    case Poster:
+        ran = ran && CallNamed(mirror, L"put", nullptr);
         break;
-    default: {  // the held nail's press, then tryGetNail on this player with `success` set true beforehand
+    case Nail: {  // the held nail's press, then tryGetNail on this player with `success` set true beforehand
         void* const fn = R::FindDispatchFunctionCached(R::ClassOf(player), L"tryGetNail");
         ue_wrap::ParamFrame f(fn);
-        if (!CallNamed(hand, L"playerHandUse_LMB", player) || !fn || !f.valid() || !f.Set<bool>(L"success", true) ||
-            !ue_wrap::Call(player, f))
-            return false;
-        if (f.Get<bool>(L"success"))
-            Fail(kActName[static_cast<size_t>(Act::TryGetNail)], "its success came back true");
+        ran = ran && CallNamed(mirror, L"playerHandUse_LMB", player) && fn && f.valid() && f.Set<bool>(L"success", true) &&
+              ue_wrap::Call(player, f);
+        if (ran && f.Get<bool>(L"success")) Fail(kActName[static_cast<size_t>(Act::TryGetNail)], "its success came back true");
         break;
     }
     }
+    if (!ran) {
+        CouldNot(kToolName[t], "a call could not run");
+        return;
+    }
     const int after = Pieces();
-    if (after < 0) return false;
-    if (after != before) Fail(kToolName[i], "a building piece was born in the call's frame");
-    return true;
+    if (after < 0) CouldNot(kToolName[t], "the world could not be walked after the calls");
+    else if (after != before) Fail(kToolName[t], "a building piece was born in the call's frame");
 }
 
-// The one verdict, said once every tool's calls have run: each row cancelled and asked for the hint at least once since
-// h8 began.
+// The one verdict, said at once after the last call: each row cancelled and asked for the hint at least once since h8
+// began. A fail is said even when a call could not run.
 void Judge() {
     for (size_t a = 0; a < static_cast<size_t>(Act::Count); ++a) {
         const Act act = static_cast<Act>(a);
@@ -156,7 +154,12 @@ void Judge() {
     }
     To(St::Over);
     if (!g.fails.empty()) {
-        End(Outcome::Fail, "h8: a client's own build tools are not all inert and told: %s", g.fails.c_str());
+        End(Outcome::Fail, "h8: a client's own build tools are not all inert and told: %s%s%s", g.fails.c_str(),
+            g.couldNot.empty() ? "" : " (and could not run: ", g.couldNot.empty() ? "" : (g.couldNot + ")").c_str());
+        return;
+    }
+    if (!g.couldNot.empty()) {
+        End(Outcome::Invalid, "h8: %s", g.couldNot.c_str());
         return;
     }
     UE_LOGI("building-state: h8 ok -- all six rows cancelled and asked for the hint");
@@ -175,7 +178,6 @@ void H8Begin() {
 
 void H8Tick() {
     if (g.st == St::Idle || g.st == St::Over || Done()) return;
-    void* const player = coop::players::Registry::Get().Local();
     switch (g.st) {
     case St::WaitStage: {
         std::string text;
@@ -193,46 +195,25 @@ void H8Tick() {
                 return;
             }
         }
-        To(St::Find);
+        To(St::Bind);
         return;
     }
-    case St::Find:
-        if (PK::Find(g.keys[g.tool])) {
-            To(St::Gather);
-        } else if (Late()) {
-            Invalid("a tool the host stood never stood on this client");
+    case St::Bind: {   // the four mirrors are bound: an event of the prop lane; the bound alone says INVALID
+        void* mirror[kTools];
+        for (int i = 0; i < kTools; ++i) {
+            mirror[i] = PK::Find(g.keys[i]);
+            if (!mirror[i]) {
+                if (Late()) Invalid("a tool the host stood never stood on this client");
+                return;
+            }
         }
-        return;
-    case St::Gather: {   // a copy the host's drive still parks has physics off, and Hold Object refuses it
-        void* const tool = PK::Find(g.keys[g.tool]);
-        if (!tool) {
-            Invalid("the tool's copy was gone before it could be taken");
+        void* const player = coop::players::Registry::Get().Local();
+        if (!player) {
+            Invalid("this client has no local player");
             return;
         }
-        if (coop::prop_drive_stream::IsParked(tool) || !E::IsActorRootSimulatingPhysics(tool)) {
-            if (Late()) Invalid("the tool's copy stayed parked or without physics");
-            return;
-        }
-        bool collected = false;
-        if (!player || !E::CallMainPlayerHoldObject(player, tool, collected) || !collected) {
-            Invalid("Hold Object did not take the tool");
-            return;
-        }
-        To(St::WaitHand);
-        return;
-    }
-    case St::WaitHand: {
-        void* const hand = HB::LocalHandActor();
-        if (!hand || R::ClassNameOf(hand) != kToolClass[g.tool]) {
-            if (Late()) Invalid("the hand never held the tool");
-            return;
-        }
-        if (!ActOn(g.tool, hand, player)) {
-            Invalid("a call on the tool could not run");
-            return;
-        }
-        if (++g.tool < kTools) To(St::Find);
-        else Judge();
+        for (int i = 0; i < kTools; ++i) ActOn(static_cast<Tool>(i), mirror[i], player);
+        Judge();
         return;
     }
     default: return;
