@@ -113,6 +113,7 @@ void HostTick(coop::net::Session& s) {
         g_hostHidden = true;
         UE_LOGI("[TOWER-DRILL] host radio stolen=1, %llu ms after the event",
                 static_cast<unsigned long long>(NowMs() - g_firedMs));
+        return;  // the row of this change goes out in this tick's lane pass; the line is said in the next
     }
     const bool never = !g_fireOk || (!g_hostHidden && NowMs() - g_firedMs > kHideBoundMs);
     if (!g_hostHidden && !never) return;
