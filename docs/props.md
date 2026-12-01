@@ -470,6 +470,16 @@ its temperature in 0 to 2000, its ripeness finite and in -1 to 1e9, and its use 
 one whose copy is not born yet waits 30 s for it, judged against where the sender stood, and a refused release is
 answered like a refused bite. A held food placed down, not thrown, is run by the same drill on both peers `[?]`.
 
+A raw patty, a raw sausage and the burger and hotdog dough convert on action 4, and the lantern prank's notepad on any use:
+the body makes another prop and destroys the one used, so a client's use is asked of the host (`coop/props/prop_act_request`)
+and the host runs the body on its own copy while the client only removes its own (`coop/props/prop_act_host`). What it makes
+is the host's birth and the old one's end the host's destroy, so every peer takes both through the seams, and the Ariral the
+notepad mints is the host's NPC, caught at its spawn (`coop/creatures/npc_world_enum`). A peer that joins afterwards is sent
+what the host holds: the converted food and the Ariral, never the raw one; a use asked between its grant and its commit is
+held by the reservation, and a joiner during that window gets the raw prop and then the destroy and the birth after it, as
+any peer does. The act drill's `convert` phase measures it, the joiner's view included
+(`coop/dev/prop_act_drill_convert`) `[?]`.
+
 A world bucket's water, a concrete bucket's concrete and a cement bag's units are the host's, the base's mop bucket among them,
 and a client's verbs on them are asked of the host ([props-buckets.md](props-buckets.md)).
 
