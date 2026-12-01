@@ -16,7 +16,7 @@
 namespace coop::dev::prop_act_drill {
 
 enum class CStep : uint8_t { Arm, AwaitReady, Resolve, Fill, Walk, AwaitGather, ClearHand, Grab, AwaitDriven,
-                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, Say, Done };
+                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitJoined, JoinerView, Say, Done };
 
 constexpr uint64_t kCopyBoundMs = 30000;   // a snack arm: the act's end to this client's copies showing the host's state
 constexpr uint64_t kStandBoundMs = 60000;  // a step's end to the player standing again (a bound only says INVALID)

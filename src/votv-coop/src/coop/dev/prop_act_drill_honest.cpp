@@ -518,11 +518,14 @@ void* FindKerfurProp(EL::ElementId kerfurId) {
     return ctx.found;
 }
 
-// ---- the unpack steps' host events (an MRE, a first aid kit) -------------------------------------------------------
+// ---- the unpack and convert steps' host events (an MRE, a first aid kit, a raw food, the notepad) ----------------------
 
 namespace {
 bool g_contentsSaid = false;
+std::string g_lastEids;   // the eids of the contents line last said
 }
+
+const std::string& LastContentsEids() { return g_lastEids; }
 
 std::string ContentsHead(const Row& r) { return std::string(kTag) + " host " + r.name + " contents "; }
 
@@ -544,8 +547,11 @@ void UnpackHostReady() {
 const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& base) {
     if (Since(PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::Destroy), base.destroys) == 0 || EL::LivePropActor(eid))
         return nullptr;
-    if (Since(PAH::UnpacksRolled(), base.unpacksRolled) == 0)
-        return "the host processed the commit with no unpack: 0 unpacks on the host, 1 expected";
+    if (row.ends == Ends::Converted ? Since(PAH::ConversionsRun(), base.conversions) == 0
+                                    : Since(PAH::UnpacksRolled(), base.unpacksRolled) == 0)
+        return row.ends == Ends::Converted
+                   ? "the host processed the commit with no conversion: 0 conversions on the host, 1 expected"
+                   : "the host processed the commit with no unpack: 0 unpacks on the host, 1 expected";
     if (g_contentsSaid) return nullptr;
     size_t fresh = 0, poisoned = 0;
     std::string eids;
@@ -596,6 +602,7 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
     }
     if (!ready) return nullptr;
     g_contentsSaid = true;
+    g_lastEids = eids;
     coop::host_spawn_watcher::dev::ArmSpawnRecord(false);
     UE_LOGI("%s host %s: contents counted, n=%zu eids %s", kTag, row.name, fresh, eids.empty() ? "none" : eids.c_str());
     Say(ContentsHead(row) + "n=" + std::to_string(fresh) + " poisoned=" + std::to_string(poisoned) + " eids=" + eids);

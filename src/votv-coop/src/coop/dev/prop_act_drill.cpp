@@ -104,7 +104,8 @@ constexpr float kMinColumnCm = 20.f;     // a column whose floor is nearer than 
 constexpr float kNpcLiftCm = 60.f;       // a kerfur NPC is placed above the floor so its capsule clears it
 
 const Phase* ActivePhase() {
-    static const Phase* const p = PhaseName() == "honest" ? &Honest() : PhaseName() == "snack" ? &Snack() : nullptr;
+    static const Phase* const p = PhaseName() == "honest" ? &Honest() : PhaseName() == "snack" ? &Snack()
+                                                       : PhaseName() == "convert" ? &Convert() : nullptr;
     return p;
 }
 
@@ -179,6 +180,7 @@ Baseline TakeBaseline(const Row& row, EL::ElementId eid, EL::ElementId eid2) {
     b.kerfurBound = eid != EL::kInvalidId && KE::GetKerfurIdForEid(eid) != EL::kInvalidId;
     b.snackApplied = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackApplied);
     b.snackEnded = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackEnded);
+    b.conversions = PAH::ConversionsRun();
     return b;
 }
 
@@ -235,7 +237,7 @@ void SayReady(const Row& row) {
     std::string line = ReadyHead(row) + std::to_string(Wire(g_eid));
     if (g_eid2 != EL::kInvalidId) line += " eid2=" + std::to_string(Wire(g_eid2));
     if (row.snack) line += SnackReadyTail(g_target.Get());
-    if (row.ends == Ends::Unpacked) UnpackHostReady();
+    if (SaysContents(row.ends)) UnpackHostReady();
     Say(line);
     UE_LOGI("%s host %s said ready: eid %u", kTag, row.name, Wire(g_eid));
     HEnter(row.grab ? HStep::AwaitGrab : HStep::AwaitDone);
@@ -407,7 +409,7 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         // The host's own events first: a snack's `settled` and an unpack's contents line, which the client decides on, and
         // the unpack's commit processed with no unpack, which ends the phase here.
         if (row.snack) SnackHostMarker(row, g_eid, g_base);
-        if (row.ends == Ends::Unpacked) {
+        if (SaysContents(row.ends)) {
             if (const char* why = UnpackHostWatch(row, g_eid, g_base)) {
                 HostFail(&row, why);
                 return;
@@ -436,9 +438,17 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
             return;
         case Judged::Pass:
             UE_LOGI("%s host %s step %s PASS -- %s", kTag, ph.name, row.name, why.c_str());
+            if (ph.joinLeg) ConvertRowPassed();
             ResetStep();
             if (++g_hrow < ph.count) {
                 HEnter(HStep::Spawn);
+                return;
+            }
+            if (ph.joinLeg) {
+                // The verdict is the rejoined client's: the host says what its rows made and has nothing more to judge.
+                if (const char* bad = HostJoinedSay()) HostInvalid(nullptr, bad);
+                else UE_LOGI("%s host %s: all %u steps held; the joiner's view is the verdict", kTag, ph.name, static_cast<unsigned>(ph.count));
+                g_hstep = HStep::Done;
                 return;
             }
             HostEnds(End::Pass, "all steps held");
@@ -600,6 +610,7 @@ void OnDisconnect() {
     RaceReset();
     DepartReset();
     EdgeReset();
+    ConvertReset();
 }
 
 }  // namespace coop::dev::prop_act_drill

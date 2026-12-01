@@ -168,7 +168,7 @@ void ClientAct(const Row& row, void* player) {
         }
         PAR::dev::DestroyInsideNextReplay(g_mirror2.Get());
     }
-    if (row.ends == Ends::Unpacked) {
+    if (SaysContents(row.ends)) {
         g_mirrorsBefore.clear();
         PropMirrorsNotIn({}, &g_mirrorsBefore);
     }
@@ -314,7 +314,7 @@ void ClientRead(const Row& row, void* player) {
             }
         }
     }
-    if (row.ends == Ends::Unpacked) {
+    if (SaysContents(row.ends)) {
         CEnter(CStep::AwaitContents);
         return;
     }
@@ -481,8 +481,15 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
     case CStep::AwaitReady: {
         if (now < g_cNextMs) return;
         g_cNextMs = now + kPollEveryMs;
+        // A phase with a joiner leg runs its rows on the first life only: a rejoined client finds the host's whole record
+        // as history, so it acts on a ready line that arrived live alone, and the joined line (history to it) sends it to
+        // the joiner's view.
+        if (ph.joinLeg && HostSaid(JoinedHead(), nullptr)) {
+            CEnter(CStep::JoinerView);
+            return;
+        }
         std::string rest;
-        if (!HostSaid(ReadyHead(row), &rest)) {
+        if (!(ph.joinLeg ? HostSaidLive(ReadyHead(row), &rest) : HostSaid(ReadyHead(row), &rest))) {
             if (CExpired(kReadyBoundMs)) ClientInvalid(row, "the host never said the step was ready");
             return;
         }
@@ -644,6 +651,12 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
     case CStep::AwaitUpright:
         StepAwaitUpright(row, player, now);
         return;
+    case CStep::AwaitJoined:
+        StepAwaitJoined(now);
+        return;
+    case CStep::JoinerView:
+        StepJoinerView(now);
+        return;
     case CStep::Say: {
         // A client's chat passes the host's rate limit only at the drills' spacing; a refused line is lost for good.
         if (now < g_nextSayMs) return;
@@ -668,6 +681,10 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
         UE_LOGI("%s c%d %s PASS -- all %u steps held on this client", kTag, kClientSlot, ph.name,
                 static_cast<unsigned>(ph.count));
         HintWatchOff();
+        if (ph.joinLeg) {
+            CEnter(CStep::AwaitJoined);   // the rig kills this life on the host's joined line
+            return;
+        }
         g_cstep = CStep::Done;
         return;
     }

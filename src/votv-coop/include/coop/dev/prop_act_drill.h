@@ -1,5 +1,5 @@
 // coop/dev/prop_act_drill.h -- [dev] the act drill: a client's take or use of a shared prop asks the host first
-// (ini prop_act_drill=honest|race|depart|edge|snack, env VOTVCOOP_PROP_ACT_DRILL; BOTH peers, the same value).
+// (ini prop_act_drill=honest|race|depart|edge|snack|convert, env VOTVCOOP_PROP_ACT_DRILL; BOTH peers, the same value).
 //
 //   HOST   -- spawns each step's target in front of the client's puppet, waits until it is announced, preps it, checks
 //             the judge's census of it against the row (logged), says a ready line (step, eid) in the lobby chat, and
@@ -10,7 +10,8 @@
 // honest: one client takes and uses each family of shared prop. race: two clients and the host contend for one prop
 // (with --observer; prop_act_drill_race.cpp, prop_act_drill_race_client.cpp). depart: a client leaves holding a
 // reservation and a newcomer takes its slot (with --rejoin; prop_act_drill_depart.cpp). edge: the windows of the ask
-// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). A FAIL is the lane failing; every wait on the other peer
+// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). convert: a client's use of each raw food and of the lantern
+// prank's notepad is run on the host, and a rejoined client sees what it made (prop_act_drill_convert.cpp). A FAIL is the lane failing; every wait on the other peer
 // ends on a chat line or a counter, and a bound that runs out first only says INVALID (a verdict is decided by an event, never by a clock).
 
 #pragma once
@@ -86,8 +87,13 @@ enum class Verb : uint8_t { Pocket, Hold, Use, Soap };   // putObjectInventory2,
 // Snack arms (prop_act_drill_snack.cpp): Applied is the use that leaves the snack on both copies with the host's count;
 // Ended the last use (the snack is gone here and one wrapper, the host's, stands); Respawn the client's copy ending
 // while the host's lives, whose birth the host sends again.
+// Converted (prop_act_drill_convert.cpp): Unpacked's end for a raw food or the notepad, whose conversion the host runs on its
+// own copy: the same contents line and mirrors, and the host's own count of conversions.
 enum class Ends : uint8_t { Inventory, Hand, Gone, Stays, Unchecked, NativeGone, Refused, Taken, Unpacked, Applied, Ended,
-                            Respawn };
+                            Respawn, Converted };
+
+// The ends whose step waits for the host's contents line (the births the host's own run of the act made).
+inline bool SaysContents(Ends e) { return e == Ends::Unpacked || e == Ends::Converted; }
 
 // One snack arm's facts, read by the row's host prep, its client setup and the judges.
 struct SnackArm {
@@ -147,6 +153,7 @@ struct Baseline {
     uint32_t unpacksRolled = 0; // UnpacksRolled()
     uint32_t snackApplied = 0;  // CommitsOf(slot, SnackApplied)
     uint32_t snackEnded = 0;    // CommitsOf(slot, SnackEnded)
+    uint32_t conversions = 0;   // ConversionsRun()
 };
 
 enum class Judged : uint8_t { Wait, Pass, Fail };
@@ -160,18 +167,34 @@ struct Phase {
     const Row* rows;
     size_t count;
     JudgeFn judge;
+    // A phase that ends on a joiner: after its last row the host says JoinedHead (the eids its rows made) and ends with no
+    // verdict of its own, the first life prints ConvertLifeOneMarker on that line, and the verdict is the rejoined client's.
+    bool joinLeg = false;
 };
 
 const Phase& Honest();   // prop_act_drill_honest.cpp
 const Phase& Snack();    // prop_act_drill_snack.cpp
+const Phase& Convert();  // prop_act_drill_convert.cpp
 
-// An Unpacked step's host events (prop_act_drill_honest.cpp). UnpackHostReady is called when the step is said ready;
-// UnpackHostWatch each poll while the host waits for the client: a FAIL text when the host processed the commit with no
-// unpack, else null, and once the contents are on the wire it says ContentsHead + "n=<contents> poisoned=<poisoned>
-// eids=<a,b,..>" (n=0 when the roll made none).
+// An Unpacked or Converted step's host events (prop_act_drill_honest.cpp). UnpackHostReady is called when the step is said
+// ready; UnpackHostWatch each poll while the host waits for the client: a FAIL text when the host processed the commit with
+// no unpack (a conversion: no conversion), else null, and once the contents are on the wire it says ContentsHead +
+// "n=<contents> poisoned=<poisoned> eids=<a,b,..>" (n=0 when the roll made none); LastContentsEids is that list.
 std::string ContentsHead(const Row& r);
 void UnpackHostReady();
 const char* UnpackHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
+const std::string& LastContentsEids();
+
+// The convert phase's joiner leg (prop_act_drill_convert.cpp). JoinedHead + "eids=<a,b,..>" is the host's line once its last
+// row passed; the first life prints ConvertLifeOneMarker when it arrives live, and a rejoined client finds it as history and
+// checks that each eid has a mirror. HostJoinedSay is the host's side (null on success, else why not, an INVALID text).
+std::string JoinedHead();
+std::string ConvertLifeOneMarker();
+void ConvertRowPassed();                 // HOST: a row passed, its contents eids are kept for the joined line
+const char* HostJoinedSay();
+void StepAwaitJoined(uint64_t now);      // CLIENT, first life: waits for the joined line, then prints the marker
+void StepJoinerView(uint64_t now);       // CLIENT, rejoined: waits for the join to end and judges the mirrors
+void ConvertReset();
 
 // The snack arms' shared reads (prop_act_drill_snack.cpp). HOST: SnackReadyTail is " uses=<n> open=<0|1>" of the copy, kept
 // as what the step was said ready on. CLIENT: SnackClientCopy judges this client's copies against that line (`was` is

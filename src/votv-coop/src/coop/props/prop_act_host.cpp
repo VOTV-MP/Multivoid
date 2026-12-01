@@ -186,8 +186,11 @@ bool Convert(void* actor, uint8_t slot, uint32_t eid) {
     ue_wrap::CachedObjRef before;
     before.Set(actor);
     constexpr uint8_t kConvertAction = 4;   // the action the four bodies switch on; it reads no player
+    // The births of this call are named exactly: the act drill's convert steps say what the host made from them.
+    coop::host_spawn_watcher::dev::CaptureBirths(true);
     const bool ran = ue_wrap::prop_use::CallActionOptionIndex(actor, coop::players::Registry::Get().Local(), nullptr, {},
                                                              kConvertAction, nullptr);
+    coop::host_spawn_watcher::dev::CaptureBirths(false);
     if (!before.Is(actor)) {
         ++g_conversionsRun;
         return true;
@@ -557,7 +560,10 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     // A conversion ends the host's copy itself, and the destroy seam sends that end to every peer; one that did not end
     // it is destroyed below, as the client's copy already is. The reservation goes first: the host's own watch on the
     // four bodies refuses a call on a prop another slot holds.
-    if (g_slots[senderSlot].grantedFamily == static_cast<uint8_t>(PropActFamily::Use) && IsConvertible(actor)) {
+    // The act drill's red arm: the conversion is skipped, so the drill's convert steps must fail.
+    static const bool convertOff = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_convert_off);
+    if (!convertOff && g_slots[senderSlot].grantedFamily == static_cast<uint8_t>(PropActFamily::Use) &&
+        IsConvertible(actor)) {
         ReleaseFor(senderSlot);
         if (Convert(actor, senderSlot, p.eid)) {
             LogCommit(senderSlot, p, "converted");
@@ -647,6 +653,8 @@ uint32_t AnsweredFor(int slot, PropActReason reason) {
 uint32_t TallyOf(Tally t) { return t < Tally::kCount ? g_tally[static_cast<int>(t)] : 0; }
 
 uint32_t UnpacksRolled() { return g_unpacksRolled; }
+
+uint32_t ConversionsRun() { return g_conversionsRun; }
 
 namespace dev {
 

@@ -41,7 +41,8 @@ void StepAwaitContents(const Row& row, void* player, uint64_t now) {
         const size_t hostPoisoned = static_cast<size_t>(std::strtoul(said.c_str() + (said.find("poisoned=") == std::string::npos ? 0 : said.find("poisoned=") + 9), nullptr, 10));
         if (sentN == 0) {
             // The roll is over (its births are fixed when its spawn returned): nothing will arrive, so this is no pass.
-            ClientInvalid(row, row.foodContents ? "the MRE rolled no food contents"
+            ClientInvalid(row, row.ends == Ends::Converted ? "the conversion made no prop here: nothing was born on the host"
+                               : row.foodContents ? "the MRE rolled no food contents"
                                                 : "the first aid kit rolled nothing: its drop list is empty here");
             return;
         }

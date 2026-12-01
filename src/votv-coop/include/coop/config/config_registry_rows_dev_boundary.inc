@@ -143,16 +143,22 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
 // The act drill: an honest client takes and uses shared props through the real verbs, and the host judges what it
 // answered and committed. Set on BOTH peers (the host spawns and judges, the client acts); it arms the sending side
 // only, like the rows above.
-CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart|edge|snack", "VOTVCOOP_PROP_ACT_DRILL",
+CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart|edge|snack|convert", "VOTVCOOP_PROP_ACT_DRILL",
     "Drill (host and clients): A3-D2a -- a client's take or use of a shared prop asks the host first. honest: one client "
     "takes and uses each family; race: two clients and the host contend for one prop (with --observer); depart: a "
     "client leaves holding a reservation and a newcomer takes its slot (with --rejoin); edge: the windows; snack: a "
     "client's use of world snacks (a sip, a full eater, a beer's open and sip, the host's own use cancelled for a "
     "reservation, a client copy that ends while the host's lives, the last use of a chips, a beer and a wine, the hold "
-    "of a spilled beer). Lines tagged [ACT-DRILL]; the host's PASS line ends a phase.")
+    "of a spilled beer); convert: a client's use of each raw food and of the lantern prank's notepad is run on the host, and "
+    "with --rejoin a joiner then sees what the host made (its verdict is the joiner's). Lines tagged [ACT-DRILL]; the "
+    "host's PASS line ends the other phases.")
 CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OFF",
     "Developer red arm of the act drill's snack phase: never set. The snack family is routed native: a client's action "
     "4 on a world snack is not asked of the host, so the copies' uses diverge and the phase must FAIL.")
+CFG_FLAG(prop_act_convert_off, "prop_act_convert_off", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_OFF",
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 makes the host skip running the conversion of "
+    "a raw food or the notepad a client uses, so the phase must FAIL at its first step with \"the host processed the "
+    "commit with no conversion: 0 conversions on the host, 1 expected\".")
 CFG_FLAG(snack_resend_off, "snack_resend_off", "dev", false, "VOTVCOOP_SNACK_RESEND_OFF",
     "Developer red arm of the act drill's snack phase: never set. The host does not send a requester whose snack copy "
     "ended (while the host's lives) the snack's birth again, so the copy stays gone there and the respawn arm must FAIL.")
