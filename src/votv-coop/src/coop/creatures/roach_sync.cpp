@@ -254,12 +254,17 @@ SnapEntry g_asmEntries[coop::net::kRoachSnapshotCap];
 // The tracked mirror set: component + internal index + last applied position.
 // Liveness on THIS set is the local-consumption detector (a native eat/stomp
 // K2_DestroyComponent's the entry -- no polling dispatches needed).
-struct TrackedRoach { void* comp; int32_t idx; Vec3 loc; };
+// `burger` is the look this peer gave the copy (the burger look, below): the mesh is set only when the roll differs.
+struct TrackedRoach { void* comp; int32_t idx; Vec3 loc; bool burger = false; };
 std::vector<TrackedRoach> g_tracked;
 bool  g_haveApplied = false;
 void* g_trackedMaster = nullptr;  // the master the tracked set belongs to (teardown guard)
 
-void RebuildTracked(void* master) {
+// `carryLooks`: the components are the ones the last set held (an ordinal drive moves them), so each keeps its look; after
+// a rebuild every component is new, and a recycled address must not inherit one.
+void RebuildTracked(void* master, bool carryLooks) {
+    std::vector<TrackedRoach> before;
+    if (carryLooks) before.swap(g_tracked);
     g_tracked.clear();
     g_trackedMaster = master;
     std::vector<RoachSlot> slots;
@@ -267,7 +272,11 @@ void RebuildTracked(void* master) {
     for (const auto& s : slots) {
         Vec3 loc{};
         if (!GetCompLocation(s.comp, loc)) continue;
-        g_tracked.push_back({s.comp, R::InternalIndexOf(s.comp), loc});
+        const int32_t idx = R::InternalIndexOf(s.comp);
+        bool burger = false;
+        for (const TrackedRoach& b : before)
+            if (b.comp == s.comp && b.idx == idx) { burger = b.burger; break; }
+        g_tracked.push_back({s.comp, idx, loc, burger});
     }
 }
 
@@ -310,7 +319,7 @@ void* g_meshesSoughtFor = nullptr;  // the master they were sought for: a walk o
 long long g_lookEveryMs = 0;   // the summoner's tick interval, read once
 long long g_nextLookMs = 0;
 bool g_rollNow = false;        // a rebuild made new copies, with the roach mesh
-int g_lastBurgers = -1;
+int g_lastHungry = -1;      // 1 hungry, 0 fed: the look log says each change of it
 
 bool FindLookMeshes() {
     if (g_burgerMesh && g_roachMesh && R::IsLive(g_burgerMesh) && R::IsLive(g_roachMesh)) return true;
@@ -327,23 +336,31 @@ bool FindLookMeshes() {
 }
 
 // The summoner's tick interval, read once from its class default object (the way lib_C's and GameplayStatics' defaults are
-// reached, R::FindClassDefaultObject). 0 while it cannot be read: the class is not loaded yet (the object index says so
-// without a walk, and only a loaded class is walked for its default object), or the read failed. Nothing is latched then;
-// the next roll asks again.
+// reached, R::FindClassDefaultObject, a walk of the object array). 0 while it cannot be read: the class is not loaded yet
+// (the object index says so without a walk, and only a loaded class is walked for its default object), or the read
+// failed or gave no interval, which is tried again after kIntervalRetryMs, never at every poll. Nothing is latched
+// but a value read.
+constexpr long long kIntervalRetryMs = 30000;
+long long g_intervalRetryMs = 0;
 long long SummonEveryMs() {
     if (g_lookEveryMs) return g_lookEveryMs;
     if (!ue_wrap::object_index::ClassByName(L"ticker_roachSummoner_C")) return 0;
+    const long long now = NowMs();
+    if (now < g_intervalRetryMs) return 0;
+    g_intervalRetryMs = now + kIntervalRetryMs;
     void* const cdo = R::FindClassDefaultObject(L"ticker_roachSummoner_C");
-    if (!cdo) return 0;
-    ue_wrap::ParamFrame f(R::FindFunction(R::ClassOf(cdo), L"GetActorTickInterval"));
-    if (!f.valid() || !ue_wrap::Call(cdo, f)) return 0;
-    const float v = f.Get<float>(L"ReturnValue");
-    if (!(v > 0.f)) return 0;
-    g_lookEveryMs = static_cast<long long>(v * 1000.f);
+    ue_wrap::ParamFrame f(cdo ? R::FindFunction(R::ClassOf(cdo), L"GetActorTickInterval") : nullptr);
+    if (!cdo || !f.valid() || !ue_wrap::Call(cdo, f) || !(f.Get<float>(L"ReturnValue") > 0.f)) {
+        UE_LOGW("roach_sync: the summoner's tick interval could not be read (default object %p); asked again in %lld s",
+                cdo, kIntervalRetryMs / 1000);
+        return 0;
+    }
+    g_lookEveryMs = static_cast<long long>(f.Get<float>(L"ReturnValue") * 1000.f);
     UE_LOGI("roach_sync: the burger look is rolled every %lld ms here", g_lookEveryMs);
     return g_lookEveryMs;
 }
 
+// A roach whose roll differs from the look it has gets the mesh set; one that does not is not called.
 void RollLooks() {
     if (g_tracked.empty() || !FindLookMeshes()) return;
     float food = 100.f;
@@ -352,16 +369,19 @@ void RollLooks() {
     static std::mt19937 rng{std::random_device{}()};
     std::uniform_real_distribution<float> roll(0.f, 1.f);
     int burgers = 0;
-    for (const TrackedRoach& t : g_tracked) {
+    for (TrackedRoach& t : g_tracked) {
         if (!R::IsLiveByIndex(t.comp, t.idx)) continue;
-        const bool roach = roll(rng) < roachWeight;
-        ue_wrap::engine::SetStaticMesh(t.comp, roach ? g_roachMesh : g_burgerMesh);
-        burgers += roach ? 0 : 1;
+        const bool burger = !(roll(rng) < roachWeight);   // roachWeight 1 (food 15 or more): never
+        if (burger != t.burger && ue_wrap::engine::SetStaticMesh(t.comp, burger ? g_burgerMesh : g_roachMesh))
+            t.burger = burger;
+        burgers += t.burger ? 1 : 0;
     }
-    if (burgers != g_lastBurgers) {
-        g_lastBurgers = burgers;
-        UE_LOGI("roach_sync: %d of %zu roach(es) look like burgers to this player (food %.1f)", burgers,
-                g_tracked.size(), food);
+    // Said when the player passes between hungry (below 15 food) and fed, not at each roll: below 15 the count is random.
+    const int hungry = food < 15.f ? 1 : 0;
+    if (hungry != g_lastHungry) {
+        g_lastHungry = hungry;
+        UE_LOGI("roach_sync: this player is %s: %d of %zu roach(es) look like burgers (food %.1f)", hungry ? "hungry" : "fed",
+                burgers, g_tracked.size(), food);
     }
 }
 
@@ -414,11 +434,19 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
             add.Set<bool>(L"bypassCheck", true);
             ue_wrap::Call(master, add);
         }
-        UE_LOGI("roach_sync: client REBUILT population (%zu local -> %d of the host's %d roaches, the rest "
-                "past this player's 95 m or its cap)", slots.size(), total, hostTotal);
+        // addRoach returns silently for a roach it refuses: past the 100 m or the cap (filtered above), or, with bypassCheck
+        // too, when the line trace 100 cm under the location hits nothing or a simulating body. The array says how many
+        // it took, so a rebuild that is refused some says how many, and the rebuild rate stays readable.
+        std::vector<RoachSlot> added;
+        ReadRoaches(master, added);
+        const int refused = total - static_cast<int>(added.size());
+        UE_LOGI("roach_sync: client REBUILT population (%zu local -> %zu added of %d asked, the host has %d: the rest past "
+                "this player's 95 m or its cap)%s", slots.size(), added.size(), total, hostTotal,
+                refused > 0 ? " -- addRoach refused some of those it was asked (no floor within 100 cm under, or a "
+                              "simulating body there)" : "");
         g_rollNow = true;  // the new copies carry the roach mesh
     }
-    RebuildTracked(master);
+    RebuildTracked(master, /*carryLooks*/ static_cast<int>(slots.size()) == total);
     g_haveApplied = true;
 }
 
@@ -605,6 +633,8 @@ void OnDisconnect() {
     g_tracked.clear();
     g_trackedMaster = nullptr;
     g_haveApplied = false;
+    g_lastHungry = -1;
+    g_intervalRetryMs = 0;
     g_session.store(nullptr, std::memory_order_release);
 }
 
