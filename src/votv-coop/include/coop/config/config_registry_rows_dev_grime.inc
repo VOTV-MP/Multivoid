@@ -38,7 +38,7 @@ CFG_FLAG(blood_lane_off, "blood_lane_off", "dev", false, "VOTVCOOP_BLOOD_LANE_OF
     "Developer red arm of the spill drill's blood step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane does "
     "not take a bleeding body's marks (bloodDecalMaster_C, blooder_C), so each peer keeps its own and no other peer holds "
     "them: the drill must say 'spill-drill: VERDICT FAIL'.")
-CFG_FLAG(grime_judge_off,"grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
+CFG_FLAG(grime_judge_off, "grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
     "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
     "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "
     "full decal, an ended mark and a refused fall in a joiner's snapshot all stand, so far, notool, gone, fast and joinleak "

@@ -1,0 +1,44 @@
+// harness/autotest/autotest_spill_detail.h -- co-located private header of the spill drill (autotest_spill*.cpp): the reads the
+// drill's steps share and the blood step's two halves. Not a public header.
+#pragma once
+
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/types.h"
+
+#include <atomic>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace harness::autotest::spill_drill {
+
+// Runs `fn` on the game thread and waits for it.
+template <class Fn>
+void OnGameThread(Fn&& fn) {
+    ue_wrap::game_thread::RunAndWait([&fn](std::atomic<int>& d) { fn(); d.store(1); });
+}
+
+// Polls `pred` on the game thread every 100 ms for at most `seconds`; true when it held.
+bool WaitFor(const std::function<bool()>& pred, int seconds = 10);
+
+// The local player's pawn, or null.
+void* Me();
+
+// One decal as the peers pass it: its class and place. Rows() writes them as one line of whitespace-separated tokens,
+// ParseRows() reads them back, AllHere() says whether every row lies here at its place as many times as the rows hold it,
+// and LogOff() logs the rows that do not.
+struct Row {
+    std::wstring cls;
+    ue_wrap::FVector at{};
+};
+std::string Rows(const std::vector<void*>& decals);
+std::vector<Row> ParseRows(const std::string& s);
+bool AllHere(const std::vector<Row>& rows);
+void LogOff(const char* what, const std::vector<Row>& rows);
+
+// Step F, a bleeding body's blood (autotest_spill_blood.cpp). Each returns false when the run ends there: its verdict is said
+// and the other peer told.
+bool BloodHostStep();
+bool BloodClientStep();
+
+}  // namespace harness::autotest::spill_drill
