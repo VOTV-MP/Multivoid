@@ -629,8 +629,8 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_roomba.cpp
     src/harness/autotest/autotest_container_gaps.cpp
     src/harness/autotest/autotest_container_gaps_bin.cpp
-    src/harness/autotest/autotest_radio_state.cpp
-    src/harness/autotest/autotest_tv_state.cpp
+    src/harness/autotest/autotest_media.cpp
+    src/harness/autotest/media_drill_device.cpp
     src/ui/input_focus.cpp
     src/harness/screenshot.cpp
     src/harness/mod_environment.cpp

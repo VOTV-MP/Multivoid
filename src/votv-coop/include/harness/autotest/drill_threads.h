@@ -262,10 +262,7 @@ DWORD WINAPI HacksawThread(LPVOID arg);
 // The row glowstick_drill, both peers -- harness/autotest/autotest_glowstick.cpp
 DWORD WINAPI GlowstickThread(LPVOID arg);
 
-// VOTVCOOP_RUN_RADIO_STATE, both peers -- harness/autotest/autotest_radio_state.cpp
-DWORD WINAPI RadioStateThread(LPVOID arg);
-
-// VOTVCOOP_RUN_TV_STATE, both peers -- harness/autotest/autotest_tv_state.cpp
-DWORD WINAPI TvStateThread(LPVOID arg);
+// media_device_drill, both peers -- harness/autotest/autotest_media.cpp
+DWORD WINAPI MediaDeviceDrillThread(LPVOID arg);
 
 }  // namespace harness::autotest

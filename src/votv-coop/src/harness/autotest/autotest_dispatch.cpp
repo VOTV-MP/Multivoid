@@ -322,8 +322,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::atv_gate_drill, "ATV drill", &coop::dev::atv_gate_drill::Thread, role);
     // The ATV's riders: the driver's body and the host's kerfur on every peer, green and fifteen reds, three peers and a rejoin.
     SpawnIfEnum(coop::config_registry::rows::atv_riders_drill, "ATV riders drill", &coop::dev::atv_riders_drill::Thread, role);
-    SpawnIf("VOTVCOOP_RUN_RADIO_STATE", "placed radio drill", &RadioStateThread, role);
-    SpawnIf("VOTVCOOP_RUN_TV_STATE", "placed TV drill", &TvStateThread, role);
+    SpawnIfEnum(coop::config_registry::rows::media_device_drill, "media device drill", &MediaDeviceDrillThread, role);
 }
 
 }  // namespace harness::autotest

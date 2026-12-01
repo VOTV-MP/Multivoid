@@ -485,15 +485,10 @@ and a client's verbs on them are asked of the host ([props-buckets.md](props-buc
 
 A placed radio or TV (`coop/world/media_device_sync`) plays through each peer's own media player and picks its own
 next track, so the host's state stands: a client's copy is moved to its track, time and play state, and a client with
-the radio's interface open sends what its player changed. A track crosses as a hash of its catalog link and opens only
-from the peer's own catalog `[V]` (`harness/autotest/autotest_radio_state.cpp`: a pick, stop, play and mode from a
-client, a pick from the host and a rejoin, with silent test tracks, the rule written on and the pick by the radio's own
-function). A TV also carries its channel, volume, brightness and squeeze; its openLink needs its power as well as the
-rule, so a track waits for its cord `[V]` (`harness/autotest/autotest_tv_state.cpp`: the same from each peer with a
-channel and the picture, with a silent audio-only `.mp4`, powered by a write, so no picture was decoded). The ATV's
-radio is one of them, a child actor of the ATV named by the ATV's key (`atv:<key>`) `[V]`
-(`harness/autotest/autotest_atv_host.cpp`: a pick from each peer through the radio's own interface, read off its media
-player on both; on the code before it, each pick stayed on its own peer).
+the device's interface open sends what its player changed. A track crosses as a hash of its catalog link and opens only
+from the peer's own catalog. A TV also carries its channel, volume, brightness and squeeze, and its track waits for its
+cord. The ATV's radio is one of them, a child actor named by the ATV's key (`atv:<key>`). `[?]` built to the design, not
+yet run (`harness/autotest/autotest_media.cpp`, the `media_device_drill` row: radio, tv, atv and join, two reds).
 
 ## Who owns what
 

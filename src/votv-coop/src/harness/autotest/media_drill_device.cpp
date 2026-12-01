@@ -1,0 +1,185 @@
+// harness/autotest/media_drill_device.cpp -- see harness/autotest/media_drill.h.
+
+#include "media_drill.h"
+
+#include "disc_drills.h"  // co-located private header (src tree, not include/)
+
+#include "coop/player/players_registry.h"
+#include "coop/world/media_device_sync.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflected_offset.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/world/media_device.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace harness::autotest::media_drill {
+namespace {
+
+namespace R = ue_wrap::reflection;
+namespace E = ue_wrap::engine;
+using disc_drill::OnGameThread;
+
+constexpr uint8_t kActionOpen = 4;   // the use key's action on a TV
+
+void* Interface() {
+    void* player = coop::players::Registry::Get().Local();
+    const int32_t off = player ? ue_wrap::reflected_offset::MainPlayer_activeInterface() : -1;
+    void* widget = nullptr;
+    if (off >= 0) std::memcpy(&widget, static_cast<const uint8_t*>(player) + off, sizeof(widget));
+    return widget && R::IsLive(widget) ? widget : nullptr;
+}
+
+}  // namespace
+
+const wchar_t* const kStopButton = L"BndEvt__umg_onlineRadio_Button_stop_K2Node_ComponentBoundEvent_1_OnButtonClickedEvent__DelegateSignature";
+const wchar_t* const kPlayButton = L"BndEvt__umg_onlineRadio_Button_play_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature";
+const wchar_t* const kModeButton = L"BndEvt__umg_onlineRadio_Button_104_K2Node_ComponentBoundEvent_2_OnButtonClickedEvent__DelegateSignature";
+
+bool Matches(const MD::State& s, const Expect& e) {
+    return (e.channel == kKeepChannel || s.channel == e.channel) && s.track == e.track && s.playing == e.playing &&
+           (e.mode < 0 || s.mode == e.mode) &&
+           (!e.picture || (s.volume == kVolume && std::fabs(s.brightness - kBrightness) < 0.01f && s.squeezeX == kSqueezeX &&
+                           s.squeezeY == kSqueezeY));
+}
+
+std::string Describe(const MD::State& s) {
+    return "channel=" + std::to_string(s.channel) + " track=" + std::to_string(s.track) + " playing=" + std::to_string(s.playing) +
+           " mode=" + std::to_string(s.mode) + " volume=" + std::to_string(s.volume) + " brightness=" + std::to_string(s.brightness) +
+           " squeeze=" + std::to_string(s.squeezeX) + "," + std::to_string(s.squeezeY) + " seconds=" + std::to_string(s.ticks / 10000000);
+}
+
+void* Find(const std::string& key) { return coop::media_device_sync::DeviceOf(std::wstring(key.begin(), key.end())); }
+
+void AllowCustomContent() {
+    OnGameThread([&] {
+        void* instance = R::FindObjectByClass(L"mainGameInstance_C");
+        void* cls = instance ? R::ClassOf(instance) : nullptr;
+        const int32_t rules = cls ? R::FindPropertyOffset(cls, L"gameRules") : -1;
+        void* type = cls ? R::PropertyInnerStruct(cls, L"gameRules") : nullptr;
+        const int32_t rule = type ? R::FindPropertyOffsetByPrefix(type, L"customContent_") : -1;
+        if (rules >= 0 && rule >= 0) static_cast<uint8_t*>(instance)[rules + rule] = 1;
+        else UE_LOGW("media-drill: the Custom Content rule did not resolve");
+    });
+}
+
+void PowerOn(const std::string& key) {
+    OnGameThread([&] {
+        void* tv = Find(key);
+        int32_t off = -1;
+        uint8_t mask = 0;
+        if (!tv || !R::FindBoolProperty(R::ClassOf(tv), L"powered", off, mask) || off < 0 || !mask) return;
+        static_cast<uint8_t*>(tv)[off] |= mask;
+    });
+}
+
+std::string Spawn(bool tv, float sideCm) {
+    std::string key;
+    OnGameThread([&] {
+        void* cls = ue_wrap::asset_load::LoadObjectByPath(tv ? L"/Game/objects/prop_tv2.prop_tv2_C"
+                                                              : L"/Game/objects/prop_radio_internet.prop_radio_internet_C");
+        void* local = coop::players::Registry::Get().Local();
+        ue_wrap::FVector me{};
+        if (!cls || !local || !E::TryGetActorLocation(local, me)) return;
+        void* device = E::SpawnActor(cls, {me.X + 120.f, me.Y + sideCm, me.Z + 40.f});
+        const std::wstring k = device ? ue_wrap::prop::GetInteractableKeyString(device) : L"";
+        if (!k.empty() && k != L"None") key.assign(k.begin(), k.end());
+    });
+    return key;
+}
+
+bool Catalog(const std::string& key, uint64_t& first, uint64_t& second) {
+    OnGameThread([&] {
+        void* device = Find(key);
+        first = device ? MD::CatalogTrack(device, 0) : 0;
+        second = device ? MD::CatalogTrack(device, 1) : 0;
+    });
+    return first && second && first != second;
+}
+
+void OpenInterface(const std::string& key) {
+    OnGameThread([&] {
+        void* device = Find(key);
+        void* local = coop::players::Registry::Get().Local();
+        if (!device || !local) return;
+        if (MD::KindOf(device) == MD::Kind::Tv) {
+            ue_wrap::FVector at{};
+            if (!E::TryGetActorLocation(device, at)) return;
+            void* mesh = ue_wrap::prop::GetStaticMesh(device);
+            ue_wrap::prop_use::CallActionOptionIndex(device, local, mesh, at, kActionOpen, mesh);
+            return;
+        }
+        void* fn = R::FindDispatchFunctionCached(R::ClassOf(device), L"useRadio");
+        if (!fn) return;
+        ue_wrap::ParamFrame f(fn);
+        if (f.valid() && f.Set<void*>(L"target", local)) ue_wrap::Call(device, f);
+    });
+}
+
+bool InterfaceUp() {
+    bool up = false;
+    OnGameThread([&] { up = Interface() != nullptr; });
+    return up;
+}
+
+void CloseInterface() {
+    OnGameThread([&] {
+        if (void* widget = Interface()) ue_wrap::component_calls::CallParamlessNamed(widget, L"quit");
+    });
+}
+
+void Button(const wchar_t* name) {
+    OnGameThread([&] {
+        if (void* widget = Interface()) ue_wrap::component_calls::CallParamlessNamed(widget, name);
+    });
+}
+
+void SetChannel(int32_t channel) {
+    OnGameThread([&] {
+        void* widget = Interface();
+        void* fn = widget ? R::FindDispatchFunctionCached(R::ClassOf(widget), L"setChannel") : nullptr;
+        if (!fn) {
+            UE_LOGW("media-drill: no interface open to take a channel");
+            return;
+        }
+        ue_wrap::ParamFrame f(fn);
+        if (f.valid() && f.Set<int32_t>(L"add", channel)) ue_wrap::Call(widget, f);
+    });
+}
+
+void SetPicture(const std::string& key) {
+    OnGameThread([&] {
+        MD::State s;
+        void* device = Find(key);
+        if (!device || !MD::Read(device, s)) return;
+        s.volume = kVolume;
+        s.brightness = kBrightness;
+        s.squeezeX = kSqueezeX;
+        s.squeezeY = kSqueezeY;
+        MD::ApplyState(device, s);
+    });
+}
+
+void Pick(const std::string& key, uint64_t track, bool playing, int32_t channel) {
+    OnGameThread([&] {
+        void* device = Find(key);
+        MD::State s;
+        if (!device) return;
+        MD::Read(device, s);  // the mode and the picture it has
+        if (channel != kKeepChannel) s.channel = channel;
+        s.track = track;
+        s.ticks = 0;
+        s.playing = playing;
+        MD::ApplyState(device, s);
+    });
+}
+
+}  // namespace harness::autotest::media_drill
