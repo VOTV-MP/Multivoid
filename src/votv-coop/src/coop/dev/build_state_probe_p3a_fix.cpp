@@ -5,7 +5,8 @@
 // camera at the wall with the director's fan and presses the left click by reflection: the tool's own 0.5 s timer then
 // calls `fixing`, which calls customWall_C::fix, and every fix PRE says its gap from the one before. The release follows the
 // fourth PRE. When the fan cannot aim, `fixing` is called twice 0.5 s of world time apart instead. The same watch says every
-// other fix PRE under the act the caller names (p1's by-reflection calls). See coop/dev/build_state_probe.h.
+// other fix PRE under the act the caller names (p1's by-reflection calls). The tool is a normal wallfixer: the product cancels
+// the loop of a cheat one (building_inert), which this part never sets. See coop/dev/build_state_probe.h.
 
 #include "build_state_probe_detail.h"
 
