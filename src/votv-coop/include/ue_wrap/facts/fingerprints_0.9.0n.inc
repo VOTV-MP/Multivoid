@@ -543,7 +543,6 @@ inline constexpr RefFn kRefFns[] = {
     {L"ticker_fireflyspawner_c", L"receivetick", L"ticker_fireflyspawner_c.receivetick", 0x6082ffdfa2cda429ull, 0xd02c0a2ade4c7d95ull},
     {L"ticker_fossilhoundspawner_c", L"receivetick", L"ticker_fossilhoundspawner_c.receivetick", 0x6082ffdfa2cda429ull, 0xd445577a96536eaaull},
     {L"ticker_hexahivespawner_c", L"receivetick", L"ticker_hexahivespawner_c.receivetick", 0x6082ffdfa2cda429ull, 0x6919821518e5ec8full},
-    {L"ticker_insomniacspawner_c", L"receivetick", L"ticker_insomniacspawner_c.receivetick", 0x6082ffdfa2cda429ull, 0xfb3a0c469737c017ull},
     {L"ticker_mannequinspawner_c", L"receivetick", L"ticker_mannequinspawner_c.receivetick", 0x6082ffdfa2cda429ull, 0x3b5bfc2bc9248241ull},
     {L"ticker_roachsummoner_c", L"receivetick", L"ticker_roachsummoner_c.receivetick", 0x6082ffdfa2cda429ull, 0xbe99e0223a1c4819ull},
     {L"ticker_serverbreaker_c", L"receivetick", L"ticker_serverbreaker_c.receivetick", 0x6082ffdfa2cda429ull, 0xdbb5e6be90dd157dull},
