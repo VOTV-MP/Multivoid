@@ -125,7 +125,7 @@ bool EdgeArmed() {
 
 // ---- host (judge) ------------------------------------------------------------------------------------------------
 
-enum class HStep : uint8_t { Arm, Spawn, Announce, Prep, AwaitGrab, AwaitDrive, AwaitDone, Judge, Done };
+enum class HStep : uint8_t { Arm, Spawn, Announce, Prep, AwaitGrab, AwaitDrive, AwaitDone, Judge, AwaitJoin, Done };
 HStep g_hstep = HStep::Arm;
 uint64_t g_hStepMs = 0, g_hNextMs = 0;
 uint64_t g_prepMs = 0;   // the row's hostPrep: when its first call ran, 0 before it
@@ -297,11 +297,26 @@ void ResetStep() {
     SnackStepReset();
 }
 
+// The host's session, kept from its ticks: a phase that waits for a rejoin keeps its state through the last client's
+// departure (the session-wide reset runs then while the session lives on); only a stopped session ends it.
+const coop::net::Session* g_hostSession = nullptr;
+
 void HostTick(coop::net::Session* s, const Phase& ph) {
+    g_hostSession = s;
     if (g_hstep == HStep::Done) return;
     const uint64_t now = NowMs();
     if (now < g_hNextMs) return;
     g_hNextMs = now + kPollEveryMs;
+    if (g_hstep == HStep::AwaitJoin) {   // the first life leaves and a new client is admitted: no client is expected here
+        bool done = false;
+        if (const char* why = HostJoinTick(s, now - g_hStepMs, &done)) {
+            if (const char* bad = InvalidText(why)) HostInvalid(nullptr, bad);
+            else HostFail(nullptr, why);
+        } else if (done) {
+            g_hstep = HStep::Done;
+        }
+        return;
+    }
     if (g_hstep != HStep::Arm && !s->HasPeerConn(kClientSlot)) {
         HostFail(nullptr, "the client left before the verdict");
         return;
@@ -438,17 +453,18 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
             return;
         case Judged::Pass:
             UE_LOGI("%s host %s step %s PASS -- %s", kTag, ph.name, row.name, why.c_str());
-            if (ph.joinLeg) ConvertRowPassed();
+            if (ph.joinLeg) ConvertRowPassed(g_eid);
             ResetStep();
             if (++g_hrow < ph.count) {
                 HEnter(HStep::Spawn);
                 return;
             }
             if (ph.joinLeg) {
-                // The verdict is the rejoined client's: the host says what its rows made and has nothing more to judge.
-                if (const char* bad = HostJoinedSay()) HostInvalid(nullptr, bad);
-                else UE_LOGI("%s host %s: all %u steps held; the joiner's view is the verdict", kTag, ph.name, static_cast<unsigned>(ph.count));
-                g_hstep = HStep::Done;
+                // The verdict is the rejoined client's: the host says its rows are done and waits for the rejoin to say what
+                // it holds (HostJoinTick); it has nothing of its own to judge.
+                HostRowsDoneSay();
+                UE_LOGI("%s host %s: all %u steps held; the joiner's view is the verdict", kTag, ph.name, static_cast<unsigned>(ph.count));
+                HEnter(HStep::AwaitJoin);
                 return;
             }
             HostEnds(End::Pass, "all steps held");
@@ -458,6 +474,7 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         }
         return;
     }
+    case HStep::AwaitJoin:
     case HStep::Done:
         return;
     }
@@ -600,6 +617,7 @@ void Tick(coop::net::Session* s) {
 }
 
 void OnDisconnect() {
+    if (g_hstep == HStep::AwaitJoin && g_hostSession && g_hostSession->running()) return;
     g_installed = false;
     g_hstep = HStep::Arm;
     g_hStepMs = g_hNextMs = 0;

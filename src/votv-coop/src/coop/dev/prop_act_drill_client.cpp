@@ -482,9 +482,9 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
         if (now < g_cNextMs) return;
         g_cNextMs = now + kPollEveryMs;
         // A phase with a joiner leg runs its rows on the first life only: a rejoined client finds the host's whole record
-        // as history, so it acts on a ready line that arrived live alone, and the joined line (history to it) sends it to
+        // as history, so it acts on a ready line that arrived live alone, and the rows-done line (history to it) sends it to
         // the joiner's view.
-        if (ph.joinLeg && HostSaid(JoinedHead(), nullptr)) {
+        if (ph.joinLeg && HostSaid(RowsDoneHead(), nullptr)) {
             CEnter(CStep::JoinerView);
             return;
         }
@@ -651,8 +651,8 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
     case CStep::AwaitUpright:
         StepAwaitUpright(row, player, now);
         return;
-    case CStep::AwaitJoined:
-        StepAwaitJoined(now);
+    case CStep::AwaitRowsDone:
+        StepAwaitRowsDone(now);
         return;
     case CStep::JoinerView:
         StepJoinerView(now);
@@ -682,7 +682,7 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
                 static_cast<unsigned>(ph.count));
         HintWatchOff();
         if (ph.joinLeg) {
-            CEnter(CStep::AwaitJoined);   // the rig kills this life on the host's joined line
+            CEnter(CStep::AwaitRowsDone);   // the rig kills this life on the host's rows-done line
             return;
         }
         g_cstep = CStep::Done;

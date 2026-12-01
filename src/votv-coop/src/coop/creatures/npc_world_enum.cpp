@@ -241,6 +241,9 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     static const bool s_noGamemodeSource =
         coop::config::ResolveEnum(::coop::config_registry::rows::octa_red) == "no_source";
     if (s_noGamemodeSource && _wcsicmp(srcName.c_str(), L"mainGamemode_C") == 0) return;
+    // [dev] prop_act_ariral_off, the act drill's red arm: the notepad's row is left out of the catch.
+    static const bool s_noNotepadSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
+    if (s_noNotepadSource && _wcsicmp(srcName.c_str(), L"prop_notebook_busterSpawner_C") == 0) return;
     void* cls = R::ClassOf(spawned);
     if (!cls) return;
     // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.
@@ -327,6 +330,11 @@ void DrainPendingExSpawns() {
                     clsName.c_str(), eid, loc.X, loc.Y, loc.Z);
         }
     }
+}
+
+size_t PendingExSpawnCount() {
+    std::lock_guard<std::mutex> lk(g_pendingMx);
+    return g_pendingExSpawns.size();
 }
 
 void ClearPendingExSpawns() {

@@ -167,8 +167,9 @@ struct Phase {
     const Row* rows;
     size_t count;
     JudgeFn judge;
-    // A phase that ends on a joiner: after its last row the host says JoinedHead (the eids its rows made) and ends with no
-    // verdict of its own, the first life prints ConvertLifeOneMarker on that line, and the verdict is the rejoined client's.
+    // A phase that ends on a joiner: after its last row the host says RowsDoneHead, waits for a rejoin and says JoinedHead
+    // (HostJoinTick) and has no verdict of its own; the first life prints ConvertLifeOneMarker on the rows-done line, and the
+    // verdict is the rejoined client's.
     bool joinLeg = false;
 };
 
@@ -184,16 +185,21 @@ std::string ContentsHead(const Row& r);
 void UnpackHostReady();
 const char* UnpackHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
 const std::string& LastContentsEids();
+const std::string& LastContentsNpcs();   // its NPC eids (the notepad's Ariral)
 
-// The convert phase's joiner leg (prop_act_drill_convert.cpp). JoinedHead + "eids=<a,b,..>" is the host's line once its last
-// row passed; the first life prints ConvertLifeOneMarker when it arrives live, and a rejoined client finds it as history and
-// checks that each eid has a mirror. HostJoinedSay is the host's side (null on success, else why not, an INVALID text).
+// The convert phase's joiner leg (prop_act_drill_convert.cpp). RowsDoneHead is the host's line once its last row passed: the
+// first life prints ConvertLifeOneMarker when it arrives live, and a rejoined client finds it as history. HostJoinTick then
+// waits, each poll, for the first life to leave and a new client to be admitted to its slot with its snapshot sent, and says
+// JoinedHead + "eids=<made props> npcs=<minted NPCs> raw=<consumed eids>" as the host holds them then; null while it waits
+// or when done (`*done`), else an INVALID text. The rejoined client judges it once its own snapshot has been applied.
+std::string RowsDoneHead();
 std::string JoinedHead();
 std::string ConvertLifeOneMarker();
-void ConvertRowPassed();                 // HOST: a row passed, its contents eids are kept for the joined line
-const char* HostJoinedSay();
-void StepAwaitJoined(uint64_t now);      // CLIENT, first life: waits for the joined line, then prints the marker
-void StepJoinerView(uint64_t now);       // CLIENT, rejoined: waits for the join to end and judges the mirrors
+void ConvertRowPassed(coop::element::ElementId rawEid);   // HOST: a row passed; its contents and its raw eid are kept
+void HostRowsDoneSay();
+const char* HostJoinTick(coop::net::Session* s, uint64_t sinceMs, bool* done);
+void StepAwaitRowsDone(uint64_t now);    // CLIENT, first life: waits for the rows-done line, then prints the marker
+void StepJoinerView(uint64_t now);       // CLIENT, rejoined: judges the joined line once its own snapshot was applied
 void ConvertReset();
 
 // The snack arms' shared reads (prop_act_drill_snack.cpp). HOST: SnackReadyTail is " uses=<n> open=<0|1>" of the copy, kept

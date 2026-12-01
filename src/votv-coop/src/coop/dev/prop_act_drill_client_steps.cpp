@@ -71,6 +71,31 @@ void StepAwaitContents(const Row& row, void* player, uint64_t now) {
                                        " contents stayed on a deferred bind that never ended");
             return;
         }
+        // The NPC lane's mirror of what the conversion minted (the notepad's Ariral): its EntitySpawn went out before the line,
+        // on the same Default lane, so a mirror missing with no bind waiting is lost.
+        const size_t npcAt = said.find("npcs=");
+        size_t npcListed = 0, npcMissing = 0, npcParked = 0;
+        for (const char* p = npcAt == std::string::npos ? "" : said.c_str() + npcAt + 5; *p;) {
+            char* end = nullptr;
+            const EL::ElementId id = static_cast<EL::ElementId>(std::strtoul(p, &end, 10));
+            if (end == p) break;
+            ++npcListed;
+            if (!EL::LiveActorOfType(id, EL::ElementType::Npc)) {
+                ++npcMissing;
+                if (coop::element::bind_wait::IsDeferred(id)) ++npcParked;
+            }
+            p = *end == ',' ? end + 1 : end;
+        }
+        if (npcMissing != npcParked) {
+            ClientFail(row, std::to_string(npcMissing - npcParked) + " of the host's " + std::to_string(npcListed) +
+                                " minted NPCs have no mirror here and no bind is waiting to make one");
+            return;
+        }
+        if (npcMissing != 0) {
+            if (CExpired(kContentsBoundMs))
+                ClientInvalid(row, std::to_string(npcMissing) + " minted NPCs stayed on a deferred bind that never ended");
+            return;
+        }
         if (!row.foodContents) {
             g_freshContents = sentN;
             const std::string what = "asked, granted, replayed; the mirror is gone and the host's " + std::to_string(sentN) +

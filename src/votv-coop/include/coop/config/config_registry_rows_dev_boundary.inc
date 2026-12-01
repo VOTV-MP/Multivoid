@@ -159,6 +159,10 @@ CFG_FLAG(prop_act_convert_off, "prop_act_convert_off", "dev", false, "VOTVCOOP_P
     "Developer red arm of the act drill's convert phase: never set (HOST). 1 makes the host skip running the conversion of "
     "a raw food or the notepad a client uses, so the phase must FAIL at its first step with \"the host processed the "
     "commit with no conversion: 0 conversions on the host, 1 expected\".")
+CFG_FLAG(prop_act_ariral_off, "prop_act_ariral_off", "dev", false, "VOTVCOOP_PROP_ACT_ARIRAL_OFF",
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the lantern prank's notepad out of the "
+    "NPC spawn catch, so the Ariral its use mints is never mirrored and the notepad step must FAIL with \"has no "
+    "element after the spawn catch drained\".")
 CFG_FLAG(snack_resend_off, "snack_resend_off", "dev", false, "VOTVCOOP_SNACK_RESEND_OFF",
     "Developer red arm of the act drill's snack phase: never set. The host does not send a requester whose snack copy "
     "ended (while the host's lives) the snack's birth again, so the copy stays gone there and the respawn arm must FAIL.")

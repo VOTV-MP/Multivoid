@@ -5,6 +5,8 @@
 #include "coop/dev/prop_act_drill.h"
 
 #include "coop/creatures/kerfur_entity.h"
+#include "coop/creatures/npc_sync.h"
+#include "coop/creatures/npc_world_enum.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_act_host.h"
@@ -523,9 +525,11 @@ void* FindKerfurProp(EL::ElementId kerfurId) {
 namespace {
 bool g_contentsSaid = false;
 std::string g_lastEids;   // the eids of the contents line last said
+std::string g_lastNpcs;   // its NPC eids
 }
 
 const std::string& LastContentsEids() { return g_lastEids; }
+const std::string& LastContentsNpcs() { return g_lastNpcs; }
 
 std::string ContentsHead(const Row& r) { return std::string(kTag) + " host " + r.name + " contents "; }
 
@@ -554,12 +558,31 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
                    : "the host processed the commit with no unpack: 0 unpacks on the host, 1 expected";
     if (g_contentsSaid) return nullptr;
     size_t fresh = 0, poisoned = 0;
-    std::string eids;
+    std::string eids, npcs;
     bool ready = true;
     for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::dev::CapturedBirths()) {
         void* const actor = born.Get();
         if (!actor) continue;
         const bool food = ue_wrap::food::IsFood(actor);
+        // A conversion's NPC births (the notepad's Ariral) are no prop content: each must stand as an Npc element the NPC lane
+        // mirrors. The spawn catch enrolls at its drain, so an NPC with no element waits while the queue holds entries and was
+        // never caught once it reads empty (the host's own read; the client's mirror is judged on the eid said below).
+        if (row.ends == Ends::Converted && coop::npc_sync::IsAllowlistedClass(R::ClassOf(actor))) {
+            const EL::ElementId npc = coop::npc_sync::GetNpcIdForActor(actor);
+            if (npc == EL::kInvalidId) {
+                if (coop::npc_world_enum::PendingExSpawnCount() != 0) {
+                    ready = false;
+                    continue;
+                }
+                static std::string noNpc;
+                const std::wstring cls = R::ClassNameOf(actor);
+                noNpc = "the NPC " + std::string(cls.begin(), cls.end()) +
+                        " the conversion minted has no element after the spawn catch drained: it is not mirrored";
+                return noNpc.c_str();
+            }
+            npcs += (npcs.empty() ? "" : ",") + std::to_string(static_cast<unsigned>(npc));
+            continue;
+        }
         if (row.foodContents ? !food : !ue_wrap::prop::IsDescendantOfProp(actor)) continue;
         // A kerfur's prop has the KerfurConvert as its wire signal and no PropSpawn (prop_lifecycle.cpp, the conversion
         // successor): it is no content a client should expect a mirror of.
@@ -603,9 +626,10 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
     if (!ready) return nullptr;
     g_contentsSaid = true;
     g_lastEids = eids;
+    g_lastNpcs = npcs;
     coop::host_spawn_watcher::dev::ArmSpawnRecord(false);
     UE_LOGI("%s host %s: contents counted, n=%zu eids %s", kTag, row.name, fresh, eids.empty() ? "none" : eids.c_str());
-    Say(ContentsHead(row) + "n=" + std::to_string(fresh) + " poisoned=" + std::to_string(poisoned) + " eids=" + eids);
+    Say(ContentsHead(row) + "n=" + std::to_string(fresh) + " poisoned=" + std::to_string(poisoned) + " eids=" + eids + (npcs.empty() ? "" : " npcs=" + npcs));
     return nullptr;
 }
 

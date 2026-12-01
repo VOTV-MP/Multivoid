@@ -5,25 +5,30 @@
 //   rows   -- the core's step machine over the table below: the client does the game's own action 4 (the notepad's use
 //             is the same call) on the host's prop, the host grants and runs the conversion on its copy once, the
 //             copy ends in the host's destroy, and what it made is born on the host and mirrored on the client.
-//   joiner -- after the last row the host says JoinedHead with the eids its rows made that still stand; the first life
-//             prints ConvertLifeOneMarker on it (the rig's --rejoin-marker) and the rejoined client finds the line as history
-//             and judges that each eid has a mirror here. That is the phase's verdict (the host ends with none of its own).
+//   joiner -- after the last row the host says RowsDoneHead; the first life prints ConvertLifeOneMarker on it (the rig's
+//             --rejoin-marker) and is killed. When a new client is admitted to its slot and sent its snapshot, the host says
+//             JoinedHead with the props it holds then (made, minted NPCs, the raw ones consumed); the rejoined client waits for
+//             its own snapshot to have been applied and judges them. That is the phase's verdict (the host says none)."
 
 #include "coop/dev/prop_act_drill.h"
 #include "prop_act_drill_client_steps.h"
 
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
+#include "coop/net/session.h"
 #include "coop/props/prop_act_host.h"
+#include "coop/props/prop_snapshot.h"
 #include "coop/props/remote_prop.h"
+#include "coop/save/join_window_baseline.h"
+#include "coop/session/world_load_episode.h"
 
 #include "ue_wrap/core/log.h"
 
-#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace coop::dev::prop_act_drill::detail {
 namespace {
@@ -38,8 +43,8 @@ constexpr const wchar_t* kBurger  = L"/Game/objects/prop_cookingFood_doughBurger
 constexpr const wchar_t* kHotdog  = L"/Game/objects/prop_cookingFood_doughHotdog.prop_cookingFood_doughHotdog_C";
 constexpr const wchar_t* kNotepad = L"/Game/objects/prop_notebook_busterSpawner.prop_notebook_busterSpawner_C";
 
-// The notepad row counts the plain notebook it leaves and no more: the Ariral it sends at the door is an NPC, which the
-// host's capture of prop births (UnpackHostWatch) and the mirrors this client checks do not cover.
+// The notepad row leaves a plain notebook, which the prop contents count, and sends an Ariral at the door, an NPC: the
+// host reads its element through the spawn catch (UnpackHostWatch) and this client its NPC mirror (StepAwaitContents).
 constexpr Row kRows[] = {
     {"raw patty",   kPatty,   L"prop_cookingFood_rawPatty_C",       Verb::Use, Ends::Converted, nullptr},
     {"raw sausage", kSausage, L"prop_cookingFood_rawSausage_C",     Verb::Use, Ends::Converted, nullptr},
@@ -83,9 +88,59 @@ Judged Judge(const Row&, EL::ElementId eid, const Baseline& base, std::string* w
 
 // ---- the joiner leg ----------------------------------------------------------------------------------------------------
 
-std::string g_eids;   // HOST: the eids each passed row's contents line named, joined by commas
+constexpr uint64_t kLeaveBoundMs = 30000;     // HOST: the rows-done line to the first life's departure (the rig's kill)
+constexpr uint64_t kRejoinBoundMs = 240000;   // HOST: the departure to the rejoiner's slot being admitted and its snapshot sent
+
+// HOST: what the passed rows made (the props' eids, the NPCs' eids) and the raw eids they consumed, each joined by commas.
+std::string g_made, g_npcs, g_raw;
+bool g_left = false;      // the first life's slot has been seen empty
+uint64_t g_leftMs = 0;
 
 const char* const kEidsTag = "eids=";
+const char* const kNpcsTag = "npcs=";
+const char* const kRawTag = "raw=";
+
+void Append(std::string& list, const std::string& add) {
+    if (add.empty()) return;
+    if (!list.empty()) list += ",";
+    list += add;
+}
+
+// The eids after `tag` in `text`, up to the first character that is neither a digit nor a comma.
+std::vector<EL::ElementId> ListAfter(const std::string& text, const char* tag) {
+    std::vector<EL::ElementId> out;
+    const size_t at = text.find(tag);
+    if (at == std::string::npos) return out;
+    for (const char* p = text.c_str() + at + std::strlen(tag); *p;) {
+        char* end = nullptr;
+        const EL::ElementId id = static_cast<EL::ElementId>(std::strtoul(p, &end, 10));
+        if (end == p) break;
+        out.push_back(id);
+        p = *end == ',' ? end + 1 : end;
+    }
+    return out;
+}
+
+// The ids of `list` that `stands` says still stand, as a comma list.
+template <class Fn>
+std::string Standing(const std::string& list, Fn stands) {
+    std::string out;
+    for (const EL::ElementId id : ListAfter("x=" + list, "x="))
+        if (stands(id)) Append(out, std::to_string(static_cast<unsigned>(id)));
+    return out;
+}
+
+void Fail(const std::string& why) {
+    UE_LOGW("%s c%d convert FAIL -- %s", kTag, kClientSlot, why.c_str());
+    RigSay(End::Fail, why);
+    g_cstep = CStep::Done;
+}
+
+void Invalid(const std::string& why) {
+    UE_LOGW("%s c%d convert INVALID -- %s", kTag, kClientSlot, why.c_str());
+    RigSay(End::Invalid, why);
+    g_cstep = CStep::Done;
+}
 
 }  // namespace
 
@@ -94,102 +149,114 @@ const Phase& Convert() {
     return p;
 }
 
+std::string RowsDoneHead() { return std::string(kTag) + " host convert rows done"; }
 std::string JoinedHead() { return std::string(kTag) + " host convert joined "; }
 std::string ConvertLifeOneMarker() { return std::string(kTag) + " c1 convert LIFE 1 DONE"; }
 
-void ConvertRowPassed() {
-    const std::string& eids = LastContentsEids();
-    if (eids.empty()) return;
-    if (!g_eids.empty()) g_eids += ",";
-    g_eids += eids;
+void ConvertRowPassed(EL::ElementId rawEid) {
+    Append(g_made, LastContentsEids());
+    Append(g_npcs, LastContentsNpcs());
+    Append(g_raw, std::to_string(static_cast<unsigned>(rawEid)));
 }
 
-// Says the joined line with the eids of the made props that still stand: a prop that ended on the host since is nothing a
-// joiner could be sent, so it is not asked of the joiner. Null when said, else an INVALID text (nothing left to see).
-const char* HostJoinedSay() {
-    std::string standing;
-    size_t made = 0;
-    for (const char* p = g_eids.c_str(); *p;) {
-        char* end = nullptr;
-        const EL::ElementId id = static_cast<EL::ElementId>(std::strtoul(p, &end, 10));
-        if (end == p) break;
-        ++made;
-        if (EL::LivePropActor(id)) standing += (standing.empty() ? "" : ",") + std::to_string(static_cast<unsigned>(id));
-        p = *end == ',' ? end + 1 : end;
+void HostRowsDoneSay() { Say(RowsDoneHead()); }
+
+// HOST, each poll after the rows: the first life leaves, a new client is admitted to its slot and its snapshot is sent
+// (IsBracketClosed, the same event the first arm waits on), and only then are the made props that still stand listed: what a
+// joiner is owed is what the host holds at the join, not at the last row. Bounds say INVALID.
+const char* HostJoinTick(coop::net::Session* s, uint64_t sinceMs, bool* done) {
+    const bool here = s->HasPeerConn(kClientSlot);
+    if (!g_left) {
+        if (here) return sinceMs > kLeaveBoundMs ? "INVALID: the first life never left (the rig's rejoin marker did not fire)" : nullptr;
+        g_left = true;
+        g_leftMs = NowMs();
+        UE_LOGI("%s host convert: the first life left; waiting for the rejoin", kTag);
+        return nullptr;
     }
-    if (standing.empty()) return "INVALID: none of the props the conversions made stands on the host, so a joiner has nothing to see";
-    UE_LOGI("%s host convert: %zu props made, %zu stand: eids %s", kTag, made,
-            static_cast<size_t>(std::count(standing.begin(), standing.end(), ',') + 1), standing.c_str());
-    Say(JoinedHead() + kEidsTag + standing);
+    if (!here || !s->IsSlotWorldReady(kClientSlot) || !coop::prop_snapshot::IsBracketClosed(kClientSlot) ||
+        coop::join_window_baseline::IsLateWindowOpen(kClientSlot))
+        return NowMs() - g_leftMs > kRejoinBoundMs ? "INVALID: no client was admitted to the slot and sent its snapshot" : nullptr;
+    const std::string made = Standing(g_made, [](EL::ElementId id) { return EL::LivePropActor(id) != nullptr; });
+    const std::string npcs = Standing(g_npcs, [](EL::ElementId id) { return EL::LiveActorOfType(id, EL::ElementType::Npc) != nullptr; });
+    const std::string raw = Standing(g_raw, [](EL::ElementId id) { return EL::LivePropActor(id) == nullptr; });
+    if (made.empty()) return "INVALID: none of the props the conversions made stands on the host at the join, so a joiner has nothing to see";
+    UE_LOGI("%s host convert: at the join the host holds props %s, NPCs %s; the consumed raw eids %s", kTag, made.c_str(),
+            npcs.empty() ? "none" : npcs.c_str(), raw.c_str());
+    Say(JoinedHead() + kEidsTag + made + " " + kNpcsTag + npcs + " " + kRawTag + raw);
+    *done = true;
     return nullptr;
 }
 
-void ConvertReset() { g_eids.clear(); }
+void ConvertReset() {
+    g_made.clear();
+    g_npcs.clear();
+    g_raw.clear();
+    g_left = false;
+    g_leftMs = 0;
+}
 
-// CLIENT, first life: the host's joined line, live, is the event the rig kills this life on.
-void StepAwaitJoined(uint64_t now) {
+// CLIENT, first life: the host's rows-done line, live, is the event the rig kills this life on.
+void StepAwaitRowsDone(uint64_t now) {
     if (now < g_cNextMs) return;
     g_cNextMs = now + kPollEveryMs;
-    if (!HostSaidLive(JoinedHead(), nullptr)) {
-        if (CExpired(kJudgeBoundMs)) {
-            UE_LOGW("%s c%d convert INVALID -- the host never said the joined line", kTag, kClientSlot);
-            RigSay(End::Invalid, "the host never said the joined line");
-            g_cstep = CStep::Done;
-        }
+    if (!HostSaidLive(RowsDoneHead(), nullptr)) {
+        if (CExpired(kJudgeBoundMs)) Invalid("the host never said its rows were done");
         return;
     }
     UE_LOGI("%s", ConvertLifeOneMarker().c_str());
     g_cstep = CStep::Done;
 }
 
-// CLIENT, rejoined: the join is over (the machine's Arm waited for it), so a prop the host sent is here or its bind is
-// parked on an event of its own (bind_wait); one that is neither was lost.
+// CLIENT, rejoined: the host says what it holds at this client's admission, and the verdict waits for this client's own
+// snapshot to have been applied, the case that lowers the reconcile window (event_feed.cpp, ReliableKind::SnapshotComplete,
+// whose NoteReconcileComplete is its last call; world_load_episode.h LastReconcileLowerReason): every PropSpawn and
+// EntitySpawn of the snapshot has been handled by then, so a mirror missing with no bind waiting is lost.
 void StepJoinerView(uint64_t now) {
     if (now < g_cNextMs) return;
     g_cNextMs = now + kPollEveryMs;
     std::string rest;
-    if (!HostSaid(JoinedHead(), &rest)) {
-        UE_LOGW("%s c%d convert INVALID -- the joined line is gone from the feed", kTag, kClientSlot);
-        RigSay(End::Invalid, "the host's joined line is no longer in this client's feed");
-        g_cstep = CStep::Done;
+    const bool said = HostSaid(JoinedHead(), &rest);
+    const bool snapshotApplied = !coop::world_load_episode::InReconcileWindow() &&
+                                 std::strcmp(coop::world_load_episode::LastReconcileLowerReason(), "SnapshotComplete") == 0;
+    if (!said || !snapshotApplied) {
+        if (CExpired(kMirrorBoundMs))
+            Invalid(said ? "this client's snapshot never completed" : "the host never said what it holds at the join");
         return;
     }
-    const size_t at = rest.find(kEidsTag);
-    size_t listed = 0, missing = 0, parked = 0;
-    for (const char* p = at == std::string::npos ? "" : rest.c_str() + at + std::strlen(kEidsTag); *p;) {
-        char* end = nullptr;
-        const EL::ElementId id = static_cast<EL::ElementId>(std::strtoul(p, &end, 10));
-        if (end == p) break;
-        ++listed;
-        if (!EL::LivePropActor(id)) {
-            ++missing;
-            if (EL::bind_wait::IsDeferred(id)) ++parked;
-        }
-        p = *end == ',' ? end + 1 : end;
+    const std::vector<EL::ElementId> made = ListAfter(rest, kEidsTag), npcs = ListAfter(rest, kNpcsTag),
+                                     raw = ListAfter(rest, kRawTag);
+    if (made.empty()) {
+        Invalid("the host's joined line named no made prop");
+        return;
     }
-    if (listed == 0) {
-        UE_LOGW("%s c%d convert INVALID -- the joined line named no eid", kTag, kClientSlot);
-        RigSay(End::Invalid, "the host's joined line named no eid");
-        g_cstep = CStep::Done;
+    size_t missing = 0, parked = 0;
+    for (const EL::ElementId id : made) {
+        if (EL::LivePropActor(id)) continue;
+        ++missing;
+        if (EL::bind_wait::IsDeferred(id)) ++parked;
+    }
+    for (const EL::ElementId id : npcs) {
+        if (EL::LiveActorOfType(id, EL::ElementType::Npc)) continue;
+        ++missing;
+        if (EL::bind_wait::IsDeferred(id)) ++parked;
+    }
+    for (const EL::ElementId id : raw) {
+        if (!EL::LivePropActor(id)) continue;
+        Fail("the raw prop eid " + std::to_string(static_cast<unsigned>(id)) +
+             " the host consumed has a mirror on this joiner: the snapshot carried the pre-conversion one");
         return;
     }
     if (missing != parked) {
-        const std::string why = std::to_string(missing - parked) + " of the host's " + std::to_string(listed) +
-                                " converted props have no mirror on this joiner and no bind is waiting to make one";
-        UE_LOGW("%s c%d convert FAIL -- %s", kTag, kClientSlot, why.c_str());
-        RigSay(End::Fail, why);
-        g_cstep = CStep::Done;
+        Fail(std::to_string(missing - parked) + " of the host's " + std::to_string(made.size() + npcs.size()) +
+             " made props and NPCs have no mirror on this joiner and no bind is waiting to make one");
         return;
     }
     if (missing != 0) {
-        if (CExpired(kMirrorBoundMs)) {
-            UE_LOGW("%s c%d convert INVALID -- %zu converted props stayed on a deferred bind", kTag, kClientSlot, missing);
-            RigSay(End::Invalid, std::to_string(missing) + " converted props stayed on a deferred bind that never ended");
-            g_cstep = CStep::Done;
-        }
+        if (CExpired(kMirrorBoundMs)) Invalid(std::to_string(missing) + " made props stayed on a deferred bind that never ended");
         return;
     }
-    const std::string what = "the joiner holds a mirror of each of the host's " + std::to_string(listed) + " converted props";
+    const std::string what = "the joiner holds a mirror of each of the host's " + std::to_string(made.size()) + " made props and " +
+                             std::to_string(npcs.size()) + " NPCs, and none of the " + std::to_string(raw.size()) + " raw ones";
     UE_LOGI("%s c%d convert PASS -- %s", kTag, kClientSlot, what.c_str());
     RigSay(End::Pass, what);
     g_cstep = CStep::Done;
