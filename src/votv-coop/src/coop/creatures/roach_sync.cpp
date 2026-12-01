@@ -13,6 +13,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/engine/engine.h"
@@ -301,7 +302,7 @@ bool TakeableHere(void* master, const SnapEntry* entries, int total, std::vector
 // class default TickInterval is 1 s). A client's summoner and master are parked, so that tick never reaches its roaches, and
 // nothing announces the roll: below 15 food a roach shows as a burger with the chance 1 - food/15, rolled again at every
 // tick of that timer. The look is the hungry player's own sight and the roach under it is the host's, so a client rolls
-// the look of its own copies from its own food at the live ticker's interval (this is the timer's emulation, not a poll
+// the look of its own copies from its own food at the ticker's default interval (this is the timer's emulation, not a poll
 // of a signal) and after each rebuild; the host's game rolls the host's, and no look is ever sent.
 void* g_burgerMesh = nullptr;
 void* g_roachMesh = nullptr;
@@ -325,18 +326,20 @@ bool FindLookMeshes() {
     return g_burgerMesh && g_roachMesh;
 }
 
+// The summoner's tick interval, read once from its class default object (the way lib_C's and GameplayStatics' defaults are
+// reached, R::FindClassDefaultObject). 0 while it cannot be read: the class is not loaded yet (the object index says so
+// without a walk, and only a loaded class is walked for its default object), or the read failed. Nothing is latched then;
+// the next roll asks again.
 long long SummonEveryMs() {
     if (g_lookEveryMs) return g_lookEveryMs;
-    g_lookEveryMs = 10000;  // no live summoner found: 10 s, a guess (the class default is 1 s)
-    for (void* t : R::FindObjectsByClass(L"ticker_roachSummoner_C")) {
-        if (!t || R::NameStartsWith(R::NameOf(t), L"Default__")) continue;
-        ue_wrap::ParamFrame f(R::FindFunction(R::ClassOf(t), L"GetActorTickInterval"));
-        if (f.valid() && ue_wrap::Call(t, f)) {
-            const float v = f.Get<float>(L"ReturnValue");
-            if (v > 0.1f) g_lookEveryMs = static_cast<long long>(v * 1000.f);
-        }
-        break;
-    }
+    if (!ue_wrap::object_index::ClassByName(L"ticker_roachSummoner_C")) return 0;
+    void* const cdo = R::FindClassDefaultObject(L"ticker_roachSummoner_C");
+    if (!cdo) return 0;
+    ue_wrap::ParamFrame f(R::FindFunction(R::ClassOf(cdo), L"GetActorTickInterval"));
+    if (!f.valid() || !ue_wrap::Call(cdo, f)) return 0;
+    const float v = f.Get<float>(L"ReturnValue");
+    if (!(v > 0.f)) return 0;
+    g_lookEveryMs = static_cast<long long>(v * 1000.f);
     UE_LOGI("roach_sync: the burger look is rolled every %lld ms here", g_lookEveryMs);
     return g_lookEveryMs;
 }
@@ -476,9 +479,11 @@ void Tick() {
     if (s->role() != coop::net::Role::Host) {
         DetectLocalConsumption(s);
         if (g_haveApplied && (g_rollNow || now >= g_nextLookMs)) {
+            const bool afterRebuild = g_rollNow;
             g_rollNow = false;
-            g_nextLookMs = now + SummonEveryMs();
-            RollLooks();
+            const long long every = SummonEveryMs();
+            g_nextLookMs = now + every;   // 0 while the interval is unread: it is read again at the next poll
+            if (afterRebuild || every) RollLooks();
         }
         return;
     }
