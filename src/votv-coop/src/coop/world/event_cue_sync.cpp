@@ -17,7 +17,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
-#include "coop/world/arir_rep_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/obelisk_sync.h"
 #include "coop/creatures/scout_target.h"
@@ -290,7 +289,6 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (s_sendOff) return;
     if (coop::vent_crawler_sync::OnCue(payload)) return;  // a crawl's start
     if (coop::host_event_presence::OnCue(payload)) return;  // a host-only event's count
-    if (coop::arir_rep_sync::OnCue(payload)) return;  // the Arirals' reputation
     if (coop::arir_tower_ship_sync::OnCue(payload)) return;  // the tower's Ariral ship
     if (coop::obelisk_sync::OnCue(payload)) return;  // the warning obelisk's fall
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter
@@ -388,6 +386,11 @@ unsigned ReplayCount() { return g_replays.load(std::memory_order_relaxed); }
 unsigned SentCount() { return g_sent.load(std::memory_order_relaxed); }
 
 CueSeen SeenOf(uint32_t cueId) { return cueId < kSeenIds ? g_seen[cueId] : CueSeen{}; }
+
+bool RefusalsOff() {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::event_refusal_off);
+    return s_off;
+}
 
 void LastReplayAt(float (&xyz)[3]) { for (int i = 0; i < 3; ++i) xyz[i] = g_lastReplay[i]; }
 void LastSentAt(float (&xyz)[3]) { for (int i = 0; i < 3; ++i) xyz[i] = g_lastSent[i]; }

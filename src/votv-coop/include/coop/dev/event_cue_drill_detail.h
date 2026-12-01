@@ -1,0 +1,46 @@
+// coop/dev/event_cue_drill_detail.h -- what the event cue drill's frame (event_cue_drill.cpp) and its arms
+// (event_cue_drill_arms.cpp) share: the arm names, what the host expects, and the arm functions the frame calls.
+#pragma once
+
+#include <cstdint>
+#include <string>
+
+namespace coop::dev::event_cue_drill::detail {
+
+enum class Arm : uint8_t {
+    Off, HostEvent, TowerShip, Obelisk, Borg, SirenPost, Wanderer, Ghost, UfoShow, Saucer, Wisp, Trifo, Scout,
+    Box, WandererRefuse, SaucerRefuse
+};
+
+// How an arm's step went: not yet (the world lacks what it needs, try again), done, or a precondition that cannot hold.
+enum class Step : uint8_t { Wait, Done, Invalid };
+
+struct State {
+    float exp[3] = {};   // what the host's act makes: a place, a value or a flag, from the host's expectation mark
+    int base = 0;        // CLIENT: the count the arm's effect is judged against, read at its arming
+    unsigned c0 = 0;     // CLIENT: how many of the arm's cue had arrived at its arming
+    bool join = false;   // the rejoined life: its world starts with none of the host's, and a join's cues are all there is
+};
+extern State g_s;
+
+// The cue id whose arrival the arm waits for on the client; 0 for an arm with none.
+uint32_t CueOf(Arm arm);
+// An arm where the client calls what its lane refuses and reads that the body did not run.
+bool IsRefusal(Arm arm);
+// How many times the host's act may be tried (one per half second) before the arm says INVALID.
+int MaxTries(Arm arm);
+
+// HOST. `text` is the expectation said to the client before the host acts.
+Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why);
+Step HostAct(Arm arm, std::string& why);
+
+// CLIENT. The baselines are read here; `join` is the rejoined life, which starts from a world with none of the host's.
+Step ClientArm(Arm arm, bool join, std::string& why);
+void TickWatches(Arm arm);
+// A refusal arm: the client's own call, and whether the lane stopped its body. Wait until the watch is live.
+Step ClientAct(Arm arm, bool& refused, std::string& why);
+bool ParseExpect(const std::string& text);
+bool Arrived(Arm arm);
+bool Holds(Arm arm, std::string& why);
+
+}  // namespace coop::dev::event_cue_drill::detail

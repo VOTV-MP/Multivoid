@@ -27,7 +27,6 @@ inline constexpr RefFn kRefFns[] = {
     {L"kavotia_skeleton_animblueprint_c", L"blueprintupdateanimation", L"kavotia_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x833d5cdfeac36a1cull},
     {L"kefrus_face_skeleton_animblueprint_c", L"blueprintupdateanimation", L"kefrus_face_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xaba68335ed3fffe9ull},
     {L"kerfuromegav1_skeleton_animblueprint3_c", L"blueprintupdateanimation", L"kerfuromegav1_skeleton_animblueprint3_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x988311fae1ba1efcull},
-    {L"lib_c", L"addariralrep", L"lib_c.addariralrep", 0xae162c2c2a56ce3bull, 0x4c79bda7cabd3cefull},
     {L"mainplayer_c", L"firstpersonbodyanimation", L"mainplayer_c.firstpersonbodyanimation", 0xa9ce75648fc18a82ull, 0xa8787da07ca203cdull},
     {L"log_c", L"check", L"log_c.check", 0x6a2d5d90ab51fa2dull, 0x2c127e50612b6af0ull},
     {L"log_c", L"receivetick", L"log_c.receivetick", 0x6082ffdfa2cda429ull, 0x7f5fdc60c0ca701aull},

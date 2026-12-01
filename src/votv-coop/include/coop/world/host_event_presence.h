@@ -29,6 +29,9 @@ void OnHostEdge(void* sender, bool active);
 // HOST: the state to a joiner at its ready edge, while a host-only event runs.
 void SendJoin(int slot);
 
+// CLIENT: a stand-in the world could not take yet, and one a re-seeded world lost, are registered again. Game thread.
+void Tick();
+
 // A client's receiver: true when the cue was this lane's.
 bool OnCue(const coop::net::EventCuePayload& p);
 

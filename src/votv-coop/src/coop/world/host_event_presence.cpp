@@ -9,7 +9,10 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/world_identity.h"   // Generation: a new world has a new gamemode, and an empty count
 #include "ue_wrap/world/active_events.h"
+
+#include <windows.h>
 
 #include <atomic>
 #include <cstdint>
@@ -32,6 +35,9 @@ std::atomic<N::Session*> g_session{nullptr};
 bool g_sentPresent = false;   // HOST: what the clients were last told
 bool g_registered = false;    // CLIENT: the stand-in is registered
 void* g_standIn = nullptr;    // CLIENT: the eventer it registered
+uint32_t g_registeredGen = 0; // CLIENT: the world it registered in
+int g_want = -1;              // CLIENT: what the host last said (1 present, 0 ended), -1 nothing yet
+uint64_t g_nextTry = 0;
 
 bool IsHostOnly(void* obj) {
     const std::wstring cls = R::ClassNameOf(obj);
@@ -61,7 +67,7 @@ bool SetEvent(void* sender, bool active) {
     void* const lib = R::FindClassDefaultObject(L"lib_C");
     void* const cls = ue_wrap::object_index::ClassByName(L"lib_C");
     ue_wrap::ParamFrame f(cls ? R::FindFunction(cls, L"setEvent") : nullptr);
-    return lib && sender && f.valid() && f.Set<bool>(L"isEventActive", active) &&
+    return lib && sender && R::IsLive(sender) && f.valid() && f.Set<bool>(L"isEventActive", active) &&
            f.Set<bool>(L"deactivateAmbientTrack", false) && f.Set<void*>(L"__WorldContext", sender) &&
            ue_wrap::Call(lib, f);
 }
@@ -95,24 +101,61 @@ void SendJoin(int slot) {
     g_sentPresent = true;
 }
 
+// CLIENT: bring this world to what the host last said. A registration lives in its world's gamemode, so one made in
+// the world before a re-seed is gone with it; the stand-in is never ended in a world that did not take it.
+bool Apply() {
+    if (g_want < 0) return true;
+    const bool present = g_want == 1;
+    const uint32_t gen = ue_wrap::world_identity::Generation();
+    if (g_registered && g_registeredGen != gen) {
+        g_registered = false;
+        g_standIn = nullptr;
+    }
+    if (present == g_registered) return true;
+    if (present) g_standIn = Eventer();
+    else if (!g_standIn || !R::IsLive(g_standIn)) {
+        g_registered = false;
+        g_standIn = nullptr;
+        return true;
+    }
+    const bool ran = SetEvent(g_standIn, present);
+    if (ran) {
+        g_registered = present;
+        g_registeredGen = gen;
+        if (!present) g_standIn = nullptr;
+    }
+    UE_LOGI("host_event: the host's event %s here too (ran=%d)", present ? "runs" : "ended", ran ? 1 : 0);
+    return ran;
+}
+
 bool OnCue(const N::EventCuePayload& p) {
     if (p.cueId != kCueHostEvent) return false;
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != N::Role::Client) return true;
-    const bool present = p.x > 0.5f;
-    if (present == g_registered) return true;
-    if (present) g_standIn = Eventer();
-    const bool ran = SetEvent(g_standIn, present);
-    if (ran) g_registered = present;
-    UE_LOGI("host_event: the host's event %s here too (ran=%d)", present ? "runs" : "ended", ran ? 1 : 0);
+    g_want = p.x > 0.5f ? 1 : 0;
+    g_nextTry = 0;
+    Apply();   // a stand-in that could not be registered yet (no eventer in this world) is tried again by Tick
     return true;
+}
+
+void Tick() {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != N::Role::Client || g_want < 0) return;
+    const uint64_t now = ::GetTickCount64();
+    if (now < g_nextTry) return;
+    g_nextTry = now + 1000;
+    // The gamemode's refcount is the game's own: a re-seeded world is seen by the generation, one read of an integer.
+    if (g_registered == (g_want == 1) && (!g_registered || g_registeredGen == ue_wrap::world_identity::Generation())) return;
+    Apply();
 }
 
 void OnDisconnect() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    if (s && s->role() == N::Role::Client && g_registered && g_standIn && R::IsLive(g_standIn)) SetEvent(g_standIn, false);
+    if (s && s->role() == N::Role::Client && g_registered && g_registeredGen == ue_wrap::world_identity::Generation()) SetEvent(g_standIn, false);
     g_registered = false;
     g_standIn = nullptr;
+    g_want = -1;
+    g_nextTry = 0;
     g_sentPresent = false;
     g_session.store(nullptr, std::memory_order_release);
 }

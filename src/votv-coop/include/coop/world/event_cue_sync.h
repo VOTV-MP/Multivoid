@@ -62,6 +62,9 @@ struct CueSeen {
 };
 CueSeen SeenOf(uint32_t cueId);
 
+// [dev] The event cue drill's red arm for the refusals a client's event lanes make: with it set they let the call run.
+bool RefusalsOff();
+
 // [dev] How many cues this peer, as host, has sent (to every peer or to one slot), for the plant drill. Any thread.
 unsigned SentCount();
 
