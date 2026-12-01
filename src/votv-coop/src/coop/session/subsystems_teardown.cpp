@@ -3,6 +3,7 @@
 // session-wide state is released here, in the order the calls stand.
 
 #include "coop/session/subsystems.h"
+#include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "ue_wrap/core/gc_pin.h"
@@ -234,14 +235,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the barrier queue and the cached gun
     coop::firefly_sync::OnDisconnect();
-    coop::event_cue_sync::OnDisconnect();  // drop the session the cue watch sends on
-    coop::ambient_creature_sync::OnDisconnect();
-    coop::ambient_fixture_sync::OnDisconnect();
-    coop::sus_hole_intent::OnDisconnect();
-    coop::ambient_births::OnDisconnect();
-    coop::event_fire_sync::OnDisconnect();  // restore the client scheduler (allEvents.Num) + drop the queued fires
-    coop::event_active_sync::OnDisconnect();  // drop the begun-events map and its world stamp
-    coop::creature_event_relay::OnDisconnect();  // a client's applied creature events back out; both halves' state; the session
+    coop::subsystems::world_events::OnDisconnect();  // the event cues, the ambient creatures and fixtures, the scheduled and active events, the creature relay
     coop::npc_mirror_brain::OnDisconnect();  // what the graph watches refused, and every mark
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks
     coop::alarm_sync::OnDisconnect();  // drop the cached trigger + poll baseline
