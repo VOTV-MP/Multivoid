@@ -80,3 +80,5 @@
 #include "coop/config/config_registry_rows_dev_basedmove.inc"
 #include "coop/config/config_registry_rows_dev_drive_deny.inc"  // the drive deny drill and its red arm: their own file
 #include "coop/config/config_registry_rows_dev_roach.inc"  // the roach drill and its red arms: their own file
+// The placed radio and TV drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_media.inc"

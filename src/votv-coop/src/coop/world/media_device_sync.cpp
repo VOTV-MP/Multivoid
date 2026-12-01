@@ -3,6 +3,8 @@
 #include "coop/world/media_device_sync.h"
 
 #include "coop/interactables/atv_sync.h"  // an ATV radio's ATV, by its key
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -59,6 +61,7 @@ struct Want {
     Clock::time_point predictUntil{};
     bool have = false;
     bool warned = false;
+    bool settled = false;   // this copy has come to the state it holds (or this peer cannot open it)
     // This copy's openLink calls for the state it holds that have not come to Done, and the earliest the next may run:
     // an open that never takes (a link this peer's player cannot reach) was asked again every poll, each one restarting
     // the track. Past kOpenFree the wait doubles from kOpenWait to kOpenWaitMax; a new state or a Done clears it.
@@ -71,6 +74,20 @@ struct Want {
 std::unordered_map<std::wstring, Want> g_want;
 
 uint32_t g_published = 0, g_edits = 0, g_applied = 0, g_missing = 0;
+// What the media device drill reads (Counters): the rest of the lane's decisions, each counted where it is taken.
+uint32_t g_sendsRefused = 0, g_editsRefused = 0, g_polls = 0, g_watching = 0;
+uint64_t g_lastTrack = 0;
+
+// [dev red] media_device_send_off (host): the host's state is never sent, so no copy follows it.
+bool SendOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::media_device_send_off);
+    return off;
+}
+// [dev red] media_device_edit_off (client): what the player changed through the interface is never asked of the host.
+bool EditOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::media_device_edit_off);
+    return off;
+}
 
 // An ATV's radio is a child actor of the ATV with no key of its own that names it on every peer; it is named by its
 // ATV's key, which does.
@@ -181,6 +198,13 @@ void PollHost(coop::net::Session& s, const std::vector<void*>& radios, Clock::ti
         if (it != g_sent.end() && SameChoice(it->second.state, state) && (!state.playing || now - it->second.at < kHeartbeat))
             continue;
         const coop::net::MediaDeviceStatePayload p = Encode(key, state);
+        if (SendOff()) {
+            UE_LOGW("media_device_sync: [dev red] media_device_send_off -- '%ls' track=%llx is NOT sent", key.c_str(),
+                    static_cast<unsigned long long>(state.track));
+            g_sent[key] = {state, now};
+            ++g_sendsRefused;
+            continue;
+        }
         if (!s.SendReliable(coop::net::ReliableKind::MediaDeviceState, &p, sizeof(p))) continue;
         const bool changed = it == g_sent.end() || !SameChoice(it->second.state, state);
         g_sent[key] = {state, now};
@@ -204,15 +228,23 @@ void PollClient(coop::net::Session& s, const std::vector<void*>& radios, Clock::
         } else if (readable) {  // while a track opens there is nothing to read, and the last reading stands
             if (want.seenAny && !SameChoice(want.seen, read)) {
                 const coop::net::MediaDeviceStatePayload p = Encode(key, read);
-                if (s.SendReliableToSlot(0, coop::net::ReliableKind::MediaDeviceState, &p, sizeof(p))) ++g_edits;
+                if (EditOff()) {
+                    UE_LOGW("media_device_sync: [dev red] media_device_edit_off -- '%ls' track=%llx is NOT asked of the host",
+                            key.c_str(), static_cast<unsigned long long>(read.track));
+                    ++g_editsRefused;
+                } else if (s.SendReliableToSlot(0, coop::net::ReliableKind::MediaDeviceState, &p, sizeof(p))) {
+                    ++g_edits;
+                }
                 want.state = read;
                 want.at = now;
                 want.have = true;
+                want.settled = false;
                 want.predictUntil = now + kPredictFor;
                 UE_LOGI("media_device_sync: '%ls' changed here, track=%llx playing=%d mode=%u -- MediaDeviceState sent (#%u)", key.c_str(),
                         static_cast<unsigned long long>(read.track), read.playing ? 1 : 0, read.mode, g_edits);
             }
             want.seen = read;
+            if (!want.seenAny) ++g_watching;
             want.seenAny = true;
         }
         if (!want.have || now < want.predictUntil) continue;
@@ -222,6 +254,7 @@ void PollClient(coop::net::Session& s, const std::vector<void*>& radios, Clock::
         if (now < want.openAfter) continue;
         bool opened = false;
         const MD::Apply result = MD::ApplyState(actor, target, &opened);
+        want.settled = result != MD::Apply::Waiting;
         if (opened && ++want.opens > kOpenFree) {
             const int doublings = std::min<int>(want.opens - kOpenFree - 1, 5);
             const auto wait = std::min<Clock::duration>(kOpenWait * (1 << doublings), kOpenWaitMax);
@@ -256,8 +289,30 @@ void Tick() {
     g_nextPoll = now + kPoll;
     std::vector<void*> radios;
     Collect(radios);
-    if (s->role() == coop::net::Role::Host) PollHost(*s, radios, now);
-    else PollClient(*s, radios, now);
+    if (s->role() == coop::net::Role::Host) {
+        PollHost(*s, radios, now);
+        ++g_polls;
+    } else {
+        PollClient(*s, radios, now);
+    }
+}
+
+void* DeviceOf(const std::wstring& key) { return FindDevice(key); }
+
+Counters Read() {
+    Counters c;
+    c.statesSent = g_published;
+    c.sendsRefused = g_sendsRefused;
+    c.polls = g_polls;
+    c.taken = g_applied;
+    c.pending = static_cast<uint32_t>(g_edit.size());
+    c.editsSent = g_edits;
+    c.editsRefused = g_editsRefused;
+    c.watching = g_watching;
+    c.lastTrack = g_lastTrack;
+    for (const auto& w : g_want)
+        if (w.second.have && !w.second.settled) ++c.unsettled;
+    return c;
 }
 
 void OnState(int senderSlot, const coop::net::MediaDeviceStatePayload& p) {
@@ -269,6 +324,8 @@ void OnState(int senderSlot, const coop::net::MediaDeviceStatePayload& p) {
         want.state = Decode(p);
         want.at = Clock::now();
         want.have = true;
+        want.settled = false;
+        g_lastTrack = p.track;
         if (want.state.track != want.openedFor) {   // another track: its opens are its own
             want.openedFor = want.state.track;
             want.opens = 0;
@@ -303,6 +360,8 @@ void OnDisconnect() {
     g_want.clear();
     g_nextPoll = {};
     g_published = g_edits = g_applied = g_missing = 0;
+    g_sendsRefused = g_editsRefused = g_polls = g_watching = 0;
+    g_lastTrack = 0;
 }
 
 }  // namespace coop::media_device_sync
