@@ -32,6 +32,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/active_events.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -287,8 +288,9 @@ void SendJoinSnapshotForSlot(int slot) {
         const bool known = b != g_began.end() && R::IsLiveByIndex(obj, b->second.objIdx);
         const long long elapsed = known ? (now - b->second.ms) / 1000 : 0;
         coop::net::EventSnapshotPayload p{};  // zero-init -> both name[]s pre-NUL-bound
-        std::strncpy(p.className, className.c_str(), sizeof(p.className) - 1);
-        if (row) std::strncpy(p.rowName, row, sizeof(p.rowName) - 1);
+        const size_t nClass = std::min(className.size(), sizeof(p.className) - 1);
+        std::memcpy(p.className, className.c_str(), nClass);
+        if (row) std::memcpy(p.rowName, row, std::min(std::strlen(row), sizeof(p.rowName) - 1));
         p.elapsedSec = static_cast<uint16_t>(elapsed < 0 ? 0 : (elapsed > 65535 ? 65535 : elapsed));
         if (s->SendReliableToSlot(slot, coop::net::ReliableKind::EventSnapshot, &p, sizeof(p))) {
             ++g_snapshotsByRow[row ? row : ""];
