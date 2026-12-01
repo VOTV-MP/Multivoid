@@ -24,10 +24,6 @@ Arm ArmOf();
 const char* ArmName();
 // The arms where the client walks to the pipe and repairs it: with a toolbox (mend) or a roll of duct tape (mend_tape).
 inline bool Mends(Arm a) { return a == Arm::Mend || a == Arm::MendTape; }
-// The duct tape: a prop_toolbox_C subclass with nothing of its own, mend_tape's item.
-inline constexpr const wchar_t* kTapeRow = L"ducttape";
-inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
-inline constexpr const wchar_t* kTapePath = L"/Game/objects/prop_ducttape.prop_ducttape_C";
 
 // ---- the log, the chat, the verdict and the bound ----
 void Fact(const char* fmt, ...);

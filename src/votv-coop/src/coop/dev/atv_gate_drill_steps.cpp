@@ -95,6 +95,8 @@ bool Forge(Ctx& c, uint8_t opcode, float amount, uint8_t module, std::string& wh
     return true;
 }
 bool ActForgeRefuel(Ctx& c, std::string& why) { return EmptyHand(c.key, why) && Forge(c, op::kRefuel, 10.f, 0, why); }
+// The tape arm's second repair on the tape its first one spent: the ATV damaged again, the request made with nothing held.
+bool ActForgeRepair(Ctx& c, std::string& why) { return Forge(c, op::kRepair, 0.f, 0, why); }
 bool ActForgeFit(Ctx& c, std::string& why) {
     const int m = FirstModule(c.key);
     if (m < 0) {
@@ -550,6 +552,21 @@ Result D11(Ctx& c) {
     return Pass("refused: no_item, the host's fuel unchanged");
 }
 
+// 2f: a second repair on the one roll of duct tape (one use) is refused as no_item and mends nothing, where a toolbox's
+// ten uses would have granted it: the host's health stays where this copy had it at the barrier.
+Result D2f(Ctx& c) {
+    if (c.me != kClient) return Pass("nothing to decide here");
+    DE::Rec r;
+    const uint32_t id = c.reqId;
+    if (WaitRec(c, DE::kAnswer, [&](const DE::Rec& a) { return static_cast<uint32_t>(a.i0) == id; }, r) != 1) return Stopped();
+    if (r.i1 != reason::kNoItem)
+        return Fail(r.i1 == reason::kOk ? "the host granted a second repair on one roll of duct tape"
+                                        : "refused for reason " + std::to_string(r.i1) + ", not no_item");
+    if (std::fabs(r.f1 - c.health0) > 0.5f)
+        return Fail("the refused repair moved the host's health from " + std::to_string(c.health0) + " to " + std::to_string(r.f1));
+    return Pass("refused: no_item, the host's health unchanged");
+}
+
 // 12: a forged duplicate fit is refused as a duplicate; the host refunds the module.
 Result D12(Ctx& c) {
     DE::Rec r;
@@ -646,6 +663,7 @@ const int kCanStepCount = static_cast<int>(sizeof(kCanSteps) / sizeof(kCanSteps[
 // The tape arm's one step: step 2's repair, with a roll of duct tape in the hand (atv_gate_drill_tape.cpp).
 const Step kTapeSteps[] = {
     {"2t", kClient, "a client's repair with duct tape", &PreludeTape, nullptr, &ActTape, &D2, nullptr},
+    {"2f", kClient, "a second repair on the same roll of duct tape", &Seed20, nullptr, &ActForgeRepair, &D2f, nullptr},
 };
 const int kTapeStepCount = static_cast<int>(sizeof(kTapeSteps) / sizeof(kTapeSteps[0]));
 

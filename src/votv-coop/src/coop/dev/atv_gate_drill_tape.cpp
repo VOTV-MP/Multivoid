@@ -1,9 +1,10 @@
 // coop/dev/atv_gate_drill_tape.cpp -- the tape arm of the ATV drill (atv_gate_drill=tape_repair): step 2t, a client repairs the
-// ATV with a roll of duct tape in its hand. The duct tape is a prop_toolbox_C subclass with nothing of its own, so the game runs
-// the toolbox's repair for it, and the host's judge must take it as a toolbox (hand_spend::SpendA). The host lists the tape's
-// class first, since its judge reads the client's held class by a class this host has loaded and a host never loads a name a
-// client sends. Step 2's events decide it (the host's accepted request and the client's answer, atv_gate_drill_steps.cpp); the
-// red is the host's held_class_exact row, which makes the judge ask the plain toolbox alone: the host refuses as no_item.
+// ATV with a roll of duct tape in its hand. The duct tape is a prop_toolbox_C subclass with one use of its own (its class's
+// `fixes`), so the game runs the toolbox's repair for it, and the host's judge must take it as a toolbox (hand_spend::SpendA)
+// metered by the tape's one use: step 2f, a second repair on that roll, is refused. The host lists the tape's class first,
+// since its judge reads the client's held class by a class this host has loaded and a host never loads a name a client
+// sends. Step 2's events decide 2t and the answer's reason 2f (atv_gate_drill_steps.cpp); the red is the host's
+// held_class_exact row, which makes the judge ask the plain toolbox alone: the host refuses 2t as no_item.
 
 #include "atv_gate_drill_detail.h"
 
@@ -20,7 +21,7 @@ bool PreludeTape(Ctx& c, std::string& why) {
     if (!SeedHost(c.key, 20.f, 50.f, why)) return false;
     return WaitUntil("the host lists the duct tape's class", 20, [] {
         bool listed = false;
-        OnGt([&] { listed = coop::dev::drill_hand::ClassListed(kTapeCls, kTapePath); });
+        OnGt([&] { listed = coop::dev::drill_hand::ClassListed(coop::dev::drill_hand::kTapeCls, coop::dev::drill_hand::kTapePath); });
         return listed;
     });
 }

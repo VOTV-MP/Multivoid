@@ -97,10 +97,11 @@ CFG_ENUM(atv_gate_drill, "atv_gate_drill", "dev", "off",
     "rejoined copy's battery. carried_can is one step alone (the three peers, no rejoin): the host spawns a big full gas can "
     "beside itself, the client's director walks to it and takes it with the game's grab (no hotbar hand), and pours it into "
     "the ATV through the ATV's gascanFuel; the host's fuel must rise, and the verdict is 'rig: VERDICT atv' on step 1c. Its "
-    "red is the host's gascan_exact_class: FAIL, the host refused the request. tape_repair is one step alone (2t, the "
-    "three peers, no rejoin): the host loads prop_ducttape_C (a toolbox subclass) and seeds the ATV damaged, and the client "
-    "repairs it with a roll of duct tape in its hand, as step 2 does with a toolbox; its red is the host's held_class_exact: "
-    "FAIL, the host refused the request as no_item. MUTATES the ATV.")
+    "red is the host's gascan_exact_class: FAIL, the host refused the request. tape_repair is two steps alone (the three "
+    "peers, no rejoin): 2t, the host loads prop_ducttape_C (a toolbox subclass) and seeds the ATV damaged, and the client "
+    "repairs it with a roll of duct tape in its hand, as step 2 does with a toolbox; 2f, the ATV damaged again, a second "
+    "forged repair on that roll must be refused as no_item (the tape has one use, the class's own `fixes`). Its red is the "
+    "host's held_class_exact: FAIL at 2t, the host refused the request as no_item. MUTATES the ATV.")
 CFG_ENUM(atv_riders_drill, "atv_riders_drill", "dev", "off",
     "off|on|drive_control|seat_announce_off|body_attach_off|invite_off|rider_stamp_off|mirror_ride_off|mirror_invite_off|"
     "resend_rider_off|birth_seat_off|bind_ride_off|reveal_ride_off|release_seat_off|release_ride_off|getoff_cancel_off|"

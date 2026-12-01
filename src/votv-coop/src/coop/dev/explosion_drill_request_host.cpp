@@ -3,7 +3,7 @@
 // The request arms' host half. The host does not walk: it holds the gamemode's fungun rule from its session start
 // (a client's launcher in hand runs on the host's world rule) and judges its own request-lane and capture counters,
 // as deltas against the baseline it took before the client could send. Past a reading's want is a failure at once;
-// short of it is only not yet, until the failure bound. Every refusal reason, the shots the cap evicted and the
+// short of it is only not yet, until the bound, which says INVALID. Every refusal reason, the shots the cap evicted and the
 // ones that aged out unrequested stay at 0 but where the arm names them. The client's half is
 // explosion_drill_request.cpp.
 
@@ -39,7 +39,7 @@ unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 // A subclass arm's item class is listed on this host before its client's hand names it: a host's judge reads the held
 // class by a class it has loaded, and a host never loads a name a client sends.
 bool ItemClassListed(Arm arm) {
-    return arm != Arm::RequestRocketRapid || coop::dev::drill_hand::ClassListed(kRapidCls, kRapidPath);
+    return arm != Arm::RequestRocketRapid || coop::dev::drill_hand::ClassListed(coop::dev::drill_hand::kRapidCls, coop::dev::drill_hand::kRapidPath);
 }
 
 }  // namespace
@@ -86,8 +86,15 @@ bool RequestHostTick(Arm arm) {
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
     }
     const char* name = RequestArmName(arm);
-    if (m.over || (m.name && Past(h.at, kVerdictBound))) {
+    // A counter past its want is the event that fails the arm; a counter still short when the bound ends only says the
+    // arm could not judge.
+    if (m.over) {
         Warn("FAIL host arm=%s %s got=%llu want=%llu", name, m.name, U(m.got), U(m.want));
+        Unguard();
+        return true;
+    }
+    if (m.name && Past(h.at, kVerdictBound)) {
+        Warn("ABANDONED INVALID host arm=%s %s got=%llu want=%llu within the bound", name, m.name, U(m.got), U(m.want));
         Unguard();
         return true;
     }

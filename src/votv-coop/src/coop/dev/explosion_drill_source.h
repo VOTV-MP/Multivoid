@@ -39,10 +39,6 @@ constexpr auto kSpawnGap = std::chrono::milliseconds(500);
 
 constexpr const wchar_t* kRocketCls = L"prop_rocket_C";
 constexpr const wchar_t* kBombCls = L"prop_stickybomb_C";
-// The rapid launcher: a prop_funGun_rpg_C subclass with nothing of its own (request_rocket_rapid's item).
-constexpr const wchar_t* kRapidRow = L"fungun_rpg_rapid";
-constexpr const wchar_t* kRapidCls = L"prop_funGun_rpg_rapid_C";
-constexpr const wchar_t* kRapidPath = L"/Game/objects/prop_funGun_rpg_rapid.prop_funGun_rpg_rapid_C";
 // Any Aprop_C that simulates physics will do for a crate; prop_paper is the one the salt legs rest and attach to.
 constexpr const wchar_t* kCrateCls = L"prop_paper_C";
 constexpr const wchar_t* kCratePath = L"/Game/objects/prop_paper.prop_paper_C";

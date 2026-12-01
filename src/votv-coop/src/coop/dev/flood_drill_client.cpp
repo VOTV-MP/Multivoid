@@ -82,8 +82,8 @@ bool CheckLine(const char* head, const char* what, Reading* mine = nullptr) {
 
 // What the repairing client holds: a toolbox, or in mend_tape the roll of duct tape (a toolbox subclass).
 bool Taped() { return ArmOf() == Arm::MendTape; }
-const wchar_t* ItemRow() { return Taped() ? kTapeRow : L"toolbox"; }
-const wchar_t* ItemCls() { return Taped() ? kTapeCls : kToolbox; }
+const wchar_t* ItemRow() { return Taped() ? coop::dev::drill_hand::kTapeRow : L"toolbox"; }
+const wchar_t* ItemCls() { return Taped() ? coop::dev::drill_hand::kTapeCls : kToolbox; }
 bool OwnItemAnnounced() { return HB::OwnAnnounced(ItemCls()); }
 
 void StartWalk(void* me) {

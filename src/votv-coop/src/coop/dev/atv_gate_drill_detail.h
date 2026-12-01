@@ -187,11 +187,9 @@ bool ActPourCarried(Ctx& c, std::string& why);      // CLIENT: the ATV's gascanF
 extern const Step kCanSteps[];
 extern const int kCanStepCount;
 
-// The tape arm (atv_gate_drill=tape_repair, atv_gate_drill_tape.cpp): one step, 2t, run alone with no rejoin. A client repairs the
-// ATV with a roll of duct tape, a prop_toolbox_C subclass with nothing of its own, and the host's judge must take it as the toolbox.
-inline constexpr const wchar_t* kTapeRow = L"ducttape";
-inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
-inline constexpr const wchar_t* kTapePath = L"/Game/objects/prop_ducttape.prop_ducttape_C";
+// The tape arm (atv_gate_drill=tape_repair, atv_gate_drill_tape.cpp): steps 2t and 2f, run alone with no rejoin. A client repairs the
+// ATV with a roll of duct tape, a prop_toolbox_C subclass, and the host's judge must take it as a toolbox with the tape's one use (2f: a
+// second repair on that roll is refused).
 bool TapeArm();                                  // the arm is the row's value on this peer
 bool PreludeTape(Ctx& c, std::string& why);      // HOST: the ATV seeded damaged and the duct tape's class listed here
 bool ActTape(Ctx& c, std::string& why);          // CLIENT: the repair with the duct tape in the hand

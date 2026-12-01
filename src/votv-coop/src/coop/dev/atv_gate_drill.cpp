@@ -267,7 +267,7 @@ void Run() {
     if (TapeArm()) {
         for (int i = 0; i < kTapeStepCount; ++i)
             if (!RunStep(kTapeSteps[i])) return;
-        if (g_me == kHost) RV::Say(kTag, RV::Outcome::Pass, "the host took a client's repair with duct tape");
+        if (g_me == kHost) RV::Say(kTag, RV::Outcome::Pass, "the host took a client's repair with duct tape and refused a second on the same roll");
         return;
     }
     for (int i = 0; i < kStepCount; ++i)

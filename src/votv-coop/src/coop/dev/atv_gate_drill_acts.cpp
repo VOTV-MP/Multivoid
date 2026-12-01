@@ -29,6 +29,7 @@
 #include "coop/props/prop_syncer.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -64,7 +65,6 @@ constexpr int   kSlotS = 15;           // the upgrades screen's module slot exis
 constexpr int   kAnswerS = 6;          // the game answers a fire press within this, or it did not
 constexpr float kCanFuel = 100.f;      // a gas can's hold record loads empty without it
 constexpr const wchar_t* kCanClass = L"prop_gascan_C";
-constexpr int   kToolboxFixes = 10;    // the toolbox class default; its hold record carries none
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
 constexpr const wchar_t* kModuleRow = L"atvup_lights";
 constexpr const wchar_t* kModuleClass = L"prop_atvUpgrade_bigLights_C";
@@ -250,7 +250,11 @@ bool UseRepairItem(const std::wstring& key, const wchar_t* row, const wchar_t* c
         return false;
     }
     bool fixes = false;
-    OnGt([&] { fixes = WriteInt(coop::hand_item::LocalHandActor(), L"fixes", kToolboxFixes); });
+    // The class's own default (the hold record carries none): the toolbox's ten, the duct tape's one.
+    OnGt([&] {
+        int32_t own = 0;
+        fixes = ue_wrap::prop_use::ReadClassFixes(cls, own) && WriteInt(coop::hand_item::LocalHandActor(), L"fixes", own);
+    });
     if (!fixes) {
         why = "the repair item's fixes could not be set";
         return false;
@@ -261,7 +265,7 @@ bool UseRepairItem(const std::wstring& key, const wchar_t* row, const wchar_t* c
 
 bool UseToolbox(const std::wstring& key, std::string& why) { return UseRepairItem(key, L"toolbox", kToolboxClass, why); }
 
-bool UseDuctTape(const std::wstring& key, std::string& why) { return UseRepairItem(key, kTapeRow, kTapeCls, why); }
+bool UseDuctTape(const std::wstring& key, std::string& why) { return UseRepairItem(key, coop::dev::drill_hand::kTapeRow, coop::dev::drill_hand::kTapeCls, why); }
 
 // A module in the hand, the fire key held on the ATV until the game answers: the player's own fit.
 bool FitModule(const std::wstring& key, std::string& why) {

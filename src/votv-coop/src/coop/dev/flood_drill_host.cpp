@@ -185,7 +185,7 @@ void HostStep(coop::net::Session& s) {
             return;
         }
         // The judge reads the client's held class by a class this host has loaded, and a host never loads a name a client sends.
-        if (ArmOf() == Arm::MendTape && !coop::dev::drill_hand::ClassListed(kTapeCls, kTapePath)) {
+        if (ArmOf() == Arm::MendTape && !coop::dev::drill_hand::ClassListed(coop::dev::drill_hand::kTapeCls, coop::dev::drill_hand::kTapePath)) {
             Late("this host never listed the duct tape's class");
             return;
         }
