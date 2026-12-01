@@ -43,7 +43,6 @@ using Payload = N::FloodPayload;
 constexpr const wchar_t* kPipeClass = L"burstWaterPipe_C";
 constexpr const wchar_t* kVolumeClass = L"waterVolume_basementFlooder_C";
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
-constexpr const wchar_t* kDuctTapeClass = L"prop_ducttape_C";   // a prop_toolbox_C subclass
 constexpr float kReachUU = 400.f;
 constexpr float kLevelEps = 1.f;         // a level moved less than this (the volume is 500 high) is not sent
 constexpr int kMaxIntentsPerSecond = 4;  // a sender's repairs past this in one second are dropped
@@ -256,9 +255,8 @@ void Judge(N::Session& s, uint8_t slot, const Payload& p) {
             target = true;
         }
     }
-    // The duct tape is a toolbox with no body of its own: the game runs the toolbox's repair for it.
-    if (!why && !coop::hand_item::HeldClassIs(slot, kToolboxClass) && !coop::hand_item::HeldClassIs(slot, kDuctTapeClass))
-        why = "no toolbox in the hand";
+    // Any toolbox kind repairs: the duct tape is a prop_toolbox_C subclass with no body of its own.
+    if (!why && !coop::hand_item::HeldClassIsA(slot, kToolboxClass)) why = "no toolbox in the hand";
     if (!why && (!Damaged(pipe, damaged) || !damaged)) why = "the pipe is whole";
     if (why && JudgeOff()) why = nullptr;   // the drill's red: every check passes
     if (why) {
