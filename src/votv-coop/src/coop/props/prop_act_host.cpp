@@ -16,6 +16,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_request.h"
 #include "coop/props/prop_hold.h"
 #include "coop/props/prop_sound.h"
 #include "coop/props/remote_prop.h"
@@ -169,6 +170,7 @@ bool RollUnpack(void* actor, uint8_t slot, uint32_t eid) {
 constexpr const wchar_t* kConverts[] = {L"prop_cookingFood_rawPatty_C", L"prop_cookingFood_rawSausage_C",
                                         L"prop_cookingFood_doughBurger_C", L"prop_cookingFood_doughHotdog_C",
                                         L"prop_notebook_busterSpawner_C"};
+static_assert(std::size(kConverts) == coop::prop_act_request::kConvertCount, "one watch row per convertible class");
 ue_wrap::CachedObjRef g_convertCls[std::size(kConverts)];
 uint32_t g_conversionsRun = 0;
 
@@ -195,6 +197,7 @@ bool Convert(void* actor, uint8_t slot, uint32_t eid) {
         ++g_conversionsRun;
         return true;
     }
+    ++g_tally[static_cast<int>(Tally::ConvertFailed)];
     UE_LOGW("prop_act: the %ls eid %u converted for slot %u did not end its copy (ran %d) -- destroyed instead",
             R::ToString(R::NameOf(R::ClassOf(actor))).c_str(), static_cast<unsigned>(eid), static_cast<unsigned>(slot),
             ran ? 1 : 0);
@@ -614,7 +617,7 @@ void OnPeerGone(uint8_t slot) {
 const char* TallyName(Tally t) {
     static const char* const kNames[] = {
         "target_gone", "bad_commit", "held_at_disconnect", "destroy_failed", "queue_full_unready", "bad_sender",
-        "grant_unsent", "unpack_roll_failed", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
+        "grant_unsent", "unpack_roll_failed", "convert_failed", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
         "fit_collect_refused", "fit_pickup_refused", "fit_ignore_save", "fit_child", "fit_physics",
         "fit_can_collect", "fit_can_hold", "fit_heavy", "fit_mesh_root", "fit_volume", "fit_save_class",
         "fit_equip_row", "fit_not_edible", "fit_family_arg", "fit_family_rule", "fit_family_hand",
@@ -633,8 +636,15 @@ void OnDisconnect() {
         fits += std::to_string(g_tally[i]);
     }
     if (!fits.empty()) UE_LOGI("prop_act: fit refusals this session:%s", fits.c_str());
+    std::string ranShort;   // the acts the host could not run for a client, said once at the session's end
+    for (const Tally t : {Tally::UnpackRollFailed, Tally::ConvertFailed}) {
+        if (!g_tally[static_cast<int>(t)]) continue;
+        ranShort += std::string(" ") + TallyName(t) + "=" + std::to_string(g_tally[static_cast<int>(t)]);
+    }
+    if (!ranShort.empty()) UE_LOGW("prop_act: acts that did not run this session:%s", ranShort.c_str());
     std::fill(std::begin(g_tally), std::end(g_tally), 0u);
     g_unpacksRolled = 0;
+    g_conversionsRun = 0;
     g_unreadSaid.clear();
     g_refusals.Clear();
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) ReleaseFor(slot);
