@@ -32,6 +32,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <string>
@@ -108,7 +109,17 @@ uint64_t HashOf(const ue_wrap::signal_dynamic::Row& row) {
     return coop::blob_chunks::Fnv64(coop::signal_wire::Serialize(row));
 }
 
-bool IsRack(void* actor) { return actor && R::IsLive(actor) && DC::EnsureResolved() && DC::IsRackClass(R::ClassOf(actor)); }
+// Every member of a row, as a log's text: what two peers' readings of one drive are compared by.
+std::string Describe(const ue_wrap::signal_dynamic::Row& r) {
+    char b[512];
+    std::snprintf(b, sizeof b,
+                  "{name='%ls' id='%ls' object='%ls' signal='%ls' level=%d polarity=%d size=%g decoded=%g dlQuality=%g loc=(%g,%g) "
+                  "date=%lld isCopy=%d freq=%u quality=%u objType=%u hasData=%d}",
+                  r.name.c_str(), r.id.c_str(), r.object.c_str(), r.signal.c_str(), r.level, r.polarity, r.size, r.decoded,
+                  r.downloadedAtQuality, r.locX, r.locY, static_cast<long long>(r.date), r.isCopy ? 1 : 0, r.frequency, r.quality,
+                  r.objectType, r.hasData ? 1 : 0);
+    return b;
+}
 
 // The live drive of the registry whose row carries the drill's name, or null (either peer).
 void* DriveOfTheTake() {
@@ -131,7 +142,8 @@ void RunHost() {
                 [] { return harness::session_runtime::Session().IsSlotWorldReady(kClientSlot); }))
         return;
 
-    // The rack, holding the take's row in its slot 0, dropped ahead of the host; the rack lane has met it when its eid is known.
+    // An empty rack dropped ahead of the host; the rack lane has met it when its eid is known. The take's row goes into its
+    // slot 0 once the client's drive's row has been read as the host's copy holds it, so the slot carries what the drive does.
     ue_wrap::CachedObjRef rack;
     bool spawned = false;
     OnGT([&] {
@@ -144,16 +156,11 @@ void RunHost() {
         if (DPR::DropOnFloor(me, cls, nullptr, at.X + fwd.X * 250.f, at.Y + fwd.Y * 250.f, at.Z, 400.f, 50.f, 60.f, &made) !=
                 DPR::Drop::Spawned || !made)
             return;
-        DC::RackRow in;
-        in.has = true;
-        in.row = TakenRow();
-        if (!DC::WriteRackRow(made, 0, in)) return;
-        DC::CallRackGen(made);
         rack.Set(made);
         spawned = true;
     });
     if (!spawned) {
-        RV::Say(kTag, RV::Outcome::Invalid, "the host could not drop a drive rack holding the row");
+        RV::Say(kTag, RV::Outcome::Invalid, "the host could not drop a drive rack");
         return;
     }
     uint32_t eid = 0;
@@ -165,33 +172,52 @@ void RunHost() {
         return;
     uint64_t acceptedBefore = 0;
     OnGT([&] { acceptedBefore = DP::LaneCounts().accepted; });
-    UE_LOGI("drive-deny: HOST rack eid %u holds the take's row in slot 0", eid);
+    UE_LOGI("drive-deny: HOST rack eid %u met by the rack lane", eid);
     PS::Mark("rack", std::to_string(eid));
 
-    // The client's drive, born with the row: its row reaches the host and is taken, and the host's copy stands.
+    // The client's drive, born carrying the row: its row reaches the host and is taken, and the host's copy stands.
     void* drive = nullptr;
     if (!WaitGT("the client's drive's row taken by the host", kStepSec, [&] {
             drive = DriveOfTheTake();
             return drive && DP::LaneCounts().accepted > acceptedBefore;
         }))
         return;
+    // The row the client's drive carried as it sent it, and the one the host's copy holds after taking it: the hash of the
+    // take is the first, the ring's is the rack slot's, so the slot is given the host copy's and the two must be one.
+    std::string sentText;
+    if (!PS::AwaitText("row_hash", sentText, kStepSec)) return;
     ue_wrap::CachedObjRef copy;
-    uint64_t canonBefore = 0;
+    ue_wrap::signal_dynamic::Row held;
     bool premise = false;
     OnGT([&] {
         copy.Set(drive);
-        ue_wrap::signal_dynamic::Row held;
-        premise = DC::ReadDriveRow(drive, held) && HashOf(held) == HashOf(TakenRow());
-        // The take that won: the slot is emptied, which the rack lane sees at its sweep and notes by the row's hash.
+        premise = DC::ReadDriveRow(drive, held) && std::to_string(HashOf(held)) == sentText;
+    });
+    if (!premise) {
+        PS::Mark("judged", "I");
+        UE_LOGW("drive-deny: HOST its copy reads %s (hash %llu); the client's drive sent hash %s", Describe(held).c_str(),
+                static_cast<unsigned long long>(HashOf(held)), sentText.c_str());
+        RV::Say(kTag, RV::Outcome::Invalid, "the host's copy of the drive reads another row than the client's drive sent (both fields are in the drill's lines)");
+        return;
+    }
+    // The slot given the row, then emptied as the take that won: the rack lane sees each at its sweep and notes, at the
+    // second, the hash of the row removed.
+    uint64_t canonBefore = 0;
+    OnGT([&] {
+        canonBefore = DRS::HostCanonicalsSent();
+        DC::RackRow in;
+        in.has = true;
+        in.row = held;
+        DC::WriteRackRow(rack.Get(), 0, in);
+        DC::CallRackGen(rack.Get());
+    });
+    if (!WaitGT("the rack lane's canonical of the filled rack", kStepSec, [&] { return DRS::HostCanonicalsSent() > canonBefore; }))
+        return;
+    OnGT([&] {
         canonBefore = DRS::HostCanonicalsSent();
         DC::WriteRackRow(rack.Get(), 0, DC::RackRow{});
         DC::CallRackGen(rack.Get());
     });
-    if (!premise) {
-        PS::Mark("judged", "I");
-        RV::Say(kTag, RV::Outcome::Invalid, "the host's copy of the drive reads another row than the rack's slot, so no hash of the take can match it");
-        return;
-    }
     if (!WaitGT("the rack lane's canonical of the emptied rack", kStepSec, [&] { return DRS::HostCanonicalsSent() > canonBefore; }))
         return;
 
@@ -245,18 +271,10 @@ void RunClient() {
         return;
     }
 
-    // The copy of the host's rack holds the take's row in slot 0.
-    if (!WaitGT("the copy of the host's rack holding the row", kStepSec, [&] {
-            void* const copy = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
-            DC::RackRow rows[DC::kRackSlots];
-            int n = 0;
-            return IsRack(copy) && DC::ReadRack(copy, rows, n) && rows[0].has && rows[0].row.name == TakenRow().name;
-        }))
-        return;
-
     // What a take from the rack gives: a drive carrying the row, at the player. It goes to the host as a fresh birth and its
-    // row follows.
+    // row follows. The row is read back after the game's own upd, as the lane reads it to send, and its hash left for the host.
     ue_wrap::CachedObjRef mine;
+    ue_wrap::signal_dynamic::Row carried;
     bool made = false;
     OnGT([&] {
         void* const me = coop::players::Registry::Get().Local();
@@ -265,15 +283,18 @@ void RunClient() {
         void* const d = E::SpawnActor(DC::DriveClass(), {at.X, at.Y, at.Z + 90.f});
         if (!d || !DC::WriteDriveRow(d, TakenRow())) return;
         DC::CallDriveUpd(d);
+        if (!DC::ReadDriveRow(d, carried)) return;
         mine.Set(d);
         made = true;
     });
     if (!made) {
         PS::Mark("judged", "I");
-        RV::Say(kTag, RV::Outcome::Invalid, "this client could not spawn a drive carrying the row");
+        RV::Say(kTag, RV::Outcome::Invalid, "this client could not spawn a drive carrying the row and read it back");
         return;
     }
-    UE_LOGI("drive-deny: CLIENT a drive carrying the take's row spawned; its row goes to the host");
+    UE_LOGI("drive-deny: CLIENT a drive carrying %s spawned (hash %llu); its row goes to the host", Describe(carried).c_str(),
+            static_cast<unsigned long long>(HashOf(carried)));
+    PS::Mark("row_hash", std::to_string(HashOf(carried)));
 
     // The host's reading of its copy at the deny is the verdict; a FAIL or an INVALID there is said by the host.
     std::string judged;
