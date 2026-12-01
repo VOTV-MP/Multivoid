@@ -256,7 +256,8 @@ void Judge(N::Session& s, uint8_t slot, const Payload& p) {
         }
     }
     // Any toolbox kind repairs: the duct tape is a prop_toolbox_C subclass with no body of its own. The drill's red
-    // (held_class_exact) asks for the plain toolbox alone.
+    // (held_class_exact) asks for the plain toolbox alone. The limit: a toolbox kind this host never loaded counts as its
+    // own name only (a host never loads a class a client names), as the can's judges say.
     if (!why && !(coop::hand_item::HeldClassExactForDrill() ? coop::hand_item::HeldClassIs(slot, kToolboxClass)
                                                             : coop::hand_item::HeldClassIsA(slot, kToolboxClass)))
         why = "no toolbox in the hand";

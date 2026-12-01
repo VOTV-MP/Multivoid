@@ -12,7 +12,6 @@
 #include "coop/net/net_clock.h"
 #include "coop/player/hand_history.h"
 #include "coop/player/roster_ledger.h"
-#include "ue_wrap/core/class_cache.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
@@ -135,7 +134,7 @@ bool ClassNameIsA(const std::wstring& name, const wchar_t* base) {
     if (::_wcsicmp(name.c_str(), base) == 0) return true;
     void* cls = ue_wrap::object_index::ClassByName(name.c_str());
     for (int hops = 0; cls && hops < 16; ++hops, cls = ue_wrap::reflection::SuperStructOf(cls))
-        if (::_wcsicmp(ue_wrap::reflection::ToString(ue_wrap::reflection::NameOf(cls)).c_str(), base) == 0) return true;
+        if (ue_wrap::reflection::NameEquals(ue_wrap::reflection::NameOf(cls), base)) return true;
     return false;
 }
 
@@ -154,6 +153,10 @@ bool LastHeldClassIs(uint8_t slot, const wchar_t* cls) {
 bool LastHeldClassIsA(uint8_t slot, const wchar_t* base) {
     if (slot >= coop::players::kMaxPeers || !base) return false;
     return ClassNameIsA(g_hands[slot].lastCls, base);
+}
+
+std::wstring LastHeldClass(uint8_t slot) {
+    return slot < coop::players::kMaxPeers ? g_hands[slot].lastCls : std::wstring();
 }
 
 bool HeldClassExactForDrill() {

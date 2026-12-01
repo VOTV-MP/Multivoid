@@ -142,6 +142,9 @@ bool LastHeldClassIs(uint8_t slot, const wchar_t* cls);
 // LastHeldClassIs for the class named `base` or any class descending from it (ClassNameIsA). Game thread only.
 bool LastHeldClassIsA(uint8_t slot, const wchar_t* base);
 
+// The class `slot`'s hand held last (LastHeldClassIs's), or empty when it never held one. Game thread only.
+std::wstring LastHeldClass(uint8_t slot);
+
 // The dev red of the held-subclass arms (config row held_class_exact, never set in play): the host's judges of the rocket
 // shot, the pipe repair and the ATV repair ask the hand for the exact class, as before a subclass counted. Read once.
 bool HeldClassExactForDrill();

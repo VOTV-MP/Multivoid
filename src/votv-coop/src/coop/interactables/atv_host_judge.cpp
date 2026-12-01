@@ -22,6 +22,7 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -70,7 +71,6 @@ constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
 constexpr const wchar_t* kBatteryClass = L"prop_atvcarbattery_C";
 constexpr const wchar_t* kUpgradeClass = L"prop_atvUpgrade_C";
-constexpr uint32_t kToolboxUses = 10;   // prop_toolbox_C's `fixes` default; its hold record carries none, so the class's bound
 constexpr uint32_t kModuleUses = 1;     // a module is consumed by its fit
 
 // A gas can in the sender's hand, or carried by its grab (a big can goes no hotbar hand); the drill's red of the can's class
@@ -101,7 +101,7 @@ constexpr uint8_t kReasons = 11;   // atv_host_reason::kOk .. kFull
 struct Counts {
     uint32_t accepted[8] = {};   // by request op
     uint32_t refused[kReasons] = {};   // by atv_host_reason
-    uint32_t parked = 0, noKey = 0, refunded = 0;
+    uint32_t parked = 0, noKey = 0, refunded = 0, unreadUses = 0;
 };
 Counts g_n;
 
@@ -276,14 +276,32 @@ uint8_t Refuel(N::Session& s, uint8_t slot, const Payload& p, const std::wstring
     return why::kOk;
 }
 
+// The uses a repair item's class gives: its `fixes` default (prop_toolbox_C's, or a subclass's own).
+bool FixesOf(const std::wstring& cls, uint32_t& uses) {
+    int32_t fixes = 0;
+    if (!ue_wrap::prop_use::ReadClassFixes(cls.c_str(), fixes) || fixes <= 0) return false;
+    uses = static_cast<uint32_t>(fixes);
+    return true;
+}
+
 // Repairing: toolboxFix's own body is health := 100 and the broken mark cleared, then the game's updHealth.
 uint8_t Repair(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& key, void* atv, const H::Vitals& v) {
-    // The toolbox spends itself in the verb, so the hand may be empty again by now: the last class held counts, once. The
-    // duct tape (prop_ducttape_C) is a toolbox with no body of its own; the drill's red (held_class_exact) spends the plain
-    // toolbox alone.
-    if (!JudgeOff() && !(coop::hand_item::HeldClassExactForDrill() ? coop::hand_spend::Spend(slot, kToolboxClass, kToolboxUses)
-                                                                   : coop::hand_spend::SpendA(slot, kToolboxClass, kToolboxUses)))
-        return why::kNoItem;
+    // The toolbox spends itself in the verb, so the hand may be empty again by now: the last class held counts, by the
+    // uses its own class gives (the toolbox's ten, the duct tape's one: prop_ducttape_C is a toolbox with its own `fixes`).
+    // The drill's red (held_class_exact) spends the plain toolbox alone. The limit: a toolbox kind this host never loaded
+    // counts as its own name only (SenderHasCan's note).
+    if (!JudgeOff()) {
+        bool unread = false;
+        uint32_t toolboxUses = 0;
+        const bool spent = coop::hand_item::HeldClassExactForDrill()
+                               ? FixesOf(kToolboxClass, toolboxUses) && coop::hand_spend::Spend(slot, kToolboxClass, toolboxUses)
+                               : coop::hand_spend::SpendA(slot, kToolboxClass, &FixesOf, unread);
+        if (unread) {
+            ++g_n.unreadUses;
+            g_refusals.Note(slot, "a repair whose held class's uses do not read", Clock::now());
+        }
+        if (!spent) return why::kNoItem;
+    }
     if (!(std::floor(v.health) < kMax)) return why::kFull;
     {
         H::ApplyScope applying;
@@ -510,11 +528,11 @@ void OnDisconnect() {
     uint32_t accepted = 0, refused = 0;
     for (uint32_t n : g_n.accepted) accepted += n;
     for (uint32_t n : g_n.refused) refused += n;
-    if (accepted || refused || g_n.parked || g_n.noKey)
+    if (accepted || refused || g_n.parked || g_n.noKey || g_n.unreadUses)
         UE_LOGI("atv_host: session end -- host requests accepted=%u (refuel %u repair %u fit %u takeoff %u battery in %u "
-                "battery out %u) refused=%u parked=%u refunded=%u; no key=%u", accepted, g_n.accepted[op::kRefuel],
+                "battery out %u) refused=%u parked=%u refunded=%u; no key=%u; unread uses=%u", accepted, g_n.accepted[op::kRefuel],
                 g_n.accepted[op::kRepair], g_n.accepted[op::kFit], g_n.accepted[op::kTakeoff],
-                g_n.accepted[op::kBatteryIn], g_n.accepted[op::kBatteryOut], refused, g_n.parked, g_n.refunded, g_n.noKey);
+                g_n.accepted[op::kBatteryIn], g_n.accepted[op::kBatteryOut], refused, g_n.parked, g_n.refunded, g_n.noKey, g_n.unreadUses);
     g_n = Counts{};
     g_refusals.Clear();
     g_holdKey.clear();

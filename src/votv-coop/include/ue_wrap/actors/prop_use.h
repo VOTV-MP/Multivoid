@@ -44,4 +44,8 @@ bool ReadSpongeSoap(void* sponge, float& amount);
 // finite; `strength` is then untouched. Game thread.
 bool ReadSpongeClassStrength(void* spongeClass, float& strength);
 
+// The `fixes` (int32) the Blueprint class named `className` gives a new instance, read from its default object and kept
+// per class: a toolbox's 10, a duct tape's 1. False when the class has no default object or no int `fixes`. Game thread.
+bool ReadClassFixes(const wchar_t* className, int32_t& fixes);
+
 }  // namespace ue_wrap::prop_use

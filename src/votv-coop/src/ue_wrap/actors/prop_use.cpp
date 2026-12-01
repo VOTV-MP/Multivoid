@@ -11,8 +11,10 @@
 
 #include <cmath>
 #include <cstring>
+#include <cwctype>
 #include <string>
 #include <unordered_map>
+#include <utility>
 
 namespace ue_wrap::prop_use {
 namespace {
@@ -138,6 +140,27 @@ bool ReadSpongeClassStrength(void* spongeClass, float& strength) {
     sKnown.emplace(name, k);
     if (k.ok) strength = k.v;
     return k.ok;
+bool ReadClassFixes(const wchar_t* className, int32_t& fixes) {
+    // Kept per class, by its lowercased name: a Blueprint's default does not change, and the object array is walked once
+    // to find the default object. A class that does not read is not kept, since it may load later.
+    static std::unordered_map<std::wstring, int32_t> sKnown;
+    if (!className || !*className) return false;
+    std::wstring key = className;
+    for (wchar_t& c : key) c = static_cast<wchar_t>(std::towlower(c));
+    if (const auto it = sKnown.find(key); it != sKnown.end()) {
+        fixes = it->second;
+        return true;
+    }
+    void* const cdo = R::FindClassDefaultObject(className);
+    int32_t off = -1;
+    std::wstring type;
+    if (!cdo || !R::PropertyOffsetAndClass(R::ClassOf(cdo), L"fixes", off, type) || off < 0 || type != L"IntProperty")
+        return false;
+    int32_t v = 0;
+    std::memcpy(&v, static_cast<const uint8_t*>(cdo) + off, sizeof(v));
+    sKnown.emplace(std::move(key), v);
+    fixes = v;
+    return true;
 }
 
 }  // namespace ue_wrap::prop_use
