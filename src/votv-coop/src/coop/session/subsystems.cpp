@@ -140,19 +140,10 @@
 #include "coop/player/puppet_events.h"  // RunSelftest
 #include "coop/interactables/upgrade_sync.h"
 #include "coop/interactables/turbine_sync.h"
-#include "coop/world/arir_rep_sync.h"   // the Arirals' reputation is the host's
-#include "coop/world/arir_tower_ship_sync.h"   // the tower's Ariral ship is the host's
-#include "coop/world/event_box_authority.h"   // a shared event box fires on the host alone
 #include "coop/world/flood_sync.h"   // the basement flood, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV, the host's to make
 #include "coop/world/soltomia_sync.h"   // the garage Soltomia on every machine
-#include "coop/world/host_event_presence.h"   // a host-only event counts on every client
-#include "coop/world/obelisk_sync.h"   // the warning obelisk falls on every machine
-#include "coop/creatures/scout_target.h"   // the Rozital scouts hunt and pin any player
-#include "coop/world/flyover_sync.h"   // the sixth week's flyovers on every machine
-#include "coop/world/sirenpost_sync.h"   // the siren post in one place for every player
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
-#include "coop/world/wanderer_sync.h"     // the ghost log, booth, sheet ghost and William in one place
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/props/glowstick_sync.h"   // a glowstick stuck to a surface, on every peer
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
@@ -308,15 +299,6 @@ void Install(coop::net::Session& session) {
     coop::flood_sync::Install(&session);        // the basement's burst pipes and flood
     coop::atv_spawn_ask::Install(&session);     // a client's spawn-menu ATV, asked of the host
     coop::soltomia_sync::Install(&session);  // the garage Soltomia on every machine
-    coop::host_event_presence::Install(&session);  // a host-only event counts on every client
-    coop::arir_rep_sync::Install(&session);  // the Arirals' reputation is the host's
-    coop::arir_tower_ship_sync::Install(&session);  // the tower's Ariral ship is the host's
-    coop::obelisk_sync::Install(&session);  // the warning obelisk falls on every machine
-    coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
-    coop::scout_target::Install(&session);  // the Rozital scouts hunt and pin any player
-    coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
-    coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
-    coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
     coop::glowstick_sync::Install(&session);    // a glowstick's stick, through its record
     coop::generator_sync::Install(&session);    // the host's portable generators
     coop::atv_host_sync::Install(&session);  // what of an ATV is the host's beyond its rig
