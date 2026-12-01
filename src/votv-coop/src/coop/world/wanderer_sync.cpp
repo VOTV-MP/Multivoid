@@ -11,6 +11,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/world/event_cue_sync.h"   // RefusalsOff: the drill's red arm
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -84,7 +85,7 @@ ue_wrap::FRotator g_turn{};
 
 bool IsClient() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    return s && s->role() == N::Role::Client;
+    return s && s->running() && s->role() == N::Role::Client;
 }
 
 void* Field(void* obj, const wchar_t* name) {
@@ -150,7 +151,7 @@ void SendState(N::Session& s, int i, const State& now, int slot) {
 
 // CLIENT: the rolls run on the host alone.
 sg::Verdict OnRefusePre(const sg::Call& call) {
-    return call.tag == kTagRefuse && IsClient() ? sg::Verdict::Cancel : sg::Verdict::Run;
+    return call.tag == kTagRefuse && IsClient() && !coop::event_cue_sync::RefusalsOff() ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
 // HOST: the log's vanish, sent as it starts.
@@ -178,6 +179,8 @@ void Watch() {
     }
 }
 
+// MTA streams an object's pose continuously, sequenced (MTA's CObjectSyncPacket);
+// a wanderer moves in rare jumps on the host alone, so its state is told when it changes, on the reliable lane.
 void HostSend(N::Session& s) {
     for (int i = 0; i < kCount; ++i) {
         void* const a = One(i);

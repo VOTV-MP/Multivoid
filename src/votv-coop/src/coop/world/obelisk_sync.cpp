@@ -20,6 +20,9 @@
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/world_instances.h"
+
+#include <windows.h>
 
 #include <atomic>
 #include <cstdint>
@@ -43,6 +46,11 @@ bool g_watched = false;
 bool g_hooked = false;
 std::atomic<void*> g_copy{nullptr};   // CLIENT: the copy this lane spawned
 float g_yaw = 0.f;                    // CLIENT: the host's obelisk's yaw, which its cue 108 brings before its place
+uint64_t g_twinUntil = 0;             // CLIENT: the window in which a save's own obelisk by the copy is still looked for
+uint64_t g_twinNext = 0;
+constexpr uint64_t kTwinWindowMs = 30000;
+constexpr uint64_t kTwinEveryMs = 1000;
+constexpr int32_t kMaxObelisks = 8;
 std::mutex g_bornMx;
 std::vector<void*> g_born;            // CLIENT: what the copy's landing made, ended next tick
 
@@ -111,15 +119,21 @@ void EndBorn() {
 // CLIENT: a joiner's save also holds the host's obelisk, and its actor may be made after the host's begin play reached
 // this world (the cue's check found none): while this world's copy stands, any other obelisk by it ends, the copy
 // being the one that falls with the host's.
+// The look is the object index's own list of the class (a handful of instances, no walk of the object array), once a
+// second, for the window after the copy was made: a save's actor is made within the load, and nothing announces it.
 void EndTwins() {
+    const uint64_t now = ::GetTickCount64();
+    if (now >= g_twinUntil || now < g_twinNext) return;
+    g_twinNext = now + kTwinEveryMs;
     void* const copy = g_copy.load(std::memory_order_acquire);
     ue_wrap::FVector c{};
     if (!copy || !R::IsLive(copy) || !ue_wrap::engine::TryGetActorLocation(copy, c)) return;
-    for (void* o : R::FindObjectsByClass(kClass)) {
+    void* all[kMaxObelisks];
+    const int32_t n = ue_wrap::world_instances::Find(kClass, all, kMaxObelisks);
+    for (int32_t i = 0; i < n; ++i) {
+        void* const o = all[i];
         ue_wrap::FVector at{};
-        if (o == copy || !o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__") ||
-            !ue_wrap::engine::TryGetActorLocation(o, at))
-            continue;
+        if (o == copy || !ue_wrap::engine::TryGetActorLocation(o, at)) continue;
         const float dx = at.X - c.X, dy = at.Y - c.Y;
         if (dx * dx + dy * dy < 500.f * 500.f && ue_wrap::engine::DestroyActor(o))
             UE_LOGI("obelisk: this world's own obelisk from its save ended -- the copy falls with the host's");
@@ -151,11 +165,11 @@ bool OnCue(const N::EventCuePayload& p) {
         g_yaw = p.x;
         return true;
     }
-    for (void* o : R::FindObjectsByClass(kClass)) {
+    void* all[kMaxObelisks];
+    const int32_t have = ue_wrap::world_instances::Find(kClass, all, kMaxObelisks);
+    for (int32_t i = 0; i < have; ++i) {
         ue_wrap::FVector at{};
-        if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__") ||
-            !ue_wrap::engine::TryGetActorLocation(o, at))
-            continue;
+        if (!ue_wrap::engine::TryGetActorLocation(all[i], at)) continue;
         const float dx = at.X - p.x, dy = at.Y - p.y;
         if (dx * dx + dy * dy < 500.f * 500.f) return true;   // this world has it already (a joiner's save)
     }
@@ -167,6 +181,7 @@ bool OnCue(const N::EventCuePayload& p) {
     const ue_wrap::FRotator rot{0.f, g_yaw, 0.f};
     void* const copy = cls ? ue_wrap::engine::BeginDeferredSpawn(cls, at, rot) : nullptr;
     if (copy) {
+        // `physEvent` is a plain bool the obelisk's graph reads and no function sets: written as the graph would have it.
         WriteBool(copy, L"physEvent", false);
         ue_wrap::engine::FinishDeferredSpawn(copy, at, rot);
     }
@@ -175,12 +190,15 @@ bool OnCue(const N::EventCuePayload& p) {
         return true;
     }
     g_copy.store(copy, std::memory_order_release);
+    g_twinNext = 0;
+    g_twinUntil = ::GetTickCount64() + kTwinWindowMs;
     UE_LOGI("obelisk: the host's obelisk falls here too, at (%.0f,%.0f,%.0f) yaw %.0f", p.x, p.y, p.z, g_yaw);
     return true;
 }
 
 void OnDisconnect() {
     g_copy.store(nullptr, std::memory_order_release);
+    g_twinUntil = 0;
     std::lock_guard<std::mutex> lk(g_bornMx);
     g_born.clear();
     g_session.store(nullptr, std::memory_order_release);

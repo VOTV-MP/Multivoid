@@ -24,6 +24,7 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/daynightcycle.h"
+#include "ue_wrap/world/world_instances.h"
 
 #include <windows.h>
 
@@ -70,10 +71,10 @@ void* Field(void* obj, const wchar_t* name) {
     return v && R::IsLive(v) ? v : nullptr;
 }
 
+// The object index's own list of the class (one placed ship), never a walk of the object array.
 void* Ship() {
-    for (void* o : R::FindObjectsByClass(kShipClass))
-        if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) return o;
-    return nullptr;
+    void* one[1];
+    return ue_wrap::world_instances::Find(kShipClass, one, 1) > 0 ? one[0] : nullptr;
 }
 
 bool Appear(void* ship, bool dir) {
@@ -113,10 +114,10 @@ void OnAppearPost(const sg::Call& call) {
 
 // HOST: the game's roll, for each client's player in the box.
 void RollForClients() {
-    void* const ship = Ship();
-    if (!ship || Visible(ship)) return;
     int32_t hour = 0, minute = 0, day = 0;
     if (!ue_wrap::daynightcycle::ReadTimeZ(hour, minute, day) || day < 20 || (hour > 3 && hour < 21)) return;
+    void* const ship = Ship();
+    if (!ship || Visible(ship)) return;
     void* const box = Field(ship, L"Box");
     ue_wrap::FVector at{};
     if (!box || !ue_wrap::engine::TryGetActorLocation(ship, at)) return;

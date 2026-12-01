@@ -11,8 +11,8 @@
 // carries kFogActive, kSuperFogActive and kPermanentFog, the host stamps them, and the
 // client suppresses its own spawnFog and asserts what the host reports. The rolling actor
 // self-destructs with NO observable UFunction, so the scheduler observers miss the fog END
-// and HostFogStateChanged supplies the edge. Super-fog SPAWN is deferred, leaving this lane
-// clear-only for it. docs/events-and-weather.md is the player-facing page.
+// and HostFogStateChanged supplies the edge. Super fog: a client runs its own while the host's stands (the Thunder
+// Wisp it brings is the host's, coop/world/spawn_authority). docs/events-and-weather.md is the player-facing page.
 
 #pragma once
 
@@ -37,7 +37,7 @@ void ReadHostFogState(void* cycle, coop::net::WeatherStatePayload& out);
 // CLIENT receiver: assert the host's fog state on the local cycle (MTA DoPulse,
 // no diff-skip). Rolling fog: host clear + client actor live -> destroy + null
 // the slot; host fog + client none -> echo-suppressed spawnFog(). Super fog:
-// clear-only (destroy stray when host has none). Always mirror enable_fog /
+// the client's own while the host's stands, a stray destroyed when it has none. Always mirror enable_fog /
 // enable_superfog / permanentFog. Game thread. Called from weather_sync::ApplyFromHost.
 void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload);
 

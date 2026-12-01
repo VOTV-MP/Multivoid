@@ -48,7 +48,7 @@ ue_wrap::FRotator g_turn{};   // CLIENT: the normal's turn, which 126 brings bef
 
 bool IsClient() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    return s && s->role() == N::Role::Client;
+    return s && s->running() && s->role() == N::Role::Client;
 }
 
 void* Field(void* obj, const wchar_t* name) {
@@ -89,6 +89,8 @@ bool SendPlace(N::Session& s, void* post, const ue_wrap::FVector& at, int slot) 
     return true;
 }
 
+// MTA streams an object's pose continuously, sequenced (MTA's CObjectSyncPacket);
+// the post walks in steps on the host alone, so its place is told when it has moved, on the reliable lane, the last one winning.
 void SendPost(N::Session& s) {
     void* const post = Post();
     ue_wrap::FVector at{};

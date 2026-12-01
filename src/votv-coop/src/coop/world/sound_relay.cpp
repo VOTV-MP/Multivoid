@@ -131,7 +131,8 @@ void Refuse(int senderSlot, Refusal why, unsigned index) {
             g_counts.refused[w]);
 }
 
-void SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
+// True when the table does not hold the sound for that caller (said once per path); the caller may then skip it by name.
+bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
                const wchar_t* fn);
 
 Verdict OnPlaySoundAtPre(void* /*context*/, void* source, const uint8_t* parms) {
@@ -165,7 +166,7 @@ Verdict OnPlaySoundAtPre(void* /*context*/, void* source, const uint8_t* parms) 
 }
 
 // A sound this machine played for a listed caller, sent by its index when the table holds it for that caller.
-void SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
+bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
                const wchar_t* fn) {
     // Until this peer's table is built it sends nothing (the next sound tries again), and says so once.
     if (!C::Ready()) {
@@ -174,7 +175,7 @@ void SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
             g_notReadySaid = true;
             UE_LOGI("sound_relay: catalogue not ready -- this peer sends no sound until its table builds (said once)");
         }
-        return;
+        return false;
     }
     const std::wstring path = ue_wrap::object_path::Of(sound);
     const uint16_t index = C::IndexOf(path);
@@ -184,14 +185,14 @@ void SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
         if (g_uncataloguedSaid.insert(path).second)
             UE_LOGW("sound_relay: not catalogued: %ls from %ls::%ls is not in the sound table for that caller -- it is not "
                     "relayed", path.c_str(), cls, fn);
-        return;
+        return true;
     }
     ++g_counts.playedHere;
     g_counts.lastPlayedHere = index;
     UE_LOGI("sound_relay: played here index %u '%ls'", static_cast<unsigned>(index), path.c_str());
     if (SendOff()) {
         UE_LOGI("sound_relay: sound_send_off: index %u is not sent", static_cast<unsigned>(index));
-        return;
+        return false;
     }
     N::SoundAtPayload p{};
     p.sound = index;
@@ -202,6 +203,7 @@ void SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
     s.SendReliable(N::ReliableKind::SoundAt, &p, sizeof(p));
     ++g_counts.sent;
     UE_LOGI("sound_relay: sent index %u at (%.0f,%.0f,%.0f)", static_cast<unsigned>(index), p.loc[0], p.loc[1], p.loc[2]);
+    return false;
 }
 
 // A 2D sound (GameplayStatics::PlaySound2D) is heard by this machine's player alone, wherever it is. The cleaning item in
@@ -212,6 +214,22 @@ void SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
 void* g_fn2D = nullptr;
 bool g_armed2D = false, g_install2DFailed = false;
 int32_t g_off2DSound = -1, g_off2DVol = -1, g_off2DPitch = -1;
+
+// A held item plays the same few 2D sounds again and again, most of them none of the table's: the ones the table did not
+// hold for a hand item are kept by the sound and its name, so the path is built once for each, not on every play.
+struct NotListed {
+    void* sound = nullptr;
+    R::FName name{};
+};
+constexpr int kNotListedKept = 8;
+NotListed g_notListed[kNotListedKept];
+int g_notListedNext = 0;
+
+bool KnownNotListed(void* sound, const R::FName& name) {
+    for (const NotListed& n : g_notListed)
+        if (n.sound == sound && n.name.ComparisonIndex == name.ComparisonIndex && n.name.Number == name.Number) return true;
+    return false;
+}
 
 Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -224,9 +242,14 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
     ue_wrap::FVector where{};
     if (!sound || !ue_wrap::engine::TryGetActorLocation(me, where)) return Verdict::Run;
     const float at[3] = {where.X, where.Y, where.Z};
-    SendSound(*s, sound, C::kHand, at, g_off2DVol >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DVol) : 1.f,
-              g_off2DPitch >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DPitch) : 1.f, L"(the hand's item)",
-              L"PlaySound2D");
+    const R::FName name = R::NameOf(sound);
+    if (KnownNotListed(sound, name)) return Verdict::Run;
+    if (SendSound(*s, sound, C::kHand, at, g_off2DVol >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DVol) : 1.f,
+                  g_off2DPitch >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DPitch) : 1.f, L"(the hand's item)",
+                  L"PlaySound2D")) {
+        g_notListed[g_notListedNext] = {sound, name};
+        g_notListedNext = (g_notListedNext + 1) % kNotListedKept;
+    }
     return Verdict::Run;
 }
 
@@ -328,6 +351,8 @@ void OnSoundAt(int senderSlot, const N::SoundAtPayload& p) {
 void OnDisconnect() {
     if (g_fn && g_armed && H::SetArmed(g_fn, &OnPlaySoundAtPre, false)) g_armed = false;
     if (g_fn2D && g_armed2D && H::SetArmed(g_fn2D, &OnPlaySound2DPre, false)) g_armed2D = false;
+    for (NotListed& n : g_notListed) n = {};   // a new world may load other sounds at these addresses
+    g_notListedNext = 0;
     g_session.store(nullptr, std::memory_order_release);
 }
 

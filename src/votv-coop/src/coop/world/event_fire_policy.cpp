@@ -80,7 +80,7 @@ const NoReplayRow kNoReplayRows[] = {
     // grays and the tentacle balls are mirrored; the eventer's other outputs are not (its catch
     // enrols only what a client's copy is kept inert for, npc_world_enum), so they stay host-only:
     { "ventCrawler", "npc lane (allowlisted; eventer EX-catch)" },
-    { "ventKnocker", "world-actor spawn (no lane yet: the eventer's catch leaves kocker_C out)" },
+    { "ventKnocker", "host-only actor; its count rides host_event_presence (EventCue 104), its knocks the sound relay" },
     { "tentacleBalls", "npc lane (follower EX-catch); the host's balls hunt any player (scout_target)" },
     { "morningGay", "world-actor lane (eventer EX-catch); its show and look ride flyover_sync (EventCue 113)" },
     { "borgRozital", "world-actor lane (eventer EX-catch); its alpha rides flyover_sync (EventCue 115)" },

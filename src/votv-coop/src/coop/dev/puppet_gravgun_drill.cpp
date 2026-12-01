@@ -28,6 +28,7 @@ constexpr unsigned kEnough = 5;    // refused puppet ticks that settle the PASS
 
 std::atomic<unsigned> g_seen{0};   // a puppet's component entered its tick (the lane may have refused it)
 std::atomic<unsigned> g_ran{0};    // its tick ran
+std::atomic<unsigned> g_localRan{0};   // this machine's own player's component's tick ran: the refusal leaves it alone
 bool g_watched = false;
 bool g_ended = false;
 
@@ -44,6 +45,8 @@ sg::Verdict OnPre(const sg::Call& call) {
 
 void OnPost(const sg::Call& call) {
     if (IsPuppetsComponent(call)) g_ran.fetch_add(1, std::memory_order_relaxed);
+    else if (call.tag == kTag && call.object && R::OuterOf(call.object) == coop::players::Registry::Get().Local())
+        g_localRan.fetch_add(1, std::memory_order_relaxed);
 }
 
 }  // namespace
@@ -61,9 +64,10 @@ void Tick(coop::net::Session* session) {
     if (ran > 0) {
         g_ended = true;
         RV::Say("puppet-gravgun", RV::Outcome::Fail, "a puppet's gravity gun component ran its tick here (%u of %u entries ran)", ran, seen);
-    } else if (seen >= kEnough) {
+    } else if (seen >= kEnough && g_localRan.load(std::memory_order_relaxed) >= kEnough) {
         g_ended = true;
-        RV::Say("puppet-gravgun", RV::Outcome::Pass, "%u ticks of a puppet's gravity gun component were refused here and none ran", seen);
+        RV::Say("puppet-gravgun", RV::Outcome::Pass, "%u ticks of a puppet's gravity gun component were refused here and none ran, while this player's own ran %u", seen,
+                g_localRan.load(std::memory_order_relaxed));
     }
 }
 

@@ -17,6 +17,7 @@
 #include "coop/creatures/served_player.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/world/event_cue_sync.h"   // RefusalsOff: the drill's red arm
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 
@@ -81,7 +82,7 @@ constexpr float kListEndZ = -1.0e9f;        // the join list's end marker, a pla
 
 bool IsRole(N::Role r) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    return s && s->role() == r;
+    return s && s->running() && s->role() == r;
 }
 
 int ReadBool(void* obj, const wchar_t* name) {
@@ -175,7 +176,7 @@ uint8_t NearestPlayer(const ue_wrap::FVector& at) {
 
 // CLIENT: what the host's world decides -- the UFO's box, the saucer's save entry, timer, box, deploy, drop and end.
 sg::Verdict OnClientRefusePre(const sg::Call& call) {
-    if (!IsRole(N::Role::Client)) return sg::Verdict::Run;
+    if (!IsRole(N::Role::Client) || coop::event_cue_sync::RefusalsOff()) return sg::Verdict::Run;
     switch (call.tag) {
         case kTagMorningBox: case kTagDropBegin: case kTagDropBox: case kTagDropForce: case kTagDropDrop:
         case kTagDropEnd: return sg::Verdict::Cancel;
@@ -212,7 +213,9 @@ void ServeUfos() {
     }
 }
 
-// HOST: the mothership's alpha, for the copies.
+// HOST: the mothership's alpha, for the copies. MTA streams an object's pose continuously, sequenced
+// (MTA's CObjectSyncPacket); the alpha moves at one rate the copy's own tick
+// keeps, so it is told every 2 s on the reliable lane, which only has to put the copy back where the host is.
 void SendAlpha() {
     void* borgs[4];
     const int32_t n = ue_wrap::world_instances::Find(kBorg, borgs, 4);
@@ -234,6 +237,7 @@ void ShowMorning(const N::EventCuePayload& p) {
         UE_LOGW("flyover: the host's peeping UFO shows, and this world has no copy of it");
         return;
     }
+    // `fly` is a plain bool the UFO's tick reads and no function sets: the copy's box is refused, so it is set as the box sets it.
     WriteBool(ufo, L"fly", true);
     ue_wrap::engine::SetActorHiddenInGame(ufo, false);
     UE_LOGI("flyover: the host's peeping UFO shows here too, at (%.0f,%.0f,%.0f)", p.x, p.y, p.z);
@@ -291,6 +295,7 @@ void Deploy(const N::EventCuePayload& p) {
             R::ClassNameOf(saucer).c_str(), p.x, p.y, p.z, played ? 1 : 0);
 }
 
+// `alpha` is a plain float the mothership's own tick advances and no function sets; the host's is written in.
 void TakeAlpha(float alpha) {
     void* borgs[4];
     const int32_t n = ue_wrap::world_instances::Find(kBorg, borgs, 4);
@@ -339,9 +344,9 @@ void Tick() {
 void SendJoin(int slot) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != N::Role::Host) return;
-    auto send = [&](float x, float y, float z) {
+    auto send = [&](uint32_t cue, float x, float y, float z) {
         N::EventCuePayload p{};
-        p.cueId = kCueDropperLive;
+        p.cueId = cue;
         p.x = x;
         p.y = y;
         p.z = z;
@@ -354,12 +359,24 @@ void SendJoin(int slot) {
         ue_wrap::FVector at{};
         for (int32_t i = 0; i < m; ++i)
             if (found[i] && R::IsLive(found[i]) && ue_wrap::engine::TryGetActorLocation(found[i], at)) {
-                send(at.X, at.Y, at.Z);
+                send(kCueDropperLive, at.X, at.Y, at.Z);
                 ++n;
             }
     }
-    send(0.f, 0.f, kListEndZ);
-    UE_LOGI("flyover: slot %d's world is ready -- its list of the host's %d saucer(s) sent", slot, n);
+    send(kCueDropperLive, 0.f, 0.f, kListEndZ);
+    // A peeping UFO the host has shown is shown to the joiner as its box showed it: its copy, found by place, flies.
+    int ufos = 0;
+    void* shown[8];
+    const int32_t u = ue_wrap::world_instances::Find(kMorning, shown, 8);
+    for (int32_t i = 0; i < u; ++i) {
+        ue_wrap::FVector at{};
+        if (shown[i] && R::IsLive(shown[i]) && ReadBool(shown[i], L"bHidden") == 0 &&
+            ue_wrap::engine::TryGetActorLocation(shown[i], at)) {
+            send(kCueMorningShow, at.X, at.Y, at.Z);
+            ++ufos;
+        }
+    }
+    UE_LOGI("flyover: slot %d's world is ready -- its list of the host's %d saucer(s) and %d shown UFO(s) sent", slot, n, ufos);
 }
 
 void OnMirrorMaterialized(void* actor) {
@@ -382,6 +399,10 @@ bool OnCue(const N::EventCuePayload& p) {
     if (!IsRole(N::Role::Client)) return true;
     if (p.cueId == kCueDropperLive) {
         if (p.z > kListEndZ * 0.5f) {
+            if (g_listDoneAt) {   // a list after an ended one is a new one (a re-seeded world): the old places are not kept
+                g_live.clear();
+                g_listDoneAt = 0;
+            }
             g_live.push_back({p.x, p.y, p.z});
         } else {
             g_listDoneAt = ::GetTickCount64();

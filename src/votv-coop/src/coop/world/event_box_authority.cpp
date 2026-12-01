@@ -3,6 +3,7 @@
 #include "coop/world/event_box_authority.h"
 
 #include "coop/net/session.h"
+#include "coop/world/event_cue_sync.h"   // RefusalsOff: the drill's red arm
 #include "coop/world/spawn_authority.h"
 
 #include "ue_wrap/core/log.h"
@@ -31,7 +32,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_registered = false;
 
 sg::Verdict OnOverlapPre(const sg::Call& call) {
-    if (call.tag != kTag || !call.object || !coop::spawn_authority::IsActiveClientSession())
+    if (call.tag != kTag || !call.object || !coop::spawn_authority::IsActiveClientSession() || coop::event_cue_sync::RefusalsOff())
         return sg::Verdict::Run;
     for (const wchar_t* name : kShared) {
         if (!R::NameStartsWith(R::NameOf(call.object), name)) continue;
