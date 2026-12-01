@@ -151,6 +151,12 @@ bool ClientEdit(Arm arm, int n, const Step& step) {
     return AwaitSignal(Numbered("h", n).c_str(), "host_done", said);
 }
 
+// The host's lane's decision, after decision number `after`, to send this device holding a state that is `expect`: its answer
+// to this edit, which neither a heartbeat of an older state nor another device's send can be. Game thread.
+bool AnswerOf(const std::string& key, uint32_t after, const Expect& expect, MS::SentRecord& rec) {
+    return MS::LastSent(std::wstring(key.begin(), key.end()), rec) && rec.number > after && MDR::Matches(rec.state, expect);
+}
+
 // HOST: the client's edit n arrived, was taken, read as it must, and answered by the host's lane.
 bool HostTakes(Arm arm, int n, const Step& step, const Device& d, MS::Counters& base) {
     std::string said;
@@ -167,25 +173,22 @@ bool HostTakes(Arm arm, int n, const Step& step, const Device& d, MS::Counters& 
         PS::Mark("host_done", "F");
         return false;
     }
-    if (!WaitGT("the host's lane's decision on its answer", kStepSec, [&] {
-            const MS::Counters c = MS::Read();
-            return c.statesSent + c.sendsRefused > base.statesSent + base.sendsRefused;
-        }))
-        return false;
-    const MS::Counters c = Counters();
-    if (c.statesSent == base.statesSent) {
-        RV::Say(TagOf(arm), RV::Outcome::Fail, "step %d (%s): the host took the edit and its answer was never sent (sent %u, kept back %u)",
-                n, step.name, c.statesSent, c.sendsRefused);
+    MS::SentRecord answer;
+    const uint32_t after = base.statesSent + base.sendsRefused;
+    if (!WaitGT("the host's lane's answer to the edit", kStepSec, [&] { return AnswerOf(d.key, after, step.expect, answer); })) return false;
+    if (answer.keptBack) {
+        RV::Say(TagOf(arm), RV::Outcome::Fail, "step %d (%s): the host took the edit and its answer was never sent (kept back)", n,
+                step.name);
         PS::Mark("host_done", "F");
         return false;
     }
     UE_LOGI("media-drill: HOST step %d (%hs) taken, reads %hs, answered", n, step.name, MDR::Describe(s).c_str());
     PS::Mark(Numbered("h", n).c_str());
-    base = c;
+    base = Counters();
     return true;
 }
 
-// HOST: the host's own pick, and its lane's decision on it.
+// HOST: the host's own pick, and its lane's send of it.
 bool HostPicks(Arm arm, const Device& d, const MS::Counters& base) {
     MDR::OpenInterface(d.key);
     if (!PS::WaitFor("the host's interface open", 30, [] { return MDR::InterfaceUp(); })) return false;
@@ -200,15 +203,11 @@ bool HostPicks(Arm arm, const Device& d, const MS::Counters& base) {
     }
     MDR::Pick(d.key, d.b, true);
     MDR::CloseInterface();
-    if (!WaitGT("the host's lane's decision on its pick", kStepSec, [&] {
-            const MS::Counters c = MS::Read();
-            return c.statesSent + c.sendsRefused > base.statesSent + base.sendsRefused;
-        }))
-        return false;
-    const MS::Counters c = Counters();
-    if (c.statesSent == base.statesSent) {
-        RV::Say(TagOf(arm), RV::Outcome::Fail, "the host's pick was never sent to the client (sent %u, kept back %u)", c.statesSent,
-                c.sendsRefused);
+    MS::SentRecord answer;
+    const uint32_t after = base.statesSent + base.sendsRefused;
+    if (!WaitGT("the host's lane's send of its pick", kStepSec, [&] { return AnswerOf(d.key, after, HostPickExpect(d), answer); })) return false;
+    if (answer.keptBack) {
+        RV::Say(TagOf(arm), RV::Outcome::Fail, "the host's pick was never sent to the client (kept back)");
         PS::Mark("host_done", "F");
         return false;
     }
@@ -397,8 +396,17 @@ void RunJoinHost() {
     const uint32_t sent = c.statesSent - at.statesSent;
     UE_LOGI("media-drill: HOST the rejoined client's world is up; %u state(s) sent after its edge, %u kept back", sent,
             c.sendsRefused - at.sendsRefused);
-    if (sent < 2) {
-        RV::Say(tag, RV::Outcome::Fail, "the host's radio and TV were stopped on their tracks at the client's ready edge and the host sent the joiner %u state(s)", sent);
+    // Decided at that poll: each device's own record must hold a send after the edge, of its own state, not kept back.
+    MS::SentRecord radioSent, tvSent;
+    const uint32_t after = at.statesSent + at.sendsRefused;
+    bool radioOk = false, tvOk = false;
+    OnGameThread([&] {
+        radioOk = AnswerOf(p.radio, after, RadioExpect(p), radioSent);
+        tvOk = AnswerOf(p.tv, after, TvExpect(p), tvSent);
+    });
+    if (!radioOk || !tvOk || radioSent.keptBack || tvSent.keptBack) {
+        RV::Say(tag, RV::Outcome::Fail, "the host's first poll after the client's ready edge sent the joiner %s%s",
+                radioOk && !radioSent.keptBack ? "" : "no state of the stopped radio ", tvOk && !tvSent.keptBack ? "" : "no state of the stopped TV");
         return;
     }
     PS::Mark("edge", p.radio + " " + p.tv + " " + std::to_string(p.radioTrack) + " " + std::to_string(p.tvTrack) + " " + std::to_string(sent));
