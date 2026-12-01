@@ -288,8 +288,9 @@ bool FixesOf(const std::wstring& cls, uint32_t& uses) {
 uint8_t Repair(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& key, void* atv, const H::Vitals& v) {
     // The toolbox spends itself in the verb, so the hand may be empty again by now: the last class held counts, by the
     // uses its own class gives (the toolbox's ten, the duct tape's one: prop_ducttape_C is a toolbox with its own `fixes`).
-    // The drill's red (held_class_exact) spends the plain toolbox alone. The limit: a toolbox kind this host never loaded
-    // counts as its own name only (SenderHasCan's note).
+    // The drill's red (held_class_exact) spends the plain toolbox alone. Item classes are hard imports of the game's list_props
+    // datatable (SoftObjectPathsCount 0, each item class and its default object imported), loaded at boot on every peer, so the
+    // host lists a held toolbox kind.
     if (!JudgeOff()) {
         bool unread = false;
         uint32_t toolboxUses = 0;

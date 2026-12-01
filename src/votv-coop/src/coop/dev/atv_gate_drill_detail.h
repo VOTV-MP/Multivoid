@@ -191,7 +191,6 @@ extern const int kCanStepCount;
 // ATV with a roll of duct tape, a prop_toolbox_C subclass, and the host's judge must take it as a toolbox with the tape's one use (2f: a
 // second repair on that roll is refused).
 bool TapeArm();                                  // the arm is the row's value on this peer
-bool PreludeTape(Ctx& c, std::string& why);      // HOST: the ATV seeded damaged and the duct tape's class listed here
 bool ActTape(Ctx& c, std::string& why);          // CLIENT: the repair with the duct tape in the hand
 extern const Step kTapeSteps[];
 extern const int kTapeStepCount;

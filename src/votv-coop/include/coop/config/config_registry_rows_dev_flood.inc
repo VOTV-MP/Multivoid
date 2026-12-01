@@ -14,8 +14,8 @@ CFG_ENUM(flood_drill, "flood_drill", "dev", "off", "off|burst|mend|far|join|mend
     "second pipe, which only the ready edge's replay can carry, and the joiner's pipes and level must read the host's at its "
     "world-ready. mendold: the burst, then the host forgets which bit each pipe's last send carried (as a pipe burst before "
     "the session's first send) and mends the pipe itself; the client's pipes must read the host's. mend_tape: mend with a "
-    "roll of duct tape (prop_ducttape_C, a toolbox subclass) in the client's hand instead of a toolbox; the host loads the "
-    "class first and its judge must take the repair; the red is the host's held_class_exact, FAIL at the host's refusal.")
+    "roll of duct tape (prop_ducttape_C, a toolbox subclass) in the client's hand instead of a toolbox; nothing is staged for "
+    "the host, which says 'held-class: <cls> listed on the host: yes|no', and its judge must take the repair; the red is the host's held_class_exact, FAIL at the host's refusal.")
 CFG_FLAG(flood_state_off, "flood_state_off", "dev", false, "VOTVCOOP_FLOOD_STATE_OFF",
     "Developer red arm of the flood drill (host): never set. The host sends no change of a pipe or of the level to the clients "
     "(a joiner's replay and the answer to a refused repair still go), so burst must say FAIL at the client's first read.")

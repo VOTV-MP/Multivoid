@@ -12,20 +12,18 @@ namespace coop::dev::drill_hand {
 // `fuel`, when given, is the amount a gas can in the hand loads with (ue_wrap/actors/inventory::WriteHeldItem).
 bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel = nullptr);
 
-// The subclasses the held-subclass arms put in a client's hand (explosion_drill=request_rocket_rapid, flood_drill=mend_tape,
-// atv_gate_drill=tape_repair), each with nothing of its own beside its parent: the hand-write row, the class and the asset
+// atv_gate_drill=tape_repair), each with nothing of its own beside its parent: the hand-write row and the class (the rapid
+// launcher also its asset path, which its leg resolves by). The rapid launcher is a prop_funGun_rpg_C, the duct tape a prop_toolbox_C.
 // path. The rapid launcher is a prop_funGun_rpg_C, the duct tape a prop_toolbox_C.
 inline constexpr const wchar_t* kRapidRow = L"fungun_rpg_rapid";
 inline constexpr const wchar_t* kRapidCls = L"prop_funGun_rpg_rapid_C";
 inline constexpr const wchar_t* kRapidPath = L"/Game/objects/prop_funGun_rpg_rapid.prop_funGun_rpg_rapid_C";
 inline constexpr const wchar_t* kTapeRow = L"ducttape";
 inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
-inline constexpr const wchar_t* kTapePath = L"/Game/objects/prop_ducttape.prop_ducttape_C";
 
-// Whether this peer's object index lists the class named `cls`, loading it by `path` when it does not yet. A host judges
-// a client's held class by a class it has loaded and never loads a name a client sends, so a drill that puts a subclass
-// in a client's hand has the host call this each tick until it is true (the index lists a loaded class at its next
-// drain). Game thread only.
-bool ClassListed(const wchar_t* cls, const wchar_t* path);
+// The host says whether its object index lists the class named `cls`: one line, `held-class: <cls> listed on the host:
+// yes|no`. The arms put a subclass in a client's hand and stage nothing for the host (item classes are hard imports of
+// the game's list_props, loaded at boot on every peer); a "no" here is the finding. Game thread only.
+void SayListedOnHost(const wchar_t* cls);
 
 }  // namespace coop::dev::drill_hand

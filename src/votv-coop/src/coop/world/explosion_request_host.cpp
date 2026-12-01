@@ -189,7 +189,8 @@ Served JudgeShot(uint8_t slot, Slot& s, const FiredItem& it) {
         }
     } else {
         // A launcher's subclass is the launcher (the rapid RPG); the drill's red (held_class_exact) asks the exact class.
-        // The limit: a launcher kind this host never loaded counts as its own name only (SenderHasCan's note).
+        // Item classes are hard imports of the game's list_props datatable (no soft paths), loaded
+        // at boot on every peer, so the host lists a held launcher kind.
         const wchar_t* const want = RC::LauncherClassName(p.launcher);
         const bool held = coop::hand_item::HeldClassExactForDrill()
                               ? coop::hand_history::HeldWithin(slot, want, kLauncherWindowMs, it.recvMs)

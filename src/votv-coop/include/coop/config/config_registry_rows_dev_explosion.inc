@@ -29,8 +29,8 @@ CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|c
     "thrown grenade as a control, thirteen hand swaps then a rocket, a rocket that expires unrequested, and request_witch: the host spawns a "
     "witch car and the client walks to it, sits in it and fires its rocket); each "
     "half counts its own lane and the host's blast must reach the client once. request_rocket_rapid is the rocket arm with "
-    "the rapid launcher (prop_funGun_rpg_rapid_C, a subclass of the plain one) in the client's hand: the host loads the "
-    "class first and its judge must take the shot (shotsAccepted +1, no refusal); the red is the host's held_class_exact, "
+    "the rapid launcher (prop_funGun_rpg_rapid_C, a subclass of the plain one) in the client's hand: nothing is staged for the "
+    "host, which says 'held-class: <cls> listed on the host: yes|no', and its judge must take the shot (shotsAccepted +1, no refusal); the red is the host's held_class_exact, "
     "FAIL at the host's first refusal. Run it on a fresh host world.")
 CFG_FLAG(explosion_birth_log, "explosion_birth_log", "dev", false, "VOTVCOOP_EXPLOSION_BIRTH_LOG",
     "Off by default. When on, a host or single-player game logs one line per explosion born, naming the class of "

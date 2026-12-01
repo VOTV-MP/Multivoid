@@ -9,9 +9,10 @@
 
 #include "coop/dev/explosion_drill_internal.h"
 
-#include "explosion_drill_source.h"  // Guard, g_src, the rapid launcher's class (co-located private header)
+#include "explosion_drill_source.h"  // Guard, g_src (co-located private header)
 
 #include "coop/dev/drill_hand.h"
+#include "coop/player/hand_item.h"
 
 #include <chrono>
 #include <cstdint>
@@ -27,7 +28,7 @@ constexpr const char* kAcceptedNames[3] = {"requestsAccepted[projectile]", "requ
                                            "requestsAccepted[self]"};
 
 struct Host {
-    bool              began = false, guarded = false;
+    bool              began = false, guarded = false, said = false;
     ES::Counters      sync0{};
     ER::Counters      req0{};
     Clock::time_point at{};
@@ -36,15 +37,9 @@ Host g_h;
 
 unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 
-// A subclass arm's item class is listed on this host before its client's hand names it: a host's judge reads the held
-// class by a class it has loaded, and a host never loads a name a client sends.
-bool ItemClassListed(Arm arm) {
-    return arm != Arm::RequestRocketRapid || coop::dev::drill_hand::ClassListed(coop::dev::drill_hand::kRapidCls, coop::dev::drill_hand::kRapidPath);
-}
-
 }  // namespace
 
-bool RequestHostBegin(Arm arm) {
+bool RequestHostBegin() {
     Host& h = g_h;
     if (!h.began) {
         h.began = true;
@@ -56,7 +51,7 @@ bool RequestHostBegin(Arm arm) {
         g_src.host = true;
         h.guarded = Guard(true) == nullptr;  // a member that did not resolve is said once
     }
-    return h.guarded && ItemClassListed(arm);
+    return h.guarded;
 }
 
 bool RequestHostTick(Arm arm) {
@@ -65,6 +60,11 @@ bool RequestHostTick(Arm arm) {
     const ES::Counters s = ES::GetCounters();
     const ER::Counters c = ER::GetCounters();
     if (h.at == Clock::time_point{}) h.at = Clock::now();
+    // The client's hand names the rapid launcher: the host says whether it lists that class (nothing is staged for it).
+    if (arm == Arm::RequestRocketRapid && !h.said && coop::hand_item::HeldClassIs(1, coop::dev::drill_hand::kRapidCls)) {
+        h.said = true;
+        coop::dev::drill_hand::SayListedOnHost(coop::dev::drill_hand::kRapidCls);
+    }
     uint64_t accepted = 0;
     Miss     m;
     Compare(m, "shotsAccepted", c.shotsAccepted - h.req0.shotsAccepted, w.shots);

@@ -98,7 +98,7 @@ CFG_ENUM(atv_gate_drill, "atv_gate_drill", "dev", "off",
     "beside itself, the client's director walks to it and takes it with the game's grab (no hotbar hand), and pours it into "
     "the ATV through the ATV's gascanFuel; the host's fuel must rise, and the verdict is 'rig: VERDICT atv' on step 1c. Its "
     "red is the host's gascan_exact_class: FAIL, the host refused the request. tape_repair is two steps alone (the three "
-    "peers, no rejoin): 2t, the host loads prop_ducttape_C (a toolbox subclass) and seeds the ATV damaged, and the client "
+    "peers, no rejoin): 2t, the host seeds the ATV damaged and says 'held-class: <cls> listed on the host: yes|no' (nothing is staged for it), and the client "
     "repairs it with a roll of duct tape in its hand, as step 2 does with a toolbox; 2f, the ATV damaged again, a second "
     "forged repair on that roll must be refused as no_item (the tape has one use, the class's own `fixes`). Its red is the "
     "host's held_class_exact: FAIL at 2t, the host refused the request as no_item. MUTATES the ATV.")

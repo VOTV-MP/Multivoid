@@ -264,8 +264,8 @@ void HostTick(coop::net::Session& s, Arm arm) {
     case HPhase::WaitSlot:
         if (h.at == Clock::time_point{}) h.at = Clock::now();
         // A request arm's host does not walk: it holds the fungun rule from here and judges what the client sends.
-        if (IsRequest(arm) && !RequestHostBegin(arm)) {
-            if (HostLate()) HostAbandon("the gamemode's fungun rule could not be held, or the arm's item class never listed");
+        if (IsRequest(arm) && !RequestHostBegin()) {
+            if (HostLate()) HostAbandon("the gamemode's fungun rule could not be held");
             return;
         }
         if (s.IsSlotWorldReady(1)) return HostEnter(IsRequest(arm) ? HPhase::Request : HPhase::Rest);

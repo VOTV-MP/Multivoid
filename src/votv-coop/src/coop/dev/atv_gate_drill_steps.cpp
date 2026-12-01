@@ -10,6 +10,7 @@
 
 #include "atv_gate_drill_detail.h"
 
+#include "coop/dev/drill_hand.h"
 #include "coop/interactables/atv_drill_events.h"
 #include "coop/interactables/atv_gate.h"
 #include "coop/interactables/atv_host_judge.h"
@@ -413,6 +414,11 @@ Result Db6(Ctx& c) {
 }
 
 Result D2(Ctx& c) { return DecideRequest(c, op::kRepair); }
+// 2t is step 2 with a roll of duct tape; the host first says whether it lists the tape's class (nothing is staged for it).
+Result D2t(Ctx& c) {
+    if (c.me == kHost) OnGt([] { coop::dev::drill_hand::SayListedOnHost(coop::dev::drill_hand::kTapeCls); });
+    return D2(c);
+}
 Result D3(Ctx& c) { return DecideRequest(c, op::kFit); }
 Result D4(Ctx& c) { return DecideRequest(c, op::kTakeoff); }
 
@@ -662,7 +668,7 @@ const int kCanStepCount = static_cast<int>(sizeof(kCanSteps) / sizeof(kCanSteps[
 
 // The tape arm's one step: step 2's repair, with a roll of duct tape in the hand (atv_gate_drill_tape.cpp).
 const Step kTapeSteps[] = {
-    {"2t", kClient, "a client's repair with duct tape", &PreludeTape, nullptr, &ActTape, &D2, nullptr},
+    {"2t", kClient, "a client's repair with duct tape", &Seed20, nullptr, &ActTape, &D2t, nullptr},
     {"2f", kClient, "a second repair on the same roll of duct tape", &Seed20, nullptr, &ActForgeRepair, &D2f, nullptr},
 };
 const int kTapeStepCount = static_cast<int>(sizeof(kTapeSteps) / sizeof(kTapeSteps[0]));

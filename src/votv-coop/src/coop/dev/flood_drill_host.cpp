@@ -120,6 +120,8 @@ void AfterState1() {
         return;
     }
     if (Mends(ArmOf()) || ArmOf() == Arm::Far) {
+        // The client acts from here: the host says whether it lists the duct tape's class (nothing is staged for it).
+        if (ArmOf() == Arm::MendTape) coop::dev::drill_hand::SayListedOnHost(coop::dev::drill_hand::kTapeCls);
         HGo(HS::WaitJudge);
         return;
     }
@@ -182,11 +184,6 @@ void HostStep(coop::net::Session& s) {
         }
         if (!HostMayStart(s)) {
             Late("the client never became world-ready", kJoinBoundMs);
-            return;
-        }
-        // The judge reads the client's held class by a class this host has loaded, and a host never loads a name a client sends.
-        if (ArmOf() == Arm::MendTape && !coop::dev::drill_hand::ClassListed(coop::dev::drill_hand::kTapeCls, coop::dev::drill_hand::kTapePath)) {
-            Late("this host never listed the duct tape's class");
             return;
         }
         StartBurst();

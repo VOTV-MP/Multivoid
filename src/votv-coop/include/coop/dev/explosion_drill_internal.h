@@ -140,9 +140,8 @@ bool RequestClientTick(Arm arm, const coop::explosion_sync::Counters& sync0,
 void RequestClientReset();
 
 // The host's half. Begin takes the baseline once and holds the gamemode's fungun rule (the client's launcher runs
-// on the host's world rule); true once held and, for an arm whose item is a subclass (request_rocket_rapid), once this
-// host lists that item's class. Tick judges, true once it has printed its final line.
-bool RequestHostBegin(Arm arm);
+// on the host's world rule); true once held. Tick judges, true once it has printed its final line.
+bool RequestHostBegin();
 bool RequestHostTick(Arm arm);
 void RequestHostReset();
 
