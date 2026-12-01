@@ -463,6 +463,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/native_spawn_probe.cpp
     src/coop/dev/deskaudio_probe.cpp
     src/coop/dev/drive_box_drill.cpp
+    src/coop/dev/drive_deny_drill.cpp
     src/coop/dev/dingus_drill.cpp
     src/coop/dev/dingus_drill_host.cpp
     src/coop/dev/dingus_drill_client.cpp

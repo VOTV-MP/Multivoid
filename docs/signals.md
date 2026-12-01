@@ -247,7 +247,8 @@ eraser shows on each client's own eraser (`coop/interactables/eraser_press_inten
 rack is presser index-operations the host terminates, a full canonical array back, and a deny
 ring for races (`coop/interactables/drive_rack_sync`): a take that lost a race is reaped by the host, by the row its
 drive sends, whichever comes first, through the host's own destroy, so no copy of the loser's drive stands
-(VOTV-MP/Multivoid#210). A box that goes holding drives (a pocket destroys it) leaves its
+(VOTV-MP/Multivoid#210), the row-first order measured by `coop/dev/drive_deny_drill` `[?]` (its red,
+`drive_take_reap_off`, leaves the drive standing). A box that goes holding drives (a pocket destroys it) leaves its
 rows with the host under its save key, and the box the host spawns from a client's placement of it (the client took it
 out of its inventory; the drop intent names the key the pocket parked) gets them back at the lane's first sight of it,
 before its canonical goes, where the host's empty rows had emptied it on every peer (VOTV-MP/Multivoid#192): a new box that

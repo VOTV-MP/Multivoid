@@ -2,9 +2,11 @@
 
 #include "coop/interactables/drive_payload_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
-#include "coop/interactables/desk_snd_fx.h"     // ScopedWireApply (the shared desk wire guard)
+#include "coop/interactables/desk_snd_fx.h"    // ScopedWireApply (the shared desk wire guard)
 #include "coop/interactables/drive_rack_sync.h"  // TryConsumeDenyReap: a denied rack take's ghost
 #include "coop/interactables/signal_wire.h"
 #include "coop/net/blob_chunks.h"
@@ -565,7 +567,9 @@ void OnPeerLeft(uint8_t slot) {
 }
 
 bool ReapTakenRow(uint8_t slot, uint64_t rowHash) {
-    if (!rowHash) return false;
+    // drive_take_reap_off: the denied take's drive is not found among the rows taken lately, the drive deny drill's red arm.
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::drive_take_reap_off);
+    if (off || !rowHash) return false;
     const auto now = Clock::now();
     for (TakenRow& t : g_takenRows) {
         if (t.slot != slot || t.hash != rowHash || now - t.at > kTakenTtl) continue;
