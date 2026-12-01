@@ -295,12 +295,14 @@ bool TakeableHere(void* master, const SnapEntry* entries, int total, std::vector
 }
 
 // ---- the burger look (CLIENT) ----
-// summonRoach, which a client does not run, also gives each roach the look the local player sees: below 15 food a
-// roach shows as a burger, with the chance 1 - food/15 (cockroachMaster_C.summonRoach: setStaticMesh(
-// randomBoolWithWeight(clamp(food, 0, 15) / 15) ? cockroach : burger)), rolled again at every summon. It is the
-// hungry player's own sight and the roach under it is the host's, so a client rolls the look of its own copies from
-// its own food, at the summoner's own interval and after each rebuild; the host's game rolls the host's, and no look
-// is ever sent.
+// The game's own timer for the look is an actor tick: ticker_roachSummoner_C.ReceiveTick calls
+// cockroachMaster.summonRoach(), which, for each roach, runs setStaticMesh(randomBoolWithWeight(clamp(food, 0, 15) / 15)
+// ? cockroach : burger) on the local save's food (tools/bp_cpp.py ticker_roachSummoner and cockroachMaster; the class
+// default TickInterval is 1 s). A client's summoner and master are parked, so that tick never reaches its roaches, and
+// nothing announces the roll: below 15 food a roach shows as a burger with the chance 1 - food/15, rolled again at every
+// tick of that timer. The look is the hungry player's own sight and the roach under it is the host's, so a client rolls
+// the look of its own copies from its own food at the live ticker's interval (this is the timer's emulation, not a poll
+// of a signal) and after each rebuild; the host's game rolls the host's, and no look is ever sent.
 void* g_burgerMesh = nullptr;
 void* g_roachMesh = nullptr;
 void* g_meshesSoughtFor = nullptr;  // the master they were sought for: a walk of the static meshes once a world
@@ -325,7 +327,7 @@ bool FindLookMeshes() {
 
 long long SummonEveryMs() {
     if (g_lookEveryMs) return g_lookEveryMs;
-    g_lookEveryMs = 10000;  // the summoner not found: a summon every 10 s
+    g_lookEveryMs = 10000;  // no live summoner found: 10 s, a guess `[?]` (the class default is 1 s)
     for (void* t : R::FindObjectsByClass(L"ticker_roachSummoner_C")) {
         if (!t || R::NameStartsWith(R::NameOf(t), L"Default__")) continue;
         ue_wrap::ParamFrame f(R::FindFunction(R::ClassOf(t), L"GetActorTickInterval"));
