@@ -59,18 +59,7 @@ CFG_FLAG(window_synth, "window_synth", "dev", false, "VOTVCOOP_WINDOW_SYNTH",
     "epsilon, and the client applies it.")
 CFG_FLAG(window_stroke_log, "window_stroke_log", "dev", false, nullptr,
     "Diagnostic logging for the bay-window dab sync (every dab sent and received).")
-CFG_FLAG(weather_observer_log, "weather_observer_log", "dev", false, nullptr,
-    "Diagnostic logging for the weather sync observers.")
-CFG_FLAG(weather_probe, "weather_probe", "dev", false, nullptr,
-    "Diagnostic probe block for the weather subsystem.")
-CFG_FLAG(blackfog_drill, "blackfog_drill", "dev", false, "VOTVCOOP_BLACKFOG_PROBE",
-    "Drill (BOTH peers, with VOTVCOOP_CAN_DIR on both): once the client's world is up the host rolls the black fog "
-    "(mainGamemode spawnBlackFog) and the client must hold a black fog of its own: 'rig: VERDICT blackfog "
-    "PASS|FAIL|INVALID', said by the host; FAIL when the host's fog ended and the client never held one. Red arm: "
-    "blackfog_lane_off.")
-CFG_FLAG(blackfog_lane_off, "blackfog_lane_off", "dev", false, "VOTVCOOP_BLACKFOG_LANE_OFF",
-    "Developer red arm of the black fog drill: never set; on the host. The host's weather state never carries the black "
-    "fog bit, so no client makes its own: the drill must say 'rig: VERDICT blackfog FAIL'.")
+#include "coop/config/config_registry_rows_dev_weather.inc"
 CFG_FLAG(meadow_selftest, "meadow_selftest", "dev", false, "VOTVCOOP_MEADOW_SELFTEST",
     "Autonomous selftest: the laptop signal database lane, every writer on the host and a client's row.")
 CFG_FLAG(lid_drill, "lid_drill", "dev", false, "VOTVCOOP_LID_DRILL",
