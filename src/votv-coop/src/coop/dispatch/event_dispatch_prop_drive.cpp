@@ -21,25 +21,20 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
-#include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
 #include "coop/world/sound_relay.h"
-#include "coop/interactables/woodchipper_sync.h"
 #include "coop/interactables/atv_host_judge.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/props/prop_drive_stream.h"  // the driven-prop end edge
 #include "coop/props/prop_hold_claim.h"    // the client's receiver of a refused hold
-#include "coop/props/miner_bounds.h"  // what a mining rig can hold
-#include "coop/props/miner_sync.h"   // a GPU mining rig's counts and points, the host's
 #include "coop/props/dingus_sync.h"  // a found dingus: a client's report, the host's word
 #include "coop/props/prop_food_sync.h"     // a world food's condition and a client's bite
 #include "coop/props/prop_pry_host.h"      // a client's pry ask, judged by the host
 #include "coop/props/prop_pry_sync.h"      // the host's pried-prop state, applied by a client
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors
-#include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
 #include "coop/props/prop_syncer.h"        // the client's answer receiver
 #include "coop/props/bucket_sync.h"        // a bucket's water and concrete: the host's rows, a client's asks
 #include "coop/props/prop_syncer_host.h"   // the host's claim judge and a client's End
@@ -58,44 +53,6 @@ namespace coop::event_feed {
 
 namespace {
 
-// An extinguisher message's fields, checked before any lane sees them. A State is op 0 (a thrust) or op 1 (a spray); an
-// Intent is op 2 (a spray's start or stop, with the hand's charge) or op 3 (a runaway ask: only `eid` is set).
-bool FireExtWellFormed(bool intent, const net::FireExtPayload& p) {
-    if (!std::isfinite(p.life) || p.life < -0.01f || p.life > 1.01f) return false;
-    if (!intent) return p.op <= net::kFireExtOpSpray && p.on <= 1 && p.charged <= 1 && p.slot < net::kMaxPeers;
-    if (p.op == net::kFireExtOpSprayAsk) return p.on <= 1;
-    return p.op == net::kFireExtOpRunawayAsk && p.slot == 0 && p.on == 0 && p.charged == 0 && p.life == 0.f;
-}
-
-// A mining rig message's fields, checked before any lane sees them. A State is op 0 (a rig's numbers, `pad` its powered flag) or
-// op 1 (the answer to an ask: `pad` the reason, `granted` equal to it being 0, the numbers unset, the item 0..3). An Intent is
-// op 2 (a use: the item 0..2) or op 3 (a claim: no item); an intent carries nothing else.
-bool MinerWellFormed(bool intent, const net::MinerPayload& p) {
-    if (intent) {
-        const bool numbersUnset = p.gpus == 0 && p.slots == 0 && p.fans == 0 && p.points == 0 && p.overheat == 0.f;
-        if (!numbersUnset || p.granted != 0 || p.pad != 0) return false;
-        if (p.op == net::kMinerOpAdd) return p.item <= net::kMinerItemFan;
-        return p.op == net::kMinerOpClaim && p.item == 0;
-    }
-    if (p.op == net::kMinerOpState)
-        return p.item == 0 && p.granted == 0 && p.pad <= 1 &&
-               ::coop::miner_sync::InBounds(p.gpus, p.slots, p.fans, p.points, p.overheat);
-    if (p.op != net::kMinerOpAnswer) return false;
-    const bool numbersUnset = p.gpus == 0 && p.slots == 0 && p.fans == 0 && p.points == 0 && p.overheat == 0.f;
-    return numbersUnset && p.item <= net::kMinerItemClaim && p.pad < net::kMinerReasonBudget &&
-           p.granted == (p.pad == net::kMinerReasonGranted ? 1 : 0);
-}
-
-// Every mining rig message the dispatcher drops (the wrong way, the wrong length or out of range) is counted on one counter,
-// logged at the first and each power of two.
-void DropMiner(const net::Session::ReliableMessage& msg) {
-    static uint64_t s_dropped = 0;
-    const uint64_t n = ++s_dropped;
-    if ((n & (n - 1)) == 0)
-        UE_LOGW("event_feed: a mining rig message dropped (the wrong way, of %zu bytes or out of range), from slot %d: %llu so far",
-                static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot, static_cast<unsigned long long>(n));
-}
-
 // Every basement flood message the dispatcher drops (the wrong way, the wrong length or malformed) is counted on one
 // counter, logged at the first and each power of two.
 void DropFlood(const net::Session::ReliableMessage& msg) {
@@ -104,17 +61,6 @@ void DropFlood(const net::Session::ReliableMessage& msg) {
     if ((n & (n - 1)) == 0)
         UE_LOGW("event_feed: a flood message dropped (the wrong way, of %zu bytes or malformed), from slot %d: %llu so far",
                 static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot, static_cast<unsigned long long>(n));
-}
-
-// Every extinguisher message the dispatcher drops (the wrong way, the wrong length or out of range) is counted on one
-// counter, logged at the first and each power of two.
-void DropFireExt(const net::Session::ReliableMessage& msg) {
-    static uint64_t s_dropped = 0;
-    const uint64_t n = ++s_dropped;
-    if ((n & (n - 1)) == 0)
-        UE_LOGW("event_feed: an extinguisher message dropped (the wrong way, of %zu bytes or out of range), from slot %d: "
-                "%llu so far", static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot,
-                static_cast<unsigned long long>(n));
 }
 
 }  // namespace
@@ -342,42 +288,6 @@ bool HandlePropDriveEvent(net::Session& session,
         else ::coop::cover_sync::OnState(p);
         break;
     }
-    case net::ReliableKind::FireExtState:
-    case net::ReliableKind::FireExtIntent: {
-        // FireExtState HOST->ALL, FireExtIntent CLIENT->HOST (coop/props/fireext_sync). Exact length.
-        const bool intent = msg.kind == net::ReliableKind::FireExtIntent;
-        net::FireExtPayload p{};
-        if (intent != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(net::FireExtPayload)) {
-            DropFireExt(msg);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (!FireExtWellFormed(intent, p)) {
-            DropFireExt(msg);
-            break;
-        }
-        if (intent) ::coop::fireext_sync::OnIntent(msg.senderPeerSlot, p);
-        else ::coop::fireext_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::MinerState:
-    case net::ReliableKind::MinerIntent: {
-        // MinerState HOST->ALL (op 1 to one asker), MinerIntent CLIENT->HOST (coop/props/miner_sync). Exact length.
-        const bool intent = msg.kind == net::ReliableKind::MinerIntent;
-        if (intent != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(net::MinerPayload)) {
-            DropMiner(msg);
-            break;
-        }
-        net::MinerPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (!MinerWellFormed(intent, p)) {
-            DropMiner(msg);
-            break;
-        }
-        if (intent) ::coop::miner_sync::OnIntent(msg.senderPeerSlot, p);
-        else ::coop::miner_sync::OnState(p);
-        break;
-    }
     case net::ReliableKind::DingusFound:
     case net::ReliableKind::DingusReport: {
         // DingusFound HOST->ALL, DingusReport CLIENT->HOST (coop/props/dingus_sync). Exact length, then a well-formed key.
@@ -429,25 +339,6 @@ bool HandlePropDriveEvent(net::Session& session,
         else ::coop::plant_sync::OnState(p);
         break;
     }
-    case net::ReliableKind::RoombaState:
-    case net::ReliableKind::RoombaIntent: {
-        // RoombaState HOST->ALL, RoombaIntent CLIENT->HOST (coop/props/roomba_sync). Exact length.
-        const bool intent = msg.kind == net::ReliableKind::RoombaIntent;
-        if (intent != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(net::RoombaPayload)) {
-            UE_LOGW("event_feed: a robot cleaner message the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        net::RoombaPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.active > 1) {
-            UE_LOGW("event_feed: a robot cleaner message malformed -- dropping");
-            break;
-        }
-        if (intent) ::coop::roomba_sync::OnIntent(msg.senderPeerSlot, p);
-        else ::coop::roomba_sync::OnState(p);
-        break;
-    }
     case net::ReliableKind::FloodState:
     case net::ReliableKind::FloodIntent: {
         // FloodState HOST->ALL, FloodIntent CLIENT->HOST.
@@ -480,29 +371,6 @@ bool HandlePropDriveEvent(net::Session& session,
             break;
         }
         ::coop::sound_relay::OnSoundAt(msg.senderPeerSlot, p);
-        break;
-    }
-    case net::ReliableKind::WoodchipperState:
-    case net::ReliableKind::WoodchipperIntent: {
-        // WoodchipperState HOST->ALL, WoodchipperIntent CLIENT->HOST.
-        const bool intent = msg.kind == net::ReliableKind::WoodchipperIntent;
-        if (intent != (session.role() == net::Role::Host)) {
-            UE_LOGW("event_feed: a woodchipper message the wrong way from slot %d -- dropping", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::WoodchipperPayload)) {
-            UE_LOGW("event_feed: woodchipper payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::WoodchipperPayload));
-            break;
-        }
-        net::WoodchipperPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.active > 1 || p.op > net::kWoodchipperOpActiveOnly || !std::isfinite(p.fuel)) {
-            UE_LOGW("event_feed: woodchipper message malformed -- dropping");
-            break;
-        }
-        if (intent) ::coop::woodchipper_sync::OnIntent(msg.senderPeerSlot, p);
-        else ::coop::woodchipper_sync::OnState(p);
         break;
     }
     case net::ReliableKind::AtvHostState:

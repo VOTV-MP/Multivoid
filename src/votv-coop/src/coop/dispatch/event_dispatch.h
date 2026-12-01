@@ -127,6 +127,13 @@ bool HandleEconomyEvent(net::Session& session,
 bool HandlePropDriveEvent(net::Session& session,
                           const net::Session::ReliableMessage& msg);
 
+// Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
+// extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner
+// (RoombaState, RoombaIntent) and the woodchipper (WoodchipperState, WoodchipperIntent) each check the
+// direction against role() and the exact length here, then hand the payload to the device's own module.
+bool HandlePropDeviceEvent(net::Session& session,
+                           const net::Session::ReliableMessage& msg);
+
 // Ambient and world-event family: fireflies, scheduled events with their cues and snapshots,
 // alarms, the server box, roaches, inventory pickups, chat, the host's world save, and the time, sky and
 // weather stream.

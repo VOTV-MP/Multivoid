@@ -490,6 +490,7 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleKerfurCommandEvent(session, msg)) break;
             if (HandleEconomyEvent(session, msg, localPlayer)) break;
             if (HandlePropDriveEvent(session, msg)) break;
+            if (HandlePropDeviceEvent(session, msg)) break;
             if (HandleWorldEvent(msg)) break;
             // An unknown kind (a newer protocol) is logged, not silently discarded.
             UE_LOGW("event_feed: unknown ReliableKind %u -- dropping",
