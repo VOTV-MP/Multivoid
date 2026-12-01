@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/net/protocol.h"
+#include "coop/world/ambient_births.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
@@ -18,6 +19,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <vector>
 
 namespace coop::weather_fog {
 namespace {
@@ -71,11 +73,17 @@ bool      g_haveHostFog        = false;  // received >=1 host fog state
 bool      g_lastHostFogActive  = false;  // host's last-known rolling-fog presence (kFogActive)
 long long g_lastReconcileMs    = 0;
 
-// The super fog and the black fog are each the game's only live instance of their class, so the 3 Hz fog-edge detector
-// asks the object index for them (world_singleton::Find): a cached reference revalidated by slot, and on a miss the
-// class's own instance list, never a walk of the object array. The black fog (blackFog_C) is a host roll whose actor
-// fades in, holds about three minutes, fades out and destroys itself, its post-process, whispers and thumps all round
-// the local camera, so a client runs its own copy from the host's start edge and drops it at the host's end edge.
+// The super fog is the game's only live instance of its class, so the 3 Hz fog-edge detector asks the object index for it
+// (world_singleton::Find): a cached reference revalidated by slot, and on a miss the class's own instance list, never a
+// walk of the object array. The black fog (blackFog_C) is a host roll whose actor fades in, holds, fades out and destroys
+// itself, its post-process, whispers and thumps all round the local camera, so a client runs its own copy from the host's
+// start edge and runs it out at the host's end edge. Its bit is not polled: the births record announces the actor's birth
+// and end (DrainBlackFog), on either role.
+// A black fog lives on this peer, by the births record: the actor named by (g_blackObj, g_blackIdx).
+bool      g_blackLive = false;
+void*     g_blackObj  = nullptr;
+int32_t   g_blackIdx  = -1;
+std::vector<coop::ambient_births::Event> g_blackEvents;   // reused by every drain
 // CLIENT: the host's black fog as last applied, for its edges.
 bool      g_lastHostBlack = false;
 // CLIENT: the host's fog ended and this client's copy is being run out through its own fade (StepBlackEnd). Stage 0 has
@@ -96,7 +104,27 @@ void* LiveSuperFog() { return WS::Find(P::name::SuperFogClass); }
 void* LiveBlackFog() { return WS::Find(P::name::BlackFogClass); }
 
 bool HostHasSuperFog() { return LiveSuperFog() != nullptr; }
-bool HostHasBlackFog() { return LiveBlackFog() != nullptr; }
+
+// The births record's word on the black fog, taken every tick on either role (an event nobody takes waits in its queue).
+// True when a birth or an end moved whether one lives. An end is taken only for the actor the record names.
+bool DrainBlackFog() {
+    namespace AB = coop::ambient_births;
+    g_blackEvents.clear();
+    AB::Drain(AB::Bit(AB::Class::BlackFog), g_blackEvents);
+    const bool before = g_blackLive;
+    for (const AB::Event& e : g_blackEvents) {
+        if (e.kind == AB::Kind::Birth) {
+            g_blackObj = e.obj;
+            g_blackIdx = e.index;
+            g_blackLive = true;
+        } else if (e.obj == g_blackObj && e.index == g_blackIdx) {
+            g_blackObj = nullptr;
+            g_blackIdx = -1;
+            g_blackLive = false;
+        }
+    }
+    return g_blackLive != before;
+}
 
 // The black fog's own counter `a` (blackFog_C's blueprint): 0 to 1 over `spd` seconds as it
 // fades in, then 180 counting down while it holds, then 1 counting down in a second as it fades out, where each step runs
@@ -148,12 +176,11 @@ bool BlackFogLaneOff() {
     return off;
 }
 
-// Compute the host's active-fog bits from the live cycle. All reads are cheap: the fog slot
-// is a pointer read, the two singleton fogs a revalidated index slot, the permanent flag a bool read.
-// A read at the one 3 Hz edge detector, which the rolling-fog and permanent-fog bits need (nothing announces their change).
-// The black fog's birth and end are announced (the births catch, the death seam), so its bit could follow them and not
-// the poll; today it is read here beside the others, one cached-slot revalidate per detector pass, a latency of up to
-// 300 ms on each edge.
+// Compute the host's active-fog bits from the live cycle. All reads are cheap: the fog slot is a pointer read, the super fog
+// a revalidated index slot, the permanent flag a bool read, the black fog a bool the births record keeps.
+// The detector that calls this is a poll, kept for the bits nothing announces: the rolling fog self-destructs with no
+// observable function and its slot is a field, and permanentFog is a gamerule field. The super fog is an actor and could
+// follow the births record as the black fog does; it is read here, one cached-slot revalidate per pass, until it does.
 uint8_t ComputeHostFogBits(void* cycle) {
     using namespace coop::net::fog_flags2;
     auto* b = reinterpret_cast<uint8_t*>(cycle);
@@ -164,7 +191,7 @@ uint8_t ComputeHostFogBits(void* cycle) {
         f2 |= kSuperFogActive;
     if (*reinterpret_cast<bool*>(b + P::off::AdaynightCycle_permanentFog))
         f2 |= kPermanentFog;
-    if (HostHasBlackFog() && !BlackFogLaneOff())
+    if (g_blackLive && !BlackFogLaneOff())
         f2 |= kBlackFogActive;
     return f2;
 }
@@ -355,6 +382,7 @@ void TickClientReconcile(void* cycle) {
     // throttled to 3 s, since fog is slow.
     if (!GT::IsGameThread()) return;
     if (!g_isClient.load(std::memory_order_acquire)) return;
+    DrainBlackFog();   // nothing here reads it; the record's queue is taken so it never waits
     StepBlackEnd();   // a bool read unless the host's black fog just ended
     if (!g_haveHostFog || g_lastHostFogActive) return;  // act only when host known-CLEAR
     if (!cycle || !R::IsLive(cycle)) return;
@@ -376,10 +404,12 @@ bool MirrorEchoActive() {
 }
 
 bool HostFogStateChanged(void* cycle) {
+    const bool blackMoved = DrainBlackFog();   // an event, taken at once: it skips the throttle below
     if (!cycle || !R::IsLive(cycle)) return false;
-    // Throttle to 3 Hz, never per frame: each fog check is an index-slot revalidate, or the class's own instance list on a miss.
+    // The polled bits are throttled to 3 Hz, never per frame: the super fog is an index-slot revalidate, or the class's own
+    // instance list on a miss.
     const long long now = NowMs();
-    if (now - g_lastDetectMs < 300) return false;
+    if (!blackMoved && now - g_lastDetectMs < 300) return false;
     g_lastDetectMs = now;
 
     const uint8_t bits = ComputeHostFogBits(cycle);
@@ -393,6 +423,9 @@ void OnDisconnect() {
     g_lastHostFogBits = 0xFF;
     g_lastDetectMs    = 0;
     g_lastHostBlack   = false;
+    g_blackLive       = false;
+    g_blackObj        = nullptr;
+    g_blackIdx        = -1;
     g_blackEnding     = false;
     g_haveHostFog       = false;  // the next session re-learns the host's fog state
     g_lastHostFogActive = false;

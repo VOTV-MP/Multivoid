@@ -1,10 +1,10 @@
 // coop/world/ambient_births.h -- the births and deaths of the ambient actors, named once for every lane that needs them.
 //
-// The walking tree, the sus hole, the beehive branch, the wasp nest and the picnic's warp arrow are each made and unmade by the
+// The walking tree, the sus hole, the beehive branch, the wasp nest, the picnic's warp arrow and the black fog are each made and unmade by the
 // engine. A birth is announced by the object index's listener list, a death by the death seam (coop/element/death_seam), which
-// hears the actor's end of play: the object index announces only the free, at the next collection. One listener and five class
-// subscriptions recognise the five classes and keep one ordered queue of (object, slot, birth or death, class); the creature
-// lane and the fixture lane drain their classes in their own ticks, so neither scans the world for what the engine already says.
+// hears the actor's end of play: the object index announces only the free, at the next collection. One listener and six class
+// subscriptions recognise the six classes and keep one ordered queue of (object, slot, birth or death, class); the creature
+// lane, the fixture lane and the fog lane drain their classes in their own ticks, so none scans the world for what the engine says.
 //
 // The callbacks only queue. A birth is handed over once its object reads (a class default object and an object still loading
 // are held back), a death by the object's slot alone. An object that stood when the session began is seeded as a birth at
@@ -20,8 +20,8 @@
 
 namespace coop::ambient_births {
 
-// walkingTree_C, susDirtHole_C, beehiveBranch_C, prop_waspnest_bee_C, arirShipVanishing_C
-enum class Class : uint8_t { Tree, Hole, Branch, Nest, Ship };
+// walkingTree_C, susDirtHole_C, beehiveBranch_C, prop_waspnest_bee_C, arirShipVanishing_C, blackFog_C
+enum class Class : uint8_t { Tree, Hole, Branch, Nest, Ship, BlackFog };
 enum class Kind : uint8_t { Birth, Death };
 
 using Mask = uint8_t;

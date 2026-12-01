@@ -28,10 +28,10 @@ namespace coop::weather_fog {
 // NetPumpTick. Returns true once spawnFog is resolved.
 bool Install(bool isHost);
 
-// HOST: stamp the active-fog bits into payload.flags2 from the live cycle -- kFogActive
-// (fogEventObject is non-null), kSuperFogActive (a live AsuperFog_C), kPermanentFog (the
-// gamerule), kBlackFogActive (a live AblackFog_C). Called from weather_sync::ReadCycleState.
-// Game thread. The two singleton fogs are a revalidated index slot, never an array walk.
+// HOST: stamp the active-fog bits into payload.flags2 from the live cycle -- kFogActive (fogEventObject is non-null),
+// kSuperFogActive (a live AsuperFog_C), kPermanentFog (the gamerule) and kBlackFogActive (a live AblackFog_C, from the
+// births record's birth and end, not a poll). Called from weather_sync::ReadCycleState. Game thread. The super fog is a
+// revalidated index slot, never an array walk.
 void ReadHostFogState(void* cycle, coop::net::WeatherStatePayload& out);
 
 // CLIENT receiver: assert the host's fog state on the local cycle (MTA DoPulse,
@@ -49,8 +49,8 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload);
 // weather_sync::TickConnect. Every tick it also steps the end of the client's black fog (each tick, not throttled).
 void TickClientReconcile(void* cycle);
 
-// HOST per-tick fog-edge detector (THROTTLED internally to ~3 Hz; each singleton fog is
-// a revalidated index slot, no array walk). Returns true when the host's (kFogActive,
+// HOST per-tick fog-edge detector (the bits nothing announces are THROTTLED internally to ~3 Hz; the super fog is
+// a revalidated index slot, no array walk; a black fog's birth or end skips the throttle). Returns true when the host's (kFogActive,
 // kSuperFogActive, kPermanentFog, kBlackFogActive) tuple CHANGED since the last fire, so
 // weather_sync re-broadcasts the (now fog-updated) state. This catches the
 // rolling actor's silent self-destruct END that the scheduler observers miss.
