@@ -1,7 +1,8 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
-// cleaner (RoombaState, RoombaIntent) and the woodchipper (WoodchipperState, WoodchipperIntent). Each case validates at the
-// trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
+// cleaner (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent) and a placed radio or TV
+// (MediaDeviceState, one kind both ways). Each case validates at the trust boundary and hands off to its module. The
+// switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
@@ -11,6 +12,7 @@
 #include "coop/props/miner_bounds.h"  // what a mining rig can hold
 #include "coop/props/miner_sync.h"   // a GPU mining rig's counts and points, the host's
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
+#include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
 
 #include "ue_wrap/core/log.h"
 
@@ -151,6 +153,27 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::woodchipper_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::woodchipper_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::MediaDeviceState: {
+        // HOST->ALL, or a client's edit to the host: never relayed.
+        if (msg.senderPeerSlot < 0 || msg.senderPeerSlot >= net::kMaxPeers) {
+            UE_LOGW("event_feed: MediaDeviceState from invalid senderPeerSlot=%d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        if (msg.payloadLen < sizeof(net::MediaDeviceStatePayload)) {
+            UE_LOGW("event_feed: MediaDeviceState payload too short (%zu < %zu)",
+                    static_cast<size_t>(msg.payloadLen), sizeof(net::MediaDeviceStatePayload));
+            break;
+        }
+        net::MediaDeviceStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.key.len == 0 || p.key.len > sizeof(p.key.data) || p.ticks < 0 || p.playing > 1 || p.mode > 3 ||
+            !std::isfinite(p.volume) || !std::isfinite(p.brightness) || !std::isfinite(p.squeezeX) || !std::isfinite(p.squeezeY)) {
+            UE_LOGW("event_feed: MediaDeviceState malformed -- dropping");
+            break;
+        }
+        ::coop::media_device_sync::OnState(msg.senderPeerSlot, p);
         break;
     }
     default:

@@ -118,8 +118,7 @@ bool HandleEconomyEvent(net::Session& session,
 // sender slot; PropSyncAnswer is the HOST->CLIENT verdict, refused from a client at the host's edge, and
 // PropHoldRefused the host's refusal of a second hold, to every client; FoodState a world food's condition,
 // host to all, FoodBite a client's bite and FoodRelease the food it let go, client to host, FoodHand the
-// food in a hand, holder to all; MediaDeviceState a placed radio's or TV's state, host to all or a client's
-// edit to the host; AmbientTreeState a walking tree's size and landing and AmbientFixtureState a dirt hole's or
+// food in a hand, holder to all; AmbientTreeState a walking tree's size and landing and AmbientFixtureState a dirt hole's or
 // beehive branch's place, host to all; SusHoleIntent a client's sus hole for the host to make,
 // dropped on a client; WalkerSeen whether the player a walker hunts has it on screen, client to host, and WalkerState the
 // host's walker's pose and the player it hunts, host to all. DevLoadFiller
@@ -131,7 +130,8 @@ bool HandlePropDriveEvent(net::Session& session,
 // Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
 // extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner
 // (RoombaState, RoombaIntent) and the woodchipper (WoodchipperState, WoodchipperIntent) each check the
-// direction against role() and the exact length here, then hand the payload to the device's own module.
+// direction against role() and the length here, then hand the payload to the device's own module. A placed radio or
+// TV (MediaDeviceState) is one kind both ways, so the module reads the role and this checks the slot and the fields.
 bool HandlePropDeviceEvent(net::Session& session,
                            const net::Session::ReliableMessage& msg);
 
