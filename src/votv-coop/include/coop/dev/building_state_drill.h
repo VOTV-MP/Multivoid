@@ -6,12 +6,13 @@
 //   h1 an unfinished wall and a wall as addWall builds them: each copy has the host's key and transform and health.
 //   h2 the host damages the wall: the copy's health and crack are the mark's. h3 a poster: its transform is the mark's.
 //   h4 a client's own damage call on its copy returns with the health unchanged. h5 the host destroys the wall: it is gone.
-//   h7 the host builds a wall from an unfinished wall the clients have confirmed they hold: the unfinished copy is gone and
-//   the wall stands once. h6 the second client rejoins; the host builds and damages a wall at its world cut: it and every
-//   piece that survived the first life stands exactly once, health and crack as the host's.
+//   h7 the host builds a wall from an unfinished wall the clients hold: that copy is gone and the wall stands once. h8 the
+//   first client calls each building tool a client has by reflection (building_inert's six rows) and each must cancel and ask
+//   for the hint. h6 the second client rejoins; the host builds and damages a wall at its cut: it and every piece of the
+//   first life stands exactly once, health and crack as the host's.
 // Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
-// (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6): each skips one step of the lane and its leg
-// FAILs. The host ends on `rig: VERDICT building-state PASS` once the rejoined client has said its h6 ok. Game thread.
+// (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6) | client_build_off (h8) | build_hint_off (h8):
+// each skips one step of the lane and its leg FAILs. The host ends on `rig: VERDICT building-state PASS` after h6.
 
 #pragma once
 
@@ -35,7 +36,7 @@ namespace coop::dev::building_state_drill {
 
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
-                           SwapDestroyOff, DupeOnRejoin,
+                           SwapDestroyOff, DupeOnRejoin, ClientBuildOff, BuildHintOff,
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
                            NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
                            Count };

@@ -519,6 +519,10 @@ msgstr ""
 msgid "Body skin not saved"
 msgstr ""
 
+#: src/coop/building/building_inert.cpp
+msgid "Building is done by the host for now."
+msgstr ""
+
 #: src/ui/end_reason_dialog.cpp
 msgid "COULD NOT CONNECT"
 msgstr ""

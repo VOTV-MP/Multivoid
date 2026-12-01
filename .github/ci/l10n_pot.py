@@ -49,6 +49,7 @@ ALLOWLIST = [
     "src/coop/bug_report/report_bundle.cpp",
     "src/coop/bug_report/report_files.cpp",
     "src/coop/bug_report/report_form.cpp",
+    "src/coop/building/building_inert.cpp",
     "src/coop/cheats/cheat_request.cpp",
     "src/coop/cheats/self_teleport.cpp",
     "src/coop/commands/command_sync.cpp",

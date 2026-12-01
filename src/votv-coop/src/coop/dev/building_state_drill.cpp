@@ -49,6 +49,8 @@ Arm CurrentArm() {
         if (v == "replay_state_off") return Arm::ReplayStateOff;
         if (v == "swap_destroy_off") return Arm::SwapDestroyOff;
         if (v == "dupe_on_rejoin") return Arm::DupeOnRejoin;
+        if (v == "client_build_off") return Arm::ClientBuildOff;
+        if (v == "build_hint_off") return Arm::BuildHintOff;
         if (v == "nail") return Arm::Nail;
         if (v == "nail_birth_off") return Arm::NailBirthOff;
         if (v == "nail_unconstrain_off") return Arm::NailUnconstrainOff;
@@ -71,7 +73,11 @@ bool SkipsAdoption() { return CurrentArm() == Arm::DupeOnRejoin && detail::IsRej
 
 namespace detail {
 
-bool IsGreenArm() { return CurrentArm() == Arm::Green || CurrentArm() == Arm::Nail; }
+// The two h8 reds skip no send, so they too are judged as the green is.
+bool IsGreenArm() {
+    const Arm a = CurrentArm();
+    return a == Arm::Green || a == Arm::Nail || a == Arm::ClientBuildOff || a == Arm::BuildHintOff;
+}
 
 uint32_t EidOf(void* actor) {
     if (!actor) return 0;

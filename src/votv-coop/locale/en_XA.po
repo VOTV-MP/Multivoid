@@ -417,6 +417,9 @@ msgstr "[[Banned]]"
 msgid "Body skin not saved"
 msgstr "[[Body skin not saved]]"
 
+msgid "Building is done by the host for now."
+msgstr "[[Building is done by the host for now.]]"
+
 msgid "COULD NOT CONNECT"
 msgstr "[[COULD NOT CONNECT]]"
 
