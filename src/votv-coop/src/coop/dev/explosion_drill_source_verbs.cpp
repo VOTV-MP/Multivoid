@@ -221,6 +221,8 @@ void Act(const LegDef& d, void* player) {
     if (r.ammo == 0) return Skip("ammo_primary is 0, so firePrimary only clicks");
     g_src.verbAt = Clock::now();
     if (!CallHandVerb(held, player, L"playerHandUse_LMB")) return Skip("playerHandUse_LMB did not run");
+    // A click is a press and a release: an automatic launcher (the rapid RPG) fires again while `hold` stays set.
+    if (!CallHandVerb(held, player, L"playerHandRelease_LMB")) return Skip("playerHandRelease_LMB did not run");
     r.fired = true;
     Enter(IsSticky(d.kind) ? LStep::AwaitBomb : LStep::Birth);
 }
