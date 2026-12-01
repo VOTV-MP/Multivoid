@@ -1,6 +1,7 @@
 // harness/autotest/autotest_media.cpp -- TEST-ONLY: a placed radio, a TV and an ATV's radio are the host's state on both peers
 // (coop/world/media_device_sync). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
-// media_device_drill on both peers (VOTVCOOP_CAN_DIR); the folder of every peer's game holds the same two test tracks.
+// media_device_drill on both peers (VOTVCOOP_CAN_DIR, media_device_assets): every peer first points the game's asset folder at the
+// rig's folder (the rig's media tool writes it) and refills the radio and TV lists, so each device has the same two tracks.
 //   radio, tv, atv  The host places the device (atv: the world's first ATV's radio). The client opens its interface and edits
 //         it as a player does (a pick, stop, play, mode; the TV: a channel, a pick, stop, play, the picture). Each edit ends
 //         at the client's lane: asked of the host, or kept back by media_device_edit_off (FAIL there). The host then judges
@@ -255,7 +256,7 @@ void RunHost(Arm arm) {
     if (!disc_drill::HostWorldUp()) return;
     if (!PS::Await("client_ready", 480)) return;
     if (!WaitGT("the client's slot world-ready", 120, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
-    MDR::AllowCustomContent();
+    if (!MDR::PrepareCatalog(TagOf(arm))) return;
     Device d;
     if (!Place(arm, d)) return;
     if (!PS::Await("copy", kStepSec)) return;
@@ -286,7 +287,7 @@ void RunHost(Arm arm) {
 
 void RunClient(Arm arm) {
     if (!disc_drill::HostPuppetUp() || !disc_drill::ClientJoined()) return;
-    MDR::AllowCustomContent();
+    if (!MDR::PrepareCatalog(TagOf(arm))) return;
     PS::Mark("client_ready");
     std::string text;
     if (!PS::AwaitText("placed", text, kStepSec)) return;
@@ -364,7 +365,7 @@ void RunJoinHost() {
     const char* const tag = TagOf(Arm::Join);
     if (!disc_drill::HostWorldUp()) return;
     if (!PS::Await("client_ready", 480)) return;
-    MDR::AllowCustomContent();
+    if (!MDR::PrepareCatalog(tag)) return;
     Pair p;
     p.radio = MDR::Spawn(false, 0.f);
     p.tv = MDR::Spawn(true, 120.f);
@@ -436,7 +437,7 @@ void RunRejoin() {
     p.tv = tv;
     p.radioTrack = rt;
     p.tvTrack = tt;
-    MDR::AllowCustomContent();
+    if (!MDR::PrepareCatalog(tag)) return;
     if (!WaitGT("the copies of the radio and the TV", 60, [&] { return MDR::Find(p.radio) && MDR::Find(p.tv); })) return;
     MDR::PowerOn(p.tv);
     // The host sent `sent` states after the edge: once this peer has taken that many and every copy has settled, what a copy

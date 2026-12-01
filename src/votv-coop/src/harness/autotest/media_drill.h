@@ -37,8 +37,11 @@ std::string Describe(const MD::State& s);
 // The device a key names here, by the lane's own lookup (an ATV radio's key is `atv:<key>`). Null when there is none.
 void* Find(const std::string& key);
 
-// The game's Custom Content rule written on in this process, never saved: openLink refuses without it.
-void AllowCustomContent();
+// The rig's catalog: the game's asset folder pointed at media_device_assets and the radio and TV lists refilled from it by
+// the game's own import_radio and import_tv (mainGamemode_C events: the fill is theirs, with no seam of ours inside), and the
+// Custom Content rule written on in this process, never saved: openLink refuses without it. Game thread work done here; call
+// it once the world is up. Says INVALID under `tag` and returns false when the folder is not set or the game does not resolve.
+bool PrepareCatalog(const char* tag);
 
 // A TV's cord, by a write, since the cord is another lane: its openLink needs it.
 void PowerOn(const std::string& key);

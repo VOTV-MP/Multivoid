@@ -4,12 +4,16 @@
 
 #include "disc_drills.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/player/players_registry.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/world/media_device_sync.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflected_offset.h"
@@ -59,6 +63,8 @@ std::string Describe(const MD::State& s) {
 
 void* Find(const std::string& key) { return coop::media_device_sync::DeviceOf(std::wstring(key.begin(), key.end())); }
 
+namespace {
+
 void AllowCustomContent() {
     OnGameThread([&] {
         void* instance = R::FindObjectByClass(L"mainGameInstance_C");
@@ -69,6 +75,44 @@ void AllowCustomContent() {
         if (rules >= 0 && rule >= 0) static_cast<uint8_t*>(instance)[rules + rule] = 1;
         else UE_LOGW("media-drill: the Custom Content rule did not resolve");
     });
+}
+
+// A parameterless Blueprint event of `object`, run as the engine's own dispatch runs it.
+bool RunEvent(void* object, const wchar_t* name) {
+    void* const fn = object ? R::FindDispatchFunctionCached(R::ClassOf(object), name) : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && ue_wrap::Call(object, f);
+}
+
+}  // namespace
+
+bool PrepareCatalog(const char* tag) {
+    AllowCustomContent();
+    std::string dir = coop::config::ResolveString(coop::config_registry::rows::media_device_assets);
+    for (char& c : dir)
+        if (c == '/') c = '\\';
+    while (!dir.empty() && dir.back() == '\\') dir.pop_back();
+    if (dir.empty()) {
+        coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Invalid,
+                               "media_device_assets (VOTVCOOP_MEDIA_ASSETS) is not set: the player's own asset folder is never used");
+        return false;
+    }
+    bool ok = false;
+    OnGameThread([&] {
+        void* const gamemode = R::FindObjectByClass(L"mainGamemode_C");
+        const int32_t off = gamemode ? R::FindPropertyOffset(R::ClassOf(gamemode), L"assetFolder") : -1;
+        // The fill is the game's: the events read the folder lib_C::GetAssetFolder names, which is this property when it is set.
+        ok = off >= 0 && ue_wrap::field_io::WriteFStringField(gamemode, off, std::wstring(dir.begin(), dir.end())) &&
+             RunEvent(gamemode, L"import_radio") && RunEvent(gamemode, L"import_tv");
+    });
+    if (!ok) {
+        coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Invalid,
+                               "the game's asset folder could not be set or its import_radio and import_tv events not run");
+        return false;
+    }
+    UE_LOGI("media-drill: the asset folder is '%hs'; the radio and TV lists are refilled from it", dir.c_str());
+    return true;
 }
 
 void PowerOn(const std::string& key) {

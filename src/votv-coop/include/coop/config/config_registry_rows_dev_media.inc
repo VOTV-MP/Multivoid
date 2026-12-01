@@ -3,9 +3,10 @@
 // in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(media_device_drill, "media_device_drill", "dev", "off", "off|radio|tv|atv|join", "VOTVCOOP_MEDIA_DEVICE_DRILL",
-    "Drill, the placed radio, TV and the ATV's radio; set on BOTH peers, and VOTVCOOP_CAN_DIR on both. The test tracks: two "
-    "files in the radio folder (radio, atv, join) or the tv folder (tv, join) of EVERY peer's game, the same two, else the "
-    "arm ends INVALID. radio, tv, atv -- the host places the device (atv: the world's first ATV's radio); the client opens "
+    "Drill, the placed radio, TV and the ATV's radio; set on BOTH peers, with media_device_assets and VOTVCOOP_CAN_DIR on both. "
+    "Before its arm each peer points the game's asset folder at media_device_assets and refills the radio and TV lists from it "
+    "(the game's own import_radio and import_tv), so the catalog is the rig's two tracks per device and not the player's; none "
+    "there ends the arm INVALID. radio, tv, atv -- the host places the device (atv: the world's first ATV's radio); the client opens "
     "its interface and picks a track, stops, plays and changes the mode (the TV: a channel and the picture), each judged "
     "on the host once the host has taken the edit and sent its answer; then the host picks another track and the "
     "client's copy must follow, at the same time: 'rig: VERDICT media-radio|media-tv|media-atv PASS|FAIL|INVALID' and "
@@ -23,3 +24,7 @@ CFG_FLAG(media_device_send_off, "media_device_send_off", "dev", false, "VOTVCOOP
     "Developer red arm of the media device drill: never set; the host. The host's state of a radio or TV is never sent, so "
     "no copy follows it and a joiner is told nothing: the drill must FAIL at the host, where its lane refused the answer "
     "to the client's first edit (radio, tv, atv) or the joiner's resend (join).")
+CFG_STRING(media_device_assets, "media_device_assets", "dev", "", "VOTVCOOP_MEDIA_ASSETS", false,
+    "The media device drill (media_device_drill); set on BOTH peers to the SAME folder, which holds radio/a.mp3, radio/b.mp3, "
+    "tv/a.mp4 and tv/b.mp4 (tools/rig_media.py writes it). The peer points the game's asset folder here for the run, so the "
+    "player's own folder is neither read nor written; a rig game, never a play game.")
