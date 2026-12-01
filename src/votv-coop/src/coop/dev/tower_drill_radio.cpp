@@ -163,6 +163,8 @@ const char* ArmName() {
     case Arm::RadioFuseSameTick: return "radiofusesametick";
     case Arm::RadioJoin:     return "radiojoin";
     case Arm::RadioJoinRed:  return "radiojoinred";
+    case Arm::RadioStolen:   return "radiostolen";
+    case Arm::RadioStolenJoin: return "radiostolenjoin";
     default:                 return "radio";
     }
 }
@@ -174,6 +176,7 @@ const char* VerdictName() {
     if (ArmOf() == Arm::RadioFuseSameTick) return "radiofusesametick";
     if (IsRadioFuse(ArmOf())) return "radiofuse";
     if (IsRadioJoin(ArmOf())) return "radiojoin";
+    if (IsRadioStolen(ArmOf())) return ArmName();
     return "radio";
 }
 

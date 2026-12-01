@@ -56,8 +56,17 @@ CFG_STRING(tower_drill, "tower_drill", "dev", "", "VOTVCOOP_TOWER_DRILL", false,
     "the host hands none and the client takes a good fuse into its own hold slot, as a player takes one out of the "
     "inventory, and inserts that; radiofusered -- radiofuse with the gates open, which fails "
     "naming the host's slot left unchanged; radiofusesametick -- the client pulls the blown fuse, takes a good one into its hand and inserts it in the same tick, which the host must take (the client row hand_announce_off turns the announce off and the arm must FAIL); radiofuseforge -- the client pulls the blown fuse, then sends an insert of that slot with no fuse ever held (a forged request), which the host must refuse (the host row hand_spend_drill turns its judge off and the arm must FAIL). The repair arms want the game rule enableLightsOut on, or the tower "
-    "has no puzzle to press (radio then prints lightsout=0). Lines tagged [TOWER-DRILL]; the client's DONE line "
-    "ends it.")
+    "has no puzzle to press (radio then prints lightsout=0). radiostolen -- the stolen radio tower: once the client "
+    "stands in the host's world the host fires the event through the game's own spawn (radiotowerPoof_C) and, when "
+    "its own tower reads hidden, says so in the lobby chat; at that line the client's tower must read hidden too, "
+    "from the host's row bit; radiostolenjoin -- the host fires the event at its own world-ready, before the "
+    "client joins, and the joiner's first row for the tower must already carry the bit and its tower read hidden "
+    "(the two arms need no climb and no walk). The red of both is the host row tower_stolen_send_off. Lines "
+    "tagged [TOWER-DRILL]; the client's DONE line ends it.")
+CFG_FLAG(tower_stolen_send_off, "tower_stolen_send_off", "dev", false, "VOTVCOOP_TOWER_STOLEN_SEND_OFF",
+    "Developer red arm of the tower drill's stolen-tower arms (radiostolen, radiostolenjoin): never set, and on the "
+    "HOST only. The radio tower's row does not carry the host's hidden state (kFuseTowerStolen), as before the lane, "
+    "so a client's tower stands while the host's is hidden and the arm must FAIL.")
 CFG_STRING(desk_ping_drill, "desk_ping_drill", "dev", "", "VOTVCOOP_DESK_PING_DRILL", false,
     "Drill (BOTH peers): a client's ping is rolled on the host. run: the client walks to the main desk, enters the "
     "coordinates screen, commits a triangle and presses its coord_ping key on the game window; legs: miss (a clear "

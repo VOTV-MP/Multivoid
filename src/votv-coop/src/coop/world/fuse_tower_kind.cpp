@@ -8,6 +8,9 @@
 
 #include "coop/world/fuse_tower_kind.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/coord_tower.h"
 #include "ue_wrap/devices/radio_tower.h"
@@ -203,6 +206,12 @@ RT::LookAt RadioPart(uint8_t op, int32_t index) {
     }
 }
 
+// The stolen-tower drill's red (dev.tower_stolen_send_off, the host): the row does not carry the hidden state.
+bool StolenSendOff() {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::tower_stolen_send_off);
+    return s_off;
+}
+
 bool RadioReadRow(void* tower, FuseTowerRow& w) {
     RT::State st;
     if (!RT::Read(tower, st)) return false;
@@ -218,7 +227,7 @@ bool RadioReadRow(void* tower, FuseTowerRow& w) {
                                    (st.resetPlaying ? coop::net::kFuseTowerResetMoving : 0) |
                                    (st.animation ? coop::net::kFuseTowerAnimating : 0));
     bool stolen = false;
-    if (RT::ReadStolen(tower, stolen) && stolen) w.flags |= coop::net::kFuseTowerStolen;
+    if (RT::ReadStolen(tower, stolen) && stolen && !StolenSendOff()) w.flags |= coop::net::kFuseTowerStolen;
     w.fuseCount = st.fuseCount;
     for (int i = 0; i < st.fuseCount; ++i) w.fuses[i] = st.fuses[i];
     w.lightCount = st.cellCount;
