@@ -387,7 +387,7 @@ Blueprint caller, so nothing echoes `[?]`. The wandering church (`church_C`) is 
 moves it, unseen, to a random place on the navigation mesh and rings its bell there. Whether a client's puppet in the
 vent trips the host's knocker is not measured `[?]`. A sound is a one-shot, so a joining peer has nothing to be given: a
 sound it missed is gone, as it is for a player who was not near. The drill is `coop/dev/sound_drill` (`sound_drill`: a
-crowbar hit, the knock, and a far, a church-bell and a past-the-table sound the host must refuse); its rig proof is owed
+crowbar hit, the knock, a scrubbed decal's squelch, and a far, a church-bell and a past-the-table sound the host must refuse); its rig proof is owed
 `[?]`.
 
 ### Emails and the daily task
