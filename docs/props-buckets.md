@@ -75,3 +75,33 @@ host's copy has an element id `[?]`.
 - A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
 - A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
 - Every behaviour above is `[?]` until the lane's drill has run on the rig.
+
+## A fishing rod
+
+A fishing rod (`prop_fishingRod_C`) in the hand casts a line on its left use: a `fishingRodString_C` actor flung from
+the rod's tip, a float and a hook on a cable. The scroll wheel sets the line's length, and the right use reels it in. With
+no line out, the right use loads the bait the player aims at (the bait prop is taken, its figures copied onto the rod) or
+gives the loaded bait back as props. While the float and hook are under water, the line's tick rolls for a catch (a prop
+born on the hook, kept unsaved for 30 to 60 s, kept for good once the line is reeled in) and for the bait being eaten.
+All of it ran on the holder's machine: no other player saw a line, a client's catch and given-back bait stood on that
+client alone, and its catches were never the host's. Now (`coop/props/fishing_sync`):
+
+- **The line:** the holder's cast, length and reel-in run on its own machine as the game made them. A client tells the
+  host (`FishAsk`), which does them on its mirror of that hand (the line flung from the mirror's tip at the holder's
+  start velocity) and tells the others (`FishState`); the host's own are told to everyone. Each peer shows them on its
+  mirror of that player's hand. A rod is named by its holder's slot: a hand item is player state, not a world prop.
+- **The bait:** a client's right use with no line out is refused on its rod and asked of the host: a load names the
+  aimed-at bait prop, which the host takes within reach of the asker's body, and a give-back runs the rod's own right
+  use on the host's mirror with the asker's body as its player, so the given-back bait is born on the host and reaches
+  everyone. The bait a rod comes into the hand with is the holder's to tell. The host names every rod's bait as it
+  changes.
+- **The catch:** every line's tick is refused on a client. The host's copy of each line rolls the catches and the eaten
+  bait, the rod's `player` set to the holder's body for the roll's distance. A catch is a host-born prop; the host names
+  it, and each peer clips its own copy of the line's hook to it as the line's tick does. A catch whose prop goes (its
+  lifespan ran out on the host) frees the hook on each peer.
+- **A joiner** is told every rod's bait, every line out (cast again from the rod) and every catch on one.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): slot 1 loaded a bait on the host's word, cast into a lake, shortened
+the line twice and reeled in, and the host and slot 2 showed each step; the host's copy of the line caught a prop, which
+slot 1's and slot 2's lines hung from, their floats within 5 cm of the host's; a give-back put the bait beside slot 1 on
+every peer. The host's own rod, seen by the clients, has no drill of its own `[?]`.

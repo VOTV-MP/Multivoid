@@ -12,6 +12,7 @@
 #include "coop/props/container_break.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/fireext_sync.h"
+#include "coop/props/fishing_sync.h"
 #include "coop/props/miner_sync.h"
 #include "coop/props/fireext_thrust_sync.h"
 #include "coop/props/food_tick_gate.h"
@@ -72,6 +73,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_request::OnDisconnect());  // drop the pending take or use, its latch and its expired records
     COOP_CLEANUP_STEP("disconnect", coop::prop_hold_claim::OnDisconnect());  // drop the refusal records and the notice cooldown
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_food_sync::OnDisconnect());  // the food lane's tallies, latches and waiting records
+    COOP_CLEANUP_STEP("disconnect", coop::fishing_sync::OnDisconnect());  // the rods told and shown, the waiting words and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::fireext_sync::OnDisconnect());  // the sprays shown, the thrusts waiting for a copy, the asks and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::miner_sync::OnDisconnect());  // the rigs seen, the waiting states, the budgets and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::food_tick_gate::OnDisconnect());  // say the refused food ticks, start the next session from zero
