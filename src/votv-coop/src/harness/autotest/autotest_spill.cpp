@@ -6,7 +6,9 @@
 //    wipes it away: the client's goes. A second host spill the client wipes away: the host's goes. C. An opened beer and
 //    an opened wine turned over, and a gas bottle broken, on the host: every decal each leaves must lie on the client at
 //    its place, once. D. A cup in the client's hand turned over: its own decal goes, the host makes it and hears the
-//    splash, the client has it back once. E. The client is killed; the host spills once more; the rejoined client must
+//    splash, the client has it back once. F. Blood: each peer lets five drops of blood fall through the blood master, the
+//    client first; the other peer must hold each mark at its place once, and the client's own stay once each (red arm:
+//    blood_lane_off). E. The client is killed; the host spills once more; the rejoined client must
 //    have every live host spill at its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
 
@@ -221,6 +223,59 @@ void LogOff(const char* what, const std::vector<Row>& rows) {
     }
 }
 
+// ---- F: a bleeding body's blood ----
+
+void* Me();
+
+// Every live blood decal, whatever its class (the blood master picks among grime_blood variants).
+std::vector<void*> BloodDecals() {
+    std::vector<void*> classes, out;
+    ue_wrap::object_index::ForEachClass([](void* ctx, void* cls, void*) { static_cast<std::vector<void*>*>(ctx)->push_back(cls); },
+                                        &classes);
+    for (void* cls : classes) {
+        if (!R::NameStartsWith(R::NameOf(cls), L"grime_blood")) continue;
+        ue_wrap::object_index::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
+            if (obj && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__"))
+                static_cast<std::vector<void*>*>(ctx)->push_back(obj);
+        }, &out);
+    }
+    return out;
+}
+
+// Five drops of blood let fall from 60 cm over this player through the blood master's own addParticle, as a bleeding body
+// does; the marks they leave are the blood decals this world did not hold before. Empty when no drop ran.
+std::vector<void*> Bleed() {
+    std::vector<void*> before, made;
+    int ran = 0;
+    OnGameThread([&] {
+        before = BloodDecals();
+        void* master = nullptr;
+        for (void* o : R::FindObjectsByClass(L"bloodDecalMaster_C"))
+            if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) master = o;
+        ue_wrap::FVector at{};
+        void* const fn = master ? R::FindDispatchFunctionCached(R::ClassOf(master), L"addParticle") : nullptr;
+        if (!fn || !Me() || !E::TryGetActorLocation(Me(), at)) return;
+        for (int i = 0; i < 5; ++i) {
+            ue_wrap::ParamFrame f(fn);
+            const ue_wrap::FVector loc{at.X + 40.f * static_cast<float>(i - 2), at.Y + 30.f, at.Z + 60.f};
+            const ue_wrap::FVector vel{0.f, 0.f, -200.f};
+            if (f.valid() && f.Set<ue_wrap::FVector>(L"location", loc) && f.Set<ue_wrap::FVector>(L"velocity", vel) &&
+                f.Set<float>(L"size", 1.f) && f.Set<int32_t>(L"type", 0) && ue_wrap::Call(master, f))
+                ++ran;
+        }
+    });
+    UE_LOGI("spill-drill: %d of 5 drops of blood let fall", ran);
+    if (ran == 0) return made;
+    // The drops fall and land: five new marks stand, which is the event the rows are read at.
+    WaitFor([&] {
+        made.clear();
+        for (void* d : BloodDecals())
+            if (std::find(before.begin(), before.end(), d) == before.end()) made.push_back(d);
+        return made.size() >= 5;
+    }, 15);
+    return made;
+}
+
 // The decal's own clean by `sub`; past its dirt it ends the decal. With a sponge it is the call prop_sponge makes, which the
 // host's judge of a client's fall grants one step at a time; with none it is the rain's call form.
 bool Clean(void* decal, float sub, void* sponge = nullptr) {
@@ -396,6 +451,18 @@ void RunHost() {
           "every pour of the client's held beer was heard here");
     UE_LOGI("spill-drill: the host heard %u of the client's %u pours", coop::spill_sync::PoursHeard() - poured0, clientPours);
     Mark("d2_heard");
+    // F. The client bleeds, and its marks must lie here once each; then the host bleeds, for the client to hold.
+    std::string f1;
+    if (!AwaitText("f1_rows", f1, 90)) return;
+    const auto f1rows = ParseRows(f1);
+    Check(WaitFor([&] { return AllHere(f1rows); }, 10), "the client's blood marks are made here, once each");
+    OnGameThread([&] { LogOff("host", f1rows); });
+    std::vector<void*> bled = Bleed();
+    Check(bled.size() >= 5, "five drops of the host's blood left their marks");
+    std::string f2rows;
+    OnGameThread([&] { f2rows = Rows(bled); });
+    Mark("f2_rows", f2rows);
+    if (!Await("f_done", 60)) return;
     // E.
     // The client's life 1 ends on client_done; the rig then kills it, and the host sees its slot closed.
     std::string clientText;
@@ -614,6 +681,20 @@ void RunClient() {
     OnGameThread([] { coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr); });
     Mark("d2_pours", std::to_string(poured));
     Await("d2_heard", 30);
+    // F. This player bleeds: its own marks stay where they fell and the host makes its copy of them. The host's marks, sent
+    // after that copy on the same ordered lane, must then lie here once each, and so must this player's own: a copy the host
+    // echoed back would have come first.
+    std::vector<void*> bled = Bleed();
+    Check(bled.size() >= 5, "five drops of this player's blood left their marks");
+    std::string ownRows;
+    OnGameThread([&] { ownRows = Rows(bled); });
+    Mark("f1_rows", ownRows);
+    std::string f2;
+    if (!AwaitText("f2_rows", f2, 90)) return;
+    Check(WaitFor([&] { return AllHere(ParseRows(f2)); }, 10), "the host's blood marks lie here, once each");
+    OnGameThread([&] { LogOff("client", ParseRows(f2)); });
+    Check(WaitFor([&] { return AllHere(ParseRows(ownRows)); }, 1), "this player's own blood marks stand once each, none echoed back");
+    Mark("f_done");
     Mark("client_done", std::to_string(g_fails));
     // The DONE line is the rig's cue to kill this life: printed only once the host watches slot 1, so the host's
     // E spill lands while this player is away (without it every run measured the client already back).

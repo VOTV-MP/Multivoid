@@ -124,6 +124,12 @@ bool LeavesLaneOff() {
     return off;
 }
 
+// The spill drill's blood step red arm: the lane does not take a bleeding body's marks, so each peer keeps its own.
+bool BloodLaneOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::blood_lane_off);
+    return off;
+}
+
 // A host is live while its session runs, with or without a client: the spills it records are its world's, and a
 // client that joins later is sent them (measured: a spill made while the only client was away never reached it).
 coop::net::Session* Live() {
@@ -244,7 +250,7 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // Blood: the falling drops' marks (bloodDecalMaster_C, any bleeding body: on a client, its own player's bleeding) and
     // the blood event's (blooder_C, the host's) were each machine's alone (Ghezra/Multivoid#38). The host's go out as its
     // spills do, and a client's drops go to the host; the blood event runs on the host alone.
-    if (source && GS::IsDecal(spawned) && g_landed.size() < kCap) {
+    if (source && GS::IsDecal(spawned) && !BloodLaneOff() && g_landed.size() < kCap) {
         const std::wstring src = R::ClassNameOf(source);
         const bool event = src == L"blooder_C", drops = src == L"bloodDecalMaster_C";
         if (event || drops) {

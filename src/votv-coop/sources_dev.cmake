@@ -515,7 +515,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bucket_drill_watch.cpp
     src/coop/dev/sound_drill.cpp
     src/coop/dev/generator_drill.cpp
-    src/coop/dev/blood_probe.cpp
     src/coop/dev/blackfog_probe.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
