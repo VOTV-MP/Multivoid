@@ -78,6 +78,11 @@ long long g_lastReconcileMs    = 0;
 // the local camera, so a client runs its own copy from the host's start edge and drops it at the host's end edge.
 // CLIENT: the host's black fog as last applied, for its edges.
 bool      g_lastHostBlack = false;
+// CLIENT: the host's fog ended and this client's copy is being run out through its own fade (StepBlackEnd). Stage 0 has
+// written nothing yet, 1 has written the hold's start, 2 has written the fade-out's.
+bool      g_blackEnding = false;
+int       g_blackStage  = 0;
+bool      g_ghostSettledSaid = false;
 
 long long NowMs() {
     using namespace std::chrono;
@@ -93,6 +98,46 @@ void* LiveBlackFog() { return WS::Find(P::name::BlackFogClass); }
 bool HostHasSuperFog() { return LiveSuperFog() != nullptr; }
 bool HostHasBlackFog() { return LiveBlackFog() != nullptr; }
 
+// The black fog's own counter `a` (blackFog_C's blueprint): 0 to 1 over `spd` seconds as it
+// fades in, then 180 counting down while it holds, then 1 counting down in a second as it fades out, where each step runs
+// set() (the post-process alpha, birber->noBirb, every ambience trigger's volume_2 = 1 - a) and the last destroys the actor
+// with a at 0, so the destroy's thump is silent and noBirb and the ambience are restored. A DestroyActor from outside runs
+// none of that. The copy is ended through its own path by writing the counter: past the fade-in with a = 1 (the fade-in's
+// next step reads it as full and starts the hold), and out of the hold with a = 0 (the hold's next step reads it as spent
+// and starts the fade-out). CLIENT, game thread, once per tick while ending.
+float* BlackFogCounter(void* bf) {
+    static int32_t s_off = -2;
+    if (s_off == -2) {
+        s_off = R::FindPropertyOffset(R::ClassOf(bf), L"a");
+        if (s_off < 0) UE_LOGE("weather_fog: blackFog_C has no counter `a` -- the client's copy ends on its own clock");
+    }
+    return s_off >= 0 ? reinterpret_cast<float*>(static_cast<uint8_t*>(bf) + s_off) : nullptr;
+}
+
+void StepBlackEnd() {
+    if (!g_blackEnding) return;
+    void* const bf = LiveBlackFog();
+    if (!bf) {
+        g_blackEnding = false;
+        UE_LOGI("weather_fog: this client's black fog ended through its own fade");
+        return;
+    }
+    float* const a = BlackFogCounter(bf);
+    if (!a) { g_blackEnding = false; return; }
+    if (g_blackStage == 0) {
+        if (*a > 1.f) {   // holding: spend the counter, the fade-out follows
+            *a = 0.f;
+            g_blackStage = 2;
+        } else {          // fading in (or already fading out, which this restarts for a second): full, the hold follows
+            *a = 1.f;
+            g_blackStage = 1;
+        }
+    } else if (g_blackStage == 1 && *a > 1.f) {
+        *a = 0.f;
+        g_blackStage = 2;
+    }
+}
+
 sg::Verdict OnSpawnGhostPre(const sg::Call&) {
     return g_isClient.load(std::memory_order_acquire) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
@@ -105,10 +150,10 @@ bool BlackFogLaneOff() {
 
 // Compute the host's active-fog bits from the live cycle. All reads are cheap: the fog slot
 // is a pointer read, the two singleton fogs a revalidated index slot, the permanent flag a bool read.
-// A read at the one 3 Hz edge detector, kept so on purpose: the bits are one byte of the weather state and the rolling-fog
-// and permanent-fog bits are read there too. The black fog's own birth and end are engine events (the births catch sees
-// the birth, the actor destroys itself at its end), and taking them would be a second writer of the same byte; the
-// cost is one cached-slot revalidate per detector pass.
+// A read at the one 3 Hz edge detector, which the rolling-fog and permanent-fog bits need (nothing announces their change).
+// The black fog's birth and end are announced (the births catch, the death seam), so its bit could follow them and not
+// the poll; today it is read here beside the others, one cached-slot revalidate per detector pass, a latency of up to
+// 300 ms on each edge.
 uint8_t ComputeHostFogBits(void* cycle) {
     using namespace coop::net::fog_flags2;
     auto* b = reinterpret_cast<uint8_t*>(cycle);
@@ -140,6 +185,11 @@ bool Install(bool isHost) {
     // host without re-registration.
     g_isClient.store(!isHost, std::memory_order_release);
     if (!g_ghostWatch && sg::WatchName(kRowSpawnGhost, kGhostTag, &OnSpawnGhostPre, nullptr)) g_ghostWatch = true;
+    if (g_ghostWatch && !g_ghostSettledSaid && sg::NameWatchSettled(kRowSpawnGhost, kGhostTag)) {   // registered is not live
+        g_ghostSettledSaid = true;
+        if (!sg::NameWatchLive(kRowSpawnGhost, kGhostTag))
+            UE_LOGE("weather_fog: the watch on blackFog_C spawnGhost is dead -- a client's own black fog spawns its eyes");
+    }
     if (g_installed) return true;
 
     void* cls = R::FindClass(P::name::DaynightCycleClass);
@@ -257,9 +307,11 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
         g_spawnFogEchoSuppress.store(false, std::memory_order_release);
         UE_LOGI("weather_fog: host BLACK FOG -> this client's own black fog %s", bf ? "spawned" : "NOT spawned");
     } else if (!hostBlack && g_lastHostBlack) {
-        if (void* bf = LiveBlackFog()) {
-            E::DestroyActor(bf);
-            UE_LOGI("weather_fog: host BLACK FOG ended -> this client's black fog destroyed");
+        if (LiveBlackFog()) {
+            g_blackEnding = true;
+            g_blackStage = 0;
+            UE_LOGI("weather_fog: host BLACK FOG ended -> this client's black fog is run out through its own fade");
+            StepBlackEnd();
         }
     }
     g_lastHostBlack = hostBlack;
@@ -303,6 +355,7 @@ void TickClientReconcile(void* cycle) {
     // throttled to 3 s, since fog is slow.
     if (!GT::IsGameThread()) return;
     if (!g_isClient.load(std::memory_order_acquire)) return;
+    StepBlackEnd();   // a bool read unless the host's black fog just ended
     if (!g_haveHostFog || g_lastHostFogActive) return;  // act only when host known-CLEAR
     if (!cycle || !R::IsLive(cycle)) return;
     const long long now = NowMs();
@@ -340,6 +393,7 @@ void OnDisconnect() {
     g_lastHostFogBits = 0xFF;
     g_lastDetectMs    = 0;
     g_lastHostBlack   = false;
+    g_blackEnding     = false;
     g_haveHostFog       = false;  // the next session re-learns the host's fog state
     g_lastHostFogActive = false;
     g_lastReconcileMs   = 0;

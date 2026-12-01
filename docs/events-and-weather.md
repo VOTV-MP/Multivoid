@@ -80,8 +80,8 @@ handler needs a Sandbox or flying world). The black fog and the rolling fog the 
 funnel through the engine's finish-spawning call, where a client-side catch destroys any birth
 the host did not command (`coop/world/weather_event_births`). The black fog's whole show plays round the local
 camera and runs on its own clock for about three minutes, so the host's weather state carries whether one lives: a
-client spawns its own copy at the host's start, or at a join while it runs, and destroys it at the host's end; the
-eyes its timer spawns stay the host's, a client's copy refused them (`coop/world/weather_fog`) `[V]` (the first log probe, since replaced by the verdict drill `coop/dev/blackfog_probe`:
+client spawns its own copy at the host's start, or at a join while it runs, and runs it out through its own fade at the host's end (a destroy from outside leaves the ambience muted and plays the end's thump, `[RD]` the blackFog blueprint); the
+eyes its timer spawns stay the host's, a client's copy refused them (`coop/world/weather_fog`) `[RD]` (the fork's first log probe, since replaced by the verdict drill `coop/dev/blackfog_probe`, not yet run on this build:
 the client's fog began and ended in the same second as the host's).
 
 Fireflies are the one peer-symmetric weather: the spawner rolls a ring around the local camera,
@@ -195,7 +195,7 @@ fades for whoever comes near. It ran on the host alone, so a client saw only arr
 after the host's picnic was cleared. An arrow now crosses by its place on the fixture lane, as a dirt hole does, and its
 end crosses with it: a client binds a loaded arrow that stands where the host's does, spawns a copy only when none is, and
 the joiner's census-end ends the loaded arrows nothing named (`coop/world/ambient_fixture_sync`). Each copy fades for its
-own player. `[V]` on the fork's build of the same change: the host's picnic took every peer from 0 arrows to 2, a joiner
+own player. `[RD]` on the fork's build of the same change: the host's picnic took every peer from 0 arrows to 2, a joiner
 after it had the same 2, and the clearing took all three to 0; before, a client saw none of the picnic's.
 
 ### The ambient UFOs
@@ -381,7 +381,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | The alien sounds are each player's own: the event is replayed, and each peer's three noisers walk around its own player, sound and leave when that player sees one. A player does not hear the noisers around another. A joiner whose world is up while the host's noisers are out is sent the event once at its ready edge (the join snapshot, one row for the three noisers) and gets noisers of its own | `[?]` `harness/autotest/autotest_world_sound.cpp`: three noisers on each peer, and on a rejoined client (the rewritten drill has not run yet) |
 | A harvest's sound is the harvester's alone: no other peer plays it | `[RD]` the harvest half of #104 waits for the host to perform every harvest (#115): the host's own `growingPlant_C::harvestSound` call then sends an EventCue id 102 at the plant |
 | A joiner who arrives during a black fog gets a whole one, from its fade-in | `[?]` `coop/world/weather_fog` |
-| The eyes a black fog spawns on the host are not mirrored to clients | `[V]` the first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill no longer logs |
+| The eyes a black fog spawns on the host are not mirrored to clients | `[RD]` the fork's first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill no longer logs |
 | The flesh rain is rolled by every peer's own hour pulse and is not mirrored (the sky eye and the jellyfish are not: `SkyState` carries the eye, the world-actor lane the host's fish, and a client's own `setEye` and path spawn are refused) | `[RD]` the clock's hour roll; the jellyfish is on the world-actor mirror's list, but its spawn happens inside a Blueprint where the mirror's catch does not see it |
 | A decorated Christmas tree spawns its gifts on each peer whose player sleeps through midnight, and a client's gifts are its own | `[RD]` the tree's own check of the local player's sleep at hour 0 |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the underground loot mounds, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them; `coop/interactables/garbage_sync` names the mounds |
