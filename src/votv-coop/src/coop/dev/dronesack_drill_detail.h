@@ -85,6 +85,9 @@ inline constexpr const char* kPutsPrefix = "sack client puts ";     // client: a
 inline constexpr const char* kCallLine = "sack host call";        // host: arms 3 and 4: the census before is taken, the drone is called
 inline constexpr const char* kSoldLine = "sack host sold";        // host: arms 3 and 4: the drone container is cleared
 inline constexpr const char* kDoneLine = "sack host done";        // host: the run is over
+inline constexpr const char* kReadyLine = "sack client ready";     // client: arm 5: its copy of the drone shows its sack
+inline constexpr const char* kUnhookLine = "sack host unhooked";   // host: arm 5: the drone's dropSack ran
+inline constexpr const char* kHidPrefix = "sack client hid ";      // client: arm 5: "1" its copy hid the sack, "0" it still shows it, "-1" unread
 
 // ---- shared state (dronesack_drill.cpp) ----
 
@@ -205,6 +208,12 @@ void WalkToSack();
 void TakeStart(uint64_t now);
 void TakeTick(uint64_t now);
 void MirrorWatch(uint64_t now);
+
+// ---- arm 5: the host unhooks the drone's sack (dronesack_drill_unhook.cpp) ----
+
+void UnhookHostTick(coop::net::Session* s);
+void UnhookClientTick();
+void UnhookReset();
 
 // ---- the census (dronesack_drill_census.cpp), arm 2 ----
 

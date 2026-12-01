@@ -222,6 +222,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/dronesack_drill_take.cpp
     src/coop/dev/dronesack_drill_host.cpp
     src/coop/dev/dronesack_drill_census.cpp
+    src/coop/dev/dronesack_drill_unhook.cpp
     src/coop/dev/join_prop_loss_drill.cpp
     src/coop/dev/join_prop_loss_drill_arms.cpp
     src/coop/dev/join_prop_loss_drill_bracket.cpp

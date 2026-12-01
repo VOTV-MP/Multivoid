@@ -278,6 +278,12 @@ void Install(coop::net::Session* session) {
 
 namespace {
 
+// The drone sack drill's arm 5 red: this copy's sack mesh is never shown or hidden with the host's hasSack.
+bool SackHideOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::drone_sack_hide_off);
+    return off;
+}
+
 // One word of the host's onto this peer's drone: the pose into the interpolation, then the FX and gate
 // state. Game thread.
 void ApplyState(void* drone, const coop::net::DroneStatePayload& payload) {
@@ -298,7 +304,7 @@ void ApplyState(void* drone, const coop::net::DroneStatePayload& payload) {
     // a parked drone is interactable instead of "in motion" (the suppressed tick never sets them).
     D::WriteGateFields(drone, canTakeOff, hasSack);
     // The sack the drone draws: the host's unhook (dropSack) hides it, which this copy's drone never runs.
-    if ((!g_m.haveStateBits || ((ob ^ nb) & D::kFxHasSack) != 0) && D::SetSackVisible(drone, hasSack))
+    if (!SackHideOff() && (!g_m.haveStateBits || ((ob ^ nb) & D::kFxHasSack) != 0) && D::SetSackVisible(drone, hasSack))
         UE_LOGI("drone_sync: the drone's sack %s, as the host's", hasSack ? "shown" : "hidden");
     if (!D::WriteLeaveAfter5min(drone, leaveAfter5min) && !g_m.leaveWriteWarned) {
         g_m.leaveWriteWarned = true;

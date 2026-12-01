@@ -84,8 +84,9 @@ std::vector<Received>  g_recv;
 std::map<std::string, std::string> g_rests;
 std::set<std::string>              g_heard;
 
-const char* const kRestPrefixes[] = {kSackPrefix, kBoundPrefix, kCratePrefix, kPropsPrefix, kIndexPrefix, kTookPrefix, kPutsPrefix};
-const char* const kHeardLines[] = {kDoneLine, kCallLine, kSoldLine};
+const char* const kRestPrefixes[] = {kSackPrefix, kBoundPrefix, kCratePrefix, kPropsPrefix, kIndexPrefix, kTookPrefix, kPutsPrefix,
+                                     kHidPrefix};
+const char* const kHeardLines[] = {kDoneLine, kCallLine, kSoldLine, kReadyLine, kUnhookLine};
 
 void PollChat() {
     if (!DC::PollDue()) return;
@@ -623,6 +624,11 @@ bool IsEnabled() { return detail::Mode() != 0; }
 void Tick(coop::net::Session* s) {
     if (!IsEnabled() || !s || !s->connected()) return;
     PollChat();
+    if (detail::Mode() == 5) {   // arm 5 needs no sack on the floor, only the drone
+        if (s->role() == coop::net::Role::Host) detail::UnhookHostTick(s);
+        else detail::UnhookClientTick();
+        return;
+    }
     if (s->role() == coop::net::Role::Host) detail::HostTick(s);
     else ClientTickImpl();
 }
@@ -641,6 +647,7 @@ void OnDisconnect() {
     g_heard.clear();
     g_c = Client{};
     detail::HostReset();   // which also clears the census rows both roles keep
+    detail::UnhookReset();
 }
 
 void NoteDestroy(void* actor, void* caller) {

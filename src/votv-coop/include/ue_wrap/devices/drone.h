@@ -110,6 +110,13 @@ void WriteGateFields(void* drone, bool canTakeOff, bool hasSack);
 // hasSack. A component call only when the visibility differs. False when the mesh does not resolve. Game thread.
 bool SetSackVisible(void* drone, bool visible);
 
+// The sack mesh's visibility as this copy of the drone has it. False when the mesh does not resolve. Game thread.
+bool IsSackVisible(void* drone, bool& visible);
+
+// HOST: the drone's own dropSack (its menu's "take the sack off": hasSack false, the mesh hidden, the sack prop spawned).
+// False when the call did not dispatch. Game thread.
+bool DropSack(void* drone);
+
 // CLIENT mirror: point the mirror drone's container field at the already-prop-mirrored cargo
 // container (Aprop_inventoryContainer_drone_C) so openPropInv opens it. Idempotent. Game thread.
 void RepointContainer(void* drone);

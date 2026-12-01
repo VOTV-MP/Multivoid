@@ -187,7 +187,7 @@ CFG_FLAG(container_overlap_no_cancel, "container_overlap_no_cancel", "dev", fals
     "shared mirror, from any caller, is skipped, so the BP body runs on the client as it did before the host "
     "judged the put: the client files the prop into its mirror and destroys it, and the host's copy is not put (arm 2: it is "
     "lost with no record, rig: VERDICT dronesack-arm2 FAIL).")
-CFG_INT(dronesack_drill, "dronesack_drill", "dev", 0, 0, 4, "VOTVCOOP_DRONESACK_DRILL",
+CFG_INT(dronesack_drill, "dronesack_drill", "dev", 0, 0, 5, "VOTVCOOP_DRONESACK_DRILL",
     "Drill (BOTH peers, the same value): the host puts a drone sack on the floor in front of itself and the client "
     "says its mirror of it is bound. 1 -- the host drops a loot crate onto the sack; for 15 s each peer logs the "
     "crate's local destroy (and the caller's class), the client whether its destroy seam sent a PropDestroy, the "
@@ -204,7 +204,14 @@ CFG_INT(dronesack_drill, "dronesack_drill", "dev", 0, 0, 4, "VOTVCOOP_DRONESACK_
     "host's sale marker it presses the first slot, a player's take, which is an act, so the press races the sale's "
     "publication. Both peers judge it: the take is refused Gone and nothing comes out, and the sack stays at 0 on "
     "the host (a publication that came first leaves nothing to press, which also passes). The client also judges its "
-    "mirror: it reads 0 within 2 s of the sale, or it fails. The mirror is logged 1, 5, 15 and 30 s after the sale.")
+    "mirror: it reads 0 within 2 s of the sale, or it fails. The mirror is logged 1, 5, 15 and 30 s after the sale. "
+    "5 -- no sack on the floor: once the drone is parked with its sack and the client's copy shows it, the host unhooks "
+    "it with the drone's own dropSack and the client's copy must hide its sack mesh as it reads hasSack clear: "
+    "rig: VERDICT dronesack-arm5 PASS, FAIL or INVALID, said by the host; its red is drone_sack_hide_off=1 on the client.")
+CFG_FLAG(drone_sack_hide_off, "drone_sack_hide_off", "dev", false, "VOTVCOOP_DRONE_SACK_HIDE_OFF",
+    "Developer red arm of the drone sack drill's arm 5: never set; on the client. The client's copy of the drone does not "
+    "show or hide its sack mesh with the host's hasSack, as before the mirror followed it, so the sack stays drawn after "
+    "the host's unhook and the drill must say 'rig: VERDICT dronesack-arm5 FAIL'.")
 CFG_ENUM(dronesack_prop, "dronesack_prop", "dev", "cup", "cup|drive", "VOTVCOOP_SACK_PROP",
     "The loose prop of the drone sack drill's arms 2 and 3 (BOTH peers, with dronesack_drill; the two must match): cup is a "
     "prop_C named cup, drive a zip disk (prop_drive_C), the item the drone sack put's fix was proven with.")
