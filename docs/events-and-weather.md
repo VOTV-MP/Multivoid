@@ -212,7 +212,7 @@ the tower's own `setHidden` and takes the collision of the tower, its ladder and
 unseen, gives them back and goes. It ran on the one machine, so one player saw the tower gone with only its repair box
 in the air, and the other saw it stand (VOTV-MP/Multivoid issue 63). The stolen tower is the host's: a client refuses its
 own ticker at the script-body gate, the host's radio tower row on the fuse tower lane carries the hidden state
-(`kFuseTowerStolen`), and a client whose tower differs makes the event's own calls (`coop/world/fuse_tower_ops`,
+(`kFuseTowerStolen`), and a client whose tower differs makes the event's own calls (`coop/world/fuse_tower_stolen`,
 `coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`). A joiner gets the host's rows at its ready edge `[?]` (the
 tower drill's `radiostolen` arm: the host fires the event through the game's own spawn and says in the lobby chat when
 its tower reads hidden, and at that line the client's tower must read hidden from the row's bit; `radiostolenjoin`: the
@@ -390,7 +390,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
 | event actors and the pyramid | `coop/world/world_actor_sync`, `coop/world/world_actor_mirror`, `coop/creatures/piramid_sync` |
 | the ambient UFOs | `coop/world/ufo_sync`, `coop/world/spawn_authority` (the gamemode's five timers); `harness/autotest/autotest_ufo.cpp` (`ufo_drill`) |
-| the stolen radio tower | `coop/world/fuse_tower_ops` (the ticker's refusal), `coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`; `coop/dev/tower_drill_radio_stolen` |
+| the stolen radio tower | `coop/world/fuse_tower_stolen` (the ticker's refusal), `coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`; `coop/dev/tower_drill_radio_stolen` |
 | the alarm, emails, the task | `coop/world/alarm_sync`, `coop/world/email_sync`, `coop/world/daily_task_sync`, `ue_wrap/world/email` |
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |

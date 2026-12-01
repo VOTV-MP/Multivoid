@@ -131,6 +131,7 @@ set(VOTVCOOP_SOURCES
     src/coop/world/fuse_tower_ops.cpp
     src/coop/world/fuse_tower_rows.cpp
     src/coop/world/fuse_tower_kind.cpp
+    src/coop/world/fuse_tower_stolen.cpp
     src/coop/interactables/atv_sync.cpp
     src/coop/interactables/atv_stamp.cpp
     src/coop/interactables/atv_seat_table.cpp
