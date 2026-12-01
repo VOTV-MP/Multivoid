@@ -122,6 +122,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/kerfus_drill.cpp
     src/coop/dev/kerfus_throw_drill.cpp
     src/coop/dev/desk_crossing_drill.cpp
+    src/coop/dev/desk_dial_drill.cpp
     src/coop/dev/desk_ping_drill.cpp
     src/coop/dev/desk_ping_drill_observer.cpp
     src/coop/dev/command_drill.cpp
@@ -508,7 +509,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bucket_drill_alc.cpp
     src/coop/dev/bucket_drill_watch.cpp
     src/coop/dev/sound_drill.cpp
-    src/coop/dev/dial_probe.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.

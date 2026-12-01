@@ -84,21 +84,27 @@ stops until the host's stream shows where it stopped (a second and a half at mos
 its own desk's offset and match for the dial rather than the stream's; at its stop it sends the
 offset, which the host takes, clamped to the range the desk's tick holds it to, and its stream
 carries on. The dial answers the turning hand without a round trip, and every peer settles where
-it stopped `[V]` (`coop/dev/dial_probe`, `VOTVCOOP_DIAL_PROBE=1`, three peers, each client
-turning a dial by wheel notches, then the second client the first's dial while the first turned the
-other; `dev.desk_dial_fast_off` is the before arm: the turner's display moved in 10 to 51 ms and
+it stopped `[?]` (the desk dial drill, `desk_dial_drill=turn`: a client turns the polarity dial three times by wheel
+notches and says in the lobby chat where its own dial stopped, and at each line the host's dial must be at rest and read
+that offset; its red is `dev.dial_handoff_off`; first rig run pending). The change's first measurement, with a probe
+since removed, three peers, each client turning a dial by wheel notches, then the second client the first's dial while
+the first turned the other; `dev.desk_dial_fast_off` is the before arm: the turner's display moved in 10 to 51 ms and
 did not move past its stop, against up to 523 ms past it before; the host moved in 33 to 66 ms,
 against 239 to 282; the other client in 120 to 180 ms, against 251 to 269; all three settled on
 the same offsets in both arms, and an earlier two-peer run lost a 150 ms nudge before. The cost
 is one delta per notch rather than four a second at most, and a stopped offset per stop: the four
-turns' DeskInput deltas, counted where received, went from 63 to 135). One player turns a dial at a time: a notch adds
+turns' DeskInput deltas, counted where received, went from 63 to 135. One player turns a dial at a time: a notch adds
 to the dial's one speed, so two players turning it at once left it spinning on every peer when both had turned back
 (speed 6 against 0, the dial still climbing 8 s on). The host gives a free dial to the first player whose speed reaches
 it and says so (`DeskInputField::DialHolder`); every peer then takes only the holder's speeds and stopped offset, and
 another player's own notch is put back on its desk at once, with the deny click and a line naming the holder. The holder
-lets go with its stopped offset, its leave, or 3 s stopped without one `[V]` (the dial probe's `VOTVCOOP_DIAL_SAME=1`
-step, three peers: both clients turning the frequency dial 40 ms apart, the second's turn inside the first's; the dial
-followed the first alone, the second's one raced notch refused by the host, and it stopped at speed 0 on every peer). The cooldown charge is detected as an upward jump, and the same jump classifies the
+lets go with its stopped offset, its leave, or 3 s stopped without one `[?]` (`desk_dial_drill=same`, three peers: the
+first client turns the polarity dial up and holds, the second turns it down against it, and the host's dial and the
+second's keep the first's speed; then the first turns back to rest and the host and the second read rest, the host at the
+offset the first stopped at; its red is `dev.dial_holder_off`; first rig run pending). The change's first measurement,
+with the probe since removed, had both clients turn the frequency dial 40 ms apart, the second's turn inside the first's:
+the dial followed the first alone, the second's one raced notch refused by the host, and it stopped at speed 0 on every
+peer. The cooldown charge is detected as an upward jump, and the same jump classifies the
 quick-scan, whose accepted-branch effects the mirrors replay.
 
 The signal view's settings ride the same poll: the two bounds of `remapValue` and `visualizerMode`, graph or
@@ -408,7 +414,7 @@ arrive with the save and never again.
 | Concept | Files |
 |---|---|
 | occupancy | `coop/interactables/device_occupancy` |
-| the desk | `coop/interactables/desk_input_sync`, `coop/interactables/desk_sim_sync`, `coop/interactables/desk_ping_sync`, `coop/interactables/desk_cursor_sync`, `coop/interactables/desk_snd_fx`, `coop/interactables/console_state_sync`; the dial probe `coop/dev/dial_probe` |
+| the desk | `coop/interactables/desk_input_sync`, `coop/interactables/desk_sim_sync`, `coop/interactables/desk_ping_sync`, `coop/interactables/desk_cursor_sync`, `coop/interactables/desk_snd_fx`, `coop/interactables/console_state_sync`; the dial drill `coop/dev/desk_dial_drill` |
 | signals, the catch, the dishes | `coop/interactables/signal_sync`, `coop/interactables/signal_wire`, `coop/interactables/signal_catch_sync`, `coop/interactables/dish_sync`, `coop/interactables/dish_calib_sync`, `coop/interactables/download_arm_sync` |
 | the deck and the refiner | `coop/interactables/deck_play_sync`, `coop/interactables/comp_sync` |
 | drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/tape_caddy_sync` |
