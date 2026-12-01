@@ -88,7 +88,7 @@ it stopped `[?]` (the desk dial drill, `desk_dial_drill=turn`: a client turns th
 notches and says in the lobby chat where its own dial stopped, and at each line the host's dial must be at rest and read
 that offset; its red is `dev.dial_handoff_off`; first rig run pending). The change's first measurement, with a probe
 since removed, three peers, each client turning a dial by wheel notches, then the second client the first's dial while
-the first turned the other; `dev.desk_dial_fast_off` is the before arm: the turner's display moved in 10 to 51 ms and
+the first turned the other; the before arm was the build without the lane: the turner's display moved in 10 to 51 ms and
 did not move past its stop, against up to 523 ms past it before; the host moved in 33 to 66 ms,
 against 239 to 282; the other client in 120 to 180 ms, against 251 to 269; all three settled on
 the same offsets in both arms, and an earlier two-peer run lost a 150 ms nudge before. The cost
@@ -98,7 +98,7 @@ to the dial's one speed, so two players turning it at once left it spinning on e
 (speed 6 against 0, the dial still climbing 8 s on). The host gives a free dial to the first player whose speed reaches
 it and says so (`DeskInputField::DialHolder`); every peer then takes only the holder's speeds and stopped offset, and
 another player's own notch is put back on its desk at once, with the deny click and a line naming the holder. The holder
-lets go with its stopped offset, its leave, or 3 s stopped without one `[?]` (`desk_dial_drill=same`, three peers: the
+lets go with its stopped offset, its leave (which also leaves the dial at rest, the way an MTA element keeps its state when its syncer goes), or 3 s stopped without one; a joiner is told the holders, with the holder's speed, at its world-ready `[?]` (`desk_dial_drill=same`, three peers: the
 first client turns the polarity dial up and holds, the second turns it down against it, and the host's dial and the
 second's keep the first's speed; then the first turns back to rest and the host and the second read rest, the host at the
 offset the first stopped at; its red is `dev.dial_holder_off`; first rig run pending). The change's first measurement,

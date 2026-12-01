@@ -165,9 +165,6 @@ CFG_ENUM(desk_short_drill, "desk_short_drill", "dev", "off", "off|client|host|jo
     "VERDICT desk-short-join PASS|FAIL|INVALID' and 'desk-short: JOIN DONE on host'. Red arms: desk_short_off on the "
     "acting peer (client, host), desk_short_replay_off on the host (join). It MUTATES the world (the base goes on "
     "solar power). Run it on a fresh host world.")
-CFG_FLAG(desk_dial_fast_off, "desk_dial_fast_off", "dev", false, "VOTVCOOP_DESK_DIAL_FAST_OFF",
-    "Developer (EVERY peer; a before arm): the desk's frequency and polarity speeds ride the 250 ms input poll "
-    "again, no peer keeps its own dial's offset, and no stopped offset is sent, as before the dial handoff.")
 CFG_ENUM(desk_dial_drill, "desk_dial_drill", "dev", "off", "off|turn|same", "VOTVCOOP_DESK_DIAL_DRILL",
     "Drill, the signal desk's polarity dial turned by the clients; set on EVERY peer. turn -- one client turns the "
     "dial by wheel notches (six up, a hold, six back to rest) three times, saying in the lobby chat where its own "

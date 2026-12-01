@@ -280,18 +280,24 @@ void HostTick(coop::net::Session& s) {
 
 // ---- the clients ------------------------------------------------------------------------------------------------
 
-enum class CPh : uint8_t { WaitStart, Up, Hold, Down, WaitOk, Settle, WaitAStopped, Done };
+enum class CPh : uint8_t { WaitStart, Up, Hold, Down, Report, WaitOk, Settle, WaitAStopped, Done };
 CPh      g_cph = CPh::WaitStart;
+CPh      g_afterReport = CPh::Done;
+std::string g_reportLine;
 int      g_ccycle = 0;
 uint64_t g_holdUntil = 0;
 
-// This client's own dial, stopped: its offset is where the stop handed it over. Said once per turn.
-void SayStopped(const char* prefix) {
+// This client's own dial, stopped: its offset is where the stop handed it over, read now. The line is said one tick
+// later: the desk lane runs after the drills in a pump tick and sends the stop's speed and offset there, and the chat's
+// pump sends the line at the start of the next, so the host has the offset delta before the line.
+void RecordStopped(const char* prefix, CPh after) {
     CD::Scalars sc;
     if (!ReadDesk(sc)) return;
     char line[96];
     std::snprintf(line, sizeof line, "%s%.3f", prefix, static_cast<double>(sc.dlPoFilterOffset));
-    DC::Say(line);
+    g_reportLine = line;
+    g_afterReport = after;
+    g_cph = CPh::Report;
     UE_LOGI("[DESK-DIAL] this dial stopped at po=%.3f speed=%.3f", static_cast<double>(sc.dlPoFilterOffset),
             static_cast<double>(sc.dlPoFilterSpeed));
 }
@@ -337,8 +343,11 @@ void ClientTurnTick() {
         return;
     case CPh::Down:
         if (!g_turn.Tick()) return;
-        SayStopped(StoppedPrefix(g_ccycle).c_str());
-        g_cph = CPh::WaitOk;
+        RecordStopped(StoppedPrefix(g_ccycle).c_str(), CPh::WaitOk);
+        return;
+    case CPh::Report:
+        DC::Say(g_reportLine);
+        g_cph = g_afterReport;
         return;
     case CPh::WaitOk:
         if (!DC::PollDue() || !DC::SeenHas(OkLine(g_ccycle))) return;
@@ -382,8 +391,11 @@ void ClientSameTick(uint8_t slot) {
             return;
         case CPh::Down:
             if (!g_turn.Tick()) return;
-            SayStopped(kPrefixAStopped);
-            g_cph = CPh::Done;
+            RecordStopped(kPrefixAStopped, CPh::Done);
+            return;
+        case CPh::Report:
+            DC::Say(g_reportLine);
+            g_cph = g_afterReport;
             return;
         default:
             return;
@@ -448,6 +460,8 @@ void OnDisconnect() {
     g_cycle = 0;
     g_filtersAsked = false;
     g_cph = CPh::WaitStart;
+    g_afterReport = CPh::Done;
+    g_reportLine.clear();
     g_ccycle = 0;
     g_holdUntil = 0;
     g_armedChat = false;

@@ -47,7 +47,11 @@ DialOwn g_dial[2];
 // The dial lock: one player turns a dial at a time. The host gives a free dial to the first player whose speed reaches it
 // and says so (DeskInputField::DialHolder); every peer then applies only the holder's speeds and stopped offset for that
 // dial, and a notch of any other player's own is put back on its desk at once, with the deny click and a line. The
-// holder lets go with its stopped offset, its leave, or kDialHoldIdleMs stopped without one. Game thread.
+// holder lets go with its stopped offset, its leave, or kDialHoldIdleMs stopped without one; a holder that leaves also
+// leaves the dial at rest, so it keeps no speed nobody turns. The shape is MTA's object syncer: the server picks who
+// syncs an element, tells the former one to stop, and the element keeps its state when the syncer leaves
+// (MTA's CObjectSync: OverrideSyncer and StopSync, then the syncer's quit). A joiner is told the holders at its
+// world-ready (SendDialHoldersToSlot). Game thread.
 constexpr uint8_t kNoHolder = 0xFF;
 constexpr uint64_t kDialHoldIdleMs = 3000;
 constexpr uint64_t kDialDenyLineMs = 3000;
@@ -58,11 +62,6 @@ uint64_t g_lastDenyLineMs = 0;
 uint32_t g_sentBy[static_cast<int>(DeskInputField::Count)] = {};       // dev::Counts
 uint32_t g_receivedBy[static_cast<int>(DeskInputField::Count)] = {};
 
-// The dial handoff off (dev.desk_dial_fast_off): the speeds at the poll, no dial kept, no stopped offset sent.
-bool DialFastOff() {
-    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::desk_dial_fast_off);
-    return s_off;
-}
 // The dial drill's reds, each a default-off [dev] row that drops one half of the dial lane: the stop's handoff (no
 // stopped offset is sent, and the turner lets its own offset go at the stop), the one-holder rule (the host holds no
 // dial for anyone, so every player's turn applies).
@@ -190,15 +189,34 @@ int DialOf(DeskInputField f) {
 
 const wchar_t* DialName(int dial) { return dial == 0 ? L"the frequency dial" : L"the polarity dial"; }
 
+// The host desk's speed of `dial`: the holder's, since the host applies every holder's speed (a joiner's replay sends it).
+float HostDialSpeed(int dial) {
+    CD::Scalars sc;
+    if (!CD::EnsureResolved() || !CD::Instance() || !CD::ReadScalars(sc)) return 0.f;
+    return dial == 0 ? sc.dlFrFilterSpeed : sc.dlPoFilterSpeed;
+}
+
+// HOST: the word that dial `dial` is held by `slot` (kNoHolder: free), to every peer or to one joiner (`toSlot` >= 0).
+// Its float is the holder's speed of the dial.
+void SendHolder(coop::net::Session* s, int dial, uint8_t slot, float speed, int toSlot) {
+    coop::net::DeskInputPayload p{};
+    p.field = static_cast<uint8_t>(DeskInputField::DialHolder);
+    p.boolVal = slot != kNoHolder ? 1 : 0;
+    p.floatVal = speed;
+    p.intVal = dial | (static_cast<int32_t>(slot) << 8);
+    if (p.field < static_cast<uint8_t>(DeskInputField::Count)) ++g_sentBy[p.field];
+    if (toSlot >= 0) s->SendReliableToSlot(toSlot, coop::net::ReliableKind::DeskInput, &p, sizeof(p));
+    else s->SendReliable(coop::net::ReliableKind::DeskInput, &p, sizeof(p));
+}
+
 // HOST: dial `dial` goes to `slot` (kNoHolder: free), and every peer is told.
-void HostSetHolder(coop::net::Session* s, int dial, uint8_t slot) {
+void HostSetHolder(coop::net::Session* s, int dial, uint8_t slot, float speed = 0.f) {
     if (DialHolderOff() || g_holder[dial] == slot) return;
     g_holder[dial] = slot;
     g_holderStoppedAt[dial] = 0;
     UE_LOGI("desk_input: %ls is %s%u", DialName(dial), slot == kNoHolder ? "free" : "held by slot ",
             slot == kNoHolder ? 0u : static_cast<unsigned>(slot));
-    if (s->connected())
-        SendDelta(s, DeskInputField::DialHolder, 0, dial | (static_cast<int32_t>(slot) << 8), slot != kNoHolder);
+    if (s->connected()) SendHolder(s, dial, slot, speed, -1);
 }
 
 void SendScan(coop::net::Session* s, float observed) {
@@ -315,7 +333,7 @@ void PollDials(coop::net::Session* s) {
             }
             continue;
         }
-        if (host && holder == kNoHolder) HostSetHolder(s, k, me);
+        if (host && holder == kNoHolder) HostSetHolder(s, k, me, speeds[k]);
         if (me < coop::players::kMaxPeers) g_lastSpeedFrom[me][k] = speeds[k];
         SendDelta(s, speedField[k], speeds[k], 0, false);
         *base[k] = speeds[k];
@@ -344,11 +362,7 @@ void PollOnce(coop::net::Session* s) {
         return;
     }
 
-    // Discrete/int/float INPUT fields (one delta per changed field).
-    if (cur.dlFrFilterSpeed != g_baseline.dlFrFilterSpeed && std::isfinite(cur.dlFrFilterSpeed))
-        SendDelta(s, DeskInputField::FrFilterSpeed, cur.dlFrFilterSpeed, 0, false);
-    if (cur.dlPoFilterSpeed != g_baseline.dlPoFilterSpeed && std::isfinite(cur.dlPoFilterSpeed))
-        SendDelta(s, DeskInputField::PoFilterSpeed, cur.dlPoFilterSpeed, 0, false);
+    // Discrete/int/float INPUT fields (one delta per changed field); the two dial speeds are PollDials', every tick.
     if (cur.dlActiveFrFilter != g_baseline.dlActiveFrFilter)
         SendDelta(s, DeskInputField::FrFilterActive, 0, 0, cur.dlActiveFrFilter);
     if (cur.dlActivePoFilter != g_baseline.dlActivePoFilter)
@@ -422,15 +436,26 @@ void Install(coop::net::Session* session) {
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
-    if (!DialFastOff() && s->connected() && CD::EnsureResolved() && CD::Instance()) PollDials(s);
-    // HOST: a holder that left, or stopped without its offset for kDialHoldIdleMs, lets the dial go.
+    if (s->connected() && CD::EnsureResolved() && CD::Instance()) PollDials(s);
+    // HOST: a holder that left, or stopped without its offset for kDialHoldIdleMs, lets the dial go. A holder that left
+    // leaves its last speed on every desk, which no peer would send an edge for: the dial is set to rest here, and the
+    // host's own poll sends the rest and where the dial stands.
     if (s->role() == coop::net::Role::Host) {
         for (int k = 0; k < 2; ++k) {
             const uint8_t h = g_holder[k];
             if (h == kNoHolder || h == LocalSlot()) continue;
             const bool gone = h >= coop::players::kMaxPeers || !coop::players::Registry::Get().Puppet(h);
             const uint64_t stopped = g_holderStoppedAt[k];
-            if (gone || (stopped != 0 && NowMs() >= stopped + kDialHoldIdleMs)) HostSetHolder(s, k, kNoHolder);
+            if (!gone && !(stopped != 0 && NowMs() >= stopped + kDialHoldIdleMs)) continue;
+            HostSetHolder(s, k, kNoHolder);
+            CD::Scalars sc;
+            if (gone && CD::EnsureResolved() && CD::Instance() && CD::ReadScalars(sc)) {
+                float& speed = k == 0 ? sc.dlFrFilterSpeed : sc.dlPoFilterSpeed;
+                if (speed != 0.f) {
+                    speed = 0.f;
+                    CD::WriteScalars(sc, CD::kPaintNone);
+                }
+            }
         }
     }
     const auto now = Clock::now();
@@ -464,7 +489,11 @@ void OnDeskInput(const coop::net::DeskInputPayload& wire, uint8_t senderSlot) {
         const int dial = wire.intVal & 0xFF;
         const uint8_t slot = wire.boolVal ? static_cast<uint8_t>((wire.intVal >> 8) & 0xFF) : kNoHolder;
         if (host || senderSlot != 0 || dial > 1) return;
+        if (slot != kNoHolder && slot >= coop::players::kMaxPeers) return;
         g_holder[dial] = slot;
+        // The word carries the host desk's speed of the dial, the holder's: a put-back of this peer's own notch
+        // writes it, and a joiner that never heard the holder's own speeds has it from here.
+        if (slot != kNoHolder) g_lastSpeedFrom[slot][dial] = wire.floatVal;
         // Another player has it: this peer's own turn of it is over, and its desk takes the holder's speed.
         if (slot != kNoHolder && slot != LocalSlot()) {
             g_dial[dial] = DialOwn{};
@@ -488,7 +517,7 @@ void OnDeskInput(const coop::net::DeskInputPayload& wire, uint8_t senderSlot) {
         if (speed && senderSlot < coop::players::kMaxPeers) g_lastSpeedFrom[senderSlot][dial] = wire.floatVal;
         if (host && senderSlot != 0 && !DialHolderOff()) {
             // The host's arbitration: a free dial goes to the first player whose speed reaches it.
-            if (g_holder[dial] == kNoHolder && speed) HostSetHolder(s, dial, senderSlot);
+            if (g_holder[dial] == kNoHolder && speed) HostSetHolder(s, dial, senderSlot, wire.floatVal);
             if (g_holder[dial] != senderSlot) {
                 UE_LOGI("desk_input: slot %u's %s on %ls refused -- slot %u holds it", static_cast<unsigned>(senderSlot),
                         speed ? "speed" : "stop", DialName(dial), static_cast<unsigned>(g_holder[dial]));
@@ -548,7 +577,7 @@ void OnDeskInput(const coop::net::DeskInputPayload& wire, uint8_t senderSlot) {
 }
 
 bool OwnsDialOffset(int dial, float hostOffset) {
-    if (dial < 0 || dial > 1 || DialFastOff()) return false;
+    if (dial < 0 || dial > 1) return false;
     DialOwn& d = g_dial[dial];
     if (!d.local) return false;
     const float speed = dial == 0 ? g_baseline.dlFrFilterSpeed : g_baseline.dlPoFilterSpeed;
@@ -668,8 +697,22 @@ void Counts(uint32_t* sent, uint32_t* received) {
 }
 }  // namespace dev
 
+void SendDialHoldersToSlot(int slot) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != coop::net::Role::Host || DialHolderOff()) return;
+    for (int k = 0; k < 2; ++k)
+        if (g_holder[k] != kNoHolder) SendHolder(s, k, g_holder[k], HostDialSpeed(k), slot);
+}
+
 void OnDisconnect() {
     for (DialOwn& d : g_dial) d = DialOwn{};
+    // The lock belongs to one session: a holder kept past it would put every notch of the next session back.
+    for (int k = 0; k < 2; ++k) {
+        g_holder[k] = kNoHolder;
+        g_holderStoppedAt[k] = 0;
+    }
+    for (auto& perSlot : g_lastSpeedFrom) perSlot[0] = perSlot[1] = 0.f;
+    g_lastDenyLineMs = 0;
     // No session-end machine clear either: nothing wire-writes the flag, and a local
     // organic ping ends itself natively.
     g_baseline = {};

@@ -38,6 +38,10 @@ void Tick();
 // so the dial answers the turning hand at once rather than a round trip later. Game thread.
 bool OwnsDialOffset(int dial, float hostOffset);
 
+// HOST, a joiner's world-ready: the word for each dial someone holds, with the holder's speed, to that slot alone. A
+// joiner that never heard it would send its own turn to be refused, and put a notch back as 0.
+void SendDialHoldersToSlot(int slot);
+
 // Wire appliers (event feed drain; GT).
 void OnDeskInput(const coop::net::DeskInputPayload& p, uint8_t senderSlot);
 void OnDeskScan(const coop::net::DeskScanEventPayload& p, uint8_t senderSlot);
