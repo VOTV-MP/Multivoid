@@ -14,6 +14,8 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile_names.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/world/world_singleton.h"
@@ -268,23 +270,28 @@ void RebuildTracked(void* master) {
     }
 }
 
-// The host's roaches this peer's addRoach takes. It adds none farther than 100 m from player 0's camera
-// manager, nor past `maxAmount` (this peer's own setting), and returns silently: given every host roach, a
-// client away from them rebuilt every second for a count it never reached (Ghezra/Multivoid issue 42: 12,628
-// rebuilds in 4.5 h, each a delete and re-add of every roach). kNearCm is inside that 100 m, so a roach at
-// the edge is not added and refused in turn.
+// The host's roaches this peer's addRoach takes. cockroachMaster_C::addRoach (the bytecode, read with tools/bp_cpp.py)
+// returns without adding when the roach's distance to GetPlayerCameraManager(0)->K2_GetActorLocation() is not under
+// 10000 (`Vector_Distance < 10000`), and when `count < maxAmount` fails (this peer's own setting): given every host
+// roach, a client away from them rebuilt every second for a count it never reached (Ghezra/Multivoid issue 42: 12,628
+// rebuilds in 4.5 h, each a delete and re-add of every roach). kNearCm keeps 500 cm inside the BP's 10000, so a roach
+// at the edge is not added and refused in turn. The distance is read from the same actor the BP reads, the local
+// player's camera manager, so there is no "unread" value to stand in for: when that actor or its location is not
+// there yet, nothing is taken and the next snapshot (a keepalive every 10 s) is applied instead. False then.
 constexpr float kNearCm = 9500.f;
-void TakeableHere(void* master, const SnapEntry* entries, int total, std::vector<SnapEntry>& out) {
+bool TakeableHere(void* master, const SnapEntry* entries, int total, std::vector<SnapEntry>& out) {
     out.clear();
-    const ue_wrap::FVector cam = ue_wrap::engine::GetCameraLocation();
-    const bool haveCam = cam.X != 0.f || cam.Y != 0.f || cam.Z != 0.f;   // zero: unread, and none is left out
+    void* const camMgr = ue_wrap::world_singleton::Find(ue_wrap::profile::name::PlayerCameraManagerClass);
+    ue_wrap::FVector cam{};
+    if (!camMgr || !ue_wrap::engine::TryGetActorLocation(camMgr, cam)) return false;
     const Vec3 c{cam.X, cam.Y, cam.Z};
     int cap = total;
     if (g_offMaxAmount >= 0) cap = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(master) + g_offMaxAmount);
     for (int i = 0; i < total && static_cast<int>(out.size()) < cap; ++i) {
         const Vec3 at{entries[i].loc.x, entries[i].loc.y, entries[i].loc.z};
-        if (!haveCam || Dist2(at, c) <= kNearCm * kNearCm) out.push_back(entries[i]);
+        if (Dist2(at, c) <= kNearCm * kNearCm) out.push_back(entries[i]);
     }
+    return true;
 }
 
 // ---- the burger look (CLIENT) ----
@@ -359,7 +366,7 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
     std::vector<RoachSlot> slots;
     ReadRoaches(master, slots);
     std::vector<SnapEntry> near;
-    TakeableHere(master, hostEntries, hostTotal, near);
+    if (!TakeableHere(master, hostEntries, hostTotal, near)) return;   // the camera manager is not readable: the next snapshot
     const SnapEntry* entries = near.data();
     const int total = static_cast<int>(near.size());
 
