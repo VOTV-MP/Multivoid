@@ -415,6 +415,7 @@ void ReadLoaded() {
     g_counters.loaded = g_loaded.size();
     for (const Ref& r : g_shipCandidates)
         if (Live(r)) g_loadedShips.push_back(r);
+    g_counters.shipsLoaded = g_loadedShips.size();
     UE_LOGI("ambient_fixture_sync: the load brought %zu keyed branches and %zu warp arrows", g_loaded.size(),
             g_loadedShips.size());
     g_loadCandidates.clear();
@@ -495,6 +496,7 @@ void ApplyCensus() {
         AC::Destroy(r.obj);
         ++ships;
     }
+    g_counters.shipsEnded += ships;
     UE_LOGI("ambient_fixture_sync: census end -- %zu loaded branches and %zu warp arrows the host lacks ended", ended, ships);
     g_loaded.clear();
     g_loadedShips.clear();
@@ -531,6 +533,7 @@ void ApplyInbox() {
             if (it == g_copies.end()) continue;
             EndBranch(it->second.actor);
             g_copies.erase(it);
+            if (ship) ++g_counters.shipEnds;
             UE_LOGI("ambient_fixture_sync: fixture %u ended here", p.id);
             continue;
         }
@@ -619,39 +622,12 @@ void OnState(const coop::net::AmbientFixtureStatePayload& p) { g_inbox.push_back
 
 Counters Read() { return g_counters; }
 
-namespace {
-
-// HOST: the branches and warp arrows that stand now, the save's own among them. The births record seeds at the session's
-// start, before the gamemode's loadObjects has made the save's, and a joiner's census-end then ended each of its loaded
-// ones. Holes are not swept: a hole copy is spawned beside the joiner's loaded one, never bound to it.
-void SweepStanding() {
-    if (!IsHost()) return;
-    size_t found = 0;
-    for (const auto& [cls, family] : {std::pair<const wchar_t*, uint8_t>{L"beehiveBranch_C", fam::kBranch},
-                                      std::pair<const wchar_t*, uint8_t>{L"arirShipVanishing_C", fam::kShip}}) {
-        for (void* o : R::FindObjectsByClass(cls)) {
-            if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
-            const int32_t index = R::InternalIndexOf(o);
-            if (index < 0) continue;
-            const auto it = g_known.find(o);
-            if (it != g_known.end() && it->second.index == index) continue;
-            Known& k = Ensure(o, index, family);
-            if (family == fam::kBranch) TryReadKey(o, k);
-            ++found;
-        }
-    }
-    if (found) UE_LOGI("ambient_fixture_sync: %zu standing branches and warp arrows the births record had not named", found);
-}
-
-}  // namespace
-
 // A joiner is sent every fixture the host holds, to it alone, and then the census-end; a branch whose key is not known yet
 // is sent to everyone when it is. MTA sends a joiner the whole element tree in one add packet
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195-301), but a joiner's world here is a save, not an
 // empty world, so the snapshot needs an end marker that one atomic packet does not.
 void QueueConnectBroadcastForSlot(int slot) {
     if (slot <= 0 || slot >= coop::players::kMaxPeers) return;
-    SweepStanding();
     for (auto& kv : g_known) {
         Known& k = kv.second;
         if (k.wire.family == fam::kBranch && !k.keyKnown) continue;

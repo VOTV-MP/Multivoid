@@ -30,10 +30,13 @@ bool g_fullSaid = false;
 
 // The five class objects, by name. A pointer is dropped when the index unlists its class (the listing id moves). A null
 // one is asked again when the index's class set has moved since the last ask, and once per pump tick besides: a class
-// answers null while it loads and its finishing moves no number (object_index.h:55-58). Never per birth. The residual:
-// a birth in the very tick its class finished loading is missed; the class loads with the spawner that hard-references it.
+// answers null while it loads and its finishing moves no number (object_index.h:55-58). Never per birth. A birth heard
+// while its class still answers null is not recognised, so the tick a class first resolves it is seeded once: every
+// instance the index lists then is announced as a birth (the header allows a repeat).
 void*    g_cls[kClasses] = {};
 uint64_t g_listingId[kClasses] = {};
+bool     g_seeded[kClasses] = {};       // this class's standing instances have been announced since it last resolved
+bool     g_seedPending[kClasses] = {};  // it resolved just now: the next pump tick seeds it
 uint64_t g_unlistSeen = 0;
 uint64_t g_setAsked = ~uint64_t{0};
 uint64_t g_tick = 0;  // the pump tick, counted by Install
@@ -50,6 +53,12 @@ void SayFull(const char* which) {
             kCap);
 }
 
+void Resolve(size_t i) {
+    g_cls[i] = OI::ClassByName(kNames[i]);
+    g_listingId[i] = g_cls[i] ? OI::ClassListingId(g_cls[i]) : 0;
+    if (g_cls[i] && !g_seeded[i]) g_seedPending[i] = true;
+}
+
 bool Recognise(void* cls, Class& out) {
     const uint64_t v = OI::ClassUnlistVersion();
     if (v != g_unlistSeen) {
@@ -57,6 +66,7 @@ bool Recognise(void* cls, Class& out) {
         for (size_t i = 0; i < kClasses; ++i) {
             if (!g_cls[i] || OI::ClassListingId(g_cls[i]) == g_listingId[i]) continue;
             g_cls[i] = nullptr;
+            g_seeded[i] = g_seedPending[i] = false;  // a class loaded again has new instances to seed
             g_setAsked = ~uint64_t{0};  // the dropped class is asked again now
         }
     }
@@ -65,10 +75,7 @@ bool Recognise(void* cls, Class& out) {
     g_setAsked = set;
     g_tickAsked = g_tick;
     for (size_t i = 0; i < kClasses; ++i) {
-        if (!g_cls[i] && ask) {
-            g_cls[i] = OI::ClassByName(kNames[i]);
-            g_listingId[i] = g_cls[i] ? OI::ClassListingId(g_cls[i]) : 0;
-        }
+        if (!g_cls[i] && ask) Resolve(i);
         if (g_cls[i] && g_cls[i] == cls) {
             out = static_cast<Class>(i);
             return true;
@@ -163,6 +170,23 @@ void SeedOne(void* ctx, void* obj, int32_t index) {
     Push(Event{obj, index, Kind::Birth, *static_cast<Class*>(ctx)});
 }
 
+// Each pump tick: a null class is asked for by name, and a class that resolved since its instances were last announced has
+// them announced now. A class loads with the first thing that needs it, and the save's own actors are born in that very
+// tick, before the class answers to its name: those births were heard and not recognised.
+void SeedLate() {
+    for (size_t i = 0; i < kClasses; ++i) {
+        if (!g_cls[i]) Resolve(i);
+        if (!g_seedPending[i] || !g_cls[i]) continue;
+        g_seedPending[i] = false;
+        g_seeded[i] = true;
+        Class c = static_cast<Class>(i);
+        const size_t before = g_raw.size();
+        OI::ForEachInstance(g_cls[i], &SeedOne, &c);
+        if (g_raw.size() != before)
+            UE_LOGI("ambient_births: %ls resolved after its first births: %zu standing announced", kNames[i], g_raw.size() - before);
+    }
+}
+
 }  // namespace
 
 // The session pump calls this every tick until the session ends: the end subscriptions are asked until they take, the
@@ -170,7 +194,10 @@ void SeedOne(void* ctx, void* obj, int32_t index) {
 void Install() {
     ++g_tick;
     SubscribeEnds();
-    if (g_active) return;
+    if (g_active) {
+        SeedLate();
+        return;
+    }
     if (!g_listening) {
         g_raw.reserve(kCap);
         g_ready.reserve(kCap);
@@ -188,11 +215,16 @@ void Install() {
     g_fullSaid = false;
     g_setAsked = ~uint64_t{0};  // the seed below asks each class by name once
     g_active = true;
+    for (size_t i = 0; i < kClasses; ++i) g_seeded[i] = g_seedPending[i] = false;
     for (size_t i = 0; i < kClasses; ++i) {
         Class c = static_cast<Class>(i);
         Class seen;
         void* cls = OI::ClassByName(kNames[i]);
-        if (cls && Recognise(cls, seen)) OI::ForEachInstance(cls, &SeedOne, &c);
+        if (cls && Recognise(cls, seen)) {
+            g_seeded[i] = true;
+            g_seedPending[i] = false;
+            OI::ForEachInstance(cls, &SeedOne, &c);
+        }
     }
     UE_LOGI("ambient_births: recording; %zu ambient actors stand", g_raw.size());
 }

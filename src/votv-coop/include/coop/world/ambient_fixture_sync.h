@@ -9,7 +9,7 @@
 // A branch is one branch by the key its nest was born with, read at its own edges (getBee, loadData) and kept after a player
 // takes the nest. A client binds the loaded branch of that key, or a loaded arrow at the host's place, spawns a copy only when
 // none is, and gives a branch its nest by the key (the game's own getBee, once the nest's mirror is in the prop key index).
-// A joiner is sent every fixture, the standing branches and arrows the host names at that join among them, then a census-end,
+// A joiner is sent every fixture the host holds, then a census-end,
 // by which it ends each loaded branch and arrow nothing named. A branch's end on a client leaves the nest to the prop lane. A
 // hole's end does not cross, and an arrow fades: each by its own viewer's distance and view, on each peer for its own player.
 
@@ -45,6 +45,9 @@ struct Counters {
     uint64_t branchCopies = 0;  // CLIENT: branch copies spawned
     uint64_t shipCopies = 0;    // CLIENT: warp arrow copies spawned
     uint64_t shipsBound = 0;    // CLIENT: loaded warp arrows bound to the host's by place
+    uint64_t shipsLoaded = 0;   // CLIENT: warp arrows the load brought
+    uint64_t shipsEnded = 0;    // CLIENT: loaded warp arrows the census-end ended (the host lacks them)
+    uint64_t shipEnds = 0;      // CLIENT: warp arrow copies ended on the host's word
     uint64_t nestsBound = 0;    // CLIENT: nests given to a branch
     uint64_t hiveDropped = 0;   // CLIENT: branches that ended holding a nest, which the branch's end let stand
     uint64_t hiveGone = 0;      // CLIENT: branches that ended after their nest had already ended by the prop lane

@@ -10,8 +10,9 @@
 //
 // The callbacks only queue. A birth is handed over once its object reads (a class default object and an object still
 // loading are held back), a death by the object's slot alone. An object that stood when the session began is seeded as
-// a birth at Install; the engine may announce one of those again, so a consumer keys by object and takes a birth of one
-// it holds as a repeat. A death comes at the end of play, with the object still standing: a consumer compares its
+// a birth at Install, and so are those of a class that first answers to its name after Install (its first instances are
+// born in the tick it loads, before it can be recognised); the engine may announce one of those again, so a consumer
+// keys by object and takes a birth of one it holds as a repeat. A death comes at the end of play, with the object still standing: a consumer compares its
 // object and slot to what it holds and does not read through a death's object, which the next collection frees.
 
 #pragma once
