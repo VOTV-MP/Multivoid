@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
@@ -52,7 +53,19 @@ struct Sent {
     Clock::time_point at{};
 };
 std::unordered_map<std::wstring, Sent> g_sent;
-std::unordered_map<std::wstring, MD::State> g_edit;
+// HOST: a client's edit whose track is still opening, and the polls it has waited. An edit that does not come to Done in
+// kEditPolls (a link that never opens, a TV with no cord) is dropped, and the host's own state stands and is sent.
+struct Edit {
+    MD::State state;
+    uint16_t polls = 0;
+};
+constexpr uint16_t kEditPolls = 24;
+std::unordered_map<std::wstring, Edit> g_edit;
+// HOST: the last decision on each device, for LastSent (a joiner's one-off send is not in g_sent, which says what all were told).
+std::unordered_map<std::wstring, SentRecord> g_last;
+// HOST: the slots whose ready edge owes them every device, sent to them alone at the next poll.
+uint32_t g_owed = 0;
+static_assert(coop::net::kMaxPeers <= 32, "g_owed holds one bit per slot");
 
 // CLIENT: the state this copy is moved to, and what the player's interface last read.
 struct Want {
@@ -62,6 +75,7 @@ struct Want {
     bool have = false;
     bool warned = false;
     bool settled = false;   // this copy has come to the state it holds (or this peer cannot open it)
+    bool laneMoved = false; // this lane moved the open device and it was unreadable (a track opening): the next reading is its
     // This copy's openLink calls for the state it holds that have not come to Done, and the earliest the next may run:
     // an open that never takes (a link this peer's player cannot reach) was asked again every poll, each one restarting
     // the track. Past kOpenFree the wait doubles from kOpenWait to kOpenWaitMax; a new state or a Done clears it.
@@ -182,6 +196,26 @@ bool SameChoice(const MD::State& a, const MD::State& b) {
            a.volume == b.volume && a.brightness == b.brightness && a.squeezeX == b.squeezeX && a.squeezeY == b.squeezeY;
 }
 
+void Note(const std::wstring& key, const MD::State& state, bool keptBack) {
+    g_last[key] = {state, g_published + g_sendsRefused, keptBack};
+}
+
+// A joiner's ready edge: this device's state to the owed slots alone, which no one else needs again.
+void SendOwed(coop::net::Session& s, const std::wstring& key, const MD::State& state) {
+    const coop::net::MediaDeviceStatePayload p = Encode(key, state);
+    for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) {
+        if (!(g_owed & (1u << slot))) continue;
+        if (SendOff()) {
+            UE_LOGW("media_device_sync: [dev red] media_device_send_off -- '%ls' is NOT sent to slot %d's ready edge", key.c_str(), slot);
+            ++g_sendsRefused;
+            Note(key, state, true);
+        } else if (s.SendReliableToSlot(slot, coop::net::ReliableKind::MediaDeviceState, &p, sizeof(p))) {
+            ++g_published;
+            Note(key, state, false);
+        }
+    }
+}
+
 void PollHost(coop::net::Session& s, const std::vector<void*>& radios, Clock::time_point now) {
     for (void* actor : radios) {
         const std::wstring key = KeyOf(actor);
@@ -189,12 +223,21 @@ void PollHost(coop::net::Session& s, const std::vector<void*>& radios, Clock::ti
         // A client's edit that met a track still opening waits here, and what this copy reads until then is not the state.
         const auto edit = g_edit.find(key);
         if (edit != g_edit.end()) {
-            if (MD::ApplyState(actor, edit->second) == MD::Apply::Waiting) continue;
+            if (MD::ApplyState(actor, edit->second.state) == MD::Apply::Waiting) {
+                if (++edit->second.polls < kEditPolls) continue;
+                UE_LOGW("media_device_sync: a client's edit of '%ls' did not come to its state in %u polls (the track did not open, "
+                        "or a TV has no cord) -- dropped, this host's own state stands", key.c_str(), static_cast<unsigned>(kEditPolls));
+            }
             g_edit.erase(edit);
         }
         MD::State state;
-        if (!MD::Read(actor, state)) continue;
+        const bool readable = MD::Read(actor, state);
         auto it = g_sent.find(key);
+        if (g_owed) {   // an unreadable device (its track opening) is sent as it last was, and the change reaches all when it settles
+            if (readable) SendOwed(s, key, state);
+            else if (it != g_sent.end()) SendOwed(s, key, it->second.state);
+        }
+        if (!readable) continue;
         if (it != g_sent.end() && SameChoice(it->second.state, state) && (!state.playing || now - it->second.at < kHeartbeat))
             continue;
         const coop::net::MediaDeviceStatePayload p = Encode(key, state);
@@ -203,16 +246,19 @@ void PollHost(coop::net::Session& s, const std::vector<void*>& radios, Clock::ti
                     static_cast<unsigned long long>(state.track));
             g_sent[key] = {state, now};
             ++g_sendsRefused;
+            Note(key, state, true);
             continue;
         }
         if (!s.SendReliable(coop::net::ReliableKind::MediaDeviceState, &p, sizeof(p))) continue;
         const bool changed = it == g_sent.end() || !SameChoice(it->second.state, state);
         g_sent[key] = {state, now};
         ++g_published;
+        Note(key, state, false);
         if (changed)
             UE_LOGI("media_device_sync: '%ls' track=%llx playing=%d mode=%u -- MediaDeviceState sent (#%u)", key.c_str(),
                     static_cast<unsigned long long>(state.track), state.playing ? 1 : 0, state.mode, g_published);
     }
+    g_owed = 0;
 }
 
 void PollClient(coop::net::Session& s, const std::vector<void*>& radios, Clock::time_point now) {
@@ -225,8 +271,12 @@ void PollClient(coop::net::Session& s, const std::vector<void*>& radios, Clock::
         const bool readable = MD::Read(actor, read);
         if (actor != open) {
             want.seenAny = false;
+            want.laneMoved = false;
         } else if (readable) {  // while a track opens there is nothing to read, and the last reading stands
-            if (want.seenAny && !SameChoice(want.seen, read)) {
+            // What this lane itself moved the copy to is not the player's edit: the reading after its own apply is adopted.
+            if (want.laneMoved) {
+                want.laneMoved = false;
+            } else if (want.seenAny && !SameChoice(want.seen, read)) {
                 const coop::net::MediaDeviceStatePayload p = Encode(key, read);
                 if (EditOff()) {
                     UE_LOGW("media_device_sync: [dev red] media_device_edit_off -- '%ls' track=%llx is NOT asked of the host",
@@ -255,6 +305,11 @@ void PollClient(coop::net::Session& s, const std::vector<void*>& radios, Clock::
         bool opened = false;
         const MD::Apply result = MD::ApplyState(actor, target, &opened);
         want.settled = result != MD::Apply::Waiting;
+        if (actor == open) {   // the copy this lane just moved: what it reads now is its own, and never the player's edit
+            MD::State after;
+            if (MD::Read(actor, after)) want.seen = after;
+            else if (opened) want.laneMoved = true;   // an open it started: a wait on the player's own pick moved nothing
+        }
         if (opened && ++want.opens > kOpenFree) {
             const int doublings = std::min<int>(want.opens - kOpenFree - 1, 5);
             const auto wait = std::min<Clock::duration>(kOpenWait * (1 << doublings), kOpenWaitMax);
@@ -339,23 +394,48 @@ void OnState(int senderSlot, const coop::net::MediaDeviceStatePayload& p) {
         UE_LOGI("media_device_sync: slot %d's edit of '%ls' names no radio or TV here -- dropped", senderSlot, key.c_str());
         return;
     }
+    // The track first: one this host cannot open refuses the whole edit, so no client can pause or retune a device with a
+    // hash the host does not have.
+    if (!MD::HasTrack(actor, p.track)) {
+        UE_LOGI("media_device_sync: slot %d's edit of '%ls' names track %llx, which this host cannot open -- refused, nothing written",
+                senderSlot, key.c_str(), static_cast<unsigned long long>(p.track));
+        return;
+    }
     const MD::Apply result = MD::ApplyState(actor, Decode(p));
-    if (result == MD::Apply::Waiting) g_edit[key] = Decode(p);
+    if (result == MD::Apply::Waiting) g_edit[key] = {Decode(p), 0};
     else g_edit.erase(key);
     ++g_applied;
     UE_LOGI("media_device_sync: slot %d set '%ls' track=%llx playing=%u mode=%u (%hs)", senderSlot, key.c_str(),
-            static_cast<unsigned long long>(p.track), p.playing, p.mode,
-            result == MD::Apply::NoSuchTrack ? "the host cannot open it"
-                                             : (result == MD::Apply::Waiting ? "opening" : "applied"));
+            static_cast<unsigned long long>(p.track), p.playing, p.mode, result == MD::Apply::Waiting ? "opening" : "applied");
 }
 
-void QueueConnectBroadcastForSlot(int /*slot*/) { g_sent.clear(); }
+void QueueConnectBroadcastForSlot(int slot) {
+    if (slot > 0 && slot < static_cast<int>(coop::net::kMaxPeers)) g_owed |= 1u << slot;
+}
+
+bool LastSent(const std::wstring& key, SentRecord& out) {
+    const auto it = g_last.find(key);
+    if (it == g_last.end()) return false;
+    out = it->second;
+    return true;
+}
+
+bool InBounds(const coop::net::MediaDeviceStatePayload& p) {
+    constexpr int64_t kMaxTicks = 24ll * 3600 * 10000000;   // a day, in 100 ns
+    constexpr int32_t kMaxChannel = 15;                     // the game's media channels are 0 to 15
+    constexpr float kMaxPicture = 1000.f;
+    const auto picture = [](float v) { return std::isfinite(v) && std::fabs(v) <= kMaxPicture; };
+    return p.ticks >= 0 && p.ticks <= kMaxTicks && p.playing <= 1 && p.mode <= 3 && p.channel >= -1 && p.channel <= kMaxChannel &&
+           picture(p.volume) && picture(p.brightness) && picture(p.squeezeX) && picture(p.squeezeY);
+}
 
 void OnDisconnect() {
     if (g_published || g_edits || g_applied || g_missing)
         UE_LOGI("media_device_sync: session end -- published=%u edits=%u applied=%u missing=%u", g_published, g_edits, g_applied,
                 g_missing);
     g_sent.clear();
+    g_last.clear();
+    g_owed = 0;
     g_edit.clear();
     g_want.clear();
     g_nextPoll = {};

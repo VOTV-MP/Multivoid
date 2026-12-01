@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "ue_wrap/world/media_device.h"
+
 #include <cstdint>
 #include <string>
 
@@ -27,7 +29,7 @@ void Tick();
 // The host's state of a device, or on the host a client's edit. Validated at the router.
 void OnState(int senderSlot, const coop::net::MediaDeviceStatePayload& p);
 
-// HOST: a joiner reached its ready edge. Every device goes out again.
+// HOST: a joiner reached its ready edge. Every device goes out again, to that slot alone.
 void QueueConnectBroadcastForSlot(int slot);
 
 void OnDisconnect();
@@ -53,5 +55,21 @@ Counters Read();
 
 // The device a key names on this peer: a keyed radio or TV, or the radio of the ATV an `atv:<key>` names. Null when none.
 void* DeviceOf(const std::wstring& key);
+
+// What the host's lane last decided to send for the device `key` names: its state, the running number of the decision (the
+// count of states sent plus kept back, so a drill can tell a decision made after its own edit from an older one), and whether
+// the [dev red] media_device_send_off kept it back. False when none was made. HOST, game thread.
+struct SentRecord {
+    ue_wrap::media_device::State state;
+    uint32_t number = 0;
+    bool keptBack = false;
+};
+bool LastSent(const std::wstring& key, SentRecord& out);
+
+// Whether every field of a state is one a peer's interface can make: a boundary check, refused whole when it fails. A
+// clamp would make the lane act on a value nobody sent. The channel is one of the game's 16 media channels (or -1, none); the
+// picture's numbers are bounded far past any slider, so a finite but absurd value cannot reach a material; the time is at
+// most a day.
+bool InBounds(const coop::net::MediaDeviceStatePayload& p);
 
 }  // namespace coop::media_device_sync

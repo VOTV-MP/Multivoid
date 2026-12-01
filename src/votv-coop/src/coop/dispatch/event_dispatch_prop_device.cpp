@@ -168,8 +168,7 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         net::MediaDeviceStatePayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.key.len == 0 || p.key.len > sizeof(p.key.data) || p.ticks < 0 || p.playing > 1 || p.mode > 3 ||
-            !std::isfinite(p.volume) || !std::isfinite(p.brightness) || !std::isfinite(p.squeezeX) || !std::isfinite(p.squeezeY)) {
+        if (p.key.len == 0 || p.key.len > sizeof(p.key.data) || !::coop::media_device_sync::InBounds(p)) {
             UE_LOGW("event_feed: MediaDeviceState malformed -- dropping");
             break;
         }

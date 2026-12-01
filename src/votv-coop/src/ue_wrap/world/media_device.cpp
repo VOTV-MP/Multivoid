@@ -163,6 +163,17 @@ bool CustomContentAllowed(void* actor) {
     return f.valid() && f.Set<void*>(L"__WorldContext", actor) && Call(lib, f) && f.Get<bool>(L"isCustom");
 }
 
+// The catalog row of `track` this peer can open, or null: not in its catalog, or its Custom Content rule is off.
+const uint8_t* FindRow(void* actor, uint64_t track) {
+    const uint8_t* found = nullptr;
+    if (CustomContentAllowed(actor)) ForEachRow(actor, [&](const uint8_t* row) {
+        if (RowTrack(row) != track) return false;
+        found = row;
+        return true;
+    });
+    return found;
+}
+
 bool Seek(void* player, int64_t ticks) {
     void* const fn = R::FindDispatchFunctionCached(R::ClassOf(player), L"Seek");
     if (!fn) return false;
@@ -286,7 +297,10 @@ Apply ApplyState(void* actor, const State& state, bool* opened) {
     base[mode] = state.mode;
     if (kind == Kind::Tv) {
         const int32_t channel = Value<int32_t>(actor, g_channel, -1);
-        if (channel != state.channel) ApplyChannel(actor, channel, state.channel);
+        if (channel != state.channel) {
+            ApplyChannel(actor, channel, state.channel);
+            if (opened) *opened = true;  // a busy channel is reset to none by the game, so this repeats until it frees
+        }
         ApplyPicture(actor, state);
     }
     if (!state.track) return Apply::Done;
@@ -297,12 +311,7 @@ Apply ApplyState(void* actor, const State& state, bool* opened) {
     base[pause] = state.playing ? 0 : 1;  // its opened callback reads this
     if (RowTrack(base + data) != state.track || !HasOpenMedia(player)) {
         if (kind == Kind::Tv && !Powered(actor)) return Apply::Waiting;  // its openLink does nothing until its cord is in
-        const uint8_t* found = nullptr;
-        if (CustomContentAllowed(actor)) ForEachRow(actor, [&](const uint8_t* row) {
-            if (RowTrack(row) != state.track) return false;
-            found = row;
-            return true;
-        });
+        const uint8_t* const found = FindRow(actor, state.track);
         if (!found) {
             if (Query(player, L"IsPlaying", playing) && playing) Command(player, L"Pause");
             return Apply::NoSuchTrack;
@@ -320,6 +329,10 @@ Apply ApplyState(void* actor, const State& state, bool* opened) {
     if (time - state.ticks > kSeekSlackTicks || state.ticks - time > kSeekSlackTicks) Seek(player, state.ticks);
     if (playing != state.playing) Command(player, state.playing ? L"Play" : L"Pause");
     return Apply::Done;
+}
+
+bool HasTrack(void* actor, uint64_t track) {
+    return KindOf(actor) != Kind::None && (track == 0 || (Layout(actor) && FindRow(actor, track) != nullptr));
 }
 
 uint64_t CatalogTrack(void* actor, int index) {
