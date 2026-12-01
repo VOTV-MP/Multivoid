@@ -47,6 +47,7 @@ constexpr uint64_t kPollMs = 250;
 constexpr int kClients = 2;
 
 enum class Phase : uint8_t { WaitClients, H1Sent, H1Ok, H2Sent, H2Ok, H3Sent, H3Ok, H5Sent, H5Ok, H7Staged, H7Told, H7Sent, H7Ok,
+                             H8Staged, H8Told,
                              H6Capture, H6Sent, H6Ready, H6Ok };
 
 Phase    g_phase = Phase::WaitClients;
@@ -258,6 +259,46 @@ void StageH7Build() {
     Enter(Phase::H7Sent);
 }
 
+// h8: one of each tool a client builds with, standing for the first client to take (building_state_drill_h8.cpp), in the
+// order its stage line names them.
+constexpr const wchar_t* kToolPaths[] = {
+    L"/Game/objects/prop_wallfixer.prop_wallfixer_C", L"/Game/objects/prop_wallbuilder.prop_wallbuilder_C",
+    L"/Game/objects/prop_poster.prop_poster_C", L"/Game/objects/prop_nail.prop_nail_C"};
+constexpr int kToolCount = 4;
+ue_wrap::CachedObjRef g_tools[kToolCount];
+
+void StageH8() {
+    for (int i = 0; i < kToolCount; ++i) {
+        ue_wrap::FVector at;
+        void* const cls = ue_wrap::asset_load::LoadObjectByPath(kToolPaths[i]);
+        void* const tool = cls && Spot(4 + i, at) ? E::SpawnActor(cls, at) : nullptr;
+        if (!tool) {
+            End(Outcome::Invalid, "h8: the host could not stand the tool %s", Narrow(kToolPaths[i]).c_str());
+            return;
+        }
+        g_tools[i].Set(tool);
+    }
+    UE_LOGI("building-state: h8 staged the build tools");
+    Enter(Phase::H8Staged);
+}
+
+// The tools' keys, once every one has registered, told to the first client.
+bool SayH8Stage() {
+    std::string line;
+    for (int i = 0; i < kToolCount; ++i) {
+        void* const tool = g_tools[i].Get();
+        const std::wstring key = tool ? ue_wrap::prop::GetInteractableKeyString(tool) : std::wstring();
+        if (!tool) {
+            End(Outcome::Invalid, "h8: a staged tool is gone before the first client could take it");
+            return false;
+        }
+        if (key.empty() || key == L"None" || key.find(L' ') != std::wstring::npos) return false;
+        line += (line.empty() ? "" : " ") + Narrow(key);
+    }
+    PS::Mark("bsd-h8-stage", line);
+    return true;
+}
+
 // A mark for a piece that survives into the rejoined world; INVALID when the host no longer holds it.
 bool SayPiece(uint8_t step, uint32_t eid, const ue_wrap::CachedObjRef& ref, const char* what) {
     void* const actor = ref.Get();
@@ -373,13 +414,31 @@ void HostTick(coop::net::Session& session) {
         return;
     }
     case Phase::H7Ok:
-        if (ClientsSaid("bsd-ok7")) {
+        if (ClientsSaid("bsd-ok7")) StageH8();
+        else Bounded(now, "h7: no word of both clients judging the mark");
+        return;
+    case Phase::H8Staged:
+        if (SayH8Stage()) Enter(Phase::H8Told);
+        else if (!Done()) Bounded(now, "h8: a staged tool never got its key");
+        return;
+    case Phase::H8Told: {
+        std::string text;
+        if (!PS::Peek("bsd-ok8-1", text)) {
+            Bounded(now, "h8: no word of the first client judging the build tools");
+            return;
+        }
+        void* const wall = g_swapWall.Get();
+        if (!wall) {
+            End(Outcome::Invalid, "h8: the host's built wall is gone before the first life's end");
+            return;
+        }
+        // The first life is over only now: the rejoin follows this mark, so the world cut comes after h8's verdict.
+        if (SayMark(g_swapWallEid, MarkOf(kStepLife1Done, wall))) {
             Enter(Phase::H6Capture);
-            UE_LOGI("building-state: h1-h7 judged on both clients; waiting for the rejoined client's world cut");
-        } else {
-            Bounded(now, "h7: no word of both clients judging the mark");
+            UE_LOGI("building-state: h1-h8 judged; waiting for the rejoined client's world cut");
         }
         return;
+    }
     case Phase::H6Capture: Bounded(now, "h6: no world cut of a rejoining client"); return;
     case Phase::H6Sent:
         g_joinEid = EidOf(g_joinWall.Get());

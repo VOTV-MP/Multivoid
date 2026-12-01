@@ -28,6 +28,7 @@ constexpr uint8_t kStepSwapWall = 8;        // h7: the wall it became stands onc
 constexpr uint8_t kStepJoinUnfinished = 9;  // h6: the first life's unfinished wall stands once in the rejoined world
 constexpr uint8_t kStepJoinPoster = 10;     // h6: the first life's poster stands once in the rejoined world
 constexpr uint8_t kStepJoinSwapWall = 11;   // h6: the wall h7 built stands once in the rejoined world
+constexpr uint8_t kStepLife1Done = 12;      // h8 judged: every client's first life is over, the host lets the rejoin go
 
 // The location, yaw and scale of an actor, as a mark carries them.
 struct Pose {
@@ -81,6 +82,11 @@ void* MakeWallAt(const ue_wrap::FVector& at, float yaw);
 void HostTick(coop::net::Session& session);
 // The slot's world was captured just now: the rejoin's capture is the one the host stages the join-window wall after.
 void HostNoteCaptured(int slot);
+
+// ---- building_state_drill_h8.cpp: the first client's h8, begun after its h7 ok, ticked until it says its verdict ----
+
+void H8Begin();
+void H8Tick();
 
 // ---- building_state_drill_client.cpp ----
 
