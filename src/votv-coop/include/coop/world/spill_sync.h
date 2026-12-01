@@ -11,7 +11,11 @@
 // holds at those floats. A spill that just landed carries its splash, which every peer whose own flight did not land
 // it plays there. A beer's or wine's pour plays its sound beside the bottle on the peer that pours it, so the host
 // sends each of its pours (SpillPour), a client sends one from a bottle in its hand (SpillPourIntent) for the host to
-// play and send on, and every peer that did not pour it plays it there. Game thread.
+// play and send on, and every peer that did not pour it plays it there. A bleeding body's marks ride the same lane: a
+// client keeps the marks of its own player's bleeding (effect_bloodLoss_C) and sends them to the host, and does not let
+// fall a drop any other source lets fall (an NPC, a fish), counted in Blood().foreign and said once a window; the host's
+// copy of that mark arrives. UNTESTED LIMIT: no NPC bleed is staged in any drill, so that refusal has never run on a rig.
+// Game thread.
 
 #pragma once
 
@@ -74,6 +78,7 @@ struct BloodTally {
     uint32_t pending;
     uint32_t taken;
     uint32_t made;
+    uint32_t foreign;   // CLIENT: blood drops of another source (an NPC, a fish) the lane refused to let fall here
 };
 BloodTally Blood();
 

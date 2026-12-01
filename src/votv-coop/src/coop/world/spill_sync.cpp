@@ -21,6 +21,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -40,9 +41,14 @@ namespace {
 namespace E = ue_wrap::engine;
 namespace GS = ue_wrap::grime_spill;
 namespace R = ue_wrap::reflection;
+namespace sg = ue_wrap::script_gate;
 using Payload = coop::net::SpillPayload;
 
 UE_FACT_FN(kRowFinishSpawningActor, "spill_sync", L"GameplayStatics", L"FinishSpawningActor", Declared);
+// Every blood drop is let fall through the world's one bloodDecalMaster_C; the bleeder is known only at this call (the
+// decal that lands later names the master as its source), so a client's own player is told here (effect_bloodLoss_C).
+UE_FACT_FN(kRowAddParticle, "spill_sync", L"bloodDecalMaster_C", L"addParticle", Declared);
+constexpr int kBloodTag = 0x424C4431;   // 'BLD1'
 
 constexpr float kReachCm = 1500.f;       // a client's spill from its body: a cup tipped or thrown near it
 constexpr float kSameSpotCm = 0.001f;    // a decal of the class this near is the one a state names: a copy, and the save's
@@ -55,11 +61,38 @@ constexpr size_t kMaxBlood = 512;        // the host's blood marks kept for a jo
 const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
 constexpr float kGone = -1.f;            // a payload's process: the spill was wiped away (state) or taken (intent)
 
+// CLIENT: the blood drops of another source (an NPC or a fish bleeding in this world) the lane refused to let fall here, and
+// how many of them the tick has said. The host's copy of such a mark arrives over the lane; a local one would stand beside it.
+std::atomic<uint32_t> g_bloodForeign{0};
+uint32_t g_bloodForeignSaid = 0;
+bool g_bloodWatch = false;
+std::atomic<void*> g_ownBleedCls{nullptr};   // effect_bloodLoss_C, the class of this player's own bleeding, once met
+coop::net::RefusalTally g_foreignBlood{"spill"};
+
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<bool> g_live{false}, g_host{false};
 ue_wrap::facts::Resolved g_finish;
 bool g_hooked = false;
 uint32_t g_world = 0;
+
+// PRE of the blood master's addParticle. HOST: every drop is the world's. CLIENT: a drop stands when this player's own bleeding
+// (effect_bloodLoss_C, which only the local player has) or a call of ours lets it fall; a drop any other caller lets fall
+// is another source's (an NPC, a fish), whose mark the host makes and sends, so it is not let fall here: the body is
+// refused, which is what removing the mark afterwards would leave. Untested: no NPC bleed is staged anywhere.
+sg::Verdict OnAddParticlePre(const sg::Call& call) {
+    if (call.tag != kBloodTag || !g_live.load(std::memory_order_relaxed) || g_host.load(std::memory_order_relaxed) ||
+        call.fromOurCode || !call.callerObject)
+        return sg::Verdict::Run;
+    void* const cls = R::ClassOf(call.callerObject);
+    void* const own = g_ownBleedCls.load(std::memory_order_relaxed);
+    if (own && cls == own) return sg::Verdict::Run;
+    if (!own && R::ClassNameOf(call.callerObject) == L"effect_bloodLoss_C") {
+        g_ownBleedCls.store(cls, std::memory_order_relaxed);
+        return sg::Verdict::Run;
+    }
+    g_bloodForeign.fetch_add(1, std::memory_order_relaxed);
+    return sg::Verdict::Cancel;
+}
 
 // Filled inside the FinishSpawningActor callback, which only reads and stamps; drained on the next tick.
 struct Flight {
@@ -544,6 +577,10 @@ void Tick() {
     if (!s) return;
     g_host.store(s->role() == coop::net::Role::Host, std::memory_order_relaxed);
     g_leafOverflow.Flush(coop::net::RefusalTally::Clock::now());
+    if (!g_bloodWatch && sg::WatchName(kRowAddParticle, kBloodTag, &OnAddParticlePre, nullptr)) g_bloodWatch = true;
+    for (uint32_t n = g_bloodForeign.load(std::memory_order_relaxed); g_bloodForeignSaid < n; ++g_bloodForeignSaid)
+        g_foreignBlood.Note(0, "a blood drop of another source is left to the host's mark", coop::net::RefusalTally::Clock::now());
+    g_foreignBlood.Flush(coop::net::RefusalTally::Clock::now());
     if (!GS::EnsureResolved()) return;
     if (!g_hooked) {
         static uint32_t sTry = 0;
@@ -600,7 +637,7 @@ void OnDisconnect() {
 BloodTally Blood() {
     uint32_t pending = 0;
     for (const Landed& l : g_landed) pending += l.blood ? 1u : 0u;
-    return BloodTally{pending, g_bloodTaken, g_bloodMade};
+    return BloodTally{pending, g_bloodTaken, g_bloodMade, g_bloodForeign.load()};
 }
 
 LeafTally Leaves() {
