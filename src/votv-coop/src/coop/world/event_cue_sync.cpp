@@ -10,6 +10,8 @@
 
 #include "coop/world/event_cue_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -89,6 +91,9 @@ bool g_rowsResolved = false;
 // Reflected spawn path (resolved once -- cloned from firefly_sync).
 void* g_gameplayStaticsCdo = nullptr;
 void* g_spawnEmitterFn     = nullptr;
+
+constexpr uint32_t kSeenIds = 256;   // the cue ids SeenOf keeps; the registry's are well under it
+CueSeen g_seen[kSeenIds] = {};       // what this peer received of each cue id, written on the game thread
 
 std::atomic<unsigned> g_replays{0};  // emitters this peer replayed (ReplayCount)
 std::atomic<unsigned> g_sent{0};     // cues the host broadcast, to every peer or to one (SentCount)
@@ -273,6 +278,16 @@ void Install(coop::net::Session* session) {
 
 void OnReliable(const coop::net::EventCuePayload& payload) {
     if (!GT::IsGameThread()) { UE_LOGW("event_cue: OnReliable off-game-thread -- dropping"); return; }
+    if (payload.cueId < kSeenIds) {
+        CueSeen& seen = g_seen[payload.cueId];
+        ++seen.count;
+        seen.x = payload.x;
+        seen.y = payload.y;
+        seen.z = payload.z;
+    }
+    // The drill's red arm: the cue arrived and no lane takes it, as if the host's lanes had sent nothing.
+    static const bool s_sendOff = coop::config::ResolveFlag(coop::config_registry::rows::event_cue_send_off);
+    if (s_sendOff) return;
     if (coop::vent_crawler_sync::OnCue(payload)) return;  // a crawl's start
     if (coop::host_event_presence::OnCue(payload)) return;  // a host-only event's count
     if (coop::arir_rep_sync::OnCue(payload)) return;  // the Arirals' reputation
@@ -371,6 +386,8 @@ void OnDisconnect() {
 
 unsigned ReplayCount() { return g_replays.load(std::memory_order_relaxed); }
 unsigned SentCount() { return g_sent.load(std::memory_order_relaxed); }
+
+CueSeen SeenOf(uint32_t cueId) { return cueId < kSeenIds ? g_seen[cueId] : CueSeen{}; }
 
 void LastReplayAt(float (&xyz)[3]) { for (int i = 0; i < 3; ++i) xyz[i] = g_lastReplay[i]; }
 void LastSentAt(float (&xyz)[3]) { for (int i = 0; i < 3; ++i) xyz[i] = g_lastSent[i]; }
