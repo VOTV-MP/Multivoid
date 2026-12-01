@@ -13,6 +13,8 @@
 #include "coop/dev/prop_act_drill.h"
 #include "prop_act_drill_client_steps.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -24,6 +26,7 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -93,6 +96,7 @@ constexpr uint64_t kRejoinBoundMs = 240000;   // HOST: the departure to the rejo
 
 // HOST: what the passed rows made (the props' eids, the NPCs' eids) and the raw eids they consumed, each joined by commas.
 std::string g_made, g_npcs, g_raw;
+std::vector<EL::ElementId> g_madeIds;   // the same props' eids, for the join red's skip
 bool g_left = false;      // the first life's slot has been seen empty
 uint64_t g_leftMs = 0;
 
@@ -130,6 +134,9 @@ std::string Standing(const std::string& list, Fn stands) {
     return out;
 }
 
+// The join red's seam (prop_snapshot::dev): a made prop's row is left out of the rejoiner's snapshot.
+bool SkipMade(uint32_t eid) { return std::find(g_madeIds.begin(), g_madeIds.end(), eid) != g_madeIds.end(); }
+
 void Fail(const std::string& why) {
     UE_LOGW("%s c%d convert FAIL -- %s", kTag, kClientSlot, why.c_str());
     RigSay(End::Fail, why);
@@ -155,11 +162,19 @@ std::string ConvertLifeOneMarker() { return std::string(kTag) + " c1 convert LIF
 
 void ConvertRowPassed(EL::ElementId rawEid) {
     Append(g_made, LastContentsEids());
+    for (const EL::ElementId id : ListAfter("x=" + LastContentsEids(), "x=")) g_madeIds.push_back(id);
     Append(g_npcs, LastContentsNpcs());
     Append(g_raw, std::to_string(static_cast<unsigned>(rawEid)));
 }
 
-void HostRowsDoneSay() { Say(RowsDoneHead()); }
+void HostRowsDoneSay() {
+    Say(RowsDoneHead());
+    static const bool joinRed = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_convert_join_red);
+    if (joinRed) {
+        coop::prop_snapshot::dev::SetSkipJoinEid(&SkipMade);
+        UE_LOGI("%s host convert: red arm -- the made props are left out of the rejoiner's snapshot", kTag);
+    }
+}
 
 // HOST, each poll after the rows: the first life leaves, a new client is admitted to its slot and its snapshot is sent
 // (IsBracketClosed, the same event the first arm waits on), and only then are the made props that still stand listed: what a
@@ -182,6 +197,7 @@ const char* HostJoinTick(coop::net::Session* s, uint64_t sinceMs, bool* done) {
     if (made.empty()) return "INVALID: none of the props the conversions made stands on the host at the join, so a joiner has nothing to see";
     UE_LOGI("%s host convert: at the join the host holds props %s, NPCs %s; the consumed raw eids %s", kTag, made.c_str(),
             npcs.empty() ? "none" : npcs.c_str(), raw.c_str());
+    coop::prop_snapshot::dev::SetSkipJoinEid(nullptr);
     Say(JoinedHead() + kEidsTag + made + " " + kNpcsTag + npcs + " " + kRawTag + raw);
     *done = true;
     return nullptr;
@@ -189,6 +205,8 @@ const char* HostJoinTick(coop::net::Session* s, uint64_t sinceMs, bool* done) {
 
 void ConvertReset() {
     g_made.clear();
+    g_madeIds.clear();
+    coop::prop_snapshot::dev::SetSkipJoinEid(nullptr);
     g_npcs.clear();
     g_raw.clear();
     g_left = false;
@@ -230,15 +248,22 @@ void StepJoinerView(uint64_t now) {
         return;
     }
     size_t missing = 0, parked = 0;
+    EL::ElementId firstLost = EL::kInvalidId;   // the first made prop or NPC with no mirror and no bind waiting
+    const char* lostKind = "converted";
     for (const EL::ElementId id : made) {
         if (EL::LivePropActor(id)) continue;
         ++missing;
         if (EL::bind_wait::IsDeferred(id)) ++parked;
+        else if (firstLost == EL::kInvalidId) firstLost = id;
     }
     for (const EL::ElementId id : npcs) {
         if (EL::LiveActorOfType(id, EL::ElementType::Npc)) continue;
         ++missing;
         if (EL::bind_wait::IsDeferred(id)) ++parked;
+        else if (firstLost == EL::kInvalidId) {
+            firstLost = id;
+            lostKind = "minted NPC";
+        }
     }
     for (const EL::ElementId id : raw) {
         if (!EL::LivePropActor(id)) continue;
@@ -247,8 +272,9 @@ void StepJoinerView(uint64_t now) {
         return;
     }
     if (missing != parked) {
-        Fail(std::to_string(missing - parked) + " of the host's " + std::to_string(made.size() + npcs.size()) +
-             " made props and NPCs have no mirror on this joiner and no bind is waiting to make one");
+        Fail("no mirror of " + std::string(lostKind) + " eid " + std::to_string(static_cast<unsigned>(firstLost)) +
+             " after the snapshot (" + std::to_string(missing - parked) + " of " + std::to_string(made.size() + npcs.size()) +
+             " made props and NPCs lost)");
         return;
     }
     if (missing != 0) {

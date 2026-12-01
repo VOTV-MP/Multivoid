@@ -163,6 +163,9 @@ CFG_FLAG(prop_act_ariral_off, "prop_act_ariral_off", "dev", false, "VOTVCOOP_PRO
     "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the lantern prank's notepad out of the "
     "NPC spawn catch, so the Ariral its use mints is never mirrored and the notepad step must FAIL with \"has no "
     "element after the spawn catch drained\".")
+CFG_FLAG(prop_act_convert_join_red, "prop_act_convert_join_red", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_JOIN_RED",
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the props the conversions made out of the "
+    "rejoiner's join snapshot, so the rejoined client must FAIL with \"no mirror of converted eid N after the snapshot\".")
 CFG_FLAG(snack_resend_off, "snack_resend_off", "dev", false, "VOTVCOOP_SNACK_RESEND_OFF",
     "Developer red arm of the act drill's snack phase: never set. The host does not send a requester whose snack copy "
     "ended (while the host's lives) the snack's birth again, so the copy stays gone there and the respawn arm must FAIL.")

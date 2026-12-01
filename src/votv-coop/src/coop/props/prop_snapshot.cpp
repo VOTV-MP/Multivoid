@@ -64,6 +64,7 @@ std::vector<coop::element::ElementId> g_snapshotCandidates;
 size_t g_snapshotCandidateIdx = 0;
 // PropSpawns actually sent this drain (skips excluded); reported in SnapshotComplete.
 uint32_t g_snapshotSentTotal = 0;
+bool (*g_skipJoinEid)(uint32_t eid) = nullptr;   // dev seam, null by default
 // Why a candidate that resolved to a live actor still sent no row; each is counted per drain and
 // named in the completion line.
 enum class Skip : uint8_t { kNone, kChildActor, kDevSkipChipPile, kNotLive, kWireSuppressed,
@@ -594,6 +595,8 @@ void DrainChunk() {
                         g_snapshotDropped);
             continue;
         }
+        // [dev] the act drill's join red names rows to leave out; one null test per candidate of a join drain.
+        if (g_skipJoinEid && g_skipJoinEid(eid)) continue;
         // The target slot makes this the join drain; a row left out is counted and named there.
         if (!SendPropBirthToSlot(obj, g_currentTargetSlot)) continue;
         ++sent;
@@ -746,5 +749,9 @@ bool HasSnapshotFor(int peerSlot) {
     return peerSlot >= 1 && peerSlot < coop::players::kMaxPeers &&
            (g_currentTargetSlot == peerSlot || QueuedBehind_(peerSlot));
 }
+
+namespace dev {
+void SetSkipJoinEid(bool (*skip)(uint32_t eid)) { g_skipJoinEid = skip; }
+}  // namespace dev
 
 }  // namespace coop::prop_snapshot
