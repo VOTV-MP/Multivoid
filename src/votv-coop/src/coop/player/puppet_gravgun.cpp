@@ -6,6 +6,8 @@
 
 #include "coop/player/puppet_gravgun.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 
@@ -33,6 +35,8 @@ sg::Verdict OnTickPre(const sg::Call& call) {
     if (call.tag != kTag || !call.object) return sg::Verdict::Run;
     void* const owner = R::OuterOf(call.object);   // the component's actor: its player
     if (!owner || !coop::players::Registry::Get().IsPuppet(owner)) return sg::Verdict::Run;
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::puppet_gravgun_off);
+    if (s_off) return sg::Verdict::Run;   // the drill's red arm: the puppet's component ticks as the game wrote it
     if (++g_refused == 1) UE_LOGI("puppet_gravgun: a puppet's gravity gun component does not shoot for this player");
     return sg::Verdict::Cancel;
 }
