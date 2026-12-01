@@ -1,21 +1,16 @@
 // coop/world/spill_sync.h -- a spilled liquid's decal is the host's, and every peer has it where it landed.
 //
-// A coffee cup, beer, wine or a gas bottle spills through a grimeProjectile_C whose flight leaves a grime decal
-// (ue_wrap/actors/grime_spill). Each peer would fly its own and land it at its own spot, so:
-//   - HOST: a decal its projectile leaves is sent where it landed, with its decal's turn and its dirt (SpillState).
+// A cup, beer, wine or gas bottle spills through a grimeProjectile_C whose flight leaves a grime decal
+// (ue_wrap/actors/grime_spill). Each peer would land its own at its own spot, so:
+//   - HOST: a decal its projectile leaves is sent where it landed, with its turn and its dirt (SpillState).
 //   - CLIENT: a decal its own projectile leaves is removed. When that liquid was in this player's hand, the decal is
-//     sent to the host first (SpillIntent); the host checks its class and its reach, makes it and sends it back. A
-//     host's decal is made here at the same transform, unless one of that class already lies there.
-// Made at the same transform, a spill has the same position key on both peers, so coop/interactables/grime_sync
-// carries its cleaning as it does a saved decal's. A joiner gets every live spill again, and keeps one its save already
-// holds at those floats. A spill that just landed carries its splash, which every peer whose own flight did not land
-// it plays there. A beer's or wine's pour plays its sound beside the bottle on the peer that pours it, so the host
-// sends each of its pours (SpillPour), a client sends one from a bottle in its hand (SpillPourIntent) for the host to
-// play and send on, and every peer that did not pour it plays it there. A bleeding body's marks ride the same lane: a
-// client keeps the marks of its own player's bleeding (effect_bloodLoss_C) and sends them to the host, and does not let
-// fall a drop any other source lets fall (an NPC, a fish), counted in Blood().foreign and said once a window; the host's
-// copy of that mark arrives. UNTESTED LIMIT: no NPC bleed is staged in any drill, so that refusal has never run on a rig.
-// Game thread.
+//     sent to the host first (SpillIntent); the host checks its class and reach, makes it and sends it back.
+// A decal is made at the same transform on every peer, so grime_sync carries its cleaning as a saved decal's. A joiner gets
+// every live spill again. A spill that just landed carries its splash, which every peer whose own flight did not land
+// it plays. A pour's sound is sent too (SpillPour; a client's from a bottle in hand, SpillPourIntent). A bleeding body's
+// marks ride this lane: a client keeps its own player's (effect_bloodLoss_C) and sends them to the host, and does not let
+// fall a drop any other source lets fall (an NPC, a fish), counted in Blood().foreign; the host's mark arrives.
+// UNTESTED LIMIT: no drill stages an NPC bleed, so that refusal has never run on a rig. Game thread.
 
 #pragma once
 
