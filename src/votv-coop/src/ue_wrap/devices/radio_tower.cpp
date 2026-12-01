@@ -52,6 +52,8 @@ constexpr const wchar_t* kSoundFields[] = { L"audio_click", L"audio_success", L"
                                             L"audio_fusePullout", L"audio_lever", L"audio_scramble" };
 constexpr int kSoundCount = sizeof(kSoundFields) / sizeof(kSoundFields[0]);
 int32_t  g_offSound[kSoundCount] = {};
+// The stolen tower's parts (radiotowerPoof_C names them): the segments, the ladder, and the ladder's child actor.
+int32_t  g_offSegmR = -1, g_offSegmW = -1, g_offLadder = -1, g_offChildActor = -1;
 int32_t  g_offGmTower = -1;     // mainGamemode_C::radiotower
 void*    g_gmCls = nullptr;     // the gamemode class that offset was read from
 bool     g_membersResolved = false;
@@ -109,6 +111,9 @@ bool ResolveMembers(void* cls) {
     g_offResetBox = need(R::FindPropertyOffset(cls, L"button_reset"), L"button_reset");
     g_offLeverTl = need(R::FindPropertyOffset(cls, L"TL_lever"), L"TL_lever");
     g_offResetTl = need(R::FindPropertyOffset(cls, L"TL_reset"), L"TL_reset");
+    g_offSegmR = need(R::FindPropertyOffset(cls, L"segm_r"), L"segm_r");
+    g_offSegmW = need(R::FindPropertyOffset(cls, L"segm_w"), L"segm_w");
+    g_offLadder = need(R::FindPropertyOffset(cls, L"ladder"), L"ladder");
     for (int i = 0; i < kSoundCount; ++i) g_offSound[i] = need(R::FindPropertyOffset(cls, kSoundFields[i]),
                                                                kSoundFields[i]);
     if (missing) {
@@ -354,16 +359,10 @@ bool InsertFuse(void* tower, void* player, int32_t slot, void* fuse) {
     return ok;
 }
 
-namespace {
-// A member of the tower read by name: the event names its parts, and they stay the class's.
-void* Member(void* tower, const wchar_t* name) {
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(tower), name);
-    return off >= 0 ? LiveObjectAt(tower, off) : nullptr;
-}
-}  // namespace
-
+// The game's event hides the tower only once its own peer's view has not rendered it lately (radiotowerPoof's
+// WasRecentlyRendered); ApplyStolen does not ask, so a client looking at the tower sees it go when the host's does.
 bool ReadStolen(void* tower, bool& stolen) {
-    void* segm = Usable(tower) ? Member(tower, L"segm_r") : nullptr;
+    void* segm = Usable(tower) ? LiveObjectAt(tower, g_offSegmR) : nullptr;
     if (!segm) return false;
     stolen = (static_cast<const uint8_t*>(segm)[profile::off::USceneComponent_HiddenFlagsByte] & 0x04) != 0;
     return true;
@@ -375,12 +374,13 @@ bool ApplyStolen(void* tower, bool stolen) {
     ParamFrame f(fn);
     if (!fn || !f.valid() || !f.Set<bool>(L"newHidden", stolen) || !Call(tower, f)) return false;
     engine::SetActorEnableCollision(tower, !stolen);
-    if (void* ladder = Member(tower, L"ladder")) {
-        const int32_t off = R::FindPropertyOffset(R::ClassOf(ladder), L"ChildActor");
-        if (void* child = off >= 0 ? LiveObjectAt(ladder, off) : nullptr) engine::SetActorEnableCollision(child, !stolen);
+    if (void* ladder = LiveObjectAt(tower, g_offLadder)) {
+        if (g_offChildActor < 0) g_offChildActor = R::FindPropertyOffset(R::ClassOf(ladder), L"ChildActor");
+        if (void* child = g_offChildActor >= 0 ? LiveObjectAt(ladder, g_offChildActor) : nullptr)
+            engine::SetActorEnableCollision(child, !stolen);
     }
-    for (const wchar_t* segm : {L"segm_w", L"segm_r"})
-        if (void* c = Member(tower, segm)) engine::SetComponentCollisionEnabled(c, stolen ? 0 : 3);
+    for (const int32_t off : {g_offSegmW, g_offSegmR})
+        if (void* c = LiveObjectAt(tower, off)) engine::SetComponentCollisionEnabled(c, stolen ? 0 : 3);
     return true;
 }
 
