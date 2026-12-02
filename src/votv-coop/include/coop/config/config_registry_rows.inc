@@ -324,3 +324,5 @@ CFG_FLAG(voice_loopback, "voice.loopback", "voice", false, "VOTVCOOP_VOICE_LOOPB
 #include "coop/config/config_registry_rows_dev_item_spawn.inc"
 // The seams drill's switch and red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_seams.inc"
+// The farm drills' red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_farm.inc"

@@ -2,6 +2,8 @@
 
 #include "coop/world/plant_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
@@ -374,6 +376,12 @@ void SettleWatch() {
     namespace SG = ue_wrap::script_gate;
     if (g_watchSettled) return;
     if (!g_watchRegistered) {
+        // The farm harvest drill's red (farm_harvest_ask_off): the watch is left out, so a client's crop harvest runs natively.
+        if (coop::config::ResolveFlag(coop::config_registry::rows::farm_harvest_ask_off)) {
+            g_watchSettled = true;
+            UE_LOGI("plant_sync: red arm -- the harvest watch on %ls is left out", kRowAction.Name());
+            return;
+        }
         g_watchRegistered = SG::WatchName(kRowAction, kActionTag, &OnActionPre, nullptr);
         if (!g_watchRegistered) {
             g_watchSettled = true;

@@ -6,8 +6,11 @@
 // taken on both and held by the harvester; a discard ending the plant on both; a tree (whose fruit hangs on it as props)
 // reported, not judged. The white mushroom's row counts each peer's copies with their puffball timer set (every host's, no
 // client's), and at the end the host turns its white mushrooms: the client's copies go and the puffballs stand.
-// Lines `farm-harvest: ROW ...` and `farm-harvest: VERDICT PASS|FAIL`. Gated by VOTVCOOP_RUN_FARM_HARVEST; the peers'
-// shared folder is VOTVCOOP_CAN_DIR.
+// Lines `farm-harvest: ROW ...`, and the verdict `rig: VERDICT farm-harvest PASS|FAIL|INVALID`, said by the host: the first
+// judged row that fails says FAIL at once and no later row runs; a row the host cannot plant is INVALID (it measured
+// nothing). A row's effects are read after a settle window (kSettleMs, then the other peer's), the point after which a
+// take's drops and states do not change. Gated by VOTVCOOP_RUN_FARM_HARVEST; the peers' shared folder is VOTVCOOP_CAN_DIR;
+// VOTVCOOP_FARM_HARVEST_ROWS names the rows. Red: farm_harvest_ask_off on the client (the first crop row says FAIL).
 
 #include "harness/autotest.h"
 #include "harness/autotest/meet.h"
@@ -17,6 +20,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/host_world_settle.h"
+#include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/food.h"
 #include "ue_wrap/actors/growing_plant.h"
 #include "ue_wrap/actors/inventory.h"
@@ -47,11 +51,13 @@ namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 namespace E  = ue_wrap::engine;
 namespace PS = harness::autotest::peer_signal;
+namespace RV = coop::rig_verdict;
 using plant_drill::ByKey;
 using plant_drill::Narrow;
 using plant_drill::OnGameThread;
 using plant_drill::Widen;
 
+constexpr const char* kTag = "farm-harvest";
 constexpr int kStep = 120;
 constexpr DWORD kSettleMs = 3000;   // an action's spawns, the host's state and its sends
 
@@ -293,16 +299,14 @@ void RunHost() {
         return;
     if (!PS::Await("client_ready", 480)) return;
     PS::Mark("rows", std::to_string(rows.size()));
-    int fails = 0, judged = 0;
+    int judged = 0;
     for (size_t i = 0; i < rows.size(); ++i) {
         const Row& row = rows[i];
         std::string a, b;
         OnGameThread([&] { a = PlantRipe(row, -120.f); b = PlantRipe(row, 120.f); });
         if (a.empty() || b.empty() || !WriteRipe(a, row) || !WriteRipe(b, row)) {
-            UE_LOGW("farm-harvest: ROW %s -- the host could not plant it", row.name.c_str());
-            ++fails;
-            PS::Mark(("row_" + std::to_string(i)).c_str(), "skip");
-            continue;
+            RV::Say(kTag, RV::Outcome::Invalid, "row %s: the host could not plant two ripe copies", row.name.c_str());
+            return;
         }
         ::Sleep(kSettleMs);   // the ripe state reaches the client, and a fruit plant grows its fruit
         PS::Mark(("row_" + std::to_string(i)).c_str(), a + " " + b);
@@ -340,13 +344,19 @@ void RunHost() {
                 whiteVerdict = Fmt(" white: host %d of %d armed, client %d of %d armed", hw.armed, hw.n, cArmed, cWhite);
         }
         const bool ok = hostVerdict.empty() && clientVerdict.empty() && whiteVerdict.empty() && hRan && cRan;
-        if (judgedRow && !ok) ++fails;
         UE_LOGI("farm-harvest: ROW %s type=%d amount=%d..%d drop=%s | host take: ran=%d plant %s on host, %s on client; "
                 "+%d world +%d inv, client saw +%d | client take: ran=%d plant %s on client, %s on host; +%d world +%d inv, host saw +%d "
                 "-- %s%s%s", row.name.c_str(), row.type, row.amin, row.amax, row.drop.c_str(), hRan, hState, cAState, hdW,
                 hdI, cSawW, cRan, cBState, bHere.c_str(), cdW, cdI, hostSawW, !judgedRow ? "REPORTED (a tree)" : ok ? "PASS" : "FAIL",
                 hostVerdict.empty() ? "" : (" host: " + hostVerdict).c_str(),
                 (clientVerdict.empty() ? whiteVerdict : (" client: " + clientVerdict + whiteVerdict)).c_str());
+        // A failed row ends the run at once: the verdict is known and no later row can change it.
+        if (judgedRow && !ok) {
+            RV::Say(kTag, RV::Outcome::Fail, "row %s:%s%s%s%s%s", row.name.c_str(), hRan ? "" : " the host's take did not run;",
+                    cRan ? "" : " the client's take did not run;", hostVerdict.empty() ? "" : (" host: " + hostVerdict).c_str(),
+                    clientVerdict.empty() ? "" : (" client: " + clientVerdict).c_str(), whiteVerdict.c_str());
+            return;
+        }
         OnGameThread([&] {
             for (const std::string& k : {a, b})
                 if (void* p = ByKey(k)) GP::Destroy(p);
@@ -355,7 +365,8 @@ void RunHost() {
     // The host's white mushrooms turn into puffballs, as their timers do in time: a client's copies go and the puffballs
     // stand there, and none of its own turned.
     std::string clientEnd;
-    if (PS::AwaitText("client_end", clientEnd, kStep)) {
+    if (!PS::AwaitText("client_end", clientEnd, kStep)) return;
+    {
         size_t hostWhite = 0, puffBefore = 0, puffAfter = 0;
         int turned = 0;
         OnGameThread([&] { hostWhite = CountOfClass(L"prop_food_mushroom7_C"); puffBefore = CountOfClass(L"prop_puffballMature_C"); });
@@ -370,17 +381,24 @@ void RunHost() {
             std::sscanf(seen.c_str(), "%d %d", &cWhite, &cPuff);
             const int hostPuff = static_cast<int>(puffAfter) - static_cast<int>(puffBefore);
             const bool ok = turned == static_cast<int>(hostWhite) && cWhite == 0 && cPuff == hostPuff;
-            if (!ok) ++fails;
             ++judged;
             UE_LOGI("farm-harvest: TURN the host turned %d of %zu white mushrooms into %d puffballs; the client now holds %d "
                     "white mushrooms and gained %d puffballs -- %s", turned, hostWhite, hostPuff, cWhite, cPuff,
                     ok ? "PASS" : "FAIL");
+            if (!ok) {
+                RV::Say(kTag, RV::Outcome::Fail, "the host turned %d of %zu white mushrooms into %d puffballs; the client holds %d "
+                        "white mushrooms and gained %d puffballs", turned, hostWhite, hostPuff, cWhite, cPuff);
+                return;
+            }
         } else {
             PS::Mark("turned", "0");
         }
     }
-    UE_LOGI("farm-harvest: VERDICT %s -- %d of %d judged rows failed (%zu rows run)", fails ? "FAIL" : "PASS", fails, judged,
-            rows.size());
+    if (judged == 0) {
+        RV::Say(kTag, RV::Outcome::Invalid, "none of the %zu rows run was one to judge (a tree is reported only)", rows.size());
+        return;
+    }
+    RV::Say(kTag, RV::Outcome::Pass, "%d judged rows held on both peers (%zu rows run)", judged, rows.size());
     PS::Mark("done");
 }
 
