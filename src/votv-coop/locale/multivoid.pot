@@ -1730,6 +1730,10 @@ msgstr ""
 msgid "That is busy right now."
 msgstr ""
 
+#: src/coop/props/printer_sync.cpp
+msgid "That is not a model the host can print."
+msgstr ""
+
 #: src/coop/world/cover_sync.cpp
 msgid "That is not available right now."
 msgstr ""
@@ -1871,6 +1875,14 @@ msgstr ""
 msgid "The host does not allow the remover"
 msgstr ""
 
+#: src/coop/props/printer_sync.cpp
+msgid "The host does not have that model."
+msgstr ""
+
+#: src/coop/props/printer_sync.cpp
+msgid "The host does not know that printer."
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "The host does not offer that to players."
 msgstr ""
@@ -1887,8 +1899,16 @@ msgstr ""
 msgid "The host has not allowed cheats."
 msgstr ""
 
+#: src/coop/props/printer_sync.cpp
+msgid "The host has not allowed you to use the printer"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "The host has not given you the cheat tools."
+msgstr ""
+
+#: src/coop/props/printer_sync.cpp
+msgid "The host is printing your model."
 msgstr ""
 
 #: src/ui/loading_screen.cpp
@@ -1969,6 +1989,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The join failed before it started. The log has the error."
+msgstr ""
+
+#: src/coop/props/printer_sync.cpp
+msgid "The printer is already printing."
 msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp
@@ -2385,6 +2409,10 @@ msgstr ""
 msgid "You are too far from that."
 msgstr ""
 
+#: src/coop/props/printer_sync.cpp
+msgid "You are too far from the printer."
+msgstr ""
+
 #: src/ui/game_build_dialog.cpp
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr ""
@@ -2428,6 +2456,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Your identity proof did not verify."
+msgstr ""
+
+#: src/coop/props/printer_sync.cpp
+msgid "Your last print is still running."
 msgstr ""
 
 #: src/ui/scoreboard.cpp

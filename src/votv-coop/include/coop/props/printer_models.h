@@ -16,6 +16,10 @@ namespace coop::printer_models {
 // is not a plain folder name. Hashed again only when a file's size or time changed since the last call.
 uint64_t ModelHash(const std::wstring& name);
 
+// Whether the folder <asset folder>\meshes\printer\<name> holds <name>.obj on this machine: what the game's selectMesh
+// needs to load a model. Reads no bytes; unaffected by the dev knob that fakes a hash.
+bool HasModel(const std::wstring& name);
+
 // Whether `name` can name a model folder: 1 to 95 UTF-8 bytes, no path separator, no "..", no control character.
 bool IsPlainName(const std::wstring& name);
 

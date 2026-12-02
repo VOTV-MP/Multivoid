@@ -1382,6 +1382,9 @@ msgstr "[[That is being held]]"
 msgid "That is busy right now."
 msgstr "[[That is busy right now.]]"
 
+msgid "That is not a model the host can print."
+msgstr "[[That is not a model the host can print.]]"
+
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
 
@@ -1488,6 +1491,12 @@ msgstr "[[The host does not allow the properties tool]]"
 msgid "The host does not allow the remover"
 msgstr "[[The host does not allow the remover]]"
 
+msgid "The host does not have that model."
+msgstr "[[The host does not have that model.]]"
+
+msgid "The host does not know that printer."
+msgstr "[[The host does not know that printer.]]"
+
 msgid "The host does not offer that to players."
 msgstr "[[The host does not offer that to players.]]"
 
@@ -1500,8 +1509,14 @@ msgstr "[[The host has no randomness to challenge with.]]"
 msgid "The host has not allowed cheats."
 msgstr "[[The host has not allowed cheats.]]"
 
+msgid "The host has not allowed you to use the printer"
+msgstr "[[The host has not allowed you to use the printer]]"
+
 msgid "The host has not given you the cheat tools."
 msgstr "[[The host has not given you the cheat tools.]]"
+
+msgid "The host is printing your model."
+msgstr "[[The host is printing your model.]]"
 
 msgid "The host is settling its world"
 msgstr "[[The host is settling its world]]"
@@ -1562,6 +1577,9 @@ msgstr "[[The identity proof did not arrive in time.]]"
 
 msgid "The join failed before it started. The log has the error."
 msgstr "[[The join failed before it started. The log has the error.]]"
+
+msgid "The printer is already printing."
+msgstr "[[The printer is already printing.]]"
 
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "[[The properties tool cannot change that in multiplayer]]"
@@ -1884,6 +1902,9 @@ msgstr "[[You are too far from that kerfur.]]"
 msgid "You are too far from that."
 msgstr "[[You are too far from that.]]"
 
+msgid "You are too far from the printer."
+msgstr "[[You are too far from the printer.]]"
+
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr "[[You can play anyway. This message will not show again for this game version.]]"
 
@@ -1917,6 +1938,9 @@ msgstr "[[Your identity changed during the exchange.]]"
 
 msgid "Your identity proof did not verify."
 msgstr "[[Your identity proof did not verify.]]"
+
+msgid "Your last print is still running."
+msgstr "[[Your last print is still running.]]"
 
 msgid "Your mic is muted -- click to unmute"
 msgstr "[[Your mic is muted -- click to unmute]]"

@@ -266,6 +266,7 @@ bool HandlePropDriveEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PrintAsk:
+    case net::ReliableKind::PrintReply:
     case net::ReliableKind::PrintedState:
     case net::ReliableKind::PrintedIntent: {
         // The 3D printer's lane (coop/props/printer_sync): each kind its exact length, the right way, and its text
@@ -273,6 +274,7 @@ bool HandlePropDriveEvent(net::Session& session,
         const auto k = msg.kind;
         const bool toHost = k == net::ReliableKind::PrintAsk || k == net::ReliableKind::PrintedIntent;
         const size_t want = k == net::ReliableKind::PrintAsk        ? sizeof(net::PrintAskPayload)
+                            : k == net::ReliableKind::PrintReply    ? sizeof(net::PrintReplyPayload)
                             : k == net::ReliableKind::PrintedState ? sizeof(net::PrintedStatePayload)
                                                                    : sizeof(net::PrintedIntentPayload);
         if (toHost != (session.role() == net::Role::Host) || msg.payloadLen != want) {
@@ -285,6 +287,11 @@ bool HandlePropDriveEvent(net::Session& session,
             std::memcpy(&p, msg.payload, sizeof(p));
             if (!p.printerEid || !p.nameLen || p.nameLen > net::kPrintNameMax) break;
             ::coop::printer_sync::OnAsk(msg.senderPeerSlot, p);
+        } else if (k == net::ReliableKind::PrintReply) {
+            net::PrintReplyPayload p{};
+            std::memcpy(&p, msg.payload, sizeof(p));
+            if (!p.printerEid || p.reason > net::kPrintReplyNoPrinter || p.pad[0] || p.pad[1] || p.pad[2]) break;
+            ::coop::printer_sync::OnReply(p);
         } else if (k == net::ReliableKind::PrintedState) {
             net::PrintedStatePayload p{};
             std::memcpy(&p, msg.payload, sizeof(p));

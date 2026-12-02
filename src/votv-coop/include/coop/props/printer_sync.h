@@ -14,6 +14,7 @@
 namespace coop::net {
 class Session;
 struct PrintAskPayload;
+struct PrintReplyPayload;
 struct PrintedStatePayload;
 struct PrintedIntentPayload;
 }  // namespace coop::net
@@ -26,6 +27,7 @@ void Install(coop::net::Session* session);
 void Tick();
 
 void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p);                 // host
+void OnReply(const coop::net::PrintReplyPayload& p);                            // client
 void OnState(const coop::net::PrintedStatePayload& p);                           // client
 void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p);         // host
 

@@ -1566,8 +1566,11 @@ enum class ReliableKind : uint16_t {
     // change, when it comes to rest moved and every one to a joiner; or that it is gone (PrintedState). CLIENT->HOST: this
     // client's player toggled a printed object's light or bit it (PrintedIntent). A held printed object rides the
     // held-prop stream by its element id.
-    // Never relayed. Not pre-world. PrintAskPayload, PrintedStatePayload, PrintedIntentPayload.
+    // Never relayed. Not pre-world. PrintAskPayload, PrintReplyPayload, PrintedStatePayload, PrintedIntentPayload.
     PrintAsk = 287,
+    // HOST->CLIENT: the host's answer to one PrintAsk, to the asker alone: that its job started, or why it did not
+    // (PrintReply, PrintReplyPayload); the client shows it as the game's hint.
+    PrintReply = 288,
     PrintedState = 291,
     PrintedIntent = 292,
 
@@ -2682,6 +2685,21 @@ struct PrintAskPayload {
     char     name[kPrintNameMax];  // 95
 };
 static_assert(sizeof(PrintAskPayload) == 100, "PrintAskPayload must be 100 bytes");
+// PrintReply. The printer the ask named, and why the host did or did not start the job. Every ask is answered once.
+inline constexpr uint8_t kPrintReplyPrinting = 0;        // the job started
+inline constexpr uint8_t kPrintReplyNodeRefused = 1;     // the host withholds multivoid.printer.use from the asker
+inline constexpr uint8_t kPrintReplyHostLacksModel = 2;  // the host holds no folder of that name
+inline constexpr uint8_t kPrintReplyBusy = 3;            // the asker's last job still runs
+inline constexpr uint8_t kPrintReplyOutOfReach = 4;
+inline constexpr uint8_t kPrintReplyPrinterActive = 5;   // the printer is printing
+inline constexpr uint8_t kPrintReplyNoModel = 6;         // an empty or unusable model name
+inline constexpr uint8_t kPrintReplyNoPrinter = 7;       // the host knows no printer of that element id
+struct PrintReplyPayload {
+    uint32_t printerEid;  // 4
+    uint8_t  reason;      // 1
+    uint8_t  pad[3];      // 3, zero
+};
+static_assert(sizeof(PrintReplyPayload) == 8, "PrintReplyPayload must be 8 bytes");
 // PrintedState. op kPrintedBorn: a printed object as the host holds it, where it rests; op kPrintedGone: destroyed on
 // the host (eid alone). The hash is the host's model folder's, so a client tells its own copy from it.
 inline constexpr uint8_t kPrintedBorn = 0;

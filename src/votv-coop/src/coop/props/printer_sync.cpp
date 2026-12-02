@@ -6,8 +6,13 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/permissions/gameplay_nodes.h"
+#include "coop/permissions/permission_host.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/player/roster_ledger.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/printer_models.h"
 #include "ue_wrap/core/call.h"
@@ -25,6 +30,7 @@
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/votv_lib.h"
 
 #include <windows.h>
 
@@ -53,6 +59,7 @@ using ue_wrap::FVector;
 std::atomic<N::Session*> g_session{nullptr};
 
 UE_FACT_FN(kRowPrint, "printer_sync", L"3dPrinterAnim_C", L"print", Declared);
+UE_FACT_FN(kRowSelect, "printer_sync", L"3dPrinterAnim_C", L"selectMesh", Declared);
 UE_FACT_FN(kRowAction, "printer_sync", L"printedObject_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowLoad, "printer_sync", L"printedObject_C", L"load", Declared);
 constexpr int kTag = 0x50520001;  // 'PR' 1
@@ -401,19 +408,77 @@ void OnActionPost(const sg::Call& c) {
     if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedIntent, &p, sizeof(p));
 }
 
-// The script gate's print on a client: asked of the host, and cancelled on this copy.
-sg::Verdict OnPrintPre(const sg::Call& c) {
+// ---- a client's press -----------------------------------------------------------------------------
+//
+// E opens the printer's own screen on a client, listing this player's folder. A click on a model is the game's
+// selectMesh and its print button the game's print: neither runs on this copy. The model is remembered at the first and
+// asked of the host at the second, which answers every ask once (PrintReply) and shows its words as the game's hint.
+
+std::unordered_map<uint32_t, std::wstring> g_picked;  // client: a printer's element id -> the model its player chose last
+bool g_askOut = false;                                // client: one ask awaits the host's reply
+uint64_t g_asksSent = 0, g_repliesHeard = 0;
+
+constexpr uint8_t kHintNotify = 0, kHintRefusal = 1;  // enum_notifyType, as the kerfur commands' refusals use it
+
+const char* ReplyLine(uint8_t reason) {
+    switch (reason) {
+    case N::kPrintReplyPrinting:        return l10n::T("The host is printing your model.");
+    case N::kPrintReplyNodeRefused:     return l10n::T("The host has not allowed you to use the printer");
+    case N::kPrintReplyHostLacksModel:  return l10n::T("The host does not have that model.");
+    case N::kPrintReplyBusy:            return l10n::T("Your last print is still running.");
+    case N::kPrintReplyOutOfReach:      return l10n::T("You are too far from the printer.");
+    case N::kPrintReplyPrinterActive:   return l10n::T("The printer is already printing.");
+    case N::kPrintReplyNoModel:         return l10n::T("That is not a model the host can print.");
+    case N::kPrintReplyNoPrinter:       return l10n::T("The host does not know that printer.");
+    }
+    return nullptr;
+}
+
+bool ShowHint(uint8_t reason) {
+    const char* const line = ReplyLine(reason);
+    void* const local = coop::players::Registry::Get().Local();
+    std::wstring text;
+    return line && local && coop::text::FromUtf8Strict(line, std::strlen(line), &text) &&
+           ue_wrap::votv_lib::AddHint(text, reason == N::kPrintReplyPrinting ? kHintNotify : kHintRefusal, local);
+}
+
+// selectMesh on a client: the model is remembered for the printer and the call cancelled.
+sg::Verdict OnSelectPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
-    if (Get<uint8_t>(c.object, L"active", 0)) return sg::Verdict::Run;  // the game's own no-op
-    const std::wstring name = Str(c.object, L"meshName");
-    if (name.empty()) return sg::Verdict::Run;
     const ElementId eid = EidOf(c.object);
     if (eid == coop::element::kInvalidId) return sg::Verdict::Run;  // a printer the host does not know is this peer's
+    const int32_t off = c.locals ? R::FindParamOffset(c.function, L"meshName") : -1;
+    if (off < 0) {
+        UE_LOGW("printer_sync: selectMesh has no meshName parameter here -- this client's choice is not remembered");
+        return sg::Verdict::Run;
+    }
+    g_picked[static_cast<uint32_t>(eid)] = ue_wrap::field_io::ReadFStringAt(c.locals, off);
+    return sg::Verdict::Cancel;
+}
+
+// print on a client: asked of the host with the remembered model, and cancelled on this copy. No model remembered (the
+// game's own print one second after begin play, or a click on the button with nothing chosen) asks nothing.
+sg::Verdict OnPrintPre(const sg::Call& c) {
+    if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
+    const ElementId eid = EidOf(c.object);
+    if (eid == coop::element::kInvalidId) return sg::Verdict::Run;  // a printer the host does not know is this peer's
+    const auto it = g_picked.find(static_cast<uint32_t>(eid));
+    if (it == g_picked.end() || it->second.empty()) return sg::Verdict::Cancel;
+    if (g_askOut) {
+        ShowHint(N::kPrintReplyBusy);
+        return sg::Verdict::Cancel;
+    }
     N::PrintAskPayload p{};
     p.printerEid = static_cast<uint32_t>(eid);
-    p.nameLen = PutText(p.name, PM::ToUtf8(name));
-    if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintAsk, &p, sizeof(p));
-    UE_LOGI("printer_sync: this client's print of '%ls' on eid=%u asked of the host", name.c_str(), p.printerEid);
+    p.nameLen = PutText(p.name, PM::ToUtf8(it->second));
+    N::Session* const s = Live();
+    if (s && s->SendReliable(N::ReliableKind::PrintAsk, &p, sizeof(p))) {
+        g_askOut = true;
+        ++g_asksSent;
+        UE_LOGI("printer_sync: this client's print of '%ls' on eid=%u asked of the host", it->second.c_str(), p.printerEid);
+    } else {
+        UE_LOGW("printer_sync: this client's print of '%ls' on eid=%u could not be sent", it->second.c_str(), p.printerEid);
+    }
     return sg::Verdict::Cancel;
 }
 
@@ -423,23 +488,41 @@ void SettleWatches() {
     if (!g_watchesRegistered) {
         g_watchesRegistered = true;
         const bool a = sg::WatchName(kRowPrint, kTag, &OnPrintPre, nullptr);
+        const bool s = sg::WatchName(kRowSelect, kTag, &OnSelectPre, nullptr);
         const bool b = sg::WatchName(kRowAction, kTag, &OnActionPre, &OnActionPost);
         const bool c = sg::WatchName(kRowLoad, kTag, &OnLoadPre, nullptr);
-        if (!a || !b || !c) {
+        if (!a || !s || !b || !c) {
             g_watchesSettled = true;
-            UE_LOGE("printer_sync: the gate took no watch (print %d, action %d, load %d) -- a print stays its "
-                    "machine's", a, b, c);
+            UE_LOGE("printer_sync: the gate took no watch (print %d, select %d, action %d, load %d) -- a print stays "
+                    "its machine's", a, s, b, c);
             return;
         }
     }
     sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowPrint, kTag) || !sg::NameWatchSettled(kRowAction, kTag) ||
-        !sg::NameWatchSettled(kRowLoad, kTag))
+    if (!sg::NameWatchSettled(kRowPrint, kTag) || !sg::NameWatchSettled(kRowSelect, kTag) ||
+        !sg::NameWatchSettled(kRowAction, kTag) || !sg::NameWatchSettled(kRowLoad, kTag))
         return;
     g_watchesSettled = true;
-    UE_LOGI("printer_sync: watches settled (print live=%d, action live=%d, load live=%d)",
-            sg::NameWatchLive(kRowPrint, kTag) ? 1 : 0, sg::NameWatchLive(kRowAction, kTag) ? 1 : 0,
-            sg::NameWatchLive(kRowLoad, kTag) ? 1 : 0);
+    UE_LOGI("printer_sync: watches settled (print live=%d, select live=%d, action live=%d, load live=%d)",
+            sg::NameWatchLive(kRowPrint, kTag) ? 1 : 0, sg::NameWatchLive(kRowSelect, kTag) ? 1 : 0,
+            sg::NameWatchLive(kRowAction, kTag) ? 1 : 0, sg::NameWatchLive(kRowLoad, kTag) ? 1 : 0);
+}
+
+// ---- the host's judgment of an ask --------------------------------------------------------------------
+
+struct Job {  // host: the printer one slot's ask started
+    void* printer = nullptr;
+    int32_t idx = -1;
+};
+Job g_jobOf[coop::net::kMaxPeers];
+
+void Reply(int slot, uint32_t eid, uint8_t reason) {
+    N::PrintReplyPayload r{};
+    r.printerEid = eid;
+    r.reason = reason;
+    N::Session* const s = Live();
+    if (s) s->SendReliableToSlot(slot, N::ReliableKind::PrintReply, &r, sizeof(r));
+    UE_LOGI("printer_sync: slot %d's print on eid=%u answered %u", slot, eid, static_cast<unsigned>(reason));
 }
 
 }  // namespace
@@ -453,20 +536,45 @@ void Tick() {
     if (s->role() == N::Role::Host) HostTick();
 }
 
+// The ask, judged in this order: the sender's right (the node, default granted), the printer, the name, the sender's
+// reach, the sender's job still running, the printer's own, and the host's folder. The host prints what it holds.
 void OnAsk(int senderSlot, const N::PrintAskPayload& p) {
-    if (!IsHost()) return;
+    N::Session* const s = Live();
+    if (!s || s->role() != N::Role::Host || senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
+    namespace GN = coop::permissions::gameplay_nodes;
+    const std::string guid = s->ProvedGuidForSlotWithToken(senderSlot, coop::roster_ledger::Get(senderSlot).bornGeneration);
+    if (guid.empty() || !coop::permissions::host::Allows(guid, GN::kPrinterUse.node, GN::kPrinterUse.defaultGranted, false)) {
+        Reply(senderSlot, p.printerEid, N::kPrintReplyNodeRefused);
+        return;
+    }
     const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
     void* const printer = coop::element::LivePropActor(static_cast<ElementId>(p.printerEid));
     void* const cls = OI::ClassByName(L"3dPrinterAnim_C");
-    if (!printer || !cls || R::ClassOf(printer) != cls || !PM::IsPlainName(name)) {
-        UE_LOGI("printer_sync: slot %d's print on eid=%u refused: no such printer or model", senderSlot, p.printerEid);
+    if (!printer || !cls || R::ClassOf(printer) != cls) {
+        Reply(senderSlot, p.printerEid, N::kPrintReplyNoPrinter);
+        return;
+    }
+    if (!PM::IsPlainName(name)) {
+        Reply(senderSlot, p.printerEid, N::kPrintReplyNoModel);
         return;
     }
     if (!InReach(senderSlot, printer)) {
-        UE_LOGI("printer_sync: slot %d's print on eid=%u refused: out of reach", senderSlot, p.printerEid);
+        Reply(senderSlot, p.printerEid, N::kPrintReplyOutOfReach);
         return;
     }
-    if (Get<uint8_t>(printer, L"active", 0)) return;
+    const Job& last = g_jobOf[senderSlot];
+    if (last.printer && R::IsLiveByIndex(last.printer, last.idx) && Get<uint8_t>(last.printer, L"active", 0)) {
+        Reply(senderSlot, p.printerEid, N::kPrintReplyBusy);
+        return;
+    }
+    if (Get<uint8_t>(printer, L"active", 0)) {
+        Reply(senderSlot, p.printerEid, N::kPrintReplyPrinterActive);
+        return;
+    }
+    if (!PM::HasModel(name)) {
+        Reply(senderSlot, p.printerEid, N::kPrintReplyHostLacksModel);
+        return;
+    }
     // The host's printer takes the model as the client's did, from the host's own file, and prints it.
     Ours ours;
     if (void* const fn = R::FindDispatchFunctionCached(R::ClassOf(printer), L"selectMesh")) {
@@ -477,8 +585,19 @@ void OnAsk(int senderSlot, const N::PrintAskPayload& p) {
     }
     const bool ran = CallNoArgs(printer, L"print");
     ++g_printsRun;
-    UE_LOGI("printer_sync: slot %d's print of '%ls' on eid=%u (ran=%d)", senderSlot, name.c_str(), p.printerEid,
-            ran ? 1 : 0);
+    if (ran && Get<uint8_t>(printer, L"active", 0)) g_jobOf[senderSlot] = Job{printer, R::InternalIndexOf(printer)};
+    UE_LOGI("printer_sync: slot %d's print of '%ls' on eid=%u (ran=%d, active=%d)", senderSlot, name.c_str(), p.printerEid,
+            ran ? 1 : 0, Get<uint8_t>(printer, L"active", 0));
+    Reply(senderSlot, p.printerEid, N::kPrintReplyPrinting);
+}
+
+void OnReply(const N::PrintReplyPayload& p) {
+    if (!IsClient()) return;
+    g_askOut = false;
+    ++g_repliesHeard;
+    const bool shown = ShowHint(p.reason);
+    UE_LOGI("printer_sync: the host answered this client's print on eid=%u: %u (hint %s)", p.printerEid,
+            static_cast<unsigned>(p.reason), shown ? "shown" : "not shown");
 }
 
 void OnState(const N::PrintedStatePayload& p) {
@@ -525,12 +644,17 @@ void SendJoin(int slot) {
 }
 
 void OnDisconnect() {
-    UE_LOGI("printer_sync: session end (prints run %llu; spawned %llu adopted %llu left unbuilt %llu)",
-            static_cast<unsigned long long>(g_printsRun), static_cast<unsigned long long>(g_spawned),
+    UE_LOGI("printer_sync: session end (prints run %llu; asks sent %llu answered %llu; spawned %llu adopted %llu left "
+            "unbuilt %llu)",
+            static_cast<unsigned long long>(g_printsRun), static_cast<unsigned long long>(g_asksSent),
+            static_cast<unsigned long long>(g_repliesHeard), static_cast<unsigned long long>(g_spawned),
             static_cast<unsigned long long>(g_adopted), static_cast<unsigned long long>(g_unbuilt));
     g_tracked.clear();
     g_bitesBefore.clear();
-    g_printsRun = g_spawned = g_adopted = g_unbuilt = 0;
+    g_picked.clear();
+    g_askOut = false;
+    for (Job& j : g_jobOf) j = Job{};
+    g_printsRun = g_asksSent = g_repliesHeard = g_spawned = g_adopted = g_unbuilt = 0;
 }
 
 }  // namespace coop::printer_sync

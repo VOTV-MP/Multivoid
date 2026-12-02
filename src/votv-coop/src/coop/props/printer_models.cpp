@@ -72,6 +72,14 @@ bool IsPlainName(const std::wstring& name) {
     return !u.empty() && u.size() <= 95;
 }
 
+bool HasModel(const std::wstring& name) {
+    if (!IsPlainName(name)) return false;
+    const fs::path root = AssetFolder();
+    if (root.empty()) return false;
+    std::error_code ec;
+    return fs::is_regular_file(root / L"meshes" / L"printer" / name / (name + L".obj"), ec);
+}
+
 uint64_t ModelHash(const std::wstring& name) {
     if (!IsPlainName(name)) return 0;
     // The rig's seam: its game copies share one asset folder, so a peer is told to read as lacking every model

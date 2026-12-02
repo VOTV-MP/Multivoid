@@ -28,6 +28,11 @@ inline constexpr Entry kToolgunRemove{"multivoid.gameplay.toolgun.remove", "Remo
 inline constexpr Entry kToolgunPropProps{"multivoid.gameplay.toolgun.propprops",
                                          "Change props' static, frozen and sleep with the tool gun's properties tool.", true};
 
+// The 3D printer: a player may have the host print a model for them. Guards PrintAsk on the host. Default GRANTED: a
+// client prints unless the host revokes the node. Its name is the printer domain's, which the command
+// registry reserves, so it sits beside the gameplay nodes without their prefix.
+inline constexpr Entry kPrinterUse{"multivoid.printer.use", "Have the host print a 3D printer model.", true};
+
 // Declares every node of the domain. False when a declaration is refused (one already declared).
 bool Install(coop::commands::Registry& reg);
 
