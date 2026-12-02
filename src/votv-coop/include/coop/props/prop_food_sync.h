@@ -56,6 +56,13 @@ void QueueConnectBroadcastForSlot(int slot);
 // Session end: the lane's tallies, latches and waiting records are dropped. Game thread.
 void OnDisconnect();
 
+// CLIENT, read-only, for drills: the white mushrooms' puffball timers this peer cleared, and the clears that failed. Game thread.
+struct PuffballClears {
+    uint64_t cleared = 0;
+    uint64_t failed = 0;
+};
+PuffballClears GetPuffballClears();
+
 namespace dev {   // the act drill's MRE step reads this
 // HOST: whether a FoodState for the food of that Key has gone out to every peer (a join's per-slot re-send is not one).
 bool StateSentFor(const std::wstring& key);
