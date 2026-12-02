@@ -65,13 +65,14 @@ constexpr float kYawTolDeg = 5.f;
 constexpr const wchar_t* kClass = L"soltomiaCleaning_C";
 constexpr const wchar_t* kSponge = L"prop_sponge_solto_C";
 
-enum class Arm : uint8_t { Off, Show, Join };
+enum class Arm : uint8_t { Off, Show, Join, End };
 
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::soltomia_drill);
         if (v == "show") return Arm::Show;
         if (v == "join") return Arm::Join;
+        if (v == "end") return Arm::End;
         return Arm::Off;
     }();
     return a;
@@ -80,6 +81,8 @@ Arm ArmOf() {
 bool g_ended = false, g_armed = false;
 uint32_t g_postsOut = 0;  // the show arm: the host's box runs counted once the walker stood out of the box
 uint64_t g_stepMs = 0;
+uint64_t g_beatMs = 0;
+constexpr uint64_t kBeatMs = 10000;
 
 char Who() { return coop::roster::LocalIsHost() ? 'H' : 'C'; }
 
@@ -181,17 +184,6 @@ void CountOne(void* ctx, void* obj, int32_t) {
     if (!c->first) c->first = obj;
     ++c->n;
 }
-// A diagnostic: each live instance of the class, so a count above one names what it counted.
-void SayOne(void*, void* obj, int32_t) {
-    if (!R::IsLive(obj)) return;
-    void* const outer = R::OuterOf(obj);
-    UE_LOGI("soltomia-drill: [C] instance %p '%ls' outer '%ls'", obj, R::ToString(R::NameOf(obj)).c_str(),
-            outer ? R::ToString(R::NameOf(outer)).c_str() : L"-");
-}
-void SayInstances(const wchar_t* cls) {
-    if (void* const k = ue_wrap::object_index::ClassByName(cls)) ue_wrap::object_index::ForEachInstance(k, &SayOne, nullptr);
-}
-
 Count LiveOf(const wchar_t* cls) {
     Count c;
     if (void* const k = ue_wrap::object_index::ClassByName(cls)) ue_wrap::object_index::ForEachInstance(k, &CountOne, &c);
@@ -239,14 +231,21 @@ void HGo(HS s) {
 
 bool StartWalkTo(const ue_wrap::FVector& at, const char* what) {
     g_walk = coop::director::StartBackgroundWalk(at, kBoxReachCm, kWalkDeadlineS);
+    g_beatMs = ::GetTickCount64();
     Fact("walking %s by the director", what);
     return g_walk != nullptr;
 }
 
-// The walk's state: 0 walking (its bound may have said INVALID), 1 arrived, -1 failed (INVALID said).
-int WalkState(const char* neverEnded, const char* failed) {
+// The walk's state: 0 walking (its bound may have said INVALID), 1 arrived, -1 failed (INVALID said). A walk prints no line
+// of its own, so a line every kBeatMs says the drill is alive in it: the rig reads a silence longer than that as a late verdict.
+int WalkState(const char* what, const char* neverEnded, const char* failed) {
     const int st = g_walk ? g_walk->state.load() : 2;
     if (st == 0) {
+        const uint64_t now = ::GetTickCount64();
+        if (now - g_beatMs >= kBeatMs) {
+            g_beatMs = now;
+            Fact("still walking %s", what);
+        }
         Late(neverEnded, kWalkBoundMs);
         return 0;
     }
@@ -285,6 +284,17 @@ int JudgeCopy(const char* what) {
     }
     Fact("%s: the copy stands %.1f cm and %.1f degrees from the host's Soltomia", what, apart, yawApart);
     return 1;
+}
+
+// The garage door's own press, as a player's: the host's Soltomia plays its montage, throws and ends.
+void PressGarageDoor() {
+    void* const actor = LiveOf(kClass).first;
+    void* const me = coop::players::Registry::Get().Local();
+    void* const door = PtrField(actor, L"door");
+    if (!door || !me || !ue_wrap::door::CallPress(door, me, ue_wrap::door::kUseAction))
+        return Invalid("the garage door's press did not run");
+    Fact("the garage door pressed");
+    HGo(HS::WaitEnded);
 }
 
 void HostStart(coop::net::Session& s) {
@@ -334,7 +344,7 @@ void HostStep(coop::net::Session& s) {
         return;
     }
     case HS::Walk:
-        if (WalkState("the walk to the box never ended", "the walk to the box did not arrive") != 1) return;
+        if (WalkState("into the box", "the walk to the box never ended", "the walk to the box did not arrive") != 1) return;
         HGo(HS::WaitActive);
         return;
     case HS::WaitActive: {
@@ -364,9 +374,13 @@ void HostStep(coop::net::Session& s) {
         const int j = JudgeCopy(g_firstLifeDone ? "the joiner" : "the show");
         if (j <= 0) return;
         if (ArmOf() == Arm::Join) {
-            Pass("the joiner's copy stands at the host's place and yaw, made by the host's answer to its world-ready");
+            // The copy stands, and the host's answer to the joiner must be the row that makes it (R2-10): shown, no montage.
+            const int row = SS::LastJoinRow();
+            if (row != 2) return Fail("the joiner's copy stands, but the host's answer to it chose row %d, not row 2", row);
+            Pass("the joiner's copy stands at the host's place and yaw, made by the host's row 2 answer to its world-ready");
             return;
         }
+        if (ArmOf() == Arm::End) return PressGarageDoor();
         void* const me = coop::players::Registry::Get().Local();
         const std::vector<ue_wrap::FVector> ring =
             coop::director::ReachableStandpoints(me, g_boxAt, kOutCm, kOutPoints, kBoxReachCm);
@@ -376,13 +390,16 @@ void HostStep(coop::net::Session& s) {
         return;
     }
     case HS::WalkOut:
-        if (WalkState("the walk out of the box never ended", "the walk out of the box did not arrive") != 1) return;
+        if (WalkState("out of the box", "the walk out of the box never ended", "the walk out of the box did not arrive") != 1)
+            return;
         g_postsOut = SS::BoxPosts();
         if (!StartWalkTo(g_boxAt, "into the Soltomia's box again")) return Invalid("the walk back into the box did not start");
         HGo(HS::WalkBack);
         return;
     case HS::WalkBack:
-        if (WalkState("the walk back into the box never ended", "the walk back into the box did not arrive") != 1) return;
+        if (WalkState("back into the box", "the walk back into the box never ended",
+                      "the walk back into the box did not arrive") != 1)
+            return;
         HGo(HS::WaitBoxPosts);
         return;
     case HS::WaitBoxPosts:
@@ -411,13 +428,7 @@ void HostStep(coop::net::Session& s) {
             return Fail("the client ignored %u second show(s) for its live copy: the host sent the show twice (its once-per-Soltomia "
                         "send did not hold)", ignored);
         Fact("the client holds one copy and ignored no show");
-        void* const actor = LiveOf(kClass).first;
-        void* const me = coop::players::Registry::Get().Local();
-        void* const door = PtrField(actor, L"door");
-        if (!door || !me || !ue_wrap::door::CallPress(door, me, ue_wrap::door::kUseAction))
-            return Invalid("the garage door's press did not run");
-        Fact("the garage door pressed");
-        HGo(HS::WaitEnded);
+        PressGarageDoor();
         return;
     }
     case HS::WaitEnded:
@@ -431,16 +442,28 @@ void HostStep(coop::net::Session& s) {
         return;
     case HS::WaitEnd: {
         std::string rest;
+        if (ArmOf() == Arm::End) {
+            // The client answers at the host's `ended`, which rides behind cue 131 on the one ordered channel: its copy plays
+            // no montage, so a copy still live was not ended by the host's end cue.
+            if (!Rest("gone ", &rest)) {
+                Late("the client never answered the end");
+                return;
+            }
+            float live = 0.f;
+            if (!Numbers(rest, &live, 1)) return Invalid("the client's gone line could not be read");
+            if (live != 0.f)
+                return Fail("the client's copy, which plays no montage, outlived the host's Soltomia's end: cue 131 did not end it");
+            Pass("the client's copy, which plays no montage, was ended by the host's end cue alone");
+            return;
+        }
         if (!Rest("end ", &rest)) {
             Late("the client never answered the end");
             return;
         }
-        float v[3];
-        if (!Numbers(rest, v, 3)) return Invalid("the client's end line could not be read");
-        const int copyLive = static_cast<int>(v[0]);
-        const unsigned births = static_cast<unsigned>(v[1]);
-        const int sponges = static_cast<int>(v[2]);
-        if (copyLive != 0) return Fail("the client's copy outlived the host's Soltomia's end");
+        float v[2];
+        if (!Numbers(rest, v, 2)) return Invalid("the client's end line could not be read");
+        const unsigned births = static_cast<unsigned>(v[0]);
+        const int sponges = static_cast<int>(v[1]);
         if (births < 1) return Fail("no prop the copy's throw made was ended (births ended %u)", births);
         if (sponges != 1) return Fail("the client holds %d sponges after the host's Soltomia ended, not the host's one", sponges);
         Pass("one copy at the host's place, none ignored, its throw's prop ended, gone at the end, and the host's one sponge held");
@@ -507,7 +530,8 @@ void ClientStep() {
         }
         Say(CopyLine());
         Fact("answered the show");
-        CGo(CS::WaitAgain);
+        // The end arm skips the second entry: its one question is what ends a copy that plays no montage.
+        CGo(ArmOf() == Arm::End ? CS::WaitEnded : CS::WaitAgain);
         return;
     }
     case CS::WaitAgain: {
@@ -515,7 +539,6 @@ void ClientStep() {
             Late("the host never walked back into the box");
             return;
         }
-        SayInstances(kClass);
         const int n = LiveOf(kClass).n;
         const unsigned ignored = SS::ShowsIgnored();
         Say("copies " + std::to_string(n) + " " + std::to_string(ignored));
@@ -526,6 +549,16 @@ void ClientStep() {
     case CS::WaitEnded:
         if (!Seen("ended")) {
             Late("the host's Soltomia never ended", kBoundMs);
+            return;
+        }
+        if (ArmOf() == Arm::End) {
+            // The cue 131 of the host's end came before this line on the one ordered channel: read the copy now, no wait.
+            bool live = false, montage = false;
+            float x = 0.f, y = 0.f, z = 0.f, yaw = 0.f;
+            SS::CopyState(live, x, y, z, yaw, montage);
+            Say(std::string("gone ") + (live ? "1" : "0"));
+            Fact("the host's Soltomia ended: the copy is %s", live ? "still live" : "gone");
+            g_ended = true;
             return;
         }
         CGo(CS::WaitGone);
@@ -541,7 +574,7 @@ void ClientStep() {
             return;
         }
         const unsigned births = SS::CopyBirthsEnded();
-        Say("end 0 " + std::to_string(births) + " " + std::to_string(sponges));
+        Say("end " + std::to_string(births) + " " + std::to_string(sponges));
         Fact("copy gone, %u prop(s) its throw made ended, %d sponge(s)", births, sponges);
         g_ended = true;
         return;
@@ -559,6 +592,7 @@ void Tick(coop::net::Session* session) {
         g_armed = true;
         Go();
         DC::SeenHas(kPrefix);   // the first read starts the chat history
+        if (ArmOf() == Arm::End && !coop::roster::LocalIsHost()) SS::HoldCopyStill();
     }
     if (coop::roster::LocalIsHost()) HostStep(*session);
     else ClientStep();

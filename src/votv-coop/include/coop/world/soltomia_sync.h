@@ -66,6 +66,13 @@ uint32_t ShowsIgnored();
 // session began.
 uint32_t BoxPosts();
 
+// HOST: the row (1-4, see SendJoin) the last joiner's answer chose; 0 before any.
+int LastJoinRow();
+
+// CLIENT: the copy plays no montage at 112 from now on (until the session ends), so only cue 131 can end it: the end arm of
+// the drill, whose red is the host's soltomia_end_off.
+void HoldCopyStill();
+
 // HOST: the Soltomia a joiner would be answered from: whether one is live, whether it is active, whether the sponge it
 // holds is visible, and whether its montage plays.
 void HostState(bool& live, bool& active, bool& spongeVisible, bool& montagePlaying);

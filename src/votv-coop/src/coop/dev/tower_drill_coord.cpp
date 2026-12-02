@@ -68,6 +68,12 @@ std::string RowDigits(const FuseTowerRow& w, bool fuses) {
 
 bool HostRow(int32_t id, FuseTowerRow& out) { return FindRow(coop::net::kFuseTowerKindCoordinate, id, out); }
 
+// Where the host's row has the panel: its `opened`, or the other way while the host's montage runs.
+bool PanelTarget(const FuseTowerRow& w) {
+    const bool open = (w.flags & coop::net::kFuseTowerOpened) != 0;
+    return (w.flags & coop::net::kFuseTowerAnim) ? !open : open;
+}
+
 // Whether this copy of a tower reads the host's break, fuses and puzzle.
 bool SameState(const CT::State& l, const FuseTowerRow& w) {
     return l.isBroken == RowBroken(w) && Digits(l, true) == RowDigits(w, true) &&
@@ -336,7 +342,15 @@ void ClientTick(void* player) {
         return;
     case Step::Open:
         if (have && l.opened && !l.isAnim) { Pass("the host's panel opened here", l); Go(Step::FarPress); return; }
-        if (Overdue()) Fail("the host's panel never opened here");
+        // Decided at the event: the host's latest row has gone onto this tower and its panel's montage is idle, yet the panel
+        // is not where the row has it, so nothing brought it there and nothing is running that will.
+        if (have && coop::fuse_tower_rows::RowApplied(coop::net::kFuseTowerKindCoordinate, g_id) && !l.isAnim &&
+            l.opened != PanelTarget(w)) {
+            Fail("the host's panel never opened here: its row was applied and this panel stands idle, not where the row has it");
+            return;
+        }
+        // The bound says only that the host's panel never moved or its row never came.
+        if (Overdue()) Abandon("the host's panel never opened, or its row never came");
         return;
     case Step::FarPress:
         if (!have) return;

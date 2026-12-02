@@ -402,6 +402,12 @@ bool LastRows(FuseTowerPayload& out) {
     return true;
 }
 
+bool RowApplied(uint8_t kind, int32_t id) {
+    for (const Kept& k : g_kept)
+        if (k.used && k.row.kind == kind && k.row.id == id) return k.applied && !k.pending;
+    return false;
+}
+
 Edges AppliedEdges(uint8_t kind) { return kind < coop::net::kFuseTowerKinds ? g_edges[kind] : Edges{}; }
 
 bool FirstAppliedFlags(uint8_t kind, int32_t id, uint8_t& flags) {

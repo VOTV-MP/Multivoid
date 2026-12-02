@@ -63,6 +63,8 @@ ue_wrap::CachedObjRef g_copy;         // CLIENT: the copy this lane spawned
 float g_yaw = 0.f;                    // CLIENT: the host's Soltomia's yaw, which its cue 111 brings before its place
 ue_wrap::CachedObjRef g_shown;        // HOST: the Soltomia whose show was sent: the one this lane mirrors
 bool g_secondSaid = false;            // HOST: a second active Soltomia was named in the log
+int g_lastJoinRow = 0;                // HOST: the row (1-4) the last joiner's answer chose; 0 none
+bool g_copyStill = false;             // CLIENT [dev]: the copy never plays its montage, so only cue 131 can end it
 uint32_t g_showsIgnored = 0;          // CLIENT: shows dropped for a live copy
 uint32_t g_boxPosts = 0;              // HOST: box runs seen while active, before the once-per-Soltomia dedupe
 uint32_t g_birthsEnded = 0;           // CLIENT: props the copy's throws made, ended
@@ -123,6 +125,10 @@ bool SendOff() {
 }
 bool JoinOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::soltomia_join_off);
+    return off;
+}
+bool EndOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::soltomia_end_off);
     return off;
 }
 
@@ -193,6 +199,10 @@ void OnOpenedPost(const sg::Call& call) {
 void OnEndPost(const sg::Call& call) {
     if (call.tag != kTagEnd || IsClient() || !call.object || g_shown.Raw() != call.object) return;
     g_shown.Reset();
+    if (EndOff()) {
+        UE_LOGI("soltomia: the host's Soltomia ended -- soltomia_end_off, not sent");
+        return;
+    }
     Send(kCueSoltomiaEnd, 0.f, 0.f, 0.f);
     UE_LOGI("soltomia: the host's Soltomia ended -- sent");
 }
@@ -298,8 +308,9 @@ bool OnCue(const N::EventCuePayload& p) {
         UE_LOGI("soltomia: the host's Soltomia ended, and this copy is ended (%s)", ended ? "was live" : "had ended");
     } else {
         void* const copy = g_copy.Get();
-        const bool ran = copy && Run(copy, L"opened");
-        UE_LOGI("soltomia: the host's Soltomia is opened on, and this copy plays it (ran=%d)", ran ? 1 : 0);
+        const bool ran = copy && !g_copyStill && Run(copy, L"opened");
+        UE_LOGI("soltomia: the host's Soltomia is opened on, and this copy plays it (ran=%d%s)", ran ? 1 : 0,
+                g_copyStill ? ", held still by the dev end arm" : "");
     }
     return true;
 }
@@ -322,6 +333,7 @@ void SendJoin(int slot) {
     const Scan scan = ScanHost();
     void* const actor = ChosenOf(scan);
     if (!actor) {
+        g_lastJoinRow = 1;
         UE_LOGI("soltomia: joiner slot %d -- row 1 (%s), sent none", slot,
                 scan.firstLive ? "spawned, not yet shown" : "no live Soltomia");
         return;
@@ -337,6 +349,7 @@ void SendJoin(int slot) {
     const bool montage = ue_wrap::anim::IsAnyMontagePlaying(Field(actor, L"solt"));
     const bool sponge = ue_wrap::engine::IsComponentVisible(Field(actor, L"StaticMesh"));
     const int row = !montage ? 2 : sponge ? 3 : 4;
+    g_lastJoinRow = row;
     const char* const state = row == 2 ? "shown, no montage playing"
                               : row == 3 ? "montage playing, sponge held" : "montage playing, sponge thrown or unread";
     char sent[24] = "";
@@ -368,6 +381,8 @@ void OnDisconnect() {
     g_copy.Reset();
     g_shown.Reset();
     g_secondSaid = false;
+    g_lastJoinRow = 0;
+    g_copyStill = false;
     g_showsIgnored = 0;
     g_boxPosts = 0;
     g_birthsEnded = 0;
@@ -397,6 +412,10 @@ uint32_t CopyBirthsEnded() { return g_birthsEnded; }
 uint32_t ShowsIgnored() { return g_showsIgnored; }
 
 uint32_t BoxPosts() { return g_boxPosts; }
+
+int LastJoinRow() { return g_lastJoinRow; }
+
+void HoldCopyStill() { g_copyStill = true; }
 
 void HostState(bool& live, bool& active, bool& spongeVisible, bool& montagePlaying) {
     live = active = spongeVisible = montagePlaying = false;
