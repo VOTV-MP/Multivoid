@@ -19,9 +19,10 @@ constexpr auto kFailBound = std::chrono::seconds(240);   // a bound that says IN
 constexpr uint8_t kSlot = 1;                             // the one slot the family acts on
 
 // The classes a held sponge and a wall fixer are found by in a hand record, and the paths the client spawns them from.
-// The wall fixer is the game's placed trowel (prop_wallfixer_Child_C) when `grime_trowel_child` is set, else the base class.
-constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
-constexpr const wchar_t* kSpongePath = L"/Game/objects/prop_sponge.prop_sponge_C";
+// The sponge is a prop_sponge_mega_C for the mega arm, else the base class. The wall fixer is the cheat variant of it
+// (prop_wallfixer_Child_C) when `grime_trowel_child` is set, else the base class.
+const wchar_t* SpongeCls(Arm a);
+const wchar_t* SpongePath(Arm a);
 const wchar_t* FixerCls();
 const wchar_t* FixerPath();
 
@@ -32,6 +33,12 @@ const wchar_t* FixerPath();
 constexpr float kSoapFallPerStrength = 14.4f;
 constexpr float kRainFallPerStrength = 2.4f;
 constexpr float kStrokeSub = 6.0f;
+// The mega sponge's stroke without soap: Sub = strength * 4 = 100 * 4 (prop_sponge_mega dump line 6, prop_sponge dump line 134),
+// which takes a decal of any dirt past its end.
+constexpr float kMegaStrokeSub = 400.0f;
+// The arms whose real stroke takes a fresh or prepared decal past its end: the host's judge must end it, and the client holds
+// it at zero until the host's word.
+inline bool EndsTheDecal(Arm a) { return a == Arm::Last || a == Arm::Mega; }
 // A decal at least this dirty is fresh: a fall from it is far from its end.
 constexpr float kFreshProcess = 90.0f;
 // What a far decal is at least from the client's puppet: past the tool's reach and the authority's allowance.

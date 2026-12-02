@@ -334,7 +334,7 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
         g_clientReady = DC::SeenHas(Line(sp.arm, "client-ready"));
         if (!g_clientReady) { g_waiting = "the client's ready line"; return; }
     }
-    if (sp.sponge && !HI::HeldClassIs(kSlot, kSpongeCls)) { g_waiting = "the host's record of a sponge in slot 1's hand"; return; }
+    if (sp.sponge && !HI::HeldClassIs(kSlot, SpongeCls(sp.arm))) { g_waiting = "the host's record of a sponge in slot 1's hand"; return; }
     void* const decal = g_decal.Get();
     if (!decal || !R::IsLive(decal)) { Finish(sp, "INCONCLUSIVE", "the picked decal was gone before the ready line"); return; }
     if (!G::ReadCleanStrength(decal, g_strength)) { Finish(sp, "INCONCLUSIVE", "the decal's strength did not read"); return; }
@@ -363,7 +363,8 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
 // The judge's counters moved since the baseline, in the order the arm tables list them.
 enum Field : size_t {
     kAsked, kGranted, kClamped, kEnded, kTool, kRain, kAlready, kKind, kQueue, kNodecal, kNobody, kReach, kNotool,
-    kRainRefused, kFields
+    kRainRefused, kStrengthRefused, kDecalStrengthRefused, kUncleanableRefused, kBoxRefused, kRainSettingRefused,
+    kCleanableUnreadRefused, kPoseRefused, kFields
 };
 using Tally = uint64_t[kFields];
 
@@ -371,16 +372,21 @@ void Diff(const GJ::Stats& now, Tally out) {
     const GJ::Stats& b = g_base;
     const uint64_t n[kFields] = {now.asked, now.granted, now.clamped, now.ended, now.toolGrants, now.rainGrants, now.already,
                                  now.refusedKind, now.refusedQueue, now.refusedNodecal, now.refusedNobody,
-                                 now.refusedReach, now.refusedNotool, now.refusedRain};
+                                 now.refusedReach, now.refusedNotool, now.refusedRain, now.refusedStrength,
+                                 now.refusedDecalStrength, now.refusedUncleanable, now.refusedBox, now.refusedRainSetting,
+                                 now.refusedCleanableUnread, now.refusedPose};
     const uint64_t o[kFields] = {b.asked, b.granted, b.clamped, b.ended, b.toolGrants, b.rainGrants, b.already,
                                  b.refusedKind, b.refusedQueue, b.refusedNodecal, b.refusedNobody,
-                                 b.refusedReach, b.refusedNotool, b.refusedRain};
+                                 b.refusedReach, b.refusedNotool, b.refusedRain, b.refusedStrength,
+                                 b.refusedDecalStrength, b.refusedUncleanable, b.refusedBox, b.refusedRainSetting,
+                                 b.refusedCleanableUnread, b.refusedPose};
     for (size_t i = 0; i < kFields; ++i) out[i] = n[i] >= o[i] ? n[i] - o[i] : 0;
 }
 
 const char* kNames[kFields] = {"asked", "granted", "cut", "ended", "tool_grants", "rain_grants", "already", "refused_kind",
                                "refused_queue", "refused_nodecal", "refused_nobody", "refused_reach", "refused_notool",
-                               "refused_rain"};
+                               "refused_rain", "refused_strength", "refused_decal_strength", "refused_uncleanable", "refused_box",
+                               "refused_rain_setting", "refused_cleanable_unread", "refused_pose"};
 
 // What each arm's one message must end as: every field not listed stays at 0.
 void Want(Arm a, Tally want) {
@@ -392,14 +398,16 @@ void Want(Arm a, Tally want) {
     case Arm::Gone:                    want[kKind] = 1; break;
     case Arm::Fast:                    want[kGranted] = 1; want[kClamped] = 1; want[kTool] = 1; break;
     case Arm::Rain:                    want[kGranted] = 1; want[kRain] = 1; break;
-    case Arm::Last:                    want[kEnded] = 1; want[kTool] = 1; break;
+    case Arm::Last: case Arm::Mega:    want[kEnded] = 1; want[kTool] = 1; break;
     default: break;
     }
 }
 
 uint64_t Outcomes(const Tally d) {
     return d[kGranted] + d[kEnded] + d[kAlready] + d[kKind] + d[kQueue] + d[kNodecal] + d[kNobody] + d[kReach] +
-           d[kNotool] + d[kRainRefused];
+           d[kNotool] + d[kRainRefused] + d[kStrengthRefused] + d[kDecalStrengthRefused] +
+           d[kUncleanableRefused] + d[kBoxRefused] + d[kRainSettingRefused] + d[kCleanableUnreadRefused] +
+           d[kPoseRefused];
 }
 
 std::string Summary(const Tally d) {
@@ -449,7 +457,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
     const float snap = live ? SnapOf(g_target, decal) : -1.f;
 
     // The arm's word from the client, an event of its own: `last`'s decal gone ahead of the host's word.
-    if (sp.arm == Arm::Last && ReportHas(sp, "early"))
+    if (EndsTheDecal(sp.arm) && ReportHas(sp, "early"))
         return Finish(sp, "FAIL", "the client's decal was gone before the host's word: its destroy ran");
     if (sp.arm == Arm::Measure) {
         // The wall fixer's turn: once the host's record holds a fixer in slot 1's hand its crack is lowered to where one use ends
@@ -475,7 +483,11 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         const uint64_t refused = (n.refusedNotool - b.refusedNotool) + (n.refusedReach - b.refusedReach) +
                                  (n.refusedRain - b.refusedRain) + (n.refusedNodecal - b.refusedNodecal) +
                                  (n.refusedNobody - b.refusedNobody) + (n.refusedKind - b.refusedKind) +
-                                 (n.refusedQueue - b.refusedQueue);
+                                 (n.refusedQueue - b.refusedQueue) + (n.refusedStrength - b.refusedStrength) +
+                                 (n.refusedDecalStrength - b.refusedDecalStrength) +
+                                 (n.refusedUncleanable - b.refusedUncleanable) + (n.refusedBox - b.refusedBox) +
+                                 (n.refusedRainSetting - b.refusedRainSetting) +
+                                 (n.refusedCleanableUnread - b.refusedCleanableUnread) + (n.refusedPose - b.refusedPose);
         if (grants == 0 && refused == 0) {   // the ask is still queued
             if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the wall fixer's ask was never judged");
             return;
@@ -492,7 +504,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
     }
 
     // A value that left where the arm leaves it is a verdict at once: nothing later can undo what a refusal let through.
-    const bool destroys = sp.arm == Arm::Last;
+    const bool destroys = EndsTheDecal(sp.arm);
     const bool refusal = sp.arm == Arm::Far || sp.arm == Arm::Notool || sp.arm == Arm::Dry || sp.arm == Arm::Gone ||
                          sp.arm == Arm::Joinleak;
     if (refusal) {
@@ -529,7 +541,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         if (std::fabs(asker - now) > kValueEps)
             return Finish(sp, "FAIL", "the asker reads " + F(asker) + " where the host holds " + F(now));
     }
-    if (sp.arm == Arm::Last && !(ReportHas(sp, "held") && ReportHas(sp, "gone"))) {
+    if (EndsTheDecal(sp.arm) && !(ReportHas(sp, "held") && ReportHas(sp, "gone"))) {
         if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the client's decal never reported held then gone");
         return;
     }

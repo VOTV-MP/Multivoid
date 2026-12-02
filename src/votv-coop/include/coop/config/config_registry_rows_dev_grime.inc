@@ -49,5 +49,9 @@ CFG_FLAG(grime_hold_off, "grime_hold_off", "dev", false, "VOTVCOOP_GRIME_HOLD_OF
     "decal gone ahead of the host's end.")
 CFG_FLAG(grime_trowel_child, "grime_trowel_child", "dev", false, "VOTVCOOP_GRIME_TROWEL_CHILD",
     "Developer knob of the grime judge's drill (grime_measure): never set; on BOTH peers. The wall fixer the client spawns "
-    "and holds for the crack repair is prop_wallfixer_Child_C, the placed trowel, instead of prop_wallfixer_C, and the host "
+    "and holds for the crack repair is prop_wallfixer_Child_C, the cheat variant, instead of prop_wallfixer_C, and the host "
     "looks for that class in the client's hand record: the crack repair must be granted for a child of the wall fixer.")
+CFG_FLAG(grime_sponge_base, "grime_sponge_base", "dev", false, "VOTVCOOP_GRIME_SPONGE_BASE",
+    "Developer red arm of the grime judge's drill (grime_mega): never set; on the host. The judge meters every sponge at the "
+    "base sponge's strength, not the held class's own, so a stroke of the mega sponge is cut to the base sponge's step and "
+    "grime_mega must FAIL at its counters (a cut grant where an end was wanted).")

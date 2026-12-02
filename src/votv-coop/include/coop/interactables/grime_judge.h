@@ -43,6 +43,13 @@ struct Stats {
     uint64_t refusedNotool = 0;     // HOST: no tool in hand and the host not raining
     uint64_t refusedRain = 0;       // HOST: the host raining, the rain route's own test refused it
     uint64_t refusedDead = 0;       // HOST: the sender's player is not alive
+    uint64_t refusedStrength = 0;   // HOST: a sponge in hand and in reach, its class's own strength not read
+    uint64_t refusedDecalStrength = 0;  // HOST: a sponge in hand and in reach, the decal's cleanStrength not read
+    uint64_t refusedUncleanable = 0;    // HOST: a sponge in hand, the decal one no sponge can clean
+    uint64_t refusedBox = 0;            // HOST: the decal's box does not read, so its reach cannot be measured
+    uint64_t refusedRainSetting = 0;    // HOST: the host raining, a setting the rain's test needs does not read
+    uint64_t refusedCleanableUnread = 0;  // HOST: a sponge in hand, the decal's isCleanable does not read
+    uint64_t refusedPose = 0;             // HOST: a sponge or fixer in hand, the sender's pose did not read at the reach check
     uint64_t held = 0;              // CLIENT: destroys cancelled at the source
     uint64_t heldOff = 0;           // CLIENT: destroys left to run (the red arm's)
 };

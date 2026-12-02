@@ -9,7 +9,10 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/hit_result.h"
 
+#include <cmath>
 #include <cstring>
+#include <string>
+#include <unordered_map>
 
 namespace ue_wrap::prop_use {
 namespace {
@@ -107,6 +110,34 @@ bool ReadSoapAmount(void* soap, int32_t& amount) {
 bool ReadSpongeSoap(void* sponge, float& amount) {
     static R::InstanceOffset sAmount{L"soapAmount"};
     return sponge && R::IsLive(sponge) && ReadAt(sAmount, sponge, amount);
+}
+
+bool ReadSpongeClassStrength(void* spongeClass, float& strength) {
+    // Per class name, a failed read too: a class's default object does not change while the class is loaded, and the caller
+    // passes a class it found loaded.
+    struct Known {
+        float v;
+        bool  ok;
+    };
+    static std::unordered_map<std::wstring, Known> sKnown;
+    if (!spongeClass) return false;
+    const std::wstring name = R::ToString(R::NameOf(spongeClass));
+    if (const auto it = sKnown.find(name); it != sKnown.end()) {
+        if (it->second.ok) strength = it->second.v;
+        return it->second.ok;
+    }
+    Known k{0.f, false};
+    int32_t off = -1;
+    std::wstring type;
+    if (R::PropertyOffsetAndClass(spongeClass, L"strength", off, type) && off >= 0 && type == L"FloatProperty") {
+        if (void* const cdo = R::FindClassDefaultObject(name.c_str())) {
+            const float v = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(cdo) + off);
+            if (std::isfinite(v) && v >= 0.f) k = {v, true};
+        }
+    }
+    sKnown.emplace(name, k);
+    if (k.ok) strength = k.v;
+    return k.ok;
 }
 
 }  // namespace ue_wrap::prop_use

@@ -346,8 +346,8 @@ void Act(coop::net::Session* s, const Spec& sp, void* player) {
         g_step = CStep::Done;
         return;
     }
-    case Arm::Last: {
-        const bool ran = CD::Clean(decal, g_sponge.Get(), kStrokeSub);
+    case Arm::Last: case Arm::Mega: {
+        const bool ran = CD::Clean(decal, g_sponge.Get(), sp.arm == Arm::Mega ? kMegaStrokeSub : kStrokeSub);
         const bool alive = R::IsLive(decal);
         const float after = ProcessOf(decal);
         if (!ran) return Invalid(sp, "the sponge's clean did not run");
@@ -392,7 +392,7 @@ void Await(coop::net::Session* s, const Spec& sp, void* player) {
         }
         return;
     }
-    if (sp.arm == Arm::Last) {
+    if (EndsTheDecal(sp.arm)) {
         if (!decal || !R::IsLive(decal)) {
             Report(sp, "gone");
             g_step = CStep::Done;
@@ -489,7 +489,7 @@ void ClientTick(coop::net::Session* s, const Spec& sp) {
     case CStep::Equip: {
         if (sp.sponge) {
             void* sponge = nullptr;
-            if (const char* why = HoldNew(player, kSpongePath, &sponge)) return Invalid(sp, why);
+            if (const char* why = HoldNew(player, SpongePath(sp.arm), &sponge)) return Invalid(sp, why);
             g_sponge.Set(sponge);
         }
         DC::Say(Line(sp.arm, "client-ready"));

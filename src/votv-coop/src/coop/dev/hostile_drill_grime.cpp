@@ -44,6 +44,9 @@ const Spec kSpecs[] = {
     // The far arm, then the client leaves and rejoins: its decal at its world-ready must read the host's value from before
     // the refused fall (a fall lowered before it was judged would be in the snapshot).
     {"grime_joinleak", Arm::Joinleak, Pick::Far,  false, true,  Weather::Dry},
+    // One real stroke of a prop_sponge_mega_C on a fresh decal, which takes it past its end: granted to the end at the mega's
+    // own strength (ended, no cut), where the base sponge's step would cut it. The red is grime_sponge_base.
+    {"grime_mega",     Arm::Mega,     Pick::Near, true,  true,  Weather::Any},
 };
 
 }  // namespace
@@ -60,6 +63,12 @@ const wchar_t* FixerCls() { return TrowelChild() ? L"prop_wallfixer_Child_C" : L
 const wchar_t* FixerPath() {
     return TrowelChild() ? L"/Game/objects/prop_wallfixer_Child.prop_wallfixer_Child_C"
                          : L"/Game/objects/prop_wallfixer.prop_wallfixer_C";
+}
+
+const wchar_t* SpongeCls(Arm a) { return a == Arm::Mega ? L"prop_sponge_mega_C" : L"prop_sponge_C"; }
+
+const wchar_t* SpongePath(Arm a) {
+    return a == Arm::Mega ? L"/Game/objects/prop_sponge_mega.prop_sponge_mega_C" : L"/Game/objects/prop_sponge.prop_sponge_C";
 }
 
 const Spec* SpecOf(Arm a) {
