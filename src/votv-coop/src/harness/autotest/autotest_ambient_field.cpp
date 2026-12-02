@@ -277,7 +277,22 @@ void HostBody(int& rejoinFails, int& clientFails) {
             AC::SpawnFixtureOf(L"arirShipVanishing_C", {me.X + 600.f, me.Y + 1500.f, me.Z + 100.f}, {0.f, 180.f, 0.f});
         }
     });
+    // The arrows come into the index a tick after their spawns return: the wait is the event, and a lapse says INVALID.
+    WaitGT("the picnic's three warp arrows stand on the host", 30, [] { return ReadShips().n >= 3; });
     OnGameThread([&] { Check(ReadShips().n >= 3, "the picnic's three warp arrows stand on the host"); });
+
+    // Two branches the beehive spawner's own body makes, nests and all, before anyone joins: a fresh game has none, and the
+    // join checks below judge the save's branches. The joiner's load carries both; the host ends one after its world is taken
+    // and keeps the other. A branch that never comes is INVALID, never a FAIL of the lane under test.
+    for (int i = 0; i < 2; ++i) {
+        std::vector<void*> had;
+        OnGameThread([&] { AC::ListBranches(had); });
+        WaitGT("the beehive spawner's own body made a branch before the join", 120, [&] {
+            RunSpawner(L"ticker_beehiveSpawner_C", L"Spawn", false);
+            return NewBranch(had) != nullptr;
+        });
+    }
+    WaitGT("both branches hold their nests", 30, [] { return BranchesWithNest() >= 2; });
 
     CutAfterWorldTaken(480, "the host ended a branch after the joiner's world was taken", 0);
     bool cutShip = false;
