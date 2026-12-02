@@ -477,9 +477,8 @@ is the host's birth and the old one's end the host's destroy, so every peer take
 notepad mints is the host's NPC, caught at its spawn (`coop/creatures/npc_world_enum`) and mirrored on the peers in the
 session. A peer that joins afterwards is sent the converted food from the host's live props and never the raw one: the act
 drill's `convert` phase has a rejoined client, judged after its own snapshot is applied, hold a mirror of each of the five
-made props, and it fails when they are left out of the snapshot (`coop/dev/prop_act_drill_convert`). The Ariral's join is
-the NPC lane's: the host's last client leaving drops its NPC elements, and the next join registers a standing NPC again
-under a new element id. A raw prop's absence on the joiner is an assertion of that phase with no red of its own.
+made props, and it fails when they are left out of the snapshot (`coop/dev/prop_act_drill_convert`). The Ariral's join is the
+NPC lane's: the host's last client leaving drops its NPC elements, and the next join registers a standing NPC under a new id.
 
 A world bucket's water, a concrete bucket's concrete and a cement bag's units are the host's, the base's mop bucket among them,
 and a client's verbs on them are asked of the host ([props-buckets.md](props-buckets.md)).
