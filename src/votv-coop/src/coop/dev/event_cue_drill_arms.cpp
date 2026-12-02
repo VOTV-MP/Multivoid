@@ -8,6 +8,8 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/player/shelter_spot.h"
+#include "coop/session/teleport_client.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/event_cue_sync.h"
 #include "coop/world/flyover_sync.h"
@@ -48,12 +50,12 @@ namespace sg = ue_wrap::script_gate;
 constexpr const char* kHead = "[EVENT-CUE-DRILL] ";
 constexpr float kMoveCm = 2000.f;            // how far the host moves the siren post or the booth
 constexpr float kAtCm = 300.f;               // a copy stands "there" within this of the host's place
+constexpr float kBallSphereCm = 4000.f;        // the radius a ball looks for a player in
+bool g_hostStaged = false;                    // the host's own player is stood away once
 constexpr float kBorgFromAlpha = 0.006f;     // the mothership's heartbeat is told once it has flown about three seconds
 constexpr const wchar_t* kDropperKinds[] = {L"ufoDropper_body_C", L"ufoDropper_car_C"};
 constexpr const wchar_t* kUfoBoxFn =
     L"BndEvt__morningUfo_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
-constexpr const wchar_t* kBallHitFn =
-    L"BndEvt__tentacleBall_Sphere_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 constexpr const wchar_t* kEventBoxFn =
     L"BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
 
@@ -104,6 +106,15 @@ int BoolOf(void* obj, const wchar_t* name) {
     uint8_t mask = 0;
     if (!obj || !R::FindBoolProperty(R::ClassOf(obj), name, off, mask) || off < 0 || mask == 0) return -1;
     return (static_cast<const uint8_t*>(obj)[off] & mask) != 0 ? 1 : 0;
+}
+
+bool WriteBool(void* obj, const wchar_t* name, bool v) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), name, off, mask) || off < 0 || mask == 0) return false;
+    uint8_t& b = static_cast<uint8_t*>(obj)[off];
+    b = v ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
+    return true;
 }
 
 float* FloatOf(void* obj, const wchar_t* name) {
@@ -321,21 +332,41 @@ Step HostAct(Arm arm, std::string& why) {
         }
         return sf && CallOn(sf, L"spawnUfo") ? Step::Done : Step::Wait;
     }
-    case Arm::Scout: {   // the scouts' event, then one hostile ball set down by the client's puppet: the ball's own chase pins it
-        if (!FirstOf(L"tentacleBall_C")) { FireOnce("tentacleBalls"); return Step::Wait; }
+    case Arm::Scout: {   // the scouts' event, the host's own player out of the balls' reach, the balls set down by the puppet
+        // A ball pins the first player its 40 m sphere finds, so only the puppet may stand in it: the host's player is
+        // stood at the base's bed by the game's own teleport (the director's anchor), the puppet staying where it is.
+        void* const me = coop::players::Registry::Get().Local();
         coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
-        ue_wrap::FVector at{};
-        if (!rp || !rp->valid() || !rp->HasPose() || !rp->TryGetLocation(at)) return Step::Wait;
+        ue_wrap::FVector host{}, at{};
+        if (!me || !rp || !rp->valid() || !rp->HasPose() || !rp->TryGetLocation(at) || !E::TryGetActorLocation(me, host))
+            return Step::Wait;
+        const float apart[3] = {at.X, at.Y, at.Z};
+        if (Dist3(host.X, host.Y, host.Z, apart) < kBallSphereCm * 1.5f) {
+            if (!g_hostStaged) {
+                g_hostStaged = true;
+                const coop::shelter_spot::Target t = coop::shelter_spot::Choose(me);
+                const coop::teleport_client::ApplyArgs to{t.x, t.y, t.z, 0.f, 0.f, 0.f};
+                UE_LOGI("%sthe host: stood at the %s (%.0f,%.0f,%.0f) so only client 1's player is in a ball's reach (ran=%d)",
+                        kHead, coop::shelter_spot::KindName(t.kind), t.x, t.y, t.z,
+                        t.kind != coop::shelter_spot::Kind::None && coop::teleport_client::ApplyLocally(to) ? 1 : 0);
+            }
+            return Step::Wait;
+        }
+        if (!FirstOf(L"tentacleBall_C")) { FireOnce("tentacleBalls"); return Step::Wait; }
         void* balls[32];
         const int32_t n = ue_wrap::world_instances::Find(L"tentacleBall_C", balls, 32);
+        int set = 0;
         for (int32_t i = 0; i < n; ++i)
             if (BoolOf(balls[i], L"isHostile") == 1) {
-                E::SetActorLocation(balls[i], ue_wrap::FVector{at.X + 600.f, at.Y, at.Z});
-                CallOn(balls[i], kBallHitFn, L"OtherActor", rp->GetActor());   // its sphere meets the player: the game's own hit
-                UE_LOGI("%sthe host: a hostile ball set down 6 m from client 1's player", kHead);
-                return Step::Done;
+                E::SetActorLocation(balls[i], ue_wrap::FVector{at.X + 600.f, at.Y + 80.f * static_cast<float>(i), at.Z});
+                // `chasing` is a plain bool the ball's graph sets when it has seen a player; no function sets it. With it set
+                // the ball's own tick does the rest: the sky check, the 0.2 s wait, and the pin.
+                WriteBool(balls[i], L"chasing", true);
+                ++set;
             }
-        return Step::Wait;
+        if (!set) return Step::Wait;
+        UE_LOGI("%sthe host: %d hostile ball(s) set down 6 m from client 1's player, chasing", kHead, set);
+        return Step::Done;
     }
     case Arm::SaucerRefuse:   // the client's copy of a saucer is what it calls: the saucer the event makes
         if (!AnyDropper()) { FireOnce("fallbody_0"); return Step::Wait; }
@@ -345,19 +376,15 @@ Step HostAct(Arm arm, std::string& why) {
     }
 }
 
-// What the host repeats while it waits: a ball's hit on the pinned player until the game pins it, and the tower ship raised
+// What the host repeats while it waits: the balls chasing again (a ball that failed its sky check stops), and the tower ship raised
 // again while the rejoined client is on its way (the game's own loop lowers it within five seconds).
 Step HostAgain(Arm arm, bool rejoining) {
     if (arm == Arm::Scout && !rejoining) {
         void* balls[32];
         const int32_t n = ue_wrap::world_instances::Find(L"tentacleBall_C", balls, 32);
-        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
-        if (!rp || !rp->valid() || !rp->GetActor()) return Step::Wait;
         for (int32_t i = 0; i < n; ++i)
-            if (BoolOf(balls[i], L"isHostile") == 1) {
-                CallOn(balls[i], kBallHitFn, L"OtherActor", rp->GetActor());
-                return Step::Done;
-            }
+            if (BoolOf(balls[i], L"isHostile") == 1 && BoolOf(balls[i], L"chasing") != 1) WriteBool(balls[i], L"chasing", true);
+        return Step::Done;
     } else if (arm == Arm::TowerShip && rejoining) {
         void* const ship = FirstOf(L"arirShip_tower_C");
         if (ship && BoolOf(ship, L"visible") != 1) Appear(ship, true);
@@ -449,7 +476,7 @@ bool Arrived(Arm arm) {
     switch (arm) {
     case Arm::HostEvent: return s.x > 0.5f;
     case Arm::TowerShip: return (s.x > 0.5f) == (g_s.exp[0] > 0.5f);
-    case Arm::Borg: return s.x > kBorgFromAlpha;
+    case Arm::Borg: return s.x > kBorgFromAlpha && (!g_s.join || FirstOf(L"rozitBorg_C"));   // a joiner's copy is made at its join
     case Arm::SirenPost: return Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Wanderer: return g_s.join ? s.count >= WandererPresent() : Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Ghost: return static_cast<int>(s.x) == 2 && ((static_cast<int>(s.y) & 1) != 0) == (g_s.exp[0] > 0.5f);

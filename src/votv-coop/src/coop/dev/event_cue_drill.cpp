@@ -56,7 +56,7 @@ Chosen Choose() {
             {"wisp", Arm::Wisp, false}, {"trifo", Arm::Trifo, false}, {"scout", Arm::Scout, false}, {"box", Arm::Box, false},
             {"wanderer_refuse", Arm::WandererRefuse, false}, {"saucer_refuse", Arm::SaucerRefuse, false},
             {"join", Arm::TowerShip, true}, {"join_tower_ship", Arm::TowerShip, true},
-            {"join_host_event", Arm::HostEvent, true}, {"join_sirenpost", Arm::SirenPost, true},
+            {"join_host_event", Arm::HostEvent, true}, {"join_sirenpost", Arm::SirenPost, true}, {"join_borg", Arm::Borg, true},
             {"join_wanderer", Arm::Wanderer, true},
         };
         static char tag[64];
