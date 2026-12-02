@@ -73,7 +73,8 @@ const char* ReasonName(uint8_t r) {
 // This copy's sample against the host's line: the sample it took at that number (or within two of it when that one was lost)
 // must read the host's within kTolCm, and (a real model's mirror) the reveal drawn into the printer's section material must read the
 // last sample's. 1 it does, 0 not yet (a bound may have said INVALID), -1 FAIL or INVALID said. `needMirror`: the mirror must
-// stand now and be of the kind this arm builds; the job's end has none by then. `final`: the job's last sample, which the
+// stand now and be of the kind this arm builds (the first sample); without it a mirror of the job that stands is still judged
+// for its reveal, and none standing is no verdict. `final`: the job's last sample, which the
 // stream may not have carried, so a sample within three of it stands for it.
 int JudgeSample(const char* what, unsigned job, unsigned seq, float hostS, bool needMirror, bool final) {
     PS::MirrorView mv;
@@ -125,7 +126,7 @@ int JudgeSample(const char* what, unsigned job, unsigned seq, float hostS, bool 
              static_cast<unsigned>(got), s, hostS, seq, diff, kTolCm);
         return -1;
     }
-    if (needMirror && !StandIn(ArmOf())) {
+    if ((needMirror || (has && mv.job == job)) && !StandIn(ArmOf())) {
         if (!mv.drawnRead) {
             Fail("%s: no section material of the client's mirror holds the reveal", what);
             return -1;
@@ -153,34 +154,39 @@ bool ParseSample(const std::string& rest, unsigned& job, unsigned& seq, float& s
 
 enum class Trace { Unreadable, Met, PassedThrough, MetOther };
 
-// Whether a vertical line down onto the product's colliding bounds meets the product's own mesh: the stand-in's collision,
-// which a player's walk into it would meet. The printer it was born in and the other printed objects are ignored, and the
-// player is (the trace ignores its own context); a line that still meets anything else proves nothing about the product and
-// is MetOther, never a verdict of no collision. `printer` may be null.
+// Whether a vertical line down into the product's colliding bounds meets the product's own mesh: the stand-in's collision,
+// which a player's walk into it would meet. The printer it was born in and every other printed object are ignored (the list
+// has no cap), and the player is (the trace ignores its own context); a line that still meets anything else proves nothing
+// about the product and is MetOther, never a verdict of no collision. `printer` may be null.
 Trace TraceProduct(void* product, void* printer, char* why, size_t whySize) {
-    constexpr float kAboveCm = 10.f;
+    constexpr float kAboveCm = 10.f, kEndAbovePivotCm = 2.f;
     void* const me = coop::players::Registry::Get().Local();
     const int32_t meshOff = R::FindPropertyOffset(R::ClassOf(product), L"ProceduralMesh");
     void* const mesh = meshOff >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(product) + meshOff) : nullptr;
     ue_wrap::FVector origin{}, extent{};
     if (!me || !mesh || !E::GetActorBounds(product, true, origin, extent)) return Trace::Unreadable;
     struct Ignored {
-        void* actors[16] = {};
-        int n = 0;
+        std::vector<void*> actors;
         void* product = nullptr;
     } ignored;
     ignored.product = product;
-    if (printer) ignored.actors[ignored.n++] = printer;
+    if (printer) ignored.actors.push_back(printer);
     if (void* const cls = OI::ClassByName(L"printedObject_C"))
         OI::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
             Ignored* const x = static_cast<Ignored*>(c);
-            if (x->n < 16 && obj && obj != x->product && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__"))
-                x->actors[x->n++] = obj;
+            if (obj && obj != x->product && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__"))
+                x->actors.push_back(obj);
         }, &ignored);
     const uint8_t types[3] = {0, 1, 3};   // WorldStatic, WorldDynamic, PhysicsBody
+    // The line runs from above the bounds' top down into the box: to its middle height when there is a box (its half height
+    // is at least 1 cm), else, with no colliding part to bound (the red arm builds none and the bounds are the pivot), to a
+    // point just above the pivot, so a surface the pivot rests on is not the line's end.
+    const float endAboveCm = extent.Z >= 1.f ? extent.Z * 0.5f : kEndAbovePivotCm;
     const ue_wrap::FVector start{origin.X, origin.Y, origin.Z + extent.Z + kAboveCm};
+    const ue_wrap::FVector end{origin.X, origin.Y, origin.Z + endAboveCm};
     ue_wrap::trace::Hit hit;
-    if (!ue_wrap::trace::LineHitForObjects(me, start, origin, types, 3, ignored.actors, ignored.n, &hit))
+    if (!ue_wrap::trace::LineHitForObjects(me, start, end, types, 3, ignored.actors.data(),
+                                           static_cast<int>(ignored.actors.size()), &hit))
         return Trace::Unreadable;
     const Trace out = !hit.blocked ? Trace::PassedThrough : (hit.component == mesh ? Trace::Met : Trace::MetOther);
     std::snprintf(why, whySize, "the trace from %.0f cm above the product's colliding bounds (half height %.0f cm) %s", kAboveCm,
@@ -203,12 +209,11 @@ void ClientFollow() {
             PS::MirrorView first;
             if (PS::Mirror(first)) g_printerEid = first.printerEid;  // the stand-in arms learn their printer here
         }
-        // A later sample is judged against the mirror only while the host's job has not ended: once its end line is here the
-        // mirror may be gone by now, and the reveal's judge is the ring of samples taken.
-        std::string ended;
-        const bool jobEnded = g_samplesJudged > 0 && Rest("end ", &ended);
+        // The first sample needs the mirror (no PrinterJob building one is the red's verdict). A later sample never does: the
+        // client's mirror ends at the job's end message, which can come a tick before the host's end line is read here, so a
+        // later sample's reveal is judged against the mirror only while one of this job stands, and by the ring of samples taken.
         const int j = JudgeSample(g_samplesJudged == 0 ? "the first sample" : "a later sample", job, seq, s,
-                                  g_samplesJudged == 0 || !jobEnded, false);
+                                  g_samplesJudged == 0, false);
         if (j <= 0) return;
         ++g_samplesJudged;
         Go();
