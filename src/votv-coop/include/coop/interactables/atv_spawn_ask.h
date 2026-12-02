@@ -5,9 +5,10 @@
 // desync). The menu's spawn reaches mainGamemode_C::spawnPropThroughGamemode(prop, transform, amount), and its script-gate
 // PRE (coop/props/prop_spawn_authoring, which knows the menu's own spawn is the caller) hands the call here: for a row
 // whose class is an ATV, the CLIENT cancels the body -- no ATV is ever made on this machine -- and asks the host
-// (AtvSpawnAsk) with the transform's place and yaw. The HOST judges the asker (world ready, the place finite and within
-// 20 m of the asker's body, one ask per 3 s) and spawns an ATV_C there, which the ATV lane's own AtvSpawn brings to every
-// peer, the asker's included. Game thread.
+// (AtvSpawnAsk) with the transform's place and yaw. The HOST judges the asker (world ready, one ask per 3 s, the host's
+// cheat setting and the asker's right to cheat, the place finite and within 20 m of the asker's body) and spawns an ATV_C
+// there, which the ATV lane's own AtvSpawn brings to every peer, the asker's included. A refusal is told to the asker as
+// the game's hint, through the requester-feedback path. Game thread.
 
 #pragma once
 
@@ -26,7 +27,7 @@ void Install(coop::net::Session* session);
 
 // CLIENT, inside the PRE of the gamemode's spawn verb while the spawn menu's own spawn is its caller: Cancel for an ATV
 // row (asked of the host; or, when the host's own bounds would refuse it, refused here with the game's hint and not asked),
-// Run for every other. Run for a call that is not a client's.
+// Run for every other. Run for a call that is not a live client session's.
 ue_wrap::script_gate::Verdict OnMenuSpawn(const ue_wrap::script_gate::Call& call);
 
 // HOST: a client's ask.
@@ -38,6 +39,9 @@ uint32_t Asked();
 uint32_t Granted();
 uint32_t Refused();
 uint32_t RefusedHere();  // CLIENT: the asks it refused itself, with a hint, by the host's own bounds
+
+// HOST: a departed slot's pace and its first-refusal word.
+void OnPeerGone(uint8_t slot);
 
 void OnDisconnect();
 

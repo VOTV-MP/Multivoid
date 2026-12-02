@@ -1812,6 +1812,10 @@ msgstr ""
 msgid "The host could not check the password."
 msgstr ""
 
+#: src/coop/interactables/atv_spawn_ask.cpp
+msgid "The host could not place this."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The host could not prove its identity."
 msgstr ""
@@ -1852,7 +1856,7 @@ msgstr ""
 msgid "The host has no randomness to challenge with."
 msgstr ""
 
-#: src/coop/cheats/cheat_request.cpp src/ui/player_tools_pane.cpp
+#: src/coop/cheats/cheat_request.cpp src/coop/interactables/atv_spawn_ask.cpp src/ui/player_tools_pane.cpp
 msgid "The host has not allowed cheats."
 msgstr ""
 

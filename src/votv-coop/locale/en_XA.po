@@ -1440,6 +1440,9 @@ msgstr "[[The host could not be asked; try again.]]"
 msgid "The host could not check the password."
 msgstr "[[The host could not check the password.]]"
 
+msgid "The host could not place this."
+msgstr "[[The host could not place this.]]"
+
 msgid "The host could not prove its identity."
 msgstr "[[The host could not prove its identity.]]"
 

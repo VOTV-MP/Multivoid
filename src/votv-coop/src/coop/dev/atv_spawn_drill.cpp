@@ -2,6 +2,8 @@
 
 #include "coop/dev/atv_spawn_drill.h"
 
+#include "coop/cheats/cheat_request.h"  // PlayersMayCheat, ReadClientRights
+#include "coop/commands/command_sync.h"  // Submit
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/director.h"  // LookAt
@@ -50,6 +52,7 @@ constexpr int      kSlot          = 1;       // HOST: the joiner the drill serve
 constexpr float    kAimAheadCm    = 300.f;   // CLIENT, menu: the ground it looks at, in front of its player
 constexpr float    kHalfHeightCm  = 85.f;    // the player capsule's half height: its feet
 constexpr const char* kMenuHostReady = "ATV-SPAWN-DRILL host holds the client body";
+constexpr uint64_t kRightsBoundMs = 60000;  // CLIENT, menu: the host's cheat setting reaches this client by the replication
 constexpr int      kReads         = 5;       // CLIENT: reads in a row a verdict must hold: a second at 4 Hz
 
 // Arm, Key, Destroy, Count: the host's steps (the menu arm spawns nothing here: it waits for the client's ask); Menu,
@@ -66,6 +69,8 @@ int      g_respawnReads = 0;   // CLIENT, join: reads in a row after a mirror wa
 uint32_t g_spawnedBefore = 0;  // CLIENT, menu: the mirrors spawned before the menu took the ATV
 bool     g_hostReadySaid = false;  // HOST, menu: it said it holds a body for the client
 bool     g_hostReadySeen = false;  // CLIENT, menu: it read that line
+bool     g_hostCheatsAsked = false;  // HOST, menu: it turned the cheat setting on, which the menu ATV needs
+uint64_t g_rightsSince = 0;        // CLIENT, menu: when it began to wait for its right to cheat
 
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::atv_spawn_drill);
@@ -149,6 +154,15 @@ void MenuTake() {
     // A player presses the menu after the host holds its body, and looks at the ground near it, not at the horizon: the
     // spawn traces 100 m from the camera, and the host places within 20 m. The aim is written until the view is on it.
     if (!g_hostReadySeen && !(g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady))) return;
+    // The menu is a cheat tool: the player presses it once the host's setting and its own right have reached this machine
+    // (the same read the client's refusal makes). The host said its line after turning the setting on.
+    if (!coop::cheats::ReadClientRights().Open()) {
+        const uint64_t now = ::GetTickCount64();
+        if (!g_rightsSince) g_rightsSince = now;
+        if (now - g_rightsSince > kRightsBoundMs)
+            Abandon("within 60 s (a bound, not a verdict) the host's cheat setting and this player's right did not reach this client");
+        return;
+    }
     void* const player = coop::players::Registry::Get().Local();
     void* const ctrl = player ? E::GetController(player) : nullptr;
     ue_wrap::FVector at{};
@@ -191,6 +205,15 @@ void HostTick(coop::net::Session* s) {
         // its judge makes (an ask before that is refused for no body); the client presses once it has read the line.
         // A refusal after that is the aim's, not the lane's (the lane says which, once): the drill could not do its part.
         if (!g_hostReadySaid) {
+            // The host lets its players cheat first: the spawn menu is a cheat tool, and the host refuses an ask from a
+            // player it has not let. The setting is the same one the host's panel sets, put on by the same line.
+            if (!coop::cheats::PlayersMayCheat()) {
+                if (!g_hostCheatsAsked) {
+                    g_hostCheatsAsked = true;
+                    coop::command_sync::Submit("set net.allow_player_cheats 1");
+                }
+                return;
+            }
             coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(kSlot));
             void* const body = rp && rp->valid() ? rp->actor() : nullptr;
             ue_wrap::FVector at{};

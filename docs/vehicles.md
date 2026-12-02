@@ -59,9 +59,11 @@ vehicle costs one packet every two seconds. An ATV that appears at runtime, from
 has no save twin, so the host announces it under its game key. A client's spawn menu makes no ATV of its own: the
 ATV row the spawn menu takes is cancelled at the gamemode's `spawnPropThroughGamemode` (the script gate's PRE, entered
 from the menu's own `spawn`), so no ATV is ever made there, and asked of the host (`AtvSpawnAsk`) with the transform's
-place and yaw; the host makes it there for a sender whose world is ready, within 20 m of the sender's body and one ask per
-3 s (the client reads the same bounds first: an ask the host would refuse is not sent and the player gets the game's
-hint instead), and announces it like any other, so the asker gets its ATV as the host's copy. Before this, the ATV stayed on
+place and yaw; the host makes it there for a sender whose world is ready, whom the host lets cheat (the spawn menu is a
+cheat tool: the host's `net.allow_player_cheats` and the sender's right), within 20 m of the sender's body and one ask per
+3 s (a bucket of one: a refused ask pays its token), and announces it like any other, so the asker gets its ATV as the
+host's copy. A refusal reaches the asker as the game's hint, sent through the requester-feedback path; the client reads
+the world, cheat and reach bounds first, so such an ask is not sent at all. Before this, the ATV stayed on
 the client that spawned it and no other player saw it `[?]` (`coop/interactables/atv_spawn_ask`).
 The client parks a valid announcement until gameplay, the discovery index and load quiescence
 agree, stamped with the world it arrived in: a world change drops it, the new world's own replay

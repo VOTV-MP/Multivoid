@@ -2,12 +2,16 @@
 
 #include "coop/interactables/atv_spawn_ask.h"
 
+#include "coop/cheats/cheat_request.h"  // SenderMayCheat, ReadClientRights
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/intent_bucket.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/requester_feedback/requester_feedback.h"  // a refusal's hint goes to the asker
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -18,8 +22,6 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/votv_lib.h"
-
-#include <windows.h>
 
 #include <cmath>
 #include <cstdint>
@@ -36,15 +38,16 @@ namespace E  = ue_wrap::engine;
 namespace sg = ue_wrap::script_gate;
 
 constexpr float kReachCm = 2000.f;
-constexpr uint64_t kAskGapMs = 3000;
+// One ATV an ask, one ask per 3 s: the project's per-sender bucket (cheat_request's shape, a burst of one). An ask the host
+// refuses pays its token too, so a refused ask is no way round the pace. The clock is the host's alone: the client reads
+// none, the host's answer carries the refusal.
+constexpr N::IntentBudget kAskBudget{1.0f, 1.0f / 3.0f};
 
 N::Session* g_session = nullptr;
-uint64_t g_lastAsk[N::kMaxPeers] = {};     // HOST: each slot's last granted ask
+N::IntentBucket g_bucket[N::kMaxPeers];    // HOST: each slot's asks
 bool g_saidRefused[N::kMaxPeers] = {};     // HOST: a slot's first refusal is said, the rest are counted
-uint64_t g_lastSent = 0;                   // CLIENT: when its last ask went out
+bool g_saidNoFeedback = false;             // HOST: a hint that could not go is said once
 uint32_t g_asked = 0, g_granted = 0, g_refused = 0, g_sendFailed = 0, g_refusedHere = 0;
-
-uint64_t Now() { return ::GetTickCount64(); }
 
 bool Finite(const N::AtvSpawnAskPayload& p) {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) && std::isfinite(p.yaw);
@@ -56,13 +59,19 @@ bool CancelOff() {
     return off;
 }
 
-// CLIENT: the host's own bounds, read here so that an ask it would refuse is not sent and the player is told. The host
-// still judges every ask that is sent; this only keeps a refusal from being silent. Null: nothing here refuses it. A body
-// or a clock this machine cannot read leaves the judging to the host.
-const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, uint64_t now, char* detail, size_t detailCap) {
+// CLIENT: the host's own bounds that this machine can read, so that an ask it would refuse is not sent and the player is
+// told. The host still judges every ask that is sent (and answers a refusal with a hint of its own); this only keeps the
+// plain ones local. Null: nothing here refuses it. A body this machine cannot read leaves the judging to the host.
+const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, char* detail, size_t detailCap) {
     if (!coop::net_pump::HasAnnouncedWorldReady()) {
         std::snprintf(detail, detailCap, "this client has not announced its world ready");
         return l10n::T("Not ready to place this yet.");
+    }
+    const coop::cheats::ClientRights rights = coop::cheats::ReadClientRights();
+    if (!rights.Open()) {
+        std::snprintf(detail, detailCap, "the host's setting is %s, this player's right is %s",
+                      rights.hostAllows ? "on" : "off", rights.mine ? "granted" : "withheld");
+        return l10n::T("The host has not allowed cheats.");
     }
     ue_wrap::FVector at{};
     void* const body = coop::players::Registry::Get().Local();
@@ -74,15 +83,11 @@ const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, uint64_t now, char* d
             return l10n::T("Too far away to place this.");
         }
     }
-    if (g_lastSent && now - g_lastSent < kAskGapMs) {
-        std::snprintf(detail, detailCap, "the last ask went %llu ms ago, the gap is %llu ms",
-                      static_cast<unsigned long long>(now - g_lastSent), static_cast<unsigned long long>(kAskGapMs));
-        return l10n::T("Wait a moment before placing another.");
-    }
     return nullptr;
 }
 
-// The game's own hint, the refusal's colour (the type the other lanes' refusals use).
+// The game's own hint, the refusal's colour (the type the other lanes' refusals use). On the host, inside a requester's
+// Scope, the same call is sent to that requester and not shown here.
 void SayHint(const char* line) {
     constexpr uint8_t kHintRefusal = 1;
     void* const local = coop::players::Registry::Get().Local();
@@ -91,12 +96,30 @@ void SayHint(const char* line) {
     ue_wrap::votv_lib::AddHint(text, kHintRefusal, local);
 }
 
+// HOST: a refusal told to the one who asked, through the requester-feedback path: the hint is raised inside the asker's
+// Scope, which sends it there. No hint (null) for a refusal whose asker has no world to read one in, or whose ask was forged.
+void TellAsker(int slot, const char* hint) {
+    if (!hint) return;
+    if (!coop::requester_feedback::Ready()) {
+        if (!g_saidNoFeedback) {
+            g_saidNoFeedback = true;
+            UE_LOGW("atv_spawn_ask: the feedback seams are not standing -- a refused ask's hint is not sent (said once)");
+        }
+        return;
+    }
+    const coop::requester_feedback::Scope scope(static_cast<uint8_t>(slot), 0);
+    SayHint(hint);
+}
+
 }  // namespace
 
 void Install(N::Session* session) { g_session = session; }
 
 sg::Verdict OnMenuSpawn(const sg::Call& c) {
-    if (!g_session || g_session->role() != N::Role::Client || !c.object || !c.locals || !c.function) return sg::Verdict::Run;
+    // A client in a live session only: the role outlives a session, and a solo game after one must keep its menu ATV.
+    if (!g_session || !g_session->running() || !g_session->connected() || g_session->role() != N::Role::Client ||
+        !c.object || !c.locals || !c.function)
+        return sg::Verdict::Run;
     // The verb's frame: the row it spawns and the transform it spawns at. Resolved again when a world reload has made
     // the function a new object.
     static void* sFn = nullptr;
@@ -126,9 +149,8 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     const N::AtvSpawnAskPayload p{x.TX, x.TY, x.TZ, rot.Yaw};
     const bool cancel = !CancelOff();
     // The ATV is the host's to make either way: a refusal found here still cancels this client's own spawn, and asks nothing.
-    const uint64_t now = Now();
     char detail[160] = {};
-    if (const char* why = WhyRefusedHere(p, now, detail, sizeof(detail))) {
+    if (const char* why = WhyRefusedHere(p, detail, sizeof(detail))) {
         ++g_refusedHere;
         SayHint(why);
         UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- not asked, refused here: %s (%s); "
@@ -136,7 +158,6 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
         return cancel ? sg::Verdict::Cancel : sg::Verdict::Run;
     }
     const bool sent = g_session->SendReliable(N::ReliableKind::AtvSpawnAsk, &p, sizeof(p));
-    g_lastSent = now;
     ++g_asked;
     if (!sent) ++g_sendFailed;
     UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- asked of the host (sent=%d), "
@@ -149,23 +170,41 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
 
 void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     const char* why = nullptr;
+    const char* hint = nullptr;  // what the asker is told; null where it has no world to read it in, or the ask was forged
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
     void* const body = rp && rp->valid() ? rp->actor() : nullptr;
     ue_wrap::FVector at{};
-    const uint64_t now = Now();
-    if (!session.IsSlotWorldReady(slot)) why = "its world is not ready";
-    else if (!Finite(p)) why = "the place is not finite";
-    else if (!body || !E::TryGetActorLocation(body, at)) why = "no body for it here";
-    else if (std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z) > kReachCm) why = "the place is out of its reach";
-    else if (g_lastAsk[slot] && now - g_lastAsk[slot] < kAskGapMs) why = "it asked under 3 s ago";
+    if (!session.IsSlotWorldReady(slot)) {
+        why = "its world is not ready";
+    } else if (!g_bucket[slot].Take(kAskBudget, N::NowMs())) {
+        why = "it asked under 3 s ago";
+        hint = l10n::T("Wait a moment before placing another.");
+    } else if (!coop::cheats::SenderMayCheat(session, static_cast<uint8_t>(slot))) {
+        why = "the host has not let it use cheats";
+        hint = l10n::T("The host has not allowed cheats.");
+    } else if (!Finite(p)) {
+        why = "the place is not finite";
+    } else if (!body || !E::TryGetActorLocation(body, at)) {
+        why = "no body for it here";
+        hint = l10n::T("Not ready to place this yet.");
+    } else if (std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z) > kReachCm) {
+        why = "the place is out of its reach";
+        hint = l10n::T("Too far away to place this.");
+    }
     void* atv = nullptr;
     if (!why) {
         void* const cls = ue_wrap::object_index::ClassByName(L"ATV_C");
         const ue_wrap::FVector loc{p.x, p.y, p.z};
         const ue_wrap::FRotator rot{0.f, p.yaw, 0.f};
-        atv = cls ? E::BeginDeferredSpawn(cls, loc, rot) : nullptr;
+        // The game's own verb spawns with the adjusting collision handling (mainGamemode.cpp:13739): a place the menu's
+        // trace ended in geometry is moved clear and not refused.
+        constexpr uint8_t kAdjustIfPossible = 2;
+        atv = cls ? E::BeginDeferredSpawn(cls, loc, rot, kAdjustIfPossible) : nullptr;
         if (atv && !E::FinishDeferredSpawn(atv, loc, rot)) atv = nullptr;
-        if (!atv) why = "the spawn failed";
+        if (!atv) {
+            why = "the spawn failed";
+            hint = l10n::T("The host could not place this.");
+        }
     }
     if (why) {
         ++g_refused;
@@ -173,9 +212,9 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
             g_saidRefused[slot] = true;
             UE_LOGW("atv_spawn_ask: slot %d's spawn-menu ATV refused: %s (its first; the rest are counted)", slot, why);
         }
+        TellAsker(slot, hint);
         return;
     }
-    g_lastAsk[slot] = now;
     ++g_granted;
     UE_LOGI("atv_spawn_ask: slot %d's spawn-menu ATV made here at (%.0f, %.0f, %.0f) -- the ATV lane announces it",
             slot, p.x, p.y, p.z);
@@ -186,9 +225,15 @@ uint32_t Granted() { return g_granted; }
 uint32_t Refused() { return g_refused; }
 uint32_t RefusedHere() { return g_refusedHere; }
 
+void OnPeerGone(uint8_t slot) {
+    if (slot >= N::kMaxPeers) return;
+    g_bucket[slot].Reset();
+    g_saidRefused[slot] = false;
+}
+
 void OnDisconnect() {
-    for (uint64_t& t : g_lastAsk) t = 0;
-    g_lastSent = 0;
+    for (N::IntentBucket& b : g_bucket) b.Reset();
+    g_saidNoFeedback = false;
     for (bool& b : g_saidRefused) b = false;
     if (g_asked || g_granted || g_refused || g_refusedHere)
         UE_LOGI("atv_spawn_ask: session over -- %u asked here (%u not sent, %u refused here), %u made, %u refused", g_asked,

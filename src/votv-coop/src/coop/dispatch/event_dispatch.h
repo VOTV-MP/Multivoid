@@ -90,8 +90,9 @@ bool HandleRequesterFeedbackEvent(net::Session& session,
 bool HandleCheatEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg);
 
-// ATV part family: a client's work on an ATV's wheels or spare. AtvPartIntent checks role()==Host and a
-// client sender slot here and hands the request to the host's judge (coop/interactables/atv_part_intent).
+// ATV part family: a client's work on an ATV's wheels or spare, and its spawn-menu ATV. AtvPartIntent checks
+// role()==Host and a client sender slot here and hands the request to the host's judge
+// (coop/interactables/atv_part_intent); AtvSpawnAsk does the same for the spawn (coop/interactables/atv_spawn_ask).
 bool HandleAtvPartEvent(net::Session& session,
                         const net::Session::ReliableMessage& msg);
 
