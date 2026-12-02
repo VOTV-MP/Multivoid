@@ -44,4 +44,65 @@ void SendJoin(int slot);
 
 void OnDisconnect();
 
+// The 3D printer drill's reads of the lane (coop/dev/printer_drill). Game thread.
+namespace dev {
+
+// HOST: the first running job's latest sampled row, and the slot whose ask started it (-1 for the host's own press). False
+// when no job runs.
+struct HostJobView {
+    uint32_t printerEid = 0;
+    uint16_t job = 0;
+    uint16_t seq = 0;
+    float s = 0.f;
+    int asker = -1;
+};
+bool HostJob(HostJobView& out);
+
+// HOST: the last job that ended since the session began, with the last row it sampled. False when none has.
+struct HostEndView {
+    uint16_t job = 0;
+    uint8_t reason = 0;
+    uint32_t productEid = 0;
+    uint16_t lastSeq = 0;
+    float lastS = 0.f;
+};
+bool HostLastEnd(HostEndView& out);
+
+// HOST: whether the puppet of `slot` stands within the printer's reach of the printer with element id `printerEid`.
+bool SlotInReach(int slot, uint32_t printerEid);
+
+// CLIENT: the mirror of the host's job, when one stands. `real` is built from this player's file, else a box. `drawn` is the
+// reveal the first section material holds now (`drawnRead` false when there is none or it is unreadable); `s` is the last
+// sample's.
+struct MirrorView {
+    uint32_t printerEid = 0;
+    uint16_t job = 0;
+    bool real = false;
+    bool ending = false;
+    bool sampled = false;
+    uint16_t seq = 0;
+    float s = 0.f;
+    bool drawnRead = false;
+    float drawn = 0.f;
+};
+bool Mirror(MirrorView& out);
+
+// CLIENT: the sample of job `job` taken at `seq`, or the nearest within `tol` numbers of it. False when none is held.
+bool SampleNear(uint16_t job, uint16_t seq, int tol, uint16_t& gotSeq, float& s);
+
+// CLIENT: the newest sample taken. False when none has been.
+bool NewestSample(uint16_t& job, uint16_t& seq);
+
+// CLIENT: the asks sent and the replies heard since the session began, and the last reply's reason and whether its hint was
+// shown.
+struct ReplyView {
+    uint64_t asks = 0;
+    uint64_t replies = 0;
+    uint8_t reason = 0;
+    bool hintShown = false;
+};
+ReplyView Replies();
+
+}  // namespace dev
+
 }  // namespace coop::printer_sync

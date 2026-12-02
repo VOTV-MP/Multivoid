@@ -10,6 +10,8 @@
 
 #include "coop/props/printer_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/permissions/gameplay_nodes.h"
@@ -67,6 +69,8 @@ std::unordered_map<void*, HostJob> g_jobs;  // by printer actor
 uint16_t g_nextJob = 1;
 int g_asker = -1;  // the slot whose ask the print call in flight serves, -1 for any other
 uint64_t g_printsRun = 0, g_jobsStarted = 0, g_jobsEnded = 0, g_rowsDropped = 0;
+dev::HostEndView g_lastEnd;  // the drill's read of the last job that ended
+bool g_hasEnd = false;
 
 // The first section material the game's print made: the print colour it set on it.
 bool ReadPrintColour(void* printer, FLinearColor& out) {
@@ -150,6 +154,8 @@ void Publish() {
 }
 
 void EndJob(std::unordered_map<void*, HostJob>::iterator it, uint8_t reason, uint32_t product) {
+    g_lastEnd = dev::HostEndView{it->second.job, reason, product, it->second.row.seq, it->second.row.s};
+    g_hasEnd = true;
     if (N::Session* const s = Live()) {
         N::PrinterJobEndPayload e{};
         e.printerEid = it->second.eid;
@@ -212,7 +218,9 @@ void OnPrintPost(const sg::Call& c) {
     }
     N::PrinterJobPayload p{};
     MakeJob(*j, false, p);
-    if (N::Session* const s = Live()) s->SendReliable(N::ReliableKind::PrinterJob, &p, sizeof(p));
+    // Developer red arm of the printer drill: the job is recorded and sampled, and no peer is told of it.
+    static const bool jobOff = coop::config::ResolveFlag(coop::config_registry::rows::printer_job_off);
+    if (N::Session* const s = Live(); s && !jobOff) s->SendReliable(N::ReliableKind::PrinterJob, &p, sizeof(p));
     UE_LOGI("printer_sync: printer eid=%u prints '%ls' as job %u (hash %016llx, half %d,%d,%d cm, centre %d,%d,%d cm, asker %d)",
             j->eid, Str(c.object, L"meshName").c_str(), static_cast<unsigned>(j->job),
             static_cast<unsigned long long>(p.hash), p.half[0], p.half[1], p.half[2], p.centre[0], p.centre[1],
@@ -269,9 +277,11 @@ void SendJobs(int slot) {
                 UE_LOGI("printer_sync: printer eid=%u was printing before any peer joined -- its job is recorded now",
                         static_cast<unsigned>(g_jobs[obj].eid));
         }, nullptr);
+    // Developer red arm of the printer drill: the joiner is handed no job.
+    static const bool joinOff = coop::config::ResolveFlag(coop::config_registry::rows::printer_job_join_off);
     int sent = 0;
     for (const auto& [printer, j] : g_jobs) {
-        if (!R::IsLiveByIndex(j.printer, j.idx)) continue;
+        if (joinOff || !R::IsLiveByIndex(j.printer, j.idx)) continue;
         N::PrinterJobPayload p{};
         MakeJob(j, true, p);
         s->SendReliableToSlot(slot, N::ReliableKind::PrinterJob, &p, sizeof(p));
@@ -287,6 +297,7 @@ void ResetHostJobs() {
             static_cast<unsigned long long>(g_jobsEnded));
     g_jobs.clear();
     g_asker = -1;
+    g_hasEnd = false;
     g_printsRun = g_jobsStarted = g_jobsEnded = g_rowsDropped = 0;
 }
 
@@ -342,5 +353,29 @@ void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p) {
             p.printerEid, sel ? 1 : 0, ran ? 1 : 0, started ? 1 : 0);
     Reply(senderSlot, p.printerEid, started ? N::kPrintReplyPrinting : N::kPrintReplyNoModel);
 }
+
+namespace dev {
+
+bool HostJob(HostJobView& out) {
+    for (const auto& [printer, j] : g_jobs) {
+        if (!R::IsLiveByIndex(j.printer, j.idx)) continue;
+        out = HostJobView{j.eid, j.job, j.row.seq, j.row.s, j.asker};
+        return true;
+    }
+    return false;
+}
+
+bool HostLastEnd(HostEndView& out) {
+    if (!g_hasEnd) return false;
+    out = g_lastEnd;
+    return true;
+}
+
+bool SlotInReach(int slot, uint32_t printerEid) {
+    void* const printer = ActorOf(printerEid);
+    return printer && InReach(slot, printer);
+}
+
+}  // namespace dev
 
 }  // namespace coop::printer_sync

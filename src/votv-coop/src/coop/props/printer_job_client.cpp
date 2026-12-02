@@ -17,6 +17,7 @@
 #include "l10n/l10n.h"
 #include "printer_internal.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/world/votv_lib.h"
@@ -24,6 +25,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -57,6 +59,8 @@ double NowMs() {
 std::unordered_map<uint32_t, std::wstring> g_picked;  // a printer's element id -> the model its player chose last
 bool g_askOut = false;                                // one ask awaits the host's reply
 uint64_t g_asksSent = 0, g_repliesHeard = 0;
+uint8_t g_lastReason = 0;  // the drill's read of the last reply
+bool g_lastHint = false;
 
 constexpr uint8_t kHintNotify = 0, kHintRefusal = 1;  // enum_notifyType, as the kerfur commands' refusals use it
 
@@ -110,6 +114,15 @@ struct Mirror {
 };
 std::unordered_map<uint32_t, Mirror> g_mirrors;  // by the printer's element id
 uint64_t g_jobsMirrored = 0, g_samplesApplied = 0;
+
+// The samples taken, for the printer drill to compare against the host's at the same number: a ring of the newest.
+struct SampleRec {
+    uint16_t job = 0, seq = 0;
+    float s = 0.f;
+};
+constexpr uint32_t kRing = 1024;
+SampleRec g_ring[kRing];
+uint64_t g_ringN = 0;
 
 void* Comp(void* printer, const wchar_t* name) { return Get<void*>(printer, name, nullptr); }
 
@@ -167,6 +180,7 @@ void Take(Mirror& m, const N::PrinterProgressRow& r, double now) {
     m.seq = r.seq;
     m.seqKnown = true;
     m.t0 = m.lastAt = now;
+    g_ring[g_ringN++ % kRing] = SampleRec{m.job, r.seq, r.s};
     ++g_samplesApplied;
 }
 
@@ -274,6 +288,9 @@ void ResetClientJobs() {
     g_picked.clear();
     g_askOut = false;
     g_asksSent = g_repliesHeard = g_jobsMirrored = g_samplesApplied = 0;
+    g_ringN = 0;
+    g_lastReason = 0;
+    g_lastHint = false;
 }
 
 }  // namespace detail
@@ -283,6 +300,8 @@ void OnReply(const coop::net::PrintReplyPayload& p) {
     g_askOut = false;
     ++g_repliesHeard;
     const bool shown = ShowHint(p.reason);
+    g_lastReason = p.reason;
+    g_lastHint = shown;
     UE_LOGI("printer_sync: the host answered this client's print on eid=%u: %u (hint %s)", p.printerEid,
             static_cast<unsigned>(p.reason), shown ? "shown" : "not shown");
 }
@@ -369,5 +388,46 @@ void OnJobEnd(const coop::net::PrinterJobEndPayload& p) {
     m.ending = true;
     m.product = p.productEid;
 }
+
+namespace dev {
+
+bool Mirror(MirrorView& out) {
+    if (g_mirrors.empty()) return false;
+    const auto& m = g_mirrors.begin()->second;
+    out = MirrorView{m.eid, m.job, m.real, m.ending, m.seqKnown, m.seq, m.to.s, false, 0.f};
+    if (!m.mids.empty())
+        out.drawnRead = E::GetScalarParameterValue(m.mids.front(), ue_wrap::fname_utils::StringToFName(L"alpha"), out.drawn);
+    return true;
+}
+
+bool SampleNear(uint16_t job, uint16_t seq, int tol, uint16_t& gotSeq, float& s) {
+    bool found = false;
+    int best = tol + 1;
+    const uint64_t n = g_ringN < kRing ? g_ringN : kRing;
+    for (uint64_t i = 0; i < n; ++i) {
+        const SampleRec& r = g_ring[i];
+        if (r.job != job) continue;
+        const int apart = std::abs(static_cast<int16_t>(static_cast<uint16_t>(r.seq - seq)));
+        if (apart < best) {
+            best = apart;
+            gotSeq = r.seq;
+            s = r.s;
+            found = true;
+        }
+    }
+    return found;
+}
+
+bool NewestSample(uint16_t& job, uint16_t& seq) {
+    if (!g_ringN) return false;
+    const SampleRec& r = g_ring[(g_ringN - 1) % kRing];
+    job = r.job;
+    seq = r.seq;
+    return true;
+}
+
+ReplyView Replies() { return ReplyView{g_asksSent, g_repliesHeard, g_lastReason, g_lastHint}; }
+
+}  // namespace dev
 
 }  // namespace coop::printer_sync
