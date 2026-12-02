@@ -78,6 +78,7 @@ Arm ArmOf() {
 }
 
 bool g_ended = false, g_armed = false;
+uint32_t g_postsOut = 0;  // the show arm: the host's box runs counted once the walker stood out of the box
 uint64_t g_stepMs = 0;
 
 char Who() { return coop::roster::LocalIsHost() ? 'H' : 'C'; }
@@ -364,6 +365,7 @@ void HostStep(coop::net::Session& s) {
     }
     case HS::WalkOut:
         if (WalkState("the walk out of the box never ended", "the walk out of the box did not arrive") != 1) return;
+        g_postsOut = SS::BoxPosts();
         if (!StartWalkTo(g_boxAt, "into the Soltomia's box again")) return Invalid("the walk back into the box did not start");
         HGo(HS::WalkBack);
         return;
@@ -372,12 +374,13 @@ void HostStep(coop::net::Session& s) {
         HGo(HS::WaitBoxPosts);
         return;
     case HS::WaitBoxPosts:
-        // The client's answer is read only once the host's box has run twice, else a held dedupe proves nothing.
-        if (SS::BoxPosts() < 2) {
-            Late("the host's box never ran twice");
+        // The client's answer is read only once the host's box has run AGAIN since the walker stood outside it, so the
+        // second entry is the one counted (one entry can run the box more than once); else a held dedupe proves nothing.
+        if (SS::BoxPosts() <= g_postsOut) {
+            Late("the host's box never ran again after the walk out");
             return;
         }
-        Fact("the host's box ran %u times", SS::BoxPosts());
+        Fact("the host's box ran %u times, %u of them after the walk out", SS::BoxPosts(), SS::BoxPosts() - g_postsOut);
         Say("again");
         HGo(HS::WaitCopies);
         return;
