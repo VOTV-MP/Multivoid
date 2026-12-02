@@ -7,8 +7,8 @@
 // A spurt opens on the first decoded frame that is not silence and ends on 300 ms of silent frames, 300 ms with no frame (checked after
 // the tick's drain, so a late tick cannot end a live burst), the stop frame, its puppet's end (or birth: the next spurt opens attached)
 // or 60 s of sound (a wave keeps all it is fed; the next frame opens a new one). The first 5 frames are held and appended together (the
-// 100 ms prime that absorbs network jitter), later ones as decoded. An ended spurt's component plays out its backlog for kDrainMs, then
-// is stopped (a dry streaming wave waits for more, so only a Stop ends it; it destroys itself) and the wave is released.
+// 100 ms prime that absorbs network jitter), later ones as decoded. An ended spurt's wave stops its sound once it has played all it was
+// fed (SetStopSoundOnPlaybackFinish; a dry streaming wave otherwise waits), the component destroys itself, the wave is then released.
 // The gain is ours, the panning the engine's: the volume multiplier is voice_gain's distance gain times the master and per-player volume,
 // never below 0.001 (the engine culls a sound at exactly zero volume and does not play it again), recomputed each tick a spurt plays
 // (positions move every frame: a poll of a state nothing announces) and set only when it moved by 0.002. A component the engine

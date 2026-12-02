@@ -36,7 +36,6 @@ constexpr int64_t kCapSamples = int64_t{kRate} * 60;           // 60 s of sound 
 constexpr float  kSilenceRms = 0.00316f;                       // -50 dBFS RMS, as the capture's default activation threshold
 constexpr float  kGainFloor = 0.001f;                          // -60 dB: the engine culls only at exactly zero
 constexpr float  kGainLatch = 0.002f;
-constexpr double kDrainMs = 500.0;                             // an ended spurt's backlog plays out this long before its Stop
 constexpr wchar_t kHeadSocket[] = L"head";                     // the puppet's head bone (the game attaches to it: mainPlayer.cpp:14329)
 
 double NowMs() {
@@ -66,11 +65,12 @@ struct Voice {
 };
 Voice g_voices[coop::players::kMaxPeers];
 
-// A component that has ended its spurt and plays out its backlog.
+// A component that has ended its spurt and plays out its backlog: the engine stops it when the wave has played everything appended
+// (SetStopSoundOnPlaybackFinish), and its auto-destroy ends it; the wave stays pinned until then.
 struct Drain {
     ue_wrap::GcPin wave;
     ue_wrap::CachedObjRef comp;
-    double stopAtMs = 0;
+    double endedAtMs = 0;
 };
 std::vector<Drain> g_drains;
 
@@ -119,7 +119,8 @@ void FlushPrime(Voice& v) {
     v.prime.clear();
 }
 
-// Ends a spurt: its unprimed frames are played, its component goes to the drain list, its wave stays pinned until the Stop.
+// Ends a spurt: its unprimed frames are played, then the wave is told to stop the sound when it has played what it was fed, its
+// component goes to the drain list and its wave stays pinned until the component is gone. `drain` false: stopped at once.
 void EndSpurt(int slot, bool drain) {
     Voice& v = g_voices[slot];
     if (!v.open) return;
@@ -128,13 +129,14 @@ void EndSpurt(int slot, bool drain) {
     ++v.spurtsClosed;
     UE_LOGI("voice_engine: slot %d spurt %u ended (%llu frames appended in all, component %s)", slot, v.spurtsClosed,
             static_cast<unsigned long long>(v.framesAppended), v.comp.Alive() ? "alive" : "gone");
-    if (drain && v.comp.Alive()) {
+    if (drain && v.comp.Alive() && ES::SetStreamingWaveStopOnPlaybackFinish(v.wave.Raw(), true)) {
         Drain d;
         d.wave = std::move(v.wave);
         d.comp = v.comp;
-        d.stopAtMs = NowMs() + kDrainMs;
+        d.endedAtMs = NowMs();
         g_drains.push_back(std::move(d));
     } else {
+        if (drain && v.comp.Alive()) UE_LOGW("voice_engine: slot %d: the stop-on-finish call did not dispatch; the spurt is stopped at once", slot);
         if (void* c = v.comp.Get()) ES::AudioComponentStop(c);
         v.wave.Release();
     }
@@ -259,10 +261,14 @@ void Tick(const Playback& playback) {
         const float gain = GainNow(playback, slot, v.attached);
         if (std::fabs(gain - v.lastGain) >= kGainLatch && ue_wrap::component_calls::SetVolumeMultiplier(comp, gain)) v.lastGain = gain;
     }
+    // The engine ends a drained component itself (the wave played what it was fed, the stop-on-finish switch, then the auto-destroy).
+    // The wave's OnAudioPlaybackFinished (RuntimeAudioImporter.hpp:66) is a dynamic delegate and this tree has no object of its own that
+    // could receive one, so the component's end is read off its object-array slot: CachedObjRef::Alive makes no engine call and
+    // never touches the object's memory.
     for (size_t i = 0; i < g_drains.size();) {
         Drain& d = g_drains[i];
-        if (now < d.stopAtMs) { ++i; continue; }
-        if (void* c = d.comp.Get()) ES::AudioComponentStop(c);
+        if (d.comp.Alive()) { ++i; continue; }
+        UE_LOGI("voice_engine: a component played out and ended %.0f ms after its spurt", now - d.endedAtMs);
         d.wave.Release();
         g_drains[i] = std::move(g_drains.back());
         g_drains.pop_back();
@@ -277,7 +283,10 @@ void EndSlot(int slot) {
 void EndAll() {
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) EndSpurt(slot, false);
     for (Drain& d : g_drains) {
-        if (void* c = d.comp.Get()) ES::AudioComponentStop(c);
+        if (void* c = d.comp.Get()) {
+            UE_LOGI("voice_engine: a component was cut short while playing out, %.0f ms after its spurt", NowMs() - d.endedAtMs);
+            ES::AudioComponentStop(c);
+        }
         d.wave.Release();
     }
     g_drains.clear();

@@ -26,6 +26,10 @@ void* CreateStreamingSoundWave();
 // UImportedSoundWave::SetInitialDesiredSampleRate and SetInitialDesiredNumOfChannels. True when both calls ran and both answered true.
 bool SetStreamingWaveShape(void* wave, int32_t sampleRate, int32_t channels);
 
+// UStreamingSoundWave::SetStopSoundOnPlaybackFinish (RuntimeAudioImporter.hpp:226): with it on, the engine stops the sound by itself
+// once the wave has played everything appended to it; off, a dry streaming wave waits for more. False when the call did not dispatch.
+bool SetStreamingWaveStopOnPlaybackFinish(void* wave, bool stop);
+
 // UStreamingSoundWave::AppendAudioDataFromRAW: `bytes` of interleaved PCM in `format`, queued behind what the wave already holds.
 // `pcm` stays the caller's: the call copies it. False when the call did not dispatch.
 bool AppendStreamingWavePcm(void* wave, const void* pcm, int32_t bytes, RawPcmFormat format, int32_t sampleRate, int32_t channels);

@@ -72,6 +72,15 @@ bool SetStreamingWaveShape(void* wave, int32_t sampleRate, int32_t channels) {
     return rate && chans;
 }
 
+bool SetStreamingWaveStopOnPlaybackFinish(void* wave, bool stop) {
+    void* fn = InstanceFn(wave, L"SetStopSoundOnPlaybackFinish");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<bool>(L"bStop", stop);
+    return Call(wave, f);
+}
+
 bool AppendStreamingWavePcm(void* wave, const void* pcm, int32_t bytes, RawPcmFormat format, int32_t sampleRate, int32_t channels) {
     void* fn = InstanceFn(wave, L"AppendAudioDataFromRAW");
     if (!fn || !pcm || bytes <= 0) return false;
