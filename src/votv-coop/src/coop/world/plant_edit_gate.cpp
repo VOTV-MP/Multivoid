@@ -213,6 +213,12 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         return true;
     }
     const bool planting = plant == nullptr;
+    // A harvest names a plant the host holds: its payload describes the plant whole, so one for a plant the host does not
+    // hold (another peer's harvest took it first) would read as a planting and stand it again.
+    if (planting && (p.editMask & coop::net::plant_edit::kHarvest)) {
+        RefuseOnce(g_refusedHarvest, g_harvestSaid, slot, L"harvest", key, L"the host holds no plant by key", key);
+        return true;
+    }
     void* plantClass = nullptr;
     if (planting) {
         // The class is the one the host's own list_farmPlants row plants, never one the wire names: the wire's name must be
@@ -411,6 +417,8 @@ void OnDisconnect() {
     for (bool& said : g_keySaid) said = false;
     for (bool& said : g_parentSaid) said = false;
     g_rowSaid = g_rowClassSaid = false;
+    g_refusedHarvest = 0;
+    g_harvestSaid = false;
     for (bool& said : g_clampSaid) said = false;
     OnWorldChange();
 }
