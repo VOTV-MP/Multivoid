@@ -323,10 +323,12 @@ crop and is no bush or tree) drops its yield into the world and ends the plant, 
 reaches no other peer: the client's crops gave their yield to that client's screen alone. So a client refuses the game's
 harvest of a ripe crop (a watch on `actionOptionIndex`, action 4) and sends the harvest as an edit
 (`plant_edit::kHarvest`); the host judges it as any edit, checks that its plant is a ripe crop, and runs the plant's own
-harvest, so the yield is the host's births on every peer and the plant's end reaches every client. A bush's berries go to
+harvest, so the yield is the host's births on every peer and the plant's end reaches every client. A harvest of a plant the host
+holds none of (another peer's harvest took it first) is refused, never read as a planting, and answered with that plant's end to
+the asker alone, so its copy goes; no hint is sent with it. A bush's berries go to
 the harvester's inventory, and a discard or a tree's no-op changes only the plant: those still run on the client and reach
-the host as edits. `[V]` on the rig (`harness/autotest/autotest_farm_harvest.cpp`): each list_farmPlants row planted ripe
-and taken by each peer; a client's crop yield is seen on the host as the harvester counted it. Tests:
+the host as edits. `[RD]` on the rig (`harness/autotest/autotest_farm_harvest.cpp`): each list_farmPlants row planted ripe
+and taken by each peer; a client's press on a crop takes and sends the ask, the host runs it, and the host's yield stands on the client. Tests:
 `harness/autotest/autotest_plant_state.cpp`, `harness/autotest/autotest_farm_harvest.cpp`.
 
 ## Who owns what
