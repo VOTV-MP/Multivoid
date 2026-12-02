@@ -246,6 +246,12 @@ bool TryReadOpen(void* door, bool& open) {
     return true;
 }
 
+bool TryReadMoving(void* door, bool& moving) {
+    if (!door || g_isMovingOff < 0) return false;
+    moving = *reinterpret_cast<const bool*>(reinterpret_cast<const char*>(door) + g_isMovingOff);
+    return true;
+}
+
 bool TryReadOpenIntent(void* door, bool& open) {
     if (!door || g_isOpenedOff < 0) return false;
     const char* base = reinterpret_cast<const char*>(door);

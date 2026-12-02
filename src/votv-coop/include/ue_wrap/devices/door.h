@@ -44,6 +44,11 @@ bool TryReadOpen(void* door, bool& open);
 // apply, its snapshot and its shadow poll.
 bool TryReadOpenIntent(void* door, bool& open);
 
+// Read the door's isMoving, the swing's own flag: set by doorOpen, doorClose and the jam shake as they start,
+// cleared by the swing's end. False on a null door or an unresolved field, leaving `moving` untouched. A byte
+// read, no dispatch. Game thread.
+bool TryReadMoving(void* door, bool& moving);
+
 // The door's own entry verbs, the ones a player's press, a melee hit and a crowbar's pry run.
 // The host runs them on its copy for a client (coop/interactables/door_verb_intent), so the
 // door's own body decides the whole press or hit once, on the authority. Each dispatches the
