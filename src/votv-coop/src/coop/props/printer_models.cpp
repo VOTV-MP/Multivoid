@@ -4,9 +4,12 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 
 #include <windows.h>
 
@@ -21,6 +24,7 @@ namespace coop::printer_models {
 namespace {
 
 namespace R  = ue_wrap::reflection;
+namespace OI = ue_wrap::object_index;
 namespace fs = std::filesystem;
 
 constexpr uint64_t kFnvBasis = 0xcbf29ce484222325ull, kFnvPrime = 0x100000001b3ull;
@@ -29,10 +33,25 @@ void Mix(uint64_t& h, const void* data, size_t n) {
     for (size_t i = 0; i < n; ++i) h = (h ^ b[i]) * kFnvPrime;
 }
 
+// The game's gamemode, found through the object index (no walk of the object array) and kept until its slot says it is gone.
+void* Gamemode() {
+    static ue_wrap::CachedObjRef ref;
+    if (void* const live = ref.Get()) return live;
+    void* found = nullptr;
+    if (void* const cls = OI::ClassByName(L"mainGamemode_C"))
+        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
+            void*& out = *static_cast<void**>(ctx);
+            if (!out && obj && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__")) out = obj;
+        }, &found);
+    ref.Set(found);
+    return found;
+}
+
 // lib_C's GetAssetFolder: the gamemode's `assetFolder`, or the player's local app data.
 fs::path AssetFolder() {
-    void* const gm = R::FindObjectByClass(L"mainGamemode_C");
-    const int32_t off = gm ? R::FindPropertyOffset(R::ClassOf(gm), L"assetFolder") : -1;
+    static R::InstanceOffset assetFolderOffset{L"assetFolder"};
+    void* const gm = Gamemode();
+    const int32_t off = gm ? assetFolderOffset.Of(gm) : -1;
     std::wstring set = off >= 0 ? ue_wrap::field_io::ReadFStringAt(gm, off) : std::wstring();
     if (!set.empty()) return fs::path(set);
     wchar_t buf[MAX_PATH] = {};
@@ -48,7 +67,32 @@ struct FileRow {
     int64_t time;
 };
 
+// What a model folder looks like from outside, read with two stats: the folder's own change time (a file added, removed or
+// renamed in it) and the mesh file's size and change time. A model whose stamp is the one its hash was made under has the
+// same hash, so N printed objects of one model, and every later event naming it, hash once. A file of the folder rewritten
+// in place with the folder's entries and the mesh file unchanged is not seen until one of them changes.
+struct Stamp {
+    uint64_t dirTime = 0, objTime = 0, objSize = 0;
+    bool operator==(const Stamp& o) const { return dirTime == o.dirTime && objTime == o.objTime && objSize == o.objSize; }
+};
+
+uint64_t FileTime(const FILETIME& t) { return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; }
+
+// False when the folder or its mesh file is not there.
+bool StampOf(const fs::path& dir, const std::wstring& name, Stamp& out) {
+    WIN32_FILE_ATTRIBUTE_DATA d{}, o{};
+    const fs::path obj = dir / (name + L".obj");
+    if (!::GetFileAttributesExW(dir.c_str(), GetFileExInfoStandard, &d) || !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
+        !::GetFileAttributesExW(obj.c_str(), GetFileExInfoStandard, &o) || (o.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
+        return false;
+    out.dirTime = FileTime(d.ftLastWriteTime);
+    out.objTime = FileTime(o.ftLastWriteTime);
+    out.objSize = (static_cast<uint64_t>(o.nFileSizeHigh) << 32) | o.nFileSizeLow;
+    return true;
+}
+
 struct Cached {
+    Stamp stamp;
     uint64_t signature = 0;
     uint64_t hash = 0;
 };
@@ -98,8 +142,14 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
     const fs::path root = AssetFolder();
     if (root.empty()) return 0;
     const fs::path dir = root / L"meshes" / L"printer" / name;
+    Stamp stamp;
+    if (!StampOf(dir, name, stamp)) return 0;
+    Cached& c = g_cache[Lower(name)];
+    if (c.hash && c.stamp == stamp) return c.hash;
+    // A stamp that moved (or a model never hashed): the folder is listed and signed, and its bytes read only when that
+    // signature is new. This read is on the game thread, in the event that asked (a print's start, a printed object's state);
+    // it is bounded by one model's folder and happens once per stamp.
     std::error_code ec;
-    if (!fs::is_regular_file(dir / (name + L".obj"), ec)) return 0;
     std::vector<FileRow> files;
     for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
          !ec && it != end; it.increment(ec)) {
@@ -122,8 +172,10 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
         Mix(sig, &f.size, sizeof(f.size));
         Mix(sig, &f.time, sizeof(f.time));
     }
-    Cached& c = g_cache[Lower(name)];
-    if (c.hash && c.signature == sig) return c.hash;
+    if (c.hash && c.signature == sig) {
+        c.stamp = stamp;
+        return c.hash;
+    }
     // The bytes: each file's path inside the folder (not its time, which a copy changes), its size and its contents.
     uint64_t h = kFnvBasis;
     std::vector<char> buf(1 << 16);
@@ -139,6 +191,7 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
         }
     }
     if (!h) h = 1;
+    c.stamp = stamp;
     c.signature = sig;
     c.hash = h;
     UE_LOGI("printer_models: '%ls' is %zu file(s), hash %016llx", name.c_str(), files.size(),
