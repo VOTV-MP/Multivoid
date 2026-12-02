@@ -94,7 +94,7 @@ bool InReach(int slot, void* actor);
 
 // ---- printed_object_host.cpp ----------------------------------------------------------------------------------
 
-// HOST: where each printed object rests, read at 2 Hz. Per pump tick.
+// HOST: where each printed object rests, one object read per pump tick, round-robin, none twice within 500 ms.
 void HostObjectsTick();
 // HOST: a printed object the game's own load has built is tracked; a body that ran on one may have changed its light or
 // bites; one ended its play.

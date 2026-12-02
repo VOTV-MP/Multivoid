@@ -205,7 +205,7 @@ void HostObjectsTick() {
         return;
     }
     // Where it rests: sent once it is at rest and moved, since each peer's own physics carries it in between
-    // (and the held-prop stream while a player holds it).
+    // (and, not measured, the held-prop stream while a player holds it).
     FVector at{};
     FRotator rot{};
     if (!E::TryGetActorLocation(t.actor, at) || !E::TryGetActorRotation(t.actor, rot) ||

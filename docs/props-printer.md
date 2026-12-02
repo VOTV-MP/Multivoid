@@ -10,14 +10,18 @@ The host prints what it wants: a client's `print` is cancelled on its copy and a
 
 The host's printer is the one author of a print. Its job is sent when its `print` has run (`PrinterJob`: the model, its
 hash, bounds and print colour, and where the printer's mesh sits), its state about ten times a second while it runs
-(`PrinterProgress`, an unreliable stream: the reveal, the height, the head and the mover), and its end with the object it
-printed (`PrinterJobEnd`). A client's printer copy is parked for the session (its `ReceiveTick`, `finish`, `selectMesh` and
-`print` are refused) and draws the host's job: it builds the printing mesh with the game's own `selectMesh` and `print` from
-its own file when the hash is the host's, and writes the stream's state into the printer's own components. The head moves
-between samples because the print is no function of time: its head follows waypoints one per tick and its length depends on
-the host's frame times, so a start stamp and a rate would drift (MTA moves an object by a closed form instead,
-`CPositionRotationAnimation.cpp:60-80`). A joiner is handed each running job with the printer's live state as its resume
-fields. A job that began while no peer was connected is recorded when the first peer's world is ready `[?]`.
+(`PrinterProgress`, an unreliable stream of one row per printer per datagram: the reveal, the height, the head and the
+mover), and its end with the object it printed (`PrinterJobEnd`, sent at the printer's `loadFromPrinter` whose model data is
+filled). A client's printer copy is parked for the session (its `ReceiveTick`, `finish`, `selectMesh` and `print` are
+refused) and draws the host's job: it builds the printing mesh with the game's own `selectMesh` and `print` from its own
+file when the hash is the host's (and a box when that build made no mesh), and writes the stream's state into the printer's
+own components, easing from one row to the next over the host's 100 ms period as MTA's vehicle interpolator does
+(`CClientVehicle.cpp:3867-3900`). The head moves between samples because the print is no function of time: its head follows
+waypoints one per tick and its length depends on the host's frame times, so a start stamp and a rate would drift (MTA moves
+an object by a closed form instead, `CPositionRotationAnimation.cpp:60-80`). A joiner is handed each running job with the
+printer's live state as its resume fields. The host's records follow the session, not a peer: a job that began while no peer
+was connected is recorded at its print `[?]`, a printer found printing at a joiner's ready that the session never saw begin
+is recorded then, and a record whose printer no longer prints is ended, never handed on.
 
 The host gives a printed object a keyless prop element. The drive stream and the syncer skip a class that is not a
 `prop_C` (`prop_drive_host.cpp`, `prop_syncer_host.cpp`), so the host sends its key, model, hash, bounds, light, bites
@@ -30,8 +34,9 @@ object (`ue_wrap/engine/engine_procmesh`). Nothing swaps it for the real model i
 sent. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
 all, as the appliance lane does; its bite is told to the host the same way. The host tracks an object when the game's own
 `load` or the printer's `loadFromPrinter` has built it, or at a joiner's world-ready for those built while no peer was
-connected; a printed object's end is the death seam's. Only where each rests is still read, at 2 Hz: nothing announces a
-body coming to rest.
+connected; a printed object's end is the death seam's, and a record whose actor is gone with no word from it is dropped by
+the rest read. Only where each rests is still read, as nothing announces a body coming to rest: one object per pump tick,
+round-robin, none twice within 500 ms.
 
 Not measured `[?]`: a held throw, a client's light and bite, a differing copy's box and its collision, a joiner mid-print,
 and what `alpha` does in the print material (`inst_3dPrint_pbr`).
@@ -47,8 +52,11 @@ and what `alpha` does in the print material (`inst_3dPrint_pbr`).
 ## Decisions
 
 - **A client's press prints.** The press is asked of the host (`PrintAsk`), which judges it by the node `multivoid.printer.use`,
-  declared default granted, then the printer, the name, the asker's reach of 8 m and the printer's state, and answers every ask
-  with a `PrintReply`. "The host has not allowed you to use the printer" shows only when the node refuses.
+  declared default granted, then the printer, the name, the asker's reach of 8 m, the asker's running job and the printer's
+  state, and answers every ask with a `PrintReply`. "The host has not allowed you to use the printer" shows only when the node
+  refuses. `busy` means one of two things: the host's, that the asker's slot already has a running job on any printer (a
+  client holds one job at a time), and the client's own, that its earlier ask has not been answered or begun its job yet. A
+  press on a printer that has no element id on the client is cancelled with "The host does not know that printer".
 - **A client that lacks a model builds a box.** A stand-in is a box of the host's announced bounds, with collision, on the
   printing mesh of the mirror and on the printed object. It stays a box for the session: the bytes of a model are not sent.
 
@@ -61,6 +69,7 @@ and what `alpha` does in the print material (`inst_3dPrint_pbr`).
 | a printed object's light | the body runs on the pressing peer; the bool is sent (`PrintedIntent`) | the appliance lane's shape |
 | a printed object's bite | the body runs on the pressing peer; the bite is sent (`PrintedIntent`) | `FoodBite` cannot cover it: `printedObject_C` is an `AActor`, not a `prop_food_C` |
 | the mass removals, `broken`, `impactDamage`, `ignite` | not censused here `[?]` | no refusal of them is written in this lane |
+| the host's own hint and debug box for a client's job (`addHint("Print error")` when a model fails to load there) | not censused `[?]` | the host's copy runs the job, so its UI writes run on the host; none is refused in this lane |
 
 ## What a prop lane does for a printed object
 

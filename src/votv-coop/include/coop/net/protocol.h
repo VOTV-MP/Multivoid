@@ -1569,8 +1569,8 @@ enum class ReliableKind : uint16_t {
     // what it wants. CLIENT->HOST: this client's player asked its copy of a printer to print a model (PrintAsk); the
     // host judges it. HOST->ALL: a printed object, its key, model, light, bites and where it is, at its print, at a
     // change, when it comes to rest moved and every one to a joiner; or that it is gone (PrintedState). CLIENT->HOST: this
-    // client's player toggled a printed object's light or bit it (PrintedIntent). A held printed object rides the
-    // held-prop stream by its element id.
+    // client's player toggled a printed object's light or bit it (PrintedIntent). Whether a held printed object rides the
+    // held-prop stream by its element id has not been measured.
     // Never relayed. Not pre-world. PrintAskPayload, PrintReplyPayload, PrintedStatePayload, PrintedIntentPayload.
     PrintAsk = 287,
     // HOST->CLIENT: the host's answer to one PrintAsk, to the asker alone: that its job started, or why it did not

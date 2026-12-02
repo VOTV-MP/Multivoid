@@ -6,7 +6,7 @@
 //   PRINT. The host prints what it wants. A client's `print` is cancelled on its copy and asked of the host (PrintAsk,
 //   answered by PrintReply). The host's printer runs the job; each peer's copy of the printer is parked and draws the
 //   job from the host's PrinterJob, its PrinterProgress samples and its PrinterJobEnd.
-//   OBJECT. The host gives it a keyless prop element, so the held-prop stream carries it, and sends its model, hash,
+//   OBJECT. The host gives it a keyless prop element (whether the held-prop stream carries it is not measured), and sends its model, hash,
 //   light, bites and rest pose (PrintedState). A client spawns it, or adopts its save-loaded copy by key, and builds it
 //   from its own file when the hash matches. A client's light toggle is asked of the host; its bite is told to the host.
 // Game thread.
