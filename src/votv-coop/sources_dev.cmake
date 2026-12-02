@@ -242,6 +242,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_drill_race.cpp
     src/coop/dev/prop_act_drill_race_client.cpp
     src/coop/dev/prop_act_drill_snack.cpp
+    src/coop/dev/seams_drill.cpp
+    src/coop/dev/seams_drill_counts.cpp
+    src/coop/dev/seams_drill_finale.cpp
     src/coop/dev/prop_syncer_drill.cpp
     src/coop/dev/prop_syncer_drill_host.cpp
     src/coop/dev/prop_syncer_drill_observer.cpp

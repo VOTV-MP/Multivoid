@@ -8,6 +8,7 @@
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
+#include "coop/props/prop_drop_intent.h"
 
 #include "ue_wrap/actors/effects.h"
 #include "ue_wrap/core/log.h"
@@ -169,6 +170,22 @@ void StepAwaitCopy(const Row& row, void* /*player*/, uint64_t now) {
             return;
         }
         return;
+}
+
+uint32_t g_intentsBefore = 0;
+
+void StepAwaitDrop(const Row& row, void* player, uint64_t now) {
+    if (now < g_cNextMs) return;
+    g_cNextMs = now + kPollEveryMs;
+    ue_wrap::engine::MainPlayerGrabState hand{};
+    const bool held = ue_wrap::engine::ReadMainPlayerGrabState(player, hand) && hand.holdingActor;
+    const bool sent = coop::prop_drop_intent::dev::IntentsSent() > g_intentsBefore;
+    if (held || !sent) {
+        if (CExpired(kDropBoundMs))
+            ClientInvalid(row, held ? "the hand never emptied after the drop" : "the drop's intent was never sent");
+        return;
+    }
+    ClientPass(row, "the game's drop ran, the hand is empty and the drop's intent is on the wire");
 }
 
 void StepAwaitUpright(const Row& row, void* player, uint64_t now) {

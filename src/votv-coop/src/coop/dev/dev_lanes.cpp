@@ -445,7 +445,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::atv_part_drill::Tick(&session);  // [dev] the ATV part drill (a latched enum read when off)
     coop::dev::fall_drill::Tick(&session);  // [dev] the fall drill (a latched bool read when off)
     coop::dev::remover_drill::Tick(&session);  // [dev] the remover drill (a latched enum read when off)
-    coop::dev::prop_act_drill::Tick(&session);  // [dev] the act drill (a latched phase read when off)
+    coop::dev::prop_act_drill::Tick(&session);  // [dev] the act drill (one bool read when off)
     coop::dev::prop_syncer_drill::Tick(&session);  // [dev] the prop syncer drill (a latched enum read when off)
     coop::dev::sack_drill::Tick(&session);  // [dev] the point sack drill (a latched bool read when off)
     coop::dev::equip_drill::Tick(&session);  // [dev] the equipment drill (a latched read when off)

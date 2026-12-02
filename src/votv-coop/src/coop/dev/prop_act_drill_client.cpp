@@ -6,6 +6,7 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/dev/director/aimed_grab.h"
+#include "bucket_drill_detail.h"   // co-located private header: DropHeld, the game's own drop
 #include "coop/dev/director/clear_hand.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat_pace.h"
@@ -13,6 +14,8 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_drive_stream.h"
+#include "coop/props/prop_drop_intent.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 
@@ -274,6 +277,10 @@ void ClientRead(const Row& row, void* player) {
         CEnter(CStep::AwaitCopy);   // the host's record and birth reach this client after the call: waited for, bounded
         return;
     }
+    if (row.ends == Ends::Dropped) {
+        CEnter(CStep::AwaitDrop);   // the hand's emptying and the intent's send follow the call, waited for
+        return;
+    }
     if (row.ends == Ends::Stays) {
         ClientReadStays(row);
         return;
@@ -442,6 +449,10 @@ const char* RunVerb(const Row& row, void* player, void* mirror) {
         return E::CallPutObjectInventory2(player, mirror, false, flag) ? nullptr : "putObjectInventory2 could not run";
     if (row.verb == Verb::Hold)
         return E::CallMainPlayerHoldObject(player, mirror, flag) ? nullptr : "Hold Object could not run";
+    if (row.verb == Verb::Drop) {
+        g_intentsBefore = coop::prop_drop_intent::dev::IntentsSent();
+        return coop::dev::bucket_drill::detail::DropHeld(player) ? nullptr : "simulateDrop could not run";
+    }
     void* const root = RootOf(mirror);
     FVector at{};
     if (!root || !E::TryGetActorLocation(mirror, at)) return "the mirror's root or place could not be read";
@@ -481,15 +492,16 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
     case CStep::AwaitReady: {
         if (now < g_cNextMs) return;
         g_cNextMs = now + kPollEveryMs;
-        // A phase with a joiner leg runs its rows on the first life only: a rejoined client finds the host's whole record
-        // as history, so it acts on a ready line that arrived live alone, and the rows-done line (history to it) sends it to
-        // the joiner's view.
-        if (ph.joinLeg && HostSaid(RowsDoneHead(), nullptr)) {
-            CEnter(CStep::JoinerView);
+        // A phase with a finale runs its rows on the first life only: a rejoined client finds the host's whole record as
+        // history, ready lines included. The finale, polled first, takes over a life admitted after the rows by entering its
+        // own step (convert's does, on the rows-done line, which is newer than every ready line), so no ready line is read.
+        if (ph.finale && ph.finale(s, false)) {
+            g_cstep = CStep::Done;
             return;
         }
+        if (g_cstep != CStep::AwaitReady) return;
         std::string rest;
-        if (!(ph.joinLeg ? HostSaidLive(ReadyHead(row), &rest) : HostSaid(ReadyHead(row), &rest))) {
+        if (!HostSaid(ReadyHead(row), &rest)) {
             if (CExpired(kReadyBoundMs)) ClientInvalid(row, "the host never said the step was ready");
             return;
         }
@@ -555,6 +567,17 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
         // A host mirror still driven is parked with physics off, and a take of it bails: act when a press could gather it.
         if (now < g_cNextMs) return;
         g_cNextMs = now + kPollEveryMs;
+        // A dropped copy is parked until the drive that follows its drop ends here: a hold of it before then is granted and
+        // aborted. The end is the edge the drive stream records as a closed generation (a fresh eid per drop, so any is new).
+        if (row.target == Target::Dropped) {
+            uint8_t gen = 0;
+            if (!coop::prop_drive_stream::dev::ClosedGen(static_cast<uint32_t>(g_ceid), gen)) {
+                if (CExpired(kDriveEndBoundMs))
+                    ClientInvalid(row, "the drive of the dropped copy eid=" + std::to_string(static_cast<unsigned>(g_ceid)) +
+                                           " never ended on this client");
+                return;
+            }
+        }
         if (g_mirror.Get() && !MirrorGatherable(g_mirror.Get(), row.verb)) {
             if (CExpired(kGatherBoundMs))
                 ClientInvalid(row, "the mirror never became gatherable here (the host's drive did not end)");
@@ -651,12 +674,6 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
     case CStep::AwaitUpright:
         StepAwaitUpright(row, player, now);
         return;
-    case CStep::AwaitRowsDone:
-        StepAwaitRowsDone(now);
-        return;
-    case CStep::JoinerView:
-        StepJoinerView(now);
-        return;
     case CStep::Say: {
         // A client's chat passes the host's rate limit only at the drills' spacing; a refused line is lost for good.
         if (now < g_nextSayMs) return;
@@ -681,13 +698,18 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
         UE_LOGI("%s c%d %s PASS -- all %u steps held on this client", kTag, kClientSlot, ph.name,
                 static_cast<unsigned>(ph.count));
         HintWatchOff();
-        if (ph.joinLeg) {
-            CEnter(CStep::AwaitRowsDone);   // the rig kills this life on the host's rows-done line
-            return;
-        }
-        g_cstep = CStep::Done;
+        if (ph.finale) CEnter(CStep::Finale);   // a phase with a finale says its own end
+        else g_cstep = CStep::Done;
         return;
     }
+    case CStep::AwaitDrop:
+        StepAwaitDrop(row, player, now);
+        return;
+    case CStep::Finale:
+        if (now < g_cNextMs) return;
+        g_cNextMs = now + kPollEveryMs;
+        if (ph.finale(s, false)) g_cstep = CStep::Done;
+        return;
     case CStep::Done:
         return;
     }
