@@ -65,8 +65,8 @@ bool PineHitArm(const std::string& key);
 bool GlowArm(unsigned base, const std::string& sentAt);
 
 // The edit gate's arm. CLIENT: sends plantings no player's act could make (a non-plant class at its own place, a plant class
-// 50000 uu away, a row that is none of the host's, no key, the key "None", a pot out of reach) and two edits of the host's plant
-// `plantKey` (an unknown row, water past every bound); `row` is a row the host's plants use and `potKey` the pot the host spawned
+// 50000 uu away, a row that is none of the host's, no key, the key "None", a pot out of reach), two edits of the host's plant
+// `plantKey` (an unknown row, water past every bound) and a harvest of a plant the host lacks; `row` is a row the host's plants use and `potKey` the pot the host spawned
 // ("-" when none). HOST: CraftBegin(plantKey) spawns the pot and takes the counts before the client crafts, CraftJudge after: the
 // host's refusals and cuts rose by exactly what was sent, nothing of the plantings stands, and the edited plant kept its row.
 struct CraftBase {

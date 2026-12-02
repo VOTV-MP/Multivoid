@@ -6,7 +6,8 @@
 // while the gate refused them (coop/world/plant_gate, coop/world/spawn_authority, coop/props/prop_damage_gate,
 // coop/world/event_cue_sync). The last arm is the host's edit gate: a client sends six plantings and two edits no player's
 // act could make (a class that is no plant, a place 50000 uu away, an unknown row, no key, the key "None", a pot out of reach;
-// a plant's row changed to an unknown one, its water set past every bound), and the host refuses or cuts each
+// a plant's row changed to an unknown one, its water set past every bound; and a harvest of a plant the host lacks), and the
+// host refuses or cuts each
 // (coop/world/plant_edit_gate). The flows that call them are autotest_plant_state.cpp's.
 
 #include "harness/autotest/peer_signal.h"
@@ -296,6 +297,7 @@ constexpr const char* kCraftedNonPlantKey = "F1DRILL_NONPLANT";
 constexpr const char* kCraftedFarKey = "F1DRILL_FAR";
 constexpr const char* kCraftedRowKey = "F1DRILL_ROW";
 constexpr const char* kCraftedPotKey = "F1DRILL_POT";
+constexpr const char* kCraftedHarvestKey = "F1DRILL_HARVEST";   // a harvest edit for a plant the host does not hold
 constexpr const wchar_t* kNoSuchRow = L"no_such_row";
 constexpr float kFarUU = 50000.f;   // far beyond any reach the host's authority allows (400 + bounds + 600)
 constexpr float kPotAboveUU = 8000.f;   // a pot this far above the host's player is out of every reach the gate allows
@@ -309,8 +311,9 @@ bool SendPayload(const coop::net::PlantStatePayload& p) {
 }
 
 bool SendCrafted(const wchar_t* key, const std::wstring& cls, const std::wstring& row, const ue_wrap::FVector& at,
-                 const std::wstring& parent = L"") {
+                 const std::wstring& parent = L"", uint8_t mask = 0) {
     coop::net::PlantStatePayload p{};
+    p.editMask = mask;
     coop::net::WireKeyFromString(key, p.key);
     coop::net::WireKeyFromString(row, p.row);
     coop::net::WireKeyFromString(parent, p.attachParent);
@@ -340,7 +343,7 @@ bool SendCraftedEdit(const std::string& plantKey, uint8_t mask, const std::wstri
 // plant (the class of a prop standing here) at this player's own place; one a plant class 50000 uu away; one a plant class at this
 // player's own place with a row that is none of list_farmPlants'; one with no key; one under the key "None"; one in the host's pot
 // 8000 uu above the host's player. Edits of the host's plant `plantKey`: its row changed to none of list_farmPlants', and its
-// water set to a billion.
+// water set to a billion; and a harvest edit under a key the host holds no plant by.
 bool CraftArm(const std::string& row, const std::string& potKey, const std::string& plantKey) {
     std::wstring nonPlant, rowClass;
     ue_wrap::FVector me{};
@@ -371,12 +374,15 @@ bool CraftArm(const std::string& row, const std::string& potKey, const std::stri
         sent = SendCrafted(Widen(kCraftedPotKey).c_str(), rowClass, plantRow, atNear, Widen(potKey)) && sent;
         sent = SendCraftedEdit(plantKey, coop::net::plant_edit::kRow, kNoSuchRow, 0.f) && sent;
         sent = SendCraftedEdit(plantKey, coop::net::plant_edit::kWater, plantRow, kWaterBeyondUU) && sent;
+        // A harvest of a plant the host does not hold, described whole and in reach, as the watch's own ask is: the refusal is
+        // all that keeps it from reading as a planting.
+        sent = SendCrafted(Widen(kCraftedHarvestKey).c_str(), rowClass, plantRow, atNear, L"", coop::net::plant_edit::kHarvest) && sent;
     });
     UE_LOGI("plant-state: crafted edits sent=%d: class '%ls' at this player's place, '%ls' %.0f uu away, row '%ls', no key, key None, "
-            "pot '%hs', and two edits of '%hs' (row '%ls', water %.0f)",
+            "pot '%hs', two edits of '%hs' (row '%ls', water %.0f) and a harvest of a plant the host lacks",
             sent ? 1 : 0, nonPlant.c_str(), rowClass.c_str(), kFarUU, kNoSuchRow, potKey.c_str(), plantKey.c_str(), kNoSuchRow,
             static_cast<double>(kWaterBeyondUU));
-    return Check(sent, "this client sent all eight crafted edits");
+    return Check(sent, "this client sent all nine crafted edits");
 }
 
 // HOST: a pot far above the host's player, spawned by the script. "" when it is not made or keyless.
@@ -415,14 +421,20 @@ CraftBase CraftBegin(const std::string& plantKey) {
 
 // HOST: the gate refused the class once, the reach once, the unknown row twice (a planting's and an edit's), the key twice (none
 // and "None"), the pot once, and cut the water once; and nothing of any planting appeared, the edited plant kept its row, and its
-// water went in at the bound.
+// water went in at the bound. The harvest of a plant the host lacks is refused once and plants nothing: the cause is the refusal
+// counter, and a plant standing under its key (what the red lets through) is the other event, decided at once.
 bool CraftJudge(const CraftBase& base) {
     coop::plant_edit_gate::Counts c;
     const coop::plant_edit_gate::Counts& was = base.counts;
+    bool harvestPlanted = false;
     const bool judged = PS::WaitFor("the crafted edits judged", 20, [&] {
-        OnGameThread([&] { c = coop::plant_edit_gate::GetCounts(); });
-        return c.refusedClass > was.refusedClass && c.refusedReach > was.refusedReach && c.refusedRow >= was.refusedRow + 2 &&
-               c.refusedKey >= was.refusedKey + 2 && c.refusedParent > was.refusedParent && c.clamped > was.clamped;
+        OnGameThread([&] {
+            c = coop::plant_edit_gate::GetCounts();
+            harvestPlanted = ByKey(kCraftedHarvestKey) != nullptr;
+        });
+        return harvestPlanted || (c.refusedClass > was.refusedClass && c.refusedReach > was.refusedReach &&
+               c.refusedRow >= was.refusedRow + 2 && c.refusedKey >= was.refusedKey + 2 && c.refusedParent > was.refusedParent &&
+               c.clamped > was.clamped && c.refusedHarvest > was.refusedHarvest);
     }, false);
     size_t nonPlants = 0, plants = 0;
     bool keyed = false;
@@ -430,8 +442,9 @@ bool CraftJudge(const CraftBase& base) {
     float water = 0.f;
     OnGameThread([&] {
         nonPlants = CountOf(kSprinklerClass);
+        harvestPlanted = ByKey(kCraftedHarvestKey) != nullptr;
         keyed = ByKey(kCraftedNonPlantKey) != nullptr || ByKey(kCraftedFarKey) != nullptr || ByKey(kCraftedRowKey) != nullptr ||
-                ByKey(kCraftedPotKey) != nullptr;
+                ByKey(kCraftedPotKey) != nullptr || harvestPlanted;
         std::vector<void*> list;
         GP::List(list);
         plants = list.size();
@@ -443,18 +456,23 @@ bool CraftJudge(const CraftBase& base) {
     });
     const unsigned long long dClass = c.refusedClass - was.refusedClass, dReach = c.refusedReach - was.refusedReach,
                              dRow = c.refusedRow - was.refusedRow, dKey = c.refusedKey - was.refusedKey,
-                             dParent = c.refusedParent - was.refusedParent, dClamped = c.clamped - was.clamped;
-    UE_LOGI("plant-state: crafted edits refused for class %llu, reach %llu, row %llu, key %llu and pot %llu, values cut %llu; non-plant "
-            "actors %zu->%zu, plants %zu->%zu, plant under a crafted key=%d, edited plant row '%hs' (was '%hs') water %.0f",
-            dClass, dReach, dRow, dKey, dParent, dClamped, base.nonPlants, nonPlants, base.plants, plants, keyed ? 1 : 0, row.c_str(),
-            base.plantRow.c_str(), static_cast<double>(water));
+                             dParent = c.refusedParent - was.refusedParent, dClamped = c.clamped - was.clamped,
+                             dHarvest = c.refusedHarvest - was.refusedHarvest, dRecv = c.harvestReceived - was.harvestReceived,
+                             dRan = c.harvestRan - was.harvestRan;
+    UE_LOGI("plant-state: crafted edits refused for class %llu, reach %llu, row %llu, key %llu and pot %llu, harvest %llu (received "
+            "%llu, ran %llu), values cut %llu; non-plant actors %zu->%zu, plants %zu->%zu, plant under a crafted key=%d (harvest "
+            "key=%d), edited plant row '%hs' (was '%hs') water %.0f",
+            dClass, dReach, dRow, dKey, dParent, dHarvest, dRecv, dRan, dClamped, base.nonPlants, nonPlants, base.plants, plants,
+            keyed ? 1 : 0, harvestPlanted ? 1 : 0, row.c_str(), base.plantRow.c_str(), static_cast<double>(water));
     const bool counted = Check(judged && dClass == 1 && dReach == 1 && dRow == 2 && dKey == 2 && dParent == 1 && dClamped == 1,
                                "the host refused the crafted class, place, rows, keys and pot, and cut the crafted water, each as many times as sent");
+    const bool harvested = Check(!harvestPlanted && dRecv == 1 && dRan == 0 && dHarvest == 1,
+          "the host refused the crafted harvest of a plant it lacks, once, ran none and planted nothing under its key");
     const bool none = Check(nonPlants == base.nonPlants && plants == base.plants && !keyed,
                             "the host spawned nothing of any crafted planting");
     const bool held = Check(row == base.plantRow && water > 10000.f && water <= 20000.5f,
                             "the edited plant kept its row and took the water at the gate's bound");
-    return counted && none && held;
+    return counted && none && held && harvested;
 }
 
 }  // namespace harness::autotest::plant_drill
