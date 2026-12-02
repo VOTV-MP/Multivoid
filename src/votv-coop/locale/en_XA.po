@@ -893,6 +893,9 @@ msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 msgid "Not changeable right now"
 msgstr "[[Not changeable right now]]"
 
+msgid "Not connected to the host."
+msgstr "[[Not connected to the host.]]"
+
 msgid "Not enough space."
 msgstr "[[Not enough space.]]"
 

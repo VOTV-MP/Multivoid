@@ -326,8 +326,10 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         AnswerRefused(slot, line, kErrLine);
         return;
     }
-    if (panel) {
-        const std::wstring key = coop::device_occupancy::SatClaimKey(panel);
+    // A client's line names its console: one that names none holds none, and is no way round the claim. The host's own
+    // lines may name none (a terminal no panel was used at).
+    if (panel || (slot != 0 && used.empty())) {
+        const std::wstring key = panel ? coop::device_occupancy::SatClaimKey(panel) : std::wstring();
         if (key.empty() || coop::device_occupancy::HolderOf(key.c_str()) != slot) {
             ++g_counts.notHeld;
             if (!g_saidNotHeld[slot]) {

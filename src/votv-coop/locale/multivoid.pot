@@ -1129,6 +1129,10 @@ msgstr ""
 msgid "Not changeable right now"
 msgstr ""
 
+#: src/coop/interactables/atv_spawn_ask.cpp
+msgid "Not connected to the host."
+msgstr ""
+
 #: src/coop/props/container_act_request.cpp
 msgid "Not enough space."
 msgstr ""

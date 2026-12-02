@@ -136,9 +136,9 @@ void TellAsker(int slot, const char* hint) {
 void Install(N::Session* session) { g_session = session; }
 
 sg::Verdict OnMenuSpawn(const sg::Call& c) {
-    // A client in a live session only: the role outlives a session, and a solo game after one must keep its menu ATV.
-    if (!g_session || !g_session->running() || !g_session->connected() || g_session->role() != N::Role::Client ||
-        !c.object || !c.locals || !c.function)
+    // A client's running session only: the role outlives a session, and a solo game after one (running() is false) keeps
+    // its menu ATV. A client not yet connected is judged below, once the row is known to be an ATV.
+    if (!g_session || !g_session->running() || g_session->role() != N::Role::Client || !c.object || !c.locals || !c.function)
         return sg::Verdict::Run;
     // The verb's frame: the row it spawns and the transform it spawns at. Resolved again when a world reload has made
     // the function a new object.
@@ -164,6 +164,14 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
     if (!atvCls || !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) return sg::Verdict::Run;
 
+    if (!g_session->connected()) {
+        // No host to ask, and this client's own spawn would be the duplicate the ask exists to prevent.
+        ++g_refusedHere;
+        SayHint(l10n::T("Not connected to the host."));
+        UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV while not connected to the host -- not asked; this "
+                "client's own spawn %s", CancelOff() ? "left to run (the red arm)" : "cancelled");
+        return CancelOff() ? sg::Verdict::Run : sg::Verdict::Cancel;
+    }
     const auto& x = *reinterpret_cast<const ue_wrap::FTransform*>(c.locals + sXformOff);
     const ue_wrap::FRotator rot = E::QuatToRotator(x.RotX, x.RotY, x.RotZ, x.RotW);
     const N::AtvSpawnAskPayload p{x.TX, x.TY, x.TZ, rot.Yaw};

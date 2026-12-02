@@ -315,11 +315,15 @@ bool PressOpensScreen(void* self, void* aimed, const std::wstring& key) {
 // interface, then (panel_SATconsole_C, DelayFrames(3) and the ubergraph resumed at @96) calls the terminal's Enter, and an
 // exit before that left the next console entered closed again at once. The terminal's Enter is watched: each run is
 // counted, and a refusal is due once one has run since the interface was entered. Other devices exit at once.
-uint32_t g_enterSerial = 0;  // the terminal's Enters run so far
+uint32_t g_enterSerial = 0;  // the Enters of the local player's shown interface run so far
 uint32_t g_edgeSerial = 0;   // g_enterSerial when the local player's interface was last entered
 bool g_enterWatched = false;
 
-void OnConsoleEnterPost(const sg::Call&) { ++g_enterSerial; }
+// Only an Enter of the interface the local player shows counts: another terminal's (a kept host terminal) is not its entry.
+void OnConsoleEnterPost(const sg::Call& c) {
+    void* const local = coop::players::Registry::Get().Local();
+    if (local && c.object && c.object == DS::ReadActiveInterface(local)) ++g_enterSerial;
+}
 
 void WatchConsoleEnter() {
     if (g_enterWatched) return;
@@ -341,6 +345,17 @@ void DenyExit(void* local, const std::wstring& key, uint8_t holder) {
     if (key.rfind(L"sat_", 0) == 0) {
         g_localKey.clear();
         g_pendingSend = false;
+        // A watch that is not live would never see the enter: the player is exited now, as at any other device.
+        if (!sg::NameWatchLive(kRowConsoleEnter, kTagConsoleEnter)) {
+            static bool said = false;
+            if (!said) {
+                said = true;
+                UE_LOGW("device_occupancy: the SAT terminal's Enter watch is not live -- a refused console exits at once");
+            }
+            ForceExitLocal(local, key, holder);
+            g_localWidget = DS::ReadActiveInterface(local);
+            return;
+        }
         if (void* const widget = DS::ReadActiveInterface(local)) g_laterExit = LaterExit{key, holder, widget, g_edgeSerial};
         return;
     }
