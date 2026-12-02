@@ -15,6 +15,7 @@
 #include "coop/items/coingun_sync.h"   // the coin birth value
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/session/subsystems.h"  // DisconnectEdge
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -32,14 +33,12 @@ namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 using coop::element::WaMirrors;
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // A host whose last client left lives on: its world actors and the destroy gate's reverse map stay,
     // and only the poses the peers were last sent go (MTA: CGame::QuitPlayer deletes the player's element
     // alone, reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1596). A client and a session that
-    // ended (the net_pump teardown runs once it no longer runs) drain below.
-    auto* const live = detail::Session();
-    const bool hostLivesOn = live && live->running() && live->role() == coop::net::Role::Host;
-    if (hostLivesOn) {
+    // ended take SessionEnd, and drain below.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
         std::vector<coop::element::WorldActor*> held;
         WaMirrors().Snapshot(held);
         for (coop::element::WorldActor* el : held) if (el) el->ForgetSentPose();

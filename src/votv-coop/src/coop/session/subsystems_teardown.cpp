@@ -155,7 +155,7 @@
 
 namespace coop::subsystems {
 
-DisconnectStats DisconnectAll(DisconnectEdge /*edge: read by the lanes that keep host-owned state*/) {
+DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // First: the teardown's reveals (mirror_defer::Reset, below) then find no row to apply.
     coop::npc_ride::OnDisconnect();
     // The trash mirrors first, before ForceRelease, which can consume a carried one without
@@ -175,7 +175,7 @@ DisconnectStats DisconnectAll(DisconnectEdge /*edge: read by the lanes that keep
     stats.snapPending = coop::prop_snapshot::OnDisconnect();
     coop::join_beacon::OnDisconnect();
     coop::npc_sync::OnDisconnect();
-    coop::world_actor_sync::OnDisconnect();  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map; a host that lives on keeps both
+    coop::world_actor_sync::OnDisconnect(edge);  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map; on LastPeerLeft the host keeps both
     coop::piramid_sync::OnDisconnect();  // drop pending gather + gather-edge map + restored-tick set (hooks stay latched)
     coop::geom_octa_sync::OnDisconnect();  // the host's verdict counts and the counters (the watches stay latched)
     coop::npc_adoption::OnSessionEnd();  // drop pending deferred adoptions + reset latches
