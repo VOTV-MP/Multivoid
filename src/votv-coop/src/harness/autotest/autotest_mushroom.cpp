@@ -639,7 +639,7 @@ void RunClient() {
         if (!Check(copies == 1, "4: the host's white mushroom stands on the client under its key, one copy (" +
                                     std::to_string(copies) + ")"))
             return;
-        // The timer clears in the food lane's poll: the clear is the event, a failed clear the cause.
+        // The timer clears at the copy's BeginPlay (prop_food_sync's watch): the clear is the event, a failed clear the cause.
         const uint64_t failedWas = coop::props::prop_food_sync::GetPuffballClears().failed;
         int outcome = 0;
         const bool decided = WaitFor("the white mushroom's timer cleared here", kArrivalBound, [&] {

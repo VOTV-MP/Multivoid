@@ -51,6 +51,8 @@ UE_FACT_FN(kRowAction, "prop_food_sync", L"prop_food_C", L"actionOptionIndex", D
 // forceDrop (a faint, a creature's grab). Each spawns the dropped food anew from the hand's data.
 UE_FACT_FN(kRowSimulateDrop, "prop_food_sync", L"mainPlayer_C", L"simulateDrop", Declared);
 UE_FACT_FN(kRowForceDrop, "prop_food_sync", L"mainPlayer_C", L"forceDrop", Declared);
+// The white mushroom's own BeginPlay: it sets the looping Transform timer whose roll turns the mushroom into a puffball.
+UE_FACT_FN(kRowWhiteBegin, "prop_food_sync", L"prop_food_mushroom7_C", L"ReceiveBeginPlay", Declared);
 constexpr int kTag = 0x464F4F44;  // 'FOOD'
 
 constexpr auto   kPoll = std::chrono::milliseconds(500);
@@ -506,7 +508,55 @@ void TickHand(coop::net::Session& s) {
     g_handSentAny = true;
 }
 
+// CLIENT: a white mushroom's roll to become a puffball (its looping Transform timer) is the host's, so each copy here has its
+// timer cleared the moment its BeginPlay has set it: the host's mirror, a copy this client's save loaded, one its hand dropped.
+// The host's puffball and the mushroom's end arrive on the wire. No poll: the BeginPlay's post is the event, and the copies
+// that stood before the watch went live are cleared once, when it did.
+uint64_t g_puffballCleared = 0, g_puffballClearFailed = 0;
+bool g_whiteRegistered = false, g_whiteSettled = false;
+
+void ClearWhiteTimer(void* obj) {
+    if (!obj || !F::PuffballTransformArmed(obj)) return;
+    if (F::StopPuffballTransform(obj)) {
+        ++g_puffballCleared;
+        return;
+    }
+    ++g_puffballClearFailed;
+    static bool sSaid = false;
+    if (!sSaid) {
+        sSaid = true;
+        UE_LOGW("prop_food_sync: a white mushroom's puffball timer did not clear here -- it may turn on its own");
+    }
+}
+
+void OnWhiteBeginPost(const sg::Call& c) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (s && s->role() == coop::net::Role::Client) ClearWhiteTimer(c.object);
+}
+
+void SettleWhiteWatch() {
+    if (g_whiteSettled) return;
+    if (!g_whiteRegistered) g_whiteRegistered = sg::WatchName(kRowWhiteBegin, kTag, nullptr, &OnWhiteBeginPost);
+    if (!g_whiteRegistered) return;
+    sg::ResolvePendingNames();
+    if (!sg::NameWatchSettled(kRowWhiteBegin, kTag)) return;
+    g_whiteSettled = true;
+    if (!sg::NameWatchLive(kRowWhiteBegin, kTag)) {
+        UE_LOGE("prop_food_sync: the watch on the white mushroom's BeginPlay settled dead -- a client's copies keep their puffball timer");
+        return;
+    }
+    UE_LOGI("prop_food_sync: the watch on the white mushroom's BeginPlay is live");
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != coop::net::Role::Client) return;
+    void* cls = ue_wrap::object_index::ClassByName(L"prop_food_mushroom7_C");
+    if (!cls) return;
+    ue_wrap::object_index::ForEachInstance(cls, [](void*, void* obj, int32_t) {
+        if (R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__")) ClearWhiteTimer(obj);
+    }, nullptr);
+}
+
 void WatchWhenLoaded() {
+    SettleWhiteWatch();
     // A refusal is logged once by the gate itself, and retried here; each watch has its own latch, so one that
     // registered is not registered again for the other's sake.
     if (!g_simulateDropWatched) g_simulateDropWatched = sg::WatchName(kRowSimulateDrop, kTag, nullptr, &OnDropPost);
@@ -524,31 +574,6 @@ void WatchWhenLoaded() {
 }
 
 }  // namespace
-
-// CLIENT: a white mushroom's roll to become a puffball (its looping Transform timer) is the host's. Each copy here -- the
-// host's mirror, one this client's save loaded or its hand dropped -- has its timer cleared once its BeginPlay set it; the
-// host's puffball and the mushroom's end arrive on the wire. A poll, since a save load's props do not pass the Init seam.
-static uint64_t g_puffballCleared = 0, g_puffballClearFailed = 0;
-
-void StopClientPuffballs() {
-    static void* sCls = nullptr;
-    if (!sCls || !R::IsLive(sCls)) sCls = ue_wrap::object_index::ClassByName(L"prop_food_mushroom7_C");
-    if (!sCls) return;
-    ue_wrap::object_index::ForEachInstance(sCls, [](void*, void* obj, int32_t) {
-        if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
-        if (!ue_wrap::food::PuffballTransformArmed(obj)) return;
-        if (ue_wrap::food::StopPuffballTransform(obj)) {
-            ++g_puffballCleared;
-            return;
-        }
-        ++g_puffballClearFailed;
-        static bool sSaid = false;
-        if (!sSaid) {
-            sSaid = true;
-            UE_LOGW("prop_food_sync: a white mushroom's puffball timer did not clear here -- it may turn on its own");
-        }
-    }, nullptr);
-}
 
 PuffballClears GetPuffballClears() { return PuffballClears{g_puffballCleared, g_puffballClearFailed}; }
 
@@ -570,7 +595,6 @@ void Tick() {
         PollHost(*s);
     } else {
         PollClient();
-        StopClientPuffballs();
     }
 }
 
