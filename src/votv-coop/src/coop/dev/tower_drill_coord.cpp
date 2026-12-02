@@ -33,7 +33,7 @@ using ue_wrap::FVector;
 // Where the rig client's profile stands: the alpha base spot the rig's pose tool writes.
 constexpr FVector  kBase{-1941.f, 264.f, 6318.f};
 constexpr int      kMaxScrambles = 12;  // four fuses, a grace and the break, twice over
-// Failure bounds only: each leg ends on the state it waits for.
+// Bounds only say ABANDONED: each leg ends on the event after which its outcome cannot change, and decides there.
 constexpr uint64_t kCrossMs = 30000;
 constexpr uint64_t kRepairMs = 120000;  // the host's whole repair: a pull, an insert, the presses, the lever's run
 
@@ -132,12 +132,14 @@ uint64_t  g_hostMs = 0;
 void*     g_hostTower = nullptr;
 int32_t   g_hostSlot = -1;
 bool      g_hostActed = false;
+bool      g_hostSawMove = false;  // the lever was seen running since the act: its rest is then the event
 CT::State g_hostLast;
 
 void HostGo(HostStep s) {
     g_host = s;
     g_hostMs = NowMs();
     g_hostActed = false;
+    g_hostSawMove = false;
 }
 
 void HostSays(const char* what, const CT::State& st) {
@@ -172,8 +174,11 @@ void HostTick(coop::net::Session& s) {
     switch (g_host) {
     case HostStep::Open:
         if (st.opened && !st.isAnim) { HostSays("opened its panel", st); HostGo(HostStep::AwaitFar); return; }
-        if (!g_hostActed) { g_hostActed = true; CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Retract, -1}); }
-        if (overdue) { HostSays("its panel never opened -- FAIL", st); HostGo(HostStep::Done); }
+        if (!g_hostActed) { g_hostActed = true; CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Retract, -1}); return; }
+        // The retract sets `isAnim` in the call (coordRadarDish @2885..@3533) and the montage's finish notify clears it
+        // and flips `opened`: idle again and not open is the end of a retract that did not open the panel.
+        if (!st.isAnim) { HostSays("its panel never opened -- FAIL", st); HostGo(HostStep::Done); return; }
+        if (overdue) { HostSays("ABANDONED: its panel's montage never ended", st); HostGo(HostStep::Done); }
         return;
     case HostStep::AwaitFar:
         // The client's two acts from out of reach come first: a press and a pull, both refused here.
@@ -188,8 +193,10 @@ void HostTick(coop::net::Session& s) {
             CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Fuse, g_hostSlot});
             return;
         }
+        // The pull writes the slot inside the call: the first read after it is the outcome.
         if (st.fuses[g_hostSlot] == 0) { HostSays("pulled a blown fuse", st); HostGo(HostStep::Insert); return; }
-        if (overdue) { HostSays("its pull never emptied the slot -- FAIL", st); HostGo(HostStep::Done); }
+        HostSays("its pull never emptied the slot -- FAIL", st);
+        HostGo(HostStep::Done);
         return;
     case HostStep::Insert:
         if (!g_hostActed) {
@@ -202,8 +209,10 @@ void HostTick(coop::net::Session& s) {
             CT::InsertFuse(g_hostTower, me, g_hostSlot, fuse);
             return;
         }
+        // The insert writes the slot inside the call: the first read after it is the outcome.
         if (st.fuses[g_hostSlot] == 1) { HostSays("inserted a good fuse", st); HostGo(st.isBroken ? HostStep::Unsolve : HostStep::Done); return; }
-        if (overdue) { HostSays("its insert never filled the slot -- FAIL", st); HostGo(HostStep::Done); }
+        HostSays("its insert never filled the slot -- FAIL", st);
+        HostGo(HostStep::Done);
         return;
     case HostStep::Unsolve:
         // A scramble can leave every light lit (its picks cancel); one press leaves the puzzle to solve.
@@ -222,13 +231,20 @@ void HostTick(coop::net::Session& s) {
             CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Lever, -1});
             return;
         }
-        // The lever runs as the press returns, so its rest down again is the judgement's fail branch run through.
-        if (!st.leverUp && !st.leverMoving && st.isBroken) {
-            HostSays("pulled the lever on the unsolved puzzle, which failed", st);
-            HostGo(HostStep::Solve);
+        // moveLever sets `leverMoving` in the call, the timeline's end judges and, failing, runs the lever back, so the
+        // rest after it ran is the judgement's fail branch run through: the event, whatever state it left.
+        if (st.leverMoving) g_hostSawMove = true;
+        if (g_hostSawMove && !st.leverMoving) {
+            if (!st.leverUp && st.isBroken) {
+                HostSays("pulled the lever on the unsolved puzzle, which failed", st);
+                HostGo(HostStep::Solve);
+            } else {
+                HostSays("its failed lever never came back down -- FAIL", st);
+                HostGo(HostStep::Done);
+            }
             return;
         }
-        if (overdue) { HostSays("its failed lever never came back down -- FAIL", st); HostGo(HostStep::Done); }
+        if (overdue) { HostSays("ABANDONED: its lever never ran to rest", st); HostGo(HostStep::Done); }
         return;
     case HostStep::Solve: {
         bool lit = st.lightCount > 0;
@@ -241,13 +257,26 @@ void HostTick(coop::net::Session& s) {
             for (int i : presses) CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Button, i});
             return;
         }
-        if (overdue) { HostSays("its presses never lit the puzzle -- FAIL", st); HostGo(HostStep::Done); }
+        // A press toggles its lights inside the call: the first read after the presses is the outcome.
+        HostSays("its presses never lit the puzzle -- FAIL", st);
+        HostGo(HostStep::Done);
         return;
     }
     case HostStep::Lever:
-        if (!st.isBroken && !st.leverMoving) { HostSays("DONE: the lever repaired the tower", st); HostGo(HostStep::Done); return; }
-        if (!g_hostActed) { g_hostActed = true; CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Lever, -1}); }
-        if (overdue) { HostSays("its lever never repaired the tower -- FAIL", st); HostGo(HostStep::Done); }
+        if (!g_hostActed) {
+            if (!st.isBroken && !st.leverMoving) { HostSays("DONE: the lever repaired the tower", st); HostGo(HostStep::Done); return; }
+            g_hostActed = true;
+            CT::Use(g_hostTower, me, CT::LookAt{CT::Part::Lever, -1});
+            return;
+        }
+        // The timeline's end judges and clears `leverMoving` in one call: the rest after the lever ran is the outcome.
+        if (st.leverMoving) g_hostSawMove = true;
+        if (g_hostSawMove && !st.leverMoving) {
+            HostSays(st.isBroken ? "its lever never repaired the tower -- FAIL" : "DONE: the lever repaired the tower", st);
+            HostGo(HostStep::Done);
+            return;
+        }
+        if (overdue) { HostSays("ABANDONED: its lever never ran to rest", st); HostGo(HostStep::Done); }
         return;
     default:
         return;
@@ -309,6 +338,14 @@ void Pass(const char* leg, const CT::State& l) {
             Digits(l, false).c_str());
 }
 
+// The event after which this copy of the tower cannot change without a newer row: the host's latest row has gone onto it
+// (the rows apply in the call that receives them, its break, fuses, puzzle and lever written at once), or, in the control
+// (tower_drill=red or joinred), whose client applies none, the row has come.
+bool RowSettled() {
+    return coop::fuse_tower_ops::RedOpen() ||
+           coop::fuse_tower_rows::RowApplied(coop::net::kFuseTowerKindCoordinate, g_id);
+}
+
 // The rows have answered my last op.
 bool Answered() {
     return static_cast<int16_t>(static_cast<uint16_t>(coop::fuse_tower_ops::LastAck() - g_actSeq)) >= 0;
@@ -335,10 +372,9 @@ void ClientTick(void* player) {
         return;
     case Step::Break:
         if (have && RowBroken(w) && SameState(l, w)) { Pass("the host's break crossed", l); Go(Step::Open); return; }
-        if (Overdue()) {
-            if (have) FailDiverged("the host's break never reached this copy", l, w);
-            else Fail("the host's break never reached this copy (unread)");
-        }
+        // Decided at the event: the host's broken row is on this tower and the copy still differs from it.
+        if (have && RowBroken(w) && RowSettled()) { FailDiverged("the host's break never reached this copy", l, w); return; }
+        if (Overdue()) Abandon("the host's break never came, or its row never reached this tower");
         return;
     case Step::Open:
         if (have && l.opened && !l.isAnim) { Pass("the host's panel opened here", l); Go(Step::FarPress); return; }
@@ -368,7 +404,7 @@ void ClientTick(void* player) {
             Go(Step::FarPull);
             return;
         }
-        if (Overdue()) Fail("the host never answered the press");
+        if (Overdue()) Abandon("the host's answer to the press never came");
         return;
     case Step::FarPull:
         if (!have) return;
@@ -398,7 +434,7 @@ void ClientTick(void* player) {
             Go(Step::Repair);
             return;
         }
-        if (Overdue()) Fail("the host never answered the pull");
+        if (Overdue()) Abandon("the host's answer to the pull never came");
         return;
     case Step::Repair: {
         // The lever stands up after a lever's repair; on the two easiest difficulties the insert repairs, and the
@@ -419,10 +455,9 @@ void ClientTick(void* player) {
             Done("PASS");
             return;
         }
-        if (Overdue(kRepairMs)) {
-            if (have) FailDiverged("the host's repair never reached this copy", l, w);
-            else Fail("the host's repair never reached this copy (unread)");
-        }
+        // Decided at the event: the host's repaired row is on this tower and the copy still differs from it.
+        if (have && !RowBroken(w) && RowSettled()) { FailDiverged("the host's repair never reached this copy", l, w); return; }
+        if (Overdue(kRepairMs)) Abandon("the host's repair never ended, or its row never reached this tower");
         return;
     }
     case Step::JoinCheck:
@@ -435,10 +470,9 @@ void ClientTick(void* player) {
             Done("PASS");
             return;
         }
-        if (Overdue()) {
-            if (have) FailDiverged("the joiner's tower never read the host's", l, w);
-            else Fail("the joiner's tower never read the host's (unread)");
-        }
+        // Decided at the event: the host's broken row is on this tower and the copy still differs from it.
+        if (have && RowBroken(w) && RowSettled()) { FailDiverged("the joiner's tower never read the host's", l, w); return; }
+        if (Overdue()) Abandon("the host's broken row never reached the joiner's tower");
         return;
     case Step::Done:
         return;
@@ -462,6 +496,7 @@ void CoordReset() {
     g_hostTower = nullptr;
     g_hostSlot = -1;
     g_hostActed = false;
+    g_hostSawMove = false;
     g_step = Step::Arm;
     g_stepMs = 0;
     g_tower = nullptr;
