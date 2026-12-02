@@ -136,11 +136,6 @@ void GrabObserver_Aprop_Init_POST_Body(void* self) {
     }
 
     // The host (always) and a client (non-Aprop_C only) reach here.
-    if (IsWireSuppressedPropClass(cls)) {
-        UE_LOGI("spawner-suppress[host.Init]: skipping broadcast for intermediate-variant '%ls' actor=%p (host-authoritative; will broadcast mature variant on transform)",
-                cls.c_str(), self);
-        return;
-    }
     if (IsPerPlayerPropClass(cls)) {
         UE_LOGI("grab_hook[Aprop.Init POST]: skipping broadcast for per-player '%ls' actor=%p (each peer owns its own)",
                 cls.c_str(), self);
@@ -341,22 +336,12 @@ void SetSession(coop::net::Session* session) {
     PT::SetSession(session);
 }
 
-bool IsWireSuppressedPropClass(const std::wstring& /*cls*/) {
-    // No class is held off the wire. The one this held, prop_food_mushroom7_C, was taken for a hidden growing stage; in
-    // this game build it is the white mushroom, a plain item a harvest, a spawner, a save or a hand makes, and only the
-    // host's copy turns into a puffball (a client stops its own copies' timers: coop/props/prop_food_sync). The predicate and its call sites stay
-    // for a true intermediate variant. The litter classes are deliberately never here: trashBitsPile would drop the 392
-    // level-placed piles from the connect snapshot, and chipPile would destroy a client's own convert-born piles at Init.
-    return false;
-}
-
 bool IsPerPlayerPropClass(const std::wstring& cls) {
     // Per-player state actors, not shared world props: each peer owns its own instance, keyed per
     // save by design, so it can never claim-bind. The host must not snapshot-express it, no peer
     // broadcasts it, and the adoption sweep must never destroy the local one (a sweep of the
-    // client's own inventory container fataled the client at the next GC purge). The opposite of
-    // IsWireSuppressedPropClass, whose client site destroys the local instance. Compared without case,
-    // as IsWireSuppressedPropClass is and for its reason. The food hallucination is the other: the
+    // client's own inventory container fataled the client at the next GC purge). Compared without case, as
+    // the engine compares names. The food hallucination is the other: the
     // gamemode's addHallFood spawns it beside a starving player's own camera, for that player alone.
     // Expressed, the host's reached every client as a real burger, a physics prop in the world of
     // players who were not starving.

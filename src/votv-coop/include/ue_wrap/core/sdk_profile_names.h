@@ -540,11 +540,6 @@ inline constexpr const wchar_t* PropThrownFn          = L"thrown";
 // load, inventory drops); the host broadcasts, the client skips.
 inline constexpr const wchar_t* PropInitFn            = L"Init";
 
-// The white mushroom, a plain item: its BeginPlay sets a looping 180 s timer whose Transform turns it into a
-// prop_puffballMature_C one time in twenty. It crosses the wire as any prop; a client clears its own copies' timers
-// (coop/props/prop_food_sync), so only the host's turn.
-inline constexpr const wchar_t* PropMushroomGrowingClass = L"prop_food_mushroom7_C";
-
 // On the receiver Aprop_C.setKey is dispatched between Begin and Finish so the prop's Init() does not
 // overwrite Key with NewGuid.
 inline constexpr const wchar_t* PropSetKeyFn            = L"setKey";

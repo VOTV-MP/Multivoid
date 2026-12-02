@@ -67,11 +67,10 @@ uint32_t g_snapshotSentTotal = 0;
 bool (*g_skipJoinEid)(uint32_t eid) = nullptr;   // dev seam, null by default
 // Why a candidate that resolved to a live actor still sent no row; each is counted per drain and
 // named in the completion line.
-enum class Skip : uint8_t { kNone, kChildActor, kDevSkipChipPile, kNotLive, kWireSuppressed,
-                            kPerPlayer, kNoIdentity, kUnread, kCount };
+enum class Skip : uint8_t { kNone, kChildActor, kDevSkipChipPile, kNotLive, kPerPlayer, kNoIdentity, kUnread,
+                            kCount };
 constexpr const char* kSkipNames[static_cast<size_t>(Skip::kCount)] = {
-    "none", "child_actor", "dev_skip_chippile", "not_live", "wire_suppressed", "per_player",
-    "no_identity", "unread"};
+    "none", "child_actor", "dev_skip_chippile", "not_live", "per_player", "no_identity", "unread"};
 uint32_t g_snapshotSkipped[static_cast<size_t>(Skip::kCount)]{};
 // Candidates whose element or actor was gone at their turn (the one expected drop), per drain.
 uint32_t g_snapshotDropped = 0;
@@ -309,7 +308,7 @@ void CompleteDrainForCurrentSlot(coop::net::Session* s) {
 }
 
 // The one PropSpawnPayload builder, shared by the bracketed drain and the incremental express.
-// False when the actor is not expressible: null, dead, a child actor, wire-suppressed, per-player,
+// False when the actor is not expressible: null, dead, a child actor, per-player,
 // or keyless and not a chipPile; `why`, when given, names which (Skip). internalIdx >= 0 re-checks
 // liveness by index; < 0 means the caller confirmed it. A keyless chipPile keeps key.len 0, so the
 // receiver takes the eid-only lane.
@@ -333,8 +332,7 @@ bool BuildPropSpawnPayload_(void* obj, coop::element::ElementId eid, int32_t int
     // By index: a candidate purged since enumeration is rejected without touching freed memory.
     if (internalIdx >= 0 && !R::IsLiveByIndex(obj, internalIdx)) return skip(Skip::kNotLive);
     const std::wstring cls = R::ClassNameOf(obj);
-    // The same wire-suppress and per-player skips as the Init observer: a per-player prop never crosses the wire.
-    if (coop::prop_lifecycle::IsWireSuppressedPropClass(cls)) return skip(Skip::kWireSuppressed);
+    // The same per-player skip as the Init observer: a per-player prop never crosses the wire.
     if (coop::prop_lifecycle::IsPerPlayerPropClass(cls)) return skip(Skip::kPerPlayer);
     p.className.len = 0;
     for (size_t j = 0; j < cls.size() && j < 63; ++j) {

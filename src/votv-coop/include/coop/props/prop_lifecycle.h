@@ -38,14 +38,9 @@ void SetSession(coop::net::Session* session);
 // them. Idempotent; each part settles within a few pump ticks of the world, then O(1).
 void Install(coop::net::Session* session);
 
-// Whether a class is held off the wire as a host-authoritative intermediate variant: the Init POST
-// host broadcast, the snapshot enumerate and the drop, hand and drive lanes skip it. Holds no class
-// now (the white mushroom it held is a plain item; see the .cpp). Public so prop_snapshot can share it.
-bool IsWireSuppressedPropClass(const std::wstring& cls);
-
 // PER-PLAYER state actors, NOT shared world props: each peer owns its own instance (per-save
 // key, can never claim-bind). Never snapshot-expressed, never live-broadcast, never swept --
-// but unlike IsWireSuppressedPropClass the LOCAL instance LIVES, because it is the player's
+// the LOCAL instance LIVES, because it is the player's
 // own state and sweeping it as unclaimed fatals that peer at the next GC purge. Call sites:
 // snapshot enumerate-skip, Init POST broadcast-skip, adoption-sweep universe-skip. The name
 // compares without case, as the engine compares names.
@@ -57,8 +52,7 @@ bool IsPerPlayerPropClass(const std::wstring& cls);
 // when called from inside Aprop_C::Init POST (the engine is still executing
 // FinishSpawningActor; the calling BP graph's continuation must complete first).
 // `deferred=false` destroys immediately -- safe from plain game-thread context
-// (e.g. the event_feed drain). Used by the client intermediate-variant suppression
-// (Init POST) and the P2 connect-snapshot claim sweep
+// (e.g. the event_feed drain). Used by the P2 connect-snapshot claim sweep
 // (remote_prop_spawn deferred divergence sweep). Game-thread only.
 void DestroyLocalProp(void* actor, bool deferred);
 

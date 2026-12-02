@@ -23,7 +23,6 @@
 #include "coop/props/prop_drive_rules.h"      // kClientDriveSendMs
 #include "coop/props/prop_drive_stream.h"     // FeedAdmitted, ReleaseHost
 #include "coop/props/prop_element_tracker.h"  // GetPropElementIdForActor
-#include "coop/props/prop_lifecycle.h"        // IsWireSuppressedPropClass
 #include "coop/props/prop_throw.h"            // Mark: the thrown drop intent's election
 #include "coop/props/prop_wire_parity.h"      // PhysFlagsOf: the flags an End carries
 #include "coop/props/remote_prop.h"           // ResolveLiveActorByEid
@@ -141,7 +140,6 @@ void* ResolveProp(uint32_t eid) {
     void* a = coop::remote_prop::ResolveLiveActorByEid(eid);
     if (!a || !PR::IsDescendantOfProp(a)) return nullptr;
     if (static_cast<uint32_t>(coop::prop_element_tracker::GetPropElementIdForActor(a)) != eid) return nullptr;
-    if (coop::prop_lifecycle::IsWireSuppressedPropClass(R::ClassNameOf(a))) return nullptr;
     return a;
 }
 

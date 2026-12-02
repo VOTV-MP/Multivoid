@@ -16,7 +16,6 @@
 #include "coop/props/prop_drive_rules.h"      // the epsilons and the rest rule both authors share
 #include "coop/props/prop_drive_stream.h"     // Pump: the apply tick that follows the publish
 #include "coop/props/prop_element_tracker.h"  // GetPropElementIdForActor
-#include "coop/props/prop_lifecycle.h"        // IsWireSuppressedPropClass: a class no peer holds
 #include "coop/props/prop_syncer.h"           // Pump: the role and a client's rows; OnDisconnect
 #include "coop/props/prop_syncer_host.h"      // Pump: admit a client's rows; OnDisconnect
 #include "coop/props/prop_wire_parity.h"      // PhysFlagsOf: the flags the end edge carries
@@ -164,14 +163,10 @@ Driven* Open(void* actor, bool claimed, const char* why, uint8_t syncer = 0, Coa
         static void* sRefusedSaid = nullptr;
         if (actor != sRefusedSaid) {
             sRefusedSaid = actor;
-            // A class the wire never expresses has no copy on any peer to move, so its motion is
-            // parity and its refusal no news.
-            if (!coop::prop_lifecycle::IsWireSuppressedPropClass(R::ClassNameOf(actor)))
-                UE_LOGW("[PROP-DRIVE] HOST refused: actor %p has no host element id (%s)", actor, why);
+            UE_LOGW("[PROP-DRIVE] HOST refused: actor %p has no host element id (%s)", actor, why);
         }
         return nullptr;
     }
-    if (coop::prop_lifecycle::IsWireSuppressedPropClass(R::ClassNameOf(actor))) return nullptr;
     Driven d;
     d.ref.Set(actor);
     d.eid = static_cast<uint32_t>(eid);

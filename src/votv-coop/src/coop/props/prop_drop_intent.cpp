@@ -13,7 +13,7 @@
 #include "coop/player/hand_item.h"          // LocalHandActor (place detect: exclude the hand display)
 #include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn (exclude host-echo adopt spawns)
 #include "coop/props/join_membership_sweep.h"// RecordSelfAuthored (a player's own prop is never divergence)
-#include "coop/props/prop_lifecycle.h"      // IsPerPlayerPropClass / IsWireSuppressedPropClass (the host gate)
+#include "coop/props/prop_lifecycle.h"      // IsPerPlayerPropClass (the host gate)
 #include "coop/props/prop_save_data.h"
 #include "coop/props/prop_spawn_authoring.h" // BirthIsPlayerAuthored (the spawn menu, the toolgun, the hacksaw, the pry)
 #include "coop/props/prop_drive_rules.h"    // kRestVelCmS: the floor under which a spawn is written no velocity
@@ -265,16 +265,14 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
                 "lineage (key='%ls')", authorSlot, cls.c_str(), key.c_str());
         return nullptr;
     }
-    // Prop lineage is necessary and not sufficient. Two prop-lineage families are ones the host's
-    // own express refuses to broadcast: a per-player class (the inventory container, which is one
-    // actor per peer by design) and a wire-suppressed intermediate variant. Spawned from a wire
-    // intent the host would construct them and then never express them -- one silent actor per
-    // packet, accumulating in its world with nothing to retire it. A client reaches neither
-    // through a built door; this states it for the wire, which is not a door.
-    if (coop::prop_lifecycle::IsPerPlayerPropClass(cls) ||
-        coop::prop_lifecycle::IsWireSuppressedPropClass(cls)) {
-        UE_LOGW("[PROP-DROP] HOST refusing spawn intent from slot=%u: class '%ls' is per-player or "
-                "wire-suppressed -- the host would build it and never express it (key='%ls')",
+    // Prop lineage is necessary and not sufficient. A per-player class (the inventory container, which
+    // is one actor per peer by design) is one the host's own express refuses to broadcast. Spawned from
+    // a wire intent the host would construct it and then never express it -- one silent actor per
+    // packet, accumulating in its world with nothing to retire it. A client reaches it through
+    // no built door; this states it for the wire, which is not a door.
+    if (coop::prop_lifecycle::IsPerPlayerPropClass(cls)) {
+        UE_LOGW("[PROP-DROP] HOST refusing spawn intent from slot=%u: class '%ls' is per-player "
+                "-- the host would build it and never express it (key='%ls')",
                 authorSlot, cls.c_str(), key.c_str());
         return nullptr;
     }
