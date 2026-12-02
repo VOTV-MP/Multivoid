@@ -61,7 +61,7 @@ messages, the late-join answer, the known limits with their evidence, and the co
 | [props-buckets.md](props-buckets.md) | Buckets and cement bags: the host's water and concrete, the rows, a client's verbs as asked families, a dropped item's record gate |
 | [radio-and-tv.md](radio-and-tv.md) | Radios and TVs: the placed radio, the TV and the ATV's radio keep the host's track, time and picture on every peer |
 | [prop-coasting.md](prop-coasting.md) | Props in motion with no hand on them: the host's drive set, its feeders (a hook, a broom, a birth, a let-go, a body's push), the cap and the rest rule |
-| [deployables.md](deployables.md) | The tools that leave an actor behind: the grappling hook and rope, the owner's stream, the anchor handoff, the tie that lives on the host |
+| [deployables.md](deployables.md) | The tools that leave an actor behind: the grappling hook, rope and fishing rod, host-owned casts, the anchor handoff and the hook's host-side tie |
 | [piles.md](piles.md) | Trash piles: the host's id across pile and clump, the client's grab as an intent, the dispenser piles |
 | [npcs-and-kerfur.md](npcs-and-kerfur.md) | Host-owned characters, the creatures each peer owns, the killer wisp, the roaches, and the kerfur robot across its two forms |
 | [events-and-weather.md](events-and-weather.md) | The clock, the weather, who rolls, the story events and how a client sees one fire, the event actors, the pyramid, the alarm, emails and the task |

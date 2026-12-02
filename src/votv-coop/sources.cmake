@@ -23,6 +23,7 @@ set(VOTVCOOP_SOURCES
     src/loader/cppmod_stubs.asm
     ${VOTVCOOP_SOURCES_UE_WRAP_1}
     src/coop/items/hook_sync.cpp
+    src/coop/items/fishing_sync.cpp
     src/coop/items/hook_anchor.cpp
     src/coop/items/hook_retrieve.cpp
     src/coop/items/hook_prop_claim.cpp

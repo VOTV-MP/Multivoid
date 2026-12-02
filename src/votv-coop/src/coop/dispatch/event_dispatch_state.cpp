@@ -12,6 +12,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
 #include "coop/items/player_inventory_sync.h"  // the inventory blob receiver
+#include "coop/items/fishing_sync.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/interactables/grime_judge.h"  // CLIENT->HOST a grime fall ask, judged before the lane
@@ -45,6 +46,41 @@ bool HandleStateEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg,
                       void* localPlayer) {
     switch (msg.kind) {
+    case net::ReliableKind::FishingState: {
+        if (msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(net::FishingStatePayload)) break;
+        net::FishingStatePayload payload{};
+        std::memcpy(&payload, msg.payload, sizeof(payload));
+        bool valid = payload.ownerSlot < net::kMaxPeers && payload.seq != 0 &&
+                     (payload.flags & ~(net::kFishingFlagHasBait | net::kFishingFlagHasCatch)) == 0 &&
+                     std::isfinite(payload.length) && payload.length >= 0.f && payload.length <= net::kMaxCoord &&
+                     payload.bait.len <= sizeof(payload.bait.data) &&
+                     (((payload.flags & net::kFishingFlagHasBait) != 0 && payload.bait.len != 0) ||
+                      ((payload.flags & net::kFishingFlagHasBait) == 0 && payload.bait.len == 0));
+        const float* rows[] = {payload.buoyLoc, payload.buoyRot, payload.hookLoc, payload.hookRot};
+        for (int row = 0; row < 4; ++row) {
+            for (int i = 0; i < 3; ++i) {
+                const float value = rows[row][i];
+                valid = valid && std::isfinite(value);
+                if (row == 0 || row == 2) valid = valid && std::fabs(value) <= net::kMaxCoord;
+                else valid = valid && std::fabs(value) <= 360000.f;
+            }
+        }
+        if ((payload.flags & net::kFishingFlagHasCatch) == 0) valid = valid && payload.catchedEid == 0;
+        for (uint8_t i = 0; i < payload.bait.len; ++i)
+            valid = valid && static_cast<unsigned char>(payload.bait.data[i]) >= 0x20;
+        for (uint8_t i = payload.bait.len; i < sizeof(payload.bait.data); ++i)
+            valid = valid && payload.bait.data[i] == 0;
+        if (valid) coop::fishing_sync::OnStateMsg(payload, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::FishingDestroy: {
+        if (msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(net::FishingDestroyPayload)) break;
+        net::FishingDestroyPayload payload{};
+        std::memcpy(&payload, msg.payload, sizeof(payload));
+        if (payload.ownerSlot < net::kMaxPeers && payload._pad == 0)
+            coop::fishing_sync::OnDestroyMsg(payload, msg.senderPeerSlot);
+        break;
+    }
     case net::ReliableKind::DoorState:
     case net::ReliableKind::LightState:
     case net::ReliableKind::ContainerState:
