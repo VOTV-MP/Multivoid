@@ -529,6 +529,12 @@ bool CallCheckFordDishes() {
     return fn && CallNoArg(gm, fn);
 }
 
+bool CallGenerteHashcode(int32_t index) {
+    void* d = DishByIndex(index);
+    void* fn = d ? R::FindDispatchFunctionCached(R::ClassOf(d), L"generteHashcode") : nullptr;
+    return fn && CallNoArg(d, fn);
+}
+
 bool CallSetPrec() {
     void* gm = Gamemode();
     void* fn = gm ? R::FindDispatchFunctionCached(R::ClassOf(gm), kSetPrec) : nullptr;

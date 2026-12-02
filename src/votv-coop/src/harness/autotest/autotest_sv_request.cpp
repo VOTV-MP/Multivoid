@@ -1,13 +1,13 @@
 // harness/autotest/autotest_sv_request.cpp -- TEST-ONLY: the server information sv.request writes onto a disc, across two peers.
-//
 // The host puts a disc in the first dish's server box, seeded with VOTVCOOP_SV_REQUEST_SEED rows of the length a real
 // one has (31 makes the request's own row the disc's 32nd and last write). One peer, VOTVCOOP_SV_REQUEST_WHO (host
 // or client), types the line at its own terminal, ejects the disc and inserts it in the laptop. After each step the
 // peer that acted publishes what it reads and the other waits to read the same; the host judges and says
 // `rig: VERDICT sv-request PASS|FAIL|INVALID`. Before any of it the host prints the wire size of a full box disc and
 // of a full laptop disc (`sv-request: MEASURE`), beside the ceiling both lanes refuse past. Red arm: the disc_ceiling_32k
-// flag on the peers, whose lanes then refuse the full disc: the box's slot does not cross and the verdict is FAIL.
-// Gated by VOTVCOOP_RUN_SV_REQUEST; the peers' folder is VOTVCOOP_CAN_DIR.
+// flag on the peers refuses the full disc: the box's slot does not cross and the verdict is FAIL. Gated by
+// VOTVCOOP_RUN_SV_REQUEST; the peers' folder is VOTVCOOP_CAN_DIR. A fresh game's dishes have no codes: the host gives
+// the acting dish one through generteHashcode first, and the client waits for it to cross.
 //
 // The join arm (VOTVCOOP_SV_REQUEST_REJOIN=1 on both peers, mp.py smoke --rejoin): the chain ends with the full disc in
 // the host's laptop slot; the client's first life then leaves, and the rejoined life (VOTVCOOP_SV_REQUEST_REJOINED=1,
@@ -374,17 +374,21 @@ bool Chain(const Fixture& fx, bool iAct, bool host, size_t wantRows) {
                   "the export wrote a row into this peer's slot"))
             return false;
         bool namesCode = false;
+        std::wstring code;
         std::vector<std::wstring> rows;
         int32_t writes = 0, type = -1;
         OnGameThread([&] {
             ReadSlot(FS::DeviceKind::ServerBox, fx.box, rows, writes, type);
-            std::wstring code;
             D::ReadHashcode(fx.dish, code);
-            for (const std::wstring& r : rows)
-                if (!code.empty() && r.find(code) != std::wstring::npos) namesCode = true;
             UE_LOGI("sv-request: this peer's dish code has %zu characters", code.size());
         });
         LogRows("slot", rows);
+        if (code.empty()) {
+            Invalid("the acting dish has no code to name");
+            return false;
+        }
+        for (const std::wstring& r : rows)
+            if (r.find(code) != std::wstring::npos) namesCode = true;
         if (!Need(namesCode, "the row holds this peer's own code for that dish")) return false;
     }
     if (!Converge("exported", iAct, host, [&] { return StepBox(fx.box); }, "the exported rows read the same on both peers",
@@ -484,6 +488,19 @@ void RunHost(bool iAct, int seed) {
     Mark("dish", std::to_string(fx.dish));
     if (!Await("client_resolved", kStepSec)) return;
 
+    // A fresh game's dishes have no code until the day rolls over: the acting dish gets one through the game's own function.
+    std::wstring dishCode;
+    bool generated = false;
+    OnGameThread([&] {
+        D::ReadHashcode(fx.dish, dishCode);
+        if (dishCode.empty()) {
+            generated = D::CallGenerteHashcode(fx.dish);
+            D::ReadHashcode(fx.dish, dishCode);
+        }
+    });
+    UE_LOGI("sv-request: dish %d code: %zu characters (generated %d)", fx.dish, dishCode.size(), generated ? 1 : 0);
+    if (dishCode.empty()) return Invalid("the acting dish has no code and generteHashcode wrote none");
+
     // The fixture: a disc in the first dish's server, seeded, as a player's insert does.
     const int rows = seed;
     bool inserted = false;
@@ -496,7 +513,7 @@ void RunHost(bool iAct, int seed) {
     OnGameThread([&] {
         std::wstring code;
         D::ReadHashcode(fx.dish, code);
-        bool carried = code.empty();
+        bool carried = false;
         for (const std::wstring& r : RowsOf(rows))
             if (!code.empty() && r.find(code) != std::wstring::npos) carried = true;
         UE_LOGI("sv-request: dish %d acts; no seeded row carries its code (%d)", fx.dish, carried ? 0 : 1);
@@ -522,6 +539,14 @@ void RunClient(bool iAct, int seed) {
     Fixture fx;
     if (!ResolveBox(fx, std::atoi(hostDish.c_str()))) return;
     Mark("client_resolved");
+    // The host's code for the acting dish crosses on its next tick after generteHashcode ran there.
+    std::wstring dishCode;
+    const bool arrived = PS::WaitFor("the host's code for the acting dish", kStepSec, [&] {
+        OnGameThread([&] { D::ReadHashcode(fx.dish, dishCode); });
+        return !dishCode.empty();
+    }, false);
+    if (!arrived) return Invalid("the host's code for the acting dish never reached this client");
+    UE_LOGI("sv-request: dish %d code arrived: %zu characters", fx.dish, dishCode.size());
     if (!Chain(fx, iAct, false, static_cast<size_t>(seed) + 1)) return;
     Mark("client_done");
     if (JoinArm()) LeaveForRejoin();
