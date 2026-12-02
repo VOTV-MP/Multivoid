@@ -1,6 +1,6 @@
 // harness/autotest/autotest_media.cpp -- TEST-ONLY: a placed radio, a TV and an ATV's radio are the host's state on both peers
 // (coop/world/media_device_sync). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
-// media_device_drill on both peers (VOTVCOOP_CAN_DIR, media_device_assets): every peer first points the game's asset folder at the
+// media_device_drill on both peers (VOTVCOOP_CAN_DIR, rig_asset_folder): every peer first points the game's asset folder at the
 // rig's folder (the rig's media tool writes it) and refills the radio and TV lists, so each device has the same two tracks.
 //   radio, tv, atv  The host places the device (atv: the world's first ATV's radio). The client opens its interface and edits
 //         it as a player does (a pick, stop, play, mode; the TV: a channel, a pick, stop, play, the picture). Each edit ends

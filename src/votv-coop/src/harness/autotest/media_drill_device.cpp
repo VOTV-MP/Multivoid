@@ -120,13 +120,13 @@ std::string TvFacts(void* tv) {
 
 bool PrepareCatalog(const char* tag) {
     AllowCustomContent();
-    std::string dir = coop::config::ResolveString(coop::config_registry::rows::media_device_assets);
+    std::string dir = coop::config::ResolveString(coop::config_registry::rows::rig_asset_folder);
     for (char& c : dir)
         if (c == '/') c = '\\';
     while (!dir.empty() && dir.back() == '\\') dir.pop_back();
     if (dir.empty()) {
         coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Invalid,
-                               "media_device_assets (VOTVCOOP_MEDIA_ASSETS) is not set: the player's own asset folder is never used");
+                               "rig_asset_folder (VOTVCOOP_RIG_ASSET_FOLDER) is not set: the player's own asset folder is never used");
         return false;
     }
     bool ok = false;
