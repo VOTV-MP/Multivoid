@@ -254,6 +254,15 @@ void OnTickPost(const sg::Call& c) {
     const double now = NowMs();
     if (now < it->second.nextAt) return;
     it->second.nextAt = now + kSampleMs;
+    // The job's end does not rest on the product's link alone: the printer's own tick is the call that finishes a print (it
+    // clears `active` in the same body that spawns and loads the object), and this POST runs after that body, so a printer
+    // reading idle with its job still recorded is one whose link did not end it. The sample read here already sees the tick.
+    if (!Get<uint8_t>(c.object, L"active", 0)) {
+        UE_LOGI("printer_sync: printer eid=%u reads idle with job %u still recorded (no product link ended it) -- the job ends "
+                "as stopped", it->second.eid, static_cast<unsigned>(it->second.job));
+        EndJob(it, N::kPrinterJobGone, 0);
+        return;
+    }
     ++it->second.seq;
     ReadRow(it->second, it->second.row);
     Publish(it->second);

@@ -12,7 +12,8 @@ The host's printer is the one author of a print. Its job is sent when its `print
 hash, bounds and print colour, and where the printer's mesh sits), its state about ten times a second while it runs
 (`PrinterProgress`, an unreliable stream of one row per printer per datagram: the reveal, the height, the head and the
 mover), and its end with the object it printed (`PrinterJobEnd`, sent at the printer's `loadFromPrinter` whose model data is
-filled). A client's printer copy is parked for the session (its `ReceiveTick`, `finish`, `selectMesh` and `print` are
+filled; a printer whose tick reads it idle with its job still recorded ends the job as gone, with no object). A client ends
+its mirror once the object's `PrintedState` is applied or refused here, which reaches it before the end message. A client's printer copy is parked for the session (its `ReceiveTick`, `finish`, `selectMesh` and `print` are
 refused) and draws the host's job: it builds the printing mesh with the game's own `selectMesh` and `print` from its own
 file when the hash is the host's (and a box when that build made no mesh), and writes the stream's state into the printer's
 own components, easing from one row to the next over the host's 100 ms period as MTA's vehicle interpolator does

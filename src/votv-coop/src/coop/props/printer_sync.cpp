@@ -110,14 +110,20 @@ void EnsureFinishHook() {
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinishSpawn);
     if (!fn) {  // GameplayStatics not resolved yet: the next tick asks again, a bounded number of times
         if (++g_finishTries == kFinishTries)
-            UE_LOGE("printer_sync: FinishSpawningActor did not resolve in %d ticks -- a printer's product is minted at its load",
+            UE_LOGE("printer_sync: FinishSpawningActor did not resolve in %d ticks -- no product is linked to its printer, so a "
+                    "job ends when its printer's tick reads it idle and the object is announced at its load",
                     kFinishTries);
         return;
     }
     g_finishHooked = true;
     const bool taken = ue_wrap::ufunction_hook::InstallPostHook(fn, &D::OnFinishSpawn, D::HostJobsRunning());
     if (taken) g_finishFn = fn.Fn();
-    UE_LOGI("printer_sync: FinishSpawningActor Func-patched for a printer's product: %d", taken ? 1 : 0);
+    if (taken) {
+        UE_LOGI("printer_sync: FinishSpawningActor Func-patched for a printer's product");
+    } else {
+        UE_LOGW("printer_sync: FinishSpawningActor could not be Func-patched -- no product is linked to its printer, so a job "
+                "ends when its printer's tick reads it idle and the object is announced at its load");
+    }
 }
 
 // A printer's end of play ends its job, and a printed object's is told to every peer. The class names resolve through the
