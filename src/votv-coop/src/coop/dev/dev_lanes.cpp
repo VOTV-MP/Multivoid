@@ -147,7 +147,6 @@
 #include "coop/dev/blackfog_probe.h"   // [dev] the host rolls a black fog, logged on both
 #include "coop/dev/event_cue_drill.h"   // [dev] the host-only world events' drill: each event the EventCue lane shows a client
 #include "coop/dev/puppet_gravgun_drill.h"   // [dev] a puppet's gravity gun component ticks nowhere but its owner's machine
-#include "coop/dev/kprint_probe.h"  // [dev] a 3D print made by one player, its printed object logged on every peer
 #include "coop/dev/native_spawn_probe.h"  // [dev] every allowlisted creature a Blueprint graph spawns here
 #include "coop/dev/hand_record_drill.h"  // [dev] a held item's record on the other players' mirrors of that hand, judged by the host
 #include "coop/dev/miner_drill.h"  // [dev] the mining rig drill: use, claim, record and join, judged by the host
@@ -528,7 +527,6 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pi3_drill::Tick(&session);  // [dev] the puppet-identity verb drill (a latched read when off)
     coop::dev::deskaudio_probe::Tick(&session);  // [dev] the desk's sound components (a latched read when off)
     coop::dev::dingus_drill::Tick(&session);  // [dev] the dingus drill (a latched enum read when off)
-    coop::dev::kprint_probe::Tick(&session);  // [dev] a 3D print on every peer (a latched read when off)
     coop::dev::sleep_speedup_drill::Tick(&session);  // [dev] whose sleep speeds the world up (a latched read when off)
     coop::dev::vent_probe::Tick(&session);  // [dev] the vent crawl drill (a latched read when off)
     coop::dev::miner_drill::Tick(&session);  // [dev] the mining rig drill (a latched enum read when off)
