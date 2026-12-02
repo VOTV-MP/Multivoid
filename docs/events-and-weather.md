@@ -208,18 +208,21 @@ holds the Soltomia it sent), each `opened` while it is active (112, the door fir
 (131). A client spawns a copy there, its begin play, box and end refused, and shows it as the box's run does (its mesh,
 squeak, dust and talk); at 112 the copy plays the montage, and the sponge its throw makes is ended at its birth, since the
 host's crosses; at 131 the copy is destroyed if its own montage has not ended it (`coop/world/soltomia_sync`). A second
-show for a copy that is live moves nothing, and a place or yaw that is not finite spawns nothing.
+show for a copy that is live moves nothing, a place or yaw that is not finite spawns nothing, and a copy is destroyed
+when its session ends.
 
 A joiner is answered at its ready edge from the host's Soltomia as it stands, read fresh: none, or not yet shown, sends
 nothing (the box's run will); shown with no montage playing sends 111 and 110; shown and the montage playing with the
 sponge still held sends 111, 110 and 112, so the copy plays the montage from its start; the sponge thrown sends nothing
 (the creature's last seconds are not shown to a joiner, and the host's sponge crosses on the prop lane). The host logs
 the row it chose: `soltomia: joiner slot <n> -- row <1-4> (<state>), sent <cues>`. Known limits: the cue carries no id,
-so one Soltomia is mirrored (the first active one; a second is named once in the log), and rows 3 and 4 are proven by
-the code and that log line alone, since a rejoin outlasts the montage on the rig. `[V]` on the fork's build of the
+so one Soltomia is mirrored (the first active one; a second is named once in the log), a joiner whose ready edge falls in
+the 0.5 s between the door's `opened` and the montage's creation reads row 2 and its copy stands still until 131, and rows
+3 and 4 are proven by the code and that log line alone, since a rejoin outlasts the montage on the rig. `[V]` on the fork's build of the
 first change: before, the host's Soltomia showed and threw and slot 1 had none; after, slot 1's copy showed at the host's
 place and yaw, played the throw, its own sponge was ended, and it ended with the host's one sponge. The drill is
-`soltomia_drill=show|join` (`coop/dev/soltomia_drill`; reds `soltomia_send_off`, `soltomia_join_off`).
+`soltomia_drill=show|join|end` (`coop/dev/soltomia_drill`; reds `soltomia_send_off`, `soltomia_join_off`,
+`soltomia_end_off`).
 
 ### The ambient UFOs
 
