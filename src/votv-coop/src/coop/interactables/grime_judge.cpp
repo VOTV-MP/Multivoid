@@ -150,12 +150,13 @@ struct Route {
 };
 
 // The tool route: the verb's own tool in the sender's hand and the decal within the trace and overlap of it. A crack is the
-// wall fixer's (a sponge's clean returns without a fall on it), every other decal the sponge's.
+// wall fixer's (a sponge's clean returns without a fall on it), every other decal the sponge's. The tool is any class that
+// descends from the verb's (the placed trowel is a child of the wall fixer with no override).
 Route ToolRoute(coop::net::Session& s, uint8_t slot, void* decal, const ue_wrap::FVector& centre, float halfDiag,
                 bool& inHand) {
     Route r;
     const bool crack = G::IsCrack(decal);
-    inHand = HI::HeldClassIs(slot, crack ? kFixerCls : kSpongeCls);
+    inHand = HI::HeldClassIsA(slot, crack ? kFixerCls : kSpongeCls);
     if (!inHand) { r.why = "no tool in hand"; return r; }
     if (!crack) {
         bool cleanable = false;

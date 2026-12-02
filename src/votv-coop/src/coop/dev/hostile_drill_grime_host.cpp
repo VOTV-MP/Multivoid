@@ -455,7 +455,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         // The wall fixer's turn: once the host's record holds a fixer in slot 1's hand its crack is lowered to where one use ends
         // it (the client does the same to its copy) and the client is told; the use's ask must then be granted, by the tool route.
         std::string chosen;
-        if (!g_fixerSaid && HI::HeldClassIs(kSlot, kFixerCls) && DC::SeenRestOf(Line(sp.arm, "crack-chosen"), &chosen)) {
+        if (!g_fixerSaid && HI::HeldClassIs(kSlot, FixerCls()) && DC::SeenRestOf(Line(sp.arm, "crack-chosen"), &chosen)) {
             // The crack the client reached and named: it picks among those the host offered the one a route reaches.
             void* const crack = GS::DecalOfKey(std::wstring(chosen.begin(), chosen.end()));
             if (!crack || !R::IsLive(crack)) return Finish(sp, "INCONCLUSIVE", "the crack the client named does not resolve here");

@@ -6,6 +6,8 @@
 
 #include "hostile_drill_grime_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "ue_wrap/core/log.h"
 
@@ -45,6 +47,20 @@ const Spec kSpecs[] = {
 };
 
 }  // namespace
+
+namespace {
+bool TrowelChild() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_trowel_child);
+    return s;
+}
+}  // namespace
+
+const wchar_t* FixerCls() { return TrowelChild() ? L"prop_wallfixer_Child_C" : L"prop_wallfixer_C"; }
+
+const wchar_t* FixerPath() {
+    return TrowelChild() ? L"/Game/objects/prop_wallfixer_Child.prop_wallfixer_Child_C"
+                         : L"/Game/objects/prop_wallfixer.prop_wallfixer_C";
+}
 
 const Spec* SpecOf(Arm a) {
     for (const Spec& s : kSpecs)

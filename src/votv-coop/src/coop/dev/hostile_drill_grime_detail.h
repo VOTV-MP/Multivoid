@@ -19,10 +19,11 @@ constexpr auto kFailBound = std::chrono::seconds(240);   // a bound that says IN
 constexpr uint8_t kSlot = 1;                             // the one slot the family acts on
 
 // The classes a held sponge and a wall fixer are found by in a hand record, and the paths the client spawns them from.
+// The wall fixer is the game's placed trowel (prop_wallfixer_Child_C) when `grime_trowel_child` is set, else the base class.
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
-constexpr const wchar_t* kFixerCls = L"prop_wallfixer_C";
 constexpr const wchar_t* kSpongePath = L"/Game/objects/prop_sponge.prop_sponge_C";
-constexpr const wchar_t* kFixerPath = L"/Game/objects/prop_wallfixer.prop_wallfixer_C";
+const wchar_t* FixerCls();
+const wchar_t* FixerPath();
 
 // The numbers of the game's own verbs the arms expect, written down here from the Blueprint dumps and not taken from
 // the judge: a stroke of a sponge with soap falls 1.5 * 2 * 4 * 1.2 = 14.4 of a decal's cleanStrength (prop_sponge dump

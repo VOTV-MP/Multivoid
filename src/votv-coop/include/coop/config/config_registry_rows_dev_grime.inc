@@ -47,3 +47,7 @@ CFG_FLAG(grime_hold_off, "grime_hold_off", "dev", false, "VOTVCOOP_GRIME_HOLD_OF
     "Developer red arm of the grime judge's drill (grime_last): never set; on the client. The client's clean destroys "
     "its decal as the game wrote it, so the decal is gone before the host's word and the arm must FAIL at the client's "
     "decal gone ahead of the host's end.")
+CFG_FLAG(grime_trowel_child, "grime_trowel_child", "dev", false, "VOTVCOOP_GRIME_TROWEL_CHILD",
+    "Developer knob of the grime judge's drill (grime_measure): never set; on BOTH peers. The wall fixer the client spawns "
+    "and holds for the crack repair is prop_wallfixer_Child_C, the placed trowel, instead of prop_wallfixer_C, and the host "
+    "looks for that class in the client's hand record: the crack repair must be granted for a child of the wall fixer.")

@@ -274,7 +274,7 @@ void MeasureCrack(coop::net::Session*, const Spec& sp, void* player) {
         if (cs == coop::director::ClearState::Working) return;
         if (cs == coop::director::ClearState::Failed) return Invalid(sp, std::string("the hand did not clear: ") + g_clear.Why());
         void* fixer = nullptr;
-        if (const char* why = HoldNew(player, kFixerPath, &fixer)) return Invalid(sp, why);
+        if (const char* why = HoldNew(player, FixerPath(), &fixer)) return Invalid(sp, why);
         g_m = MStep::CrackReady;
         return;
     }
