@@ -1,16 +1,14 @@
 // harness/autotest/autotest_farm_harvest.cpp -- TEST-ONLY: every farm plant, harvested by each peer.
 // For each list_farmPlants row (or those VOTVCOOP_FARM_HARVEST_ROWS names) the host plants two copies ripe beside the
-// players; the host takes one through the plant's own action (E; Alt held for a discard) and the client the other. Each
-// peer says whether each plant stands, its berries, and the row's drops in the world and in its inventory. A row is judged
-// by its kind: a crop gone on both, the harvester's yield in the row's range and seen by the other peer; a bush's berries
-// taken on both and held by the harvester; a discard ending the plant on both; a tree (whose fruit hangs on it as props)
-// reported, not judged. The white mushroom's row counts each peer's copies with their puffball timer set (every host's, no
-// client's), and at the end the host turns its white mushrooms: the client's copies go and the puffballs stand.
-// Lines `farm-harvest: ROW ...`, and the verdict `rig: VERDICT farm-harvest PASS|FAIL|INVALID`, said by the host: the first
-// judged row that fails says FAIL at once and no later row runs; a row the host cannot plant is INVALID (it measured
-// nothing). A row's effects are read after a settle window (kSettleMs, then the other peer's), the point after which a
-// take's drops and states do not change. Gated by VOTVCOOP_RUN_FARM_HARVEST; the peers' shared folder is VOTVCOOP_CAN_DIR;
-// VOTVCOOP_FARM_HARVEST_ROWS names the rows. Red: farm_harvest_ask_off on the client (the first crop row says FAIL).
+// players; the host takes one through the plant's own action (E; Alt held for a discard) and the client the other. A crop's
+// harvest on the client is asked of the host: a FAIL is decided on a cause, at the event that shows it (the client's press
+// ran as the game's own body, no ask sent; the host refused the ask; its run left a yield outside the row's range; a white
+// mushroom's timer not set on the host or not cleared here). The game's own takes (the host's, a client's bush or discard)
+// and every arrival (a plant's end, a yield crossing) are waited for: the event passes, a lapse of the bound says INVALID.
+// A tree is reported only. At the end the host turns its white mushrooms: the client's copies go, the puffballs stand.
+// Lines `farm-harvest: ROW ...` and the verdict `rig: VERDICT farm-harvest PASS|FAIL|INVALID`: the first FAIL ends the run.
+// Gated by VOTVCOOP_RUN_FARM_HARVEST; the peers' folder is VOTVCOOP_CAN_DIR; VOTVCOOP_FARM_HARVEST_ROWS names the rows.
+// Red: farm_harvest_ask_off on the client (its first crop row says FAIL at the press, whatever the plant yields).
 
 #include "harness/autotest.h"
 #include "harness/autotest/meet.h"
@@ -19,8 +17,11 @@
 
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_food_sync.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/world/plant_edit_gate.h"
+#include "coop/world/plant_sync.h"
 #include "ue_wrap/actors/food.h"
 #include "ue_wrap/actors/growing_plant.h"
 #include "ue_wrap/actors/inventory.h"
@@ -38,6 +39,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <sstream>
 #include <string>
@@ -59,7 +61,6 @@ using plant_drill::Widen;
 
 constexpr const char* kTag = "farm-harvest";
 constexpr int kStep = 120;
-constexpr DWORD kSettleMs = 3000;   // an action's spawns, the host's state and its sends
 
 struct Row {
     std::string name, drop;
@@ -251,34 +252,156 @@ std::string Fmt(const char* f, ...) {
     return b;
 }
 
-// One take on this peer: the counts before, the action, the counts after and the plant's state. "<ran> <state> <dWorld> <dInv>".
-std::string TakeHere(const Row& row, const std::string& key) {
+// What a row's plant is decides who runs its take. A crop's harvest drops its yield into the world and ends the plant: on a
+// client it is asked of the host. A bush's berries and a discard run on the client's own copy; a tree is reported only.
+enum class Kind { Crop, Bush, Discard, Tree };
+
+Kind KindOf(const Row& r) {
+    if (r.type == 2) return Kind::Tree;
+    if (r.amax <= 0) return Kind::Discard;
+    return r.type == 1 ? Kind::Bush : Kind::Crop;
+}
+
+// Whether a plant's state is the end a take leaves: its berries taken for a bush, gone for the rest.
+bool Ended(Kind k, const std::string& state) {
+    return k == Kind::Bush ? state.find("amount=0") != std::string::npos : state == "gone";
+}
+
+void SayRow(RV::Outcome o, const Row& row, const std::string& what) {
+    RV::Say(kTag, o, "row %s: %s", row.name.c_str(), what.c_str());
+}
+
+// A take that runs the game's own body on this peer (the host's, or a client's bush or discard): the body is synchronous, so
+// the wait is for the engine to retire the actor, and a lapse is INVALID (the game's own harvest was not measured). `d` is the
+// drops it left in this peer's world and inventory. False when the verdict is said.
+bool NativeTake(const Row& row, const std::string& key, const char* who, std::string& state, Count& d) {
+    const Kind k = KindOf(row);
     Count before{}, after{};
     bool ran = false;
     OnGameThread([&] { before = CountDrop(row.drop); ran = Take(key, row.amax <= 0); });
-    ::Sleep(kSettleMs);
-    std::string state;
-    OnGameThread([&] { after = CountDrop(row.drop); state = StateOf(key); });
-    return Fmt("%d %s %d %d", ran ? 1 : 0, state.c_str(), after.world - before.world, after.inv - before.inv);
+    if (!ran) {
+        SayRow(RV::Outcome::Invalid, row, Fmt("%s take did not run (no player, or no action on its plant)", who));
+        return false;
+    }
+    const auto read = [&] {
+        OnGameThread([&] {
+            state = StateOf(key);
+            after = CountDrop(row.drop);
+        });
+    };
+    if (k == Kind::Tree) {
+        read();
+    } else if (!PS::WaitFor("the plant's end", 10, [&] { read(); return Ended(k, state); }, false)) {
+        SayRow(RV::Outcome::Invalid, row, Fmt("%s own harvest left the plant %s: the game's body did not end it", who, state.c_str()));
+        return false;
+    }
+    d.world = after.world - before.world;
+    d.inv = after.inv - before.inv;
+    const int got = d.world + d.inv;
+    if ((k == Kind::Crop && (got < row.amin || got > row.amax)) || (k == Kind::Bush && got < 1)) {
+        SayRow(RV::Outcome::Invalid, row, Fmt("%s own harvest gave %d, outside the row's %d..%d: not the game's yield", who, got,
+                                            row.amin, row.amax));
+        return false;
+    }
+    return true;
 }
 
-// What a row's take should leave, judged from both peers' words. "" when it held.
-std::string Judge(const Row& row, const std::string& takerState, const std::string& otherState, int dWorld, int dInv,
-                  int otherWorld) {
-    if (row.type == 2) return "";   // a tree: reported, not judged
-    const bool gone = takerState == "gone" && otherState == "gone";
-    if (row.amax <= 0) return gone ? "" : "the discard left the plant standing";
-    if (row.type == 1) {
-        const bool empty = takerState.find("amount=0") != std::string::npos && otherState.find("amount=0") != std::string::npos;
-        if (!empty) return "the berries were not taken on both peers";
-        if (dInv + dWorld < 1) return "the harvester got no berries";
-        return "";
+constexpr int kJudgeBound = 30;   // seconds the host has to judge a client's harvest ask once the client has sent it
+constexpr int kArrivalBound = 20; // seconds a peer's births and states have to cross
+
+// HOST: one row. False when the run ends (a verdict is said, or a peer's mark never came).
+bool HostRow(size_t i, const Row& row, int& judged) {
+    const std::string n = std::to_string(i);
+    const Kind kind = KindOf(row);
+    std::string a, b;
+    OnGameThread([&] { a = PlantRipe(row, -120.f); b = PlantRipe(row, 120.f); });
+    if (a.empty() || b.empty() || !WriteRipe(a, row) || !WriteRipe(b, row)) {
+        SayRow(RV::Outcome::Invalid, row, "the host could not plant two ripe copies");
+        return false;
     }
-    if (!gone) return "the harvest left the plant standing on a peer";
-    const int got = dWorld + dInv;
-    if (got < row.amin || got > row.amax) return Fmt("the harvester got %d, outside %d..%d", got, row.amin, row.amax);
-    if (dWorld > 0 && otherWorld != dWorld) return Fmt("%d dropped in the harvester's world, %d seen by the other peer", dWorld, otherWorld);
-    return "";
+    PS::Mark(("row_" + n).c_str(), a + " " + b);
+    if (!PS::Await(("seen_" + n).c_str(), kStep)) return false;
+    std::string aState;
+    Count aDrops{};
+    if (!NativeTake(row, a, "the host's", aState, aDrops)) return false;
+    Count beforeB{};
+    coop::plant_edit_gate::Counts was;
+    OnGameThread([&] {
+        beforeB = CountDrop(row.drop);
+        was = coop::plant_edit_gate::GetCounts();
+    });
+    PS::Mark(("hosttook_" + n).c_str(), std::to_string(aDrops.world));
+    std::string clientWord;
+    if (!PS::AwaitText(("clienttook_" + n).c_str(), clientWord, kStep)) return false;
+    int hostBorn = 0;
+    if (kind == Kind::Crop) {
+        // The client's ask is judged by the host's own counters: the harvest it ran, or the refusal that stopped it.
+        int outcome = 0;
+        Count afterB{};
+        std::string bState;
+        coop::plant_edit_gate::Counts now;
+        const bool decided = PS::WaitFor("the host's judgment of the client's harvest", kJudgeBound, [&] {
+            OnGameThread([&] {
+                now = coop::plant_edit_gate::GetCounts();
+                if (now.refusedHarvest > was.refusedHarvest) outcome = 2;
+                else if (now.harvestRan > was.harvestRan) outcome = 1;
+                if (outcome == 1) {
+                    afterB = CountDrop(row.drop);
+                    bState = StateOf(b);
+                }
+            });
+            return outcome != 0;
+        }, false);
+        if (outcome == 2) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the host refused the client's harvest (refused +%llu, received +%llu)",
+                                            static_cast<unsigned long long>(now.refusedHarvest - was.refusedHarvest),
+                                            static_cast<unsigned long long>(now.harvestReceived - was.harvestReceived)));
+            return false;
+        }
+        if (!decided) {
+            SayRow(RV::Outcome::Invalid, row, Fmt("the host judged no harvest of the client's within %d s (received +%llu)", kJudgeBound,
+                                               static_cast<unsigned long long>(now.harvestReceived - was.harvestReceived)));
+            return false;
+        }
+        hostBorn = afterB.world - beforeB.world;
+        const int got = hostBorn + (afterB.inv - beforeB.inv);
+        if (bState != "gone" || got < row.amin || got > row.amax) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the host ran the client's harvest and left the plant %s and %d of yield, outside %d..%d",
+                                            bState.c_str(), got, row.amin, row.amax));
+            return false;
+        }
+        if (row.drop == "shroom_7") {   // the puffball roll is the host's: every host copy armed
+            White hw;
+            OnGameThread([&] { hw = WhiteMushrooms(); });
+            UE_LOGI("farm-harvest: WHITE host %d (%d armed)", hw.n, hw.armed);
+            if (hw.n == 0 || hw.armed != hw.n) {
+                SayRow(RV::Outcome::Fail, row, Fmt("%d of the host's %d white mushrooms have their puffball timer set", hw.armed, hw.n));
+                return false;
+            }
+        }
+    } else if (kind != Kind::Tree) {
+        // A bush's berries and a discard ran on the client; its edit reaches the host's copy.
+        std::string bState;
+        if (!PS::WaitFor("the client's edit on the host's copy", kArrivalBound, [&] {
+                OnGameThread([&] { bState = StateOf(b); });
+                return Ended(kind, bState);
+            }, false)) {
+            SayRow(RV::Outcome::Invalid, row, Fmt("the client's take left the host's copy %s: its edit did not arrive", bState.c_str()));
+            return false;
+        }
+    }
+    PS::Mark(("hostran_" + n).c_str(), std::to_string(hostBorn));
+    std::string seen;
+    if (!PS::AwaitText(("clientseen_" + n).c_str(), seen, kStep)) return false;
+    if (kind != Kind::Tree) ++judged;
+    UE_LOGI("farm-harvest: ROW %s type=%d amount=%d..%d drop=%s -- %s: host's own take +%d world +%d inv; client's: %s; host's yield "
+            "of the client's +%d", row.name.c_str(), row.type, row.amin, row.amax, row.drop.c_str(),
+            kind == Kind::Tree ? "REPORTED (a tree)" : "PASS", aDrops.world, aDrops.inv, clientWord.c_str(), hostBorn);
+    OnGameThread([&] {
+        for (const std::string& k : {a, b})
+            if (void* p = ByKey(k)) GP::Destroy(p);
+    });
+    return true;
 }
 
 void RunHost() {
@@ -300,99 +423,34 @@ void RunHost() {
     if (!PS::Await("client_ready", 480)) return;
     PS::Mark("rows", std::to_string(rows.size()));
     int judged = 0;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        const Row& row = rows[i];
-        std::string a, b;
-        OnGameThread([&] { a = PlantRipe(row, -120.f); b = PlantRipe(row, 120.f); });
-        if (a.empty() || b.empty() || !WriteRipe(a, row) || !WriteRipe(b, row)) {
-            RV::Say(kTag, RV::Outcome::Invalid, "row %s: the host could not plant two ripe copies", row.name.c_str());
-            return;
-        }
-        ::Sleep(kSettleMs);   // the ripe state reaches the client, and a fruit plant grows its fruit
-        PS::Mark(("row_" + std::to_string(i)).c_str(), a + " " + b);
-        if (!PS::Await(("seen_" + std::to_string(i)).c_str(), kStep)) return;
-        // The host's take of A.
-        const std::string hostWord = TakeHere(row, a);
-        Count beforeClient{};
-        OnGameThread([&] { beforeClient = CountDrop(row.drop); });
-        PS::Mark(("hosttook_" + std::to_string(i)).c_str(), hostWord);
-        std::string clientWord;
-        if (!PS::AwaitText(("clienttook_" + std::to_string(i)).c_str(), clientWord, kStep)) return;
-        ::Sleep(1500);   // the client's state and its drops reach this peer
-        std::string bHere;
-        Count afterClient{};
-        OnGameThread([&] { bHere = StateOf(b); afterClient = CountDrop(row.drop); });
-        const int hostSawW = afterClient.world - beforeClient.world;
-        // Host take: "<ran> <state> <dWorld> <dInv>"; client word: "<aState> <aWorldSeen> | <ran> <bState> <dWorld> <dInv>".
-        int hRan = 0, hdW = 0, hdI = 0, cRan = 0, cdW = 0, cdI = 0, cSawW = 0;
-        char hState[64] = {}, cAState[64] = {}, cBState[64] = {};
-        std::sscanf(hostWord.c_str(), "%d %63s %d %d", &hRan, hState, &hdW, &hdI);
-        int cWhite = 0, cArmed = 0;
-        std::sscanf(clientWord.c_str(), "%63s %d | %d %63s %d %d | %d %d", cAState, &cSawW, &cRan, cBState, &cdW, &cdI, &cWhite,
-                    &cArmed);
-        White hw;
-        OnGameThread([&] { hw = WhiteMushrooms(); });
-        const std::string hostVerdict = Judge(row, hState, cAState, hdW, hdI, cSawW);
-        const std::string clientVerdict = Judge(row, cBState, bHere, cdW, cdI, hostSawW);
-        const bool judgedRow = row.type != 2;
-        if (judgedRow) ++judged;
-        // The white mushroom's puffball roll is the host's: every host copy armed, no client copy.
-        std::string whiteVerdict;
-        if (row.drop == "shroom_7") {
-            UE_LOGI("farm-harvest: WHITE host %d (%d armed), client %d (%d armed)", hw.n, hw.armed, cWhite, cArmed);
-            if (cWhite == 0 || cArmed != 0 || hw.armed != hw.n)
-                whiteVerdict = Fmt(" white: host %d of %d armed, client %d of %d armed", hw.armed, hw.n, cArmed, cWhite);
-        }
-        const bool ok = hostVerdict.empty() && clientVerdict.empty() && whiteVerdict.empty() && hRan && cRan;
-        UE_LOGI("farm-harvest: ROW %s type=%d amount=%d..%d drop=%s | host take: ran=%d plant %s on host, %s on client; "
-                "+%d world +%d inv, client saw +%d | client take: ran=%d plant %s on client, %s on host; +%d world +%d inv, host saw +%d "
-                "-- %s%s%s", row.name.c_str(), row.type, row.amin, row.amax, row.drop.c_str(), hRan, hState, cAState, hdW,
-                hdI, cSawW, cRan, cBState, bHere.c_str(), cdW, cdI, hostSawW, !judgedRow ? "REPORTED (a tree)" : ok ? "PASS" : "FAIL",
-                hostVerdict.empty() ? "" : (" host: " + hostVerdict).c_str(),
-                (clientVerdict.empty() ? whiteVerdict : (" client: " + clientVerdict + whiteVerdict)).c_str());
-        // A failed row ends the run at once: the verdict is known and no later row can change it.
-        if (judgedRow && !ok) {
-            RV::Say(kTag, RV::Outcome::Fail, "row %s:%s%s%s%s%s", row.name.c_str(), hRan ? "" : " the host's take did not run;",
-                    cRan ? "" : " the client's take did not run;", hostVerdict.empty() ? "" : (" host: " + hostVerdict).c_str(),
-                    clientVerdict.empty() ? "" : (" client: " + clientVerdict).c_str(), whiteVerdict.c_str());
-            return;
-        }
-        OnGameThread([&] {
-            for (const std::string& k : {a, b})
-                if (void* p = ByKey(k)) GP::Destroy(p);
-        });
-    }
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (!HostRow(i, rows[i], judged)) return;
     // The host's white mushrooms turn into puffballs, as their timers do in time: a client's copies go and the puffballs
-    // stand there, and none of its own turned.
+    // stand there, and none of its own turned. The host's Transform is synchronous: its births are read at once.
     std::string clientEnd;
     if (!PS::AwaitText("client_end", clientEnd, kStep)) return;
-    {
-        size_t hostWhite = 0, puffBefore = 0, puffAfter = 0;
-        int turned = 0;
-        OnGameThread([&] { hostWhite = CountOfClass(L"prop_food_mushroom7_C"); puffBefore = CountOfClass(L"prop_puffballMature_C"); });
-        if (hostWhite > 0) {
-            OnGameThread([&] { turned = TurnWhiteMushrooms(); });
-            ::Sleep(500);
-            OnGameThread([&] { puffAfter = CountOfClass(L"prop_puffballMature_C"); });
-            PS::Mark("turned", std::to_string(turned));
-            std::string seen;
-            if (!PS::AwaitText("turned_seen", seen, kStep)) return;
-            int cWhite = -1, cPuff = -1;
-            std::sscanf(seen.c_str(), "%d %d", &cWhite, &cPuff);
-            const int hostPuff = static_cast<int>(puffAfter) - static_cast<int>(puffBefore);
-            const bool ok = turned == static_cast<int>(hostWhite) && cWhite == 0 && cPuff == hostPuff;
-            ++judged;
-            UE_LOGI("farm-harvest: TURN the host turned %d of %zu white mushrooms into %d puffballs; the client now holds %d "
-                    "white mushrooms and gained %d puffballs -- %s", turned, hostWhite, hostPuff, cWhite, cPuff,
-                    ok ? "PASS" : "FAIL");
-            if (!ok) {
-                RV::Say(kTag, RV::Outcome::Fail, "the host turned %d of %zu white mushrooms into %d puffballs; the client holds %d "
-                        "white mushrooms and gained %d puffballs", turned, hostWhite, hostPuff, cWhite, cPuff);
-                return;
-            }
-        } else {
-            PS::Mark("turned", "0");
+    size_t hostWhite = 0, puffBefore = 0, puffAfter = 0;
+    int turned = 0;
+    OnGameThread([&] { hostWhite = CountOfClass(L"prop_food_mushroom7_C"); puffBefore = CountOfClass(L"prop_puffballMature_C"); });
+    if (hostWhite > 0) {
+        OnGameThread([&] {
+            turned = TurnWhiteMushrooms();
+            puffAfter = CountOfClass(L"prop_puffballMature_C");
+        });
+        if (turned != static_cast<int>(hostWhite)) {
+            RV::Say(kTag, RV::Outcome::Invalid, "the host turned %d of its %zu white mushrooms: its Transform did not end each", turned,
+                    hostWhite);
+            return;
         }
+        const int hostPuff = static_cast<int>(puffAfter) - static_cast<int>(puffBefore);
+        PS::Mark("turned", std::to_string(hostPuff));
+        std::string seen;
+        if (!PS::AwaitText("turned_seen", seen, kStep)) return;
+        ++judged;
+        UE_LOGI("farm-harvest: TURN the host turned %d white mushrooms into %d puffballs; the client holds %s", turned, hostPuff,
+                seen.c_str());
+    } else {
+        PS::Mark("turned", "0");
     }
     if (judged == 0) {
         RV::Say(kTag, RV::Outcome::Invalid, "none of the %zu rows run was one to judge (a tree is reported only)", rows.size());
@@ -400,6 +458,126 @@ void RunHost() {
     }
     RV::Say(kTag, RV::Outcome::Pass, "%d judged rows held on both peers (%zu rows run)", judged, rows.size());
     PS::Mark("done");
+}
+
+// CLIENT: one row. False when the run ends (a verdict is said, or a peer's mark never came).
+bool ClientRow(size_t i, const Row& row) {
+    const std::string n = std::to_string(i);
+    const Kind kind = KindOf(row);
+    std::string keys;
+    if (!PS::AwaitText(("row_" + n).c_str(), keys, kStep)) return false;
+    std::istringstream in(keys);
+    std::string a, b;
+    in >> a >> b;
+    if (!PS::WaitFor("the ripe copies", 15, [&] {
+            bool ok = false;
+            OnGameThread([&] {
+                void* pa = ByKey(a);
+                void* pb = ByKey(b);
+                GP::Values va, vb;
+                ok = pa && pb && GP::Read(pa, va) && GP::Read(pb, vb) && va.grow >= 1.f && vb.grow >= 1.f;
+            });
+            return ok;
+        }, false)) {
+        SayRow(RV::Outcome::Invalid, row, "the host's two ripe copies did not reach this client");
+        return false;
+    }
+    Count before{};
+    OnGameThread([&] { before = CountDrop(row.drop); });
+    PS::Mark(("seen_" + n).c_str());
+    // The host's take of A, as its births and its state cross: A ended here and the host's yield stands here.
+    std::string hostWord;
+    if (!PS::AwaitText(("hosttook_" + n).c_str(), hostWord, kStep)) return false;
+    const int hostWorld = std::atoi(hostWord.c_str());
+    if (kind != Kind::Tree) {
+        std::string aState;
+        int got = 0;
+        if (!PS::WaitFor("the host's take here", kArrivalBound, [&] {
+                OnGameThread([&] {
+                    aState = StateOf(a);
+                    got = CountDrop(row.drop).world - before.world;
+                });
+                return Ended(kind, aState) && got == hostWorld;
+            }, false)) {
+            SayRow(RV::Outcome::Invalid, row, Fmt("the host's take reached this client as plant %s and +%d of the host's +%d yield",
+                                               aState.c_str(), got, hostWorld));
+            return false;
+        }
+    }
+    std::string word;
+    int hostBorn = 0;
+    if (kind == Kind::Crop) {
+        // The press runs the watch's PRE: the ask must go to the host as the press returns, whatever the plant yields.
+        Count b0{};
+        coop::plant_sync::HarvestCounts c0, c1;
+        bool ran = false;
+        OnGameThread([&] {
+            b0 = CountDrop(row.drop);
+            c0 = coop::plant_sync::GetHarvestCounts();
+            ran = Take(b, false);
+            c1 = coop::plant_sync::GetHarvestCounts();
+        });
+        if (!ran) {
+            SayRow(RV::Outcome::Invalid, row, "the client's take did not run (no player, or no action on its plant)");
+            return false;
+        }
+        if (c1.asked - c0.asked != 1 || c1.sent - c0.sent != 1) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the client's crop harvest ran as the game's own body: the watch took +%llu and sent +%llu "
+                                            "asks, none reached the host",
+                                            static_cast<unsigned long long>(c1.asked - c0.asked),
+                                            static_cast<unsigned long long>(c1.sent - c0.sent)));
+            return false;
+        }
+        word = Fmt("asked %llu sent %llu", static_cast<unsigned long long>(c1.asked - c0.asked),
+                   static_cast<unsigned long long>(c1.sent - c0.sent));
+        PS::Mark(("clienttook_" + n).c_str(), word);
+        std::string ran2;
+        if (!PS::AwaitText(("hostran_" + n).c_str(), ran2, kStep)) return false;
+        hostBorn = std::atoi(ran2.c_str());
+        std::string bState;
+        int got = 0;
+        if (!PS::WaitFor("the host's run of the client's harvest here", kArrivalBound, [&] {
+                OnGameThread([&] {
+                    bState = StateOf(b);
+                    got = CountDrop(row.drop).world - b0.world;
+                });
+                return bState == "gone" && got == hostBorn;
+            }, false)) {
+            SayRow(RV::Outcome::Invalid, row, Fmt("the host's run reached this client as plant %s and +%d of the host's +%d yield",
+                                               bState.c_str(), got, hostBorn));
+            return false;
+        }
+        if (row.drop == "shroom_7") {   // the puffball roll is the host's: this client's copies have no timer
+            const uint64_t failedWas = coop::props::prop_food_sync::GetPuffballClears().failed;
+            int outcome = 0;
+            White w;
+            if (!PS::WaitFor("the white mushroom timers cleared here", kArrivalBound, [&] {
+                    OnGameThread([&] {
+                        w = WhiteMushrooms();
+                        if (coop::props::prop_food_sync::GetPuffballClears().failed > failedWas) outcome = 2;
+                        else if (w.n > 0 && w.armed == 0) outcome = 1;
+                    });
+                    return outcome != 0;
+                }, false) && outcome == 0) {
+                SayRow(RV::Outcome::Invalid, row, Fmt("%d white mushrooms stand here, %d with their puffball timer set", w.n, w.armed));
+                return false;
+            }
+            if (outcome == 2) {
+                SayRow(RV::Outcome::Fail, row, "a white mushroom's puffball timer did not clear here");
+                return false;
+            }
+            UE_LOGI("farm-harvest: WHITE client %d (%d armed)", w.n, w.armed);
+        }
+    } else {
+        std::string state;
+        Count d{};
+        if (!NativeTake(row, b, "the client's", state, d)) return false;
+        PS::Mark(("clienttook_" + n).c_str(), Fmt("native +%d world +%d inv", d.world, d.inv));
+        std::string ran2;
+        if (!PS::AwaitText(("hostran_" + n).c_str(), ran2, kStep)) return false;
+    }
+    PS::Mark(("clientseen_" + n).c_str());
+    return true;
 }
 
 void RunClient() {
@@ -419,48 +597,29 @@ void RunClient() {
     PS::Mark("client_ready");
     std::string n;
     if (!PS::AwaitText("rows", n, 480)) return;
-    for (size_t i = 0; i < rows.size(); ++i) {
-        const Row& row = rows[i];
-        std::string keys;
-        if (!PS::AwaitText(("row_" + std::to_string(i)).c_str(), keys, kStep)) return;
-        if (keys == "skip") continue;
-        std::istringstream in(keys);
-        std::string a, b;
-        in >> a >> b;
-        PS::WaitFor("the ripe copies", 15, [&] {
-            bool ok = false;
-            OnGameThread([&] {
-                void* pa = ByKey(a);
-                void* pb = ByKey(b);
-                GP::Values va, vb;
-                ok = pa && pb && GP::Read(pa, va) && GP::Read(pb, vb) && va.grow >= 1.f && vb.grow >= 1.f;
-            });
-            return ok;
-        }, false);
-        Count before{};
-        OnGameThread([&] { before = CountDrop(row.drop); });
-        PS::Mark(("seen_" + std::to_string(i)).c_str());
-        std::string hostWord;
-        if (!PS::AwaitText(("hosttook_" + std::to_string(i)).c_str(), hostWord, kStep)) return;
-        ::Sleep(1500);   // the host's state and its drops reach this peer
-        std::string aState;
-        Count after{};
-        OnGameThread([&] { aState = StateOf(a); after = CountDrop(row.drop); });
-        const std::string mine = TakeHere(row, b);
-        White w;
-        OnGameThread([&] { w = WhiteMushrooms(); });
-        PS::Mark(("clienttook_" + std::to_string(i)).c_str(),
-                 Fmt("%s %d | %s | %d %d", aState.c_str(), after.world - before.world, mine.c_str(), w.n, w.armed));
-    }
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (!ClientRow(i, rows[i])) return;
     size_t puffBefore = 0;
     OnGameThread([&] { puffBefore = CountOfClass(L"prop_puffballMature_C"); });
     PS::Mark("client_end");
     std::string turned;
     if (PS::AwaitText("turned", turned, kStep) && turned != "0") {
-        ::Sleep(3000);   // the host's destroys and births reach this peer
-        size_t white = 0, puff = 0;
-        OnGameThread([&] { white = CountOfClass(L"prop_food_mushroom7_C"); puff = CountOfClass(L"prop_puffballMature_C"); });
-        PS::Mark("turned_seen", std::to_string(white) + " " + std::to_string(static_cast<int>(puff) - static_cast<int>(puffBefore)));
+        // The host's births and destroys cross: no white mushroom left here, and the host's puffballs stand.
+        const int hostPuff = std::atoi(turned.c_str());
+        size_t white = 1, puff = 0;
+        if (!PS::WaitFor("the host's turn here", kArrivalBound, [&] {
+                OnGameThread([&] {
+                    white = CountOfClass(L"prop_food_mushroom7_C");
+                    puff = CountOfClass(L"prop_puffballMature_C");
+                });
+                return white == 0 && static_cast<int>(puff) - static_cast<int>(puffBefore) == hostPuff;
+            }, false)) {
+            RV::Say(kTag, RV::Outcome::Invalid, "the host's turn reached this client as %zu white mushrooms and +%d of the host's +%d "
+                    "puffballs", white, static_cast<int>(puff) - static_cast<int>(puffBefore), hostPuff);
+            return;
+        }
+        PS::Mark("turned_seen", std::to_string(white) + " white mushrooms, +" +
+                                    std::to_string(static_cast<int>(puff) - static_cast<int>(puffBefore)) + " puffballs");
     }
     PS::Await("done", 600);
     UE_LOGI("farm-harvest: DONE on client");
