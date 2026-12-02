@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
+#include "coop/dev/keypad_keys.h"
 #include "coop/interactables/keypad_sync.h"  // the keypad lane's key
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -44,6 +45,7 @@ namespace PL = ue_wrap::passwordlock;
 namespace GEN = ue_wrap::generator;
 namespace PC = ue_wrap::power_control;
 namespace DR = coop::director;
+namespace KK = coop::dev::keypad_keys;
 using Clock = std::chrono::steady_clock;
 
 constexpr auto  kLegBound   = std::chrono::seconds(10);
@@ -127,14 +129,6 @@ float HorizDist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt(dx * dx + dy * dy);
 }
 
-// A code the keys can enter: digits only, as the keypad's inputNumber appends.
-bool Typeable(const std::wstring& code) {
-    if (code.empty()) return false;
-    for (wchar_t c : code)
-        if (c < L'0' || c > L'9') return false;
-    return true;
-}
-
 // The keypad this peer's navmesh reaches by the shortest walk, among keypads the lane names that gate
 // a door: a route asked for the keypad itself ends on the floor below it, where a player stands to use
 // it. From far off a single route stops short at the search's node limit, so reachability is asked
@@ -148,7 +142,7 @@ bool PickReachableKeypad(void* player, const ue_wrap::FVector& at, DR::DirectorG
         if (!o || !R::IsLive(o) || !PL::IsPasswordLock(o) || !PL::GatedDoor(o)) continue;
         if (coop::keypad_sync::KeypadKey(o).empty()) continue;
         PL::State st;  // a code a player can type: the alpha bunker's are letters
-        if (!PL::ReadState(o, st) || !Typeable(st.password)) continue;
+        if (!PL::ReadState(o, st) || !KK::Typeable(st.password)) continue;
         ue_wrap::FVector p{};
         if (!E::TryGetActorLocation(o, p)) continue;
         cands.push_back({o, p, HorizDist(p, at)});
@@ -184,7 +178,7 @@ void* LateKeypad(std::wstring& keyOut) {
         if (!o || !R::IsLive(o) || !PL::IsPasswordLock(o) || !PL::GatedDoor(o)) continue;
         std::wstring key = coop::keypad_sync::KeypadKey(o);
         PL::State st;
-        if (key.empty() || !PL::ReadState(o, st) || Typeable(st.password)) continue;
+        if (key.empty() || !PL::ReadState(o, st) || KK::Typeable(st.password)) continue;
         if (!best || key < keyOut) {
             best = o;
             keyOut = std::move(key);
@@ -306,18 +300,9 @@ void Done(const char* verdict) {
     UE_LOGI("[KEYPAD-DRILL] %s DONE keypad='%ls' %s", Side(), g_key.c_str(), verdict);
 }
 
-// Digits, typed through the numpad (the focused keypad's playerAnykey) or pressed on the keys as the E-press
-// reaches them, through the keypad's click route and its gate on the light's power.
+// Digits through the shared keys (coop/dev/keypad_keys): the numpad, or the keys as the E-press reaches them.
 void TypeDigits(const std::wstring& digits, bool numpad) {
-    void* player = coop::players::Registry::Get().Local();
-    static const wchar_t* const kNumPad[10] = {L"NumPadZero", L"NumPadOne", L"NumPadTwo", L"NumPadThree",
-                                               L"NumPadFour", L"NumPadFive", L"NumPadSix", L"NumPadSeven",
-                                               L"NumPadEight", L"NumPadNine"};
-    for (wchar_t c : digits) {
-        if (c < L'0' || c > L'9') continue;
-        if (numpad) PL::CallPlayerAnykey(g_lock, kNumPad[c - L'0'], true);
-        else PL::CallPressKey(g_lock, player, static_cast<int32_t>(c - L'0'));
-    }
+    KK::TypeDigits(g_lock, coop::players::Registry::Get().Local(), digits, numpad);
 }
 
 // A press off the digit keys, on the accept key or the cancel key as an aim would have it.
@@ -361,8 +346,7 @@ void StartLeg(const PL::State& before) {
     const bool longCode = g_password.size() >= 5;
     switch (leg) {
     case Leg::Accept:
-        TypeDigits(g_password, true);
-        if (!longCode) PL::CallPlayerAnykey(g_lock, L"Add", true);
+        KK::TypeAccept(g_lock, g_password);
         break;
     case Leg::Deny:
         TypeDigits(WrongCode(), false);
@@ -639,7 +623,7 @@ void Tick(coop::net::Session* session) {
         UE_LOGI("[KEYPAD-DRILL] client at keypad='%ls' (password of %zu digit(s)): buf '%ls' active %d reset %d",
                 g_key.c_str(), g_password.size(), g_last.buffer.c_str(), g_last.active ? 1 : 0,
                 g_last.isReset ? 1 : 0);
-        if (g_key.empty() || !Typeable(g_password) || g_last.isReset) {
+        if (g_key.empty() || !KK::Typeable(g_password) || g_last.isReset) {
             UE_LOGW("[KEYPAD-DRILL] client: the keypad is unnamed, has no code the keys can enter, or is setting "
                     "one -- INCONCLUSIVE");
             Done("unusable keypad");

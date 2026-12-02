@@ -7,8 +7,8 @@
 // lines, which ride behind the cues on the one ordered channel. The host fires soltoClean by the event menu's seam and the
 // director walks it into the Soltomia's box.
 //   show  the client's copy stands at the host's place and yaw; the host walks out and back into the box (one copy, no
-//         show ignored), presses the garage door, and at its Soltomia's end the copy is gone, its throw's prop was ended
-//         and the client holds the host's one sponge. Red soltomia_send_off: the client holds no copy.
+//         show ignored), types the garage keypad's own code to open the garage door; at its Soltomia's end the copy is gone,
+//         its throw's prop was ended and the client holds the host's one sponge. Red soltomia_send_off: no copy.
 //   join  the client leaves (--rejoin, --rejoin-marker "soltomia-drill: CLIENT leaving"); once it is world-ready again
 //         its copy must stand at the host's place and yaw, made by the host's row-2 answer. Red soltomia_join_off.
 //   end   as show without the walk; the client's copy plays no montage, so only the host's end cue (131) can end it, and

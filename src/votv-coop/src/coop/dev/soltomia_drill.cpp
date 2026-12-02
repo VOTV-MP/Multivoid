@@ -8,9 +8,10 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/director.h"
-#include "coop/dev/director/door_approach.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/keypad_keys.h"
+#include "coop/interactables/keypad_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
@@ -27,6 +28,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/door.h"
+#include "ue_wrap/devices/passwordlock.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <windows.h>
@@ -50,6 +52,9 @@ namespace EF = coop::event_fire_sync;
 namespace RV = coop::rig_verdict;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
+namespace PL = ue_wrap::passwordlock;
+namespace KK = coop::dev::keypad_keys;
+namespace KS = coop::keypad_sync;
 
 constexpr const char* kPrefix = "sol ";
 constexpr const char* kTag = "soltomia-drill";
@@ -58,10 +63,13 @@ constexpr uint64_t kWalkBoundMs = 480000;   // a walk, the director's own deadli
 constexpr uint64_t kJoinBoundMs = 420000;   // a peer's boot, join and world load, or a rejoin's
 constexpr int kWalkDeadlineS = 420;
 constexpr float kBoxReachCm = 30.f;         // the director's stop at the box's centre: the box is 100 cm thick
-constexpr float kDoorReachCm = 60.f;        // at the door's approach point, as the door drill's walk (door_drill.cpp kReachCm)
-// A press runs doorOpen or doorClose in its own body, and both set isMoving before the verb returns: a door still at rest
-// this long after the press was refused. A swing's own end is waited out up to the second bound.
-constexpr uint64_t kDoorMoveMs = 2000;
+constexpr float kKeypadReachCm = 150.f;     // at the garage keypad, as keypad_drill's walk (its kStandCm)
+constexpr const wchar_t* kGarageKeypadKey = L"passlockIn_garage";
+// A correct code sets the keypad active after its 0.2 s tail, and the keypad runs the door's doorOpen after a 4 s delay
+// (passwordLock's accept): the keypad settles within the first bound, the door starts its swing within the second, and the
+// swing's own end is waited out up to the third.
+constexpr uint64_t kKeypadMs = 10000;
+constexpr uint64_t kDoorStartMs = 20000;
 constexpr uint64_t kDoorSwingMs = 20000;
 // How far out the host steps to leave the box and enter it again. The box is 100 cm thick and 800 cm wide (its BP), so a
 // ring point nearer than its half width can still be inside it.
@@ -222,7 +230,8 @@ enum class HS {
     Start, WaitActor, Walk, WaitActive,
     WaitCopy,                                  // the client's answer to the show, in the first life or the rejoined one
     WalkOut, WalkBack, WaitBoxPosts, WaitCopies,   // the show arm: out of the box and in again, its second run, the answer
-    WalkDoor, DoorSettle, DoorShut, DoorPressed,   // the garage door: the walk to it, its rest, a shut press, the open press
+    WalkKeypad, DoorSettle, KeypadAccept, DoorOpening,   // the garage door: the walk to its keypad, the door's rest, the
+                                                         // code's accept, the door's swing open
     WaitEnded, WaitEnd,                        // the garage door opened, the host's Soltomia's end
     WaitLeft                                   // the join arm: the client leaves
 };
@@ -237,8 +246,8 @@ void HGo(HS s) {
     Go();
 }
 
-bool StartWalkTo(const ue_wrap::FVector& at, const char* what, float reachCm = kBoxReachCm) {
-    g_walk = coop::director::StartBackgroundWalk(at, reachCm, kWalkDeadlineS);
+bool StartWalkTo(const ue_wrap::FVector& at, const char* what, float reachCm = kBoxReachCm, void* through = nullptr) {
+    g_walk = coop::director::StartBackgroundWalk(at, reachCm, kWalkDeadlineS, false, through);
     g_beatMs = ::GetTickCount64();
     Fact("walking %s by the director", what);
     return g_walk != nullptr;
@@ -295,12 +304,15 @@ int JudgeCopy(const char* what) {
 }
 
 // ---- the garage door -------------------------------------------------------------------------------------------------------
-// The door's own press, as a player's: the host walks to its approach point, waits out any swing (the Soltomia's box run closes
-// it), shuts it when it is open (a press toggles), presses it open and reads the door's own flags until the swing ends. The
-// opening is what fires the door's `opened`, which the host's Soltomia plays its montage on, throws and ends.
+// The garage door opens the game's way. The Soltomia's box run closes it and puts its keypads off, so the host walks to the
+// keypad that gates it (key passlockIn_garage; the door's own passlocks when that key does not resolve), types the keypad's own
+// code and accepts. The accept sets the keypad and the door active and, after the keypad's 4 s delay, runs the door's doorOpen:
+// that opening fires the door's `opened`, which the host's Soltomia plays its montage on, throws and ends.
 
-ue_wrap::CachedObjRef g_door;
-bool g_doorMoved = false;   // isMoving was read set since the last press
+ue_wrap::CachedObjRef g_door, g_keypad;
+bool g_doorMoved = false;   // isMoving was read set since the code was accepted
+bool g_sawEcho = false;     // the typed digits showed on the keypad (a buffer or an open in flight) straight after the typing
+std::wstring g_code;        // the keypad's own password, read at run time
 
 std::string DoorLine(void* door) {
     char swing[200];
@@ -313,9 +325,28 @@ std::string DoorLine(void* door) {
     return buf;
 }
 
+// The keypad's state as the keypad drill reads it (ReadState), its code included: a dev log line.
+std::string KeypadLine(void* lock) {
+    PL::State st;
+    if (!PL::ReadState(lock, st)) return "keypad unread";
+    void* const gated = PL::GatedDoor(lock);
+    char buf[520];
+    std::snprintf(buf, sizeof(buf), "keypad=%ls key=%ls active=%d buf='%ls' reset=%d entering=%d password='%ls' (%zu digit(s)) gates=%ls",
+                  R::ToString(R::NameOf(lock)).c_str(), PL::GetKeyString(lock).c_str(), st.active ? 1 : 0, st.buffer.c_str(),
+                  st.isReset ? 1 : 0, PL::IsEntering(lock) ? 1 : 0, st.password.c_str(), st.password.size(),
+                  gated ? R::ToString(R::NameOf(gated)).c_str() : L"none");
+    return buf;
+}
+
 void InvalidDoor(const char* why, void* door, const char* extra = "") {
     char buf[700];
     std::snprintf(buf, sizeof(buf), "%s: %s%s", why, DoorLine(door).c_str(), extra);
+    Invalid(buf);
+}
+
+void InvalidKeypad(const char* why, void* lock) {
+    char buf[700];
+    std::snprintf(buf, sizeof(buf), "%s: %s", why, KeypadLine(lock).c_str());
     Invalid(buf);
 }
 
@@ -323,85 +354,109 @@ bool ReadDoor(void* door, bool& opened, bool& moving) {
     return ue_wrap::door::TryReadOpen(door, opened) && ue_wrap::door::TryReadMoving(door, moving);
 }
 
-void PressDoor(void* door, const char* what, HS next) {
-    void* const me = coop::players::Registry::Get().Local();
-    if (!me || !ue_wrap::door::CallPress(door, me, ue_wrap::door::kUseAction))
-        return Invalid("the garage door's press did not run");
-    bool opened = false, moving = false;
-    g_doorMoved = ReadDoor(door, opened, moving) && moving;
-    Fact("the garage door pressed %s: %s", what, DoorLine(door).c_str());
-    HGo(next);
+// The first live keypad in the door's `passlocks` (a TArray of passwordLock_C pointers: the element pointer, the count, the
+// capacity), or null.
+void* FirstPasslock(void* door) {
+    const int32_t off = door ? R::FindPropertyOffset(R::ClassOf(door), L"passlocks") : -1;
+    if (off < 0) return nullptr;
+    const uint8_t* const base = static_cast<const uint8_t*>(door) + off;
+    void* const* data = nullptr;
+    int32_t num = 0, max = 0;
+    std::memcpy(&data, base, sizeof(data));
+    std::memcpy(&num, base + sizeof(void*), sizeof(num));
+    std::memcpy(&max, base + sizeof(void*) + 4, sizeof(max));
+    if (num < 0 || num > max || (num > 0 && !data)) return nullptr;
+    for (int32_t i = 0; i < num; ++i)
+        if (data[i] && R::IsLive(data[i]) && PL::IsPasswordLock(data[i])) return data[i];
+    return nullptr;
 }
 
-// 1 the swing the press began has ended, 0 waiting, -1 INVALID said. A press that never made the door move says so after
-// kDoorMoveMs, and a swing that never ends after kDoorSwingMs.
-int WaitSwing(void* door, const char* why) {
-    bool opened = false, moving = false;
-    if (!ReadDoor(door, opened, moving)) {
-        Invalid("the garage door's state is unread");
-        return -1;
-    }
-    if (moving) g_doorMoved = true;
-    else if (g_doorMoved) return 1;
-    if (::GetTickCount64() - g_stepMs <= (g_doorMoved ? kDoorSwingMs : kDoorMoveMs)) return 0;
-    InvalidDoor(why, door, g_doorMoved ? " (its swing never ended)" : " (it never moved for the press)");
-    return -1;
-}
-
-void PressGarageDoor() {
+void OpenGarageDoor() {
     void* const actor = LiveOf(kClass).first;
     void* const me = coop::players::Registry::Get().Local();
     void* const door = PtrField(actor, L"door");
-    ue_wrap::FVector at{};
-    coop::director::DoorApproach best;
-    if (!door || !me || !ue_wrap::door::EnsureResolved() || !E::TryGetActorLocation(me, at))
-        return Invalid("the garage door's press did not run");
-    if (!coop::director::PickDoorApproach(me, at, door, /*endsShortOk*/ false, best))
-        return Invalid("no route reaches the garage door's approach point");
+    if (!door || !me || !ue_wrap::door::EnsureResolved() || !PL::EnsureResolved())
+        return Invalid("the garage door or its keypad did not resolve");
+    void* lock = KS::ResolveKeypad(kGarageKeypadKey);
+    const char* how = "by its key";
+    if (!lock) {
+        lock = FirstPasslock(door);
+        how = "by the door's passlocks, the key did not resolve";
+    }
+    if (!lock) return Invalid("no keypad by the key passlockIn_garage and none in the garage door's passlocks");
+    PL::State st;
+    if (!PL::ReadState(lock, st) || !KK::Typeable(st.password))
+        return Invalid("the garage keypad's code is unread or has no digits the keys can type");
+    ue_wrap::FVector pos{};
+    if (!E::TryGetActorLocation(lock, pos)) return Invalid("the garage keypad's place is unread");
     g_door.Set(door);
+    g_keypad.Set(lock);
+    g_code = st.password;
+    Fact("the garage keypad found %s: %s", how, KeypadLine(lock).c_str());
     Fact("the garage door before the walk: %s", DoorLine(door).c_str());
-    if (!StartWalkTo(best.target, "to the garage door", kDoorReachCm)) return Invalid("the walk to the garage door did not start");
-    HGo(HS::WalkDoor);
+    if (!StartWalkTo(pos, "to the garage keypad", kKeypadReachCm, lock)) return Invalid("the walk to the garage keypad did not start");
+    HGo(HS::WalkKeypad);
 }
 
 void DoorStep() {
     void* const door = g_door.Get();
+    void* const lock = g_keypad.Get();
     if (!door) return Invalid("the garage door is gone");
+    if (!lock) return Invalid("the garage keypad is gone");
     bool opened = false, moving = false;
+    PL::State st;
     switch (g_h) {
-    case HS::WalkDoor: {
-        if (WalkState("to the garage door", "the walk to the garage door never ended",
-                      "the walk to the garage door did not arrive") != 1)
+    case HS::WalkKeypad:
+        if (WalkState("to the garage keypad", "the walk to the garage keypad never ended",
+                      "the walk to the garage keypad did not arrive") != 1)
             return;
-        ue_wrap::FVector me{}, dp{};
-        E::TryGetActorLocation(coop::players::Registry::Get().Local(), me);
-        E::TryGetActorLocation(door, dp);
-        Fact("at the garage door, %.0f cm from its origin: %s", std::hypot(me.X - dp.X, me.Y - dp.Y), DoorLine(door).c_str());
+        Fact("at the garage keypad: %s", KeypadLine(lock).c_str());
         HGo(HS::DoorSettle);
         return;
-    }
-    case HS::DoorSettle:
+    case HS::DoorSettle: {
+        // The Soltomia's box run shut the door: it must be at rest, and shut, before the code goes in.
         if (!ReadDoor(door, opened, moving)) return Invalid("the garage door's state is unread");
         if (moving) {
             if (::GetTickCount64() - g_stepMs > kDoorSwingMs)
-                InvalidDoor("the garage door never stopped moving before the press", door);
+                InvalidDoor("the garage door never stopped moving before the code", door);
             return;
         }
-        if (opened) PressDoor(door, "shut, it was open", HS::DoorShut);
-        else PressDoor(door, "open", HS::DoorPressed);
+        if (opened) return InvalidDoor("the garage door is open before the code: nothing is left for the keypad to open", door);
+        KK::TypeAccept(lock, g_code);
+        g_sawEcho = PL::ReadState(lock, st) && (!st.buffer.empty() || PL::IsEntering(lock));
+        Fact("typed the garage keypad's code '%ls': %s", g_code.c_str(), KeypadLine(lock).c_str());
+        HGo(HS::KeypadAccept);
         return;
-    case HS::DoorShut:
-        if (WaitSwing(door, "the garage door did not shut") != 1) return;
-        if (!ReadDoor(door, opened, moving)) return Invalid("the garage door's state is unread");
-        if (opened) return InvalidDoor("the garage door did not shut", door);
-        PressDoor(door, "open", HS::DoorPressed);
+    }
+    case HS::KeypadAccept:
+        if (!PL::ReadState(lock, st)) return Invalid("the garage keypad's state is unread");
+        if (!st.buffer.empty() || PL::IsEntering(lock)) {
+            g_sawEcho = true;
+            if (::GetTickCount64() - g_stepMs > kKeypadMs) InvalidKeypad("the garage keypad never settled after the code", lock);
+            return;
+        }
+        if (!g_sawEcho) return InvalidKeypad("the garage keypad showed none of the typed digits", lock);
+        if (!st.active) return InvalidKeypad("the garage keypad did not accept its own code", lock);
+        Fact("the garage keypad accepted: %s", KeypadLine(lock).c_str());
+        Fact("the garage door after the accept: %s", DoorLine(door).c_str());
+        g_doorMoved = false;
+        HGo(HS::DoorOpening);
         return;
-    case HS::DoorPressed:
-        if (WaitSwing(door, "the garage door did not open") != 1) return;
+    case HS::DoorOpening:
         if (!ReadDoor(door, opened, moving)) return Invalid("the garage door's state is unread");
-        if (!opened) return InvalidDoor("the garage door did not open", door);
-        Fact("the garage door opened: %s", DoorLine(door).c_str());
-        HGo(HS::WaitEnded);
+        if (moving) {
+            g_doorMoved = true;
+        } else if (g_doorMoved || opened) {
+            // isOpened flips only when the swing ends, so an open door at rest has swung.
+            if (!opened) return InvalidDoor("the garage door settled shut after the keypad accepted", door);
+            Fact("the garage door opened: %s", DoorLine(door).c_str());
+            HGo(HS::WaitEnded);
+            return;
+        }
+        if (::GetTickCount64() - g_stepMs > (g_doorMoved ? kDoorSwingMs : kDoorStartMs))
+            InvalidDoor(g_doorMoved ? "the garage door's swing never ended after the keypad accepted"
+                                    : "the garage door never moved after the keypad accepted and its 4 s delay",
+                        door);
         return;
     default:
         return;
@@ -491,7 +546,7 @@ void HostStep(coop::net::Session& s) {
             Pass("the joiner's copy stands at the host's place and yaw, made by the host's row 2 answer to its world-ready");
             return;
         }
-        if (ArmOf() == Arm::End) return PressGarageDoor();
+        if (ArmOf() == Arm::End) return OpenGarageDoor();
         void* const me = coop::players::Registry::Get().Local();
         const std::vector<ue_wrap::FVector> ring =
             coop::director::ReachableStandpoints(me, g_boxAt, kOutCm, kOutPoints, kBoxReachCm);
@@ -539,13 +594,13 @@ void HostStep(coop::net::Session& s) {
             return Fail("the client ignored %u second show(s) for its live copy: the host sent the show twice (its once-per-Soltomia "
                         "send did not hold)", ignored);
         Fact("the client holds one copy and ignored no show");
-        PressGarageDoor();
+        OpenGarageDoor();
         return;
     }
-    case HS::WalkDoor:
+    case HS::WalkKeypad:
     case HS::DoorSettle:
-    case HS::DoorShut:
-    case HS::DoorPressed:
+    case HS::KeypadAccept:
+    case HS::DoorOpening:
         DoorStep();
         return;
     case HS::WaitEnded:
@@ -593,6 +648,9 @@ void ResetHost() {
     g_h = HS::Start;
     g_walk.reset();
     g_door.Reset();
+    g_keypad.Reset();
+    g_sawEcho = false;
+    g_code.clear();
     g_doorMoved = false;
     g_boxAt = ue_wrap::FVector{};
     g_hostPlace = Place{};

@@ -352,6 +352,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/subject_drill.cpp
     src/coop/dev/light_drill.cpp
     src/coop/dev/keypad_drill.cpp
+    src/coop/dev/keypad_keys.cpp
     src/coop/dev/lookat_aim_drill.cpp
     src/coop/dev/fireext_drill.cpp
     src/coop/dev/fireext_drill_runaway.cpp
