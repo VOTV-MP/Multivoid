@@ -2,6 +2,7 @@
 
 #include "coop/interactables/sat_console_sync.h"
 
+#include "coop/interactables/device_occupancy.h"  // HolderOf, SatClaimKey: who is at a console
 #include "coop/interactables/sat_console_screen.h"  // the console this machine shows
 #include "coop/interactables/sat_console_table.h"
 #include "coop/interactables/sat_console_terminals.h"
@@ -104,6 +105,7 @@ bool g_saidRefused[kMaxPeers] = {};
 bool g_saidMalformed[kMaxPeers] = {};
 bool g_saidNoTerminal[kMaxPeers] = {};
 bool g_saidNoContext[kMaxPeers] = {};
+bool g_saidNotHeld[kMaxPeers] = {};
 
 // HOST: the host's own lines, refused at its terminal's enterCommand and run from Tick, never inside the watch.
 struct HostLine {
@@ -311,6 +313,32 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         AnswerRefused(slot, line, kBusyLine);  // the terminal cannot take the line, as the game says it
         return;
     }
+    // The console's panel: none is a real answer (a terminal no panel named), a name that does not resolve here is not,
+    // and no terminal is made for it. A line runs only for the player who holds the console: the occupancy table's
+    // claim, made when its interface was entered, is the host's word for who is at it.
+    void* const panel = used.empty() ? nullptr : SC::FindPanelByName(used);
+    if (!used.empty() && !panel) {
+        if (!g_saidNoContext[slot]) {
+            g_saidNoContext[slot] = true;
+            UE_LOGW("sat_console: HOST no panel '%ls' for slot %u's line -- answered err", Printable(used).c_str(),
+                    static_cast<unsigned>(slot));
+        }
+        AnswerRefused(slot, line, kErrLine);
+        return;
+    }
+    if (panel) {
+        const std::wstring key = coop::device_occupancy::SatClaimKey(panel);
+        if (key.empty() || coop::device_occupancy::HolderOf(key.c_str()) != slot) {
+            ++g_counts.notHeld;
+            if (!g_saidNotHeld[slot]) {
+                g_saidNotHeld[slot] = true;
+                UE_LOGW("sat_console: HOST slot %u typed '%ls' at console '%ls' it does not hold -- answered err (its first; "
+                        "the rest are counted)", static_cast<unsigned>(slot), Printable(line).c_str(), used.c_str());
+            }
+            AnswerRefused(slot, line, kErrLine);
+            return;
+        }
+    }
     Terminal* t = TM::TerminalFor(used);
     if (!t) {
         if (!g_saidNoTerminal[slot]) {
@@ -355,14 +383,11 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         AnswerRefused(slot, line, kErrLine);
         return;
     }
-    // The console's panel: none is a real answer (a terminal no panel named), a name that does not resolve here
-    // is not, and the line does not run against no panel in its place.
-    void* panel = used.empty() ? nullptr : SC::FindPanelByName(used);
-    if ((!used.empty() && !panel) || !SC::WriteUsed(t->pin.Raw(), panel)) {
+    if (!SC::WriteUsed(t->pin.Raw(), panel)) {
         if (!g_saidNoContext[slot]) {
             g_saidNoContext[slot] = true;
-            UE_LOGW("sat_console: HOST no panel '%ls' for slot %u's line -- answered err", Printable(used).c_str(),
-                    static_cast<unsigned>(slot));
+            UE_LOGW("sat_console: HOST the terminal took no panel '%ls' for slot %u's line -- answered err",
+                    Printable(used).c_str(), static_cast<unsigned>(slot));
         }
         AnswerRefused(slot, line, kErrLine);
         return;
@@ -577,7 +602,7 @@ void OnPeerGone(uint8_t slot) {
     g_asm.ClearSlot(slot);
     g_out[slot] = Outbox{};
     g_typists[slot] = Typist{};
-    g_saidRefused[slot] = g_saidMalformed[slot] = g_saidNoTerminal[slot] = g_saidNoContext[slot] = false;
+    g_saidRefused[slot] = g_saidMalformed[slot] = g_saidNoTerminal[slot] = g_saidNoContext[slot] = g_saidNotHeld[slot] = false;
 }
 
 void OnDisconnect() {
@@ -594,6 +619,7 @@ void OnDisconnect() {
     for (bool& b : g_saidMalformed) b = false;
     for (bool& b : g_saidNoTerminal) b = false;
     for (bool& b : g_saidNoContext) b = false;
+    for (bool& b : g_saidNotHeld) b = false;
     g_asm.Clear();
     if (g_counts.linesSent || g_counts.linesRun)
         UE_LOGI("sat_console: session end -- %llu line(s) sent to the host, %llu run for clients",
