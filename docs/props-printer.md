@@ -19,8 +19,9 @@ the host's frame times, so a start stamp and a rate would drift (MTA moves an ob
 `CPositionRotationAnimation.cpp:60-80`). A joiner is handed each running job with the printer's live state as its resume
 fields. A job that began while no peer was connected is recorded when the first peer's world is ready `[?]`.
 
-The host gives a printed object a keyless prop element, so the held-prop stream carries it, and sends its key, model, hash,
-bounds, light, bites and rest when they change (`PrintedState`). A client spawns it or adopts its save-loaded copy by key.
+The host gives a printed object a keyless prop element. The drive stream and the syncer skip a class that is not a
+`prop_C` (`prop_drive_host.cpp`, `prop_syncer_host.cpp`), so the host sends its key, model, hash, bounds, light, bites
+and rest when they change (`PrintedState`); whether the held-prop stream carries it while held is `[?]` (the table below). A client spawns it or adopts its save-loaded copy by key.
 The game's own `load` never runs on a client for the session: a save's printed object stays still and invisible until its
 state arrives, and then it is built from the client's own file when the hash is the host's (`coop/props/printer_models`:
 the model's files except `properties.cfg`, which the game rewrites). A client that lacks the model, or holds another copy,
@@ -42,3 +43,54 @@ and what `alpha` does in the print material (`inst_3dPrint_pbr`).
 | a print | the host | `PrintAsk` (a client to the host), `PrintReply` (the answer), `PrinterJob`, `PrinterJobEnd` (the host to all), `PrinterProgress` (the host to all, unreliable) |
 | a printed object, its key, model, hash, light, bites and rest, or its end | the host | `PrintedState` (the host to all) |
 | a client's light or bite on a printed object | the host judges | `PrintedIntent` (a client to the host) |
+
+## Decisions
+
+- **A client's press prints.** The press is asked of the host (`PrintAsk`), which judges it by the node `multivoid.printer.use`,
+  declared default granted, then the printer, the name, the asker's reach of 8 m and the printer's state, and answers every ask
+  with a `PrintReply`. "The host has not allowed you to use the printer" shows only when the node refuses.
+- **A client that lacks a model builds a box.** A stand-in is a box of the host's announced bounds, with collision, on the
+  printing mesh of the mirror and on the printed object. It stays a box for the session: the bytes of a model are not sent.
+
+## The second paths
+
+| Verb | On a client | Why |
+|---|---|---|
+| a printer's `selectMesh`, `print`, `finish`, `ReceiveTick` | cancelled for the session (the press is the ask) | one author of a print: the host |
+| a printed object's own `load` | cancelled for the session | the host's `PrintedState` expresses it once, from the client's file or as a box |
+| a printed object's light | the body runs on the pressing peer; the bool is sent (`PrintedIntent`) | the appliance lane's shape |
+| a printed object's bite | the body runs on the pressing peer; the bite is sent (`PrintedIntent`) | `FoodBite` cannot cover it: `printedObject_C` is an `AActor`, not a `prop_food_C` |
+| the mass removals, `broken`, `impactDamage`, `ignite` | not censused here `[?]` | no refusal of them is written in this lane |
+
+## What a prop lane does for a printed object
+
+The host enrols a printed object as a keyless prop element at the printer's own spawn of it, so these lanes see an element:
+
+| Lane | Fires | Basis |
+|---|---|---|
+| the element and its end | yes: the death seam sends `PrintedState` with op gone | `printer_sync` subscribes `printedObject_C` to the death seam |
+| the drive stream and the syncer's claims | no | both refuse a class that is no `prop_C` descendant (`prop_drive_host.cpp` `Open`, `prop_syncer_host.cpp` `ResolveProp`) |
+| the held-prop stream | yes, for the physics-handle grab | `local_streams.cpp` streams `grabbing_actor` whatever its class `[?]` measured with a printed object: not yet |
+| the connect snapshot | skipped while the object's key reads empty (no identity); expressed when it reads one | `prop_snapshot.cpp` keyless branch `[?]` whether a printed object's `key` reads non-empty there, which would send it twice |
+| a client's grab, throw and drop of it | not measured `[?]` | |
+
+## The drill
+
+`printer_drill` (`coop/dev/printer_drill`, both peers, a fresh host) needs the model folder `mvtest` in the asset folder of both
+installs. Each arm ends on `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
+
+| Arm | Green | Red |
+|---|---|---|
+| `host-print` | the client's mirror reads the host's reveal within 5 cm at the same sample number, and the client holds one product | `printer_job_off` on the host: no mirror at the first sample |
+| `client-print` | the press is cancelled into an ask, the answer is `printing`, the host runs the job | `client-print-revoked`: the node withheld, `node-refused` and its hint |
+| `stand-in`, `stand-in-differs` | the mirror and the product are boxes, and a trace from the client's player hits the product | `printer_standin_off` on the client: the trace passes through |
+| `join-mid` | five samples after a rejoin the mirror reads the host's reveal within 5 cm | `printer_job_join_off` on the host: the joiner's mirror is empty |
+
+"Exactly one product" has no red: the parked printer leaves no route to a job of the client's own.
+
+## Follow-ups
+
+- Widening the prop family so a printed object crosses as a prop of its own (an express message behind the spawn row), with the
+  500 ms rest read measured against it.
+- Model bytes crossing from the host (a bundle id in place of the hash), and the player's policy over what may cross.
+- The desktop printer (`3dPrinter_desktop_C`) takes the same lane through its own change.

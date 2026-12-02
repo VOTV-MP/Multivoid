@@ -2690,7 +2690,9 @@ static_assert(sizeof(GeneratorPayload) == 40, "GeneratorPayload must be 40 bytes
 // save-loaded copy.
 inline constexpr int kPrintNameMax = 95;
 inline constexpr int kPrintKeyMax = 63;
-// PrintAsk. The host's element id of the printer, and the model.
+// PrintAsk. A client's press of the printer (its selectMesh and print, cancelled on its copy): the host's element id of the printer
+// and the model. The host judges it by the node multivoid.printer.use (declared default granted), the printer, the name, the
+// sender's reach of 8 m and the printer's state, and answers it with one PrintReply.
 struct PrintAskPayload {
     uint32_t printerEid;           // 4
     uint8_t  nameLen;              // 1
