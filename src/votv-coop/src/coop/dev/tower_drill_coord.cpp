@@ -6,6 +6,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/world/fuse_tower_ops.h"
@@ -33,7 +34,8 @@ using ue_wrap::FVector;
 // Where the rig client's profile stands: the alpha base spot the rig's pose tool writes.
 constexpr FVector  kBase{-1941.f, 264.f, 6318.f};
 constexpr int      kMaxScrambles = 12;  // four fuses, a grace and the break, twice over
-// Bounds only say ABANDONED: each leg ends on the event after which its outcome cannot change, and decides there.
+// Bounds only say ABANDONED, and the rig reads that as INVALID (rig_verdict): each leg ends on the event after which its
+// outcome cannot change, and decides there.
 constexpr uint64_t kCrossMs = 30000;
 constexpr uint64_t kRepairMs = 120000;  // the host's whole repair: a pull, an insert, the presses, the lever's run
 
@@ -148,6 +150,15 @@ void HostSays(const char* what, const CT::State& st) {
             Digits(st, false).c_str());
 }
 
+// A bound of the host's leg: the run could not measure, so the rig ends it as INVALID, and the leg is over.
+void HostAbandon(const char* why, const CT::State& st) {
+    coop::rig_verdict::Say("tower-drill", coop::rig_verdict::Outcome::Invalid, "host: %s", why);
+    char what[160];
+    std::snprintf(what, sizeof(what), "ABANDONED: %s", why);
+    HostSays(what, st);
+    HostGo(HostStep::Done);
+}
+
 void HostTick(coop::net::Session& s) {
     if (g_host == HostStep::Done) return;
     void* me = coop::players::Registry::Get().Local();
@@ -178,7 +189,7 @@ void HostTick(coop::net::Session& s) {
         // The retract sets `isAnim` in the call (coordRadarDish @2885..@3533) and the montage's finish notify clears it
         // and flips `opened`: idle again and not open is the end of a retract that did not open the panel.
         if (!st.isAnim) { HostSays("its panel never opened -- FAIL", st); HostGo(HostStep::Done); return; }
-        if (overdue) { HostSays("ABANDONED: its panel's montage never ended", st); HostGo(HostStep::Done); }
+        if (overdue) HostAbandon("its panel's montage never ended", st);
         return;
     case HostStep::AwaitFar:
         // The client's two acts from out of reach come first: a press and a pull, both refused here.
@@ -244,7 +255,7 @@ void HostTick(coop::net::Session& s) {
             }
             return;
         }
-        if (overdue) { HostSays("ABANDONED: its lever never ran to rest", st); HostGo(HostStep::Done); }
+        if (overdue) HostAbandon("its lever never ran to rest", st);
         return;
     case HostStep::Solve: {
         bool lit = st.lightCount > 0;
@@ -276,7 +287,7 @@ void HostTick(coop::net::Session& s) {
             HostGo(HostStep::Done);
             return;
         }
-        if (overdue) { HostSays("ABANDONED: its lever never ran to rest", st); HostGo(HostStep::Done); }
+        if (overdue) HostAbandon("its lever never ran to rest", st);
         return;
     default:
         return;
@@ -319,6 +330,7 @@ void Fail(const char* why) {
 
 void Abandon(const char* why) {
     UE_LOGW("[TOWER-DRILL] client ABANDONED: %s", why);
+    coop::rig_verdict::Say("tower-drill", coop::rig_verdict::Outcome::Invalid, "client: %s", why);
     Done("ABANDONED");
 }
 
@@ -379,8 +391,10 @@ void ClientTick(void* player) {
     case Step::Open:
         if (have && l.opened && !l.isAnim) { Pass("the host's panel opened here", l); Go(Step::FarPress); return; }
         // Decided at the event: the host's latest row has gone onto this tower and its panel's montage is idle, yet the panel
-        // is not where the row has it, so nothing brought it there and nothing is running that will.
-        if (have && coop::fuse_tower_rows::RowApplied(coop::net::kFuseTowerKindCoordinate, g_id) && !l.isAnim &&
+        // is not where the row has it, so nothing brought it there and nothing is running that will. A panel ask still owed
+        // (no local player yet) is the lane's next look-up: that leg's next settled read decides.
+        if (have && coop::fuse_tower_rows::RowApplied(coop::net::kFuseTowerKindCoordinate, g_id) &&
+            !coop::fuse_tower_rows::PanelOwed(coop::net::kFuseTowerKindCoordinate, g_id) && !l.isAnim &&
             l.opened != PanelTarget(w)) {
             Fail("the host's panel never opened here: its row was applied and this panel stands idle, not where the row has it");
             return;
