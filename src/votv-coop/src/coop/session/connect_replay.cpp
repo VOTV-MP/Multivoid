@@ -95,6 +95,7 @@
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
+#include "coop/world/agrav_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
@@ -220,6 +221,8 @@ void ConnectReplayForSlot(int slot) {
     coop::roomba_sync::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
+    // The Ariral float's show, while it floats.
+    coop::agrav_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.
     coop::fireext_sync::SendJoinSnapshotForSlot(slot);
     // Every GPU mining rig's counts, points and heat.
