@@ -155,7 +155,7 @@
 
 namespace coop::subsystems {
 
-DisconnectStats DisconnectAll() {
+DisconnectStats DisconnectAll(DisconnectEdge /*edge: read by the lanes that keep host-owned state*/) {
     // First: the teardown's reveals (mirror_defer::Reset, below) then find no row to apply.
     coop::npc_ride::OnDisconnect();
     // The trash mirrors first, before ForceRelease, which can consume a carried one without

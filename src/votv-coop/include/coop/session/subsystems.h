@@ -56,11 +56,17 @@ void DisconnectSlot(coop::net::Session& session, int slot);
 // after IP change) would carry wrong-peer state. A fresh snapshot enqueues on
 // the next connected edge. Shared by the all-peers-gone disconnect edge AND
 // the local-death synchronous teardown.
+//
+// Which edge it is: SessionEnd is the stopped session's teardown (net_pump::TearDownSession), where everything goes.
+// LastPeerLeft is a host whose last client left and whose session lives on: what the peers' presence held goes and
+// what the host owns stays (MTA: a player's quit deletes that player's element alone). The dispatcher knows the edge
+// and says it once; a lane that keeps host-owned state takes it as its OnDisconnect's parameter.
+enum class DisconnectEdge { SessionEnd, LastPeerLeft };
 struct DisconnectStats {
     size_t initProcessedDropped = 0;  // prop_lifecycle dedupe entries dropped
     size_t snapPending = 0;           // un-enumerated snapshot candidates cleared
 };
-DisconnectStats DisconnectAll();
+DisconnectStats DisconnectAll(DisconnectEdge edge);
 
 // The session's hold on the script gate; the session is the gate's owner while it runs, and no lane
 // enables or disables it. Taken by net_pump::Tick on every tick of a running session, so the gate is on

@@ -300,7 +300,7 @@ void TearDownSession(coop::net::Session& session, const char* why) {
         // The ledger clear below fires each row's callback, which must not run either piece a second time.
         g_departed[slot] = kPuppetGone | kSubsystemsGone;
     }
-    coop::subsystems::DisconnectAll();
+    coop::subsystems::DisconnectAll(coop::subsystems::DisconnectEdge::SessionEnd);
     // The next session's `rig: READY hosting` is owed; the world's settle latch stays. Here and not in
     // DisconnectAll, which also runs when a host's last client leaves and the session lives on.
     coop::host_world_settle::OnSessionEnd();
@@ -520,8 +520,8 @@ void Tick(coop::net::Session& session) {
                     DepartSlot_(session, slot, leaver.playerNo, leaver.guid, g_departed[slot]);
                 }
             }
-            const auto stats = coop::subsystems::DisconnectAll();
-            UE_LOGI("net: all peers gone -- cleared %zu un-enumerated snapshot candidate(s) + %zu Init-processed entries",
+            const auto stats = coop::subsystems::DisconnectAll(coop::subsystems::DisconnectEdge::LastPeerLeft);
+            UE_LOGI("net: all peers gone (edge LastPeerLeft) -- cleared %zu un-enumerated snapshot candidate(s) + %zu Init-processed entries",
                     stats.snapPending, stats.initProcessedDropped);
         }
 
