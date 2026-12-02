@@ -21,7 +21,7 @@ namespace coop::fuse_tower_rows {
 void Install(coop::net::Session* session);
 
 // HOST: the rows when a tower or an acknowledgement changed, and the joiners owed theirs. CLIENT: the kept rows of
-// towers that have not resolved (the towers looked up again once a second), and each panel brought to the host's.
+// towers that have not resolved (the towers looked up again once a second).
 void Tick();
 
 // The receive edge of the host's rows (router: event_dispatch_world.cpp): a row no tower sends is dropped, with
@@ -63,6 +63,11 @@ bool FirstAppliedFlags(uint8_t kind, int32_t id, uint8_t& flags);
 // CLIENT: the kept row of the tower (kind, id) goes onto it again, as the tower's first and so silently, at the next
 // tick: the tower generated its puzzle or its fuses afresh (the generators are watched in fuse_tower_ops).
 void ReapplyKept(uint8_t kind, int32_t id);
+
+// CLIENT: the coordinate tower's panel montage reached its "finish" notify (watched in fuse_tower_ops): `opened` and
+// `isAnim` are settled, so the panel is brought to the host's row again. A row that landed while the montage ran asked
+// nothing; this asks.
+void OnPanelFinished(uint8_t kind, int32_t id, void* tower);
 
 void OnDisconnect();
 

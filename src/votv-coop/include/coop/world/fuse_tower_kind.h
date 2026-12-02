@@ -77,9 +77,13 @@ struct ApplyCtx {
 // graph makes it.
 void ApplyRow(Kind kind, void* tower, const coop::net::FuseTowerRow& row, const ApplyCtx& ctx);
 
-// CLIENT: the panel brought toward the row's, through the tower's own retract. True when the retract was asked;
-// `opens` is the way it was asked, `ran` whether the retract ran. A kind with no panel asks nothing.
-bool ConvergePanel(Kind kind, void* tower, void* player, const coop::net::FuseTowerRow& row, bool& opens, bool& ran);
+// CLIENT: the panel brought toward the row's, through the tower's own retract. Asked: the retract ran, `opens` is the
+// way it was asked. Failed: the retract was due and did not reach the game, `why` names the piece that was missing
+// (the tower or the player, the part, the function, the frame, the hit, the call). None: nothing to ask (the panel
+// stands where the row heads, its montage runs, or the kind has no panel).
+enum class PanelAsk : uint8_t { None, Asked, Failed };
+PanelAsk ConvergePanel(Kind kind, void* tower, void* player, const coop::net::FuseTowerRow& row, bool& opens,
+                       const char*& why);
 
 // ---- ops ---------------------------------------------------------------------------------------------------
 
@@ -133,7 +137,8 @@ bool IsPulledFuse(void* actor);
 // The script bodies a kind's gate watches: its roll, the lever's judgement (both refused on a client), a use
 // (actionOptionIndex) and an insert (playerUsedOn); and, where the kind has them, the puzzle's and the fuses' own
 // generators, watched after the fact so a client's own generation is followed by the host's kept row (null for a
-// kind that is not watched there).
+// kind that is not watched there). `panelNotify` is the coordinate panel's montage notify (its "finish" settles
+// `opened` and `isAnim`), watched after the fact; null for the radio tower, which has no panel.
 struct WatchRows {
     const ue_wrap::facts::Function* roll;
     const ue_wrap::facts::Function* judge;
@@ -141,6 +146,7 @@ struct WatchRows {
     const ue_wrap::facts::Function* insert;
     const ue_wrap::facts::Function* genPuzzle;
     const ue_wrap::facts::Function* genFuses;
+    const ue_wrap::facts::Function* panelNotify;
 };
 const WatchRows& WatchesOf(Kind kind);
 

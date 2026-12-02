@@ -230,6 +230,23 @@ void OnGenPost(const sg::Call& call) {
         coop::fuse_tower_rows::ReapplyKept(static_cast<uint8_t>(kind), id);
 }
 
+// A coordinate tower's panel montage reached a notify: on the "finish" one `isAnim` has cleared and `opened` has
+// flipped, so the panel is settled and the host's row is brought to it again (coop/world/fuse_tower_rows).
+void OnPanelNotifyPost(const sg::Call& call) {
+    if (!IsClient(Connected()) || RedOpen() || !call.object) return;
+    static void*   sFn = nullptr;
+    static int32_t sNameOff = -1;
+    if (call.function != sFn) {
+        sFn = call.function;
+        sNameOff = R::FindParamOffset(call.function, L"NotifyName");
+    }
+    if (sNameOff < 0 || !R::NameEquals(*reinterpret_cast<const R::FName*>(call.locals + sNameOff), L"finish")) return;
+    FK::Kind kind;
+    int32_t id;
+    if (FK::Identify(call.object, kind, id))
+        coop::fuse_tower_rows::OnPanelFinished(static_cast<uint8_t>(kind), id, call.object);
+}
+
 // Each kind's bodies (coop/world/fuse_tower_kind), under one tag a kind and a role.
 struct WatchDef {
     const ue_wrap::facts::Function* row;
@@ -237,12 +254,12 @@ struct WatchDef {
     sg::PreFn pre;
     sg::PostFn post;
 };
-constexpr int kRoles = 6;
+constexpr int kRoles = 7;
 constexpr int kTags[FK::kKinds][kRoles] = {
     { 0x43545352 /*'CTSR'*/, 0x4354464E /*'CTFN'*/, 0x4354414F /*'CTAO'*/, 0x43545555 /*'CTUU'*/,
-      0x43544750 /*'CTGP'*/, 0x43544746 /*'CTGF'*/ },
+      0x43544750 /*'CTGP'*/, 0x43544746 /*'CTGF'*/, 0x4354504E /*'CTPN'*/ },
     { 0x52545352 /*'RTSR'*/, 0x5254464E /*'RTFN'*/, 0x5254414F /*'RTAO'*/, 0x52545555 /*'RTUU'*/,
-      0x52544750 /*'RTGP'*/, 0x52544746 /*'RTGF'*/ },
+      0x52544750 /*'RTGP'*/, 0x52544746 /*'RTGF'*/, 0x5254504E /*'RTPN'*/ },
 };
 WatchDef g_watches[FK::kKinds * kRoles];
 int  g_watchCount = 0;  // the rows a kind has; the rest of its roles are null
@@ -263,6 +280,7 @@ void BuildWatches() {
             { r.insert,    kTags[k][3], &OnInsertPre, &OnInsertPost },
             { r.genPuzzle, kTags[k][4], nullptr,      &OnGenPost },
             { r.genFuses,  kTags[k][5], nullptr,      &OnGenPost },
+            { r.panelNotify, kTags[k][6], nullptr,    &OnPanelNotifyPost },
         };
         for (const WatchDef& d : defs)
             if (d.row) g_watches[g_watchCount++] = d;
@@ -298,7 +316,7 @@ void Tick() {
     if (live == g_watchCount) {
         g_settled = true;
         UE_LOGI("fuse_tower: the towers' gates are live (the roll, the lever's judgement, a use, an insert, the "
-                "radio tower's generators)");
+                "radio tower's generators, the coordinate panel's notify)");
     } else if (settled == g_watchCount) {
         g_settled = true;
         UE_LOGE("fuse_tower: %d of %d tower gates are dead -- those acts stay each peer's own", g_watchCount - live,
