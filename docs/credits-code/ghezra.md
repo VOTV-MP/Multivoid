@@ -381,3 +381,22 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   copy and all of them to a joiner, and each copy is held to the host's row as it ticks; a client's soap, dip, mix, trowel and bag
   transfer are asked of the host through the prop actions' request and judged by the game's own rules, the held bag counted by
   the host; a dropped bucket's record is checked against the class's bounds; drills with reds, and a hostile arm that forges the asks.
+
+- **A held item's subclass counts as the item** ([#202](https://github.com/VOTV-MP/Multivoid/pull/202)): the host judged a client's held item by its exact class name, so the rapid RPG
+  (an RPG with nothing of its own) had its shot refused as "no launcher", and duct tape (a toolbox with nothing of its own) was refused at the
+  ATV repair. Kept as written: the held class's parent chain is walked by the judges, the grenades and the other spends staying exact.
+  On top: drills fire the rapid RPG and repair the ATV with duct tape, each with a red. The same refusal was found in the grime judge's
+  wall fixer by request #201, and that fix is `9482fd13b`.
+- **Duct tape mends a burst pipe** ([#205](https://github.com/VOTV-MP/Multivoid/pull/205)): the host's judge of a client's pipe repair compared the held class exactly and refused duct tape
+  as "no toolbox in the hand". Kept as written: the duct tape's class is taken beside the toolbox's. On top: the flood drill mends the pipe
+  with duct tape, with a red.
+- **A raw patty, sausage or dough converts on the host** ([#209](https://github.com/VOTV-MP/Multivoid/pull/209)): these foods act through their own action 4, which makes another food and
+  destroys the one pressed, so the prop act lane never saw it and a client converted its own copy. Kept as written: each has its own
+  row, the client asks and removes its copy only on the grant, and the host runs the conversion, so the new food is the host's spawn on every
+  peer; renumbered from kConvert 8 to 9 to this tree's kFamily. On top: a conversion that did not end the host's copy is counted, the
+  convertible classes are counted once, the lane's pure decisions have their own file, a joiner is sent the converted food and never the
+  raw one, and a drill converts each raw food with reds, one of them for the joiner.
+- **The lantern prank's notepad runs on the host** ([#233](https://github.com/VOTV-MP/Multivoid/pull/233)): a client's use of the notepad ran on its copy, so the notepad went for everyone
+  and the door-bashing Ariral stood on that client alone. Kept as written: the use is asked of the host and run there as a raw patty's
+  conversion is, and the Ariral the notepad mints is caught at its spawn and mirrored like any follower. On top: the drill reads the
+  Ariral on the host and its mirror on the client, with a red that leaves the notepad out of the spawn catch.
