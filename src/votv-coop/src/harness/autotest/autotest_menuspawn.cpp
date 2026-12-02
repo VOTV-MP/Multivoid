@@ -27,6 +27,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/spawn_menu.h"
 
 #include <atomic>
 #include <cstdint>
@@ -156,35 +157,6 @@ bool DriveNonMenuSpawn(void* targetProp, const R::FName& row) {
     return ue_wrap::Call(libCdo, f);
 }
 
-// The menu's own spawn(FName) and the widget it lives on: the click's function. The widget need
-// not be OPEN -- spawn() traces from the camera and calls the gamemode, with no read of its own
-// visibility (ui_spawnmenu::spawn, exprs [1]-[13]) -- but it does have to EXIST, and the
-// propProcessor creates it during the world's own startup. So this is a readiness question as much
-// as a call: measured, a client spawning as early as its world stands reached the catalog seven
-// seconds before the widget.
-bool ResolveMenuSpawn(void* processor, void*& widget, void*& fn) {
-    widget = nullptr;
-    fn = nullptr;
-    if (!processor) return false;
-    static int32_t sWidgetOff = -2;
-    if (sWidgetOff == -2) sWidgetOff = R::FindPropertyOffset(R::ClassOf(processor), L"spawnmenu");
-    if (sWidgetOff < 0) return false;
-    widget = *reinterpret_cast<void* const*>(
-        reinterpret_cast<const uint8_t*>(processor) + sWidgetOff);
-    if (!widget || !R::IsLive(widget)) return false;
-    fn = R::FindFunction(R::ClassOf(widget), L"spawn");
-    return fn != nullptr;
-}
-
-bool DriveMenuSpawn(void* processor, const R::FName& row) {
-    void* widget = nullptr;
-    void* fn = nullptr;
-    if (!ResolveMenuSpawn(processor, widget, fn)) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || !f.SetRaw(L"name", &row, sizeof(row))) return false;
-    return ue_wrap::Call(widget, f);
-}
-
 }  // namespace
 
 // --- Spawn-menu cross-peer drill (VOTVCOOP_RUN_MENUSPAWN_DRILL=1) --------------------
@@ -233,11 +205,9 @@ void RunMenuSpawnDrill() {
             R::FName r{0, 0};
             std::wstring text;
             if (!ReadCatalogRow(processor, r, text)) return;
-            if (isClient) {
-                void* w = nullptr;
-                void* f = nullptr;
-                if (!ResolveMenuSpawn(processor, w, f)) return;   // the widget is not up yet
-            }
+            // The menu's widget is made as the world starts: measured, a client spawning as early as its world
+            // stands reached the catalog seven seconds before the widget.
+            if (isClient && !ue_wrap::spawn_menu::SpawnReady()) return;
             row = r;
             rowText = text;
             CollectRowActors(row, before);
@@ -281,10 +251,7 @@ void RunMenuSpawnDrill() {
     std::wstring spawnedKey;
     if (isClient) {
         bool drove = false;
-        OnGameThread([&drove, &row] {
-            void* processor = FindPropProcessor();
-            drove = DriveMenuSpawn(processor, row);
-        });
+        OnGameThread([&drove, &row] { drove = ue_wrap::spawn_menu::SpawnRow(row); });
         if (!drove) UE_LOGW("menuspawn: the menu's spawn() could not be driven -- widget or "
                             "function unresolved");
         // The prop is finished inside that call, so it is already in the world; its Key is minted

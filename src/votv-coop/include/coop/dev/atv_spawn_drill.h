@@ -8,10 +8,17 @@
 //             the host never announced is a ghost; the arm's own evidence (a mirror spawned, a copy adopted, the
 //             park having held a spawn, a destroy applied) must hold on five reads in a row after the host's set was
 //             applied. In park mode atv_park_first_spawn=1 parks the first arrival that would spawn a mirror.
+
+// atv_spawn_drill=menu: the CLIENT takes the ATV from its spawn menu, through the menu's own spawn(name). The host spawns
+// nothing: it waits for the client's ask and says it granted it (or refused it, which abandons the drill: the aim was out
+// of reach). The client says FAIL at the spawn call if one more ATV stands here than before it, and PASS once the host's
+// ATV has been mirrored here (a mirror spawned after the call) with no ATV the host does not hold.
+
 // "[ATV-SPAWN-DRILL] FAIL" is the lane failing (--fail-marker), "[ATV-SPAWN-DRILL] ABANDONED" the drill unable to do
-// its part (--dead-marker). Run with atv_spawn_drill=run|join|park|divergence and --done-marker
+// its part (--dead-marker). Run with atv_spawn_drill=run|join|park|divergence|menu and --done-marker
 // "[ATV-SPAWN-DRILL] client DONE"; the two "count atvs=" lines are compared, host against client. The red arms:
-// atv_adopt_break=1 on the client (join), atv_set_break=1 on the client (divergence).
+// atv_adopt_break=1 on the client (join), atv_set_break=1 on the client (divergence), atv_spawn_cancel_off=1 on the
+// client (menu).
 
 #pragma once
 

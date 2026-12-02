@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/interactables/atv_spawn_ask.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -11,10 +12,15 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/spawn_menu.h"
+#include "ue_wrap/world/votv_lib.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <windows.h>
 
@@ -30,6 +36,7 @@ namespace {
 
 namespace E = ue_wrap::engine;
 namespace A = ue_wrap::atv;
+namespace R = ue_wrap::reflection;
 
 constexpr float    kAheadCm       = 600.f;   // in front of the host's player, clear of it
 constexpr float    kLiftCm        = 50.f;
@@ -37,8 +44,9 @@ constexpr uint64_t kCheckEveryMs  = 250;
 constexpr int      kSlot          = 1;       // HOST: the joiner the drill serves
 constexpr int      kReads         = 5;       // CLIENT: reads in a row a verdict must hold: a second at 4 Hz
 
-// Arm, Key, Destroy, Count: the host's steps; Judge: the client's, from its world-ready announce.
-enum class Step : uint8_t { Arm, Key, Destroy, Count, Judge, Done };
+// Arm, Key, Destroy, Count: the host's steps (the menu arm spawns nothing here: it waits for the client's ask); Menu,
+// Judge: the client's, from its world-ready announce (the menu arm takes the ATV from its spawn menu at Menu).
+enum class Step : uint8_t { Arm, Key, Destroy, Count, Menu, Judge, Done };
 Step     g_step = Step::Arm;
 uint64_t g_nextCheckMs = 0;
 int      g_session = 1;
@@ -47,12 +55,15 @@ bool     g_destroyed = false;  // HOST, divergence: the stream's end destroyed i
 int      g_readyReads = 0;     // CLIENT: reads in a row with the arm's evidence and no ghost
 int      g_ghostReads = 0;     // CLIENT: reads in a row with a ghost
 int      g_respawnReads = 0;   // CLIENT, join: reads in a row after a mirror was spawned for a copy the save held
+uint32_t g_spawnedBefore = 0;  // CLIENT, menu: the mirrors spawned before the menu took the ATV
 
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::atv_spawn_drill);
     return s;
 }
-bool Enabled() { return Mode() == "run" || Mode() == "join" || Mode() == "park" || Mode() == "divergence"; }
+bool Enabled() {
+    return Mode() == "run" || Mode() == "join" || Mode() == "park" || Mode() == "divergence" || Mode() == "menu";
+}
 // The arms whose ATV must be in the world the host takes for the joiner.
 bool Taking() { return Mode() == "join" || Mode() == "divergence"; }
 void Fail(const char* what) {
@@ -90,8 +101,62 @@ Seen ReadAtvs() {
     return seen;
 }
 
+size_t CountAllAtvs() {
+    size_t n = 0;
+    A::ForEachAtv([](void* ctx, void*, int32_t) { ++*static_cast<size_t*>(ctx); }, &n);
+    return n;
+}
+
+// CLIENT, menu: the player takes the ATV from its spawn menu, through the menu's own spawn(name). The game's spawn is
+// cancelled at its verb and the ask goes to the host, so this client holds no ATV of its own once the call returns:
+// one more here than before is the verdict, decided at that call. A world not yet able to take the row waits.
+void MenuTake() {
+    if (coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle || !ue_wrap::spawn_menu::SpawnReady() ||
+        !ue_wrap::fname_utils::Resolved())
+        return;
+    void* const gamemode = ue_wrap::world_singleton::Gamemode();
+    void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
+    if (!gamemode || !atvCls) return;
+    const R::FName row = ue_wrap::fname_utils::StringToFName(L"atv");
+    ue_wrap::votv_lib::PropObject obj;
+    if (!ue_wrap::votv_lib::PropToObject(row, gamemode, obj) || !obj.objectClass ||
+        !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) {
+        Abandon("the spawn menu's 'atv' row does not name an ATV class in this game");
+        return;
+    }
+    const size_t before = CountAllAtvs();
+    const uint32_t asked = coop::atv_spawn_ask::Asked();
+    g_spawnedBefore = coop::atv_sync::SpawnedEver();
+    if (!ue_wrap::spawn_menu::SpawnRow(row)) {
+        Abandon("the spawn menu's own spawn() could not be driven");
+        return;
+    }
+    const size_t after = CountAllAtvs();
+    if (after > before) {
+        Fail("an ATV stands on this client that the host did not make: the spawn menu's own spawn ran here");
+        return;
+    }
+    if (coop::atv_spawn_ask::Asked() == asked) {
+        Abandon("the menu's spawn did not reach the ATV seam: no ask was made");
+        return;
+    }
+    UE_LOGI("[ATV-SPAWN-DRILL] client (menu): the spawn menu took an ATV, this client's own spawn did not run (%zu ATV "
+            "actor(s) here before and after), the host is asked", before);
+    g_step = Step::Judge;
+}
+
 void HostTick(coop::net::Session* s) {
     if (g_step == Step::Done || !Due()) return;
+    if (Mode() == "menu") {
+        // The client's spawn menu asks; nothing is spawned here. A refusal is the aim's, not the lane's: the ask's place was
+        // out of reach, or its player not ready (the lane says which, once): the drill could not do its part.
+        if (coop::atv_spawn_ask::Refused() > 0) { Abandon("the host refused the client's ask (its atv_spawn_ask line says why)"); return; }
+        if (coop::atv_spawn_ask::Granted() == 0) return;
+        UE_LOGI("[ATV-SPAWN-DRILL] host (menu): the client's ask was granted -- an ATV made here");
+        UE_LOGI("[ATV-SPAWN-DRILL] host count atvs=%zu", ReadAtvs().actors);
+        g_step = Step::Done;
+        return;
+    }
     if (g_step == Step::Arm) {
         // join, divergence: the ATV must be in the world the host takes for the slot, so a slot whose world was
         // taken already is a window missed, the drill unable to do its part.
@@ -131,10 +196,14 @@ void HostTick(coop::net::Session* s) {
 void ClientTick() {
     if (g_step == Step::Done) return;
     if (g_step == Step::Arm) {
-        if (coop::net_pump::HasAnnouncedWorldReady()) g_step = Step::Judge;
+        if (coop::net_pump::HasAnnouncedWorldReady()) g_step = Mode() == "menu" ? Step::Menu : Step::Judge;
         return;
     }
     if (!Due()) return;
+    if (g_step == Step::Menu) {
+        MenuTake();
+        return;
+    }
     const Seen seen = ReadAtvs();
     for (const auto& kv : seen.perKey)
         if (kv.second > 1) { FailKey("two actors for key '%ls'", kv.first); return; }
@@ -152,6 +221,7 @@ void ClientTick() {
     const std::string& mode = Mode();
     // The arm's own evidence: the drill's ATV is the only one a run needs a mirror for.
     const bool armOk = mode == "run"        ? spawned >= 1
+                       : mode == "menu"     ? spawned > g_spawnedBefore
                        : mode == "park"     ? spawned >= 1 && coop::atv_sync::DeliberateParks() >= 1
                        : mode == "join"     ? spawned == 0 && adopted >= 1
                                             : coop::atv_sync::DestroysApplied() >= 1;
@@ -191,6 +261,7 @@ void OnDisconnect() {
     g_atv.Reset();
     g_destroyed = false;
     g_readyReads = g_ghostReads = g_respawnReads = 0;
+    g_spawnedBefore = 0;
 }
 
 }  // namespace coop::dev::atv_spawn_drill

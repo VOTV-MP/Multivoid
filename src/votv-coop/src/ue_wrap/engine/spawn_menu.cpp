@@ -281,6 +281,19 @@ bool Toggle(void* localPlayer) {
     return Open(localPlayer);                                       // collapsed / not-yet-created -> open
 }
 
+bool SpawnReady() {
+    void* const widget = FindSpawnMenuWidget();
+    return widget && R::FindFunction(R::ClassOf(widget), L"spawn") != nullptr;
+}
+
+bool SpawnRow(const R::FName& row) {
+    void* const widget = FindSpawnMenuWidget();
+    void* const fn = widget ? R::FindFunction(R::ClassOf(widget), L"spawn") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.SetRaw(L"name", &row, sizeof(row)) && ue_wrap::Call(widget, f);
+}
+
 bool CloseUnlessTyping(void* localPlayer) {
     void* widget = FindSpawnMenuWidget();
     if (widget && Shown(ReadVis(widget)) && SearchHasKeyboard(widget)) return false;

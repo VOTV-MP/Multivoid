@@ -267,7 +267,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::atv_host_sync::OnDisconnect();
     coop::flood_sync::OnDisconnect();
     coop::generator_sync::OnDisconnect();
-    coop::atv_spawn_ask::OnDisconnect();  // the asks and removals
+    coop::atv_spawn_ask::OnDisconnect();  // the asks' pace and tally
     coop::upgrade_sync::OnDisconnect();  // and its own upgrade panel buys locally again
     coop::device_occupancy::OnDisconnect();
     coop::notebook_sync::OnDisconnect();  // and its last-published text
