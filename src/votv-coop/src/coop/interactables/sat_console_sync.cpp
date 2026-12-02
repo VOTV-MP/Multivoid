@@ -3,6 +3,7 @@
 #include "coop/interactables/sat_console_sync.h"
 
 #include "coop/config/config.h"  // [dev] the lock's bound, shortened for a drill
+#include "coop/interactables/sat_console_screen.h"  // the console this machine shows
 #include "coop/interactables/sat_console_table.h"
 #include "coop/items/save_record_wire.h"  // the blob's read and append primitives
 #include "coop/net/blob_chunks.h"
@@ -146,21 +147,6 @@ std::deque<HostLine> g_hostLines;
 std::deque<std::pair<std::wstring, uint8_t>> g_rootLines;
 int g_alertDepth = 0;  // inside an alert's body: its write is the ROOT console's
 
-// EVERY PEER: what each console printed and whether it is busy, as the host tells it, and the console this
-// machine's terminal shows: the panel its player last used. The shown console's lines go onto the terminal as
-// they come, after whatever it printed itself; moving to another console shows that console's lines.
-struct Screen {
-    std::wstring log;
-    bool busy = false;
-};
-std::map<std::wstring, Screen> g_screens;
-std::wstring g_shown;
-void* g_shownPanel = nullptr;  // the panel object g_shown was read from: its name is read again only when it moves
-bool g_haveShown = false;
-// Whether a line this terminal ran itself holds its busy flag: the shown console's level sets it while that
-// console is busy and clears only what it set.
-bool g_localHolds = false;
-
 coop::net::Session* SessionIf(coop::net::Role role) {
     auto* s = g_session.load(std::memory_order_acquire);
     return (s && s->running() && s->role() == role) ? s : nullptr;
@@ -172,89 +158,6 @@ std::wstring Printable(const std::wstring& s) {
     out.reserve(s.size());
     for (wchar_t ch : s) out.push_back(ch < 0x20 || ch == 0x7F ? L'?' : ch);
     return out;
-}
-
-// What `now` printed after `before`: fixLog keeps the last 3000 characters, so `now` is a tail of `before`
-// followed by the new lines. False when `now` holds no tail of `before` (a console whose lines were replaced).
-bool TailAfter(const std::wstring& before, const std::wstring& now, std::wstring& added) {
-    const size_t most = before.size() < now.size() ? before.size() : now.size();
-    for (size_t j = most;; --j) {
-        if (before.compare(before.size() - j, j, now, 0, j) == 0) {
-            added = now.substr(j);
-            return j > 0 || before.empty();
-        }
-        if (j == 0) return false;
-    }
-}
-
-// ---- the shown console, on every peer ----
-
-bool ShownBusy() {
-    auto it = g_screens.find(g_shown);
-    return g_haveShown && it != g_screens.end() && it->second.busy;
-}
-
-void PaintBusy(void* term) {
-    const bool busy = ShownBusy();
-    if (busy || !g_localHolds) SC::WriteProcessing(term, busy);
-}
-
-// The terminal moved to another console: that console's lines, and its level.
-void Repaint(void* term) {
-    auto it = g_screens.find(g_shown);
-    SC::WriteLog(term, it != g_screens.end() ? it->second.log : std::wstring());
-    PaintBusy(term);
-}
-
-void FollowShown() {
-    void* term = SC::LocalTerminal();
-    if (!term) return;
-    void* const used = SC::ReadUsed(term);
-    if (g_haveShown && used == g_shownPanel) return;  // the per-tick steady state: one pointer read
-    g_shownPanel = used;
-    const std::wstring panel = SC::PanelName(used);
-    if (!g_haveShown) {
-        g_haveShown = true;  // first sight: what it shows stays until a console's lines come
-        g_shown = panel;
-        PaintBusy(term);
-        return;
-    }
-    if (panel == g_shown) return;
-    g_shown = panel;
-    Repaint(term);
-}
-
-void ApplyShow(const std::wstring& panel, const std::wstring& log) {
-    Screen& sc = g_screens[panel];
-    const std::wstring before = std::move(sc.log);
-    sc.log = log;
-    void* term = g_haveShown && panel == g_shown ? SC::LocalTerminal() : nullptr;
-    if (!term) return;
-    std::wstring added, cur;
-    if (TailAfter(before, log, added) && SC::ReadLog(term, cur)) SC::WriteLog(term, cur + added);
-    else SC::WriteLog(term, log);
-}
-
-void ApplyBusy(const std::wstring& panel, bool busy) {
-    g_screens[panel].busy = busy;
-    if (g_haveShown && panel == g_shown)
-        if (void* term = SC::LocalTerminal()) PaintBusy(term);
-}
-
-// After this machine's terminal ran a body of its own. While the shown console is busy the flag is that
-// console's: a line this terminal ran itself may have cleared it, and it is set again, the line's hold over.
-// Else the flag is the line's own.
-void AfterLocalBody(void* term) {
-    bool busy = false;
-    if (!SC::ReadProcessing(term, busy)) return;
-    if (ShownBusy()) {
-        if (!busy) {
-            g_localHolds = false;
-            SC::WriteProcessing(term, true);
-        }
-    } else {
-        g_localHolds = busy;
-    }
 }
 
 // ---- the wire ----
@@ -404,7 +307,7 @@ void ClientOnBlob(const std::vector<uint8_t>& blob) {
     if (op == kOpBusy) {
         uint8_t busy = 0;
         if (!W::RdWStr(blob, o, panel) || panel.size() > kMaxNameChars || !W::RdU8(blob, o, busy)) return;
-        ApplyBusy(panel, busy != 0);
+        coop::sat_console_screen::ApplyBusy(panel, busy != 0);
         return;
     }
     if (op == kOpShow) {
@@ -414,7 +317,7 @@ void ClientOnBlob(const std::vector<uint8_t>& blob) {
             UE_LOGW("sat_console: a malformed console from the host -- dropped");
             return;
         }
-        ApplyShow(panel, log);
+        coop::sat_console_screen::ApplyShow(panel, log);
         return;
     }
     UE_LOGW("sat_console: op %u reached a client -- dropped", static_cast<unsigned>(op));
@@ -440,7 +343,7 @@ void Discard(Terminal& t) {
     void* term = t.pin.Raw();
     if (t.busySent) {
         ToReadyClients([&](uint8_t slot) { SendBusy(slot, t.panel, false); });
-        ApplyBusy(t.panel, false);
+        coop::sat_console_screen::ApplyBusy(t.panel, false);
     }
     t.pin.Release();
     SC::DiscardTerminal(term);
@@ -670,7 +573,7 @@ void HostTellConsoles() {
                     t.busySent = busy;
                     if (busy) t.busySince = now;
                     ToReadyClients([&](uint8_t slot) { SendBusy(slot, t.panel, busy); });
-                    ApplyBusy(t.panel, busy);
+                    coop::sat_console_screen::ApplyBusy(t.panel, busy);
                 }
             }
         }
@@ -683,7 +586,7 @@ void HostTellConsoles() {
                 g_history[t.panel] = log;
                 t.nextShow = now + kShowEvery;
                 ToReadyClients([&](uint8_t slot) { SendShow(slot, t.panel, log); });
-                ApplyShow(t.panel, log);
+                coop::sat_console_screen::ApplyShow(t.panel, log);
             }
         }
         if (t.busySent && now - t.busySince >= std::chrono::seconds(StuckAfterSecs())) {
@@ -733,7 +636,7 @@ void OnBodyPost(const sg::Call& c) {
             return;
         }
     if (!SessionIf(coop::net::Role::Host) && !SessionIf(coop::net::Role::Client)) return;
-    if (c.object && c.object == SC::LocalTerminal()) AfterLocalBody(c.object);
+    if (c.object && c.object == SC::LocalTerminal()) coop::sat_console_screen::AfterLocalBody(c.object);
 }
 
 // The three terminal watches stand or fall together: a line refused at a terminal whose console no watch would
@@ -792,7 +695,7 @@ void Tick() {
             DrainHostWork();
             HostTellConsoles();
         }
-        FollowShown();
+        coop::sat_console_screen::FollowShown();
     }
     if (!g_asm.Idle() && now >= g_nextSweep) {
         g_nextSweep = now + std::chrono::seconds(1);
@@ -840,19 +743,13 @@ void OnPeerGone(uint8_t slot) {
 }
 
 void OnDisconnect() {
-    // A busy flag this terminal holds only as the shown console's goes with the session.
-    if (ShownBusy() && !g_localHolds)
-        if (void* term = SC::LocalTerminal()) SC::WriteProcessing(term, false);
-    g_localHolds = false;
+    coop::sat_console_screen::ReleaseLocal();
     g_hostLines.clear();
     g_rootLines.clear();
     g_alertDepth = 0;
     while (!g_terms.empty()) DiscardAt(g_terms.size() - 1);
-    g_screens.clear();
+    coop::sat_console_screen::Clear();
     g_history.clear();
-    g_shown.clear();
-    g_shownPanel = nullptr;
-    g_haveShown = false;
     for (auto& o : g_out) o = Outbox{};
     for (auto& t : g_typists) t = Typist{};
     for (bool& b : g_saidRefused) b = false;
