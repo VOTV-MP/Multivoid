@@ -1,24 +1,19 @@
 // coop/dev/tower_drill_radio_stolen.cpp -- the tower drill's stolen-tower arms (radiostolen, radiostolenjoin); see
-// coop/dev/tower_drill.h. The arm table and what the arms share are tower_drill.cpp's and tower_drill_detail.h; how an
-// arm ends is tower_drill_radio.cpp's (RadioDone, RadioFail, RadioAbandon).
-
-// The gamemode's hourly ticker_radiotowerPoof spawns radiotowerPoof_C, which waits `d` seconds, then each second hides
-// the radio tower through its own setHidden once its peer's view has not rendered it, and `d2` seconds later gives it
-// back. A client refuses its own ticker, and the host's radio row carries the hidden state (kFuseTowerStolen), which a
-// client's tower takes through the event's own calls. Neither arm walks or climbs: what is read is a part's hidden bit.
-
-// HOST: once the client's world is up (radiostolenjoin: at its own world-ready, before any client joins) it spawns the
-// event's actor as the ticker does, `d` 2 s and `d2` 600 s, so the tower stays hidden past the drill. When its own
-// tower reads hidden it says so in the lobby chat, with a client in its world: the row of that change went out before
-// the line, and the lane applies a row as it is received, so the line is the point after which a copy's tower
-// cannot change for this row. CLIENT: at the line, its tower must read hidden and the host's row must carry the bit
-// (radiostolenjoin: the FIRST row the tower took must carry it, the joiner's copy reading the host's state on
-// arrival). The red of both is the host row tower_stolen_send_off: the row does not carry the bit, the copy stands, and
-// the arm says `<arm> FAIL:`.
+// coop/dev/tower_drill.h. The arm table is tower_drill.cpp's, how an arm ends tower_drill_radio.cpp's (RadioDone,
+// RadioFail, RadioAbandon).
+//
+// The gamemode's hourly ticker_radiotowerPoof spawns radiotowerPoof_C, which hides the radio tower through its own
+// setHidden once the host's view has not rendered it. A client refuses its own ticker, and the host's radio row carries
+// the hidden state (kFuseTowerStolen). HOST: it turns its view away, fires the event (`d` 2 s, `d2` 600 s) once the
+// game's own test (WasRecentlyRendered) reads the tower unrendered, and says in the lobby chat, with a client in its
+// world, when its tower reads hidden: its row went out a tick before, so the line is the point after which a copy
+// cannot change. CLIENT: at the line its tower must read hidden and the row carry the bit (radiostolenjoin: the FIRST
+// row the tower took). The red of both is the host row tower_stolen_send_off; the arm then says `<arm> FAIL:`.
 
 #include "tower_drill_radio_steps.h"
 
 #include "coop/creatures/npc_sync.h"
+#include "coop/dev/director/director.h"  // LookAt
 #include "coop/dev/drill_chat.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -32,6 +27,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/radio_tower.h"
+#include "ue_wrap/engine/engine.h"      // TryGetActorLocation
+#include "ue_wrap/engine/engine_pawn.h"  // GetController, SetControlRotation, GetCameraLocation
 
 #include <cstdint>
 
@@ -52,6 +49,7 @@ constexpr float kEventHoldS = 600.f;
 // tower resolving.
 constexpr uint64_t kHideBoundMs = 90000;
 constexpr uint64_t kTowerBoundMs = 30000;
+constexpr uint64_t kStageBoundMs = 60000;  // the tower reading unrendered once the host faces away
 
 // The host's two reports, each said once in the lobby chat; the client reads them as the drill's live lines.
 constexpr const char* kLineHidden = "tower-stolen: the host's tower is hidden";
@@ -96,6 +94,32 @@ bool Fire() {
     return ue_wrap::Call(refs.gsCdo, finish);
 }
 
+// The game's own test of the tower: Actor.WasRecentlyRendered(0.2), what radiotowerPoof asks each second before it hides
+// the tower. False while the function or the tower does not resolve.
+bool Rendered(void* tower, bool& rendered) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(tower), L"WasRecentlyRendered");
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.Set<float>(L"Tolerance", 0.2f) || !ue_wrap::Call(tower, f)) return false;
+    rendered = f.Get<bool>(L"ReturnValue");
+    return true;
+}
+
+// The event hides the tower only once the host's own view has not rendered it, and a fresh world starts the host
+// looking at it or near enough that it renders. The host turns its view the other way, as the drills aim (SetControlRotation
+// on its controller, toward a point opposite the tower), and holds it there until the tower is hidden: no teleport, and the
+// hide stays the game's own.
+void FaceAway(void* tower) {
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    const ue_wrap::FVector eye = ue_wrap::engine::GetCameraLocation();
+    if (!me || (eye.X == 0.f && eye.Y == 0.f && eye.Z == 0.f) || !ue_wrap::engine::TryGetActorLocation(tower, at)) return;
+    const ue_wrap::FVector away{2.f * eye.X - at.X, 2.f * eye.Y - at.Y, eye.Z};
+    ue_wrap::engine::SetControlRotation(ue_wrap::engine::GetController(me), coop::director::LookAt(eye, away));
+}
+
+uint64_t g_stageMs = 0;
+int      g_lastRendered = -1;
+
 void HostTick(coop::net::Session& s) {
     if (g_said) return;
     void* const tower = RT::Instance();
@@ -103,12 +127,33 @@ void HostTick(coop::net::Session& s) {
     if (!g_fired) {
         const bool ready = ArmOf() == Arm::RadioStolenJoin ? coop::host_world_settle::Settled() : s.IsSlotWorldReady(1);
         if (!ready) return;
+        // Staged first: the host faces away, and the event is fired once the game's own test reads the tower unrendered.
+        if (g_stageMs == 0) g_stageMs = NowMs();
+        FaceAway(tower);
+        bool rendered = true;
+        if (!Rendered(tower, rendered)) rendered = true;
+        if (rendered && NowMs() - g_stageMs <= kStageBoundMs) return;
         g_fired = true;
         g_firedMs = NowMs();
-        g_fireOk = Fire();
-        UE_LOGI("[TOWER-DRILL] host radio stolen: fired the tower's event (ok=%d)", g_fireOk ? 1 : 0);
+        if (rendered) {
+            g_fireOk = false;
+            UE_LOGW("[TOWER-DRILL] host radio stolen: the tower is still rendered %llu ms after the host turned away "
+                    "(fixture), the event is not fired", static_cast<unsigned long long>(kStageBoundMs));
+        } else {
+            g_fireOk = Fire();
+            UE_LOGI("[TOWER-DRILL] host radio stolen: the host faces away, the tower reads unrendered %llu ms on; fired "
+                    "the tower's event (ok=%d)", static_cast<unsigned long long>(g_firedMs - g_stageMs), g_fireOk ? 1 : 0);
+        }
     }
     bool hidden = false;
+    if (g_fireOk && !g_hostHidden) {
+        FaceAway(tower);  // held until the tower is hidden: the event looks once a second
+        bool rendered = false;
+        if (Rendered(tower, rendered) && static_cast<int>(rendered) != g_lastRendered) {
+            g_lastRendered = rendered ? 1 : 0;
+            UE_LOGI("[TOWER-DRILL] host radio stolen: the game reads the tower rendered=%d", g_lastRendered);
+        }
+    }
     if (g_fireOk && !g_hostHidden && RT::ReadStolen(tower, hidden) && hidden) {
         g_hostHidden = true;
         UE_LOGI("[TOWER-DRILL] host radio stolen=1, %llu ms after the event",
@@ -208,6 +253,8 @@ void StolenClientTick() {
 void StolenReset() {
     g_fired = g_fireOk = g_hostHidden = g_said = false;
     g_firedMs = 0;
+    g_stageMs = 0;
+    g_lastRendered = -1;
     g_step = Step::Arm;
     g_armMs = 0;
 }
