@@ -21,6 +21,7 @@
 #include <cstdint>
 #include <cstring>
 #include <mutex>
+#include <utility>
 #include <vector>
 
 namespace coop::net {
@@ -90,15 +91,23 @@ private:
 };
 
 // The receiving half, not locked: its owner's lock guards every call, and a reset is its owner's,
-// by value.
-template <class Pose>
+// by value. The sequence latch is the stream's by default: one datagram no newer than the last merged
+// is dropped. With `PerEidLatch` it is each element's own, for a stream that sends one datagram per
+// element in turn (the printers' rows): a datagram that arrives behind the next element's is that
+// element's newest still, and the stream-wide latch would drop it.
+template <class Pose, bool PerEidLatch = false>
 class EidPoseMerge {
 public:
     // Net thread: merge the already-validated poses of datagram `seq`; a datagram no newer than the
-    // last one merged is dropped.
+    // last one merged (of the stream, or of the pose's element) is dropped.
     void Merge(const Pose* poses, int count, uint32_t seq) {
-        if (!latch_.Advance(seq)) return;
+        if constexpr (!PerEidLatch) {
+            if (!latch_.Advance(seq)) return;
+        }
         for (int i = 0; i < count; ++i) {
+            if constexpr (PerEidLatch) {
+                if (!AdvanceElement(PoseEid(poses[i]), seq)) continue;
+            }
             bool merged = false;
             for (Pose& have : remote_) {
                 if (PoseEid(have) == PoseEid(poses[i])) { have = poses[i]; merged = true; break; }
@@ -118,8 +127,18 @@ public:
     }
 
 private:
+    // One latch per element, kept for the owner's lifetime (the latch outlives a Take): the elements a host runs are few.
+    bool AdvanceElement(uint32_t eid, uint32_t seq) {
+        for (auto& e : elementLatch_) {
+            if (e.first == eid) return e.second.Advance(seq);
+        }
+        elementLatch_.emplace_back(eid, SeqLatch{});
+        return elementLatch_.back().second.Advance(seq);
+    }
+
     std::vector<Pose> remote_;
     SeqLatch          latch_;
+    std::vector<std::pair<uint32_t, SeqLatch>> elementLatch_;  // PerEidLatch only
 };
 
 }  // namespace coop::net

@@ -406,7 +406,7 @@ void Session::StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
         for (const float f : v) sane = sane && std::isfinite(f) && std::fabs(f) <= 1.0e6f;
         if (!sane) return;
         std::lock_guard<std::mutex> lk(remoteMutex_);
-        host_.printer.Merge(&r, 1, seq);  // an older datagram than the last merged is dropped
+        host_.printer.Merge(&r, 1, seq);  // an older datagram than this printer's last merged is dropped
         break;
     }
     default:
