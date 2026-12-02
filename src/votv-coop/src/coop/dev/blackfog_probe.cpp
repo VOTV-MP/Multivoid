@@ -83,23 +83,37 @@ bool ReadAt(void* obj, const wchar_t* field, T& out) {
 }
 
 // What the fog's set() writes, read back: birber->noBirb, and the lowest volume_2 over the ambience triggers. False when a
-// field does not read (the instrument is broken: INVALID, never a FAIL).
-bool ReadAmbience(bool& noBirb, float& lowestVolume, int& triggers) {
+// field does not read (the instrument is broken: INVALID, never a FAIL); `failed` then names the read that did not.
+bool ReadAmbience(bool& noBirb, float& lowestVolume, int& triggers, char (&failed)[96]) {
     void* const gm = ue_wrap::world_singleton::Gamemode();
     void* birber = nullptr;
     void* amb = nullptr;
     struct Arr { void** data; int32_t num; int32_t max; } list{};
     int32_t boff = -1;
     uint8_t mask = 0;
-    if (!gm || !ReadAt(gm, L"birber", birber) || !birber || !R::FindBoolProperty(R::ClassOf(birber), L"noBirb", boff, mask) || boff < 0)
+    if (!gm) { std::snprintf(failed, sizeof(failed), "the gamemode"); return false; }
+    if (!ReadAt(gm, L"birber", birber)) { std::snprintf(failed, sizeof(failed), "gamemode->birber (no such field)"); return false; }
+    if (!birber) { std::snprintf(failed, sizeof(failed), "gamemode->birber (null)"); return false; }
+    if (!R::FindBoolProperty(R::ClassOf(birber), L"noBirb", boff, mask) || boff < 0) {
+        std::snprintf(failed, sizeof(failed), "birber->noBirb (no such field)");
         return false;
+    }
     noBirb = (static_cast<const uint8_t*>(birber)[boff] & mask) != 0;   // a bool of the blueprint is one bit of a packed byte
-    if (!ReadAt(gm, L"ambMaster", amb) || !amb || !ReadAt(amb, L"ambience_triggers", list)) return false;
+    if (!ReadAt(gm, L"ambMaster", amb)) { std::snprintf(failed, sizeof(failed), "gamemode->ambMaster (no such field)"); return false; }
+    if (!amb) { std::snprintf(failed, sizeof(failed), "gamemode->ambMaster (null)"); return false; }
+    if (!ReadAt(amb, L"ambience_triggers", list)) {
+        std::snprintf(failed, sizeof(failed), "ambMaster->ambience_triggers (no such field)");
+        return false;
+    }
     lowestVolume = 1.f;
     triggers = 0;
     for (int32_t i = 0; i < list.num && list.data; ++i) {
         float v = 1.f;
-        if (!list.data[i] || !ReadAt(list.data[i], L"volume_2", v)) return false;
+        if (!list.data[i]) { std::snprintf(failed, sizeof(failed), "ambience_triggers[%d] (null of %d)", i, list.num); return false; }
+        if (!ReadAt(list.data[i], L"volume_2", v)) {
+            std::snprintf(failed, sizeof(failed), "ambience_triggers[%d]->volume_2 (no such field)", i);
+            return false;
+        }
         if (v < lowestVolume) lowestVolume = v;
         ++triggers;
     }
@@ -140,8 +154,11 @@ void ClientVerdict() {
     bool noBirb = true;
     float lowest = 0.f;
     int triggers = 0;
-    if (!ReadAmbience(noBirb, lowest, triggers)) {
-        PS::Mark("bf_cend", "I the client could not read birber->noBirb or the ambience triggers' volume_2");
+    char failed[96] = {};
+    if (!ReadAmbience(noBirb, lowest, triggers, failed)) {
+        char b[160];
+        std::snprintf(b, sizeof(b), "I the client could not read %s", failed);
+        PS::Mark("bf_cend", b);
     } else if (noBirb) {
         PS::Mark("bf_cend", "F the client's black fog is gone and birber->noBirb is still set");
     } else if (lowest < kVolumeBack) {
