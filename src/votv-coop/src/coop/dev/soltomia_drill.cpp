@@ -176,7 +176,8 @@ struct Count {
 };
 void CountOne(void* ctx, void* obj, int32_t) {
     Count* const c = static_cast<Count*>(ctx);
-    if (!R::IsLive(obj)) return;
+    // ForEachInstance hands out the class default object too; it is no Soltomia in the world (building_enrol's skip).
+    if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     if (!c->first) c->first = obj;
     ++c->n;
 }

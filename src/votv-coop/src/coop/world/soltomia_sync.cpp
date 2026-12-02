@@ -137,7 +137,8 @@ struct Scan {
 };
 void ScanOne(void* ctx, void* obj, int32_t) {
     Scan* const s = static_cast<Scan*>(ctx);
-    if (!R::IsLive(obj)) return;
+    // ForEachInstance hands out the class default object too: never a Soltomia in the world (building_enrol's skip).
+    if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     if (!s->firstLive) s->firstLive = obj;
     if (ReadBool(obj, L"active") != 1) return;
     if (!s->firstActive) s->firstActive = obj;
