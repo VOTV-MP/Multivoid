@@ -27,6 +27,7 @@
 #include <cstdint>
 #include <cstring>
 #include <iterator>
+#include <string>
 
 namespace coop::spawn_authority {
 namespace {
@@ -237,9 +238,8 @@ constexpr Row kRows[] = {
     // The plant spawners: each product is a growingPlant_C, which the host's plant_sync sends as PlantState, so a
     // client's own would stand apart from the host's under another key. The winter bush ticker's timer entry plants
     // one bush on a random trace (ticker_bushSpawning UG @206, spawnBush). A spore's hit plants a shroom_7 at the hit
-    // point on grass, dirt or gravel (mushroomSpore UG @29); the client's spores are the host's mirrors, and its own
-    // hit would plant beside them. The church's trySpawnHerb rolls the stolas herb while it rains, from its begin play
-    // and its tick (outsideChurch UG @2116).
+    // point on grass, dirt or gravel (mushroomSpore UG @29); a client's own hit would plant beside the host's. The
+    // church's trySpawnHerb rolls the stolas herb while it rains, from its begin play and its tick (outsideChurch UG @2116).
     {&kRowSpawnBushTickerBushSpawning,    "bushSpawning.spawnBush"},
     {&kRowSphereHitMushroomSpore,         "mushroomSpore.SphereHit"},
     {&kRowTrySpawnHerbOutsideChurch,      "outsideChurch.trySpawnHerb"},
@@ -266,15 +266,20 @@ std::atomic<bool> g_watched{false};
 
 // The drills' red arms leave rows out of the table, so a drill that reads the refusal counters must fail. The creature drill's
 // arm leaves all four ambient rows out, the field drill's the hexahive's and the beehive's, the mannequin drill's (`no_row`) the
-// mannequin spawner's. Read once, at the install.
+// mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit.
+// Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
     const bool creatureRow = std::strcmp(tag, "deerSpawner.ReceiveTick") == 0 || std::strcmp(tag, "treeSpawner.ReceiveTick") == 0;
     const bool mannequinRow = std::strcmp(tag, "mannequinSpawner.ReceiveTick") == 0;
+    const bool mushroomSpawnerRow = std::strcmp(tag, "mushroomSpawner.Spawn") == 0;
+    const bool mushroomSporeRow = std::strcmp(tag, "mushroomSpore.SphereHit") == 0;
     static const bool creatureArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_creature_red) == "no_rows";
     static const bool fieldArm = coop::config::ResolveEnum(::coop::config_registry::rows::ambient_field_red) == "no_rows";
     static const bool mannequinArm = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_row";
-    return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow);
+    static const std::string mushroomArm = coop::config::ResolveEnum(::coop::config_registry::rows::mushroom_red);
+    return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
+           (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow);
 }
 
 }  // namespace

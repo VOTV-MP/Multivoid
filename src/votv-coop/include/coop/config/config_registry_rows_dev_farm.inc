@@ -7,3 +7,8 @@ CFG_FLAG(farm_harvest_ask_off, "farm_harvest_ask_off", "dev", false, "VOTVCOOP_F
     "set; set on the CLIENT. The watch on a plant's actionOptionIndex is left out, so the game's harvest of a ripe crop "
     "runs on the client and its yield stays on the client's screen: the host sees none of it, and the drill's first crop "
     "row says 'rig: VERDICT farm-harvest FAIL'.")
+CFG_ENUM(mushroom_red, "mushroom_red", "dev", "off", "off|no_spawner_row|no_spore_row", "VOTVCOOP_MUSHROOM_RED",
+    "Developer red arm of the mushroom drill (VOTVCOOP_RUN_MUSHROOM, with VOTVCOOP_CAN_DIR on both peers): never set; set "
+    "on the CLIENT. no_spawner_row: a client's gate leaves the mushroom spawner's spawn row out, so the client's own "
+    "spawner makes a mushroom and the drill's third leg says 'rig: VERDICT mushroom FAIL'. no_spore_row: it leaves the "
+    "spore's hit row out, so the client's spore hit plants a mushroom plant and the sixth leg says FAIL.")

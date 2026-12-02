@@ -95,8 +95,9 @@ bool Build(void* actor, void* component, const FVector& location, uint8_t* hit, 
     // A hit that does not name what it was built on would send the call somewhere else.
     if (!Names(hit, Member::Component, component) || !Names(hit, Member::Actor, actor) ||
         (physMaterial && !Names(hit, Member::PhysMaterial, physMaterial))) {
-        UE_LOGW("hit_result: not built: the hit does not resolve back (component=%d actor=%d)",
-                Names(hit, Member::Component, component) ? 1 : 0, Names(hit, Member::Actor, actor) ? 1 : 0);
+        UE_LOGW("hit_result: not built: the hit does not resolve back (component=%d actor=%d physMaterial=%d)",
+                Names(hit, Member::Component, component) ? 1 : 0, Names(hit, Member::Actor, actor) ? 1 : 0,
+                !physMaterial || Names(hit, Member::PhysMaterial, physMaterial) ? 1 : 0);
         return false;
     }
     return true;
