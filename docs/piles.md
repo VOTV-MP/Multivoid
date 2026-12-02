@@ -140,10 +140,17 @@ client's stroke empties far from the host's camera still reads as a depletion.
 The shovel's dig and the rake run the pile's own `turnIntoScrap`: it mints the pile's scrap (one prop, by its chip
 type) and destroys the pile. A client's ran on its copy alone, so that client saw the scrap and the pile gone and every
 other player kept the pile. Now a client's `turnIntoScrap` is refused at the script-body gate and asked of the host
-(`ChipScrapAsk`: the pile's id, and its place for a pile with none); the host judges the sender's reach and runs it on
-its own pile, and the scrap and the pile's end cross as props (`coop/props/chip_scrap_sync`). `[V]` (the fork's entity
-probe, mode `scrap`: before, slot 1's scoop left its pile count one below the host's; after, all three peers, a late
-joiner too, lost the pile, and the host's scrap reached the client at the pile's place)
+(`ChipScrapAsk`: the pile's id, `kInvalidId` for a pile with none, and its place). The host queues the ask per sender
+and judges it as the pry lane does (`coop/element/intent_authority` for the reach, `coop/net/intent_queue` at four a
+second): the sender is alive and in its world and holds a shovel or a rake, and the pile is live and in reach. An id that
+names a pile already gone is refused, never replaced by a neighbour; only an ask with no id is found by place. The host
+runs the body on its own pile, and the scrap and the pile's end cross as props (`coop/props/chip_scrap_sync`). The body
+ends in a 2D `shovelDig_Cue`, the digger's own sound; the host runs it inside the asker's requester-feedback scope
+(`coop/requester_feedback`), so the host's play is refused and the asker's machine plays the cue, and the host hears
+nothing of another player's dig. A refusal the sender could not foresee (no pile, out of reach, no tool) is answered with the game's own `use_deny` cue the same way. `[?]` (the
+fork's entity probe measured, before, slot 1's scoop leaving its pile count one below the host's, and after, all three
+peers, a late joiner too, losing the pile with the host's scrap reaching the client at the pile's place; the
+`chipscrap_drill` run is this tree's proof)
 
 ### The broom
 
@@ -217,7 +224,7 @@ replacement for the position key.
 | a dispenser's counters | each peer, minimum wins | the host as sent at join |
 | a broom stroke | the host | a client's stroke is what it read of its holder; the host runs the stroke with those reads, reach- and rate-checked |
 | a native a joiner has not bound | the host | only host messages move it (converts, position corrections, pose streams); the joiner runs no morph of it (`coop/props/trash_morph_gate`), and a clump of it is held still from its load spawn (`coop/props/trash_native_hold`) |
-| a shovel's or rake's scoop | the host, by intent | a client's `turnIntoScrap` is refused and sent as the pile's id and place; the host runs it, reach- and rate-checked |
+| a shovel's or rake's scoop | the host, by intent | a client's `turnIntoScrap` is refused and sent as the pile's id and place; the host queues it and runs it, reach-checked, at four a second, for a sender holding a shovel or a rake |
 | bagging a pile | the host, by intent | a client's press is refused at the script-body gate and sent as the target's id; the host spawns the bag and destroys the target, so the prop seams carry both |
 
 ## Wire messages

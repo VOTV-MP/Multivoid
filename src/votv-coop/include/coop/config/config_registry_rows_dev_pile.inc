@@ -41,3 +41,35 @@ CFG_FLAG(pile_orphan_drill, "pile_orphan_drill", "dev", false, "VOTVCOOP_PILE_OR
     "that class within 1 cm of each, and says rig: VERDICT pile-orphan FAIL the moment either survives, PASS when both "
     "are gone, INVALID when the host could not stage both or the joiner held no native there. Reds: "
     "sweep_bound_count_off and sweep_fresh_universe_off.")
+
+CFG_ENUM(chipscrap_drill, "chipscrap_drill", "dev", "off", "off|scoop|joiner|forge_tool|forge_gone|forge_far", "VOTVCOOP_CHIPSCRAP_DRILL",
+    "Drill (BOTH peers, with VOTVCOOP_CAN_DIR set to one folder for both; run it with --rejoin, one client): a client's "
+    "shovel scoop of a trash pile is the host's. scoop: the client walks to a chip pile its director picks, takes a "
+    "shovel into its hand, aims and runs the game's own shovel use; the host says rig: VERDICT chipscrap PASS when the "
+    "pile is gone and the scrap is born once on both peers, the dig sound reached the asker, and both count the same "
+    "piles and props round the pile, FAIL when the host refused the ask, only the client's copy lost the pile or the asker heard no dig, "
+    "INVALID when a wait ended on no event. joiner: the client of the second life (--rejoin-env "
+    "VOTVCOOP_CHIPSCRAP_DRILL=joiner) counts round the same place once its join has settled and the host says "
+    "rig: VERDICT chipscrap-joiner PASS when the counts match its own. forge_tool, forge_gone, forge_far: the client forges a ChipScrapAsk itself (no tool in the hand; the eid of a pile the host destroyed, with the place of a live one; a live pile far beyond reach) and the host says rig: VERDICT chipscrap-tool, chipscrap-gone or chipscrap-far PASS when it refuses with the check's own counted reason, the pile stands and the asker heard use_deny, FAIL when the forged scoop runs. Reds: chip_scrap_host_refuse, chip_scrap_gate_off, chip_scrap_scope_off and, for the forged asks, chip_scrap_judge_off.")
+
+CFG_FLAG(chip_scrap_host_refuse, "chip_scrap_host_refuse", "dev", false, "VOTVCOOP_CHIP_SCRAP_HOST_REFUSE",
+    "Drill red (HOST, with chipscrap_drill=scoop on both peers): 1 refuses every ChipScrapAsk, so a client's scoop is "
+    "cancelled and never run: the pile stands on both peers with no scrap born and the drill must FAIL at the scoop. "
+    "0 = the host judges the ask and runs it, as designed.")
+
+CFG_FLAG(chip_scrap_gate_off, "chip_scrap_gate_off", "dev", false, "VOTVCOOP_CHIP_SCRAP_GATE_OFF",
+    "Drill red (CLIENT, with chipscrap_drill=scoop on both peers): 1 lets the client's turnIntoScrap run on its own "
+    "copy instead of cancelling it and asking the host, the scoop of before the lane, so the client's pile is gone "
+    "and the host's stands and the drill must FAIL on the count mismatch. 0 = the scoop is cancelled and asked of "
+    "the host, as designed.")
+
+CFG_FLAG(chip_scrap_scope_off, "chip_scrap_scope_off", "dev", false, "VOTVCOOP_CHIP_SCRAP_SCOPE_OFF",
+    "Drill red (HOST, with chipscrap_drill=scoop on both peers): 1 runs a client's scoop outside its requester-feedback "
+    "scope, so the dig sound plays on the host's speakers and is routed to no one and the drill must FAIL with \"the "
+    "asker heard no dig\". 0 = the body runs inside the asker's scope, as designed.")
+
+CFG_ENUM(chip_scrap_judge_off, "chip_scrap_judge_off", "dev", "off", "off|tool|gone|reach", "VOTVCOOP_CHIP_SCRAP_JUDGE_OFF",
+    "Drill red (HOST, with chipscrap_drill=forge_tool|forge_gone|forge_far on both peers): the named check of the scoop "
+    "judge is skipped, so the forged ask it refuses runs and the drill must FAIL. tool: the shovel-or-rake hold is not "
+    "asked. gone: a named pile that is gone is looked for by place, as an ask with no element is. reach: the sender's "
+    "reach of the pile is not measured. off = every check stands, as designed.")

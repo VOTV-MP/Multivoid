@@ -1594,11 +1594,6 @@ enum class ReliableKind : uint16_t {
     // mends its copy (FloodIntent). Not pre-world. FloodPayload.
     FloodState = 285,
     FloodIntent = 286,
-    // Client to host: this client's shovel or rake scooped a trash pile, asked instead of run (its own turnIntoScrap
-    // is cancelled). The host judges the sender's reach and runs the pile's turnIntoScrap on its copy; the scrap and
-    // the pile's end cross as props. Never relayed; not pre-world. Late join: none, an ask is an act.
-    // ChipScrapAskPayload.
-    ChipScrapAsk = 303,
     // An Omega's outfit and its pat (coop/creatures/kerfur_dress_sync). HOST->ALL (272): an Omega's whole `drip` outfit, at
     // each change of it and to a joiner for every Omega (none at a registration: no game route dresses an Omega before it
     // registers), and a pat to show (flags bit 0, the outfit riding along). CLIENT->HOST (273): this client's player patted an Omega; a client's put-on and
@@ -1640,6 +1635,12 @@ enum class ReliableKind : uint16_t {
     // press, to the host, which judges it and runs it on its copy (GeneratorIntent). Not pre-world. GeneratorPayload.
     GeneratorState = 270,
     GeneratorIntent = 271,
+
+    // Client to host: this client's shovel or rake scooped a trash pile, asked instead of run (its own turnIntoScrap
+    // is cancelled). The host queues the ask per sender and judges it (a live asker holding a shovel or a rake, in
+    // reach of a live pile) and runs the pile's turnIntoScrap on its copy; the scrap and the pile's end cross as props.
+    // Never relayed; not pre-world. Late join: none, an ask is an act. ChipScrapAskPayload.
+    ChipScrapAsk = 303,
 };
 
 #pragma pack(push, 1)
@@ -2061,6 +2062,15 @@ struct PryAskPayload {
 };
 static_assert(sizeof(PryAskPayload) == 44, "PryAskPayload must be 44 bytes");
 static_assert(sizeof(PryAskPayload) <= 256 - 20 - 8, "PryAskPayload must fit in one reliable datagram");
+
+// A client's scoop of a trash pile (ChipScrapAsk): the pile's element id (element::kInvalidId, 0xFFFFFFFF, for a pile with
+// none) and its place. An id the host cannot resolve to a live pile is refused; only an ask with no id is found by place.
+struct ChipScrapAskPayload {
+    uint32_t elementId;
+    float    x, y, z;
+};
+static_assert(sizeof(ChipScrapAskPayload) == 16, "ChipScrapAskPayload must be 16 bytes");
+static_assert(sizeof(ChipScrapAskPayload) <= 256 - 20 - 8, "ChipScrapAskPayload must fit in one reliable datagram");
 
 // A pried prop's state (PryState). `flags` bit 0 is pried; `brokenMask` bit N-1 is set once PhysicsConstraintN of a
 // radiator or a security TV is broken (a plank has none). A nonzero mask implies pried.
@@ -4423,13 +4433,6 @@ static_assert(sizeof(FireflySpawnPayload) == 12, "FireflySpawnPayload must be 12
 
 // One cosmetic emitter cue (EventCue): the registry index and the world position. cueId is on the
 // wire and the registry is append-only.
-// A client's scoop of a trash pile (ChipScrapAsk): the pile's element id (0 for a pile with none) and its place.
-struct ChipScrapAskPayload {
-    uint32_t elementId;
-    float    x, y, z;
-};
-static_assert(sizeof(ChipScrapAskPayload) == 16, "ChipScrapAskPayload must be 16 bytes");
-
 struct EventCuePayload {
     uint32_t cueId;  // index into event_cue_sync's cue registry (append-only)
     float x;         // world spawn location of the cue emitter
