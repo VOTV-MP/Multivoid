@@ -370,7 +370,7 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0) {
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
     }
     if (m.name) {
-        if (!Past(q.startAt, kVerdictBound)) return false;
+        if (!Past(q.startAt, kJudgeBound)) return false;
         // Short of its want at the bound: the arm could not judge (a count past its want failed above, at once).
         static char said[160];
         std::snprintf(said, sizeof(said), "INVALID: %s got=%llu want=%llu within the bound", m.name,
@@ -402,7 +402,7 @@ bool RequestClientTick(Arm arm, const ES::Counters& sync0, const ER::Counters& r
     // world does; the early arm acts at the world-ready edge on purpose.
     if (q.phase != RP::Leg && !sp->early &&
         !(coop::net_pump::IsWorldSettled() && coop::join_membership_sweep::HasLoadTailQuiesced())) {
-        if (!Past(q.startAt, kVerdictBound)) return false;
+        if (!Past(q.startAt, kJudgeBound)) return false;
         Abandon("the client's own streams never started (the load tail did not settle)");
         return true;
     }

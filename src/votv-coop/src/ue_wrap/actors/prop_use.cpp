@@ -141,26 +141,29 @@ bool ReadSpongeClassStrength(void* spongeClass, float& strength) {
     if (k.ok) strength = k.v;
     return k.ok;
 bool ReadClassFixes(const wchar_t* className, int32_t& fixes) {
-    // Kept per class, by its lowercased name: a Blueprint's default does not change, and the object array is walked once
-    // to find the default object. A class that does not read is not kept, since it may load later.
-    static std::unordered_map<std::wstring, int32_t> sKnown;
+    // Kept per class, by its lowercased name, a miss as well as a read: a Blueprint's default does not change, a class the
+    // caller asks about is loaded (the hand's class matched under a loaded base) and stays so, and the object array is walked
+    // once to find the default object.
+    struct Known { bool ok; int32_t value; };
+    static std::unordered_map<std::wstring, Known> sKnown;
     if (!className || !*className) return false;
     std::wstring key = className;
     for (wchar_t& c : key) c = static_cast<wchar_t>(std::towlower(c));
     if (const auto it = sKnown.find(key); it != sKnown.end()) {
-        fixes = it->second;
-        return true;
+        if (it->second.ok) fixes = it->second.value;
+        return it->second.ok;
     }
+    Known k{false, 0};
     void* const cdo = R::FindClassDefaultObject(className);
     int32_t off = -1;
     std::wstring type;
-    if (!cdo || !R::PropertyOffsetAndClass(R::ClassOf(cdo), L"fixes", off, type) || off < 0 || type != L"IntProperty")
-        return false;
-    int32_t v = 0;
-    std::memcpy(&v, static_cast<const uint8_t*>(cdo) + off, sizeof(v));
-    sKnown.emplace(std::move(key), v);
-    fixes = v;
-    return true;
+    if (cdo && R::PropertyOffsetAndClass(R::ClassOf(cdo), L"fixes", off, type) && off >= 0 && type == L"IntProperty") {
+        k.ok = true;
+        std::memcpy(&k.value, static_cast<const uint8_t*>(cdo) + off, sizeof(k.value));
+    }
+    sKnown.emplace(std::move(key), k);
+    if (k.ok) fixes = k.value;
+    return k.ok;
 }
 
 }  // namespace ue_wrap::prop_use

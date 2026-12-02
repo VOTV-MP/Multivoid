@@ -93,7 +93,7 @@ bool RequestHostTick(Arm arm) {
         Unguard();
         return true;
     }
-    if (m.name && Past(h.at, kVerdictBound)) {
+    if (m.name && Past(h.at, kJudgeBound)) {
         Warn("ABANDONED INVALID host arm=%s %s got=%llu want=%llu within the bound", name, m.name, U(m.got), U(m.want));
         Unguard();
         return true;
