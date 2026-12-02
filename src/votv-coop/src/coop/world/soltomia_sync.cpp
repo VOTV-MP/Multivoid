@@ -65,6 +65,7 @@ float g_yaw = 0.f;                    // CLIENT: the host's Soltomia's yaw, whic
 ue_wrap::CachedObjRef g_shown;        // HOST: the Soltomia whose show was sent: the one this lane mirrors
 bool g_secondSaid = false;            // HOST: a second active Soltomia was named in the log
 uint32_t g_showsIgnored = 0;          // CLIENT: shows dropped for a live copy
+uint32_t g_boxPosts = 0;              // HOST: box runs seen while active, before the once-per-Soltomia dedupe
 uint32_t g_birthsEnded = 0;           // CLIENT: props the copy's throws made, ended
 std::mutex g_bornMx;
 std::vector<void*> g_born;            // CLIENT: what the copy's throw made, ended next tick
@@ -159,7 +160,9 @@ sg::Verdict OnClientRefusePre(const sg::Call& call) {
 // HOST: its box ran. Its POST runs on every overlap (the BP's DoOnce sits inside the handler), so a shown Soltomia is
 // sent once, yaw first. The cue carries no id: the lane mirrors the first active Soltomia and names a second.
 void OnBoxPost(const sg::Call& call) {
-    if (call.tag != kTagBox || IsClient() || !call.object || ReadBool(call.object, L"active") != 1 || SendOff()) return;
+    if (call.tag != kTagBox || IsClient() || !call.object || ReadBool(call.object, L"active") != 1) return;
+    ++g_boxPosts;
+    if (SendOff()) return;
     if (g_shown.Is(call.object)) return;
     if (g_shown.Alive()) {
         if (!g_secondSaid) UE_LOGW("soltomia: a second Soltomia is active -- this lane mirrors one");
@@ -358,6 +361,7 @@ void OnDisconnect() {
     g_shown.Reset();
     g_secondSaid = false;
     g_showsIgnored = 0;
+    g_boxPosts = 0;
     g_birthsEnded = 0;
     std::lock_guard<std::mutex> lk(g_bornMx);
     g_born.clear();
@@ -385,6 +389,8 @@ void CopyState(bool& live, float& x, float& y, float& z, float& yaw, bool& monta
 uint32_t CopyBirthsEnded() { return g_birthsEnded; }
 
 uint32_t ShowsIgnored() { return g_showsIgnored; }
+
+uint32_t BoxPosts() { return g_boxPosts; }
 
 void HostState(bool& live, bool& active, bool& spongeVisible, bool& montagePlaying) {
     live = active = spongeVisible = montagePlaying = false;

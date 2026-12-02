@@ -6,8 +6,8 @@
 // PASS, a peer says FAIL where it decides, a bound or an unreadable world says INVALID. The peers pace each other with
 // drill_chat lines, which ride behind the cues on the one ordered channel. The host fires soltoClean by the event menu's
 // seam and is walked into the Soltomia's box by the director.
-//   show  the client's copy stands at the host's place and yaw; the host walks out of the box and back in (the once-per-
-//         Soltomia send must not repeat: one copy, no show ignored); the host presses the garage door, and at its
+//   show  the client's copy stands at the host's place and yaw; the host walks out of the box and back in and waits until
+//         its box has run twice (the once-per-Soltomia send must not repeat: one copy, no show ignored); the host presses the garage door, and at its
 //         Soltomia's end the copy is gone, its throw's prop was ended, and the client holds the host's one sponge.
 //         Red soltomia_send_off: the client holds no copy at its first answer.
 //   join  the host shows the Soltomia and the client leaves (--rejoin, --rejoin-marker "soltomia-drill: CLIENT leaving");

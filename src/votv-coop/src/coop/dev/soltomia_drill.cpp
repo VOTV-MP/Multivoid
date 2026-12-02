@@ -209,7 +209,7 @@ bool ClientMayStart() {
 enum class HS {
     Start, WaitActor, Walk, WaitActive,
     WaitCopy,                                  // the client's answer to the show, in the first life or the rejoined one
-    WalkOut, WalkBack, WaitCopies,             // the show arm: out of the box and in again
+    WalkOut, WalkBack, WaitBoxPosts, WaitCopies,   // the show arm: out of the box and in again, its second run, the answer
     WaitEnded, WaitEnd,                        // the show arm: the garage door's press, the host's Soltomia's end
     WaitLeft                                   // the join arm: the client leaves
 };
@@ -369,6 +369,15 @@ void HostStep(coop::net::Session& s) {
         return;
     case HS::WalkBack:
         if (WalkState("the walk back into the box never ended", "the walk back into the box did not arrive") != 1) return;
+        HGo(HS::WaitBoxPosts);
+        return;
+    case HS::WaitBoxPosts:
+        // The client's answer is read only once the host's box has run twice, else a held dedupe proves nothing.
+        if (SS::BoxPosts() < 2) {
+            Late("the host's box never ran twice");
+            return;
+        }
+        Fact("the host's box ran %u times", SS::BoxPosts());
         Say("again");
         HGo(HS::WaitCopies);
         return;

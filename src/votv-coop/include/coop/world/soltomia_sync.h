@@ -62,6 +62,10 @@ uint32_t CopyBirthsEnded();
 // CLIENT: the shows the lane dropped for a copy that was already live, since the session began.
 uint32_t ShowsIgnored();
 
+// HOST: the box runs seen while the Soltomia was active, counted before the once-per-Soltomia dedupe decides, since the
+// session began.
+uint32_t BoxPosts();
+
 // HOST: the Soltomia a joiner would be answered from: whether one is live, whether it is active, whether the sponge it
 // holds is visible, and whether its montage plays.
 void HostState(bool& live, bool& active, bool& spongeVisible, bool& montagePlaying);
