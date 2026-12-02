@@ -2,11 +2,11 @@
 // actors, so a client that rejoins alone is sent them. Ini wa_keep_drill / env VOTVCOOP_WA_KEEP_DRILL on BOTH peers, a
 // New Game, mp.py --rejoin with --rejoin-marker 'wa-keep: LIFE1 DONE' and the rejoined client's
 // VOTVCOOP_WA_KEEP_DRILL_REJOIN=1. Events only; a time bound says INVALID, never a verdict.
-//   host    once the first client's join is over (its world ready, its prop bracket closed) it fires borgRozital, whose
-//           mothership the world-actor lane tracks. When its last client leaves (world_actor_sync's teardown on a host
+//   host    once the first client's join is over (its world ready, its prop bracket closed) it runs the jellyfish
+//           path's spawn (the 18:00 roll's call), whose seven fish the world-actor lane tracks. When its last client leaves (world_actor_sync's teardown on a host
 //           whose session lives on) it waits for the connect snapshot of the next joiner; at that event a live
-//           rozitBorg_C with no world actor sent is a FAIL.
-//   client  life 1 says `wa-keep: LIFE1 DONE` when the mothership's mirror is materialized (the rig's rejoin marker); life 2,
+//           jellyfish with no world actor sent is a FAIL.
+//   client  life 1 says `wa-keep: LIFE1 DONE` when the first fish mirror is materialized (the rig's rejoin marker); life 2,
 //           the lone rejoiner, says `rig: VERDICT wa-keep PASS` when its mirror is materialized.
 // Values: off | green | wa_host_keep_off (the host's last-client edge drains its world actors as a session end does: the
 // connect snapshot sends none, the host's verdict is FAIL). Game thread.

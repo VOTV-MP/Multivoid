@@ -134,9 +134,9 @@ CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|en
 CFG_ENUM(wa_keep_drill, "wa_keep_drill", "dev", "off", "off|green|wa_host_keep_off", "VOTVCOOP_WA_KEEP_DRILL",
     "Drill (BOTH peers, the same value; run on a New Game with --rejoin, --rejoin-marker 'wa-keep: LIFE1 DONE' and "
     "--rejoin-env VOTVCOOP_WA_KEEP_DRILL_REJOIN=1): a host whose last client left keeps its tracked world actors, so "
-    "a client that rejoins alone is sent them. Once the first client's join is over the host fires borgRozital; the "
-    "client says LIFE1 DONE when the mothership's mirror is materialized and the rig kills it. The rejoiner is the "
-    "host's lone client: at the host's connect snapshot for it a live rozitBorg_C must have been sent (else FAIL), "
+    "a client that rejoins alone is sent them. Once the first client's join is over the host runs the jellyfish path's spawn; the "
+    "client says LIFE1 DONE when a fish mirror is materialized and the rig kills it. The rejoiner is the "
+    "host's lone client: at the host's connect snapshot for it a live jellyfish must have been sent (else FAIL), "
     "and the rejoiner says PASS when its mirror is materialized. green: judge it. wa_host_keep_off: the host's "
     "last-client edge drains its world actors as a session end does, the connect snapshot sends none, the host "
     "FAILs. Lines tagged wa-keep; the verdict is rig: VERDICT wa-keep.")
