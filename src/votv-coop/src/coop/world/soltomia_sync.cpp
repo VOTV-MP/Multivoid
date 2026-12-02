@@ -257,7 +257,8 @@ void Show(const N::EventCuePayload& p) {
     Run(Field(copy, L"ParticleSystem"), L"Activate", 1);
     WriteBool(copy, L"active", true);
     Run(copy, L"talking");
-    UE_LOGI("soltomia: the host's Soltomia shows here too, at (%.0f,%.0f,%.0f) yaw %.0f", p.x, p.y, p.z, g_yaw);
+    UE_LOGI("soltomia: the host's Soltomia shows here too, at (%.0f,%.0f,%.0f) yaw %.0f (copy %p)", p.x, p.y, p.z, g_yaw,
+            copy);
 }
 
 }  // namespace

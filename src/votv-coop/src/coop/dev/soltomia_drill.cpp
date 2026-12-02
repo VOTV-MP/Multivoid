@@ -180,6 +180,17 @@ void CountOne(void* ctx, void* obj, int32_t) {
     if (!c->first) c->first = obj;
     ++c->n;
 }
+// A diagnostic: each live instance of the class, so a count above one names what it counted.
+void SayOne(void*, void* obj, int32_t) {
+    if (!R::IsLive(obj)) return;
+    void* const outer = R::OuterOf(obj);
+    UE_LOGI("soltomia-drill: [C] instance %p '%ls' outer '%ls'", obj, R::ToString(R::NameOf(obj)).c_str(),
+            outer ? R::ToString(R::NameOf(outer)).c_str() : L"-");
+}
+void SayInstances(const wchar_t* cls) {
+    if (void* const k = ue_wrap::object_index::ClassByName(cls)) ue_wrap::object_index::ForEachInstance(k, &SayOne, nullptr);
+}
+
 Count LiveOf(const wchar_t* cls) {
     Count c;
     if (void* const k = ue_wrap::object_index::ClassByName(cls)) ue_wrap::object_index::ForEachInstance(k, &CountOne, &c);
@@ -503,6 +514,7 @@ void ClientStep() {
             Late("the host never walked back into the box");
             return;
         }
+        SayInstances(kClass);
         const int n = LiveOf(kClass).n;
         const unsigned ignored = SS::ShowsIgnored();
         Say("copies " + std::to_string(n) + " " + std::to_string(ignored));
