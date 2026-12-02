@@ -93,7 +93,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
     if (actor && R::ClassOf(actor) != PrintedClass()) {
         // The element this id names is not a printed object here: the state is not applied to it.
         UE_LOGW("printer_sync: printed eid=%u names an element that is not a printed object here -- ignored", p.eid);
-        NoteProductSettled(p.eid);
+        NoteProductSettled(p.eid, false);
         return;
     }
     bool fresh = false;
@@ -105,7 +105,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
             fresh = true;
         } else {
             UE_LOGW("printer_sync: could not make printed eid=%u ('%ls')", p.eid, name.c_str());
-            NoteProductSettled(p.eid);
+            NoteProductSettled(p.eid, false);
             return;
         }
         coop::element::CreateOrAdoptPropMirror(static_cast<ElementId>(p.eid), actor, L"", R::ClassNameOf(actor), 0,
@@ -137,7 +137,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
                 name.c_str(), key.c_str(), fresh ? "spawned" : "adopted",
                 same ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "left unbuilt"),
                 static_cast<unsigned long long>(mine), static_cast<unsigned long long>(p.hash));
-        NoteProductSettled(p.eid);
+        NoteProductSettled(p.eid, true);
     }
     if (!R::IsLive(actor)) return;
     Put<int32_t>(actor, L"bites", p.bites);

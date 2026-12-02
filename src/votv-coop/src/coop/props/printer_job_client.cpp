@@ -127,10 +127,15 @@ struct Mirror {
     bool wasApplied = false;   // `applied` is what the components hold
     double t0 = 0.0;           // when the segment from `from` to `to` began
     float pitch = -1.f;
-    bool ending = false;       // the host ended the job, and its object is not settled here yet
+    bool ending = false;       // the host ended the job, and its object's outcome is not known here yet
     uint32_t product = 0;
 };
 std::unordered_map<uint32_t, Mirror> g_mirrors;  // by the printer's element id
+// What became of each printed object a PrintedState named while a mirror ran: true when its object is bound here, false when
+// this client refused it. The host sends an object's state BEFORE its printer's job end, both on the ordered Default lane, so a
+// mirror's end finds the outcome already here; a job end that comes first waits for it instead. Cleared whenever no mirror is
+// left, and at the session's end.
+std::unordered_map<uint32_t, bool> g_outcomes;
 uint64_t g_jobsMirrored = 0, g_samplesApplied = 0;
 
 // The samples taken, for the printer drill to compare against the host's at the same number: a ring of the newest.
@@ -285,31 +290,41 @@ sg::Verdict OnTickPre(const sg::Call& c) {
     return (IsClient() && c.object) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
-// A mirror whose job the host has ended keeps its printing model drawn until the printed object it names is settled here:
-// bound (its PrintedState applied) or refused (the client could not make it, or it names another class). Reached by those
-// two events from printed_object_client; a PrintedState the receive boundary drops before it gets there ends nothing here,
-// and the mirror then ends at the printer's next PrinterJob (OnJob), its death or the session's end.
-void NoteProductSettled(uint32_t eid) {
-    for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
+// The outcome of a PrintedState for printed object `eid`: bound here, or refused (the client could not make it, or it names
+// another class). Reached from printed_object_client. A mirror whose job ended and waits for this object ends now; a mirror
+// still running has not named its object yet (the job end does), so the outcome is kept for it. A PrintedState the receive
+// boundary drops before it gets there settles nothing, and the mirror then ends at the printer's next PrinterJob (OnJob), its
+// death or the session's end.
+void NoteProductSettled(uint32_t eid, bool bound) {
+    if (g_mirrors.empty()) return;
+    for (auto it = g_mirrors.begin(); it != g_mirrors.end(); ++it) {
         if (it->second.ending && it->second.product == eid) {
             EndMirror(it->second);
-            it = g_mirrors.erase(it);
-        } else {
-            ++it;
+            g_mirrors.erase(it);
+            return;
         }
     }
+    g_outcomes[eid] = bound;
 }
 
 void ClientJobTick() {
-    if (g_mirrors.empty()) return;
     N::Session* const s = Live();
     if (!s || s->role() != N::Role::Client) return;
-    const double now = NowMs();
     static std::vector<N::PrinterProgressRow> rows;  // kept: the take swaps buffers, so a steady stream allocates nothing
-    if (s->TakeHostPrinterProgress(rows)) {
+    // The rows are taken whether or not a mirror runs: a mirror is built from PrinterJob, which carries the state, so a row
+    // for a printer with no mirror is dropped here, not held.
+    const bool taken = s->TakeHostPrinterProgress(rows);
+    if (g_mirrors.empty()) {
+        g_outcomes.clear();
+        return;
+    }
+    const double now = NowMs();
+    if (taken) {
         for (const N::PrinterProgressRow& r : rows) {
             const auto it = g_mirrors.find(r.printerEid);
-            if (it != g_mirrors.end() && it->second.job == r.job) Take(it->second, r, now);
+            // A printer destroyed this frame is pruned below; its components are not written first.
+            if (it != g_mirrors.end() && it->second.job == r.job && R::IsLiveByIndex(it->second.printer, it->second.idx))
+                Take(it->second, r, now);
         }
     }
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
@@ -333,6 +348,7 @@ void ResetClientJobs() {
             static_cast<unsigned long long>(g_jobsMirrored), static_cast<unsigned long long>(g_samplesApplied));
     for (auto& [eid, m] : g_mirrors) EndMirror(m);
     g_mirrors.clear();
+    g_outcomes.clear();
     g_picked.clear();
     g_askPrinter = 0;
     g_asksSent = g_repliesHeard = g_jobsMirrored = g_samplesApplied = 0;
@@ -434,19 +450,23 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
     g_mirrors[p.printerEid] = std::move(m);
 }
 
-// The host's job is over: the mirror ends once the object it printed is here, so the model never blinks out.
+// The host's job is over: the mirror ends once the object it printed is settled here, so the model never blinks out. The
+// object's PrintedState arrives before this message, so its outcome is usually known and the mirror ends at once.
 void OnJobEnd(const coop::net::PrinterJobEndPayload& p) {
     if (!IsClient()) return;
     const auto it = g_mirrors.find(p.printerEid);
     if (it == g_mirrors.end() || it->second.job != p.job) return;
     Mirror& m = it->second;
-    if (p.reason != N::kPrinterJobDone || p.productEid == 0 || ActorOf(p.productEid)) {
+    const auto outcome = g_outcomes.find(p.productEid);
+    const bool known = outcome != g_outcomes.end();
+    if (known) g_outcomes.erase(outcome);
+    if (p.reason != N::kPrinterJobDone || p.productEid == 0 || known || ActorOf(p.productEid)) {
         EndMirror(m);
         g_mirrors.erase(it);
         return;
     }
     // The job is over, so its sound is: only the printing model is held until the object's PrintedState settles here.
-    if (m.loop) CallNoArgs(m.loop, L"Deactivate");
+    if (m.loop && R::IsLiveByIndex(m.printer, m.idx)) CallNoArgs(m.loop, L"Deactivate");
     m.ending = true;
     m.product = p.productEid;
 }

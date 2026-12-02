@@ -149,9 +149,9 @@ ue_wrap::script_gate::Verdict OnSelectPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnPrintPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnFinishPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnTickPre(const ue_wrap::script_gate::Call& c);
-// CLIENT: the host's PrintedState for printed object `eid` is settled here, bound or refused: a printer's mirror that waits
-// for it ends.
-void NoteProductSettled(uint32_t eid);
+// CLIENT: the host's PrintedState for printed object `eid` is settled here, bound or refused. A printer's mirror that waits
+// for it ends; otherwise the outcome is kept for the job end that names the object.
+void NoteProductSettled(uint32_t eid, bool bound);
 // CLIENT: the mirrors' interpolation and the sound, per pump tick.
 void ClientJobTick();
 void ResetClientJobs();
