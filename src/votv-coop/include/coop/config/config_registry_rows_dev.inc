@@ -505,11 +505,18 @@ CFG_FLAG(drone_call_drill, "drone_call_drill", "dev", false, "VOTVCOOP_DRONE_CAL
     "Lines tagged [DRONE-CALL-DRILL].")
 CFG_STRING(sat_console_drill, "sat_console_drill", "dev", "", "VOTVCOOP_SAT_CONSOLE_DRILL", false,
     "Drill (BOTH peers): run -- a client types sd.cal, sauce.get and sv.hash at its SAT console; the host runs "
-    "them on the terminal it keeps for that client and sends the lines back. rejoin -- the client leaves in the "
+    "them on the terminal it keeps for that console and sends the lines back. rejoin -- the client leaves in the "
     "middle of an sd.calall (run with --rejoin-marker) and, back, is told its terminal is busy and gets the "
     "run's lines again. discard -- the only client leaves in the middle (run with --rejoin-marker and no observer): the "
     "session ends and the host checks, in the next one, that the discarded terminal's run stopped and it went at a "
-    "GC. Lines tagged [SAT-DRILL].")
+    "GC. holds -- the host enters one SAT console and the client another: both must be held, then the client entering "
+    "the host's console must be refused with the host's hold kept (red: sat_console_one_key=1 on both). conflict -- "
+    "the host zeroes five dishes, the client types sd.calall at its console, and the host's own sd.calall at another "
+    "console must be refused with the running console's name; conflict_red -- the client types a line that ends at "
+    "once, so the host's must run and the drill must FAIL. Lines tagged [SAT-DRILL].")
+CFG_FLAG(sat_console_one_key, "sat_console_one_key", "dev", false, "VOTVCOOP_SAT_CONSOLE_ONE_KEY",
+    "Developer red arm: never set (BOTH peers). 1 makes every SAT console claim the one key \"sat\", as before each "
+    "had its own, so the SAT console drill's holds arm must FAIL: the second console is refused.")
 CFG_STRING(calib_drill, "calib_drill", "dev", "", "VOTVCOOP_CALIB_DRILL", false,
     "Drill (BOTH peers): the host holds four dishes at values no dish rests at. A client writes another value into "
     "its copy of the first, which the lane must put back within 3 s while the host's never takes it; writes it "

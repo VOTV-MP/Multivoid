@@ -10,9 +10,16 @@
 // sat_console_drill=rejoin: the host zeroes five dishes and the client in slot 1 types "sd.calall"; its first
 // life leaves once the run is busy and printing ("[SAT-DRILL] client: leaving mid-command", the
 // --rejoin-marker), its second must be told "The terminal is busy" and get the run's lines; run it with
-// --observer, since the last client's leave ends the session and every terminal. "[SAT-DRILL] FAIL" is the
-// lane failing a step (--fail-marker), "[SAT-DRILL] ABANDONED" the drill unable to do its part
-// (--dead-marker). Run with sat_console_drill=run or rejoin.
+// --observer, since the last client's leave ends the session and every terminal.
+
+// sat_console_drill=holds: two consoles held at once and one console held by one player (coop/dev/sat_console_drill_holds).
+// sat_console_drill=conflict: the host zeroes five dishes, the client types "sd.calall" at the second console and the host
+// types its own at the first once the client's run is live: the host must refuse it, naming the console that runs it, and
+// run nothing ("[SAT-DRILL] host DONE" ends it). conflict_red: the client types "time" instead, which ends at once, so the
+// host's line has nothing to clash with and runs: the drill must FAIL.
+
+// "[SAT-DRILL] FAIL" is the lane failing a step (--fail-marker), "[SAT-DRILL] ABANDONED" the drill unable to do its part
+// (--dead-marker). Run with sat_console_drill=run, rejoin, holds, conflict or conflict_red.
 
 #pragma once
 

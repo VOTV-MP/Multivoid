@@ -72,15 +72,7 @@ void* DeviceWidget() {
 }
 
 bool EnterDevice() {
-    void* player = coop::players::Registry::Get().Local();
-    void* widget = DeviceWidget();
-    void* const fn = player ? R::FindDispatchFunctionCached(R::ClassOf(player), L"setActiveInterface") : nullptr;
-    if (!fn || !widget) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid()) return false;
-    f.Set<void*>(L"activeInterface", widget);
-    f.Set<bool>(L"isActiveINterface3D", true);
-    return ue_wrap::Call(player, f);
+    return ue_wrap::device_screen::EnterInterface(coop::players::Registry::Get().Local(), DeviceWidget());
 }
 
 unsigned Holder() {

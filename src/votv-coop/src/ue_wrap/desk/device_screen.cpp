@@ -375,4 +375,14 @@ bool ForceExitInterface(void* player) {
     return ue_wrap::Call(player, f);
 }
 
+bool EnterInterface(void* player, void* widget) {
+    if (!player || !widget || !R::IsLive(player) || !R::IsLive(widget) || !EnsureResolved() || !g_setActiveInterfaceFn)
+        return false;
+    ue_wrap::ParamFrame f(g_setActiveInterfaceFn);
+    if (!f.valid()) return false;
+    f.Set<void*>(L"activeInterface", widget);
+    f.Set<bool>(L"isActiveINterface3D", true);
+    return ue_wrap::Call(player, f);
+}
+
 }  // namespace ue_wrap::device_screen

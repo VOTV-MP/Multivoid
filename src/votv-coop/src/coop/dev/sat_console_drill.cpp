@@ -1,6 +1,7 @@
 // coop/dev/sat_console_drill.cpp -- see coop/dev/sat_console_drill.h.
 
 #include "coop/dev/sat_console_drill.h"
+#include "coop/dev/sat_console_drill_holds.h"
 
 #include "coop/config/config.h"
 #include "coop/interactables/sat_console_sync.h"
@@ -50,7 +51,7 @@ constexpr uint64_t kCheckEveryMs  = 250;     // a wait reads the log and counts 
 constexpr int      kTagCal        = 0x53434443;  // 'SCDC'
 UE_FACT_FN(kRowCalibratteDish, "dev.sat_console_drill", L"ui_console_C", L"calibratteDish", Declared);
 
-enum class Step : uint8_t { Arm, CalWait, SauceWait, HashWait, AllWait, Done };
+enum class Step : uint8_t { Arm, CalWait, SauceWait, HashWait, AllWait, ConflictWait, Done };
 Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 int      g_session = 1;
@@ -62,6 +63,7 @@ int      g_calHere = 0;        // calibratteDish bodies on this peer's own termi
 int      g_calForClients = 0;  // HOST: calibratteDish bodies on a terminal it runs for a client
 uint64_t g_nextCheckMs = 0;
 bool     g_hostArmed = false;
+bool     g_conflictTyped = false;  // HOST, conflict: its sd.calall was typed at the first console
 bool     g_hostDone = false;
 int      g_hostBoxesBefore = 0;  // HOST: gift boxes when it armed
 
@@ -84,7 +86,9 @@ const std::string& Mode() {
 bool Rejoin() { return Mode() == "rejoin"; }
 bool Discard() { return Mode() == "discard"; }
 bool Leaves() { return Rejoin() || Discard(); }  // the arms whose typist leaves mid-command
-bool Enabled() { return Mode() == "run" || Leaves(); }
+bool Conflict() { return Mode() == "conflict" || Mode() == "conflict_red"; }
+bool Zeroes() { return Leaves() || Conflict(); }  // the arms that need an sd.calall that outlasts the moment: dishes lowered to nothing
+bool Enabled() { return Mode() == "run" || Zeroes() || Mode() == "holds"; }
 
 void Go(Step s) {
     g_step = s;
@@ -183,7 +187,7 @@ void ClientTick() {
             g_stepMs = ::GetTickCount64();
             return;
         }
-        if (Leaves()) {
+        if (Zeroes()) {
             // sd.calall runs for minutes once a dish the host zeroed has reached this client.
             D::DishCalibration rows[kDishes];
             const int32_t n = D::ReadCalibrations(rows, kDishes);
@@ -191,6 +195,18 @@ void ClientTick() {
             for (int32_t i = 0; i < n && !zeroed; ++i) zeroed = rows[i].value <= kZeroed;
             if (!zeroed) {
                 if (Expired(kArmBoundMs)) Abandon("no dish the host zeroed reached this client within 60 s");
+                return;
+            }
+            if (Conflict()) {
+                // At the second console: the host types at the first. The red types a line that ends at once, so the
+                // host's sd.calall has no run to clash with.
+                void* hostPanel = nullptr;
+                void* clientPanel = nullptr;
+                if (!DrillPanels(hostPanel, clientPanel) || !SC::WriteUsed(term, clientPanel)) {
+                    Abandon("fewer than two SAT console panels stand, or this terminal took none");
+                    return;
+                }
+                Type(term, Mode() == "conflict" ? L"sd.calall" : L"time", Step::ConflictWait);
                 return;
             }
             Type(term, L"sd.calall", Step::AllWait);
@@ -293,6 +309,21 @@ void ClientTick() {
         if (Expired(kAnswerBoundMs)) Fail("sd.calall neither started a busy run nor answered busy within 30 s");
         return;
     }
+    case Step::ConflictWait: {
+        if (Mode() == "conflict_red") {
+            if (SU::LaneCounts().linesSent < 1) return;
+            UE_LOGI("[SAT-DRILL] client: 'time' went to the host at the second console; its run is already over");
+            g_step = Step::Done;
+            return;
+        }
+        bool busy = false;
+        SC::ReadProcessing(term, busy);
+        if (!busy || Log(term).find(L"Precision") == std::wstring::npos) return;
+        UE_LOGI("[SAT-DRILL] client: its sd.calall runs on the host at the second console -- busy and printing; the "
+                "host judges the clash");
+        g_step = Step::Done;
+        return;
+    }
     default:
         return;
     }
@@ -308,8 +339,8 @@ void HostArm(coop::net::Session* s) {
     g_hostArmed = true;
     std::vector<void*> servers;
     SB::ReadServers(servers);
-    const int want = Leaves() ? kRejoinDishes : 1;
-    const float to = Leaves() ? 0.f : kFixture;
+    const int want = Zeroes() ? kRejoinDishes : 1;
+    const float to = Zeroes() ? 0.f : kFixture;
     int lowered = 0;
     for (int32_t i = 0; i < D::Count() && lowered < want; ++i) {
         const std::wstring name = D::TechName(i);
@@ -362,12 +393,59 @@ void HostJudgeDiscard() {
             g_leftDishes.size());
 }
 
+// Conflict, the host: once the client's run is live on the host (its calibration begun; in the red, its line run), the
+// host types sd.calall at the FIRST console. A console may not start the command while another console's runs it, so
+// the host must answer with the running console's name and run nothing. Each outcome is an event: the refusal on the
+// host's own terminal, or the first console's kept terminal busy (its line ran).
+void HostConflict() {
+    const bool live = Mode() == "conflict" ? g_calForClients >= 1 : SU::LaneCounts().linesRun >= 1;
+    void* term = SC::LocalTerminal();
+    void* hostPanel = nullptr;
+    void* clientPanel = nullptr;
+    if (!live || !term || !DrillPanels(hostPanel, clientPanel)) return;
+    if (!g_conflictTyped) {
+        g_conflictTyped = true;
+        SC::RunCommand(term, L"clr");
+        if (!SC::WriteUsed(term, hostPanel)) {
+            g_hostDone = true;
+            UE_LOGW("[SAT-DRILL] ABANDONED on the host in session %d: the terminal took no panel", g_session);
+            return;
+        }
+        SC::RunCommand(term, L"sd.calall");
+        UE_LOGI("[SAT-DRILL] host: typed 'sd.calall' at console '%ls' while the client's console runs on",
+                SC::PanelName(hostPanel).c_str());
+        return;
+    }
+    if (Log(term).find(L"is running sd.calall") != std::wstring::npos) {
+        g_hostDone = true;
+        UE_LOGI("[SAT-DRILL] host DONE in session %d (%s): sd.calall at '%ls' was refused, answered with the console that "
+                "runs it, while '%ls' ran it -- PASS", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(),
+                SC::PanelName(clientPanel).c_str());
+        return;
+    }
+    void* kept[16];
+    const size_t n = SU::KeptTerminals(kept, 16);
+    for (size_t i = 0; i < n; ++i) {
+        bool busy = false;
+        if (SC::ReadUsed(kept[i]) != hostPanel || !SC::ReadProcessing(kept[i], busy) || !busy) continue;
+        g_hostDone = true;
+        UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall ran at console '%ls' although console '%ls' "
+                "was running it", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(),
+                SC::PanelName(clientPanel).c_str());
+        return;
+    }
+}
+
 void HostTick(coop::net::Session* s) {
     if (g_discardPending) {
         HostJudgeDiscard();
         return;
     }
     HostArm(s);
+    if (Conflict()) {
+        if (!g_hostDone) HostConflict();
+        return;
+    }
     if (g_hostDone || g_calForClients < 1) return;
     const SU::Counts c = SU::LaneCounts();
     if (Discard()) return;  // judged in the next session, from what this one leaves
@@ -397,6 +475,10 @@ void HostTick(coop::net::Session* s) {
 
 void Tick(coop::net::Session* s) {
     if (!Enabled() || !s || !s->connected()) return;
+    if (Mode() == "holds") {
+        holds::Tick(s);
+        return;
+    }
     EnsureWatched();
     if (s->role() == coop::net::Role::Host) HostTick(s);
     else ClientTick();
@@ -404,6 +486,10 @@ void Tick(coop::net::Session* s) {
 
 void OnDisconnect() {
     if (!Enabled()) return;
+    if (Mode() == "holds") {
+        holds::OnDisconnect();
+        return;
+    }
     // Discard, the host: this runs as the session ends, before the lane discards its terminals.
     if (Discard() && g_hostArmed && !g_discardPending) {
         void* kept[16];
@@ -431,6 +517,7 @@ void OnDisconnect() {
     g_sawBusy = false;
     g_calHere = g_calForClients = 0;
     g_hostArmed = g_hostDone = false;
+    g_conflictTyped = false;
     g_hostBoxesBefore = 0;
     g_nextCheckMs = 0;
 }

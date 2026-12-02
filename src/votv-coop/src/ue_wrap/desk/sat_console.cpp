@@ -299,6 +299,18 @@ void* FindPanelByName(const std::wstring& name) {
     return root && R::ToString(R::NameOf(root)) == name ? root : nullptr;
 }
 
+size_t Panels(void** out, size_t cap) {
+    if (!out || !cap || !EnsureResolved()) return 0;
+    void* desk = console_desk::Instance();
+    if (!desk) return 0;
+    const auto* arr = At<TArrayView>(desk, g_offDeskPanels);
+    void* const* elems = arr->data && arr->num > 0 ? reinterpret_cast<void* const*>(arr->data) : nullptr;
+    size_t n = 0;
+    for (int32_t i = 0; elems && i < arr->num && n < cap; ++i)
+        if (elems[i] && R::IsLive(elems[i])) out[n++] = elems[i];
+    return n;
+}
+
 void* RootPanel() {
     if (!EnsureResolved() || g_offDeskRoot < 0) return nullptr;
     return ReadObject(console_desk::Instance(), g_offDeskRoot);

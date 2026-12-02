@@ -27,6 +27,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/desk/device_screen.h"
 #include "ue_wrap/devices/laptop_widget.h"
 #include "ue_wrap/world/economy.h"
 #include "ue_wrap/world/upgrades.h"
@@ -107,15 +108,7 @@ void* LiveModuleRow(int index) {
 
 // The way the game's enter ends: the laptop's widget becomes the player's active interface, and the occupancy poll claims it.
 bool EnterLaptop() {
-    void* player = coop::players::Registry::Get().Local();
-    void* widget = ue_wrap::laptop_widget::Widget();
-    void* const fn = player ? R::FindDispatchFunctionCached(R::ClassOf(player), L"setActiveInterface") : nullptr;
-    if (!fn || !widget) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid()) return false;
-    f.Set<void*>(L"activeInterface", widget);
-    f.Set<bool>(L"isActiveINterface3D", true);
-    return ue_wrap::Call(player, f);
+    return ue_wrap::device_screen::EnterInterface(coop::players::Registry::Get().Local(), ue_wrap::laptop_widget::Widget());
 }
 
 int32_t Points() {

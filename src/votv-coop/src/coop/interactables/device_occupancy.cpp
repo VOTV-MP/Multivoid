@@ -49,6 +49,13 @@ using coop::net::StringFromWireKey;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
+// The SAT console drill's red arm: every console claims the one key "sat", as before each had its own (a developer knob,
+// off). Both places a claim key is made go through it, so the table never holds a per-console key while it is on.
+std::wstring ConsoleKey(std::wstring key) {
+    static const bool oneKey = coop::config::ResolveFlag(coop::config_registry::rows::sat_console_one_key);
+    return oneKey && key.rfind(L"sat_", 0) == 0 ? std::wstring(L"sat") : key;
+}
+
 // The busy table: claim key to holding peer slot. On the host this is the authoritative
 // arbitration table; on a client it is the host-broadcast mirror the deny gate reads. All
 // access is game-thread serial (the pump tick, the feed drain, the observers); the mutex is
@@ -356,7 +363,7 @@ void OnUseInputPre(void* self, void*, void*) {
     }
 
     if (!DS::EnsureResolved()) return;
-    const std::wstring key = DS::ClassifyDeviceActorClaimKey(aimed);
+    const std::wstring key = ConsoleKey(DS::ClassifyDeviceActorClaimKey(aimed));
     if (key.empty()) return;  // not aiming at an enterable device
     // The aim memo is written unconditionally, before the busy check: the rising-edge and
     // lost-race denies see the table free at this press, so a deny-gated write would leave
@@ -503,7 +510,7 @@ void Tick() {
 
     // The rising edge: classify and claim.
     if (w) {
-        const std::wstring key = DS::ClassifyWidgetClaimKey(w);
+        const std::wstring key = ConsoleKey(DS::ClassifyWidgetClaimKey(w));
         if (!key.empty()) {
             uint8_t holder = 0xFF;
             if (BusyByOther(key, mySlot, &holder)) {
@@ -657,6 +664,10 @@ uint8_t HolderOf(const wchar_t* key) {
     std::lock_guard<std::mutex> lk(g_mutex);
     auto it = g_busy.find(key);
     return it == g_busy.end() ? 0xFF : it->second;
+}
+
+std::wstring SatClaimKey(void* panel) {
+    return panel && DS::EnsureResolved() ? ConsoleKey(DS::ClassifyDeviceActorClaimKey(panel)) : std::wstring();
 }
 
 bool KnockedDown(uint8_t slot) { return PlayerDown(slot); }

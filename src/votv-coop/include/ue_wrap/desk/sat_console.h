@@ -67,6 +67,9 @@ bool ConsumeInput(void* term);
 // name, and this machine's panel of that name in the desk's list, or null.
 std::wstring PanelName(void* panel);
 void* FindPanelByName(const std::wstring& name);
+// The desk's SAT console panels (its `consoles` list, ROOT's not among them), the live ones in the list's order: how many
+// were written to `out`, at most `cap`. 0 while the desk is not live. Game thread.
+size_t Panels(void** out, size_t cap);
 // The desk's ROOT console (analogDScreenTest_C.rootConsole), the panel the world's broken-device alerts light; null
 // while the desk is not live.
 void* RootPanel();

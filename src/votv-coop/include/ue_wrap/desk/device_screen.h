@@ -81,4 +81,9 @@ bool HasClearedAim();
 // player is unresolved.
 bool ForceExitInterface(void* player);
 
+// The way the game's own enter ends: reflected setActiveInterface(widget, 3D) on the local player, so `widget` becomes
+// its active interface and the occupancy poll sees the rising edge. A drill's enter; a player's own enter goes
+// through the device's use. Game thread. False if the function, the player or the widget is unresolved.
+bool EnterInterface(void* player, void* widget);
+
 }  // namespace ue_wrap::device_screen
