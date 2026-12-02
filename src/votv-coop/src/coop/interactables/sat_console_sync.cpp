@@ -2,19 +2,17 @@
 
 #include "coop/interactables/sat_console_sync.h"
 
-#include "coop/config/config.h"  // [dev] the lock's bound, shortened for a drill
 #include "coop/interactables/sat_console_screen.h"  // the console this machine shows
 #include "coop/interactables/sat_console_table.h"
+#include "coop/interactables/sat_console_terminals.h"
 #include "coop/items/save_record_wire.h"  // the blob's read and append primitives
 #include "coop/net/blob_chunks.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/game_thread.h"
-#include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/desk/console_desk.h"  // Instance: the desk a host terminal names as its panel
 #include "ue_wrap/desk/dish.h"          // IndexOf, DishByIndex, Count
 #include "ue_wrap/desk/sat_console.h"
 #include "ue_wrap/facts/function_row.h"
@@ -22,9 +20,7 @@
 
 #include <atomic>
 #include <chrono>
-#include <cstdlib>
 #include <deque>
-#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -37,6 +33,12 @@ namespace T  = coop::sat_console_table;
 namespace W  = coop::save_record_wire;
 namespace GT = ue_wrap::game_thread;
 namespace WI = ue_wrap::world_identity;
+namespace TM = coop::sat_console_terminals;
+using TM::Context;
+using TM::kMaxLogChars;
+using TM::kNoDish;
+using TM::Printable;
+using TM::Terminal;
 namespace sg = ue_wrap::script_gate;
 using Clock = std::chrono::steady_clock;
 using coop::net::kMaxPeers;
@@ -48,21 +50,13 @@ constexpr uint8_t kOpLog  = 1;  // host -> typist: [u8 bracketsType][str text], 
 constexpr uint8_t kOpBusy = 2;  // host -> all: [str panel][u8 busy], a console's level, on each change and as a seed
 constexpr uint8_t kOpShow = 3;  // host -> all: [str panel][str log], a console's printed lines, on change and as a seed
 
-constexpr int32_t kNoDish = -1;  // init with no dish: the ROOT console
-
 constexpr size_t kMaxLineChars   = 255;   // MTA's clamp too; every command name is short
 constexpr size_t kMaxNameChars   = 64;
-constexpr size_t kMaxLogChars    = 8192;  // fixLog keeps 3000; `debug rules` prints a few thousand at once
 constexpr int    kLinesPerWindow = 4;     // a person types slower: lines a typist may run per window
 constexpr auto   kWindow         = std::chrono::seconds(1);
 constexpr auto   kSpawnEvery     = std::chrono::seconds(2);  // a typist's spawn-on-every-call commands
-constexpr size_t kMaxTerminals   = 32;    // kept terminals, one a console, while the session lasts
 constexpr size_t kOutboxCap      = 512;   // blobs owed to one slot while its sends are refused
 constexpr auto   kResendEvery    = std::chrono::milliseconds(250);  // a refused slot is tried this often
-constexpr auto   kShowEvery      = std::chrono::milliseconds(250);  // a console's lines are sent this often at most
-// A console busy longer than this is stuck: its terminal is discarded, which stops its command and frees its lock.
-// The longest command, sd.calall, takes well under a minute; VOTVCOOP_SAT_LOCK_TIMEOUT_S shortens it for a drill.
-constexpr int64_t kStuckAfterSecs = 600;
 const wchar_t* const kBusyLine = L"<r>The terminal is busy</>";  // the game's answer to a line it cannot take
 const wchar_t* const kErrLine  = L"<r>err</>";                   // the game's answer to a line it cannot run
 
@@ -99,32 +93,6 @@ struct Outbox {
 };
 Outbox g_out[kMaxPeers];
 
-// HOST: the terminal each console runs on, keyed by its panel's name: a line typed at a console runs on
-// that console's terminal whoever typed it, the host included, so two consoles never wait on each other,
-// and a console's command and its lines are that console's whoever leaves. A terminal lasts while the
-// session does and its world stays current; the session's end discards each, its command stopping there.
-struct Terminal {
-    std::wstring panel;
-    ue_wrap::GcPin pin;
-    void*   world = nullptr;  // the world it was made in, when known
-    bool    busySent = false; // the busy level last told
-    bool    haveContext = false;
-    int32_t dish = kNoDish;
-    std::wstring name;
-    std::wstring logSent;     // the lines last told
-    Clock::time_point nextShow{};
-    std::wstring running;     // the line it runs, until its busy flag falls
-    // What changed since the lane last read it, marked by the terminal's own watches: a print (writeToLog) marks
-    // its lines, the end of a body (enterCommand or the ubergraph, which every latent continuation resumes) its
-    // busy flag, the only places either changes.
-    bool logDirty = false;
-    bool busyDirty = true;
-    Clock::time_point busySince{};
-};
-// HOST: a console's lines last told, kept when its terminal goes, so the one made after it starts from them.
-std::map<std::wstring, std::wstring> g_history;
-std::vector<Terminal> g_terms;
-
 // HOST: each typist's pace, by slot (0 the host's own player).
 struct Typist {
     int lines = 0;
@@ -151,14 +119,6 @@ int g_alertDepth = 0;  // inside an alert's body: its write is the ROOT console'
 coop::net::Session* SessionIf(coop::net::Role role) {
     auto* s = g_session.load(std::memory_order_acquire);
     return (s && s->running() && s->role() == role) ? s : nullptr;
-}
-
-// A client's text, as the host's log shows it: printable characters only, so a line cannot forge one.
-std::wstring Printable(const std::wstring& s) {
-    std::wstring out;
-    out.reserve(s.size());
-    for (wchar_t ch : s) out.push_back(ch < 0x20 || ch == 0x7F ? L'?' : ch);
-    return out;
 }
 
 // ---- the wire ----
@@ -228,6 +188,17 @@ void ToReadyClients(F&& f) {
     if (!s || !s->connected()) return;
     for (int slot = 1; slot < kMaxPeers; ++slot)
         if (s->IsSlotWorldReady(slot)) f(static_cast<uint8_t>(slot));
+}
+
+// What the host's terminals tell: a console's level and its lines, to every ready client and to this machine's screen.
+void TellBusy(const std::wstring& panel, bool busy) {
+    ToReadyClients([&](uint8_t slot) { SendBusy(slot, panel, busy); });
+    coop::sat_console_screen::ApplyBusy(panel, busy);
+}
+
+void TellShow(const std::wstring& panel, const std::wstring& log) {
+    ToReadyClients([&](uint8_t slot) { SendShow(slot, panel, log); });
+    coop::sat_console_screen::ApplyShow(panel, log);
 }
 
 // A line the host will not run is answered as the game answers one it cannot take or run: its echo, then the
@@ -327,91 +298,6 @@ void ClientOnBlob(const std::vector<uint8_t>& blob) {
 
 // ---- the host ----
 
-Terminal* ByObject(void* obj) {
-    if (!obj) return nullptr;
-    for (Terminal& t : g_terms)
-        if (t.pin.Raw() == obj) return &t;
-    return nullptr;
-}
-
-Terminal* ByPanel(const std::wstring& panel) {
-    for (Terminal& t : g_terms)
-        if (t.panel == panel) return &t;
-    return nullptr;
-}
-
-// Unpin a terminal and stop what it runs; its console, if it was busy, is told it is not.
-void Discard(Terminal& t) {
-    void* term = t.pin.Raw();
-    if (t.busySent) {
-        ToReadyClients([&](uint8_t slot) { SendBusy(slot, t.panel, false); });
-        coop::sat_console_screen::ApplyBusy(t.panel, false);
-    }
-    t.pin.Release();
-    SC::DiscardTerminal(term);
-}
-
-void DiscardAt(size_t i) {
-    Discard(g_terms[i]);
-    g_terms.erase(g_terms.begin() + static_cast<std::ptrdiff_t>(i));
-}
-
-// A console's terminal, made on its first line. At the cap, an idle terminal gives way; with none, the line is
-// refused.
-Terminal* TerminalFor(const std::wstring& panel) {
-    if (Terminal* t = ByPanel(panel)) return t;
-    if (g_terms.size() >= kMaxTerminals) {
-        for (size_t i = 0; i < g_terms.size(); ++i) {
-            bool busy = true;
-            if (SC::ReadProcessing(g_terms[i].pin.Raw(), busy) && !busy) {
-                DiscardAt(i);
-                break;
-            }
-        }
-        if (g_terms.size() >= kMaxTerminals) return nullptr;
-    }
-    void* desk = ue_wrap::console_desk::Instance();
-    void* term = desk ? SC::CreateTerminal(desk) : nullptr;
-    Terminal made;
-    if (!term || !made.pin.Pin(term) || !SC::WritePanel(term, desk)) {
-        made.pin.Release();
-        SC::DiscardTerminal(term);
-        return nullptr;
-    }
-    made.panel = panel;
-    made.world = WI::CurrentWorld();  // null while unknown: the world term then fails open
-    // A console whose last terminal was discarded starts from that one's lines.
-    if (auto it = g_history.find(panel); it != g_history.end() && SC::WriteLog(term, it->second))
-        made.logSent = it->second;
-    g_terms.push_back(std::move(made));
-    UE_LOGI("sat_console: HOST made console '%ls''s terminal (%zu kept)", panel.c_str(), g_terms.size());
-    return &g_terms.back();
-}
-
-// Whether a terminal stands in the context a line names. A dish index that does not resolve yet, or a
-// context whose init fails, answers the line err rather than running it against none; nothing is kept,
-// so the next line with the same index tries again. An index past the host's dishes is no dish at all.
-enum class Context { Ready, NotYet, Bad };
-
-Context ApplyContext(Terminal& t, int32_t dish, const std::wstring& name) {
-    if (t.haveContext && dish == t.dish && name == t.name) return Context::Ready;
-    void* d = nullptr;
-    if (dish >= 0) {
-        d = ue_wrap::dish::DishByIndex(dish);
-        if (!d) {
-            const int32_t count = ue_wrap::dish::Count();
-            return count > 0 && dish >= count ? Context::Bad : Context::NotYet;
-        }
-    }
-    // An init that fails may have set part of the context: nothing is kept, so the next line inits again.
-    t.haveContext = false;
-    if (!SC::CallInit(t.pin.Raw(), name, false, d)) return Context::NotYet;
-    t.haveContext = true;
-    t.dish = dish;
-    t.name = name;
-    return Context::Ready;
-}
-
 void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std::wstring& used,
                  const std::wstring& line) {
     Typist& ty = g_typists[slot];
@@ -425,7 +311,7 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         AnswerRefused(slot, line, kBusyLine);  // the terminal cannot take the line, as the game says it
         return;
     }
-    Terminal* t = TerminalFor(used);
+    Terminal* t = TM::TerminalFor(used);
     if (!t) {
         if (!g_saidNoTerminal[slot]) {
             g_saidNoTerminal[slot] = true;
@@ -445,7 +331,7 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     }
     // A long command that writes what another console's running command writes waits for it: the host decides,
     // and the console that asked second is told which console runs it.
-    for (const Terminal& o : g_terms) {
+    for (const Terminal& o : TM::All()) {
         if (&o == t || o.running.empty() || !T::Conflicts(line, o.running)) continue;
         const std::wstring who = o.name.empty() ? std::wstring(L"?") : o.name;
         const std::wstring why = L"<r>Console '" + who + L"' is running " + T::CommandOf(o.running) + L"</>";
@@ -458,7 +344,7 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     }
     // The line runs only in the context it names. One that cannot be set up is answered err and not
     // retried: a command with an effect in the world must not run twice.
-    const Context ctx = ApplyContext(*t, dish < kNoDish ? kNoDish : dish, name);
+    const Context ctx = TM::ApplyContext(*t, dish < kNoDish ? kNoDish : dish, name);
     if (ctx != Context::Ready) {
         if (!g_saidNoContext[slot]) {
             g_saidNoContext[slot] = true;
@@ -525,10 +411,10 @@ void HostOnBlob(uint8_t slot, const std::vector<uint8_t>& blob) {
 Terminal* RootTerminal() {
     void* root = SC::RootPanel();
     if (!root) return nullptr;
-    Terminal* t = TerminalFor(SC::PanelName(root));
+    Terminal* t = TM::TerminalFor(SC::PanelName(root));
     if (!t) return nullptr;
     // A ROOT console made by a typist's line has its context already, and may be running that line.
-    if (!t->haveContext && (ApplyContext(*t, kNoDish, L"root") != Context::Ready || !SC::WriteUsed(t->pin.Raw(), root)))
+    if (!t->haveContext && (TM::ApplyContext(*t, kNoDish, L"root") != Context::Ready || !SC::WriteUsed(t->pin.Raw(), root)))
         return nullptr;
     return t;
 }
@@ -550,65 +436,11 @@ void DrainHostWork() {
     }
 }
 
-int64_t StuckAfterSecs() {
-    static const int64_t v = [] {
-        const std::string e = coop::config::ReadEnv("VOTVCOOP_SAT_LOCK_TIMEOUT_S");
-        const long n = e.empty() ? 0 : std::strtol(e.c_str(), nullptr, 10);
-        return n > 0 ? static_cast<int64_t>(n) : kStuckAfterSecs;
-    }();
-    return v;
-}
-
-// Each console's level and lines, read only when its watches marked them and sent as they change, its lines at most
-// four times a second. A console busy past its bound is stuck: its terminal goes, its lines kept for the next.
-void HostTellConsoles() {
-    const auto now = Clock::now();
-    for (size_t i = 0; i < g_terms.size();) {
-        Terminal& t = g_terms[i];
-        void* term = t.pin.Raw();
-        if (t.busyDirty) {
-            t.busyDirty = false;
-            bool busy = false;
-            if (SC::ReadProcessing(term, busy)) {
-                if (!busy && !t.running.empty()) {
-                    UE_LOGI("sat_console: HOST console '%ls' finished '%ls'", t.panel.c_str(), Printable(t.running).c_str());
-                    t.running.clear();
-                }
-                if (busy != t.busySent) {
-                    t.busySent = busy;
-                    if (busy) t.busySince = now;
-                    ToReadyClients([&](uint8_t slot) { SendBusy(slot, t.panel, busy); });
-                    coop::sat_console_screen::ApplyBusy(t.panel, busy);
-                }
-            }
-        }
-        if (t.logDirty && now >= t.nextShow) {
-            t.logDirty = false;
-            std::wstring log;
-            if (SC::ReadLog(term, log) && log != t.logSent) {
-                if (log.size() > kMaxLogChars) log.erase(0, log.size() - kMaxLogChars);
-                t.logSent = log;
-                g_history[t.panel] = log;
-                t.nextShow = now + kShowEvery;
-                ToReadyClients([&](uint8_t slot) { SendShow(slot, t.panel, log); });
-                coop::sat_console_screen::ApplyShow(t.panel, log);
-            }
-        }
-        if (t.busySent && now - t.busySince >= std::chrono::seconds(StuckAfterSecs())) {
-            UE_LOGW("sat_console: HOST console '%ls' busy for %lld s running '%ls' -- its terminal stopped, its lock freed",
-                    t.panel.c_str(), static_cast<long long>(StuckAfterSecs()), Printable(t.running).c_str());
-            DiscardAt(i);
-            continue;
-        }
-        ++i;
-    }
-}
-
 // An alert writes into the shown terminal, whichever console it shows: on the host the line is the ROOT
 // console's, written there from Tick, and on a client the host's ROOT console carries it.
 sg::Verdict OnWritePre(const sg::Call& c) {
     if (SessionIf(coop::net::Role::Host))
-        if (Terminal* t = ByObject(c.object)) {
+        if (Terminal* t = TM::ByObject(c.object)) {
             t->logDirty = true;  // read once the write ran, from Tick
             return sg::Verdict::Run;
         }
@@ -636,7 +468,7 @@ void OnAlertPost(const sg::Call&) {
 
 void OnBodyPost(const sg::Call& c) {
     if (SessionIf(coop::net::Role::Host))
-        if (Terminal* t = ByObject(c.object)) {
+        if (Terminal* t = TM::ByObject(c.object)) {
             t->busyDirty = true;
             return;
         }
@@ -672,6 +504,7 @@ void EnsureWatched() {
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
+    TM::SetSink(TM::Sink{TellBusy, TellShow});
     EnsureWatched();
 }
 
@@ -686,19 +519,19 @@ void Tick() {
     // A terminal holds its world's desk, dish and panel: one made in a world that is known and no longer
     // the current one goes. An unknown world keeps it.
     if (void* world = WI::CurrentWorld()) {
-        for (size_t i = 0; i < g_terms.size();) {
-            if (!g_terms[i].world || g_terms[i].world == world) {
+        for (size_t i = 0; i < TM::All().size();) {
+            if (!TM::All()[i].world || TM::All()[i].world == world) {
                 ++i;
                 continue;
             }
             UE_LOGI("sat_console: HOST a terminal discarded with its world");
-            DiscardAt(i);
+            TM::DiscardAt(i);
         }
     }
     if (s->connected()) {
         if (s->role() == coop::net::Role::Host) {
             DrainHostWork();
-            HostTellConsoles();
+            TM::HostTellConsoles();
         }
         coop::sat_console_screen::FollowShown();
     }
@@ -729,14 +562,14 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
 void OnPeerWorldReady(int slot) {
     if (!SessionIf(coop::net::Role::Host) || slot < 1 || slot >= kMaxPeers) return;
     // Every console's lines and level, so a joiner's consoles show what they ran before it came.
-    for (Terminal& t : g_terms) {
+    for (Terminal& t : TM::All()) {
         SendShow(static_cast<uint8_t>(slot), t.panel, t.logSent);
         SendBusy(static_cast<uint8_t>(slot), t.panel, t.busySent);
         ++g_counts.rebinds;
         if (t.busySent) ++g_counts.busyRebinds;
     }
-    if (!g_terms.empty())
-        UE_LOGI("sat_console: HOST slot %d's world is ready -- %zu console(s) sent to it", slot, g_terms.size());
+    if (!TM::All().empty())
+        UE_LOGI("sat_console: HOST slot %d's world is ready -- %zu console(s) sent to it", slot, TM::All().size());
 }
 
 void OnPeerGone(uint8_t slot) {
@@ -752,9 +585,9 @@ void OnDisconnect() {
     g_hostLines.clear();
     g_rootLines.clear();
     g_alertDepth = 0;
-    while (!g_terms.empty()) DiscardAt(g_terms.size() - 1);
+    TM::DiscardAll();
     coop::sat_console_screen::Clear();
-    g_history.clear();
+    TM::ForgetHistory();
     for (auto& o : g_out) o = Outbox{};
     for (auto& t : g_typists) t = Typist{};
     for (bool& b : g_saidRefused) b = false;
@@ -780,7 +613,7 @@ Counts LaneCounts() {
 
 size_t KeptTerminals(void** out, size_t cap) {
     size_t n = 0;
-    for (const Terminal& t : g_terms)
+    for (const Terminal& t : TM::All())
         if (n < cap) out[n++] = t.pin.Raw();
     return n;
 }
