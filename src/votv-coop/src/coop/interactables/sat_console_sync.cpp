@@ -85,6 +85,7 @@ coop::blob_chunks::Assembler g_asm;
 uint32_t g_seq = 1;
 Clock::time_point g_nextSweep{};
 Counts g_counts{};
+std::wstring g_lastConflict;  // the console whose running command last made a line wait
 bool g_saidOffThread = false;
 
 // Blobs owed to a slot whose send was refused. A blob goes whole or not at all, and one refused waits
@@ -233,6 +234,7 @@ void ToReadyClients(F&& f) {
 // reason's line, on the typist's own terminal alone. The typist already consumed it.
 void AnswerRefused(uint8_t slot, const std::wstring& line, const wchar_t* why) {
     if (slot == 0) {
+        ++g_counts.hostRefused;
         if (void* term = SC::LocalTerminal()) {
             SC::CallWriteToLog(term, line, 1);
             SC::CallWriteToLog(term, why, 0);
@@ -449,6 +451,8 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         const std::wstring why = L"<r>Console '" + who + L"' is running " + T::CommandOf(o.running) + L"</>";
         UE_LOGI("sat_console: HOST '%ls' at console '%ls' waits: console '%ls' runs '%ls'", Printable(line).c_str(),
                 used.c_str(), o.panel.c_str(), Printable(o.running).c_str());
+        ++g_counts.conflicts;
+        g_lastConflict = o.panel;
         AnswerRefused(slot, line, why.c_str());
         return;
     }
@@ -487,6 +491,7 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     t->running = line;
     t->logDirty = t->busyDirty = true;
     if (slot != 0) ++g_counts.linesRun;
+    else ++g_counts.hostRan;
 }
 
 void HostOnBlob(uint8_t slot, const std::vector<uint8_t>& blob) {
@@ -762,6 +767,11 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_counts.linesSent),
                 static_cast<unsigned long long>(g_counts.linesRun));
     g_counts = Counts{};
+    g_lastConflict.clear();
+}
+
+std::wstring LastConflictPanel() {
+    return g_lastConflict;
 }
 
 Counts LaneCounts() {

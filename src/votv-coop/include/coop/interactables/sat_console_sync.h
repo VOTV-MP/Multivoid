@@ -13,6 +13,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace coop::net {
 class Session;
@@ -39,8 +40,13 @@ struct Counts {
     uint64_t linesReturned = 0;
     uint64_t rebinds = 0;
     uint64_t busyRebinds = 0;
+    uint64_t hostRan = 0;      // the host's own lines that ran at a console
+    uint64_t hostRefused = 0;  // the host's own lines answered a refusal, whatever its reason
+    uint64_t conflicts = 0;    // lines (anyone's) held back because another console runs what they write
 };
 Counts LaneCounts();
 size_t KeptTerminals(void** out, size_t cap);
+// The panel's name of the console whose running command last held a line back; empty until one did.
+std::wstring LastConflictPanel();
 
 }  // namespace coop::sat_console_sync

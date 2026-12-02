@@ -63,6 +63,7 @@ int      g_calForClients = 0;  // HOST: calibratteDish bodies on a terminal it r
 uint64_t g_nextCheckMs = 0;
 bool     g_hostArmed = false;
 bool     g_conflictTyped = false;  // HOST, conflict: its sd.calall was typed at the first console
+uint64_t g_baseConflicts = 0, g_baseHostRan = 0, g_baseHostRefused = 0;  // HOST, conflict: the lane's counts when it typed
 bool     g_hostDone = false;
 int      g_hostBoxesBefore = 0;  // HOST: gift boxes when it armed
 
@@ -399,9 +400,10 @@ void HostJudgeDiscard() {
 }
 
 // Conflict, the host: once the client's run is live on the host (its calibration begun; in the red, its line run), the
-// host types sd.calall at the FIRST console. A console may not start the command while another console's runs it, so
-// the host must answer with the running console's name and run nothing. Each outcome is an event: the refusal on the
-// host's own terminal, or the first console's kept terminal busy (its line ran).
+// host types sd.calall at the FIRST console. A console may not start the command while another console's runs it, so the
+// host must hold the line back, naming the console that runs it, and run nothing. Each outcome is the lane's own count of
+// that line's judgement, read the next time the lane has drained the host's lines, never the text on a terminal (the
+// terminal's log is repainted when the shown console moves, which this line's own console change causes).
 void HostConflict() {
     const bool live = Mode() == "conflict" ? g_calForClients >= 1 : SU::LaneCounts().linesRun >= 1;
     void* term = SC::LocalTerminal();
@@ -410,6 +412,10 @@ void HostConflict() {
     if (!live || !term || !DrillPanels(hostPanel, clientPanel)) return;
     if (!g_conflictTyped) {
         g_conflictTyped = true;
+        const SU::Counts before = SU::LaneCounts();
+        g_baseConflicts = before.conflicts;
+        g_baseHostRan = before.hostRan;
+        g_baseHostRefused = before.hostRefused;
         SC::RunCommand(term, L"clr");
         if (!SC::WriteUsed(term, hostPanel)) {
             g_hostDone = true;
@@ -421,23 +427,29 @@ void HostConflict() {
                 SC::PanelName(hostPanel).c_str());
         return;
     }
-    if (Log(term).find(L"is running sd.calall") != std::wstring::npos) {
+    const SU::Counts c = SU::LaneCounts();
+    if (c.conflicts > g_baseConflicts) {
         g_hostDone = true;
-        UE_LOGI("[SAT-DRILL] host DONE in session %d (%s): sd.calall at '%ls' was refused, answered with the console that "
-                "runs it, while '%ls' ran it -- PASS", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(),
-                SC::PanelName(clientPanel).c_str());
+        const std::wstring holder = SU::LastConflictPanel();
+        if (holder != SC::PanelName(clientPanel)) {
+            UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall was held back by console '%ls', not by '%ls' that runs it",
+                    g_session, Mode().c_str(), holder.c_str(), SC::PanelName(clientPanel).c_str());
+            return;
+        }
+        UE_LOGI("[SAT-DRILL] host DONE in session %d (%s): sd.calall at '%ls' was held back by '%ls' that runs it, and ran "
+                "nowhere -- PASS", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(), holder.c_str());
         return;
     }
-    void* kept[16];
-    const size_t n = SU::KeptTerminals(kept, 16);
-    for (size_t i = 0; i < n; ++i) {
-        bool busy = false;
-        if (SC::ReadUsed(kept[i]) != hostPanel || !SC::ReadProcessing(kept[i], busy) || !busy) continue;
+    if (c.hostRan > g_baseHostRan) {
         g_hostDone = true;
-        UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall ran at console '%ls' although console '%ls' "
-                "was running it", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(),
-                SC::PanelName(clientPanel).c_str());
+        UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall ran at console '%ls' although console '%ls' was "
+                "running it", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(), SC::PanelName(clientPanel).c_str());
         return;
+    }
+    if (c.hostRefused > g_baseHostRefused) {
+        g_hostDone = true;
+        UE_LOGW("[SAT-DRILL] ABANDONED on the host in session %d (%s): the host's sd.calall was refused for another reason "
+                "than a clash (the lane's own line says which)", g_session, Mode().c_str());
     }
 }
 
