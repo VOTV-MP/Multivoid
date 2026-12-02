@@ -607,6 +607,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"tutorwall_spikes_c", L"runtrigger", L"tutorwall_spikes_c.runtrigger", 0xce1a7ca786fd2555ull, 0x2aada52a41926f69ull},
     {L"ui_breakercomp_c", L"executeubergraph_ui_breakercomp", L"ui_breakercomp_c.executeubergraph_ui_breakercomp", 0xd3c93c9d2749b427ull, 0x25d3c9c8f915adeeull},
     {L"ui_console_c", L"calibrattedish", L"ui_console_c.calibrattedish", 0xa597f7ee4f8fac28ull, 0x2881f069ec627a5aull},
+    {L"ui_console_c", L"enter", L"ui_console_c.enter", 0x6a2d5d90ab51fa2dull, 0x9e2d35ef5a7572bbull},
     {L"ui_console_c", L"entercommand", L"ui_console_c.entercommand", 0xcd4134fb2734c756ull, 0x68cdb35fc5acd857ull},
     {L"ui_console_c", L"executeubergraph_ui_console", L"ui_console_c.executeubergraph_ui_console", 0xd3c93c9d2749b427ull, 0xc78c7991851c1268ull},
     {L"ui_console_c", L"writetolog", L"ui_console_c.writetolog", 0x9e112e90c360df69ull, 0x32670eb7b5e3d84bull},
