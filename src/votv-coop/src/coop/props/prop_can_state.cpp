@@ -7,6 +7,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_record_sync.h"
 #include "coop/props/join_membership_sweep.h"
+#include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_save_data.h"
 
 #include "ue_wrap/actors/prop.h"
@@ -142,7 +143,7 @@ CanState DefaultsOf(void* object) {
 // Whether the host awaits the author's record of this Key from a client: the can is the host's copy of that client's drop.
 bool RecordOwed(const std::wstring& key) {
     for (uint8_t s = 1; s < coop::net::kMaxPeers; ++s)
-        if (coop::prop_save_data::AwaitsRecordFrom(key, s)) return true;
+        if (coop::prop_record_awaits::AwaitsRecordFrom(key, s)) return true;
     return false;
 }
 
@@ -201,7 +202,7 @@ void OnInitPost(const sg::Call& c) {
         return;
     }
     // The host's copy of a client's drop awaits that client's record, and the host's own wait for it says so
-    // (prop_save_data::AwaitsRecordFrom, cleared when the record lands, its sender goes, it times out or the session
+    // (prop_record_awaits::AwaitsRecordFrom, cleared when the record lands, its sender goes, it times out or the session
     // ends): a change here before it lands is not sent, and not known either, so the record that lands is the one that
     // stands. A hand actor and a host-authored drop are owed nothing and publish their changes at once.
     if (RecordOwed(key)) {

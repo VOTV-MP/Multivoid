@@ -17,7 +17,7 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/player/slot_mask.h"
 #include "coop/props/prop_key_index.h"
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_claims.h"
 #include "coop/requester_feedback/requester_feedback.h"
 
 #include "ue_wrap/actors/woodchipper.h"
@@ -511,7 +511,7 @@ struct ReplayCtx {
 
 // As MTA's entity-add packet carries a vehicle's whole state in one write (CPacketHandler.cpp:3472-3474): every chipper
 // is sent whole, fuel and switch, whatever it holds or does. The class's own record is not carried by the generic prop record
-// (prop_save_data::DeclareClassOwnedElsewhere, at Install), so this send is where the joiner's fuel comes from, beside the
+// (prop_record_claims::DeclareClassOwnedElsewhere, at Install), so this send is where the joiner's fuel comes from, beside the
 // game's own save the capture carries.
 void EachForReplay(void* ctx, void* chipper) {
     ReplayCtx& c = *static_cast<ReplayCtx*>(ctx);
@@ -533,7 +533,7 @@ void Install(N::Session* session) {
     // This lane owns the chipper's fuel and switch. The class's getData and loadData carry `fuel`, so the generic prop record
     // would cover it: a client's record intent would write the fuel on the host past this lane's judge, and loadData runs
     // neither watched body. The announced changes and the join's state carry what the record did.
-    coop::prop_save_data::DeclareClassOwnedElsewhere(L"woodchipper_C");
+    coop::prop_record_claims::DeclareClassOwnedElsewhere(L"woodchipper_C");
     g_session.store(session, std::memory_order_release);
     coop::requester_feedback::Install(session);
     RegisterOnce();

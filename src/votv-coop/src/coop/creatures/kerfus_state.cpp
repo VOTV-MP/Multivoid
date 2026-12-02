@@ -11,6 +11,7 @@
 #include "coop/net/session.h"
 #include "coop/props/active_drive.h"
 #include "coop/props/prop_drive_host.h"
+#include "coop/props/prop_record_claims.h"
 
 #include "ue_wrap/actors/kerfus.h"
 #include "ue_wrap/core/log.h"
@@ -141,6 +142,12 @@ bool Apply(const coop::net::KerfusStatePayload& p) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    // A client's record intent for a Kerfus never writes what the host's own brain and tick own: bools[1] = [active,
+    // searching] and floats[1] = [energy] (the class's Blueprint: getData :2031-2035,
+    // loadData :1992-2008). `searching` is the host brain's, which loadData reads to start a search.
+    coop::prop_record_claims::DeclareFieldsOwnedElsewhere(
+        L"p_kerfus_C", {{ue_wrap::save_record::RecordGroup::Bools, 1, 0, 2},
+                        {ue_wrap::save_record::RecordGroup::Floats, 1, 0, 1}});
     if (!g_watched) g_watched = sg::WatchName(kRowReceiveTick, kTagTick, nullptr, &OnTickPost);
 }
 

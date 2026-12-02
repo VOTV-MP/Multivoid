@@ -1,6 +1,6 @@
 // coop/interactables/floppybox_sync.cpp -- see coop/interactables/floppybox_sync.h.
 
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_claims.h"
 #include "coop/interactables/floppybox_sync.h"
 
 #include "coop/element/bind_wait.h"
@@ -383,7 +383,7 @@ void ReplayClientBlob(const uint8_t* bytes, size_t n, int senderSlot) {
 void Install(coop::net::Session* session) {
     // This lane owns the crate's floppyTypes/floppyData stack, which is exactly what the crate's
     // own save record serializes.
-    coop::prop_save_data::DeclareClassOwnedElsewhere(L"prop_floppyBox_C");
+    coop::prop_record_claims::DeclareClassOwnedElsewhere(L"prop_floppyBox_C");
     g_session.store(session, std::memory_order_release);
 }
 

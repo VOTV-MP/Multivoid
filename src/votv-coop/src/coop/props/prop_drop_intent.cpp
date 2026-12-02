@@ -14,6 +14,7 @@
 #include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn (exclude host-echo adopt spawns)
 #include "coop/props/join_membership_sweep.h"// RecordSelfAuthored (a player's own prop is never divergence)
 #include "coop/props/prop_lifecycle.h"      // IsPerPlayerPropClass (the host gate)
+#include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/prop_spawn_authoring.h" // BirthIsPlayerAuthored (the spawn menu, the toolgun, the hacksaw, the pry)
 #include "coop/props/prop_drive_rules.h"    // kRestVelCmS: the floor under which a spawn is written no velocity
@@ -366,7 +367,7 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
     // publishing that as canonical would overwrite the author's real state on the author's own
     // machine. The wait is set before a parked record applies, so a class gate asked from the park
     // finds the author's wait, and the record's land clears it and publishes what the host then holds.
-    coop::prop_save_data::ExpectRecordFor(actor, key, authorSlot);
+    coop::prop_record_awaits::ExpectRecordFor(actor, key, authorSlot);
     coop::prop_save_data::ApplyParked(actor, key);
     // A container's contents are not in its record: they come as the author's birth slice.
     coop::props::container_birth::ExpectBirthSlice(actor, authorSlot);

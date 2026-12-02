@@ -12,6 +12,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
+#include "coop/props/prop_record_claims.h"
 #include "coop/session/net_pump.h"      // IsInAnnouncedWorld: a client's own world load runs natively
 
 #include "ue_wrap/core/log.h"
@@ -359,6 +360,11 @@ void RegisterWatches() {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     RegisterWatches();
+    // The two bits this lane's press writes on the host (Execute) are its own: a client's record intent for a
+    // camera never writes them there. prop_camera_bad_C's record carries them as bools[1] = [active, isLight]
+    // (the class's Blueprint: getData :523, loadData :342-352).
+    coop::prop_record_claims::DeclareFieldsOwnedElsewhere(
+        L"prop_camera_bad_C", {{ue_wrap::save_record::RecordGroup::Bools, 1, 0, 2}});
 }
 
 void Tick(coop::net::Session& session) {

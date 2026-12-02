@@ -2,7 +2,7 @@
 // or a trowel. See coop/props/bucket_sync.h.
 //
 // A bucket, a bag or a trowel the client held reaches the host in its drop's record. This gate lets one land only when (a) it is
-// the record the sender's own drop awaits (prop_save_data::AwaitsRecordFrom), and (b) every number is one the class can hold:
+// the record the sender's own drop awaits (prop_record_awaits::AwaitsRecordFrom), and (b) every number is one the class can hold:
 // the water within the bucket's maxHeight and the soap within a forged-row bound (the BP caps neither), a concrete bucket's
 // units within 20 and the units it had when the sender took it, a bag's within its maxUnits, a trowel's load within 5. Any other
 // record is refused, final for that record, counted by cause: its wait ends, so the element's rows are not held back, and the host's row of
@@ -19,7 +19,7 @@
 #include "coop/props/bucket_hold_ledger.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_record_gates.h"
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_awaits.h"
 
 #include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/actors/prop.h"
@@ -49,7 +49,7 @@ bool Refuse(void* actor, uint8_t slot, const std::wstring& key, Count cause, con
                 static_cast<unsigned long long>(n));
     // A refused record is final for its key: the wait ends, so the lane sends the element's first row to every peer (the record lane's
     // own end of a wait, as a landed record's).
-    coop::prop_save_data::EndAwaitFrom(key, slot);
+    coop::prop_record_awaits::EndAwaitFrom(key, slot);
     // The sender's copy is set right by the host's own numbers (MTA CGame.cpp:2775-2793). A copy with no element id yet is owed the row,
     // which goes at the mint of its id; any other refusal is the transport's, said once per key.
     if (!SendRowTo(slot, actor)) {
@@ -93,7 +93,7 @@ bool Judge(void* actor, uint8_t slot, const SR::SaveRecord& rec) {
                 key.c_str());
         return true;
     }
-    if (key.empty() || !coop::prop_save_data::AwaitsRecordFrom(key, slot))
+    if (key.empty() || !coop::prop_record_awaits::AwaitsRecordFrom(key, slot))
         return Refuse(actor, slot, key, Count::RecordsNotAwaited, "no drop of this sender awaits it");
     B::Record r;
     if (!B::ReadRecord(kind, rec, r)) return Refuse(actor, slot, key, Count::RecordsOutOfRange, "it is not this class's record layout");

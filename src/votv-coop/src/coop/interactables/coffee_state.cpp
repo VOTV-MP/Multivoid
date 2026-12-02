@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_record_gates.h"
+#include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_save_data.h"
 
 #include "ue_wrap/actors/prop.h"
@@ -214,7 +215,7 @@ void OnHitPost(const sg::Call& call) {
 // final for that record, so it is counted once.
 bool AcceptsClientRecord(void* actor, uint8_t senderSlot) {
     const std::wstring key = ue_wrap::prop::GetKeyString(actor);
-    if (!key.empty() && coop::prop_save_data::AwaitsRecordFrom(key, senderSlot)) return true;
+    if (!key.empty() && coop::prop_record_awaits::AwaitsRecordFrom(key, senderSlot)) return true;
     ++g_recordsRefused;
     static uint64_t s_nextSayMs = 0;
     static uint64_t s_since = 0;

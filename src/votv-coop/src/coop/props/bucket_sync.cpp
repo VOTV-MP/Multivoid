@@ -13,7 +13,7 @@
 #include "coop/props/bucket_hold_ledger.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/props/prop_element_tracker.h"
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_awaits.h"
 #include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -189,7 +189,7 @@ void FlushOwed();
 // row of them would put every peer's copy there, the author's included.
 bool RecordAwaited(void* actor) {
     const std::wstring key = ue_wrap::prop::GetKeyString(actor);
-    return !key.empty() && coop::prop_save_data::StillAwaited(key);
+    return !key.empty() && coop::prop_record_awaits::StillAwaited(key);
 }
 
 Known& KnownOf(uint32_t eid, void* actor) {

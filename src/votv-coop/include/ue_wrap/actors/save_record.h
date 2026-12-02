@@ -58,6 +58,36 @@ struct SaveRecord {
     bool                                            nestedCarried = false;
 };
 
+// The record's ten typed groups, in the order SaveRecord declares them (`signals` is flat and has no address).
+enum class RecordGroup : uint8_t { Bools, Floats, Ints, Strings, Classes, Vectors, Rotators, Transforms, Bytes, Names };
+
+// One field of a record is addressed by position, since the record carries no names: `count` elements from
+// [group][outer][first], where `outer` is the leaf class level that wrote them (Aprop_C's own is 0, a subclass appends
+// the next). Every reader of a record's fields names one this way.
+struct RecordField {
+    RecordGroup group;
+    uint8_t     outer, first, count;
+};
+
+// Calls `fn` with the group `g` of each record given (`fn(rec.bools, ...)` for Bools, and so on), the one place that maps a
+// RecordGroup to the vector it names: a reader of a RecordField goes through it, so no group is skipped by a switch of its own.
+// Every group is a vector<vector<T>>; the records may be const.
+template <class F, class... Rec>
+void VisitGroup(RecordGroup g, F&& fn, Rec&... recs) {
+    switch (g) {
+        case RecordGroup::Bools:      fn(recs.bools...); break;
+        case RecordGroup::Floats:     fn(recs.floats...); break;
+        case RecordGroup::Ints:       fn(recs.ints...); break;
+        case RecordGroup::Strings:    fn(recs.strings...); break;
+        case RecordGroup::Classes:    fn(recs.classes...); break;
+        case RecordGroup::Vectors:    fn(recs.vectors...); break;
+        case RecordGroup::Rotators:   fn(recs.rotators...); break;
+        case RecordGroup::Transforms: fn(recs.transforms...); break;
+        case RecordGroup::Bytes:      fn(recs.bytes...); break;
+        case RecordGroup::Names:      fn(recs.names...); break;
+    }
+}
+
 // ARRAY ELEMENT STRIDE is the 16-ALIGNED struct size, not the dump's raw `Size:` line.
 // Fstruct_save embeds an FTransform, whose FQuat is 16-aligned, so the struct's own alignment
 // is 16 and its element stride is the size rounded up to that -- which is what the SDK reports
@@ -182,6 +212,17 @@ inline bool RecordName(const SaveRecord& r, std::wstring& out) {
     return true;
 }
 
+// The fields at which the RECEIVER's own values stand whatever an applied record says. Before the load, the receiver's
+// record is captured by the class's own getData and its values at `fields` are written over the merged record, each
+// group grown to the address (outer, then element) when the record is short there. When that capture fails or lacks an
+// address nothing is written, ApplyRecord returns false and `refused` is set: a record is never applied unkept.
+// `replaced` receives how many elements of the applied record differed from the receiver's own.
+struct RecordKeep {
+    std::vector<RecordField> fields;
+    bool                     refused  = false;
+    uint32_t                 replaced = 0;
+};
+
 // Hand a record back to `actor` through its own `loadData` -- the LEAF half of it only.
 //
 // Aprop_C::loadData restores the save Key, the two names, the four saved bools, the scale and the
@@ -195,7 +236,14 @@ inline bool RecordName(const SaveRecord& r, std::wstring& out) {
 // is where a food keeps its temperature. Which elements those are is read off the base class at
 // runtime, never listed here. Two dispatches: the base capture and the apply.
 // `load` is forwarded to the write of the merged record (see ClassLoad).
-bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load);
+// `keep` (see RecordKeep) names the fields at which the receiver's own values stand whatever `r` says.
+bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load, RecordKeep* keep = nullptr);
+
+// The keep's rule on two records, no engine: into `rec`, every element `own` holds at `fields`. False, with `rec`
+// untouched, when `own` lacks one of the addresses. `replaced`, when given, receives the count of elements of `rec` that
+// differed (an element `rec` lacked counts as differing).
+bool KeepFields(SaveRecord& rec, const SaveRecord& own, const std::vector<RecordField>& fields,
+                uint32_t* replaced = nullptr);
 
 // True while ApplyRecord runs: what a prop's own bodies do then is a record arriving, not a change to report.
 // Game thread.

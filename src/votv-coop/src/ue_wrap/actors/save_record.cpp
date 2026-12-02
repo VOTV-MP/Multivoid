@@ -503,7 +503,50 @@ bool IsPropClass(void* cls) {
     return cls && EnsurePropClass() && R::IsDescendantOfAny(cls, &g_propCls, 1);
 }
 
-bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load) {
+namespace {
+
+// Whether `own` holds `f.count` elements at [outer][first] of one group.
+template <class V>
+bool HoldsAddress(const std::vector<std::vector<V>>& own, const RecordField& f) {
+    return f.outer < own.size() && own[f.outer].size() >= static_cast<size_t>(f.first) + f.count;
+}
+
+bool HoldsField(const SaveRecord& own, const RecordField& f) {
+    bool holds = false;
+    VisitGroup(f.group, [&](const auto& group) { holds = HoldsAddress(group, f); }, own);
+    return holds;
+}
+
+// `dst` grown to the address on both levels, then `own`'s elements there.
+template <class V>
+void KeepIn(std::vector<std::vector<V>>& dst, const std::vector<std::vector<V>>& own, const RecordField& f,
+            uint32_t& replaced) {
+    if (dst.size() <= f.outer) dst.resize(static_cast<size_t>(f.outer) + 1);
+    std::vector<V>& d = dst[f.outer];
+    const size_t end = static_cast<size_t>(f.first) + f.count;
+    if (d.size() < end) d.resize(end);
+    for (size_t i = f.first; i < end; ++i) {
+        if (!(d[i] == own[f.outer][i])) ++replaced;
+        d[i] = own[f.outer][i];
+    }
+}
+
+void KeepField(SaveRecord& rec, const SaveRecord& own, const RecordField& f, uint32_t& replaced) {
+    VisitGroup(f.group, [&](auto& dst, const auto& src) { KeepIn(dst, src, f, replaced); }, rec, own);
+}
+
+}  // namespace
+
+bool KeepFields(SaveRecord& rec, const SaveRecord& own, const std::vector<RecordField>& fields, uint32_t* replaced) {
+    for (const RecordField& f : fields)
+        if (!HoldsField(own, f)) return false;
+    uint32_t n = 0;
+    for (const RecordField& f : fields) KeepField(rec, own, f, n);
+    if (replaced) *replaced = n;
+    return true;
+}
+
+bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load, RecordKeep* keep) {
     const ApplyingScope applying;
     if (!actor || !EnsurePropClass() || !g_baseGetData) return false;
     const ClassVerbs* v = VerbsFor(R::ClassOf(actor));
@@ -541,6 +584,15 @@ bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load) {
     SpliceGroups(merged.bytes,      base.bytes);
     SpliceGroups(merged.names,      base.names);
     SpliceElements(merged.signals,  base.signals);   // a flat array, so the rule applies one level up
+    // The fields the receiver keeps are its OWN values from the class's own getData (the leaf groups the base
+    // capture above does not carry). A capture that fails or lacks an address leaves the record unapplied.
+    if (keep && !keep->fields.empty()) {
+        SaveRecord own;
+        if (!CallForRecord(actor, v->getData, own) || !KeepFields(merged, own, keep->fields, &keep->replaced)) {
+            keep->refused = true;
+            return false;
+        }
+    }
     ParamFrame f(v->loadData);
     const int32_t off = f.ParamOffset(L"data");
     if (!f.valid() || off < 0 || off + kSaveRecordBytes > f.FrameSize()) return false;
