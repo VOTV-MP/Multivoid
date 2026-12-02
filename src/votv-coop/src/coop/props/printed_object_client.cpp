@@ -89,6 +89,11 @@ void ApplyState(const N::PrintedStatePayload& p) {
     const std::wstring key = TextOf(p.key, p.keyLen, N::kPrintKeyMax);
     const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
     void* actor = ActorOf(p.eid);
+    if (actor && R::ClassOf(actor) != PrintedClass()) {
+        // The element this id names is not a printed object here: the state is not applied to it.
+        UE_LOGW("printer_sync: printed eid=%u names an element that is not a printed object here -- ignored", p.eid);
+        return;
+    }
     bool fresh = false;
     if (!actor) {
         if ((actor = FindByKey(key))) {
@@ -248,7 +253,8 @@ void ResetClientObjects() {
 void OnState(const coop::net::PrintedStatePayload& p) {
     if (!IsClient()) return;
     if (p.op == N::kPrintedGone) {
-        if (void* const a = ActorOf(p.eid)) E::DestroyActor(a);
+        void* const a = ActorOf(p.eid);
+        if (a && R::ClassOf(a) == PrintedClass()) E::DestroyActor(a);
         return;
     }
     ApplyState(p);

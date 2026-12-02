@@ -17,8 +17,8 @@
 #include <windows.h>
 
 #include <cmath>
+#include <map>
 #include <string>
-#include <unordered_map>
 
 namespace coop::printer_sync {
 using namespace detail;
@@ -34,7 +34,7 @@ using coop::element::ElementId;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-constexpr uint64_t kRestReadMs = 500;  // the host's read of where each rests
+constexpr uint64_t kRestReadMs = 500;  // the least time between two reads of one object's rest
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -48,9 +48,20 @@ struct Tracked {
     uint8_t light = 0;
     int32_t bites = 0;
     int16_t half[3] = {}, centre[3] = {};  // the model's bounds, whole cm, for a client with no model of its own
+    uint64_t nextAt = 0;                   // when its rest is read next
 };
-std::unordered_map<uint32_t, Tracked> g_tracked;  // by element id
-uint64_t g_restAt = 0;
+std::map<uint32_t, Tracked> g_tracked;  // by element id, in order: the rest reads go round it
+uint32_t g_cursor = 0;                  // the element whose rest was read last
+
+// A printed object is over: every peer is told, and its record goes.
+void EndTracked(std::map<uint32_t, Tracked>::iterator it) {
+    N::PrintedStatePayload p{};
+    p.eid = it->first;
+    p.op = N::kPrintedGone;
+    if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedState, &p, sizeof(p));
+    UE_LOGI("printer_sync: printed eid=%u is gone on the host", it->first);
+    g_tracked.erase(it);
+}
 
 void MakeState(uint32_t eid, const Tracked& t, N::PrintedStatePayload& p) {
     p = N::PrintedStatePayload{};
@@ -168,39 +179,44 @@ void OnPrintedEnd(const coop::element::death_seam::ActorEnd& end) {
     if (!IsHost()) return;
     for (auto it = g_tracked.begin(); it != g_tracked.end(); ++it) {
         if (it->second.actor != end.actor || it->second.idx != end.actorIndex) continue;
-        N::PrintedStatePayload p{};
-        p.eid = it->first;
-        p.op = N::kPrintedGone;
-        if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedState, &p, sizeof(p));
-        UE_LOGI("printer_sync: printed eid=%u is gone on the host", it->first);
-        g_tracked.erase(it);
+        EndTracked(it);
         return;
     }
 }
 
-// Where each rests. A body at rest announces nothing the engine lets this lane observe, so this one read stays a poll, at
-// 2 Hz and over the few objects tracked; the light, the bites and the births and deaths are events.
+// Where each rests. A body at rest announces nothing the engine lets this lane observe (UPrimitiveComponent::OnComponentSleep
+// is a multicast no seam of ours sees, as prop_syncer_client notes), so this one read stays a poll; the light, the bites and
+// the births and deaths are events. It reads ONE object per pump tick, round-robin, each at least kRestReadMs after its last
+// read, so the six reflected reads of an object never pile up with those of the others in one frame. An object whose
+// actor is gone with no death seam word (a destroy the seam drained late) is dropped here, and its peers told.
 void HostObjectsTick() {
+    if (g_tracked.empty()) return;
     const uint64_t now = Now();
-    if (now < g_restAt) return;
-    g_restAt = now + kRestReadMs;
-    for (auto& [eid, t] : g_tracked) {
-        // Where it rests: sent once it is at rest and moved, since each peer's own physics carries it in between
-        // (and the held-prop stream while a player holds it).
-        FVector at{};
-        FRotator rot{};
-        if (!E::TryGetActorLocation(t.actor, at) || !E::TryGetActorRotation(t.actor, rot) ||
-            !E::IsActorRootSimulatingPhysics(t.actor) || !E::IsActorRootBodyAtRest(t.actor))
-            continue;
-        const float dx = at.X - t.loc.X, dy = at.Y - t.loc.Y, dz = at.Z - t.loc.Z;
-        const float turn = std::fabs(ue_wrap::NormalizeAxis(rot.Pitch - t.rot.Pitch)) +
-                           std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - t.rot.Yaw)) +
-                           std::fabs(ue_wrap::NormalizeAxis(rot.Roll - t.rot.Roll));
-        if (dx * dx + dy * dy + dz * dz <= kMovedCm * kMovedCm && turn <= kTurnedDeg) continue;
-        t.loc = at;
-        t.rot = rot;
-        SendState(-1, eid, t);
+    auto it = g_tracked.upper_bound(g_cursor);
+    if (it == g_tracked.end()) it = g_tracked.begin();
+    Tracked& t = it->second;
+    if (now < t.nextAt) return;
+    g_cursor = it->first;
+    t.nextAt = now + kRestReadMs;
+    if (!R::IsLiveByIndex(t.actor, t.idx)) {
+        EndTracked(it);
+        return;
     }
+    // Where it rests: sent once it is at rest and moved, since each peer's own physics carries it in between
+    // (and the held-prop stream while a player holds it).
+    FVector at{};
+    FRotator rot{};
+    if (!E::TryGetActorLocation(t.actor, at) || !E::TryGetActorRotation(t.actor, rot) ||
+        !E::IsActorRootSimulatingPhysics(t.actor) || !E::IsActorRootBodyAtRest(t.actor))
+        return;
+    const float dx = at.X - t.loc.X, dy = at.Y - t.loc.Y, dz = at.Z - t.loc.Z;
+    const float turn = std::fabs(ue_wrap::NormalizeAxis(rot.Pitch - t.rot.Pitch)) +
+                       std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - t.rot.Yaw)) +
+                       std::fabs(ue_wrap::NormalizeAxis(rot.Roll - t.rot.Roll));
+    if (dx * dx + dy * dy + dz * dz <= kMovedCm * kMovedCm && turn <= kTurnedDeg) return;
+    t.loc = at;
+    t.rot = rot;
+    SendState(-1, it->first, t);
 }
 
 // Every printed object the host holds, to a joiner: those its game built while no peer was connected are tracked first.
@@ -217,7 +233,7 @@ void SendObjects(int slot) {
 
 void ResetHostObjects() {
     g_tracked.clear();
-    g_restAt = 0;
+    g_cursor = 0;
 }
 
 }  // namespace detail
@@ -236,7 +252,11 @@ void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p) {
         t.light = Get<uint8_t>(t.actor, L"lightActive", 0);
         SendState(-1, p.eid, t);
     } else if (p.op == N::kPrintedBite) {
-        const int32_t bites = Get<int32_t>(t.actor, L"bites", 0) - 1;
+        // The game's own eat refuses an object that is not edible, or whose bites are spent: so does this judge, so a
+        // press of the intent is never more than a body's own bite.
+        const int32_t left = Get<int32_t>(t.actor, L"bites", 0);
+        if (!Get<uint8_t>(t.actor, L"edible", 0) || left <= 0) return;
+        const int32_t bites = left - 1;
         Put<int32_t>(t.actor, L"bites", bites);
         if (bites <= 0) {
             E::DestroyActor(t.actor);  // the death seam sends its end

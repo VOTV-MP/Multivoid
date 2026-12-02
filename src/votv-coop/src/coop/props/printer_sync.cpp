@@ -98,13 +98,25 @@ void SettleWatches() {
     UE_LOGI("printer_sync: watches settled (%d of %d live)", live, kWatchCount);
 }
 
-// The Func patch on the finish of a spawn, the seam a printer's product is minted at (host_spawn_watcher's seam).
+// The Func patch on the finish of a spawn, the seam a printer's product is minted at (host_spawn_watcher's seam). Every
+// Blueprint spawn passes it, so it is installed DISARMED and armed only while a host job runs (ufunction_hook.h's shape for a
+// native every Blueprint calls). Only the host's has a use for it.
+void* g_finishFn = nullptr;
+int g_finishTries = 0;
+constexpr int kFinishTries = 600;  // GameplayStatics is resident from boot: a miss for ten seconds of ticks is a real one
+
 void EnsureFinishHook() {
-    if (g_finishHooked) return;
+    if (g_finishHooked || g_finishTries >= kFinishTries) return;
     const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowFinishSpawn);
-    if (!fn) return;  // GameplayStatics not resolved yet: the next tick asks again
+    if (!fn) {  // GameplayStatics not resolved yet: the next tick asks again, a bounded number of times
+        if (++g_finishTries == kFinishTries)
+            UE_LOGE("printer_sync: FinishSpawningActor did not resolve in %d ticks -- a printer's product is minted at its load",
+                    kFinishTries);
+        return;
+    }
     g_finishHooked = true;
-    const bool taken = ue_wrap::ufunction_hook::InstallPostHook(fn, &D::OnFinishSpawn);
+    const bool taken = ue_wrap::ufunction_hook::InstallPostHook(fn, &D::OnFinishSpawn, D::HostJobsRunning());
+    if (taken) g_finishFn = fn.Fn();
     UE_LOGI("printer_sync: FinishSpawningActor Func-patched for a printer's product: %d", taken ? 1 : 0);
 }
 
@@ -121,12 +133,20 @@ void EnsureEndSubscribed() {
 
 namespace detail {
 
-N::Session* Live() {
+N::Session* Running() {
     N::Session* s = g_session.load(std::memory_order_acquire);
-    return (s && s->running() && s->connected()) ? s : nullptr;
+    return (s && s->running()) ? s : nullptr;
 }
-bool IsHost() { N::Session* s = Live(); return s && s->role() == N::Role::Host; }
-bool IsClient() { N::Session* s = Live(); return s && s->role() == N::Role::Client; }
+N::Session* Live() {
+    N::Session* s = Running();
+    return (s && s->connected()) ? s : nullptr;
+}
+bool IsHost() { N::Session* s = Running(); return s && s->role() == N::Role::Host; }
+bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
+
+void ArmFinishHook(bool on) {
+    if (g_finishFn) ue_wrap::ufunction_hook::SetArmed(g_finishFn, &OnFinishSpawn, on);
+}
 
 void* PrintedClass() {
     if (!g_printedClass || !R::IsLive(g_printedClass)) g_printedClass = OI::ClassByName(L"printedObject_C");
@@ -260,13 +280,16 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    N::Session* s = D::Live();
+    N::Session* s = D::Running();
     if (!s) return;
     SettleWatches();
-    EnsureFinishHook();
     EnsureEndSubscribed();
-    if (s->role() == N::Role::Host) D::HostObjectsTick();
-    else D::ClientJobTick();
+    if (s->role() == N::Role::Host) {
+        EnsureFinishHook();
+        D::HostObjectsTick();
+    } else {
+        D::ClientJobTick();
+    }
 }
 
 void SendJoin(int slot) {

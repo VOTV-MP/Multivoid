@@ -167,6 +167,7 @@ void EndJob(std::unordered_map<void*, HostJob>::iterator it, uint8_t reason, uin
     UE_LOGI("printer_sync: printer eid=%u's job %u ended (%s, product eid=%u)", it->second.eid,
             static_cast<unsigned>(it->second.job), reason == N::kPrinterJobDone ? "done" : "gone", product);
     g_jobs.erase(it);
+    if (g_jobs.empty()) ArmFinishHook(false);
     ++g_jobsEnded;
     Publish();
 }
@@ -200,7 +201,9 @@ HostJob* BeginJob(void* printer, int asker) {
     j.nextAt = NowMs() + kSampleMs;
     ReadRow(j, j.row);
     ++g_jobsStarted;
-    return &(g_jobs[printer] = j);
+    HostJob* const rec = &(g_jobs[printer] = j);
+    if (g_jobs.size() == 1) ArmFinishHook(true);
+    return rec;
 }
 
 }  // namespace
@@ -241,6 +244,8 @@ void OnTickPost(const sg::Call& c) {
     Publish();
 }
 
+bool HostJobsRunning() { return !g_jobs.empty(); }
+
 void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResult) {
     if (g_jobs.empty() || !spawnedResult || !IsHost() || R::ClassOf(spawnedResult) != PrintedClass()) return;
     // Only the object a running printer's own tick spawns: the finish runs inside that tick's body.
@@ -265,8 +270,9 @@ void OnPrinterEnd(const coop::element::death_seam::ActorEnd& end) {
     if (it != g_jobs.end() && it->second.idx == end.actorIndex) EndJob(it, N::kPrinterJobGone, 0);
 }
 
-// A job that began while no peer was connected has no record: every printer found printing is recorded now, its state
-// being the live one, and the joiner is handed each job with that state as its resume fields.
+// A job the host's session never saw begin (a printer printing as the session started) has no record: every printer found
+// printing is recorded now, its state being the live one, and the joiner is handed each job with that state as its resume
+// fields. A job that began with the session running is recorded at its print, a peer or none.
 void SendJobs(int slot) {
     N::Session* const s = Live();
     if (!s) return;
@@ -277,6 +283,12 @@ void SendJobs(int slot) {
                 UE_LOGI("printer_sync: printer eid=%u was printing before any peer joined -- its job is recorded now",
                         static_cast<unsigned>(g_jobs[obj].eid));
         }, nullptr);
+    // A record whose printer has stopped printing or is gone is over: it is ended (every peer is told), never handed on.
+    std::vector<void*> over;
+    for (const auto& [printer, j] : g_jobs)
+        if (!R::IsLiveByIndex(j.printer, j.idx) || !Get<uint8_t>(j.printer, L"active", 0)) over.push_back(printer);
+    for (void* const printer : over)
+        if (const auto it = g_jobs.find(printer); it != g_jobs.end()) EndJob(it, N::kPrinterJobGone, 0);
     // Developer red arm of the printer drill: the joiner is handed no job.
     static const bool joinOff = coop::config::ResolveFlag(coop::config_registry::rows::printer_job_join_off);
     int sent = 0;
@@ -296,6 +308,7 @@ void ResetHostJobs() {
             static_cast<unsigned long long>(g_printsRun), static_cast<unsigned long long>(g_jobsStarted),
             static_cast<unsigned long long>(g_jobsEnded));
     g_jobs.clear();
+    ArmFinishHook(false);
     g_asker = -1;
     g_hasEnd = false;
     g_printsRun = g_jobsStarted = g_jobsEnded = g_rowsDropped = 0;

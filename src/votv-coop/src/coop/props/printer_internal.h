@@ -34,10 +34,14 @@ struct Ours {
     ~Ours() { g_ours = was; }
 };
 
-// The running session when it is connected, and the role it runs in.
-coop::net::Session* Live();
+// The session while it runs, and the role this process holds in it. A host's job and object records and a client's park
+// stand or fall with the session, not with a peer being connected at the moment: a spell with no peer ends a job and a
+// death the same as one with a peer.
+coop::net::Session* Running();
 bool IsHost();
 bool IsClient();
+// The session when it runs and a peer is connected: the one a message or a stream sample is sent through.
+coop::net::Session* Live();
 
 // The classes of the lane, and whether an actor is a printer.
 void* PrintedClass();
@@ -129,6 +133,10 @@ void OnTickPost(const ue_wrap::script_gate::Call& c);
 void OnFromPrinterPost(const ue_wrap::script_gate::Call& c);
 // The FinishSpawningActor Func patch's callback: a printed object the printer's tick finished spawning.
 void OnFinishSpawn(void* context, void* sourceObject, void* spawnedResult);
+// Whether any job runs on this host: the FinishSpawningActor patch is armed while one does.
+bool HostJobsRunning();
+// Arms or disarms the FinishSpawningActor patch (printer_sync installed it disarmed).
+void ArmFinishHook(bool on);
 // A printer's actor ended its play: its job ends, and every peer is told it ended with no object.
 void OnPrinterEnd(const coop::element::death_seam::ActorEnd& end);
 // HOST: every running job, to a joiner, with the live state as its resume fields.
