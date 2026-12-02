@@ -83,15 +83,13 @@ void HEnter(HStage s) {
 bool HExpired(uint64_t bound) { return NowMs() - g_hsMs > bound; }
 
 void HostFail(const std::string& why) {
-    UE_LOGW("%s host %s FAIL -- %s", kTag, kDepartRow.name, why.c_str());
-    HostEnds(End::Fail, why);
+    HostVerdict(End::Fail, kDepartRow.name, "", why);
     g_hs = HStage::Done;
 }
 
 // A bound ran out with no event to decide on: INVALID, never a verdict on the lane.
 void HostInvalid(const std::string& why) {
-    UE_LOGW("%s host %s INVALID -- %s", kTag, kDepartRow.name, why.c_str());
-    HostEnds(End::Invalid, why);
+    HostVerdict(End::Invalid, kDepartRow.name, "", why);
     g_hs = HStage::Done;
 }
 

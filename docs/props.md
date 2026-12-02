@@ -436,17 +436,17 @@ lifecycle carries it. `[V]` `bed_bunkMattress` and `prop_sleepingbag_mattress` B
 
 ### Props that change on their own
 
-A joiner loads the host's save, so every keyed world prop is a real save-loaded actor with its
-full Blueprint brain ticking on every peer, and no wire carries arbitrary per-prop scalars. A
-prop whose brain advances a local accumulator (concrete drying, a wall curing, food rotting, a
-plant growing) therefore simulates on each peer independently and drifts; a prop whose change
-is derived from the shared clock does not. The rule is that the host owns autonomous
-progression, in one of three shapes chosen per prop: park the brain and let the host author the
-progression through the existing lanes (the pile shape); a host corrector that re-snaps a
-deterministic, clamped accrual when the game keeps re-enabling the tick (the tape reel, at one
-hertz); or an anchor, a start stamp every peer computes from, valid only while the rate is
-constant ([architecture.md](architecture.md), where the authority is going). The reel corrector
-and the food's tick gate and the buckets' lane are built.
+A joiner loads the host's save, so every keyed world prop is a real save-loaded actor with its full Blueprint brain ticking on
+every peer, and no wire carries arbitrary per-prop scalars. A prop whose brain advances a local accumulator (concrete drying, a
+wall curing, food rotting, a plant growing) therefore simulates on each peer independently and drifts; a prop whose change is
+derived from the shared clock does not. The rule is that the host owns autonomous progression, in one of three shapes chosen
+per prop: park the brain and let the host author the progression through the existing lanes (the pile shape); a host corrector
+that re-snaps a deterministic, clamped accrual when the game keeps re-enabling the tick (the tape reel, at one hertz); or an
+anchor, a start stamp every peer computes from, valid only while the rate is constant ([architecture.md](architecture.md),
+where the authority is going). The reel corrector and the food's tick gate and the buckets' lane are built. The white mushroom
+(`prop_food_mushroom7_C`) crosses as any prop; a client clears each copy's looping puffball timer at its BeginPlay
+(`coop/props/prop_food_sync`), so only the host's turns. `[V]` on the rig (`harness/autotest/autotest_farm_harvest.cpp`): host
+copies armed, the client's not, and the host's turn leaves puffballs on both.
 
 A world food takes the first shape (`coop/props/prop_food_sync`). Its tick rolls temperature and spoilage and, at the
 ends of the range, spawns a burnt or frozen copy and destroys itself, so a client's copy is refused its tick at the

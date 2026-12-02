@@ -222,6 +222,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/dronesack_drill_take.cpp
     src/coop/dev/dronesack_drill_host.cpp
     src/coop/dev/dronesack_drill_census.cpp
+    src/coop/dev/dronesack_drill_unhook.cpp
     src/coop/dev/join_prop_loss_drill.cpp
     src/coop/dev/join_prop_loss_drill_arms.cpp
     src/coop/dev/join_prop_loss_drill_bracket.cpp
@@ -242,6 +243,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_drill_race.cpp
     src/coop/dev/prop_act_drill_race_client.cpp
     src/coop/dev/prop_act_drill_snack.cpp
+    src/coop/dev/seams_drill.cpp
+    src/coop/dev/seams_drill_counts.cpp
+    src/coop/dev/seams_drill_finale.cpp
     src/coop/dev/prop_syncer_drill.cpp
     src/coop/dev/prop_syncer_drill_host.cpp
     src/coop/dev/prop_syncer_drill_observer.cpp
@@ -512,6 +516,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bucket_drill_watch.cpp
     src/coop/dev/sound_drill.cpp
     src/coop/dev/generator_drill.cpp
+    src/coop/dev/blackfog_probe.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.

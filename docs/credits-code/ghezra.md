@@ -410,3 +410,33 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   and the door-bashing Ariral stood on that client alone. Kept as written: the use is asked of the host and run there as a raw patty's
   conversion is, and the Ariral the notepad mints is caught at its spawn and mirrored like any follower. On top: the drill reads the
   Ariral on the host and its mirror on the client, with a red that leaves the notepad out of the spawn catch.
+- **A bleeding body's blood marks reach every peer** ([#175](https://github.com/VOTV-MP/Multivoid/pull/175)): the marks a bleeding
+  player's drops leave, and the blood event's, were made on one machine alone, so nobody else saw them. Kept as written: they ride
+  the spill lane, the host sending its own and a client's own drops going to the host as a held spill's would, and his probe. On
+  top: the marks get a replay record of their own, so a joiner sees them, a client lets fall only its own player's drops, and a
+  verdict drill bleeds a body across a rejoin, with a red.
+- **A black fog the host rolls reaches every client** ([#165](https://github.com/VOTV-MP/Multivoid/pull/165)): the black fog came
+  on the host alone. Kept as written: the weather state carries a live black fog, a client starts its own copy at the host's start
+  edge and refuses its copy's ghost spawn, his probe, and the fogs found through the object index instead of an array walk. On
+  top: the bit follows the fog's own birth and end, the client's copy ends through its own fade, and the probe says a verdict on
+  the client's birds and eyes, with a red and a joiner arm.
+- **The picnic's warp arrows cross by place** ([#228](https://github.com/VOTV-MP/Multivoid/pull/228)): the picnic's two arrows
+  were spawned on the host alone, and every joiner's census ended its loaded branches. Kept as written: the arrows cross on the
+  fixture lane as a family of their own, a client binding a loaded arrow at the host's place or spawning a copy, and the host names
+  its standing branches and arrows at each join; renumbered from build 316 to this tree's build. On top: the births record seeds a
+  class the tick it first resolves, so the join-time sweep and its two array walks go, and a verdict drill counts the arrows across
+  a rejoin, with a red.
+- **The client's drone hides its sack when the host unhooks it** ([#166](https://github.com/VOTV-MP/Multivoid/pull/166), its
+  first half): a client's stopped drone never ran the host's `dropSack`, so it drew a second sack. Kept as written: the client
+  shows or hides its copy's sack mesh on the host's `hasSack`. On top: the mesh is set again until it takes, and the drone drill
+  judges the hide, with a red. The PR's other halves wait for their own lanes.
+- **A client's crop harvest is the host's, and so is its yield** ([#115](https://github.com/VOTV-MP/Multivoid/pull/115)): a client's
+  harvest of a ripe crop ran on its own copy, so its yield stayed on its screen alone, and a white mushroom was held off the wire, so
+  a client never saw one. Kept as written: a client sends its harvest of a ripe crop to the host as a plant edit, which the host
+  checks and runs as the plant's own harvest, and the white mushroom crosses as any prop, only the host's turning into a puffball;
+  his harvest drill. On top: the harvest bit moves the build, a harvest of a plant the host no longer holds is refused,
+  never read as a planting, and answered with that plant's end, a client clears a white mushroom's timer at its own BeginPlay
+  instead of a poll, and the drills decide on events, each with a red.
+- **The mushrooms measured** ([#107](https://github.com/VOTV-MP/Multivoid/pull/107)): his drill reads the mushroom spawner, a
+  client's pickup, the growing stage, the puffball and the spore's planting on both peers. Kept as written, with the hit result's
+  optional physical material. On top: it ends on the family verdict, with two reds that drop the spawner's and the spore's rows.

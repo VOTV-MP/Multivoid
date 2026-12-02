@@ -149,8 +149,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
     }
     coop::dev::pile_orphan_drill::NoteSweepBegin();  // [dev] the orphan drill's precondition (a latched bool read when off)
     // The universe is what the host snapshot can express a binding for: keyed interactables and the
-    // keyless trash lineage (a chip pile or a garbage clump at rest, eid-expressed), plus the
-    // wire-suppressed intermediate the client already destroys on sight while connected. Any other
+    // keyless trash lineage (a chip pile or a garbage clump at rest, eid-expressed). Any other
     // keyless actor (a pre-Init Aprop_C) is outside it and never swept.
     // The keyed candidates are the client's own local Prop elements from the registry, never a
     // GUObjectArray scan: deletion by tracked membership, as MTA's CElementGroup iterates its

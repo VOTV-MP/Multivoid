@@ -2,6 +2,8 @@
 
 #include "coop/world/plant_edit_gate.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
@@ -9,6 +11,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
+#include "coop/player/players_registry.h"  // the host's player runs a client's crop harvest
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/prop_key_index.h"
 #include "coop/world/plant_sync.h"
@@ -91,6 +94,9 @@ enum ParentWhy : int { kParentNoPot, kParentFar, kParentFull, kParentWhyCount };
 bool g_keySaid[kKeyWhyCount] = {};
 bool g_parentSaid[kParentWhyCount] = {};
 bool g_rowSaid = false, g_rowClassSaid = false;
+// A client's harvest edits: received, run by the host, refused (no plant held, no ripe crop, out of reach, not run).
+uint64_t g_harvestReceived = 0, g_harvestRan = 0, g_refusedHarvest = 0;
+bool g_harvestSaid = false;
 
 // A refusal that is counted every time and said the first time of a session.
 void RefuseOnce(uint64_t& count, bool& said, uint8_t slot, const wchar_t* what, const std::wstring& key, const wchar_t* why,
@@ -210,6 +216,20 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         return true;
     }
     const bool planting = plant == nullptr;
+    // A harvest names a plant the host holds: its payload describes the plant whole, so one for a plant the host does not
+    // hold (another peer's harvest took it first) would read as a planting and stand it again.
+    // The asker's copy goes with the refusal: the plant's end, as the plant lane sends one, to the asker alone.
+    // The drill's red (plant_harvest_refusal_off) leaves the refusal out, so the harvest edit plants.
+    const bool harvest = (p.editMask & coop::net::plant_edit::kHarvest) != 0;
+    static const bool s_refusalOff = coop::config::ResolveFlag(coop::config_registry::rows::plant_harvest_refusal_off);
+    if (planting && harvest && !s_refusalOff) {
+        RefuseOnce(g_refusedHarvest, g_harvestSaid, slot, L"harvest", key, L"the host holds no plant by key", key);
+        Payload end = p;
+        end.alive = 0;
+        end.editMask = 0;
+        s.SendReliableToSlot(slot, coop::net::ReliableKind::PlantState, &end, static_cast<int>(sizeof(end)));
+        return true;
+    }
     void* plantClass = nullptr;
     if (planting) {
         // The class is the one the host's own list_farmPlants row plants, never one the wire names: the wire's name must be
@@ -285,7 +305,28 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         const Gate gate = Judge(reach.Authorize(plant), sl, slot, L"edit", key, g_refusedReach);
         if (gate == Gate::Wait) return false;
         if (gate == Gate::Refused) {
+            if (harvest) ++g_refusedHarvest;
             changed.push_back(key);
+            return true;
+        }
+        // A ripe crop's harvest: the host runs the plant's own, so the yield it drops is the host's and every peer has it. One
+        // that is no ripe crop here is answered with the host's state.
+        if (harvest) {
+            if (!GP::HarvestTakesPlant(plant)) {
+                RefuseOnce(g_refusedHarvest, g_harvestSaid, slot, L"harvest", key, L"not a ripe crop on the host", key);
+                changed.push_back(key);
+                return true;
+            }
+            if (!GP::RunHarvest(plant, coop::players::Registry::Get().Local())) {
+                ++g_refusedHarvest;
+                UE_LOGW("plant_edit_gate: slot %u's harvest of plant '%ls' did not run on the host", static_cast<unsigned>(slot),
+                        key.c_str());
+                changed.push_back(key);
+                return true;
+            }
+            ++g_harvestRan;
+            index.erase(key);
+            UE_LOGI("plant_edit_gate: HOST ran slot %u's harvest of plant '%ls'", static_cast<unsigned>(slot), key.c_str());
             return true;
         }
         // A changed row is one of the host's own, as a planting's is, and one this plant's class grows from.
@@ -367,6 +408,7 @@ void OnEdit(uint8_t senderSlot, const coop::net::PlantStatePayload& p) {
     if (senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
     EditSlot& sl = g_editSlots[senderSlot];
     Payload copy = p;
+    if (p.editMask & coop::net::plant_edit::kHarvest) ++g_harvestReceived;
     if (!sl.queue.Push(std::move(copy), kEditsPerSlotCap)) {
         if (!sl.fullSaid) {
             sl.fullSaid = true;
@@ -377,19 +419,25 @@ void OnEdit(uint8_t senderSlot, const coop::net::PlantStatePayload& p) {
 }
 
 Counts GetCounts() {
-    return Counts{g_refusedClass, g_refusedReach, g_clamped, g_refusedKey, g_refusedRow, g_refusedParent};
+    return Counts{g_refusedClass, g_refusedReach, g_clamped,       g_refusedKey,   g_refusedRow,
+                  g_refusedParent, g_harvestReceived, g_harvestRan, g_refusedHarvest};
 }
 
 void OnDisconnect() {
-    if (g_refusedClass || g_refusedReach || g_clamped || g_refusedKey || g_refusedRow || g_refusedParent)
-        UE_LOGI("plant_edit_gate: session end -- refused for class=%llu reach=%llu key=%llu row=%llu parent=%llu, values clamped=%llu",
+    if (g_refusedClass || g_refusedReach || g_clamped || g_refusedKey || g_refusedRow || g_refusedParent || g_harvestReceived)
+        UE_LOGI("plant_edit_gate: session end -- refused for class=%llu reach=%llu key=%llu row=%llu parent=%llu, values clamped=%llu; "
+                "harvests received=%llu ran=%llu refused=%llu",
                 static_cast<unsigned long long>(g_refusedClass), static_cast<unsigned long long>(g_refusedReach),
                 static_cast<unsigned long long>(g_refusedKey), static_cast<unsigned long long>(g_refusedRow),
-                static_cast<unsigned long long>(g_refusedParent), static_cast<unsigned long long>(g_clamped));
+                static_cast<unsigned long long>(g_refusedParent), static_cast<unsigned long long>(g_clamped),
+                static_cast<unsigned long long>(g_harvestReceived), static_cast<unsigned long long>(g_harvestRan),
+                static_cast<unsigned long long>(g_refusedHarvest));
     g_refusedClass = g_refusedReach = g_clamped = g_refusedKey = g_refusedRow = g_refusedParent = 0;
+    g_harvestReceived = g_harvestRan = g_refusedHarvest = 0;
     for (bool& said : g_keySaid) said = false;
     for (bool& said : g_parentSaid) said = false;
     g_rowSaid = g_rowClassSaid = false;
+    g_harvestSaid = false;
     for (bool& said : g_clampSaid) said = false;
     OnWorldChange();
 }

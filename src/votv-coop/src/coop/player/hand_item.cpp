@@ -13,7 +13,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_echo_suppress.h"
-#include "coop/props/prop_lifecycle.h"  // the two prop families never on the wire (ResolveHandClass)
+#include "coop/props/prop_lifecycle.h"  // the prop family never on the wire (ResolveHandClass)
 #include "coop/props/trash_collect_sync.h"  // EnsureHeldItemBroadcast (hand-edge world release)
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/actors/prop.h"
@@ -111,10 +111,9 @@ int32_t PropNameOffset() {
 }
 
 // What a class name off the wire is to this lane. The owner announces its holding actor only when it
-// is a prop descendant (local_streams), so a hand item is a prop; and not of the two prop families the
-// coop layer never puts on the wire (prop_lifecycle): a per-player state actor, of which each peer owns
-// exactly one, and a wire-suppressed variant, which a client's own Init destroys. The receipt and the
-// spawn both ask it, so the two cannot drift. The index finds a class whatever the letter case of the
+// is a prop descendant (local_streams), so a hand item is a prop; and not the prop family the coop layer
+// never puts on the wire (prop_lifecycle): a per-player state actor, of which each peer owns exactly one.
+// The receipt and the spawn both ask it, so the two cannot drift. The index finds a class whatever the letter case of the
 // name, and the family predicates compare without case too. The class resolves through class_resolve under
 // `load`: the host judging a client's hand passes LookupOnly (a client's name never makes it load), a client
 // mirroring the host's loads a class it has not loaded inside the per-tick budget (Pending: not yet, ask next
@@ -129,9 +128,8 @@ HandClass ResolveHandClass(const std::wstring& name, void** outCls, std::wstring
                            ue_wrap::class_resolve::Load load) {
     namespace CR = ue_wrap::class_resolve;
     if (outCls) *outCls = nullptr;
-    // The two families are named classes: refused by name, loaded or not.
-    if (coop::prop_lifecycle::IsPerPlayerPropClass(name) || coop::prop_lifecycle::IsWireSuppressedPropClass(name))
-        return HandClass::NotHand;
+    // The per-player family is named classes: refused by name, loaded or not.
+    if (coop::prop_lifecycle::IsPerPlayerPropClass(name)) return HandClass::NotHand;
     const CR::Resolved found = CR::ResolveClass(name.c_str(), kHandFamily, load);
     if (found.state == CR::ClassState::Pending) return HandClass::Pending;
     if (found.state == CR::ClassState::Refused) return HandClass::NotHand;

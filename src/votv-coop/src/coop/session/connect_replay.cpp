@@ -243,7 +243,7 @@ void ConnectReplayForSlot(int slot) {
     // joiner replays the emitter.
     coop::event_cue_sync::QueueConnectBroadcastForSlot(slot);
     coop::ambient_creature_sync::QueueConnectBroadcastForSlot(slot);  // every tree again
-    coop::ambient_fixture_sync::QueueConnectBroadcastForSlot(slot);  // every hole and branch again
+    coop::ambient_fixture_sync::QueueConnectBroadcastForSlot(slot);  // every hole, branch and warp arrow again
     coop::walker_lanes::OnPeerWorldReady(slot);  // every held walker's pose and the player it hunts, to the joiner alone: its copy holds the state until it is born
     // The chat lane's late-join answer: the lobby's chat record, oldest first, one message per
     // line. It lands retained on the joiner: arriving in a lobby must not replay a conversation

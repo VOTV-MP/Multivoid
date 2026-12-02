@@ -340,6 +340,62 @@ void WriteGateFields(void* drone, bool canTakeOff, bool hasSack) {
         *reinterpret_cast<bool*>(reinterpret_cast<char*>(drone) + g_hasSackOff) = hasSack;
 }
 
+namespace {
+
+// The drone's `sack` mesh, live, and SceneComponent's visibility functions (resolved once); null when it does not resolve.
+void* SackMesh(void* drone, void*& setVis, void*& isVis) {
+    static int32_t s_sackOff = -2;
+    static void* s_setVis = nullptr;
+    static void* s_isVis = nullptr;
+    if (!drone) return nullptr;
+    if (s_sackOff == -2) {
+        s_sackOff = R::FindPropertyOffset(R::ClassOf(drone), L"sack");
+        if (s_sackOff < 0) UE_LOGW("drone: drone_C has no `sack` property -- a copy's sack mesh is never shown or hidden");
+    }
+    if (!s_setVis || !s_isVis) {   // asked again while a class or function does not answer: the lookup is never latched null
+        if (void* sc = R::FindClass(L"SceneComponent")) {
+            s_setVis = R::FindFunction(sc, L"SetVisibility");
+            s_isVis = R::FindFunction(sc, L"IsVisible");
+        }
+    }
+    setVis = s_setVis;
+    isVis = s_isVis;
+    void* const sack = s_sackOff >= 0 ? *reinterpret_cast<void**>(reinterpret_cast<char*>(drone) + s_sackOff) : nullptr;
+    return sack && R::IsLive(sack) ? sack : nullptr;
+}
+
+}  // namespace
+
+bool IsSackVisible(void* drone, bool& visible) {
+    void* setVis = nullptr;
+    void* isVis = nullptr;
+    void* const sack = SackMesh(drone, setVis, isVis);
+    if (!sack || !isVis) return false;
+    ue_wrap::ParamFrame q(isVis);
+    if (!q.valid() || !ue_wrap::Call(sack, q)) return false;
+    visible = q.Get<bool>(L"ReturnValue");
+    return true;
+}
+
+bool SetSackVisible(void* drone, bool visible) {
+    void* setVis = nullptr;
+    void* isVis = nullptr;
+    void* const sack = SackMesh(drone, setVis, isVis);
+    if (!sack || !setVis) return false;
+    bool now = false;
+    if (IsSackVisible(drone, now) && now == visible) return true;
+    ue_wrap::ParamFrame f(setVis);
+    if (!f.valid() || !f.Set<bool>(L"bNewVisibility", visible) || !f.Set<bool>(L"bPropagateToChildren", false))
+        return false;
+    return ue_wrap::Call(sack, f);
+}
+
+bool DropSack(void* drone) {
+    void* const fn = drone ? R::FindDispatchFunctionCached(R::ClassOf(drone), L"dropSack") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && ue_wrap::Call(drone, f);
+}
+
 void RepointContainer(void* drone) {
     if (!drone || !EnsureFxResolved() || g_containerOff < 0) return;
     // openPropInv(container) reads the mirror drone's OWN container@0x04F8, which the suppressed tick

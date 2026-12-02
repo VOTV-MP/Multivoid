@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 323;
+inline constexpr uint16_t kProtocolVersion = 324;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1302,7 +1302,8 @@ enum class ReliableKind : uint16_t {
     // HOST->ALL: a plant's identity, place and values, at once on an edge a viewer sees and every few seconds while it changes,
     // or its end. Not relayed, not pre-world. Late join: every plant again at the ready edge. PlantStatePayload.
     PlantState = 224,
-    // CLIENT->HOST: what this client's player did to a plant, its new values, its removal or a plant it planted. Never relayed.
+    // CLIENT->HOST: what this client's player did to a plant, its new values, its removal, a plant it planted, or its harvest of a
+    // ripe crop (plant_edit::kHarvest), which the host runs so the yield is the host's. Never relayed.
     // The host judges it (coop/world/plant_edit_gate) and answers a refused edit of a plant it holds with that plant's
     // PlantState. PlantStatePayload.
     PlantEdit = 225,
@@ -2430,6 +2431,8 @@ struct FoodHandPayload {
 static_assert(sizeof(FoodHandPayload) == 12, "FoodHandPayload must be 12 bytes");
 namespace plant_edit {
 inline constexpr uint8_t kGrow = 1, kFertilizer = 2, kWater = 4, kFruitGrow = 8, kDryness = 16, kAmount = 32, kRow = 64;
+// Not a value: this player harvested a ripe crop, whose yield the game drops into the world, and the host runs the harvest.
+inline constexpr uint8_t kHarvest = 128;
 }  // namespace plant_edit
 
 // A plant (PlantState, PlantEdit).
@@ -2469,15 +2472,18 @@ inline constexpr uint8_t kHole = 0;
 inline constexpr uint8_t kBranch = 1;
 // Not a fixture: the host has sent a joiner every one it holds, so a loaded branch nothing named is one the host lacks.
 inline constexpr uint8_t kCensusEnd = 2;
+// An Ariral warp arrow the picnic leaves (arirShipVanishing_C), a saved actor that stands where it was put.
+inline constexpr uint8_t kShip = 3;
 }  // namespace ambient_fixture
 
-// A dirt hole or a beehive branch (AmbientFixtureState), or the end of a joiner's census (family kCensusEnd, the rest zero).
+// A dirt hole, a beehive branch or a picnic warp arrow (AmbientFixtureState), or the end of a joiner's census (family
+// kCensusEnd, the rest zero).
 struct AmbientFixtureStatePayload {
     uint32_t id;                // 4 -- the host's number for it
     float    x, y, z;           // 12
     float    pitch, yaw, roll;  // 12
     uint8_t  family;            // 1 -- ambient_fixture
-    uint8_t  alive;             // 1 -- 0: the branch ended (a hole's end never crosses)
+    uint8_t  alive;             // 1 -- 0: the branch or the warp arrow ended (a hole's end never crosses)
     uint8_t  _pad[2];           // 2 -- zero
     WireKey  birthKey;          // 32 -- a branch: the key its nest had when the host first read it; a hole: len 0
     uint8_t  hasNest;           // 1 -- a branch: the host's branch holds its nest now (read at every send)
@@ -5080,6 +5086,7 @@ inline constexpr uint8_t kFogActive      = 0x01;  // host has a live rolling-fog
 inline constexpr uint8_t kSuperFogActive = 0x02;  // host has a live AsuperFog_C
 inline constexpr uint8_t kPermanentFog   = 0x04;  // host's permanentFog gamerule (re-arms the scheduler)
 inline constexpr uint8_t kWindValid      = 0x08;  // the wind fields were read from a live host wind actor; the client applies wind only when set
+inline constexpr uint8_t kBlackFogActive = 0x10;  // host has a live AblackFog_C (the black fog event)
 }  // namespace fog_flags2
 
 // The red sky (RedSky): the receiver runs the same gamemode toggle (spawnRedSky) when its sky differs.

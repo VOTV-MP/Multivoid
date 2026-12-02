@@ -107,16 +107,8 @@ void GrabObserver_Aprop_Init_POST_Body(void* self) {
     }
     PT::MarkProcessedInit(self);
 
-    // Host-authoritative intermediate variants: the client destroys its local one, and the mature
-    // variant arrives on the wire.
     const std::wstring cls = R::ClassNameOf(self);
     if (s->role() == coop::net::Role::Client) {
-        if (IsWireSuppressedPropClass(cls)) {
-            UE_LOGI("spawner-suppress[client.Init]: scheduling deferred destroy for local intermediate variant '%ls' actor=%p (host-authoritative; mature variant will arrive via wire)",
-                    cls.c_str(), self);
-            DestroyLocalProp(self, /*deferred=*/true);
-            return;
-        }
         // The Aprop_C lineage stays host-authoritative (save-persisted; a client's save load is its
         // own copy). The non-Aprop_C interactables (chipPile, clump, trashBitsPile: transient
         // litter with no save lineage) are the client's own creations (the toClump morph) and must
@@ -144,11 +136,6 @@ void GrabObserver_Aprop_Init_POST_Body(void* self) {
     }
 
     // The host (always) and a client (non-Aprop_C only) reach here.
-    if (IsWireSuppressedPropClass(cls)) {
-        UE_LOGI("spawner-suppress[host.Init]: skipping broadcast for intermediate-variant '%ls' actor=%p (host-authoritative; will broadcast mature variant on transform)",
-                cls.c_str(), self);
-        return;
-    }
     if (IsPerPlayerPropClass(cls)) {
         UE_LOGI("grab_hook[Aprop.Init POST]: skipping broadcast for per-player '%ls' actor=%p (each peer owns its own)",
                 cls.c_str(), self);
@@ -349,26 +336,12 @@ void SetSession(coop::net::Session* session) {
     PT::SetSession(session);
 }
 
-bool IsWireSuppressedPropClass(const std::wstring& cls) {
-    // The litter classes are deliberately not here. The predicate is symmetric across its three
-    // call sites (the client Init destroy, the host skip, the snapshot enumerate skip):
-    // trashBitsPile would drop the 392 level-placed piles from the connect snapshot and the
-    // adoption sweep would destroy every one on the client, and chipPile would destroy a client's
-    // own convert-born piles at Init. Connect-time divergence is handled by claim tracking instead.
-    // The adoption sweep does not consult this predicate: the growing mushroom is keyed but never
-    // expressed and client-forbidden, so zero client instances is parity.
-    // Compared without case, as the engine compares names: a class name off the wire spelt in other
-    // letters still names this class, and must still be refused (prop_drop_intent, hand_item).
-    return ::_wcsicmp(cls.c_str(), P::name::PropMushroomGrowingClass) == 0;
-}
-
 bool IsPerPlayerPropClass(const std::wstring& cls) {
     // Per-player state actors, not shared world props: each peer owns its own instance, keyed per
     // save by design, so it can never claim-bind. The host must not snapshot-express it, no peer
     // broadcasts it, and the adoption sweep must never destroy the local one (a sweep of the
-    // client's own inventory container fataled the client at the next GC purge). The opposite of
-    // IsWireSuppressedPropClass, whose client site destroys the local instance. Compared without case,
-    // as IsWireSuppressedPropClass is and for its reason. The food hallucination is the other: the
+    // client's own inventory container fataled the client at the next GC purge). Compared without case, as
+    // the engine compares names. The food hallucination is the other: the
     // gamemode's addHallFood spawns it beside a starving player's own camera, for that player alone.
     // Expressed, the host's reached every client as a real burger, a physics prop in the world of
     // players who were not starving.

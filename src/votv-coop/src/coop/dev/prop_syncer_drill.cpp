@@ -19,7 +19,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/join_membership_sweep.h"
 #include "coop/props/prop_drive_host.h"
-#include "coop/props/prop_lifecycle.h"
 #include "coop/props/prop_syncer.h"
 #include "coop/props/remote_prop.h"
 #include "coop/session/join_progress.h"
@@ -217,7 +216,7 @@ bool PickTargets(void* player) {
         void* mesh = PR::GetStaticMesh(r.actor);
         FVector at{};
         if (!coop::element::Registry::IsAllowedHostAllocatedEid(eid) || PR::IsTrashActor(r.actor) ||
-            coop::prop_lifecycle::IsWireSuppressedPropClass(r.cls) || coop::prop_drive_host::InAHand(r.actor) ||
+            coop::prop_drive_host::InAHand(r.actor) ||
             PR::IsFrozen(r.actor) || PR::IsStatic(r.actor) || !mesh || !E::IsComponentSimulatingPhysics(mesh) ||
             !E::TryGetActorLocation(r.actor, at))
             continue;

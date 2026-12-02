@@ -46,6 +46,14 @@ std::wstring StringFromClassName(const coop::net::WireClassName& c);
 ue_wrap::growing_plant::Values ValuesOf(const coop::net::PlantStatePayload& p);
 void* Materialize(const coop::net::PlantStatePayload& p, void* cls);
 
+// CLIENT, read-only, for drills: the presses of this player's on a ripe crop that the harvest watch took (asked), and the asks
+// among them that went to the host (sent). Both stay 0 while a press runs the game's own body. Game thread.
+struct HarvestCounts {
+    uint64_t asked = 0;
+    uint64_t sent = 0;
+};
+HarvestCounts GetHarvestCounts();
+
 // Every plant again for a joiner.
 void QueueConnectBroadcastForSlot(int slot);
 

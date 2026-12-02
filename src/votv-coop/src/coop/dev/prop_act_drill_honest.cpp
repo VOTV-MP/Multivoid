@@ -631,8 +631,16 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
 }
 
 const Phase& Honest() {
-    static const Phase p{"honest", kRows, sizeof(kRows) / sizeof(kRows[0]), &Judge};
+    static const Phase p{.name = "honest", .rows = kRows, .count = sizeof(kRows) / sizeof(kRows[0]), .judge = &Judge};
     return p;
+}
+
+// A row by its name, for a phase that runs the same act. A name this table does not hold answers null: the caller's phase
+// says INVALID naming it, and no other row stands in.
+const Row* HonestRow(const char* name) {
+    for (const Row& r : kRows)
+        if (std::strcmp(r.name, name) == 0) return &r;
+    return nullptr;
 }
 
 }  // namespace coop::dev::prop_act_drill::detail

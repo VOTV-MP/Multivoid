@@ -82,9 +82,7 @@ void PickClass(void* ctx, void* /*cls*/, void* anyInstance) {
     if (pick->n >= 2 || !anyInstance || !ue_wrap::prop::IsDescendantOfProp(anyInstance)) return;
     const std::wstring name = R::ClassNameOf(anyInstance);
     // Within the lane's string cap (hand_item.cpp kMaxStr, 63), so the host keeps the state.
-    if (name.empty() || name.size() > 63 || name == L"prop_C" || coop::prop_lifecycle::IsPerPlayerPropClass(name) ||
-        coop::prop_lifecycle::IsWireSuppressedPropClass(name))
-        return;
+    if (name.empty() || name.size() > 63 || name == L"prop_C" || coop::prop_lifecycle::IsPerPlayerPropClass(name)) return;
     if (pick->n == 1 && pick->names[0] == name) return;
     pick->names[pick->n++] = name;
 }

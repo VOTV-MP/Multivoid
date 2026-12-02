@@ -14,6 +14,8 @@
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace coop::net { class Session; }
@@ -183,11 +185,26 @@ void AddDestroyListener(DestroyHeardFn fn);
 enum class DestroyApply : uint8_t { Applied, NotFound, NotYet };
 DestroyApply TryApplyDestroy(const coop::net::PropDestroyPayload& payload);
 
-// The host's destroy of a prop it judged for `senderSlot` (a granted take or use): no defer, the sender's slot to the
-// destroy listeners. Applied when the eid resolved and the destroy was dispatched; it does not prove the actor died
+// The host's destroy of a prop it judged for `senderSlot` (a granted take or use of `family`): no defer, the sender's slot to
+// the destroy listeners. Applied when the eid resolved and the destroy was dispatched; it does not prove the actor died
 // (a failed K2_DestroyActor still answers Applied), so the caller holds a CachedObjRef taken before and tests it
-// after, as the remover's judge does. Game thread.
-DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot);
+// after, as the remover's judge does. Every judged destroy whose eid names a live actor announces itself to the
+// subscribers below, in a pair. Game thread.
+DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot, coop::net::PropActFamily family);
+
+// A consumer of the host's judged destroys. Called on the game thread, twice for one destroy: Before, with the actor live and
+// `key` its key string (empty when the actor has none); After, with `actor` null, the same `key`, and `destroyed` whether the
+// actor died (false: the actor stands after the call, whether the destroy was dispatched and failed or was not dispatched
+// at all, which only DestroyJudged's own answer tells apart). A destroy whose eid names no live actor announces
+// nothing. The announce carries what is true at that point and no policy. The table is fixed
+// (kMaxJudgedDestroySubscribers) and called in registration order; a subscriber is added once at install and never
+// removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it must not subscribe or
+// unsubscribe inside a call, and must not destroy, spawn or call DestroyJudged. False when the table is full (said in the log).
+enum class JudgedPhase : uint8_t { Before, After };
+using JudgedDestroyFn = void (*)(int slot, coop::net::PropActFamily family, coop::element::ElementId eid, void* actor,
+                                 const std::wstring& key, bool destroyed, JudgedPhase phase);
+constexpr size_t kMaxJudgedDestroySubscribers = 4;
+bool SubscribeJudgedDestroy(JudgedDestroyFn fn);
 
 // Clear every slot's kinematic-drive cache entry for `actor`, so nothing drives a destroyed
 // actor next tick. The adoption sweep destroys actors through the same teardown contract, one

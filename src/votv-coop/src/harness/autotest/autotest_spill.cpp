@@ -6,9 +6,13 @@
 //    wipes it away: the client's goes. A second host spill the client wipes away: the host's goes. C. An opened beer and
 //    an opened wine turned over, and a gas bottle broken, on the host: every decal each leaves must lie on the client at
 //    its place, once. D. A cup in the client's hand turned over: its own decal goes, the host makes it and hears the
-//    splash, the client has it back once. E. The client is killed; the host spills once more; the rejoined client must
+//    splash, the client has it back once. F. Blood: each peer lets five drops of blood fall through the blood master, the
+//    client first; the other peer must hold each mark at its place once, and the client's own stay once each (red arm:
+//    blood_lane_off). E. The client is killed; the host spills once more; the rejoined client must
 //    have every live host spill at its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
+
+#include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
 
 #include "harness/autotest.h"
 #include "harness/autotest/meet.h"
@@ -23,6 +27,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/world/spill_sync.h"
 #include "ue_wrap/actors/grime_spill.h"
 #include "ue_wrap/core/asset_load.h"
@@ -49,7 +54,7 @@
 #include <vector>
 
 namespace harness::autotest {
-namespace {
+namespace spill_drill {
 
 namespace E = ue_wrap::engine;
 namespace GS = ue_wrap::grime_spill;
@@ -69,17 +74,12 @@ using PS::Mark;
 
 int g_fails = 0;
 
-template <class Fn>
-void OnGameThread(Fn&& fn) {
-    ue_wrap::game_thread::RunAndWait([&fn](std::atomic<int>& d) { fn(); d.store(1); });
-}
-
 void Check(bool ok, const char* what) {
     UE_LOGI("spill-drill: %hs %hs", ok ? "PASS" : "FAIL", what);
     if (!ok) ++g_fails;
 }
 
-bool WaitFor(const std::function<bool()>& pred, int seconds = 10) {
+bool WaitFor(const std::function<bool()>& pred, int seconds) {
     for (int i = 0; i < seconds * 10; ++i) {
         bool ok = false;
         OnGameThread([&] { ok = pred(); });
@@ -175,10 +175,6 @@ std::string Rows(const std::vector<void*>& decals) {
     return out;
 }
 
-struct Row {
-    std::wstring cls;
-    ue_wrap::FVector at{};
-};
 std::vector<Row> ParseRows(const std::string& s) {
     std::vector<Row> out;
     std::istringstream in(s);
@@ -396,6 +392,8 @@ void RunHost() {
           "every pour of the client's held beer was heard here");
     UE_LOGI("spill-drill: the host heard %u of the client's %u pours", coop::spill_sync::PoursHeard() - poured0, clientPours);
     Mark("d2_heard");
+    // F. The client bleeds, and its marks must lie here once each; then the host bleeds, for the client to hold.
+    if (!BloodHostStep()) return;
     // E.
     // The client's life 1 ends on client_done; the rig then kills it, and the host sees its slot closed.
     std::string clientText;
@@ -614,6 +612,10 @@ void RunClient() {
     OnGameThread([] { coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr); });
     Mark("d2_pours", std::to_string(poured));
     Await("d2_heard", 30);
+    // F. This player bleeds: its own marks stay where they fell and the host makes its copy of them. The host's marks, sent
+    // after that copy on the same ordered lane, must then lie here once each, and so must this player's own: a copy the host
+    // echoed back would have come first.
+    if (!BloodClientStep()) return;
     Mark("client_done", std::to_string(g_fails));
     // The DONE line is the rig's cue to kill this life: printed only once the host watches slot 1, so the host's
     // E spill lands while this player is away (without it every run measured the client already back).
@@ -654,13 +656,13 @@ void RunRejoin() {
     UE_LOGI("spill-drill: REJOIN DONE fails=%d", g_fails);
 }
 
-}  // namespace
+}  // namespace spill_drill
 
 DWORD WINAPI SpillThread(LPVOID /*arg*/) {
-    if (!PS::Begin("spill-drill")) return 0;
-    if (!IsClientRole()) RunHost();
-    else if (coop::config::ReadEnv("VOTVCOOP_SPILL_REJOIN") == "1") RunRejoin();
-    else RunClient();
+    if (!harness::autotest::peer_signal::Begin("spill-drill")) return 0;
+    if (!IsClientRole()) spill_drill::RunHost();
+    else if (coop::config::ReadEnv("VOTVCOOP_SPILL_REJOIN") == "1") spill_drill::RunRejoin();
+    else spill_drill::RunClient();
     return 0;
 }
 

@@ -16,9 +16,10 @@
 namespace coop::dev::prop_act_drill {
 
 enum class CStep : uint8_t { Arm, AwaitReady, Resolve, Fill, Walk, AwaitGather, ClearHand, Grab, AwaitDriven,
-                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitRowsDone, JoinerView, Say, Done };
+                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitDrop, Say, Finale, Done };
 
 constexpr uint64_t kCopyBoundMs = 30000;   // a snack arm: the act's end to this client's copies showing the host's state
+constexpr uint64_t kDropBoundMs = 30000;   // a drop row: the call to the hand being empty and the intent being sent
 constexpr uint64_t kStandBoundMs = 60000;  // a step's end to the player standing again (a bound only says INVALID)
 
 extern CStep g_cstep;                                   // the machine's step
@@ -31,6 +32,7 @@ extern std::string g_readyRest;                         // the text after the ho
 extern std::unordered_set<coop::element::ElementId> g_mirrorsBefore;   // an unpacked row: the prop mirrors held before the act
 extern size_t g_freshContents;                          // the unpacked row's contents that arrived
 extern int g_poisonBefore;                              // foodPoison entries live before the poisoned content's bite
+extern uint32_t g_intentsBefore;                        // a drop row: the drop intents this client had sent before the call
 
 void CEnter(CStep s);
 bool CExpired(uint64_t bound);
@@ -42,6 +44,8 @@ void ClientPass(const detail::Row& row, const char* what);
 void StepAwaitContents(const detail::Row& row, void* player, uint64_t now);
 void StepAwaitPoison(const detail::Row& row, void* player, uint64_t now);
 void StepAwaitCopy(const detail::Row& row, void* player, uint64_t now);
+// A drop row: the hand is empty and the drop's intent has gone to the host, which ends the step.
+void StepAwaitDrop(const detail::Row& row, void* player, uint64_t now);
 // After a step's verdict went out and another row follows: waits for mainPlayer.isRagdoll to clear, then says the line the host
 // waits on before it places the next row, and moves to it.
 void StepAwaitUpright(const detail::Row& row, void* player, uint64_t now);

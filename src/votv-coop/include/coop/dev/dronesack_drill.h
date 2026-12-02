@@ -1,18 +1,16 @@
-// coop/dev/dronesack_drill.h -- [dev] the drone sack measure drill: what happens to what is dropped onto the drone
-// sack, on each peer; it changes no product behaviour. Lines are tagged [SACK-DRILL]; a stuck leg says ABANDONED (--dead-marker).
-// Both peers run it with the same dronesack_drill value; the host puts a prop_dronesack_C in front of itself, names it
-// in the lobby chat, and waits for the client to say its mirror is bound.
-//   1 -- the host drops a prop_container_C crate 150 cm above the sack; for 15 s each peer logs the crate's local
-//        destroy with the caller's class, the client whether its seam sent a PropDestroy, the host whether one reached it.
-//   2 -- the host spawns six loose prop_C props (named "cup") on a ring round the sack; the client walks to each with
-//        the director, carries it over the sack and lets go, and names the props it let go of. Once each is filed,
-//        destroyed or at rest the host compares the records filed with the props gone and says PASS, FAIL or INVALID
-//        (fewer than three props gone is too few to judge); the run ends there.
-//   3 -- the host itself drops six cups and one fresh crate onto the sack, one at a time, then calls the drone and logs
-//        when the sale clears the drone's container; both peers read a census of every world container ([SACK-CENSUS])
-//        at the call, at the sale and 5 s later, and name what changed; the crate's GObjStack index is logged.
-//   4 -- arm 3, the client opening the sack's screen before the sale and pressing its first slot (an act) at the sale
-//        marker: refused Gone, nothing comes out, the sack stays 0, and its mirror reads 0 within 2 s of the sale.
+// coop/dev/dronesack_drill.h -- [dev] the drone sack measure drill: what happens to what is dropped onto the drone sack, on
+// each peer; it changes no product behaviour. Lines are tagged [SACK-DRILL]; a stuck leg says ABANDONED (--dead-marker).
+// Both peers run it with the same dronesack_drill value; in arms 1-4 the host puts a prop_dronesack_C in front of itself,
+// names it in the lobby chat, and waits for the client to say its mirror is bound.
+//   1 -- the host drops a crate 150 cm above the sack; for 15 s each peer logs the crate's local destroy with the caller's
+//        class, the client whether its seam sent a PropDestroy, the host whether one reached it.
+//   2 -- six loose props on a ring round the sack; the client carries each over it with the director and lets go; once each is
+//        filed, destroyed or at rest the host compares the records filed with the props gone: PASS, FAIL or INVALID.
+//   3 -- the host drops six cups and a crate onto the sack, then calls the drone; both peers read a census of every world
+//        container ([SACK-CENSUS]) at the call, at the sale and 5 s later, and the crate's GObjStack index is logged.
+//   4 -- arm 3, the client pressing its first slot at the sale marker: refused Gone, the sack stays 0, its mirror reads 0 in 2 s.
+//   5 -- no sack on the floor: the host runs a parked drone's own dropSack and the client's copy must hide its sack mesh as
+//        its hasSack reads clear (dronesack_drill_unhook.cpp, `rig: VERDICT dronesack-arm5`). Red: drone_sack_hide_off.
 
 #pragma once
 

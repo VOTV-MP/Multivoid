@@ -4,10 +4,13 @@
 // taken. The joiner's branches from the save must bind to the host's by key with no copy beside them, every nest-holding branch
 // must hold its nest, the census-end must end the loaded branch the host lacks, and the field of holes must be the host's. Then
 // the host's own beehive body makes a branch whose nest and end reach the client, the nest's end by the prop lane. The client's
-// hexahive, beehive and mannequin spawner rows refuse, read from the gate's counters. The host prints `ambient-field: VERDICT`
-// over both peers' fails and the rejoined life's: the client's second life (VOTVCOOP_AMBIENT_FIELD_REJOIN=1, set by the rig for
-// it) is a new load and a new census. Gated by VOTVCOOP_RUN_AMBIENT_FIELD; the folder is VOTVCOOP_CAN_DIR. Red arms:
-// VOTVCOOP_AMBIENT_FIELD_RED.
+// hexahive, beehive and mannequin spawner rows refuse, read from the gate's counters. Three warp arrows (arirShipVanishing_C) stand
+// before the join and one ends after the joiner's world is taken: the joiner must hold the other two at their places and every loaded
+// arrow must be bound or ended by the census; an arrow made after the join, and its end, must cross. A FAIL ends the run at once.
+// The host says the one verdict, `rig: VERDICT ambient-field PASS|FAIL`, over both peers' fails and the rejoined life's (a wait
+// that ends on no event says `rig: VERDICT ambient-field INVALID`, the same prefix): the client's second life
+// (VOTVCOOP_AMBIENT_FIELD_REJOIN=1, set by the rig for it) is a new load and a new census. Gated by VOTVCOOP_RUN_AMBIENT_FIELD;
+// the folder is VOTVCOOP_CAN_DIR. Red arms: VOTVCOOP_AMBIENT_FIELD_RED.
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"
@@ -18,6 +21,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/world/ambient_fixture_sync.h"
 #include "coop/world/spawn_authority.h"
 #include "ue_wrap/actors/ambient_creature.h"
@@ -137,11 +141,8 @@ struct Field {
     double x = 0, y = 0, z = 0;
 };
 
-Field ReadField(bool branches) {
+Field FieldOf(const std::vector<void*>& v) {
     Field f;
-    std::vector<void*> v;
-    if (branches) AC::ListBranches(v);
-    else AC::ListHoles(v);
     for (void* a : v) {
         ue_wrap::FVector at{};
         if (!E::TryGetActorLocation(a, at)) continue;
@@ -151,6 +152,20 @@ Field ReadField(bool branches) {
         f.z += at.Z;
     }
     return f;
+}
+
+Field ReadField(bool branches) {
+    std::vector<void*> v;
+    if (branches) AC::ListBranches(v);
+    else AC::ListHoles(v);
+    return FieldOf(v);
+}
+
+// The picnic's warp arrows that stand.
+Field ReadShips() {
+    std::vector<void*> v;
+    AC::ListShips(v);
+    return FieldOf(v);
 }
 
 bool SameField(const Field& a, const Field& b) {
@@ -175,6 +190,7 @@ struct Audit {
     Field branches;
     size_t withNest = 0;
     Field holes;
+    Field ships;
 };
 
 Audit ReadAudit() {
@@ -182,20 +198,21 @@ Audit ReadAudit() {
     a.branches = ReadField(true);
     a.withNest = BranchesWithNest();
     a.holes = ReadField(false);
+    a.ships = ReadShips();
     return a;
 }
 
 std::string Pack(const Audit& a) {
-    char b[320];
-    std::snprintf(b, sizeof(b), "%zu %.1f %.1f %.1f %zu %zu %.1f %.1f %.1f", a.branches.n, a.branches.x, a.branches.y, a.branches.z,
-                  a.withNest, a.holes.n, a.holes.x, a.holes.y, a.holes.z);
+    char b[400];
+    std::snprintf(b, sizeof(b), "%zu %.1f %.1f %.1f %zu %zu %.1f %.1f %.1f %zu %.1f %.1f %.1f", a.branches.n, a.branches.x, a.branches.y,
+                  a.branches.z, a.withNest, a.holes.n, a.holes.x, a.holes.y, a.holes.z, a.ships.n, a.ships.x, a.ships.y, a.ships.z);
     return b;
 }
 
 bool Unpack(const std::string& text, Audit& a) {
     std::istringstream in(text);
     return static_cast<bool>(in >> a.branches.n >> a.branches.x >> a.branches.y >> a.branches.z >> a.withNest >> a.holes.n >> a.holes.x >>
-                             a.holes.y >> a.holes.z);
+                             a.holes.y >> a.holes.z >> a.ships.n >> a.ships.x >> a.ships.y >> a.ships.z);
 }
 
 std::string Place(const ue_wrap::FVector& v) {
@@ -251,14 +268,50 @@ void HostBody(int& rejoinFails, int& clientFails) {
         Check(CountOf(L"hexahiveSPawner_C") == 0, "the hive's spawner destroyed itself");
     });
 
+    // The picnic's three warp arrows, standing before anyone joins: the host's births record sees them, and the join names them.
+    // One ends after the joiner's world is taken, so the joiner's load may carry an arrow the host lacks, for the census-end.
+    OnGameThread([&] {
+        ue_wrap::FVector me{};
+        void* pawn = coop::players::Registry::Get().Local();
+        if (pawn && E::TryGetActorLocation(pawn, me)) {
+            AC::SpawnFixtureOf(L"arirShipVanishing_C", {me.X, me.Y + 1500.f, me.Z + 100.f}, {0.f, 0.f, 0.f});
+            AC::SpawnFixtureOf(L"arirShipVanishing_C", {me.X + 300.f, me.Y + 1500.f, me.Z + 100.f}, {0.f, 90.f, 0.f});
+            AC::SpawnFixtureOf(L"arirShipVanishing_C", {me.X + 600.f, me.Y + 1500.f, me.Z + 100.f}, {0.f, 180.f, 0.f});
+        }
+    });
+    // The arrows come into the index a tick after their spawns return: the wait is the event, and a lapse says INVALID.
+    WaitGT("the picnic's three warp arrows stand on the host", 30, [] { return ReadShips().n >= 3; });
+    OnGameThread([&] { Check(ReadShips().n >= 3, "the picnic's three warp arrows stand on the host"); });
+
+    // Two branches the beehive spawner's own body makes, nests and all, before anyone joins: a fresh game has none, and the
+    // join checks below judge the save's branches. The joiner's load carries both; the host ends one after its world is taken
+    // and keeps the other. A branch that never comes is INVALID, never a FAIL of the lane under test.
+    for (int i = 0; i < 2; ++i) {
+        std::vector<void*> had;
+        OnGameThread([&] { AC::ListBranches(had); });
+        WaitGT("the beehive spawner's own body made a branch before the join", 120, [&] {
+            RunSpawner(L"ticker_beehiveSpawner_C", L"Spawn", false);
+            return NewBranch(had) != nullptr;
+        });
+    }
+    WaitGT("both branches hold their nests", 30, [] { return BranchesWithNest() >= 2; });
+
     CutAfterWorldTaken(480, "the host ended a branch after the joiner's world was taken", 0);
+    bool cutShip = false;
+    OnGameThread([&] {
+        std::vector<void*> v;
+        AC::ListShips(v);
+        cutShip = !v.empty() && AC::Destroy(v.back());
+    });
+    Check(cutShip, "the host ended a warp arrow after the joiner's world was taken");
     uint32_t life1Captures = 0;
     OnGameThread([&] { life1Captures = coop::save_transfer::WorldCapturesFor(1); });
     if (!Await("client_in", 480)) return;
     Audit audit;
     OnGameThread([&] { audit = ReadAudit(); });
     Mark("join_a", Pack(audit));
-    if (!Await("join_a_done", 240)) return;
+    std::string joinAck;
+    if (!AwaitText("join_a_done", joinAck, 240) || joinAck == "ABORT") return;   // the client's FAIL is known: no later leg runs
 
     // A hole the host ends, and a branch its own beehive body makes. A hole's end is each viewer's, so the client keeps its hole.
     ue_wrap::FVector holeAt{};
@@ -289,6 +342,26 @@ void HostBody(int& rejoinFails, int& clientFails) {
     Mark("branch_end");
     if (!Await("branch_end_done", 240)) return;
 
+    // A warp arrow made after the join, and its end: both cross on the fixture lane.
+    void* arrow = nullptr;
+    ue_wrap::FVector arrowAt{};
+    OnGameThread([&] {
+        ue_wrap::FVector me{};
+        void* pawn = coop::players::Registry::Get().Local();
+        if (pawn && E::TryGetActorLocation(pawn, me)) {
+            arrowAt = {me.X - 1500.f, me.Y, me.Z + 100.f};
+            arrow = AC::SpawnFixtureOf(L"arirShipVanishing_C", arrowAt, {0.f, 0.f, 0.f});
+        }
+    });
+    Check(arrow != nullptr, "a warp arrow made on the host after the join");
+    if (!arrow) return;
+    Mark("ship", Place(arrowAt));
+    std::string shipAck;
+    if (!AwaitText("ship_seen", shipAck, 240) || shipAck == "ABORT") return;
+    OnGameThread([&] { AC::Destroy(arrow); });
+    Mark("ship_end");
+    if (!AwaitText("ship_end_done", shipAck, 240) || shipAck == "ABORT") return;
+
     // The client's first life ends on its done signal; the rig then kills it, and the host sees its slot's occupant change.
     std::string clientText;
     clientFails = AwaitText("client_done", clientText, 120) ? ParseFails(clientText) : 1;
@@ -312,8 +385,9 @@ void HostBody(int& rejoinFails, int& clientFails) {
 void RunHost() {
     int rejoinFails = 1, clientFails = 1;
     HostBody(rejoinFails, clientFails);
-    if (g_fails == 0 && clientFails == 0 && rejoinFails == 0) UE_LOGI("ambient-field: VERDICT PASS host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
-    else UE_LOGW("ambient-field: VERDICT FAIL host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
+    const bool pass = g_fails == 0 && clientFails == 0 && rejoinFails == 0;
+    coop::rig_verdict::Say("ambient-field", pass ? coop::rig_verdict::Outcome::Pass : coop::rig_verdict::Outcome::Fail,
+                           "host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
     UE_LOGI("ambient-field: DONE on host fails=%d", g_fails);
 }
 
@@ -363,6 +437,16 @@ void JoinAudit(const Audit& host) {
     UE_LOGI("ambient-field: branches here=%zu host=%zu, holes here=%zu host=%zu", here.branches.n, host.branches.n, here.holes.n, host.holes.n);
     Check(SameField(here.branches, host.branches), "a joiner has the host's branches, at its places");
     Check(SameField(here.holes, host.holes), "a joiner has the hive's field, every hole at the host's place");
+    // The census-end is the join's last word, and the arrows the host holds came before it: judged at that event, no wait.
+    OnGameThread([&] {
+        const Field here = ReadShips();
+        const coop::ambient_fixture_sync::Counters c = coop::ambient_fixture_sync::Read();
+        UE_LOGI("ambient-field: warp arrows here=%zu host=%zu, loaded=%llu bound=%llu census-ended=%llu", here.n, host.ships.n,
+                static_cast<unsigned long long>(c.shipsLoaded), static_cast<unsigned long long>(c.shipsBound),
+                static_cast<unsigned long long>(c.shipsEnded));
+        Check(host.ships.n >= 2 && SameField(here, host.ships), "a joiner has the host's warp arrows, each at its place");
+        Check(c.shipsLoaded == c.shipsBound + c.shipsEnded, "every loaded warp arrow was bound or ended by the census");
+    });
     WaitGT("every nest-holding branch holds its nest", 30, [&] { return BranchesWithNest() == host.withNest; }, false);
     size_t withNest = 0;
     OnGameThread([&] {
@@ -396,7 +480,12 @@ bool ClientBody() {
     std::string body;
     Audit host;
     if (!AwaitText("join_a", body, 240) || !Unpack(body, host)) return false;
+    const int failsBefore = g_fails;
     JoinAudit(host);
+    if (g_fails > failsBefore) {   // a FAIL is known: the host and this peer run no later leg
+        Mark("join_a_done", "ABORT");
+        return false;
+    }
     Mark("join_a_done");
 
     // A branch the host's own body made: its place, its nest, and the nest's end by the prop lane alone.
@@ -436,7 +525,35 @@ bool ClientBody() {
     });
     WaitGT("the nest ended by the prop lane", 30, [&] { return ActorNear(L"prop_waspnest_bee_C", nestAt, 200.f) == nullptr; }, false);
     OnGameThread([&] { Check(ActorNear(L"prop_waspnest_bee_C", nestAt, 200.f) == nullptr, "its nest ended here by the prop lane"); });
+    // The arrow counters' baseline, read before the host is told to make its arrow: the host makes it only after it reads
+    // branch_end_done, so no rise of the host's arrow can already stand in the baseline.
+    uint64_t made0 = 0, ends0 = 0;
+    OnGameThread([&] {
+        const coop::ambient_fixture_sync::Counters c = coop::ambient_fixture_sync::Read();
+        made0 = c.shipCopies + c.shipsBound;
+        ends0 = c.shipEnds;
+    });
     Mark("branch_end_done");
+
+    // A warp arrow the host made after this join: a copy at its place, and its end.
+    if (!AwaitText("ship", body, 240)) return false;
+    std::istringstream shipIn(body);
+    ue_wrap::FVector shipAt{};
+    shipIn >> shipAt.X >> shipAt.Y >> shipAt.Z;
+    // The lane's counter rising past that baseline is the event that the host's arrow was applied here (a bound is INVALID: no
+    // event came); the arrow is judged at once on it.
+    WaitGT("the lane applied the host's warp arrow", 60, [&] {
+        const coop::ambient_fixture_sync::Counters c = coop::ambient_fixture_sync::Read();
+        return c.shipCopies + c.shipsBound > made0;
+    });
+    OnGameThread([&] { Check(ActorNear(L"arirShipVanishing_C", shipAt, 100.f) != nullptr, "the host's warp arrow stands here at its place"); });
+    if (g_fails > 0) { Mark("ship_seen", "ABORT"); return false; }
+    Mark("ship_seen");
+    if (!Await("ship_end", 240)) return false;
+    WaitGT("the lane applied the host's warp arrow end", 60, [&] { return coop::ambient_fixture_sync::Read().shipEnds > ends0; });
+    OnGameThread([&] { Check(ActorNear(L"arirShipVanishing_C", shipAt, 100.f) == nullptr, "a warp arrow that ended on the host ended here"); });
+    if (g_fails > 0) { Mark("ship_end_done", "ABORT"); return false; }
+    Mark("ship_end_done");
     return true;
 }
 

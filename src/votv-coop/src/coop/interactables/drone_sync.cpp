@@ -89,6 +89,8 @@ struct DroneMirror {
     bool    haveStateBits = false;
     int8_t  hostActive = -1;      // the host's last word on Active: 1, 0, or -1 before any
     bool    leaveWriteWarned = false;  // the leave timer's failed write, said once a session
+    int8_t  sackShown = -1;       // the sack mesh as last applied from the host's hasSack: 1, 0, or -1 before any
+    bool    sackWarned = false;   // the sack mesh's failed set, said once a session
     // The newest word that arrived before this peer's drone resolved, waiting whole -- the pose and the
     // gate fields with it -- for the first tick that finds the drone.
     bool    hasPending = false;
@@ -278,6 +280,12 @@ void Install(coop::net::Session* session) {
 
 namespace {
 
+// The drone sack drill's arm 5 red: this copy's sack mesh is never shown or hidden with the host's hasSack.
+bool SackHideOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::drone_sack_hide_off);
+    return off;
+}
+
 // One word of the host's onto this peer's drone: the pose into the interpolation, then the FX and gate
 // state. Game thread.
 void ApplyState(void* drone, const coop::net::DroneStatePayload& payload) {
@@ -297,6 +305,18 @@ void ApplyState(void* drone, const coop::net::DroneStatePayload& payload) {
     // Interaction gate: write canTakeOff (THE gate) + hasSack (option prerequisite) onto the mirror so
     // a parked drone is interactable instead of "in motion" (the suppressed tick never sets them).
     D::WriteGateFields(drone, canTakeOff, hasSack);
+    // The sack the drone draws: the host's unhook (dropSack) hides it, which this copy's drone never runs. What was last
+    // applied is kept, and a packet that finds the mesh other than the host's hasSack applies it again, so a mesh that was
+    // not readable at the edge (a joiner's first packet) is set at the next packet that finds it.
+    if (!SackHideOff() && g_m.sackShown != (hasSack ? 1 : 0)) {
+        if (D::SetSackVisible(drone, hasSack)) {
+            g_m.sackShown = hasSack ? 1 : 0;
+            UE_LOGI("drone_sync: the drone's sack %s, as the host's", hasSack ? "shown" : "hidden");
+        } else if (!g_m.sackWarned) {
+            g_m.sackWarned = true;
+            UE_LOGW("drone_sync: this copy's sack mesh could not be set; it is tried again at each packet");
+        }
+    }
     if (!D::WriteLeaveAfter5min(drone, leaveAfter5min) && !g_m.leaveWriteWarned) {
         g_m.leaveWriteWarned = true;
         UE_LOGW("drone_sync: the host's leave timer could not be written onto this copy's drone");

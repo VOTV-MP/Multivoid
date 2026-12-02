@@ -34,6 +34,10 @@ CFG_FLAG(leaves_lane_off, "leaves_lane_off", "dev", false, "VOTVCOOP_LEAVES_LANE
     "Developer red arm of the clean drill (leaves): never set; on every peer. The spill lane does not take the fallen "
     "leaves an autumn leaf spawner makes, so the host's are sent to no one and each client keeps its own: the drill must "
     "say 'rig: VERDICT grime-leaves FAIL'.")
+CFG_FLAG(blood_lane_off, "blood_lane_off", "dev", false, "VOTVCOOP_BLOOD_LANE_OFF",
+    "Developer red arm of the spill drill's blood step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane does "
+    "not take a bleeding body's marks (bloodDecalMaster_C, blooder_C), so each peer keeps its own and no other peer holds "
+    "them: the drill must say 'spill-drill: VERDICT FAIL'.")
 CFG_FLAG(grime_judge_off, "grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
     "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
     "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "
