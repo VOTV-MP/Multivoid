@@ -55,7 +55,7 @@ ClassSlot g_widgets[] = {
     { L"ui_arcade_invaders_C",          nullptr },  // -> "arcade:<posKey>"
 };
 const wchar_t* const g_widgetKeys[] = {
-    L"desk", L"sat", L"radar", L"reactor", L"laptop", nullptr, nullptr };
+    L"desk", nullptr, L"radar", L"reactor", L"laptop", nullptr, nullptr };  // the SAT console's key is its panel's (SatKey)
 
 // Device actor classes (the aim/deny side).
 ClassSlot g_devices[] = {
@@ -69,7 +69,7 @@ ClassSlot g_devices[] = {
     { L"prop_arcade_C",        nullptr },  // -> "arcade:<posKey>"
 };
 const wchar_t* const g_deviceKeys[] = {
-    L"desk", L"sat", L"radar", L"reactor", L"laptop", L"laptop", nullptr, nullptr };
+    L"desk", nullptr, L"radar", L"reactor", L"laptop", L"laptop", nullptr, nullptr };  // as above: SatKey
 
 void* g_playerCls = nullptr;
 void* g_setActiveInterfaceFn = nullptr;
