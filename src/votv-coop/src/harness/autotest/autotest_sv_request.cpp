@@ -20,6 +20,7 @@
 #include "harness/autotest/peer_signal.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/sat_console_drill_holds.h"  // EnterConsole, HoldsConsole: the typist holds a console, as a player does
 #include "coop/items/save_record_wire.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/disc_record_ceiling.h"
@@ -324,6 +325,29 @@ bool Chain(const Fixture& fx, bool iAct, bool host, size_t wantRows) {
     if (!Converge("inserted", host, host, [&] { return StepBox(fx.box); }, "the full disc in the slot reads the same on both peers"))
         return false;
 
+    if (iAct && !host) {
+        // The host runs a client's line only for the player who holds the console it names: this client enters one first.
+        void* panel = nullptr;
+        bool entered = false;
+        OnGameThread([&] {
+            void* hostPanel = nullptr;
+            entered = coop::dev::sat_console_drill::DrillPanels(hostPanel, panel) &&
+                      coop::dev::sat_console_drill::EnterConsole(panel);
+        });
+        if (!entered) {
+            Invalid("this client's player could not enter a SAT console to type at");
+            return false;
+        }
+        if (!PS::WaitFor("this client's claim of its console", kStepSec, [&] {
+                bool held = false;
+                OnGameThread([&] {
+                    held = coop::dev::sat_console_drill::HoldsConsole(
+                        panel, static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()));
+                });
+                return held;
+            }))
+            return false;
+    }
     if (iAct) {
         OnGameThread([&] {
             void* term = SC::LocalTerminal();

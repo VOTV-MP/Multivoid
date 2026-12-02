@@ -62,6 +62,8 @@ int      g_calHere = 0;        // calibratteDish bodies on this peer's own termi
 int      g_calForClients = 0;  // HOST: calibratteDish bodies on a terminal it runs for a client
 uint64_t g_nextCheckMs = 0;
 bool     g_hostArmed = false;
+bool     g_entered = false;        // CLIENT: its player entered a console, which its lines are typed at
+bool     g_claimed = false;        // CLIENT: that console's claim stood, and the arm's bound counts from there
 bool     g_conflictEntered = false;  // HOST, conflict: its player entered the first console
 bool     g_conflictTyped = false;  // HOST, conflict: its sd.calall was typed at the first console
 uint64_t g_baseConflicts = 0, g_baseHostRan = 0, g_baseHostRefused = 0;  // HOST, conflict: the lane's counts when it typed
@@ -188,6 +190,32 @@ void ClientTick() {
             coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle || !term) {
             g_stepMs = ::GetTickCount64();
             return;
+        }
+        if (!Conflict()) {
+            // A line runs on the host only for the player who holds its console, so the player enters one as the game's
+            // panel does and types once its claim stands (the conflict arm enters its own below).
+            void* hostPanel = nullptr;
+            void* clientPanel = nullptr;
+            if (!DrillPanels(hostPanel, clientPanel)) {
+                if (Expired(kArmBoundMs)) Abandon("within 60 s (a bound, not a verdict) fewer than two SAT console panels stood");
+                return;
+            }
+            if (!g_entered) {
+                if (!EnterConsole(clientPanel)) {
+                    Abandon("this player could not enter a console");
+                    return;
+                }
+                g_entered = true;
+                return;
+            }
+            if (!HoldsConsole(clientPanel, static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()))) {
+                if (Expired(kArmBoundMs)) Abandon("within 60 s (a bound, not a verdict) this player's claim of its console did not stand");
+                return;
+            }
+            if (!g_claimed) {
+                g_claimed = true;
+                g_stepMs = ::GetTickCount64();
+            }
         }
         if (Zeroes()) {
             // sd.calall runs for minutes once a dish the host zeroed has reached this client.
@@ -558,6 +586,7 @@ void OnDisconnect() {
     g_sawBusy = false;
     g_calHere = g_calForClients = 0;
     g_hostArmed = g_hostDone = false;
+    g_entered = g_claimed = false;
     g_conflictEntered = g_conflictTyped = false;
     g_hostBoxesBefore = 0;
     g_nextCheckMs = 0;
