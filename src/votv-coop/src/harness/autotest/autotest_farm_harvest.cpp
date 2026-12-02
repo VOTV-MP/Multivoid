@@ -450,23 +450,31 @@ void RunHost() {
     for (size_t i = 0; i < rows.size(); ++i)
         if (!HostRow(i, rows[i], judged)) return;
     // The host's white mushrooms turn into puffballs, as their timers do in time: a client's copies go and the puffballs
-    // stand there, and none of its own turned. The host's Transform is synchronous: its births are read at once.
+    // stand there, and none of its own turned. The Transform is synchronous but the object index applies its births at the
+    // next task's prologue, so they are read in a later task, once the index holds every birth the engine announced.
     std::string clientEnd;
     if (!PS::AwaitText("client_end", clientEnd, kStep)) return;
     size_t hostWhite = 0, puffBefore = 0, puffAfter = 0;
     int turned = 0;
     OnGameThread([&] { hostWhite = CountOfClass(L"prop_food_mushroom7_C"); puffBefore = CountOfClass(L"prop_puffballMature_C"); });
     if (hostWhite > 0) {
-        OnGameThread([&] {
-            turned = TurnWhiteMushrooms();
-            puffAfter = CountOfClass(L"prop_puffballMature_C");
+        OnGameThread([&] { turned = TurnWhiteMushrooms(); });
+        const bool indexed = PS::WaitFor("the host's puffball births in its object index", kArrivalBound, [&] {
+            bool in = false;
+            OnGameThread([&] {
+                in = OI::Backlog() == 0;
+                if (in) puffAfter = CountOfClass(L"prop_puffballMature_C");
+            });
+            return in;
         });
-        if (turned != static_cast<int>(hostWhite)) {
-            RV::Say(kTag, RV::Outcome::Invalid, "the host turned %d of its %zu white mushrooms: its Transform did not end each", turned,
-                    hostWhite);
+        const int hostPuff = static_cast<int>(puffAfter) - static_cast<int>(puffBefore);
+        if (!indexed || turned != static_cast<int>(hostWhite) || hostPuff <= 0) {
+            PS::Mark("turned", "-1");   // the client says its own verdict on it
+            if (indexed)
+                RV::Say(kTag, RV::Outcome::Invalid, "the host's Transform ended %d of its %zu white mushrooms and birthed %d puffballs",
+                        turned, hostWhite, hostPuff);
             return;
         }
-        const int hostPuff = static_cast<int>(puffAfter) - static_cast<int>(puffBefore);
         PS::Mark("turned", std::to_string(hostPuff));
         std::string seen;
         if (!PS::AwaitText("turned_seen", seen, kStep)) return;
@@ -627,9 +635,14 @@ void RunClient() {
     OnGameThread([&] { puffBefore = CountOfClass(L"prop_puffballMature_C"); });
     PS::Mark("client_end");
     std::string turned;
-    if (PS::AwaitText("turned", turned, kStep) && turned != "0") {
+    if (!PS::AwaitText("turned", turned, kStep)) return;
+    const int hostPuff = std::atoi(turned.c_str());
+    if (hostPuff < 0) {
+        RV::Say(kTag, RV::Outcome::Invalid, "the host's turn gave nothing to read here (its own verdict says why)");
+        return;
+    }
+    if (hostPuff > 0) {
         // The host's births and destroys cross: no white mushroom left here, and the host's puffballs stand.
-        const int hostPuff = std::atoi(turned.c_str());
         size_t white = 1, puff = 0;
         if (!PS::WaitFor("the host's turn here", kArrivalBound, [&] {
                 OnGameThread([&] {
@@ -645,7 +658,8 @@ void RunClient() {
         PS::Mark("turned_seen", std::to_string(white) + " white mushrooms, +" +
                                     std::to_string(static_cast<int>(puff) - static_cast<int>(puffBefore)) + " puffballs");
     }
-    PS::Await("done", 600);
+    if (!PS::Await("done", 600)) return;
+    RV::Say(kTag, RV::Outcome::Pass, "the host's %zu rows and its turn of %d puffballs held here", rows.size(), hostPuff);
     UE_LOGI("farm-harvest: DONE on client");
 }
 
