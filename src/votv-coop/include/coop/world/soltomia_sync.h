@@ -50,4 +50,22 @@ void SendJoin(int slot);
 
 void OnDisconnect();
 
+// The Soltomia drill's reads of the lane (coop/dev/soltomia_drill). Game thread.
+namespace dev {
+
+// CLIENT: whether this lane's copy is live, its place and yaw, and whether its montage plays. All zero when it is not.
+void CopyState(bool& live, float& x, float& y, float& z, float& yaw, bool& montagePlaying);
+
+// CLIENT: the props this copy's throws made that the lane ended, since the session began.
+uint32_t CopyBirthsEnded();
+
+// CLIENT: the shows the lane dropped for a copy that was already live, since the session began.
+uint32_t ShowsIgnored();
+
+// HOST: the Soltomia a joiner would be answered from: whether one is live, whether it is active, whether the sponge it
+// holds is visible, and whether its montage plays.
+void HostState(bool& live, bool& active, bool& spongeVisible, bool& montagePlaying);
+
+}  // namespace dev
+
 }  // namespace coop::soltomia_sync

@@ -139,6 +139,7 @@
 #include "coop/dev/vent_probe.h"   // [dev] a crouched player's steps counted on the other peer
 #include "coop/dev/dingus_drill.h"   // [dev] the dingus drill: a dingus found on one peer is found on every peer
 #include "coop/dev/flood_drill.h"   // [dev] the basement flood is the host's on every peer: burst, mend, far, join
+#include "coop/dev/soltomia_drill.h"   // [dev] the garage Soltomia on every machine: show, join
 #include "coop/dev/basedmove_drill.h"   // [dev] what a client riding the cargo lift does to the host's lift, measured
 #include "coop/dev/kdress_drill.h"   // [dev] an Omega's outfit and its pat: put-on, take-off, pat, birth and join judged on both peers
 #include "coop/dev/sound_drill.h"   // [dev] the sound relay's drill: a melee hit, the vent knock, and sounds the host must refuse
@@ -347,6 +348,7 @@ void EndSession() {
     coop::dev::fireext_drill::OnDisconnect();  // [dev] back to the first step, the watch emptied
     coop::dev::dingus_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::flood_drill::OnDisconnect();  // [dev] back to the first step (the join arm's burst stands)
+    coop::dev::soltomia_drill::OnDisconnect();  // [dev] back to the first step (the join arm remembers its first life)
     coop::dev::kdress_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bucket_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::miner_drill::OnDisconnect();  // [dev] back to the first step
@@ -524,6 +526,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::miner_drill::Tick(&session);  // [dev] the mining rig drill (a latched enum read when off)
     coop::dev::fieldmask_drill::Tick(&session);  // [dev] the record field-mask drill (a latched enum read when off)
     coop::dev::flood_drill::Tick(&session);  // [dev] the basement flood drill (a latched enum read when off)
+    coop::dev::soltomia_drill::Tick(&session);  // [dev] the garage Soltomia drill (a latched enum read when off)
     coop::dev::basedmove_drill::Tick(&session);  // [dev] the based-movement drill (a latched bool read when off)
     coop::dev::kdress_drill::Tick(&session);  // [dev] the Omega outfit drill (a latched enum read when off)
     coop::dev::sound_drill::Tick(&session);  // [dev] the sound relay's drill (a latched read when off)

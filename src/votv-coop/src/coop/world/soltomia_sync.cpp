@@ -65,6 +65,7 @@ float g_yaw = 0.f;                    // CLIENT: the host's Soltomia's yaw, whic
 ue_wrap::CachedObjRef g_shown;        // HOST: the Soltomia whose show was sent: the one this lane mirrors
 bool g_secondSaid = false;            // HOST: a second active Soltomia was named in the log
 uint32_t g_showsIgnored = 0;          // CLIENT: shows dropped for a live copy
+uint32_t g_birthsEnded = 0;           // CLIENT: props the copy's throws made, ended
 std::mutex g_bornMx;
 std::vector<void*> g_born;            // CLIENT: what the copy's throw made, ended next tick
 
@@ -209,7 +210,10 @@ void EndBorn() {
     int ended = 0;
     for (void* o : born)
         if (o && R::IsLive(o) && ue_wrap::engine::DestroyActor(o)) ++ended;
-    if (ended) UE_LOGI("soltomia: %d prop(s) this copy's throw made ended -- the host's cross", ended);
+    if (ended) {
+        g_birthsEnded += static_cast<uint32_t>(ended);
+        UE_LOGI("soltomia: %d prop(s) this copy's throw made ended -- the host's cross", ended);
+    }
 }
 
 void Show(const N::EventCuePayload& p) {
@@ -354,9 +358,45 @@ void OnDisconnect() {
     g_shown.Reset();
     g_secondSaid = false;
     g_showsIgnored = 0;
+    g_birthsEnded = 0;
     std::lock_guard<std::mutex> lk(g_bornMx);
     g_born.clear();
     g_session.store(nullptr, std::memory_order_release);
 }
+
+namespace dev {
+
+void CopyState(bool& live, float& x, float& y, float& z, float& yaw, bool& montagePlaying) {
+    live = montagePlaying = false;
+    x = y = z = yaw = 0.f;
+    void* const copy = g_copy.Get();
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    if (!copy || !ue_wrap::engine::TryGetActorLocation(copy, at)) return;
+    ue_wrap::engine::TryGetActorRotation(copy, rot);
+    live = true;
+    x = at.X;
+    y = at.Y;
+    z = at.Z;
+    yaw = rot.Yaw;
+    montagePlaying = ue_wrap::anim::IsAnyMontagePlaying(Field(copy, L"solt"));
+}
+
+uint32_t CopyBirthsEnded() { return g_birthsEnded; }
+
+uint32_t ShowsIgnored() { return g_showsIgnored; }
+
+void HostState(bool& live, bool& active, bool& spongeVisible, bool& montagePlaying) {
+    live = active = spongeVisible = montagePlaying = false;
+    const Scan scan = ScanHost();
+    void* const actor = ChosenOf(scan) ? ChosenOf(scan) : scan.firstLive;
+    if (!actor) return;
+    live = true;
+    active = ReadBool(actor, L"active") == 1;
+    spongeVisible = ue_wrap::engine::IsComponentVisible(Field(actor, L"StaticMesh"));
+    montagePlaying = ue_wrap::anim::IsAnyMontagePlaying(Field(actor, L"solt"));
+}
+
+}  // namespace dev
 
 }  // namespace coop::soltomia_sync
