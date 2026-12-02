@@ -430,3 +430,13 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   first half): a client's stopped drone never ran the host's `dropSack`, so it drew a second sack. Kept as written: the client
   shows or hides its copy's sack mesh on the host's `hasSack`. On top: the mesh is set again until it takes, and the drone drill
   judges the hide, with a red. The PR's other halves wait for their own lanes.
+- **A client's crop harvest is the host's, and so is its yield** ([#115](https://github.com/VOTV-MP/Multivoid/pull/115)): a client's
+  harvest of a ripe crop ran on its own copy, so its yield stayed on its screen alone, and a white mushroom was held off the wire, so
+  a client never saw one. Kept as written: a client sends its harvest of a ripe crop to the host as a plant edit, which the host
+  checks and runs as the plant's own harvest, and the white mushroom crosses as any prop, only the host's turning into a puffball;
+  his harvest drill. On top: the harvest bit moves the build, a harvest of a plant the host no longer holds is refused,
+  never read as a planting, and answered with that plant's end, a client clears a white mushroom's timer at its own BeginPlay
+  instead of a poll, and the drills decide on events, each with a red.
+- **The mushrooms measured** ([#107](https://github.com/VOTV-MP/Multivoid/pull/107)): his drill reads the mushroom spawner, a
+  client's pickup, the growing stage, the puffball and the spore's planting on both peers. Kept as written, with the hit result's
+  optional physical material. On top: it ends on the family verdict, with two reds that drop the spawner's and the spore's rows.
