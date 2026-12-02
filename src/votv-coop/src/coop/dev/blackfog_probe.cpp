@@ -5,9 +5,9 @@
 // fog standing, the host's fog gone, the client's copy gone. The host says the one verdict, `rig: VERDICT blackfog
 // PASS|FAIL|INVALID`:
 //   FAIL     at once when it is known: the host's fog ended and the client never held one; or the client's copy is gone and
-//            birber->noBirb is still set, an ambience trigger's volume_2 is not back at 1, or the client's own copy made eyes.
-//   PASS     the client held the host's fog and, once its copy was gone, noBirb and the ambience were restored (the copy's own
-//            fade ran: a destroy from outside leaves them where the fade was).
+//            birber->noBirb is still set, or the client's own copy made eyes.
+//   PASS     the client held the host's fog and, once its copy was gone, noBirb was restored and no eyes were made (the copy's
+//            own fade ran: a destroy from outside leaves noBirb where the fade was).
 //   INVALID  the event did not fire, a read could not be made, or a peer's mark never came: a time bound only says this.
 // blackfog_drill=midjoin makes the host fire as soon as its world is up, so the client joins while the fog runs.
 // Red arm: blackfog_lane_off (the host sends no black fog bit).
@@ -50,7 +50,6 @@ constexpr const char* kTag = "blackfog";
 constexpr uint64_t kBoundMs = 900000;   // a phase that ends on no event says INVALID after this; never a pass or a fail
 constexpr uint64_t kReadEveryMs = 250;
 constexpr uint64_t kMarkEveryMs = 2000;  // the host's word, said again: a peer that began later reads only a mark written after
-constexpr float kVolumeBack = 0.999f;
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -82,13 +81,12 @@ bool ReadAt(void* obj, const wchar_t* field, T& out) {
     return true;
 }
 
-// What the fog's set() writes, read back: birber->noBirb, and the lowest volume_2 over the ambience triggers. False when a
-// field does not read (the instrument is broken: INVALID, never a FAIL); `failed` then names the read that did not.
-bool ReadAmbience(bool& noBirb, float& lowestVolume, int& triggers, char (&failed)[96]) {
+// What the fog's set() writes that this probe reads back: birber->noBirb. False when it does not read (the instrument is
+// broken: INVALID, never a FAIL); `failed` then names the read that did not. The set() loop over the ambience triggers is not
+// read: ambienceMastter_C is absent from this build's level, so that loop is a no-op on every peer.
+bool ReadNoBirb(bool& noBirb, char (&failed)[96]) {
     void* const gm = ue_wrap::world_singleton::Gamemode();
     void* birber = nullptr;
-    void* amb = nullptr;
-    struct Arr { void** data; int32_t num; int32_t max; } list{};
     int32_t boff = -1;
     uint8_t mask = 0;
     if (!gm) { std::snprintf(failed, sizeof(failed), "the gamemode"); return false; }
@@ -99,55 +97,20 @@ bool ReadAmbience(bool& noBirb, float& lowestVolume, int& triggers, char (&faile
         return false;
     }
     noBirb = (static_cast<const uint8_t*>(birber)[boff] & mask) != 0;   // a bool of the blueprint is one bit of a packed byte
-    if (!ReadAt(gm, L"ambMaster", amb)) { std::snprintf(failed, sizeof(failed), "gamemode->ambMaster (no such field)"); return false; }
-    if (!amb) { std::snprintf(failed, sizeof(failed), "gamemode->ambMaster (null)"); return false; }
-    if (!ReadAt(amb, L"ambience_triggers", list)) {
-        std::snprintf(failed, sizeof(failed), "ambMaster->ambience_triggers (no such field)");
-        return false;
-    }
-    lowestVolume = 1.f;
-    triggers = 0;
-    for (int32_t i = 0; i < list.num && list.data; ++i) {
-        float v = 1.f;
-        if (!list.data[i]) { std::snprintf(failed, sizeof(failed), "ambience_triggers[%d] (null of %d)", i, list.num); return false; }
-        if (!ReadAt(list.data[i], L"volume_2", v)) {
-            std::snprintf(failed, sizeof(failed), "ambience_triggers[%d]->volume_2 (no such field)", i);
-            return false;
-        }
-        if (v < lowestVolume) lowestVolume = v;
-        ++triggers;
-    }
     return true;
 }
 
-void* FirstLive(const wchar_t* cls) {
-    void* found = nullptr;
-    OI::DrainAll();
-    if (void* c = OI::ClassByName(cls))
-        OI::ForEachInstance(c, [](void* ctx, void* o, int32_t) {
-            if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) *static_cast<void**>(ctx) = o;
-        }, &found);
-    return found;
-}
-
-// One line of what this peer's world holds of the ambience the fog's set() reaches: the gamemode's two fields (pointers, so
-// a null and a stale one both show), the live masters and triggers by class, and the master found by class with its own
-// ambience_triggers length. Said at the arm and at the judge on every peer.
+// One line of what the probe reads: the gamemode, its birber, and noBirb (or the read that failed). Said at the arm and at
+// the judge on every peer.
 void Census(const char* when, bool host) {
-    void* const gm = ue_wrap::world_singleton::Gamemode();
+    bool noBirb = false;
+    char failed[96] = {};
+    const bool read = ReadNoBirb(noBirb, failed);
     void* birber = nullptr;
-    void* amb = nullptr;
-    if (gm) {
-        ReadAt(gm, L"birber", birber);
-        ReadAt(gm, L"ambMaster", amb);
-    }
-    void* const master = FirstLive(L"ambienceMastter_C");
-    struct Arr { void** data; int32_t num; int32_t max; } list{};
-    const bool listRead = master && ReadAt(master, L"ambience_triggers", list);
-    UE_LOGI("[BLACKFOG] census %s on the %s: gm=%p birber=%p ambMaster=%p live ambienceMastter_C=%d trigger_ambientSound_C=%d "
-            "master-by-class=%p its ambience_triggers=%d",
-            when, host ? "host" : "client", gm, birber, amb, Live(L"ambienceMastter_C"), Live(L"trigger_ambientSound_C"), master,
-            listRead ? list.num : -1);
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    if (gm) ReadAt(gm, L"birber", birber);
+    UE_LOGI("[BLACKFOG] census %s on the %s: gm=%p birber=%p noBirb=%s live birber_C=%d", when, host ? "host" : "client", gm, birber,
+            read ? (noBirb ? "set" : "clear") : failed, Live(L"birber_C"));
 }
 
 // This peer's world is up and past its join (the host: with a client's world ready, unless the drill is the mid-join one).
@@ -183,25 +146,19 @@ void Say(Outcome o, const char* what) {
 void ClientVerdict() {
     Census("judge", false);
     bool noBirb = true;
-    float lowest = 0.f;
-    int triggers = 0;
     char failed[96] = {};
-    if (!ReadAmbience(noBirb, lowest, triggers, failed)) {
+    if (!ReadNoBirb(noBirb, failed)) {
         char b[160];
         std::snprintf(b, sizeof(b), "I the client could not read %s", failed);
         PS::Mark("bf_cend", b);
     } else if (noBirb) {
         PS::Mark("bf_cend", "F the client's black fog is gone and birber->noBirb is still set");
-    } else if (lowest < kVolumeBack) {
-        char b[160];
-        std::snprintf(b, sizeof(b), "F the client's black fog is gone and an ambience trigger's volume_2 is %.2f of %d, not 1", lowest, triggers);
-        PS::Mark("bf_cend", b);
     } else if (g_eyerPeak > g_eyerBase) {
         char b[120];
         std::snprintf(b, sizeof(b), "F the client's own black fog made eyes: %d eyer_C where %d stood", g_eyerPeak, g_eyerBase);
         PS::Mark("bf_cend", b);
     } else {
-        UE_LOGI("[BLACKFOG] client: the copy is gone, noBirb clear, %d ambience trigger(s) at volume_2 %.2f, no eyes made", triggers, lowest);
+        UE_LOGI("[BLACKFOG] client: the copy is gone, noBirb clear, no eyes made");
         PS::Mark("bf_cend", "P");
     }
     g_ph = Ph::Done;

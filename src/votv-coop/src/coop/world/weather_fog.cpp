@@ -128,9 +128,9 @@ bool DrainBlackFog() {
 
 // The black fog's own counter `a` (blackFog_C's blueprint): 0 to 1 over `spd` seconds as it
 // fades in, then 180 counting down while it holds, then 1 counting down in a second as it fades out, where each step runs
-// set() (the post-process alpha, birber->noBirb, every ambience trigger's volume_2 = 1 - a) and the last destroys the actor
-// with a at 0, so the destroy's thump is silent and noBirb and the ambience are restored. A DestroyActor from outside runs
-// none of that. The copy is ended through its own path by writing the counter: past the fade-in with a = 1 (the fade-in's
+// set() (the post-process alpha, birber->noBirb, and a loop over ambMaster's ambience triggers that does nothing here: the
+// master is absent from this build's level) and the last destroys the actor with a at 0, so the destroy's thump is silent
+// and noBirb is restored. A DestroyActor from outside runs none of that. The copy is ended through its own path by writing the counter: past the fade-in with a = 1 (the fade-in's
 // next step reads it as full and starts the hold), and out of the hold with a = 0 (the hold's next step reads it as spent
 // and starts the fade-out). CLIENT, game thread, once per tick while ending.
 float* BlackFogCounter(void* bf) {
