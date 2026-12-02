@@ -340,6 +340,7 @@ constexpr int kActionTag = 0x504C4856;   // 'PLHV'
 constexpr uint64_t kHarvestRepeatMs = 2000;
 bool g_watchRegistered = false, g_watchSettled = false;
 std::unordered_map<std::wstring, uint64_t> g_harvestAsked;   // a crop asked of the host, and when
+uint64_t g_harvestPresses = 0, g_harvestSent = 0;            // this player's ripe-crop presses the watch took, and asks sent
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count());
@@ -355,6 +356,7 @@ ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c) {
     const std::wstring key = GP::Key(c.object);
     if (key.empty()) return V::Run;
     const uint64_t now = NowMs();
+    ++g_harvestPresses;
     if (auto it = g_harvestAsked.find(key); it != g_harvestAsked.end() && now - it->second < kHarvestRepeatMs) return V::Cancel;
     GP::Values v;
     Payload p{};
@@ -368,6 +370,7 @@ ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c) {
         return V::Cancel;
     }
     g_harvestAsked[key] = now;
+    ++g_harvestSent;
     UE_LOGI("plant_sync: this player harvested plant '%ls' -- the host runs it", key.c_str());
     return V::Cancel;
 }
@@ -399,6 +402,8 @@ void SettleWatch() {
 }
 
 void Install(coop::net::Session* session) { g_session.store(session); }
+
+HarvestCounts GetHarvestCounts() { return HarvestCounts{g_harvestPresses, g_harvestSent}; }
 
 void Tick() {
     coop::net::Session* s = g_session.load();

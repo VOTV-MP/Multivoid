@@ -36,7 +36,9 @@ void OnWorldChange();
 // What the gate did this session: plantings refused because their row plants no plant class named as the wire names it, edits
 // refused for a plant or place outside the sender's reach, values cut to their bounds, edits refused for their key, plantings of
 // a row that is none of list_farmPlants' (or an edit that changes a plant to such a row, or to one of another class) and
-// plantings in a parent that is no empty pot in the sender's reach at the planting. Read-only, for drills. Game thread.
+// plantings in a parent that is no empty pot in the sender's reach at the planting. The harvests: edits of a crop's harvest
+// received, run by the host, and refused (no plant held by the key, no ripe crop, out of reach, or the harvest did not run).
+// Read-only, for drills. Game thread.
 struct Counts {
     std::uint64_t refusedClass = 0;
     std::uint64_t refusedReach = 0;
@@ -44,6 +46,9 @@ struct Counts {
     std::uint64_t refusedKey = 0;
     std::uint64_t refusedRow = 0;
     std::uint64_t refusedParent = 0;
+    std::uint64_t harvestReceived = 0;
+    std::uint64_t harvestRan = 0;
+    std::uint64_t refusedHarvest = 0;
 };
 Counts GetCounts();
 

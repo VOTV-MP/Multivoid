@@ -12,3 +12,7 @@ CFG_ENUM(mushroom_red, "mushroom_red", "dev", "off", "off|no_spawner_row|no_spor
     "on the CLIENT. no_spawner_row: a client's gate leaves the mushroom spawner's spawn row out, so the client's own "
     "spawner makes a mushroom and the drill's third leg says 'rig: VERDICT mushroom FAIL'. no_spore_row: it leaves the "
     "spore's hit row out, so the client's spore hit plants a mushroom plant and the sixth leg says FAIL.")
+CFG_FLAG(plant_harvest_refusal_off, "plant_harvest_refusal_off", "dev", false, "VOTVCOOP_PLANT_HARVEST_REFUSAL_OFF",
+    "Developer red arm of the plant-state drill's crafted harvest (VOTVCOOP_RUN_PLANT_STATE, with VOTVCOOP_CAN_DIR on both "
+    "peers): never set; set on the HOST. A client's harvest edit for a plant the host does not hold is not refused, so it "
+    "reads as a planting and plants the client's description; the drill's host judge says FAIL (f1=0).")
