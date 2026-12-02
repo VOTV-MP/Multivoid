@@ -19,7 +19,6 @@
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/obelisk_sync.h"
-#include "coop/creatures/scout_target.h"
 #include "coop/world/flyover_sync.h"
 #include "coop/world/sirenpost_sync.h"
 #include "coop/world/vent_crawler_sync.h"

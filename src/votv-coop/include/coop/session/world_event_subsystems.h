@@ -4,7 +4,7 @@
 // births, the deer and trees, the dirt holes and branches, the event cues, the scheduled events, the
 // begin and end edges of the game's event registry, the creature events, the host-only events a lane
 // carries to every peer (the event count, the Ariral tower ship, the obelisk, the
-// event box, the Rozital scouts, the flyovers, the siren post, the wanderers), and the sus holes' tick
+// event box, the flyovers, the siren post, the wanderers), and the sus holes' tick
 // and teardown. A new event lane's three calls go here, never in subsystems.cpp. subsystems.cpp calls
 // each of the three entries from one place; the event lanes' ticks run together at the entry's head.
 // The sus hole's install stays in subsystems.cpp: it runs in the load window, ahead of the world.

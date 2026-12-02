@@ -53,7 +53,7 @@ Chosen Choose() {
             {"host_event", Arm::HostEvent, false}, {"tower_ship", Arm::TowerShip, false}, {"obelisk", Arm::Obelisk, false},
             {"borg", Arm::Borg, false}, {"sirenpost", Arm::SirenPost, false}, {"wanderer", Arm::Wanderer, false},
             {"ghost", Arm::Ghost, false}, {"ufo_show", Arm::UfoShow, false}, {"saucer", Arm::Saucer, false},
-            {"wisp", Arm::Wisp, false}, {"trifo", Arm::Trifo, false}, {"scout", Arm::Scout, false}, {"box", Arm::Box, false},
+            {"wisp", Arm::Wisp, false}, {"trifo", Arm::Trifo, false}, {"box", Arm::Box, false},
             {"wanderer_refuse", Arm::WandererRefuse, false}, {"saucer_refuse", Arm::SaucerRefuse, false},
             {"join", Arm::TowerShip, true}, {"join_tower_ship", Arm::TowerShip, true},
             {"join_host_event", Arm::HostEvent, true}, {"join_sirenpost", Arm::SirenPost, true}, {"join_borg", Arm::Borg, true},
@@ -186,14 +186,7 @@ void HostTick() {
         Enter("the cue's effect on the client");
         return;
     case 2:
-        if (!PS::Peek("got", text)) {
-            if (Now() >= g_nextAgainAt) {
-                g_nextAgainAt = Now() + kAgainMs;
-                D::HostAgain(c.arm, false);
-            }
-            Overdue();
-            return;
-        }
+        if (!PS::Peek("got", text)) { Overdue(); return; }
         if (!c.join) {
             Decide(RV::Outcome::Pass, "the client shows the effect: %s", text.c_str());
             return;

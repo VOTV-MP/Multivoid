@@ -4,12 +4,9 @@
 #include "coop/dev/event_cue_drill_detail.h"
 
 #include "coop/dev/event_trigger.h"
-#include "coop/creatures/scout_target.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/player/shelter_spot.h"
-#include "coop/session/teleport_client.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/event_cue_sync.h"
 #include "coop/world/flyover_sync.h"
@@ -50,8 +47,6 @@ namespace sg = ue_wrap::script_gate;
 constexpr const char* kHead = "[EVENT-CUE-DRILL] ";
 constexpr float kMoveCm = 2000.f;            // how far the host moves the siren post or the booth
 constexpr float kAtCm = 300.f;               // a copy stands "there" within this of the host's place
-constexpr float kBallSphereCm = 4000.f;        // the radius a ball looks for a player in
-bool g_hostStaged = false;                    // the host's own player is stood away once
 constexpr float kBorgFromAlpha = 0.006f;     // the mothership's heartbeat is told once it has flown about three seconds
 constexpr const wchar_t* kDropperKinds[] = {L"ufoDropper_body_C", L"ufoDropper_car_C"};
 constexpr const wchar_t* kUfoBoxFn =
@@ -60,18 +55,14 @@ constexpr const wchar_t* kEventBoxFn =
     L"BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
 
 // The drill's own POST watches: the gate runs a body's POST only when the body ran, so a call a lane cancelled has none.
-UE_FACT_FN(kRowBodyAnim, "dev.event_cue_drill", L"mainPlayer_C", L"firstPersonBodyAnimation", Declared);
 UE_FACT_FN(kRowEventBox, "dev.event_cue_drill", L"trigger_box_N_C",
            L"BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowGhostTeleport, "dev.event_cue_drill", L"gost_C", L"Teleport", Declared);
 UE_FACT_FN(kRowDropForce, "dev.event_cue_drill", L"ufoDropper_C", L"forceDeploy", Declared);
-constexpr int kTagPin = 0x45434401, kTagBox = 0x45434402, kTagGhost = 0x45434403, kTagForce = 0x45434404;
-unsigned g_pinRan = 0, g_boxRan = 0, g_ghostRan = 0, g_forceRan = 0;
+constexpr int kTagBox = 0x45434402, kTagGhost = 0x45434403, kTagForce = 0x45434404;
+unsigned g_boxRan = 0, g_ghostRan = 0, g_forceRan = 0;
 bool g_firedEvent = false;   // the arm's event is fired once
 
-void OnPinPost(const sg::Call& c) {
-    if (c.tag == kTagPin && c.object && c.object == coop::players::Registry::Get().Local()) ++g_pinRan;
-}
 void OnBoxPost(const sg::Call& c) {
     if (c.tag == kTagBox && c.object && R::NameStartsWith(R::NameOf(c.object), L"TB_event_arirToe")) ++g_boxRan;
 }
@@ -81,7 +72,7 @@ void OnForcePost(const sg::Call& c) { if (c.tag == kTagForce) ++g_forceRan; }
 // One watch: registered until the gate takes the name, then live once it has resolved it.
 bool WatchLive(const ue_wrap::facts::Function& row, int tag, void (*post)(const sg::Call&)) {
     static bool s_registered[4] = {};
-    bool& reg = s_registered[(tag - kTagPin) & 3];   // the four tags are consecutive from kTagPin
+    bool& reg = s_registered[(tag - kTagBox) & 3];   // the tags are consecutive from kTagBox
     if (!reg) reg = sg::WatchName(row, tag, nullptr, post);
     if (!reg) return false;
     sg::ResolvePendingNames();
@@ -106,15 +97,6 @@ int BoolOf(void* obj, const wchar_t* name) {
     uint8_t mask = 0;
     if (!obj || !R::FindBoolProperty(R::ClassOf(obj), name, off, mask) || off < 0 || mask == 0) return -1;
     return (static_cast<const uint8_t*>(obj)[off] & mask) != 0 ? 1 : 0;
-}
-
-bool WriteBool(void* obj, const wchar_t* name, bool v) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), name, off, mask) || off < 0 || mask == 0) return false;
-    uint8_t& b = static_cast<uint8_t*>(obj)[off];
-    b = v ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
-    return true;
 }
 
 float* FloatOf(void* obj, const wchar_t* name) {
@@ -233,14 +215,13 @@ uint32_t CueOf(Arm arm) {
     case Arm::Ghost: return coop::wanderer_sync::kCueWhich;
     case Arm::UfoShow: return coop::flyover_sync::kCueMorningShow;
     case Arm::Saucer: return coop::flyover_sync::kCueDropperDeploy;
-    case Arm::Scout: return coop::scout_target::kCueScoutPin;
     default: return 0;
     }
 }
 
 bool IsRefusal(Arm arm) { return arm == Arm::Box || arm == Arm::WandererRefuse || arm == Arm::SaucerRefuse; }
 
-int MaxTries(Arm arm) { return arm == Arm::Scout || arm == Arm::Saucer || arm == Arm::UfoShow ? 120 : 12; }
+int MaxTries(Arm arm) { return arm == Arm::Saucer || arm == Arm::UfoShow ? 120 : 12; }
 
 // ---- the host ---------------------------------------------------------------------------------
 
@@ -248,7 +229,7 @@ Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why) {
     char buf[96];
     switch (arm) {
     case Arm::HostEvent: case Arm::Obelisk: case Arm::Borg: case Arm::UfoShow: case Arm::Saucer: case Arm::Wisp:
-    case Arm::Trifo: case Arm::Scout: case Arm::Box: case Arm::WandererRefuse: case Arm::SaucerRefuse:
+    case Arm::Trifo: case Arm::Box: case Arm::WandererRefuse: case Arm::SaucerRefuse:
         text = "none";
         return Step::Done;
     case Arm::TowerShip: {
@@ -332,42 +313,6 @@ Step HostAct(Arm arm, std::string& why) {
         }
         return sf && CallOn(sf, L"spawnUfo") ? Step::Done : Step::Wait;
     }
-    case Arm::Scout: {   // the scouts' event, the host's own player out of the balls' reach, the balls set down by the puppet
-        // A ball pins the first player its 40 m sphere finds, so only the puppet may stand in it: the host's player is
-        // stood at the base's bed by the game's own teleport (the director's anchor), the puppet staying where it is.
-        void* const me = coop::players::Registry::Get().Local();
-        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
-        ue_wrap::FVector host{}, at{};
-        if (!me || !rp || !rp->valid() || !rp->HasPose() || !rp->TryGetLocation(at) || !E::TryGetActorLocation(me, host))
-            return Step::Wait;
-        const float apart[3] = {at.X, at.Y, at.Z};
-        if (Dist3(host.X, host.Y, host.Z, apart) < kBallSphereCm * 1.5f) {
-            if (!g_hostStaged) {
-                g_hostStaged = true;
-                const coop::shelter_spot::Target t = coop::shelter_spot::Choose(me);
-                const coop::teleport_client::ApplyArgs to{t.x, t.y, t.z, 0.f, 0.f, 0.f};
-                UE_LOGI("%sthe host: stood at the %s (%.0f,%.0f,%.0f) so only client 1's player is in a ball's reach (ran=%d)",
-                        kHead, coop::shelter_spot::KindName(t.kind), t.x, t.y, t.z,
-                        t.kind != coop::shelter_spot::Kind::None && coop::teleport_client::ApplyLocally(to) ? 1 : 0);
-            }
-            return Step::Wait;
-        }
-        if (!FirstOf(L"tentacleBall_C")) { FireOnce("tentacleBalls"); return Step::Wait; }
-        void* balls[32];
-        const int32_t n = ue_wrap::world_instances::Find(L"tentacleBall_C", balls, 32);
-        int set = 0;
-        for (int32_t i = 0; i < n; ++i)
-            if (BoolOf(balls[i], L"isHostile") == 1) {
-                E::SetActorLocation(balls[i], ue_wrap::FVector{at.X + 600.f, at.Y + 80.f * static_cast<float>(i), at.Z});
-                // `chasing` is a plain bool the ball's graph sets when it has seen a player; no function sets it. With it set
-                // the ball's own tick does the rest: the sky check, the 0.2 s wait, and the pin.
-                WriteBool(balls[i], L"chasing", true);
-                ++set;
-            }
-        if (!set) return Step::Wait;
-        UE_LOGI("%sthe host: %d hostile ball(s) set down 6 m from client 1's player, chasing", kHead, set);
-        return Step::Done;
-    }
     case Arm::SaucerRefuse:   // the client's copy of a saucer is what it calls: the saucer the event makes
         if (!AnyDropper()) { FireOnce("fallbody_0"); return Step::Wait; }
         return Step::Done;
@@ -376,16 +321,10 @@ Step HostAct(Arm arm, std::string& why) {
     }
 }
 
-// What the host repeats while it waits: the balls chasing again (a ball that failed its sky check stops), and the tower ship raised
-// again while the rejoined client is on its way (the game's own loop lowers it within five seconds).
+// What the host repeats while it waits: the tower ship raised again while the rejoined client is on its way (the game's own
+// loop lowers it within five seconds).
 Step HostAgain(Arm arm, bool rejoining) {
-    if (arm == Arm::Scout && !rejoining) {
-        void* balls[32];
-        const int32_t n = ue_wrap::world_instances::Find(L"tentacleBall_C", balls, 32);
-        for (int32_t i = 0; i < n; ++i)
-            if (BoolOf(balls[i], L"isHostile") == 1 && BoolOf(balls[i], L"chasing") != 1) WriteBool(balls[i], L"chasing", true);
-        return Step::Done;
-    } else if (arm == Arm::TowerShip && rejoining) {
+    if (arm == Arm::TowerShip && rejoining) {
         void* const ship = FirstOf(L"arirShip_tower_C");
         if (ship && BoolOf(ship, L"visible") != 1) Appear(ship, true);
         return Step::Done;
@@ -416,11 +355,6 @@ Step ClientArm(Arm arm, bool join, std::string& why) {
         g_s.base = CountOf(MirrorClass(arm));
         if (g_s.base > 0) { why = "one stands here already: a mirror cannot be told from it"; return Step::Invalid; }
         break;
-    case Arm::Scout:   // the pin is read from this player's own body animation: the watch is live before the host acts
-        TickWatches(arm);
-        if (!sg::NameWatchLive(kRowBodyAnim, kTagPin)) return Step::Wait;
-        g_s.base = static_cast<int>(g_pinRan);
-        break;
     default: break;
     }
     return Step::Done;
@@ -428,7 +362,6 @@ Step ClientArm(Arm arm, bool join, std::string& why) {
 
 void TickWatches(Arm arm) {
     switch (arm) {
-    case Arm::Scout: WatchLive(kRowBodyAnim, kTagPin, &OnPinPost); break;
     case Arm::Box: WatchLive(kRowEventBox, kTagBox, &OnBoxPost); break;
     case Arm::WandererRefuse: WatchLive(kRowGhostTeleport, kTagGhost, &OnGhostPost); break;
     case Arm::SaucerRefuse: WatchLive(kRowDropForce, kTagForce, &OnForcePost); break;
@@ -476,11 +409,11 @@ bool Arrived(Arm arm) {
     switch (arm) {
     case Arm::HostEvent: return s.x > 0.5f;
     case Arm::TowerShip: return (s.x > 0.5f) == (g_s.exp[0] > 0.5f);
-    case Arm::Borg: return s.x > kBorgFromAlpha && (!g_s.join || FirstOf(L"rozitBorg_C"));   // a joiner's copy is made at its join
+    case Arm::Borg: return s.x > kBorgFromAlpha;
     case Arm::SirenPost: return Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Wanderer: return g_s.join ? s.count >= WandererPresent() : Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Ghost: return static_cast<int>(s.x) == 2 && ((static_cast<int>(s.y) & 1) != 0) == (g_s.exp[0] > 0.5f);
-    default: return true;   // the obelisk, the UFO's show, the saucer's deploy and the scouts' pin: the cue's arrival
+    default: return true;   // the obelisk, the UFO's show, the saucer's deploy: the cue's arrival
     }
 }
 
@@ -508,9 +441,11 @@ bool Holds(Arm arm, std::string& why) {
         return n > g_s.base;
     }
     case Arm::Borg: {
-        const float* alpha = FloatOf(FirstOf(L"rozitBorg_C"), L"alpha");
+        void* const borg = FirstOf(L"rozitBorg_C");
+        const float* alpha = FloatOf(borg, L"alpha");
         const float want = EC::SeenOf(CueOf(Arm::Borg)).x;
-        std::snprintf(buf, sizeof(buf), "the mothership's alpha %.4f, the host's %.4f", alpha ? *alpha : -1.f, want);
+        std::snprintf(buf, sizeof(buf), "%s, the host's alpha %.4f", borg ? "the mothership's copy stands" : "this client has no copy of the host's mothership", want);
+        if (alpha) std::snprintf(buf + std::strlen(buf), sizeof(buf) - std::strlen(buf), " and its own is %.4f", *alpha);
         why = buf;
         return alpha && std::fabs(*alpha - want) < 0.003f;
     }
@@ -536,11 +471,6 @@ bool Holds(Arm arm, std::string& why) {
         std::snprintf(buf, sizeof(buf), "the drop saucer's copy: hidden %d", hidden);
         why = buf;
         return saucer && hidden == 0;
-    }
-    case Arm::Scout: {
-        std::snprintf(buf, sizeof(buf), "this player's body animation ran %u times since the arming", g_pinRan - static_cast<unsigned>(g_s.base));
-        why = buf;
-        return static_cast<int>(g_pinRan) > g_s.base;
     }
     case Arm::Wisp: case Arm::Trifo: {
         void* const w = FirstOf(MirrorClass(arm));

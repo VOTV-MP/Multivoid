@@ -8,7 +8,7 @@
 namespace coop::dev::event_cue_drill::detail {
 
 enum class Arm : uint8_t {
-    Off, HostEvent, TowerShip, Obelisk, Borg, SirenPost, Wanderer, Ghost, UfoShow, Saucer, Wisp, Trifo, Scout,
+    Off, HostEvent, TowerShip, Obelisk, Borg, SirenPost, Wanderer, Ghost, UfoShow, Saucer, Wisp, Trifo,
     Box, WandererRefuse, SaucerRefuse
 };
 

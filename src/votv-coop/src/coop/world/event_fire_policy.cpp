@@ -81,7 +81,7 @@ const NoReplayRow kNoReplayRows[] = {
     // enrols only what a client's copy is kept inert for, npc_world_enum), so they stay host-only:
     { "ventCrawler", "npc lane (allowlisted; eventer EX-catch)" },
     { "ventKnocker", "host-only actor; its count rides host_event_presence (EventCue 104), its knocks the sound relay" },
-    { "tentacleBalls", "npc lane (follower EX-catch); the host's balls hunt any player (scout_target)" },
+    { "tentacleBalls", "npc lane (follower EX-catch)" },
     { "morningGay", "world-actor lane (eventer EX-catch); its show and look ride flyover_sync (EventCue 113)" },
     { "borgRozital", "world-actor lane (eventer EX-catch); its alpha rides flyover_sync (EventCue 115)" },
     { "graysforest", "npc lane (controller EX-catch)" },

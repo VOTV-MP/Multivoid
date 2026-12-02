@@ -5,7 +5,7 @@
 // not there. A cue that never arrives is INVALID after the bound, never FAIL. Reds: event_cue_send_off (a client counts
 // every cue and no lane takes it) and event_refusal_off (a client's refused calls run). Arms: host_event, tower_ship,
 // obelisk, borg, sirenpost, wanderer, ghost, ufo_show, saucer (cues 104, 106, 107, 115, 125, 127-129, 113, 114), wisp
-// (the Thunder Wisp's mirror) and trifo (the TriFO's), scout (cue 109), the refusals box, wanderer_refuse and saucer_refuse, and join_<arm>
+// (the Thunder Wisp's mirror) and trifo (the TriFO's), the refusals box, wanderer_refuse and saucer_refuse, and join_<arm>
 // (--rejoin: the rejoined client is shown the host's state within its join). Arms in event_cue_drill_arms.cpp.
 // Not driven: the drop saucers' join list (116), the log's vanish (130), the Duende, Body
 // and Mimic rolls, the client's refusals in spawn_authority's table (no red there).
