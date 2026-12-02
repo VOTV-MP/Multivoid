@@ -15,6 +15,7 @@
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -27,6 +28,7 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <mutex>
@@ -54,8 +56,11 @@ constexpr int kTagEnd = 0x534F4C45;      // 'SOLE'
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_begin = false, g_box = false, g_opened = false, g_end = false, g_hooked = false;
-std::atomic<void*> g_copy{nullptr};   // CLIENT: the copy this lane spawned
+ue_wrap::CachedObjRef g_copy;         // CLIENT: the copy this lane spawned
 float g_yaw = 0.f;                    // CLIENT: the host's Soltomia's yaw, which its cue 111 brings before its place
+ue_wrap::CachedObjRef g_shown;        // HOST: the Soltomia whose show was sent: the one this lane mirrors
+bool g_secondSaid = false;            // HOST: a second active Soltomia was named in the log
+uint32_t g_showsIgnored = 0;          // CLIENT: shows dropped for a live copy
 std::mutex g_bornMx;
 std::vector<void*> g_born;            // CLIENT: what the copy's throw made, ended next tick
 
@@ -114,27 +119,38 @@ sg::Verdict OnClientRefusePre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
-// HOST: its box ran; once shown it is sent, yaw first.
+// HOST: its box ran. Its POST runs on every overlap (the BP's DoOnce sits inside the handler), so a shown Soltomia is
+// sent once, yaw first. The cue carries no id: the lane mirrors the first active Soltomia and names a second.
 void OnBoxPost(const sg::Call& call) {
     if (call.tag != kTagBox || IsClient() || !call.object || ReadBool(call.object, L"active") != 1) return;
+    if (g_shown.Is(call.object)) return;
+    if (g_shown.Alive()) {
+        if (!g_secondSaid) UE_LOGW("soltomia: a second Soltomia is active -- this lane mirrors one");
+        g_secondSaid = true;
+        return;
+    }
     ue_wrap::FVector at{};
     ue_wrap::FRotator rot{};
     if (!ue_wrap::engine::TryGetActorLocation(call.object, at)) return;
     ue_wrap::engine::TryGetActorRotation(call.object, rot);
+    g_shown.Set(call.object);
     Send(kCueSoltomiaYaw, rot.Yaw, 0.f, 0.f);
     Send(kCueSoltomiaShow, at.X, at.Y, at.Z);
     UE_LOGI("soltomia: the host's Soltomia shows at (%.0f,%.0f,%.0f) yaw %.0f -- sent", at.X, at.Y, at.Z, rot.Yaw);
 }
 
+// HOST: the garage door opened. The BP restarts its montage on every `opened` while active and the door fires its delegate
+// once per opening, so each one is sent, the mirrored Soltomia's only.
 void OnOpenedPost(const sg::Call& call) {
-    if (call.tag != kTagOpened || IsClient() || !call.object || ReadBool(call.object, L"active") != 1) return;
+    if (call.tag != kTagOpened || IsClient() || !call.object || !g_shown.Is(call.object) ||
+        ReadBool(call.object, L"active") != 1)
+        return;
     Send(kCueSoltomiaOpened, 0.f, 0.f, 0.f);
     UE_LOGI("soltomia: the host's Soltomia is opened on -- sent");
 }
 
 void OnBeginDeferred(void* /*context*/, void* srcObj, void* spawned) {
-    void* const copy = g_copy.load(std::memory_order_acquire);
-    if (!copy || srcObj != copy || !spawned) return;
+    if (!spawned || !g_copy.Is(srcObj)) return;
     std::lock_guard<std::mutex> lk(g_bornMx);
     g_born.push_back(spawned);
 }
@@ -152,6 +168,16 @@ void EndBorn() {
 }
 
 void Show(const N::EventCuePayload& p) {
+    // The host's place and yaw are a peer's words: a non-finite one never reaches a spawn.
+    if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(g_yaw)) {
+        UE_LOGW("soltomia: a show with a non-finite place or yaw -- dropped");
+        return;
+    }
+    if (g_copy.Alive()) {
+        ++g_showsIgnored;
+        UE_LOGI("soltomia: a second show for a live copy -- ignored");
+        return;
+    }
     void* cls = ue_wrap::object_index::ClassByName(kClass);
     if (!cls) cls = R::FindClass(kClass);
     // Never spawned in this world, its class is not loaded yet: the game's own load of it.
@@ -167,10 +193,10 @@ void Show(const N::EventCuePayload& p) {
         return;
     }
     // Known before its begin play runs, which the gate refuses for it.
-    g_copy.store(copy, std::memory_order_release);
+    g_copy.Set(copy);
     ue_wrap::engine::FinishDeferredSpawn(copy, at, rot);
-    if (!R::IsLive(copy)) {
-        g_copy.store(nullptr, std::memory_order_release);
+    if (!g_copy.Alive()) {
+        g_copy.Reset();
         return;
     }
     // As its box's run shows it: its squeak, itself, its dust, `active` and its talk.
@@ -212,15 +238,18 @@ bool OnCue(const N::EventCuePayload& p) {
     } else if (p.cueId == kCueSoltomiaShow) {
         Show(p);
     } else {
-        void* const copy = g_copy.load(std::memory_order_acquire);
-        const bool ran = copy && R::IsLive(copy) && Run(copy, L"opened");
+        void* const copy = g_copy.Get();
+        const bool ran = copy && Run(copy, L"opened");
         UE_LOGI("soltomia: the host's Soltomia is opened on, and this copy plays it (ran=%d)", ran ? 1 : 0);
     }
     return true;
 }
 
 void OnDisconnect() {
-    g_copy.store(nullptr, std::memory_order_release);
+    g_copy.Reset();
+    g_shown.Reset();
+    g_secondSaid = false;
+    g_showsIgnored = 0;
     std::lock_guard<std::mutex> lk(g_bornMx);
     g_born.clear();
     g_session.store(nullptr, std::memory_order_release);
