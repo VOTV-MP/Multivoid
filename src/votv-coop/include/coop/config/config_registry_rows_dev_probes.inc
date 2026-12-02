@@ -132,7 +132,7 @@ CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|en
     "destroys the nail without suppressing its drop, j2b FAILs. Lines tagged building-join; the "
     "host ends on rig: VERDICT building-join PASS.")
 CFG_ENUM(wa_keep_drill, "wa_keep_drill", "dev", "off", "off|green|wa_host_keep_off", "VOTVCOOP_WA_KEEP_DRILL",
-    "Drill (BOTH peers, the same value; run on a New Game with --rejoin, --rejoin-marker 'wa-keep: LIFE1 DONE' and "
+    "Drill (BOTH peers, the same value; run on a New Game with VOTVCOOP_CAN_DIR (one absolute folder) on both, --rejoin, --rejoin-marker 'wa-keep: LIFE1 DONE' and "
     "--rejoin-env VOTVCOOP_WA_KEEP_DRILL_REJOIN=1): a host whose last client left keeps its tracked world actors, so "
     "a client that rejoins alone is sent them. Once the first client's join is over the host runs the jellyfish path's spawn; the "
     "client says LIFE1 DONE when a fish mirror is materialized and the rig kills it. The rejoiner is the "
