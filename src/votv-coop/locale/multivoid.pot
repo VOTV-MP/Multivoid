@@ -1133,6 +1133,10 @@ msgstr ""
 msgid "Not enough space."
 msgstr ""
 
+#: src/coop/interactables/atv_spawn_ask.cpp
+msgid "Not ready to place this yet."
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Not ready yet -- try again in a moment."
 msgstr ""
@@ -2078,6 +2082,10 @@ msgstr ""
 msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
 msgstr ""
 
+#: src/coop/interactables/atv_spawn_ask.cpp
+msgid "Too far away to place this."
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Too fast -- wait a moment."
 msgstr ""
@@ -2266,6 +2274,10 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "Voice volume"
+msgstr ""
+
+#: src/coop/interactables/atv_spawn_ask.cpp
+msgid "Wait a moment before placing another."
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp

@@ -8,6 +8,9 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -20,6 +23,8 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
+#include <string>
 
 namespace coop::atv_spawn_ask {
 namespace {
@@ -35,7 +40,8 @@ constexpr uint64_t kAskGapMs = 3000;
 N::Session* g_session = nullptr;
 uint64_t g_lastAsk[N::kMaxPeers] = {};     // HOST: each slot's last granted ask
 bool g_saidRefused[N::kMaxPeers] = {};     // HOST: a slot's first refusal is said, the rest are counted
-uint32_t g_asked = 0, g_granted = 0, g_refused = 0, g_sendFailed = 0;
+uint64_t g_lastSent = 0;                   // CLIENT: when its last ask went out
+uint32_t g_asked = 0, g_granted = 0, g_refused = 0, g_sendFailed = 0, g_refusedHere = 0;
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -47,6 +53,28 @@ bool Finite(const N::AtvSpawnAskPayload& p) {
 bool CancelOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atv_spawn_cancel_off);
     return off;
+}
+
+// CLIENT: the host's own bounds, read here so that an ask it would refuse is not sent and the player is told. The host
+// still judges every ask that is sent; this only keeps a refusal from being silent. Null: nothing here refuses it. A body
+// or a clock this machine cannot read leaves the judging to the host.
+const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, uint64_t now) {
+    if (!coop::net_pump::HasAnnouncedWorldReady()) return l10n::T("Not ready to place this yet.");
+    ue_wrap::FVector at{};
+    void* const body = coop::players::Registry::Get().Local();
+    if (body && E::TryGetActorLocation(body, at) && std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z) > kReachCm)
+        return l10n::T("Too far away to place this.");
+    if (g_lastSent && now - g_lastSent < kAskGapMs) return l10n::T("Wait a moment before placing another.");
+    return nullptr;
+}
+
+// The game's own hint, the refusal's colour (the type the other lanes' refusals use).
+void SayHint(const char* line) {
+    constexpr uint8_t kHintRefusal = 1;
+    void* const local = coop::players::Registry::Get().Local();
+    std::wstring text;
+    if (!local || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
+    ue_wrap::votv_lib::AddHint(text, kHintRefusal, local);
 }
 
 }  // namespace
@@ -82,12 +110,25 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     const auto& x = *reinterpret_cast<const ue_wrap::FTransform*>(c.locals + sXformOff);
     const ue_wrap::FRotator rot = E::QuatToRotator(x.RotX, x.RotY, x.RotZ, x.RotW);
     const N::AtvSpawnAskPayload p{x.TX, x.TY, x.TZ, rot.Yaw};
+    const bool cancel = !CancelOff();
+    // The ATV is the host's to make either way: a refusal found here still cancels this client's own spawn, and asks nothing.
+    const uint64_t now = Now();
+    if (const char* why = WhyRefusedHere(p, now)) {
+        ++g_refusedHere;
+        SayHint(why);
+        UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- not asked, refused here: %s; "
+                "this client's own spawn %s", p.x, p.y, p.z, why, cancel ? "cancelled" : "left to run (the red arm)");
+        return cancel ? sg::Verdict::Cancel : sg::Verdict::Run;
+    }
     const bool sent = g_session->SendReliable(N::ReliableKind::AtvSpawnAsk, &p, sizeof(p));
+    g_lastSent = now;
     ++g_asked;
     if (!sent) ++g_sendFailed;
-    const bool cancel = !CancelOff();
     UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- asked of the host (sent=%d), "
             "this client's own spawn %s", p.x, p.y, p.z, sent ? 1 : 0, cancel ? "cancelled" : "left to run (the red arm)");
+    // A cancelled verb leaves the menu's own actor local null, which its spawn() still hands to the gamemode's addUndo. That
+    // call ends in removeUndoDuplicates, which blanks an undo entry holding no valid object and then removes it, so the
+    // null is never kept and undo() never reads it (mainGamemode cfg dump, removeUndoDuplicates blocks 551/900/915/765).
     return cancel ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
@@ -128,14 +169,17 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
 uint32_t Asked() { return g_asked; }
 uint32_t Granted() { return g_granted; }
 uint32_t Refused() { return g_refused; }
+uint32_t RefusedHere() { return g_refusedHere; }
 
 void OnDisconnect() {
     for (uint64_t& t : g_lastAsk) t = 0;
+    g_lastSent = 0;
     for (bool& b : g_saidRefused) b = false;
-    if (g_asked || g_granted || g_refused)
-        UE_LOGI("atv_spawn_ask: session over -- %u asked here (%u not sent), %u made, %u refused", g_asked, g_sendFailed,
+    if (g_asked || g_granted || g_refused || g_refusedHere)
+        UE_LOGI("atv_spawn_ask: session over -- %u asked here (%u not sent, %u refused here), %u made, %u refused", g_asked,
+                g_sendFailed, g_refusedHere,
                 g_granted, g_refused);
-    g_asked = g_granted = g_refused = g_sendFailed = 0;
+    g_asked = g_granted = g_refused = g_sendFailed = g_refusedHere = 0;
 }
 
 }  // namespace coop::atv_spawn_ask

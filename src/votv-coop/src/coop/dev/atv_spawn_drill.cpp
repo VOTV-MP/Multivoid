@@ -126,6 +126,7 @@ void MenuTake() {
     }
     const size_t before = CountAllAtvs();
     const uint32_t asked = coop::atv_spawn_ask::Asked();
+    const uint32_t refusedHere = coop::atv_spawn_ask::RefusedHere();
     g_spawnedBefore = coop::atv_sync::SpawnedEver();
     if (!ue_wrap::spawn_menu::SpawnRow(row)) {
         Abandon("the spawn menu's own spawn() could not be driven");
@@ -137,7 +138,10 @@ void MenuTake() {
         return;
     }
     if (coop::atv_spawn_ask::Asked() == asked) {
-        Abandon("the menu's spawn did not reach the ATV seam: no ask was made");
+        // The client refused its own aim with a hint (out of reach, too soon, not ready): the host was not asked.
+        Abandon(coop::atv_spawn_ask::RefusedHere() > refusedHere
+                    ? "the menu's aim was refused on this client with a hint (out of reach, too soon or not ready): no ask"
+                    : "the menu's spawn did not reach the ATV seam: no ask was made");
         return;
     }
     UE_LOGI("[ATV-SPAWN-DRILL] client (menu): the spawn menu took an ATV, this client's own spawn did not run (%zu ATV "

@@ -896,6 +896,9 @@ msgstr "[[Not changeable right now]]"
 msgid "Not enough space."
 msgstr "[[Not enough space.]]"
 
+msgid "Not ready to place this yet."
+msgstr "[[Not ready to place this yet.]]"
+
 msgid "Not ready yet -- try again in a moment."
 msgstr "[[Not ready yet -- try again in a moment.]]"
 
@@ -1646,6 +1649,9 @@ msgstr "[[Time speeds up while sleeping]]"
 msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
 msgstr "[[To stop, look at the camera and press Alt+E. A click or E alone only pauses it.]]"
 
+msgid "Too far away to place this."
+msgstr "[[Too far away to place this.]]"
+
 msgid "Too fast -- wait a moment."
 msgstr "[[Too fast -- wait a moment.]]"
 
@@ -1791,6 +1797,9 @@ msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)
 
 msgid "Voice volume"
 msgstr "[[Voice volume]]"
+
+msgid "Wait a moment before placing another."
+msgstr "[[Wait a moment before placing another.]]"
 
 #, c-format
 msgid "Waiting for the %s list..."

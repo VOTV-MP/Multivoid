@@ -25,7 +25,8 @@ namespace coop::atv_spawn_ask {
 void Install(coop::net::Session* session);
 
 // CLIENT, inside the PRE of the gamemode's spawn verb while the spawn menu's own spawn is its caller: Cancel for an ATV
-// row (asked of the host), Run for every other. Run for a call that is not a client's.
+// row (asked of the host; or, when the host's own bounds would refuse it, refused here with the game's hint and not asked),
+// Run for every other. Run for a call that is not a client's.
 ue_wrap::script_gate::Verdict OnMenuSpawn(const ue_wrap::script_gate::Call& call);
 
 // HOST: a client's ask.
@@ -36,6 +37,7 @@ void OnAsk(coop::net::Session& session, const coop::net::AtvSpawnAskPayload& p, 
 uint32_t Asked();
 uint32_t Granted();
 uint32_t Refused();
+uint32_t RefusedHere();  // CLIENT: the asks it refused itself, with a hint, by the host's own bounds
 
 void OnDisconnect();
 
