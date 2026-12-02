@@ -67,32 +67,13 @@ struct FileRow {
     int64_t time;
 };
 
-// What a model folder looks like from outside, read with two stats: the folder's own change time (a file added, removed or
-// renamed in it) and the mesh file's size and change time. A model whose stamp is the one its hash was made under has the
-// same hash, so N printed objects of one model, and every later event naming it, hash once. A file of the folder rewritten
-// in place with the folder's entries and the mesh file unchanged is not seen until one of them changes.
-struct Stamp {
-    uint64_t dirTime = 0, objTime = 0, objSize = 0;
-    bool operator==(const Stamp& o) const { return dirTime == o.dirTime && objTime == o.objTime && objSize == o.objSize; }
-};
-
-uint64_t FileTime(const FILETIME& t) { return (static_cast<uint64_t>(t.dwHighDateTime) << 32) | t.dwLowDateTime; }
-
-// False when the folder or its mesh file is not there.
-bool StampOf(const fs::path& dir, const std::wstring& name, Stamp& out) {
-    WIN32_FILE_ATTRIBUTE_DATA d{}, o{};
-    const fs::path obj = dir / (name + L".obj");
-    if (!::GetFileAttributesExW(dir.c_str(), GetFileExInfoStandard, &d) || !(d.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ||
-        !::GetFileAttributesExW(obj.c_str(), GetFileExInfoStandard, &o) || (o.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY))
-        return false;
-    out.dirTime = FileTime(d.ftLastWriteTime);
-    out.objTime = FileTime(o.ftLastWriteTime);
-    out.objSize = (static_cast<uint64_t>(o.nFileSizeHigh) << 32) | o.nFileSizeLow;
-    return true;
-}
-
+// The signature of a model folder from outside: each file's path inside it, its size and its change time, subfolders
+// included, in path order (the listing reads each file's attributes with the directory entry, so a call is one listing and
+// no read of a file). A model whose signature is the one its hash was made under has the same hash, so N printed objects of
+// one model, and every later event naming it, hash once; any file of the folder rewritten in place (a texture, a material,
+// a file in a subfolder) moves its size or time and so the signature. `properties.cfg` is left out: the game rewrites it as
+// a player edits a model's settings, and it is not the model's identity.
 struct Cached {
-    Stamp stamp;
     uint64_t signature = 0;
     uint64_t hash = 0;
 };
@@ -142,13 +123,9 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
     const fs::path root = AssetFolder();
     if (root.empty()) return 0;
     const fs::path dir = root / L"meshes" / L"printer" / name;
-    Stamp stamp;
-    if (!StampOf(dir, name, stamp)) return 0;
-    Cached& c = g_cache[Lower(name)];
-    if (c.hash && c.stamp == stamp) return c.hash;
-    // A stamp that moved (or a model never hashed): the folder is listed and signed, and its bytes read only when that
-    // signature is new. This read is on the game thread, in the event that asked (a print's start, a printed object's state);
-    // it is bounded by one model's folder and happens once per stamp.
+    // The folder is listed and signed on each call; its bytes are read only when that signature is new. A read is on the
+    // game thread, in the event that asked (a print's start, a printed object's state); it is bounded by one model's folder
+    // and happens once per signature.
     std::error_code ec;
     std::vector<FileRow> files;
     for (fs::recursive_directory_iterator it(dir, fs::directory_options::skip_permission_denied, ec), end;
@@ -165,6 +142,8 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
         files.push_back(std::move(f));
     }
     if (ec) return 0;
+    const std::wstring meshFile = Lower(name) + L".obj";
+    if (std::none_of(files.begin(), files.end(), [&](const FileRow& f) { return f.rel == meshFile; })) return 0;
     std::sort(files.begin(), files.end(), [](const FileRow& a, const FileRow& b) { return a.rel < b.rel; });
     uint64_t sig = kFnvBasis;
     for (const FileRow& f : files) {
@@ -172,10 +151,8 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
         Mix(sig, &f.size, sizeof(f.size));
         Mix(sig, &f.time, sizeof(f.time));
     }
-    if (c.hash && c.signature == sig) {
-        c.stamp = stamp;
-        return c.hash;
-    }
+    Cached& c = g_cache[Lower(name)];
+    if (c.hash && c.signature == sig) return c.hash;
     // The bytes: each file's path inside the folder (not its time, which a copy changes), its size and its contents.
     uint64_t h = kFnvBasis;
     std::vector<char> buf(1 << 16);
@@ -191,7 +168,6 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
         }
     }
     if (!h) h = 1;
-    c.stamp = stamp;
     c.signature = sig;
     c.hash = h;
     UE_LOGI("printer_models: '%ls' is %zu file(s), hash %016llx", name.c_str(), files.size(),
