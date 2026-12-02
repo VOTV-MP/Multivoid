@@ -38,6 +38,16 @@ void Tick();
 // A client's receiver: true when the cue was this lane's.
 bool OnCue(const coop::net::EventCuePayload& p);
 
+// HOST, game thread, at a joiner's world-ready (the connect replay): reads the host's Soltomia as it stands and sends that
+// slot alone what its copy needs. No latch: a Soltomia shown before the lane's watches were live is answered too.
+//   row 1  none, or spawned and not yet shown (its box's run sends to everyone later)    nothing
+//   row 2  shown, no montage playing                                                       111, 110
+//   row 3  shown, its montage playing, the sponge it holds still visible                  111, 110, 112 (the copy plays the
+//          montage from its start; its throw's sponge is ended at birth)
+//   row 4  its montage playing, the sponge thrown                                           nothing
+// The row it chose, and the cues it sent, are logged.
+void SendJoin(int slot);
+
 void OnDisconnect();
 
 }  // namespace coop::soltomia_sync

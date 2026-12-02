@@ -223,6 +223,12 @@ bool SetComponentVisible(void* component, bool visible, bool propagate) {
     return true;
 }
 
+bool IsComponentVisible(void* component) {
+    if (!component || !R::IsLive(component)) return false;
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(component), L"IsVisible"));
+    return f.valid() && Call(component, f) && f.Get<bool>(L"ReturnValue");
+}
+
 bool SetComponentCastShadow(void* component, bool castShadow) {
     if (!component || !R::IsLive(component)) return false;
     static void* sFn = nullptr;

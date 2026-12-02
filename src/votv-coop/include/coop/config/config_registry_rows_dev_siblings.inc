@@ -83,3 +83,4 @@
 // The placed radio and TV drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_media.inc"
 #include "coop/config/config_registry_rows_dev_fieldmask.inc"  // the record field-mask drill and its two red arms: their own file
+#include "coop/config/config_registry_rows_dev_soltomia.inc"  // the garage Soltomia's red arms: their own file

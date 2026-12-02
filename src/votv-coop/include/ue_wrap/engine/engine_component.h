@@ -53,6 +53,10 @@ void* GetParticleSystemTemplate(void* particleSystemComponent);
 // be the body mesh's AttachParent). Game thread.
 bool SetComponentVisible(void* component, bool visible = true, bool propagate = true);
 
+// USceneComponent::IsVisible: whether the component is visible, its own flag and no parent's. False on a null or dead
+// component and on a function that does not resolve (the three are not told apart). Game thread.
+bool IsComponentVisible(void* component);
+
 // UPrimitiveComponent::SetCastShadow: whether the component casts shadows from any light (the setter marks the
 // render state dirty, which a bit write does not). False when the function does not resolve. Game thread.
 bool SetComponentCastShadow(void* component, bool castShadow);

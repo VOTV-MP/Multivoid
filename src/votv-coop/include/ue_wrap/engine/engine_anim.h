@@ -1,0 +1,16 @@
+// ue_wrap/engine/engine_anim.h -- reading what a skeletal mesh component's animation instance plays. Engine-wrapper layer
+// (principle 7): each call marshals reflected UFunction calls, with no gameplay, network or coop state. Game thread.
+// Implementation: src/ue_wrap/engine/engine_anim.cpp.
+
+#pragma once
+
+namespace ue_wrap::anim {
+
+// Whether any montage is playing on `skeletalMeshComponent`'s animation instance: USkeletalMeshComponent::GetAnimInstance,
+// then UAnimInstance::Montage_IsPlaying with a null montage, which the engine's header documents as asking for any (not
+// read in this tree; no rig arm reads it against a playing montage). False on a
+// null or dead component, a component with no animation instance, or a function that does not resolve (the three are not
+// told apart). Game thread.
+bool IsAnyMontagePlaying(void* skeletalMeshComponent);
+
+}  // namespace ue_wrap::anim

@@ -11,6 +11,8 @@
 
 #include "world_actor_detail.h"  // the world-actor lane's one-spawn pass for a client
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 
@@ -25,11 +27,13 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <vector>
@@ -112,6 +116,38 @@ void Send(uint32_t cue, float x, float y, float z) {
     s->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p));
 }
 
+// The dev red arms, read once: the host's show and opened are not sent / a joiner is sent nothing.
+bool SendOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::soltomia_send_off);
+    return off;
+}
+bool JoinOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::soltomia_join_off);
+    return off;
+}
+
+// HOST: the Soltomia a joiner is answered from, read fresh from the live actors: the one the live path mirrors while it is
+// active, else the first active one, and the first live one for a Soltomia spawned and not yet shown.
+struct Scan {
+    void* shown = nullptr;
+    void* firstActive = nullptr;
+    void* firstLive = nullptr;
+};
+void ScanOne(void* ctx, void* obj, int32_t) {
+    Scan* const s = static_cast<Scan*>(ctx);
+    if (!R::IsLive(obj)) return;
+    if (!s->firstLive) s->firstLive = obj;
+    if (ReadBool(obj, L"active") != 1) return;
+    if (!s->firstActive) s->firstActive = obj;
+    if (g_shown.Is(obj)) s->shown = obj;
+}
+Scan ScanHost() {
+    Scan s;
+    if (void* const cls = ue_wrap::object_index::ClassByName(kClass)) ue_wrap::object_index::ForEachInstance(cls, &ScanOne, &s);
+    return s;
+}
+void* ChosenOf(const Scan& s) { return s.shown ? s.shown : s.firstActive; }
+
 // CLIENT: the copy's own begin play, box and end: the ATV, the doors and the event are the host's.
 sg::Verdict OnClientRefusePre(const sg::Call& call) {
     if ((call.tag != kTagBegin && call.tag != kTagBox && call.tag != kTagEnd) || !IsClient())
@@ -122,7 +158,7 @@ sg::Verdict OnClientRefusePre(const sg::Call& call) {
 // HOST: its box ran. Its POST runs on every overlap (the BP's DoOnce sits inside the handler), so a shown Soltomia is
 // sent once, yaw first. The cue carries no id: the lane mirrors the first active Soltomia and names a second.
 void OnBoxPost(const sg::Call& call) {
-    if (call.tag != kTagBox || IsClient() || !call.object || ReadBool(call.object, L"active") != 1) return;
+    if (call.tag != kTagBox || IsClient() || !call.object || ReadBool(call.object, L"active") != 1 || SendOff()) return;
     if (g_shown.Is(call.object)) return;
     if (g_shown.Alive()) {
         if (!g_secondSaid) UE_LOGW("soltomia: a second Soltomia is active -- this lane mirrors one");
@@ -143,7 +179,7 @@ void OnBoxPost(const sg::Call& call) {
 // once per opening, so each one is sent, the mirrored Soltomia's only.
 void OnOpenedPost(const sg::Call& call) {
     if (call.tag != kTagOpened || IsClient() || !call.object || !g_shown.Is(call.object) ||
-        ReadBool(call.object, L"active") != 1)
+        ReadBool(call.object, L"active") != 1 || SendOff())
         return;
     Send(kCueSoltomiaOpened, 0.f, 0.f, 0.f);
     UE_LOGI("soltomia: the host's Soltomia is opened on -- sent");
@@ -260,6 +296,57 @@ bool OnCue(const N::EventCuePayload& p) {
         UE_LOGI("soltomia: the host's Soltomia is opened on, and this copy plays it (ran=%d)", ran ? 1 : 0);
     }
     return true;
+}
+
+// Read fresh at the call: a Soltomia shown before this lane's watches were live, or by a second fire, is answered as it
+// stands. The montage's 0.5 s lead (the door opened, the montage not yet made) reads as row 2: that joiner gets a still
+// copy until 131. Row 4, the sponge thrown, sends nothing: the creature's last seconds are not shown to a joiner (the
+// window between the throw and the destroy), and the host's sponge crosses on the prop lane.
+void SendJoin(int slot) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || s->role() != N::Role::Host) return;
+    if (JoinOff()) {
+        UE_LOGI("soltomia: joiner slot %d -- soltomia_join_off, nothing sent", slot);
+        return;
+    }
+    const Scan scan = ScanHost();
+    void* const actor = ChosenOf(scan);
+    if (!actor) {
+        UE_LOGI("soltomia: joiner slot %d -- row 1 (%s), sent none", slot,
+                scan.firstLive ? "spawned, not yet shown" : "no live Soltomia");
+        return;
+    }
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    if (!ue_wrap::engine::TryGetActorLocation(actor, at)) {
+        UE_LOGW("soltomia: joiner slot %d -- the active Soltomia's place is unread, sent none", slot);
+        return;
+    }
+    ue_wrap::engine::TryGetActorRotation(actor, rot);
+    const bool montage = ue_wrap::anim::IsAnyMontagePlaying(Field(actor, L"solt"));
+    const bool sponge = ue_wrap::engine::IsComponentVisible(Field(actor, L"StaticMesh"));
+    const int row = !montage ? 2 : sponge ? 3 : 4;
+    const char* const state = row == 2 ? "shown, no montage playing"
+                              : row == 3 ? "montage playing, sponge held" : "montage playing, sponge thrown or unread";
+    char sent[24] = "";
+    auto send = [&](uint32_t cue, float x, float y, float z) {
+        N::EventCuePayload p{};
+        p.cueId = cue;
+        p.x = x;
+        p.y = y;
+        p.z = z;
+        if (!s->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p))) {
+            UE_LOGW("soltomia: joiner slot %d -- cue %u was not queued", slot, cue);
+            return;
+        }
+        std::snprintf(sent + std::strlen(sent), sizeof(sent) - std::strlen(sent), "%s%u", sent[0] ? "," : "", cue);
+    };
+    if (row != 4) {
+        send(kCueSoltomiaYaw, rot.Yaw, 0.f, 0.f);
+        send(kCueSoltomiaShow, at.X, at.Y, at.Z);
+    }
+    if (row == 3) send(kCueSoltomiaOpened, 0.f, 0.f, 0.f);
+    UE_LOGI("soltomia: joiner slot %d -- row %d (%s), sent %s", slot, row, state, sent[0] ? sent : "none");
 }
 
 void OnDisconnect() {
