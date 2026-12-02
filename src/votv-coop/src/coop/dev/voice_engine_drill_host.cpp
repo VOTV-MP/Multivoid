@@ -3,8 +3,10 @@
 //
 // Thresholds, from two measures taken in the arm itself. The BASELINE is the largest reading over 8 ticks with no engine voice open (the
 // game's own sound at the tone's frequency). The REFERENCE R is the median reading of the speaker in range, in the frames 25..75 of one spurt.
-// "Past threshold" is 4x the baseline (near, latency); "silent" is under the larger of 4x the baseline and 5% of R (far, mute, switch: the
-// voice's floor is -60 dB, and a 3 kHz reading at the floor must not read as a voice); "heard" in mute is over half of R.
+// "Past threshold" is 4x the baseline (latency) and, in near, also a quarter of R; either needs a frame appended to the wave (a reading
+// before the voice has a sample is the game's own mix). "Silent" is under the larger of 4x the baseline and 5% of R (far, mute, switch: the
+// voice's floor is -60 dB); far judges the MEDIAN reading of a spurt, since the game's own 3 kHz bursts reach 4x its baseline. "Heard" in
+// mute is over half of R; in return, over half of the expected reading and 4x the baseline, the clock starting at an expected 10x.
 
 #include "voice_engine_drill_detail.h"
 
@@ -43,8 +45,9 @@ constexpr uint64_t kRefFromFrame = 25, kRefToFrame = 75;
 constexpr size_t   kRefMinReads = 8;
 constexpr double   kSilentShare = 0.05;
 constexpr double   kHeardShare = 0.5;
-constexpr double   kHeardBaselineFactor = 2.0;
-constexpr double   kShouldFactor = 3.0;          // the expected reading this far over the baseline starts the return's clock
+constexpr double   kNearShare = 0.25;            // near: the reading past the threshold is a quarter of the reference at least
+constexpr double   kHeardBaselineFactor = 4.0;   // a reading counts as the voice only this far over the ambient: the game's own 3 kHz bursts reach 4x
+constexpr double   kShouldFactor = 10.0;         // the expected reading this far over the baseline starts the return's clock: decisively over the ambient
 constexpr double   kHeardBoundMs = 300.0;        // return and mute: heard within this of the moment it should be
 constexpr double   kLatencyBoundMs = 250.0;      // first decoded frame to the reading
 constexpr uint64_t kMinFed = 20;                 // frames appended in a spurt that "was silent": else nothing was played to be silent
@@ -74,7 +77,7 @@ struct State {
     bool analysing = false;
     Plan plan;
     double range = 0;
-    std::vector<double> baselineReads, refReads;
+    std::vector<double> baselineReads, refReads, farReads;
     double baseline = 0, ref = 0, refDist = 0, refDz = 0;
     uint32_t spurtId = 0, retSpurt = 0, engineOpened = 0;
     bool prevOpen = false, adopted = false, talkingSeen = false;
@@ -96,7 +99,10 @@ void Go(Phase p, double now) {
     Info("phase %s", PhaseName(p));
 }
 
-double ThresholdNear() { return (std::max)(kThresholdFactor * g.baseline, kThresholdFloor); }
+double ThresholdNear() {
+    const double fromRef = ArmOf() == Arm::Near ? kNearShare * g.ref : 0.0;
+    return (std::max)((std::max)(kThresholdFactor * g.baseline, fromRef), kThresholdFloor);
+}
 double SilentBelow() { return (std::max)(kThresholdFactor * g.baseline, kSilentShare * g.ref); }
 
 // The host-to-speaker distance and the speaker's height over the host; false when a location did not read.
@@ -226,14 +232,14 @@ void HostTick(coop::net::Session& /*session*/) {
         g.spurtId = st.spurtsOpened;
         Info("baseline %.3g over %d reads with no voice open; threshold %.3g", g.baseline, kBaselineReads, ThresholdNear());
         if (ArmOf() == Arm::Camcorder) Go(Phase::Camcorder, now);
-        else if (ArmOf() == Arm::Near || ArmOf() == Arm::Latency) Go(Phase::Await, now);
+        else if (ArmOf() == Arm::Latency) Go(Phase::Await, now);
         else Go(Phase::RefOpen, now);
         return;
     }
     case Phase::Await: {
         if (AdoptNewSpurt(st)) g.adopted = true;
         if (!g.adopted) return;
-        if (have && st.open && m > ThresholdNear()) {
+        if (have && st.open && st.spurtFrames > 0 && m > ThresholdNear()) {
             const double ms = readAt - st.firstFrameMs;
             if (ArmOf() == Arm::Near)
                 Pass("a reading of %.3g (threshold %.3g) %.0f ms into the spurt, %llu frames appended", m, ThresholdNear(), ms,
@@ -257,16 +263,23 @@ void HostTick(coop::net::Session& /*session*/) {
     case Phase::RefCollect: {
         if (have && st.open && st.spurtFrames >= kRefFromFrame && st.spurtFrames <= kRefToFrame) g.refReads.push_back(m);
         if (st.spurtFrames <= kRefToFrame && st.open) return;
+        const bool nearArm = ArmOf() == Arm::Near;
         if (g.refReads.size() < kRefMinReads) {
-            Invalid("only %zu readings in frames %llu..%llu of the reference spurt", g.refReads.size(),
-                    static_cast<unsigned long long>(kRefFromFrame), static_cast<unsigned long long>(kRefToFrame));
+            // Near's claim is that the speaker in range is heard: a spurt in which no frame reached the wave says it is not.
+            if (nearArm && st.spurtFrames < kMinFed)
+                Fail("the speaker's spurt appended %llu frames to the wave: nothing was played", static_cast<unsigned long long>(st.spurtFrames));
+            else
+                Invalid("only %zu readings in frames %llu..%llu of the reference spurt", g.refReads.size(),
+                        static_cast<unsigned long long>(kRefFromFrame), static_cast<unsigned long long>(kRefToFrame));
             return;
         }
         g.ref = Median(g.refReads);
         g.refDist = dist;
         g.refDz = dz;
-        if (g.ref <= ThresholdNear()) {
-            Invalid("the speaker in range reads %.3g, not over the %.3g threshold: nothing to compare against", g.ref, ThresholdNear());
+        if (g.ref <= (std::max)(kThresholdFactor * g.baseline, kThresholdFloor)) {
+            if (nearArm) Fail("the speaker in range reads %.3g with %llu frames appended, not over 4x the baseline %.3g", g.ref,
+                              static_cast<unsigned long long>(st.spurtFrames), g.baseline);
+            else Invalid("the speaker in range reads %.3g, not over the %.3g threshold: nothing to compare against", g.ref, ThresholdNear());
             return;
         }
         Info("reference %.3g at %.0f cm (%zu reads); silent is under %.3g", g.ref, dist, g.refReads.size(), SilentBelow());
@@ -280,7 +293,10 @@ void HostTick(coop::net::Session& /*session*/) {
     }
     case Phase::RefClose:
         if (!Closed(st)) return;
-        if (ArmOf() == Arm::Far) {
+        if (ArmOf() == Arm::Near) {
+            Info("reference %.3g: near is heard at a reading past %.3g with a frame appended", g.ref, ThresholdNear());
+            Go(Phase::Await, now);
+        } else if (ArmOf() == Arm::Far) {
             WalkStart(g.plan.out);
             Go(Phase::FarWalk, now);
         } else if (ArmOf() == Arm::Mute) {
@@ -312,17 +328,26 @@ void HostTick(coop::net::Session& /*session*/) {
             return;
         }
         Info("beyond the range at %.0f cm of %.0f: watching a spurt", dist, g.range);
+        g.farReads.clear();
         Go(Phase::FarWatch, now);
         return;
     case Phase::FarWatch:
-        if (have && st.open && m > SilentBelow()) {
-            Fail("a reading of %.3g beyond the range (%.0f cm of %.0f), over the silent limit %.3g (reference %.3g)", m, dist, g.range,
-                 SilentBelow(), g.ref);
+        // Only readings taken while the wave holds appended frames judge the voice: before the first append (the 100 ms prime) the mix
+        // holds none of it. A reading over half the reference is the voice heard at once; the rest is judged by the spurt's median, which
+        // the game's own 3 kHz bursts do not move.
+        if (have && st.open && st.spurtFrames > 0) {
+            g.farReads.push_back(m);
+            if (m > kHeardShare * g.ref)
+                Fail("a reading of %.3g beyond the range (%.0f cm of %.0f), over half the reference %.3g (%llu frames appended, component %s)", m,
+                     dist, g.range, g.ref, static_cast<unsigned long long>(st.spurtFrames), st.componentAlive ? "alive" : "gone");
         } else if (Closed(st)) {
+            const double med = Median(g.farReads);
             if (st.spurtFrames < kMinFed) Invalid("only %llu frames were appended in the spurt: nothing was played to be silent",
                                                   static_cast<unsigned long long>(st.spurtFrames));
-            else Pass("%llu frames appended and no reading past %.3g beyond the range (%.0f cm of %.0f; reference %.3g)",
-                      static_cast<unsigned long long>(st.spurtFrames), SilentBelow(), dist, g.range, g.ref);
+            else if (med > SilentBelow()) Fail("the median reading of %zu beyond the range (%.0f cm of %.0f) is %.3g, over the silent limit %.3g (reference %.3g)",
+                                               g.farReads.size(), dist, g.range, med, SilentBelow(), g.ref);
+            else Pass("%llu frames appended; the median reading of %zu beyond the range is %.3g, under %.3g (%.0f cm of %.0f; reference %.3g)",
+                      static_cast<unsigned long long>(st.spurtFrames), g.farReads.size(), med, SilentBelow(), dist, g.range, g.ref);
         }
         return;
 
@@ -377,7 +402,7 @@ void HostTick(coop::net::Session& /*session*/) {
         if (g.clockMs > 0) {
             if (have && m >= kHeardShare * expected && m > kHeardBaselineFactor * g.baseline) {
                 const double ms = readAt - g.clockMs;
-                if (ms <= kHeardBoundMs) Pass("heard again %.0f ms after the crossing (read %.3g, expected %.3g, gain set %.4f)", ms, m, expected, st.gain);
+                if (ms <= kHeardBoundMs) Pass("heard again %.0f ms after the crossing (read %.3g, expected %.3g, gain set %.4f, component %s)", ms, m, expected, st.gain, st.componentAlive ? "alive" : "gone");
                 else Fail("heard again %.0f ms after the crossing, over the %.0f ms bound (read %.3g, expected %.3g)", ms, kHeardBoundMs, m, expected);
             } else if (now - g.clockMs > kHeardBoundMs) {
                 Fail("not heard within %.0f ms of the crossing: read %.3g, expected %.3g, gain set %.4f, component %s", kHeardBoundMs, m, expected, st.gain,

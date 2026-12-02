@@ -50,7 +50,7 @@ bool FloorOff() { static const bool v = coop::config::ResolveFlag(::coop::config
 bool GainOff()  { static const bool v = coop::config::ResolveFlag(::coop::config_registry::rows::voice_engine_gain_off);  return v; }
 
 struct Voice {
-    bool open = false, attached = false, primed = false;
+    bool open = false, attached = false, primed = false, lostLogged = false;
     ue_wrap::GcPin wave;
     ue_wrap::CachedObjRef comp, actor;
     std::vector<float> prime;
@@ -187,6 +187,7 @@ bool OpenSpurt(const Playback& playback, int slot, double now) {
     ue_wrap::component_calls::SetVolumeMultiplier(comp, gain);
     v.lastGain = gain;
     v.open = true;
+    v.lostLogged = false;
     v.attached = mesh != nullptr;
     v.primed = false;
     v.primeFrames = 0;
@@ -257,7 +258,13 @@ void Tick(const Playback& playback) {
             continue;
         }
         void* const comp = v.comp.Get();
-        if (!comp) continue;   // the engine destroyed it: the spurt runs on silently (see the header)
+        if (!comp) {   // the engine destroyed it (a sound it culled auto-destroys): the spurt runs on silently (see the header)
+            if (!v.lostLogged) {
+                v.lostLogged = true;
+                UE_LOGI("voice_engine: slot %d: the engine ended the spurt's component (gain was %.4f)", slot, v.lastGain);
+            }
+            continue;
+        }
         const float gain = GainNow(playback, slot, v.attached);
         if (std::fabs(gain - v.lastGain) >= kGainLatch && ue_wrap::component_calls::SetVolumeMultiplier(comp, gain)) v.lastGain = gain;
     }
