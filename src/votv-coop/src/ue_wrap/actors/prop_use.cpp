@@ -52,6 +52,43 @@ bool ReadAt(R::InstanceOffset& off, void* obj, T& out) {
     return true;
 }
 
+// The value of the field `field` (an FField class `type`: "FloatProperty", "IntProperty") on the default object of the
+// Blueprint class named `className`, as the bytes of a T. The default object is found once, by walking the object array;
+// the answer is kept per class and field, a failed read too: a loaded class's default object does not change, and the
+// callers pass a class they found loaded. False when the class has no default object, or no such field of that type.
+bool ReadClassDefaultRaw(const wchar_t* className, const wchar_t* field, const wchar_t* type, void* out, size_t size) {
+    struct Known {
+        bool          ok;
+        unsigned char bytes[8];
+    };
+    static std::unordered_map<std::wstring, Known> sKnown;
+    if (!className || !*className || size > sizeof(Known::bytes)) return false;
+    std::wstring key = className;
+    for (wchar_t& c : key) c = static_cast<wchar_t>(std::towlower(c));
+    key += L'|';
+    key += field;
+    if (const auto it = sKnown.find(key); it != sKnown.end()) {
+        if (it->second.ok) std::memcpy(out, it->second.bytes, size);
+        return it->second.ok;
+    }
+    Known k{};
+    void* const cdo = R::FindClassDefaultObject(className);
+    int32_t off = -1;
+    std::wstring found;
+    if (cdo && R::PropertyOffsetAndClass(R::ClassOf(cdo), field, off, found) && off >= 0 && found == type) {
+        k.ok = true;
+        std::memcpy(k.bytes, static_cast<const uint8_t*>(cdo) + off, size);
+    }
+    sKnown.emplace(std::move(key), k);
+    if (k.ok) std::memcpy(out, k.bytes, size);
+    return k.ok;
+}
+
+template <class T>
+bool ReadClassDefault(const wchar_t* className, const wchar_t* field, const wchar_t* type, T& out) {
+    return ReadClassDefaultRaw(className, field, type, &out, sizeof(T));
+}
+
 }  // namespace
 
 bool CallActionOptionIndex(void* prop, void* player, void* hitComponent, const FVector& hitLocation, uint8_t action,
@@ -115,55 +152,17 @@ bool ReadSpongeSoap(void* sponge, float& amount) {
 }
 
 bool ReadSpongeClassStrength(void* spongeClass, float& strength) {
-    // Per class name, a failed read too: a class's default object does not change while the class is loaded, and the caller
-    // passes a class it found loaded.
-    struct Known {
-        float v;
-        bool  ok;
-    };
-    static std::unordered_map<std::wstring, Known> sKnown;
     if (!spongeClass) return false;
-    const std::wstring name = R::ToString(R::NameOf(spongeClass));
-    if (const auto it = sKnown.find(name); it != sKnown.end()) {
-        if (it->second.ok) strength = it->second.v;
-        return it->second.ok;
-    }
-    Known k{0.f, false};
-    int32_t off = -1;
-    std::wstring type;
-    if (R::PropertyOffsetAndClass(spongeClass, L"strength", off, type) && off >= 0 && type == L"FloatProperty") {
-        if (void* const cdo = R::FindClassDefaultObject(name.c_str())) {
-            const float v = *reinterpret_cast<const float*>(static_cast<const uint8_t*>(cdo) + off);
-            if (std::isfinite(v) && v >= 0.f) k = {v, true};
-        }
-    }
-    sKnown.emplace(name, k);
-    if (k.ok) strength = k.v;
-    return k.ok;
+    float v = 0.f;
+    if (!ReadClassDefault(R::ToString(R::NameOf(spongeClass)).c_str(), L"strength", L"FloatProperty", v) || !std::isfinite(v) ||
+        v < 0.f)
+        return false;
+    strength = v;
+    return true;
+}
+
 bool ReadClassFixes(const wchar_t* className, int32_t& fixes) {
-    // Kept per class, by its lowercased name, a miss as well as a read: a Blueprint's default does not change, a class the
-    // caller asks about is loaded (the hand's class matched under a loaded base) and stays so, and the object array is walked
-    // once to find the default object.
-    struct Known { bool ok; int32_t value; };
-    static std::unordered_map<std::wstring, Known> sKnown;
-    if (!className || !*className) return false;
-    std::wstring key = className;
-    for (wchar_t& c : key) c = static_cast<wchar_t>(std::towlower(c));
-    if (const auto it = sKnown.find(key); it != sKnown.end()) {
-        if (it->second.ok) fixes = it->second.value;
-        return it->second.ok;
-    }
-    Known k{false, 0};
-    void* const cdo = R::FindClassDefaultObject(className);
-    int32_t off = -1;
-    std::wstring type;
-    if (cdo && R::PropertyOffsetAndClass(R::ClassOf(cdo), L"fixes", off, type) && off >= 0 && type == L"IntProperty") {
-        k.ok = true;
-        std::memcpy(&k.value, static_cast<const uint8_t*>(cdo) + off, sizeof(k.value));
-    }
-    sKnown.emplace(std::move(key), k);
-    if (k.ok) fixes = k.value;
-    return k.ok;
+    return ReadClassDefault(className, L"fixes", L"IntProperty", fixes);
 }
 
 }  // namespace ue_wrap::prop_use
