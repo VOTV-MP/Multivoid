@@ -492,7 +492,7 @@ DisconnectStats DisconnectAll() {
     stats.snapPending = coop::prop_snapshot::OnDisconnect();
     coop::join_beacon::OnDisconnect();
     coop::npc_sync::OnDisconnect();
-    coop::world_actor_sync::OnDisconnect();  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map
+    coop::world_actor_sync::OnDisconnect();  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map; a host that lives on keeps both
     coop::piramid_sync::OnDisconnect();  // drop pending gather + gather-edge map + restored-tick set (hooks stay latched)
     coop::geom_octa_sync::OnDisconnect();  // the host's verdict counts and the counters (the watches stay latched)
     coop::npc_adoption::OnSessionEnd();  // drop pending deferred adoptions + reset latches

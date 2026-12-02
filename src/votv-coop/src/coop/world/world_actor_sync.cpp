@@ -15,6 +15,7 @@
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/piramid_sync.h"  // the piramid heading
+#include "coop/dev/wa_keep_drill.h"  // [dev] the keep drill: the host edge noted, and its red arm
 
 #include "coop/items/coingun_sync.h"   // the coin birth value
 #include "coop/element/element_deleter.h"
@@ -410,6 +411,20 @@ bool IsInstalled() { return g_installed.load(std::memory_order_acquire); }
 void ClearMirrorActors();   // defined below with the mirror-set helpers
 
 void OnDisconnect() {
+    // A host whose last client left lives on: its world actors and the destroy gate's reverse map stay,
+    // and only the poses the peers were last sent go (MTA: CGame::QuitPlayer deletes the player's element
+    // alone, Server/mods/deathmatch/logic/CGame.cpp:1596). A client and a session that ended (the net_pump
+    // teardown runs once it no longer runs) drain below, as does the drill's red arm.
+    auto* const live = LoadSession();
+    const bool hostLivesOn = live && live->running() && live->role() == coop::net::Role::Host;
+    if (hostLivesOn) coop::dev::wa_keep_drill::NoteHostAlone();
+    if (hostLivesOn && !coop::dev::wa_keep_drill::KeepIsOff()) {
+        std::vector<coop::element::WorldActor*> held;
+        WaMirrors().Snapshot(held);
+        for (coop::element::WorldActor* el : held) if (el) el->ForgetSentPose();
+        UE_LOGI("world-actor: the last client left -- %zu tracked WorldActor element(s) stay with the host", held.size());
+        return;
+    }
     // Drain the WorldActor manager: K2_DestroyActor only the client mirror actors; the host's real
     // elements are release-only, and the real actors stay in the host world.
     std::vector<coop::element::WorldActor*> snap;
@@ -606,6 +621,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     if (sent > 0 || unbound > 0 || unread > 0)
         UE_LOGI("world-actor: connect-snapshot -- sent %d existing WA(s) to slot %d (%zu element(s), "
                 "%d unbound-skipped, %d unread-skipped)", sent, peerSlot, elems.size(), unbound, unread);
+    coop::dev::wa_keep_drill::NoteConnectSnapshot(peerSlot, sent, elems.size());  // [dev] the keep drill's host verdict point
 }
 
 // Mirror identity and the materialisation window (see world_actor_sync.h).

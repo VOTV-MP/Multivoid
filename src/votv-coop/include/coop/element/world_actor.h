@@ -67,6 +67,10 @@ public:
     // rotating start -- not moving this call.
     bool PoseChangedSinceLastSend(const ue_wrap::FVector& loc, const ue_wrap::FRotator& rot);
 
+    // The pose the peers were last sent is forgotten: what a peer's presence held. The host calls it when its last
+    // client leaves and the actor stays tracked, so the next joiner's first batch carries the pose again.
+    void ForgetSentPose() { sentAny_ = false; }
+
 private:
     // last transform actually batched (host send side; see PoseChangedSinceLastSend)
     bool  sentAny_    = false;

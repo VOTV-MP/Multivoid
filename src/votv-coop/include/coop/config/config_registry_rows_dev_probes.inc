@@ -131,6 +131,15 @@ CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|en
     "the joiner binds nothing, j1 FAILs. gone_off: the host names nothing gone, j2 FAILs. nail_drop_off: the joiner "
     "destroys the nail without suppressing its drop, j2b FAILs. Lines tagged building-join; the "
     "host ends on rig: VERDICT building-join PASS.")
+CFG_ENUM(wa_keep_drill, "wa_keep_drill", "dev", "off", "off|green|wa_host_keep_off", "VOTVCOOP_WA_KEEP_DRILL",
+    "Drill (BOTH peers, the same value; run on a New Game with --rejoin, --rejoin-marker 'wa-keep: LIFE1 DONE' and "
+    "--rejoin-env VOTVCOOP_WA_KEEP_DRILL_REJOIN=1): a host whose last client left keeps its tracked world actors, so "
+    "a client that rejoins alone is sent them. Once the first client's join is over the host fires borgRozital; the "
+    "client says LIFE1 DONE when the mothership's mirror is materialized and the rig kills it. The rejoiner is the "
+    "host's lone client: at the host's connect snapshot for it a live rozitBorg_C must have been sent (else FAIL), "
+    "and the rejoiner says PASS when its mirror is materialized. green: judge it. wa_host_keep_off: the host's "
+    "last-client edge drains its world actors as a session end does, the connect snapshot sends none, the host "
+    "FAILs. Lines tagged wa-keep; the verdict is rig: VERDICT wa-keep.")
 CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "off|green|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"

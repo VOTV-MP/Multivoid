@@ -39,7 +39,9 @@ bool IsInstalled();
 const ue_wrap::class_resolve::Family& WorldActorFamily();
 
 // Teardown: drain the mirrors (destroy the client ones, release-only the host ones) and clear
-// the host reverse map and the bypass slot. Game thread.
+// the host reverse map and the bypass slot. A host whose session still runs (its last client left)
+// keeps its tracked actors and the reverse map, and forgets only the poses the peers were sent, so a
+// lone rejoiner's connect snapshot carries them. Game thread.
 void OnDisconnect();
 
 // Host: read each live allowlisted actor's transform each tick and publish one pose batch for

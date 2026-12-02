@@ -8,6 +8,7 @@
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/piramid_sync.h"  // the heading, look and wisp-target consumers
+#include "coop/dev/wa_keep_drill.h"  // [dev] the keep drill: a mirror materialized
 
 #include "coop/element/identity_create.h"  // the single WorldActor mirror create funnel
 #include "coop/items/coingun_sync.h"
@@ -285,6 +286,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
                 "scale=(%.2f,%.2f,%.2f)", payload.elementId, classW.c_str(), spawned,
                 payload.locX, payload.locY, payload.locZ, xform.SX, xform.SY, xform.SZ);
     }
+    coop::dev::wa_keep_drill::NoteMirrorMaterialized(classW.c_str());  // [dev] the keep drill's client verdict point
 }
 
 void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
