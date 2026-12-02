@@ -26,7 +26,11 @@ state arrives, and then it is built from the client's own file when the hash is 
 the model's files except `properties.cfg`, which the game rewrites). A client that lacks the model, or holds another copy,
 gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
 object (`ue_wrap/engine/engine_procmesh`). Nothing swaps it for the real model in this lane: the bytes of a model are not
-sent. A client's light is asked of the host; its bite is told to it (`PrintedIntent`).
+sent. A client's light is the state its own body left, told to the host (`PrintedIntent`), which sets it and sends it to
+all, as the appliance lane does; its bite is told to the host the same way. The host tracks an object when the game's own
+`load` or the printer's `loadFromPrinter` has built it, or at a joiner's world-ready for those built while no peer was
+connected; a printed object's end is the death seam's. Only where each rests is still read, at 2 Hz: nothing announces a
+body coming to rest.
 
 Not measured `[?]`: a held throw, a client's light and bite, a differing copy's box and its collision, a joiner mid-print,
 and what `alpha` does in the print material (`inst_3dPrint_pbr`).

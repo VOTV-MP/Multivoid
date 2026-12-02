@@ -44,8 +44,13 @@ constexpr uint8_t kActionEat = 4, kActionLight = 5;
 
 uint64_t g_spawned = 0, g_adopted = 0, g_unbuilt = 0;
 
-// A client's E-menu on a printed object: the bites taken before the call, to tell whether it ate.
-std::unordered_map<void*, int32_t> g_bitesBefore;
+// A client's E-menu on a printed object: its state before the body ran, to tell what the body did.
+struct Before {
+    uint8_t action;
+    uint8_t light;
+    int32_t bites;
+};
+std::unordered_map<void*, Before> g_before;
 
 void* FindByKey(const std::wstring& key) {
     if (key.empty()) return nullptr;
@@ -188,44 +193,53 @@ bool BuildStandIn(void* proceduralMesh, const FVector& centre, const FVector& ha
     return true;
 }
 
-// A client's E-menu on a printed object: its light is asked of the host; its bite is its own player's, told to the host.
+// A client's E-menu on a printed object runs its body here, as the appliance lane's presses do: the light is the state
+// the body left, told to the host, and a bite is one the body took, told to the host. The state before is kept per object.
 sg::Verdict OnActionPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
     const int32_t off = c.locals ? R::FindParamOffset(c.function, L"action") : -1;
     if (off < 0) return sg::Verdict::Run;
     const uint8_t action = c.locals[off];
-    const ElementId eid = EidOf(c.object);
-    if (eid == coop::element::kInvalidId) return sg::Verdict::Run;
-    if (action == kActionLight) {
-        N::PrintedIntentPayload p{};
-        p.eid = static_cast<uint32_t>(eid);
-        p.op = N::kPrintedLight;
-        if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedIntent, &p, sizeof(p));
-        return sg::Verdict::Cancel;
-    }
-    if (action == kActionEat) g_bitesBefore[c.object] = Get<int32_t>(c.object, L"bites", 0);
+    if (action != kActionLight && action != kActionEat) return sg::Verdict::Run;
+    if (EidOf(c.object) == coop::element::kInvalidId) return sg::Verdict::Run;
+    g_before[c.object] = Before{action, Get<uint8_t>(c.object, L"lightActive", 0), Get<int32_t>(c.object, L"bites", 0)};
     return sg::Verdict::Run;
 }
 
 void OnActionPost(const sg::Call& c) {
-    auto it = c.object ? g_bitesBefore.find(c.object) : g_bitesBefore.end();
-    if (it == g_bitesBefore.end()) return;
-    const int32_t before = it->second;
-    g_bitesBefore.erase(it);
+    if (IsHost()) {
+        NoteChanged(c.object);  // a body that ran on the host: its light or bites may have changed
+        return;
+    }
+    auto it = c.object ? g_before.find(c.object) : g_before.end();
+    if (it == g_before.end()) return;
+    const Before before = it->second;
+    g_before.erase(it);
     const ElementId eid = EidOf(c.object);
-    const bool bitten = !R::IsLive(c.object) || Get<int32_t>(c.object, L"bites", before) < before;
-    if (!bitten || eid == coop::element::kInvalidId) return;
+    if (eid == coop::element::kInvalidId) return;
     N::PrintedIntentPayload p{};
     p.eid = static_cast<uint32_t>(eid);
-    p.op = N::kPrintedBite;
+    if (before.action == kActionLight) {
+        const uint8_t light = Get<uint8_t>(c.object, L"lightActive", before.light);
+        if (!R::IsLive(c.object) || light == before.light) return;
+        p.op = N::kPrintedLight;
+        p.value = light ? 1 : 0;
+    } else {
+        const bool bitten = !R::IsLive(c.object) || Get<int32_t>(c.object, L"bites", before.bites) < before.bites;
+        if (!bitten) return;
+        p.op = N::kPrintedBite;
+    }
     if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedIntent, &p, sizeof(p));
 }
+
+// The game's load has built a printed object: on the host it is tracked from here.
+void OnLoadPost(const sg::Call& c) { NoteLoaded(c.object); }
 
 void ResetClientObjects() {
     UE_LOGI("printer_sync: client objects at session end (spawned %llu adopted %llu left unbuilt %llu)",
             static_cast<unsigned long long>(g_spawned), static_cast<unsigned long long>(g_adopted),
             static_cast<unsigned long long>(g_unbuilt));
-    g_bitesBefore.clear();
+    g_before.clear();
     g_spawned = g_adopted = g_unbuilt = 0;
 }
 

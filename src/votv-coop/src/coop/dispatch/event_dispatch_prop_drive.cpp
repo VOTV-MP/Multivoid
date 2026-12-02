@@ -305,7 +305,7 @@ bool HandlePropDriveEvent(net::Session& session,
         } else {
             net::PrintedIntentPayload p{};
             std::memcpy(&p, msg.payload, sizeof(p));
-            if (!p.eid || p.op > net::kPrintedBite) break;
+            if (!p.eid || p.op > net::kPrintedBite || p.value > 1 || p.pad) break;
             ::coop::printer_sync::OnIntent(msg.senderPeerSlot, p);
         }
         break;

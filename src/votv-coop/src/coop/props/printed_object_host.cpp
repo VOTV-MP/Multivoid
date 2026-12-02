@@ -34,8 +34,7 @@ using coop::element::ElementId;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-constexpr uint64_t kScanMs = 250;      // the host's walk of the printed objects
-constexpr uint64_t kRestReadMs = 500;  // and of where each rests
+constexpr uint64_t kRestReadMs = 500;  // the host's read of where each rests
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -51,7 +50,7 @@ struct Tracked {
     int16_t half[3] = {}, centre[3] = {};  // the model's bounds, whole cm, for a client with no model of its own
 };
 std::unordered_map<uint32_t, Tracked> g_tracked;  // by element id
-uint64_t g_scanAt = 0, g_restAt = 0;
+uint64_t g_restAt = 0;
 
 void MakeState(uint32_t eid, const Tracked& t, N::PrintedStatePayload& p) {
     p = N::PrintedStatePayload{};
@@ -143,53 +142,70 @@ ElementId AnnounceProduct(void* product) {
     return Track(product);
 }
 
+// A printed object the game's own load has just built (a save's, on the host): tracked from here, with its model and key.
+void NoteLoaded(void* actor) {
+    if (!actor || !IsHost() || !Get<uint8_t>(actor, L"loaded", 0)) return;
+    const ElementId e = EidOf(actor);
+    if (e == coop::element::kInvalidId || !g_tracked.count(static_cast<uint32_t>(e))) Track(actor);
+}
+
+// A printed object's light or bites may have changed in a body that has just run on the host (its own player's press).
+void NoteChanged(void* actor) {
+    if (!actor || !R::IsLive(actor) || !IsHost()) return;
+    const auto it = g_tracked.find(static_cast<uint32_t>(EidOf(actor)));
+    if (it == g_tracked.end()) return;
+    Tracked& t = it->second;
+    const uint8_t light = Get<uint8_t>(actor, L"lightActive", 0);
+    const int32_t bites = Get<int32_t>(actor, L"bites", 0);
+    if (light == t.light && bites == t.bites) return;
+    t.light = light;
+    t.bites = bites;
+    SendState(-1, it->first, t);
+}
+
+// A printed object ended its play: every peer is told, and its record goes.
+void OnPrintedEnd(const coop::element::death_seam::ActorEnd& end) {
+    if (!IsHost()) return;
+    for (auto it = g_tracked.begin(); it != g_tracked.end(); ++it) {
+        if (it->second.actor != end.actor || it->second.idx != end.actorIndex) continue;
+        N::PrintedStatePayload p{};
+        p.eid = it->first;
+        p.op = N::kPrintedGone;
+        if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedState, &p, sizeof(p));
+        UE_LOGI("printer_sync: printed eid=%u is gone on the host", it->first);
+        g_tracked.erase(it);
+        return;
+    }
+}
+
+// Where each rests. A body at rest announces nothing the engine lets this lane observe, so this one read stays a poll, at
+// 2 Hz and over the few objects tracked; the light, the bites and the births and deaths are events.
 void HostObjectsTick() {
     const uint64_t now = Now();
-    if (now >= g_scanAt) {
-        g_scanAt = now + kScanMs;
-        for (void* a : AllPrinted()) {
-            const ElementId e = EidOf(a);
-            if (e == coop::element::kInvalidId || !g_tracked.count(static_cast<uint32_t>(e))) Track(a);
-        }
-        for (auto it = g_tracked.begin(); it != g_tracked.end();) {
-            if (R::IsLiveByIndex(it->second.actor, it->second.idx)) { ++it; continue; }
-            N::PrintedStatePayload p{};
-            p.eid = it->first;
-            p.op = N::kPrintedGone;
-            if (N::Session* s = Live()) s->SendReliable(N::ReliableKind::PrintedState, &p, sizeof(p));
-            UE_LOGI("printer_sync: printed eid=%u is gone on the host", it->first);
-            it = g_tracked.erase(it);
-        }
-    }
     if (now < g_restAt) return;
     g_restAt = now + kRestReadMs;
     for (auto& [eid, t] : g_tracked) {
-        const uint8_t light = Get<uint8_t>(t.actor, L"lightActive", 0);
-        const int32_t bites = Get<int32_t>(t.actor, L"bites", 0);
-        bool changed = light != t.light || bites != t.bites;
-        t.light = light;
-        t.bites = bites;
         // Where it rests: sent once it is at rest and moved, since each peer's own physics carries it in between
         // (and the held-prop stream while a player holds it).
         FVector at{};
         FRotator rot{};
-        if (E::TryGetActorLocation(t.actor, at) && E::TryGetActorRotation(t.actor, rot) &&
-            E::IsActorRootSimulatingPhysics(t.actor) && E::IsActorRootBodyAtRest(t.actor)) {
-            const float dx = at.X - t.loc.X, dy = at.Y - t.loc.Y, dz = at.Z - t.loc.Z;
-            const float turn = std::fabs(ue_wrap::NormalizeAxis(rot.Pitch - t.rot.Pitch)) +
-                               std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - t.rot.Yaw)) +
-                               std::fabs(ue_wrap::NormalizeAxis(rot.Roll - t.rot.Roll));
-            if (dx * dx + dy * dy + dz * dz > kMovedCm * kMovedCm || turn > kTurnedDeg) {
-                t.loc = at;
-                t.rot = rot;
-                changed = true;
-            }
-        }
-        if (changed) SendState(-1, eid, t);
+        if (!E::TryGetActorLocation(t.actor, at) || !E::TryGetActorRotation(t.actor, rot) ||
+            !E::IsActorRootSimulatingPhysics(t.actor) || !E::IsActorRootBodyAtRest(t.actor))
+            continue;
+        const float dx = at.X - t.loc.X, dy = at.Y - t.loc.Y, dz = at.Z - t.loc.Z;
+        const float turn = std::fabs(ue_wrap::NormalizeAxis(rot.Pitch - t.rot.Pitch)) +
+                           std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - t.rot.Yaw)) +
+                           std::fabs(ue_wrap::NormalizeAxis(rot.Roll - t.rot.Roll));
+        if (dx * dx + dy * dy + dz * dz <= kMovedCm * kMovedCm && turn <= kTurnedDeg) continue;
+        t.loc = at;
+        t.rot = rot;
+        SendState(-1, eid, t);
     }
 }
 
+// Every printed object the host holds, to a joiner: those its game built while no peer was connected are tracked first.
 void SendObjects(int slot) {
+    for (void* a : AllPrinted()) NoteLoaded(a);
     int sent = 0;
     for (auto& [eid, t] : g_tracked) {
         if (!R::IsLiveByIndex(t.actor, t.idx)) continue;
@@ -201,12 +217,13 @@ void SendObjects(int slot) {
 
 void ResetHostObjects() {
     g_tracked.clear();
-    g_scanAt = g_restAt = 0;
+    g_restAt = 0;
 }
 
 }  // namespace detail
 
-// A client's light toggle or bite on a printed object, judged by reach.
+// A client's light or bite on a printed object, judged by reach. The light is the state its own player's body left (the
+// body runs on the pressing peer, and the lane sends the bool); a bite takes one from the host's count.
 void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p) {
     if (!IsHost()) return;
     auto it = g_tracked.find(p.eid);
@@ -214,7 +231,7 @@ void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p) {
     Tracked& t = it->second;
     if (!InReach(senderSlot, t.actor)) return;
     if (p.op == N::kPrintedLight) {
-        Put<uint8_t>(t.actor, L"lightActive", Get<uint8_t>(t.actor, L"lightActive", 0) ? 0 : 1);
+        Put<uint8_t>(t.actor, L"lightActive", p.value);
         CallNoArgs(t.actor, L"updLight");
         t.light = Get<uint8_t>(t.actor, L"lightActive", 0);
         SendState(-1, p.eid, t);
@@ -222,7 +239,7 @@ void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p) {
         const int32_t bites = Get<int32_t>(t.actor, L"bites", 0) - 1;
         Put<int32_t>(t.actor, L"bites", bites);
         if (bites <= 0) {
-            E::DestroyActor(t.actor);  // the walk sends its end
+            E::DestroyActor(t.actor);  // the death seam sends its end
         } else {
             t.bites = bites;
             SendState(-1, p.eid, t);

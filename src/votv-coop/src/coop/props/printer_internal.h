@@ -90,8 +90,13 @@ bool InReach(int slot, void* actor);
 
 // ---- printed_object_host.cpp ----------------------------------------------------------------------------------
 
-// HOST: the printed objects' enrolment scan and rest reads. Per pump tick.
+// HOST: where each printed object rests, read at 2 Hz. Per pump tick.
 void HostObjectsTick();
+// HOST: a printed object the game's own load has built is tracked; a body that ran on one may have changed its light or
+// bites; one ended its play.
+void NoteLoaded(void* actor);
+void NoteChanged(void* actor);
+void OnPrintedEnd(const coop::element::death_seam::ActorEnd& end);
 // HOST: a printed object the printer's tick has just finished spawning: its element exists from here, so the eid is known
 // before its model loads. Nothing is sent.
 void MintProduct(void* product);
@@ -105,6 +110,7 @@ void ResetHostObjects();
 // ---- printed_object_client.cpp --------------------------------------------------------------------------------
 
 ue_wrap::script_gate::Verdict OnLoadPre(const ue_wrap::script_gate::Call& c);
+void OnLoadPost(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c);
 void OnActionPost(const ue_wrap::script_gate::Call& c);
 void ResetClientObjects();

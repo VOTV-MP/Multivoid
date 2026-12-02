@@ -64,12 +64,13 @@ const Watch kWatches[] = {
     {&kRowFinish, &D::OnFinishPre, nullptr},
     {&kRowTick, &D::OnTickPre, &D::OnTickPost},
     {&kRowAction, &D::OnActionPre, &D::OnActionPost},
-    {&kRowLoad, &D::OnLoadPre, nullptr},
+    {&kRowLoad, &D::OnLoadPre, &D::OnLoadPost},
     {&kRowFromPrinter, nullptr, &D::OnFromPrinterPost},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
-bool g_watchesRegistered = false, g_watchesSettled = false, g_finishHooked = false, g_endSubscribed = false;
+bool g_watchesRegistered = false, g_watchesSettled = false, g_finishHooked = false, g_endSubscribed = false,
+     g_printedEndSubscribed = false;
 
 // Registers every row once, and settles them: the gate resolves a name watch's names on the game thread, so this is driven
 // from the load window's install until every row is live or dead for good. The rows read the role and the session at
@@ -107,10 +108,13 @@ void EnsureFinishHook() {
     UE_LOGI("printer_sync: FinishSpawningActor Func-patched for a printer's product: %d", taken ? 1 : 0);
 }
 
-// A printer's end of play ends its job. The class name resolves through the engine, so it is asked until it does.
+// A printer's end of play ends its job, and a printed object's is told to every peer. The class names resolve through the
+// engine, so each is asked until it does.
 void EnsureEndSubscribed() {
-    if (g_endSubscribed) return;
-    g_endSubscribed = DS::Install() && DS::SubscribeClass(L"3dPrinterAnim_C", &D::OnPrinterEnd);
+    if (g_endSubscribed && g_printedEndSubscribed) return;
+    if (!DS::Install()) return;
+    if (!g_endSubscribed) g_endSubscribed = DS::SubscribeClass(L"3dPrinterAnim_C", &D::OnPrinterEnd);
+    if (!g_printedEndSubscribed) g_printedEndSubscribed = DS::SubscribeClass(L"printedObject_C", &D::OnPrintedEnd);
 }
 
 }  // namespace

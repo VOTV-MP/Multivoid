@@ -2798,13 +2798,14 @@ struct PrinterProgressPacket {
     PrinterProgressBody body;    // 116
 };
 static_assert(sizeof(PrinterProgressPacket) == 136, "PrinterProgressPacket must be 136 bytes");
-// PrintedIntent. op kPrintedLight: toggle its light; kPrintedBite: this client's player took a bite.
+// PrintedIntent. op kPrintedLight: this client's player pressed its light, and `value` is the state its own body left (0 or
+// 1), which the host sets and sends to every peer; kPrintedBite: this client's player took a bite (value 0).
 inline constexpr uint8_t kPrintedLight = 0;
 inline constexpr uint8_t kPrintedBite = 1;
 struct PrintedIntentPayload {
     uint32_t eid;  // 4
     uint8_t  op;   // 1
-    uint8_t  pad1; // 1
+    uint8_t  value; // 1
     uint16_t pad;  // 2
 };
 static_assert(sizeof(PrintedIntentPayload) == 8, "PrintedIntentPayload must be 8 bytes");
