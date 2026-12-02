@@ -25,6 +25,8 @@ CFG_FLAG(media_device_send_off, "media_device_send_off", "dev", false, "VOTVCOOP
     "no copy follows it and a joiner is told nothing: the drill must FAIL at the host, where its lane refused the answer "
     "to the client's first edit (radio, tv, atv) or the joiner's resend (join).")
 CFG_STRING(rig_asset_folder, "rig_asset_folder", "dev", "", "VOTVCOOP_RIG_ASSET_FOLDER", false,
-    "The media device drill (media_device_drill); set on BOTH peers to the SAME folder, which holds radio/a.mp3, radio/b.mp3, "
-    "tv/a.mp4 and tv/b.mp4 (tools/rig_media.py writes it). The peer points the game's asset folder here for the run, so the "
-    "player's own folder is neither read nor written; a rig game, never a play game.")
+    "The rig's one asset folder, for the media device drill (media_device_drill) and the printer drill (printer_drill); set on "
+    "BOTH peers to the SAME folder, which holds radio/a.mp3, radio/b.mp3, tv/a.mp4 and tv/b.mp4 and "
+    "meshes/printer/mvtest/mvtest.obj (tools/rig_media.py writes it). Each peer points the game's asset folder here at the start "
+    "of either drill and allows Custom Content, so the player's own folder is neither read nor written; a drill with it unset "
+    "says INVALID. A rig game, never a play game.")

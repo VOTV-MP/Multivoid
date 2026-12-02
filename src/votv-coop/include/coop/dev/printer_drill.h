@@ -2,7 +2,8 @@
 // client-print|client-print-revoked|stand-in|stand-in-differs|join-mid / env VOTVCOOP_PRINTER_DRILL; BOTH peers, a fresh host).
 // Each arm ends on one `rig: VERDICT printer-drill PASS|FAIL|INVALID` line (coop/session/rig_verdict.h): the host says PASS, a
 // peer says FAIL where it decides, a bound or an unreadable world says INVALID. The peers pace each other with drill_chat
-// lines; the client is walked by the director. The model folder 'mvtest' must stand in the asset folder of both installs.
+// lines; the client is walked by the director. The model folder 'mvtest' must stand in the rig's asset folder (rig_asset_folder,
+// the same on both peers), which each peer points its game at before any print.
 //   host-print            the host prints; the client's mirror reads the host's reveal within 5 cm at the same sample number
 //                         (first sample, a later one, the end), and the client holds one product. Red printer_job_off (host).
 //   client-print          the client is walked to the printer and presses: the ask is answered 'printing', the host runs the job.

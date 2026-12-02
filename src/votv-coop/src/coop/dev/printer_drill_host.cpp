@@ -7,7 +7,6 @@
 #include "coop/commands/command_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/props/printer_models.h"
 #include "coop/props/printer_sync.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/player/players_registry.h"
@@ -96,8 +95,7 @@ void HostStart(coop::net::Session& s) {
         Late("the client never became world-ready", kJoinBoundMs);
         return;
     }
-    if (!AllowCustomContent()) return Invalid("the Custom Content rule could not be set on");
-    if (!coop::printer_models::HasModel(kModel)) return Invalid("the fixture model 'mvtest' is not in the host's asset folder");
+    if (!PrepareAssets()) return;
     if (ClientPrints(arm)) {
         // A run that died before its own unset left the node withheld: it starts from none, then this arm's own state.
         coop::command_sync::Submit("mv user " + PlayerNo() + " permission unset multivoid.printer.use");

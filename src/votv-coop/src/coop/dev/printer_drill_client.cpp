@@ -348,7 +348,7 @@ void ClientStep() {
             Late("the client's world never became ready", kJoinBoundMs);
             return;
         }
-        if (!AllowCustomContent()) return Invalid("the Custom Content rule could not be set on");
+        if (!PrepareAssets()) return;
         if (arm == Arm::StandIn || arm == Arm::StandInDiffers) {
             const std::string fake = coop::config::ResolveEnum(::coop::config_registry::rows::printer_model_fake);
             if (fake != (arm == Arm::StandIn ? "missing" : "differs"))

@@ -12,6 +12,8 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/rig_asset_folder.h"
+#include "coop/props/printer_models.h"
 #include "coop/net/session.h"
 #include "coop/player/roster.h"
 #include "coop/session/rig_verdict.h"
@@ -29,6 +31,7 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
+#include <cwchar>
 #include <string>
 
 namespace coop::dev::printer_drill::detail {
@@ -152,17 +155,19 @@ int CountLive(const wchar_t* cls) {
     return ctx.n;
 }
 
-// The game's Custom Content rule, in this process's rules and never saved: print and a printed object's load refuse without
-// it. Every peer's, as a save that allows it gives every peer.
-bool AllowCustomContent() {
-    void* const instance = R::FindObjectByClass(L"mainGameInstance_C");
-    void* const cls = instance ? R::ClassOf(instance) : nullptr;
-    const int32_t rules = cls ? R::FindPropertyOffset(cls, L"gameRules") : -1;
-    void* const type = cls ? R::PropertyInnerStruct(cls, L"gameRules") : nullptr;
-    const int32_t rule = type ? R::FindPropertyOffsetByPrefix(type, L"customContent_") : -1;
-    if (rules < 0 || rule < 0) return false;
-    static_cast<uint8_t*>(instance)[rules + rule] = 1;
-    return true;
+// The start of every arm, on both peers, before any print: the game's asset folder is the rig's (never the player's own) and the
+// fixture's .obj stands in it, read by the lane's own reader.
+bool PrepareAssets() {
+    std::string dir;
+    if (const char* const why = coop::dev::rig_asset_folder::Point(&dir)) {
+        Invalid(why);
+        return false;
+    }
+    if (coop::printer_models::HasModel(kModel)) return true;
+    const std::string name(kModel, kModel + std::wcslen(kModel));
+    const std::string path = dir + "\\meshes\\printer\\" + name + "\\" + name + ".obj";
+    Invalid(("the fixture model is not in the rig's asset folder: " + path + " (tools/rig_media.py writes it)").c_str());
+    return false;
 }
 
 bool Numbers(const std::string& rest, double* out, int n) {

@@ -16,7 +16,7 @@ namespace coop::dev::printer_drill::detail {
 
 constexpr const char* kPrefix = "pr ";
 constexpr const char* kTag = "printer-drill";
-constexpr const wchar_t* kModel = L"mvtest";            // the fixture's model folder, in the asset folder of both installs
+constexpr const wchar_t* kModel = L"mvtest";            // the fixture's model folder, in the rig's asset folder
 constexpr uint64_t kBoundMs = 180000;                   // a step that waits this long for its event says INVALID and stops
 constexpr uint64_t kWalkBoundMs = 480000;               // a walk, the director's own deadline included
 constexpr uint64_t kJoinBoundMs = 420000;               // a peer's boot, join and world load, or a rejoin's
@@ -50,7 +50,9 @@ bool PeerFailed();
 // The first live printer that holds an element id, and that id.
 void* PrinterWithEid(uint32_t* eidOut);
 int CountLive(const wchar_t* cls);
-bool AllowCustomContent();
+// Custom Content allowed and the game's asset folder pointed at the rig's (the row rig_asset_folder), the fixture model there:
+// false with INVALID said. Game thread; each peer's first step, before any print.
+bool PrepareAssets();
 bool CallNoArgs(void* obj, const wchar_t* fn);
 // The `n` space-separated numbers a chat line carries; false when it carries fewer or one is not a finite number.
 bool Numbers(const std::string& rest, double* out, int n);
