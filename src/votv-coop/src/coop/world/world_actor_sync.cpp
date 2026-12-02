@@ -413,8 +413,8 @@ void ClearMirrorActors();   // defined below with the mirror-set helpers
 void OnDisconnect() {
     // A host whose last client left lives on: its world actors and the destroy gate's reverse map stay,
     // and only the poses the peers were last sent go (MTA: CGame::QuitPlayer deletes the player's element
-    // alone, Server/mods/deathmatch/logic/CGame.cpp:1596). A client and a session that ended (the net_pump
-    // teardown runs once it no longer runs) drain below, as does the drill's red arm.
+    // alone, reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1596). A client and a session that
+    // ended (the net_pump teardown runs once it no longer runs) drain below, as does the drill's red arm.
     auto* const live = LoadSession();
     const bool hostLivesOn = live && live->running() && live->role() == coop::net::Role::Host;
     if (hostLivesOn) coop::dev::wa_keep_drill::NoteHostAlone();
