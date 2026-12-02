@@ -20,6 +20,7 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
+#include <cmath>
 #include <string>
 #include <vector>
 
@@ -181,6 +182,68 @@ bool InReach(int slot, void* actor) {
     if (!rp || !rp->valid() || !rp->TryGetLocation(p) || !E::TryGetActorLocation(actor, a)) return false;
     const float x = p.X - a.X, y = p.Y - a.Y, z = p.Z - a.Z;
     return x * x + y * y + z * z <= kReachCm * kReachCm;
+}
+
+int16_t Cm16(float v) {
+    const float r = std::round(v);
+    return static_cast<int16_t>(r < -32768.f ? -32768.f : (r > 32767.f ? 32767.f : r));
+}
+
+// The layout of a procedural mesh's `LocalBounds`, resolved once per class: UProceduralMeshComponent keeps the box under
+// that name, and the struct's own member names say which box it is (an FBox's Min and Max, or an FBoxSphereBounds' Origin
+// and BoxExtent), so the read follows them.
+struct BoundsLayout {
+    void* cls = nullptr;
+    int32_t base = -1, a = -1, b = -1, valid = -1;
+    bool minMax = false;
+};
+
+bool ReadLocalBounds(void* comp, ue_wrap::FVector& centre, ue_wrap::FVector& half) {
+    using ue_wrap::FVector;
+    static BoundsLayout lay;
+    static bool said = false;
+    void* const cls = comp ? R::ClassOf(comp) : nullptr;
+    if (!cls) return false;
+    if (lay.cls != cls) {
+        lay = BoundsLayout{};
+        lay.cls = cls;
+        std::wstring type;
+        lay.base = -1;
+        R::PropertyOffsetAndClass(cls, L"LocalBounds", lay.base, type);
+        if (void* const st = lay.base >= 0 ? R::PropertyInnerStruct(cls, L"LocalBounds") : nullptr) {
+            std::wstring t;
+            if (R::PropertyOffsetAndClass(st, L"Min", lay.a, t) && R::PropertyOffsetAndClass(st, L"Max", lay.b, t)) {
+                lay.minMax = true;
+                R::PropertyOffsetAndClass(st, L"IsValid", lay.valid, t);
+            } else if (!R::PropertyOffsetAndClass(st, L"Origin", lay.a, t) ||
+                       !R::PropertyOffsetAndClass(st, L"BoxExtent", lay.b, t)) {
+                lay.base = -1;
+            }
+        } else {
+            lay.base = -1;
+        }
+        UE_LOGI("printer_sync: a procedural mesh's LocalBounds is read as %s (property at +%d)",
+                lay.base < 0 ? "nothing" : (lay.minMax ? "an FBox" : "an FBoxSphereBounds"), lay.base);
+    }
+    if (lay.base < 0) {
+        if (!said)
+            UE_LOGW("printer_sync: a procedural mesh reflects no readable LocalBounds -- a job and an object go out with "
+                    "no bounds");
+        said = true;
+        return false;
+    }
+    const char* const box = static_cast<const char*>(comp) + lay.base;
+    const FVector x = *reinterpret_cast<const FVector*>(box + lay.a);
+    const FVector y = *reinterpret_cast<const FVector*>(box + lay.b);
+    if (!lay.minMax) {
+        centre = x;
+        half = y;
+        return true;
+    }
+    if (lay.valid >= 0 && !*(box + lay.valid)) return false;
+    centre = FVector{(x.X + y.X) * 0.5f, (x.Y + y.Y) * 0.5f, (x.Z + y.Z) * 0.5f};
+    half = FVector{(y.X - x.X) * 0.5f, (y.Y - x.Y) * 0.5f, (y.Z - x.Z) * 0.5f};
+    return true;
 }
 
 }  // namespace detail

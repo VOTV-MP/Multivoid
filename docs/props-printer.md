@@ -20,11 +20,16 @@ the host's frame times, so a start stamp and a rate would drift (MTA moves an ob
 fields. A job that began while no peer was connected is recorded when the first peer's world is ready `[?]`.
 
 The host gives a printed object a keyless prop element, so the held-prop stream carries it, and sends its key, model, hash,
-light, bites and rest when they change (`PrintedState`). A client spawns it or adopts its save-loaded copy by key and builds
-it from its own file when the hashes match (`coop/props/printer_models`), else leaves it unbuilt. A client's light is asked
-of the host; its bite is told to it (`PrintedIntent`).
+bounds, light, bites and rest when they change (`PrintedState`). A client spawns it or adopts its save-loaded copy by key.
+The game's own `load` never runs on a client for the session: a save's printed object stays still and invisible until its
+state arrives, and then it is built from the client's own file when the hash is the host's (`coop/props/printer_models`:
+the model's files except `properties.cfg`, which the game rewrites). A client that lacks the model, or holds another copy,
+gets a box of the host's bounds instead, with collision and physics on, in the printing mesh of the mirror and in the
+object (`ue_wrap/engine/engine_procmesh`). Nothing swaps it for the real model in this lane: the bytes of a model are not
+sent. A client's light is asked of the host; its bite is told to it (`PrintedIntent`).
 
-Not measured `[?]`: a held throw, a client's light and bite, a differing copy, a joiner mid-print.
+Not measured `[?]`: a held throw, a client's light and bite, a differing copy's box and its collision, a joiner mid-print,
+and what `alpha` does in the print material (`inst_3dPrint_pbr`).
 
 ## Who owns what
 

@@ -319,6 +319,27 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
         const auto* arr = reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(printer) + off);
         for (int32_t i = 0; arr->data && i < arr->num; ++i) m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
     }
+    bool boxed = false;
+    if (!m.real) {
+        // Not this player's model: a box of the host's bounds stands where the printing mesh would, in the print
+        // material, revealed by the same samples.
+        void* const mesh = Comp(printer, L"mesh");
+        const FVector centre{static_cast<float>(p.centre[0]), static_cast<float>(p.centre[1]), static_cast<float>(p.centre[2])};
+        const FVector half{static_cast<float>(p.half[0]), static_cast<float>(p.half[1]), static_cast<float>(p.half[2])};
+        const ue_wrap::FLinearColor colour{p.colour[0] / 255.f, p.colour[1] / 255.f, p.colour[2] / 255.f, p.colour[3] / 255.f};
+        void* mid = nullptr;
+        E::SetComponentRelativeLocation(mesh, FVector{p.meshLoc[0], p.meshLoc[1], p.meshLoc[2]});
+        if (BuildStandIn(mesh, centre, half, false, colour, &mid)) {
+            boxed = true;
+            if (mid) {
+                E::SetVectorParameterValue(mid, L"offset", ue_wrap::FLinearColor{p.offset[0], p.offset[1], p.offset[2], 0.f});
+                E::SetScalarParameterValue(mid, L"alpha", (p.flags & N::kPrinterJobResumed) ? p.s : 0.f);
+                m.mids.push_back(mid);
+            }
+            Put<uint8_t>(printer, L"active", 1);
+            if (void* const loop = Comp(printer, L"loop")) CallNoArgs(loop, L"Activate");
+        }
+    }
     if (p.flags & N::kPrinterJobResumed) {
         m.from = m.cur = m.to = Sample{p.s, p.hz, p.headX, p.headY, p.moverY};
         m.seeded = true;
@@ -328,7 +349,7 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
     UE_LOGI("printer_sync: the host's job %u on printer eid=%u of '%ls' (host hash %016llx, mine %016llx): %s; selected %d, "
             "print ran %d, %zu section material(s)%s",
             static_cast<unsigned>(p.job), p.printerEid, name.c_str(), static_cast<unsigned long long>(p.hash),
-            static_cast<unsigned long long>(mine), m.real ? "built from this player's file" : "no model here", sel ? 1 : 0,
+            static_cast<unsigned long long>(mine), m.real ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "nothing built"), sel ? 1 : 0,
             ran ? 1 : 0, m.mids.size(), (p.flags & N::kPrinterJobResumed) ? ", resumed at the host's state" : "");
     ++g_jobsMirrored;
     g_mirrors[p.printerEid] = std::move(m);

@@ -48,6 +48,7 @@ struct Tracked {
     FRotator rot{};
     uint8_t light = 0;
     int32_t bites = 0;
+    int16_t half[3] = {}, centre[3] = {};  // the model's bounds, whole cm, for a client with no model of its own
 };
 std::unordered_map<uint32_t, Tracked> g_tracked;  // by element id
 uint64_t g_scanAt = 0, g_restAt = 0;
@@ -59,6 +60,10 @@ void MakeState(uint32_t eid, const Tracked& t, N::PrintedStatePayload& p) {
     p.light = t.light;
     p.bites = t.bites;
     p.hash = t.hash;
+    for (int i = 0; i < 3; ++i) {
+        p.half[i] = t.half[i];
+        p.centre[i] = t.centre[i];
+    }
     p.loc[0] = t.loc.X; p.loc[1] = t.loc.Y; p.loc[2] = t.loc.Z;
     p.rot[0] = t.rot.Pitch; p.rot[1] = t.rot.Yaw; p.rot[2] = t.rot.Roll;
     p.keyLen = PutText(p.key, PM::ToUtf8(t.key));
@@ -106,6 +111,13 @@ ElementId Track(void* actor) {
     t.hash = PM::ModelHash(name);
     t.light = Get<uint8_t>(actor, L"lightActive", 0);
     t.bites = Get<int32_t>(actor, L"bites", 0);
+    FVector centre{}, half{};
+    if (ReadLocalBounds(Get<void*>(actor, L"ProceduralMesh", nullptr), centre, half)) {
+        for (int i = 0; i < 3; ++i) {
+            t.half[i] = Cm16((&half.X)[i]);
+            t.centre[i] = Cm16((&centre.X)[i]);
+        }
+    }
     E::TryGetActorLocation(actor, t.loc);
     E::TryGetActorRotation(actor, t.rot);
     auto& slot = g_tracked[static_cast<uint32_t>(eid)] = t;

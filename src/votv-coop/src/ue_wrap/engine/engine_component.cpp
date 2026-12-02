@@ -241,7 +241,7 @@ bool SetComponentCastShadow(void* component, bool castShadow) {
     return Call(component, f);
 }
 
-void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex) {
+void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex, void* sourceMaterial) {
     if (!component || !ResolveMidFns()) {
         UE_LOGE("engine: CreateDynamicMaterialInstance unresolved (comp=%p fn=%p)",
                 component, g_createMidFn);
@@ -249,7 +249,8 @@ void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex) {
     }
     ParamFrame f(g_createMidFn);
     f.Set<int32_t>(L"ElementIndex", elementIndex);
-    // SourceMaterial stays null (use the slot's current material as the MID parent);
+    f.Set<void*>(L"SourceMaterial", sourceMaterial);
+    // A null SourceMaterial uses the slot's current material as the MID parent;
     // OptionalName stays zeroed (FName{0,0} == NAME_None).
     if (!Call(component, f)) return nullptr;
     return f.Get<void*>(L"ReturnValue");
@@ -303,6 +304,20 @@ bool GetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* param
     if (!Call(materialInstanceDynamic, f)) return false;
     out = f.Get<FLinearColor>(L"ReturnValue");
     return true;
+}
+
+bool SetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, const FLinearColor& value) {
+    static void* fn = nullptr;
+    if (!materialInstanceDynamic || !paramName) return false;
+    if (!fn) {
+        if (!g_midClass) g_midClass = R::FindClass(L"MaterialInstanceDynamic");
+        if (g_midClass) fn = R::FindFunction(g_midClass, L"SetVectorParameterValue");
+    }
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<R::FName>(L"ParameterName", ue_wrap::fname_utils::StringToFName(paramName));
+    f.Set<FLinearColor>(L"Value", value);
+    return Call(materialInstanceDynamic, f);
 }
 
 bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location) {

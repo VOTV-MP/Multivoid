@@ -79,6 +79,12 @@ uint8_t PutText(char (&dst)[M], const std::string& s) {
 }
 std::wstring TextOf(const char* s, uint8_t len, size_t max);
 
+// A procedural mesh's local bounds as a centre and a half extent in its own space. False (said once) when the class
+// reflects no readable box or no section has made one yet.
+bool ReadLocalBounds(void* proceduralMesh, ue_wrap::FVector& centre, ue_wrap::FVector& half);
+// A float of centimetres as the wire's whole centimetres, clamped.
+int16_t Cm16(float v);
+
 // Whether the puppet of `slot` stands within kReachCm of `actor`.
 bool InReach(int slot, void* actor);
 
@@ -102,6 +108,13 @@ ue_wrap::script_gate::Verdict OnLoadPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c);
 void OnActionPost(const ue_wrap::script_gate::Call& c);
 void ResetClientObjects();
+// A box of the host's bounds on `proceduralMesh` (a printer's or a printed object's): the model of a player whose folder
+// is not the host's. Section 0, with its own instance of the print material set to `colour` and fully revealed (the
+// caller drives `alpha` of a printing mesh), and `collision` its convex hull. `mid` receives that instance, or null when
+// the material did not load. False when nothing was built: the red arm printer_standin_off builds none, and a mesh with
+// no bounds has nothing to box.
+bool BuildStandIn(void* proceduralMesh, const ue_wrap::FVector& centre, const ue_wrap::FVector& half, bool collision,
+                  const ue_wrap::FLinearColor& colour, void** mid);
 
 // ---- printer_job_host.cpp -------------------------------------------------------------------------------------
 

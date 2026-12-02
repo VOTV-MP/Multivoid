@@ -2723,7 +2723,8 @@ struct PrintedStatePayload {
     uint8_t  keyLen;                 // 1
     uint8_t  nameLen;                // 1
     int32_t  bites;                  // 4
-    uint32_t pad;                    // 4
+    int16_t  half[3];                // 6 -- the model's half extent in its own space, whole cm
+    int16_t  centre[3];              // 6 -- and its bounding centre; 0 when the host read none
     uint64_t hash;                   // 8
     float    loc[3];                 // 12
     float    rot[3];                 // 12 -- pitch, yaw, roll
@@ -2731,7 +2732,7 @@ struct PrintedStatePayload {
     char     name[kPrintNameMax];    // 95
     uint8_t  pad2;                   // 1
 };
-static_assert(sizeof(PrintedStatePayload) == 208, "PrintedStatePayload must be 208 bytes");
+static_assert(sizeof(PrintedStatePayload) == 216, "PrintedStatePayload must be 216 bytes");
 // PrinterJob. A printer began printing: the model (a folder name, its hash, so a player holding that folder builds it and
 // any other a box of the bounds), the model's half extent and bounding centre in the printer mesh's space, in whole
 // centimetres, where the printer's mesh sits, the printer's `offset` and the print colour of its sections (RGBA, 0..255).

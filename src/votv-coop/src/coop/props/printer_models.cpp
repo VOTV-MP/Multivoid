@@ -3,6 +3,7 @@
 #include "coop/props/printer_models.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -82,9 +83,10 @@ bool HasModel(const std::wstring& name) {
 
 uint64_t ModelHash(const std::wstring& name) {
     if (!IsPlainName(name)) return 0;
-    // The rig's seam: its game copies share one asset folder, so a peer is told to read as lacking every model
-    // (VOTVCOOP_PRINTER_MODEL_FAKE=missing) or as holding another copy of each (=differs).
-    static const std::string fake = coop::config::ReadEnv("VOTVCOOP_PRINTER_MODEL_FAKE");
+    // The rig's seam (the dev row printer_model_fake): its game copies share one asset folder, so a peer is told to read as
+    // lacking every model
+    // (missing) or as holding another copy of each (differs).
+    static const std::string fake = coop::config::ResolveEnum(coop::config_registry::rows::printer_model_fake);
     if (fake == "missing") return 0;
     if (fake == "differs") return ModelHashOnDisc(name) ^ 0x5a5a5a5a5a5a5a5aull;
     return ModelHashOnDisc(name);
@@ -107,6 +109,7 @@ uint64_t ModelHashOnDisc(const std::wstring& name) {
         std::wstring rel = fs::relative(f.path, dir, ec).generic_wstring();
         if (ec) continue;
         f.rel = Lower(rel);
+        if (f.rel == L"properties.cfg") continue;  // the game rewrites it as a player edits a model's settings: not its identity
         f.size = static_cast<uint64_t>(it->file_size(ec));
         f.time = static_cast<int64_t>(it->last_write_time(ec).time_since_epoch().count());
         files.push_back(std::move(f));

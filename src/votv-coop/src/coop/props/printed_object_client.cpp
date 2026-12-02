@@ -2,19 +2,25 @@
 
 #include "coop/props/printer_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/identity_create.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/printer_models.h"
 #include "printer_internal.h"
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/engine_physics.h"
+#include "ue_wrap/engine/engine_procmesh.h"
 
 #include <cmath>
 #include <string>
@@ -62,6 +68,18 @@ void* SpawnCopy(const N::PrintedStatePayload& p, const std::wstring& key, const 
     return a;
 }
 
+// The object of a model this player does not hold as the host does: a box of the host's bounds on its procedural mesh,
+// physics on as the real one's, which `load` sets last. False when no box was made.
+bool MakeStandIn(void* actor, const N::PrintedStatePayload& p) {
+    void* const mesh = Get<void*>(actor, L"ProceduralMesh", nullptr);
+    const FVector centre{static_cast<float>(p.centre[0]), static_cast<float>(p.centre[1]), static_cast<float>(p.centre[2])};
+    const FVector half{static_cast<float>(p.half[0]), static_cast<float>(p.half[1]), static_cast<float>(p.half[2])};
+    if (!mesh || !BuildStandIn(mesh, centre, half, true, ue_wrap::FLinearColor{0.35f, 0.35f, 0.35f, 1.f}, nullptr))
+        return false;
+    E::SetComponentSimulatePhysics(mesh, true);
+    return true;
+}
+
 void ApplyState(const N::PrintedStatePayload& p) {
     const std::wstring key = TextOf(p.key, p.keyLen, N::kPrintKeyMax);
     const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
@@ -81,19 +99,23 @@ void ApplyState(const N::PrintedStatePayload& p) {
                                                false);
         const uint64_t mine = PM::ModelHash(name);
         const bool same = mine && mine == p.hash;
+        bool boxed = false;
         if (same) {
+            // The game's own load, the object's one and only (its save load was cancelled): the host's hash is this
+            // player's, so its model is the host's.
             if (!Get<uint8_t>(actor, L"loaded", 0)) {
                 void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"load");
                 ue_wrap::ParamFrame f(fn);
                 if (fn && f.valid()) { Ours ours; ue_wrap::Call(actor, f); }  // configInfo false: no printer widget is read
             }
         } else {
-            ++g_unbuilt;  // this player's file is not the host's: the object is left as spawned, with no model
+            ++g_unbuilt;
+            boxed = MakeStandIn(actor, p);
         }
         UE_LOGI("printer_sync: printed eid=%u '%ls' key '%ls' %s here, %s (mine %016llx, host %016llx)", p.eid,
                 name.c_str(), key.c_str(), fresh ? "spawned" : "adopted",
-                same ? "built from this player's file" : "left unbuilt", static_cast<unsigned long long>(mine),
-                static_cast<unsigned long long>(p.hash));
+                same ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "left unbuilt"),
+                static_cast<unsigned long long>(mine), static_cast<unsigned long long>(p.hash));
         NoteProductBound(p.eid);
     }
     if (!R::IsLive(actor)) return;
@@ -125,14 +147,45 @@ void ApplyState(const N::PrintedStatePayload& p) {
 
 namespace detail {
 
-// The game's load of a printed object, from the save a joiner loaded: without the model here it would destroy the object
-// ("Error loading a model"), so it is cancelled until the host's state names it.
+// The game's load of a printed object, on a client for the whole session: never run by the game, so a save's printed
+// object stays as built (no section, no physics, no collision: invisible and still) until the host's state names it. Its
+// state then runs this lane's one load when the hash is the host's, else raises a box (ApplyState). Without the model
+// here a load would destroy the object ("Error loading a model").
 sg::Verdict OnLoadPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
-    if (PM::ModelHash(Str(c.object, L"name"))) return sg::Verdict::Run;
-    UE_LOGI("printer_sync: a loaded printed object's model '%ls' is not on this machine -- its load is cancelled",
+    UE_LOGI("printer_sync: a printed object's own load is cancelled here (model '%ls'): the host's state expresses it",
             Str(c.object, L"name").c_str());
     return sg::Verdict::Cancel;
+}
+
+bool BuildStandIn(void* proceduralMesh, const FVector& centre, const FVector& half, bool collision,
+                  const ue_wrap::FLinearColor& colour, void** mid) {
+    namespace PX = ue_wrap::engine::procmesh;
+    if (mid) *mid = nullptr;
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::printer_standin_off);
+    if (off || !proceduralMesh) return false;
+    if (half.X <= 0.f && half.Y <= 0.f && half.Z <= 0.f) {
+        UE_LOGW("printer_sync: the host sent no bounds for this model -- no box is built");
+        return false;
+    }
+    PX::Clear(proceduralMesh);
+    if (!PX::BuildBox(proceduralMesh, 0, centre, half, collision)) {
+        UE_LOGW("printer_sync: a box of the host's bounds could not be built");
+        return false;
+    }
+    // The material the game's own print draws a model with, which a section made at run time has no parent for.
+    static void* material = nullptr;
+    if (!material || !R::IsLive(material))
+        material = ue_wrap::asset_load::LoadObjectByPath(L"/Game/materials/unsorted/inst_3dPrint_pbr.inst_3dPrint_pbr");
+    void* const instance = material ? E::CreateDynamicMaterialInstance(proceduralMesh, 0, material) : nullptr;
+    if (instance) {
+        E::SetVectorParameterValue(instance, L"inprint_color", colour);
+        E::SetScalarParameterValue(instance, L"alpha", 300.f);
+    } else {
+        UE_LOGW("printer_sync: the print material did not load -- the box shows the engine's default");
+    }
+    if (mid) *mid = instance;
+    return true;
 }
 
 // A client's E-menu on a printed object: its light is asked of the host; its bite is its own player's, told to the host.

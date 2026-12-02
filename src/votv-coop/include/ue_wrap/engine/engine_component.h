@@ -80,10 +80,11 @@ bool SetSkeletalMesh(void* skeletalMeshComponent, void* skeletalMeshAsset);
 // USkeletalMeshComponent::SetAnimClass: assign and instantiate an AnimBP class. Game thread.
 bool SetAnimClass(void* skeletalMeshComponent, void* animBlueprintClass);
 
-// UPrimitiveComponent::CreateDynamicMaterialInstance: the slot's MID, parented to its current
-// material; overriding a texture parameter re-skins the slot with no cooked material (the skins,
+// UPrimitiveComponent::CreateDynamicMaterialInstance: the slot's MID, parented to `sourceMaterial`, else to its current
+// material (a section made at run time has none, so it names one); overriding a texture parameter re-skins the slot with
+// no cooked material (the skins,
 // docs/players.md). Game thread.
-void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex);
+void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex, void* sourceMaterial = nullptr);
 
 // UMaterialInstanceDynamic::SetTextureParameterValue; the kel body materials expose their diffuse
 // as 'tex'. Game thread.
@@ -104,6 +105,10 @@ bool GetScalarParameterValue(void* materialInstanceDynamic, const reflection::FN
 // UMaterialInstanceDynamic::K2_GetVectorParameterValue: the vector the material holds now, as a linear colour. False when
 // the material is null or the call does not dispatch (the engine answers black for an unknown name). Game thread.
 bool GetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, FLinearColor& out);
+
+// UMaterialInstanceDynamic::SetVectorParameterValue. False when the material is null or the call does not dispatch.
+// Game thread.
+bool SetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, const FLinearColor& value);
 
 // UStaticMeshComponent::SetStaticMesh, resolved on the owning class; recomputes bounds and
 // collision. Rejects null: a caller that has failed to resolve a mesh and one that means "no mesh"
