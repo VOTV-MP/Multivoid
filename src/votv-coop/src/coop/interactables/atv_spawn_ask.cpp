@@ -23,6 +23,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 
@@ -58,13 +59,26 @@ bool CancelOff() {
 // CLIENT: the host's own bounds, read here so that an ask it would refuse is not sent and the player is told. The host
 // still judges every ask that is sent; this only keeps a refusal from being silent. Null: nothing here refuses it. A body
 // or a clock this machine cannot read leaves the judging to the host.
-const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, uint64_t now) {
-    if (!coop::net_pump::HasAnnouncedWorldReady()) return l10n::T("Not ready to place this yet.");
+const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, uint64_t now, char* detail, size_t detailCap) {
+    if (!coop::net_pump::HasAnnouncedWorldReady()) {
+        std::snprintf(detail, detailCap, "this client has not announced its world ready");
+        return l10n::T("Not ready to place this yet.");
+    }
     ue_wrap::FVector at{};
     void* const body = coop::players::Registry::Get().Local();
-    if (body && E::TryGetActorLocation(body, at) && std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z) > kReachCm)
-        return l10n::T("Too far away to place this.");
-    if (g_lastSent && now - g_lastSent < kAskGapMs) return l10n::T("Wait a moment before placing another.");
+    if (body && E::TryGetActorLocation(body, at)) {
+        const double away = std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z);
+        if (away > kReachCm) {
+            std::snprintf(detail, detailCap, "the place is %.0f cm from this player at (%.0f, %.0f, %.0f), the reach is %.0f cm",
+                          away, at.X, at.Y, at.Z, static_cast<double>(kReachCm));
+            return l10n::T("Too far away to place this.");
+        }
+    }
+    if (g_lastSent && now - g_lastSent < kAskGapMs) {
+        std::snprintf(detail, detailCap, "the last ask went %llu ms ago, the gap is %llu ms",
+                      static_cast<unsigned long long>(now - g_lastSent), static_cast<unsigned long long>(kAskGapMs));
+        return l10n::T("Wait a moment before placing another.");
+    }
     return nullptr;
 }
 
@@ -113,11 +127,12 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     const bool cancel = !CancelOff();
     // The ATV is the host's to make either way: a refusal found here still cancels this client's own spawn, and asks nothing.
     const uint64_t now = Now();
-    if (const char* why = WhyRefusedHere(p, now)) {
+    char detail[160] = {};
+    if (const char* why = WhyRefusedHere(p, now, detail, sizeof(detail))) {
         ++g_refusedHere;
         SayHint(why);
-        UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- not asked, refused here: %s; "
-                "this client's own spawn %s", p.x, p.y, p.z, why, cancel ? "cancelled" : "left to run (the red arm)");
+        UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- not asked, refused here: %s (%s); "
+                "this client's own spawn %s", p.x, p.y, p.z, why, detail, cancel ? "cancelled" : "left to run (the red arm)");
         return cancel ? sg::Verdict::Cancel : sg::Verdict::Run;
     }
     const bool sent = g_session->SendReliable(N::ReliableKind::AtvSpawnAsk, &p, sizeof(p));

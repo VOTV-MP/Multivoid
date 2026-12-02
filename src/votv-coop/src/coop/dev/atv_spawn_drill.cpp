@@ -4,10 +4,13 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/drill_chat.h"
 #include "coop/interactables/atv_spawn_ask.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/save/save_transfer.h"  // WorldTakenFor
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
@@ -18,6 +21,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/spawn_menu.h"
 #include "ue_wrap/world/votv_lib.h"
 #include "ue_wrap/world/world_singleton.h"
@@ -25,6 +29,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -42,6 +47,9 @@ constexpr float    kAheadCm       = 600.f;   // in front of the host's player, c
 constexpr float    kLiftCm        = 50.f;
 constexpr uint64_t kCheckEveryMs  = 250;
 constexpr int      kSlot          = 1;       // HOST: the joiner the drill serves
+constexpr float    kAimAheadCm    = 300.f;   // CLIENT, menu: the ground it looks at, in front of its player
+constexpr float    kHalfHeightCm  = 85.f;    // the player capsule's half height: its feet
+constexpr const char* kMenuHostReady = "ATV-SPAWN-DRILL host holds the client body";
 constexpr int      kReads         = 5;       // CLIENT: reads in a row a verdict must hold: a second at 4 Hz
 
 // Arm, Key, Destroy, Count: the host's steps (the menu arm spawns nothing here: it waits for the client's ask); Menu,
@@ -56,6 +64,8 @@ int      g_readyReads = 0;     // CLIENT: reads in a row with the arm's evidence
 int      g_ghostReads = 0;     // CLIENT: reads in a row with a ghost
 int      g_respawnReads = 0;   // CLIENT, join: reads in a row after a mirror was spawned for a copy the save held
 uint32_t g_spawnedBefore = 0;  // CLIENT, menu: the mirrors spawned before the menu took the ATV
+bool     g_hostReadySaid = false;  // HOST, menu: it said it holds a body for the client
+bool     g_hostReadySeen = false;  // CLIENT, menu: it read that line
 
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::atv_spawn_drill);
@@ -107,6 +117,18 @@ size_t CountAllAtvs() {
     return n;
 }
 
+// The camera's forward lies within five degrees of the direction to `at`: the control rotation written has reached the view.
+bool ViewOn(const ue_wrap::FVector& at) {
+    const ue_wrap::FVector cam = E::GetCameraLocation();
+    const float dx = at.X - cam.X, dy = at.Y - cam.Y, dz = at.Z - cam.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!(len > 1.f)) return true;
+    const ue_wrap::FRotator r = E::GetCameraRotation();
+    const float p = r.Pitch * 0.01745329252f, y = r.Yaw * 0.01745329252f;
+    const float dot = (std::cos(p) * std::cos(y) * dx + std::cos(p) * std::sin(y) * dy + std::sin(p) * dz) / len;
+    return dot >= 0.99619469809f;  // cos 5 degrees
+}
+
 // CLIENT, menu: the player takes the ATV from its spawn menu, through the menu's own spawn(name). The game's spawn is
 // cancelled at its verb and the ask goes to the host, so this client holds no ATV of its own once the call returns:
 // one more here than before is the verdict, decided at that call. A world not yet able to take the row waits.
@@ -122,6 +144,19 @@ void MenuTake() {
     if (!ue_wrap::votv_lib::PropToObject(row, gamemode, obj) || !obj.objectClass ||
         !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) {
         Abandon("the spawn menu's 'atv' row does not name an ATV class in this game");
+        return;
+    }
+    // A player presses the menu after the host holds its body, and looks at the ground near it, not at the horizon: the
+    // spawn traces 100 m from the camera, and the host places within 20 m. The aim is written until the view is on it.
+    if (!g_hostReadySeen && !(g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady))) return;
+    void* const player = coop::players::Registry::Get().Local();
+    void* const ctrl = player ? E::GetController(player) : nullptr;
+    ue_wrap::FVector at{};
+    if (!ctrl || !E::TryGetActorLocation(player, at)) return;
+    const float yaw = E::GetControlRotation(ctrl).Yaw * 0.01745329252f;
+    const ue_wrap::FVector ground{at.X + std::cos(yaw) * kAimAheadCm, at.Y + std::sin(yaw) * kAimAheadCm, at.Z - kHalfHeightCm};
+    if (!ViewOn(ground)) {
+        E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), ground));
         return;
     }
     const size_t before = CountAllAtvs();
@@ -152,8 +187,19 @@ void MenuTake() {
 void HostTick(coop::net::Session* s) {
     if (g_step == Step::Done || !Due()) return;
     if (Mode() == "menu") {
-        // The client's spawn menu asks; nothing is spawned here. A refusal is the aim's, not the lane's: the ask's place was
-        // out of reach, or its player not ready (the lane says which, once): the drill could not do its part.
+        // The client's spawn menu asks; nothing is spawned here. The host first says it holds the client's body, the read
+        // its judge makes (an ask before that is refused for no body); the client presses once it has read the line.
+        // A refusal after that is the aim's, not the lane's (the lane says which, once): the drill could not do its part.
+        if (!g_hostReadySaid) {
+            coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(kSlot));
+            void* const body = rp && rp->valid() ? rp->actor() : nullptr;
+            ue_wrap::FVector at{};
+            if (!s->IsSlotWorldReady(kSlot) || !body || !E::TryGetActorLocation(body, at)) return;
+            g_hostReadySaid = true;
+            coop::dev::drill_chat::Say(kMenuHostReady);
+            UE_LOGI("[ATV-SPAWN-DRILL] host (menu): holds the client's body at (%.0f, %.0f, %.0f) -- said so", at.X, at.Y, at.Z);
+            return;
+        }
         if (coop::atv_spawn_ask::Refused() > 0) { Abandon("the host refused the client's ask (its atv_spawn_ask line says why)"); return; }
         if (coop::atv_spawn_ask::Granted() == 0) return;
         UE_LOGI("[ATV-SPAWN-DRILL] host (menu): the client's ask was granted -- an ATV made here");
@@ -200,6 +246,8 @@ void HostTick(coop::net::Session* s) {
 void ClientTick() {
     if (g_step == Step::Done) return;
     if (g_step == Step::Arm) {
+        // The chat's history starts at the first read, so the menu arm reads from the first tick.
+        if (Mode() == "menu" && !g_hostReadySeen) g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady);
         if (coop::net_pump::HasAnnouncedWorldReady()) g_step = Mode() == "menu" ? Step::Menu : Step::Judge;
         return;
     }
@@ -266,6 +314,7 @@ void OnDisconnect() {
     g_destroyed = false;
     g_readyReads = g_ghostReads = g_respawnReads = 0;
     g_spawnedBefore = 0;
+    g_hostReadySaid = g_hostReadySeen = false;
 }
 
 }  // namespace coop::dev::atv_spawn_drill
