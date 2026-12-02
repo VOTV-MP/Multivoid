@@ -440,3 +440,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **The mushrooms measured** ([#107](https://github.com/VOTV-MP/Multivoid/pull/107)): his drill reads the mushroom spawner, a
   client's pickup, the growing stage, the puffball and the spore's planting on both peers. Kept as written, with the hit result's
   optional physical material. On top: it ends on the family verdict, with two reds that drop the spawner's and the spore's rows.
+- **A client's scoop of a trash pile is the host's** ([#248](https://github.com/VOTV-MP/Multivoid/pull/248)): a client's shovel or rake
+  scoop of a trash pile ran on its own copy, so the pile and what it gave stayed on that screen alone. Kept as written: the client
+  asks the host, and the scoop is run there. On top: the host's judge rides the intent queue and checks the tool, that the pile is
+  still there and that the player is in reach, the dig sound goes to the asker, and the pile drill forges asks, each with a red.
