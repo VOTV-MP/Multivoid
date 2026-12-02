@@ -1,0 +1,352 @@
+// coop/props/printer_job_client.cpp -- what a client's printer does: its player's press is an ask the host answers, its own
+// brain is parked, and the host's job is a mirror it draws from the host's samples. See coop/props/printer_sync.h.
+//
+// A client's printer copy never runs a print of its own: its ReceiveTick body is refused for the session, so the one author
+// of a print is the host (doctrine step 4; a second copy running the job would be a second author, and its object destroyed
+// after birth a compensating machine). The mirror builds what is printed with the game's own selectMesh and print from this
+// player's file when its hash is the host's, and then only writes the state of the job into the printer's own components:
+// the reveal into every section material's `alpha`, the height, the head and the mover by relative location.
+
+#include "coop/props/printer_sync.h"
+
+#include "coop/element/registry.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/printer_models.h"
+#include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
+#include "printer_internal.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/world/votv_lib.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cmath>
+#include <cstring>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+namespace coop::printer_sync {
+using namespace detail;
+
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace N  = coop::net;
+namespace PM = coop::printer_models;
+namespace sg = ue_wrap::script_gate;
+using coop::element::ElementId;
+using ue_wrap::FVector;
+
+constexpr double kMinIntervalMs = 60.0, kMaxIntervalMs = 300.0, kFirstIntervalMs = 100.0;
+
+double NowMs() {
+    return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+// ---- a client's press -----------------------------------------------------------------------------------------
+//
+// E opens the printer's own screen on a client, listing this player's folder. A click on a model is the game's
+// selectMesh and its print button the game's print: neither runs on this copy. The model is remembered at the first and
+// asked of the host at the second, which answers every ask once (PrintReply) and shows its words as the game's hint.
+
+std::unordered_map<uint32_t, std::wstring> g_picked;  // a printer's element id -> the model its player chose last
+bool g_askOut = false;                                // one ask awaits the host's reply
+uint64_t g_asksSent = 0, g_repliesHeard = 0;
+
+constexpr uint8_t kHintNotify = 0, kHintRefusal = 1;  // enum_notifyType, as the kerfur commands' refusals use it
+
+const char* ReplyLine(uint8_t reason) {
+    switch (reason) {
+    case N::kPrintReplyPrinting:        return l10n::T("The host is printing your model.");
+    case N::kPrintReplyNodeRefused:     return l10n::T("The host has not allowed you to use the printer");
+    case N::kPrintReplyHostLacksModel:  return l10n::T("The host does not have that model.");
+    case N::kPrintReplyBusy:            return l10n::T("Your last print is still running.");
+    case N::kPrintReplyOutOfReach:      return l10n::T("You are too far from the printer.");
+    case N::kPrintReplyPrinterActive:   return l10n::T("The printer is already printing.");
+    case N::kPrintReplyNoModel:         return l10n::T("That is not a model the host can print.");
+    case N::kPrintReplyNoPrinter:       return l10n::T("The host does not know that printer.");
+    }
+    return nullptr;
+}
+
+bool ShowHint(uint8_t reason) {
+    const char* const line = ReplyLine(reason);
+    void* const local = coop::players::Registry::Get().Local();
+    std::wstring text;
+    return line && local && coop::text::FromUtf8Strict(line, std::strlen(line), &text) &&
+           ue_wrap::votv_lib::AddHint(text, reason == N::kPrintReplyPrinting ? kHintNotify : kHintRefusal, local);
+}
+
+// ---- the mirror of the host's job -----------------------------------------------------------------------------
+
+struct Sample {
+    float s = 0.f, hz = 0.f, hx = 0.f, hy = 0.f, my = 0.f;
+};
+Sample Lerp(const Sample& a, const Sample& b, float t) {
+    auto l = [t](float x, float y) { return x + (y - x) * t; };
+    return Sample{l(a.s, b.s), l(a.hz, b.hz), l(a.hx, b.hx), l(a.hy, b.hy), l(a.my, b.my)};
+}
+
+struct Mirror {
+    void* printer = nullptr;
+    int32_t idx = -1;
+    uint32_t eid = 0;
+    uint16_t job = 0;
+    bool real = false;         // built with the game's own print from this player's file
+    std::vector<void*> mids;   // the section materials the reveal is written into
+    bool seeded = false;       // a state was applied: the seed, or the first sample
+    bool seqKnown = false;     // a sample was taken: later ones are judged against its number
+    uint16_t seq = 0;
+    Sample from, cur, to;
+    double t0 = 0.0, dur = kFirstIntervalMs, lastAt = 0.0;
+    float pitch = -1.f;
+    bool ending = false;       // the host ended the job, and its object is not bound here yet
+    uint32_t product = 0;
+};
+std::unordered_map<uint32_t, Mirror> g_mirrors;  // by the printer's element id
+uint64_t g_jobsMirrored = 0, g_samplesApplied = 0;
+
+void* Comp(void* printer, const wchar_t* name) { return Get<void*>(printer, name, nullptr); }
+
+void Apply(Mirror& m, const Sample& v) {
+    for (void* mid : m.mids) E::SetScalarParameterValue(mid, L"alpha", v.s);
+    E::SetComponentRelativeLocation(Comp(m.printer, L"h"), FVector{0.f, 0.f, v.hz});
+    void* const head = Comp(m.printer, L"head");
+    E::SetComponentRelativeLocation(head, FVector{v.hx, v.hy, E::GetComponentRelativeLocation(head).Z});
+    E::SetComponentRelativeLocation(Comp(m.printer, L"printer_prot2_mover_Y"), FVector{0.f, v.my, v.hz});
+}
+
+// The loop sound's pitch as the game derives it: the sound emitter trails the head with VInterpTo at rate 25, so at the
+// head's speed it lags speed/25 behind, and the pitch is Lerp(0.5, 1, clamp(lag / 5, 0, 1)^2).
+void SetPitch(Mirror& m, float speedCmPerSec) {
+    const float x = std::clamp(speedCmPerSec / 25.f / 5.f, 0.f, 1.f);
+    const float pitch = 0.5f + 0.5f * x * x;
+    if (std::fabs(pitch - m.pitch) < 0.02f) return;
+    m.pitch = pitch;
+    void* const loop = Comp(m.printer, L"loop");
+    void* const fn = loop ? R::FindDispatchFunctionCached(R::ClassOf(loop), L"SetPitchMultiplier") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid()) return;
+    f.Set<float>(L"NewPitchMultiplier", pitch);
+    ue_wrap::Call(loop, f);
+}
+
+// The mirror's end: the sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
+void EndMirror(Mirror& m) {
+    if (R::IsLiveByIndex(m.printer, m.idx)) {
+        if (void* const loop = Comp(m.printer, L"loop")) CallNoArgs(loop, L"Deactivate");
+        Put<uint8_t>(m.printer, L"active", 0);
+        Put<uint8_t>(m.printer, L"canPrint", 0);
+        if (void* const mesh = Comp(m.printer, L"mesh")) CallNoArgs(mesh, L"ClearAllMeshSections");
+    }
+    UE_LOGI("printer_sync: printer eid=%u's mirror of job %u ended (%llu sample(s) applied in all)", m.eid,
+            static_cast<unsigned>(m.job), static_cast<unsigned long long>(g_samplesApplied));
+}
+
+// A row of the stream for a mirror: the sample it eases towards. The first row a mirror takes sets its number; a later
+// one is taken when its number is ahead of the last.
+void Take(Mirror& m, const N::PrinterProgressRow& r, double now) {
+    if (m.seqKnown && static_cast<int16_t>(static_cast<uint16_t>(r.seq - m.seq)) <= 0) return;  // older or the same
+    const Sample next{r.s, r.hz, r.headX, r.headY, r.moverY};
+    if (!m.seeded) {
+        m.from = m.cur = m.to = next;
+        m.seeded = true;
+        m.dur = kFirstIntervalMs;
+    } else {
+        m.dur = std::clamp(now - m.lastAt, kMinIntervalMs, kMaxIntervalMs);
+        m.from = m.cur;
+        m.to = next;
+    }
+    const float dx = m.to.hx - m.from.hx, dy = m.to.hy - m.from.hy;
+    SetPitch(m, std::sqrt(dx * dx + dy * dy) / static_cast<float>(m.dur / 1000.0));
+    m.seq = r.seq;
+    m.seqKnown = true;
+    m.t0 = m.lastAt = now;
+    ++g_samplesApplied;
+}
+
+}  // namespace
+
+namespace detail {
+
+// selectMesh on a client: the model is remembered for the printer and the call cancelled.
+sg::Verdict OnSelectPre(const sg::Call& c) {
+    if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
+    const ElementId eid = EidOf(c.object);
+    if (eid == coop::element::kInvalidId) return sg::Verdict::Run;  // a printer the host does not know is this peer's
+    const int32_t off = c.locals ? R::FindParamOffset(c.function, L"meshName") : -1;
+    if (off < 0) {
+        UE_LOGW("printer_sync: selectMesh has no meshName parameter here -- this client's choice is not remembered");
+        return sg::Verdict::Run;
+    }
+    g_picked[static_cast<uint32_t>(eid)] = ue_wrap::field_io::ReadFStringAt(c.locals, off);
+    return sg::Verdict::Cancel;
+}
+
+// print on a client: asked of the host with the remembered model, and cancelled on this copy. No model remembered (the
+// game's own print one second after begin play, or a click on the button with nothing chosen) asks nothing.
+sg::Verdict OnPrintPre(const sg::Call& c) {
+    if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
+    const ElementId eid = EidOf(c.object);
+    if (eid == coop::element::kInvalidId) return sg::Verdict::Run;  // a printer the host does not know is this peer's
+    const auto it = g_picked.find(static_cast<uint32_t>(eid));
+    if (it == g_picked.end() || it->second.empty()) return sg::Verdict::Cancel;
+    if (g_askOut) {
+        ShowHint(N::kPrintReplyBusy);
+        return sg::Verdict::Cancel;
+    }
+    N::PrintAskPayload p{};
+    p.printerEid = static_cast<uint32_t>(eid);
+    p.nameLen = PutText(p.name, PM::ToUtf8(it->second));
+    N::Session* const s = Live();
+    if (s && s->SendReliable(N::ReliableKind::PrintAsk, &p, sizeof(p))) {
+        g_askOut = true;
+        ++g_asksSent;
+        UE_LOGI("printer_sync: this client's print of '%ls' on eid=%u asked of the host", it->second.c_str(), p.printerEid);
+    } else {
+        UE_LOGW("printer_sync: this client's print of '%ls' on eid=%u could not be sent", it->second.c_str(), p.printerEid);
+    }
+    return sg::Verdict::Cancel;
+}
+
+// finish fast-forwards a print: on a client there is no print of its own to finish.
+sg::Verdict OnFinishPre(const sg::Call& c) {
+    if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+
+// The printer's brain, parked on a client: its tick moves the head, spawns the object and counts the print, all of which
+// the host's job says.
+sg::Verdict OnTickPre(const sg::Call& c) {
+    return (IsClient() && c.object) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+void NoteProductBound(uint32_t eid) {
+    for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
+        if (it->second.ending && it->second.product == eid) {
+            EndMirror(it->second);
+            it = g_mirrors.erase(it);
+        } else {
+            ++it;
+        }
+    }
+}
+
+void ClientJobTick() {
+    if (g_mirrors.empty()) return;
+    N::Session* const s = Live();
+    if (!s || s->role() != N::Role::Client) return;
+    const double now = NowMs();
+    N::PrinterProgressBody body{};
+    bool isNew = false;
+    if (s->TryGetHostPrinterProgress(body, &isNew) && isNew) {
+        for (int i = 0; i < body.count && i < N::kMaxPrinterRows; ++i) {
+            const auto it = g_mirrors.find(body.rows[i].printerEid);
+            if (it != g_mirrors.end() && it->second.job == body.rows[i].job) Take(it->second, body.rows[i], now);
+        }
+    }
+    for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
+        Mirror& m = it->second;
+        if (!R::IsLiveByIndex(m.printer, m.idx)) {
+            it = g_mirrors.erase(it);
+            continue;
+        }
+        if (m.seeded && !m.ending) {
+            const float a = static_cast<float>(std::clamp((now - m.t0) / m.dur, 0.0, 1.0));
+            m.cur = Lerp(m.from, m.to, a);
+            Apply(m, m.cur);
+        }
+        ++it;
+    }
+}
+
+void ResetClientJobs() {
+    UE_LOGI("printer_sync: client jobs at session end (asks sent %llu answered %llu; jobs mirrored %llu, samples applied %llu)",
+            static_cast<unsigned long long>(g_asksSent), static_cast<unsigned long long>(g_repliesHeard),
+            static_cast<unsigned long long>(g_jobsMirrored), static_cast<unsigned long long>(g_samplesApplied));
+    for (auto& [eid, m] : g_mirrors) EndMirror(m);
+    g_mirrors.clear();
+    g_picked.clear();
+    g_askOut = false;
+    g_asksSent = g_repliesHeard = g_jobsMirrored = g_samplesApplied = 0;
+}
+
+}  // namespace detail
+
+void OnReply(const coop::net::PrintReplyPayload& p) {
+    if (!IsClient()) return;
+    g_askOut = false;
+    ++g_repliesHeard;
+    const bool shown = ShowHint(p.reason);
+    UE_LOGI("printer_sync: the host answered this client's print on eid=%u: %u (hint %s)", p.printerEid,
+            static_cast<unsigned>(p.reason), shown ? "shown" : "not shown");
+}
+
+// The host's job, from its start or as a joiner's seed: this copy of the printer builds what is printed, from this player's
+// file when its hash is the host's, and then follows the host's samples.
+void OnJob(const coop::net::PrinterJobPayload& p) {
+    if (!IsClient()) return;
+    void* const printer = ActorOf(p.printerEid);
+    if (!printer || !IsPrinter(printer)) {
+        UE_LOGW("printer_sync: the host's job %u names printer eid=%u, which is not a printer here -- not mirrored",
+                static_cast<unsigned>(p.job), p.printerEid);
+        return;
+    }
+    if (const auto old = g_mirrors.find(p.printerEid); old != g_mirrors.end()) {
+        EndMirror(old->second);
+        g_mirrors.erase(old);
+    }
+    const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
+    const uint64_t mine = PM::ModelHash(name);
+    Mirror m;
+    m.printer = printer;
+    m.idx = R::InternalIndexOf(printer);
+    m.eid = p.printerEid;
+    m.job = p.job;
+    m.real = mine && mine == p.hash;
+    bool sel = false, ran = false;
+    if (m.real) {
+        Ours ours;
+        sel = SelectMesh(printer, name);
+        ran = sel && CallNoArgs(printer, L"print");
+    }
+    if (const int32_t off = Off(printer, L"dynmats"); off >= 0 && Get<uint8_t>(printer, L"active", 0)) {
+        const auto* arr = reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(printer) + off);
+        for (int32_t i = 0; arr->data && i < arr->num; ++i) m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
+    }
+    if (p.flags & N::kPrinterJobResumed) {
+        m.from = m.cur = m.to = Sample{p.s, p.hz, p.headX, p.headY, p.moverY};
+        m.seeded = true;
+        m.t0 = m.lastAt = NowMs();
+        Apply(m, m.cur);
+    }
+    UE_LOGI("printer_sync: the host's job %u on printer eid=%u of '%ls' (host hash %016llx, mine %016llx): %s; selected %d, "
+            "print ran %d, %zu section material(s)%s",
+            static_cast<unsigned>(p.job), p.printerEid, name.c_str(), static_cast<unsigned long long>(p.hash),
+            static_cast<unsigned long long>(mine), m.real ? "built from this player's file" : "no model here", sel ? 1 : 0,
+            ran ? 1 : 0, m.mids.size(), (p.flags & N::kPrinterJobResumed) ? ", resumed at the host's state" : "");
+    ++g_jobsMirrored;
+    g_mirrors[p.printerEid] = std::move(m);
+}
+
+// The host's job is over: the mirror ends once the object it printed is here, so the model never blinks out.
+void OnJobEnd(const coop::net::PrinterJobEndPayload& p) {
+    if (!IsClient()) return;
+    const auto it = g_mirrors.find(p.printerEid);
+    if (it == g_mirrors.end() || it->second.job != p.job) return;
+    Mirror& m = it->second;
+    if (p.reason != N::kPrinterJobDone || p.productEid == 0 || ActorOf(p.productEid)) {
+        EndMirror(m);
+        g_mirrors.erase(it);
+        return;
+    }
+    m.ending = true;
+    m.product = p.productEid;
+}
+
+}  // namespace coop::printer_sync

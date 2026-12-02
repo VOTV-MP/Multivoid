@@ -223,6 +223,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::GeneratorState:
     case ReliableKind::PrintReply:
     case ReliableKind::PrintedState:
+    case ReliableKind::PrinterJob:
+    case ReliableKind::PrinterJobEnd:
     case ReliableKind::AtvHostState:
     case ReliableKind::SkySignalState:
     case ReliableKind::EmailAppend:

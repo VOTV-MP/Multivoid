@@ -164,6 +164,12 @@ public:
     // Client: the latest reel corrector plus isNew.
     bool TryGetHostReelPose(ReelPosePayload& out, bool* outIsNew = nullptr);
 
+    // Host: every running 3D print's state, one unreliable PrinterProgress datagram per publish (the printer lane
+    // times it, about 10 Hz while a job runs).
+    void SetHostPrinterProgress(const PrinterProgressBody& body);
+    // Client: the latest progress body; apply on isNew. Newest wins by header seq.
+    bool TryGetHostPrinterProgress(PrinterProgressBody& out, bool* outIsNew = nullptr);
+
     // Client: swap out the latest NPC pose batch, consumed once (false when nothing new arrived);
     // `out` keeps its capacity, and a reader that keeps it allocates nothing.
     bool TakeRemoteNpcBatch(std::vector<EntityPoseSnapshot>& out);

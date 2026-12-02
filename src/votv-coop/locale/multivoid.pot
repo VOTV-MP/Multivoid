@@ -1730,7 +1730,7 @@ msgstr ""
 msgid "That is busy right now."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "That is not a model the host can print."
 msgstr ""
 
@@ -1875,11 +1875,11 @@ msgstr ""
 msgid "The host does not allow the remover"
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "The host does not have that model."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "The host does not know that printer."
 msgstr ""
 
@@ -1899,7 +1899,7 @@ msgstr ""
 msgid "The host has not allowed cheats."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "The host has not allowed you to use the printer"
 msgstr ""
 
@@ -1907,7 +1907,7 @@ msgstr ""
 msgid "The host has not given you the cheat tools."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "The host is printing your model."
 msgstr ""
 
@@ -1991,7 +1991,7 @@ msgstr ""
 msgid "The join failed before it started. The log has the error."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "The printer is already printing."
 msgstr ""
 
@@ -2409,7 +2409,7 @@ msgstr ""
 msgid "You are too far from that."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "You are too far from the printer."
 msgstr ""
 
@@ -2458,7 +2458,7 @@ msgstr ""
 msgid "Your identity proof did not verify."
 msgstr ""
 
-#: src/coop/props/printer_sync.cpp
+#: src/coop/props/printer_job_client.cpp
 msgid "Your last print is still running."
 msgstr ""
 

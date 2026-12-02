@@ -310,6 +310,36 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         break;
     }
+    case net::ReliableKind::PrinterJob:
+    case net::ReliableKind::PrinterJobEnd: {
+        // HOST->ALL (coop/props/printer_sync): the exact length, the right way, every float finite and a model name
+        // that fits its field.
+        const bool begin = msg.kind == net::ReliableKind::PrinterJob;
+        const size_t want = begin ? sizeof(net::PrinterJobPayload) : sizeof(net::PrinterJobEndPayload);
+        if (session.role() == net::Role::Host || msg.payloadLen != want) {
+            UE_LOGW("event_feed: a printer job message the wrong way or the wrong length from slot %d -- dropping",
+                    msg.senderPeerSlot);
+            break;
+        }
+        if (begin) {
+            net::PrinterJobPayload p{};
+            std::memcpy(&p, msg.payload, sizeof(p));
+            const float v[] = {p.meshLoc[0], p.meshLoc[1], p.meshLoc[2], p.meshRot[0], p.meshRot[1], p.meshRot[2],
+                               p.offset[0],  p.offset[1],  p.offset[2],  p.s,          p.hz,         p.headX,
+                               p.headY,      p.moverY};
+            bool sane = p.printerEid && p.job && p.nameLen && p.nameLen <= net::kPrintNameMax &&
+                        p.flags <= net::kPrinterJobResumed;
+            for (const float f : v) sane = sane && std::isfinite(f) && std::fabs(f) <= 1.0e6f;
+            if (!sane) break;
+            ::coop::printer_sync::OnJob(p);
+        } else {
+            net::PrinterJobEndPayload p{};
+            std::memcpy(&p, msg.payload, sizeof(p));
+            if (!p.printerEid || !p.job || p.reason > net::kPrinterJobGone || p.pad) break;
+            ::coop::printer_sync::OnJobEnd(p);
+        }
+        break;
+    }
     case net::ReliableKind::SoundAt: {
         // Exact length, and the layout's zero pad. The direction is OnSoundAt's: the host hears clients, a client the host.
         if (msg.payloadLen != sizeof(net::SoundAtPayload)) {

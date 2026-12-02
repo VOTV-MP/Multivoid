@@ -290,6 +290,39 @@ bool GetScalarParameterValue(void* materialInstanceDynamic, const R::FName& para
     return true;
 }
 
+bool GetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, FLinearColor& out) {
+    static void* fn = nullptr;
+    if (!materialInstanceDynamic || !paramName) return false;
+    if (!fn) {
+        if (!g_midClass) g_midClass = R::FindClass(L"MaterialInstanceDynamic");
+        if (g_midClass) fn = R::FindFunction(g_midClass, L"K2_GetVectorParameterValue");
+    }
+    ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"ReturnValue") < 0) return false;
+    f.Set<R::FName>(L"ParameterName", ue_wrap::fname_utils::StringToFName(paramName));
+    if (!Call(materialInstanceDynamic, f)) return false;
+    out = f.Get<FLinearColor>(L"ReturnValue");
+    return true;
+}
+
+bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location) {
+    static void* fn = nullptr;
+    if (!sceneComponent) return false;
+    if (!fn && SceneCompClass()) fn = R::FindFunction(g_sceneCompClass, L"K2_SetRelativeLocation");
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<FVector>(L"NewLocation", location);
+    f.Set<bool>(L"bSweep", false);
+    f.Set<bool>(L"bTeleport", true);
+    return Call(sceneComponent, f);
+}
+
+FRotator GetComponentRelativeRotation(void* component) {
+    if (!component) return {};
+    return *reinterpret_cast<FRotator*>(reinterpret_cast<uint8_t*>(component) +
+                                        P::off::USceneComponent_RelativeRotation);
+}
+
 bool DestroyComponent(void* component, void* contextObject) {
     if (!component || !ResolveDestroy()) {
         UE_LOGE("engine: DestroyComponent unresolved (cls=%p fn=%p)",

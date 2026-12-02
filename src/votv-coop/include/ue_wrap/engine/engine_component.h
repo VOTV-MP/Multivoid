@@ -42,6 +42,14 @@ bool TryGetComponentWorldScale(void* component, FVector& out);
 // (0,0,0) on null.
 FVector GetComponentRelativeLocation(void* component);
 
+// USceneComponent::RelativeRotation, read raw as RelativeLocation is. (0,0,0) on null.
+FRotator GetComponentRelativeRotation(void* component);
+
+// USceneComponent::K2_SetRelativeLocation (no sweep, a teleport): the component's own setter, which the engine runs on
+// the component's own rules (a component that is not Movable refuses it after construction). False when `sceneComponent`
+// is null or the call does not dispatch. Game thread.
+bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location);
+
 // A UParticleSystemComponent's `Template`, read raw at a reflection-resolved offset; the cue sync
 // matches a live PSC to its cue by it, because the EX_CallMath spawn that created it is invisible
 // to the detour. nullptr if unresolved.
@@ -92,6 +100,10 @@ bool SetScalarParameterValue(void* materialInstanceDynamic, const reflection::FN
 // is null, the name is NAME_None, or the call does not dispatch (the engine answers 0 for an unknown name, so a
 // caller that must tell the two apart passes a name it knows the material has). Game thread.
 bool GetScalarParameterValue(void* materialInstanceDynamic, const reflection::FName& param, float& out);
+
+// UMaterialInstanceDynamic::K2_GetVectorParameterValue: the vector the material holds now, as a linear colour. False when
+// the material is null or the call does not dispatch (the engine answers black for an unknown name). Game thread.
+bool GetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, FLinearColor& out);
 
 // UStaticMeshComponent::SetStaticMesh, resolved on the owning class; recomputes bounds and
 // collision. Rejects null: a caller that has failed to resolve a mesh and one that means "no mesh"

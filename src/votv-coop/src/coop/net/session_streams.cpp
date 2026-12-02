@@ -81,6 +81,11 @@ void Session::SetHostReelPose(const ReelPosePayload& body) {
     outbound_.samples.reel.Put(body);
 }
 
+void Session::SetHostPrinterProgress(const PrinterProgressBody& body) {
+    std::lock_guard<std::mutex> lk(localMutex_);
+    outbound_.samples.printer.Put(body);
+}
+
 void Session::ResetOutboundStreams() {
     {
         std::lock_guard<std::mutex> lk(localMutex_);
@@ -133,6 +138,10 @@ bool Session::TryGetHostReelPose(ReelPosePayload& out, bool* outIsNew) {
 
 bool Session::TryGetHostDishPose(DishPoseBody& out, bool* outIsNew) {
     return ReadHost(&HostStreams::dish, out, outIsNew);
+}
+
+bool Session::TryGetHostPrinterProgress(PrinterProgressBody& out, bool* outIsNew) {
+    return ReadHost(&HostStreams::printer, out, outIsNew);
 }
 
 // A client's roster edge for a relayed slot: the occupancy that left has its late packets refused and
@@ -384,6 +393,16 @@ void Session::StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
         host_.reel.Offer(seq, pkt.body);  // an older or duplicate one keeps the newer one
         break;
     }
+    case MsgType::PrinterProgress: {  // HOST->all 3D-print state rows (newest-wins)
+        if (len < static_cast<int>(sizeof(PrinterProgressPacket))) return;
+        if (cfg_.role == Role::Host) break;  // host-originated; never applied locally
+        PrinterProgressPacket pkt;
+        std::memcpy(&pkt, data, sizeof(pkt));
+        if (pkt.body.count > kMaxPrinterRows) return;
+        std::lock_guard<std::mutex> lk(remoteMutex_);
+        host_.printer.Offer(seq, pkt.body);  // an older or duplicate batch keeps the newer one
+        break;
+    }
     default:
         break;
     }
@@ -407,13 +426,15 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
         { std::lock_guard<std::mutex> lk(localMutex_);
           local = outbound_.samples;
           // The one-shot samples are taken here; the lanes that publish them own the cadence.
-          outbound_.samples.clock.due = outbound_.samples.dish.due = outbound_.samples.reel.due = false; }
+          outbound_.samples.clock.due = outbound_.samples.dish.due = outbound_.samples.reel.due =
+              outbound_.samples.printer.due = false; }
         const bool isHost = cfg_.role == Role::Host;
         const bool have = local.pose.set, haveProp = local.prop.set, haveRagdoll = local.ragdoll.set,
                    haveHand = local.hand.set, haveDeskCursor = local.deskCursor.set;
         const bool clockDue = local.clock.due && isHost;
         const bool dishPoseDue = local.dish.due && isHost;
         const bool reelPoseDue = local.reel.due && isHost;
+        const bool printerDue = local.printer.due && isHost;
         const bool deskSimDue = local.deskSim.set && isHost && now >= nextDeskSimSend;
         // Serialize the live NPC pose batch ONCE (same body for every peer; only the per-peer
         // header seq differs). SerializeLocalNpcBatch (session_npc.cpp) reads outbound_.npcBatch under
@@ -435,7 +456,7 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
         uint8_t pdBuf[kPropDrivePoseDatagramMax];
         const int pdMsgLen = SerializeLocalPropDriveBatch(pdBuf);
         if (have || haveProp || haveRagdoll || haveHand || haveDeskCursor || clockDue || deskSimDue ||
-            dishPoseDue || reelPoseDue || npcMsgLen > 0 || waMsgLen > 0 || tcMsgLen > 0 ||
+            dishPoseDue || reelPoseDue || printerDue || npcMsgLen > 0 || waMsgLen > 0 || tcMsgLen > 0 ||
             pdMsgLen > 0) {
             for (int i = 0; i < kMaxPeers; ++i) {
                 const uint32_t hConn = peerConns_[i].load();
@@ -587,6 +608,15 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
                     ReelPosePacket pkt{};
                     WriteHeader(pkt.header, MsgType::ReelPose, sendSeq_.fetch_add(1), ownEpoch_);
                     pkt.body = local.reel.value;
+                    const EResult rc = sockets->SendMessageToConnection(
+                        hConn, &pkt, sizeof(pkt),
+                        k_nSteamNetworkingSend_UnreliableNoDelay, nullptr);
+                    noteSent(rc, static_cast<int>(sizeof(pkt)));
+                }
+                if (printerDue) {  // HOST 3D-print state rows -- same body to every peer
+                    PrinterProgressPacket pkt{};
+                    WriteHeader(pkt.header, MsgType::PrinterProgress, sendSeq_.fetch_add(1), ownEpoch_);
+                    pkt.body = local.printer.value;
                     const EResult rc = sockets->SendMessageToConnection(
                         hConn, &pkt, sizeof(pkt),
                         k_nSteamNetworkingSend_UnreliableNoDelay, nullptr);
