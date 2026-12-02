@@ -332,12 +332,6 @@ bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location)
     return Call(sceneComponent, f);
 }
 
-FRotator GetComponentRelativeRotation(void* component) {
-    if (!component) return {};
-    return *reinterpret_cast<FRotator*>(reinterpret_cast<uint8_t*>(component) +
-                                        P::off::USceneComponent_RelativeRotation);
-}
-
 bool DestroyComponent(void* component, void* contextObject) {
     if (!component || !ResolveDestroy()) {
         UE_LOGE("engine: DestroyComponent unresolved (cls=%p fn=%p)",

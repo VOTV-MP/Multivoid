@@ -121,9 +121,9 @@ enum class MsgType : uint8_t {
     // row by the sender, the eid's row and its generation before it relays one.
     PropDrivePose = 41,
 
-    // Host to all: the state of every running 3D print, about ten times a second while one runs, newest wins by header
-    // seq: for each printer its element id, job and sample number, the reveal, the height, the head and the mover.
-    // PrinterProgressPacket.
+    // Host to all: the state of one running 3D print, about ten times a second while it runs, one datagram per printer
+    // (no cap on how many run): its element id, job and sample number, the reveal, the height, the head and the mover. A
+    // receiver keeps the newest row per printer. PrinterProgressPacket.
     PrinterProgress = 42,
 
     // One 20 ms Opus frame: a stream, not a state. The receiver queues every arrival per sender
@@ -2739,7 +2739,8 @@ static_assert(sizeof(PrintedStatePayload) == 216, "PrintedStatePayload must be 2
 // any other a box of the bounds), the model's half extent and bounding centre in the printer mesh's space, in whole
 // centimetres, where the printer's mesh sits, the printer's `offset` and the print colour of its sections (RGBA, 0..255).
 // The resume fields are zero at a live start; sent to a joiner (flag kPrinterJobResumed) they are the printer's state at
-// that moment.
+// that moment. (The printer's tick state is the five floats s..moverY: a mirror parks the printer's brain, so the
+// waypoint count and the mesh's rotation of the printer have no reader and are not sent.)
 inline constexpr uint8_t kPrinterJobResumed = 1;
 struct PrinterJobPayload {
     uint32_t printerEid;           // 4
@@ -2750,7 +2751,6 @@ struct PrinterJobPayload {
     int16_t  half[3];              // 6
     int16_t  centre[3];            // 6
     float    meshLoc[3];           // 12 -- the printer's `mesh`, relative location
-    float    meshRot[3];           // 12 -- relative rotation: pitch, yaw, roll
     float    offset[3];            // 12 -- the printer's `offset`, the material's shift of the model
     uint8_t  colour[4];            // 4
     float    s;                    // 4 -- the reveal height, 0..300
@@ -2758,11 +2758,10 @@ struct PrinterJobPayload {
     float    headX;                // 4 -- `head`'s relative location, in `h`
     float    headY;                // 4
     float    moverY;               // 4 -- the mover's y
-    int32_t  step;                 // 4 -- waypoints reached
     char     name[kPrintNameMax];  // 95
     uint8_t  pad2[5];              // 5, zero
 };
-static_assert(sizeof(PrinterJobPayload) == 192, "PrinterJobPayload must be 192 bytes");
+static_assert(sizeof(PrinterJobPayload) == 176, "PrinterJobPayload must be 176 bytes");
 // PrinterJobEnd. The job ended: its object printed (kPrinterJobDone, productEid names it) or the printer went with no
 // object (kPrinterJobGone, productEid 0).
 inline constexpr uint8_t kPrinterJobDone = 0;
@@ -2775,9 +2774,8 @@ struct PrinterJobEndPayload {
     uint8_t  pad;         // 1, zero
 };
 static_assert(sizeof(PrinterJobEndPayload) == 12, "PrinterJobEndPayload must be 12 bytes");
-// The progress stream (MsgType::PrinterProgress): one row per running printer, newest body wins. A mirror takes a row of
-// its job only and one of a later sample than the last it took.
-inline constexpr int kMaxPrinterRows = 4;
+// The progress stream (MsgType::PrinterProgress): one row per datagram, one datagram per running printer per sample, newest
+// row per printer wins. A mirror takes a row of its job only and one of a later sample than the last it took.
 struct PrinterProgressRow {
     uint32_t printerEid;  // 4
     uint16_t job;         // 2
@@ -2789,17 +2787,11 @@ struct PrinterProgressRow {
     float    moverY;      // 4 -- the mover's y
 };
 static_assert(sizeof(PrinterProgressRow) == 28, "PrinterProgressRow must be 28 bytes");
-struct PrinterProgressBody {
-    uint8_t            count;                  // 1
-    uint8_t            pad[3];                 // 3
-    PrinterProgressRow rows[kMaxPrinterRows];  // 112
-};
-static_assert(sizeof(PrinterProgressBody) == 116, "PrinterProgressBody must be 116 bytes");
 struct PrinterProgressPacket {
-    PacketHeader        header;  // 20
-    PrinterProgressBody body;    // 116
+    PacketHeader       header;  // 20
+    PrinterProgressRow row;     // 28
 };
-static_assert(sizeof(PrinterProgressPacket) == 136, "PrinterProgressPacket must be 136 bytes");
+static_assert(sizeof(PrinterProgressPacket) == 48, "PrinterProgressPacket must be 48 bytes");
 // PrintedIntent. op kPrintedLight: this client's player pressed its light, and `value` is the state its own body left (0 or
 // 1), which the host sets and sends to every peer; kPrintedBite: this client's player took a bite (value 0).
 inline constexpr uint8_t kPrintedLight = 0;

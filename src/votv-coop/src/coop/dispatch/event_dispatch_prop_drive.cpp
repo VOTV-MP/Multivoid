@@ -286,6 +286,9 @@ bool HandlePropDriveEvent(net::Session& session,
             net::PrintAskPayload p{};
             std::memcpy(&p, msg.payload, sizeof(p));
             if (!p.printerEid || !p.nameLen || p.nameLen > net::kPrintNameMax) break;
+            bool tailZero = true;  // the name's bytes past its length are zero, as a sender's own struct leaves them
+            for (int i = p.nameLen; i < net::kPrintNameMax; ++i) tailZero = tailZero && p.name[i] == 0;
+            if (!tailZero) break;
             ::coop::printer_sync::OnAsk(msg.senderPeerSlot, p);
         } else if (k == net::ReliableKind::PrintReply) {
             net::PrintReplyPayload p{};
@@ -295,7 +298,8 @@ bool HandlePropDriveEvent(net::Session& session,
         } else if (k == net::ReliableKind::PrintedState) {
             net::PrintedStatePayload p{};
             std::memcpy(&p, msg.payload, sizeof(p));
-            if (!p.eid || p.op > net::kPrintedGone || p.keyLen > net::kPrintKeyMax || p.nameLen > net::kPrintNameMax)
+            if (!p.eid || p.op > net::kPrintedGone || p.keyLen > net::kPrintKeyMax || p.nameLen > net::kPrintNameMax ||
+                p.pad2)
                 break;
             if (p.op == net::kPrintedBorn &&
                 (!p.nameLen || !std::isfinite(p.loc[0]) || !std::isfinite(p.loc[1]) || !std::isfinite(p.loc[2]) ||
@@ -324,11 +328,11 @@ bool HandlePropDriveEvent(net::Session& session,
         if (begin) {
             net::PrinterJobPayload p{};
             std::memcpy(&p, msg.payload, sizeof(p));
-            const float v[] = {p.meshLoc[0], p.meshLoc[1], p.meshLoc[2], p.meshRot[0], p.meshRot[1], p.meshRot[2],
-                               p.offset[0],  p.offset[1],  p.offset[2],  p.s,          p.hz,         p.headX,
-                               p.headY,      p.moverY};
+            const float v[] = {p.meshLoc[0], p.meshLoc[1], p.meshLoc[2], p.offset[0], p.offset[1], p.offset[2],
+                               p.s,          p.hz,         p.headX,      p.headY,     p.moverY};
             bool sane = p.printerEid && p.job && p.nameLen && p.nameLen <= net::kPrintNameMax &&
                         p.flags <= net::kPrinterJobResumed;
+            for (const uint8_t b : p.pad2) sane = sane && b == 0;
             for (const float f : v) sane = sane && std::isfinite(f) && std::fabs(f) <= 1.0e6f;
             if (!sane) break;
             ::coop::printer_sync::OnJob(p);

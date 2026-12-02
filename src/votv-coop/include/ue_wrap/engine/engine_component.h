@@ -42,9 +42,6 @@ bool TryGetComponentWorldScale(void* component, FVector& out);
 // (0,0,0) on null.
 FVector GetComponentRelativeLocation(void* component);
 
-// USceneComponent::RelativeRotation, read raw as RelativeLocation is. (0,0,0) on null.
-FRotator GetComponentRelativeRotation(void* component);
-
 // USceneComponent::K2_SetRelativeLocation (no sweep, a teleport): the component's own setter, which the engine runs on
 // the component's own rules (a component that is not Movable refuses it after construction). False when `sceneComponent`
 // is null or the call does not dispatch. Game thread.

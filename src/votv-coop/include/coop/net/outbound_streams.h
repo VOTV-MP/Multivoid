@@ -49,7 +49,6 @@ struct OutboundSamples {
     DueSample<TimeSyncPayload>         clock;
     DueSample<DishPoseBody>            dish;
     DueSample<ReelPosePayload>         reel;
-    DueSample<PrinterProgressBody>     printer;
 };
 
 struct OutboundStreams {

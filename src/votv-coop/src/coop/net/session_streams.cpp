@@ -81,9 +81,8 @@ void Session::SetHostReelPose(const ReelPosePayload& body) {
     outbound_.samples.reel.Put(body);
 }
 
-void Session::SetHostPrinterProgress(const PrinterProgressBody& body) {
-    std::lock_guard<std::mutex> lk(localMutex_);
-    outbound_.samples.printer.Put(body);
+void Session::PublishPrinterProgress(const PrinterProgressRow& row) {
+    printerRows_.Publish(row, /*ahead=*/false);
 }
 
 void Session::ResetOutboundStreams() {
@@ -93,6 +92,7 @@ void Session::ResetOutboundStreams() {
     }
     trashCarryPoses_.Reset();
     propDrivePoses_.Reset();
+    printerRows_.Reset();
 }
 
 void Session::RefuseClientBatch(HostBatch kind, const char* tag, const char* msgName) {
@@ -140,8 +140,8 @@ bool Session::TryGetHostDishPose(DishPoseBody& out, bool* outIsNew) {
     return ReadHost(&HostStreams::dish, out, outIsNew);
 }
 
-bool Session::TryGetHostPrinterProgress(PrinterProgressBody& out, bool* outIsNew) {
-    return ReadHost(&HostStreams::printer, out, outIsNew);
+bool Session::TakeHostPrinterProgress(std::vector<PrinterProgressRow>& out) {
+    return TakeHost(&HostStreams::printer, out);
 }
 
 // A client's roster edge for a relayed slot: the occupancy that left has its late packets refused and
@@ -393,14 +393,20 @@ void Session::StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
         host_.reel.Offer(seq, pkt.body);  // an older or duplicate one keeps the newer one
         break;
     }
-    case MsgType::PrinterProgress: {  // HOST->all 3D-print state rows (newest-wins)
+    case MsgType::PrinterProgress: {  // HOST->all one 3D-print row (newest per printer)
         if (len < static_cast<int>(sizeof(PrinterProgressPacket))) return;
         if (cfg_.role == Role::Host) break;  // host-originated; never applied locally
         PrinterProgressPacket pkt;
         std::memcpy(&pkt, data, sizeof(pkt));
-        if (pkt.body.count > kMaxPrinterRows) return;
+        // The row goes straight into a scene component's transform and a material, so a row a printer cannot hold is
+        // refused here, before the merge (as the clock sample is).
+        const PrinterProgressRow& r = pkt.row;
+        const float v[] = {r.s, r.hz, r.headX, r.headY, r.moverY};
+        bool sane = r.printerEid != 0 && r.job != 0;
+        for (const float f : v) sane = sane && std::isfinite(f) && std::fabs(f) <= 1.0e6f;
+        if (!sane) return;
         std::lock_guard<std::mutex> lk(remoteMutex_);
-        host_.printer.Offer(seq, pkt.body);  // an older or duplicate batch keeps the newer one
+        host_.printer.Merge(&r, 1, seq);  // an older datagram than the last merged is dropped
         break;
     }
     default:
@@ -426,15 +432,20 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
         { std::lock_guard<std::mutex> lk(localMutex_);
           local = outbound_.samples;
           // The one-shot samples are taken here; the lanes that publish them own the cadence.
-          outbound_.samples.clock.due = outbound_.samples.dish.due = outbound_.samples.reel.due =
-              outbound_.samples.printer.due = false; }
+          outbound_.samples.clock.due = outbound_.samples.dish.due = outbound_.samples.reel.due = false; }
         const bool isHost = cfg_.role == Role::Host;
         const bool have = local.pose.set, haveProp = local.prop.set, haveRagdoll = local.ragdoll.set,
                    haveHand = local.hand.set, haveDeskCursor = local.deskCursor.set;
         const bool clockDue = local.clock.due && isHost;
         const bool dishPoseDue = local.dish.due && isHost;
         const bool reelPoseDue = local.reel.due && isHost;
-        const bool printerDue = local.printer.due && isHost;
+        // The 3D-print rows waiting, one datagram each, drained here whatever the peers: a printer's newest row is a
+        // queue entry merged by printer, so the queue never holds more than the printers that run. A round takes up to
+        // kPrinterRowsPerRound, and the rest wait for the next round.
+        constexpr int kPrinterRowsPerRound = 16;
+        PrinterProgressRow printerRows[kPrinterRowsPerRound];
+        const int printerRowCount =
+            isHost ? printerRows_.Drain(reinterpret_cast<uint8_t*>(printerRows), kPrinterRowsPerRound) : 0;
         const bool deskSimDue = local.deskSim.set && isHost && now >= nextDeskSimSend;
         // Serialize the live NPC pose batch ONCE (same body for every peer; only the per-peer
         // header seq differs). SerializeLocalNpcBatch (session_npc.cpp) reads outbound_.npcBatch under
@@ -456,7 +467,7 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
         uint8_t pdBuf[kPropDrivePoseDatagramMax];
         const int pdMsgLen = SerializeLocalPropDriveBatch(pdBuf);
         if (have || haveProp || haveRagdoll || haveHand || haveDeskCursor || clockDue || deskSimDue ||
-            dishPoseDue || reelPoseDue || printerDue || npcMsgLen > 0 || waMsgLen > 0 || tcMsgLen > 0 ||
+            dishPoseDue || reelPoseDue || printerRowCount > 0 || npcMsgLen > 0 || waMsgLen > 0 || tcMsgLen > 0 ||
             pdMsgLen > 0) {
             for (int i = 0; i < kMaxPeers; ++i) {
                 const uint32_t hConn = peerConns_[i].load();
@@ -613,10 +624,10 @@ void Session::SendStreamsTick(std::chrono::steady_clock::time_point now,
                         k_nSteamNetworkingSend_UnreliableNoDelay, nullptr);
                     noteSent(rc, static_cast<int>(sizeof(pkt)));
                 }
-                if (printerDue) {  // HOST 3D-print state rows -- same body to every peer
+                for (int r = 0; r < printerRowCount; ++r) {  // HOST 3D-print rows -- the same rows to every peer
                     PrinterProgressPacket pkt{};
                     WriteHeader(pkt.header, MsgType::PrinterProgress, sendSeq_.fetch_add(1), ownEpoch_);
-                    pkt.body = local.printer.value;
+                    pkt.row = printerRows[r];
                     const EResult rc = sockets->SendMessageToConnection(
                         hConn, &pkt, sizeof(pkt),
                         k_nSteamNetworkingSend_UnreliableNoDelay, nullptr);

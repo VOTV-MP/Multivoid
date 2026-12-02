@@ -1,5 +1,5 @@
 // coop/net/eid_pose_lane.h -- the two halves of a host-originated pose lane keyed by element id,
-// shared by the trash clumps' carry and roll and by the driven props.
+// shared by the trash clumps' carry and roll, by the driven props and by the 3D printers' progress rows.
 //
 // The LOCAL side is a queue merged by id: a newer pose of an element replaces its waiting one in
 // place, and each send drains a datagram's worth from the front, so every element goes out in turn
@@ -14,7 +14,7 @@
 
 #pragma once
 
-#include "coop/net/protocol.h"     // TrashClumpPoseSnapshot / PropPoseSnapshot
+#include "coop/net/protocol.h"     // TrashClumpPoseSnapshot / PropPoseSnapshot / PrinterProgressRow
 #include "coop/net/stream_slot.h"  // SeqLatch
 
 #include <cstddef>
@@ -31,6 +31,7 @@ enum class PoseTurn : uint8_t { Wait, Refresh, Join };
 
 inline uint32_t PoseEid(const TrashClumpPoseSnapshot& p) { return p.eid; }
 inline uint32_t PoseEid(const PropPoseSnapshot& p) { return p.elementId; }
+inline uint32_t PoseEid(const PrinterProgressRow& p) { return p.printerEid; }
 
 template <class Pose>
 class EidPoseQueue {

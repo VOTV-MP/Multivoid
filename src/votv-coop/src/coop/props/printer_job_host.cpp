@@ -68,7 +68,7 @@ struct HostJob {
 std::unordered_map<void*, HostJob> g_jobs;  // by printer actor
 uint16_t g_nextJob = 1;
 int g_asker = -1;  // the slot whose ask the print call in flight serves, -1 for any other
-uint64_t g_printsRun = 0, g_jobsStarted = 0, g_jobsEnded = 0, g_rowsDropped = 0;
+uint64_t g_printsRun = 0, g_jobsStarted = 0, g_jobsEnded = 0;
 dev::HostEndView g_lastEnd;  // the drill's read of the last job that ended
 bool g_hasEnd = false;
 
@@ -115,9 +115,7 @@ void MakeJob(const HostJob& j, bool resumed, N::PrinterJobPayload& p) {
             p.centre[0] = Cm16(centre.X); p.centre[1] = Cm16(centre.Y); p.centre[2] = Cm16(centre.Z);
         }
         const FVector loc = E::GetComponentRelativeLocation(mesh);
-        const FRotator rot = E::GetComponentRelativeRotation(mesh);
         p.meshLoc[0] = loc.X; p.meshLoc[1] = loc.Y; p.meshLoc[2] = loc.Z;
-        p.meshRot[0] = rot.Pitch; p.meshRot[1] = rot.Yaw; p.meshRot[2] = rot.Roll;
     }
     const FVector offset = Get<FVector>(printer, L"offset", FVector{});
     p.offset[0] = offset.X; p.offset[1] = offset.Y; p.offset[2] = offset.Z;
@@ -134,23 +132,12 @@ void MakeJob(const HostJob& j, bool resumed, N::PrinterJobPayload& p) {
     p.headX = r.headX;
     p.headY = r.headY;
     p.moverY = r.moverY;
-    p.step = Get<int32_t>(printer, L"step", 0);
 }
 
-// Every running job's latest row, as one body of the stream. Nothing runs, nothing is sent.
-void Publish() {
-    N::Session* const s = Live();
-    if (!s || g_jobs.empty()) return;
-    N::PrinterProgressBody body{};
-    for (const auto& [printer, j] : g_jobs) {
-        if (body.count >= N::kMaxPrinterRows) {
-            if (!g_rowsDropped++)
-                UE_LOGW("printer_sync: more than %d printers run -- the rest send no progress", N::kMaxPrinterRows);
-            break;
-        }
-        body.rows[body.count++] = j.row;
-    }
-    s->SetHostPrinterProgress(body);
+// A job's latest row, as one datagram of the stream: every running printer sends its own, so no count of printers can
+// leave one out. Nothing is sent while no peer is connected.
+void Publish(const HostJob& j) {
+    if (N::Session* const s = Live()) s->PublishPrinterProgress(j.row);
 }
 
 void EndJob(std::unordered_map<void*, HostJob>::iterator it, uint8_t reason, uint32_t product) {
@@ -169,7 +156,6 @@ void EndJob(std::unordered_map<void*, HostJob>::iterator it, uint8_t reason, uin
     g_jobs.erase(it);
     if (g_jobs.empty()) ArmFinishHook(false);
     ++g_jobsEnded;
-    Publish();
 }
 
 void Reply(int slot, uint32_t eid, uint8_t reason) {
@@ -228,7 +214,7 @@ void OnPrintPost(const sg::Call& c) {
             j->eid, Str(c.object, L"meshName").c_str(), static_cast<unsigned>(j->job),
             static_cast<unsigned long long>(p.hash), p.half[0], p.half[1], p.half[2], p.centre[0], p.centre[1],
             p.centre[2], j->asker);
-    Publish();
+    Publish(*j);
 }
 
 // The printer's tick has run: about ten times a second a running job's state goes out.
@@ -241,7 +227,7 @@ void OnTickPost(const sg::Call& c) {
     it->second.nextAt = now + kSampleMs;
     ++it->second.seq;
     ReadRow(it->second, it->second.row);
-    Publish();
+    Publish(it->second);
 }
 
 bool HostJobsRunning() { return !g_jobs.empty(); }
@@ -300,7 +286,6 @@ void SendJobs(int slot) {
         ++sent;
     }
     if (sent) UE_LOGI("printer_sync: %d running job(s) sent to joiner slot %d", sent, slot);
-    Publish();
 }
 
 void ResetHostJobs() {
@@ -311,7 +296,7 @@ void ResetHostJobs() {
     ArmFinishHook(false);
     g_asker = -1;
     g_hasEnd = false;
-    g_printsRun = g_jobsStarted = g_jobsEnded = g_rowsDropped = 0;
+    g_printsRun = g_jobsStarted = g_jobsEnded = 0;
 }
 
 }  // namespace detail

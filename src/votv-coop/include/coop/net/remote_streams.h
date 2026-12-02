@@ -36,12 +36,12 @@ struct HostStreams {
     StreamSlot<DeskSimSnapshot>                     deskSim;
     StreamSlot<DishPoseBody>                        dish;
     StreamSlot<ReelPosePayload>                     reel;
-    StreamSlot<PrinterProgressBody>                 printer;
     StreamSlot<std::vector<EntityPoseSnapshot>>     npcBatch;
     StreamSlot<std::vector<WorldActorPoseSnapshot>> worldActorBatch;
     EidPoseMerge<TrashClumpPoseSnapshot>            trashCarry;
     EidPoseMerge<PropDriveRow>                     propDrive;
-    std::uint32_t                                   clockRefused = 0;  // failed ValidateClock, for the line
+    EidPoseMerge<PrinterProgressRow>               printer;
+    std::uint32_t                                  clockRefused = 0;  // failed ValidateClock, for the line
 
     void Reset() { *this = HostStreams{}; }
 };

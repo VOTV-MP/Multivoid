@@ -256,12 +256,11 @@ void ClientJobTick() {
     N::Session* const s = Live();
     if (!s || s->role() != N::Role::Client) return;
     const double now = NowMs();
-    N::PrinterProgressBody body{};
-    bool isNew = false;
-    if (s->TryGetHostPrinterProgress(body, &isNew) && isNew) {
-        for (int i = 0; i < body.count && i < N::kMaxPrinterRows; ++i) {
-            const auto it = g_mirrors.find(body.rows[i].printerEid);
-            if (it != g_mirrors.end() && it->second.job == body.rows[i].job) Take(it->second, body.rows[i], now);
+    static std::vector<N::PrinterProgressRow> rows;  // kept: the take swaps buffers, so a steady stream allocates nothing
+    if (s->TakeHostPrinterProgress(rows)) {
+        for (const N::PrinterProgressRow& r : rows) {
+            const auto it = g_mirrors.find(r.printerEid);
+            if (it != g_mirrors.end() && it->second.job == r.job) Take(it->second, r, now);
         }
     }
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
