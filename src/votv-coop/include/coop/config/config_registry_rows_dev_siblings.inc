@@ -79,3 +79,4 @@
 #include "coop/config/config_registry_rows_dev_flood.inc"  // the basement flood's drill and red arms: their own file
 #include "coop/config/config_registry_rows_dev_basedmove.inc"
 #include "coop/config/config_registry_rows_dev_drive_deny.inc"  // the drive deny drill and its red arm: their own file
+#include "coop/config/config_registry_rows_dev_roach.inc"  // the roach drill and its red arms: their own file

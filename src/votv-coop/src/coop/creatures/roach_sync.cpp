@@ -5,6 +5,8 @@
 
 #include "coop/creatures/roach_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
@@ -258,6 +260,11 @@ SnapEntry g_asmEntries[coop::net::kRoachSnapshotCap];
 struct TrackedRoach { void* comp; int32_t idx; Vec3 loc; bool burger = false; };
 std::vector<TrackedRoach> g_tracked;
 bool  g_haveApplied = false;
+// [dev] what the roach drill reads (DevRead): the snapshots applied, the rebuilds they made, and the roaches the last look
+// roll passed over.
+uint32_t g_dApplied = 0;
+uint32_t g_dRebuilds = 0;
+int      g_dRollSaw = 0;
 void* g_trackedMaster = nullptr;  // the master the tracked set belongs to (teardown guard)
 
 // `carryLooks`: the components are the ones the last set held (an ordinal drive moves them), so each keeps its look; after
@@ -291,6 +298,12 @@ void RebuildTracked(void* master, bool carryLooks) {
 constexpr float kNearCm = 9500.f;
 bool TakeableHere(void* master, const SnapEntry* entries, int total, std::vector<SnapEntry>& out) {
     out.clear();
+    // roach_take_all_off: every host roach is asked of this peer's addRoach, as before the filter, the roach drill's red arm.
+    static const bool takeAll = coop::config::ResolveFlag(coop::config_registry::rows::roach_take_all_off);
+    if (takeAll) {
+        out.assign(entries, entries + total);
+        return true;
+    }
     void* const camMgr = ue_wrap::world_singleton::Find(ue_wrap::profile::name::PlayerCameraManagerClass);
     ue_wrap::FVector cam{};
     if (!camMgr || !ue_wrap::engine::TryGetActorLocation(camMgr, cam)) return false;
@@ -363,6 +376,10 @@ long long SummonEveryMs() {
 // A roach whose roll differs from the look it has gets the mesh set; one that does not is not called.
 void RollLooks() {
     if (g_tracked.empty() || !FindLookMeshes()) return;
+    g_dRollSaw = static_cast<int>(g_tracked.size());
+    // roach_look_off: the roll is counted and nothing is set, the roach drill's red arm.
+    static const bool lookOff = coop::config::ResolveFlag(coop::config_registry::rows::roach_look_off);
+    if (lookOff) return;
     float food = 100.f;
     if (!ue_wrap::vitals::Read(ue_wrap::vitals::Field::Food, &food)) return;
     const float roachWeight = std::clamp(food, 0.f, 15.f) / 15.f;
@@ -394,6 +411,7 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
     if (!TakeableHere(master, hostEntries, hostTotal, near)) return;   // the camera manager is not readable: the next snapshot
     const SnapEntry* entries = near.data();
     const int total = static_cast<int>(near.size());
+    ++g_dApplied;
 
     if (static_cast<int>(slots.size()) == total) {
         // Ordinal drive: k-th local valid slot <- k-th snapshot entry.
@@ -445,6 +463,7 @@ void ApplySnapshot(const SnapEntry* hostEntries, int hostTotal) {
                 refused > 0 ? " -- addRoach refused some of those it was asked (no floor within 100 cm under, or a "
                               "simulating body there)" : "");
         g_rollNow = true;  // the new copies carry the roach mesh
+        ++g_dRebuilds;
     }
     RebuildTracked(master, /*carryLooks*/ static_cast<int>(slots.size()) == total);
     g_haveApplied = true;
@@ -623,6 +642,49 @@ void QueueConnectBroadcastForSlot(int slot) {
     if (snap.empty()) return;  // joiner starts at zero roaches natively
     SendSnapshot(s, snap, slot);
     UE_LOGI("roach_sync: connect-snapshot -- %zu roach(es) to slot %d", snap.size(), slot);
+}
+
+DevReading DevRead() {
+    DevReading r;
+    r.applied = g_dApplied;
+    r.rebuilds = g_dRebuilds;
+    r.rollSaw = g_dRollSaw;
+    void* const master = Master();
+    std::vector<RoachSlot> slots;
+    ReadRoaches(master, slots);
+    r.local = static_cast<int>(slots.size());
+    // The meshes the engine holds, not the look this lane kept: a component's own StaticMesh against the burger asset.
+    for (const TrackedRoach& t : g_tracked) {
+        if (!R::IsLiveByIndex(t.comp, t.idx)) continue;
+        ++r.tracked;
+        const int32_t off = g_burgerMesh ? R::FindPropertyOffset(R::ClassOf(t.comp), L"StaticMesh") : -1;
+        if (off >= 0 && *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(t.comp) + off) == g_burgerMesh) ++r.burgers;
+    }
+    return r;
+}
+
+bool DevSetMaxAmount(int value) {
+    void* const master = Master();
+    if (!master || g_offMaxAmount < 0) return false;
+    *reinterpret_cast<int32_t*>(static_cast<uint8_t*>(master) + g_offMaxAmount) = value;
+    return true;
+}
+
+bool DevAddRoach(float x, float y, float z) {
+    void* const master = Master();
+    if (!master || !g_addRoachFn) return false;
+    std::vector<RoachSlot> before, after;
+    ReadRoaches(master, before);
+    ue_wrap::ParamFrame add(g_addRoachFn);
+    if (!add.valid()) return false;
+    const Vec3 loc{x, y, z};
+    const Vec3 size{0.8f, 0.8f, 0.8f};
+    add.SetRaw(L"Location", &loc, sizeof(loc));
+    add.SetRaw(L"Size", &size, sizeof(size));
+    add.Set<bool>(L"bypassCheck", true);
+    ue_wrap::Call(master, add);
+    ReadRoaches(master, after);
+    return after.size() > before.size();
 }
 
 void OnDisconnect() {
