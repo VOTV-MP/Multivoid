@@ -1,23 +1,17 @@
 // harness/autotest/autotest_mushroom.cpp -- TEST-ONLY: the mushrooms on two peers, the host's alone.
-//
-// The game makes mushrooms three ways, each driven here through the game's own classes:
-//   - a wild mushroom: a mushroomSpawner_C named by a list_shrooms row makes the prop at its own transform. The
-//     host's stands on the client once; the client picks it up and it leaves the host's world. A client's own
-//     spawner makes nothing on either peer (coop/world/spawn_authority).
-//   - the white mushroom, prop_food_mushroom7_C: it crosses as any prop and only the host's copy keeps its puffball
-//     timer; its Transform makes a mature puffball, which stands on the client once, the white mushroom gone.
-//   - a mushroom plant, growingPlant_shroom_7_C: a puffball's explosion throws 0 to 3 spores, and a spore's hit on
-//     grass, dirt or gravel plants one. Thrown spores can rest without planting, so each peer also runs a spore's
-//     hit event on traced ground with its physical material. The host's plants stand on the client under their
-//     keys; a client's explosions and spore hit plant nothing on either peer.
-
-// Each check logs `mushroom: PASS|FAIL <what>`. The first check that fails says `rig: VERDICT mushroom FAIL` at once, from
-// the peer that judged it, and that peer runs nothing more; a leg that cannot run (no spawner row, no player, no plantable
-// ground or explosion class) says INVALID; the host says PASS when the client's last leg is done. The one log-only
-// observation is `mushroom: SKIP`: thrown spores resting without planting, which the spore-hit leg stands in for.
-// Absent effects are read after a settle sleep, and a mushroom that must arrive is waited for with a bound.
-// Gated by VOTVCOOP_RUN_MUSHROOM; the folder is VOTVCOOP_CAN_DIR. Reds: mushroom_red on the client, no_spawner_row (leg 3
-// says FAIL) and no_spore_row (leg 6 says FAIL).
+// Legs, each through the game's own classes: (1-3) a mushroomSpawner_C named by a list_shrooms row makes the host's wild
+// mushroom, which stands on the client once; the client picks it up; the client's own spawner makes nothing. (4) the
+// white mushroom prop_food_mushroom7_C crosses as any prop, only the host's copy keeps its puffball timer, and its
+// Transform makes a mature puffball that stands on the client once, the white mushroom gone. (5, 6) a puffball's
+// explosion throws spores and a spore's hit on grass, dirt or gravel plants a growingPlant_shroom_7_C; thrown spores can
+// rest without planting, so each peer also runs a spore's hit event on traced ground with its physical material. The
+// host's plants stand on the client; a client's explosions and spore hit plant nothing on either peer.
+// The first check that fails says `rig: VERDICT mushroom FAIL` at once, from the peer that judged it, and that peer
+// stops; a leg with no precondition (no spawner row, player, plantable ground or explosion class) says INVALID; the
+// host says PASS after the client's last leg. `mushroom: SKIP` is log-only: thrown spores resting without planting.
+// Absent effects are read after a settle sleep; a mushroom that must arrive is waited for with a bound.
+// Gated by VOTVCOOP_RUN_MUSHROOM; the folder is VOTVCOOP_CAN_DIR. Reds, on the client: mushroom_red=no_spawner_row
+// (leg 3 says FAIL) and no_spore_row (leg 6 says FAIL).
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"
