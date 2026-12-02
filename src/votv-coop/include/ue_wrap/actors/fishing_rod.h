@@ -31,7 +31,6 @@ struct StringState {
 };
 
 bool ReadRodState(void* rodActor, RodState& out);
-void* ReadRodHolder(void* rodActor);
 bool WriteRodHolder(void* rodActor, void* playerActor);
 bool CallHandUseLmb(void* rodActor, void* playerActor);
 bool CallHandUseRmb(void* rodActor, void* playerActor);
