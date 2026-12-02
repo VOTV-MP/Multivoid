@@ -147,6 +147,7 @@
 #include "coop/dev/hand_record_drill.h"  // [dev] a held item's record on the other players' mirrors of that hand, judged by the host
 #include "coop/dev/miner_drill.h"  // [dev] the mining rig drill: use, claim, record and join, judged by the host
 #include "coop/dev/desk_dial_drill.h"  // [dev] the desk's polarity dial turned by the clients, judged by the host
+#include "coop/dev/fieldmask_drill.h"  // [dev] a client's record intent against the fields a lane owns: camera, kerfus and drop
 #include "coop/dev/order_probe.h"  // who writes the order queue, and what the drone delivers, per peer
 #include "coop/dev/bind_wait_selftest.h"  // [dev] the bind wait's rules on stated inputs
 #include "coop/dev/pile_late_load.h"   // [dev] the late-load seam: one save-loaded clump kept aside until its row defers
@@ -349,6 +350,7 @@ void EndSession() {
     coop::dev::kdress_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bucket_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::miner_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::fieldmask_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::body_push_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::coast_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::letgo_release_delay::OnDisconnect();  // [dev] a held release dies with its session
@@ -520,6 +522,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::sleep_speedup_drill::Tick(&session);  // [dev] whose sleep speeds the world up (a latched read when off)
     coop::dev::vent_probe::Tick(&session);  // [dev] the vent crawl drill (a latched read when off)
     coop::dev::miner_drill::Tick(&session);  // [dev] the mining rig drill (a latched enum read when off)
+    coop::dev::fieldmask_drill::Tick(&session);  // [dev] the record field-mask drill (a latched enum read when off)
     coop::dev::flood_drill::Tick(&session);  // [dev] the basement flood drill (a latched enum read when off)
     coop::dev::basedmove_drill::Tick(&session);  // [dev] the based-movement drill (a latched bool read when off)
     coop::dev::kdress_drill::Tick(&session);  // [dev] the Omega outfit drill (a latched enum read when off)

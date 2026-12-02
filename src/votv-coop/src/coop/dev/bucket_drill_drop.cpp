@@ -14,6 +14,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_drive_stream.h"
+#include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_save_data.h"
 
 #include "ue_wrap/actors/bucket.h"
@@ -25,6 +26,7 @@ namespace coop::dev::bucket_drill::detail {
 namespace B   = ue_wrap::bucket;
 namespace BS  = coop::bucket_sync;
 namespace PS  = coop::prop_save_data;
+namespace PA  = coop::prop_record_awaits;
 namespace PDS = coop::prop_drive_stream;
 namespace HB  = coop::hand_item;
 
@@ -102,7 +104,7 @@ void DropHost(coop::net::Session& s) {
         // host reads the hold.
         a.outBase = BS::CountOf(BS::Count::RecordsOutOfRange);
         a.notAwaitedBase = BS::CountOf(BS::Count::RecordsNotAwaited);
-        a.expiredBase = PS::dev::AwaitsExpired();
+        a.expiredBase = PA::dev::AwaitsExpired();
         a.ph = 2;
         Go();
         return;
@@ -178,9 +180,9 @@ void DropHost(coop::net::Session& s) {
     default: {
         // The refusal ends the key's wait, so the host's first row follows it at once. A wait that ran out is the timeout's publish: the
         // sender's copy would be set right by it and not by the correction.
-        if (PS::dev::AwaitsExpired() > a.expiredBase)
+        if (PA::dev::AwaitsExpired() > a.expiredBase)
             return Fail("the record lane's wait for the refused record ran out (%u expired): the sender's row came from the timeout, not from the "
-                        "refusal", static_cast<unsigned>(PS::dev::AwaitsExpired() - a.expiredBase));
+                        "refusal", static_cast<unsigned>(PA::dev::AwaitsExpired() - a.expiredBase));
         std::string rest;
         int v[1] = {};
         if (!Rest("c-r2 ", &rest)) {

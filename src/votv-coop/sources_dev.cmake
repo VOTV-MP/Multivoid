@@ -488,6 +488,10 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/miner_drill_claim.cpp
     src/coop/dev/miner_drill_record.cpp
     src/coop/dev/miner_drill_join.cpp
+    src/coop/dev/fieldmask_drill.cpp
+    src/coop/dev/fieldmask_drill_fields.cpp
+    src/coop/dev/fieldmask_drill_host.cpp
+    src/coop/dev/fieldmask_drill_peers.cpp
     src/coop/dev/cleanup_trace.cpp
     src/coop/dev/vent_probe.cpp
     src/coop/dev/clean_drill.cpp
