@@ -87,7 +87,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "graystank", "creature spawn (no lane yet)" }, { "arirBuster", "creature spawn (no lane yet)" },
     { "eggvasion", "npc and world-actor lanes (eventer and egger EX-catch)" },
     { "boarwar", "creature spawn (no lane yet)" },
-    { "soltoClean", "soltomiaCleaning_C's show and throw ride soltomia_sync (EventCue 110-112) on a copy" },
+    { "soltoClean", "soltomiaCleaning_C's show, throw and end ride soltomia_sync (EventCue 110-112 and 131) on a copy; "
+                    "a joiner is answered by its SendJoin" },
     { "salt", "save-actor spawn (no lane)" }, { "rozitalHole", "save-actor spawn (no lane)" },
     { "dreambase", "save-actor spawn (no lane)" },
     { "fallbody_0", "dropper spawn (no lane yet: the eventer's catch leaves the droppers out)" },
