@@ -86,6 +86,8 @@ int32_t   g_blackIdx  = -1;
 std::vector<coop::ambient_births::Event> g_blackEvents;   // reused by every drain
 // CLIENT: the host's black fog as last applied, for its edges.
 bool      g_lastHostBlack = false;
+// CLIENT: the host's super fog as last applied (true once this client's own stands), for its start edge.
+bool      g_lastHostSuper = false;
 // CLIENT: the host's fog ended and this client's copy is being run out through its own fade (StepBlackEnd). Stage 0 has
 // written nothing yet, 1 has written the hold's start, 2 has written the fade-out's.
 bool      g_blackEnding = false;
@@ -343,9 +345,25 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
     }
     g_lastHostBlack = hostBlack;
 
-    // Super fog: clear-only (destroy a stray when the host has none). The spawn is deferred: the
-    // super-fog actor owns a UFO encounter, and its spawn was not reliably reproducible in the
-    // probe. A bounded loop, since the find returns one.
+    // Super fog: this client's own fog while the host's stands. Its UFO encounter is the host's (the Thunder Wisp crosses on
+    // the world-actor lane, and this copy's spawnUfo is refused on a client, coop/world/spawn_authority). Made at the host's
+    // start edge, and latched only once one stands: a spawn that failed is tried again at the host's next state. A stray is
+    // destroyed when the host has none; a bounded loop, since the find returns one.
+    if (hostSuperActive && !g_lastHostSuper) {
+        bool stands = LiveSuperFog() != nullptr;
+        if (!stands) {
+            void* cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/superFog.superFog_C");
+            if (!cls) cls = R::FindClass(P::name::SuperFogClass);
+            g_spawnFogEchoSuppress.store(true, std::memory_order_release);
+            void* const sf = cls ? E::SpawnActor(cls, ue_wrap::FVector{}) : nullptr;
+            g_spawnFogEchoSuppress.store(false, std::memory_order_release);
+            UE_LOGI("weather_fog: host SUPER FOG -> this client's own super fog %s", sf ? "spawned" : "NOT spawned");
+            stands = sf != nullptr;
+        }
+        g_lastHostSuper = stands;
+    } else if (!hostSuperActive) {
+        g_lastHostSuper = false;
+    }
     if (!hostSuperActive) {
         for (int k = 0; k < 8; ++k) {
             void* sf = LiveSuperFog();
@@ -423,6 +441,7 @@ void OnDisconnect() {
     g_lastHostFogBits = 0xFF;
     g_lastDetectMs    = 0;
     g_lastHostBlack   = false;
+    g_lastHostSuper   = false;
     g_blackLive       = false;
     g_blackObj        = nullptr;
     g_blackIdx        = -1;
