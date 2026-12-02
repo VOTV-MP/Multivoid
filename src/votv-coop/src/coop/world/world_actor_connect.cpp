@@ -9,6 +9,7 @@
 
 #include "coop/dev/wa_keep_drill.h"  // [dev] the keep drill: the host edge noted, and its red arm
 #include "coop/element/mirror_managers.h"  // WaMirrors
+#include "coop/element/identity_destroy.h"  // RetireMirror: the one destroy funnel
 #include "coop/element/registry.h"
 #include "coop/element/world_actor.h"
 #include "coop/items/coingun_sync.h"   // the coin birth value
@@ -19,6 +20,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"  // AddWorldChangeListener
 
 #include <cstddef>
 #include <string>
@@ -127,5 +129,46 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
                 "%d unbound-skipped, %d unread-skipped)", sent, peerSlot, elems.size(), unbound, unread);
     coop::dev::wa_keep_drill::NoteConnectSnapshot(peerSlot, sent, elems.size());  // [dev] the keep drill's host verdict point
 }
+
+namespace {
+
+// The world changed: a host's kept elements named actors of the world that left, and the reverse map keys their
+// addresses, which a new actor can take. They go now, by the funnel the pose walk's dead-retire uses, with the same
+// destroy to a connected peer, so no element outlives its world and no later retire erases a new actor's entry. A
+// client holds no host element, so this is a no-op there.
+void OnWorldChange() noexcept {
+    std::vector<coop::element::WorldActor*> held;
+    WaMirrors().Snapshot(held);
+    auto* const s = detail::Session();
+    const bool tell = s && s->connected() && s->role() == coop::net::Role::Host;
+    size_t gone = 0;
+    for (coop::element::WorldActor* el : held) {
+        if (!el || el->IsMirror()) continue;
+        const coop::element::ElementId eid = el->GetId();
+        coop::element::RetireMirror(eid);
+        ++gone;
+        if (!tell) continue;
+        coop::net::EntityDestroyPayload dp{};
+        dp.elementId = static_cast<uint32_t>(eid);
+        s->SendReliable(coop::net::ReliableKind::WorldActorDestroy, &dp, sizeof(dp));
+    }
+    detail::ClearHostReverseMap();
+    if (gone > 0) UE_LOGI("world-actor: the world changed -- %zu host element(s) retired with it", gone);
+}
+
+}  // namespace
+
+namespace detail {
+
+// Registered once, from Install (every pump tick). The tree's holders of per-world state subscribe the same way
+// (building_lifecycle's rows, dingus_sync's found set).
+void ListenForWorldChange() {
+    static bool s_listening = false;
+    if (s_listening) return;
+    s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    if (!s_listening) UE_LOGE("world-actor: the world-change list is full -- host elements end with their actor's death only");
+}
+
+}  // namespace detail
 
 }  // namespace coop::world_actor_sync

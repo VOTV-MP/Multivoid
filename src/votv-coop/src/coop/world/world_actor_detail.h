@@ -52,6 +52,9 @@ bool IsAllowlistedClassNameW(const std::wstring& nm);
 // The host's live-actor -> eid reverse map (the destroy gate), emptied.
 void ClearHostReverseMap();
 
+// Subscribes the host's world-change teardown once (world_actor_connect.cpp); a latched read after the first call.
+void ListenForWorldChange();
+
 // The spawn payload's birth blob for `actor` of class `cls` (the coin's points; a zero length otherwise).
 void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor);
 
