@@ -7,6 +7,7 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/props/paper_draw_sync.h"
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
@@ -332,6 +333,14 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PaperImage: {
+        // CLIENT->HOST a paper's finished drawing, HOST->ALL the world's (coop/props/paper_draw_sync). Chunked.
+        if (msg.payloadLen != sizeof(net::BlobChunkPayload)) break;
+        net::BlobChunkPayload chunk{};
+        std::memcpy(&chunk, msg.payload, sizeof(chunk));
+        ::coop::paper_draw_sync::OnChunk(chunk, msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::FloodState:
