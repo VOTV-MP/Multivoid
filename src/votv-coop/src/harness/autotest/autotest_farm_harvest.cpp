@@ -291,9 +291,17 @@ bool NativeTake(const Row& row, const std::string& key, const char* who, std::st
     };
     if (k == Kind::Tree) {
         read();
-    } else if (!PS::WaitFor("the plant's end", 10, [&] { read(); return Ended(k, state); }, false)) {
-        SayRow(RV::Outcome::Invalid, row, Fmt("%s own harvest left the plant %s: the game's body did not end it", who, state.c_str()));
-        return false;
+    } else {
+        // The plant's end and its yield: a prop's name lands a tick after its birth, so the count is waited for, not sampled once.
+        const int need = k == Kind::Crop ? row.amin : (k == Kind::Bush ? 1 : 0);
+        if (!PS::WaitFor("the plant's end and yield", 10, [&] {
+                read();
+                return Ended(k, state) && (after.world - before.world) + (after.inv - before.inv) >= need;
+            }, false)) {
+            SayRow(RV::Outcome::Invalid, row, Fmt("%s own harvest left the plant %s and %d of yield: the game's body did not finish it", who,
+                                                  state.c_str(), (after.world - before.world) + (after.inv - before.inv)));
+            return false;
+        }
     }
     d.world = after.world - before.world;
     d.inv = after.inv - before.inv;
@@ -345,10 +353,7 @@ bool HostRow(size_t i, const Row& row, int& judged) {
                 now = coop::plant_edit_gate::GetCounts();
                 if (now.refusedHarvest > was.refusedHarvest) outcome = 2;
                 else if (now.harvestRan > was.harvestRan) outcome = 1;
-                if (outcome == 1) {
-                    afterB = CountDrop(row.drop);
-                    bState = StateOf(b);
-                }
+                if (outcome == 1) bState = StateOf(b);
             });
             return outcome != 0;
         }, false);
@@ -363,13 +368,32 @@ bool HostRow(size_t i, const Row& row, int& judged) {
                                                static_cast<unsigned long long>(now.harvestReceived - was.harvestReceived)));
             return false;
         }
-        hostBorn = afterB.world - beforeB.world;
-        const int got = hostBorn + (afterB.inv - beforeB.inv);
-        if (bState != "gone" || got < row.amin || got > row.amax) {
-            SayRow(RV::Outcome::Fail, row, Fmt("the host ran the client's harvest and left the plant %s and %d of yield, outside %d..%d",
-                                            bState.c_str(), got, row.amin, row.amax));
+        // The run is synchronous, so the plant is gone the moment its counter rose: a plant that stands is a definite wrong result.
+        if (bState != "gone") {
+            SayRow(RV::Outcome::Fail, row, Fmt("the host ran the client's harvest and left the plant %s", bState.c_str()));
             return false;
         }
+        // The yield is the drops' own births, counted by the name the game gives each prop, and a name lands a tick after its
+        // prop: a count under amin is not yet a wrong yield. It passes once it is in amin..amax; one past amax is a second drop,
+        // a definite wrong result; only the bound says INVALID.
+        int got = 0, yield = 0;
+        const bool yielded = PS::WaitFor("the host's yield of the client's harvest", kArrivalBound, [&] {
+            OnGameThread([&] { afterB = CountDrop(row.drop); });
+            got = (afterB.world - beforeB.world) + (afterB.inv - beforeB.inv);
+            if (got > row.amax) yield = 2;
+            else if (got >= row.amin) yield = 1;
+            return yield != 0;
+        }, false);
+        if (yield == 2) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the host's run of the client's harvest gave %d of yield, past the row's %d", got, row.amax));
+            return false;
+        }
+        if (!yielded) {
+            SayRow(RV::Outcome::Invalid, row, Fmt("the host's run of the client's harvest showed %d of yield within %d s, short of %d..%d",
+                                                  got, kArrivalBound, row.amin, row.amax));
+            return false;
+        }
+        hostBorn = afterB.world - beforeB.world;
         if (row.drop == "shroom_7") {   // the puffball roll is the host's: every host copy armed
             White hw;
             OnGameThread([&] { hw = WhiteMushrooms(); });
