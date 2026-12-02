@@ -12,6 +12,8 @@
 #include "coop/props/remote_prop.h"
 #include "remote_prop_internal.h"  // impl-private (src-local), NOT under include/
 
+#include "coop/config/config.h"                // the seams drill's red arm
+#include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"            // GiveUp: a destroyed eid's held messages are dropped
 #include "coop/props/bucket_sync.h"           // OnElementEnded: a bucket's state, a row waiting for its bind included
 #include "coop/element/mirror_manager.h"
@@ -56,6 +58,9 @@ bool IsTrashMirrorEid_(uint32_t eid) {
 
 // The lanes that hear a peer's destroy applied here; registered at their install, read on the game thread.
 std::vector<DestroyHeardFn> g_destroyHeard;
+
+// The consumers of the host's judged destroys (SubscribeJudgedDestroy); added once at install, game thread.
+JudgedDestroyFn g_judgedSubs[kMaxJudgedDestroySubscribers];
 
 // The dev drills' watch on the PropDestroy messages that reach OnDestroy: one sender slot and up to
 // two eids, each counted on its own, so the receive path allocates nothing and truncates nothing.
@@ -329,9 +334,35 @@ DestroyApply TryApplyDestroy(const coop::net::PropDestroyPayload& payload) {
     return OnDestroyImpl_(payload, localPlayer, /*senderSlot=*/-1, /*allowDefer=*/false);
 }
 
-DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot) {
+bool SubscribeJudgedDestroy(JudgedDestroyFn fn) {
+    UE_ASSERT_GAME_THREAD("remote_prop::SubscribeJudgedDestroy");
+    if (!fn) return false;
+    for (JudgedDestroyFn& s : g_judgedSubs) {
+        if (s == fn) return true;
+        if (!s) { s = fn; return true; }
+    }
+    UE_LOGW("remote_prop::SubscribeJudgedDestroy: the table is full (%zu) -- the subscriber is refused",
+            kMaxJudgedDestroySubscribers);
+    return false;
+}
+
+DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot, coop::net::PropActFamily family) {
     void* localPlayer = coop::players::Registry::Get().Local();
-    return OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/false);
+    // The seams drill's red arm (never set): the pair is not announced and the destroy runs all the same.
+    static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "commit";
+    // Nobody listening: the destroy alone, and no key read.
+    void* const actor = g_judgedSubs[0] && !redSkips ? ResolveLiveActorByEid(payload.elementId) : nullptr;
+    if (!actor) return OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/false);
+    ue_wrap::CachedObjRef before;
+    before.Set(actor);
+    const std::wstring key = ue_wrap::prop::GetKeyString(actor);
+    for (const JudgedDestroyFn fn : g_judgedSubs)
+        if (fn) fn(senderSlot, family, payload.elementId, actor, key, false, JudgedPhase::Before);
+    const DestroyApply applied = OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/false);
+    const bool destroyed = !before.Is(actor);
+    for (const JudgedDestroyFn fn : g_judgedSubs)
+        if (fn) fn(senderSlot, family, payload.elementId, nullptr, key, destroyed, JudgedPhase::After);
+    return applied;
 }
 
 void ConsumeLocalActor(void* actor) {

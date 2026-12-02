@@ -4,6 +4,7 @@
 
 #include "coop/net/blob_chunks.h"
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"   // the seams drill's red arm
 #include "coop/items/inventory_wire.h"
 #include "coop/items/player_profile.h"
 #include "coop/player/player_profile_store.h"
@@ -19,6 +20,7 @@
 #include "ue_wrap/actors/puppet.h"  // ReadCharacterIsFalling
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/sdk_profile_names.h"  // the start point
 #include "ue_wrap/engine/save_capture.h"  // the moment the world is gathered into the save object
 #include "ue_wrap/engine/save_to_slot_hook.h"  // the moment the host's world is saved
@@ -55,6 +57,9 @@ Clock::time_point g_lastSweep{};
 // Host: the two counts a reader waits on rising (ProfilesReceived, WorldSavesWritten). Game thread.
 uint32_t g_profilesReceived  = 0;
 uint32_t g_worldSavesWritten = 0;
+
+// The consumers of the received profiles (SubscribeProfileArrived); added once at install, game thread.
+ProfileArrivedFn g_arrivedSubs[kMaxProfileSubscribers];
 
 constexpr auto kClientPoll  = std::chrono::seconds(1);
 // The vitals drain every second and the player walks, so they would re-send the whole profile
@@ -496,13 +501,33 @@ void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderPeerSlot) {
     }
     // Held in memory, by GUID; the disk copy is cut with the host's world save (the store's header
     // says why no other moment will do).
-    coop::player_profile_store::Put(guid, std::move(blob),
-                                    coop::player_profile_store::NickForJson(
-                                        coop::player_handshake::NicknameForSlot(senderPeerSlot)));
+    // The store takes the bytes by value: moved in, unless a subscriber is registered, whose announce below reads them after
+    // the Put (a copy of about 2 KB, once per received profile, only while a drill listens).
+    const std::string nickJson =
+        coop::player_profile_store::NickForJson(coop::player_handshake::NicknameForSlot(senderPeerSlot));
+    const coop::player_profile_store::PutOutcome outcome =
+        g_arrivedSubs[0] ? coop::player_profile_store::Put(guid, std::vector<uint8_t>(blob), nickJson)
+                         : coop::player_profile_store::Put(guid, std::move(blob), nickJson);
     ++g_profilesReceived;
+    // The seams drill's red arm (never set): the arrival is not announced.
+    static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "profile";
+    if (redSkips) return;
+    for (const ProfileArrivedFn fn : g_arrivedSubs)
+        if (fn) fn(senderPeerSlot, guid, outcome, blob);
 }
 
 uint32_t ProfilesReceived() { return g_profilesReceived; }
+
+bool SubscribeProfileArrived(ProfileArrivedFn fn) {
+    UE_ASSERT_GAME_THREAD("player_inventory::SubscribeProfileArrived");
+    if (!fn) return false;
+    for (ProfileArrivedFn& s : g_arrivedSubs) {
+        if (s == fn) return true;
+        if (!s) { s = fn; return true; }
+    }
+    UE_LOGW("player_inventory: the profile-arrived table is full (%zu) -- the subscriber is refused", kMaxProfileSubscribers);
+    return false;
+}
 
 uint32_t WorldSavesWritten() { return g_worldSavesWritten; }
 

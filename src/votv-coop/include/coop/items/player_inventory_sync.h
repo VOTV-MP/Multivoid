@@ -16,7 +16,12 @@
 
 #pragma once
 
+#include "coop/player/player_profile_store.h"
+
+#include <cstddef>
 #include <cstdint>
+#include <string>
+#include <vector>
 
 namespace coop::net { class Session; struct BlobChunkPayload; }
 
@@ -88,6 +93,18 @@ bool SendProfileNow(coop::net::Session* s);
 // that came from a sender with a GUID (a complete stream dropped for want of one is not counted), an identical blob
 // included (the store skips those, so its own state does not move). A reader waits on the count rising. Game thread.
 uint32_t ProfilesReceived();
+
+// HOST: a consumer of the client profiles the stream completed. Called on the game thread, once per received profile, right
+// after the store's Put and its count above, with the sender's slot and GUID, what the store did with the blob, and the
+// received bytes (`blob` is valid only during the call; a subscriber copies what it keeps and parses it itself). The
+// announce carries what is true at that point and no policy: Same, Quarantined and InvalidGuid are announced as they came.
+// The table is fixed (kMaxProfileSubscribers) and called in registration order; a subscriber is added once at install
+// and never removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it must not
+// subscribe or unsubscribe inside a call, and must not call the profile store's mutators. False when the table is full.
+using ProfileArrivedFn = void (*)(uint8_t slot, const std::string& guid, coop::player_profile_store::PutOutcome outcome,
+                                  const std::vector<uint8_t>& blob);
+constexpr size_t kMaxProfileSubscribers = 4;
+bool SubscribeProfileArrived(ProfileArrivedFn fn);
 
 // HOST: how many writes of the hosted world's save object have been seen and had their profiles cut to disk (the
 // last step of the save seam; a write the seam refuses is not counted). A reader waits on the count rising. Game thread.

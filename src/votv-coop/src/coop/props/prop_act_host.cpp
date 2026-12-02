@@ -593,7 +593,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     before.Set(actor);
     coop::net::PropDestroyPayload dp{};
     dp.elementId = p.eid;
-    coop::remote_prop::DestroyJudged(dp, senderSlot);
+    coop::remote_prop::DestroyJudged(dp, senderSlot, static_cast<PropActFamily>(g_slots[senderSlot].grantedFamily));
     const bool destroyed = !before.Is(actor);
     if (internal::AfterDestroy(destroyed) == internal::AfterStep::FanOut) {
         coop::kerfur_entity::ReleaseKerfurForEid(p.eid);

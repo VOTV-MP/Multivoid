@@ -15,7 +15,9 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace coop::net { class Session; }
 
@@ -39,6 +41,19 @@ uint64_t TickSerial();
 // doesn't carry stale "was connected" / "was holding prop" state into
 // the new session. Mirrors event_feed::OnSessionStart's contract.
 void OnSessionStart();
+
+// A consumer of a peer's departure. Called on the game thread, once per occupant that leaves a slot, right after the slot's
+// puppet is gone and every per-slot subsystem has run its DisconnectSlot (the roster's occupied-to-empty transition, on a
+// replacement and on a client too, or the host's all-peers-gone branch, whichever runs first), with the slot and the leaver's
+// GUID as the departure's caller holds it, never the successor's. Only the host holds a GUID, so a slot without one (every
+// slot on a client) announces nothing. A session's end is not a departure: the teardown's own DisconnectSlot of every slot
+// announces nothing, since what the world held of a peer ends with the session. A late subscriber is told nothing of a peer
+// that left before it. The table is fixed (kMaxSlotSubscribers) and called in registration order; a subscriber is added
+// once at install and never removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it
+// must not subscribe or unsubscribe inside a call, and must not call DisconnectSlot. False when the table is full.
+using SlotDepartedFn = void (*)(int slot, const std::string& guid);
+constexpr size_t kMaxSlotSubscribers = 4;
+bool SubscribeSlotDeparted(SlotDepartedFn fn);
 
 // The public entry for a death the revive watchdog gave up on (the user must always know the session
 // ended): it ends the session -- the stop, then the full coop teardown -- and travels to the menu.

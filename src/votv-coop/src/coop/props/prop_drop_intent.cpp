@@ -70,6 +70,11 @@ namespace PT = coop::prop_element_tracker;
 // The throw arms' read of what the host gave a thrown copy at its spawn (|v| cm/s of the latest, 0 when none was written).
 uint32_t g_launches = 0;
 float    g_lastLaunch = 0.f;
+// CLIENT: the place and drop intents sent so far (the seams drill waits on it rising after a drop).
+uint32_t g_intentsSent = 0;
+
+// The consumers of the accepted births (SubscribeBirthAccepted); added once at install, game thread.
+BirthAcceptedFn g_birthSubs[kMaxBirthSubscribers];
 
 UE_FACT_FN(kRowFinishSpawningActor, "prop_drop_intent", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
@@ -560,9 +565,10 @@ void Tick(coop::net::Session* session) {
         p.rotYaw   = ue_wrap::NormalizeAxis(rot.Yaw);
         p.rotRoll  = ue_wrap::NormalizeAxis(rot.Roll);
         p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
-        session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
-                                         : coop::net::ReliableKind::PropDropIntent,
-                              &p, sizeof(p));
+        const bool sent = session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
+                                                           : coop::net::ReliableKind::PropDropIntent,
+                                                &p, sizeof(p));
+        if (sent && !freshBirth) ++g_intentsSent;   // only an intent the session took: a refused send is no announce to wait for
         // The prop's own save record behind the intent, same lane, same FIFO: the host respawns
         // this prop from the intent and would otherwise author a class-default copy -- a blank
         // tape, an empty disc -- and broadcast that as truth.
@@ -607,9 +613,25 @@ void NoteClientKeyedDestroy(const std::wstring& key) {
     }
 }
 
-void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& sent,
-                      uint8_t senderSlot) {
-    UE_ASSERT_GAME_THREAD("prop_drop_intent::OnPropDropIntent");
+bool SubscribeBirthAccepted(BirthAcceptedFn fn) {
+    UE_ASSERT_GAME_THREAD("prop_drop_intent::SubscribeBirthAccepted");
+    if (!fn) return false;
+    for (BirthAcceptedFn& s : g_birthSubs) {
+        if (s == fn) return true;
+        if (!s) { s = fn; return true; }
+    }
+    UE_LOGW("[PROP-DROP] the birth-accepted table is full (%zu) -- the subscriber is refused", kMaxBirthSubscribers);
+    return false;
+}
+
+namespace {
+
+// The host's apply of one intent: the bounds, the dup guard, the spawn, and the announce of an accepted birth. `source` says
+// which handler took the message; the apply is the same author for both.
+void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& sent, uint8_t senderSlot,
+                 BirthSource source) {
+    UE_ASSERT_GAME_THREAD(source == BirthSource::ReelEject ? "prop_drop_intent::OnReelEjectIntent"
+                                                           : "prop_drop_intent::OnPropDropIntent");
     if (session.role() != coop::net::Role::Host) return;   // host-authoritative (router also gates)
     // The velocity meets the throw bounds before the spawn is written it: clamped, or the intent refused when a float is not finite.
     coop::net::PropDropIntentPayload p = sent;
@@ -640,7 +662,18 @@ void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropInte
         // element id (coop/props/prop_throw.h).
         const float at[3] = {p.locX, p.locY, p.locZ};
         if (p.throwSeq != 0) coop::prop_throw::NoteMark(key, senderSlot, p.throwSeq, at);
+        // The seams drill's red arm (never set): the birth is not announced.
+        static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "drop";
+        if (redSkips) return;
+        for (const BirthAcceptedFn fn : g_birthSubs)
+            if (fn) fn(senderSlot, source, key, cls, actor);
     }
+}
+
+}  // namespace
+
+void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& sent, uint8_t senderSlot) {
+    ApplyIntent(session, sent, senderSlot, BirthSource::DropIntent);
 }
 
 void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& p,
@@ -682,7 +715,7 @@ void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropInt
     for (float& v : birth.linVel) v = 0.f;
     for (float& v : birth.angVel) v = 0.f;
     birth.throwSeq = 0;
-    OnPropDropIntent(session, birth, senderSlot);  // same author: dup-guard + HostSpawnPlacedProp
+    ApplyIntent(session, birth, senderSlot, BirthSource::ReelEject);  // same author: dup-guard + HostSpawnPlacedProp
 }
 
 void Reset() {
@@ -701,6 +734,7 @@ void Reset() {
 namespace dev {
 void* LastClientPlaceSpawn() { return g_lastPlace.Get(); }
 uint32_t LaunchesApplied() { return g_launches; }
+uint32_t IntentsSent() { return g_intentsSent; }
 float LastAppliedLaunch() { return g_lastLaunch; }
 }  // namespace dev
 
