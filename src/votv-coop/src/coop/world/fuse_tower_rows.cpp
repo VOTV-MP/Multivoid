@@ -179,6 +179,7 @@ struct Kept {
     uint8_t               firstFlags = 0;
     ue_wrap::CachedObjRef tower;             // the object the row last went to
     int8_t                panelFailTarget = -1;  // the way a retract that did not reach the game was last said (-1 none)
+    bool                  panelOwed = false;     // the panel's ask was skipped (no local player) or failed: made again, see Tick
     FuseTowerRow          row{};
 };
 Kept g_kept[kFuseTowers];
@@ -201,21 +202,29 @@ Kept* KeptFor(const FuseTowerRow& r) {
 // (OnPanelFinished), which settles `opened` and `isAnim`. A row that lands while the client's own montage runs asks
 // nothing: that montage's finish notify asks next. A retract that did not reach the game is no ask; it is said once
 // for a tower and a way, naming the piece that was missing.
+// An ask that was skipped (the local player does not exist yet) or failed is owed: the once-a-second look-up in Tick
+// makes it again. That is the lane's retry for a piece not yet there, not a poll of a signalled state: a missing local
+// player has no event we watch, and a failed ask names a part the tower has not built.
 void ConvergeOne(FK::Kind kind, void* tower, Kept& k) {
     if (kind != FK::Kind::Coordinate) return;  // the radio tower has no panel
     // [dev] the control of tower_drill's panel legs: this client brings no panel to the host's.
     static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::fuse_panel_converge_off);
     if (off) return;
     void* player = coop::players::Registry::Get().Local();
-    if (!player) return;
+    if (!player) {
+        k.panelOwed = g_rowsWaiting = true;
+        return;
+    }
     const bool wasApplying = g_applying;
     g_applying = true;  // the retract is the rows', not a player's: the use gate lets it through
     bool opens = false;
     const char* why = "";
     const FK::PanelAsk ask = FK::ConvergePanel(kind, tower, player, k.row, opens, why);
     g_applying = wasApplying;
+    k.panelOwed = ask == FK::PanelAsk::Failed;
     if (ask == FK::PanelAsk::None) return;
     if (ask == FK::PanelAsk::Failed) {
+        g_rowsWaiting = true;
         if (k.panelFailTarget == (opens ? 1 : 0)) return;
         k.panelFailTarget = opens ? 1 : 0;
         UE_LOGW("fuse_tower: tower %d's panel retract did not reach the game (%s)", k.row.id, why);
@@ -236,6 +245,7 @@ void ApplyOne(FK::Kind kind, void* tower, Kept& k) {
         k.firstApplied = false;
         k.firstFlags = 0;
         k.panelFailTarget = -1;
+        k.panelOwed = false;
     }
     FuseTowerRow c = k.row;
     coop::fuse_tower_ops::Overlay(c);
@@ -255,6 +265,21 @@ void ApplyOne(FK::Kind kind, void* tower, Kept& k) {
     ConvergeOne(kind, tower, k);
 }
 
+bool AnyPanelOwed() {
+    for (const Kept& k : g_kept)
+        if (k.used && k.panelOwed) return true;
+    return false;
+}
+
+// The panels whose ask was owed, asked again for the towers that have resolved; a row still pending goes through ApplyAll.
+void AskOwedPanels() {
+    for (Kept& k : g_kept) {
+        if (!k.used || !k.panelOwed || k.pending) continue;
+        const auto kind = static_cast<FK::Kind>(k.row.kind);
+        if (void* const t = TowerById(kind, k.row.id)) ConvergeOne(kind, t, k);
+    }
+}
+
 void ApplyAll() {
     Towers();
     bool waiting = false, any = false;
@@ -271,7 +296,7 @@ void ApplyAll() {
         any = true;
     }
     g_applying = false;
-    g_rowsWaiting = waiting;
+    g_rowsWaiting = waiting || AnyPanelOwed();
     if (any) ++g_applied;
 }
 
@@ -290,11 +315,12 @@ void Tick() {
     }
     if (!g_haveRows || coop::fuse_tower_ops::RedOpen()) return;
     if (g_rowsWaiting) {
-        // A kept row whose tower has not resolved: the towers are looked up again, once a second.
+        // A kept row whose tower has not resolved, or a panel ask that is owed: the towers are looked up again, once a second.
         const uint64_t now = NowMs();
         if (now - g_waitLookMs >= kLookupMs) {
             g_waitLookMs = now;
             Towers(true);
+            AskOwedPanels();
             ApplyAll();
         }
     }

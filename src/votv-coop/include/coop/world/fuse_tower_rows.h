@@ -21,7 +21,8 @@ namespace coop::fuse_tower_rows {
 void Install(coop::net::Session* session);
 
 // HOST: the rows when a tower or an acknowledgement changed, and the joiners owed theirs. CLIENT: the kept rows of
-// towers that have not resolved (the towers looked up again once a second).
+// towers that have not resolved, and the panel asks that were skipped or failed (the towers looked up again once a
+// second).
 void Tick();
 
 // The receive edge of the host's rows (router: event_dispatch_world.cpp): a row no tower sends is dropped, with
