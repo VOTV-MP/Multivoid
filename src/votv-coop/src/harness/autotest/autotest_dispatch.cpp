@@ -16,6 +16,7 @@
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
+#include "coop/dev/generator_drill.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/mannequin_walker_drill.h"
 #include "ue_wrap/core/log.h"
@@ -300,6 +301,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The woodchipper drill: the client pours a gas can and presses the button (1), or feeds a paper to the running
     // chipper (feed); the host judges each.
     SpawnIfEnum(coop::config_registry::rows::woodchipper_drill, "woodchipper drill", &WoodchipperThread, role);
+    // The portable generator: the client's pour from a hand and from a carried can, and its switch, judged by the host.
+    SpawnIfEnum(coop::config_registry::rows::generator_drill, "generator drill", &coop::dev::generator_drill::Thread, role);
     // The prop-properties tool: the host presses it on a prop it laid, the client takes a toolgun into its hand.
     SpawnIf("VOTVCOOP_RUN_PROP_PROPS", "prop-properties drill", &PropPropsThread, role);
     // The nightmare lane: both peers, or a staging value (sleeper, dreamer) for one.
