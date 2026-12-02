@@ -35,7 +35,6 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <mutex>
 #include <vector>
 
 namespace coop::soltomia_sync {
@@ -67,8 +66,7 @@ bool g_secondSaid = false;            // HOST: a second active Soltomia was name
 uint32_t g_showsIgnored = 0;          // CLIENT: shows dropped for a live copy
 uint32_t g_boxPosts = 0;              // HOST: box runs seen while active, before the once-per-Soltomia dedupe
 uint32_t g_birthsEnded = 0;           // CLIENT: props the copy's throws made, ended
-std::mutex g_bornMx;
-std::vector<void*> g_born;            // CLIENT: what the copy's throw made, ended next tick
+std::vector<ue_wrap::CachedObjRef> g_born;  // CLIENT: what the copy's throw made, ended next tick (game thread only)
 
 bool IsClient() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -199,21 +197,20 @@ void OnEndPost(const sg::Call& call) {
     UE_LOGI("soltomia: the host's Soltomia ended -- sent");
 }
 
+// The post hook of a BP deferred spawn runs inside ProcessEvent, on the game thread as Tick does: no lock.
 void OnBeginDeferred(void* /*context*/, void* srcObj, void* spawned) {
     if (!spawned || !g_copy.Is(srcObj)) return;
-    std::lock_guard<std::mutex> lk(g_bornMx);
-    g_born.push_back(spawned);
+    g_born.emplace_back();
+    g_born.back().Set(spawned);
 }
 
 void EndBorn() {
-    std::vector<void*> born;
-    {
-        std::lock_guard<std::mutex> lk(g_bornMx);
-        born.swap(g_born);
-    }
+    if (g_born.empty()) return;
+    std::vector<ue_wrap::CachedObjRef> born;
+    born.swap(g_born);
     int ended = 0;
-    for (void* o : born)
-        if (o && R::IsLive(o) && ue_wrap::engine::DestroyActor(o)) ++ended;
+    for (const ue_wrap::CachedObjRef& o : born)
+        if (void* const p = o.Get(); p && ue_wrap::engine::DestroyActor(p)) ++ended;
     if (ended) {
         g_birthsEnded += static_cast<uint32_t>(ended);
         UE_LOGI("soltomia: %d prop(s) this copy's throw made ended -- the host's cross", ended);
@@ -307,8 +304,12 @@ bool OnCue(const N::EventCuePayload& p) {
     return true;
 }
 
+// MTA's join answer has this shape: CMapManager::SendMapInformation (CMapManager.cpp:195-225, called at the join, :548)
+// reads each element's CURRENT state from the live list and sends an entity-add per element, not a replay of the events
+// that made it. Divergence: its add and remove carry an ElementID, ours carry none (one Soltomia is mirrored).
+//
 // Read fresh at the call: a Soltomia shown before this lane's watches were live, or by a second fire, is answered as it
-// stands. The montage's 0.5 s lead (the door opened, the montage not yet made) reads as row 2: that joiner gets a still
+// stands, and then recorded as the one this lane mirrors, so its later opened (112) and end (131) cross to this joiner. The montage's 0.5 s lead (the door opened, the montage not yet made) reads as row 2: that joiner gets a still
 // copy until 131. Row 4, the sponge thrown, sends nothing: the creature's last seconds are not shown to a joiner (the
 // window between the throw and the destroy), and the host's sponge crosses on the prop lane.
 void SendJoin(int slot) {
@@ -325,6 +326,7 @@ void SendJoin(int slot) {
                 scan.firstLive ? "spawned, not yet shown" : "no live Soltomia");
         return;
     }
+    if (!g_shown.Alive()) g_shown.Set(actor);
     ue_wrap::FVector at{};
     ue_wrap::FRotator rot{};
     if (!ue_wrap::engine::TryGetActorLocation(actor, at)) {
@@ -359,14 +361,16 @@ void SendJoin(int slot) {
 }
 
 void OnDisconnect() {
+    // The copy is this lane's own spawned actor: it does not outlive the session into single player, where its talk would
+    // run on and its destroyed event would no longer be refused. IsClient() still holds here, so that event is.
+    if (void* const copy = g_copy.Get()) ue_wrap::engine::DestroyActor(copy);
+    EndBorn();
     g_copy.Reset();
     g_shown.Reset();
     g_secondSaid = false;
     g_showsIgnored = 0;
     g_boxPosts = 0;
     g_birthsEnded = 0;
-    std::lock_guard<std::mutex> lk(g_bornMx);
-    g_born.clear();
     g_session.store(nullptr, std::memory_order_release);
 }
 
