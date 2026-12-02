@@ -6,10 +6,11 @@
 // the host's own beehive body makes a branch whose nest and end reach the client, the nest's end by the prop lane. The client's
 // hexahive, beehive and mannequin spawner rows refuse, read from the gate's counters. Three warp arrows (arirShipVanishing_C) stand
 // before the join and one ends after the joiner's world is taken: the joiner must hold the other two at their places and every loaded
-// arrow must be bound or ended by the census; an arrow made after the join, and its end, must cross. A FAIL ends the run at once. The host prints `ambient-field: VERDICT`
-// over both peers' fails and the rejoined life's: the client's second life (VOTVCOOP_AMBIENT_FIELD_REJOIN=1, set by the rig for
-// it) is a new load and a new census. Gated by VOTVCOOP_RUN_AMBIENT_FIELD; the folder is VOTVCOOP_CAN_DIR. Red arms:
-// VOTVCOOP_AMBIENT_FIELD_RED.
+// arrow must be bound or ended by the census; an arrow made after the join, and its end, must cross. A FAIL ends the run at once.
+// The host says the one verdict, `rig: VERDICT ambient-field PASS|FAIL`, over both peers' fails and the rejoined life's (a wait
+// that ends on no event says `rig: VERDICT ambient-field INVALID`, the same prefix): the client's second life
+// (VOTVCOOP_AMBIENT_FIELD_REJOIN=1, set by the rig for it) is a new load and a new census. Gated by VOTVCOOP_RUN_AMBIENT_FIELD;
+// the folder is VOTVCOOP_CAN_DIR. Red arms: VOTVCOOP_AMBIENT_FIELD_RED.
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"
@@ -20,6 +21,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/save/save_transfer.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/world/ambient_fixture_sync.h"
 #include "coop/world/spawn_authority.h"
 #include "ue_wrap/actors/ambient_creature.h"
@@ -383,8 +385,9 @@ void HostBody(int& rejoinFails, int& clientFails) {
 void RunHost() {
     int rejoinFails = 1, clientFails = 1;
     HostBody(rejoinFails, clientFails);
-    if (g_fails == 0 && clientFails == 0 && rejoinFails == 0) UE_LOGI("ambient-field: VERDICT PASS host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
-    else UE_LOGW("ambient-field: VERDICT FAIL host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
+    const bool pass = g_fails == 0 && clientFails == 0 && rejoinFails == 0;
+    coop::rig_verdict::Say("ambient-field", pass ? coop::rig_verdict::Outcome::Pass : coop::rig_verdict::Outcome::Fail,
+                           "host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
     UE_LOGI("ambient-field: DONE on host fails=%d", g_fails);
 }
 
@@ -522,6 +525,14 @@ bool ClientBody() {
     });
     WaitGT("the nest ended by the prop lane", 30, [&] { return ActorNear(L"prop_waspnest_bee_C", nestAt, 200.f) == nullptr; }, false);
     OnGameThread([&] { Check(ActorNear(L"prop_waspnest_bee_C", nestAt, 200.f) == nullptr, "its nest ended here by the prop lane"); });
+    // The arrow counters' baseline, read before the host is told to make its arrow: the host makes it only after it reads
+    // branch_end_done, so no rise of the host's arrow can already stand in the baseline.
+    uint64_t made0 = 0, ends0 = 0;
+    OnGameThread([&] {
+        const coop::ambient_fixture_sync::Counters c = coop::ambient_fixture_sync::Read();
+        made0 = c.shipCopies + c.shipsBound;
+        ends0 = c.shipEnds;
+    });
     Mark("branch_end_done");
 
     // A warp arrow the host made after this join: a copy at its place, and its end.
@@ -529,14 +540,8 @@ bool ClientBody() {
     std::istringstream shipIn(body);
     ue_wrap::FVector shipAt{};
     shipIn >> shipAt.X >> shipAt.Y >> shipAt.Z;
-    uint64_t made0 = 0, ends0 = 0;
-    OnGameThread([&] {
-        const coop::ambient_fixture_sync::Counters c = coop::ambient_fixture_sync::Read();
-        made0 = c.shipCopies + c.shipsBound;
-        ends0 = c.shipEnds;
-    });
-    // The lane's counter rising is the event that the host's arrow was applied here (a bound is INVALID: no event came); the
-    // arrow is judged at once on it.
+    // The lane's counter rising past that baseline is the event that the host's arrow was applied here (a bound is INVALID: no
+    // event came); the arrow is judged at once on it.
     WaitGT("the lane applied the host's warp arrow", 60, [&] {
         const coop::ambient_fixture_sync::Counters c = coop::ambient_fixture_sync::Read();
         return c.shipCopies + c.shipsBound > made0;
