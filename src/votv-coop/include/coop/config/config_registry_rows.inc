@@ -326,3 +326,5 @@ CFG_FLAG(voice_loopback, "voice.loopback", "voice", false, "VOTVCOOP_VOICE_LOOPB
 #include "coop/config/config_registry_rows_dev_seams.inc"
 // The farm drills' red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_farm.inc"
+// The garden hose drill's red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_hose.inc"

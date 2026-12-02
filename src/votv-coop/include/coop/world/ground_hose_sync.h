@@ -27,6 +27,10 @@ void Install(coop::net::Session* session);
 // The poll and the inboxes, on either role.
 void Tick();
 
+// Client: whether the poll has seen `hose` laying here, so the hose finished next is sent as this player's route. The
+// garden hose drill waits on it before it finishes a hose it laid by hand. Game thread.
+bool WatchesLaying(void* hose);
+
 // A client's receiver of the host's hoses.
 void OnStateChunk(const coop::net::BlobChunkPayload& p, int senderSlot);
 

@@ -2,6 +2,8 @@
 
 #include "coop/world/ground_hose_sync.h"
 
+#include "coop/config/config.h"   // the garden hose drill's red arms
+#include "coop/config/config_registry.h"
 #include "coop/items/save_record_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/protocol.h"
@@ -176,6 +178,14 @@ void Ends(const SaveRecord& r, void*& faucet, void*& sprinkler) {
 
 // ---- HOST ----------------------------------------------------------------------------------------------------------
 
+// The one site of the host's state send. The garden hose drill's red arm no_state (never set) sends none, so a client
+// never lays the host's hose.
+bool SendState(coop::net::Session& s, const std::vector<uint8_t>& blob) {
+    static const bool redNoState = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_state";
+    if (redNoState) return false;
+    return coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseState, ++g_blobSeq, blob);
+}
+
 void HostRoute(coop::net::Session& s, const Intent& in) {
     void* body = Body(in.slot);
     ue_wrap::FVector by{};
@@ -265,7 +275,7 @@ void HostPoll(coop::net::Session& s) {
         const uint64_t print = Print(rec);
         if (!row.pending && row.print == print && row.ref.Is(h)) continue;
         const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
-        if (!coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseState, ++g_blobSeq, blob)) continue;
+        if (!SendState(s, blob)) continue;
         if (!row.print) UE_LOGI("ground_hose: '%ls' laid (%zu points)", key.c_str(), rec.vectors[0].size());
         row.ref.Set(h);
         row.print = print;
@@ -279,7 +289,7 @@ void HostPoll(coop::net::Session& s) {
         }
         if (it->second.print) {
             const std::vector<uint8_t> blob = Blob(kOpGone, it->first, nullptr);
-            if (!coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseState, ++g_blobSeq, blob)) {
+            if (!SendState(s, blob)) {
                 ++it;
                 continue;
             }
@@ -291,7 +301,11 @@ void HostPoll(coop::net::Session& s) {
 
 // ---- CLIENT --------------------------------------------------------------------------------------------------------
 
+// The one site of a client's intent send. The red arm no_intent (never set) sends none, so the host never lays or takes
+// up what this player did.
 bool SendIntent(coop::net::Session& s, uint8_t op, const std::wstring& key, const SaveRecord* rec) {
+    static const bool redNoIntent = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_intent";
+    if (redNoIntent) return false;
     const std::vector<uint8_t> blob = Blob(op, key, rec);
     return coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseIntent, ++g_blobSeq, blob);
 }
@@ -399,6 +413,8 @@ void Reset() {
 }  // namespace
 
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+
+bool WatchesLaying(void* hose) { return hose && g_laying.count(hose) > 0; }
 
 void Tick() {
     coop::net::Session* s = Live();
