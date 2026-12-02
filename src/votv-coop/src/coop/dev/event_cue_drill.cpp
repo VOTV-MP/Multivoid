@@ -36,6 +36,7 @@ constexpr const char* kHead = "[EVENT-CUE-DRILL] ";
 constexpr uint64_t kBoundMs = 120000;         // INVALID bound of a phase: an event that did not come
 constexpr uint64_t kRejoinBoundMs = 420000;   // the rejoin's: the client's process is killed, started and joined again
 constexpr uint64_t kTryEveryMs = 500;         // the pace of a look for an actor the world has not placed yet
+constexpr uint64_t kAgainMs = 1000;           // what the host repeats while it waits, once a second
 constexpr uint64_t kRemarkMs = 2000;          // the host says its expectation again while the rejoined client may be reading
 
 struct Chosen {
@@ -78,6 +79,7 @@ int g_stage = 0;
 int g_tries = 0;
 uint64_t g_nextTryAt = 0;
 uint64_t g_nextRemarkAt = 0;
+uint64_t g_nextAgainAt = 0;
 bool g_upSaid = false;
 std::string g_expect;   // HOST: what it said it expects
 
@@ -184,7 +186,14 @@ void HostTick() {
         Enter("the cue's effect on the client");
         return;
     case 2:
-        if (!PS::Peek("got", text)) { Overdue(); return; }
+        if (!PS::Peek("got", text)) {
+            if (Now() >= g_nextAgainAt) {
+                g_nextAgainAt = Now() + kAgainMs;
+                D::HostAgain(c.arm, false);
+            }
+            Overdue();
+            return;
+        }
         if (!c.join) {
             Decide(RV::Outcome::Pass, "the client shows the effect: %s", text.c_str());
             return;
@@ -198,6 +207,10 @@ void HostTick() {
         if (Now() >= g_nextRemarkAt) {
             g_nextRemarkAt = Now() + kRemarkMs;
             PS::Mark("expect2", g_expect);
+        }
+        if (Now() >= g_nextAgainAt) {
+            g_nextAgainAt = Now() + kAgainMs;
+            D::HostAgain(c.arm, true);
         }
         if (!PS::Peek("join_got", text)) { Overdue(); return; }
         Decide(RV::Outcome::Pass, "the client rejoined and the host's state was shown within its join: %s", text.c_str());

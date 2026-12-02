@@ -339,16 +339,18 @@ void GrimeHost() {
         g_nextTryAt = Now() + kTryEveryMs;
         E::MainPlayerGrabState gs{};
         void* const sponge = E::ReadMainPlayerGrabState(me, gs) ? gs.holdingActor : nullptr;
+        // Every decal class, the game's own decals: the base class alone holds none (the world's are its subclasses).
         void* decal = nullptr;
-        for (void* o : R::FindObjectsByClass(L"grime_C")) {
-            bool cleanable = false;
-            float process = 0.f;
-            if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__") && ue_wrap::grime::ReadIsCleanable(o, cleanable) &&
-                cleanable && ue_wrap::grime::ReadProcess(o, process) && process > 0.f) {
-                decal = o;
-                break;
-            }
-        }
+        ue_wrap::grime::ForEachDecal(
+            [](void* ctx, void* o) {
+                void*& pick = *static_cast<void**>(ctx);
+                bool cleanable = false;
+                float process = 0.f;
+                if (!pick && ue_wrap::grime::ReadIsCleanable(o, cleanable) && cleanable && ue_wrap::grime::ReadProcess(o, process) &&
+                    process > 0.f)
+                    pick = o;
+            },
+            &decal);
         if (!sponge || !decal) {
             if (++g_tries >= kMaxTries) Decide(RV::Outcome::Invalid, "the host has %s", !sponge ? "no sponge in its hand" : "no decal to scrub");
             return;

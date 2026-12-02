@@ -33,6 +33,8 @@ int MaxTries(Arm arm);
 // HOST. `text` is the expectation said to the client before the host acts.
 Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why);
 Step HostAct(Arm arm, std::string& why);
+// What the host repeats while it waits for the client: see the arms. Wait when the arm repeats nothing.
+Step HostAgain(Arm arm, bool rejoining);
 
 // CLIENT. The baselines are read here; `join` is the rejoined life, which starts from a world with none of the host's.
 Step ClientArm(Arm arm, bool join, std::string& why);

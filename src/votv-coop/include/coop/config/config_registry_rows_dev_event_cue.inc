@@ -13,7 +13,7 @@ CFG_ENUM(event_cue_drill, "event_cue_drill", "dev", "off",
     "saucer_refuse|join|join_tower_ship|join_host_event|join_sirenpost|join_wanderer", "VOTVCOOP_EVENT_CUE_DRILL",
     "Drill, the host-only world events a client is shown through the EventCue lane; set on BOTH peers (one host, one "
     "client) with VOTVCOOP_CAN_DIR on both. Each arm: the host acts through the game's own call and the client must show "
-    "the effect. host_event -- the vent knocker's event: the client's activeEvents rises. tower_ship, obelisk, borg, "
+    "the effect. host_event -- the vent knocker's event: the client's activeEvents rises. tower_ship, obelisk (spawned by the host as its event would), borg, "
     "ufo_show, saucer, ghost -- the tower's ship, the warning obelisk, the mothership's alpha, the peeping UFO's show, a "
     "drop saucer's deploy, the sheet ghost hidden: the client's copy is as the host's. sirenpost, wanderer -- the host moves "
     "the siren post, the booth: the copy stands there. wisp, trifo -- the super fog's Thunder Wisp, the signal screen's TriFO: one mirror on the client. "

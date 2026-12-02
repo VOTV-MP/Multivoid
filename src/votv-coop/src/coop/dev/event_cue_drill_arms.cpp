@@ -52,6 +52,8 @@ constexpr float kBorgFromAlpha = 0.006f;     // the mothership's heartbeat is to
 constexpr const wchar_t* kDropperKinds[] = {L"ufoDropper_body_C", L"ufoDropper_car_C"};
 constexpr const wchar_t* kUfoBoxFn =
     L"BndEvt__morningUfo_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
+constexpr const wchar_t* kBallHitFn =
+    L"BndEvt__tentacleBall_Sphere_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 constexpr const wchar_t* kEventBoxFn =
     L"BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
 
@@ -274,7 +276,17 @@ Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why) {
 Step HostAct(Arm arm, std::string& why) {
     switch (arm) {
     case Arm::HostEvent: return Fire("ventKnocker") ? Step::Done : Step::Wait;
-    case Arm::Obelisk: return Fire("obelisk") ? Step::Done : Step::Wait;
+    case Arm::Obelisk: {   // the event's own run arms a placed obelisk and spawns none: the obelisk is spawned as its event would
+        if (g_firedEvent) return Step::Done;
+        void* cls = R::FindClass(L"obelisk_C");
+        if (!cls) cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/obelisk.obelisk_C");
+        void* const me = coop::players::Registry::Get().Local();
+        ue_wrap::FVector at{};
+        if (!cls || !me || !E::TryGetActorLocation(me, at)) return Step::Wait;
+        g_firedEvent = E::SpawnActor(cls, ue_wrap::FVector{at.X + 2500.f, at.Y, at.Z}) != nullptr;
+        UE_LOGI("%sthe host: an obelisk spawned (ok=%d)", kHead, g_firedEvent ? 1 : 0);
+        return g_firedEvent ? Step::Done : Step::Wait;
+    }
     case Arm::Borg: return Fire("borgRozital") ? Step::Done : Step::Wait;
     case Arm::TowerShip: {
         void* const ship = FirstOf(L"arirShip_tower_C");
@@ -319,14 +331,39 @@ Step HostAct(Arm arm, std::string& why) {
         for (int32_t i = 0; i < n; ++i)
             if (BoolOf(balls[i], L"isHostile") == 1) {
                 E::SetActorLocation(balls[i], ue_wrap::FVector{at.X + 600.f, at.Y, at.Z});
+                CallOn(balls[i], kBallHitFn, L"OtherActor", rp->GetActor());   // its sphere meets the player: the game's own hit
                 UE_LOGI("%sthe host: a hostile ball set down 6 m from client 1's player", kHead);
                 return Step::Done;
             }
         return Step::Wait;
     }
-    case Arm::Box: case Arm::WandererRefuse: case Arm::SaucerRefuse: return Step::Done;   // the client's call is the arm
+    case Arm::SaucerRefuse:   // the client's copy of a saucer is what it calls: the saucer the event makes
+        if (!AnyDropper()) { FireOnce("fallbody_0"); return Step::Wait; }
+        return Step::Done;
+    case Arm::Box: case Arm::WandererRefuse: return Step::Done;   // the client's call is the arm
     default: why = "no act"; return Step::Invalid;
     }
+}
+
+// What the host repeats while it waits: a ball's hit on the pinned player until the game pins it, and the tower ship raised
+// again while the rejoined client is on its way (the game's own loop lowers it within five seconds).
+Step HostAgain(Arm arm, bool rejoining) {
+    if (arm == Arm::Scout && !rejoining) {
+        void* balls[32];
+        const int32_t n = ue_wrap::world_instances::Find(L"tentacleBall_C", balls, 32);
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+        if (!rp || !rp->valid() || !rp->GetActor()) return Step::Wait;
+        for (int32_t i = 0; i < n; ++i)
+            if (BoolOf(balls[i], L"isHostile") == 1) {
+                CallOn(balls[i], kBallHitFn, L"OtherActor", rp->GetActor());
+                return Step::Done;
+            }
+    } else if (arm == Arm::TowerShip && rejoining) {
+        void* const ship = FirstOf(L"arirShip_tower_C");
+        if (ship && BoolOf(ship, L"visible") != 1) Appear(ship, true);
+        return Step::Done;
+    }
+    return Step::Wait;
 }
 
 // ---- the client -------------------------------------------------------------------------------
