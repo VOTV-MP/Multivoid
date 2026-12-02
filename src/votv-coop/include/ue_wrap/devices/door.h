@@ -93,6 +93,9 @@ bool WriteActive(void* door, bool on);
 // is off only if it does not. False on a null door or an unresolved field. Game thread.
 bool TryReadIgnoresBlackout(void* door, bool& ignores);
 
+// Read the door's superClosed, a flag its own open gate refuses on. False on a null door or an unresolved field. Game thread.
+bool TryReadSuperClosed(void* door, bool& closed);
+
 // Whether the door is in its swing's finish window: its move timeline has stopped at the end its dir points
 // to while isMoving still holds, the swing's end function (move__FinishedFunc, which copies the timeline's
 // direction into dir and derives isOpened from it) not yet run. The timeline's final tick stops it, updates it

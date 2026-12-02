@@ -64,6 +64,9 @@ int32_t g_sensorOverlapsOff = -1;  // Adoor_C::sensorOverlaps (TArray<AActor*>)
 // blackout leaves it alone, measured).
 int32_t g_activeOff      = -1;     // Adoor_C::Active (power): the byte, and its bit among the door's packed bools
 uint8_t g_activeMask     = 0;
+// Adoor_C::superClosed: a flag the door's own open gate refuses on, read for a dev drill's failure line only.
+int32_t g_superClosedOff = -1;
+uint8_t g_superClosedMask = 0;
 
 // A door class whose required fields or verbs did not resolve: asked again only when another class
 // object comes, said once for it.
@@ -144,6 +147,9 @@ bool EnsureResolved() {
     uint8_t ignoreBlackoutMask = 0;
     if (!R::FindBoolProperty(doorCls, L"ignoreBlackout", ignoreBlackoutOff, ignoreBlackoutMask))
         ignoreBlackoutOff = -1;
+    int32_t superClosedOff = -1;
+    uint8_t superClosedMask = 0;
+    if (!R::FindBoolProperty(doorCls, L"superClosed", superClosedOff, superClosedMask)) superClosedOff = -1;
     const int32_t moveOff = R::FindPropertyOffset(doorCls, L"move");
     int32_t playingOff = -1;
     uint8_t playingMask = 0;
@@ -191,6 +197,8 @@ bool EnsureResolved() {
     g_moveDirOff   = moveDirOff;
     g_activeOff      = activeOff;
     g_activeMask     = activeMask;
+    g_superClosedOff = superClosedOff;
+    g_superClosedMask = superClosedMask;
     g_resolved.store(true, std::memory_order_release);
     UE_LOGI("door: resolved door_C=%p Key@0x%04X isOpened@0x%04X dir@0x%04X move@0x%04X "
             "sensorOverlaps@0x%04X Active@0x%04X doorOpen=%p doorClose=%p", doorCls, keyOff,
@@ -338,6 +346,12 @@ bool WriteActive(void* door, bool on) {
 bool TryReadIgnoresBlackout(void* door, bool& ignores) {
     if (!door || !g_resolved.load(std::memory_order_acquire) || g_ignoreBlackoutOff < 0) return false;
     ignores = (*(reinterpret_cast<const uint8_t*>(door) + g_ignoreBlackoutOff) & g_ignoreBlackoutMask) != 0;
+    return true;
+}
+
+bool TryReadSuperClosed(void* door, bool& closed) {
+    if (!door || !g_resolved.load(std::memory_order_acquire) || g_superClosedOff < 0) return false;
+    closed = (*(reinterpret_cast<const uint8_t*>(door) + g_superClosedOff) & g_superClosedMask) != 0;
     return true;
 }
 
