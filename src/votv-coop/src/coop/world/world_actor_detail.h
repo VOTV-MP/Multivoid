@@ -1,13 +1,14 @@
 // coop/world/world_actor_detail.h -- INTERNAL (src-tree) shared header for the
-// world_actor_sync module's two translation units:
+// world_actor_sync module's translation units:
 //   world_actor_sync.cpp   -- HOST half + Install/lifecycle owner (interceptor,
-//                             POST/destroy observers, pose stream, ex-enroll,
-//                             connect snapshot; owns the session pointer, the
+//                             POST/destroy observers, pose stream, ex-enroll;
+//                             owns the session pointer, the
 //                             Install-resolved spawn path and the bypass slot)
 //   world_actor_mirror.cpp -- CLIENT half (wire materialize, wire destroy,
 //                             pose apply + drive) -- the npc_mirror shape.
-// The two halves were split apart under the modular file-size rule. NOT part of the public
-// module API (that is include/coop/world/world_actor_sync.h); nothing outside these two
+// world_actor_connect.cpp holds the teardown and the host connect snapshot, which read the state
+// this header reaches. The halves were split apart under the modular file-size rule. NOT part of the public
+// module API (that is include/coop/world/world_actor_sync.h); nothing outside these
 // translation units may include this.
 
 #pragma once
@@ -15,7 +16,10 @@
 #include <cstdint>
 #include <string>
 
-namespace coop::net { class Session; }
+namespace coop::net {
+class Session;
+struct WorldActorSpawnPayload;
+}
 
 namespace coop::world_actor_sync::detail {
 
@@ -44,5 +48,11 @@ void ClearIncomingClass();
 // Wire-className trust gate (the kWorldActorAllowlist match on the wstring
 // built from the wire string).
 bool IsAllowlistedClassNameW(const std::wstring& nm);
+
+// The host's live-actor -> eid reverse map (the destroy gate), emptied.
+void ClearHostReverseMap();
+
+// The spawn payload's birth blob for `actor` of class `cls` (the coin's points; a zero length otherwise).
+void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor);
 
 }  // namespace coop::world_actor_sync::detail

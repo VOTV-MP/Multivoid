@@ -251,6 +251,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/owner_entity_sync.cpp
     src/coop/world/world_actor_sync.cpp
     src/coop/world/world_actor_mirror.cpp
+    src/coop/world/world_actor_connect.cpp
     src/coop/interactables/garbage_bin_sync.cpp
     src/coop/world/vent_crawler_sync.cpp
     src/coop/player/hand_record_sync.cpp
