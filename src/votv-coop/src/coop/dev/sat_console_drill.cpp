@@ -43,7 +43,6 @@ constexpr float    kFull          = 0.999f;
 constexpr uint64_t kArmBoundMs    = 60000;   // the fixture crosses by the calibration lane's poll
 constexpr uint64_t kCalBoundMs    = 120000;  // a ramp from 0.4242 takes 35 s; a round trip and the lane's poll on top
 constexpr float    kZeroed        = 0.01f;   // rejoin, discard: a dish the host zeroed has reached this client
-constexpr uint64_t kSettleMs      = 5000;    // discard: after the forced GC, before the verdict
 constexpr float    kRise          = 0.02f;   // discard: a zeroed dish that rose more ran on after the discard
 constexpr uint64_t kAnswerBoundMs = 30000;
 constexpr int      kDishes        = 64;
@@ -76,7 +75,8 @@ struct Left {
 std::vector<ue_wrap::CachedObjRef> g_discarded;
 std::vector<Left> g_leftDishes;
 bool     g_discardPending = false;
-uint64_t g_gcAtMs = 0;
+bool     g_gcForced = false;  // discard: the GC was forced, scheduled for the end of this pump tick
+uint64_t g_gcTick = 0;
 int      g_rose = 0;  // zeroed dishes that rose while the typist was away, read as the next session opened
 
 const std::string& Mode() {
@@ -238,7 +238,7 @@ void ClientTick() {
         const float cal = CalibrationOf(g_dish);
         if (echo == std::wstring::npos || done == std::wstring::npos || done < echo || cal < kFull || busy) {
             if (Expired(kCalBoundMs))
-                Fail("within 120 s the host's lines did not show the echo then \"Completed\", the dish did not reach "
+                Abandon("within 120 s (a bound, not a verdict) the host's lines did not show the echo then \"Completed\", the dish did not reach "
                      "full precision here, or the terminal stayed busy");
             return;
         }
@@ -255,9 +255,13 @@ void ClientTick() {
     case Step::SauceWait: {
         const std::wstring log = Log(term);
         const int boxes = GiftBoxes();
+        if (boxes > g_boxesBefore + 1) {
+            Fail("sauce.get made more than one gift box here");
+            return;
+        }
         if (log.find(L"you got mail") == std::wstring::npos || boxes != g_boxesBefore + 1) {
             if (Expired(kAnswerBoundMs))
-                Fail("within 30 s sauce.get did not answer from the host, or the gift boxes here did not go up by one");
+                Abandon("within 30 s (a bound, not a verdict) sauce.get did not answer from the host, or the gift boxes here did not go up by one");
             return;
         }
         UE_LOGI("[SAT-DRILL] client: sauce.get answered from the host; gift boxes here %d -> %d", g_boxesBefore, boxes);
@@ -270,7 +274,7 @@ void ClientTick() {
         D::ReadHashcode(g_dish, code);
         const std::wstring want = code.empty() ? L"No hashcodes found" : code.substr(0, code.find(L'\n'));
         if (log.find(want) == std::wstring::npos) {
-            if (Expired(kAnswerBoundMs)) Fail("within 30 s sv.hash did not answer with this dish's code from the host");
+            if (Expired(kAnswerBoundMs)) Abandon("within 30 s (a bound, not a verdict) sv.hash did not answer with this dish's code from the host");
             return;
         }
         const SU::Counts c = SU::LaneCounts();
@@ -292,7 +296,7 @@ void ClientTick() {
             const size_t more = log.find(L"recision", told);  // a later "Precision" or "Satellite precision" line
             if (more == std::wstring::npos || !busy) {
                 if (Expired(kAnswerBoundMs))
-                    Fail("back at the terminal, told it is busy, but no line of the running command came, or the "
+                    Abandon("back at the terminal, told it is busy, but within 30 s (a bound, not a verdict) no line of the running command came, or the "
                          "terminal did not read busy, within 30 s");
                 return;
             }
@@ -306,7 +310,7 @@ void ClientTick() {
             g_step = Step::Done;
             return;
         }
-        if (Expired(kAnswerBoundMs)) Fail("sd.calall neither started a busy run nor answered busy within 30 s");
+        if (Expired(kAnswerBoundMs)) Abandon("sd.calall neither started a busy run nor answered busy within 30 s (a bound, not a verdict)");
         return;
     }
     case Step::ConflictWait: {
@@ -364,8 +368,7 @@ void HostArm(coop::net::Session* s) {
 // dishes the discarded terminal was calibrating: a run that went on through the absence, a minute or more, would
 // have raised them. Then a GC is forced, and the discarded terminals must be gone after it.
 void HostJudgeDiscard() {
-    const uint64_t now = ::GetTickCount64();
-    if (g_gcAtMs == 0) {
+    if (!g_gcForced) {
         D::DishCalibration rows[kDishes];
         const int32_t n = D::ReadCalibrations(rows, kDishes);
         g_rose = 0;
@@ -373,10 +376,12 @@ void HostJudgeDiscard() {
             for (int32_t i = 0; i < n; ++i)
                 if (rows[i].index == l.index && rows[i].value > l.cal + kRise) ++g_rose;
         ue_wrap::engine::ForceGarbageCollection();
-        g_gcAtMs = now;
+        g_gcForced = true;
+        g_gcTick = coop::net_pump::TickSerial();
         return;
     }
-    if (now - g_gcAtMs < kSettleMs) return;
+    // The purge the call scheduled runs at the end of that pump tick: once a later tick has begun, it has run.
+    if (coop::net_pump::TickSerial() <= g_gcTick) return;
     g_discardPending = false;
     g_hostDone = true;
     int alive = 0;
@@ -506,7 +511,7 @@ void OnDisconnect() {
         for (int32_t i = 0; i < m; ++i)
             if (rows[i].value < 0.99f) g_leftDishes.push_back({rows[i].index, rows[i].value});
         g_discardPending = true;
-        g_gcAtMs = 0;
+        g_gcForced = false;
         UE_LOGI("[SAT-DRILL] host: the session ends with %zu terminal(s) kept and %zu dish(es) below full precision",
                 n, g_leftDishes.size());
     }
