@@ -15,7 +15,6 @@
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
 #include "coop/player/hand_item.h"
-#include "coop/props/remote_prop.h"
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -67,21 +66,10 @@ constexpr float kReachCm = 800.f;  // a sender's puppet from its ATV, when it is
 constexpr N::IntentBudget kBudget{4.0f, 4.0f};
 constexpr size_t kMaxPending = 8;
 constexpr int kMaxModules = 16;
-constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
 constexpr const wchar_t* kBatteryClass = L"prop_atvcarbattery_C";
 constexpr const wchar_t* kUpgradeClass = L"prop_atvUpgrade_C";
 constexpr uint32_t kModuleUses = 1;     // a module is consumed by its fit
-
-// A gas can in the sender's hand, or carried by its grab (a big can goes no hotbar hand); the drill's red of the can's class
-// (config row gascan_exact_class) asks the plain can in the hand alone. The limit: a hand's class this host has never loaded
-// (a can that exists in no world it holds) is refused, since a host never loads a class a client names; a can of the shared
-// world is loaded here.
-bool SenderHasCan(uint8_t slot) {
-    static const bool exact = coop::config::ResolveFlag(::coop::config_registry::rows::gascan_exact_class);
-    if (exact) return coop::hand_item::HeldClassIs(slot, kCanClass);
-    return coop::hand_item::HeldClassIsA(slot, kCanClass) || coop::remote_prop::CarriesClassA(slot, kCanClass);
-}
 
 struct Slot {
     N::IntentQueue<Payload> queue;
@@ -262,14 +250,22 @@ void Applied(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& 
 
 // Fuelling: fuelUp's own body is fuel += the gain, and the empty mark cleared when the tank rose.
 uint8_t Refuel(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& key, void* atv, const H::Vitals& v) {
-    if (!JudgeOff() && !SenderHasCan(slot)) return why::kNoItem;
-    // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave; the host's copy
-    // of that can is the hand mirror, which carries no amount, so the bound is the tank's room, as the chipper's.
+    if (!JudgeOff() && !coop::hand_item::SenderHasGasCan(slot)) return why::kNoItem;
+    // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave. A carried can is the
+    // host's own copy of a prop, and bounds it; a can in the hand is the holder's own and is bounded by the tank's room alone
+    // (hand_item::CarriedGasCanContent says why). The judge's red arm (atv_judge_off) skips the can's checks as it skips the can.
+    float add = p.amount;
+    float content = 0.f;
+    if (!JudgeOff() && coop::hand_item::CarriedGasCanContent(slot, content)) {
+        if (!(content > 0.f)) return why::kNoItem;
+        add = std::fmin(add, content);
+    }
     const float room = kMax - v.fuel;
     if (!(room > 0.f)) return why::kFull;
+    const float taken = std::fmin(add, room);
     {
         H::ApplyScope applying;
-        A::SetFuel(atv, v.fuel + std::fmin(p.amount, room));
+        A::SetFuel(atv, v.fuel + taken);
         A::SetEmpty(atv, false);
     }
     Applied(s, slot, p, key, atv, v, "refuelled");

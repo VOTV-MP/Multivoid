@@ -1334,8 +1334,8 @@ enum class ReliableKind : uint16_t {
     GeomOctaEvent = 200,
 
     // HOST->ALL: a woodchipper of the host's, its fuel and whether it is on (op 0), when either changes and every second
-    // while its fuel falls; to a joiner at its ready edge, which of them are on (op 3, `active` alone, since the prop
-    // record lane carries the fuel). A client's copy takes it without running the chipper. Reliable, not relayed, not
+    // while its fuel falls; to a joiner at its ready edge, every one (op 0, since the prop record lane
+    // does not carry the class). A client's copy takes it without running the chipper. Reliable, not relayed, not
     // pre-world. WoodchipperPayload.
     WoodchipperState = 232,
     // CLIENT->HOST: this client's player poured a gas can into a woodchipper (op 1, the fuel its own copy gained) or
@@ -1630,8 +1630,8 @@ enum class ReliableKind : uint16_t {
     // from a client; not pre-world. Late join: the join's op 2 per piece, before BuildingSnapshot's end. kBuildingState*.
     BuildingState = 301,
     // A portable generator's fuel and on/off (coop/interactables/generator_sync): the host's, to every client when one
-    // changes, once a second while one runs, and to a joiner (GeneratorState); a client's pour or start/stop press, to the
-    // host, which judges it and runs it on its copy (GeneratorIntent). Not pre-world. GeneratorPayload.
+    // changes (a pour, a switch, the burn's switch-off) and to a joiner (GeneratorState); a client's pour or start/stop
+    // press, to the host, which judges it and runs it on its copy (GeneratorIntent). Not pre-world. GeneratorPayload.
     GeneratorState = 270,
     GeneratorIntent = 271,
 };
@@ -2554,7 +2554,7 @@ static_assert(sizeof(SoundAtPayload) == 28, "SoundAtPayload must be 28 bytes");
 inline constexpr uint8_t kGeneratorOpState = 0, kGeneratorOpPour = 1, kGeneratorOpPress = 2;
 struct GeneratorPayload {
     WireKey key;       // 32 -- the generator's save key
-    float   fuel;      // 4 -- its fuel (0..100); a pour's gain
+    float   fuel;      // 4 -- a state's fuel (0..100); a pour's gain; unread in a press
     uint8_t active;    // 1 -- running; the state a press wanted
     uint8_t op;        // 1 -- kGeneratorOp*
     uint8_t _pad[2];   // 2 -- zero
@@ -4517,13 +4517,12 @@ struct TurbineStatePayload {
 };
 static_assert(sizeof(TurbineStatePayload) == 56, "TurbineStatePayload must be 56 bytes");
 
-// A woodchipper's state (WoodchipperState: op 0 fuel and active, op 3 active alone), or a client's pour (op 1) or
+// A woodchipper's state (WoodchipperState: op 0 fuel and active), or a client's pour (op 1) or
 // press (op 2) (WoodchipperIntent).
-inline constexpr uint8_t kWoodchipperOpState = 0, kWoodchipperOpPour = 1, kWoodchipperOpSetActive = 2,
-                         kWoodchipperOpActiveOnly = 3;
+inline constexpr uint8_t kWoodchipperOpState = 0, kWoodchipperOpPour = 1, kWoodchipperOpSetActive = 2;
 struct WoodchipperPayload {
     WireKey key;       // 32 -- the chipper's key
-    float   fuel;      // 4 -- its fuel (0..100); a pour's gain; unread by op 3
+    float   fuel;      // 4 -- its fuel (0..100); a pour's gain
     uint8_t active;    // 1 -- on; the state a press wanted
     uint8_t op;        // 1 -- kWoodchipperOp*
     uint8_t _pad[2];   // 2 -- zero

@@ -19,6 +19,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/interactables/woodchipper_sync.h"  // NoteDestroyed
+#include "coop/interactables/generator_sync.h"  // NoteDestroyed
 #include "coop/interactables/garbage_bin_sync.h"  // NoteDestroyed
 #include "coop/props/glowstick_sync.h"  // NoteDestroyed
 #include "coop/player/hand_item.h"  // IsLocalHandViewActor
@@ -124,6 +125,7 @@ void DestroySeamBody(void* self, HandView handView) {
     PT::UnmarkProcessedInit(self);
     PT::UnmarkKnownKeyedProp(self);
     coop::woodchipper_sync::NoteDestroyed(self);   // the host's chipper table loses a chipper that left the world
+    coop::generator_sync::NoteDestroyed(self);     // and its generator table a generator
     coop::garbage_bin_sync::NoteDestroyed(self);   // the host's container whose listed prop died is sent again
     coop::glowstick_sync::NoteDestroyed(self);     // the host's glowsticks hung from this prop send their records
     if (!s->connected()) return;

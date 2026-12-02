@@ -94,6 +94,10 @@ bool IsDrivenBy(void* actor, int slot);
 // with asks this beside hand_item::HeldClassIsA. Game thread only.
 bool CarriesClassA(int slot, const wchar_t* base);
 
+// The prop `slot` carries, when it is of the class named `base` or below (CarriesClassA's question), else null: the host
+// reads what the carried can can hold from it. Game thread only.
+void* CarriedActorOfClassA(int slot, const wchar_t* base);
+
 // The host refused hold `holdGen` of the peer in `slot` (coop/props/prop_hold_claim): the hold
 // closes, its release moves nothing, and its drive ends if one started. A copy that no other drive
 // moves goes back to physics where that drive left it, whether or not this peer's player holds it (a

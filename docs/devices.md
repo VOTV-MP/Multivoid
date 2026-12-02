@@ -470,8 +470,8 @@ now the machine (`coop/interactables/woodchipper_sync`, `coop/interactables/wood
   and runs `checkActive`, or runs the game's own press with the sender's puppet as the player, inside the requester
   feedback scope, and answers a refused intent with the state, to the sender alone, whenever it can name the chipper (a
   key that names none has no state to send). A client can refill a chipper to full on demand, at the intent budget of
-  four a second; it cannot overfill it, and no gas can drains but the one in the client's own hand `[?]`. A gas can is any class of the plain can's line (big, full, mini, funny), in the hand or carried by the grab; a can whose class the host has never loaded (one in no world it holds) is refused, since a host never loads a class a client names `[?]`.
-- At a joiner's ready edge the host sends which chippers are on; their fuel comes with the prop records, and the prop a
+  four a second; it cannot overfill it, and no gas can drains but the one in the client's own hand `[?]`. A can carried by the grab bounds a pour by the host's own copy of it, and a can in the hand by the tank's room alone, since the host holds no number of a held item's own (`hand_item::CarriedGasCanContent`). A gas can is any class of the plain can's line (big, full, mini, funny), in the hand or carried by the grab; a can whose class the host has never loaded (one in no world it holds) is refused, since a host never loads a class a client names `[?]`.
+- At a joiner's ready edge the host sends every chipper, its fuel and switch (the class is not carried by the generic prop record), and the prop a
   chipper took or left is the ordinary prop state, no flip pending. A mid-chip chipper shows no chip animation or sound `[?]`.
 
 `[?]` until the drills run (`autotest_woodchipper.cpp`, the `woodchipper_drill` row; `autotest_chipper_feed.cpp`, the flip).
@@ -558,7 +558,7 @@ removed from its author's hand -- and a joiner gets every box's count at its wor
 | `SpillPour`, `SpillPourIntent` | the host to all; a client to the host | where a bottle poured and who poured it; a pour of a bottle in a client's hand |
 | `DroneState` | the host to all | the drone's transform and flags, among them its leave timer |
 | `DroneFlyIntent` | a client to the host | the face pressed, the keyboard or the leave timer; the host finds the console by the sender's reach |
-| `WoodchipperState`, `WoodchipperIntent` | the host to all; a client to the host | a chipper's key, its fuel and on/off, or to a joiner which are on; a client's pour (the fuel its copy gained) or press (the state it wanted) |
+| `WoodchipperState`, `WoodchipperIntent` | the host to all; a client to the host | a chipper's key, its fuel and on/off, and to a joiner every chipper's; a client's pour (the fuel its copy gained) or press (the state it wanted) |
 
 ## Late join
 
@@ -566,7 +566,7 @@ Every channel snapshots the full state of every indexed instance to a joiner at 
 open and closed alike, because the save the joiner loaded, the host's captured at its join, holds
 neither a state the game does not save (a server box's `active`, a sink's tap) nor one changed while
 the joiner loaded; an oven's repair is in that save, and the snapshot says it again; the keypads, the power masks, the turbine, the windows, the grime and the
-drone's pose are sent the same way, and so is which woodchippers are on. Every live spill goes again at the
+drone's pose are sent the same way, and so is every woodchipper's fuel and on/off. Every live spill goes again at the
 ready edge, and a joiner keeps one it already has from the save at that place.
 
 The coordinate towers go to a joiner at the same edge, every tower's row. Its own world's load

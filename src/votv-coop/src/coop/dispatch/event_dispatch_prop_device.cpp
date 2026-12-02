@@ -144,7 +144,10 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         net::GeneratorPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.active > 1 || p.op > net::kGeneratorOpPress || !std::isfinite(p.fuel)) {
+        // A state is op 0 and a client's intent a pour or a press; `_pad` is zero on the wire.
+        const bool opFits = intent ? (p.op == net::kGeneratorOpPour || p.op == net::kGeneratorOpPress)
+                                   : p.op == net::kGeneratorOpState;
+        if (p.active > 1 || !opFits || p._pad[0] != 0 || p._pad[1] != 0 || !std::isfinite(p.fuel)) {
             UE_LOGW("event_feed: generator message malformed -- dropping");
             break;
         }
@@ -167,7 +170,7 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         net::WoodchipperPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.active > 1 || p.op > net::kWoodchipperOpActiveOnly || !std::isfinite(p.fuel)) {
+        if (p.active > 1 || p.op > net::kWoodchipperOpSetActive || !std::isfinite(p.fuel)) {
             UE_LOGW("event_feed: woodchipper message malformed -- dropping");
             break;
         }

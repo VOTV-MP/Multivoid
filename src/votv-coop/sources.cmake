@@ -87,6 +87,7 @@ set(VOTVCOOP_SOURCES
     src/coop/world/sound_judge.cpp
     src/coop/interactables/generator_sync.cpp
     src/coop/interactables/woodchipper_gate.cpp
+    src/coop/interactables/generator_gate.cpp
     src/coop/interactables/atv_gate.cpp
     src/coop/interactables/atv_host_judge.cpp
     src/coop/interactables/atv_drill_events.cpp

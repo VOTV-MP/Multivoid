@@ -118,6 +118,20 @@ bool HeldClassIsA(uint8_t slot, const wchar_t* base);
 // Whether the class named `name` is `base` or descends from it, by the same walk as HeldClassIsA: a class not loaded
 // here is only its own name. Case-insensitive. Game thread only.
 bool ClassNameIsA(const std::wstring& name, const wchar_t* base);
+// Whether `slot` has a gas can (prop_gascan_C or a subclass) in its hand or carried by its grab, as a big can is: the one
+// check of the host's judges of a client's pour (the woodchipper's, the ATV's, the portable generator's). The dev row
+// gascan_exact_class asks the plain can in the hand alone, as the judges did before the subclasses and the carried can were
+// taken. HeldClassIsA's limit holds: a hand's class this host never loaded is only its own name. Game thread only.
+bool SenderHasGasCan(uint8_t slot);
+
+// What the host holds of the gas can `slot` pours from, for the judges that share SenderHasGasCan. A can CARRIED by the grab is a
+// prop the host has its own live copy of, so its `amount` is the host's fact and bounds a pour (true, `content` the amount;
+// the copy trails a drain or a refill the client's own game made, until the prop lane's record follows). A can in the HAND is
+// the holder's own: the hand lane carries its class and, once, the client's announced record, and the host holds no number of
+// its own to bound a pour by (the held-item problem), so a held can's pour is bounded by the tank's room
+// alone and this answers false. MTA takes a client's reported ammo as sent after a weapon-type match
+// (CPlayerPuresyncPacket.cpp:268-276), as the held can's pour is taken here. Game thread only.
+bool CarriedGasCanContent(uint8_t slot, float& content);
 
 // Whether this peer's own announce of a hand item of the class named `cls` has been queued, and the
 // hand has not emptied or changed class since: true from the TickOwner statement that announces it. A

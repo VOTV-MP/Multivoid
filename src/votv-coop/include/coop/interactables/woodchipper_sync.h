@@ -21,8 +21,8 @@
 
 // CLIENT: a state is written onto the copy (fuel and active), and when the on/off changed the game's own checkActive runs
 // on it, so the copy's motor, particles and sounds start as in single player; one for a chipper not resolved yet is
-// held, the newest per key, and the held keys are retried when the prop index moves. JOIN: the record lane carries a chipper's fuel with its
-// spawn; at the joiner's ready edge the host sends which chippers are on (`active` alone), after the record. Game thread.
+// held, the newest per key, and the held keys are retried when the prop index moves. JOIN: the class is not carried by the generic prop
+// record (prop_save_data::DeclareClassOwnedElsewhere), so at the joiner's ready edge the host sends every chipper, whole. Game thread.
 
 namespace coop::net {
 class Session;

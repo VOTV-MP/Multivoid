@@ -17,13 +17,14 @@ CFG_FLAG(woodchipper_pour_check_off, "woodchipper_pour_check_off", "dev", false,
     "gas can in the sender's hand and of the room in the tank, so a pour from an empty hand is taken and an over-pour "
     "fills the chipper past its tank.")
 CFG_FLAG(woodchipper_replay_off, "woodchipper_replay_off", "dev", false, "VOTVCOOP_WOODCHIPPER_REPLAY_OFF",
-    "Developer red arm of the woodchipper drill: never set. The host does not tell a joiner which chippers are on at "
+    "Developer red arm of the woodchipper drill: never set. The host does not send a joiner the chippers' states at "
     "its ready edge, so a rejoined client's copy of a running chipper reads it off.")
 CFG_FLAG(gascan_exact_class, "gascan_exact_class", "dev", false, "VOTVCOOP_GASCAN_EXACT_CLASS",
-    "Developer red arm of the woodchipper drill's mini arm and the ATV drill's carried_can arm: set on the HOST, never in "
-    "play. The woodchipper's and the ATV's judges of a client's pour ask whether the hand holds exactly prop_gascan_C, as "
-    "they did before the can's subclasses and the carried can were taken: a pour from a mini can in the hand, or from a big "
-    "can carried by the grab, is refused as 'no gas can'.")
+    "Developer red arm of the woodchipper drill's mini arm, the ATV drill's carried_can arm and the generator drill's g3: "
+    "set on the HOST, never in play. It covers three judges, the woodchipper's, the ATV's and the portable generator's. "
+    "Each judge of a client's pour asks whether the hand holds exactly prop_gascan_C, as they did before the can's "
+    "subclasses and the carried can were taken: a pour from a mini can in the hand, or from a big can carried by the grab, "
+    "is refused as 'no gas can'.")
 CFG_ENUM(woodchipper_drill, "woodchipper_drill", "dev", "off", "off|1|feed|mini", "VOTVCOOP_WOODCHIPPER_DRILL",
     "Drill, the woodchipper lane; set on BOTH peers. 1 -- with the rig's --rejoin for the last arm. The host finds or "
     "spawns a woodchipper beside itself; the client's player is walked to the host by the director, takes a gas can into "
@@ -42,3 +43,6 @@ CFG_ENUM(woodchipper_drill, "woodchipper_drill", "dev", "off", "off|1|feed|mini"
     "VERDICT woodchipper-mini PASS|FAIL|INVALID', decided at the host's judgement of the pour (its fuel rising, or the "
     "refusal for the can; INVALID only when neither comes in time or the client's copy gained nothing) and 'woodchipper: "
     "MINI DONE on host'. Red: the host's gascan_exact_class, FAIL with the refusal.")
+
+// The portable generator's drill and red arm, a fuel machine of the same gas can: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_generator.inc"

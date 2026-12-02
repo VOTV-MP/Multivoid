@@ -292,7 +292,7 @@ bool HoldWorldAt(float v) {
 // cause is announced, so each runs this and nothing polls: the host's own `sleep` and `wakeup` (the script gate's
 // watches), a peer's rest state (sleep_sync's subscriber), a player's arrival or leaving (the roster's), the row (the
 // config subscriber), the last client leaving (OnDisconnect), and a rest that ended with the host still asleep (Tick).
-void HostEval() {
+void HostEvalBody() {
     auto* const s = HostSession();
     if (!s || !SLP::EnsureResolved()) return;
     Want want = !SLP::IsSleeping() ? Want::NotAsleep : HostRestsAtOne(*s) ? Want::RestAtOne : Want::GameFactor;
@@ -317,6 +317,21 @@ void HostEval() {
         HoldWorldAt(kNativeSleepDilation);
         return;
     }
+}
+
+// The world's time step as the last evaluation read it, and the lanes told when it changes: a generator on a client's world
+// (at 1) burns on a step of its own, so the host's sleep makes the host's copy and the client's differ in fuel.
+float g_lastFactor = 1.f;
+FactorEdgeFn g_edgeSubs[kMaxFactorEdgeSubscribers] = {};
+size_t g_edgeSubCount = 0;
+
+void HostEval() {
+    HostEvalBody();
+    if (!HostSession() || !SLP::EnsureResolved()) return;
+    const float now = SLP::GetGlobalTimeDilation();
+    if (!(now > 0.f) || std::fabs(now - g_lastFactor) <= 0.01f) return;
+    g_lastFactor = now;
+    for (size_t i = 0; i < g_edgeSubCount; ++i) g_edgeSubs[i]();
 }
 
 // Slot 0 is the host's own state, which its `sleep` and `wakeup` watches already announce.
@@ -403,6 +418,15 @@ WatchState Watches() {
         pending = pending || !w->live;
     }
     return pending ? WatchState::Pending : WatchState::Live;
+}
+
+bool SubscribeFactorEdge(FactorEdgeFn fn) {
+    if (!fn) return false;
+    for (size_t i = 0; i < g_edgeSubCount; ++i)
+        if (g_edgeSubs[i] == fn) return true;
+    if (g_edgeSubCount >= kMaxFactorEdgeSubscribers) return false;
+    g_edgeSubs[g_edgeSubCount++] = fn;
+    return true;
 }
 
 // The last client left a host's session, which lives on: the host's sleep is declared again with nobody connected. A

@@ -116,7 +116,7 @@ its own acts and takes the host's state (`coop/interactables/atv_host_sync`):
   (`coop/interactables/atv_host_judge`) serves each sender's requests from a queue of eight at four a second; a request
   whose sender's world is not ready on the host, or whose hand state the host still owes, waits at the head until the
   slot's world-ready edge or its applied hand state releases it. It judges that the sender is alive and within 8 m of the
-  ATV or seated in it, that a refuel's sender holds a gas can and the tank has room, and that a repair's sender last held
+  ATV or seated in it, that a refuel's sender holds a gas can (a carried one with something left in the host's own copy of it) and the tank has room, and that a repair's sender last held
   a toolbox (ten uses of one hold) and the health is under 100; a tank or health already full is refused as `full`. It
   then writes its
   own copy as the verbs' own bodies do (fuel up and `empty` cleared; health to 100, `brokenn` cleared, the game's

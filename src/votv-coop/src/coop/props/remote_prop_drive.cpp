@@ -94,14 +94,16 @@ bool IsDrivenBy(void* actor, int slot) {
     return g_drives[slot].actor == actor;
 }
 
-bool CarriesClassA(int slot, const wchar_t* base) {
-    UE_ASSERT_GAME_THREAD("remote_prop::CarriesClassA");
-    if (!base || slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
+void* CarriedActorOfClassA(int slot, const wchar_t* base) {
+    UE_ASSERT_GAME_THREAD("remote_prop::CarriedActorOfClassA");
+    if (!base || slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return nullptr;
     void* const actor = g_drives[slot].actor;
-    if (!actor || !R::IsLive(actor)) return false;
+    if (!actor || !R::IsLive(actor)) return nullptr;
     void* const baseCls = ue_wrap::class_cache::ByName(base);
-    return baseCls && R::IsDescendantOfAny(R::ClassOf(actor), &baseCls, 1);
+    return baseCls && R::IsDescendantOfAny(R::ClassOf(actor), &baseCls, 1) ? actor : nullptr;
 }
+
+bool CarriesClassA(int slot, const wchar_t* base) { return CarriedActorOfClassA(slot, base) != nullptr; }
 
 void RefuseHold(int slot, uint16_t holdGen) {
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::RefuseHold)");
