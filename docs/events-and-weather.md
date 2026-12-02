@@ -200,15 +200,26 @@ after it had the same 2, and the clearing took all three to 0; before, a client 
 
 The garage Soltomia (day 34, `soltomiaCleaning_C`) is spawned in the garage by its event on the host alone, hidden; its
 begin play cleans the ATV. A player in its box shows it, pulls the ATV into the garage, shuts the garage door and unjams
-the base's doors; the door opened, it plays its montage, whose throw hides its mesh and throws a `prop_sponge_solto_C`,
-and it ends at the montage's end. The ATV, the doors and the sponge reach a client through their own lanes; the
-Soltomia did not, so a client saw its ATV move and a sponge appear from nothing. The host sends its box's run once it is
-shown (`EventCue` 111 its yaw, then 110 its place) and its `opened` (112). A client spawns a copy there, its begin play,
-box and end refused, and shows it as the box's run does (its mesh, squeak, dust and talk); at 112 the copy plays the
-montage, and the sponge its throw makes is ended at its birth, since the host's crosses (`coop/world/soltomia_sync`). A
-joiner after it left gets the sponge. `[V]` on the fork's build of the same change: before, the
-host's Soltomia showed and threw and slot 1 had none; after, slot 1's copy showed at the host's place and yaw, played the
-throw, its own sponge was ended, and it ended with the host's one sponge.
+the base's doors; the door opened, it plays its montage, whose throw hides the sponge it holds (`StaticMesh`) and throws a
+`prop_sponge_solto_C`, and it ends at the montage's end. The ATV, the doors and the sponge reach a client through their
+own lanes; the Soltomia did not, so a client saw its ATV move and a sponge appear from nothing. The host sends its box's
+run once per Soltomia (`EventCue` 111 its yaw, then 110 its place; the box's hook runs on every overlap, so the host
+holds the Soltomia it sent), each `opened` while it is active (112, the door fires it once per opening), and its end
+(131). A client spawns a copy there, its begin play, box and end refused, and shows it as the box's run does (its mesh,
+squeak, dust and talk); at 112 the copy plays the montage, and the sponge its throw makes is ended at its birth, since the
+host's crosses; at 131 the copy is destroyed if its own montage has not ended it (`coop/world/soltomia_sync`). A second
+show for a copy that is live moves nothing, and a place or yaw that is not finite spawns nothing.
+
+A joiner is answered at its ready edge from the host's Soltomia as it stands, read fresh: none, or not yet shown, sends
+nothing (the box's run will); shown with no montage playing sends 111 and 110; shown and the montage playing with the
+sponge still held sends 111, 110 and 112, so the copy plays the montage from its start; the sponge thrown sends nothing
+(the creature's last seconds are not shown to a joiner, and the host's sponge crosses on the prop lane). The host logs
+the row it chose: `soltomia: joiner slot <n> -- row <1-4> (<state>), sent <cues>`. Known limits: the cue carries no id,
+so one Soltomia is mirrored (the first active one; a second is named once in the log), and rows 3 and 4 are proven by
+the code and that log line alone, since a rejoin outlasts the montage on the rig. `[V]` on the fork's build of the
+first change: before, the host's Soltomia showed and threw and slot 1 had none; after, slot 1's copy showed at the host's
+place and yaw, played the throw, its own sponge was ended, and it ended with the host's one sponge. The drill is
+`soltomia_drill=show|join` (`coop/dev/soltomia_drill`; reds `soltomia_send_off`, `soltomia_join_off`).
 
 ### The ambient UFOs
 
@@ -357,7 +368,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the in-flight registry | the game, on each peer | mirrored to a joiner as a snapshot |
 | an event's actors | the host | the world-actor mirror |
 | the picnic's warp arrows | the host | each by its place and its end, on the fixture lane; a loaded one bound by place |
-| the garage Soltomia | the host | its show and its opened sent; a client's copy shows and throws, its gameplay refused |
+| the garage Soltomia | the host | its show, its opened and its end sent, and a joiner answered at its ready edge; a client's copy shows, throws and ends, its gameplay refused |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
