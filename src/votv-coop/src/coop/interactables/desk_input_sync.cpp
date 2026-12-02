@@ -437,25 +437,15 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     if (s->connected() && CD::EnsureResolved() && CD::Instance()) PollDials(s);
-    // HOST: a holder that left, or stopped without its offset for kDialHoldIdleMs, lets the dial go. A holder that left
-    // leaves its last speed on every desk, which no peer would send an edge for: the dial is set to rest here, and the
-    // host's own poll sends the rest and where the dial stands.
+    // HOST: a holder that stopped without its offset for kDialHoldIdleMs lets the dial go. A holder that LEFT is
+    // released by OnPeerLeft, the event: a poll of the puppet's presence read a joiner whose puppet was not bound yet as
+    // gone, and freed the dial in the middle of its turn.
     if (s->role() == coop::net::Role::Host) {
         for (int k = 0; k < 2; ++k) {
             const uint8_t h = g_holder[k];
             if (h == kNoHolder || h == LocalSlot()) continue;
-            const bool gone = h >= coop::players::kMaxPeers || !coop::players::Registry::Get().Puppet(h);
             const uint64_t stopped = g_holderStoppedAt[k];
-            if (!gone && !(stopped != 0 && NowMs() >= stopped + kDialHoldIdleMs)) continue;
-            HostSetHolder(s, k, kNoHolder);
-            CD::Scalars sc;
-            if (gone && CD::EnsureResolved() && CD::Instance() && CD::ReadScalars(sc)) {
-                float& speed = k == 0 ? sc.dlFrFilterSpeed : sc.dlPoFilterSpeed;
-                if (speed != 0.f) {
-                    speed = 0.f;
-                    CD::WriteScalars(sc, CD::kPaintNone);
-                }
-            }
+            if (stopped != 0 && NowMs() >= stopped + kDialHoldIdleMs) HostSetHolder(s, k, kNoHolder);
         }
     }
     const auto now = Clock::now();
@@ -675,6 +665,21 @@ void OnPeerLeft(int slot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return;
     const uint8_t leaver = static_cast<uint8_t>(slot);
+    // A dial the leaver held goes free and is left at rest: its last speed would stay on every desk, and no peer would
+    // send an edge for it. The host's own poll sends the rest and where the dial stands.
+    for (int k = 0; k < 2; ++k) {
+        if (g_holder[k] != leaver) continue;
+        HostSetHolder(s, k, kNoHolder);
+        CD::Scalars sc;
+        if (CD::EnsureResolved() && CD::Instance() && CD::ReadScalars(sc)) {
+            float& speed = k == 0 ? sc.dlFrFilterSpeed : sc.dlPoFilterSpeed;
+            if (speed != 0.f) {
+                speed = 0.f;
+                CD::WriteScalars(sc, CD::kPaintNone);
+            }
+        }
+    }
+    if (leaver < coop::players::kMaxPeers) g_lastSpeedFrom[leaver][0] = g_lastSpeedFrom[leaver][1] = 0.f;
     // A verdict the host's machine runs for the leaver finishes as the host machine's own run: the desk stays held,
     // by the host, until the machine's falling edge.
     if (g_nextPrimedSlot == leaver) g_nextPrimedSlot = 0;
