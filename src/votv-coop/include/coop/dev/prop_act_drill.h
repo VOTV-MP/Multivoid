@@ -185,12 +185,11 @@ std::string ContentsHead(const Row& r);
 void UnpackHostReady();
 const char* UnpackHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
 const std::string& LastContentsEids();
-const std::string& LastContentsNpcs();   // its NPC eids (the notepad's Ariral)
 
 // The convert phase's joiner leg (prop_act_drill_convert.cpp). RowsDoneHead is the host's line once its last row passed: the
 // first life prints ConvertLifeOneMarker when it arrives live, and a rejoined client finds it as history. HostJoinTick then
 // waits, each poll, for the first life to leave and a new client to be admitted to its slot with its snapshot sent, and says
-// JoinedHead + "eids=<made props> npcs=<minted NPCs> raw=<consumed eids>" as the host holds them then; null while it waits
+// JoinedHead + "eids=<made props> raw=<consumed eids>" as the host holds them then; null while it waits
 // or when done (`*done`), else an INVALID text. The rejoined client judges it once its own snapshot has been applied.
 std::string RowsDoneHead();
 std::string JoinedHead();

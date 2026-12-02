@@ -572,6 +572,7 @@ std::vector<Watch> g_watches = {
     {kRowSnack,  kTagSnack,  &PreSnack,  "use",  WatchState::Pending, &PostSnack, kSnackDead},
     {kRowBeer,   kTagBeer,   &PreBeer,   "use",  WatchState::Pending, &PostBeer,  kSnackDead},
     {kRowKit,    kTagKit,    &PreKit,    "use",  WatchState::Pending},
+    // The conversion rows, in prop_act_host's kConverts order (which static_asserts it): the notepad is the last.
     {kRowPatty,   kTagConvert,     &PreConvert<0>, "use", WatchState::Pending},
     {kRowSausage, kTagConvert + 1, &PreConvert<1>, "use", WatchState::Pending},
     {kRowBurger,  kTagConvert + 2, &PreConvert<2>, "use", WatchState::Pending},

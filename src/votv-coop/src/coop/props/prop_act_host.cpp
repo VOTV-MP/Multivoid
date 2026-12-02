@@ -40,6 +40,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 
@@ -171,6 +172,13 @@ constexpr const wchar_t* kConverts[] = {L"prop_cookingFood_rawPatty_C", L"prop_c
                                         L"prop_cookingFood_doughBurger_C", L"prop_cookingFood_doughHotdog_C",
                                         L"prop_notebook_busterSpawner_C"};
 static_assert(std::size(kConverts) == coop::prop_act_request::kConvertCount, "one watch row per convertible class");
+// The order is the one of prop_act_request's PreConvert<I> rows (patty, sausage, burger dough, hotdog dough, notepad), and the
+// notepad, whose row converts on any action, is the last: a reorder of either table fails the build here.
+constexpr bool ConvertIs(size_t i, std::wstring_view name) { return std::wstring_view(kConverts[i]) == name; }
+static_assert(ConvertIs(0, L"prop_cookingFood_rawPatty_C") && ConvertIs(1, L"prop_cookingFood_rawSausage_C") &&
+                  ConvertIs(2, L"prop_cookingFood_doughBurger_C") && ConvertIs(3, L"prop_cookingFood_doughHotdog_C") &&
+                  ConvertIs(coop::prop_act_request::kBusterNoteIndex, L"prop_notebook_busterSpawner_C"),
+              "kConverts is in the order of prop_act_request's conversion rows");
 ue_wrap::CachedObjRef g_convertCls[std::size(kConverts)];
 uint32_t g_conversionsRun = 0;
 

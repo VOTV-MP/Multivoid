@@ -525,11 +525,9 @@ void* FindKerfurProp(EL::ElementId kerfurId) {
 namespace {
 bool g_contentsSaid = false;
 std::string g_lastEids;   // the eids of the contents line last said
-std::string g_lastNpcs;   // its NPC eids
 }
 
 const std::string& LastContentsEids() { return g_lastEids; }
-const std::string& LastContentsNpcs() { return g_lastNpcs; }
 
 std::string ContentsHead(const Row& r) { return std::string(kTag) + " host " + r.name + " contents "; }
 
@@ -626,7 +624,6 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
     if (!ready) return nullptr;
     g_contentsSaid = true;
     g_lastEids = eids;
-    g_lastNpcs = npcs;
     coop::host_spawn_watcher::dev::ArmSpawnRecord(false);
     UE_LOGI("%s host %s: contents counted, n=%zu eids %s", kTag, row.name, fresh, eids.empty() ? "none" : eids.c_str());
     Say(ContentsHead(row) + "n=" + std::to_string(fresh) + " poisoned=" + std::to_string(poisoned) + " eids=" + eids + (npcs.empty() ? "" : " npcs=" + npcs));
