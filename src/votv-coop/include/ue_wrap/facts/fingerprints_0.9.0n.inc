@@ -475,6 +475,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_food_c", L"receivetick", L"prop_food_c.receivetick", 0x6082ffdfa2cda429ull, 0x6fc6bea1619c838bull},
     {L"prop_food_coffeecup_c", L"receivetick", L"prop_food_coffeecup_c.receivetick", 0x6082ffdfa2cda429ull, 0xa45f36539fdad51cull},
     {L"prop_food_mre_c", L"actionoptionindex", L"prop_food_mre_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x6b51d55b8cf26273ull},
+    {L"prop_food_mushroom7_c", L"receivebeginplay", L"prop_food_mushroom7_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x20e6ef60d24a6f72ull},
     {L"prop_food_soap_c", L"playerusedon", L"prop_food_soap_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xec09bf425b06abd3ull},
     {L"prop_fungun_rpg_c", L"firebulletprimary", L"prop_fungun_rpg_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0xd95d89a7f1538497ull},
     {L"prop_fungun_stickylauncher_c", L"firebulletprimary", L"prop_fungun_stickylauncher_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x647d22c325732accull},
