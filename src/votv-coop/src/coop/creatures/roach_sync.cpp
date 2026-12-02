@@ -362,7 +362,7 @@ long long SummonEveryMs() {
     if (now < g_intervalRetryMs) return 0;
     g_intervalRetryMs = now + kIntervalRetryMs;
     void* const cdo = R::FindClassDefaultObject(L"ticker_roachSummoner_C");
-    ue_wrap::ParamFrame f(cdo ? R::FindFunction(R::ClassOf(cdo), L"GetActorTickInterval") : nullptr);
+    ue_wrap::ParamFrame f(cdo ? R::FindDispatchFunction(R::ClassOf(cdo), L"GetActorTickInterval", nullptr) : nullptr);
     if (!cdo || !f.valid() || !ue_wrap::Call(cdo, f) || !(f.Get<float>(L"ReturnValue") > 0.f)) {
         UE_LOGW("roach_sync: the summoner's tick interval could not be read (default object %p); asked again in %lld s",
                 cdo, kIntervalRetryMs / 1000);
