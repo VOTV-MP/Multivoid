@@ -1,7 +1,6 @@
 // coop/session/subsystems.cpp -- see coop/session/subsystems.h. The sync-module fan-out lists;
 // a new sync feature wires in here.
 
-#include "ue_wrap/core/gc_pin.h"
 #include "coop/props/trash_mirror.h"
 #include "coop/session/subsystems.h"
 #include "coop/session/desk_subsystems.h"
@@ -159,7 +158,6 @@
 #include "coop/interactables/window_sync.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/world_load_episode.h"
-#include "coop/session/rig_verdict.h"  // Rearm: after DisconnectAll the connection says its own verdicts
 #include "coop/interactables/garbage_sync.h"
 #include "coop/props/pile_look.h"
 #include "coop/props/trash_channel.h"
@@ -470,169 +468,6 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::owner_entity_sync::OnPeerLeftSlot(slot);  // destroy the leaver's owner-entity mirrors (its eyer dies with it)
     coop::hook_sync::OnPeerLeftSlot(slot);  // the leaver's OWNER-PHASE hook mirrors; anchored ones are the host's and stay
     coop::player_inventory_sync::OnDisconnectForSlot(slot);  // re-arm the on-join push; the leaver's profile stays held
-}
-
-DisconnectStats DisconnectAll() {
-    // First: the teardown's reveals (mirror_defer::Reset, below) then find no row to apply.
-    coop::npc_ride::OnDisconnect();
-    // The trash mirrors first, before ForceRelease, which can consume a carried one without
-    // releasing its GC pin -- and a rooted pending-kill actor anchors its world's whole Outer
-    // chain. Retiring them here un-roots, destroys and evicts each drive, so ForceRelease sees no
-    // live mirror and no stale drive entry.
-    coop::trash_mirror::OnDisconnect();
-    coop::pile_look::OnDisconnect();
-    coop::pile_spawn_bind::OnDisconnect();   // this client's own parked clumps go back to the game, before ForceRelease
-    coop::trash_native_hold::ReleaseUnbound();   // and the load hold's unbound ones, the same way
-    coop::remote_prop::ForceRelease();
-    // A disconnect mid-snapshot drops the armed claim set (dangling actor pointers must not survive
-    // into the next session); no sweep.
-    coop::join_membership_sweep::ResetClaimTracking();
-    DisconnectStats stats;
-    stats.initProcessedDropped = coop::prop_lifecycle::OnDisconnect().initProcessedDropped;
-    stats.snapPending = coop::prop_snapshot::OnDisconnect();
-    coop::join_beacon::OnDisconnect();
-    coop::npc_sync::OnDisconnect();
-    coop::world_actor_sync::OnDisconnect();  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map; a host that lives on keeps both
-    coop::piramid_sync::OnDisconnect();  // drop pending gather + gather-edge map + restored-tick set (hooks stay latched)
-    coop::geom_octa_sync::OnDisconnect();  // the host's verdict counts and the counters (the watches stay latched)
-    coop::npc_adoption::OnSessionEnd();  // drop pending deferred adoptions + reset latches
-    coop::building_adopt::Reset();  // the pieces still being looked up
-    coop::building_join::OnSessionEnd();  // the piece keys kept at each joiner's save cut
-    coop::building_lifecycle::OnSessionEnd();  // the piece rows, never the actors
-    coop::kerfur_prop_adoption::OnSessionEnd();  // drop pending prop-form kerfur adoptions
-    coop::dev::dev_lanes::EndSession();  // [dev] the probes' verdicts, before the prop seams reset below, then each drill back to its first step
-    coop::rig_verdict::Rearm();  // a drill that restarts after this says its own verdict, after the probes said theirs
-    coop::prop_drop_intent::Reset();  // clear the client park set + pending places
-    coop::prop_spawn_authoring::Reset();  // drop the menu bracket + the resolved spawn verbs
-    coop::host_spawn_watcher::OnDisconnect();  // drop the ambient-prop death-watch list
-    coop::kerfur_convert::OnDisconnect();  // clear the open conversion verbs
-    coop::kerfur_form_assembler::OnDisconnect();  // dump the containment SUMMARY (always)
-    // The session's hold on the script gate ends with the session's state here -- the one release path,
-    // reached from net_pump::TearDownSession -- so the lanes below tear down as they always have; a
-    // session that lives on (a host whose last client left) takes it again on its next tick.
-    ReleaseSessionGateHold();
-    coop::kerfur_entity::OnDisconnect();  // clear the KerfurId table + free its reserved host ids
-    coop::kerfur_command::OnDisconnect();  // drop pending menu commands
-    coop::kerfur_command_seat::OnDisconnect();  // drop the cached session (the watch stays registered)
-    coop::kerfur_dress_sync::OnDisconnect();  // the words held for unbound Omegas, the pat budgets
-    coop::requester_feedback::OnDisconnect();  // say the routed counts, close the scope
-    coop::subsystems::props::OnDisconnect();  // the props lanes' state, tallies and latches (from the remover queues to the driven props)
-    coop::cheats::OnDisconnect();  // forget the last cheat's status
-    coop::hit_intent::OnDisconnect();  // forget the once-per-session log latches
-    coop::cremator_hit::OnDisconnect();  // say the cremator hits sent and applied, forget the once-per-session latches
-    coop::vent_crawler_sync::OnDisconnect();
-    coop::hand_record_sync::OnDisconnect();  // the hands' records and half-assemblies
-    coop::cover_sync::OnDisconnect();  // the covers sent, the asks and states queued
-    coop::sound_relay::OnDisconnect();
-    coop::desk_short_sync::OnDisconnect();
-    coop::plant_gate::OnDisconnect();  // say the refused counts, start the next session from zero
-    coop::woodchipper_gate::OnDisconnect();  // say the refused ticks and the asks, start the next session from zero
-    coop::plant_sync::OnDisconnect();
-    coop::media_device_sync::OnDisconnect();
-    coop::world_sound_sync::OnDisconnect();
-    coop::garbage_bin_sync::OnDisconnect();
-    coop::sleepingbag_sync::OnDisconnect();
-    coop::item_activate::OnDisconnect();
-    coop::weather_sync::OnDisconnect();
-    coop::explosion_sync::OnDisconnect();  // the class table and the counters, and the request lane's queues, shot tables and client state
-    coop::explosion_parking::OnDisconnect();  // the counters, after a summary
-    coop::interactable_sync::OnDisconnect();
-    coop::keypad_sync::OnDisconnect();
-    coop::time_sync::OnDisconnect();
-    coop::sky_sync::OnDisconnect();
-    coop::subsystems::power::OnDisconnect();
-    coop::atv_part_intent::OnDisconnect();  // the session's part counters, the senders' budgets
-    coop::atv_sync::OnDisconnect();
-    coop::atv_riders::OnDisconnect();  // after the lane's end, so the seat table's exits reached the riders' subscribers
-    coop::drone_sync::OnDisconnect();
-    coop::order_sync::OnDisconnect();
-    coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the barrier queue and the cached gun
-    coop::firefly_sync::OnDisconnect();
-    coop::event_cue_sync::OnDisconnect();  // drop the session the cue watch sends on
-    coop::ambient_creature_sync::OnDisconnect();
-    coop::ambient_fixture_sync::OnDisconnect();
-    coop::sus_hole_intent::OnDisconnect();
-    coop::ambient_births::OnDisconnect();
-    coop::event_fire_sync::OnDisconnect();  // restore the client scheduler (allEvents.Num) + drop the queued fires
-    coop::event_active_sync::OnDisconnect();  // drop the begun-events map and its world stamp
-    coop::creature_event_relay::OnDisconnect();  // a client's applied creature events back out; both halves' state; the session
-    coop::npc_mirror_brain::OnDisconnect();  // what the graph watches refused, and every mark
-    coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks
-    coop::alarm_sync::OnDisconnect();  // drop the cached trigger + poll baseline
-    coop::serverbox_sync::OnDisconnect();  // the poll baseline and the session
-    coop::server_upgrade_sync::OnDisconnect();  // verb snapshots + parked canonical + deny records
-    coop::floppy_slot_sync::OnDisconnect();  // drop the slot shadows, the retry set and the per-sender rate windows
-    coop::floppy_slot_entry::OnDisconnect();  // counters, then the transit marks and the interceptors: the line above drops the UFunctions they name
-    coop::mirror_slot_entry::OnDisconnect();
-    coop::orb_authority::OnDisconnect();  // the encounters the host was judging
-    coop::ufo_sync::OnDisconnect();  // the paths sent and pending
-    coop::puppet_identity::OnDisconnect();  // the resolved classes and stubs, the grunt and wisp_p windows
-    coop::roach_sync::OnDisconnect();  // drop snapshot assembly + tracked set + baselines
-    coop::owner_entity_sync::OnDisconnect();  // destroy ALL owner-entity mirrors (our spawned actors must not linger into SP)
-    coop::hook_sync::OnDisconnect();  // same, for every hook mirror, anchored included
-    coop::skin_preview::OnDisconnect();  // despawn the F1-skins mannequin
-    coop::inventory_pickup_sync::OnDisconnect();
-    coop::chat_sync::OnDisconnect();
-    coop::command_sync::OnDisconnect();  // every command rate bucket and notice clock
-    coop::moderation::cremate::OnDisconnect();  // every trip to the crematorium, with no line
-    coop::stat_orders::OnDisconnect();  // every order and query still waiting is answered Left, the kept session stays
-    coop::turbine_sync::OnDisconnect();
-    coop::woodchipper_sync::OnDisconnect();
-    coop::atv_host_sync::OnDisconnect();
-    coop::flood_sync::OnDisconnect();
-    coop::generator_sync::OnDisconnect();
-    coop::upgrade_sync::OnDisconnect();  // and its own upgrade panel buys locally again
-    coop::device_occupancy::OnDisconnect();
-    coop::notebook_sync::OnDisconnect();  // and its last-published text
-    coop::console_state_sync::OnDisconnect();
-    coop::signal_catch_sync::OnDisconnect();
-    coop::laptop_sync::OnDisconnect();
-    coop::laptop_tab::OnDisconnect();
-    coop::portable_pc_lid::OnDisconnect();
-    coop::laptop_buffer_sync::OnDisconnect();  // quad shadow + assembler
-    coop::floppybox_sync::OnDisconnect();  // box shadows + taken-ring + canonical retries
-    coop::dev::dev_lanes::RearmSelftests();  // [dev] the selftests re-arm for the next session
-    coop::subsystems::desk::OnDisconnect();  // the desk, the drives and the dishes: each lane's counters, shadows and sessions
-    coop::oven_progress_sync::OnDisconnect();  // the known ovens + parked masks
-    coop::sleep_sync::OnDisconnect();
-    coop::nightmare_roll::OnDisconnect();
-    coop::level_visit::OnDisconnect();
-    coop::puppet_hide::OnDisconnect();  // every copy hidden for a dream or a visit is shown
-    coop::sleep_rest::OnDisconnect();  // the session ended: a rest goes back; a host's last client left: its sleep is declared again
-    coop::wisp_attack_sync::OnDisconnect();  // clear damage-cancel latch + handled-wisp edges + pending despawns
-    coop::wisp_tear_mirror::OnDisconnect();  // clear any armed victim-death deadline
-    coop::wisp_grab_hold::OnDisconnect();  // release a live self-grab (un-strand MOVE_None) and drop the holds
-    coop::player_inventory_sync::OnDisconnect();  // client: clear the send-dedup and any pending apply; host: nothing
-    coop::email_sync::OnDisconnect();
-    coop::signal_sync::OnDisconnect();
-    coop::meadow_db_sync::OnDisconnect();  // shadow + pending + tombstones + seed snapshots
-    coop::comp_sync::OnDisconnect();
-    coop::voice_chat::OnDisconnect();
-    coop::window_sync::OnDisconnect();
-    coop::window_stroke_sync::OnDisconnect();
-    coop::broom_stroke::OnDisconnect();  // with no session the game's broom sweeps as written
-    coop::verb_lanes::OnDisconnect();  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
-    coop::kerfus_lanes::OnDisconnect();  // and the Kerfus lanes' records and waiting states
-    coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
-    coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
-    coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives
-    coop::element::bind_wait::Clear("disconnect");  // the messages waiting for a bind go with the session
-    coop::prop_park::OnDisconnect();  // after both receivers gave their props back: the holds a park still has
-    coop::rider_hold::OnDisconnect();  // last: any movement still held ticks again
-    coop::balance_sync::OnDisconnect();  // reset the balance broadcast dedup
-    coop::spill_sync::OnDisconnect();
-    // Last, after every element drain: the client's transfer state, its received identity map (whose binds resolve
-    // against Elements, so it must outlive their drain) and the ephemeral zcoop_<pid> slot the join wrote, which the
-    // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
-    coop::save_transfer::OnDisconnect();
-    coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
-    coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
-    // Every pin on a world-scoped object is session-scoped, so after a full teardown the
-    // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the
-    // departing world's Outer chain, the condition that makes the next map load in this process
-    // adopt an uncollected corpse and die on its null WorldSettings.
-    ue_wrap::GcPin::ReportWorldScopedPins("DisconnectAll");
-    return stats;
 }
 
 void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,

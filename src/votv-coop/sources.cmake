@@ -338,6 +338,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/connect_replay.cpp
     src/coop/session/session_gate_hold.cpp
     src/coop/session/subsystems.cpp
+    src/coop/session/subsystems_teardown.cpp
     src/coop/session/desk_subsystems.cpp
     src/coop/session/power_subsystems.cpp
     src/coop/session/props_subsystems.cpp
