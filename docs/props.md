@@ -436,27 +436,17 @@ lifecycle carries it. `[V]` `bed_bunkMattress` and `prop_sleepingbag_mattress` B
 
 ### Props that change on their own
 
-A joiner loads the host's save, so every keyed world prop is a real save-loaded actor with its
-full Blueprint brain ticking on every peer, and no wire carries arbitrary per-prop scalars. A
-prop whose brain advances a local accumulator (concrete drying, a wall curing, food rotting, a
-plant growing) therefore simulates on each peer independently and drifts; a prop whose change
-is derived from the shared clock does not. The rule is that the host owns autonomous
-progression, in one of three shapes chosen per prop: park the brain and let the host author the
-progression through the existing lanes (the pile shape); a host corrector that re-snaps a
-deterministic, clamped accrual when the game keeps re-enabling the tick (the tape reel, at one
-hertz); or an anchor, a start stamp every peer computes from, valid only while the rate is
-constant ([architecture.md](architecture.md), where the authority is going). The reel corrector
-and the food's tick gate and the buckets' lane are built.
-
-The white mushroom (`prop_food_mushroom7_C`) turns itself: its BeginPlay sets a looping 180 s timer whose `Transform`
-makes a `prop_puffballMature_C` one time in twenty and ends the mushroom. It crosses as any prop, whoever made it (a
-harvest, a spawner, the save, a hand). The roll is the host's: a client clears each copy's timer (`K2_ClearTimer` on
-`Transform`, the inverse of the Blueprint's own set) from the food lane's poll (`coop/props/prop_food_sync`), and the
-host's puffball and the mushroom's end reach it as a birth and a destroy. It used to be held off the wire altogether,
-taken for a hidden growing stage, so a client never saw a white mushroom at all. `[RD]` on the rig
-(`harness/autotest/autotest_farm_harvest.cpp`): a white mushroom from each peer's harvest stands on both, every host
-copy's timer is set and no client copy's, and the host's two turned into two puffballs that stand on the client while
-its two copies went.
+A joiner loads the host's save, so every keyed world prop is a real save-loaded actor with its full Blueprint brain ticking on
+every peer, and no wire carries arbitrary per-prop scalars. A prop whose brain advances a local accumulator (concrete drying, a
+wall curing, food rotting, a plant growing) therefore simulates on each peer independently and drifts; a prop whose change is
+derived from the shared clock does not. The rule is that the host owns autonomous progression, in one of three shapes chosen
+per prop: park the brain and let the host author the progression through the existing lanes (the pile shape); a host corrector
+that re-snaps a deterministic, clamped accrual when the game keeps re-enabling the tick (the tape reel, at one hertz); or an
+anchor, a start stamp every peer computes from, valid only while the rate is constant ([architecture.md](architecture.md),
+where the authority is going). The reel corrector and the food's tick gate and the buckets' lane are built. The white mushroom
+(`prop_food_mushroom7_C`) crosses as any prop; a client clears each copy's looping puffball timer at its BeginPlay
+(`coop/props/prop_food_sync`), so only the host's turns. `[RD]` on the rig (`harness/autotest/autotest_farm_harvest.cpp`): host
+copies armed, the client's not, and the host's turn leaves puffballs on both.
 
 A world food takes the first shape (`coop/props/prop_food_sync`). Its tick rolls temperature and spoilage and, at the
 ends of the range, spawns a burnt or frozen copy and destroys itself, so a client's copy is refused its tick at the
