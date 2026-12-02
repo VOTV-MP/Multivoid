@@ -62,6 +62,9 @@ bool CallInit(void* term, const std::wstring& name, bool hide, void* dish);
 bool RunCommand(void* term, const std::wstring& line);
 bool CallWriteToLog(void* term, const std::wstring& text, uint8_t bracketsType);
 bool ConsumeInput(void* term);
+// The panel's own last step of entering a console: the terminal's Enter, which panel_SATconsole_C calls three frames after
+// it enters the interface (a drill that enters the interface itself makes the same call).
+bool CallEnter(void* term);
 
 // The panels, named by the placed actor's name, which the map gives every machine alike: a panel's
 // name, and this machine's panel of that name in the desk's list, or null.

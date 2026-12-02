@@ -50,7 +50,7 @@ constexpr uint64_t kCheckEveryMs  = 250;     // a wait reads the log and counts 
 constexpr int      kTagCal        = 0x53434443;  // 'SCDC'
 UE_FACT_FN(kRowCalibratteDish, "dev.sat_console_drill", L"ui_console_C", L"calibratteDish", Declared);
 
-enum class Step : uint8_t { Arm, CalWait, SauceWait, HashWait, AllWait, ConflictWait, Done };
+enum class Step : uint8_t { Arm, CalWait, SauceWait, HashWait, AllWait, ConflictHold, ConflictWait, Done };
 Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 int      g_session = 1;
@@ -62,6 +62,7 @@ int      g_calHere = 0;        // calibratteDish bodies on this peer's own termi
 int      g_calForClients = 0;  // HOST: calibratteDish bodies on a terminal it runs for a client
 uint64_t g_nextCheckMs = 0;
 bool     g_hostArmed = false;
+bool     g_conflictEntered = false;  // HOST, conflict: its player entered the first console
 bool     g_conflictTyped = false;  // HOST, conflict: its sd.calall was typed at the first console
 uint64_t g_baseConflicts = 0, g_baseHostRan = 0, g_baseHostRefused = 0;  // HOST, conflict: the lane's counts when it typed
 bool     g_hostDone = false;
@@ -199,15 +200,16 @@ void ClientTick() {
                 return;
             }
             if (Conflict()) {
-                // At the second console: the host types at the first. The red types a line that ends at once, so the
-                // host's sd.calall has no run to clash with.
+                // At the second console: the host types at the first. A line runs only for the player who holds its
+                // console, so the player enters it as the game's panel does, and types once its claim stands. The red
+                // types a line that ends at once, so the host's sd.calall has no run to clash with.
                 void* hostPanel = nullptr;
                 void* clientPanel = nullptr;
-                if (!DrillPanels(hostPanel, clientPanel) || !SC::WriteUsed(term, clientPanel)) {
-                    Abandon("fewer than two SAT console panels stand, or this terminal took none");
+                if (!DrillPanels(hostPanel, clientPanel) || !EnterConsole(clientPanel)) {
+                    Abandon("fewer than two SAT console panels stand, or this player could not enter the second");
                     return;
                 }
-                Type(term, Mode() == "conflict" ? L"sd.calall" : L"time", Step::ConflictWait);
+                Go(Step::ConflictHold);
                 return;
             }
             Type(term, L"sd.calall", Step::AllWait);
@@ -314,6 +316,17 @@ void ClientTick() {
         if (Expired(kAnswerBoundMs)) Abandon("sd.calall neither started a busy run nor answered busy within 30 s (a bound, not a verdict)");
         return;
     }
+    case Step::ConflictHold: {
+        void* hostPanel = nullptr;
+        void* clientPanel = nullptr;
+        if (!DrillPanels(hostPanel, clientPanel)) return;
+        if (!HoldsConsole(clientPanel, static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()))) {
+            if (Expired(kArmBoundMs)) Abandon("within 60 s (a bound, not a verdict) the claim of the second console did not stand in this client's table");
+            return;
+        }
+        Type(term, Mode() == "conflict" ? L"sd.calall" : L"time", Step::ConflictWait);
+        return;
+    }
     case Step::ConflictWait: {
         if (Mode() == "conflict_red") {
             if (SU::LaneCounts().linesSent < 1) return;
@@ -411,17 +424,22 @@ void HostConflict() {
     void* clientPanel = nullptr;
     if (!live || !term || !DrillPanels(hostPanel, clientPanel)) return;
     if (!g_conflictTyped) {
+        // The host's player enters the first console and types once its own claim stands: a line runs only for who holds.
+        if (!g_conflictEntered) {
+            g_conflictEntered = true;
+            if (!EnterConsole(hostPanel)) {
+                g_hostDone = true;
+                UE_LOGW("[SAT-DRILL] ABANDONED on the host in session %d: its player could not enter the first console", g_session);
+            }
+            return;
+        }
+        if (!HoldsConsole(hostPanel, 0)) return;
         g_conflictTyped = true;
         const SU::Counts before = SU::LaneCounts();
         g_baseConflicts = before.conflicts;
         g_baseHostRan = before.hostRan;
         g_baseHostRefused = before.hostRefused;
         SC::RunCommand(term, L"clr");
-        if (!SC::WriteUsed(term, hostPanel)) {
-            g_hostDone = true;
-            UE_LOGW("[SAT-DRILL] ABANDONED on the host in session %d: the terminal took no panel", g_session);
-            return;
-        }
         SC::RunCommand(term, L"sd.calall");
         UE_LOGI("[SAT-DRILL] host: typed 'sd.calall' at console '%ls' while the client's console runs on",
                 SC::PanelName(hostPanel).c_str());
@@ -442,8 +460,13 @@ void HostConflict() {
     }
     if (c.hostRan > g_baseHostRan) {
         g_hostDone = true;
-        UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall ran at console '%ls' although console '%ls' was "
-                "running it", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(), SC::PanelName(clientPanel).c_str());
+        if (Mode() == "conflict_red")
+            UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall ran at console '%ls' and nothing held it back: "
+                    "console '%ls' had run only 'time', which ended, so no clash stood to be judged (the red arm's end)",
+                    g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(), SC::PanelName(clientPanel).c_str());
+        else
+            UE_LOGW("[SAT-DRILL] FAIL in session %d (%s): the host's sd.calall ran at console '%ls' although console '%ls' was "
+                    "running it", g_session, Mode().c_str(), SC::PanelName(hostPanel).c_str(), SC::PanelName(clientPanel).c_str());
         return;
     }
     if (c.hostRefused > g_baseHostRefused) {
@@ -492,6 +515,7 @@ void HostTick(coop::net::Session* s) {
 
 void Tick(coop::net::Session* s) {
     if (!Enabled() || !s || !s->connected()) return;
+    TickEnterTail();
     if (Mode() == "holds") {
         holds::Tick(s);
         return;
@@ -534,7 +558,7 @@ void OnDisconnect() {
     g_sawBusy = false;
     g_calHere = g_calForClients = 0;
     g_hostArmed = g_hostDone = false;
-    g_conflictTyped = false;
+    g_conflictEntered = g_conflictTyped = false;
     g_hostBoxesBefore = 0;
     g_nextCheckMs = 0;
 }

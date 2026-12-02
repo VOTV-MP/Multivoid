@@ -33,6 +33,34 @@ bool DrillPanels(void*& hostPanel, void*& clientPanel) {
     return true;
 }
 
+namespace {
+constexpr uint64_t kEnterFrames = 3;   // the panel's own DelayFrames between entering the interface and the terminal's Enter
+uint64_t g_enterAt = 0;                // the tick at which the terminal's Enter is called, as the panel's chain does
+}  // namespace
+
+bool EnterConsole(void* panel) {
+    void* const player = coop::players::Registry::Get().Local();
+    void* const term = ue_wrap::sat_console::LocalTerminal();
+    if (!player || !term || !ue_wrap::sat_console::WriteUsed(term, panel) ||
+        !ue_wrap::device_screen::EnterInterface(player, term))
+        return false;
+    g_enterAt = coop::net_pump::TickSerial() + kEnterFrames;
+    return true;
+}
+
+void TickEnterTail() {
+    if (!g_enterAt || coop::net_pump::TickSerial() < g_enterAt) return;
+    g_enterAt = 0;
+    if (void* const term = ue_wrap::sat_console::LocalTerminal()) ue_wrap::sat_console::CallEnter(term);
+}
+
+bool HoldsConsole(void* panel, uint8_t slot) {
+    const std::wstring key = coop::device_occupancy::SatClaimKey(panel);
+    return !key.empty() && coop::device_occupancy::HolderOf(key.c_str()) == slot;
+}
+
+void ResetEnterTail() { g_enterAt = 0; }
+
 namespace holds {
 namespace {
 
@@ -76,12 +104,6 @@ bool Due() {
 
 uint8_t HolderOf(const std::wstring& key) { return DO::HolderOf(key.c_str()); }
 
-// The local player enters `panel`'s console: the shared terminal names it as the panel last used, and the game's own
-// enter ends with the terminal as the active interface.
-bool Enter(void* player, void* term, void* panel) {
-    return SC::WriteUsed(term, panel) && DS::EnterInterface(player, term);
-}
-
 // Whether this peer can act: its player, the desk's terminal, and the two consoles with their claim keys.
 bool Ready(void*& player, void*& term) {
     player = coop::players::Registry::Get().Local();
@@ -104,7 +126,7 @@ void HostTick(coop::net::Session* s) {
     void* term = nullptr;
     if (g_step == Step::Arm) {
         if (!s->IsSlotWorldReady(kClientSlot) || !Ready(player, term)) return;
-        if (!Enter(player, term, g_hostPanel)) {
+        if (!EnterConsole(g_hostPanel)) {
             Abandon("the host could not enter its console");
             return;
         }
@@ -144,7 +166,7 @@ void ClientTick() {
     case Step::Arm:
         // The host's claim is the event that says the second console is the one to take.
         if (HolderOf(g_hostKey) != kHostSlot) return;
-        if (!Enter(player, term, g_clientPanel)) {
+        if (!EnterConsole(g_clientPanel)) {
             Abandon("this client could not enter its console");
             return;
         }
@@ -170,7 +192,7 @@ void ClientTick() {
             return;
         }
         if (in || HolderOf(g_clientKey) != kFree) return;
-        if (!Enter(player, term, g_hostPanel)) {
+        if (!EnterConsole(g_hostPanel)) {
             Abandon("this client could not enter the host's console");
             return;
         }
@@ -186,7 +208,7 @@ void ClientTick() {
             Fail("this client's entry into the host's console took or freed the host's hold");
             return;
         }
-        if (in) return;   // the refusal puts it out a few ticks after the entry
+        if (in) return;   // the refusal puts it out once the panel's own enter has run
         UE_LOGI("[SAT-DRILL] client DONE in session %d (holds): two consoles held at once (the host at '%ls', this client "
                 "at '%ls'); this client's entry into the host's console was refused, the host's hold kept -- PASS",
                 g_session, SC::PanelName(g_hostPanel).c_str(), SC::PanelName(g_clientPanel).c_str());
@@ -214,6 +236,7 @@ void OnDisconnect() {
     g_hostPanel = g_clientPanel = nullptr;
     g_left = false;
     g_bothSaid = false;
+    ResetEnterTail();
 }
 
 }  // namespace holds

@@ -268,6 +268,12 @@ bool CallWriteToLog(void* term, const std::wstring& text, uint8_t bracketsType) 
     return Call(term, f);
 }
 
+bool CallEnter(void* term) {
+    if (!g_resolved || !IsTerminal(term)) return false;
+    ParamFrame f(TerminalFn(term, L"Enter"));
+    return f.valid() && Call(term, f);
+}
+
 bool ConsumeInput(void* term) {
     if (!g_resolved || !IsTerminal(term)) return false;
     if (!WriteFStringField(term, g_offCommand, std::wstring())) return false;

@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::dev::sat_console_drill {
@@ -19,6 +21,16 @@ namespace coop::dev::sat_console_drill {
 // The two consoles a drill's peers use: the desk's panels in the order of their names, the host at the first and the
 // client at the second. False while fewer than two stand (the desk is not live). Game thread.
 bool DrillPanels(void*& hostPanel, void*& clientPanel);
+
+// This peer's player enters `panel`'s console as the game's panel does: the shared terminal names the panel, the
+// terminal becomes the active interface, and (TickEnterTail, every tick) the terminal's own Enter follows three ticks on,
+// as the panel's DelayFrames(3) leaves it. False when the player, the terminal or the entry is missing. Game thread.
+bool EnterConsole(void* panel);
+void TickEnterTail();
+
+// Whether this peer's table holds `panel`'s console for `slot`: the claim the occupancy lane keeps, an event a drill
+// waits on before it types at the console. Game thread.
+bool HoldsConsole(void* panel, uint8_t slot);
 
 namespace holds {
 
