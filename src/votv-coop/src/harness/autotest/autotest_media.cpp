@@ -239,7 +239,7 @@ bool Place(Arm arm, Device& d) {
             RV::Say(TagOf(arm), RV::Outcome::Invalid, "the host's device could not be placed or has no key");
             return false;
         }
-        if (!WaitGT("the placed device known to the lane", 30, [&] { return MDR::Find(d.key) != nullptr; })) return false;
+        if (!WaitGT("the placed device known to the lane and past its BeginPlay", 30, [&] { return MDR::IsReady(d.key); })) return false;
         if (d.tv) MDR::PowerOn(d.key);
     }
     if (!MDR::Catalog(d.key, d.a, d.b)) {
@@ -301,7 +301,7 @@ void RunClient(Arm arm) {
     d.key = key;
     d.a = a;
     d.b = b;
-    if (!WaitGT("the copy of the device", 60, [&] { return MDR::Find(d.key) != nullptr; })) return;
+    if (!WaitGT("the copy of the device, past its BeginPlay", 60, [&] { return MDR::IsReady(d.key); })) return;
     uint64_t first = 0, second = 0;
     if (!MDR::Catalog(d.key, first, second) || first != d.a || second != d.b) {
         RV::Say(TagOf(arm), RV::Outcome::Invalid, "this peer's catalog for the device differs from the host's (%llu, %llu against %llu, %llu)",
@@ -373,7 +373,7 @@ void RunJoinHost() {
         RV::Say(tag, RV::Outcome::Invalid, "the host's radio or TV could not be placed or has no key");
         return;
     }
-    if (!WaitGT("both devices known to the lane", 30, [&] { return MDR::Find(p.radio) && MDR::Find(p.tv); })) return;
+    if (!WaitGT("both devices known to the lane and past their BeginPlay", 30, [&] { return MDR::IsReady(p.radio) && MDR::IsReady(p.tv); })) return;
     MDR::PowerOn(p.tv);
     uint64_t other = 0;
     if (!MDR::Catalog(p.radio, p.radioTrack, other) || !MDR::Catalog(p.tv, p.tvTrack, other)) {
@@ -466,7 +466,7 @@ void RunRejoin() {
     p.radioTrack = rt;
     p.tvTrack = tt;
     if (!MDR::PrepareCatalog(tag)) return;
-    if (!WaitGT("the copies of the radio and the TV", 60, [&] { return MDR::Find(p.radio) && MDR::Find(p.tv); })) return;
+    if (!WaitGT("the copies of the radio and the TV, past their BeginPlay", 60, [&] { return MDR::IsReady(p.radio) && MDR::IsReady(p.tv); })) return;
     MDR::PowerOn(p.tv);
     // The host sent `sent` states after the edge: once this peer has taken that many and every copy has settled, what a copy
     // reads is what it will read, and a copy that is not on its track is a state the host did not send.

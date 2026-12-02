@@ -48,6 +48,10 @@ enum class Apply : uint8_t { Done, Waiting, NoSuchTrack };
 // never called then. `opened`, when given, is set when this call ran the device's openLink or changed a TV's channel.
 Apply ApplyState(void* actor, const State& state, bool* opened = nullptr);
 
+// Whether the device has run its own BeginPlay: a radio always, a TV once its interface is set. ApplyState does nothing to a TV
+// before that (Apply::Waiting), and a caller that acts on a TV waits for it.
+bool IsReady(void* actor);
+
 // Whether the device's player has media open: not preparing one, and a url loaded. A track named in `data` is not yet that: a
 // file the player cannot open leaves `data` set and this false.
 bool IsOpen(void* actor);

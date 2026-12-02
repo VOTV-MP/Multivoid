@@ -55,6 +55,7 @@ Field g_brightness{L"brightness"};
 Field g_squeezeX{L"squeeze_x"};
 Field g_squeezeY{L"squeeze_y"};
 Field g_gamemode{L"gamemode"};
+Field g_interface{L"interface"};
 
 void* g_layoutClass[2] = {nullptr, nullptr};
 int32_t g_stride = 0, g_link = -1;
@@ -287,10 +288,17 @@ bool Read(void* actor, State& out) {
     out = value;
     return true;
 }
+bool IsReady(void* actor) {
+    const Kind kind = KindOf(actor);
+    // A TV makes its dynamic material, takes its channel and sets its interface in its BeginPlay, 0.2 s after it is born. A
+    // channel taken before that is taken again by it, found busy and dropped with the channel still held, so nothing is written
+    // to a TV until its interface is set.
+    return kind == Kind::Radio || (kind == Kind::Tv && Object(actor, g_interface) != nullptr);
+}
 
 Apply ApplyState(void* actor, const State& state, bool* opened) {
     const Kind kind = KindOf(actor);
-    if (kind == Kind::None || !Layout(actor)) return Apply::Waiting;
+    if (kind == Kind::None || !Layout(actor) || !IsReady(actor)) return Apply::Waiting;
     const int32_t data = g_data.Of(actor), mode = g_mode.Of(actor), pause = g_pause.Of(actor);
     if (data < 0 || mode < 0 || pause < 0) return Apply::Waiting;
     auto* base = static_cast<uint8_t*>(actor);

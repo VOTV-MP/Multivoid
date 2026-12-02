@@ -64,6 +64,11 @@ std::string Describe(const MD::State& s) {
 
 void* Find(const std::string& key) { return coop::media_device_sync::DeviceOf(std::wstring(key.begin(), key.end())); }
 
+bool IsReady(const std::string& key) {
+    void* const device = Find(key);
+    return device && MD::IsReady(device);
+}
+
 bool IsOpen(const std::string& key) {
     void* const device = Find(key);
     return device && MD::IsOpen(device);

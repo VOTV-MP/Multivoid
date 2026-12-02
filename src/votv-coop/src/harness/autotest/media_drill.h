@@ -37,6 +37,9 @@ std::string Describe(const MD::State& s);
 // The device a key names here, by the lane's own lookup (an ATV radio's key is `atv:<key>`). Null when there is none.
 void* Find(const std::string& key);
 
+// Whether the device named by `key` has run its BeginPlay (ue_wrap::media_device::IsReady). Game thread.
+bool IsReady(const std::string& key);
+
 // Whether the device named by `key` has its media open (ue_wrap::media_device::IsOpen). Game thread.
 bool IsOpen(const std::string& key);
 
