@@ -1427,6 +1427,9 @@ msgstr "[[That player is not here.]]"
 msgid "That text is too long."
 msgstr "[[That text is too long.]]"
 
+msgid "That way is closed while playing together."
+msgstr "[[That way is closed while playing together.]]"
+
 msgid "That's your own server -- you're already hosting it."
 msgstr "[[That's your own server -- you're already hosting it.]]"
 
