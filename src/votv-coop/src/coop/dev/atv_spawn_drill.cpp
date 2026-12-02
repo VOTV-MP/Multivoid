@@ -52,6 +52,10 @@ constexpr int      kSlot          = 1;       // HOST: the joiner the drill serve
 constexpr float    kAimAheadCm    = 300.f;   // CLIENT, menu: the ground it looks at, in front of its player
 constexpr float    kHalfHeightCm  = 85.f;    // the player capsule's half height: its feet
 constexpr const char* kMenuHostReady = "ATV-SPAWN-DRILL host holds the client body";
+// nocheat: what the client's press came to, said to the host (which judges the arm: it holds the host's ATVs and the lane's
+// counts). The press was refused on the client with the cheat hint, or the host was asked.
+constexpr const char* kNoCheatRefusedHere = "ATV-SPAWN-DRILL nocheat client refused its own press";
+constexpr const char* kNoCheatAsked = "ATV-SPAWN-DRILL nocheat client asked the host";
 constexpr uint64_t kRightsBoundMs = 60000;  // CLIENT, menu: the host's cheat setting reaches this client by the replication
 constexpr int      kReads         = 5;       // CLIENT: reads in a row a verdict must hold: a second at 4 Hz
 
@@ -69,15 +73,19 @@ int      g_respawnReads = 0;   // CLIENT, join: reads in a row after a mirror wa
 uint32_t g_spawnedBefore = 0;  // CLIENT, menu: the mirrors spawned before the menu took the ATV
 bool     g_hostReadySaid = false;  // HOST, menu: it said it holds a body for the client
 bool     g_hostReadySeen = false;  // CLIENT, menu: it read that line
-bool     g_hostCheatsAsked = false;  // HOST, menu: it turned the cheat setting on, which the menu ATV needs
+bool     g_hostCheatsAsked = false;  // HOST, menu and nocheat: it set the cheat setting the arm needs
+size_t   g_hostAtvBase = 0;          // HOST, nocheat: the ATVs standing when it said it holds the client's body
 uint64_t g_rightsSince = 0;        // CLIENT, menu: when it began to wait for its right to cheat
 
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::atv_spawn_drill);
     return s;
 }
+bool NoCheat() { return Mode() == "nocheat"; }
+// The arms in which the client takes the ATV from its spawn menu: menu (cheats on) and nocheat (cheats off).
+bool MenuArm() { return Mode() == "menu" || NoCheat(); }
 bool Enabled() {
-    return Mode() == "run" || Mode() == "join" || Mode() == "park" || Mode() == "divergence" || Mode() == "menu";
+    return Mode() == "run" || Mode() == "join" || Mode() == "park" || Mode() == "divergence" || MenuArm();
 }
 // The arms whose ATV must be in the world the host takes for the joiner.
 bool Taking() { return Mode() == "join" || Mode() == "divergence"; }
@@ -156,7 +164,7 @@ void MenuTake() {
     if (!g_hostReadySeen && !(g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady))) return;
     // The menu is a cheat tool: the player presses it once the host's setting and its own right have reached this machine
     // (the same read the client's refusal makes). The host said its line after turning the setting on.
-    if (!coop::cheats::ReadClientRights().Open()) {
+    if (!NoCheat() && !coop::cheats::ReadClientRights().Open()) {
         const uint64_t now = ::GetTickCount64();
         if (!g_rightsSince) g_rightsSince = now;
         if (now - g_rightsSince > kRightsBoundMs)
@@ -176,6 +184,7 @@ void MenuTake() {
     const size_t before = CountAllAtvs();
     const uint32_t asked = coop::atv_spawn_ask::Asked();
     const uint32_t refusedHere = coop::atv_spawn_ask::RefusedHere();
+    const uint32_t refusedCheat = coop::atv_spawn_ask::RefusedHereCheat();
     g_spawnedBefore = coop::atv_sync::SpawnedEver();
     if (!ue_wrap::spawn_menu::SpawnRow(row)) {
         Abandon("the spawn menu's own spawn() could not be driven");
@@ -184,6 +193,22 @@ void MenuTake() {
     const size_t after = CountAllAtvs();
     if (after > before) {
         Fail("an ATV stands on this client that the host did not make: the spawn menu's own spawn ran here");
+        return;
+    }
+    if (NoCheat()) {
+        if (coop::atv_spawn_ask::Asked() != asked) {
+            UE_LOGW("[ATV-SPAWN-DRILL] client (nocheat): the press was asked of the host although the host has not let its "
+                    "players cheat -- the host's own check must answer");
+            coop::dev::drill_chat::Say(kNoCheatAsked);
+        } else if (coop::atv_spawn_ask::RefusedHereCheat() > refusedCheat) {
+            UE_LOGI("[ATV-SPAWN-DRILL] client (nocheat): the press was refused here for the cheat setting, with the game's "
+                    "hint, and no ATV stands here (%zu before and after)", before);
+            coop::dev::drill_chat::Say(kNoCheatRefusedHere);
+        } else {
+            Abandon("the press was neither asked nor refused for cheats (the lane's own line says why)");
+            return;
+        }
+        g_step = Step::Done;
         return;
     }
     if (coop::atv_spawn_ask::Asked() == asked) {
@@ -198,19 +223,43 @@ void MenuTake() {
     g_step = Step::Judge;
 }
 
+// HOST, nocheat: an ATV standing here, or an ask the lane made into one, is the FAIL, at once. The client's press ended
+// either refused on the client (nothing was asked, so nothing can follow) or asked of the host, whose own cheat check must
+// then refuse it with a counted refusal: both end the arm, once no ATV stands.
+void HostNoCheat() {
+    if (CountAllAtvs() > g_hostAtvBase || coop::atv_spawn_ask::Granted() > 0) {
+        Fail("an ATV stands on the host: the client's menu ATV was made although the host has not let its players cheat");
+        return;
+    }
+    if (coop::dev::drill_chat::SeenHas(kNoCheatRefusedHere)) {
+        UE_LOGI("[ATV-SPAWN-DRILL] host DONE (nocheat): the client refused its own press for the cheat setting, and no ATV "
+                "stands here (%zu) -- PASS", g_hostAtvBase);
+        g_step = Step::Done;
+        return;
+    }
+    if (!coop::dev::drill_chat::SeenHas(kNoCheatAsked)) return;
+    if (coop::atv_spawn_ask::RefusedCheat() == 0) {
+        if (coop::atv_spawn_ask::Refused() > 0) Abandon("the host refused the client's ask for another reason than cheats");
+        return;
+    }
+    UE_LOGI("[ATV-SPAWN-DRILL] host DONE (nocheat): the client asked and the host's own check refused it for cheats, and no "
+            "ATV stands here (%zu) -- PASS", g_hostAtvBase);
+    g_step = Step::Done;
+}
+
 void HostTick(coop::net::Session* s) {
     if (g_step == Step::Done || !Due()) return;
-    if (Mode() == "menu") {
+    if (MenuArm()) {
         // The client's spawn menu asks; nothing is spawned here. The host first says it holds the client's body, the read
         // its judge makes (an ask before that is refused for no body); the client presses once it has read the line.
         // A refusal after that is the aim's, not the lane's (the lane says which, once): the drill could not do its part.
         if (!g_hostReadySaid) {
             // The host lets its players cheat first: the spawn menu is a cheat tool, and the host refuses an ask from a
             // player it has not let. The setting is the same one the host's panel sets, put on by the same line.
-            if (!coop::cheats::PlayersMayCheat()) {
+            if (coop::cheats::PlayersMayCheat() == NoCheat()) {
                 if (!g_hostCheatsAsked) {
                     g_hostCheatsAsked = true;
-                    coop::command_sync::Submit("set net.allow_player_cheats 1");
+                    coop::command_sync::Submit(NoCheat() ? "set net.allow_player_cheats 0" : "set net.allow_player_cheats 1");
                 }
                 return;
             }
@@ -219,10 +268,12 @@ void HostTick(coop::net::Session* s) {
             ue_wrap::FVector at{};
             if (!s->IsSlotWorldReady(kSlot) || !body || !E::TryGetActorLocation(body, at)) return;
             g_hostReadySaid = true;
+            g_hostAtvBase = CountAllAtvs();
             coop::dev::drill_chat::Say(kMenuHostReady);
             UE_LOGI("[ATV-SPAWN-DRILL] host (menu): holds the client's body at (%.0f, %.0f, %.0f) -- said so", at.X, at.Y, at.Z);
             return;
         }
+        if (NoCheat()) { HostNoCheat(); return; }
         if (coop::atv_spawn_ask::Refused() > 0) { Abandon("the host refused the client's ask (its atv_spawn_ask line says why)"); return; }
         if (coop::atv_spawn_ask::Granted() == 0) return;
         UE_LOGI("[ATV-SPAWN-DRILL] host (menu): the client's ask was granted -- an ATV made here");
@@ -270,8 +321,8 @@ void ClientTick() {
     if (g_step == Step::Done) return;
     if (g_step == Step::Arm) {
         // The chat's history starts at the first read, so the menu arm reads from the first tick.
-        if (Mode() == "menu" && !g_hostReadySeen) g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady);
-        if (coop::net_pump::HasAnnouncedWorldReady()) g_step = Mode() == "menu" ? Step::Menu : Step::Judge;
+        if (MenuArm() && !g_hostReadySeen) g_hostReadySeen = coop::dev::drill_chat::SeenHas(kMenuHostReady);
+        if (coop::net_pump::HasAnnouncedWorldReady()) g_step = MenuArm() ? Step::Menu : Step::Judge;
         return;
     }
     if (!Due()) return;

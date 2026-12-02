@@ -39,6 +39,8 @@ uint32_t Asked();
 uint32_t Granted();
 uint32_t Refused();
 uint32_t RefusedHere();  // CLIENT: the asks it refused itself, with a hint, by the host's own bounds
+uint32_t RefusedHereCheat();  // CLIENT: of those, the ones for the host's cheat setting or this player's right
+uint32_t RefusedCheat();      // HOST: the asks it refused for the sender's cheat right
 
 // HOST: a departed slot's pace and its first-refusal word.
 void OnPeerGone(uint8_t slot);

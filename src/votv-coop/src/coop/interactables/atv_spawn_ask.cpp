@@ -45,9 +45,11 @@ constexpr N::IntentBudget kAskBudget{1.0f, 1.0f / 3.0f};
 
 N::Session* g_session = nullptr;
 N::IntentBucket g_bucket[N::kMaxPeers];    // HOST: each slot's asks
+N::IntentBucket g_hintBucket[N::kMaxPeers];  // HOST: each slot's refusal hints, one a refill window (the budget above)
 bool g_saidRefused[N::kMaxPeers] = {};     // HOST: a slot's first refusal is said, the rest are counted
 bool g_saidNoFeedback = false;             // HOST: a hint that could not go is said once
 uint32_t g_asked = 0, g_granted = 0, g_refused = 0, g_sendFailed = 0, g_refusedHere = 0;
+uint32_t g_refusedHereCheat = 0, g_refusedCheat = 0, g_hintsHeld = 0;
 
 bool Finite(const N::AtvSpawnAskPayload& p) {
     return std::isfinite(p.x) && std::isfinite(p.y) && std::isfinite(p.z) && std::isfinite(p.yaw);
@@ -56,6 +58,17 @@ bool Finite(const N::AtvSpawnAskPayload& p) {
 // The drill's red arm: the ask is made and the client's own spawn runs anyway.
 bool CancelOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atv_spawn_cancel_off);
+    return off;
+}
+
+// The drill's nocheat arm, its red: the client skips its cheat mirror (CLIENT) and the host skips its cheat check (HOST),
+// so an ask goes out and is made although the host has not let its player cheat. Never set.
+bool CheatMirrorOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atv_spawn_cheat_mirror_off);
+    return off;
+}
+bool HostCheatCheckOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atv_spawn_host_cheat_check_off);
     return off;
 }
 
@@ -68,7 +81,8 @@ const char* WhyRefusedHere(const N::AtvSpawnAskPayload& p, char* detail, size_t 
         return l10n::T("Not ready to place this yet.");
     }
     const coop::cheats::ClientRights rights = coop::cheats::ReadClientRights();
-    if (!rights.Open()) {
+    if (!CheatMirrorOff() && !rights.Open()) {
+        ++g_refusedHereCheat;
         std::snprintf(detail, detailCap, "the host's setting is %s, this player's right is %s",
                       rights.hostAllows ? "on" : "off", rights.mine ? "granted" : "withheld");
         return l10n::T("The host has not allowed cheats.");
@@ -100,6 +114,12 @@ void SayHint(const char* line) {
 // Scope, which sends it there. No hint (null) for a refusal whose asker has no world to read one in, or whose ask was forged.
 void TellAsker(int slot, const char* hint) {
     if (!hint) return;
+    // One hint a refill window for a slot: the first refusal since its bucket last refilled is told, the rest are counted, so
+    // a flood of asks is answered by one reliable a window.
+    if (!g_hintBucket[slot].Take(kAskBudget, N::NowMs())) {
+        ++g_hintsHeld;
+        return;
+    }
     if (!coop::requester_feedback::Ready()) {
         if (!g_saidNoFeedback) {
             g_saidNoFeedback = true;
@@ -179,7 +199,8 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     } else if (!g_bucket[slot].Take(kAskBudget, N::NowMs())) {
         why = "it asked under 3 s ago";
         hint = l10n::T("Wait a moment before placing another.");
-    } else if (!coop::cheats::SenderMayCheat(session, static_cast<uint8_t>(slot))) {
+    } else if (!HostCheatCheckOff() && !coop::cheats::SenderMayCheat(session, static_cast<uint8_t>(slot))) {
+        ++g_refusedCheat;
         why = "the host has not let it use cheats";
         hint = l10n::T("The host has not allowed cheats.");
     } else if (!Finite(p)) {
@@ -224,22 +245,27 @@ uint32_t Asked() { return g_asked; }
 uint32_t Granted() { return g_granted; }
 uint32_t Refused() { return g_refused; }
 uint32_t RefusedHere() { return g_refusedHere; }
+uint32_t RefusedHereCheat() { return g_refusedHereCheat; }
+uint32_t RefusedCheat() { return g_refusedCheat; }
 
 void OnPeerGone(uint8_t slot) {
     if (slot >= N::kMaxPeers) return;
     g_bucket[slot].Reset();
+    g_hintBucket[slot].Reset();
     g_saidRefused[slot] = false;
 }
 
 void OnDisconnect() {
     for (N::IntentBucket& b : g_bucket) b.Reset();
+    for (N::IntentBucket& b : g_hintBucket) b.Reset();
     g_saidNoFeedback = false;
     for (bool& b : g_saidRefused) b = false;
     if (g_asked || g_granted || g_refused || g_refusedHere)
-        UE_LOGI("atv_spawn_ask: session over -- %u asked here (%u not sent, %u refused here), %u made, %u refused", g_asked,
-                g_sendFailed, g_refusedHere,
-                g_granted, g_refused);
+        UE_LOGI("atv_spawn_ask: session over -- %u asked here (%u not sent, %u refused here), %u made, %u refused (%u of them "
+                "for cheats, %u hints held back)", g_asked, g_sendFailed, g_refusedHere, g_granted, g_refused, g_refusedCheat,
+                g_hintsHeld);
     g_asked = g_granted = g_refused = g_sendFailed = g_refusedHere = 0;
+    g_refusedHereCheat = g_refusedCheat = g_hintsHeld = 0;
 }
 
 }  // namespace coop::atv_spawn_ask
