@@ -193,11 +193,10 @@ void HostWaitAnswer() {
         Late("the client never answered the job's end");
         return;
     }
-    double v[3];
-    if (!Numbers(rest, v, 3)) return Invalid("the client's done line could not be read");
+    double v[1];
+    if (!Numbers(rest, v, 1)) return Invalid("the client's done line could not be read");
     const int products = static_cast<int>(v[0]);
     if (products != 1) return Fail("the client holds %d new printed objects after the print, not one", products);
-    if (v[1] == 0.0) return Fail("the client's mirror of the job stood after its object was here");
     Pass(StandIn(ArmOf())
              ? "the mirror followed the host's samples as a box, and the one product is a box a trace from the client's player hits"
              : "the mirror followed the host's samples to the end, and the client holds exactly one product");

@@ -14,7 +14,9 @@
 #include "coop/session/net_pump.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -31,6 +33,7 @@ namespace PS = coop::printer_sync::dev;
 namespace N  = coop::net;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
+namespace OI = ue_wrap::object_index;
 
 namespace {
 
@@ -148,20 +151,43 @@ bool ParseSample(const std::string& rest, unsigned& job, unsigned& seq, float& s
     return true;
 }
 
-// Whether a vertical line down onto the product's colliding bounds meets the product: the stand-in's collision, which a
-// player's walk into it would meet. 1 it does, 0 it passes through or meets another actor, -1 unreadable.
-int TraceProduct(void* product, char* why, size_t whySize) {
+enum class Trace { Unreadable, Met, PassedThrough, MetOther };
+
+// Whether a vertical line down onto the product's colliding bounds meets the product's own mesh: the stand-in's collision,
+// which a player's walk into it would meet. The printer it was born in and the other printed objects are ignored, and the
+// player is (the trace ignores its own context); a line that still meets anything else proves nothing about the product and
+// is MetOther, never a verdict of no collision. `printer` may be null.
+Trace TraceProduct(void* product, void* printer, char* why, size_t whySize) {
+    constexpr float kAboveCm = 10.f;
     void* const me = coop::players::Registry::Get().Local();
+    const int32_t meshOff = R::FindPropertyOffset(R::ClassOf(product), L"ProceduralMesh");
+    void* const mesh = meshOff >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(product) + meshOff) : nullptr;
     ue_wrap::FVector origin{}, extent{};
-    if (!me || !E::GetActorBounds(product, true, origin, extent)) return -1;
+    if (!me || !mesh || !E::GetActorBounds(product, true, origin, extent)) return Trace::Unreadable;
+    struct Ignored {
+        void* actors[16] = {};
+        int n = 0;
+        void* product = nullptr;
+    } ignored;
+    ignored.product = product;
+    if (printer) ignored.actors[ignored.n++] = printer;
+    if (void* const cls = OI::ClassByName(L"printedObject_C"))
+        OI::ForEachInstance(cls, [](void* c, void* obj, int32_t) {
+            Ignored* const x = static_cast<Ignored*>(c);
+            if (x->n < 16 && obj && obj != x->product && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__"))
+                x->actors[x->n++] = obj;
+        }, &ignored);
     const uint8_t types[3] = {0, 1, 3};   // WorldStatic, WorldDynamic, PhysicsBody
-    const ue_wrap::FVector start{origin.X, origin.Y, origin.Z + extent.Z + 60.f};
+    const ue_wrap::FVector start{origin.X, origin.Y, origin.Z + extent.Z + kAboveCm};
     ue_wrap::trace::Hit hit;
-    if (!ue_wrap::trace::LineHitForObjects(me, start, origin, types, 3, nullptr, 0, &hit)) return -1;
-    const bool ours = hit.blocked && hit.actor == product;
-    std::snprintf(why, whySize, "the trace from %.0f cm above the product's bounds (half height %.0f cm) %s", 60.f, extent.Z,
-                  !hit.blocked ? "passed through where it stands" : (ours ? "met it" : "met another actor"));
-    return ours ? 1 : 0;
+    if (!ue_wrap::trace::LineHitForObjects(me, start, origin, types, 3, ignored.actors, ignored.n, &hit))
+        return Trace::Unreadable;
+    const Trace out = !hit.blocked ? Trace::PassedThrough : (hit.component == mesh ? Trace::Met : Trace::MetOther);
+    std::snprintf(why, whySize, "the trace from %.0f cm above the product's colliding bounds (half height %.0f cm) %s", kAboveCm,
+                  extent.Z,
+                  out == Trace::PassedThrough ? "passed through where it stands"
+                                              : (out == Trace::Met ? "met its mesh" : "met something else first"));
+    return out;
 }
 
 // The follow step: each sample line the host said, then its end.
@@ -172,8 +198,17 @@ void ClientFollow() {
         unsigned job = 0, seq = 0;
         float s = 0.f;
         if (!ParseSample(lines[g_samplesJudged], job, seq, s)) return Invalid("the host's sample line could not be read");
-        if (g_samplesJudged == 0) g_productsBefore = CountLive(L"printedObject_C");
-        const int j = JudgeSample(g_samplesJudged == 0 ? "the first sample" : "a later sample", job, seq, s, true, false);
+        if (g_samplesJudged == 0) {
+            g_productsBefore = CountLive(L"printedObject_C");
+            PS::MirrorView first;
+            if (PS::Mirror(first)) g_printerEid = first.printerEid;  // the stand-in arms learn their printer here
+        }
+        // A later sample is judged against the mirror only while the host's job has not ended: once its end line is here the
+        // mirror may be gone by now, and the reveal's judge is the ring of samples taken.
+        std::string ended;
+        const bool jobEnded = g_samplesJudged > 0 && Rest("end ", &ended);
+        const int j = JudgeSample(g_samplesJudged == 0 ? "the first sample" : "a later sample", job, seq, s,
+                                  g_samplesJudged == 0 || !jobEnded, false);
         if (j <= 0) return;
         ++g_samplesJudged;
         Go();
@@ -201,15 +236,16 @@ void ClientWaitProduct() {
         return;
     }
     const int products = CountLive(L"printedObject_C") - g_productsBefore;
-    int trace = -1;
     if (StandIn(ArmOf())) {
         char why[200] = {};
-        trace = TraceProduct(product, why, sizeof(why));
-        if (trace < 0) return Invalid("the product's bounds or the trace could not be read");
-        if (trace == 0) return Fail("the stand-in has no collision: %s", why);
+        void* const printer = g_printerEid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_printerEid)) : nullptr;
+        const Trace trace = TraceProduct(product, printer, why, sizeof(why));
+        if (trace == Trace::Unreadable) return Invalid("the product's bounds or the trace could not be read");
+        if (trace == Trace::MetOther) return Invalid(why);
+        if (trace == Trace::PassedThrough) return Fail("the stand-in has no collision: %s", why);
         Fact("%s", why);
     }
-    Say("done " + std::to_string(products) + " 1 " + std::to_string(trace));
+    Say("done " + std::to_string(products));
     Fact("the job's object is here (%d new printed object(s)), the mirror ended", products);
     Finish();
 }
@@ -253,7 +289,18 @@ void ClientWaitReply() {
         return;
     }
     if (r.reason != N::kPrintReplyPrinting) {
-        Fail("the host answered the client's ask '%s' (hint shown %d): no job runs for it", ReasonName(r.reason), r.hintShown ? 1 : 0);
+        if (ArmOf() != Arm::ClientPrintRevoked) {
+            Fail("the host answered the client's ask '%s' (hint shown %d): no job runs for it", ReasonName(r.reason), r.hintShown ? 1 : 0);
+        } else if (r.reason == N::kPrintReplyNodeRefused && r.hintShown) {
+            // The red's one expected ending: the node refused and the player was told.
+            Fail("the host refused the client's ask by the node and its hint was shown: no job runs for it");
+        } else {
+            // Another reason refused the ask: the node was never the cause, so the red proves nothing.
+            char why[160];
+            std::snprintf(why, sizeof(why), "the revoked arm wanted 'node-refused' with its hint, and the host answered '%s' (hint shown %d)",
+                          ReasonName(r.reason), r.hintShown ? 1 : 0);
+            Invalid(why);
+        }
         return;
     }
     Fact("the host answered: printing (hint shown %d)", r.hintShown ? 1 : 0);
@@ -279,7 +326,7 @@ void ClientJoin() {
     if (!ParseSample(lines.back(), job, seq, s)) return Invalid("the host's sample line could not be read");
     const int j = JudgeSample("the rejoined mirror", job, seq, s, true, false);
     if (j <= 0) return;
-    Say("done 0 1 -1");
+    Say("done 0");
     Finish();
 }
 
