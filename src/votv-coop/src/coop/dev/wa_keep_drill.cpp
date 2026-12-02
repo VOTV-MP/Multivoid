@@ -38,7 +38,7 @@ constexpr const char* kHostSaidSignal = "wa-keep-host-said";
 constexpr auto kPeekEvery = std::chrono::milliseconds(250);
 namespace PS = harness::autotest::peer_signal;
 
-enum class Arm : uint8_t { Off, Green, HostKeepOff };
+enum class Arm : uint8_t { Off, Green };
 enum class HostPhase : uint8_t { WaitJoin, Fired, Alone, Awaiting, Done };
 
 HostPhase g_host = HostPhase::WaitJoin;
@@ -51,13 +51,16 @@ Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::wa_keep_drill);
         if (v == "green") return Arm::Green;
-        if (v == "wa_host_keep_off") return Arm::HostKeepOff;
         return Arm::Off;
     }();
     return arm;
 }
 
-const char* ArmName() { return CurrentArm() == Arm::HostKeepOff ? "wa_host_keep_off" : "green"; }
+// The row names no red of its own: the dispatcher's host_alone_wipe is every host-keeps row's red, and the lines say so.
+const char* ArmName() {
+    static const bool wipe = coop::config::ResolveFlag(::coop::config_registry::rows::host_alone_wipe);
+    return wipe ? "green+host_alone_wipe" : "green";
+}
 
 // The rejoined client is a second process of the run: the rig sets the rejoin variable for it alone.
 int LifeOf() {
@@ -133,8 +136,6 @@ void Init() {
     if (!PS::Begin(kTag)) g_host = HostPhase::Done;  // says its own INVALID line: VOTVCOOP_CAN_DIR is the peers' shared folder
     else UE_LOGI("wa-keep: signal clock started, dir='%s'", PS::Dir().c_str());
 }
-
-bool KeepIsOff() { return CurrentArm() == Arm::HostKeepOff; }
 
 void Tick(coop::net::Session& session) {
     if (CurrentArm() == Arm::Off || !session.running()) return;

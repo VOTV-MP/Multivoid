@@ -14,6 +14,7 @@
 #include "ui/chat_input.h"           // Close() on flee -- an OPEN chat box must not survive into the menu
 #include "ui/voice_panel.h"          // Close() on flee -- don't leave the voice panel open across the transition
 #include "coop/dev/dev_lanes.h"
+#include "coop/dev/wa_keep_drill.h"  // NoteHostAlone: the keep drill's host edge
 #include "coop/dev/leak_probe.h"
 #include "coop/session/host_world_settle.h"  // the host world's settle walk and its ready line
 #include "coop/dev/heap_probe.h"
@@ -520,8 +521,14 @@ void Tick(coop::net::Session& session) {
                     DepartSlot_(session, slot, leaver.playerNo, leaver.guid, g_departed[slot]);
                 }
             }
-            const auto stats = coop::subsystems::DisconnectAll(coop::subsystems::DisconnectEdge::LastPeerLeft);
-            UE_LOGI("net: all peers gone (edge LastPeerLeft) -- cleared %zu un-enumerated snapshot candidate(s) + %zu Init-processed entries",
+            // [dev] host_alone_wipe is every host-keeps drill's red: this edge runs the session end's teardown.
+            static const bool s_wipe = coop::config::ResolveFlag(::coop::config_registry::rows::host_alone_wipe);
+            const auto edge = s_wipe ? coop::subsystems::DisconnectEdge::SessionEnd
+                                     : coop::subsystems::DisconnectEdge::LastPeerLeft;
+            coop::dev::wa_keep_drill::NoteHostAlone();  // [dev] the keep drill's host edge, whichever teardown follows
+            const auto stats = coop::subsystems::DisconnectAll(edge);
+            UE_LOGI("net: all peers gone (edge %s) -- cleared %zu un-enumerated snapshot candidate(s) + %zu Init-processed entries",
+                    edge == coop::subsystems::DisconnectEdge::SessionEnd ? "SessionEnd by host_alone_wipe" : "LastPeerLeft",
                     stats.snapPending, stats.initProcessedDropped);
         }
 

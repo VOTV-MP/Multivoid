@@ -10,8 +10,8 @@
 //   client  life 1 says `wa-keep: LIFE1 DONE` when the first fish mirror is materialized (the rig's rejoin marker); life 2,
 //           the lone rejoiner, says `rig: VERDICT wa-keep PASS` when its mirror is materialized.
 //           A host FAIL or INVALID is left as a peer signal, and ends the client's wait.
-// Values: off | green | wa_host_keep_off (the host's last-client edge drains its world actors as a session end does: the
-// connect snapshot sends none, the host's verdict is FAIL). Game thread.
+// Values: off | green. The red is the dispatcher's host_alone_wipe=1 on the host (--host-config): its last-client edge runs
+// the session end's teardown, the connect snapshot sends none and the host's verdict is FAIL. Game thread.
 
 #pragma once
 
@@ -21,9 +21,6 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::wa_keep_drill {
 
-// The red arm: true when the host's last-client edge must drain its world actors as a session end does. A latched read.
-bool KeepIsOff();
-
 // Once at harness boot; a latched read when off. Starts the peer signal's clock (VOTVCOOP_CAN_DIR, the same folder on both
 // peers): the host's FAIL or INVALID is left there, and the client's wait ends on it.
 void Init();
@@ -31,7 +28,7 @@ void Init();
 // Every pump tick, any role. A latched read when off.
 void Tick(coop::net::Session& session);
 
-// HOST, world_actor_sync's teardown on a host whose session lives on: its last client left.
+// HOST, net_pump's all-peers-gone branch, before its DisconnectAll (whichever edge that passes): the last client left.
 void NoteHostAlone();
 
 // HOST, world_actor_sync's connect snapshot for `slot` ended: `sent` spawns went out of `elements` tracked.
