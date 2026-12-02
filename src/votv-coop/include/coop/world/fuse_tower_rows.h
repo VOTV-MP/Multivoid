@@ -21,8 +21,8 @@ namespace coop::fuse_tower_rows {
 void Install(coop::net::Session* session);
 
 // HOST: the rows when a tower or an acknowledgement changed, and the joiners owed theirs. CLIENT: the kept rows of
-// towers that have not resolved, and the panel asks that were skipped or failed (the towers looked up again once a
-// second).
+// towers that have not resolved, and the panel asks that were skipped for want of a local player (the towers looked up
+// again once a second).
 void Tick();
 
 // The receive edge of the host's rows (router: event_dispatch_world.cpp): a row no tower sends is dropped, with
@@ -60,6 +60,9 @@ Edges AppliedEdges(uint8_t kind);
 // [dev] CLIENT: the host's latest row of the tower (kind, id) has gone onto it and none waits: the event after which a panel
 // that is idle and not where the row has it was left there. False before any row, or while a newer row waits.
 bool RowApplied(uint8_t kind, int32_t id);
+
+// [dev] CLIENT: the tower (kind, id)'s panel ask was skipped for want of a local player and is made again at the next look-up.
+bool PanelOwed(uint8_t kind, int32_t id);
 
 // [dev] CLIENT: the flags of the first row the tower (kind, id) took, which is what a joiner's tower read on its
 // arrival; false while no row has gone onto it. A new object of that tower starts over.

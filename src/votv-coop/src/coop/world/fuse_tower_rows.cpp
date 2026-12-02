@@ -179,7 +179,7 @@ struct Kept {
     uint8_t               firstFlags = 0;
     ue_wrap::CachedObjRef tower;             // the object the row last went to
     int8_t                panelFailTarget = -1;  // the way a retract that did not reach the game was last said (-1 none)
-    bool                  panelOwed = false;     // the panel's ask was skipped (no local player) or failed: made again, see Tick
+    bool                  panelOwed = false;     // the panel's ask was skipped (no local player): made again, see Tick
     FuseTowerRow          row{};
 };
 Kept g_kept[kFuseTowers];
@@ -201,10 +201,10 @@ Kept* KeptFor(const FuseTowerRow& r) {
 // never a clock: the host's row landing on the tower (ApplyOne), and the panel's montage reaching its "finish" notify
 // (OnPanelFinished), which settles `opened` and `isAnim`. A row that lands while the client's own montage runs asks
 // nothing: that montage's finish notify asks next. A retract that did not reach the game is no ask; it is said once
-// for a tower and a way, naming the piece that was missing.
-// An ask that was skipped (the local player does not exist yet) or failed is owed: the once-a-second look-up in Tick
-// makes it again. That is the lane's retry for a piece not yet there, not a poll of a signalled state: a missing local
-// player has no event we watch, and a failed ask names a part the tower has not built.
+// for a tower and a way, naming the piece that was missing, and is not made again: a missing function, frame, part or
+// hit does not heal.
+// An ask skipped because the local player does not exist yet is owed: the once-a-second look-up in Tick (the lane's
+// third driver, beside the two events) makes it again. A missing local player has no event we watch.
 void ConvergeOne(FK::Kind kind, void* tower, Kept& k) {
     if (kind != FK::Kind::Coordinate) return;  // the radio tower has no panel
     // [dev] the control of tower_drill's panel legs: this client brings no panel to the host's.
@@ -221,13 +221,12 @@ void ConvergeOne(FK::Kind kind, void* tower, Kept& k) {
     const char* why = "";
     const FK::PanelAsk ask = FK::ConvergePanel(kind, tower, player, k.row, opens, why);
     g_applying = wasApplying;
-    k.panelOwed = ask == FK::PanelAsk::Failed;
+    k.panelOwed = false;
     if (ask == FK::PanelAsk::None) return;
     if (ask == FK::PanelAsk::Failed) {
-        g_rowsWaiting = true;
         if (k.panelFailTarget == (opens ? 1 : 0)) return;
         k.panelFailTarget = opens ? 1 : 0;
-        UE_LOGW("fuse_tower: tower %d's panel retract did not reach the game (%s)", k.row.id, why);
+        UE_LOGW("fuse_tower: tower %d's panel retract did not reach the game (%s) -- not asked again", k.row.id, why);
         return;
     }
     k.panelFailTarget = -1;
@@ -271,12 +270,17 @@ bool AnyPanelOwed() {
     return false;
 }
 
-// The panels whose ask was owed, asked again for the towers that have resolved; a row still pending goes through ApplyAll.
+// The panels whose ask was owed, asked again for the tower the row went to; a row still pending goes through ApplyAll. A
+// tower that has gone owes nothing (a returning one arrives with a row or ReapplyKept, which ask), and a tower that is
+// another object than the row last went to takes the row again through ApplyAll, which adopts it first.
 void AskOwedPanels() {
     for (Kept& k : g_kept) {
         if (!k.used || !k.panelOwed || k.pending) continue;
         const auto kind = static_cast<FK::Kind>(k.row.kind);
-        if (void* const t = TowerById(kind, k.row.id)) ConvergeOne(kind, t, k);
+        void* const t = TowerById(kind, k.row.id);
+        if (!t) k.panelOwed = false;
+        else if (!k.tower.Is(t)) k.pending = true;
+        else ConvergeOne(kind, t, k);
     }
 }
 
@@ -405,6 +409,12 @@ bool LastRows(FuseTowerPayload& out) {
 bool RowApplied(uint8_t kind, int32_t id) {
     for (const Kept& k : g_kept)
         if (k.used && k.row.kind == kind && k.row.id == id) return k.applied && !k.pending;
+    return false;
+}
+
+bool PanelOwed(uint8_t kind, int32_t id) {
+    for (const Kept& k : g_kept)
+        if (k.used && k.row.kind == kind && k.row.id == id) return k.panelOwed;
     return false;
 }
 

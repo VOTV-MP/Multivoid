@@ -320,9 +320,10 @@ bool OnCue(const N::EventCuePayload& p) {
 // that made it. Divergence: its add and remove carry an ElementID, ours carry none (one Soltomia is mirrored).
 //
 // Read fresh at the call: a Soltomia shown before this lane's watches were live, or by a second fire, is answered as it
-// stands, and then recorded as the one this lane mirrors, so its later opened (112) and end (131) cross to this joiner. The montage's 0.5 s lead (the door opened, the montage not yet made) reads as row 2: that joiner gets a still
-// copy until 131. Row 4, the sponge thrown, sends nothing: the creature's last seconds are not shown to a joiner (the
-// window between the throw and the destroy), and the host's sponge crosses on the prop lane.
+// stands, and then recorded as the one this lane mirrors, so its later opened (112) and end (131) cross to this joiner.
+// The montage's 0.5 s lead (the door opened, the montage not yet made) reads as row 2: that joiner gets a still copy
+// until 131. Row 4, the sponge thrown, sends nothing: the creature's last seconds are not shown to a joiner (the window
+// between the throw and the destroy), and the host's sponge crosses on the prop lane.
 void SendJoin(int slot) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != N::Role::Host) return;
