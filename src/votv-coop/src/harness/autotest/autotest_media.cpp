@@ -314,6 +314,7 @@ void RunClient(Arm arm) {
     // The lane reads a device's interface when it is open, so the edits wait until it has.
     const MS::Counters w0 = Counters();
     MDR::OpenInterface(d.key);
+    if (!PS::WaitFor("the device's interface open on the client (a TV's needs its own dynamic material)", 30, [] { return MDR::InterfaceUp(); })) return;
     if (!WaitGT("the client's lane reading the open interface", kStepSec, [&] { return MS::Read().watching > w0.watching; })) return;
     const std::vector<Step> steps = ClientSteps(d);
     for (size_t i = 0; i < steps.size(); ++i)
@@ -382,7 +383,11 @@ void RunJoinHost() {
     // Stopped, so no heartbeat tells the joiner: only the lane's answer at its ready edge can.
     MDR::Pick(p.radio, p.radioTrack, false);
     MDR::Pick(p.tv, p.tvTrack, false, 1);
-    if (!WaitGT("both devices on their tracks, stopped", kStepSec, [&] { return PairReadsGT(p); })) return;
+    // Open, not only named: a track the player cannot open leaves its row set and the device reads as if it held it.
+    if (!WaitGT("both devices open on their tracks, stopped", kStepSec, [&] {
+            return PairReadsGT(p) && MDR::IsOpen(p.radio) && MDR::IsOpen(p.tv);
+        }))
+        return;
     UE_LOGI("media-drill: HOST radio %hs and TV %hs hold their tracks, stopped", p.radio.c_str(), p.tv.c_str());
     PS::Mark("running");
     if (!PS::Await("client_done", kStepSec)) return;
@@ -392,6 +397,21 @@ void RunJoinHost() {
     if (!rejoin::AwaitNextLifeReady(gen, [&] { at = MS::Read(); })) return;
     // The lane polls four times a second: its first poll after the edge sends every device again, or the red keeps them back.
     if (!WaitGT("the host's first poll after the ready edge", kStepSec, [&] { return MS::Read().polls > at.polls; })) return;
+    // The lane can only send what the devices hold: one that lost its track since the host set it is not this lane's fault.
+    MDR::MD::State radioNow, tvNow;
+    bool held = false, radioRead = false, tvRead = false;
+    OnGameThread([&] {
+        held = PairReadsGT(p);
+        void* const radio = MDR::Find(p.radio);
+        void* const tv = MDR::Find(p.tv);
+        radioRead = radio && MDR::MD::Read(radio, radioNow);
+        tvRead = tv && MDR::MD::Read(tv, tvNow);
+    });
+    if (!held) {
+        RV::Say(tag, RV::Outcome::Invalid, "the host's devices no longer hold the tracks they were set to at the client's ready edge: radio %s, TV %s",
+                radioRead ? MDR::Describe(radioNow).c_str() : "unreadable", tvRead ? MDR::Describe(tvNow).c_str() : "unreadable");
+        return;
+    }
     const MS::Counters c = Counters();
     const uint32_t sent = c.statesSent - at.statesSent;
     UE_LOGI("media-drill: HOST the rejoined client's world is up; %u state(s) sent after its edge, %u kept back", sent,

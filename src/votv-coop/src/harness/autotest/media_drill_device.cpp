@@ -23,6 +23,7 @@
 #include "ue_wrap/world/media_device.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace harness::autotest::media_drill {
@@ -63,6 +64,11 @@ std::string Describe(const MD::State& s) {
 
 void* Find(const std::string& key) { return coop::media_device_sync::DeviceOf(std::wstring(key.begin(), key.end())); }
 
+bool IsOpen(const std::string& key) {
+    void* const device = Find(key);
+    return device && MD::IsOpen(device);
+}
+
 namespace {
 
 void AllowCustomContent() {
@@ -83,6 +89,26 @@ bool RunEvent(void* object, const wchar_t* name) {
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     return f.valid() && ue_wrap::Call(object, f);
+}
+
+// What a TV's own Blueprint holds that its interface needs.
+std::string TvFacts(void* tv) {
+    const auto live = [&](const wchar_t* name) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(tv), name);
+        void* p = nullptr;
+        if (off >= 0) std::memcpy(&p, static_cast<const uint8_t*>(tv) + off, sizeof(p));
+        return p && R::IsLive(p) ? 1 : 0;
+    };
+    int32_t off = -1;
+    uint8_t mask = 0;
+    const int powered = R::FindBoolProperty(R::ClassOf(tv), L"powered", off, mask) && off >= 0 && mask &&
+                                (static_cast<const uint8_t*>(tv)[off] & mask)
+                            ? 1
+                            : 0;
+    char text[96];
+    std::snprintf(text, sizeof(text), "powered=%d dynmat=%d interface=%d mediaPlayer=%d", powered, live(L"dynmat"),
+                  live(L"interface"), live(L"mediaPlayer"));
+    return text;
 }
 
 }  // namespace
@@ -158,7 +184,9 @@ void OpenInterface(const std::string& key) {
             ue_wrap::FVector at{};
             if (!E::TryGetActorLocation(device, at)) return;
             void* mesh = ue_wrap::prop::GetStaticMesh(device);
-            ue_wrap::prop_use::CallActionOptionIndex(device, local, mesh, at, kActionOpen, mesh);
+            const bool called = ue_wrap::prop_use::CallActionOptionIndex(device, local, mesh, at, kActionOpen, mesh);
+            // The TV's action 4 does nothing without its dynamic material, which its BeginPlay makes: the line says which it lacked.
+            UE_LOGI("media-drill: the TV's action 4 called=%d, its interface up=%d; %hs", called ? 1 : 0, Interface() ? 1 : 0, TvFacts(device).c_str());
             return;
         }
         void* fn = R::FindDispatchFunctionCached(R::ClassOf(device), L"useRadio");

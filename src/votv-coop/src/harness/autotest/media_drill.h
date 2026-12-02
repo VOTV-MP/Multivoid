@@ -37,6 +37,9 @@ std::string Describe(const MD::State& s);
 // The device a key names here, by the lane's own lookup (an ATV radio's key is `atv:<key>`). Null when there is none.
 void* Find(const std::string& key);
 
+// Whether the device named by `key` has its media open (ue_wrap::media_device::IsOpen). Game thread.
+bool IsOpen(const std::string& key);
+
 // The rig's catalog: the game's asset folder pointed at media_device_assets and the radio and TV lists refilled from it by
 // the game's own import_radio and import_tv (mainGamemode_C events: the fill is theirs, with no seam of ours inside), and the
 // Custom Content rule written on in this process, never saved: openLink refuses without it. Game thread work done here; call

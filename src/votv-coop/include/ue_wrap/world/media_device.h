@@ -48,6 +48,10 @@ enum class Apply : uint8_t { Done, Waiting, NoSuchTrack };
 // never called then. `opened`, when given, is set when this call ran the device's openLink or changed a TV's channel.
 Apply ApplyState(void* actor, const State& state, bool* opened = nullptr);
 
+// Whether the device's player has media open: not preparing one, and a url loaded. A track named in `data` is not yet that: a
+// file the player cannot open leaves `data` set and this false.
+bool IsOpen(void* actor);
+
 // Whether this peer can open `track` on this device (no track, 0, always): in its catalog, with its Custom Content rule on. A
 // host that takes a client's edit asks this first, so a track it cannot open changes nothing.
 bool HasTrack(void* actor, uint64_t track);

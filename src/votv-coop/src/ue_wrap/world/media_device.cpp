@@ -331,6 +331,13 @@ Apply ApplyState(void* actor, const State& state, bool* opened) {
     return Apply::Done;
 }
 
+bool IsOpen(void* actor) {
+    if (KindOf(actor) == Kind::None || !Layout(actor)) return false;
+    void* const player = Object(actor, g_player);
+    bool preparing = false;
+    return player && Query(player, L"IsPreparing", preparing) && !preparing && HasOpenMedia(player);
+}
+
 bool HasTrack(void* actor, uint64_t track) {
     return KindOf(actor) != Kind::None && (track == 0 || (Layout(actor) && FindRow(actor, track) != nullptr));
 }
