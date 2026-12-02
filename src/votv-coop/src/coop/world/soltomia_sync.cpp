@@ -149,6 +149,15 @@ void OnOpenedPost(const sg::Call& call) {
     UE_LOGI("soltomia: the host's Soltomia is opened on -- sent");
 }
 
+// HOST: the mirrored Soltomia ended (its montage's end destroys it): the copy is ended with it, so a copy whose own
+// montage failed or was cut short does not live to the world's end. Matched by identity, since the actor is going.
+void OnEndPost(const sg::Call& call) {
+    if (call.tag != kTagEnd || IsClient() || !call.object || g_shown.Raw() != call.object) return;
+    g_shown.Reset();
+    Send(kCueSoltomiaEnd, 0.f, 0.f, 0.f);
+    UE_LOGI("soltomia: the host's Soltomia ended -- sent");
+}
+
 void OnBeginDeferred(void* /*context*/, void* srcObj, void* spawned) {
     if (!spawned || !g_copy.Is(srcObj)) return;
     std::lock_guard<std::mutex> lk(g_bornMx);
@@ -221,7 +230,7 @@ void Tick() {
         UE_LOGI("soltomia: its box is watched");
     if (!g_opened && (g_opened = sg::WatchName(kRowOpened, kTagOpened, nullptr, &OnOpenedPost)))
         UE_LOGI("soltomia: its opened is watched");
-    if (!g_end && (g_end = sg::WatchName(kRowDestroyed, kTagEnd, &OnClientRefusePre, nullptr)))
+    if (!g_end && (g_end = sg::WatchName(kRowDestroyed, kTagEnd, &OnClientRefusePre, &OnEndPost)))
         UE_LOGI("soltomia: its end is watched");
     if (!g_hooked && s->role() == N::Role::Client &&
         (g_hooked = ue_wrap::ufunction_hook::InstallPostHook(ue_wrap::facts::Resolve(kRowBeginDeferredSpawn),
@@ -231,12 +240,20 @@ void Tick() {
 }
 
 bool OnCue(const N::EventCuePayload& p) {
-    if (p.cueId != kCueSoltomiaShow && p.cueId != kCueSoltomiaYaw && p.cueId != kCueSoltomiaOpened) return false;
+    if (p.cueId != kCueSoltomiaShow && p.cueId != kCueSoltomiaYaw && p.cueId != kCueSoltomiaOpened &&
+        p.cueId != kCueSoltomiaEnd)
+        return false;
     if (!IsClient()) return true;
     if (p.cueId == kCueSoltomiaYaw) {
         g_yaw = p.x;
     } else if (p.cueId == kCueSoltomiaShow) {
         Show(p);
+    } else if (p.cueId == kCueSoltomiaEnd) {
+        // The copy's own montage may have ended it first, and then there is nothing to end.
+        void* const copy = g_copy.Get();
+        const bool ended = copy && ue_wrap::engine::DestroyActor(copy);
+        g_copy.Reset();
+        UE_LOGI("soltomia: the host's Soltomia ended, and this copy is ended (%s)", ended ? "was live" : "had ended");
     } else {
         void* const copy = g_copy.Get();
         const bool ran = copy && Run(copy, L"opened");
