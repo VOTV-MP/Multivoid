@@ -24,6 +24,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_procmesh.h"
 
 #include <algorithm>
 #include <chrono>
@@ -43,13 +44,11 @@ namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
 namespace OI = ue_wrap::object_index;
 namespace PM = coop::printer_models;
+namespace PX = ue_wrap::engine::procmesh;
 namespace sg = ue_wrap::script_gate;
 using coop::element::ElementId;
 using ue_wrap::FLinearColor;
-using ue_wrap::FRotator;
 using ue_wrap::FVector;
-
-constexpr double kSampleMs = 100.0;  // about 10 Hz while a job runs
 
 double NowMs() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -66,6 +65,9 @@ struct HostJob {
     N::PrinterProgressRow row{};
 };
 std::unordered_map<void*, HostJob> g_jobs;  // by printer actor
+// A printed object a running printer's tick has finished spawning -> that printer, until the printer's own loadFromPrinter
+// gives it its model: the link its end is found by (the call's caller frame is not trusted to be a printer's).
+std::unordered_map<void*, void*> g_productOf;
 uint16_t g_nextJob = 1;
 int g_asker = -1;  // the slot whose ask the print call in flight serves, -1 for any other
 uint64_t g_printsRun = 0, g_jobsStarted = 0, g_jobsEnded = 0;
@@ -110,7 +112,7 @@ void MakeJob(const HostJob& j, bool resumed, N::PrinterJobPayload& p) {
     p.hash = PM::ModelHash(name);
     FVector centre{}, half{};
     if (void* const mesh = Get<void*>(printer, L"mesh", nullptr)) {
-        if (ReadLocalBounds(mesh, centre, half)) {
+        if (PX::LocalBounds(mesh, centre, half)) {
             p.half[0] = Cm16(half.X); p.half[1] = Cm16(half.Y); p.half[2] = Cm16(half.Z);
             p.centre[0] = Cm16(centre.X); p.centre[1] = Cm16(centre.Y); p.centre[2] = Cm16(centre.Z);
         }
@@ -153,9 +155,36 @@ void EndJob(std::unordered_map<void*, HostJob>::iterator it, uint8_t reason, uin
     }
     UE_LOGI("printer_sync: printer eid=%u's job %u ended (%s, product eid=%u)", it->second.eid,
             static_cast<unsigned>(it->second.job), reason == N::kPrinterJobDone ? "done" : "gone", product);
+    for (auto link = g_productOf.begin(); link != g_productOf.end();)
+        link = link->second == it->first ? g_productOf.erase(link) : std::next(link);
     g_jobs.erase(it);
     if (g_jobs.empty()) ArmFinishHook(false);
     ++g_jobsEnded;
+}
+
+// Whether a printed object holds sections to build: loadFromPrinter's first step stores its parameter in the object's
+// `multisectionData`, so after the call the object's own copy says whether the call carried a model. The printer's call does;
+// the construction script's does not (it passes empty arrays).
+bool MeshDataFilled(void* product) {
+    static void* cls = nullptr;
+    static int32_t dataOff = -1, geomOff = -1;
+    static bool said = false;
+    void* const c = R::ClassOf(product);
+    if (c != cls) {
+        cls = c;
+        dataOff = R::FindPropertyOffset(c, L"multisectionData");
+        void* const st = dataOff >= 0 ? R::PropertyInnerStruct(c, L"multisectionData") : nullptr;
+        geomOff = st ? R::FindPropertyOffsetByPrefix(st, L"geometry_") : -1;
+    }
+    if (dataOff < 0 || geomOff < 0) {
+        // Unreadable: the product's link to its printer already says it is the printer's, so it stands for the model.
+        if (!said) UE_LOGW("printer_sync: a printed object's multisectionData is not readable -- every printer's load ends its job");
+        said = true;
+        return true;
+    }
+    const auto* geometry =
+        reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(product) + dataOff + geomOff);
+    return geometry->num > 0;
 }
 
 void Reply(int slot, uint32_t eid, uint8_t reason) {
@@ -237,14 +266,20 @@ void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResul
     // Only the object a running printer's own tick spawns: the finish runs inside that tick's body.
     const sg::Active a = sg::CurrentThreadCall();
     if (!a.active || !a.name || ::_wcsicmp(a.name, L"ReceiveTick") != 0 || !g_jobs.count(a.object)) return;
+    g_productOf[spawnedResult] = a.object;
     MintProduct(spawnedResult);
 }
 
-// The printer's own loadFromPrinter: its product has its model, the job is done. (The construction script's empty call of
-// the object itself has the object as its caller, and ends nothing.)
+// A printed object has been given a model by loadFromPrinter; when it is a running printer's product and the call carried
+// the model (the printer's own, not the construction script's empty one), the job is done. The printer is found by the
+// product's link from its spawn, not by the call's caller frame, which a Blueprint-to-Blueprint call may not name.
 void OnFromPrinterPost(const sg::Call& c) {
-    if (g_jobs.empty() || !IsHost() || !c.object || !c.callerObject || !IsPrinter(c.callerObject)) return;
-    const auto it = g_jobs.find(c.callerObject);
+    if (g_jobs.empty() || !IsHost() || !c.object) return;
+    const auto link = g_productOf.find(c.object);
+    if (link == g_productOf.end() || !MeshDataFilled(c.object)) return;
+    void* const printer = link->second;
+    g_productOf.erase(link);
+    const auto it = g_jobs.find(printer);
     if (it == g_jobs.end()) return;
     const ElementId product = AnnounceProduct(c.object);
     EndJob(it, N::kPrinterJobDone, product == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(product));
@@ -293,6 +328,7 @@ void ResetHostJobs() {
             static_cast<unsigned long long>(g_printsRun), static_cast<unsigned long long>(g_jobsStarted),
             static_cast<unsigned long long>(g_jobsEnded));
     g_jobs.clear();
+    g_productOf.clear();
     ArmFinishHook(false);
     g_asker = -1;
     g_hasEnd = false;
@@ -303,6 +339,8 @@ void ResetHostJobs() {
 
 // The ask, judged in this order: the sender's right (the node, default granted), the printer, the name, the sender's
 // reach, the sender's job still running, the printer's own, and the host's folder. The host prints what it holds.
+// `busy` means one of two things, by design: here, that this slot already has a running job on any printer (a client holds
+// one job at a time); on the client (printer_job_client), that its own earlier ask has not been answered yet.
 void OnAsk(int senderSlot, const coop::net::PrintAskPayload& p) {
     N::Session* const s = Live();
     if (!s || s->role() != N::Role::Host || senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;

@@ -44,7 +44,11 @@ namespace sg = ue_wrap::script_gate;
 using coop::element::ElementId;
 using ue_wrap::FVector;
 
-constexpr double kMinIntervalMs = 60.0, kMaxIntervalMs = 300.0, kFirstIntervalMs = 100.0;
+// A mirror eases from one sample to the next over the host's known sample period (kSampleMs), and lets that run on to
+// kMaxAlpha of it when a sample is late, so a late one extends the motion instead of stopping it: MTA's interpolator for a
+// remote vehicle, CClientVehicle::UpdateTargetPosition (CClientVehicle.cpp:3867-3900, alpha clamped to 1.5), which is also
+// given the stream's own period as its delay (CNetAPI.h:24). Past it the mirror holds.
+constexpr double kMaxAlpha = 1.5;
 
 double NowMs() {
     return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -55,9 +59,12 @@ double NowMs() {
 // E opens the printer's own screen on a client, listing this player's folder. A click on a model is the game's
 // selectMesh and its print button the game's print: neither runs on this copy. The model is remembered at the first and
 // asked of the host at the second, which answers every ask once (PrintReply) and shows its words as the game's hint.
+// One ask at a time: a press while an ask awaits its reply shows `busy` (the host's `busy` is the same word for a slot's
+// running job). The pending ask ends with its reply, or with the job it started arriving (PrinterJob for that printer), or
+// with the session.
 
 std::unordered_map<uint32_t, std::wstring> g_picked;  // a printer's element id -> the model its player chose last
-bool g_askOut = false;                                // one ask awaits the host's reply
+uint32_t g_askPrinter = 0;                            // the printer an ask awaits the host's reply for, 0 for none
 uint64_t g_asksSent = 0, g_repliesHeard = 0;
 uint8_t g_lastReason = 0;  // the drill's read of the last reply
 bool g_lastHint = false;
@@ -96,6 +103,10 @@ Sample Lerp(const Sample& a, const Sample& b, float t) {
     return Sample{l(a.s, b.s), l(a.hz, b.hz), l(a.hx, b.hx), l(a.hy, b.hy), l(a.my, b.my)};
 }
 
+bool SameSample(const Sample& a, const Sample& b) {
+    return a.s == b.s && a.hz == b.hz && a.hx == b.hx && a.hy == b.hy && a.my == b.my;
+}
+
 struct Mirror {
     void* printer = nullptr;
     int32_t idx = -1;
@@ -103,13 +114,20 @@ struct Mirror {
     uint16_t job = 0;
     bool real = false;         // built with the game's own print from this player's file
     std::vector<void*> mids;   // the section materials the reveal is written into
+    // The printer's own components the state is written into, found once at the job's start: they live as long as the
+    // printer does (its slot is checked each tick), so no per-frame property walk finds them again.
+    void* h = nullptr;
+    void* head = nullptr;
+    void* mover = nullptr;
+    void* loop = nullptr;
     bool seeded = false;       // a state was applied: the seed, or the first sample
     bool seqKnown = false;     // a sample was taken: later ones are judged against its number
     uint16_t seq = 0;
-    Sample from, cur, to;
-    double t0 = 0.0, dur = kFirstIntervalMs, lastAt = 0.0;
+    Sample from, cur, to, applied;
+    bool wasApplied = false;   // `applied` is what the components hold
+    double t0 = 0.0;           // when the segment from `from` to `to` began
     float pitch = -1.f;
-    bool ending = false;       // the host ended the job, and its object is not bound here yet
+    bool ending = false;       // the host ended the job, and its object is not settled here yet
     uint32_t product = 0;
 };
 std::unordered_map<uint32_t, Mirror> g_mirrors;  // by the printer's element id
@@ -126,12 +144,34 @@ uint64_t g_ringN = 0;
 
 void* Comp(void* printer, const wchar_t* name) { return Get<void*>(printer, name, nullptr); }
 
+void BindComponents(Mirror& m) {
+    m.h = Comp(m.printer, L"h");
+    m.head = Comp(m.printer, L"head");
+    m.mover = Comp(m.printer, L"printer_prot2_mover_Y");
+    m.loop = Comp(m.printer, L"loop");
+}
+
+// The material parameter of the reveal, as an FName made once (a made-again name is two reflected calls).
+const R::FName& AlphaName() {
+    static R::FName name{0, 0};
+    if (name.ComparisonIndex == 0) name = ue_wrap::fname_utils::StringToFName(L"alpha");
+    return name;
+}
+
+// The reveal: written once per sample taken (a sample moves it by about a millimetre), not per frame.
+void Reveal(Mirror& m, float s) {
+    for (void* mid : m.mids) E::SetScalarParameterValue(mid, AlphaName(), s);
+}
+
+// The height, the head and the mover, written per frame while the state moves; a state the components already hold writes
+// nothing.
 void Apply(Mirror& m, const Sample& v) {
-    for (void* mid : m.mids) E::SetScalarParameterValue(mid, L"alpha", v.s);
-    E::SetComponentRelativeLocation(Comp(m.printer, L"h"), FVector{0.f, 0.f, v.hz});
-    void* const head = Comp(m.printer, L"head");
-    E::SetComponentRelativeLocation(head, FVector{v.hx, v.hy, E::GetComponentRelativeLocation(head).Z});
-    E::SetComponentRelativeLocation(Comp(m.printer, L"printer_prot2_mover_Y"), FVector{0.f, v.my, v.hz});
+    if (m.wasApplied && SameSample(m.applied, v)) return;
+    E::SetComponentRelativeLocation(m.h, FVector{0.f, 0.f, v.hz});
+    E::SetComponentRelativeLocation(m.head, FVector{v.hx, v.hy, E::GetComponentRelativeLocation(m.head).Z});
+    E::SetComponentRelativeLocation(m.mover, FVector{0.f, v.my, v.hz});
+    m.applied = v;
+    m.wasApplied = true;
 }
 
 // The loop sound's pitch as the game derives it: the sound emitter trails the head with VInterpTo at rate 25, so at the
@@ -141,18 +181,17 @@ void SetPitch(Mirror& m, float speedCmPerSec) {
     const float pitch = 0.5f + 0.5f * x * x;
     if (std::fabs(pitch - m.pitch) < 0.02f) return;
     m.pitch = pitch;
-    void* const loop = Comp(m.printer, L"loop");
-    void* const fn = loop ? R::FindDispatchFunctionCached(R::ClassOf(loop), L"SetPitchMultiplier") : nullptr;
+    void* const fn = m.loop ? R::FindDispatchFunctionCached(R::ClassOf(m.loop), L"SetPitchMultiplier") : nullptr;
     ue_wrap::ParamFrame f(fn);
     if (!fn || !f.valid()) return;
     f.Set<float>(L"NewPitchMultiplier", pitch);
-    ue_wrap::Call(loop, f);
+    ue_wrap::Call(m.loop, f);
 }
 
 // The mirror's end: the sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
 void EndMirror(Mirror& m) {
     if (R::IsLiveByIndex(m.printer, m.idx)) {
-        if (void* const loop = Comp(m.printer, L"loop")) CallNoArgs(loop, L"Deactivate");
+        if (m.loop) CallNoArgs(m.loop, L"Deactivate");
         Put<uint8_t>(m.printer, L"active", 0);
         Put<uint8_t>(m.printer, L"canPrint", 0);
         if (void* const mesh = Comp(m.printer, L"mesh")) CallNoArgs(mesh, L"ClearAllMeshSections");
@@ -169,17 +208,16 @@ void Take(Mirror& m, const N::PrinterProgressRow& r, double now) {
     if (!m.seeded) {
         m.from = m.cur = m.to = next;
         m.seeded = true;
-        m.dur = kFirstIntervalMs;
     } else {
-        m.dur = std::clamp(now - m.lastAt, kMinIntervalMs, kMaxIntervalMs);
         m.from = m.cur;
         m.to = next;
     }
     const float dx = m.to.hx - m.from.hx, dy = m.to.hy - m.from.hy;
-    SetPitch(m, std::sqrt(dx * dx + dy * dy) / static_cast<float>(m.dur / 1000.0));
+    SetPitch(m, std::sqrt(dx * dx + dy * dy) / static_cast<float>(kSampleMs / 1000.0));
+    Reveal(m, next.s);
     m.seq = r.seq;
     m.seqKnown = true;
-    m.t0 = m.lastAt = now;
+    m.t0 = now;
     g_ring[g_ringN++ % kRing] = SampleRec{m.job, r.seq, r.s};
     ++g_samplesApplied;
 }
@@ -188,11 +226,16 @@ void Take(Mirror& m, const N::PrinterProgressRow& r, double now) {
 
 namespace detail {
 
-// selectMesh on a client: the model is remembered for the printer and the call cancelled.
+// selectMesh on a client: the model is remembered for the printer and the call cancelled. A printer with no element id yet
+// (the join, before the snapshot binds it) cannot be asked of the host and its own copy never runs a print: the click is
+// cancelled and says so, like every press.
 sg::Verdict OnSelectPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
     const ElementId eid = EidOf(c.object);
-    if (eid == coop::element::kInvalidId) return sg::Verdict::Run;  // a printer the host does not know is this peer's
+    if (eid == coop::element::kInvalidId) {
+        ShowHint(N::kPrintReplyNoPrinter);
+        return sg::Verdict::Cancel;
+    }
     const int32_t off = c.locals ? R::FindParamOffset(c.function, L"meshName") : -1;
     if (off < 0) {
         UE_LOGW("printer_sync: selectMesh has no meshName parameter here -- this client's choice is not remembered");
@@ -203,14 +246,16 @@ sg::Verdict OnSelectPre(const sg::Call& c) {
 }
 
 // print on a client: asked of the host with the remembered model, and cancelled on this copy. No model remembered (the
-// game's own print one second after begin play, or a click on the button with nothing chosen) asks nothing.
+// game's own print one second after begin play, or a click on the button with nothing chosen) asks nothing. A printer with
+// no element id asks nothing either, and its own print never runs: the park covers every route, so a client's printer copy
+// is never a second author. (Said by the select click, which is always a player's act; the begin-play print is not.)
 sg::Verdict OnPrintPre(const sg::Call& c) {
     if (!IsClient() || !c.object || g_ours) return sg::Verdict::Run;
     const ElementId eid = EidOf(c.object);
-    if (eid == coop::element::kInvalidId) return sg::Verdict::Run;  // a printer the host does not know is this peer's
+    if (eid == coop::element::kInvalidId) return sg::Verdict::Cancel;
     const auto it = g_picked.find(static_cast<uint32_t>(eid));
     if (it == g_picked.end() || it->second.empty()) return sg::Verdict::Cancel;
-    if (g_askOut) {
+    if (g_askPrinter) {
         ShowHint(N::kPrintReplyBusy);
         return sg::Verdict::Cancel;
     }
@@ -219,7 +264,7 @@ sg::Verdict OnPrintPre(const sg::Call& c) {
     p.nameLen = PutText(p.name, PM::ToUtf8(it->second));
     N::Session* const s = Live();
     if (s && s->SendReliable(N::ReliableKind::PrintAsk, &p, sizeof(p))) {
-        g_askOut = true;
+        g_askPrinter = p.printerEid;
         ++g_asksSent;
         UE_LOGI("printer_sync: this client's print of '%ls' on eid=%u asked of the host", it->second.c_str(), p.printerEid);
     } else {
@@ -240,7 +285,11 @@ sg::Verdict OnTickPre(const sg::Call& c) {
     return (IsClient() && c.object) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
-void NoteProductBound(uint32_t eid) {
+// A mirror whose job the host has ended keeps its printing model drawn until the printed object it names is settled here:
+// bound (its PrintedState applied) or refused (the client could not make it, or it names another class). Reached by those
+// two events from printed_object_client; a PrintedState the receive boundary drops before it gets there ends nothing here,
+// and the mirror then ends at the printer's next PrinterJob (OnJob), its death or the session's end.
+void NoteProductSettled(uint32_t eid) {
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
         if (it->second.ending && it->second.product == eid) {
             EndMirror(it->second);
@@ -270,7 +319,7 @@ void ClientJobTick() {
             continue;
         }
         if (m.seeded && !m.ending) {
-            const float a = static_cast<float>(std::clamp((now - m.t0) / m.dur, 0.0, 1.0));
+            const float a = static_cast<float>(std::clamp((now - m.t0) / kSampleMs, 0.0, kMaxAlpha));
             m.cur = Lerp(m.from, m.to, a);
             Apply(m, m.cur);
         }
@@ -285,7 +334,7 @@ void ResetClientJobs() {
     for (auto& [eid, m] : g_mirrors) EndMirror(m);
     g_mirrors.clear();
     g_picked.clear();
-    g_askOut = false;
+    g_askPrinter = 0;
     g_asksSent = g_repliesHeard = g_jobsMirrored = g_samplesApplied = 0;
     g_ringN = 0;
     g_lastReason = 0;
@@ -296,7 +345,7 @@ void ResetClientJobs() {
 
 void OnReply(const coop::net::PrintReplyPayload& p) {
     if (!IsClient()) return;
-    g_askOut = false;
+    g_askPrinter = 0;
     ++g_repliesHeard;
     const bool shown = ShowHint(p.reason);
     g_lastReason = p.reason;
@@ -316,9 +365,11 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
         return;
     }
     if (const auto old = g_mirrors.find(p.printerEid); old != g_mirrors.end()) {
+        // The next PrinterJob for a printer ends a mirror still waiting on its last job's object.
         EndMirror(old->second);
         g_mirrors.erase(old);
     }
+    if (g_askPrinter == p.printerEid) g_askPrinter = 0;  // the ask this client had out for this printer has its job
     const std::wstring name = TextOf(p.name, p.nameLen, N::kPrintNameMax);
     const uint64_t mine = PM::ModelHash(name);
     Mirror m;
@@ -326,16 +377,25 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
     m.idx = R::InternalIndexOf(printer);
     m.eid = p.printerEid;
     m.job = p.job;
+    BindComponents(m);
     m.real = mine && mine == p.hash;
     bool sel = false, ran = false;
     if (m.real) {
         Ours ours;
         sel = SelectMesh(printer, name);
         ran = sel && CallNoArgs(printer, L"print");
-    }
-    if (const int32_t off = Off(printer, L"dynmats"); off >= 0 && Get<uint8_t>(printer, L"active", 0)) {
-        const auto* arr = reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(printer) + off);
-        for (int32_t i = 0; arr->data && i < arr->num; ++i) m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
+        if (const int32_t off = Off(printer, L"dynmats"); off >= 0 && Get<uint8_t>(printer, L"active", 0)) {
+            const auto* arr =
+                reinterpret_cast<const ue_wrap::field_io::TArrayView*>(static_cast<const char*>(printer) + off);
+            for (int32_t i = 0; arr->data && i < arr->num; ++i)
+                m.mids.push_back(reinterpret_cast<void* const*>(arr->data)[i]);
+        }
+        if (m.mids.empty()) {
+            // The hash is the host's, but this copy's own build made no mesh section (the game refused the model, as the
+            // Custom Content rule or a file may): it lacks the model as a player without it does, so it gets the box.
+            UE_LOGW("printer_sync: the game built no mesh for '%ls' here though its hash is the host's -- a box stands in", name.c_str());
+            m.real = false;
+        }
     }
     bool boxed = false;
     if (!m.real) {
@@ -351,17 +411,18 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
             boxed = true;
             if (mid) {
                 E::SetVectorParameterValue(mid, L"offset", ue_wrap::FLinearColor{p.offset[0], p.offset[1], p.offset[2], 0.f});
-                E::SetScalarParameterValue(mid, L"alpha", (p.flags & N::kPrinterJobResumed) ? p.s : 0.f);
+                E::SetScalarParameterValue(mid, AlphaName(), 0.f);
                 m.mids.push_back(mid);
             }
             Put<uint8_t>(printer, L"active", 1);
-            if (void* const loop = Comp(printer, L"loop")) CallNoArgs(loop, L"Activate");
+            if (m.loop) CallNoArgs(m.loop, L"Activate");
         }
     }
     if (p.flags & N::kPrinterJobResumed) {
         m.from = m.cur = m.to = Sample{p.s, p.hz, p.headX, p.headY, p.moverY};
         m.seeded = true;
-        m.t0 = m.lastAt = NowMs();
+        m.t0 = NowMs();
+        Reveal(m, p.s);
         Apply(m, m.cur);
     }
     UE_LOGI("printer_sync: the host's job %u on printer eid=%u of '%ls' (host hash %016llx, mine %016llx): %s; selected %d, "
@@ -384,6 +445,8 @@ void OnJobEnd(const coop::net::PrinterJobEndPayload& p) {
         g_mirrors.erase(it);
         return;
     }
+    // The job is over, so its sound is: only the printing model is held until the object's PrintedState settles here.
+    if (m.loop) CallNoArgs(m.loop, L"Deactivate");
     m.ending = true;
     m.product = p.productEid;
 }
@@ -395,7 +458,7 @@ bool Mirror(MirrorView& out) {
     const auto& m = g_mirrors.begin()->second;
     out = MirrorView{m.eid, m.job, m.real, m.ending, m.seqKnown, m.seq, m.to.s, false, 0.f};
     if (!m.mids.empty())
-        out.drawnRead = E::GetScalarParameterValue(m.mids.front(), ue_wrap::fname_utils::StringToFName(L"alpha"), out.drawn);
+        out.drawnRead = E::GetScalarParameterValue(m.mids.front(), AlphaName(), out.drawn);
     return true;
 }
 

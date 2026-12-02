@@ -2703,7 +2703,7 @@ static_assert(sizeof(PrintAskPayload) == 100, "PrintAskPayload must be 100 bytes
 inline constexpr uint8_t kPrintReplyPrinting = 0;        // the job started
 inline constexpr uint8_t kPrintReplyNodeRefused = 1;     // the host withholds multivoid.printer.use from the asker
 inline constexpr uint8_t kPrintReplyHostLacksModel = 2;  // the host holds no folder of that name
-inline constexpr uint8_t kPrintReplyBusy = 3;            // the asker's last job still runs
+inline constexpr uint8_t kPrintReplyBusy = 3;            // the asker's job still runs (host); an earlier ask unanswered (client)
 inline constexpr uint8_t kPrintReplyOutOfReach = 4;
 inline constexpr uint8_t kPrintReplyPrinterActive = 5;   // the printer is printing
 inline constexpr uint8_t kPrintReplyNoModel = 6;         // an empty or unusable model name

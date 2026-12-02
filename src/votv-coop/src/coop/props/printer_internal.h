@@ -24,6 +24,9 @@ namespace coop::printer_sync::detail {
 
 constexpr float kReachCm = 800.f;
 constexpr float kMovedCm = 2.f, kTurnedDeg = 3.f;
+// The period of a running job's samples: the host takes one this often and a mirror eases over this long, so a mirror needs
+// no estimate of its own (MTA gives its interpolator the stream's known period: CNetAPI.h:24, CUnoccupiedVehicleSync.cpp:19).
+constexpr double kSampleMs = 100.0;
 
 // This lane's own calls of the watched functions, which its gates let run. (Not the gate's fromOurCode: any other mod
 // call, a probe's press included, is judged as the game's.)
@@ -83,9 +86,6 @@ uint8_t PutText(char (&dst)[M], const std::string& s) {
 }
 std::wstring TextOf(const char* s, uint8_t len, size_t max);
 
-// A procedural mesh's local bounds as a centre and a half extent in its own space. False (said once) when the class
-// reflects no readable box or no section has made one yet.
-bool ReadLocalBounds(void* proceduralMesh, ue_wrap::FVector& centre, ue_wrap::FVector& half);
 // A float of centimetres as the wire's whole centimetres, clamped.
 int16_t Cm16(float v);
 
@@ -122,7 +122,7 @@ void ResetClientObjects();
 // is not the host's. Section 0, with its own instance of the print material set to `colour` and fully revealed (the
 // caller drives `alpha` of a printing mesh), and `collision` its convex hull. `mid` receives that instance, or null when
 // the material did not load. False when nothing was built: the red arm printer_standin_off builds none, and a mesh with
-// no bounds has nothing to box.
+// no bounds has nothing to box. Each half axis is built at least 1 cm (a thin print's rounds to 0).
 bool BuildStandIn(void* proceduralMesh, const ue_wrap::FVector& centre, const ue_wrap::FVector& half, bool collision,
                   const ue_wrap::FLinearColor& colour, void** mid);
 
@@ -149,8 +149,9 @@ ue_wrap::script_gate::Verdict OnSelectPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnPrintPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnFinishPre(const ue_wrap::script_gate::Call& c);
 ue_wrap::script_gate::Verdict OnTickPre(const ue_wrap::script_gate::Call& c);
-// CLIENT: a printed object has been bound here: a printer's mirror waiting for it ends.
-void NoteProductBound(uint32_t eid);
+// CLIENT: the host's PrintedState for printed object `eid` is settled here, bound or refused: a printer's mirror that waits
+// for it ends.
+void NoteProductSettled(uint32_t eid);
 // CLIENT: the mirrors' interpolation and the sound, per pump tick.
 void ClientJobTick();
 void ResetClientJobs();

@@ -22,6 +22,7 @@
 #include "ue_wrap/engine/engine_physics.h"
 #include "ue_wrap/engine/engine_procmesh.h"
 
+#include <algorithm>
 #include <cmath>
 #include <string>
 #include <unordered_map>
@@ -92,6 +93,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
     if (actor && R::ClassOf(actor) != PrintedClass()) {
         // The element this id names is not a printed object here: the state is not applied to it.
         UE_LOGW("printer_sync: printed eid=%u names an element that is not a printed object here -- ignored", p.eid);
+        NoteProductSettled(p.eid);
         return;
     }
     bool fresh = false;
@@ -103,12 +105,13 @@ void ApplyState(const N::PrintedStatePayload& p) {
             fresh = true;
         } else {
             UE_LOGW("printer_sync: could not make printed eid=%u ('%ls')", p.eid, name.c_str());
+            NoteProductSettled(p.eid);
             return;
         }
         coop::element::CreateOrAdoptPropMirror(static_cast<ElementId>(p.eid), actor, L"", R::ClassNameOf(actor), 0,
                                                false);
         const uint64_t mine = PM::ModelHash(name);
-        const bool same = mine && mine == p.hash;
+        bool same = mine && mine == p.hash;
         bool boxed = false;
         if (same) {
             // The game's own load, the object's one and only (its save load was cancelled): the host's hash is this
@@ -118,15 +121,23 @@ void ApplyState(const N::PrintedStatePayload& p) {
                 ue_wrap::ParamFrame f(fn);
                 if (fn && f.valid()) { Ours ours; ue_wrap::Call(actor, f); }  // configInfo false: no printer widget is read
             }
-        } else {
+            if (R::IsLive(actor) && !Get<uint8_t>(actor, L"loaded", 0)) {
+                // The load built nothing though the hash is the host's (the game refused the model): this copy lacks it
+                // as a player without it does, and gets the box.
+                UE_LOGW("printer_sync: the game's load of printed eid=%u built nothing though its hash is the host's -- a box "
+                        "stands in", p.eid);
+                same = false;
+            }
+        }
+        if (!same) {
             ++g_unbuilt;
-            boxed = MakeStandIn(actor, p);
+            boxed = R::IsLive(actor) && MakeStandIn(actor, p);
         }
         UE_LOGI("printer_sync: printed eid=%u '%ls' key '%ls' %s here, %s (mine %016llx, host %016llx)", p.eid,
                 name.c_str(), key.c_str(), fresh ? "spawned" : "adopted",
                 same ? "built from this player's file" : (boxed ? "a box of the host's bounds" : "left unbuilt"),
                 static_cast<unsigned long long>(mine), static_cast<unsigned long long>(p.hash));
-        NoteProductBound(p.eid);
+        NoteProductSettled(p.eid);
     }
     if (!R::IsLive(actor)) return;
     Put<int32_t>(actor, L"bites", p.bites);
@@ -178,8 +189,11 @@ bool BuildStandIn(void* proceduralMesh, const FVector& centre, const FVector& ha
         UE_LOGW("printer_sync: the host sent no bounds for this model -- no box is built");
         return false;
     }
+    // The host sends whole centimetres, so a thin print (a plate) arrives with a half extent of 0 on its thin axis: a box
+    // of no volume has a planar hull no physics body can cook, and would hang with no collision. Each axis is at least 1 cm.
+    const FVector solid{std::max(half.X, 1.f), std::max(half.Y, 1.f), std::max(half.Z, 1.f)};
     PX::Clear(proceduralMesh);
-    if (!PX::BuildBox(proceduralMesh, 0, centre, half, collision)) {
+    if (!PX::BuildBox(proceduralMesh, 0, centre, solid, collision)) {
         UE_LOGW("printer_sync: a box of the host's bounds could not be built");
         return false;
     }

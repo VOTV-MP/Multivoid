@@ -13,6 +13,7 @@
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/engine_procmesh.h"
 
 #include <windows.h>
 
@@ -30,6 +31,7 @@ namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
 namespace PM = coop::printer_models;
 namespace PT = coop::prop_element_tracker;
+namespace PX = ue_wrap::engine::procmesh;
 using coop::element::ElementId;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
@@ -122,7 +124,7 @@ ElementId Track(void* actor) {
     t.light = Get<uint8_t>(actor, L"lightActive", 0);
     t.bites = Get<int32_t>(actor, L"bites", 0);
     FVector centre{}, half{};
-    if (ReadLocalBounds(Get<void*>(actor, L"ProceduralMesh", nullptr), centre, half)) {
+    if (PX::LocalBounds(Get<void*>(actor, L"ProceduralMesh", nullptr), centre, half)) {
         for (int i = 0; i < 3; ++i) {
             t.half[i] = Cm16((&half.X)[i]);
             t.centre[i] = Cm16((&centre.X)[i]);

@@ -5,7 +5,9 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 
+#include <string>
 #include <vector>
 
 namespace ue_wrap::engine::procmesh {
@@ -34,6 +36,14 @@ bool CallNone(void* comp, const wchar_t* name) {
     ParamFrame f(fn);
     return fn && f.valid() && Call(comp, f);
 }
+
+// The layout of a procedural mesh's `LocalBounds`, resolved once per class: UProceduralMeshComponent keeps the box under
+// that name, and the struct's own member names say which box it is, so the read follows them.
+struct BoundsLayout {
+    void* cls = nullptr;
+    int32_t base = -1, a = -1, b = -1, valid = -1;
+    bool minMax = false;
+};
 
 }  // namespace
 
@@ -99,6 +109,50 @@ bool BuildBox(void* proceduralMesh, int32_t section, const FVector& centre, cons
     }
     h.Set<ArrayWords>(L"ConvexVerts", Words(corners));
     return Call(proceduralMesh, h);
+}
+
+bool LocalBounds(void* comp, FVector& centre, FVector& half) {
+    static BoundsLayout lay;
+    static bool said = false;
+    void* const cls = comp ? R::ClassOf(comp) : nullptr;
+    if (!cls) return false;
+    if (lay.cls != cls) {
+        lay = BoundsLayout{};
+        lay.cls = cls;
+        std::wstring type;
+        R::PropertyOffsetAndClass(cls, L"LocalBounds", lay.base, type);
+        if (void* const st = lay.base >= 0 ? R::PropertyInnerStruct(cls, L"LocalBounds") : nullptr) {
+            std::wstring t;
+            if (R::PropertyOffsetAndClass(st, L"Min", lay.a, t) && R::PropertyOffsetAndClass(st, L"Max", lay.b, t)) {
+                lay.minMax = true;
+                R::PropertyOffsetAndClass(st, L"IsValid", lay.valid, t);
+            } else if (!R::PropertyOffsetAndClass(st, L"Origin", lay.a, t) ||
+                       !R::PropertyOffsetAndClass(st, L"BoxExtent", lay.b, t)) {
+                lay.base = -1;
+            }
+        } else {
+            lay.base = -1;
+        }
+        UE_LOGI("procmesh: a procedural mesh's LocalBounds is read as %s (property at +%d)",
+                lay.base < 0 ? "nothing" : (lay.minMax ? "an FBox" : "an FBoxSphereBounds"), lay.base);
+    }
+    if (lay.base < 0) {
+        if (!said) UE_LOGW("procmesh: a procedural mesh reflects no readable LocalBounds -- its bounds are read as none");
+        said = true;
+        return false;
+    }
+    const char* const box = static_cast<const char*>(comp) + lay.base;
+    const FVector x = *reinterpret_cast<const FVector*>(box + lay.a);
+    const FVector y = *reinterpret_cast<const FVector*>(box + lay.b);
+    if (!lay.minMax) {
+        centre = x;
+        half = y;
+        return true;
+    }
+    if (lay.valid >= 0 && !*(box + lay.valid)) return false;
+    centre = FVector{(x.X + y.X) * 0.5f, (x.Y + y.Y) * 0.5f, (x.Z + y.Z) * 0.5f};
+    half = FVector{(y.X - x.X) * 0.5f, (y.Y - x.Y) * 0.5f, (y.Z - x.Z) * 0.5f};
+    return true;
 }
 
 }  // namespace ue_wrap::engine::procmesh

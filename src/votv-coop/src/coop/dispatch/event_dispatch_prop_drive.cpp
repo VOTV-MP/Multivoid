@@ -53,6 +53,15 @@ void DropFlood(const net::Session::ReliableMessage& msg) {
                 static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot, static_cast<unsigned long long>(n));
 }
 
+// A printed model's bounds in whole centimetres, as a stand-in box is built from them: a half extent from 0 to 40 m and a
+// centre within 40 m either side of the mesh's origin. A box past that would be a physics body of a size no print has.
+bool PrintBoundsSane(const int16_t half[3], const int16_t centre[3]) {
+    constexpr int kMaxCm = 4000;
+    for (int i = 0; i < 3; ++i)
+        if (half[i] < 0 || half[i] > kMaxCm || centre[i] < -kMaxCm || centre[i] > kMaxCm) return false;
+    return true;
+}
+
 }  // namespace
 
 bool HandlePropDriveEvent(net::Session& session,
@@ -302,7 +311,7 @@ bool HandlePropDriveEvent(net::Session& session,
                 p.pad2)
                 break;
             if (p.op == net::kPrintedBorn &&
-                (!p.nameLen || !std::isfinite(p.loc[0]) || !std::isfinite(p.loc[1]) || !std::isfinite(p.loc[2]) ||
+                (!p.nameLen || !PrintBoundsSane(p.half, p.centre) || !std::isfinite(p.loc[0]) || !std::isfinite(p.loc[1]) || !std::isfinite(p.loc[2]) ||
                  !std::isfinite(p.rot[0]) || !std::isfinite(p.rot[1]) || !std::isfinite(p.rot[2])))
                 break;
             ::coop::printer_sync::OnState(p);
@@ -333,6 +342,7 @@ bool HandlePropDriveEvent(net::Session& session,
             bool sane = p.printerEid && p.job && p.nameLen && p.nameLen <= net::kPrintNameMax &&
                         p.flags <= net::kPrinterJobResumed;
             for (const uint8_t b : p.pad2) sane = sane && b == 0;
+            sane = sane && PrintBoundsSane(p.half, p.centre);
             for (const float f : v) sane = sane && std::isfinite(f) && std::fabs(f) <= 1.0e6f;
             if (!sane) break;
             ::coop::printer_sync::OnJob(p);

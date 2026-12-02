@@ -19,4 +19,9 @@ bool Clear(void* proceduralMesh);
 // body collides with). The section is made without trimesh collision. False when a call did not dispatch.
 bool BuildBox(void* proceduralMesh, int32_t section, const FVector& centre, const FVector& half, bool collision);
 
+// The component's LocalBounds as a centre and a half extent in its own space, read at the layout the engine reflects
+// (resolved once per class: an FBox's Min and Max, or an FBoxSphereBounds' Origin and BoxExtent, told apart by the struct's
+// member names). False, said once, when the class reflects no readable box, and when no section has made one yet.
+bool LocalBounds(void* proceduralMesh, FVector& centre, FVector& half);
+
 }  // namespace ue_wrap::engine::procmesh
