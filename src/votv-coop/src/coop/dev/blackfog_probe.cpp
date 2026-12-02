@@ -120,6 +120,36 @@ bool ReadAmbience(bool& noBirb, float& lowestVolume, int& triggers, char (&faile
     return true;
 }
 
+void* FirstLive(const wchar_t* cls) {
+    void* found = nullptr;
+    OI::DrainAll();
+    if (void* c = OI::ClassByName(cls))
+        OI::ForEachInstance(c, [](void* ctx, void* o, int32_t) {
+            if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) *static_cast<void**>(ctx) = o;
+        }, &found);
+    return found;
+}
+
+// One line of what this peer's world holds of the ambience the fog's set() reaches: the gamemode's two fields (pointers, so
+// a null and a stale one both show), the live masters and triggers by class, and the master found by class with its own
+// ambience_triggers length. Said at the arm and at the judge on every peer.
+void Census(const char* when, bool host) {
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    void* birber = nullptr;
+    void* amb = nullptr;
+    if (gm) {
+        ReadAt(gm, L"birber", birber);
+        ReadAt(gm, L"ambMaster", amb);
+    }
+    void* const master = FirstLive(L"ambienceMastter_C");
+    struct Arr { void** data; int32_t num; int32_t max; } list{};
+    const bool listRead = master && ReadAt(master, L"ambience_triggers", list);
+    UE_LOGI("[BLACKFOG] census %s on the %s: gm=%p birber=%p ambMaster=%p live ambienceMastter_C=%d trigger_ambientSound_C=%d "
+            "master-by-class=%p its ambience_triggers=%d",
+            when, host ? "host" : "client", gm, birber, amb, Live(L"ambienceMastter_C"), Live(L"trigger_ambientSound_C"), master,
+            listRead ? list.num : -1);
+}
+
 // This peer's world is up and past its join (the host: with a client's world ready, unless the drill is the mid-join one).
 bool WorldUp(coop::net::Session& s, bool host) {
     if (OI::Backlog() != 0 || !coop::players::Registry::Get().Local()) return false;
@@ -151,6 +181,7 @@ void Say(Outcome o, const char* what) {
 
 // The client's end: its copy is gone, so the fade's last step has run. FAIL names what it left.
 void ClientVerdict() {
+    Census("judge", false);
     bool noBirb = true;
     float lowest = 0.f;
     int triggers = 0;
@@ -187,6 +218,7 @@ void Tick(coop::net::Session* session) {
         if (!WorldUp(*session, host)) return;
         if (!PS::Begin(kTag)) { g_ph = Ph::Done; return; }   // says its own INVALID line
         UE_LOGI("[BLACKFOG] armed on the %s (%s)", host ? "host" : "client", DrillMode() == Mode::MidJoin ? "midjoin" : "on");
+        Census("arm", host);
         Go(host ? Ph::Fire : Ph::ClientWait);
         return;
     }
@@ -234,6 +266,7 @@ void Tick(coop::net::Session* session) {
         return;
     case Ph::AwaitClientEnd:
         if (!PS::Peek("bf_cend", text)) return;
+        Census("judge", true);
         if (text.empty() || text[0] == 'P') Say(Outcome::Pass, "the client held the host's black fog and ended it through its own fade");
         else if (text[0] == 'F') Say(Outcome::Fail, text.c_str() + (text.size() > 2 ? 2 : 0));
         else Say(Outcome::Invalid, text.c_str() + (text.size() > 2 ? 2 : 0));
