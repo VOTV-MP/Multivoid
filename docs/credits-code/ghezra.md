@@ -457,3 +457,11 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   calibration refused with the other console's name, and the claim per console; build 316 dropped. On top: a line runs only for
   the player holding its console, a refused player leaves at the terminal's own enter instead of a few ticks late, the terminals
   and the shown console have files of their own, and drills hold two consoles at once and clash two calibrations, with reds.
+- **The garage Soltomia on every screen** ([#238](https://github.com/VOTV-MP/Multivoid/pull/238)): the day-34 Soltomia ran
+  on the host alone, so a client saw its ATV move and a sponge appear from nothing. Kept as written: the host sends its show and
+  its opening, and a client's copy shows and throws with its own gameplay refused. On top: the show crosses once per Soltomia
+  and never doubles a copy, its end crosses too, a joiner is shown the Soltomia that stands when it arrives, and a drill opens
+  the garage the game's way (its keypad code, then the door) and proves the show, the joiner and the end, each with a red.
+- **The tower panel asked again forever** ([#217](https://github.com/VOTV-MP/Multivoid/pull/217), reported): a client re-asked
+  a coordinate tower's panel every two seconds. The report led to the root: the re-ask came from a two-second poll, and the
+  panel now converges on the host's row and on its own montage's end, with a failed ask said once. The back-off was not taken.
