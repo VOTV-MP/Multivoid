@@ -359,10 +359,20 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   build. On top: the find is caught as the game makes it instead of scanned twice a second; a client's report is judged by the host
   (its reach, a budget, a live dingus) and told to everyone; a copy born later, or loaded found from a save, is marked as it appears;
   drills with reds, and a hostile arm that forges reports.
-- **Every gas can pours** ([#195](https://github.com/VOTV-MP/Multivoid/pull/195), the woodchipper and ATV half): the host took a client's
-  pour only from the plain can in the hand. Kept as written: a subclass in the hand, or a can carried by the grab, pours. On top:
-  both judges test the class by a cached pointer, and drills pour from a mini can and a carried big can, each with a red. The
-  generator half waits for #141.
+- **Every gas can pours** ([#195](https://github.com/VOTV-MP/Multivoid/pull/195)): the host took a client's
+  pour only from the plain can in the hand. Kept as written: a subclass in the hand, or a can carried by the grab, pours, into the
+  woodchipper, the ATV and the generator (the generator's carried-can leg is in his probe). On top:
+  the three judges ask one check for a can in the hand or carried, by a cached pointer, a carried can bounded by the host's own
+  copy of it, and drills pour from a mini can and a carried big can, each with a red.
+- **A portable generator's fuel and switch are the host's** ([#141](https://github.com/VOTV-MP/Multivoid/pull/141)): a client's pour into a
+  portable generator, or press of its start, ran on its own copy, so the host's generator stayed empty and off while the client's ran.
+  Kept as written: his probe, and the rule that a client's pour and press go to the host, which checks reach and the can, runs them,
+  and sends the generator's state to everyone and every generator to a joiner; renumbered from build 295 to this tree's build, and its
+  dispatch case moved to the devices family. On top: the generator takes the woodchipper's shape (the engine access in its own file,
+  the state announced at the game's own `activateOutlets` and `fuelup`, a state held for a copy not bound yet, a refusal answered
+  with the host's state), the host's sleep announces its time-step edges so a burning copy realigns, and a verdict drill replaces
+  his probe, with a red at each leg: a plain can poured, the switch pressed and refused at the gate, a carried can the host had
+  drained, a carried big can, and a joiner reading a state changed after its world was cut. Its page is [fuel-machines](../fuel-machines.md).
 
 - **A prop on its side stops streaming** ([#186](https://github.com/VOTV-MP/Multivoid/pull/186), its turn-measure commit): a still prop lying at pitch -90 reads back a new
   yaw and roll of the same sum on every read, so the per-axis check never saw it stop and its stream ran for minutes. Kept as
