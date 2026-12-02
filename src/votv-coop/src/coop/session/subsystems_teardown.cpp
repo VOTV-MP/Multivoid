@@ -281,7 +281,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::nightmare_roll::OnDisconnect();
     coop::level_visit::OnDisconnect();
     coop::puppet_hide::OnDisconnect();  // every copy hidden for a dream or a visit is shown
-    coop::sleep_rest::OnDisconnect();  // the session ended: a rest goes back; a host's last client left: its sleep is declared again
+    coop::sleep_rest::OnDisconnect(edge);  // the session ended: a rest goes back; a host's last client left: its sleep is declared again
     coop::wisp_attack_sync::OnDisconnect();  // clear damage-cancel latch + handled-wisp edges + pending despawns
     coop::wisp_tear_mirror::OnDisconnect();  // clear any armed victim-death deadline
     coop::wisp_grab_hold::OnDisconnect();  // release a live self-grab (un-strand MOVE_None) and drop the holds

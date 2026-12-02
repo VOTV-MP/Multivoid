@@ -431,8 +431,8 @@ bool SubscribeFactorEdge(FactorEdgeFn fn) {
 
 // The last client left a host's session, which lives on: the host's sleep is declared again with nobody connected. A
 // session that ended: a rest in progress goes back, and a host resting at 1 sleeps on by itself at the game's factor.
-void OnDisconnect() {
-    if (HostSession()) return HostEval();
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return HostEval();
     g_hostDeclared = false;  // the next session's start declares the host's sleep again
     auto* s = g_session.load(std::memory_order_acquire);
     const bool host = s && s->role() == coop::net::Role::Host;
