@@ -96,6 +96,18 @@ for the Entity sync audit); a mirrored ground fire has its default size.
 clients showed the nest woken and its swarms, the wendigo and its ten, and the four ground fires, which went out with
 the host's; slot 1's own `hitted` on its copy was refused.
 
+## The arir crate
+
+An arir crate (`prop_arirContainer_v2_C`) sparks, jerks player 0's view, drops what its user holds and punches them at
+every use, and at its first use (`alarm`) sends the treehouse's tank shooter or mints an Ariral slapper 100 m off and
+sounds its alarm for 10 s. A client's first use now marks its copy alarmed, so its own use runs only its sparks, its jerk
+of its own player's view and its punch, and asks the host (`PropVerbAsk`); the host runs the alarm's part of the use
+without its player's parts, its slapper crosses as an NPC (the crate is also a source row of the EX spawn catch, for
+the host's own use), and the alarm is named on the prop verb lane, which sounds it on every client.
+
+`[V]` (`coop/dev/entity_probe`, `arir`, three peers): slot 1's first use of a crate made the host mint a slapper,
+which reached slot 1, and the alarm sounded on all three and ended 10 s later.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
