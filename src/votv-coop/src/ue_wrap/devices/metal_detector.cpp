@@ -1,0 +1,169 @@
+// ue_wrap/devices/metal_detector.cpp -- see ue_wrap/devices/metal_detector.h.
+
+#include "ue_wrap/devices/metal_detector.h"
+
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine_audio.h"
+
+#include <cmath>
+#include <cstdint>
+
+namespace ue_wrap::metal_detector {
+namespace {
+
+namespace R = reflection;
+namespace P = profile;
+
+// The assets the detector's own graph loads (comp_metalDetector's init and checkRadius), and the attenuation the tree's
+// other positional sounds use.
+constexpr const wchar_t* kPulsePath = L"/Game/particles/eff_metalDetectorPulse.eff_metalDetectorPulse";
+constexpr const wchar_t* kBeepPath = L"/Game/audio/effects/detectBeep.detectBeep";
+constexpr const wchar_t* kAttenuationPath = L"/Game/audio/misc/att_default.att_default";
+
+// The game's constants: `maxt` is 2 with nothing found and lerp(1, 0.05, powr^4) otherwise (never over 1); the beep's volume
+// is the init's SpawnSoundAttached 0.5, its pitch 0.8 with nothing found and lerp(1, 1.5, powr^2) otherwise.
+constexpr float kNotFoundMaxt = 2.f;
+constexpr float kFoundMaxtBelow = 1.99f;
+constexpr float kBeepVolume = 0.5f;
+
+// Each field's place on the component's class, kept while the class stays: the check runs four times a second.
+R::InstanceOffset g_hitLoc{L"hitLoc"};
+R::InstanceOffset g_hitNormal{L"hitNormal"};
+R::InstanceOffset g_powr{L"powr"};
+R::InstanceOffset g_maxt{L"maxt"};
+R::BoolOffset g_active{L"active"};
+R::InstanceOffset g_playerComp{L"comp_metalDetector"};
+
+template <class T>
+const T* Field(void* obj, R::InstanceOffset& offset) {
+    const int32_t off = offset.Of(obj);
+    return off >= 0 ? reinterpret_cast<const T*>(static_cast<const char*>(obj) + off) : nullptr;
+}
+
+bool Finite(const FVector& v) { return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z); }
+
+// An asset by its path, kept while it lives. One that did not load is not asked for again (said once), so a missing asset
+// costs one load for the run and no walk per beep.
+struct Asset {
+    CachedObjRef ref;
+    bool failed = false;
+};
+
+void* Resolve(Asset& a, const wchar_t* path) {
+    if (void* const live = a.ref.Get()) return live;
+    if (a.failed) return nullptr;
+    void* const loaded = asset_load::LoadObjectByPath(path);
+    if (!loaded) {
+        a.failed = true;
+        UE_LOGW("metal_detector: %ls did not load -- its effect or sound is not shown on this machine", path);
+        return nullptr;
+    }
+    a.ref.Set(loaded);
+    return loaded;
+}
+
+Asset g_pulse, g_beep, g_attenuation;
+
+float Square(float v) { return v * v; }
+float Clamp01(float v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
+
+}  // namespace
+
+bool ReadCheck(void* comp, Check& out) {
+    if (!comp) return false;
+    int32_t activeOff = -1;
+    uint8_t activeMask = 0;
+    if (!g_active.Of(comp, activeOff, activeMask) || activeOff < 0 || activeMask == 0) return false;
+    if ((*(static_cast<const uint8_t*>(comp) + activeOff) & activeMask) == 0) return false;
+    const FVector* const hit = Field<FVector>(comp, g_hitLoc);
+    const FVector* const normal = Field<FVector>(comp, g_hitNormal);
+    const float* const powr = Field<float>(comp, g_powr);
+    const float* const maxt = Field<float>(comp, g_maxt);
+    if (!hit || !normal || !powr || !maxt) return false;
+    Check c;
+    c.found = *maxt < kFoundMaxtBelow;
+    if (c.found) {
+        if (!Finite(*hit) || !Finite(*normal) || !std::isfinite(*powr)) return false;
+        c.hit = *hit;
+        c.normal = *normal;
+        c.powr = Clamp01(*powr);
+    }
+    out = c;
+    return true;
+}
+
+void* PlayerComponent(void* player) {
+    void* const* const slot = Field<void*>(player, g_playerComp);
+    void* const comp = slot ? *slot : nullptr;
+    return comp && R::IsLive(comp) ? comp : nullptr;
+}
+
+bool SetActive(void* comp, bool on) {
+    void* const cls = comp ? R::ClassOf(comp) : nullptr;
+    void* const fn = cls ? R::FindFunction(cls, L"activateDetector") : nullptr;
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && f.Set<bool>(L"active", on) && Call(comp, f);
+}
+
+float BeepIntervalSeconds(float powr, bool found) {
+    if (!found) return kNotFoundMaxt;
+    const float k = Square(Square(Clamp01(powr)));
+    return 1.f + (0.05f - 1.f) * k;
+}
+
+bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, float powr) {
+    static void* s_gameplayStatics = nullptr;
+    static void* s_spawn = nullptr;
+    static void* s_setFloat = nullptr;
+    static R::FName s_opacity{0, 0};
+    if (!worldContext || !Finite(at) || !Finite(normal)) return false;
+    void* const tmpl = Resolve(g_pulse, kPulsePath);
+    if (!tmpl) return false;
+    if (!s_spawn) {
+        s_gameplayStatics = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
+        if (void* const cls = s_gameplayStatics ? R::ClassOf(s_gameplayStatics) : nullptr)
+            s_spawn = R::FindFunction(cls, L"SpawnEmitterAtLocation");
+        if (void* const psc = R::FindClass(L"ParticleSystemComponent")) s_setFloat = R::FindFunction(psc, L"SetFloatParameter");
+    }
+    if (!s_spawn || !s_setFloat) return false;
+    if (s_opacity.ComparisonIndex == 0) s_opacity = fname_utils::StringToFName(L"opacity");
+    if (s_opacity.ComparisonIndex == 0) return false;
+    // Conv_VectorToRotator: the yaw of the normal's plane projection, the pitch of its rise over that.
+    const FRotator rot{std::atan2(normal.Z, std::hypot(normal.X, normal.Y)) * 57.29578f, std::atan2(normal.Y, normal.X) * 57.29578f,
+                       0.f};
+    const FVector scale{1.f, 1.f, 1.f};
+    ParamFrame f(s_spawn);
+    f.Set<void*>(L"WorldContextObject", worldContext);
+    f.Set<void*>(L"EmitterTemplate", tmpl);
+    f.SetRaw(L"Location", &at, sizeof(at));
+    f.SetRaw(L"Rotation", &rot, sizeof(rot));
+    f.SetRaw(L"Scale", &scale, sizeof(scale));
+    f.Set<bool>(L"bAutoDestroy", true);
+    f.Set<uint8_t>(L"PoolingMethod", 0);
+    f.Set<bool>(L"bAutoActivateSystem", true);
+    if (!Call(s_gameplayStatics, f)) return false;
+    void* const psc = f.Get<void*>(L"ReturnValue");
+    if (!psc) return false;
+    ParamFrame o(s_setFloat);
+    return o.valid() && o.Set<R::FName>(L"ParameterName", s_opacity) &&
+           o.Set<float>(L"Param", 0.1f + 0.9f * Clamp01(powr)) && Call(psc, o);
+}
+
+bool PlayBeep(void* worldContext, const FVector& at, float powr, bool found) {
+    if (!worldContext || !Finite(at)) return false;
+    void* const sound = Resolve(g_beep, kBeepPath);
+    if (!sound) return false;
+    const float pitch = found ? 1.f + 0.5f * Square(Clamp01(powr)) : 0.8f;
+    engine::PlaySoundAtLocation(worldContext, sound, at, Resolve(g_attenuation, kAttenuationPath), kBeepVolume, pitch);
+    return true;
+}
+
+}  // namespace ue_wrap::metal_detector

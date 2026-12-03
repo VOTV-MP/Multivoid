@@ -2659,8 +2659,10 @@ struct ButterChurnAskPayload {
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
 
-// A metal detector's check (DetectorPulse): the trace's hit, its normal (each axis times 127), the strength (0 to 255),
-// flags (1 the trace hit, 2 something was found) and, from the host, the slot of the player whose detector it is.
+// A metal detector's check (DetectorPulse): with an item found, the trace's hit, its normal (each axis times 127, -127 to
+// 127) and the strength (0 to 255); with none, flags 0 and every other field 0. From a client `slot` is 0 and the host
+// writes the sender's own; from the host it is the slot of the player whose detector it is.
+inline constexpr uint8_t kDetectorFound = 1;   // the game's check found an item: the hit, normal and strength are its own
 struct DetectorPulsePayload {
     float x, y, z;
     int8_t nx, ny, nz;

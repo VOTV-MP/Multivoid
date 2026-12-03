@@ -1,14 +1,14 @@
 // coop/props/detector_sync.h -- a metal detector's beep and pulse, seen and heard by every player.
 //
 // A metal detector (comp_metalDetector_C, on the held prop_mdetect_C and on a mainPlayer_C wearing the equipment) runs
-// checkRadius every 0.25 s while on: it traces 5 m along its direction (the holder's camera), finds the closest buried
-// item within 25 m of the hit, sets its strength (`powr`) and beep interval (`maxt`, 1 s down to 0.05 s, 2 s with
-// nothing found), shows a pulse (eff_metaldetectorpulse) at the hit and beeps (`detectbeep`, pitch 1 to 1.5, 0.8 with
-// nothing) from its own audio component. All of it ran on the holder's machine alone. Now:
-//   HOLDER -- after each of its own detector's checks, sends the hit, its normal, the strength and whether anything was
-//             found (DetectorPulse): a client to the host, which plays it and passes it to the other clients.
-//   OTHERS -- show the pulse at the hit, and beep at the holder's body at the game's own interval and pitch while the
-//             holder's checks keep coming. The detector's own glow stays its holder's. Game thread.
+// checkRadius every 0.25 s while on (ue_wrap/devices/metal_detector.h says what it computes). All of it ran on the holder's
+// machine alone. Now:
+//   HOLDER -- after each of its own detector's checks, sends what the game wrote (DetectorPulse): with an item found, the
+//             hit, its normal and the strength; with none, an empty check. A client sends to the host, which judges it
+//             (a budget of checks, the hit within reach of the sender's body) and passes it to the other clients.
+//   OTHERS -- show the pulse at the hit when an item was found, and beep at the holder's body on the game's own interval
+//             and pitch while the holder's checks keep coming. The detector's own glow stays its holder's. Game thread.
+// Not replayed to a joiner: a check is a transient act, and the holder's next one reaches the joiner once it is world ready.
 
 #pragma once
 
@@ -24,8 +24,22 @@ namespace coop::detector_sync {
 void Install(coop::net::Session* session);
 void Tick();
 
+// `senderSlot`: the slot the message came from (0 the host's). The payload is well formed (the dispatcher checked it).
 void OnPulse(int senderSlot, const coop::net::DetectorPulsePayload& p);
 
 void OnDisconnect();
+
+// This session's counts, for the detector drill's verdict and the session-end line.
+struct Counts {
+    uint32_t checks = 0;          // this peer's own detector's checks seen by the watch
+    uint32_t sent = 0;            // ... of them sent
+    uint32_t applied = 0;         // other players' checks played here (the host: a client's that passed its bound)
+    uint32_t shown = 0;           // ... whose pulse effect was spawned
+    uint32_t beeps = 0;           // beeps played at another player's body
+    uint32_t noBody = 0;          // beeps due where that player's body is not here
+    uint32_t refusedReach = 0;    // HOST: a check whose hit was not within reach of the sender's body
+    uint32_t refusedRate = 0;     // HOST: a check over the sender's budget
+};
+Counts Stats();
 
 }  // namespace coop::detector_sync

@@ -64,10 +64,18 @@ cancelled for that round trip.
 
 `comp_metalDetector_C::checkRadius` runs every 0.25 s while the detector is
 on. It traces 5 m along the detector's own forward vector, finds the closest buried item within 25 m of the hit that
-lies ahead of the hit along that vector, and sets the strength (`powr`) and the beep interval (`maxt`). It then shows
-a pulse at the hit and beeps (`detectbeep`). After each of its own checks, the holder sends the hit, normal, strength
-and found flag (`DetectorPulse`, `coop/props/detector_sync`). The host plays a client's pulse, if its hit is within 10 m of the client's body, and
-passes it on. The other players show the pulse and beep at the holder's body, with the game's own interval and pitch.
+lies ahead of the hit along that vector, and sets the strength (`powr`, 0 to 1) and the beep interval (`maxt`, 1 s down
+to 0.05 s as `powr` to the fourth rises, 2 s with nothing found). Only with an item found does it show a pulse at the
+hit (`eff_metalDetectorPulse`) and beep at the pitch 1 to 1.5 (`powr` squared); with none the beep stays at 0.8. After
+each of its own checks, the holder sends what the game wrote (`DetectorPulse`, `coop/props/detector_sync`, read by
+`ue_wrap/devices/metal_detector`): with an item found, the hit, its normal and the strength; with none, an empty check.
+The host judges a client's check by its budget (a detector checks four times a second; a burst of six, refilled five a
+second) and, for a found one, its hit within 10 m of the client's body; it plays what passes and passes it on, with
+the slot of the sender it saw whatever the message says. The other players show the pulse and beep at the holder's
+body, on the game's own interval and pitch, while the holder's checks keep coming. A check is a transient act, so a
+joiner is replayed nothing: the checks of a detector already on reach it once it is world ready. The game restarts one
+beep for each found check as well as for its tick; the mirror beeps on the tick's clock alone. The drill is
+`detector_drill` (`pulse`, `forged`).
 
 ## A dropped item
 

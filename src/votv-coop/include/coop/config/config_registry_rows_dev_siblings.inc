@@ -91,6 +91,8 @@
 #include "coop/config/config_registry_rows_dev_event_cue.inc"
 // The puppet gravity gun drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_puppet_gravgun.inc"
+// The metal detector drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_detector.inc"
 // The butter churn drill's red arms and its knob: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_churn.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file

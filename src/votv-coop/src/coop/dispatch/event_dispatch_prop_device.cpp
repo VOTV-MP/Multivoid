@@ -79,6 +79,30 @@ void DropFireExt(const net::Session::ReliableMessage& msg) {
                 static_cast<unsigned long long>(n));
 }
 
+// A detector check's fields, checked before the lane sees them. An empty check is flags 0 with every field 0; a found one has
+// flags kDetectorFound, a hit within the world's bounds, a normal whose axes are -127..127 and whose length is a unit's
+// (the sender rounds each axis to 1/127), and a strength byte. `slot` is not read here: the host takes the sender's own, a
+// client's lane bounds-checks the one the host wrote.
+bool DetectorWellFormed(const net::DetectorPulsePayload& p) {
+    if (p.flags & ~net::kDetectorFound) return false;
+    if (!(p.flags & net::kDetectorFound))
+        return p.x == 0.f && p.y == 0.f && p.z == 0.f && p.nx == 0 && p.ny == 0 && p.nz == 0 && p.powr == 0;
+    if (!(std::fabs(p.x) <= net::kMaxCoord && std::fabs(p.y) <= net::kMaxCoord && std::fabs(p.z) <= net::kMaxCoord)) return false;
+    if (p.nx < -127 || p.ny < -127 || p.nz < -127) return false;
+    const int len2 = p.nx * p.nx + p.ny * p.ny + p.nz * p.nz;
+    return len2 <= 130 * 130;
+}
+
+// Every detector check the dispatcher drops (the wrong length or malformed) is counted on one counter, logged at the first
+// and each power of two.
+void DropDetector(const net::Session::ReliableMessage& msg) {
+    static uint64_t s_dropped = 0;
+    const uint64_t n = ++s_dropped;
+    if ((n & (n - 1)) == 0)
+        UE_LOGW("event_feed: a detector check dropped (malformed), from slot %d: %llu so far", msg.senderPeerSlot,
+                static_cast<unsigned long long>(n));
+}
+
 }  // namespace
 
 bool HandlePropDeviceEvent(net::Session& session,
@@ -270,7 +294,10 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         net::DetectorPulsePayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (std::fabs(p.x) > net::kMaxCoord || std::fabs(p.y) > net::kMaxCoord || std::fabs(p.z) > net::kMaxCoord) break;
+        if (!DetectorWellFormed(p)) {
+            DropDetector(msg);
+            break;
+        }
         ::coop::detector_sync::OnPulse(msg.senderPeerSlot, p);
         break;
     }
