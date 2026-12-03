@@ -3,6 +3,7 @@
 #include "coop/world/weather_fog.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/world/ambient_births.h"
 #include "ue_wrap/core/call.h"
@@ -47,6 +48,7 @@ void* g_spawnFogFn      = nullptr;
 void* g_setFogDensityFn = nullptr;  // the cycle's SetFogDensity (pushes the final density into the height fog)
 bool  g_installed  = false;
 bool  g_clientInterceptorReg = false;
+uint32_t g_dSnaps = 0;   // [dev] host fog states this peer wrote onto its rolling-fog actor (DevRead)
 
 // The client echo-suppress for spawnFog: while false, the client's spawnFog interceptor
 // cancels the blueprint body (the client never independently makes fog); ApplyFromHost sets
@@ -322,12 +324,17 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
             *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Alpha)    = payload.fogAlpha;
             *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Strength) = payload.fogStrength;
             // The noise the density rides, and the paces of it and of alpha: the client's own were rolled at random.
-            if (std::isfinite(payload.fogTime))
-                *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time) = payload.fogTime;
-            if (payload.fogPhase > 0.f && std::isfinite(payload.fogPhase))
-                *reinterpret_cast<float*>(ab + P::off::WeatherFogController_fogPhase) = payload.fogPhase;
-            if (payload.fogDuration > 0.f && std::isfinite(payload.fogDuration))
-                *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Duration) = payload.fogDuration;
+            // weather_fog_time_off, the a1 drill's red arm (fog): never set; the three are left as this client rolled them.
+            static const bool noiseOff = coop::config::ResolveFlag(coop::config_registry::rows::weather_fog_time_off);
+            if (!noiseOff) {
+                if (std::isfinite(payload.fogTime))
+                    *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time) = payload.fogTime;
+                if (payload.fogPhase > 0.f && std::isfinite(payload.fogPhase))
+                    *reinterpret_cast<float*>(ab + P::off::WeatherFogController_fogPhase) = payload.fogPhase;
+                if (payload.fogDuration > 0.f && std::isfinite(payload.fogDuration))
+                    *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Duration) = payload.fogDuration;
+            }
+            ++g_dSnaps;
         }
         // The visible height-fog density snap is unconditional below: a host-clear apply also pins
         // the client's base haze, not just the fog case.
@@ -431,6 +438,28 @@ void TickClientReconcile(void* cycle) {
 
 bool MirrorEchoActive() {
     return g_spawnFogEchoSuppress.load(std::memory_order_acquire);
+}
+
+DevFog DevRead() {
+    DevFog r;
+    r.snaps = g_dSnaps;
+    void* const cycle = WS::Find(P::name::DaynightCycleClass);
+    if (!cycle || !R::IsLive(cycle)) return r;
+    void* const actor = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(cycle) + P::off::AdaynightCycle_fogEventObject);
+    if (!actor || !R::IsLive(actor)) return r;
+    auto* const ab = reinterpret_cast<uint8_t*>(actor);
+    r.live = true;
+    r.time = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
+    r.phase = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_fogPhase);
+    r.duration = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Duration);
+    return r;
+}
+
+bool DevSpawnFog() {
+    void* const cycle = WS::Find(P::name::DaynightCycleClass);
+    if (!cycle || !R::IsLive(cycle) || !g_spawnFogFn || g_isClient.load(std::memory_order_acquire)) return false;
+    ue_wrap::ParamFrame f(g_spawnFogFn);
+    return f.valid() && ue_wrap::Call(cycle, f);
 }
 
 bool HostFogStateChanged(void* cycle) {

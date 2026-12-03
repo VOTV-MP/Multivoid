@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { struct WeatherStatePayload; }
 
 namespace coop::weather_fog {
@@ -56,6 +58,20 @@ void TickClientReconcile(void* cycle);
 // rolling actor's silent self-destruct END that the scheduler observers miss.
 // Game thread.
 bool HostFogStateChanged(void* cycle);
+
+// [dev], for the a1 drill alone (game thread). What this peer's rolling-fog actor holds (`live` false with no actor) and how
+// many host fog states it has written onto one (`snaps`; 0 on the host).
+struct DevFog {
+    bool     live = false;
+    float    time = 0.f;      // the noise's input
+    float    phase = 0.f;     // its pace
+    float    duration = 0.f;  // alpha's
+    uint32_t snaps = 0;
+};
+DevFog DevRead();
+
+// [dev], HOST: the cycle's own spawnFog, as its scheduler would call it. False on a client or with no cycle.
+bool DevSpawnFog();
 
 // Disconnect hook: clear the echo-suppress flag + the cached host detector state.
 void OnDisconnect();

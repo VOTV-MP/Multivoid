@@ -16,6 +16,7 @@
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
+#include "coop/dev/a1_drill.h"
 #include "coop/dev/generator_drill.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/mannequin_walker_drill.h"
@@ -296,6 +297,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfRow(coop::config_registry::rows::drive_deny_drill, "drive deny drill", &coop::dev::drive_deny_drill::Thread, role);
     // The roach lane's client-side effects: the roaches a client's cap lets it take, and its burger look.
     SpawnIfEnum(coop::config_registry::rows::roach_drill, "roach drill", &coop::dev::roach_drill::Thread, role);
+    // The a1 drill: the main effects of the script gate's loop naming, the fog's noise, the skin lines' switches and the
+    // refused trip to a sub-level.
+    SpawnIfEnum(coop::config_registry::rows::a1_drill, "a1 drill", &coop::dev::a1_drill::Thread, role);
     // The class-resolve drill: the host spawns prop classes the client has not loaded, and the client must load and
     // mirror each.
     SpawnIfRow(coop::config_registry::rows::class_resolve_drill, "class-resolve drill", &ClassResolveDrillThread, role);

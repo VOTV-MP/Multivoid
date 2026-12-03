@@ -73,6 +73,12 @@ std::atomic<unsigned long long> g_cancelled{0};
 std::atomic<unsigned long long> g_offGT{0};
 std::atomic<unsigned long long> g_faults{0};
 
+// A watched body nested this deep is a loop (a Blueprint re-entering itself through a watched call); the gate says so once,
+// and NamedLoop tells whether it did. The depth is a variable for the drill's red arm alone (DevSetLoopNestDepth).
+constexpr int kLoopNestDepth = 256;
+std::atomic<int> g_loopNestDepth{kLoopNestDepth};
+std::atomic<bool> g_loopSaid{false};
+
 // The ambient window, per thread, published only around a watched body.
 thread_local int            t_depth = 0;
 thread_local int            t_tag = 0;
@@ -211,9 +217,8 @@ __declspec(noinline) std::uintptr_t __fastcall LoopDetour(void* ctx, void* stack
     g_matched.fetch_add(1, std::memory_order_relaxed);
     // A watched body nested this deep is a loop (a Blueprint re-entering itself through a watched call): said once, with
     // the body, its object's class and the watch, before the stack runs out.
-    if (t_depth >= 256) {
-        static std::atomic<bool> s_said{false};
-        if (!s_said.exchange(true, std::memory_order_relaxed)) {
+    if (t_depth >= g_loopNestDepth.load(std::memory_order_relaxed)) {
+        if (!g_loopSaid.exchange(true, std::memory_order_relaxed)) {
             void* const obj = Read<void*>(stack, P::off::FFrame_Object);
             UE_LOGE("script_gate: watched calls nested %d deep -- body '%ls' on a %ls, watch '%ls' tag=%d", t_depth,
                     fn ? R::ToString(R::NameOf(fn)).c_str() : L"<null>", obj ? R::ClassNameOf(obj).c_str() : L"<null>",
@@ -458,6 +463,10 @@ void Release(const char* who) {
 }
 
 bool IsEnabled() { return g_enabled.load(std::memory_order_acquire); }
+
+bool NamedLoop() { return g_loopSaid.load(std::memory_order_acquire); }
+
+void DevSetLoopNestDepth(int depth) { g_loopNestDepth.store(depth, std::memory_order_relaxed); }
 
 Active CurrentThreadCall() {
     Active a{};

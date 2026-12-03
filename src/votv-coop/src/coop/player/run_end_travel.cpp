@@ -239,8 +239,10 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
         // is refused; a load into the main world (a join's, a return with no session) runs. A world
         // still unknown mid-travel is never a refusal.
         coop::net::Session* s = g_session.load(std::memory_order_acquire);
+        // Dev red arm of the a1 drill (travel), never set: the refusal is skipped, as before it existed.
+        static const bool refuseOff = coop::config::ResolveFlag(coop::config_registry::rows::sub_level_refuse_off);
         // A clip's map is coop/player/level_visit's: it takes the trip and loads the map in place.
-        if (s && s->running() && !R::NameEquals(level, kMainMap) &&
+        if (s && s->running() && !refuseOff && !R::NameEquals(level, kMainMap) &&
             !coop::level_visit::IsVisitMap(R::ToString(level)) &&
             ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay) {
             RefuseSubLevelTravel(level, author);
