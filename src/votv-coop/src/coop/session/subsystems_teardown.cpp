@@ -147,6 +147,7 @@
 #include "coop/world/alarm_sync.h"  // base radar alarm shared-world toggle
 #include "coop/interactables/serverbox_sync.h"  // host-authoritative signal-server sim state
 #include "coop/interactables/server_upgrade_sync.h"  // the servers' physical upgrades
+#include "coop/interactables/door_dent_sync.h"
 #include "coop/creatures/roach_sync.h"  // host-authoritative roach-infestation mirror
 #include "coop/creatures/owner_entity_sync.h"
 #include "coop/creatures/npc_mirror_brain.h"  // a parked family's mirror runs none of its Blueprint graph
@@ -309,6 +310,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
+    coop::door_dent_sync::OnDisconnect();
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the

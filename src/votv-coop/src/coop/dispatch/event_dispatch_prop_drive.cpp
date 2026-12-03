@@ -34,6 +34,7 @@
 #include "coop/props/prop_syncer_host.h"   // the host's claim judge and a client's End
 
 #include "coop/interactables/garbage_bin_sync.h"
+#include "coop/interactables/door_dent_sync.h"  // a hit door's leaves, the host's
 #include "coop/props/container_break.h"
 #include "coop/world/spill_sync.h"
 #include "coop/props/chip_scrap_sync.h"
@@ -633,6 +634,19 @@ bool HandlePropDriveEvent(net::Session& session,
             break;
         }
         coop::prop_pry_host::OnAsk(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::DoorDentState: {
+        // HOST->ALL a hit door's leaves (coop/interactables/door_dent_sync).
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(net::DoorDentStatePayload)) {
+            UE_LOGW("event_feed: a door dent row the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::DoorDentStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.key.len > sizeof(p.key.data)) break;
+        ::coop::door_dent_sync::OnState(p);
         break;
     }
     case net::ReliableKind::PryState: {

@@ -33,7 +33,7 @@ echoes. A write no verb makes, a save's load, reaches a joiner in the connect sn
 while a peer's connection goes is sent again each tick. No channel polls: a dev probe
 (`channel_shadow_probe`) polls every indexed instance and logs a change the lane neither sent nor
 applied as a `SHADOW MISS`, and sends nothing. A door is sent again where its swing ends
-(`move__FinishedFunc`), for a swing that settles otherwise than it began.
+(`move__FinishedFunc`), for a swing that settles otherwise than it began. A hit pushes a door's leaves part of the way open (`door_C::addDamage`); after each one the host sends the two leaves' places when they moved (`coop/interactables/door_dent_sync`, `DoorDentState`), and a client writes them unless its copy is swinging, where the door's own open state ends the swing where the host's does (Ghezra/Multivoid issue 63).
 
 The key is the game's own for the save-persisted instances and a portable identity computed
 by both peers for the rest (`coop/element/portable_identity`): the game mints a random key per

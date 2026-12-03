@@ -302,6 +302,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PryState:
     case ReliableKind::DingusFound:
     case ReliableKind::BucketState:
+    case ReliableKind::DoorDentState:
     case ReliableKind::BuildingSnapshot:
     case ReliableKind::BuildingState:
         return ClientAuthorship::Host;
