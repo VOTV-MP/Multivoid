@@ -23,6 +23,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/economy.h"
 #include "ue_wrap/world/votv_lib.h"
@@ -33,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <iterator>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -77,6 +80,16 @@ UE_FACT_FN(kRowDreamOut, "prop_verb_sync", L"prop_dreamplush_C",
 UE_FACT_FN(kRowDreamFire, "prop_verb_sync", L"prop_dreamplush_C", L"fireDamage", Declared);
 UE_FACT_FN(kRowDreamWater, "prop_verb_sync", L"prop_dreamplush_C", L"enteredTheWater", Declared);
 UE_FACT_FN(kRowMotionSense, "prop_verb_sync", L"prop_motionLight_C", L"Overlap", Declared);
+UE_FACT_FN(kRowArgmUse, "prop_verb_sync", L"prop_argm_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowRadHit, "prop_verb_sync", L"prop_radArgem_C",
+           L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowUnwiseHit, "prop_verb_sync", L"prop_unwiseArir_C",
+           L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowPotDirt, "prop_verb_sync", L"prop_emptyFillablePot_C",
+           L"BndEvt__prop_emptyFillablePot_dirtCollide_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowPotBroken, "prop_verb_sync", L"prop_emptyFillablePot_C", L"broken", Declared);
+UE_FACT_FN(kRowPotFire, "prop_verb_sync", L"prop_emptyFillablePot_C", L"broken_fire", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -101,14 +114,21 @@ constexpr const wchar_t* kDuc = L"prop_duc_C";
 constexpr const wchar_t* kLlama = L"prop_llama_C";
 constexpr const wchar_t* kDream = L"prop_dreamplush_C";
 constexpr const wchar_t* kMotion = L"prop_motionLight_C";
+constexpr int kTagArgmUse = 0x50565318, kTagRadHit = 0x50565319, kTagUnwiseHit = 0x5056531A, kTagPotDirt = 0x5056531B,
+              kTagPotBroken = 0x5056531C, kTagPotFire = 0x5056531D;
+constexpr const wchar_t* kArgm = L"prop_argm_C";
+constexpr const wchar_t* kRad = L"prop_radArgem_C";
+constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
+constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
-                  kKindLlama = 14, kKindDream = 15, kKindMotion = 16;
+                  kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
+                  kKindPot = 20;
+constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
-constexpr int32_t kCatchUp = 1;   // a count kind's `value` on a joiner's catch-up: the count is taken, not played
 constexpr uint64_t kAlarmMs = 10000;   // an arir crate's alarm sounds this long
 constexpr int32_t kGoldPoints = 5000;
 constexpr float kReachCm = 400.f;
@@ -125,12 +145,22 @@ uint32_t g_asked = 0, g_taken = 0, g_refused = 0, g_states = 0, g_applied = 0, g
 std::unordered_set<uint32_t> g_loose;              // HOST: obelisks a hook freed
 std::unordered_map<uint32_t, uint8_t> g_shots;     // HOST: a sky piece's captures, a duck's quacks; CLIENT: as last shown
 std::unordered_map<uint32_t, bool> g_quacking;     // HOST: each duck's quack as the last sweep saw it
+std::unordered_map<uint32_t, int32_t> g_slaps;     // HOST: an unwise arir's slaps; CLIENT: as last shown
+uint8_t g_toldKind[32] = {}, g_tookKind[32] = {};   // each kind's first few states are logged
+int32_t g_unwiseBefore = 0;                         // HOST: an unwise arir's `i` before the hit it is running
 std::unordered_set<uint32_t> g_pullAsked;          // CLIENT: obelisks whose pull it asked of the host
 uint32_t g_pours = 0, g_walksRefused = 0, g_hopsRefused = 0, g_dreamsRefused = 0;
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
 bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
+
+bool IsKind(void* o, const wchar_t* cls) {
+    if (!o || !R::IsLive(o)) return false;
+    for (void* c = R::ClassOf(o); c; c = R::SuperStructOf(c))
+        if (R::NameEquals(R::NameOf(c), cls)) return true;
+    return false;
+}
 
 bool* Bool(void* o, const wchar_t* name) {
     const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
@@ -143,6 +173,10 @@ int32_t* Int(void* o, const wchar_t* name) {
 bool Get(void* o, const wchar_t* name) {
     const bool* const b = Bool(o, name);
     return b && *b;
+}
+uint8_t* Byte(void* o, const wchar_t* name) {
+    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
+    return off >= 0 ? reinterpret_cast<uint8_t*>(static_cast<char*>(o) + off) : nullptr;
 }
 void Upd(void* o) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"upd"));
@@ -229,6 +263,26 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     } else if (IsClass(o, kMotion)) {
         p.kind = kKindMotion;
         p.flags = CompVisible(o, L"pointlight") ? 1 : 0;
+    } else if (IsClass(o, kArgm)) {
+        p.kind = kKindArgm;
+        p.flags = Get(o, L"taken") ? 1 : 0;
+    } else if (IsClass(o, kRad)) {
+        p.kind = kKindRad;
+        const int32_t* const i = Int(o, L"i");
+        p.value = i ? *i : 0;
+        p.flags = static_cast<uint8_t>(p.value & 0xFF);
+    } else if (IsClass(o, kUnwise)) {
+        // Its feeds (a count kept here, its `i` falling back to none on a slap), then its slaps and its `i` packed.
+        p.kind = kKindUnwise;
+        const auto it = g_shots.find(eid);
+        p.flags = it == g_shots.end() ? 0 : it->second;
+        const auto sl = g_slaps.find(eid);
+        const int32_t* const i = Int(o, L"i");
+        p.value = ((sl == g_slaps.end() ? 0 : sl->second) << 16) | ((i ? *i : 0) & 0xFFFF);
+    } else if (IsKind(o, kPot)) {
+        p.kind = kKindPot;
+        const uint8_t* const d = Byte(o, L"dirtlevel");
+        p.flags = d ? *d : 0;
     } else if (IsClass(o, kSauce)) {
         // Each drop is named as it goes: the count's low byte is the state, the count itself its value.
         p.kind = kKindSauce;
@@ -257,7 +311,8 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpAlarm ? "an arir crate's alarm" : op == kOpLamp ? "an arir lamp's switch"
                 : op == kOpRune ? "a rune's grab" : op == kOpWake ? "an obelisk's waking" : op == kOpPull ? "an obelisk's pull"
                 : op == kOpVaccine ? "a vaccine's use" : op == kOpSky ? "a sky piece's capture"
-                : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack" : "a hive's honey",
+                : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack"
+                : op == kOpArgm ? "an argm's take" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -326,6 +381,10 @@ const char* KindName(uint8_t k) {
     case kKindLlama: return "llama";
     case kKindDream: return "dream plush";
     case kKindMotion: return "motion light";
+    case kKindArgm: return "argm";
+    case kKindRad: return "radiant argem";
+    case kKindUnwise: return "unwise arir";
+    case kKindPot: return "fillable pot";
     default: return "prop";
     }
 }
@@ -456,6 +515,80 @@ sg::Verdict OnDreamPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+// prop_argm_C: any use sets its saved `taken`. CLIENT: an ask the host sets.
+sg::Verdict OnArgmPre(const sg::Call& c) {
+    if (c.tag != kTagArgmUse || !Live() || !IsClass(c.object, kArgm) || Get(c.object, L"taken")) return sg::Verdict::Run;
+    return Ask(c.object, kOpArgm) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// prop_radArgem_C: a shrimp's hit eats it (raises `i`, ten eat sounds, a pulse of light `s`, an achievement at 69).
+// prop_unwiseArir_C: a shrimp's hit eats it (`i` up, a `shrimp_e` born, and by `i`'s odds a slap: `i` to none, sound
+// `s`, a punch of the main player within 2 m); a varg's hit ends the game. prop_emptyFillablePot_C: a dirt clump's touch
+// fills `dirtlevel` (at 5 it turns to `replacepotwith`), and its break drops its clumps. CLIENT: each is the host's,
+// whose copy alone sees the hit or the touch; the births, the destroys and the swap cross on the prop lanes.
+sg::Verdict OnHitPre(const sg::Call& c) {
+    if (c.tag == kTagUnwiseHit && IsHost() && IsClass(c.object, kUnwise)) {
+        const int32_t* const i = Int(c.object, L"i");
+        g_unwiseBefore = i ? *i : 0;
+        return sg::Verdict::Run;
+    }
+    if ((c.tag != kTagRadHit && c.tag != kTagUnwiseHit && c.tag != kTagPotDirt && c.tag != kTagPotBroken &&
+         c.tag != kTagPotFire) || !Live())
+        return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+// HOST: the hit's eat and slap, as `i` moved: up one an eat, back to none an eat and a slap.
+void OnUnwiseHitPost(const sg::Call& c) {
+    if (c.tag != kTagUnwiseHit || !IsHost() || !IsClass(c.object, kUnwise)) return;
+    const int32_t* const i = Int(c.object, L"i");
+    const int32_t now = i ? *i : 0;
+    const uint32_t eid = EidOf(c.object);
+    if (!eid || now == g_unwiseBefore) return;
+    ++g_shots[eid];
+    if (now == 0) ++g_slaps[eid];
+}
+
+void* SoundAsset(const wchar_t* name) {
+    static std::unordered_map<std::wstring, void*> cache;
+    auto it = cache.find(name);
+    if (it != cache.end() && it->second && R::IsLive(it->second)) return it->second;
+    void* found = nullptr;
+    for (const wchar_t* cls : {L"SoundCue", L"SoundWave"}) {
+        for (void* o : R::FindObjectsByClass(cls))
+            if (o && R::IsLive(o) && R::NameEquals(R::NameOf(o), name)) {
+                found = o;
+                break;
+            }
+        if (found) break;
+    }
+    cache[name] = found;
+    return found;
+}
+void PlayAt(void* o, const wchar_t* sound) {
+    void* const snd = SoundAsset(sound);
+    ue_wrap::FVector at{};
+    if (snd && E::TryGetActorLocation(o, at)) E::PlaySoundAtLocation(o, snd, at, nullptr);
+}
+
+// CLIENT: an unwise arir's slap of this player, as the host's copy punches the host's: its own body within 2 m.
+void SlapMe(void* o) {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const s = Comp(o, L"s");
+    ue_wrap::FVector from{}, to{};
+    if (!me || !s || !E::TryGetActorLocation(me, to)) return;
+    if (!E::TryGetComponentLocation(s, from)) return;
+    const float dx = to.X - from.X, dy = to.Y - from.Y, dz = to.Z - from.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (len <= 0.f || len >= kSlapCm) return;
+    const ue_wrap::FVector push{dx / len * 500.f, dy / len * 500.f, dz / len * 500.f};
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(me), L"punch"));
+    if (!f.valid()) return;
+    f.Set<ue_wrap::FVector>(L"fullBody", push);
+    f.Set<ue_wrap::FVector>(L"boneImp", push);
+    f.Set<R::FName>(L"bn1", ue_wrap::fname_utils::StringToFName(L"chest"));
+    ue_wrap::Call(me, f);
+}
+
 // HOST: an obelisk freed by a client's hook, as its own hookTension frees it.
 void HostLoosen(void* o, uint32_t eid) {
     g_loose.insert(eid);
@@ -540,7 +673,8 @@ void HostSweep(uint64_t now) {
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
-                               kDream, kMotion}) {
+                               kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
+                               L"prop_emptyFillablePot_small_holyfuck_C"}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -549,7 +683,7 @@ void HostSweep(uint64_t now) {
             const uint32_t id = static_cast<uint32_t>(eid);
             const N::PropVerbStatePayload p = StateOf(found[i], id);
             N::PropVerbStatePayload q = p;
-            if (q.kind == kKindSky || q.kind == kKindDuc) q.value = kCatchUp;
+            q.catchUp = 1;
             for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
                 if (joiner[slot]) g_session->SendReliableToSlot(slot, N::ReliableKind::PropVerbState, &q, sizeof(q));
             // The honey's count is sent only as it changes the hive's look: a roll each tick would be a message each tick.
@@ -561,7 +695,8 @@ void HostSweep(uint64_t now) {
             }
             if (it->second == sig) continue;
             it->second = sig;
-            if (g_session->SendReliable(N::ReliableKind::PropVerbState, &p, sizeof(p)) && ++g_states <= 6)
+            if (g_session->SendReliable(N::ReliableKind::PropVerbState, &p, sizeof(p)) && ++g_states &&
+                ++g_toldKind[p.kind & 31] <= 3)
                 UE_LOGI("prop_verb_sync: HOST %s eid %u is %u -- named to every client",
                         KindName(p.kind), id, p.flags);
         }
@@ -586,7 +721,10 @@ const Watch kWatches[] = {
     {&kRowDucUse, kTagDucUse, &OnDucUsePre, nullptr},              {&kRowLlamaCheck, kTagLlamaCheck, &OnRefusePre, nullptr},
     {&kRowDreamIn, kTagDreamIn, &OnDreamPre, nullptr},             {&kRowDreamOut, kTagDreamOut, &OnDreamPre, nullptr},
     {&kRowDreamFire, kTagDreamFire, &OnRefusePre, nullptr},        {&kRowDreamWater, kTagDreamWater, &OnRefusePre, nullptr},
-    {&kRowMotionSense, kTagMotionSense, &OnRefusePre, nullptr},
+    {&kRowMotionSense, kTagMotionSense, &OnRefusePre, nullptr},    {&kRowArgmUse, kTagArgmUse, &OnArgmPre, nullptr},
+    {&kRowRadHit, kTagRadHit, &OnHitPre, nullptr},                 {&kRowUnwiseHit, kTagUnwiseHit, &OnHitPre, &OnUnwiseHitPost},
+    {&kRowPotDirt, kTagPotDirt, &OnHitPre, nullptr},               {&kRowPotBroken, kTagPotBroken, &OnHitPre, nullptr},
+    {&kRowPotFire, kTagPotFire, &OnHitPre, nullptr},
 };
 
 }  // namespace
@@ -631,7 +769,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
     const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune), obelisk = IsClass(o, kObelisk);
     const bool vaccine = IsClass(o, kVaccine), sky = IsClass(o, kSky), toy = IsClass(o, kToy), duc = IsClass(o, kDuc);
-    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc;
+    const bool argm = IsClass(o, kArgm);
+    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm;
     const float reachCm = obelisk ? kObeliskReachCm : kReachCm;
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
@@ -654,7 +793,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpSky && !sky                                           ? "no sky piece"
                       : p.op == kOpToy && !(toy && !Comp(o, L"a"))                       ? "no toy, or flying"
                       : p.op == kOpQuack && !duc                                         ? "no duck"
-                      : p.op < kOpOpen || p.op > kOpQuack                                ? "an unknown ask"
+                      : p.op == kOpArgm && !(argm && !Get(o, L"taken"))                  ? "no argm, or taken"
+                      : p.op < kOpOpen || p.op > kOpArgm                                 ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -692,6 +832,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         Run0(o, L"Activate");
     } else if (p.op == kOpQuack) {
         Sound(o, L"qwak", true);
+    } else if (p.op == kOpArgm) {
+        *Bool(o, L"taken") = true;
     } else if (p.op == kOpBees) {
         *Bool(o, L"hasBees") = true;
         Upd(o);
@@ -769,9 +911,9 @@ void OnState(const N::PropVerbStatePayload& p) {
             Run0(o, L"Init");
         }
     } else if (p.kind == kKindSky && IsClass(o, kSky)) {
-        // A capture of the host's count; a joiner's catch-up (kCatchUp) only takes the count.
+        // A capture of the host's count; a joiner's catch-up only takes the count.
         const auto it = g_shots.find(p.eid);
-        const bool fresh = p.value != kCatchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
+        const bool fresh = !p.catchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
         g_shots[p.eid] = p.flags;
         if (!fresh) return;
         Run0(o, L"Capture");
@@ -789,7 +931,7 @@ void OnState(const N::PropVerbStatePayload& p) {
         }
     } else if (p.kind == kKindDuc && IsClass(o, kDuc)) {
         const auto it = g_shots.find(p.eid);
-        const bool fresh = p.value != kCatchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
+        const bool fresh = !p.catchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
         g_shots[p.eid] = p.flags;
         if (!fresh) return;
         Sound(o, L"qwak", true);
@@ -810,6 +952,44 @@ void OnState(const N::PropVerbStatePayload& p) {
         const bool on = (p.flags & 1) != 0;
         if (CompVisible(o, L"pointlight") == on) return;
         SetVisible(o, L"pointlight", on);
+    } else if (p.kind == kKindArgm && IsClass(o, kArgm)) {
+        if (bool* b = Bool(o, L"taken")) *b = (p.flags & 1) != 0;
+    } else if (p.kind == kKindRad && IsClass(o, kRad)) {
+        // The host's feed: its count, a pulse of its light and its eat (once, where the host's plays ten).
+        int32_t* const i = Int(o, L"i");
+        if (!i || p.value <= *i) {
+            if (i) *i = p.value;
+            return;
+        }
+        *i = p.value;
+        if (!p.catchUp) {
+            if (void* const a = Comp(o, L"a")) {
+                ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(a), L"PlayFromStart"));
+                if (f.valid()) ue_wrap::Call(a, f);
+            }
+            PlayAt(o, L"eat");
+        }
+    } else if (p.kind == kKindUnwise && IsClass(o, kUnwise)) {
+        // The host's feeds and slaps: its eat, its slap's sound and this player's punch when near.
+        const auto it = g_shots.find(p.eid);
+        const bool fed = !p.catchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
+        const auto sl = g_slaps.find(p.eid);
+        const int32_t slaps = p.value >> 16;
+        const bool slapped = !p.catchUp && (sl == g_slaps.end() ? slaps != 0 : sl->second != slaps);
+        g_shots[p.eid] = p.flags;
+        g_slaps[p.eid] = slaps;
+        if (int32_t* const i = Int(o, L"i")) *i = p.value & 0xFFFF;
+        if (fed) PlayAt(o, L"eat");
+        if (slapped) {
+            Sound(o, L"s", true);
+            SlapMe(o);
+        }
+        if (!fed && !slapped) return;
+    } else if (p.kind == kKindPot && IsKind(o, kPot)) {
+        uint8_t* const d = Byte(o, L"dirtlevel");
+        if (!d || *d == p.flags) return;
+        *d = p.flags;
+        Run0(o, L"updateDirt");
     } else if (p.kind == kKindSauce && IsClass(o, kSauce)) {
         // The host's pour: its count, and its pour's sound for each drop gone.
         int32_t* const d = Int(o, L"drops");
@@ -847,7 +1027,7 @@ void OnState(const N::PropVerbStatePayload& p) {
     } else {
         return;
     }
-    if (++g_applied <= 6) UE_LOGI("prop_verb_sync: CLIENT %s eid %u took the host's state %u",
+    if (++g_applied && ++g_tookKind[p.kind & 31] <= 3) UE_LOGI("prop_verb_sync: CLIENT %s eid %u took the host's state %u",
                                   KindName(p.kind), p.eid, p.flags);
 }
 
@@ -860,6 +1040,9 @@ void OnDisconnect() {
     g_asked = g_taken = g_refused = g_states = g_applied = g_rollsRefused = g_keysRefused = g_walksRefused = g_pours = 0;
     g_hopsRefused = g_dreamsRefused = 0;
     g_quacking.clear();
+    g_slaps.clear();
+    for (uint8_t& n : g_toldKind) n = 0;
+    for (uint8_t& n : g_tookKind) n = 0;
     g_loose.clear();
     g_shots.clear();
     g_pullAsked.clear();

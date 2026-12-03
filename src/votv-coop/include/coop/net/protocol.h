@@ -2641,13 +2641,14 @@ struct PropVerbAskPayload {
 };
 static_assert(sizeof(PropVerbAskPayload) == 8, "PropVerbAskPayload must be 8 bytes");
 
-// A chest's or hive's state (PropVerbState): its element id, its kind (1 chest, 2 hive), its flags (a chest's 1 key, 2
-// open, 4 gold; a hive's 1 bees, 2 full) and a hive's honey.
+// A prop's state (PropVerbState): its element id, its kind (coop/props/prop_verb_sync), its flags, `catchUp` set on a
+// joiner's catch-up (a count kind then takes its count without playing it), and a kind's value.
 struct PropVerbStatePayload {
     uint32_t eid;
     uint8_t kind;
     uint8_t flags;
-    uint8_t _pad[2];
+    uint8_t catchUp;
+    uint8_t _pad;
     int32_t value;
 };
 static_assert(sizeof(PropVerbStatePayload) == 12, "PropVerbStatePayload must be 12 bytes");
