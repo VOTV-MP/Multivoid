@@ -721,7 +721,6 @@ void OnAsk(int senderSlot, const N::ButterChurnAskPayload& p) {
 void OnState(const N::ButterChurnStatePayload& p) {
     if (!IsClient()) return;
     ++g_counts.received;
-    g_counts.lastEid = p.eid;
     if (TakeState(p)) {
         g_held.erase(p.eid);  // a state taken is newer than any held for the churn
         return;
@@ -779,17 +778,6 @@ bool SeedMilk(void* churn, float milk) {
     if (!m) return false;
     *m = milk;
     return SendState(churn, -1, 0);
-}
-
-uint32_t PingEid(uint32_t token) { return 0xFFFFFF00u + (token & 0xFFu); }
-
-bool SendPing(uint32_t token) {
-    if (!g_session || !g_session->connected()) return false;
-    if (IsClient()) return SendAsk(PingEid(token), 0);
-    if (!IsHost()) return false;
-    N::ButterChurnStatePayload p{};
-    p.eid = PingEid(token);
-    return g_session->SendReliable(N::ReliableKind::ButterChurnState, &p, sizeof(p));
 }
 
 void LiePoured(bool on) { g_liePoured = on; }

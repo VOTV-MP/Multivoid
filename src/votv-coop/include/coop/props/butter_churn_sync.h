@@ -81,20 +81,14 @@ struct Counts {
     uint32_t heldDropped = 0;    // states past the bound of the held, dropped (said)
     uint32_t pocketed = 0;       // a granted take whose butter was pocketed
     uint32_t pocketFailed = 0;   // a granted take whose butter was not
-    uint32_t lastEid = 0;        // the element id the last received state named
 };
 Counts Read();
 
 // The rig's seams (the [dev] churn drill). SeedMilk: the host writes a churn's milk and sends the state through the lane's
-// own send, as a pour's confirmation does; false for no churn, or off the host. SendPing: a marker that rides the lane's own
-// ordered stream, so its arrival says that everything sent before it has arrived -- the host sends a state naming
-// PingEid(token) (no churn answers to it), a client an ask with op 0 naming it, which the host refuses and counts as BadOp.
-// ForgeAsk: the client sends `op` for `churn` as no press of the game would. LiePoured: the client answers a granted pour
+// own send, as a pour's confirmation does; false for no churn, or off the host. ForgeAsk: the client sends `op` for `churn` as no press of the game would. LiePoured: the client answers a granted pour
 // "poured" whatever its copy's body did, the forged answer a host that trusts it would pour on.
 namespace dev {
 bool SeedMilk(void* churn, float milk);
-uint32_t PingEid(uint32_t token);
-bool SendPing(uint32_t token);
 void LiePoured(bool on);
 bool ForgeAsk(void* churn, uint8_t op);
 }  // namespace dev

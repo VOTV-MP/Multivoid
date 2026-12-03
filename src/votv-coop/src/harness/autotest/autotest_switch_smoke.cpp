@@ -4,7 +4,7 @@
 //   1 sound   The host sounds its detector through its own `alarm(true)`; the client's copy must read it on.
 //   2 check   The client's own once-a-second `check` is cancelled on its copy: the lane's count must rise (the first is said).
 //   3 silence The client presses silence through the prop's own verb (action 5): asked, the host turns its detector off
-//           and the client's copy follows.
+//           and the client's copy follows, judged when the host's marker behind its state lands.
 //   4 forged  A PropSwitchIntent that sounds it, forged by the client: refused as off-only and answered with the host's
 //           state, the host's detector staying off. Red: switch_offonly_off (the host sounds it): FAIL there.
 //   5 quiet   A silence press on the quiet detector: answered, no refusal counted. PASS when this answer lands.
@@ -18,6 +18,7 @@
 #include "harness/autotest/peer_signal.h"
 #include "harness/session_runtime.h"
 
+#include "coop/dev/drill_marker.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_switch_sync.h"
@@ -38,11 +39,13 @@ namespace E  = ue_wrap::engine;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 namespace SW = coop::prop_switch_sync;
+namespace DM = coop::dev::drill_marker;
 using disc_drill::OnGameThread;
 
 namespace {
 
 constexpr const wchar_t* kDetector = L"prop_smokeDetec_C";
+constexpr uint32_t kSilenceMarker = 1;  // the host's marker after its silence
 constexpr uint8_t kSilenceAction = 5;  // the detector's action menu number that switches it
 
 // The detector's `isActive`; false in `ok` when it does not read.
@@ -120,6 +123,13 @@ void RunSmokeHost() {
         return;
     }
     UE_LOGI("switch-drill: HOST its detector was silenced by the client's press");
+    // The marker follows the silence's state on the one ordered stream: its landing is the point the client judges its copy at.
+    bool marked = false;
+    OnGameThread([&] { marked = DM::Send(harness::session_runtime::Session(), DM::Tag::kSwitchSmoke, kSilenceMarker); });
+    if (!marked) {
+        Decide(kTagSmoke, RV::Outcome::Invalid, "the host's marker after the silence could not be sent");
+        return;
+    }
     PS::Mark("silenced");
     // 4 forged: the ask to sound it
     if (!Await(kTagSmoke, "forged", kStepSec, text)) return;
@@ -207,9 +217,10 @@ void RunSmokeClient() {
         return;
     }
     if (!Await(kTagSmoke, "silenced", kStepSec, text)) return;
-    // The host's state of the silence lands after the press was asked: that landing is the event, and the copy is judged at it.
-    if (!WaitGT("the host's state of the silence on the client", kStepSec, [&] { return SW::Read().received > c1.received; })) {
-        PS::Mark("end", "I the host's silence reached the host and no state of it reached the client");
+    // The host's marker follows its state of the silence: its landing is the event, and the copy is judged at it.
+    if (!WaitGT("the host's marker after the silence on the client", kStepSec,
+                [&] { return DM::Last(DM::Tag::kSwitchSmoke) == kSilenceMarker; })) {
+        PS::Mark("end", "I the host's silence reached the host and no marker of it reached the client");
         return;
     }
     Siren copy;

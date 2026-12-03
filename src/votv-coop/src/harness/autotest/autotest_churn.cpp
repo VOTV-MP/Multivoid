@@ -3,7 +3,7 @@
 // itself and the client walks to it with the director. A verdict is an event; a bound passing is INVALID. Verdicts:
 // `rig: VERDICT churn|churn-take|churn-return|churn-race|churn-pour|churn-nohand|churn-far PASS|FAIL|INVALID`.
 //   churn   The host seeds milk; the client presses its crank once: asked, run on no copy (FAIL at a run ungated), and the
-//         host's butter state lands before the host's ping (FAIL where it does not). Reds: churn_tick_send_off, churn_gate_off.
+//         host's butter state lands before the host's marker (FAIL where it does not). Reds: churn_tick_send_off, churn_gate_off.
 //   take    After the crank the client takes the butter: granted, pocketed into its own inventory, confirmed; the host's butter
 //         is clear and its world holds no new butter prop. return: the same with churn_pocket_refuse on the client.
 //   race    A forged answer with no reservation is refused; two takes asked together make one grant and one refusal. Reds:
@@ -20,6 +20,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"
@@ -51,6 +52,7 @@ namespace EL = coop::element;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 namespace BC = coop::butter_churn_sync;
+namespace DM = coop::dev::drill_marker;
 using disc_drill::OnGameThread;
 
 // ---- the helpers ----
@@ -281,12 +283,12 @@ void RunChurnHost() {
     uint32_t eid = 0;
     if (!HostStart(kTagChurn, eid) || !HostCrankLeg(kTagChurn, eid)) return;
     bool sent = false;
-    OnGameThread([&] { sent = BC::dev::SendPing(kPingChurn); });
+    OnGameThread([&] { sent = DM::SendToSlot(harness::session_runtime::Session(), 1, DM::Tag::kChurn, kPingChurn); });
     if (!sent) {
         Decide(kTagChurn, RV::Outcome::Invalid, "the host's ping could not be sent");
         return;
     }
-    UE_LOGI("churn-drill: HOST its churn's butter is made; the ping is sent");
+    UE_LOGI("churn-drill: HOST its churn's butter is made; the marker is sent");
     PS::Mark("pinged");
     std::string text;
     if (!Await(kTagChurn, "done", kStepSec, text)) return;
@@ -302,7 +304,7 @@ void RunChurnClient() {
     if (!ClientStart(kTagChurn, true, eid) || !ClientCrankLeg(kTagChurn, eid)) return;
     std::string text;
     if (!Await(kTagChurn, "pinged", kStepSec, text)) return;
-    if (!WaitGT("the host's ping", kStepSec, [&] { return BC::Read().lastEid == BC::dev::PingEid(kPingChurn); })) {
+    if (!WaitGT("the host's marker", kStepSec, [&] { return DM::Count(DM::Tag::kChurn) > 0 && DM::Last(DM::Tag::kChurn) == kPingChurn; })) {
         PS::Mark("end", "I the host's ping never reached the client");
         return;
     }
@@ -354,9 +356,8 @@ void RunTakeHost() {
         Decide(tag, RV::Outcome::Invalid, "the client's word '%s' does not parse", text.c_str());
         return;
     }
-    // The client's ping, sent after its answer: once it has landed the answer is judged.
-    if (!WaitGT("the client's ping on the host", kStepSec, [&] { return BC::Read().refusedBy[static_cast<int>(BC::Why::BadOp)] > c0.refusedBy[static_cast<int>(BC::Why::BadOp)]; }))
-        return;
+    // The client's marker, sent after its answer on the one ordered stream: once it has landed the answer is judged.
+    if (!WaitGT("the client's marker on the host", kStepSec, [&] { return DM::Last(DM::Tag::kChurn) == kPingTake; })) return;
     BC::Counts c1;
     Churn host;
     int props1 = 0;
@@ -455,7 +456,7 @@ void RunTakeClient() {
     OnGameThread([&] {
         inv1 = ButterInInventory();
         pocketed = BC::Read().pocketed - c0.pocketed;
-        pinged = BC::dev::SendPing(kPingTake);
+        pinged = DM::Send(harness::session_runtime::Session(), DM::Tag::kChurn, kPingTake);
     });
     if (!pinged) {
         Decide(tag, RV::Outcome::Invalid, "the client's ping could not be sent");
@@ -575,6 +576,7 @@ DWORD WINAPI ChurnDrillThread(LPVOID /*arg*/) {
                             : arm == "nohand" ? D::kTagNoHand
                             : arm == "far"    ? D::kTagFar
                                               : D::kTagChurn;
+    coop::dev::drill_marker::Enable();
     if (!peer_signal::Begin(tag)) return 0;
     const bool client = IsClientRole();
     if (arm == "take" || arm == "return") {

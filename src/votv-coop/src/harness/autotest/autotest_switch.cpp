@@ -21,6 +21,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"
@@ -395,6 +396,7 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     namespace D = switch_drill;
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::switch_drill);
     const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke";
+    if (smoke) coop::dev::drill_marker::Enable();
     if (!peer_signal::Begin(join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke : D::kTag)) return 0;
     if (!IsClientRole()) {
         if (smoke) D::RunSmokeHost();
