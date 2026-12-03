@@ -54,6 +54,13 @@ constexpr float kArmLengthCm = 200.0f;
 // repairs the nearest of what it holds (prop_wallfixer.cpp:134-157).
 constexpr float kSpongeRadiusCm = 15.0f;
 constexpr float kFixerRadiusCm = 5.0f;
+// The pressure washer (prop_waterShooter_C) cleans with no stroke of its own: held down, its tick throws prop_sponge_p_C drops
+// from its holder's camera at 5000 uu/s (prop_waterShooter dump, ReceiveTick), and a drop that hits overlaps a sphere of 20
+// and calls cleansponge with `strength * (speed / 50000) / mass` (prop_sponge_p dump, lines 28-38). That is far below a
+// soaped sponge's stroke, so the sponge's step bounds a drop too; only the reach differs: a drop lands where it flies.
+// Provisional: the throw's range is not read from the game; the rig's spray stood 3 m off, and every grant logs its distance.
+constexpr float kSprayRadiusCm = 20.0f;
+constexpr float kSprayReachCm = 1500.0f;
 // One call's fall of a sponge: grime_C::clean takes `Sub * cleanStrength * 1.2` (lines 220-222 of the grime_C dump); the sponge's Sub is
 // getStrength * 4 (prop_sponge.cpp:134), and getStrength is the sponge's `strength` and double that with soap
 // (prop_sponge.cpp:756-761). `strength` is read from the held class's default object (ue_wrap/actors/prop_use): 1.5 on the base
@@ -97,6 +104,7 @@ constexpr uint64_t kNoBodyBoundMs = 10000;
 
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr const wchar_t* kFixerCls = L"prop_wallfixer_C";
+constexpr const wchar_t* kSprayCls = L"prop_waterShooter_C";
 
 Stats g_stats{};
 coop::net::RefusalTally g_refusals{"grime_judge"};
@@ -181,7 +189,9 @@ Route ToolRoute(coop::net::Session& s, uint8_t slot, void* decal, const ue_wrap:
                 bool& inHand) {
     Route r;
     const bool crack = G::IsCrack(decal);
-    inHand = HI::HeldClassIsA(slot, crack ? kFixerCls : kSpongeCls);
+    // The pressure washer is no sponge: its drops are, and they fly from it, so it holds the sponge's route with its own reach.
+    const bool spray = !crack && !HI::HeldClassIsA(slot, kSpongeCls) && HI::HeldClassIsA(slot, kSprayCls);
+    inHand = spray || HI::HeldClassIsA(slot, crack ? kFixerCls : kSpongeCls);
     if (!inHand) { r.why = "no tool in hand"; return r; }
     if (!crack) {
         bool cleanable = false;
@@ -196,8 +206,8 @@ Route ToolRoute(coop::net::Session& s, uint8_t slot, void* decal, const ue_wrap:
             return r;
         }
     }
-    const float overlap = crack ? kFixerRadiusCm : kSpongeRadiusCm;
-    const float reach = kArmLengthCm + overlap + halfDiag + kReachSlackCm;
+    const float overlap = crack ? kFixerRadiusCm : spray ? kSprayRadiusCm : kSpongeRadiusCm;
+    const float reach = (spray ? kSprayReachCm : kArmLengthCm) + overlap + halfDiag + kReachSlackCm;
     const coop::element::IntentSubject subject =
         coop::element::IntentTarget::ForClientIntent(s, slot, reach).AuthorizeSegment(centre, centre);
     r.dist = subject.distUU;
@@ -215,7 +225,11 @@ Route ToolRoute(coop::net::Session& s, uint8_t slot, void* decal, const ue_wrap:
         return r;
     }
     float spongeStrength = 0.f;
-    if (!crack && !HeldSpongeStrength(slot, spongeStrength)) {
+    // A spray's drop is metered at the base sponge's strength (kSprayCls above), whatever the washer's class reads.
+    void* const baseSponge = spray ? ue_wrap::object_index::ClassByName(kSpongeCls) : nullptr;
+    const bool strengthRead = spray ? baseSponge && PU::ReadSpongeClassStrength(baseSponge, spongeStrength)
+                                    : HeldSpongeStrength(slot, spongeStrength);
+    if (!crack && !strengthRead) {
         r.why = "the held sponge's strength does not read";
         r.cause = Cause::HeldStrength;
         return r;
