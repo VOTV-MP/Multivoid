@@ -335,6 +335,11 @@ bool HarvestTakesPlant(void* plant) {
     return type != kTypeBush && type != kTypeTree && At<float>(plant, o.grow) >= 1.f && crop;
 }
 
+void HarvestSound(void* plant) {
+    if (!plant || !R::IsLive(plant)) return;
+    if (void* fn = R::FindDispatchFunctionCached(R::ClassOf(plant), L"harvestSound")) component_calls::CallParamless(plant, fn);
+}
+
 bool RunHarvest(void* plant, void* player) {
     if (!plant || !R::IsLive(plant)) return false;
     void* fn = R::FindDispatchFunctionCached(R::ClassOf(plant), L"actionOptionIndex");

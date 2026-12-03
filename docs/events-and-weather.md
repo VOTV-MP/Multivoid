@@ -409,7 +409,7 @@ crop and is no bush or tree) drops its yield into the world and ends the plant, 
 reaches no other peer: the client's crops gave their yield to that client's screen alone. So a client refuses the game's
 harvest of a ripe crop (a watch on `actionOptionIndex`, action 4) and sends the harvest as an edit
 (`plant_edit::kHarvest`); the host judges it as any edit, checks that its plant is a ripe crop, and runs the plant's own
-harvest, so the yield is the host's births on every peer and the plant's end reaches every client. A harvest of a plant the host
+harvest, so the yield is the host's births on every peer and the plant's end reaches every client. Every other player hears a harvest: a crop's end or a bush's emptying in `PlantState` plays the plant's own `harvestSound` on each copy, and so does a client's emptied bush on the host. A harvest of a plant the host
 holds none of (another peer's harvest took it first) is refused, never read as a planting, and answered with that plant's end to
 the asker alone, so its copy goes; no hint is sent with it. A bush's berries go to
 the harvester's inventory, and a discard or a tree's no-op changes only the plant: those still run on the client and reach

@@ -208,9 +208,14 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
         const std::wstring key = coop::net::StringFromWireKey(p.key);
         auto it = index.find(key);
         if (!p.alive) {
-            g_gone.erase(key);
+            // A crop another player harvested whole: its sound, which only the harvester's game played. One this player
+            // removed (g_gone) or never had sounds nothing.
+            const bool removedHere = g_gone.erase(key) != 0;
             g_copies.erase(key);
-            if (it != index.end()) GP::Destroy(it->second);
+            if (it != index.end()) {
+                if (!removedHere && GP::HarvestTakesPlant(it->second)) GP::HarvestSound(it->second);
+                GP::Destroy(it->second);
+            }
             index.erase(key);
             UE_LOGI("plant_sync: plant '%ls' ended here", key.c_str());
             continue;
@@ -227,7 +232,11 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
             UE_LOGI("plant_sync: plant '%ls' row '%ls' stands here", key.c_str(), coop::net::StringFromWireKey(p.row).c_str());
         }
         const std::wstring row = coop::net::StringFromWireKey(p.row);
+        // A bush emptied by another player: its berries' sound. This player's own pick has emptied its copy already.
+        GP::Values had;
+        const bool picked = GP::Read(plant, had) && had.amount > 0 && p.amount == 0;
         GP::Apply(plant, row, ValuesOf(p));
+        if (picked) GP::HarvestSound(plant);
         g_loaded.erase(plant);
         Copy& c = g_copies[key];
         c.actor = plant;
