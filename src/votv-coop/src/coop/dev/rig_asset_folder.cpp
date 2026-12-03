@@ -60,9 +60,12 @@ int CustomContentRule() {
 // Writes the row's folder into the gamemode's assetFolder, as the game writes a path. One line per write, naming the gamemode:
 // a write happens once per gamemode, at its begin play or at arming. `when` names the route.
 bool g_wrote = false;
+// Tick's state: 0 = not armed, 1 = armed and the watches not settled, 2 = live, seeding the gamemode already up, 3 = done,
+// -1 = refused. Check reads it.
+int g_state = 0;
 void WriteFolder(void* gamemode, const std::string& dir, const char* when) {
     const int32_t off = R::FindPropertyOffset(R::ClassOf(gamemode), L"assetFolder");
-    if (off < 0 || !ue_wrap::field_io::WriteFStringField(gamemode, off, std::wstring(dir.begin(), dir.end()))) {
+    if (off < 0 || !ue_wrap::field_io::WriteFStringField(gamemode, off, coop::text::FromUtf8Lossy(dir.data(), dir.size()))) {
         UE_LOGE("rig_asset_folder: the gamemode's assetFolder could not be written (%s)", when);
         return;
     }
@@ -84,7 +87,9 @@ void OnBeginPlayPost(const sg::Call& call) {
 void OnSetSettingsPost(const sg::Call& call) {
     const std::string dir = RowFolder();
     if (dir.empty()) return;
-    // A name compare: setSettings runs a few times a world (the settings applied), never per frame.
+    // A name compare: setSettings runs a few times a world (the settings applied), never per frame. The call inside a world's
+    // load is the gamemode's own (its ubergraph passes itself), so the fallback serves the later callers (the settings
+    // menu, a processor, a wisp), with the world up; a null there is logged, and Check says INVALID.
     void* const gamemode =
         call.callerObject && R::ClassNameOf(call.callerObject) == L"mainGamemode_C" ? call.callerObject : ws::Gamemode();
     if (gamemode) WriteFolder(gamemode, dir, "set after lib_C::setSettings");
@@ -96,37 +101,35 @@ void OnSetSettingsPost(const sg::Call& call) {
 void Tick() {
     static const bool s_on = !RowFolder().empty();
     if (!s_on) return;
-    // 0 = not armed, 1 = armed and the watch not settled, 2 = live, seeding the gamemode already up, 3 = done, -1 = refused.
-    static int s_state = 0;
-    if (s_state == 0 && sg::IsInstalled()) {
+    if (g_state == 0 && sg::IsInstalled()) {
         sg::Acquire("rig_asset_folder");
         const bool begin = sg::WatchName(kRowBeginPlay, kTag, nullptr, &OnBeginPlayPost);
         const bool settings = sg::WatchName(kRowSetSettings, kTagSettings, nullptr, &OnSetSettingsPost);
-        s_state = begin && settings ? 1 : -1;
-        if (s_state < 0)
+        g_state = begin && settings ? 1 : -1;
+        if (g_state < 0)
             UE_LOGE("rig_asset_folder: the gate refused a watch (begin play %d, setSettings %d)", begin ? 1 : 0, settings ? 1 : 0);
     }
-    if (s_state == 1) {
+    if (g_state == 1) {
         sg::ResolvePendingNames();
         if (!sg::NameWatchSettled(kRowBeginPlay, kTag) || !sg::NameWatchSettled(kRowSetSettings, kTagSettings)) return;
         if (!sg::NameWatchLive(kRowBeginPlay, kTag) || !sg::NameWatchLive(kRowSetSettings, kTagSettings)) {
             UE_LOGE("rig_asset_folder: a watch is dead (begin play %d, setSettings %d) -- the game's own asset folder stays",
                     sg::NameWatchLive(kRowBeginPlay, kTag) ? 1 : 0, sg::NameWatchLive(kRowSetSettings, kTagSettings) ? 1 : 0);
-            s_state = 3;
+            g_state = 3;
             return;
         }
-        s_state = 2;
+        g_state = 2;
     }
-    if (s_state != 2) return;
+    if (g_state != 2) return;
     // The frame tail first runs after a host's game world is up, its gamemode's begin play already past: the watch covers
     // every later gamemode, and this one is written once. A gamemode born in a level load still being indexed is not yet
     // found (world_singleton), so the seed waits for the index to drain; with none loaded then, the watch has it.
-    if (g_wrote) { s_state = 3; return; }
+    if (g_wrote) { g_state = 3; return; }
     if (void* const gamemode = ws::Gamemode()) {
         WriteFolder(gamemode, RowFolder(), "set at arming: the gamemode had begun play before the watch was live");
-        s_state = 3;
+        g_state = 3;
     } else if (ue_wrap::object_index::Backlog() == 0) {
-        s_state = 3;
+        g_state = 3;
     }
 }
 
@@ -135,6 +138,12 @@ bool Check(std::string* folderOut, std::string* whyOut) {
         if (whyOut) *whyOut = why;
         return false;
     };
+    if (g_state < 0) return fail("the script gate refused coop/dev/rig_asset_folder's watches: the folder is never written");
+    if (g_state > 0 && sg::NameWatchSettled(kRowBeginPlay, kTag) && sg::NameWatchSettled(kRowSetSettings, kTagSettings) &&
+        (!sg::NameWatchLive(kRowBeginPlay, kTag) || !sg::NameWatchLive(kRowSetSettings, kTagSettings)))
+        return fail("a watch of coop/dev/rig_asset_folder is dead (begin play " +
+                    std::to_string(sg::NameWatchLive(kRowBeginPlay, kTag) ? 1 : 0) + ", setSettings " +
+                    std::to_string(sg::NameWatchLive(kRowSetSettings, kTagSettings) ? 1 : 0) + ")");
     const int rule = CustomContentRule();
     if (rule < 0) return fail("the game's Custom Content rule could not be read");
     if (rule == 0)
@@ -147,7 +156,7 @@ bool Check(std::string* folderOut, std::string* whyOut) {
     const int32_t off = gamemode ? R::FindPropertyOffset(R::ClassOf(gamemode), L"assetFolder") : -1;
     if (off < 0) return fail("the game's asset folder (mainGamemode_C assetFolder) could not be read");
     const std::wstring held = ue_wrap::field_io::ReadFStringAt(gamemode, off);
-    if (held != std::wstring(dir.begin(), dir.end())) {
+    if (held != coop::text::FromUtf8Lossy(dir.data(), dir.size())) {
         char where[64];
         std::snprintf(where, sizeof where, "%p", gamemode);
         return fail("the game's asset folder in gamemode " + std::string(where) + " reads '" + coop::text::ToUtf8(held) +
