@@ -17,6 +17,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cstdarg>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -97,18 +98,31 @@ struct Anchor {
 // How the log names where an anchor is: "at the bed anchor", "beside slot 0 (Name)".
 std::string Where(const Anchor& a) { return a.beside ? "beside " + a.name : "at the " + a.name + " anchor"; }
 
+// The stage leaves the walker where it stands: said once, and kept on the goal for the long-walk line (ControlManager::Run).
+void Stay(DirectorGoal& goal, const char* why, const char* fmt, ...) {
+    char note[160];
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(note, sizeof note, fmt, args);
+    va_end(args);
+    goal.stageNote = note;
+    UE_LOGI("director: walking from here for %s: %s", why, note);
+}
+
 }  // namespace
 
 bool StageWalk(DirectorGoal& goal, const char* why) {
     if (goal.staged) return true;
     goal.staged = true;
+    goal.why = why;
     // A straight walk is not judged by a NavMesh route (the baked mesh may not know the opening it walks
     // through), so there is no route to shorten and the stage has nothing to compare.
     if (PlacingOff() || goal.walkFromHere || goal.straight) {
-        UE_LOGI("director: walking from here for %s: %s", why,
-                PlacingOff()        ? "VOTVCOOP_DRILL_PLACE=0"
-                : goal.walkFromHere ? "this walk opts out (a carry, or a walk that is the measurement)"
-                                    : "a straight walk has no route to shorten");
+        Stay(goal, why, "%s",
+             PlacingOff()        ? "VOTVCOOP_DRILL_PLACE=0"
+             : goal.walkFromHere ? "this walk opts out (a carry, or a walk that is the measurement)"
+                                 : "a straight walk has no route to shorten");
+        goal.stagedAt = "off";
         return true;
     }
     const uint32_t epoch = goal.epoch.value_or(WalkEpoch());
@@ -139,13 +153,13 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         why = whyBuf;
     }
     if (!pawnRead || !goalRead || there) {
-        UE_LOGI("director: walking from here for %s: %s", why,
-                !pawnRead ? "the walker's place does not read"
-                : !goalRead ? "the goal's place does not read" : "already within reach");
+        Stay(goal, why, "%s",
+             !pawnRead ? "the walker's place does not read"
+             : !goalRead ? "the goal's place does not read" : "already within reach");
         return true;
     }
     if (pawnRouted && pawnRoute <= kStageMinRouteCm) {
-        UE_LOGI("director: walking from here for %s: route %.0f m", why, pawnRoute / 100.f);
+        Stay(goal, why, "route %.0f m", pawnRoute / 100.f);
         return true;
     }
 
@@ -187,13 +201,13 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
     const float walkerCm = pawnRouted ? pawnRoute : Flat(from, to);
     const bool place = best && walkerCm > kStageMinRouteCm && walkerCm - best->route > kStageSavingCm;
     if (!place) {
-        if (pawnRouted) UE_LOGI("director: walking from here for %s: route %.0f m", why, pawnRoute / 100.f);
+        if (pawnRouted) Stay(goal, why, "route %.0f m, %s", pawnRoute / 100.f,
+                             !best ? "no anchor has a route" : "no anchor's route is shorter by enough");
         else
-            UE_LOGI("director: walking from here for %s: no route from the walker, %.0f m away, and %s", why,
-                    walkerCm / 100.f,
-                    !best                            ? "no anchor has a route"
-                    : walkerCm <= kStageMinRouteCm   ? "the line is short"
-                                                     : "no anchor's route is shorter by enough");
+            Stay(goal, why, "no route from the walker, %.0f m away, and %s", walkerCm / 100.f,
+                 !best                            ? "no anchor has a route"
+                 : walkerCm <= kStageMinRouteCm   ? "the line is short"
+                                                  : "no anchor's route is shorter by enough");
         return true;
     }
 
@@ -223,6 +237,7 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         goal.failReason = "the stage's teleport did not land";
         return false;
     }
+    goal.stagedAt = Where(*best);
     if (pawnRouted)
         UE_LOGI("director: PLACED %s for %s: route %.0f m instead of %.0f m", Where(*best).c_str(), why,
                 best->route / 100.f, pawnRoute / 100.f);

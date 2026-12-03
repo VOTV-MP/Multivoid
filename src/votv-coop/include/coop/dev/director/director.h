@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace coop::director {
@@ -75,6 +76,10 @@ struct DirectorGoal {
     // The route the Goto last walked, its start first, refilled on each path it takes: ground the
     // walker has crossed, for a scenario that needs a point it can surely stand on again.
     std::vector<ue_wrap::FVector> route;
+    // What the logs say of this walk, set by the stage (stage.h) and read by the long-walk line (ControlManager::Run).
+    std::string why;                 // the walk, named: "the walk to (x,y,z)"
+    std::string stagedAt = "none";   // where the stage put the walker: "at the bed anchor", "beside slot 0", or none
+    std::string stageNote;           // why the stage did not place the walker (or did not run)
 };
 
 enum class ProcStatus { Idle, Working, Done, Failed };
@@ -111,6 +116,8 @@ private:
 
     std::vector<std::unique_ptr<IProcess>> procs_;
     IProcess* inControl_ = nullptr;
+    float walkedCm_ = 0.f;   // the ground Drive's walker covered, flat; a jump (a teleport) is no walking
+    float walkedS_ = 0.f;    // and the wall seconds it took
 };
 
 // The walks' epoch, and its end: EndWalks fails every run in flight at its next tick, and every run whose
