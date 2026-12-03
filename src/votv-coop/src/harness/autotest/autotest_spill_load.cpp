@@ -6,8 +6,9 @@
 // intent path as the rejoined client's slot (ClassLoadHost: the lane judges it, loads the class from the table on the host if
 // need be, spawns the decal and sends the host's word), and the client must make every decal of it, the class loaded from the
 // table. Red arm: spill_class_load_off. The leg ends on the client's word event for the class (made or refused); a bound only
-// says INVALID. When every row is loaded (the world's own props load them), or the first unmet row is a poo's splat (the host
-// takes one only beside a poo), the leg says `class-load NOT MEASURED -- <why>` and decides nothing: the verdict goes on without it.
+// says INVALID. A poo's splat row is passed over (the host takes one only beside a poo). When every row is loaded (the world's
+// own props load them), or the only unmet row is a poo's splat, the leg says `class-load NOT MEASURED -- <why>` and
+// decides nothing: the verdict goes on without it.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
 
