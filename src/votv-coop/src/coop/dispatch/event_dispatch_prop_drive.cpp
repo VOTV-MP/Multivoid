@@ -15,6 +15,7 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
+#include "coop/props/bucket_pour.h"  // a client's tipped bucket's pour, the host's to spawn
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
@@ -332,6 +333,38 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::BucketPourAsk: {
+        // CLIENT->HOST (coop/props/bucket_pour). Exact length.
+        net::BucketPourAskPayload p{};
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a bucket pour the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || p.count == 0 || p.count > net::kBucketPourMaxBlobs) {
+            UE_LOGW("event_feed: a bucket pour malformed -- dropping");
+            break;
+        }
+        ::coop::bucket_pour::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::BucketFillAsk: {
+        // CLIENT->HOST (coop/props/bucket_sync). Exact length.
+        net::BucketFillAskPayload p{};
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a bucket fill the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || !std::isfinite(p.level) || p.level < 0.f || p.level > 1000.f) {
+            UE_LOGW("event_feed: a bucket fill malformed -- dropping");
+            break;
+        }
+        ::coop::bucket_sync::OnFillAsk(msg.senderPeerSlot, p.eid, p.level);
         break;
     }
     case net::ReliableKind::FloodState:
