@@ -59,7 +59,12 @@ CFG_FLAG(blood_replay_off, "blood_replay_off", "dev", false, "VOTVCOOP_BLOOD_REP
     "Developer red arm of the spill drill's rejoin step (VOTVCOOP_RUN_SPILL, VOTVCOOP_SPILL_REJOIN): never set; on the host. "
     "A joiner is not sent the blood and poo marks the host recorded, so a joiner whose world does not carry them lacks them: "
     "the drill must say 'rig: VERDICT spill-drill FAIL' naming the marks the rejoined client does not hold.")
-CFG_FLAG(grime_judge_off, "grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
+CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WORD_TRACE",
+    "Developer trace of the spill drill's rejoin step (VOTVCOOP_RUN_SPILL, VOTVCOOP_SPILL_REJOIN): never set outside a drill; on "
+    "the client. Says one 'spill-word #n:' line for every host word the spill lane matches to a decal already here or makes: the "
+    "decal, how many decals of the class lie at the word's place and how many of them no word is matched to, and, as the drill "
+    "counts, which matched decal has ended since. It changes nothing the lane does.")
+CFG_FLAG(grime_judge_off,"grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
     "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
     "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "
     "full decal, an ended mark and a refused fall in a joiner's snapshot all stand, so far, notool, gone, fast and joinleak "

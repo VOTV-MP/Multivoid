@@ -1,5 +1,5 @@
 // coop/world/spill_dev_flags.h -- the spill drill's red arms, each read once from its config row. Not for any file but the
-// spill lane's (spill_sync.cpp, spill_poo_step.cpp).
+// spill lane's (spill_sync.cpp, spill_poo_step.cpp, spill_word_match.cpp).
 
 #pragma once
 
@@ -39,6 +39,13 @@ inline bool PooStepWatchOff() {
 inline bool BloodReplayOff() {
     static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::blood_replay_off);
     return off;
+}
+
+// The spill drill's word trace: one line per host word a client matches or makes (spill_word_match.cpp), naming the decal and
+// the decals at its place. Not a red arm; it only says what the lane did.
+inline bool SpillWordTraceOn() {
+    static const bool on = ::coop::config::ResolveFlag(::coop::config_registry::rows::spill_word_trace);
+    return on;
 }
 
 }  // namespace coop::spill_sync

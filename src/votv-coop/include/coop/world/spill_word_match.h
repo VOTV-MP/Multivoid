@@ -12,6 +12,7 @@
 
 #include "ue_wrap/core/types.h"
 
+#include <cstdint>
 #include <string>
 
 namespace coop::spill_sync {
@@ -25,6 +26,13 @@ bool ClaimUnmatched(const std::wstring& className, const ue_wrap::FVector& at);
 
 // A word made `decal`: it is matched to it, so a later word at the place does not find it. Game thread.
 void ClaimMade(void* decal);
+
+// DEV-DRILL ONLY: how many words of `className` this process has made (a host word with no decal to match). Only ever rises, so
+// a drill takes its event as a count past the one it read first. Game thread.
+uint32_t WordsMade(const wchar_t* className);
+
+// DEV-DRILL ONLY (the spill_word_trace row): says, once each, the decals a traced word was matched to that have ended since.
+void SayEndedMatches();
 
 // Forgets every match: a world change or the end of the session.
 void ResetMatches();
