@@ -87,7 +87,7 @@ void RunAutonomousFlashlightTest() {
             ensureDone->store(1);
         });
         while (ensureDone->load() == 0) ::Sleep(5);
-        ::Sleep(500);  // let the BP equip path settle if addPropToPlayer ran
+        ::Sleep(500);  // let the game's AddEquipment settle the equipped flashlight
     }
 
     // ---- Toggle loop, 2 s apart. coop::item_activate::DebugForceToggle flips the player's flashlight bool and

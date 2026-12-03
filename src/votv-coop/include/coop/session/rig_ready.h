@@ -26,8 +26,7 @@
 namespace coop::rig_ready {
 
 // Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join
-// drill and the
-// overlay, which judges its draw seams at the first of hosting, world-ready and solo-world.
+// drill and the overlay, which judges its draw seams at the first of hosting, world-ready and solo-world.
 
 inline void Say(const char* milestone) {
     UE_LOGI("rig: READY %s", milestone);
