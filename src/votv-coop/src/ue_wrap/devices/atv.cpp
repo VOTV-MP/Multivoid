@@ -656,6 +656,13 @@ bool EngineSound(void* atv, bool on) {
     return ok;
 }
 
+bool EngineLoopActive(void* atv) {
+    void* const c = atv && R::IsLive(atv) ? ReadObj(atv, g_audioLoop.Get()) : nullptr;
+    void* const fn = c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"IsActive") : nullptr;
+    ParamFrame p(fn);
+    return fn && p.valid() && Call(c, p) && p.Get<bool>(L"ReturnValue");
+}
+
 bool GetSitArrowLocation(void* atv, FVector& loc) {
     if (!atv || !R::IsLive(atv)) return false;
     void* sit = ReadObj(atv, g_sitarrow.Get());

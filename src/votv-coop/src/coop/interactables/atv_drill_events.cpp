@@ -29,7 +29,8 @@ uint32_t g_ord = 0;
 
 bool On() {
     static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::atv_gate_drill) != "off" ||
-                           coop::config::ResolveEnum(::coop::config_registry::rows::atv_riders_drill) != "off";
+                           coop::config::ResolveEnum(::coop::config_registry::rows::atv_riders_drill) != "off" ||
+                           coop::config::ResolveEnum(::coop::config_registry::rows::atv_engine_drill) != "off";
     return on;
 }
 

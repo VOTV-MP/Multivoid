@@ -202,6 +202,9 @@ bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot);
 bool GetThrottle(void* atv);
 bool ReplayThrottle(void* atv, bool on);
 bool EngineSound(void* atv, bool on);
+// Whether the ATV's engine loop component (`audio_car_drive_loop`) is active (UActorComponent::IsActive). False on null, an
+// unresolved component or a failed call. Game thread.
+bool EngineLoopActive(void* atv);
 
 // The world location of the ATV's `sitarrow`, the point a riding kerfur's pivot goes. False on null, an unresolved ATV_C or
 // an unreadable component. Game thread.
