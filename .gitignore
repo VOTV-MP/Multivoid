@@ -286,4 +286,5 @@ docs/**
 !docs/vehicles.md
 !docs/versioning.md
 !docs/voice-and-chat.md
+!docs/whiteboards.md
 reference/agency-agents/
