@@ -69,7 +69,8 @@ bool GetOnAtv(void* puppetActor, bool& out);
 // it and blends into it): the engine's own UAnimInstance getters, read on mesh_playerVisible's AnimInstance. `inAtvState` is the
 // machine's current state being atvState (it turns true when the blend starts), `inStateSec` the time the machine has spent in
 // that state, and `crossfadeSec` the longer crossfade of its two transitions. The pose has applied when inAtvState and
-// inStateSec >= crossfadeSec. False, `out` untouched, when the AnimInstance is not a kerfur AnimBP or a getter does not
+// inStateSec >= crossfadeSec. False, `out` untouched, when the AnimInstance is not a kerfur AnimBP, no state machine of its class
+// reports normalState or atvState (ue_wrap/actors/anim_state_machine), or a getter does not
 // resolve. Game thread.
 struct SeatPoseState {
     bool inAtvState = false;

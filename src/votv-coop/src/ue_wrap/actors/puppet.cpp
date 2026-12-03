@@ -1,6 +1,8 @@
 #include "ue_wrap/actors/puppet.h"
 #include "puppet_internal.h"  // offset templates, g_meshComp, LiveAnimInstance
 
+#include "ue_wrap/actors/anim_state_machine.h"
+
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
@@ -348,16 +350,21 @@ bool ReadSeatPoseState(void* puppetActor, SeatPoseState& out) {
         s_fadeFn = R::FindFunction(cls, P::name::GetTransitionCrossfadeFn);
         if (!s_nameFn || !s_elapsedFn || !s_fadeFn) return false;
     }
-    constexpr int32_t kMachine = 0, kTransitions = 2;   // atvState's machine; its two transitions (to and from atvState)
+    // atvState's machine, by the index its class's anim nodes give it (never a guessed one); its two
+    // transitions are to and from atvState.
+    const int32_t machine = anim_state_machine::MachineIndexInState(anim, P::name::AnimBPKerfurNormalState,
+                                                                     P::name::AnimBPKerfurAtvState);
+    if (machine < 0) return false;
+    constexpr int32_t kTransitions = 2;
     ParamFrame nf(s_nameFn);
-    nf.Set<int32_t>(L"MachineIndex", kMachine);
+    nf.Set<int32_t>(L"MachineIndex", machine);
     ParamFrame ef(s_elapsedFn);
-    ef.Set<int32_t>(L"MachineIndex", kMachine);
+    ef.Set<int32_t>(L"MachineIndex", machine);
     if (!Call(anim, nf) || !Call(anim, ef)) return false;
     float fade = 0.f;
     for (int32_t t = 0; t < kTransitions; ++t) {
         ParamFrame ff(s_fadeFn);
-        ff.Set<int32_t>(L"MachineIndex", kMachine);
+        ff.Set<int32_t>(L"MachineIndex", machine);
         ff.Set<int32_t>(L"TransitionIndex", t);
         if (!Call(anim, ff)) return false;
         const float d = ff.Get<float>(L"ReturnValue");
