@@ -177,6 +177,12 @@ KerfurRead ReadKerfur(uint32_t eid) {
     return k;
 }
 
+void* KerfurActorGt(uint32_t eid) {
+    coop::element::Npc* npc = coop::element::NpcMirrors().Get(eid);
+    void* actor = npc ? npc->LiveActor() : nullptr;
+    return actor && K::IsKerfurActor(actor) ? actor : nullptr;
+}
+
 bool KerfurMirrorUp(uint32_t eid) {
     bool up = false;
     OnGt([&] {

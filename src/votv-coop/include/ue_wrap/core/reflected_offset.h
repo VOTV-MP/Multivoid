@@ -83,6 +83,8 @@ int32_t AnimBP_kerfur_kerfur();
 int32_t AnimBP_kerfur_walkSpeedMultiplier();
 int32_t AnimBP_kerfur_spd();
 int32_t AnimBP_kerfur_useLegIK();
+// The leg-IK floor offset the AnimBP eases toward each update and adds to bone `center`.
+int32_t AnimBP_kerfur_offsetCenter();
 int32_t AnimBP_kerfur_removeArms();
 int32_t AnimBP_kerfur_isFace();
 // The ATV seat pose: set by a kerfur's own sitOnCar, cleared by its getOffCar.

@@ -9,6 +9,7 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <cstdint>
@@ -177,6 +178,25 @@ FVector GetComponentRelativeLocation(void* component) {
     // the value the BP construction script wrote.
     return *reinterpret_cast<FVector*>(
         reinterpret_cast<uint8_t*>(component) + P::off::USceneComponent_RelativeLocation);
+}
+
+bool TryGetComponentRelativeRotation(void* component, FRotator& out) {
+    out = FRotator{};
+    if (!component) return false;
+    out = *reinterpret_cast<FRotator*>(
+        reinterpret_cast<uint8_t*>(component) + P::off::USceneComponent_RelativeRotation);
+    return true;
+}
+
+bool TryGetComponentRotationAbsolute(void* component, bool& out) {
+    if (!component || !SceneCompClass()) return false;
+    // A bitfield: the byte and the mask come from the property's own record, resolved once.
+    static int32_t sOff = -2;
+    static uint8_t sMask = 0;
+    if (sOff == -2 && !R::FindBoolProperty(g_sceneCompClass, L"bAbsoluteRotation", sOff, sMask)) sOff = -1;
+    if (sOff < 0) return false;
+    out = (static_cast<const uint8_t*>(component)[sOff] & sMask) != 0;
+    return true;
 }
 
 

@@ -18,6 +18,7 @@
 #include "coop/player/remote_player.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv.h"
@@ -116,26 +117,106 @@ void SayLocalSeatOffset() {
 
 namespace {
 
-// One remote driver's seating, said as a line and measured: where the visible body's pelvis stands against the ATV's `sitarrow`
-// (the game's own seat point, where its kerfur sits), both in the ATV root's axes. `read` is false when the body, the ATV's
-// root, the sitarrow or the pelvis does not read.
-struct RemoteSeat {
-    bool read = false;
+namespace R = ue_wrap::reflection;
+
+// The bones a seated body is read by, in the order SeatBody holds them: the pelvis, both thighs (`thigh_<side>`), both knees
+// (`lowerLeg_<side>`, the joint the thigh ends at) and the head. The names are the rig's own (KelSkin and the kerfur's skeleton
+// share it).
+constexpr int kBones = 6;
+constexpr const wchar_t* kBoneName[kBones] = {L"pelvis", L"thigh_L", L"thigh_R", L"lowerLeg_L", L"lowerLeg_R", L"head"};
+constexpr int kPelvis = 0, kThighL = 1, kKneeL = 3;   // a right leg is the left's index + 1
+
+// One rendered body as a seated peer shows it: where its pelvis stands against the ATV's `sitarrow` (the game's own seat point,
+// where its kerfur sits), and how far each thigh (the thigh bone to the knee bone) lies from horizontal, all in the ATV root's
+// axes. `pelvisRead` / `legsRead` are false when those bones did not read.
+struct SeatBody {
+    bool pelvisRead = false, legsRead = false;
     FVector fromSeat{};       // the pelvis minus the sitarrow: x ahead, y to the side, z above
-    std::string pelvis, sit;  // each in the root's axes, for the verdict's text
+    std::string pelvis;       // the pelvis in the root's axes, for the verdict's text
+    float thighDeg[2] = {};   // the left and the right thigh, degrees from horizontal
 };
 
-// The visible pelvis from the sitarrow, in the root's axes. False when the mesh, its pelvis bone or the sitarrow does not read.
-bool PelvisFromSeat(void* body, const FVector& sit, const FVector& root, const FRotator& rot, RemoteSeat& m) {
-    void* const mesh = ue_wrap::puppet::GetMeshPlayerVisibleComponent(body);
-    FVector meshWorld{}, pelvis{};
-    if (!mesh || !E::TryGetComponentLocation(mesh, meshWorld) || !BoneWorld(mesh, L"pelvis", meshWorld, pelvis)) return false;
-    const FVector p = InRootFrame(pelvis, root, rot), s = InRootFrame(sit, root, rot);
-    m.fromSeat = {p.X - s.X, p.Y - s.Y, p.Z - s.Z};
-    m.pelvis = Triple(p);
-    m.sit = Triple(s);
-    return true;
+const char* Flag(bool read, bool v) { return read ? (v ? "1" : "0") : "(unread)"; }
+
+// The angle of `v` from the horizontal plane of the root's axes, in degrees (0 flat, 90 straight up or down).
+float ElevationDeg(const FVector& v) {
+    constexpr float kDeg = 180.f / 3.14159265358979f;
+    return std::atan2(std::fabs(v.Z), std::sqrt(v.X * v.X + v.Y * v.Y)) * kDeg;
 }
+
+// One body of a seated peer, said as one `atv-seat BODY` line and measured: the owner's MovementMode, the AnimBP's seat variables
+// and where its state machine stands, the component's relative place and rotation, then its pelvis, thighs, knees and head in the
+// root's axes. `actor` is the body's owner (the puppet, or the kerfur), `mesh` the body's skeletal component; `sit` is the
+// sitarrow's world place when `sitRead`. The same line serves a remote driver's two bodies and the seated kerfur, so the three
+// compare.
+SeatBody SayBody(const char* role, const char* body, void* actor, void* mesh, bool sitRead, const FVector& sit,
+                 const FVector& root, const FRotator& rot) {
+    SeatBody b;
+    uint8_t mode = 0;
+    FVector vel{};
+    const bool modeRead = ue_wrap::puppet::ReadCharacterMovement(actor, mode, vel);
+    ue_wrap::puppet::BodyAnimVars vars;
+    const bool varsRead = ue_wrap::puppet::ReadBodyAnimVars(mesh, vars);
+    ue_wrap::puppet::SeatPoseState pose;
+    const bool poseRead = ue_wrap::puppet::ReadSeatPoseState(mesh, pose);
+    FVector rel{}, at{}, meshWorld{};
+    FRotator relRot{};
+    bool absRot = false;
+    const bool relRead = mesh && E::TryGetComponentRelativeRotation(mesh, relRot);
+    if (mesh) rel = E::GetComponentRelativeLocation(mesh);
+    const bool absRead = mesh && E::TryGetComponentRotationAbsolute(mesh, absRot);
+    const bool atRead = E::TryGetActorLocation(actor, at);
+    const bool meshRead = mesh && E::TryGetComponentLocation(mesh, meshWorld);
+    FVector bone[kBones] = {};
+    bool boneRead[kBones] = {};
+    for (int i = 0; i < kBones; ++i) {
+        FVector w{};
+        boneRead[i] = meshRead && BoneWorld(mesh, kBoneName[i], meshWorld, w);
+        if (boneRead[i]) bone[i] = InRootFrame(w, root, rot);
+    }
+    if (boneRead[kPelvis] && sitRead) {
+        const FVector s = InRootFrame(sit, root, rot);
+        b.fromSeat = {bone[kPelvis].X - s.X, bone[kPelvis].Y - s.Y, bone[kPelvis].Z - s.Z};
+        b.pelvis = Triple(bone[kPelvis]);
+        b.pelvisRead = true;
+    }
+    b.legsRead = true;
+    std::string deg[2];
+    for (int side = 0; side < 2; ++side) {
+        const int t = kThighL + side, k = kKneeL + side;
+        if (boneRead[t] && boneRead[k]) {
+            b.thighDeg[side] = ElevationDeg({bone[k].X - bone[t].X, bone[k].Y - bone[t].Y, bone[k].Z - bone[t].Z});
+            deg[side] = Num("%.0f", b.thighDeg[side]);
+        } else {
+            b.legsRead = false;
+            deg[side] = "(unread)";
+        }
+    }
+    auto at3 = [&](int i) { return boneRead[i] ? Triple(bone[i]) : std::string("none"); };
+    UE_LOGI("atv-seat BODY role=%s body=%s mode=%s isOnAtv=%s useLegIK=%s offsetCenter=%s machine=%s inState=%s crossfade=%s "
+            "meshRel=%s meshRelRot=%s absRot=%s actor=%s meshWorld=%s sitarrow=%s pelvis=%s thighL=%s thighR=%s kneeL=%s "
+            "kneeR=%s head=%s thighDeg=(%s,%s)",
+            role, body, modeRead ? std::to_string(static_cast<unsigned>(mode)).c_str() : "(unread)",
+            Flag(varsRead, vars.isOnAtv), Flag(varsRead, vars.useLegIK), varsRead ? Triple(vars.offsetCenter).c_str() : "(unread)",
+            poseRead ? (pose.inAtvState ? "atvState" : "normalState") : "(unread)",
+            poseRead ? Num("%.2f", pose.inStateSec).c_str() : "(unread)",
+            poseRead ? Num("%.2f", pose.crossfadeSec).c_str() : "(unread)", mesh ? Triple(rel).c_str() : "(unread)",
+            relRead ? ("(" + Num("%.0f", relRot.Pitch) + "," + Num("%.0f", relRot.Yaw) + "," + Num("%.0f", relRot.Roll) + ")").c_str()
+                    : "(unread)",
+            Flag(absRead, absRot), Rooted(atRead, at, root, rot).c_str(), Rooted(meshRead, meshWorld, root, rot).c_str(),
+            sitRead ? Triple(InRootFrame(sit, root, rot)).c_str() : "(unread)", at3(kPelvis).c_str(), at3(kThighL).c_str(),
+            at3(kThighL + 1).c_str(), at3(kKneeL).c_str(), at3(kKneeL + 1).c_str(), at3(5).c_str(), deg[0].c_str(), deg[1].c_str());
+    return b;
+}
+
+// One remote driver's seating, said as lines and measured. `bodies` holds the puppet's two rendered bodies, [0] its
+// ACharacter::Mesh (the full body with the head) and [1] mesh_playerVisible (the de-headed underlay); `sit` is the sitarrow in the
+// root's axes. `read` is false when the puppet, the ATV's root, the sitarrow or the visible body's pelvis does not read.
+struct RemoteSeat {
+    bool read = false;
+    SeatBody bodies[2];
+    std::string sit;
+};
 
 RemoteSeat MeasureRemoteSeat(uint8_t slot) {
     RemoteSeat m;
@@ -161,7 +242,14 @@ RemoteSeat MeasureRemoteSeat(uint8_t slot) {
                " camera=" + Rooted(c, camera, root, rot) + " slot=" + std::to_string(static_cast<unsigned>(slot)) +
                    " onAtv=" + (onRead ? (onAtv ? "1" : "0") : "(unread)"),
                root, rot);
-    m.read = s && PelvisFromSeat(body, sit, root, rot, m);
+    void* const comps[2] = {ue_wrap::puppet::GetNativeBodyMeshComponent(body), ue_wrap::puppet::GetMeshPlayerVisibleComponent(body)};
+    constexpr const char* kBodyName[2] = {"Mesh", "mesh_playerVisible"};
+    for (int i = 0; i < 2; ++i) {
+        void* const mesh = comps[i] && R::IsLive(comps[i]) ? comps[i] : nullptr;
+        if (mesh) m.bodies[i] = SayBody("puppet", kBodyName[i], body, mesh, s, sit, root, rot);
+    }
+    m.read = s && m.bodies[1].pelvisRead;
+    if (s) m.sit = Triple(InRootFrame(sit, root, rot));
     return m;
 }
 
@@ -169,7 +257,8 @@ RemoteSeat MeasureRemoteSeat(uint8_t slot) {
 bool ReadPose(uint8_t slot, ue_wrap::puppet::SeatPoseState& pose) {
     coop::RemotePlayer* puppet = coop::players::Registry::Get().Puppet(slot);
     void* const body = puppet && puppet->valid() ? puppet->GetActor() : nullptr;
-    return body && ue_wrap::puppet::ReadSeatPoseState(body, pose);
+    void* const mesh = body ? ue_wrap::puppet::GetMeshPlayerVisibleComponent(body) : nullptr;
+    return mesh && ue_wrap::puppet::ReadSeatPoseState(mesh, pose);
 }
 
 // The sit pose has applied once the AnimBP's state machine is in atvState and has stayed there for the crossfade of its
@@ -185,6 +274,41 @@ constexpr float kUpMinCm = 20.f, kUpMaxCm = 90.f, kAheadMinCm = 20.f, kAheadMaxC
 }  // namespace
 
 void SayRemoteSeatOffset(uint8_t slot) { MeasureRemoteSeat(slot); }
+
+bool SayKerfurSeat() {
+    ue_wrap::puppet::SeatPoseState pose;
+    bool poseRead = false;
+    // The kerfur's body is its ACharacter::Mesh; its pose has applied when its machine is in atvState for the crossfade.
+    if (!PollFn("the kerfur takes the sit pose", kPoseS,
+                [&]() -> int {
+                    OnGt([&] {
+                        void* const actor = KerfurActorGt(g_eid);
+                        void* const mesh = actor ? ue_wrap::puppet::GetNativeBodyMeshComponent(actor) : nullptr;
+                        poseRead = mesh && ue_wrap::puppet::ReadSeatPoseState(mesh, pose);
+                    });
+                    return poseRead && PoseApplied(pose) ? 1 : 0;
+                },
+                [&] {
+                    return poseRead ? std::string("the kerfur's AnimBP machine: atvState ") + (pose.inAtvState ? "yes" : "no") +
+                                          ", " + Num("%.2f", pose.inStateSec) + " s in it, crossfade " +
+                                          Num("%.2f", pose.crossfadeSec) + " s"
+                                    : std::string("the kerfur's AnimBP state machine did not read");
+                }))
+        return false;
+    bool said = false;
+    OnGt([&] {
+        void* const actor = KerfurActorGt(g_eid);
+        void* const mesh = actor ? ue_wrap::puppet::GetNativeBodyMeshComponent(actor) : nullptr;
+        void* const atv = AD::Atv(g_key);
+        FVector root{}, sit{};
+        FRotator rot{};
+        if (!mesh || !R::IsLive(mesh) || !atv || !ue_wrap::atv::GetRootTransform(atv, root, rot)) return;
+        SayBody("kerfur", "Mesh", actor, mesh, ue_wrap::atv::GetSitArrowLocation(atv, sit), sit, root, rot);
+        said = true;
+    });
+    if (!said) Invalid("the seated kerfur's body or the ATV's root did not read for the BODY line");
+    return said;
+}
 
 bool JudgeRemoteSeat(uint8_t slot, int step) {
     ue_wrap::puppet::SeatPoseState pose;
@@ -208,11 +332,12 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
         Invalid("the remote driver's body, its pelvis or the ATV's sitarrow did not read (slot " + std::to_string(slot) + ")");
         return false;
     }
-    const FVector& d = m.fromSeat;
+    const SeatBody& v = m.bodies[1];
+    const FVector& d = v.fromSeat;
     const bool upOk = d.Z >= kUpMinCm && d.Z <= kUpMaxCm;
     if (upOk && d.X >= kAheadMinCm && d.X <= kAheadMaxCm && std::fabs(d.Y) <= kSideCm) return true;
     Fail(step, "remote_seat_off",
-         "the remote driver's visible pelvis " + m.pelvis + " is " + Num("%.0f", d.Z) + " cm above the ATV's sitarrow " + m.sit +
+         "the remote driver's visible pelvis " + v.pelvis + " is " + Num("%.0f", d.Z) + " cm above the ATV's sitarrow " + m.sit +
              (upOk ? ", inside the band " : ", outside the band ") + Num("%.0f", kUpMinCm) + ".." + Num("%.0f", kUpMaxCm) +
              " cm; ahead of it " + Num("%.0f", d.X) + " cm (band " + Num("%.0f", kAheadMinCm) + ".." +
              Num("%.0f", kAheadMaxCm) + "), aside " + Num("%.0f", d.Y) + " cm (at most " + Num("%.0f", kSideCm) + ")");

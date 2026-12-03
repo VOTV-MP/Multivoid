@@ -102,6 +102,7 @@ struct KerfurRead {
     float off[3] = {0.f, 0.f, 0.f}, sitOff[3] = {0.f, 0.f, 0.f};
 };
 KerfurRead ReadKerfur(uint32_t eid);   // the NPC element of `eid` on this peer (the mirror on a client), a kerfur
+void* KerfurActorGt(uint32_t eid);     // that kerfur's live actor, or null; game thread
 bool KerfurMirrorUp(uint32_t eid);     // eid 0: any kerfur mirror
 bool PuppetUp(uint8_t slot);
 bool WorldUp();                        // the announced world and the host's puppet exist here
@@ -127,8 +128,11 @@ bool SitLocal(int& invited);
 // INVALID after kPoseS), says the line from the drill's own thread and judges the visible pelvis against the ATV's `sitarrow`:
 // within the measured band above, ahead and aside, else FAIL `remote_seat_off` for `step` (naming the pelvis's height above
 // the sitarrow and the band), and INVALID when the body, its pelvis or the sitarrow does not read. False when it said a verdict.
+// SayKerfurSeat waits for the kerfur of g_eid to take the sit pose (its machine in atvState for the crossfade; INVALID after
+// kPoseS) and says its `atv-seat BODY` line, from the drill's own thread; false when it said INVALID.
 void SayLocalSeatOffset();
 void SayRemoteSeatOffset(uint8_t slot);
+bool SayKerfurSeat();
 bool JudgeRemoteSeat(uint8_t slot, int step);
 
 // ---- the steps, in the order the drill runs them ----

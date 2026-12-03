@@ -336,10 +336,21 @@ bool GetOnAtv(void* puppetActor, bool& out) {
     return any;
 }
 
-bool ReadSeatPoseState(void* puppetActor, SeatPoseState& out) {
-    if (!puppetActor || !R::IsLive(puppetActor)) return false;
-    void* const mesh = ReadPtr(puppetActor, P::off::AmainPlayer_mesh_playerVisible);
-    void* const anim = mesh && R::IsLive(mesh) ? LiveAnimInstance(mesh) : nullptr;
+bool ReadBodyAnimVars(void* skelMeshComp, BodyAnimVars& out) {
+    void* const anim = skelMeshComp && R::IsLive(skelMeshComp) ? LiveAnimInstance(skelMeshComp) : nullptr;
+    if (!anim || !IsKerfurAnimBP(anim)) return false;
+    const int32_t atvOff = ue_wrap::reflected_offset::AnimBP_kerfur_isOnAtv();
+    const int32_t ikOff = ue_wrap::reflected_offset::AnimBP_kerfur_useLegIK();
+    const int32_t centerOff = ue_wrap::reflected_offset::AnimBP_kerfur_offsetCenter();
+    if (atvOff < 0 || ikOff < 0 || centerOff < 0) return false;
+    out.isOnAtv = ReadAt<bool>(anim, atvOff);
+    out.useLegIK = ReadAt<bool>(anim, ikOff);
+    out.offsetCenter = ReadAt<FVector>(anim, centerOff);
+    return true;
+}
+
+bool ReadSeatPoseState(void* skelMeshComp, SeatPoseState& out) {
+    void* const anim = skelMeshComp && R::IsLive(skelMeshComp) ? LiveAnimInstance(skelMeshComp) : nullptr;
     if (!anim || !IsKerfurAnimBP(anim)) return false;
     static void* s_nameFn = nullptr, *s_elapsedFn = nullptr, *s_fadeFn = nullptr;
     if (!s_nameFn || !s_elapsedFn || !s_fadeFn) {

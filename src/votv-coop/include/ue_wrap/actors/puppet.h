@@ -65,8 +65,9 @@ bool SetNpcOnAtv(void* npcActor, bool on);
 // False, `out` untouched, when neither body's AnimInstance reads. Game thread.
 bool GetOnAtv(void* puppetActor, bool& out);
 
-// Where the visible body's AnimBP state machine stands on the seat pose (`isOnAtv` only asks for it; the machine's update takes
-// it and blends into it): the engine's own UAnimInstance getters, read on mesh_playerVisible's AnimInstance. `inAtvState` is the
+// Where one body's AnimBP state machine stands on the seat pose (`isOnAtv` only asks for it; the machine's update takes
+// it and blends into it): the engine's own UAnimInstance getters, read on the AnimInstance of `skelMeshComp` (a puppet's
+// mesh_playerVisible or ACharacter::Mesh, or a kerfur NPC's ACharacter::Mesh). `inAtvState` is the
 // machine's current state being atvState (it turns true when the blend starts), `inStateSec` the time the machine has spent in
 // that state, and `crossfadeSec` the longer crossfade of its two transitions. The pose has applied when inAtvState and
 // inStateSec >= crossfadeSec. False, `out` untouched, when the AnimInstance is not a kerfur AnimBP, no state machine of its class
@@ -76,7 +77,16 @@ struct SeatPoseState {
     bool inAtvState = false;
     float inStateSec = 0.f, crossfadeSec = 0.f;
 };
-bool ReadSeatPoseState(void* puppetActor, SeatPoseState& out);
+bool ReadSeatPoseState(void* skelMeshComp, SeatPoseState& out);
+
+// The kerfur AnimBP variables beside the seat pose, as one body's AnimInstance holds them: `isOnAtv`, the leg-IK gate and the
+// IK floor offset added to bone `center`. False, `out` untouched, when the component's AnimInstance is not a kerfur AnimBP or
+// a field does not resolve. Game thread.
+struct BodyAnimVars {
+    bool isOnAtv = false, useLegIK = false;
+    FVector offsetCenter{};
+};
+bool ReadBodyAnimVars(void* skelMeshComp, BodyAnimVars& out);
 
 // A read-only probe of the puppet's head-look state: the LookAt clamps and alphas, the AnimBP
 // gate flags, and the world rotation of the head and neck bones. The LookAt nodes live inside
