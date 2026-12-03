@@ -1657,10 +1657,13 @@ enum class ReliableKind : uint16_t {
     ChipScrapAsk = 303,
     // HOST->ALL: a finished garden hose of the host's, as its own save record, when it is new or changed, or its key once
     // when it went. A client lays it on its copy, tied to its faucet and sprinkler. Not relayed, not pre-world. Late
-    // join: every hose again at the ready edge. BlobChunkPayload: [u8 op 1 state | 2 gone][wstr key][record if state].
+    // join: every hose again at the ready edge. BlobChunkPayload: [u8 op 1 state | 2 gone | 3 answer][wstr key][record if
+    // state or answer]. An answer is a state the host sends to the one client whose route it refused, which that client
+    // lays whatever it changed since; a refusal of a key the host holds no hose under is answered with a gone.
     GroundHoseState = 312,
     // CLIENT->HOST: a hose this client's player finished laying or changed (op 1, its record), or took up (op 2). Never
-    // relayed; the host lays or takes up its own and its next GroundHoseState answers. BlobChunkPayload, as above.
+    // relayed; the host lays or takes up its own and its next GroundHoseState answers. BlobChunkPayload, op 1 or 2 as
+    // above (an answer op from a client is malformed).
     GroundHoseIntent = 313,
 };
 

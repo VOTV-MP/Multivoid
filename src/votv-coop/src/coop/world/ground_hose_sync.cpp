@@ -39,7 +39,8 @@ namespace R = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 using detail::Clock;
 
-// What changes a hose a player can reach is announced by the game, so the lane watches and polls nothing. Watched:
+// What changes a hose a player can reach is announced by the game, so the lane watches it and polls none of it (the client's
+// waiting states are the one poll, in ground_hose_client.cpp). Watched:
 // finish (the route is final; prop_sprinkler's connectHose writes the sprinkler AFTER its finish, so the record is read at
 // the next drain, and processKeys, the load's tie of a saved hose to its faucet, also finishes it and is no player's),
 // detachSprinkler (the sprinkler cut) and gen from another actor's script (the faucet's pickup, which drops the first

@@ -39,12 +39,13 @@ namespace N = coop::net;
 
 constexpr size_t kMaxClientHoses = 64;      // the hoses the host holds that it laid for clients, all told: live, not ever
 constexpr size_t kMaxHosesPerSender = 16;   // and one client's share of them
+constexpr int kNoSender = -1;               // a maker that left: its hoses stay in the total, in no one's share
 constexpr size_t kQueueCap = 32;            // intents waiting for the host's next tick
 constexpr size_t kMaxOwedPerSlot = 128;     // answers and joins a slot is owed at once: past it they are dropped, counted
 constexpr uint8_t kOweTries = 10;           // a send to a slot is tried this often, each second, before it is dropped
 // A client's routes and removals: four at once, then one each two seconds (the dingus report's budget; a hose laid by hand is
 // a minute's work). The answers a refused sender is owed have a budget of their own, a hostile flood losing its answers
-// (container_break's reply budget).
+// (container_break's reply budget). An answer costs the chunks it is sent in, none above the burst (see AnswerCost).
 constexpr N::IntentBudget kIntentBudget{4.0f, 0.5f};
 constexpr N::IntentBudget kReplyBudget{4.0f, 2.0f};
 
@@ -67,8 +68,8 @@ struct Maker {
     void* hose = nullptr;
 };
 std::unordered_map<std::wstring, Maker> g_makers;
-// A word owed to a slot: the host's hose of that key (a state), or that it has none (a gone). A refusal's answer is charged
-// to the slot's reply budget; a joiner's set is not, which a base's whole garden would spend.
+// A word owed to a slot: the host's hose of that key (a state, or an answer), or that it has none (a gone). A refusal's
+// answer is charged to the slot's reply budget by its chunks; a joiner's set is not, which a base's whole garden would spend.
 struct Owed {
     int slot = 0;
     std::wstring key;
@@ -77,6 +78,7 @@ struct Owed {
     Clock::time_point due{};
 };
 std::vector<Owed> g_owed;
+Clock::time_point g_owedNext{};   // the earliest due time among g_owed, at or before it: ServeOwed does nothing sooner
 struct SlotState {
     N::IntentBucket intent, reply;
     bool said[static_cast<size_t>(Refusal::kCount)] = {};
@@ -124,6 +126,7 @@ void Owe(int slot, const std::wstring& key, bool answer) {
     o.key = key;
     o.answer = answer;
     g_owed.push_back(std::move(o));
+    g_owedNext = Clock::time_point{};   // a new word is due at once
     CountOwed();
 }
 
@@ -140,46 +143,74 @@ void Refuse(int slot, Refusal why, const std::wstring& key) {
     if (why != Refusal::LayingOnHost && ValidKey(key)) Owe(slot, key, true);
 }
 
-// The host's truth for `key` to one slot: its hose's record, or a gone when it holds none. The hose the host is laying
-// answers itself at its finish. A hose told here is a hose the clients know, so its end is told to all.
-Sent SendTruth(N::Session& s, int slot, const std::wstring& key) {
-    void* hose = HoseByKey(key);
-    std::vector<uint8_t> blob;
-    if (hose) {
-        if (H::IsLaying(hose)) return Sent::Ok;
-        SaveRecord rec;
-        if (!H::Capture(hose, rec) || H::KeyOf(hose) != key || rec.key != key) return Sent::Failed;
-        blob = Blob(kOpState, key, &rec);
-        const uint64_t print = Print(rec);
-        if (!Sendable(rec, blob, key, print)) return Sent::Ok;
-        if (g_rows.find(key) == g_rows.end()) {
-            Row row;
-            row.ref.Set(hose);
-            row.print = print;
-            g_rows.emplace(key, std::move(row));
-            Track(hose, key);
-        }
-    } else {
+// What is owed for a key, built: Ready (a blob to send), Nothing (settled with no send) or Failed (not readable now).
+enum class Truth : uint8_t { Ready, Nothing, Failed };
+
+// The host's truth for `key`: its hose's record, as an answer to a refusal or else a state, or a gone when it holds none.
+// Nothing: the hose the host is laying answers itself at its finish, and a record the wire cannot carry is said once by
+// Sendable. `hose` and `print` are set when a record is built, for RememberTold.
+Truth BuildTruth(const std::wstring& key, bool answer, std::vector<uint8_t>& blob, void*& hose, uint64_t& print) {
+    hose = HoseByKey(key);
+    if (!hose) {
         blob = Blob(kOpGone, key, nullptr);
+        return Truth::Ready;
     }
-    return SendState(s, blob, slot);
+    if (H::IsLaying(hose)) return Truth::Nothing;
+    SaveRecord rec;
+    if (!H::Capture(hose, rec) || H::KeyOf(hose) != key || rec.key != key) return Truth::Failed;
+    blob = Blob(answer ? kOpAnswer : kOpState, key, &rec);
+    print = Print(rec);
+    return Sendable(rec, blob, key, print) ? Truth::Ready : Truth::Nothing;
+}
+
+// A hose told to one slot is a hose the clients know, so its end is told to all.
+void RememberTold(void* hose, const std::wstring& key, uint64_t print) {
+    if (g_rows.find(key) != g_rows.end()) return;
+    Row row;
+    row.ref.Set(hose);
+    row.print = print;
+    g_rows.emplace(key, std::move(row));
+    Track(hose, key);
+}
+
+// An answer's price in reply-budget tokens: the chunks it is sent in, at most the burst (a bucket holds no more, and a
+// hose of the host's own may be long).
+float AnswerCost(const std::vector<uint8_t>& blob) {
+    const size_t per = sizeof(N::BlobChunkPayload{}.data);
+    const size_t chunks = blob.empty() ? 1 : (blob.size() + per - 1) / per;
+    return std::min(static_cast<float>(chunks), kReplyBudget.burst);
+}
+
+// One owed word. True when it is settled: sent, withheld by a red arm, or with nothing to send. Only a send that went out is
+// counted.
+bool Serve(N::Session& s, const Owed& o) {
+    if (!s.IsSlotWorldReady(o.slot)) return false;
+    std::vector<uint8_t> blob;
+    void* hose = nullptr;
+    uint64_t print = 0;
+    switch (BuildTruth(o.key, o.answer, blob, hose, print)) {
+        case Truth::Nothing: return true;
+        case Truth::Failed: return false;
+        case Truth::Ready: break;
+    }
+    if (o.answer && !g_slot[o.slot].reply.TakeN(kReplyBudget, N::NowMs(), AnswerCost(blob))) return false;
+    const Sent r = SendState(s, blob, o.slot);
+    if (r == Sent::Failed) return false;
+    if (hose) RememberTold(hose, o.key, print);
+    if (r == Sent::Ok) ++(o.answer ? g_counters.answersSent : g_counters.joinsSent);
+    return true;
 }
 
 void ServeOwed(N::Session& s, Clock::time_point now) {
+    if (now < g_owedNext) return;
     std::vector<Owed> owed;
     owed.swap(g_owed);
     for (Owed& o : owed) {
-        bool done = false;
         if (now < o.due) {
             g_owed.push_back(std::move(o));
             continue;
         }
-        if (s.IsSlotWorldReady(o.slot) && (!o.answer || g_slot[o.slot].reply.Take(kReplyBudget, N::NowMs()))) {
-            const Sent r = SendTruth(s, o.slot, o.key);
-            done = r != Sent::Failed;
-            if (r == Sent::Ok) ++(o.answer ? g_counters.answersSent : g_counters.joinsSent);
-        }
-        if (done) continue;
+        if (Serve(s, o)) continue;
         if (++o.tries >= kOweTries) {
             ++g_counters.answersDropped;
             continue;
@@ -187,6 +218,8 @@ void ServeOwed(N::Session& s, Clock::time_point now) {
         o.due = now + kRetryEvery;
         g_owed.push_back(std::move(o));
     }
+    g_owedNext = Clock::time_point::max();
+    for (const Owed& o : g_owed) g_owedNext = std::min(g_owedNext, o.due);
     CountOwed();
 }
 
@@ -211,6 +244,7 @@ void Route_(N::Session& s, const Intent& in) {
     if (!JudgeRoute(in.rec, in.key, hose, by, route, why)) return Refuse(in.slot, why, in.key);
     const auto& pts = route.rec.vectors[0];
     if (made) {
+        // The host loads the hose class for a client's route: the name is fixed in the wrapper, never a word of the sender's.
         if (!H::LoadHoseClass()) return Refuse(in.slot, Refusal::NoClass, in.key);
         hose = H::Spawn({pts.front()[0], pts.front()[1], pts.front()[2]});
         if (!hose) return Refuse(in.slot, Refusal::SpawnFailed, in.key);
@@ -253,6 +287,8 @@ Verdict SendHose(N::Session& s, void* hose, bool force) {
     SaveRecord rec;
     if (!H::Capture(hose, rec)) return Verdict::Done;   // getData keys a hose that had no key yet
     const std::wstring key = H::KeyOf(hose);
+    // A hose with neither end writes no record: groundHose_C's getData writes nothing then, so the record here has no key
+    // and single player does not keep such a hose either. The lane's other reads of a record skip it the same way.
     if (!ValidKey(key) || rec.key != key) return Verdict::Done;
     const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
     const uint64_t print = Print(rec);
@@ -333,7 +369,7 @@ void OnIntent(N::Session&, int slot, const std::vector<uint8_t>& blob) {
     std::wstring key;
     if (!PeekKey(blob, op, key)) key.clear();
     if (!g_slot[slot].intent.Take(kIntentBudget, N::NowMs())) return Refuse(slot, Refusal::Budget, key);
-    if (key.empty() || !Parse(blob, in.op, in.key, in.rec)) return Refuse(slot, Refusal::Malformed, key);
+    if (key.empty() || !Parse(blob, in.op, in.key, in.rec, false)) return Refuse(slot, Refusal::Malformed, key);
     if (g_intents.size() >= kQueueCap) return Refuse(slot, Refusal::QueueFull, key);
     in.slot = slot;
     g_intents.push_back(std::move(in));
@@ -356,18 +392,21 @@ void QueueJoin(int slot) {
 }
 
 void OnPeerLeft(int slot) {
-    // The leaver's queued intents, the words owed it, and its share of the caps: its hoses stay the host's.
+    // The leaver's queued intents, the words owed it, and its share of the caps: its hoses stay the host's, and stay counted
+    // in the total of live hoses laid for clients, though they are no one's share of it.
     g_intents.erase(std::remove_if(g_intents.begin(), g_intents.end(), [slot](const Intent& in) { return in.slot == slot; }),
                     g_intents.end());
     g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(), [slot](const Owed& o) { return o.slot == slot; }), g_owed.end());
     CountOwed();
-    for (auto it = g_makers.begin(); it != g_makers.end();) it = it->second.slot == slot ? g_makers.erase(it) : std::next(it);
+    for (auto& m : g_makers)
+        if (m.second.slot == slot) m.second.slot = kNoSender;
 }
 
 void Reset() {
     g_rows.clear();
     g_intents.clear();
     g_owed.clear();
+    g_owedNext = Clock::time_point{};
     CountOwed();
     g_makers.clear();
 }
@@ -399,11 +438,14 @@ const char* RefusalName(Refusal why) {
         case Refusal::Reach: return "out of the sender's reach";
         case Refusal::NoFaucet: return "no faucet of that key here";
         case Refusal::FaucetTaken: return "the faucet holds another hose";
+        case Refusal::FaucetMoved: return "the hose is tied to another faucet";
         case Refusal::NotSprinkler: return "the sprinkler end is no sprinkler";
         case Refusal::SprinklerTaken: return "the sprinkler holds another hose";
+        case Refusal::FarSprinkler: return "the last point is not at the sprinkler";
         case Refusal::KeyTaken: return "another actor holds the key";
         case Refusal::BadStart: return "the first point is not at the faucet";
         case Refusal::BadStep: return "two points are too far apart";
+        case Refusal::TooLong: return "the route has more points than the host takes";
         case Refusal::LiveCap: return "the host holds the most hoses it lays for clients";
         case Refusal::SenderCap: return "the sender holds the most hoses";
         case Refusal::NoClass: return "the hose class would not load";

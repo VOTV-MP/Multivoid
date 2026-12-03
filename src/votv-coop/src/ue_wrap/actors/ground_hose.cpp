@@ -69,8 +69,8 @@ void* HoseClass() { return object_index::ClassByName(L"groundHose_C"); }
 
 void* LoadHoseClass() {
     if (void* cls = HoseClass()) return cls;
-    // The name is the lane's own, in no record or message, so a host may load it for a client's route as for any class
-    // its own fixed table names (class_resolve::Load).
+    // The name is fixed here, in no record or message, so the load is of the game's own class, as for any class a fixed
+    // table names (class_resolve::Load).
     const class_resolve::Resolved r =
         class_resolve::ResolveClass(L"groundHose_C", class_resolve::AnyFamily(), class_resolve::Load::Immediate);
     return r.state == class_resolve::ClassState::Found ? r.cls : nullptr;

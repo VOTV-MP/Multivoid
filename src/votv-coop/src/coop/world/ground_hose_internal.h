@@ -26,9 +26,12 @@ using Clock = std::chrono::steady_clock;
 using SaveRecord = ue_wrap::save_record::SaveRecord;
 using coop::ground_hose_sync::Counters;
 
-// The blob's op byte: GroundHoseState carries a record or a gone, GroundHoseIntent a client's route or its removal.
+// The blob's op byte: GroundHoseState carries a record (state), a gone, or the host's answer to a refused route (answer: a
+// record the client lays whatever it sent since); GroundHoseIntent a client's route (state) or its removal (gone). An
+// answer to a refusal of a key the host holds no hose under is a gone, which a client applies at once as it applies any.
 inline constexpr uint8_t kOpState = 1;
 inline constexpr uint8_t kOpGone = 2;
+inline constexpr uint8_t kOpAnswer = 3;
 
 // A send the lane refused is tried again this often, the refused ones only.
 inline constexpr auto kRetryEvery = std::chrono::seconds(1);
@@ -51,8 +54,9 @@ std::vector<uint8_t> Blob(uint8_t op, const std::wstring& key, const SaveRecord*
 // The op and key a blob opens with, read before the record is: a refusal of what follows can name its key.
 bool PeekKey(const std::vector<uint8_t>& blob, uint8_t& op, std::wstring& key);
 
-// The whole blob: the op, the key and, for a state, a sane record under that key.
-bool Parse(const std::vector<uint8_t>& blob, uint8_t& op, std::wstring& key, SaveRecord& rec);
+// The whole blob: the op, the key and, for a state or an answer, a sane record under that key. An answer is the host's word:
+// `fromHost` false (a client's intent) refuses it.
+bool Parse(const std::vector<uint8_t>& blob, uint8_t& op, std::wstring& key, SaveRecord& rec, bool fromHost);
 
 // A record this peer read from a hose and the wire can carry: sane, and its blob under the transport's bound. One that is
 // not is said once, with its key and size, and remembered by its print, so the next event on the same record is silent.

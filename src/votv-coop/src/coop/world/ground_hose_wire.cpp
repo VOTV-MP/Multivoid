@@ -78,11 +78,12 @@ bool PeekKey(const std::vector<uint8_t>& b, uint8_t& op, std::wstring& key) {
     return W::RdU8(b, o, op) && W::RdWStr(b, o, key) && ValidKey(key);
 }
 
-bool Parse(const std::vector<uint8_t>& b, uint8_t& op, std::wstring& key, SaveRecord& rec) {
+bool Parse(const std::vector<uint8_t>& b, uint8_t& op, std::wstring& key, SaveRecord& rec, bool fromHost) {
     size_t o = 0;
     if (!W::RdU8(b, o, op) || !W::RdWStr(b, o, key) || !ValidKey(key)) return false;
     if (op == kOpGone) return o == b.size();
-    return op == kOpState && W::DeSave(b, o, rec) && o == b.size() && rec.key == key && RecordSane(rec);
+    if (op != kOpState && !(fromHost && op == kOpAnswer)) return false;
+    return W::DeSave(b, o, rec) && o == b.size() && rec.key == key && RecordSane(rec);
 }
 
 bool Sendable(const SaveRecord& rec, const std::vector<uint8_t>& blob, const std::wstring& key, uint64_t print) {

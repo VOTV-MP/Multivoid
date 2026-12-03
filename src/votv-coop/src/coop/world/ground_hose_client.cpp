@@ -33,7 +33,12 @@ namespace N = coop::net;
 constexpr auto kEchoLife = std::chrono::seconds(5);    // a client's route the host has not answered by then was refused
 constexpr auto kWaitSaid = std::chrono::seconds(10);   // a state waiting for an end is said once after this long
 
-coop::session::PollTimer g_poll{std::chrono::milliseconds(250)};   // the waiting states only: nothing announces an end's birth
+// The waiting states only. Nothing names the moment a faucet or sprinkler of the record's key becomes findable here, and the
+// seams were checked: the object index's listeners tell a birth, while the key is a field the save's loadData (or a plain
+// write) fills in afterwards, which no listener names; prop_key_index's members are props and the building lanes, and the
+// faucet is neither; the appliance channel's SetOnIndexed is free, but runs on every hub pass whether or not anything
+// changed (interactable_channel.h), which is this poll at the hub's cadence.
+coop::session::PollTimer g_poll{std::chrono::milliseconds(250)};
 
 // The host's hoses as last laid here, and this player's own.
 struct Known {
@@ -45,6 +50,7 @@ struct Known {
 std::unordered_map<std::wstring, Known> g_known;
 struct Pending {
     uint8_t op = 0;
+    bool answer = false;             // the host's answer to a route of this player's that it refused
     SaveRecord rec;
     Clock::time_point waitSince{};   // the first try that found an end missing; unset until then
     bool waitSaid = false;
@@ -68,15 +74,18 @@ Sent SendIntent(N::Session& s, const std::vector<uint8_t>& blob) {
 
 enum class Lay : uint8_t { Done, Waiting, Failed };
 
-// The host's hose on this copy. Waiting: an end of it is not bound here yet, and `waitsFor` names it.
-Lay LayHose(const std::wstring& key, const SaveRecord& rec, Clock::time_point now, const char*& waitsFor) {
+// The host's hose on this copy. Waiting: an end of it is not bound here yet, and `waitsFor` names it. An `answer` is the
+// host's word on a route of this player's that it refused: laid whatever this player sent since, which is how the host's
+// truth gets back over the refused edit here.
+Lay LayHose(const std::wstring& key, const SaveRecord& rec, bool answer, Clock::time_point now, const char*& waitsFor) {
     void* hose = HoseByKey(key);
     if (hose && H::IsLaying(hose)) return Lay::Done;   // this player is laying it: its route answers
     auto known = g_known.find(key);
     const uint64_t told = Print(rec);
     if (known != g_known.end() && known->second.awaiting) {
-        // A state sent before the host had this player's last route would undo it here: the answer is still to come.
-        if (told != known->second.awaiting && now - known->second.sentAt < kEchoLife) return Lay::Done;
+        // An ordinary state sent before the host had this player's last route would undo it here: the answer is still to
+        // come. The answer itself is the host's judgment of that route, so it ends the wait and is laid.
+        if (!answer && told != known->second.awaiting && now - known->second.sentAt < kEchoLife) return Lay::Done;
         known->second.awaiting = 0;
     }
     std::wstring f, sp;
@@ -93,6 +102,7 @@ Lay LayHose(const std::wstring& key, const SaveRecord& rec, Clock::time_point no
         k.ref.Set(hose);
         k.print = told;
         Track(hose, key);
+        if (answer) ++g_counters.answersApplied;
         return Lay::Done;
     }
     const bool made = !hose;
@@ -113,8 +123,10 @@ Lay LayHose(const std::wstring& key, const SaveRecord& rec, Clock::time_point no
     k.print = H::Capture(hose, here) ? Print(here) : told;
     Track(hose, key);
     ++g_counters.statesApplied;
-    UE_LOGI("ground_hose: the host's '%ls' laid here (%zu points, faucet %s, sprinkler %s)", key.c_str(),
-            rec.vectors[0].size(), faucet ? "tied" : "none", sprinkler ? "tied" : "none");
+    if (answer) ++g_counters.answersApplied;
+    UE_LOGI("ground_hose: the host's '%ls' laid here (%zu points, faucet %s, sprinkler %s%s)", key.c_str(),
+            rec.vectors[0].size(), faucet ? "tied" : "none", sprinkler ? "tied" : "none",
+            answer ? ", the answer to this player's refused route" : "");
     return Lay::Done;
 }
 
@@ -190,8 +202,8 @@ void Tick(N::Session& s, Clock::time_point now) {
         }
     }
     // The host's states last: a local edit since is sent first, so an older state cannot undo it. A state is tried when it
-    // arrives, and, while its ends are not here, on the poll: nothing announces the birth of an end, and a state waits for
-    // it as long as it takes.
+    // arrives, and, while its ends are not here, on the poll (g_poll's comment says why), and waits for them as long as it
+    // takes.
     if (g_inbox.empty()) return;
     if (!g_inboxFresh && !g_poll.Due(now)) return;
     g_inboxFresh = false;
@@ -208,13 +220,16 @@ void Tick(N::Session& s, Clock::time_point now) {
             it = g_inbox.erase(it);
             continue;
         }
-        // The class loads here when a state needs it: no coil of this player's has to have loaded it.
+        // The class loads here when a state needs it: no coil of this player's has to have loaded it. One that will not
+        // load is dropped, said once: the same load is no likelier on the next poll.
         if (!H::LoadHoseClass()) {
-            ++it;
+            UE_LOGW("ground_hose: the host's '%ls' cannot be laid here, the hose class would not load -- dropped",
+                    it->first.c_str());
+            it = g_inbox.erase(it);
             continue;
         }
         const char* waitsFor = "";
-        const Lay laid = LayHose(it->first, it->second.rec, now, waitsFor);
+        const Lay laid = LayHose(it->first, it->second.rec, it->second.answer, now, waitsFor);
         if (laid == Lay::Failed) UE_LOGW("ground_hose: the host's '%ls' would not load here -- dropped", it->first.c_str());
         if (laid != Lay::Waiting) {
             it = g_inbox.erase(it);
@@ -236,12 +251,13 @@ void OnState(const std::vector<uint8_t>& blob) {
     uint8_t op = 0;
     std::wstring key;
     SaveRecord rec;
-    if (!Parse(blob, op, key, rec)) {
+    if (!Parse(blob, op, key, rec, true)) {
         UE_LOGW("ground_hose: a malformed hose state from the host -- dropped");
         return;
     }
     Pending& pd = g_inbox[key];
     pd.op = op;
+    pd.answer = pd.answer || op == kOpAnswer;   // an answer not laid yet keeps its force through a newer state of the host's
     pd.rec = std::move(rec);
     pd.waitSince = Clock::time_point{};
     pd.waitSaid = false;

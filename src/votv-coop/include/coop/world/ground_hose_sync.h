@@ -3,12 +3,13 @@
 //
 // A hose is laid on one peer only: it follows that peer's own player until the coil finishes it (ue_wrap/actors/
 // ground_hose). So the lane carries finished hoses, as the hose's own save record, and the host's copy is the one. What
-// changes a finished hose is announced by the game, and the lane takes the announcements and polls nothing: the hose's
+// changes a finished hose is announced by the game, and the lane takes the announcements and polls none of it: the hose's
 // finish, detachSprinkler and gen (the faucet's pickup) are script_gate watches whose POST names the hose, read at the
 // next drain; a hose's end is the engine's end of play (ue_wrap/engine/actor_end_play); a world change clears the lane.
-// A save's hose finishing in the load and the lane's own apply are not a player's change. A send the transport refuses is
-// tried again each second, the refused ones only. Adapted from Watchers of the Void's garden hose lane
-// (ElvardFIC/WatchersOfTheVoid, MIT); see docs/credits.md. Game thread.
+// The one poll is the client's states that wait for a faucet or sprinkler not bound yet (ground_hose_client.cpp, which
+// names the seams checked). A save's hose finishing in the load and the lane's own apply are not a player's change. A send
+// the transport refuses is tried again each second, the refused ones only. Adapted from Watchers of the Void's garden hose
+// lane (ElvardFIC/WatchersOfTheVoid, MIT); see docs/credits.md. Game thread.
 
 #pragma once
 
@@ -26,9 +27,15 @@ struct SaveRecord;
 
 namespace coop::ground_hose_sync {
 
+// The most points of a hose route the host takes from a client. The game has no bound: groundHose_C's `max` is the 50 cm
+// laying step and nothing counts the points, so this one is ours. A route costs the host a spline mesh per point, a
+// broadcast and an answer; the transport's bound (4504 points) is far past what a walked hose makes. The host's own hoses
+// are not held to it.
+inline constexpr size_t kMaxRoutePoints = 512;
+
 // Why the host refused or dropped a client's route or removal. Each is counted, said once per reason and slot, and answered to
-// the sender with the host's truth for that key (a state of the host's hose, or a gone), except LayingOnHost, which the host's
-// own finish answers.
+// the sender with the host's truth for that key (an answer: the host's hose as a state, or a gone), except LayingOnHost, which
+// the host's own finish answers.
 enum class Refusal : uint8_t {
     NotReady,       // the sender's world is not announced to the host
     NoBody,         // the sender has no puppet with a place
@@ -40,11 +47,14 @@ enum class Refusal : uint8_t {
     Reach,          // out of the sender's reach: a route's end, or the hose a route re-lays or a removal takes up
     NoFaucet,       // the faucet key names no faucet of this world
     FaucetTaken,    // the faucet holds another hose
+    FaucetMoved,    // a re-lay names another faucet than the hose is tied to
     NotSprinkler,   // the sprinkler key names an actor that is no sprinkler
     SprinklerTaken, // the sprinkler holds another hose
+    FarSprinkler,   // the last point is not at the sprinkler the route names
     KeyTaken,       // another actor holds the hose's key
     BadStart,       // the first point is not at the faucet's connector
     BadStep,        // two neighbouring points are further apart than a laid hose's
+    TooLong,        // more points than kMaxRoutePoints
     LiveCap,        // the host holds the most hoses it lays for clients
     SenderCap,      // the sender holds the most
     NoClass,        // the host could not load the hose class
@@ -67,7 +77,7 @@ struct Counters {
     uint32_t routesLaid = 0;        // a client's routes laid or re-laid on the host
     uint32_t takesDone = 0;         // a client's removals done
     uint32_t refused[static_cast<size_t>(Refusal::kCount)] = {};   // by Refusal
-    uint32_t answersSent = 0;       // the host's truth sent to a refused sender
+    uint32_t answersSent = 0;       // the host's truth sent to a refused sender: only a word that went out is counted
     uint32_t answersDropped = 0;    // an answer or a join not sent: past the per-slot cap, or never taken in its tries
     uint32_t owedPending = 0;       // gauge: the words still owed to slots (answers and joins); 0 when each was sent or dropped
     // CLIENT
@@ -76,6 +86,7 @@ struct Counters {
     uint32_t statesReceived = 0;    // the host's states and goners that parsed
     uint32_t statesWaiting = 0;     // gauge: of them, the keys not yet laid, dropped or gone here (one waits for an end)
     uint32_t statesApplied = 0;     // the host's hoses laid on this copy
+    uint32_t answersApplied = 0;    // the host's answers to a refused route of this player, laid or found already so
 };
 const Counters& ReadCounters();
 
@@ -83,13 +94,15 @@ const Counters& ReadCounters();
 // to itself alone. A client's finished hose (GroundHoseIntent, a route) is judged (ground_hose_judge): the host lays a
 // record it builds from the checked points and the two keys, never the client's record, under the client's key or onto the
 // host's hose of that key. A removal is checked against the sender's reach. A sender has a budget of intents, and the
-// hoses the host holds that it laid for clients are capped, in all and per sender. Every refusal is counted by its reason,
-// said once per reason and slot, and answered to the sender with the host's hose of that key or a gone.
+// hoses the host holds that it laid for clients are capped, in all and per sender, and a client's route is capped in points
+// (kMaxRoutePoints). Every refusal is counted by its reason, said once per reason and slot, and answered to the sender with
+// the host's hose of that key (an answer op) or a gone; the answers are charged to the sender's reply budget by their chunks.
 // CLIENT: the host's hose is laid on this copy, made if missing (the class loads when a state needs it), and tied to this
 // world's faucet and sprinkler of the record's keys; the faucet's water, already shared, then runs it here too. A hose this
-// player laid, re-laid, cut from its sprinkler or took up goes to the host, whose state answers. A hose being laid here
-// is left to its player. A state whose faucet or sprinkler is not bound here yet waits for it, as long as it takes, and is
-// tried on a poll of the waiting states alone, since nothing announces an end's birth.
+// player laid, re-laid, cut from its sprinkler or took up goes to the host, whose state answers. A state older than this
+// player's change is dropped until the host has answered it, and the answer to a refused route is laid at once. A hose being
+// laid here is left to its player. A state whose faucet or sprinkler is not bound here yet waits for it, as long as it
+// takes, and is tried on a poll of the waiting states alone.
 void Install(coop::net::Session* session);
 
 // The drains and the inboxes, on either role.
