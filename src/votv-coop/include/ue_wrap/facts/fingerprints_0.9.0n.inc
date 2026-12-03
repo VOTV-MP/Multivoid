@@ -14,6 +14,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"erielive_skeleton_animblueprint_c", L"blueprintupdateanimation", L"erielive_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x38cb1b4544d0c701ull},
     {L"firetank_skeleton_animblueprint_c", L"blueprintupdateanimation", L"firetank_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x649452581e892915ull},
     {L"fossilhound_skeleton_animblueprint_c", L"blueprintupdateanimation", L"fossilhound_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xda42d95946a8af2dull},
+    {L"fridgeglow_c", L"timer_3knock", L"fridgeglow_c.timer_3knock", 0x6a2d5d90ab51fa2dull, 0x9f2d11d569de79a8ull},
+    {L"fridgeglow_c", L"timer_removeobscurity", L"fridgeglow_c.timer_removeobscurity", 0x6a2d5d90ab51fa2dull, 0xc2ee0d4e2d183059ull},
     {L"funguy_skeleton_animblueprint_c", L"blueprintupdateanimation", L"funguy_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa7d5ef48b1e8da10ull},
     {L"goreslither_skeleton_animblueprint_c", L"blueprintupdateanimation", L"goreslither_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x03d08d2322be0c33ull},
     {L"grayboar_skeleton_animblueprint_c", L"blueprintupdateanimation", L"grayboar_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x8edc731f698ff092ull},

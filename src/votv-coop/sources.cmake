@@ -661,6 +661,7 @@ set(VOTVCOOP_SOURCES
     src/l10n/locale_choice.cpp
     src/l10n/l10n.cpp
     src/l10n/l10n_selftest.cpp
+    src/coop/world/fridge_knock_sync.cpp
 )
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev.cmake)
