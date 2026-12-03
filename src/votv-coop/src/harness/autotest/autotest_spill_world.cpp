@@ -140,48 +140,57 @@ constexpr float kFellCm = 30.f;   // a poo that has dropped this far from where 
 // and is the strike, so a red arm of the lane reaches its own verdict. A poo is not judged at rest until it has fallen, since
 // one that has not begun to fall also reads still. The game's rule for a splat (comp_physicsImpact hitCpp: an impulse over 10,
 // prop_poo's hit handler: over 25, then a trace for the ground) is met by any drop of this height, so a poo that falls and
-// rests unstruck is the drill's INVALID with its heights. False, the verdict said, when none spawned, it ended, it never fell
-// or struck, or it rested unstruck.
+// rests unstruck is dropped once more, a new phase decided on the same events (the game does not always lay a splat for a
+// drop); only a second rest is the drill's INVALID, with its heights. False, the verdict said, when none spawned, it ended,
+// it never fell or struck, or it rested unstruck twice.
 bool PooFalls(float dx, float dy, ue_wrap::CachedObjRef& poo, std::vector<void*>& splats, std::vector<void*>& before) {
-    coop::spill_sync::BloodTally t0{};
-    ue_wrap::FVector from{};
-    OnGameThread([&] {
-        before = Decals(kPoo);
-        t0 = coop::spill_sync::Blood();
-        if (void* p = SpawnBeside(kPooPath, dx, dy)) {
-            poo.Set(p);
-            E::TryGetActorLocation(p, from);
-        }
-    });
-    if (!poo.Raw()) {
-        EndW(RV::Outcome::Invalid, "the poo did not spawn");
-        return false;
-    }
     bool struck = false, gone = false, rested = false, fell = false;
-    ue_wrap::FVector last{}, at{};
-    int calm = 0;
-    if (!WaitFor([&] {
-            const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
-            if (t.poo_taken > t0.poo_taken || t.poo_removed > t0.poo_removed || !NewSince(kPoo, before).empty()) return struck = true;
-            void* p = poo.Get();
-            if (!p || !E::TryGetActorLocation(p, at)) return gone = true;
-            fell = fell || from.Z - at.Z > kFellCm;
-            const float ex = at.X - last.X, ey = at.Y - last.Y, ez = at.Z - last.Z;
-            calm = fell && ex * ex + ey * ey + ez * ez < 1.f ? calm + 1 : 0;
-            last = at;
-            return rested = calm >= 10;
-        }, 60)) {
-        EndW(RV::Outcome::Invalid, fell ? "the poo fell and never came to rest or struck" : "the poo never fell or struck");
-        return false;
-    }
-    if (gone) {
-        EndW(RV::Outcome::Invalid, "the poo ended before it struck");
-        return false;
-    }
-    if (rested) {
-        UE_LOGI("spill-drill: the poo began at z=%.0f and rested at z=%.0f with no impact taken", from.Z, at.Z);
-        EndW(RV::Outcome::Invalid, "the poo fell to rest without striking: the game laid no splat for the lane to take");
-        return false;
+    ue_wrap::FVector from{}, last{}, at{};
+    for (int drop = 1; drop <= 2; ++drop) {
+        coop::spill_sync::BloodTally t0{};
+        struck = gone = rested = fell = false;
+        last = {};
+        int calm = 0;
+        poo.Reset();
+        OnGameThread([&] {
+            before = Decals(kPoo);
+            t0 = coop::spill_sync::Blood();
+            if (void* p = SpawnBeside(kPooPath, dx, dy)) {
+                poo.Set(p);
+                E::TryGetActorLocation(p, from);
+            }
+        });
+        if (!poo.Raw()) {
+            EndW(RV::Outcome::Invalid, "the poo did not spawn");
+            return false;
+        }
+        if (!WaitFor([&] {
+                const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
+                if (t.poo_taken > t0.poo_taken || t.poo_removed > t0.poo_removed || !NewSince(kPoo, before).empty()) return struck = true;
+                void* p = poo.Get();
+                if (!p || !E::TryGetActorLocation(p, at)) return gone = true;
+                fell = fell || from.Z - at.Z > kFellCm;
+                const float ex = at.X - last.X, ey = at.Y - last.Y, ez = at.Z - last.Z;
+                calm = fell && ex * ex + ey * ey + ez * ez < 1.f ? calm + 1 : 0;
+                last = at;
+                return rested = calm >= 10;
+            }, 60)) {
+            EndW(RV::Outcome::Invalid, fell ? "the poo fell and never came to rest or struck" : "the poo never fell or struck");
+            return false;
+        }
+        if (gone) {
+            EndW(RV::Outcome::Invalid, "the poo ended before it struck");
+            return false;
+        }
+        if (!rested) break;
+        UE_LOGI("spill-drill: the poo began at z=%.0f and rested at z=%.0f with no impact taken (drop %d of 2)", from.Z, at.Z, drop);
+        if (drop == 2) {
+            EndW(RV::Outcome::Invalid, "the poo fell to rest without striking twice: the game laid no splat for the lane to take");
+            return false;
+        }
+        OnGameThread([&] {
+            if (void* p = poo.Get()) E::DestroyActor(p);   // the unstruck prop is not left lying beside the next drop
+        });
     }
     if (!WaitRest(poo)) {   // the strike is the first of the bounces: the splats stand when it has stopped
         EndW(RV::Outcome::Invalid, "the poo struck and never came to rest");
