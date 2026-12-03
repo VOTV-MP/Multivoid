@@ -118,6 +118,9 @@ UE_FACT_FN(kRowSlicePotato, "prop_verb_sync", L"prop_food_potatoCooked_C", L"sli
 UE_FACT_FN(kRowSlicePotatoH, "prop_verb_sync", L"prop_food_potatoCooked_h_C", L"slice", Declared);
 UE_FACT_FN(kRowSliceGib, "prop_verb_sync", L"prop_bloodGib_C", L"slice", Declared);
 UE_FACT_FN(kRowSpatulaFlip, "prop_verb_sync", L"prop_spatula_C", L"playerHandUse_RMB", Declared);
+// prop_vidcamTripod_C: its turns (ActionName rotX+/-, rotY+/-, rotZ+/-, and the wheel while it is used) step `angle_x`, `angle_y`
+// and `angle_z` and run setAngle, which clamps them (x to 45, y to 90, z round 360) and turns its `axis`, its camcorder with it.
+UE_FACT_FN(kRowTripodAngle, "prop_verb_sync", L"prop_vidcamTripod_C", L"setAngle", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -150,13 +153,14 @@ constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
 constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlot1 = 0x50565320, kTagFurSlot2 = 0x50565321,
               kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
-constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C;
+constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
 // A scuba mask's tank: `fuel` 0 or more while it holds one, -1 without; init shows the mask with or without it. A tank used
 // on it (coop/props/prop_act_usedon) or taken off fills or empties it on the host, and the sweep names it.
 constexpr const wchar_t* kScuba = L"prop_equipment_scuba_C";
+constexpr const wchar_t* kTripod = L"prop_vidcamTripod_C";
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
                                          L"prop_food_potatoCooked_C", L"prop_bloodGib_C"};
@@ -164,11 +168,11 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -258,6 +262,21 @@ uint32_t EidOf(void* o) {
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
+// A tripod's three angles in 24 bits: x + 45 in 7, y + 90 in 8, z in 9; false when one is outside the game's clamp.
+bool PackAngles(void* tripod, uint32_t& out) {
+    const int32_t* const x = Int(tripod, L"angle_x");
+    const int32_t* const y = Int(tripod, L"angle_y");
+    const int32_t* const z = Int(tripod, L"angle_z");
+    if (!x || !y || !z || *x < -45 || *x > 45 || *y < -90 || *y > 90 || *z < 0 || *z >= 360) return false;
+    out = static_cast<uint32_t>(*x + 45) | (static_cast<uint32_t>(*y + 90) << 7) | (static_cast<uint32_t>(*z) << 15);
+    return true;
+}
+bool UnpackAngles(uint32_t v, int32_t& x, int32_t& y, int32_t& z) {
+    x = static_cast<int32_t>(v & 0x7F) - 45;
+    y = static_cast<int32_t>((v >> 7) & 0xFF) - 90;
+    z = static_cast<int32_t>((v >> 15) & 0x1FF);
+    return v < (1u << 24) && x <= 45 && y <= 90 && z < 360;
+}
 N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     N::PropVerbStatePayload p{};
     p.eid = eid;
@@ -335,6 +354,11 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindPot;
         const uint8_t* const d = Byte(o, L"dirtlevel");
         p.flags = d ? *d : 0;
+    } else if (IsClass(o, kTripod)) {
+        // Its angles, packed.
+        uint32_t packed = 0;
+        p.kind = kKindTripod;
+        p.value = PackAngles(o, packed) ? static_cast<int32_t>(packed) : -1;
     } else if (IsClass(o, kScuba)) {
         // Whether it holds a tank, and the tank's fuel in hundredths.
         const int32_t off = R::FindPropertyOffset(R::ClassOf(o), L"fuel");
@@ -474,6 +498,38 @@ sg::Verdict OnSpatulaFlipPre(const sg::Call& c) {
     return Ask(hit.actor, kOpFlip) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+// Writes a tripod's angles and turns it, the game's own setAngle; `g_turning` keeps that call from being told again.
+bool g_turning = false;
+void TurnTo(void* tripod, int32_t x, int32_t y, int32_t z) {
+    *Int(tripod, L"angle_x") = x;
+    *Int(tripod, L"angle_y") = y;
+    *Int(tripod, L"angle_z") = z;
+    g_turning = true;
+    Run0(tripod, L"setAngle");
+    g_turning = false;
+}
+
+// CLIENT: its own turn of a keyed tripod ran here, and its angles are told to the host, which turns its own (the camcorder on it
+// is the host's, driven from there); the host's sweep names the angles to every player.
+std::unordered_map<uint32_t, uint32_t> g_turnTold;   // CLIENT: the angles last told per tripod
+void OnTripodAnglePost(const sg::Call& c) {
+    if (c.tag != kTagTripodAngle || g_turning || !Live() || !IsClass(c.object, kTripod)) return;
+    const uint32_t eid = EidOf(c.object);
+    uint32_t packed = 0;
+    if (!eid || !PackAngles(c.object, packed)) return;
+    auto it = g_turnTold.find(eid);
+    if (it != g_turnTold.end() && it->second == packed) return;
+    g_turnTold[eid] = packed;
+    N::PropVerbAskPayload p{};
+    p.eid = eid;
+    p.op = kOpTurn;
+    p._pad[0] = static_cast<uint8_t>(packed & 0xFF);
+    p._pad[1] = static_cast<uint8_t>((packed >> 8) & 0xFF);
+    p._pad[2] = static_cast<uint8_t>((packed >> 16) & 0xFF);
+    if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
+        UE_LOGI("prop_verb_sync: CLIENT a tripod's turn at eid %u -- told the host", eid);
+}
+
 const char* KindName(uint8_t k) {
     switch (k) {
     case kKindChest: return "chest";
@@ -490,6 +546,7 @@ const char* KindName(uint8_t k) {
     case kKindSauce: return "sauce";
     case kKindPizza: return "pizza";
     case kKindScuba: return "scuba mask";
+    case kKindTripod: return "tripod";
     case kKindDuc: return "duck";
     case kKindLlama: return "llama";
     case kKindDream: return "dream plush";
@@ -835,7 +892,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba}) {
+                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba, kTripod}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -848,7 +905,9 @@ void HostSweep(uint64_t now) {
             for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
                 if (joiner[slot]) g_session->SendReliableToSlot(slot, N::ReliableKind::PropVerbState, &q, sizeof(q));
             // The honey's count is sent only as it changes the hive's look: a roll each tick would be a message each tick.
-            const uint64_t sig = (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32);
+            // A tripod's angles are its state, so its value is part of what changes.
+            const uint64_t sig = (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32) |
+                                 (p.kind == kKindTripod ? static_cast<uint32_t>(p.value) : 0u);
             auto it = g_told.find(id);
             if (it == g_told.end()) {
                 g_told[id] = sig;
@@ -894,6 +953,7 @@ const Watch kWatches[] = {
     {&kRowSliceCheese, kTagSlice + 4, &OnSlicePre, nullptr},       {&kRowSlicePotato, kTagSlice + 5, &OnSlicePre, nullptr},
     {&kRowSlicePotatoH, kTagSlice + 6, &OnSlicePre, nullptr},      {&kRowSliceGib, kTagSlice + 7, &OnSlicePre, nullptr},
     {&kRowSpatulaFlip, kTagSpatulaFlip, &OnSpatulaFlipPre, nullptr},
+    {&kRowTripodAngle, kTagTripodAngle, nullptr, &OnTripodAnglePost},
 };
 
 }  // namespace
@@ -957,14 +1017,19 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     bool sliceable = false;
     for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
     const bool flippable = p.op == kOpFlip && o && R::IsLive(o);   // any prop the lane keys: the flip reads only its body
+    const bool tripod = IsClass(o, kTripod);
     const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
-                      sliceable || flippable;
+                      sliceable || flippable || tripod;
+    const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
+                          (static_cast<uint32_t>(p._pad[2]) << 16);
+    int32_t ax = 0, ay = 0, az = 0;
     const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : kReachCm;   // a held knife's copy lags its holder
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
                            reachCm * reachCm;
     const uint64_t now = ::GetTickCount64();
-    const bool soon = g_lastAt[senderSlot] && now < g_lastAt[senderSlot] + kGapMs;
+    // A tripod's turns come as fast as its wheel steps, each only when its angles moved: the gap is not theirs.
+    const bool soon = p.op != kOpTurn && g_lastAt[senderSlot] && now < g_lastAt[senderSlot] + kGapMs;
     const char* why = !ours                                                              ? "no prop of this lane"
                       : !reach                                                           ? "not within reach"
                       : soon                                                             ? "too soon"
@@ -986,7 +1051,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpLid && !pizza                                         ? "no pizza"
                       : p.op == kOpBite && !(pizza && Int(o, L"health") && *Int(o, L"health") > 0) ? "no pizza, or eaten"
                       : p.op == kOpSlice && !sliceable                                   ? "nothing to slice"
-                      : p.op < kOpOpen || p.op > kOpFlip || p.op == kOpAltar             ? "an unknown ask"
+                      : p.op == kOpTurn && !(tripod && UnpackAngles(turn, ax, ay, az))  ? "no tripod, or angles out of range"
+                      : p.op < kOpOpen || p.op > kOpTurn || p.op == kOpAltar             ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1029,6 +1095,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpBloody) {
         *Bool(o, L"bloody") = true;
         Upd(o);
+    } else if (p.op == kOpTurn) {
+        TurnTo(o, ax, ay, az);   // the sweep names the angles to every player
     } else if (p.op == kOpFlip) {
         // The spatula's own flip, on the host's copy with the asker's facing.
         const int32_t mo = R::FindPropertyOffset(R::ClassOf(o), L"StaticMesh");
@@ -1082,6 +1150,14 @@ void OnState(const N::PropVerbStatePayload& p) {
         if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
         if (int32_t* h = Int(o, L"honey")) *h = p.value;
         Upd(o);
+    } else if (p.kind == kKindTripod && IsClass(o, kTripod)) {
+        int32_t x = 0, y = 0, z = 0;
+        uint32_t now = 0;
+        if (p.value >= 0 && UnpackAngles(static_cast<uint32_t>(p.value), x, y, z) &&
+            !(PackAngles(o, now) && now == static_cast<uint32_t>(p.value))) {
+            TurnTo(o, x, y, z);
+            g_turnTold[p.eid] = static_cast<uint32_t>(p.value);
+        }
     } else if (p.kind == kKindScuba && IsClass(o, kScuba)) {
         const int32_t off = R::FindPropertyOffset(R::ClassOf(o), L"fuel");
         const float fuel = (p.flags & 1) != 0 ? static_cast<float>(p.value) / 100.f : -1.f;
@@ -1298,6 +1374,7 @@ void OnDisconnect() {
                 "refused %u", g_asked, g_taken, g_refused, g_states, g_applied, g_keysRefused, g_rollsRefused, g_walksRefused,
                 g_pours, g_hopsRefused, g_dreamsRefused);
     g_asked = g_taken = g_refused = g_states = g_applied = g_rollsRefused = g_keysRefused = g_walksRefused = g_pours = 0;
+    g_turnTold.clear();
     g_hopsRefused = g_dreamsRefused = 0;
     g_quacking.clear();
     g_slaps.clear();

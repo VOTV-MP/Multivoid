@@ -2633,7 +2633,8 @@ struct ButterChurnAskPayload {
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
 
 // A chest's or hive's ask (PropVerbAsk): its element id and the op (1 open, 2 take the gold, 3 bees put in, 4 honey
-// taken).
+// taken, and the rest of coop/props/prop_verb_sync's). Op 21, a tripod's turn, carries its angles in `_pad`, little-endian:
+// x + 45 in 7 bits, y + 90 in 8, z in 9; every other op leaves `_pad` zero.
 struct PropVerbAskPayload {
     uint32_t eid;
     uint8_t op;
@@ -3582,7 +3583,7 @@ static_assert(sizeof(BucketStatePayload) <= 256 - 20 - 8,
 // byte, 0 a unit from the held bag to the world bag, 1 a unit from the world bag to the held bag.
 inline constexpr uint8_t kPropActVerbBytes = 28;
 // UsedOn (a held item used on a world prop that turns it into another, coop/props/prop_act_usedon) names the prop and
-// carries its kind in `verb`, one byte 1..5.
+// carries its kind in `verb`, one byte 1..7.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
                                      BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, UsedOn = 12 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5 };
