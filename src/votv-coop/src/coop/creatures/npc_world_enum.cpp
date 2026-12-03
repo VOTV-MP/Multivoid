@@ -176,6 +176,8 @@ constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
 constexpr const wchar_t* kWaspNestOutputs[] = {L"waspSwarm_C", nullptr};
 constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_C", nullptr};
 constexpr const wchar_t* kBombBottleOutputs[] = {L"fire_C", nullptr};
+// A goose plush's break mints a hundred Rufus (a client's break is asked of the host, coop/props/prop_verb_sync).
+constexpr const wchar_t* kGooseOutputs[] = {L"rufus_C", nullptr};
 // An arir crate's first use mints an Ariral slapper (a client's is asked of the host, coop/props/prop_verb_sync).
 constexpr const wchar_t* kArirCrateOutputs[] = {L"arirSlapper_C", nullptr};
 // A mature puffball's break mints its burst, and the burst its spores (whose hit's planting is refused on a client).
@@ -185,6 +187,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
     {L"prop_bombBottle_C",       kBombBottleOutputs}, // a bomb bottle's ground fires
+    {L"prop_goose_C",            kGooseOutputs},      // a goose plush's hundred Rufus
     {L"prop_arirContainer_v2_C", kArirCrateOutputs},  // an arir crate's slapper
     {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
     {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores

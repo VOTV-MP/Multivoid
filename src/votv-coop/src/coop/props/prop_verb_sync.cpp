@@ -138,6 +138,9 @@ UE_FACT_FN(kRowVargCoal, "prop_verb_sync", L"prop_varg_C",
            L"BndEvt__prop_varg_joleMonkeMode_K2Node_ComponentBoundEvent_0_OnAudioFinished__DelegateSignature", Declared);
 UE_FACT_FN(kRowVargWater, "prop_verb_sync", L"prop_varg_C", L"enteredTheWater", Declared);
 UE_FACT_FN(kRowTioHit, "prop_verb_sync", L"prop_shitlog_C", L"addDamage", Declared);
+// prop_goose_C: broken, it mints 100 Rufus (rufus_C, AI characters) in a ring around it. A client's break is asked of the host,
+// whose copy runs its own `broken`; the host's Rufus are NPC mirrors on every peer (coop/creatures/npc_world_enum's source row).
+UE_FACT_FN(kRowGooseBroken, "prop_verb_sync", L"prop_goose_C", L"broken", Declared);
 UE_FACT_FN(kRowBananaEaten, "prop_verb_sync", L"prop_food_banana_C", L"eaten", Declared);
 UE_FACT_FN(kRowFoodBoxEaten, "prop_verb_sync", L"prop_foodBox_C", L"eaten", Declared);
 UE_FACT_FN(kRowRollHit, "prop_verb_sync", L"prop_toiletPaperRoll_C",
@@ -175,7 +178,7 @@ constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlo
               kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
 constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E, kTagBananaEaten = 0x5056532F, kTagFoodBoxEaten = 0x50565330, kTagCompostFreeze = 0x50565331,
-              kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334;
+              kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -190,6 +193,7 @@ constexpr const wchar_t* kCompost = L"prop_compostBucket_C";
 constexpr const wchar_t* kVarg = L"prop_varg_C";
 constexpr const wchar_t* kWire = L"prop_copperwire_C";
 constexpr const wchar_t* kTio = L"prop_shitlog_C";
+constexpr const wchar_t* kGoose = L"prop_goose_C";
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
                                          L"prop_food_potatoCooked_C", L"prop_bloodGib_C"};
@@ -197,7 +201,7 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
@@ -457,12 +461,53 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack"
                 : op == kOpArgm ? "an argm's take" : op == kOpBloody ? "a ritual knife's blood"
                 : op == kOpAltar ? "a rune altar's check" : op == kOpLid ? "a pizza box's lid"
-                : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : op == kOpFlip ? "a spatula's flip" : "a hive's honey",
+                : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : op == kOpFlip ? "a spatula's flip"
+                : op == kOpGooseBreak ? "a goose's break" : "a hive's honey",
                 p.eid);
     return ok;
 }
 
 bool Live() { return IsClient() && g_session->connected(); }
+
+// HOST: the geese whose break a client asked, so a second ask mints no second hundred.
+std::unordered_set<uint32_t> g_gooseBroken;
+
+// EVERY PEER: a balloon with a nail's key and no nail is tied to the nail of that key by its own setNail, as the game's
+// restore (processKeys) does on load: the host's copy of a client's tied balloon, and every client's copy of a host's. A nail not here
+// yet is tried again, up to ten times a balloon.
+void TieBalloons(uint64_t now) {
+    static uint64_t s_next = 0;
+    static std::unordered_map<void*, int> s_tries;
+    if (now < s_next) return;
+    s_next = now + 1000;
+    static const wchar_t* const kBalloons[] = {L"prop_balloon_C", L"prop_balloon_b_C", L"prop_balloon_h_C"};
+    for (const wchar_t* cls : kBalloons)
+        for (void* b : R::FindObjectsByClass(cls)) {
+            if (!b || !R::IsLive(b) || R::NameStartsWith(R::NameOf(b), L"Default__")) continue;
+            const int32_t no = R::FindPropertyOffset(R::ClassOf(b), L"nail");
+            void* const* const nail = no >= 0 ? reinterpret_cast<void* const*>(static_cast<const char*>(b) + no) : nullptr;
+            const int32_t ko = R::FindPropertyOffset(R::ClassOf(b), L"nailKey");
+            if (!nail || *nail || ko < 0 ||
+                R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(b) + ko)) == L"None")
+                continue;
+            int& tries = s_tries[b];
+            if (tries >= 10) continue;
+            ++tries;
+            // The nail by its key among this world's nails (a client's copy of the host's nail is not in its gamemode's key
+            // map, where the game's own processKeys looks), then the balloon's own setNail with it.
+            const std::wstring key = R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(b) + ko));
+            void* found = nullptr;
+            for (void* n : R::FindObjectsByClass(L"nail_C")) {
+                const int32_t nk = n && R::IsLive(n) ? R::FindPropertyOffset(R::ClassOf(n), L"Key") : -1;
+                if (nk >= 0 && R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(n) + nk)) == key)
+                    found = n;
+            }
+            ue_wrap::ParamFrame f(found ? R::FindDispatchFunctionCached(R::ClassOf(b), L"setNail") : nullptr);
+            const bool ran = f.valid() && f.Set<void*>(L"nail", found) && ue_wrap::Call(b, f);
+            if (*nail) UE_LOGI("prop_verb_sync: a balloon tied to its nail here (try %d)", tries);
+            else if (!ran || tries == 10) UE_LOGW("prop_verb_sync: a balloon's nail is not here (try %d, ran=%d)", tries, ran ? 1 : 0);
+        }
+}
 
 // CLIENT: a chest's open and gold are the host's; a shut chest without its key, or one without its gold, runs here.
 sg::Verdict OnChestActionPre(const sg::Call& c) {
@@ -761,6 +806,12 @@ sg::Verdict OnTioHitPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+// CLIENT: a goose's break is the host's: its copy runs `broken`, and the Rufus it mints reach every player.
+sg::Verdict OnGooseBrokenPre(const sg::Call& c) {
+    if (c.tag != kTagGooseBroken || !Live() || !IsClass(c.object, kGoose)) return sg::Verdict::Run;
+    return Ask(c.object, kOpGooseBreak) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
 // EVERY PEER: a dream plush's sphere sets this machine's dream odds for whoever enters it; only this machine's own
 // player's entry and leaving count (another player's body sets its own machine's).
 sg::Verdict OnDreamPre(const sg::Call& c) {
@@ -1046,6 +1097,7 @@ const Watch kWatches[] = {
     {&kRowVargCoal, kTagVargCoal, &OnRefusePre, nullptr},
     {&kRowVargWater, kTagVargWater, &OnRefusePre, nullptr},
     {&kRowTioHit, kTagTioHit, &OnTioHitPre, nullptr},
+    {&kRowGooseBroken, kTagGooseBroken, &OnGooseBrokenPre, nullptr},
 };
 
 }  // namespace
@@ -1076,6 +1128,7 @@ void Tick() {
         }
     }
     if (IsClient()) ClientFlashes(::GetTickCount64());
+    if (g_session && g_session->running()) TieBalloons(::GetTickCount64());
     if (IsHost()) {
         HostAlarms(::GetTickCount64());
         HostSweep(::GetTickCount64());
@@ -1151,8 +1204,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     bool sliceable = false;
     for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
     const bool flippable = p.op == kOpFlip && o && R::IsLive(o);   // any prop the lane keys: the flip reads only its body
-    const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio);
-    const bool ours = tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+    const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio), goose = IsClass(o, kGoose);
+    const bool ours = goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
                       sliceable || flippable || tripod;
     const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
                           (static_cast<uint32_t>(p._pad[2]) << 16);
@@ -1163,9 +1216,11 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                            reachCm * reachCm;
     const uint64_t now = ::GetTickCount64();
     // A tripod's turns come as fast as its wheel steps, each only when its angles moved: the gap is not theirs.
-    const bool soon = p.op != kOpTurn && p.op != kOpTioHit && g_lastAt[senderSlot] && now < g_lastAt[senderSlot] + kGapMs;
+    // A goose breaks however it was struck (a throw, a blast): its break is asked from wherever the asker stands, once.
+    const bool soon = p.op != kOpTurn && p.op != kOpTioHit && p.op != kOpGooseBreak && g_lastAt[senderSlot] &&
+                      now < g_lastAt[senderSlot] + kGapMs;
     const char* why = !ours                                                              ? "no prop of this lane"
-                      : !reach                                                           ? "not within reach"
+                      : !reach && p.op != kOpGooseBreak                                  ? "not within reach"
                       : soon                                                             ? "too soon"
                       : p.op == kOpOpen && !(chest && Get(o, L"hasKey") && !Get(o, L"opened")) ? "no key, or open"
                       : p.op == kOpGold && !(chest && Get(o, L"hasGold"))                ? "no gold"
@@ -1187,7 +1242,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpSlice && !sliceable                                   ? "nothing to slice"
                       : p.op == kOpTurn && !(tripod && UnpackAngles(turn, ax, ay, az))  ? "no tripod, or angles out of range"
                       : p.op == kOpTioHit && !tio                                        ? "no Tio"
-                      : p.op < kOpOpen || p.op > kOpTioHit || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : p.op == kOpGooseBreak && !(goose && !g_gooseBroken.count(p.eid)) ? "no goose, or broken"
+                      : p.op < kOpOpen || p.op > kOpGooseBreak || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1234,6 +1290,10 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         // Its own hit, as that player's swing: its count, and past 50 its gift (a host birth, which crosses).
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"addDamage"));
         if (f.valid() && f.Set<void*>(L"actor", body) && f.Set<float>(L"damage", 1.f)) ue_wrap::Call(o, f);
+    } else if (p.op == kOpGooseBreak) {
+        // Its own break: the 100 Rufus are host births, mirrored on every peer. The goose's end is the asker's destroy.
+        g_gooseBroken.insert(p.eid);
+        Run0(o, L"broken");
     } else if (p.op == kOpTurn) {
         TurnTo(o, ax, ay, az);   // the sweep names the angles to every player
     } else if (p.op == kOpFlip) {
