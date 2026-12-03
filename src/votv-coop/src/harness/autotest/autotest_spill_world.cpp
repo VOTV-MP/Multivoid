@@ -4,10 +4,10 @@
 //    strikes and ends) fall beside it; the client must hold each of its marks at its place once. The client then lets its own
 //    copy fall: its marks must be removed, and no mark of it may reach the host. Red arm: world_blood_off.
 // H. The host drops a poo (prop_poo_C) beside it: its splat (grime_poo_C) must lie on the client at its place. The client
-//    drops its own: its splat must be removed. The client then walks onto that poo with the director: the splat of its own
-//    step stays where it stepped and the host must hold it once; the host then drops a second poo, whose splat, sent after
-//    the step's echo on the same ordered lane, must lie on the client with the step's, each once. Reds: poo_lane_off (the
-//    impact's splat), poo_step_watch_off (the step's).
+//    drops its own: its splat must be removed. The host then makes the game's own poo (its poo effect ends) and the client
+//    walks to it with the director and onto it: the splat of its own step stays where it stepped and the host must hold it
+//    once; the host drops a second poo, whose splat, sent after the step's echo on the same ordered lane, must lie on the
+//    client with the step's, each once. Reds: poo_lane_off (the impact's splat), poo_step_watch_off (the step's).
 // The rejoin step carries these marks and the ones the host makes while the client is away and in its join window
 // (HostMakesMarks, HostMarkRows). Red arm: blood_replay_off. Every step ends on an event and says FAIL the moment it is
 // known, and then no later leg runs; a bound only says INVALID.
@@ -22,10 +22,12 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/actors/effects.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
+#include <cstdio>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -62,7 +64,7 @@ bool LaneDrained() {
 // Says the verdict and tells every wait of the other peer to stop.
 void EndW(RV::Outcome o, const std::string& why) {
     RV::Say("spill-drill", o, "world marks step: %s", why.c_str());
-    for (const char* name : {"g_rows", "g_done", "h_rows", "h_step", "h_rows2", "h_done"}) Mark(name, "ABORT");
+    for (const char* name : {"g_rows", "g_done", "h_rows", "h_own", "h_poo", "h_step", "h_rows2", "h_done"}) Mark(name, "ABORT");
 }
 
 // The live decals of `cls` that `before` did not hold.
@@ -110,6 +112,21 @@ bool BodyFalls(float dx, float dy, std::vector<void*>& marks) {
     return true;
 }
 
+// Rests when ten polls in a row read the same place. A WaitFor of its own: false when the prop is gone or never settles.
+bool WaitRest(const ue_wrap::CachedObjRef& poo) {
+    ue_wrap::FVector last{};
+    int calm = 0;
+    return WaitFor([&] {
+        void* p = poo.Get();
+        ue_wrap::FVector at{};
+        if (!p || !E::TryGetActorLocation(p, at)) return false;
+        const float ex = at.X - last.X, ey = at.Y - last.Y, ez = at.Z - last.Z;
+        calm = ex * ex + ey * ey + ez * ez < 1.f ? calm + 1 : 0;
+        last = at;
+        return calm >= 10;
+    }, 60);
+}
+
 // A poo begun beside this player: it falls and strikes, and the splats it left stand once it has come to rest (ten polls on
 // the same place). `poo` holds the prop. False when none spawned or it never came to rest.
 bool PooFalls(float dx, float dy, ue_wrap::CachedObjRef& poo, std::vector<void*>& splats, std::vector<void*>& before) {
@@ -117,19 +134,57 @@ bool PooFalls(float dx, float dy, ue_wrap::CachedObjRef& poo, std::vector<void*>
         before = Decals(kPoo);
         if (void* p = SpawnBeside(kPooPath, dx, dy)) poo.Set(p);
     });
-    ue_wrap::FVector last{};
-    int calm = 0;
-    if (!WaitFor([&] {
-            void* p = poo.Get();
-            ue_wrap::FVector at{};
-            if (!p || !E::TryGetActorLocation(p, at)) return false;
-            const float ex = at.X - last.X, ey = at.Y - last.Y, ez = at.Z - last.Z;
-            calm = ex * ex + ey * ey + ez * ez < 1.f ? calm + 1 : 0;
-            last = at;
-            return calm >= 10;
-        }, 60))
-        return false;
+    if (!WaitRest(poo)) return false;
     OnGameThread([&] { splats = NewSince(kPoo, before); });
+    return true;
+}
+
+// The poos of the game, whatever their kind (the effect leaves a prop_poo_Child_C): the live props that `before` did not hold.
+std::vector<void*> PooProps(const std::vector<void*>& before) {
+    std::vector<void*> out = NewSince(L"prop_poo_Child_C", before);
+    for (void* d : NewSince(L"prop_poo_C", before)) out.push_back(d);
+    return out;
+}
+
+// The game's own poo: this player's poo effect is added and then ended, which is what the game's removeEffect does when a
+// poisoning runs out: the effect's own graph spawns a prop_poo_Child_C at this player's feet. `poo` is that prop once it
+// has come to rest and `splats` the splats it left. False, with the reason said, when it did not come.
+bool Poops(ue_wrap::CachedObjRef& poo, ue_wrap::FVector& at, std::vector<void*>& splats) {
+    std::vector<void*> props, before;
+    bool added = false, removed = false;
+    OnGameThread([&] {
+        before = Decals(kPoo);
+        props = PooProps({});
+        added = ue_wrap::effects::Add(L"poo", 1.f, 5.f);
+        removed = added && ue_wrap::effects::Remove(L"poo");
+    });
+    if (!added || !removed) {
+        EndW(RV::Outcome::Invalid, "this player's poo effect could not be added and ended");
+        return false;
+    }
+    if (!WaitFor([&] {
+            const std::vector<void*> made = PooProps(props);
+            if (made.empty()) return false;
+            poo.Set(made.front());
+            return true;
+        }, 60)) {
+        EndW(RV::Outcome::Invalid, "the poo effect left no poo prop");
+        return false;
+    }
+    if (!WaitRest(poo)) {
+        EndW(RV::Outcome::Invalid, "the effect's poo never came to rest");
+        return false;
+    }
+    bool read = false;
+    OnGameThread([&] {
+        void* p = poo.Get();
+        read = p && E::TryGetActorLocation(p, at);
+        splats = NewSince(kPoo, before);
+    });
+    if (!read) {
+        EndW(RV::Outcome::Invalid, "the effect's poo is gone before it is read");
+        return false;
+    }
     return true;
 }
 
@@ -309,6 +364,28 @@ bool PooHost() {
     std::vector<void*> all, start;
     OnGameThread([&] { start = Decals(kPoo); });
     if (!HostPoo(250.f, 120.f, "h_rows", all)) return false;
+    // The client's own poo falls next; then the game's own poo, which the client walks to and steps on.
+    std::string own;
+    if (!AwaitText("h_own", own, 240) || own == "ABORT") return false;
+    {
+        const coop::spill_sync::BloodTally t0 = Lane();
+        ue_wrap::CachedObjRef poo;
+        ue_wrap::FVector at{};
+        std::vector<void*> splats;
+        if (!Poops(poo, at, splats)) return false;
+        if (!splats.empty()) {
+            if (!HostLaneTook(t0, splats.size(), "poo splats")) return false;
+            Record(splats);
+            all.insert(all.end(), splats.begin(), splats.end());
+        }
+        // The poo's own place goes first, as a row of a class no decal has, then the splats it left.
+        std::string rows;
+        OnGameThread([&] { rows = Rows(splats); });
+        char head[96];
+        std::snprintf(head, sizeof(head), "prop_poo %.3f %.3f %.3f", at.X, at.Y, at.Z);
+        UE_LOGI("spill-drill: the game's poo lies at (%.0f %.0f %.0f), with %zu splat(s)", at.X, at.Y, at.Z, splats.size());
+        Mark("h_poo", rows.empty() ? std::string(head) : std::string(head) + " " + rows);
+    }
     std::string stepText;
     if (!AwaitText("h_step", stepText, 240) || stepText == "ABORT") return false;
     const auto stepRows = ParseRows(stepText);
@@ -347,7 +424,7 @@ bool PooClient() {
         EndW(RV::Outcome::Fail, "the client does not hold the splat of the host's poo at its place once");
         return false;
     }
-    // Its own poo falls and strikes: its splat is a copy's, so the lane removes it; the poo stays for the step.
+    // Its own poo falls and strikes: its splat is a copy's, so the lane removes it.
     const coop::spill_sync::BloodTally t0 = Lane();
     ue_wrap::CachedObjRef poo;
     std::vector<void*> own, before;
@@ -370,8 +447,46 @@ bool PooClient() {
         return false;
     }
     UE_LOGI("spill-drill: the splat of the client's own poo was removed");
+    Mark("h_own");
+    // The game's own poo, made by the host's poo effect at the host: its copy lies here, and the director walks this player to
+    // it (the stage puts it beside the poo first when the route is long) and onto it.
+    std::string pooText;
+    if (!AwaitText("h_poo", pooText, 240) || pooText == "ABORT") return false;
+    std::vector<Row> pooRows = ParseRows(pooText);
+    if (pooRows.empty()) {
+        EndW(RV::Outcome::Invalid, "the host's own poo's place could not be read");
+        return false;
+    }
+    const ue_wrap::FVector pooAt = pooRows.front().at;
+    pooRows.erase(pooRows.begin());
+    if (!pooRows.empty()) {
+        if (!Arrived(s0, rows.size() + pooRows.size(), "the splats of the host's own poo")) return false;
+        bool splatted = false;
+        OnGameThread([&] { splatted = AllHere(pooRows); LogOff("the client", pooRows); });
+        if (!splatted) {
+            EndW(RV::Outcome::Fail, "the client does not hold the splat the host's own poo left at its place once");
+            return false;
+        }
+    }
+    ue_wrap::CachedObjRef copy;
+    if (!WaitFor([&] {
+            for (const wchar_t* cls : {L"prop_poo_Child_C", L"prop_poo_C"})
+                for (void* d : Decals(cls)) {
+                    ue_wrap::FVector l{};
+                    if (!E::TryGetActorLocation(d, l)) continue;
+                    const float dx = l.X - pooAt.X, dy = l.Y - pooAt.Y, dz = l.Z - pooAt.Z;
+                    if (dx * dx + dy * dy + dz * dz <= 150.f * 150.f) {
+                        copy.Set(d);
+                        return true;
+                    }
+                }
+            return false;
+        }, 60)) {
+        EndW(RV::Outcome::Invalid, "the host's own poo has no copy on the client to step on");
+        return false;
+    }
     std::vector<void*> stepRows;
-    if (!Step(poo, stepRows)) return false;
+    if (!Step(copy, stepRows)) return false;
     if (stepRows.empty()) {
         EndW(RV::Outcome::Invalid, "the client's step left no splat standing");
         return false;
@@ -385,7 +500,7 @@ bool PooClient() {
     std::string text2;
     if (!AwaitText("h_rows2", text2, 240) || text2 == "ABORT") return false;
     const auto rows2 = ParseRows(text2);
-    if (!Arrived(s0, rows.size() + rows2.size(), "the host's second poo splats")) return false;
+    if (!Arrived(s0, rows.size() + pooRows.size() + rows2.size(), "the host's second poo splats")) return false;
     bool landed2 = false;
     OnGameThread([&] { landed2 = AllHere(rows2); LogOff("the client", rows2); });
     if (!landed2) {
@@ -402,7 +517,7 @@ bool PooClient() {
         EndW(RV::Outcome::Fail, "the splat of the client's own step does not stand once (a copy came back)");
         return false;
     }
-    const size_t want = rows.size() + stepRows.size() + rows2.size();
+    const size_t want = rows.size() + pooRows.size() + stepRows.size() + rows2.size();
     if (news != want) {
         EndW(RV::Outcome::Fail, "the client holds " + std::to_string(news) + " new poo splats where the host's and its own step make " +
                                     std::to_string(want));
