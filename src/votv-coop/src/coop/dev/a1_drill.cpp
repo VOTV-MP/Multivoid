@@ -181,7 +181,7 @@ void RunFogHost(const std::string& tag, bool beforeJoin) {
     if (!WaitGT("the host's rolling fog actor", kStepSec, [&] {
             if (!spawned) spawned = WF::DevSpawnFog();
             d = WF::DevRead();
-            return d.live;
+            return d.live && d.time != 0.f;   // the actor rolls its noise time at begin play, after the spawn call returns: 0 is not started yet
         }))
         return;
     UE_LOGI("a1-drill: HOST rolling fog started (noise time %.3f, pace %.0f, duration %.0f)%s", static_cast<double>(d.time),
@@ -195,7 +195,7 @@ void RunFogHost(const std::string& tag, bool beforeJoin) {
             if (now - lastMark >= 1000) {
                 lastMark = now;
                 OnGT([&] { d = WF::DevRead(); });
-                if (d.live) PS::Mark("fog", FogText(d.time));
+                if (d.live && d.time != 0.f) PS::Mark("fog", FogText(d.time));
             }
             return PS::Peek("client_done", done);
         }))
@@ -212,10 +212,13 @@ void RunFogClient(const std::string& tag) {
     if (!PS::AwaitText("fog", text, kJoinSec)) return;
     WF::DevFog d;
     float hostTime = 0.f;
+    // The host marks only once its noise is rolled, so states written from here on carry it: judged after kFogSnaps of them.
+    uint32_t armedAt = 0;
+    OnGT([&] { armedAt = WF::DevRead().snaps; });
     if (!WaitGT("host fog states written onto this client's fog actor", kStepSec, [&] {
             d = WF::DevRead();
             std::string t;
-            if (d.snaps < kFogSnaps || !d.live || !PS::Peek("fog", t)) return false;
+            if (d.snaps < armedAt + kFogSnaps || !d.live || !PS::Peek("fog", t)) return false;
             hostTime = std::strtof(t.c_str(), nullptr);
             return true;
         }))
