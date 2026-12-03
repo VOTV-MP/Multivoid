@@ -119,7 +119,8 @@ bool SitLocal(int& invited);
 // The measurement of where a peer seats the driver (atv_riders_drill_seat_offset.cpp), one `atv-seat MEASURE` line per seating, in
 // the ATV root's axes: the actor's place (the driver's own machine says where its pawn is, every other peer where the driver's
 // body is), its capsule half-height and its visible mesh's relative location, `playerHit` (the game's own driver seat) and the
-// sitarrow, and the camera on the driver's own machine or the slot of a remote body. Both Say calls run on the game thread.
+// sitarrow, and the camera on the driver's own machine or the slot and seat pose (`onAtv`) of a remote body; last, where the visible
+// mesh renders: `meshWorld` and its `head` and `pelvis` bones (`none` for a bone the mesh lacks). Both Say calls run on the game thread.
 // JudgeRemoteSeat says the line from the drill's own thread and judges it: the body of `slot` within kRigidCm of `playerHit`, else
 // FAIL `remote_seat_off` for `step` (naming both places), and INVALID when the body or `playerHit` does not read. False when it
 // said a verdict.
