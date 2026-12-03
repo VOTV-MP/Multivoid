@@ -10,7 +10,7 @@
 // honest: one client takes and uses each family of shared prop. race: two clients and the host contend for one prop
 // (with --observer; prop_act_drill_race.cpp, prop_act_drill_race_client.cpp). depart: a client leaves holding a
 // reservation and a newcomer takes its slot (with --rejoin; prop_act_drill_depart.cpp). edge: the windows of the ask
-// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). convert: a client's use of each raw food and of the lantern
+// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). convert: a client's use of the bomb box, each raw food and the lantern
 // prank's notepad is run on the host, and a rejoined client sees what it made (prop_act_drill_convert.cpp). A FAIL is the lane failing; every wait on the other peer
 // ends on a chat line or a counter, and a bound that runs out first only says INVALID (a verdict is decided by an event, never by a clock).
 
@@ -94,8 +94,9 @@ enum class Verb : uint8_t { Pocket, Hold, Use, Soap, Drop };
 // while the host's lives, whose birth the host sends again.
 // Dropped (Verb::Drop): the hand is empty and the drop's intent went to the host. Converted (prop_act_drill_convert.cpp):
 // Unpacked's end for a raw food or the notepad, whose conversion the host runs: its contents line, mirrors and count.
+// Exploded (the bomb box): the host runs the use, its explosion reaches this client and the prop is destroyed; nothing is made.
 enum class Ends : uint8_t { Inventory, Hand, Gone, Stays, Unchecked, NativeGone, Refused, Taken, Unpacked, Applied, Ended,
-                            Respawn, Converted, Dropped };
+                            Respawn, Converted, Dropped, Exploded };
 
 // The ends whose step waits for the host's contents line (the births the host's own run of the act made).
 inline bool SaysContents(Ends e) { return e == Ends::Unpacked || e == Ends::Converted; }
@@ -160,6 +161,7 @@ struct Baseline {
     uint32_t snackApplied = 0;  // CommitsOf(slot, SnackApplied)
     uint32_t snackEnded = 0;    // CommitsOf(slot, SnackEnded)
     uint32_t conversions = 0;   // ConversionsRun()
+    uint32_t explosionsCaptured = 0;   // explosion_sync::GetCounters().captured
 };
 
 enum class Judged : uint8_t { Wait, Pass, Fail };
@@ -223,6 +225,12 @@ const std::string& LastContentsEids();
 std::string RowsDoneHead();
 std::string JoinedHead();
 std::string ConvertLifeOneMarker();
+// The phase's row filter (ini prop_act_convert_rows): empty when it names only rows of the table, else the INVALID text for
+// the first name that is none.
+const std::string& ConvertRowsInvalid();
+// HOST, each poll of an Exploded row's AwaitDone: once the client's destroy commit is processed and the eid is dead, the FAIL
+// text when the host ran no conversion or captured no explosion since the baseline; null before that and when both happened.
+const char* ExplodedHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
 bool ConvertFinale(coop::net::Session* s, bool host);
 void ConvertReset();
 

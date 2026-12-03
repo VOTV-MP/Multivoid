@@ -1,10 +1,13 @@
-// coop/dev/prop_act_drill_convert.cpp -- the act drill's phase `convert`: a client's use of a raw patty, a raw sausage, a
-// burger dough, a hotdog dough and the lantern prank's notepad is run on the host's copy (prop_act_host's Convert), and
-// a client that joins afterwards sees what the host made. See coop/dev/prop_act_drill.h.
+// coop/dev/prop_act_drill_convert.cpp -- the act drill's phase `convert`: a client's use of the Arirals' bomb box, a raw
+// patty, a raw sausage, a burger dough, a hotdog dough and the lantern prank's notepad is run on the host's copy
+// (prop_act_host's Convert), and a client that joins afterwards sees what the host made. See coop/dev/prop_act_drill.h.
 //
 //   rows   -- the core's step machine over the table below: the client does the game's own action 4 (the notepad's use
 //             is the same call) on the host's prop, the host grants and runs the conversion on its copy once, the
-//             copy ends in the host's destroy, and what it made is born on the host and mirrored on the client.
+//             copy ends in the host's destroy, and what it made is born on the host and mirrored on the client. The bomb
+//             box row (Ends::Exploded) makes nothing: the host's watch (ExplodedHostWatch) asks for one conversion and
+//             one captured explosion, and the client's step (StepAwaitBlast) for the host's explosion applied here and
+//             the box gone. The ini prop_act_convert_rows runs only the rows it names, and such a run has no finale.
 //   joiner -- the phase's finale (ConvertFinale): after the last row the host says RowsDoneHead; the first life prints
 //             ConvertLifeOneMarker on it (the rig's --rejoin-marker) and is killed. When a new client is admitted to its
 //             slot and sent its snapshot, the host says JoinedHead with the props it holds then (the made ones, the raw
@@ -24,6 +27,7 @@
 #include "coop/props/remote_prop.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/world_load_episode.h"
+#include "coop/world/explosion_sync.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -41,6 +45,7 @@ namespace EL  = coop::element;
 namespace PAH = coop::prop_act_host;
 namespace PRP = coop::remote_prop;
 
+constexpr const wchar_t* kBombBox = L"/Game/objects/prop_bombbox.prop_bombbox_C";
 constexpr const wchar_t* kPatty   = L"/Game/objects/prop_cookingFood_rawPatty.prop_cookingFood_rawPatty_C";
 constexpr const wchar_t* kSausage = L"/Game/objects/prop_cookingFood_rawSausage.prop_cookingFood_rawSausage_C";
 constexpr const wchar_t* kBurger  = L"/Game/objects/prop_cookingFood_doughBurger.prop_cookingFood_doughBurger_C";
@@ -49,7 +54,9 @@ constexpr const wchar_t* kNotepad = L"/Game/objects/prop_notebook_busterSpawner.
 
 // The notepad row leaves a plain notebook, which the prop contents count, and sends an Ariral at the door, an NPC: the
 // host reads its element through the spawn catch (UnpackHostWatch) and this client its NPC mirror (StepAwaitContents).
+// The bomb box is first: its blast (radius 500) happens before the other rows' props stand near the spot.
 constexpr Row kRows[] = {
+    {"bomb box",    kBombBox, L"prop_bombbox_C",                    Verb::Use, Ends::Exploded,  nullptr},
     {"raw patty",   kPatty,   L"prop_cookingFood_rawPatty_C",       Verb::Use, Ends::Converted, nullptr},
     {"raw sausage", kSausage, L"prop_cookingFood_rawSausage_C",     Verb::Use, Ends::Converted, nullptr},
     {"burger dough", kBurger, L"prop_cookingFood_doughBurger_C",    Verb::Use, Ends::Converted, nullptr},
@@ -59,12 +66,12 @@ constexpr Row kRows[] = {
 
 uint32_t Since(uint32_t now, uint32_t then) { return now - then; }
 
-void RowPassed(EL::ElementId rawEid);
+void RowPassed(const Row& row, EL::ElementId rawEid);
 
 // The host's side of every step: one destroy commit from the client, the eid dead, exactly one conversion run on the
 // host, and no raw PropDestroy of the client's naming the target. (The contents line the host waits to say, and the
 // client's mirrors of what the conversion made, are UnpackHostWatch's and the client's.) A pass keeps what the row made.
-Judged Judge(const Row&, EL::ElementId eid, const Baseline& base, std::string* why) {
+Judged Judge(const Row& row, EL::ElementId eid, const Baseline& base, std::string* why) {
     const uint32_t commits = Since(PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::Destroy), base.destroys);
     if (commits == 0) {
         *why = "no destroy commit from the client yet";
@@ -89,7 +96,7 @@ Judged Judge(const Row&, EL::ElementId eid, const Baseline& base, std::string* w
         return Judged::Fail;
     }
     *why = "one destroy commit, the eid dead, one conversion run on the host, no raw PropDestroy from the client";
-    RowPassed(eid);
+    RowPassed(row, eid);
     return Judged::Pass;
 }
 
@@ -169,10 +176,13 @@ bool HostInvalid(const std::string& why) {
     return true;
 }
 
-// HOST, a row passed: the props it made and the raw eid it consumed are kept for the joined line.
-void RowPassed(EL::ElementId rawEid) {
-    Append(g_made, LastContentsEids());
-    for (const EL::ElementId id : ListAfter("x=" + LastContentsEids(), "x=")) g_madeIds.push_back(id);
+// HOST, a row passed: the props it made and the raw eid it consumed are kept for the joined line. A row that makes
+// nothing (Ends::Exploded) adds no made prop: the contents line it would read is an earlier row's.
+void RowPassed(const Row& row, EL::ElementId rawEid) {
+    if (row.ends != Ends::Exploded) {
+        Append(g_made, LastContentsEids());
+        for (const EL::ElementId id : ListAfter("x=" + LastContentsEids(), "x=")) g_madeIds.push_back(id);
+    }
     Append(g_raw, std::to_string(static_cast<unsigned>(rawEid)));
 }
 
@@ -305,12 +315,72 @@ bool ClientFinale() {
     return false;
 }
 
+// The rows prop_act_convert_rows names, in table order, built once: the whole table when the ini is empty.
+constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
+
+struct Selection {
+    Row rows[kRowCount];
+    size_t count = 0;
+    bool filtered = false;
+    std::string invalid;   // the INVALID text for the first name that is no row, else empty
+};
+
+std::string Trimmed(const std::string& s) {
+    const size_t a = s.find_first_not_of(" \t");
+    return a == std::string::npos ? std::string() : s.substr(a, s.find_last_not_of(" \t") - a + 1);
+}
+
+const Selection& Selected() {
+    static const Selection sel = [] {
+        Selection out;
+        std::vector<std::string> names;
+        const std::string raw = coop::config::ResolveString(::coop::config_registry::rows::prop_act_convert_rows);
+        for (size_t at = 0; at <= raw.size();) {
+            size_t comma = raw.find(',', at);
+            if (comma == std::string::npos) comma = raw.size();
+            const std::string name = Trimmed(raw.substr(at, comma - at));
+            if (!name.empty()) names.push_back(name);
+            at = comma + 1;
+        }
+        for (const std::string& name : names) {
+            bool known = false;
+            for (const Row& r : kRows) known = known || name == r.name;
+            if (!known) {
+                out.invalid = "prop_act_convert_rows names no row: " + name;
+                break;
+            }
+        }
+        out.filtered = !names.empty();
+        for (const Row& r : kRows) {
+            bool wanted = !out.filtered;
+            for (const std::string& name : names) wanted = wanted || name == r.name;
+            if (wanted) out.rows[out.count++] = r;
+        }
+        return out;
+    }();
+    return sel;
+}
+
 }  // namespace
 
 const Phase& Convert() {
-    static const Phase p{.name = "convert", .rows = kRows, .count = sizeof(kRows) / sizeof(kRows[0]), .judge = &Judge,
-                         .finale = &ConvertFinale};
+    static const Phase p{.name = "convert", .rows = Selected().rows, .count = Selected().count, .judge = &Judge,
+                         .finale = Selected().filtered ? nullptr : &ConvertFinale};
     return p;
+}
+
+const std::string& ConvertRowsInvalid() { return Selected().invalid; }
+
+// The bomb box's use is the host's conversion (the box's own action 4, run once) and the explosion it spawns is captured
+// by the explosion lane as it begins play, inside that call: once the commit is processed and the eid dead, both are settled.
+const char* ExplodedHostWatch(const Row&, EL::ElementId eid, const Baseline& base) {
+    if (Since(PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::Destroy), base.destroys) == 0 || EL::LivePropActor(eid))
+        return nullptr;
+    if (Since(PAH::ConversionsRun(), base.conversions) == 0)
+        return "the host processed the commit with no conversion: 0 conversions on the host, 1 expected";
+    if (Since(coop::explosion_sync::GetCounters().captured, base.explosionsCaptured) == 0)
+        return "the host's use made no explosion: 0 captured, 1 expected";
+    return nullptr;
 }
 
 std::string RowsDoneHead() { return std::string(kTag) + " host convert rows done"; }

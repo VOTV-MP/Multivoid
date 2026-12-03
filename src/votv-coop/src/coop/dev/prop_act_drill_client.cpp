@@ -175,6 +175,7 @@ void ClientAct(const Row& row, void* player) {
         g_mirrorsBefore.clear();
         PropMirrorsNotIn({}, &g_mirrorsBefore);
     }
+    if (row.ends == Ends::Exploded) BlastBaseline();
     if (const char* why = RunVerb(row, player, mirror)) {
         ClientFail(row, why);
         return;
@@ -323,6 +324,10 @@ void ClientRead(const Row& row, void* player) {
     }
     if (SaysContents(row.ends)) {
         CEnter(CStep::AwaitContents);
+        return;
+    }
+    if (row.ends == Ends::Exploded) {
+        CEnter(CStep::AwaitBlast);   // the host's explosion reaches this client after the box's own end, waited for
         return;
     }
     ClientPass(row, row.asks ? "asked, granted, replayed; the mirror is gone and the item is where the verb puts it"
@@ -667,6 +672,9 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
         return;
     case CStep::AwaitPoison:
         StepAwaitPoison(row, player, now);
+        return;
+    case CStep::AwaitBlast:
+        StepAwaitBlast(row, player, now);
         return;
     case CStep::AwaitCopy:
         StepAwaitCopy(row, player, now);

@@ -348,7 +348,11 @@ The Arirals' bomb box (`prop_bombbox_C`, a `trigger_eventer` gift) spawns an exp
 destroys itself. A client's blast was its own world's, which the explosion lane removes there, and no request reached the
 host, so the box never exploded (Ghezra/Multivoid issue 64). A client's action 4 on the box is now asked of the host as a
 conversion is (`coop/props/prop_act_request`, `prop_act_host`): the host runs the box's own `actionOptionIndex`, its
-explosion reaches every peer through the explosion lane, and its destroy removes the box everywhere.
+explosion reaches every peer through the explosion lane, and its destroy removes the box everywhere. The act drill's
+convert phase covers it (`prop_act_drill=convert`, `prop_act_convert_rows=bomb box`): the host counts one conversion and one
+captured explosion, the client sees the explosion applied and the box gone; with `prop_act_convert_off=1` the row FAILs
+with "bomb box: the host processed the commit with no conversion: 0 conversions on the host, 1 expected", and
+the whole phase with a rejoin leaves the joiner none of the raw props, the box among them `[V]`.
 
 ### Sounds played at a place
 
