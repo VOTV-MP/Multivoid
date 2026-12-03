@@ -12,6 +12,7 @@ namespace coop::dev::a1_drill {
 // body; the script gate must have named the loop by then. The game ends the run with its own QuitGame as the recursion
 // unwinds, so this arm ENDS THE PROCESS by design, after the verdict has reached the log. Host only. The red is a1_deep_red:
 // the gate's depth for naming a loop is raised past reach and the drill FAILs at the cancel.
+
 // fog, fogjoin (#266): the host starts a rolling fog (after the client is in, or before it joins, so the join's snapshot
 // carries it); the client's own fog actor must hold the host's noise time within kFogTimeTol after its own roll over the
 // FIRST host state. The reds: weather_fog_time_off on the client, weather_fog_early_off on the host (it announces before its
