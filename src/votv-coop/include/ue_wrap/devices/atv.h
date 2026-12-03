@@ -194,6 +194,10 @@ bool Dismount(void* atv);
 // or component, or an unreadable transform. Game thread.
 bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot);
 
+// The world transform of the ATV's `playerHit`, where the ATV's own sit puts its hidden player (location and rotation).
+// False on null, an unresolved ATV_C or component, or an unreadable transform. Game thread.
+bool GetPlayerHitTransform(void* atv, FVector& loc, FRotator& rot);
+
 // The engine's sound on a copy no local player drives. The game switches it only in its own sit (the start cue, the drive
 // loop and the exhaust on, ATV.cpp:542-558), its dismount (all off, the stop cue played, :584-644) and the driver's keys
 // (sound_drive: the drive or the brake sound and the loop's volume and pitch eased). A copy gets the SOUND side of each and

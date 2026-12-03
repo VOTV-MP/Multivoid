@@ -628,6 +628,14 @@ bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot) {
     return true;
 }
 
+bool GetPlayerHitTransform(void* atv, FVector& loc, FRotator& rot) {
+    if (!atv || !R::IsLive(atv)) return false;
+    // The ATV's own sit attaches the player to the ATV and sets its location and rotation to the world transform of
+    // `playerHit` (in its `playerHitWith` event).
+    void* hit = ReadObj(atv, g_playerHit.Get());
+    return hit && engine::TryGetComponentLocation(hit, loc) && engine::TryGetComponentWorldRotation(hit, rot);
+}
+
 bool GetThrottle(void* atv) {
     return atv && R::IsLive(atv) && g_forwardOff >= 0 &&
            (ReadBit(atv, g_forwardOff, g_forwardMask) || ReadBit(atv, g_backOff, g_backMask));
