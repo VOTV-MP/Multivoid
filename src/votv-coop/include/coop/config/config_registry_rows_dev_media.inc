@@ -14,8 +14,8 @@ CFG_ENUM(media_device_drill, "media_device_drill", "dev", "off", "off|radio|tv|a
     "stopped, the client leaves, and at the rejoined client's ready edge (second life: VOTVCOOP_MEDIA_DRILL_REJOIN=1) the "
     "host must have sent both and the joiner's copies must read them: 'rig: VERDICT media-join PASS|FAIL|INVALID'. Red "
     "arms: media_device_edit_off on the client and media_device_send_off on the host (radio, tv, atv and join). It MUTATES "
-    "the world (a radio and a TV are placed; the client's rule for Custom Content is written on for the run, never saved). "
-    "Run it on a fresh host world.")
+    "the world (a radio and a TV are placed). Run it on a fresh host world started with new_game_rules=customContent=1, the "
+    "Custom Content rule every join brings to the client.")
 CFG_FLAG(media_device_edit_off, "media_device_edit_off", "dev", false, "VOTVCOOP_MEDIA_DEVICE_EDIT_OFF",
     "Developer red arm of the media device drill: never set; the client. What the player changed through a radio's or TV's "
     "interface is never asked of the host, so the host takes no edit and the drill must FAIL at the client's first one, "
@@ -28,5 +28,5 @@ CFG_STRING(rig_asset_folder, "rig_asset_folder", "dev", "", "VOTVCOOP_RIG_ASSET_
     "The rig's one asset folder, for the media device drill (media_device_drill) and the printer drill (printer_drill); set on "
     "BOTH peers to the SAME folder, which holds radio/a.mp3, radio/b.mp3, tv/a.mp4 and tv/b.mp4 and "
     "meshes/printer/mvtest/mvtest.obj (tools/rig_media.py writes it). Each peer's game holds the asset folder here from the gamemode's begin play "
-    "and either drill allows Custom Content, so the player's own folder is neither read nor written; a drill with it unset "
+    "and either drill checks the Custom Content rule the host's save gives every peer, so the player's own folder is neither read nor written; a drill with it unset "
     "says INVALID. A rig game, never a play game.")

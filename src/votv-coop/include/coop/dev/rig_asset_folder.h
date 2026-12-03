@@ -20,8 +20,9 @@ namespace coop::dev::rig_asset_folder {
 // that moment. Game thread.
 void Tick();
 
-// Allows the game's Custom Content rule in this process (never saved) and checks that mainGamemode_C.assetFolder holds the
-// row's folder, written as the game writes a path (back slashes, none at the end). `folderOut` receives that folder on
+// Checks that the game's Custom Content rule is on (the host's save carries it to every peer: new_game_rules=customContent=1
+// on a rig host) and that mainGamemode_C.assetFolder holds the row's folder, written as the game writes a path (back
+// slashes, none at the end). `folderOut` receives that folder on
 // success. Returns true on success, else false with the text of the INVALID verdict in `whyOut`, which names the value the
 // game holds. Game thread, once the world is up.
 bool Check(std::string* folderOut, std::string* whyOut);

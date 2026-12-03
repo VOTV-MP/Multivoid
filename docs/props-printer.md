@@ -88,8 +88,10 @@ The host enrols a printed object as a keyless prop element at the printer's own 
 
 `printer_drill` (`coop/dev/printer_drill`, both peers, a fresh host) needs the model folder `mvtest` in the rig's one asset
 folder, the row `rig_asset_folder` (env `VOTVCOOP_RIG_ASSET_FOLDER`, the same path on both peers): each peer's game holds the
-asset folder there from the gamemode's begin play and says INVALID when it does not or the model is missing. Each arm ends on
-`rig: VERDICT printer-drill PASS|FAIL|INVALID`.
+asset folder there after each of the game's two copies of it (the gamemode's begin play and `lib_C::setSettings`) and says
+INVALID when it does not or the model is missing. The host starts its New Game with `new_game_rules=customContent=1`: the
+Custom Content rule comes from the host's save, and every join, a rejoin included, brings it to the client as in play. Each arm
+ends on `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
 
 | Arm | Green | Red |
 |---|---|---|

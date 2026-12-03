@@ -13,6 +13,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/game_rules.h"
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstdint>
@@ -45,17 +46,15 @@ std::string RowFolder() {
     return dir;
 }
 
-// The game's Custom Content rule, in this process's rules and never saved: print and a printed object's load, and a radio's
-// openLink, refuse without it. Every peer's, as a save that allows it gives every peer.
-bool AllowCustomContent() {
-    void* const instance = R::FindObjectByClass(L"mainGameInstance_C");
-    void* const cls = instance ? R::ClassOf(instance) : nullptr;
-    const int32_t rules = cls ? R::FindPropertyOffset(cls, L"gameRules") : -1;
-    void* const type = cls ? R::PropertyInnerStruct(cls, L"gameRules") : nullptr;
-    const int32_t rule = type ? R::FindPropertyOffsetByPrefix(type, L"customContent_") : -1;
-    if (rules < 0 || rule < 0) return false;
-    static_cast<uint8_t*>(instance)[rules + rule] = 1;
-    return true;
+// The game's Custom Content rule in force here (the process copy, ue_wrap/world/game_rules): print, a printed object's load
+// and a radio's openLink refuse without it. It comes from the host's save, which every boot puts in force on the host and on
+// a joiner alike, each life again: a rig host starts its New Game with new_game_rules=customContent=1. -1 when unread.
+int CustomContentRule() {
+    ue_wrap::game_rules::Snapshot rules;
+    if (!ue_wrap::game_rules::ReadLocal(rules)) return -1;
+    for (const auto& f : rules.fields)
+        if (f.key == "customContent") return f.bval ? 1 : 0;
+    return -1;
 }
 
 // Writes the row's folder into the gamemode's assetFolder, as the game writes a path. One line per write, naming the gamemode:
@@ -136,7 +135,11 @@ bool Check(std::string* folderOut, std::string* whyOut) {
         if (whyOut) *whyOut = why;
         return false;
     };
-    if (!AllowCustomContent()) return fail("the Custom Content rule could not be set on");
+    const int rule = CustomContentRule();
+    if (rule < 0) return fail("the game's Custom Content rule could not be read");
+    if (rule == 0)
+        return fail("the game's Custom Content rule is off: a rig host starts its New Game with new_game_rules=customContent=1, "
+                    "and every join brings the host's rule to the joiner");
     const std::string dir = RowFolder();
     if (dir.empty())
         return fail("rig_asset_folder (VOTVCOOP_RIG_ASSET_FOLDER) is not set: the player's own asset folder is never used");

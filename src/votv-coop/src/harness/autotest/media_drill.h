@@ -44,9 +44,10 @@ bool IsReady(const std::string& key);
 bool IsOpen(const std::string& key);
 
 // The rig's catalog: the game's asset folder checked to be rig_asset_folder and the radio and TV lists refilled from it by
-// the game's own import_radio and import_tv (mainGamemode_C events: the fill is theirs, with no seam of ours inside), and the
-// Custom Content rule written on in this process, never saved: openLink refuses without it. Game thread work done here; call
-// it once the world is up. Says INVALID under `tag` and returns false when the folder is not set or the game does not resolve.
+// the game's own import_radio and import_tv (mainGamemode_C events: the fill is theirs, with no seam of ours inside), with
+// the Custom Content rule checked on (openLink refuses without it; the host's save gives it every peer). Game thread work
+// done here; call it once the world is up. Says INVALID under `tag` and returns false when the folder is not set, the rule
+// is off or the game does not resolve.
 bool PrepareCatalog(const char* tag);
 
 // A TV's cord, by a write, since the cord is another lane: its openLink needs it.
