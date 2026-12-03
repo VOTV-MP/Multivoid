@@ -485,3 +485,9 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   checkRadius after it runs, not a poll; the host bounds a client's found check by its reach and a rate budget and
   passes the rest on; a remote holder's beep is one kept sound restarted as the game's is; and a drill sends a near
   and a forged far check, each with a red. The PR's dig, hole and spawner half waits for its own lane.
+- **A monster's or a body's blood, and a poo's splat, on every peer** ([#259](https://github.com/VOTV-MP/Multivoid/pull/259), [#269](https://github.com/VOTV-MP/Multivoid/pull/269)): the world's blood marks and
+  a poo's splat landed on each peer by itself. Kept as written: the host's marks cross on the spill lane, and a client's
+  step on a poo is told to the host. On top: every mark is matched to one decal on a joiner, so the twin marks the game's
+  save collapses come back; the host keeps its marks for a rejoiner when its last client leaves; a decal class a joiner
+  lacks is loaded from the lane's own table; and a drill lays blood, poo and a step and rejoins, each with a red, and
+  measures one cleaned twin on both peers.
