@@ -34,6 +34,59 @@ float FacingCosine(const FVector& aim, const FVector& eye, const FVector& hitLoc
     return (aim.X * dx + aim.Y * dy + aim.Z * dz) / len;
 }
 
+bool SlotAlive(int slot, const char*& why) {
+    // Alive: the health the puppet's pose stream last carried is above 0 (Registry::LifeOf). MTA refuses a dead shooter
+    // on its server's own death state
+    // (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CBulletsyncPacket.cpp:165).
+    const coop::players::PuppetLife life = coop::players::Registry::Get().LifeOf(static_cast<uint8_t>(slot));
+    if (life == coop::players::PuppetLife::None) {
+        why = "puppet unreadable";
+        return false;
+    }
+    if (life == coop::players::PuppetLife::Dead) {
+        why = "dead";
+        return false;
+    }
+    why = nullptr;
+    return true;
+}
+
+bool LineOfSight(int slot, const FVector& from, const FVector& to, void* target, const char*& why) {
+    // Players are Pawns and so stand outside the {WorldStatic, WorldDynamic} set: a body between the eye and the point
+    // is not cover. The puppet is the trace's world context and is ignored as its own actor.
+    void* puppet = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot))->GetActor();
+    const uint8_t types[2] = {0, 1};   // WorldStatic, WorldDynamic
+    ue_wrap::trace::Hit blocker;
+    if (!ue_wrap::trace::LineHitForObjects(puppet, from, to, types, 2, nullptr, 0, &blocker)) {
+        why = "sight unreadable";
+        return false;
+    }
+    // A block within kBlockedSlackCm of the point still reaches it: a hit point at a creature's feet sits in the floor.
+    // Written so that a NaN blocks.
+    if (blocker.blocked && blocker.actor != target &&
+        !(Dist(from, blocker.point) >= Dist(from, to) - kBlockedSlackCm)) {
+        why = "no sight";
+        return false;
+    }
+    why = nullptr;
+    return true;
+}
+
+// The slot is named for symmetry with its siblings; the target's own place is all this reads.
+bool TargetNear(int /*slot*/, void* target, const FVector& hitLoc, float radiusCm, const char*& why) {
+    FVector at{};
+    if (!E::TryGetActorLocation(target, at)) {
+        why = "target unreadable";
+        return false;
+    }
+    if (!(Dist(hitLoc, at) <= radiusCm)) {
+        why = "not on target";
+        return false;
+    }
+    why = nullptr;
+    return true;
+}
+
 bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& hitLoc, void* target,
               float claimedDamage, float& outDamage, const char*& outReason) {
     outDamage = 0.f;
@@ -51,21 +104,11 @@ bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& h
         return false;
     }
 
-    // Players are Pawns and so stand outside the {WorldStatic, WorldDynamic} set: a body between the eye and the point
-    // is not cover. The puppet is the trace's world context and is ignored as its own actor.
-    // Alive: the health the puppet's pose stream last carried is above 0 (Registry::LifeOf). MTA refuses a dead shooter
-    // on its server's own death state
-    // (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CBulletsyncPacket.cpp:165).
-    const coop::players::PuppetLife life = coop::players::Registry::Get().LifeOf(static_cast<uint8_t>(slot));
-    if (life == coop::players::PuppetLife::None) {
-        outReason = "puppet unreadable";
+    const char* why = nullptr;
+    if (!SlotAlive(slot, why)) {
+        outReason = why;
         return false;
     }
-    if (life == coop::players::PuppetLife::Dead) {
-        outReason = "dead";
-        return false;
-    }
-    void* puppet = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot))->GetActor();
 
     // Written so that a NaN fails.
     if (!(Dist(eye, hitLoc) <= swing.length + kReachSlackCm)) {
@@ -81,27 +124,12 @@ bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& h
         return false;
     }
 
-    const uint8_t types[2] = {0, 1};   // WorldStatic, WorldDynamic
-    ue_wrap::trace::Hit blocker;
-    if (!ue_wrap::trace::LineHitForObjects(puppet, eye, hitLoc, types, 2, nullptr, 0, &blocker)) {
-        outReason = "sight unreadable";
+    if (!LineOfSight(slot, eye, hitLoc, target, why)) {
+        outReason = why;
         return false;
     }
-    // A block within kBlockedSlackCm of the point still reaches it: a hit point at a creature's feet sits in the floor.
-    // Written so that a NaN blocks.
-    if (blocker.blocked && blocker.actor != target &&
-        !(Dist(eye, blocker.point) >= Dist(eye, hitLoc) - kBlockedSlackCm)) {
-        outReason = "no sight";
-        return false;
-    }
-
-    FVector at{};
-    if (!E::TryGetActorLocation(target, at)) {
-        outReason = "target unreadable";
-        return false;
-    }
-    if (!(Dist(hitLoc, at) <= kTargetRadiusCm)) {
-        outReason = "not on target";
+    if (!TargetNear(slot, target, hitLoc, kTargetRadiusCm, why)) {
+        outReason = why;
         return false;
     }
 

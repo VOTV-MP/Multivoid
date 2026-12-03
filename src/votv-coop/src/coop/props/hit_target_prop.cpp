@@ -32,8 +32,6 @@ using ue_wrap::FVector;
 // Each swing is said; a session's first kMaxSaid lines of each side are, the rest are not.
 constexpr int kMaxSaid = 20;
 
-// The struck point lies on the prop; a creature's 300 (coop/player/hit_judge) is a body.
-constexpr float kPropTargetRadiusCm = 100.f;
 int  g_sentSaid = 0;
 int  g_electedSaid = 0;
 int  g_convergedSaid = 0;

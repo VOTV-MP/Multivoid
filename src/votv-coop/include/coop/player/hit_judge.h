@@ -55,6 +55,20 @@ inline constexpr float kFacingMinCm = 1.f;
 // an input is, so a caller written `!(c >= bound)` refuses it. Any thread.
 float FacingCosine(const ue_wrap::FVector& aim, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitLoc);
 
+// `slot`'s puppet is readable and alive (its streamed health above 0). False with `why` "puppet unreadable" or "dead".
+// Game thread.
+bool SlotAlive(int slot, const char*& why);
+
+// No static world geometry stands between `from` and `to` (a block within kBlockedSlackCm of `to` is not cover, and
+// `target` blocking is not a block): one line trace for {WorldStatic, WorldDynamic}, with the slot's puppet as the
+// trace's world context and ignored as its own actor. False with `why` "sight unreadable" or "no sight". A NaN blocks.
+// Game thread.
+bool LineOfSight(int slot, const ue_wrap::FVector& from, const ue_wrap::FVector& to, void* target, const char*& why);
+
+// `hitLoc` lies within `radiusCm` of `target`'s location. False with `why` "target unreadable" or "not on target". A
+// NaN fails. Game thread.
+bool TargetNear(int slot, void* target, const ue_wrap::FVector& hitLoc, float radiusCm, const char*& why);
+
 // Judge a swing `slot` claims to have landed on `target` at `hitLoc`, from the eye `eye` and the unit aim vector `aim`
 // the host captured for it together. True on a pass, with `outDamage` the claim cut to the held item's most
 // (`min(claimedDamage, maxDamage)`). False with `outReason` a static string naming the check that stopped it:
