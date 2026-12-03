@@ -1,12 +1,18 @@
 // coop/dev/atv_engine_drill.h -- [dev] the ATV engine drill: the engine of an ATV another peer drives is heard on this peer's
-// copy, decided on the seat table's announced changes (coop/interactables/atv_drill_events), never a clock.
-// Two peers, armed by `atv_engine_drill=on` on BOTH: the host picks an ATV and does not drive it; the client in slot 1 walks to
-// it, sits, holds the throttle, lets go and gets off. The host reads its own copy's engine loop (`audio_car_drive_loop`):
-//   1 at the seat's change (the subscribers have run): active, after a baseline read that found it inactive
-//   2 with the driver's throttle shown on the copy: still active
-//   3 at the seat's change to empty: inactive
-// The host says `rig: VERDICT atv-engine PASS|FAIL|INVALID`; either peer's FAIL or INVALID is marked for the other, and a time
-// bound can only say INVALID. The red is the row `atv_engine_sound_off` on the host: step 1 must FAIL.
+// copy, decided on events the ATV lane records (coop/interactables/atv_drill_events), never a clock.
+// Two peers, armed by `atv_engine_drill=<mode>` on BOTH: the host picks an ATV; the DRIVER walks to it, sits, holds the throttle,
+// lets go and gets off; the LISTENER reads its own copy's engine components. The mode says who is who: `on` the client in slot 1
+// drives and the host listens, `host_drives` the host drives and the client listens, `join` is `host_drives` with the listening
+// client leaving and rejoining while the host holds the throttle (mp.py --rejoin; the second life is told by
+// VOTVCOOP_ATV_ENGINE_REJOIN=1). The listener's steps:
+//   0 a baseline: the engine loop (`audio_car_drive_loop`) is inactive before any seat
+//   1 at the seat's change to the driver (the subscribers have run): the loop is active, and the start played with its cue
+//     (a live seat) or without it (the rejoined copy's snapshot seat)
+//   2 when its copy takes the driver's throttle: the drive-start component (`audio_car_drive_start`) is active
+//   3 at the seat's change to empty: the loop and the drive-start component are inactive
+// A component that cannot be read is INVALID, never "inactive". The listener says `rig: VERDICT atv-engine PASS|FAIL|INVALID`;
+// either peer's FAIL or INVALID is marked for the other, and a time bound can only say INVALID. The reds are the rows
+// `atv_engine_sound_off`, `atv_engine_throttle_off` and `atv_engine_stop_off` on the listener: step 1, 2 and 3 must FAIL.
 #pragma once
 
 #include <windows.h>
