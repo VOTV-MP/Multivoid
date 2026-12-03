@@ -19,6 +19,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/media_device.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <cmath>
 #include <cstdio>
@@ -110,7 +111,7 @@ bool PrepareCatalog(const char* tag) {
     bool ok = false;
     OnGameThread([&] {
         if (!coop::dev::rig_asset_folder::Check(&dir, &why)) return;
-        void* const gamemode = R::FindObjectByClass(L"mainGamemode_C");
+        void* const gamemode = ue_wrap::world_singleton::Gamemode();  // the running world's, the one Check read
         // The fill is the game's: the events read the folder lib_C::GetAssetFolder names, which is this property when it is set.
         ok = RunEvent(gamemode, L"import_radio") && RunEvent(gamemode, L"import_tv");
     });
