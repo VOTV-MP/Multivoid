@@ -160,6 +160,8 @@ uint32_t RefusedTotal(const Counters& c) {
 
 bool IntentsHandled(const Counters& c, uint32_t sent) { return c.routesLaid + c.takesDone + RefusedTotal(c) >= sent; }
 
+bool IntentsAnswered(const Counters& c, uint32_t sent) { return IntentsHandled(c, sent) && c.owedPending == 0; }
+
 bool StatesHandled(const Counters& c, uint32_t sent) { return c.statesReceived >= sent && c.statesWaiting == 0; }
 
 // ---- legs --------------------------------------------------------------------------------------------------------------
@@ -319,10 +321,41 @@ bool FaucetOn(void* faucet) {
     return ReadFlag(faucet, L"active", on) && on;
 }
 
+namespace {
+
+constexpr const wchar_t* kCoilPath = L"/Game/objects/prop_hose.prop_hose_C";
+
+// The hose class, loaded by this peer's own laying: a coil would have loaded it. A peer is only laid a hose by the lane,
+// which loads the class itself.
+bool HoseLoaded() {
+    if (H::HoseClass()) return true;
+    ue_wrap::asset_load::LoadObjectByPath(kCoilPath);
+    return H::HoseClass() != nullptr;
+}
+
+}  // namespace
+
+void* LayHose(const std::wstring& key, void* faucet, void* sprinkler) {
+    ue_wrap::FVector con{}, end{};
+    if (!HoseLoaded() || !faucet || !H::FaucetConnector(faucet, con)) return nullptr;
+    if (sprinkler) {
+        if (!E::TryGetActorLocation(sprinkler, end)) return nullptr;
+    } else {
+        end = {con.X + 300.f, con.Y, con.Z};
+    }
+    void* hose = H::Spawn(con);
+    ue_wrap::save_record::SaveRecord rec;
+    if (!hose || !H::Capture(hose, rec)) return nullptr;
+    rec.key = key;
+    rec.vectors = {{{con.X, con.Y, con.Z}, {(con.X + end.X) / 2, (con.Y + end.Y) / 2, end.Z}, {end.X, end.Y, end.Z}}};
+    rec.names = {{A::GetKeyString(faucet), sprinkler ? ue_wrap::prop::GetInteractableKeyString(sprinkler) : std::wstring(L"None")}};
+    return H::Apply(hose, rec, faucet, sprinkler, ue_wrap::save_record::ClassLoad::Immediate) ? hose : nullptr;
+}
+
 bool TiedHose(void* h, const std::wstring& fk, const std::wstring& sk) {
     void* f = Faucet(fk);
-    void* s = Prop(sk);
-    return h && f && s && !H::IsLaying(h) && H::FaucetOf(h) == f && H::SprinklerOf(h) == s;
+    void* s = sk.empty() ? nullptr : Prop(sk);
+    return h && f && !H::IsLaying(h) && H::FaucetOf(h) == f && (sk.empty() || (s && H::SprinklerOf(h) == s));
 }
 
 bool Tied(const std::wstring& key, const std::wstring& fk, const std::wstring& sk) { return TiedHose(HoseByKey(key), fk, sk); }
@@ -330,7 +363,7 @@ bool Tied(const std::wstring& key, const std::wstring& fk, const std::wstring& s
 std::string Reading(const std::wstring& key, const std::wstring& fk, const std::wstring& sk) {
     void* h = HoseByKey(key);
     void* f = Faucet(fk);
-    void* s = Prop(sk);
+    void* s = sk.empty() ? nullptr : Prop(sk);
     char b[160];
     std::snprintf(b, sizeof(b), "hose here=%d laying=%d faucet here=%d tied=%d sprinkler here=%d tied=%d sprays=%d", h ? 1 : 0,
                   h && H::IsLaying(h) ? 1 : 0, f ? 1 : 0, h && f && H::FaucetOf(h) == f ? 1 : 0, s ? 1 : 0,

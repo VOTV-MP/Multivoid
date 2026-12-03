@@ -1,5 +1,7 @@
 // harness/autotest/ground_hose_drill.h -- what the garden hose drill's files share (autotest_ground_hose.cpp,
 // ground_hose_drill_common.cpp, ground_hose_drill_forge.cpp). Private to them: co-located under src/, not include/.
+// Counts of the lane's own that a leg reads are `Counters` of coop/world/ground_hose_sync: the host's refusals and answers,
+// the client's states received, waiting and applied, and its answers applied.
 //
 // A leg is one effect crossing. The peer that acts does its verb, waits for ITS lane to say it sent (a counter of the lane,
 // coop/world/ground_hose_sync::Counters, rising: an event the lane always makes, withheld sends included), and marks how
@@ -60,6 +62,9 @@ Counters Snap();
 uint32_t RefusedTotal(const Counters& c);
 // The host has handled `sent` of the client's intents: each was laid, taken up or refused.
 bool IntentsHandled(const Counters& c, uint32_t sent);
+// The same, and every word the host owed in answer has been sent or dropped (owedPending 0): what a leg that counts the
+// answers settles on.
+bool IntentsAnswered(const Counters& c, uint32_t sent);
 // The client has handled `sent` of the host's states: they arrived and none waits for an end.
 bool StatesHandled(const Counters& c, uint32_t sent);
 
@@ -81,7 +86,7 @@ bool Checked(const char* leg, const char* what, const std::function<bool()>& see
 
 struct Fix {
     std::string hostRed;
-    std::wstring fk, fk2, s1, s2, box;   // two faucets, two sprinklers (green, join) or a faucet and a non-sprinkler prop (forge)
+    std::wstring fk, fk2, s1, s2, box;   // two faucets, two sprinklers (green, join); two faucets and a non-sprinkler prop (forge)
     ue_wrap::FVector fkAt{}, fk2At{}, connector{};
 };
 std::string EndsLine(const Fix& fx);
@@ -100,7 +105,10 @@ void* Prop(const std::wstring& key);
 void* HoseByKey(const std::wstring& key);
 bool Sprays(void* sprinkler);
 bool FaucetOn(void* faucet);
-// The hose `h`, finished and tied to the faucet and the sprinkler under the two keys.
+// A hose under `key` from the faucet `faucet` to the sprinkler `sprinkler` (null: it ends 300 cm on, free), laid by its
+// record as the game's own load lays one. Game thread; the hose, or null when it could not be laid.
+void* LayHose(const std::wstring& key, void* faucet, void* sprinkler);
+// The hose `h`, finished and tied to the faucet and the sprinkler under the two keys (`sk` empty: no sprinkler asked).
 bool TiedHose(void* h, const std::wstring& fk, const std::wstring& sk);
 // The hose under `key` here, as TiedHose.
 bool Tied(const std::wstring& key, const std::wstring& fk, const std::wstring& sk);
@@ -109,10 +117,14 @@ std::string Reading(const std::wstring& key, const std::wstring& fk, const std::
 
 // ---- the arms ----------------------------------------------------------------------------------------------------------
 
-// Forge arm. HOST, on the drill's thread: the fixture (a faucet, a bucket), its own game-thread tasks; false after the INVALID
-// it said. CLIENT: the three forged routes, then its mark. HOST: judges them against the counters `before` the client acts.
+// Forge arm (legs hose, forge, relay, answer: ground_hose_drill_forge.cpp). HOST, on the drill's thread: the fixture (two
+// faucets and a bucket), its own game-thread tasks; false after the INVALID it said. CLIENT: the host's far faucet under
+// its key, which the host's hose is laid on. Then each peer walks the legs: the client's half sends the four forged routes
+// and re-lays its copy of the host's hose, the host's half judges them against the counters `before` the client acts. Each
+// returns false after the verdict it or the other peer said.
 bool ForgeFixture(Fix& fx);
+bool ForgeCopyFaucet(const Fix& fx);
 bool ForgeClient(const Fix& fx);
-bool ForgeHost(const Counters& before);
+bool ForgeHost(const Fix& fx, const Counters& before);
 
 }  // namespace harness::autotest::ground_hose_drill

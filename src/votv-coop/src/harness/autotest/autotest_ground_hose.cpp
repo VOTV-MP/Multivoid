@@ -27,9 +27,6 @@
 #include "coop/world/ground_hose_sync.h"
 #include "harness/session_runtime.h"
 #include "ue_wrap/actors/ground_hose.h"
-#include "ue_wrap/actors/prop.h"
-#include "ue_wrap/actors/save_record.h"
-#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/appliance.h"
@@ -41,10 +38,12 @@
 #include <string>
 
 // The other arms.
-//   forge      VOTVCOOP_GROUND_HOSE_FORGE=1 on both peers: the client sends three forged routes (a first point away from its
-//              faucet, a step too long, a sprinkler end that is no sprinkler); the host must refuse each by its reason and
-//              lay none.
-//   red_judge  forge with ground_hose_red=no_judge on the HOST: the forged routes are laid, and the host says FAIL.
+//   forge      VOTVCOOP_GROUND_HOSE_FORGE=1 on both peers: the host lays a hose on a far faucet (hose); the client sends four
+//              forged routes (a first point away from its faucet, a step too long, a sprinkler end that is no sprinkler, a
+//              route one point past the cap), which the host must refuse each by its reason, lay none and answer each
+//              (forge); the client re-lays its copy of the host's hose, which the host must refuse and answer, leaving its
+//              hose as it was (relay); the client's copy must be the host's hose again (answer).
+//   red_judge  forge with ground_hose_red=no_judge on the HOST: the forged routes are laid, and the host says FAIL (forge).
 //   join       VOTVCOOP_GROUND_HOSE_REJOIN=1 on both peers, mp.py smoke --rejoin: the chain ends with h1, the client's first
 //              life leaves, and the rejoined life (VOTVCOOP_GROUND_HOSE_REJOINED=1, --rejoin-env) must be laid the host's
 //              hose, tied to its faucet and sprinkler.
@@ -61,31 +60,12 @@ namespace PS = harness::autotest::peer_signal;
 using D::Counters;
 using D::Fix;
 using D::Mode;
-using SaveRecord = ue_wrap::save_record::SaveRecord;
 using disc_drill::OnGameThread;
 
-constexpr const wchar_t* kCoilPath = L"/Game/objects/prop_hose.prop_hose_C";
-
-// The hose class, loaded by this peer's own laying: a coil would have loaded it. A peer is only laid a hose by the lane,
-// which loads the class itself.
-bool HoseLoaded() {
-    if (H::HoseClass()) return true;
-    ue_wrap::asset_load::LoadObjectByPath(kCoilPath);
-    return H::HoseClass() != nullptr;
-}
-
-// A hose from the faucet's connector, where a laid hose starts, to the sprinkler, under `key`, laid by its record.
-void* LayHose(const std::wstring& key, void* faucet, void* sprinkler) {
-    ue_wrap::FVector con{}, spr{};
-    if (!HoseLoaded() || !faucet || !sprinkler || !H::FaucetConnector(faucet, con) || !E::TryGetActorLocation(sprinkler, spr))
-        return nullptr;
-    void* hose = H::Spawn(con);
-    SaveRecord rec;
-    if (!hose || !H::Capture(hose, rec)) return nullptr;
-    rec.key = key;
-    rec.vectors = {{{con.X, con.Y, con.Z}, {(con.X + spr.X) / 2, (con.Y + spr.Y) / 2, spr.Z}, {spr.X, spr.Y, spr.Z}}};
-    rec.names = {{A::GetKeyString(faucet), ue_wrap::prop::GetInteractableKeyString(sprinkler)}};
-    return H::Apply(hose, rec, faucet, sprinkler, ue_wrap::save_record::ClassLoad::Immediate) ? hose : nullptr;
+// A hose from a faucet to a sprinkler that must be there: D::LayHose lays a free end for a null sprinkler, which a chain
+// leg's missing sprinkler is not.
+void* LayChainHose(const std::wstring& key, void* faucet, void* sprinkler) {
+    return sprinkler ? D::LayHose(key, faucet, sprinkler) : nullptr;
 }
 
 // The host's faucets and sprinklers: two of each, so a hose of each peer has a faucet and a sprinkler of its own.
@@ -112,7 +92,7 @@ bool Chain(const Fix& fx, bool host, Mode mode) {
     // h1: the host's hose, laid by its record: the client's copy is laid, tied to its own faucet and sprinkler.
     if (host) {
         if (!D::Act("h1", true, true, [&] {
-                void* h = LayHose(D::kHostHose, D::Faucet(fx.fk), D::Prop(fx.s1));
+                void* h = LayChainHose(D::kHostHose, D::Faucet(fx.fk), D::Prop(fx.s1));
                 if (!h) return D::Invalid("the host's hose could not be laid");
                 return D::TiedHose(h, fx.fk, fx.s1) || D::Fail("h1", "the host's hose is not tied right after the host laid it");
             }))
@@ -141,7 +121,7 @@ bool Chain(const Fix& fx, bool host, Mode mode) {
     // h2: the client lays a hose from the second faucet to the second sprinkler: the host lays it, tied, running it.
     if (!host) {
         if (!D::Act("h2", false, true, [&] {
-                void* h = LayHose(D::kClientHose, D::Faucet(fx.fk2), D::Prop(fx.s2));
+                void* h = LayChainHose(D::kClientHose, D::Faucet(fx.fk2), D::Prop(fx.s2));
                 if (!h) return D::Invalid("this player's hose could not be laid");
                 clientHose.Set(h);
                 return D::TiedHose(h, fx.fk2, fx.s2) || D::Fail("h2", "this player's hose is not tied right after it laid it");
@@ -297,12 +277,14 @@ void RunHost(Mode mode) {
     // Before the keys are marked: the client acts only on them.
     const Counters before = D::Snap();
     PS::Mark("ends", D::EndsLine(fx));
-    if (mode == Mode::Forge) {
-        if (D::ForgeHost(before)) D::Pass("a forged client's three routes were each refused by its reason, and none was laid");
-        return;
-    }
     std::string word;
     if (!D::AwaitMark("ends_seen", word, D::kBoundSec)) return;
+    if (mode == Mode::Forge) {
+        if (D::ForgeHost(fx, before))
+            D::Pass("a forged client's four routes were each refused by its reason and answered, none was laid, and its refused "
+                    "re-lay of the host's hose was undone by the host's answer");
+        return;
+    }
     if (!Chain(fx, true, mode)) return;
     if (mode == Mode::Join && !HostRejoin(fx)) return;
     D::Pass(mode == Mode::Join ? "the host's hose crossed, and the rejoined client was laid it tied"
@@ -325,6 +307,8 @@ void RunClient(Mode mode) {
     }
     if (!D::SetArm(mode, fx.hostRed, D::OwnRed())) return;
     if (mode == Mode::Forge) {
+        if (!D::ForgeCopyFaucet(fx)) return;
+        PS::Mark("ends_seen", "1");
         D::ForgeClient(fx);
         return;
     }
