@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 330;
+inline constexpr uint16_t kProtocolVersion = 331;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,10 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST an explosion a shared prop's own graph made on this client (a barrel's or mine's break, a lithium's or
+    // a dingus's blast): the prop by its eid and the explosion as the host would send it (coop/world/explosion_sync). The
+    // host makes it if its own copy of the prop still stands. Never relayed; not pre-world. PropExplosionRequestPayload.
+    PropExplosionRequest = 368,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -5266,6 +5270,13 @@ struct ExplosionSpawnPayload {
     uint32_t ignoreId;                   // per ignoreKind; 0 when none
 };
 static_assert(sizeof(ExplosionSpawnPayload) == 72, "ExplosionSpawnPayload must be 72 bytes");
+
+// A shared prop's explosion made on a client (PropExplosionRequest): the prop's eid and the explosion, as ExplosionSpawn.
+struct PropExplosionRequestPayload {
+    uint32_t eid;
+    ExplosionSpawnPayload blast;
+};
+static_assert(sizeof(PropExplosionRequestPayload) == 76, "PropExplosionRequestPayload must be 76 bytes");
 static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
               "ExplosionSpawnPayload must fit in one reliable datagram");
 

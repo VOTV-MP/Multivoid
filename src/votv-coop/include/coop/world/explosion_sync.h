@@ -69,4 +69,9 @@ bool OnSpawnReceived(const uint8_t* data, size_t len);
 // host's world, so the apply fails closed). Game thread.
 void Apply(const coop::net::ExplosionSpawnPayload& p);
 
+// HOST: a client's request for an explosion a shared prop's own graph made there (PropExplosionRequest). Made natively
+// (and so sent to every peer by the capture) when the prop still stands here within reach of the place, the sender's body
+// is near, and neither the prop nor the sender asked within its cooldown. Game thread.
+void OnPropRequest(int senderSlot, const uint8_t* data, size_t len);
+
 }  // namespace coop::explosion_sync
