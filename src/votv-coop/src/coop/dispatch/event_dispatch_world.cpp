@@ -492,6 +492,15 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         });
         break;
     }
+    case net::ReliableKind::RodStrike: {
+        // CLIENT->HOST a strike its lightning rod made (coop/world/weather_lightning). Never relayed.
+        if (msg.payloadLen != sizeof(net::LightningStrikePayload)) break;   // the host alone takes it (OnRodStrike)
+        net::LightningStrikePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const int slot = msg.senderPeerSlot;
+        ue_wrap::game_thread::Post([p, slot] { ::coop::weather_lightning::OnRodStrike(slot, p); });
+        break;
+    }
     case net::ReliableKind::ExplosionSpawn:
         // A host explosion for this client to re-spawn. The host is the only author (client_authorship.h
         // refuses a client's copy at the host's receive edge); the receive validates the bytes itself.

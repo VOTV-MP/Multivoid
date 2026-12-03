@@ -62,7 +62,9 @@ Fog is not a flag: the enable flags are config gates, and the active fog is an a
 fog controller, the super fog) that ramps the height-fog density over its own duration and
 destroys itself; the host mirrors the actor's life (`coop/world/weather_fog`). A lightning
 strike is a transient actor; the host observes its spawn and sends the location
-(`coop/world/weather_lightning`). The red sky is a story event actor that the clock's hour pulse
+(`coop/world/weather_lightning`). A held lightning rod's strike (its left use, at its aim) was the holder's alone: a client's
+strike stays on its own machine and its place goes to the host (`RodStrike`), which makes the strike again there and sends
+it to every other peer (`[V]` on the fork's build, a fork-only probe, three peers). The red sky is a story event actor that the clock's hour pulse
 toggles at noon on every peer -- a living one ends, else a one-percent roll starts one --
 dispatched inside the Blueprint, where the script-body gate still sees the toggle: the host sends
 its red sky as each toggle leaves it, and a client refuses its own and runs the host's through

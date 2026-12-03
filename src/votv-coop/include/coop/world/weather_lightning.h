@@ -50,4 +50,10 @@ void Apply(const coop::net::LightningStrikePayload& payload);
 // observer on the wrong peer. Called from weather_sync::OnDisconnect.
 void OnDisconnect();
 
+// A held lightning rod's strike (prop_lightningRod_C's left use: a lightningStrike_C at its aim) was made on the user's
+// machine alone. CLIENT: its own strike stays here and its place goes to the host (RodStrike). HOST: a client's strike, made
+// again here when the sender's body is within reach of it and it did not strike a moment ago, and sent to every other peer.
+// The watch is registered once with the session (SetSession). Game thread.
+void OnRodStrike(int senderSlot, const coop::net::LightningStrikePayload& p);
+
 }  // namespace coop::weather_lightning

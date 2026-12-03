@@ -435,6 +435,10 @@ registry recycled that id. `[V]`
   capture above carries it to every peer. A prop the host's blast already ended refuses a client's second.
   `[V]` (on the fork's build, a fork-only probe, three peers): slot 1's break of its copy of a bomb barrel made one
   blast on the host, applied on both clients.
+  The same path asks for a grenade's or a pipe bomb's blast once it has left the hand (the request lane asks for one
+  only in it; not run on the rig), and for the blast of this player's own held item that is no source kind (a rifle's
+  shot, the fork in a socket), sent with no prop: the host makes that one while the sender's body is within 150 m of
+  it, at its pace. `[V]` (on the fork's build, a fork-only probe, three peers): slot 1's rifle shot's blast was made by the host.
 - **An ATV a client syncs.** The ATV's own `explode` runs on its syncer's copy, which ejects the driver and
   spawns a blast that the client's birth seam dissolves; the client sends `AtvExplodeRequest` (the ATV's key and
   whether the story event's trap fell in that frame), and the host judges that the sender is the ATV's syncer
