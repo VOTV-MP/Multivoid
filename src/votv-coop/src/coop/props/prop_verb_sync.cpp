@@ -176,6 +176,18 @@ UE_FACT_FN(kRowShrimpTake, "prop_verb_sync", L"prop_food_shrimp_C", L"actionOpti
 // prop_lambert_C: its `healing` heals this machine's own player whenever any pawn stands within 250 cm, a puppet too, so a
 // player anywhere healed while another stood at it. Every machine runs it only while its own player is there.
 UE_FACT_FN(kRowLambertHeal, "prop_verb_sync", L"prop_lambert_C", L"healing", Declared);
+// prop_igp_C and prop_gravgun_C: a running microwave's wave sets the one off and charges the other into a soft physgun on every
+// copy; a client refuses both, so the host's blast or conversion is the one that crosses.
+UE_FACT_FN(kRowIgpMicrowave, "prop_verb_sync", L"prop_igp_C", L"microwave", Declared);
+UE_FACT_FN(kRowGravgunCharge, "prop_verb_sync", L"prop_gravgun_C", L"microwaveElec", Declared);
+// prop_boarGray_C: its tick drives it at its machine's own camera and its sphere's touch punches any player; every copy ran
+// both. A client refuses them: the host's boar moves (its pose crosses) and hits.
+UE_FACT_FN(kRowBoarTick, "prop_verb_sync", L"prop_boarGray_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowBoarTouch, "prop_verb_sync", L"prop_boarGray_C",
+           L"BndEvt__prop_boarGray_Sphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+// prop_spookyPumpkin_C: its take (action 4) counts a pumpkin on the gamemode's Halloween master and ends it. A client's is asked
+// of the host (op 28), whose copy runs it with the asker's body.
+UE_FACT_FN(kRowPumpkinTake, "prop_verb_sync", L"prop_spookyPumpkin_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowArg2Hit, "prop_verb_sync", L"prop_arg2_C",
            L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowBananaEaten, "prop_verb_sync", L"prop_food_banana_C", L"eaten", Declared);
@@ -216,7 +228,8 @@ constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlo
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
 constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E, kTagBananaEaten = 0x5056532F, kTagFoodBoxEaten = 0x50565330, kTagCompostFreeze = 0x50565331,
               kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335, kTagJarWater = 0x50565336, kTagArg2Hit = 0x50565337, kTagSafeOpened = 0x50565338, kTagPopcorn = 0x50565339, kTagTimeclock = 0x5056533A,
-              kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C, kTagLambertHeal = 0x5056533D;
+              kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C, kTagLambertHeal = 0x5056533D, kTagIgpMicrowave = 0x5056533E,
+              kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -237,6 +250,7 @@ constexpr const wchar_t* kSafe = L"prop_safe_C";
 constexpr const wchar_t* kSwitch = L"prop_wireComponent_switch_C";
 constexpr const wchar_t* kOilLamp = L"prop_lamp_C";
 constexpr const wchar_t* kClock = L"prop_tableclock_C";
+constexpr const wchar_t* kPumpkin = L"prop_spookyPumpkin_C";
 constexpr const wchar_t* kPie = L"prop_pumpkinpie_C";
 constexpr const wchar_t* kShrimp = L"prop_food_shrimp_C";
 // The count a counted prop keeps.
@@ -251,7 +265,7 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
@@ -550,7 +564,8 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpAltar ? "a rune altar's check" : op == kOpLid ? "a pizza box's lid"
                 : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : op == kOpFlip ? "a spatula's flip"
                 : op == kOpGooseBreak ? "a goose's break" : op == kOpSafeOpen ? "a safe's opening"
-                : op == kOpCountDown ? "a take's count" : op == kOpClock ? "a table clock's alarm" : "a hive's honey",
+                : op == kOpCountDown ? "a take's count" : op == kOpClock ? "a table clock's alarm"
+                : op == kOpPumpkin ? "a spooky pumpkin's take" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -882,7 +897,8 @@ sg::Verdict OnDucUsePre(const sg::Call& c) {
 sg::Verdict OnRefusePre(const sg::Call& c) {
     if ((c.tag != kTagLlamaCheck && c.tag != kTagDreamFire && c.tag != kTagDreamWater && c.tag != kTagMotionSense &&
          c.tag != kTagRollHit && c.tag != kTagCompostFreeze && c.tag != kTagVargCoal && c.tag != kTagVargWater && c.tag != kTagJarWater && c.tag != kTagArg2Hit &&
-         c.tag != kTagPopcorn && c.tag != kTagTimeclock) ||
+         c.tag != kTagPopcorn && c.tag != kTagTimeclock && c.tag != kTagIgpMicrowave && c.tag != kTagGravgunCharge &&
+         c.tag != kTagBoarTick && c.tag != kTagBoarTouch) ||
         !Live())
         return sg::Verdict::Run;
     return sg::Verdict::Cancel;
@@ -904,6 +920,12 @@ sg::Verdict OnTioHitPre(const sg::Call& c) {
 sg::Verdict OnGooseBrokenPre(const sg::Call& c) {
     if (c.tag != kTagGooseBroken || !Live() || !IsClass(c.object, kGoose)) return sg::Verdict::Run;
     return Ask(c.object, kOpGooseBreak) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// CLIENT: a spooky pumpkin's take is the host's count.
+sg::Verdict OnPumpkinTakePre(const sg::Call& c) {
+    if (c.tag != kTagPumpkinTake || !Live() || !IsClass(c.object, kPumpkin) || ActionOf(c) != 4) return sg::Verdict::Run;
+    return Ask(c.object, kOpPumpkin) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
 // EVERY PEER: a Lambert heals this machine's own player only while that player stands at it.
@@ -1289,6 +1311,11 @@ const Watch kWatches[] = {
     {&kRowPieTake, kTagPieTake, &OnCountTakePre, &OnCountTakePost},
     {&kRowShrimpTake, kTagShrimpTake, &OnCountTakePre, &OnCountTakePost},
     {&kRowLambertHeal, kTagLambertHeal, &OnLambertHealPre, nullptr},
+    {&kRowIgpMicrowave, kTagIgpMicrowave, &OnRefusePre, nullptr},
+    {&kRowGravgunCharge, kTagGravgunCharge, &OnRefusePre, nullptr},
+    {&kRowBoarTick, kTagBoarTick, &OnRefusePre, nullptr},
+    {&kRowBoarTouch, kTagBoarTouch, &OnRefusePre, nullptr},
+    {&kRowPumpkinTake, kTagPumpkinTake, &OnPumpkinTakePre, nullptr},
 };
 
 }  // namespace
@@ -1396,8 +1423,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     bool sliceable = false;
     for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
     const bool flippable = p.op == kOpFlip && o && R::IsLive(o);   // any prop the lane keys: the flip reads only its body
-    const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio), goose = IsClass(o, kGoose), safe = IsClass(o, kSafe), counted = CountField(o) != nullptr, clock = IsClass(o, kClock);
-    const bool ours = clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+    const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio), goose = IsClass(o, kGoose), safe = IsClass(o, kSafe), counted = CountField(o) != nullptr, clock = IsClass(o, kClock), pumpkin = IsClass(o, kPumpkin);
+    const bool ours = pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
                       sliceable || flippable || tripod;
     const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
                           (static_cast<uint32_t>(p._pad[2]) << 16);
@@ -1438,7 +1465,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpSafeOpen && !(safe && !g_doneOnce.count(p.eid))    ? "no safe, or opened"
                       : p.op == kOpCountDown && !(counted && Int(o, CountField(o)) && *Int(o, CountField(o)) > 0) ? "nothing to count off"
                       : p.op == kOpClock && !clock                                         ? "no clock"
-                      : p.op < kOpOpen || p.op > kOpClock || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : p.op == kOpPumpkin && !pumpkin                                     ? "no pumpkin"
+                      : p.op < kOpOpen || p.op > kOpPumpkin || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1485,6 +1513,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         // Its own hit, as that player's swing: its count, and past 50 its gift (a host birth, which crosses).
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"addDamage"));
         if (f.valid() && f.Set<void*>(L"actor", body) && f.Set<float>(L"damage", 1.f)) ue_wrap::Call(o, f);
+    } else if (p.op == kOpPumpkin) {
+        // Its own take, as that player's: the Halloween master counts it and the pumpkin ends (its destroy crosses).
+        ue_wrap::prop_use::CallActionOptionIndex(o, body, nullptr, {}, 4, nullptr);
     } else if (p.op == kOpClock) {
         // The asker's alarm: the sweep names it to every player.
         WriteClock(o, static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8));
