@@ -91,16 +91,19 @@ void AnswerAsker(coop::net::Session& session, const std::wstring& key, float hos
 // the index passes completed in the world generation `passGen` since its first or the last replay, `lowered` the decals
 // it wrote or destroyed here from a floor, a parked value or a peer's value inside a replay's window (from its begin to
 // three index passes after it), and `endsSent` the ends of decals (a
-// destroy, never a stream-out) it has sent, and `endsApplied` the decals it destroyed here on another peer's end. Any thread.
+// destroy, never a stream-out) it has sent. Any thread.
 struct Tally {
     uint32_t replays;
     uint32_t passes;
     uint32_t lowered;
     uint32_t endsSent;
     uint32_t passGen;
-    uint32_t endsApplied;
 };
 Tally Tallies();
+
+// DEV-DRILL ONLY: whether the lane holds `decal` under a key, so that its end of play is sent as an end (a host) and applied
+// (a client): the decal's own end, not the key's. Game thread.
+bool HasKey(void* decal);
 
 // DEV-DRILL ONLY: the quantised position key this module would index `actor` under. The
 // scan-parity drill uses it so its independent walk counts DISTINCT CELLS the way the index

@@ -10,6 +10,7 @@
 #include "coop/world/spill_replay.h"
 #include "coop/world/spill_word_match.h"
 
+#include "coop/interactables/decal_end_tally.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
@@ -167,7 +168,6 @@ uint32_t g_bloodRemoved = 0, g_pooRemoved = 0;   // the marks of this peer's own
 uint32_t g_bloodRefused = 0, g_pooRefused = 0;   // the words of the host this client refused, by kind (g_refused counts every kind)
 uint32_t g_unrouted = 0, g_inboxDropped = 0;
 uint32_t g_met = 0;   // CLIENT: the host's words the tick has finished with (made, refused, or already here)
-uint32_t g_goneApplied = 0;   // CLIENT: the host's ends of a decal that this peer destroyed (GoneApplied)
 coop::net::RefusalTally g_refusals{"spill"};        // a word of another peer this peer did not make, said once per window with its reason
 coop::net::RefusalTally g_unroutedTally{"spill"};   // a decal the lane's pending list had no room for
 coop::net::RefusalTally g_inboxTally{"spill"};      // a host word dropped at the door: the inbox was full
@@ -576,7 +576,7 @@ void ClientTick(coop::net::Session& s) {
                 coop::grime_sync::ForgetDecal(here);   // the host's end, not a wipe of this peer's
                 const coop::grime_judge::AllowDestroy allow;   // the host's end applied here
                 E::DestroyActor(here);
-                ++g_goneApplied;
+                coop::decal_end_tally::Note(coop::decal_end_tally::Lane::SpillApplied, sp.className, sp.location);
                 UE_LOGI("spill: the host's %ls ended here at (%.0f %.0f %.0f) by the spill lane", sp.className.c_str(), p.loc[0],
                         p.loc[1], p.loc[2]);
             }
@@ -745,8 +745,6 @@ LeafTally Leaves() {
     return LeafTally{g_hooked, static_cast<uint32_t>(g_leafLanded.size()), g_leavesSent,
                      static_cast<uint32_t>(g_leafPeak), g_leavesDropped};
 }
-
-uint32_t GoneApplied() { return g_goneApplied; }
 
 uint32_t SplashesPlayed() { return g_splashes.load(); }
 uint32_t PoursHeard() { return g_poursHeard.load(); }

@@ -1,9 +1,11 @@
 // harness/autotest/autotest_spill_twin.cpp -- TEST-ONLY: the spill drill's twin_clean arm (config spill_drill=twin_clean), a
 // measure arm: when the host cleans ONE of three identical twin marks, may two lanes each end one copy on a live client?
-// The grime lane keys a decal by a 2 cm place and the spill lane by class and spot, and both send the end. The arm stages the
-// falling body's twin marks as step G does (autotest_spill_world.cpp), then the host cleans one of them through the decal's own
-// clean (past its dirt, the call the rain makes) and each lane's ends are counted on both peers: the host's sent, the client's
-// applied. The client's count at the spot must be the host's; the line `spill-drill: twin_clean host=<n> client=<m>
+// The grime lane keys a decal by a 2 cm place and the spill lane by class and spot, and both may send the end. The arm stages
+// the falling body's twin marks as step G does (autotest_spill_world.cpp), then the host cleans one of them through the decal's
+// own clean (past its dirt, the call the rain makes). Before it cleans, the host asks each lane whether it holds the decal (the
+// grime lane's key, the spill lane's record row): those lanes, and only those, will send its end, and the host waits for their
+// sends and tells the client which to expect. The ends are counted by class and place (decal_end_tally), so no other decal's end
+// is read. The client's count at the spot must be the host's; the line `spill-drill: twin_clean host=<n> client=<m>
 // grime_ends=<g> spill_ends=<s>` records it either way. Every wait ends on an event; a bound says INVALID, naming the lane.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
@@ -13,9 +15,10 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/interactables/decal_end_tally.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/session/rig_verdict.h"
-#include "coop/world/spill_sync.h"
+#include "coop/world/spill_replay.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -30,10 +33,12 @@ namespace {
 namespace E = ue_wrap::engine;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
+namespace T = coop::decal_end_tally;
 using PS::AwaitText;
 using PS::Mark;
 
 constexpr float kSpotCm = 0.05f;   // a copy lies at the host's own floats; the rows carry them to the thousandth
+constexpr int kEndBoundS = 30;     // a lane that holds the decal sends and applies its end within a tick or two: a bound says INVALID
 
 // The host's marks at `r`'s place, `r` among them.
 size_t Twins(const std::vector<Row>& rows, const Row& r) {
@@ -57,10 +62,13 @@ std::vector<void*> AtSpot(const Row& r) {
     return out;
 }
 
-void Abort(const char* why) {
+// The ends `lane` noted of the decal at `r`.
+uint32_t EndsOf(T::Lane lane, const Row& r) { return T::CountAt(lane, r.cls, r.at, kSpotCm); }
+
+void Abort(const std::string& why) {
     Mark("tc_arm", "ABORT");
     Mark("tc_cleaned", "ABORT");
-    RV::Say("spill-drill", RV::Outcome::Invalid, "twin_clean: %s", why);
+    RV::Say("spill-drill", RV::Outcome::Invalid, "twin_clean: %s", why.c_str());
 }
 
 }  // namespace
@@ -91,37 +99,39 @@ void TwinCleanHost() {
     Mark("tc_arm", place);
     std::string armed;
     if (!AwaitText("tc_armed", armed, 60) || armed == "ABORT") return;
-    // The host cleans one of the marks: the decal's own clean, taken past its dirt.
-    uint32_t grime0 = 0, spill0 = 0;
+    // The host cleans one of the marks: the decal's own clean, taken past its dirt. The lanes that will send its end are the
+    // ones that hold it now.
+    bool grimeLane = false, spillLane = false, cleaned = false;
     size_t held = 0;
-    bool cleaned = false;
     OnGameThread([&] {
-        grime0 = coop::grime_sync::Tallies().endsSent;
-        spill0 = coop::spill_sync::GoneSent();
+        T::Clear();
         const auto here = AtSpot(*spot);
         held = here.size();
-        cleaned = !here.empty() && Clean(here.front(), 100000.f, nullptr);
+        if (here.empty()) return;
+        grimeLane = coop::grime_sync::HasKey(here.front());
+        spillLane = coop::spill_sync::SaysEndOf(here.front());
+        cleaned = Clean(here.front(), 100000.f, nullptr);
     });
     if (!cleaned || held != twins) {
         Abort(cleaned ? "the host holds a different number of marks at the place than it made" : "the host's clean of one mark failed");
         return;
     }
-    // Each lane's end is the host's own send, counted by the lane: a bound only closes the set of lanes that sent.
-    WaitFor([&] {
-        return coop::grime_sync::Tallies().endsSent - grime0 >= 1 && coop::spill_sync::GoneSent() - spill0 >= 1;
-    }, 20);
-    uint32_t grime = 0, spill = 0;
-    OnGameThread([&] {
-        grime = coop::grime_sync::Tallies().endsSent - grime0;
-        spill = coop::spill_sync::GoneSent() - spill0;
-    });
-    UE_LOGI("spill-drill: twin_clean: the host cleaned one of %zu marks: the grime lane sent %u end(s), the spill lane %u", twins, grime,
-            spill);
-    if (grime == 0 && spill == 0) {
-        Abort("neither lane of the host sent an end of the cleaned mark");
+    UE_LOGI("spill-drill: twin_clean: the host cleaned one of %zu marks; held by the grime lane %d, by the spill lane %d", twins,
+            grimeLane ? 1 : 0, spillLane ? 1 : 0);
+    if (!grimeLane && !spillLane) {
+        Abort("no lane of the host holds the cleaned mark, so none sends its end");
         return;
     }
-    Mark("tc_cleaned", std::to_string(grime) + " " + std::to_string(spill));
+    // Each lane that holds the decal sends its end: the lane's own note, at this class and place.
+    const bool sent = WaitFor([&] {
+        return (!grimeLane || EndsOf(T::Lane::GrimeSent, *spot) >= 1) && (!spillLane || EndsOf(T::Lane::SpillSent, *spot) >= 1);
+    }, kEndBoundS);
+    if (!sent) {
+        Abort(std::string("the host's ") + (grimeLane && EndsOf(T::Lane::GrimeSent, *spot) == 0 ? "grime" : "spill") +
+              " lane holds the cleaned mark and sent no end of it");
+        return;
+    }
+    Mark("tc_cleaned", std::string(grimeLane ? "1" : "0") + " " + (spillLane ? "1" : "0"));
     std::string result;
     if (!AwaitText("tc_result", result, 90)) return;
     unsigned m = 0, g = 0, s = 0;
@@ -134,7 +144,7 @@ void TwinCleanHost() {
     OnGameThread([&] { n = AtSpot(*spot).size(); });
     UE_LOGI("spill-drill: twin_clean host=%zu client=%u grime_ends=%u spill_ends=%u", n, m, g, s);
     if (late[0] != '-') {
-        RV::Say("spill-drill", RV::Outcome::Invalid, "twin_clean: the client's %s lane's end never came (host=%zu client=%u)", late.c_str(), n, m);
+        RV::Say("spill-drill", RV::Outcome::Invalid, "twin_clean: the client applied no end by its %s lane (host=%zu client=%u)", late.c_str(), n, m);
         return;
     }
     if (m != n) {
@@ -160,30 +170,21 @@ void TwinCleanClient() {
         return;
     }
     const Row& spot = rows.front();
-    uint32_t grime0 = 0, spill0 = 0;
-    OnGameThread([&] {
-        grime0 = coop::grime_sync::Tallies().endsApplied;
-        spill0 = coop::spill_sync::GoneApplied();
-    });
+    T::Clear();
     Mark("tc_armed");
     std::string sent;
     if (!AwaitText("tc_cleaned", sent, 120) || sent == "ABORT") return;
-    unsigned grimeSent = 0, spillSent = 0;
-    if (!(std::istringstream(sent) >> grimeSent >> spillSent)) return;
-    // Each lane the host sent an end by must apply one here; a bound says which lane's end never came.
-    const auto applied = [&](bool grimeLane) {
-        return grimeLane ? coop::grime_sync::Tallies().endsApplied - grime0 >= (grimeSent ? 1u : 0u)
-                         : coop::spill_sync::GoneApplied() - spill0 >= (spillSent ? 1u : 0u);
-    };
-    const bool grimeIn = WaitFor([&] { return applied(true); }, 30);
-    const bool spillIn = WaitFor([&] { return applied(false); }, 30);
-    uint32_t grime = 0, spill = 0;
+    unsigned grimeLane = 0, spillLane = 0;
+    if (!(std::istringstream(sent) >> grimeLane >> spillLane)) {
+        RV::Say("spill-drill", RV::Outcome::Invalid, "twin_clean: the host's lanes are unreadable: %s", sent.c_str());
+        return;
+    }
+    // Each lane the host sent an end by applies one here, of this class at this place: the lane's own note.
+    const bool grimeIn = !grimeLane || WaitFor([&] { return EndsOf(T::Lane::GrimeApplied, spot) >= 1; }, kEndBoundS);
+    const bool spillIn = !spillLane || WaitFor([&] { return EndsOf(T::Lane::SpillApplied, spot) >= 1; }, kEndBoundS);
     size_t m = 0;
-    OnGameThread([&] {
-        grime = coop::grime_sync::Tallies().endsApplied - grime0;
-        spill = coop::spill_sync::GoneApplied() - spill0;
-        m = AtSpot(spot).size();
-    });
+    OnGameThread([&] { m = AtSpot(spot).size(); });
+    const uint32_t grime = EndsOf(T::Lane::GrimeApplied, spot), spill = EndsOf(T::Lane::SpillApplied, spot);
     const char* late = grimeIn && spillIn ? "-" : !grimeIn && !spillIn ? "grime+spill" : !grimeIn ? "grime" : "spill";
     UE_LOGI("spill-drill: twin_clean client=%zu grime_ends=%u spill_ends=%u", m, grime, spill);
     Mark("tc_result", std::to_string(m) + " " + std::to_string(grime) + " " + std::to_string(spill) + " " + late);

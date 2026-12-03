@@ -16,6 +16,7 @@
 
 #include "coop/config/config.h"
 #include "coop/element/death_seam.h"
+#include "coop/interactables/decal_end_tally.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
@@ -81,7 +82,7 @@ bool ProbeLog() {
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 // What the lane has done, for Tallies. Written on the game thread, read on any.
-std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_passGen{0}, g_endsApplied{0};
+std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_passGen{0};
 // A save replay's window: open from its begin until kReplayWindowPasses index passes have completed after it. The decals the
 // lane lowers inside it are the ones the replay's deletes can have floored (Tallies counts only those).
 std::atomic<bool> g_replayWindow{false};
@@ -239,7 +240,7 @@ void ApplyResolved(void* actor, const std::wstring& key, float target, const cha
         const coop::grime_judge::AllowDestroy allow;   // this peer's own apply of the host's end: the hold lets it through
         const bool ok = E::DestroyActor(actor);
         if (g_replayWindow.load(std::memory_order_relaxed)) g_lowered.fetch_add(1, std::memory_order_relaxed);
-        if (ok) g_endsApplied.fetch_add(1, std::memory_order_relaxed);
+        if (ok) coop::decal_end_tally::Note(coop::decal_end_tally::Lane::GrimeApplied, cls, at);
         UE_LOGI("grime: a decal another peer ended is destroyed here (%s) ok=%d %ls at (%.0f %.0f %.0f) key='%ls'", why, ok ? 1 : 0,
                 cls.c_str(), at.X, at.Y, at.Z, key.c_str());
         return;
@@ -593,6 +594,8 @@ void OnGrimeEnd(const DS::ActorEnd& end) {
     Lower(key, ended);
     Send(key, ended);
     g_endsSent.fetch_add(1, std::memory_order_relaxed);
+    coop::decal_end_tally::Note(coop::decal_end_tally::Lane::GrimeSent, held ? R::ClassNameOf(end.actor) : std::wstring(),
+                                coop::decal_end_tally::AtBits(exact.x, exact.y, exact.z));
 }
 
 // The values refused at the receive edge: the first after a quiet spell is said at once, the rest of a burst summed.
@@ -775,10 +778,11 @@ void AnswerAsker(coop::net::Session& session, const std::wstring& key, float hos
     session.SendReliableToSlot(askerSlot, coop::net::ReliableKind::GrimeState, &p, sizeof(p));
 }
 
+bool HasKey(void* decal) { return IndexCurrent() && g_posKeyByActor.count(decal) != 0; }
+
 Tally Tallies() {
     return Tally{g_replays.load(std::memory_order_relaxed), g_passes.load(std::memory_order_relaxed),
-                 g_lowered.load(std::memory_order_relaxed), g_endsSent.load(std::memory_order_relaxed), g_passGen.load(std::memory_order_relaxed),
-                 g_endsApplied.load(std::memory_order_relaxed)};
+                 g_lowered.load(std::memory_order_relaxed), g_endsSent.load(std::memory_order_relaxed), g_passGen.load(std::memory_order_relaxed)};
 }
 
 std::wstring DebugPosKeyForActor(void* actor) {

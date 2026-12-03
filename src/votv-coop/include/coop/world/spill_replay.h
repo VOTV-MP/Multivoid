@@ -42,6 +42,10 @@ void ForgetEndedLeaves();
 // record; with no client connected it leaves unsaid.
 void SayEndedRows(coop::net::Session& s);
 
+// DEV-DRILL ONLY: whether a row of the spill, bleeding-drop or world-mark records holds `decal`, so that SayEndedRows says its
+// end to the clients once it ends (a leaf's goes by the grime lane). Game thread.
+bool SaysEndOf(void* decal);
+
 // HOST: every live row of the records again to the joiner in `slot`, as a replay (no splash), and says how many.
 void ReplayTo(coop::net::Session& s, int slot);
 
