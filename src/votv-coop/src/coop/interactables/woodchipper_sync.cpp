@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/interactables/woodchipper_gate.h"
+#include "coop/items/item_contents.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/protocol.h"
@@ -204,14 +205,14 @@ void Flush(N::Session& s, Clock::time_point now) {
 
 enum Reason : uint8_t {
     kNotWorldReady, kNoChipper, kWrongClass, kSenderDead, kOutOfReach, kNoCan, kEmptyCan, kTankFull, kAlready, kNotRun,
-    kQueueFull, kReasonCount
+    kQueueFull, kNoCount, kReasonCount
 };
 const char* const kReasonName[kReasonCount] = {
     "the sender's world is not ready", "no prop holds the key", "the key names no woodchipper",
     "the sender's player is not alive", "the sender is not within reach", "the sender's hand holds no gas can",
     "the sender's can has nothing left",
     "the tank has no room", "the chipper is already in the state the press wanted", "the host's copy did not take the call",
-    "the sender's queue is full",
+    "the sender's queue is full", "the held can's count did not arrive in time",
 };
 uint64_t g_refused[kReasonCount] = {};
 struct Said { uint64_t nextMs = 0; uint64_t since = 0; };
@@ -255,7 +256,11 @@ struct Slot {
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-bool Pour(N::Session& s, const Payload& p, uint8_t slot, void* chipper, const std::wstring& key) {
+void ResumePour(uint8_t slot, const coop::item_contents::PourAsk& ask, coop::item_contents::Resume why);
+constexpr const wchar_t* kCanClass = L"prop_gascan_C";
+
+// `heldSince` is when a pour held for the count of the can in the hand first waited (zero for a new one).
+bool Pour(N::Session& s, const Payload& p, uint8_t slot, void* chipper, const std::wstring& key, uint64_t heldSince = 0) {
     float fuel = 0.f;
     bool active = false;
     if (!W::Read(chipper, fuel, active)) {
@@ -263,6 +268,8 @@ bool Pour(N::Session& s, const Payload& p, uint8_t slot, void* chipper, const st
         return true;
     }
     float add = p.fuel;
+    bool held = false;
+    float before = 0.f;
     if (!PourCheckOff()) {
         // The sender's hand state may still be owed (a hotbar scroll and a pour inside the pacing window): it is the hold
         // the client announced ahead of this request on the one ordered lane, so it is applied first.
@@ -273,8 +280,7 @@ bool Pour(N::Session& s, const Payload& p, uint8_t slot, void* chipper, const st
             return true;
         }
         // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave. A carried can is the
-        // host's own copy of a prop, and bounds it; a can in the hand is the holder's own and is bounded by the tank's room
-        // alone (hand_item::CarriedGasCanContent says why).
+        // host's own copy of a prop, and bounds it; a can in the hand is paid from the host's count of its key, below.
         float content = 0.f;
         if (coop::hand_item::CarriedGasCanContent(slot, content)) {
             if (!(content > 0.f)) {
@@ -301,18 +307,64 @@ bool Pour(N::Session& s, const Payload& p, uint8_t slot, void* chipper, const st
                     static_cast<unsigned>(slot), add, key.c_str(), room, add - room);
             add = room;
         }
+        held = coop::hand_item::HeldClassIsA(slot, kCanClass) && !coop::item_contents::ReportsTrusted();
+        if (held) {
+            float paid = 0.f;
+            coop::item_contents::PeekHeld(slot, before);
+            if (!coop::item_contents::SpendUpToHeld(slot, add, p.fuel, paid)) {
+                coop::item_contents::PourAsk ask;
+                ask.target = key;
+                ask.amount = p.fuel;
+                ask.sinceMs = heldSince;
+                coop::item_contents::HoldPour(slot, ask, &ResumePour);
+                return true;
+            }
+            if (!(paid > 0.f)) {
+                Refuse(kEmptyCan, slot, key, nullptr);
+                Answer(chipper, slot);
+                return true;
+            }
+            add = paid;
+        }
     }
     // gascanFuel's own end: the fuel in, then checkActive (its POST marks the chipper changed).
-    if (!W::WriteFuel(chipper, fuel + add) || !W::CallCheckActive(chipper)) {
+    if (!W::WriteFuel(chipper, fuel + add)) {
+        if (held) coop::item_contents::RestoreHeld(slot, before);
         Refuse(kNotRun, slot, key, "the pour");
         Answer(chipper, slot);
         return true;
     }
+    // The fuel is in the tank: the can's count stays spent, whatever checkActive did after it.
+    if (!W::CallCheckActive(chipper))
+        UE_LOGW("woodchipper: checkActive failed after slot %u's pour of %.1f into '%ls' landed -- the fuel is in and stays counted",
+                static_cast<unsigned>(slot), add, key.c_str());
+    if (!held && !PourCheckOff()) coop::hand_item::SpendCarriedGasCan(slot, add);
     NoteChange(chipper);
     ++g_view.pours;
     UE_LOGI("woodchipper: slot %u poured %.1f into '%ls' on the host: %.1f -> %.1f (#%llu)", static_cast<unsigned>(slot),
             add, key.c_str(), fuel, fuel + add, g_view.pours);
     return true;
+}
+
+// A held pour's count arrived (Retry: judged again, under the time it first waited), or never did (Refuse: the sender's
+// chipper copy is set back to the host's state; the can is given back by the ledger).
+void ResumePour(uint8_t slot, const coop::item_contents::PourAsk& ask, coop::item_contents::Resume why) {
+    N::Session* const s = Running(N::Role::Host);
+    void* const c = s ? coop::prop_key_index::Find(ask.target) : nullptr;
+    if (why == coop::item_contents::Resume::Refuse) {
+        Refuse(kNoCount, slot, ask.target, nullptr);
+        if (c && W::IsChipper(c)) Answer(c, slot);
+        return;
+    }
+    if (!s || !c || !W::IsChipper(c)) {
+        Refuse(kNoChipper, slot, ask.target, nullptr);
+        return;
+    }
+    Payload p{};
+    N::WireKeyFromString(ask.target, p.key);
+    p.op = N::kWoodchipperOpPour;
+    p.fuel = ask.amount;
+    Pour(*s, p, slot, c, ask.target, ask.sinceMs);
 }
 
 // False keeps the intent at its sender's queue head, as the cremator's judge does: the host has no body for the sender
