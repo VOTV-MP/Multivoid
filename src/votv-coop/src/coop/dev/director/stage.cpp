@@ -3,6 +3,7 @@
 #include "coop/dev/director/stage.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/director/goal_stand.h"
 #include "coop/dev/director/peer_stand.h"
 #include "coop/dev/director/routes.h"
 #include "coop/player/players_registry.h"
@@ -32,8 +33,8 @@ namespace R  = ue_wrap::reflection;
 namespace SS = coop::shelter_spot;
 namespace PN = ue_wrap::profile::name;
 
-constexpr float kStageMinRouteCm = 10000.f;   // a walk this short is walked
-constexpr float kStageSavingCm   = 5000.f;    // an anchor must beat the walker's route by more than this
+constexpr float kStageMinRouteCm = 3000.f;    // a walk this short is walked
+constexpr float kStageSavingCm   = 2000.f;    // an anchor must beat the walker's route by more than this
 // How near the pawn must read to the anchor for the teleport to count as landed, and how long it is polled:
 // the game's teleport call may land a tick later.
 constexpr float kLandedCm  = 150.f;
@@ -92,11 +93,15 @@ struct Anchor {
     ue_wrap::FVector at;
     bool             routed = false;
     float            route  = 0.f;
-    bool             beside = false;   // a stand beside another player, not a fixed spot of the map
+    enum class Kind { Fixed, Beside, NearGoal };
+    Kind             kind   = Kind::Fixed;   // a spot of the map, a stand beside another player, or one near the goal
 };
 
 // How the log names where an anchor is: "at the bed anchor", "beside slot 0 (Name)".
-std::string Where(const Anchor& a) { return a.beside ? "beside " + a.name : "at the " + a.name + " anchor"; }
+std::string Where(const Anchor& a) {
+    return a.kind == Anchor::Kind::Beside ? "beside " + a.name
+           : a.kind == Anchor::Kind::NearGoal ? "near the goal" : "at the " + a.name + " anchor";
+}
 
 // The stage leaves the walker where it stands: said once, and kept on the goal for the long-walk line (ControlManager::Run).
 void Stay(DirectorGoal& goal, const char* why, const char* fmt, ...) {
@@ -163,20 +168,27 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         return true;
     }
 
-    // The anchors: the bed spot where the base has one, the KPP gate, and a stand beside each other player. The fixed
-    // spots come first, so an equal route (a goal both are within reach of) is the spot the game has always accepted.
+    // The anchors: the bed spot where the base has one, the KPP gate, a stand beside each other player, and a stand near
+    // the goal. The fixed spots come first, so an equal route (a goal both are within reach of) is the spot the game has
+    // always accepted.
     std::vector<Anchor> anchors;
     std::vector<PeerStand> peers;
+    ue_wrap::FVector nearGoal{};
+    bool haveNearGoal = false;
+    const char* nearGoalWhy = "";
     if (!Hop(goal, epoch, "anchors", [&] {
             void* const me = LivePawn();
             if (!me) return;
             const SS::Target bed = SS::Choose(me);
             if (bed.kind == SS::Kind::Bed) anchors.push_back({"bed", {bed.x, bed.y, bed.z}});
             peers = PeerStands(me, from, to);
+            haveNearGoal = GoalStand(me, from, to, &nearGoal, &nearGoalWhy);
         }))
         return false;
     anchors.push_back({"KPP", {PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}});
-    for (const PeerStand& s : peers) anchors.push_back({s.label, s.at, false, 0.f, true});
+    for (const PeerStand& s : peers) anchors.push_back({s.label, s.at, false, 0.f, Anchor::Kind::Beside});
+    if (haveNearGoal) anchors.push_back({"the goal", nearGoal, false, 0.f, Anchor::Kind::NearGoal});
+    else UE_LOGI("director: no stand near the goal for %s: %s", why, nearGoalWhy);
     for (Anchor& a : anchors) {
         // An anchor already within reach of the goal is the goal itself: a route of nothing, which RouteInLegs does not
         // answer (it asks the NavMesh for a way, and there is none to take). Without this a walk TO the KPP gate never
