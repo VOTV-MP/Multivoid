@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 
 namespace coop::building_state {
 namespace {
@@ -186,9 +187,13 @@ void Refuse(const char* why, uint8_t op) {
 
 }  // namespace
 
+// Without case, as the engine's names compare: a class's name reads with the spelling its name entry was first made
+// with, and 0.9.0n's poster_C reads "poster_c", so a poster the host put up was refused its birth.
+bool SameName(const std::wstring& a, const wchar_t* b) { return _wcsicmp(a.c_str(), b) == 0; }
+
 bool IsFamilyName(const std::wstring& name) {
     for (const wchar_t* f : kFamily)
-        if (name == f) return true;
+        if (SameName(name, f)) return true;
     return false;
 }
 
@@ -196,7 +201,7 @@ const wchar_t* FamilyName(size_t index) { return index < kFamilyCount ? kFamily[
 
 bool IsNailName(const std::wstring& name) {
     for (size_t i = kFamilyCount - kNailCount; i < kFamilyCount; ++i)
-        if (name == kFamily[i]) return true;
+        if (SameName(name, kFamily[i])) return true;
     return false;
 }
 
@@ -207,7 +212,7 @@ bool NailEndKeyCarriable(const std::wstring& key) {
 bool NailBroken(const SR::SaveRecord& rec) { return !rec.bools.empty() && !rec.bools[0].empty() && rec.bools[0][0] != 0; }
 
 bool IsHealthWallName(const std::wstring& name) {
-    return name == L"customWall_C" || name == L"customWall_wetConcrete_C" || name == L"customWall_rad_C";
+    return SameName(name, L"customWall_C") || SameName(name, L"customWall_wetConcrete_C") || SameName(name, L"customWall_rad_C");
 }
 
 bool EncodeBirth(uint32_t eid, bool damaged, const std::wstring& key, const std::wstring& cls, const SR::SaveRecord& rec,

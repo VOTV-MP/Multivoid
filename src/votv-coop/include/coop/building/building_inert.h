@@ -18,7 +18,20 @@
 
 #include <cstdint>
 
+namespace ue_wrap::script_gate { struct Call; }
+
 namespace coop::building_inert {
+
+// A client's act asked of the host (coop/building/building_ask): at each cancel of a player's own act this lane
+// first asks the hook, which may send the act to the host. Cancel: cancelled with no hint, the host's answer is coming.
+// Run: the act runs here (a poster's take or picker, a nail the hook reads and hands on). None: this lane's own cancel and
+// hint. No hook, or a building_state_drill arm, is None everywhere: the lane's own behaviour.
+enum class AskAct : uint8_t { BuilderAdd, PosterPut, PosterTake, PosterPicker, NailUse, TryGetNail, WallFix, NailHit };
+enum class AskAnswer : uint8_t { None, Cancel, Run };
+using AskFn = AskAnswer (*)(AskAct act, const ue_wrap::script_gate::Call& call);
+void SetAskHook(AskFn fn);
+// The hook's answer for `act`, or None: what building_nail asks for a nail's addDamage.
+AskAnswer Ask(AskAct act, const ue_wrap::script_gate::Call& call);
 
 // Per tick: the rows are registered and settled. A latched read once they have.
 void TickWatches();

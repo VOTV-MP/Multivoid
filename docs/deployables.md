@@ -63,6 +63,18 @@ a mirror and a save-loaded copy, and the host takes its hook while the client ho
 `nocollision` with no pose of the aim fan putting the client's look on its copy, the reported symptom, and
 `clientruns` in the press's own tick, with nothing asked of the host while the copy and an item are already there.
 
+A client's own building act, which `building_inert` cancels with a hint, is asked of the host instead
+(`coop/building/building_ask`, `BuildingAsk`): a wall builder's wall, a poster put up, a poster taken down (its take runs
+on the client, whose hand gets the item), a nail put in by hand, nailgun or hammer (made on the client, read, ended there
+without its drop, and made and tied on the host from its record), a hit on a nail, a hit on a wall by the player or what
+it holds, and a wallfixer's fix. The host checks the asker's reach (30 m for the wall builder and the nail, 8 m
+otherwise) and does the act as the game's own body does; the building lane carries the result. Off while
+`building_state_drill` runs. The family's class names compare without case, so 0.9.0n's `poster_C`, whose name reads
+`poster_c`, is no longer refused its birth. `[V]` (on the fork's build, a fork-only probe: slot 1's wall builder, poster
+put, take, nail, nail hit, wall hit and fix each done on the host, and the pieces, poster items and the wall's health the
+same on both peers; the building state (walls and nails) and join drills still pass). The probe aims the tools by writing
+their components, and makes its nail as a nailgun's makes one; a real press of each is not run.
+
 ## Who owns what
 
 | State | Owner | Shape |
