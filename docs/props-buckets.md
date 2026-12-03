@@ -60,6 +60,17 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## The arir gun
+
+An arir gun (`prop_arirGun_C`) opens and closes with a montage and fires an `arirGun_shoot_C` beam, whose begin play
+traces, damages and pushes what it hits; it all ran on the holder's machine alone. Now (`coop/props/arir_gun_sync`) the
+holder's own shot (as the shot begins) and its gun's opening and closing go out (`ArirGun`, a client's through the host),
+and every other peer fires, opens or closes its copy of the holder's hand item. The host's copy of a client's gun fires
+the beam whose hits count; a client's copy of another player's gun never fires a beam of its own from a hard hit.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): slot 1 took an arir gun, opened it and fired three times;
+the host showed the opening and fired its copy each time.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
