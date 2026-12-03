@@ -7,8 +7,8 @@ on them are asked of the host. The identity, birth and drop of the props themsel
 
 A water bucket (`prop_bucket_C`, and the base's mop bucket `prop_bucket_mop_C`, a bucket with nothing of its own) holds
 `height` of water up to `maxHeight`, with `soap` and a brewing `alcoholP` that turns `alcohol` on at 1. Its tick eases
-`height_interp` toward `height` and redraws the water; tipped, it pours; under water, it fills. A held soap adds its amount
-to `soap`, a sponge dipped takes 2 cm of water or one soap, a clean jar takes a part of a brewed bucket's water. A cement bag
+`height_interp` toward `height` and redraws the water; tipped, it pours; upright and in the water float list (`waterFloatMaster`'s `actorsInWater`, which a `waterVolume_C` overlap fills), it rises to the water's surface (`depth_w`) less its bottom point (`calcPoints`), inside `maxHeight`. A held soap adds its amount
+to `soap`, a sponge or mop dipped takes 2 cm of water or one soap (a mop's dip names no tool), a clean jar takes a part of a brewed bucket's water. A cement bag
 on a bucket with water makes it (`lib.replaceProp`) a concrete bucket (`prop_concreteBucket_C`) of
 round(`height` / `maxHeight` * 20) `units`; a trowel takes one unit, the last turns the bucket back into a water bucket, and 600 s
 dry it. A bag gives or takes one unit of another bag. Before the lane, each peer ran all of it on its own copies.
@@ -44,15 +44,17 @@ Six families of `PropActRequest` (`coop/props/prop_act_bucket*`; the registry is
 |---|---|---|---|
 | 6 | a held soap on a bucket without alcohol | the held class, the amount 0 to 10 | `soap` plus the amount, the soap's use spent |
 | 7 | a clean jar on a brewed bucket | the held jar, alcohol and more than a third of the water | the water down by `maxHeight` / 2.4, the jar's use spent |
-| 8 | a held sponge dipped | water above 10 cm, the branch (soap or water) equals the host's | one soap, or 2 cm of water |
+| 8 | a held sponge or mop dipped | water above 10 cm, the branch (soap or water) equals the host's | one soap, or 2 cm of water |
 | 9 | a held cement bag on a bucket | `canConcrete`, the units the water makes equal the client's | a concrete bucket of that many units replaces the bucket |
 | 10 | a held trowel in a concrete bucket | the concrete is not dry | `takeConcrete` on the host's copy |
 | 11 | a unit between the held bag and a world bag | the world bag can give or take | the world bag's units, one more or less |
 
 A client's watch lets the game refuse where the Blueprint would refuse or do nothing; otherwise it announces the hold, asks and
 cancels. A grant reserves the target for the sender until its commit; the client replays its half (the game's own verb, or for
-9, 10 and 11 a spend of the held item) and commits 0 or 1. A replayed dip's own drop is put back to the host's row at
-once, so the copy falls once, with the dip's row. At 1 the host reads the judge's condition again and writes the
+9, 10 and 11 a spend of the held item) and commits 0 or 1. A dip's replay is the item's own click, which traces from the player's view at that moment: a player who looked
+away from the bucket in the round trip misses it, so the replay then runs the granted bucket's `dipped` itself (a mop's
+names no tool) and, when it dips, the item's own tail: wet, and the wade sound, without the click's arm swing. A replayed dip's own drop is put back
+to the host's row at once, so the copy falls once, with the dip's row. At 1 the host reads the judge's condition again and writes the
 recorded value; when its own player or tick changed the target in the round trip the apply is counted, not written, and the
 asker's copy gets the host's row, sent to the asker alone. At 0 the asker's copy gets the host's row. A verb the client cannot
 form from what it reads (the copy, the hold, the amount) is cancelled and said once, never run unasked on the shared copy. The
@@ -109,7 +111,8 @@ answer, its row, which ends the ask; only a further rise asks again. A refused b
 doubling to 8 s on each refusal in a row (a copy floating in water fills at every tick of its own), and an ask with no
 answer in 3 s is given up. The host
 judges it on its own copy, by the game's own fill rule: the sender's body within 3 m of it, the copy upright, a water volume's
-box holding its bottom point, and the level no higher than that water's surface less its bottom point, nor `maxHeight`. Both
+box holding its bottom point, and the level no higher than that water's surface less its bottom point, nor `maxHeight`. A
+water volume is `waterVolume_C` or any loaded subclass of it, not frozen. Both
 the box and the surface are widened by 40 cm, as the host's copy of a carried bucket is its holder's hand mirror, which stands
 where the puppet's hand is. A fill is written, repainted (`upd`, which a copy in a client's hand does not tick) and sent as a
 row; a refusal sends the host's row to the sender, which puts its copy back.
@@ -232,8 +235,7 @@ host's copy has an element id `[?]`.
 
 ## Open
 
-- The pour props a dip or a tip births (`prop_sponge_bucketpour_C`) come from every peer's own tick, the client's matched to
-  the host's births `[?]`.
+- The pour props a sponge's dip births (`prop_sponge_bucketpour_C`, the bucket's `getFromWater`) come from its own peer `[?]`.
 - A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
 - A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
 - Every behaviour above is `[?]` until the lane's drill has run on the rig.
