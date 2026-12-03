@@ -598,6 +598,11 @@ void ClientTick(coop::net::Session& s) {
     inbox.swap(g_inbox);
     for (const Payload& p : inbox) {
         const GS::Spill sp = FromWire(p);
+        if (!IsLaneClass(sp.className)) {   // the table is an allow-list for what the host names too: no search, no destroy, no spawn
+            Refuse(sp.className, 0, "a host word naming a decal class outside the lane's table");
+            ++g_met;
+            continue;
+        }
         void* here = GS::FindSpill(sp.className, sp.location, kSameSpotCm);
         if (p.process == kGone) {
             for (auto it = g_copies.begin(); it != g_copies.end();) it = it->decal.Is(here) ? g_copies.erase(it) : std::next(it);
@@ -636,7 +641,7 @@ void ClientTick(coop::net::Session& s) {
                     p.loc[2]);
         } else {
             Refuse(sp.className, 0, cls ? "a host word whose decal did not spawn here"
-                                        : "a host word whose decal class is outside the table, or not loaded here and not loaded from its row");
+                                        : "a host word whose decal class is not loaded here and not loaded from its row");
         }
     }
 }
