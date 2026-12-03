@@ -156,6 +156,8 @@
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
+#include "coop/props/photo_sync.h"  // a printed photo's picture is the host's save's on every peer
+#include "coop/props/tape_sync.h"   // a tape's repair is the host's
 
 namespace coop::subsystems {
 
@@ -309,6 +311,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
+    coop::photo_sync::OnDisconnect();  // the parts held, the prints due, the pictures sent
+    coop::tape_sync::OnDisconnect();  // the counts said
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the
