@@ -505,19 +505,8 @@ bool ReadFlashlightSnapshot(void* light, FlashlightSnapshot& out) {
     out.intensity       = *reinterpret_cast<float*>(base + P::off::ULightComponentBase_Intensity);
     out.outerConeAngle  = *reinterpret_cast<float*>(base + P::off::USpotLightComponent_OuterConeAngle);
     out.innerConeAngle  = *reinterpret_cast<float*>(base + P::off::USpotLightComponent_InnerConeAngle);
-    // bVisible's byte and bit from the property itself: a fixed bit read 0 on the player's lit light (a measured
-    // puppet body mesh, visible, has bit 4 clear and bit 5 set). Resolved once per class.
-    static void* sClass = nullptr;
-    static int32_t sByte = -1;
-    static uint8_t sMask = 0;
-    void* cls = R::ClassOf(light);
-    if (cls != sClass) {
-        sClass = cls;
-        sByte = -1;
-        sMask = 0;
-        if (!R::FindBoolProperty(cls, L"bVisible", sByte, sMask)) sByte = -1;
-    }
-    out.visible = sByte >= 0 && (base[sByte] & sMask) != 0;
+    out.visible = false;
+    ReadComponentVisible(light, out.visible);   // by reflection: a fixed bit read 0 on the lit light
     return true;
 }
 

@@ -17,7 +17,6 @@
 #include "ue_wrap/engine/engine.h"            // SetActorEnableCollision
 #include "ue_wrap/engine/engine_attach.h"     // SetComponentCollisionEnabled
 #include "ue_wrap/engine/engine_component.h"  // GetComponentLocation, PlayAudioComponent
-#include "ue_wrap/core/sdk_profile.h"          // a scene component's hidden-in-game bit
 #include "ue_wrap/engine/engine_timeline.h"
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/world/world_singleton.h"
@@ -364,8 +363,7 @@ bool InsertFuse(void* tower, void* player, int32_t slot, void* fuse) {
 bool ReadStolen(void* tower, bool& stolen) {
     void* segm = Usable(tower) ? LiveObjectAt(tower, g_offSegmR) : nullptr;
     if (!segm) return false;
-    stolen = (static_cast<const uint8_t*>(segm)[profile::off::USceneComponent_HiddenFlagsByte] & 0x04) != 0;
-    return true;
+    return engine::ReadComponentHiddenInGame(segm, stolen);   // by reflection: the part's own bHiddenInGame
 }
 
 bool ApplyStolen(void* tower, bool stolen) {

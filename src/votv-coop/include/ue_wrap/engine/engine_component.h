@@ -62,6 +62,12 @@ bool SetComponentVisible(void* component, bool visible = true, bool propagate = 
 // component and on a function that does not resolve (the three are not told apart). Game thread.
 bool IsComponentVisible(void* component);
 
+// A USceneComponent's own bVisible / bHiddenInGame flag, read by reflection: the byte and bit come from the property
+// (a fixed bit read 0 on a visible component), resolved once per class and flag. False, with `out` untouched, on a
+// null or dead component or a property that does not resolve. Game thread.
+bool ReadComponentVisible(void* component, bool& out);
+bool ReadComponentHiddenInGame(void* component, bool& out);
+
 // UPrimitiveComponent::SetCastShadow: whether the component casts shadows from any light (the setter marks the
 // render state dirty, which a bit write does not). False when the function does not resolve. Game thread.
 bool SetComponentCastShadow(void* component, bool castShadow);
