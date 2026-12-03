@@ -332,7 +332,7 @@ void RunHost(Mode mode) {
     }
     if (!Chain(fx, true, mode)) return;
     if (mode == Mode::Join && !HostRejoin(fx)) return;
-    D::Pass(mode == Mode::Join ? "the host's hose crossed, and the rejoined client was laid it tied"
+    D::Pass(mode == Mode::Join ? "the rejoined client lost the hose taken up in its join window and was laid the one laid there, tied"
                                : "a hose of each peer crossed, ran its sprinkler, was cut and was taken up");
 }
 
