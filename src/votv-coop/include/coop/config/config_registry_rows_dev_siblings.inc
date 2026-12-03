@@ -97,3 +97,5 @@
 
 // The director stuck watchdog's drill knob and red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_director.inc"
+// The bulk transfer's drill, its misbehaving sender and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_bulk.inc"

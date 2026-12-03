@@ -38,6 +38,7 @@ struct ReceiveJob {
     bool                   deflated = false;
     uint32_t               rawBytes = 0;
     uint32_t               crc = 0;
+    bool                   skipCrc = false;  // dev red (bulk_crc_skip): the CRC is not compared
     Bytes                  bytes;  // the stream as received: deflated or raw
     std::function<void(ReceiveOutcome&&)> done;  // runs on the worker thread
 };

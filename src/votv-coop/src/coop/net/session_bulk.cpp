@@ -94,11 +94,29 @@ void Session::BulkHub::Start(Session& s) {
     };
     b->sender.SetHooks(std::move(tx));
 
+    // The bulk drill's rows, read only while `bulk_drill` is set: the Dev types' budget, the stale-chunk lines, the
+    // sender's dev options and misbehaviour, and the red arms (bulk_dev.h). The Save's stall row alone also turns the
+    // dev options on, for its own hold.
+    const bool drill = coop::config::ResolveEnum(coop::config_registry::rows::bulk_drill) == "1";
+    bulk::DevReds reds;
+    if (drill) {
+        reds.boundOff = coop::config::ResolveFlag(coop::config_registry::rows::bulk_bound_off);
+        reds.crcSkip = coop::config::ResolveFlag(coop::config_registry::rows::bulk_crc_skip);
+        reds.priorityOff = coop::config::ResolveFlag(coop::config_registry::rows::bulk_priority_off);
+        reds.disconnectKeep = coop::config::ResolveFlag(coop::config_registry::rows::bulk_disconnect_keep);
+        reds.hostMalformedLeave = coop::config::ResolveFlag(coop::config_registry::rows::bulk_host_malformed_leave);
+        reds.malformedTolerate = coop::config::ResolveFlag(coop::config_registry::rows::bulk_malformed_tolerate);
+    }
+    b->receiver.SetReds(reds);
+    b->sender.SetReds(reds);
+    b->receiver.SetDevBudget(drill);
+    b->receiver.SetLogStale(drill);
+    b->sender.SetMisbehave(drill && coop::config::ResolveFlag(coop::config_registry::rows::bulk_drill_misbehave));
+    b->sender.SetDevOptions(drill || coop::config::ResolveInt(coop::config_registry::rows::stall_world_stream_at_pct) > 0);
+
     // A worker that did not start has said so (its one error line) and reads Failed(): the receiver refuses every Begin
     // busy and the sender every Send, so no stream is left waiting on a thread that is not there.
     b->worker.Start();
-    // The dev options (a stream's own hold) are read only while the Save's stall row asks for one.
-    b->sender.SetDevOptions(coop::config::ResolveInt(coop::config_registry::rows::stall_world_stream_at_pct) > 0);
     bulk::SetCurrentSender(&b->sender);
     bulk::SetCurrentReceiver(&b->receiver);
     {
@@ -196,12 +214,21 @@ void Session::BulkHub::ConnClosed(uint32_t hConn) {
 // A client broke a rule an honest sender never breaks (bounds apply to clients only). The claim is by the handle the
 // message arrived on, so a successor in the same slot is never ended for its predecessor.
 void Session::BulkHub::Violation(Session& s, int slot, uint32_t hConn, bool flood, const char* what) {
+    // Slot 0 is the host's link on a client: the receiver reports a host's stream as a violation only under the dev red
+    // bulk_host_malformed_leave, and the client then does what the host does to a client.
+    if (slot == 0 && s.cfg_.role == Role::Client && !flood) {
+        UE_LOGW("net: [dev] bulk_host_malformed_leave: leaving the host over its malformed stream (%s)", what);
+        bulk::Events().hostLeft.fetch_add(1, std::memory_order_acq_rel);
+        s.LeaveHost(EndReason::MalformedTransfer, "malformed bulk transfer from the host");
+        return;
+    }
     if (slot < 1 || slot >= kMaxPeers) return;
     uint32_t claimed = hConn;
     // GEN: clear -- the claim only; KickClaimed clears the generation after the inbox erase, as Kick does.
     if (!s.peerConns_[slot].compare_exchange_strong(claimed, 0)) return;
     const EndReason code = flood ? EndReason::ReliableFlood : EndReason::MalformedTransfer;
     UE_LOGW("net: slot %d broke a bulk rule (%s) -- ending its link [%s]", slot, what, Describe(code).id);
+    bulk::Events().clientEnded.fetch_add(1, std::memory_order_acq_rel);
     if (flood) s.RecordFlood(slot, hConn);
     s.KickClaimed(slot, hConn, code, flood ? "this machine sent more than a player can" : "malformed bulk transfer");
 }

@@ -21,7 +21,8 @@ enum class Tag : uint16_t {
     kSwitchSmoke = 2,  // the switch drill's smoke arm
     kDoorDent = 3,     // the door drill's dent arms: the host's leaves at the hit, in the token
     kDoorDentJoin = 4, // the same drill's joiner leg: the host's leaves, sent after the joiner's snapshot
-    kCount = 5,
+    kBulk = 5,         // the bulk transfer's drill
+    kCount = 6,
 };
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.

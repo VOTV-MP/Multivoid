@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "coop/net/bulk/bulk_dev.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/bulk_worker.h"
 
@@ -114,6 +115,8 @@ public:
     void SetHooks(Hooks hooks);
     void SetDevOptions(bool on) { devOptions_ = on; }
     void SetMisbehave(bool on) { misbehave_ = on; }
+    // The drill's red arms, before the first Send (bulk_dev.h).
+    void SetReds(const DevReds& reds) { reds_ = reds; }
 
     // Queues `bytes` as a stream of `type` to the connection behind `slot`; `meta` is kMetaBytes bytes or null. The
     // handle is always valid: a stream refused here (an unregistered type, a refused direction, a bound, no
@@ -184,6 +187,7 @@ private:
     void DrainPrepared_();
     void Pump_(Conn& c, uint64_t nowMs);
     Entry* PickNext_(Conn& c);
+    int Rank_(const Entry& e) const;
     bool BeginAllowed_(const Conn& c, const Entry& e) const;
     bool HeldNow_(Entry& e);
     bool SendBegin_(Conn& c, Entry& e, uint64_t nowMs);
@@ -196,6 +200,7 @@ private:
     Hooks               hooks_;
     bool                devOptions_ = false;
     bool                misbehave_ = false;
+    DevReds             reds_;
 
     uint32_t                                            nextHandle_ = 1;
     uint32_t                                            nextGroup_ = 1;

@@ -519,9 +519,18 @@ bool BulkSender::HeldNow_(Entry& e) {
     return true;
 }
 
+// The lowest rank goes first. Dev, behind the rows: a stream marked secondOutstanding begins ahead of its type's open
+// stream's chunks (the drill's boundary leg needs its Begin to reach the receiver mid-stream), and the red priorityOff
+// gives every stream one rank, so the oldest goes first.
+int BulkSender::Rank_(const Entry& e) const {
+    if (reds_.priorityOff) return 0;
+    if (misbehave_ && e.opts.secondOutstanding && e.state != SendState::Sending) return 0;
+    return e.spec->priority + 1;
+}
+
 // The next message to hand over, by priority between this connection's streams: a prepared stream's Begin, or a
-// started stream's next chunk. Only a type's oldest unstarted stream may Begin. The lowest priority number wins, and
-// the older stream wins a tie.
+// started stream's next chunk. Only a type's oldest unstarted stream may Begin. The lowest rank (the priority number,
+// Rank_) wins, and the older stream wins a tie.
 BulkSender::Entry* BulkSender::PickNext_(Conn& c) {
     Entry* best = nullptr;
     bool seen[kMaxTypes] = {};
@@ -540,7 +549,7 @@ BulkSender::Entry* BulkSender::PickNext_(Conn& c) {
             e.held = HeldNow_(e);
             candidate = !e.held;
         }
-        if (candidate && (!best || e.spec->priority < best->spec->priority)) best = &e;
+        if (candidate && (!best || Rank_(e) < Rank_(*best))) best = &e;
     }
     return best;
 }
@@ -616,8 +625,12 @@ void BulkSender::Pump_(Conn& c, uint64_t nowMs) {
         if (c.lastHandle != 0 && c.lastHandle != e->handle && cls < c.lastClass) {
             auto last = byHandle_.find(c.lastHandle);
             if (last != byHandle_.end() && last->second->state == SendState::Sending &&
-                last->second->nextChunk < last->second->chunkCount)
+                last->second->nextChunk < last->second->chunkCount) {
                 BULK_LOGI(kClassSwitchLine, c.lastClass, cls);
+                Events().lastSwitchFrom.store(c.lastClass, std::memory_order_relaxed);
+                Events().lastSwitchTo.store(cls, std::memory_order_relaxed);
+                Events().classSwitches.fetch_add(1, std::memory_order_acq_rel);
+            }
         }
         c.lastHandle = e->handle;
         c.lastClass = cls;
@@ -675,11 +688,15 @@ void BulkSender::OnDisconnect(uint32_t connection) {
     std::vector<Entry*> all;
     for (auto& up : c.entries) all.push_back(up.get());
     for (Entry* e : all) {
+        if (reds_.disconnectKeep) break;  // dev red: the closed connection's streams are left as they are
         if (e->state == SendState::Sending || e->state == SendState::Sent) ++streams;
         else ++queued;
         Terminate_(c, e, SendState::Cancelled, Reason::Leaving);
     }
     BULK_LOGI(kConnClosedLine, connection, streams, queued);
+    Events().lastClosedStreams.store(streams, std::memory_order_relaxed);
+    Events().connClosed.fetch_add(1, std::memory_order_acq_rel);
+    if (reds_.disconnectKeep) return;  // the connection and its streams stay in the table
     conns_.erase(ci);
     FlushFires_();
 }

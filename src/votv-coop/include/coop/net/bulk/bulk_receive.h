@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "coop/net/bulk/bulk_dev.h"
 #include "coop/net/bulk/bulk_log.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/bulk_worker.h"
@@ -73,6 +74,8 @@ public:
     // stale chunk (a chunk of a stream that is over), which the boundary legs of the drill read.
     void SetDevBudget(bool on) { devBudget_.store(on, std::memory_order_relaxed); }
     void SetLogStale(bool on) { logStale_.store(on, std::memory_order_relaxed); }
+    // The drill's red arms, before the first message (bulk_dev.h).
+    void SetReds(const DevReds& reds) { reds_ = reds; }
 
     // ---- net thread ----
     // `data`/`len` is the message payload as the session delivers it. `nowMs`: a steady clock's milliseconds.
@@ -130,6 +133,7 @@ private:
     };
 
     Conn* ConnFor_(const Peer& peer);  // null for a connection OnDisconnect closed
+    bool EndsPeer_(const Peer& peer) const;  // whether a malformed stream of this peer ends the peer (the reds swap it)
     bool ChargeFlood_(Conn& c, uint64_t nowMs, bool message, size_t len);
     void Malformed_(Conn& c, uint32_t id, const char* what, Pending& pend);
     void PushOutbox_(Conn& c, OutboxEntry&& e, Pending& pend);
@@ -153,6 +157,7 @@ private:
     const TypeRegistry& types_;
     BulkWorker&         worker_;
     Hooks               hooks_;
+    DevReds             reds_;
     std::atomic<bool>   devBudget_{false};
     std::atomic<bool>   logStale_{false};
     // Something was queued for the game thread (outbox, result, inbound End) since Tick last drained.

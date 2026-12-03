@@ -56,7 +56,8 @@ ReceiveOutcome ProcessReceive(ReceiveJob& job, const std::atomic<bool>* stopping
             out.reason = Reason::Leaving;
             return out;
         }
-        if (raw->size() != job.rawBytes || coop::net::Crc32(raw->data(), raw->size()) != job.crc) {
+        if (raw->size() != job.rawBytes ||
+            (!job.skipCrc && coop::net::Crc32(raw->data(), raw->size()) != job.crc)) {
             out.reason = Reason::Crc;
             return out;
         }

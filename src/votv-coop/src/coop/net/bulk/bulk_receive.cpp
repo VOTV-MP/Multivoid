@@ -132,13 +132,18 @@ bool BulkReceiver::ChargeFlood_(Conn& c, uint64_t nowMs, bool message, size_t le
     return messageOk && bytesOk;
 }
 
+// Whose policy a malformed stream gets: a client's ends it, a host's never ends the client. The dev reds swap the two.
+bool BulkReceiver::EndsPeer_(const Peer& peer) const {
+    return peer.fromClient ? !reds_.malformedTolerate : reds_.hostMalformedLeave;
+}
+
 // A message that breaks a rule an honest sender never breaks. From a client it is a violation (bounds apply to
 // clients only): the session ends the client, and the streams it held end with its connection. From the host it
 // ends nothing here: the caller ends the record it names, the line says the client stays.
 // MTA: CLatentReceiver::OnReceiveError (CLatentReceiver.cpp:48-56) disconnects on every receive error, whoever sent
 // it; here a host's bad stream ends only its own record, because the host may cheat and we relay.
 void BulkReceiver::Malformed_(Conn& c, uint32_t id, const char* what, Pending& pend) {
-    if (c.peer.fromClient) {
+    if (EndsPeer_(c.peer)) {
         if (c.violated) return;
         c.violated = true;
         pend.violation = true;
@@ -215,7 +220,7 @@ void BulkReceiver::BeginLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     // stream this side already answered or is still receiving, and a reply naming it would end that live stream at its
     // sender. That one is logged by Malformed_ and dropped.
     const auto hostBadId = [&] {
-        if (c.peer.fromClient || b.id <= c.highWater) return;
+        if (EndsPeer_(c.peer) || b.id <= c.highWater) return;
         c.highWater = b.id;
         Refuse_(c, b, ref, nullptr, Reason::Malformed, pend);
     };
@@ -248,7 +253,8 @@ void BulkReceiver::BeginLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     if ((spec->directions & direction) == 0) return Refuse_(c, b, ref, spec, Reason::Direction, pend);
 
     const bool deflated = (b.flags & kFlagDeflated) != 0;
-    const bool boundBroken = b.totalBytes > spec->maxBytes || b.rawBytes > spec->maxRawBytes ||
+    const bool overMax = b.totalBytes > spec->maxBytes || b.rawBytes > spec->maxRawBytes;
+    const bool boundBroken = (overMax && !reds_.boundOff) ||
                              (!deflated && b.rawBytes != b.totalBytes) || (deflated && !spec->allowDeflate) ||
                              (b.totalBytes == 0 && !spec->emptyAllowed);
     if (boundBroken) return Refuse_(c, b, ref, spec, Reason::Bound, pend);
@@ -305,7 +311,7 @@ void BulkReceiver::ChunkLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     BulkChunkHeader h;
     std::memcpy(&h, data, sizeof(h));
     if (static_cast<uint64_t>(h.id) > c.highWater) {
-        if (c.peer.fromClient) {
+        if (EndsPeer_(c.peer)) {
             Malformed_(c, h.id, "chunk above the high-water", pend);
         } else if (!c.aboveLogged) {
             c.aboveLogged = true;
@@ -336,7 +342,7 @@ void BulkReceiver::ChunkLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     const uint32_t dataLen = static_cast<uint32_t>(len) - static_cast<uint32_t>(sizeof(h));
     if (h.index != r.nextIndex || dataLen != expect) {
         Malformed_(c, h.id, h.index != r.nextIndex ? "chunk index" : "chunk length", pend);
-        if (!c.peer.fromClient) PushOutbox_(c, Detach_(r, Reason::Malformed, true), pend);
+        if (!EndsPeer_(c.peer)) PushOutbox_(c, Detach_(r, Reason::Malformed, true), pend);
         return;
     }
     r.buf.insert(r.buf.end(), data + sizeof(h), data + len);
@@ -419,6 +425,7 @@ void BulkReceiver::SubmitJob_(Record& r) {
     job.deflated = r.deflated;
     job.rawBytes = r.rawBytes;
     job.crc = r.crc;
+    job.skipCrc = reds_.crcSkip;
     job.bytes = std::move(r.buf);
     const uint64_t key = Key(r.peer.connection, r.ref.id);
     job.done = [this, key](ReceiveOutcome&& out) {
@@ -435,11 +442,18 @@ void BulkReceiver::SubmitJob_(Record& r) {
 void BulkReceiver::Say_(const Pending& pend) {
     switch (pend.said) {
     case Pending::Said::None: break;
-    case Pending::Said::HostMalformed: BULK_LOGW(kHostMalformedLine, pend.id, pend.what); break;
+    case Pending::Said::HostMalformed:
+        BULK_LOGW(kHostMalformedLine, pend.id, pend.what);
+        Events().hostStayed.fetch_add(1, std::memory_order_acq_rel);
+        break;
     case Pending::Said::HostChunkAbove:
         BULK_LOGW(kHostChunkAboveLine, pend.id, static_cast<unsigned long long>(pend.highWater));
         break;
-    case Pending::Said::Stale: BULK_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count); break;
+    case Pending::Said::Stale:
+        BULK_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count);
+        Events().lastStaleId.store(pend.id, std::memory_order_release);
+        Events().staleChunks.fetch_add(1, std::memory_order_acq_rel);
+        break;
     case Pending::Said::InboxFull: BULK_LOGW(kInboxFullLine, pend.connection); break;
     }
 }
