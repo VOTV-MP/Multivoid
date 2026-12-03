@@ -89,8 +89,10 @@ bool DetectorWellFormed(const net::DetectorPulsePayload& p) {
         return p.x == 0.f && p.y == 0.f && p.z == 0.f && p.nx == 0 && p.ny == 0 && p.nz == 0 && p.powr == 0;
     if (!(std::fabs(p.x) <= net::kMaxCoord && std::fabs(p.y) <= net::kMaxCoord && std::fabs(p.z) <= net::kMaxCoord)) return false;
     if (p.nx < -127 || p.ny < -127 || p.nz < -127) return false;
-    const int len2 = p.nx * p.nx + p.ny * p.ny + p.nz * p.nz;
-    return len2 <= 130 * 130;
+    // A unit normal is 127 long in these units; the sender's rounding of each axis moves that by under one, so 2 % either way.
+    constexpr float kLoLen = 127.f * 0.98f, kHiLen = 127.f * 1.02f;
+    const float len2 = static_cast<float>(p.nx * p.nx + p.ny * p.ny + p.nz * p.nz);
+    return len2 >= kLoLen * kLoLen && len2 <= kHiLen * kHiLen;
 }
 
 // Every detector check the dispatcher drops (the wrong length or malformed) is counted on one counter, logged at the first
@@ -99,7 +101,8 @@ void DropDetector(const net::Session::ReliableMessage& msg) {
     static uint64_t s_dropped = 0;
     const uint64_t n = ++s_dropped;
     if ((n & (n - 1)) == 0)
-        UE_LOGW("event_feed: a detector check dropped (malformed), from slot %d: %llu so far", msg.senderPeerSlot,
+        UE_LOGW("event_feed: a detector check dropped (of %zu bytes or malformed), from slot %d: %llu so far",
+                static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot,
                 static_cast<unsigned long long>(n));
 }
 
@@ -288,8 +291,7 @@ bool HandlePropDeviceEvent(net::Session& session,
     case net::ReliableKind::DetectorPulse: {
         // CLIENT->HOST its detector's check; HOST->ALL one it passed on (coop/props/detector_sync).
         if (msg.payloadLen != sizeof(net::DetectorPulsePayload)) {
-            UE_LOGW("event_feed: a detector check of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            DropDetector(msg);
             break;
         }
         net::DetectorPulsePayload p{};

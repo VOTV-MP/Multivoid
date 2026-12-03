@@ -5,12 +5,15 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_audio_stream.h"
 
 #include <cmath>
 #include <cstdint>
@@ -21,11 +24,9 @@ namespace {
 namespace R = reflection;
 namespace P = profile;
 
-// The assets the detector's own graph loads (comp_metalDetector's init and checkRadius), and the attenuation the tree's
-// other positional sounds use.
+// The assets the detector's own graph loads (comp_metalDetector's init and checkRadius).
 constexpr const wchar_t* kPulsePath = L"/Game/particles/eff_metalDetectorPulse.eff_metalDetectorPulse";
 constexpr const wchar_t* kBeepPath = L"/Game/audio/effects/detectBeep.detectBeep";
-constexpr const wchar_t* kAttenuationPath = L"/Game/audio/misc/att_default.att_default";
 
 // The game's constants: `maxt` is 2 with nothing found and lerp(1, 0.05, powr^4) otherwise (never over 1); the beep's volume
 // is the init's SpawnSoundAttached 0.5, its pitch 0.8 with nothing found and lerp(1, 1.5, powr^2) otherwise.
@@ -49,10 +50,12 @@ const T* Field(void* obj, R::InstanceOffset& offset) {
 
 bool Finite(const FVector& v) { return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z); }
 
-// An asset by its path, kept while it lives. One that did not load is not asked for again (said once), so a missing asset
+// An asset by its path, held by a pin once loaded so the collector never takes it between two checks (the tree's way to keep
+// a loaded asset, engine_audio's attenuation). One that did not load is not asked for again (said once), so a missing asset
 // costs one load for the run and no walk per beep.
 struct Asset {
     CachedObjRef ref;
+    GcPin pin;
     bool failed = false;
 };
 
@@ -66,10 +69,11 @@ void* Resolve(Asset& a, const wchar_t* path) {
         return nullptr;
     }
     a.ref.Set(loaded);
+    a.pin.Pin(loaded);   // refused when the game already roots it: then its owner keeps it
     return loaded;
 }
 
-Asset g_pulse, g_beep, g_attenuation;
+Asset g_pulse, g_beep;
 
 // The step a pulse stopped at, said once per step: a step that fails fails every check, four times a second.
 enum PulseStep : uint8_t {
@@ -138,23 +142,25 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
     static void* s_spawn = nullptr;
     static void* s_setFloat = nullptr;
     static R::FName s_opacity{0, 0};
+    static bool s_resolved = false;
     if (!worldContext) return PulseStopped(kNoContext, "the world context is null");
     if (!Finite(at) || !Finite(normal)) return PulseStopped(kNotFinite, "the hit or its normal is not finite");
     void* const tmpl = Resolve(g_pulse, kPulsePath);
     if (!tmpl) return PulseStopped(kNoAsset, "eff_metalDetectorPulse is not loaded");
-    if (!s_spawn) {
+    // Looked up once for the process, a miss included: a class that does not resolve is a walk of the whole object array each
+    // time it is asked for, four times a second per remote holder (each failed step says so once below).
+    if (!s_resolved) {
+        s_resolved = true;
         s_gameplayStatics = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
         if (void* const cls = s_gameplayStatics ? R::ClassOf(s_gameplayStatics) : nullptr)
             s_spawn = R::FindFunction(cls, L"SpawnEmitterAtLocation");
-    }
-    // SetFloatParameter is declared on UFXSystemComponent, the parent of UParticleSystemComponent, and FindFunction does not climb
-    // the super chain (drone.cpp resolves it the same way).
-    if (!s_setFloat) {
+        // SetFloatParameter is declared on UFXSystemComponent, the parent of UParticleSystemComponent, and FindFunction does not
+        // climb the super chain (drone.cpp resolves it the same way).
         if (void* const fx = R::FindClass(L"FXSystemComponent")) s_setFloat = R::FindFunction(fx, L"SetFloatParameter");
+        s_opacity = fname_utils::StringToFName(L"opacity");
     }
     if (!s_spawn) return PulseStopped(kNoSpawnFn, "GameplayStatics::SpawnEmitterAtLocation does not resolve");
     if (!s_setFloat) return PulseStopped(kNoSetFloatFn, "FXSystemComponent::SetFloatParameter does not resolve");
-    if (s_opacity.ComparisonIndex == 0) s_opacity = fname_utils::StringToFName(L"opacity");
     if (s_opacity.ComparisonIndex == 0) return PulseStopped(kNoOpacityName, "the FName 'opacity' does not resolve");
     // Conv_VectorToRotator: the yaw of the normal's plane projection, the pitch of its rise over that.
     const FRotator rot{std::atan2(normal.Z, std::hypot(normal.X, normal.Y)) * 57.29578f, std::atan2(normal.Y, normal.X) * 57.29578f,
@@ -184,15 +190,21 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
 void Preload() {
     Resolve(g_pulse, kPulsePath);
     Resolve(g_beep, kBeepPath);
-    Resolve(g_attenuation, kAttenuationPath);
 }
 
-bool PlayBeep(void* worldContext, const FVector& at, float powr, bool found) {
-    if (!worldContext || !Finite(at)) return false;
+bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found) {
+    if (!body) return false;
     void* const sound = Resolve(g_beep, kBeepPath);
     if (!sound) return false;
     const float pitch = found ? 1.f + 0.5f * Square(Clamp01(powr)) : 0.8f;
-    engine::PlaySoundAtLocation(worldContext, sound, at, Resolve(g_attenuation, kAttenuationPath), kBeepVolume, pitch);
+    // The game's own beep: one audio component, its pitch set and Activate(true) for each beep, which starts the sound over.
+    if (void* const comp = beeper.Get()) return component_calls::SetPitchMultiplier(comp, pitch) && component_calls::Activate(comp);
+    // The game's SpawnSoundAttached takes no attenuation asset (the wave's own) and no concurrency; the component stays after
+    // the sound ends, so the next beep restarts it, and goes with the body.
+    void* const root = engine::RootComponentOf(body);
+    void* const comp = root ? engine::SpawnSoundAttached(sound, root, nullptr, kBeepVolume, pitch, true, false) : nullptr;
+    if (!comp) return false;
+    beeper.Set(comp);
     return true;
 }
 

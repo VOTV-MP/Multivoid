@@ -83,6 +83,16 @@ bool SetVolumeMultiplier(void* comp, float mult) {
     return ue_wrap::Call(comp, f);
 }
 
+bool SetPitchMultiplier(void* comp, float mult) {
+    if (!comp) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetPitchMultiplier");
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<float>(L"NewPitchMultiplier", mult);
+    return ue_wrap::Call(comp, f);
+}
+
 bool SetWorldScale3D(void* comp, float uniformScale) {
     // Declared on USceneComponent, which no component class a caller holds is.
     void* fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetWorldScale3D") : nullptr;

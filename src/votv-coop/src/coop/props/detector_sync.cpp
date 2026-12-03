@@ -12,11 +12,13 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -46,8 +48,7 @@ constexpr uint64_t kFreshMs = 700;     // a holder's checks come each 250 ms; pa
 constexpr float kReachCm = 1000.f;     // HOST: the hit within this of the sender's body (the trace is 500 long)
 // HOST: one sender's checks. A detector checks four times a second; a stalled link delivers its reliable backlog at once,
 // so the bucket holds a second's worth and a half of them and refills a little over the real rate.
-constexpr float kBurst = 6.f;
-constexpr float kRefillPerSec = 5.f;
+constexpr N::IntentBudget kBudget{6.f, 5.f};
 
 // What a refused check is told as: one line for each reason, then the count at the session's end.
 enum Why : int { kReach = 0, kRate, kWhyCount };
@@ -61,14 +62,11 @@ struct Remote {
     uint64_t lastAt = 0, beepAt = 0;
     float powr = 0.f;
     bool found = false;
+    ue_wrap::CachedObjRef beeper;   // its one beep component, on its body
 };
 Remote g_remote[N::kMaxPeers];
 
-struct Budget {
-    float tokens = kBurst;
-    uint64_t at = 0;
-};
-Budget g_budget[N::kMaxPeers];
+N::IntentBucket g_budget[N::kMaxPeers];
 
 Counts g_counts;
 bool g_whySaid[kWhyCount] = {};
@@ -99,19 +97,17 @@ void ShowPulse(const N::DetectorPulsePayload& p) {
 }
 
 // Another player's detector beeps at its body, which a puppet that is not up yet does not give (counted, said once).
-void Beep(int slot, const Remote& r) {
-    void* const me = coop::players::Registry::Get().Local();
+void Beep(int slot, Remote& r) {
     void* const body = Body(slot);
-    ue_wrap::FVector at{};
-    if (!me || !body || !E::TryGetActorLocation(body, at)) {
+    if (!body) {
         ++g_counts.noBody;
-        if (me && !g_noBodySaid) {
+        if (!g_noBodySaid) {
             g_noBodySaid = true;
             UE_LOGI("detector_sync: slot %d's detector beeps and its body is not here yet -- no beep (said once)", slot);
         }
         return;
     }
-    if (MD::PlayBeep(me, at, r.powr, r.found)) ++g_counts.beeps;
+    if (MD::PlayBeep(body, r.beeper, r.powr, r.found)) ++g_counts.beeps;
 }
 
 void Play(int slot, const N::DetectorPulsePayload& p) {
@@ -121,7 +117,10 @@ void Play(int slot, const N::DetectorPulsePayload& p) {
     r.lastAt = now;
     r.powr = p.powr / 255.f;
     r.found = (p.flags & N::kDetectorFound) != 0;
-    if (r.found) ShowPulse(p);
+    if (r.found) {
+        ShowPulse(p);
+        r.beepAt = now;   // the game's found check restarts its beep each time, on top of its tick's
+    }
     ++g_counts.applied;
 }
 
@@ -147,17 +146,6 @@ void OnCheckPost(const sg::Call& c) {
     if (g_session->SendReliable(N::ReliableKind::DetectorPulse, &p, sizeof(p)) && ++g_counts.sent <= 3)
         UE_LOGI("detector_sync: %s its detector's check sent (found %d, strength %u)", IsHost() ? "HOST" : "CLIENT", chk.found ? 1 : 0,
                 p.powr);
-}
-
-// HOST: does this sender's budget take one more check.
-bool TakeBudget(int slot, uint64_t now) {
-    Budget& b = g_budget[slot];
-    const float refill = b.at ? static_cast<float>(now - b.at) * kRefillPerSec / 1000.f : kBurst;
-    b.tokens = b.tokens + refill > kBurst ? kBurst : b.tokens + refill;
-    b.at = now;
-    if (b.tokens < 1.f) return false;
-    b.tokens -= 1.f;
-    return true;
 }
 
 // HOST: the pulse's hit within the sender's reach of the body this host sees of it (a body not up yet is out of reach).
@@ -219,7 +207,7 @@ void OnPulse(int senderSlot, const N::DetectorPulsePayload& p) {
     // A client's bound, the host's alone (the host's own check is its own): the sender's budget, then its hit within reach of
     // its body. The pulse is the sender's by the slot it came from, whatever `slot` says.
     static const bool s_boundOff = coop::config::ResolveFlag(coop::config_registry::rows::detector_bound_off);
-    if (!s_boundOff && !TakeBudget(senderSlot, ::GetTickCount64())) {
+    if (!s_boundOff && !g_budget[senderSlot].Take(kBudget, ::GetTickCount64())) {
         Refuse(kRate, senderSlot);
         return;
     }
@@ -228,9 +216,24 @@ void OnPulse(int senderSlot, const N::DetectorPulsePayload& p) {
         return;
     }
     Play(senderSlot, p);
-    N::DetectorPulsePayload out = p;
+    // Each field copied into a zeroed payload: a client's pad bytes are not relayed.
+    N::DetectorPulsePayload out{};
+    out.x = p.x;
+    out.y = p.y;
+    out.z = p.z;
+    out.nx = p.nx;
+    out.ny = p.ny;
+    out.nz = p.nz;
+    out.powr = p.powr;
+    out.flags = p.flags;
     out.slot = static_cast<uint8_t>(senderSlot);
     g_session->SendReliable(N::ReliableKind::DetectorPulse, &out, sizeof(out), senderSlot);
+}
+
+void OnPeerLeft(uint8_t slot) {
+    if (slot >= N::kMaxPeers) return;
+    g_budget[slot].Reset();
+    g_remote[slot] = Remote{};
 }
 
 Counts Stats() { return g_counts; }
@@ -243,7 +246,7 @@ void OnDisconnect() {
                 g_counts.refusedReach, g_counts.refusedRate);
     g_counts = Counts{};
     for (Remote& r : g_remote) r = Remote{};
-    for (Budget& b : g_budget) b = Budget{};
+    for (N::IntentBucket& b : g_budget) b.Reset();
     for (bool& s : g_whySaid) s = false;
     g_noBodySaid = false;
 }

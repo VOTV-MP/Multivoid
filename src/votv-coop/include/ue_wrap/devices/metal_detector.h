@@ -16,6 +16,10 @@
 
 #include "ue_wrap/core/types.h"
 
+namespace ue_wrap {
+class CachedObjRef;
+}
+
 namespace ue_wrap::metal_detector {
 
 // What one check left in the component, as the game wrote it.
@@ -43,13 +47,15 @@ bool SetActive(void* comp, bool on);
 // in the log. Game thread.
 bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, float powr);
 
-// Loads the pulse effect, the beep sound and the attenuation now, so a first check or beep does not load them on the tick. A
-// path that does not load is said once, as when it is asked for later. Game thread.
+// Loads the pulse effect and the beep sound now and pins them, so a first check or beep does not load them on the tick and
+// no collection takes them after. A path that does not load is said once, as when it is asked for later. Game thread.
 void Preload();
 
-// One beep of the detector's sound (detectBeep) at `at`, at the pitch the game gives that strength. False when the sound or
-// the call does not resolve. Game thread.
-bool PlayBeep(void* worldContext, const FVector& at, float powr, bool found);
+// One beep of the detector's sound (detectBeep) from `body`, an actor, at the pitch the game gives that strength. As the game's
+// own detector does, it keeps one audio component: `beeper` holds it (empty until the first beep, which spawns it attached to
+// the body's root with no attenuation asset), and each later beep sets its pitch and activates it again, so the sound starts
+// over. False when the sound or a call does not resolve. Game thread.
+bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found);
 
 // The seconds between the detector's own beeps: `maxt`.
 float BeepIntervalSeconds(float powr, bool found);

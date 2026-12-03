@@ -1560,8 +1560,6 @@ enum class ReliableKind : uint16_t {
     // DetectorPulsePayload.
     DetectorPulse = 356,
 
-
-
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
     // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own

@@ -27,6 +27,10 @@ void Tick();
 // `senderSlot`: the slot the message came from (0 the host's). The payload is well formed (the dispatcher checked it).
 void OnPulse(int senderSlot, const coop::net::DetectorPulsePayload& p);
 
+// A peer left the session: its check budget and what this peer last heard of its detector go, so the slot's next occupant
+// starts clean.
+void OnPeerLeft(uint8_t slot);
+
 void OnDisconnect();
 
 // This session's counts, for the detector drill's verdict and the session-end line.
