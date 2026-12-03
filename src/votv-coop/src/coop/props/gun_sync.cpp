@@ -7,6 +7,12 @@
 // holder's recoil. firePrimary, around it, plays the next of `audioset_bulletPrimary` and spawns `muzzleFlash` at
 // `muzzle`. The guns that override fireBulletPrimary (crossbow, flare gun, fireball gun, prop gun, nerf gun) fire their
 // own projectiles and are not this lane's.
+//
+// prop_plunger_C::playerHandUse_RMB: a plungerProjectile_C spawned at the holder's camera with `vel` its look times 2500
+// plus its own velocity, then the held plunger destroyed. The projectile's begin play sets its sphere's velocity to `vel`
+// and plays a 2D swing; each tick turns it along its velocity and sphere-traces from its last place, and on a blocking hit
+// spawns a frozen prop_plunger_C stuck to the surface (attached to the hit component), pushes that component, plays its
+// rubber impact and destroys itself. The stuck plunger is the host's (coop/props/prop_drop_intent); the flight is here.
 
 #include "coop/props/gun_sync.h"
 
@@ -14,6 +20,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -21,6 +28,8 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/engine_physics.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
@@ -28,6 +37,7 @@
 #include <cmath>
 #include <cstdint>
 #include <random>
+#include <vector>
 
 namespace coop::gun_sync {
 namespace {
@@ -43,6 +53,14 @@ constexpr int kTagShot = 0x47554E31;   // 'GUN1'
 UE_FACT_FN(kRowBoltFire, "gun_sync", L"prop_funGun_crossbow_C", L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowBoltBegin, "gun_sync", L"crossbowBolt_C", L"ReceiveBeginPlay", Declared);
 constexpr int kTagBoltFire = 0x47554E32, kTagBoltBegin = 0x47554E33;   // 'GUN2', 'GUN3'
+UE_FACT_FN(kRowPlungerThrow, "gun_sync", L"prop_plunger_C", L"playerHandUse_RMB", Declared);
+UE_FACT_FN(kRowPlungerBegin, "gun_sync", L"plungerProjectile_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowPlungerTick, "gun_sync", L"plungerProjectile_C", L"ReceiveTick", Declared);
+constexpr int kTagPlungerThrow = 0x47554E34, kTagPlungerBegin = 0x47554E35, kTagPlungerTick = 0x47554E36;   // 'GUN4'..'GUN6'
+constexpr uint8_t kKindBolt = 0, kKindZeus = 1, kKindPlunger = 2;
+constexpr uint64_t kPlungerGapMs = 250;      // a client's plungers past four a second are not passed on
+constexpr uint64_t kPlungerLifeMs = 4000;    // a copy that never lands ends here
+constexpr float kPlungerLead = 50.f;         // a copy begins this far ahead of the thrower's eye, clear of its body
 constexpr float kRangeCm = 10000.f;
 constexpr int kMaxPellets = 16;
 constexpr uint64_t kMinGapMs = 25;   // a client's shots past forty a second are not passed on
@@ -53,6 +71,17 @@ uint64_t g_lastAt[N::kMaxPeers] = {};
 uint32_t g_sent = 0, g_shown = 0, g_holes = 0, g_dropped = 0, g_particles = 0, g_bolts = 0, g_boltCopies = 0;
 int g_inBoltFire = 0;        // this peer's own crossbow's fire body is running
 bool g_flyingCopy = false;   // a bolt's copy is being made here
+uint64_t g_lastPlungerAt[N::kMaxPeers] = {};
+uint32_t g_plungers = 0, g_plungerCopies = 0, g_plungerLanded = 0;
+int g_inPlungerThrow = 0;       // this peer's own plunger's throw body is running
+bool g_flyingPlunger = false;   // a plunger's copy is being made here
+// The plunger copies in flight here: each ends when its flight turns (it struck something) or slows, or at its life.
+struct PlungerCopy {
+    ue_wrap::CachedObjRef actor;
+    FVector v0{};
+    uint64_t bornMs = 0;
+};
+std::vector<PlungerCopy> g_plungerFlights;
 std::mt19937 g_rng{0x47554E31u};
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
@@ -221,7 +250,7 @@ sg::Verdict OnBoltBeginPre(const sg::Call& c) {
     if (!vel || !E::TryGetActorLocation(c.object, at)) return sg::Verdict::Run;
     N::BoltShotPayload p{};
     p.slot = static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId());
-    p.zeus = R::NameEquals(R::NameOf(R::ClassOf(c.object)), L"crossbowBolt_zeus_C") ? 1 : 0;
+    p.kind = R::NameEquals(R::NameOf(R::ClassOf(c.object)), L"crossbowBolt_zeus_C") ? kKindZeus : kKindBolt;
     p.loc[0] = at.X;
     p.loc[1] = at.Y;
     p.loc[2] = at.Z;
@@ -237,7 +266,7 @@ sg::Verdict OnBoltBeginPre(const sg::Call& c) {
 void FlyBolt(uint8_t slot, const N::BoltShotPayload& p) {
     void* const gun = coop::hand_item::MirrorActorForSlot(slot);
     if (!IsGun(gun)) return;
-    void* const cls = R::FindClass(p.zeus ? L"crossbowBolt_zeus_C" : L"crossbowBolt_C");
+    void* const cls = R::FindClass(p.kind == kKindZeus ? L"crossbowBolt_zeus_C" : L"crossbowBolt_C");
     if (!cls) return;
     const FVector at{p.loc[0], p.loc[1], p.loc[2]};
     const float speed = std::sqrt(p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2]);
@@ -255,6 +284,120 @@ void FlyBolt(uint8_t slot, const N::BoltShotPayload& p) {
     if (ok && ++g_boltCopies <= 6) UE_LOGI("gun_sync: slot %u's crossbow bolt flown here", slot);
 }
 
+// This peer's own plunger is thrown: the projectile it begins inside is the thrower's, and goes out.
+sg::Verdict OnPlungerThrowPre(const sg::Call& c) {
+    if (c.tag == kTagPlungerThrow && c.object == coop::hand_item::LocalHandActor()) ++g_inPlungerThrow;
+    return sg::Verdict::Run;
+}
+void OnPlungerThrowPost(const sg::Call& c) {
+    if (c.tag == kTagPlungerThrow && g_inPlungerThrow > 0) --g_inPlungerThrow;
+}
+bool IsPlungerCopy(void* o) {
+    for (const PlungerCopy& f : g_plungerFlights)
+        if (f.actor.Raw() == o) return true;
+    return false;
+}
+// A copy's own begin play (its 2D swing, heard by every player as its own) is not run: its velocity is set here. The
+// thrower's own begins its flight, and the flight goes out.
+sg::Verdict OnPlungerBeginPre(const sg::Call& c) {
+    if (c.tag != kTagPlungerBegin || !c.object) return sg::Verdict::Run;
+    if (g_flyingPlunger) return sg::Verdict::Cancel;
+    if (g_inPlungerThrow <= 0 || !(IsHost() || IsClient()) || !g_session->connected()) return sg::Verdict::Run;
+    const FVector* const vel = Field<FVector>(c.object, L"vel");
+    FVector at{};
+    if (!vel || !E::TryGetActorLocation(c.object, at)) return sg::Verdict::Run;
+    N::BoltShotPayload p{};
+    p.slot = static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId());
+    p.kind = kKindPlunger;
+    p.loc[0] = at.X;
+    p.loc[1] = at.Y;
+    p.loc[2] = at.Z;
+    p.vel[0] = vel->X;
+    p.vel[1] = vel->Y;
+    p.vel[2] = vel->Z;
+    if (g_session->SendReliable(N::ReliableKind::BoltShot, &p, sizeof(p)) && ++g_plungers <= 4)
+        UE_LOGI("gun_sync: %s its thrown plunger sent", IsHost() ? "HOST" : "CLIENT");
+    return sg::Verdict::Run;
+}
+// A copy's tick (its trace, whose hit would stick a second plunger) is not run: the flight is its body's own.
+sg::Verdict OnPlungerTickPre(const sg::Call& c) {
+    return c.tag == kTagPlungerTick && IsPlungerCopy(c.object) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// The rotation the projectile's tick gives it: its up along the velocity (makeRotationFromAxes(cross(cross(v, z), v),
+// cross(v, z), v)).
+ue_wrap::FRotator AlongVelocity(const FVector& v) {
+    constexpr float kDeg = 57.2957795f;
+    const float n = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
+    if (n <= 0.f) return {};
+    const FVector d{v.X / n, v.Y / n, v.Z / n};
+    FVector x{-d.Z * d.X, -d.Z * d.Y, 1.f - d.Z * d.Z};   // z less its part along d
+    const float xn = std::sqrt(x.X * x.X + x.Y * x.Y + x.Z * x.Z);
+    if (xn < 1e-4f) return {d.Z > 0.f ? 0.f : 180.f, 0.f, 0.f};   // straight up or down
+    x = {x.X / xn, x.Y / xn, x.Z / xn};
+    const float yh = std::sqrt(d.X * d.X + d.Y * d.Y);
+    const FVector y{d.Y / yh, -d.X / yh, 0.f};   // cross(d, z)
+    const float pitch = std::atan2(x.Z, std::sqrt(x.X * x.X + x.Y * x.Y));
+    const float yaw = std::atan2(x.Y, x.X);
+    const FVector sy{-std::sin(yaw), std::cos(yaw), 0.f};   // the Y axis of (pitch, yaw, 0)
+    const float roll = std::atan2(d.X * sy.X + d.Y * sy.Y + d.Z * sy.Z, y.X * sy.X + y.Y * sy.Y);
+    return {pitch * kDeg, yaw * kDeg, roll * kDeg};
+}
+
+// A copy of `slot`'s thrown plunger, flown here: its body given the thrower's velocity, its tick refused.
+void FlyPlunger(uint8_t slot, const N::BoltShotPayload& p) {
+    void* const cls = R::FindClass(L"plungerProjectile_C");
+    const FVector v{p.vel[0], p.vel[1], p.vel[2]};
+    const float speed = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
+    if (!cls || !(speed > 1.f) || !std::isfinite(speed)) return;
+    const FVector at{p.loc[0] + v.X / speed * kPlungerLead, p.loc[1] + v.Y / speed * kPlungerLead,
+                     p.loc[2] + v.Z / speed * kPlungerLead};
+    const ue_wrap::FRotator rot = AlongVelocity(v);
+    void* const copy = E::BeginDeferredSpawn(cls, at, rot);
+    if (!copy) return;
+    if (FVector* const f = Field<FVector>(copy, L"vel")) *f = v;
+    PlungerCopy flight;
+    flight.actor.Set(copy);
+    flight.v0 = v;
+    flight.bornMs = ::GetTickCount64();
+    g_plungerFlights.push_back(flight);
+    g_flyingPlunger = true;
+    const bool ok = E::FinishDeferredSpawn(copy, at, rot);
+    g_flyingPlunger = false;
+    void* const* const sphere = ok ? Field<void*>(copy, L"sphere") : nullptr;
+    const bool flies = sphere && *sphere && E::SetComponentLinearVelocity(*sphere, v.X, v.Y, v.Z);
+    if (ok && ++g_plungerCopies <= 6) UE_LOGI("gun_sync: slot %u's thrown plunger flown here (flies=%d)", slot, flies ? 1 : 0);
+}
+
+// The plunger copies in flight: one whose flight turned or slowed (it struck something; the thrower's stuck plunger
+// stands there, the host's) or outlived its life ends.
+void TickPlungerFlights() {
+    if (g_plungerFlights.empty()) return;
+    const uint64_t now = ::GetTickCount64();
+    for (size_t i = 0; i < g_plungerFlights.size();) {
+        PlungerCopy& f = g_plungerFlights[i];
+        void* const a = f.actor.Get();
+        bool end = !a;
+        if (a && now >= f.bornMs + 100) {
+            const FVector v = E::GetActorVelocity(a);
+            const float s0 = std::sqrt(f.v0.X * f.v0.X + f.v0.Y * f.v0.Y + f.v0.Z * f.v0.Z);
+            const float s = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z);
+            const float along = v.X * f.v0.X + v.Y * f.v0.Y + v.Z * f.v0.Z;
+            end = now >= f.bornMs + kPlungerLifeMs || s < 0.4f * s0 || along < 0.5f * s * s0;
+        }
+        if (end) {
+            if (a) {
+                E::DestroyActor(a);
+                ++g_plungerLanded;
+            }
+            g_plungerFlights[i] = g_plungerFlights.back();
+            g_plungerFlights.pop_back();
+            continue;
+        }
+        ++i;
+    }
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
@@ -263,22 +406,28 @@ void Install(N::Session* session) {
     g_watched = true;
     if (!sg::WatchName(kRowShot, kTagShot, nullptr, &OnShotPost) ||
         !sg::WatchName(kRowBoltFire, kTagBoltFire, &OnBoltFirePre, &OnBoltFirePost) ||
-        !sg::WatchName(kRowBoltBegin, kTagBoltBegin, &OnBoltBeginPre, nullptr))
-        UE_LOGE("gun_sync: a watch on the fun gun's shot or the crossbow's bolt was refused");
+        !sg::WatchName(kRowBoltBegin, kTagBoltBegin, &OnBoltBeginPre, nullptr) ||
+        !sg::WatchName(kRowPlungerThrow, kTagPlungerThrow, &OnPlungerThrowPre, &OnPlungerThrowPost) ||
+        !sg::WatchName(kRowPlungerBegin, kTagPlungerBegin, &OnPlungerBeginPre, nullptr) ||
+        !sg::WatchName(kRowPlungerTick, kTagPlungerTick, &OnPlungerTickPre, nullptr))
+        UE_LOGE("gun_sync: a watch on the fun gun's shot, the crossbow's bolt or the plunger's throw was refused");
 }
 
 void Tick() {
+    TickPlungerFlights();
     if (!g_watched || g_settled) return;
     sg::ResolvePendingNames();
     if (!sg::NameWatchSettled(kRowShot, kTagShot) || !sg::NameWatchSettled(kRowBoltFire, kTagBoltFire) ||
-        !sg::NameWatchSettled(kRowBoltBegin, kTagBoltBegin))
+        !sg::NameWatchSettled(kRowBoltBegin, kTagBoltBegin) || !sg::NameWatchSettled(kRowPlungerThrow, kTagPlungerThrow) ||
+        !sg::NameWatchSettled(kRowPlungerBegin, kTagPlungerBegin) || !sg::NameWatchSettled(kRowPlungerTick, kTagPlungerTick))
         return;
     g_settled = true;
     if (sg::NameWatchLive(kRowShot, kTagShot) && sg::NameWatchLive(kRowBoltFire, kTagBoltFire) &&
-        sg::NameWatchLive(kRowBoltBegin, kTagBoltBegin))
-        UE_LOGI("gun_sync: the watches on the fun gun's shot and the crossbow's bolt are live");
+        sg::NameWatchLive(kRowBoltBegin, kTagBoltBegin) && sg::NameWatchLive(kRowPlungerThrow, kTagPlungerThrow) &&
+        sg::NameWatchLive(kRowPlungerBegin, kTagPlungerBegin) && sg::NameWatchLive(kRowPlungerTick, kTagPlungerTick))
+        UE_LOGI("gun_sync: the watches on the fun gun's shot, the crossbow's bolt and the plunger's throw are live");
     else
-        UE_LOGE("gun_sync: a gun watch is not live -- a shot or bolt stays the shooter's to see and hear");
+        UE_LOGE("gun_sync: a gun watch is not live -- a shot, bolt or thrown plunger stays the shooter's to see and hear");
 }
 
 void OnShot(int senderSlot, const N::GunShotPayload& in) {
@@ -303,17 +452,28 @@ void OnShot(int senderSlot, const N::GunShotPayload& in) {
 
 void OnBolt(int senderSlot, const N::BoltShotPayload& in) {
     N::BoltShotPayload p = in;
+    if (p.kind > kKindPlunger) return;
+    const bool plunger = p.kind == kKindPlunger;
     if (IsHost()) {
         if (senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
-        if (!coop::hand_item::HeldClassIsA(static_cast<uint8_t>(senderSlot), L"prop_funGun_crossbow_C")) return;
+        if (plunger) {
+            // The held plunger is destroyed by its own throw, so the hand's record may already be empty: the pace bounds it.
+            const uint64_t now = ::GetTickCount64();
+            if (g_lastPlungerAt[senderSlot] && now < g_lastPlungerAt[senderSlot] + kPlungerGapMs) return;
+            g_lastPlungerAt[senderSlot] = now;
+        } else if (!coop::hand_item::HeldClassIsA(static_cast<uint8_t>(senderSlot), L"prop_funGun_crossbow_C")) {
+            return;
+        }
         p.slot = static_cast<uint8_t>(senderSlot);
-        FlyBolt(p.slot, p);
+        if (plunger) FlyPlunger(p.slot, p);
+        else FlyBolt(p.slot, p);
         g_session->SendReliable(N::ReliableKind::BoltShot, &p, sizeof(p), senderSlot);
         return;
     }
     if (!IsClient() || senderSlot != 0 || p.slot >= N::kMaxPeers) return;
     if (p.slot == static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId())) return;
-    FlyBolt(p.slot, p);
+    if (plunger) FlyPlunger(p.slot, p);
+    else FlyBolt(p.slot, p);
 }
 
 bool IsCopyDamager(void* damager) { return IsGun(damager); }
@@ -323,8 +483,15 @@ void OnDisconnect() {
         UE_LOGI("gun_sync: session end -- shots sent %u, shown %u, bullet holes %u, a client's past the pace %u", g_sent,
                 g_shown, g_holes, g_dropped);
     g_sent = g_shown = g_holes = g_dropped = g_particles = g_bolts = g_boltCopies = 0;
-    g_inBoltFire = 0;
+    if (g_plungers || g_plungerCopies)
+        UE_LOGI("gun_sync: session end -- plungers thrown %u, others' flown here %u", g_plungers, g_plungerCopies);
+    g_plungers = g_plungerCopies = g_plungerLanded = 0;
+    g_inBoltFire = g_inPlungerThrow = 0;
     for (uint64_t& t : g_lastAt) t = 0;
+    for (uint64_t& t : g_lastPlungerAt) t = 0;
+    for (PlungerCopy& f : g_plungerFlights)
+        if (void* const a = f.actor.Get()) E::DestroyActor(a);
+    g_plungerFlights.clear();
 }
 
 }  // namespace coop::gun_sync

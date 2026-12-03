@@ -10,8 +10,7 @@
 //              lands.
 //   A crossbow's bolt (crossbowBolt_C, a flying actor, not a prop) goes out as it begins (BoltShot), and every other
 //   peer flies a copy of it, owned by its copy of the shooter's crossbow so its damage is refused; its push and its
-//   sticking stand. The shooter's own bolt's damage is the hit lane's.
-// Game thread.
+//   sticking stand. The shooter's own bolt's damage is the hit lane's. Game thread.
 
 #pragma once
 
@@ -29,6 +28,11 @@ void Install(coop::net::Session* session);
 void Tick();
 
 void OnShot(int senderSlot, const coop::net::GunShotPayload& p);
+
+// A thrown plunger (plungerProjectile_C) rides the bolt's message as it begins (BoltShot, kind 2): every other peer
+// flies a copy, its swing and its tick refused (the tick's landing would stick a second plunger): the copy's body flies
+// and ends where its flight turns. The stuck plunger the thrower's own landing leaves is the host's
+// (coop/props/prop_drop_intent).
 void OnBolt(int senderSlot, const coop::net::BoltShotPayload& p);
 
 // Is `damager` a fun gun: the owner of a crossbow bolt's copy this lane flew, whose damage the hit lane refuses on

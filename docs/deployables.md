@@ -97,6 +97,17 @@ answered, its copy the host's again) with red_judge (the host's judge off); join
 its ready edge, takes up the hose the save carries and lays a new one; the rejoined client must be laid the new hose, tied,
 and told the first gone) with red_join (the set is withheld).
 
+## A thrown plunger
+
+A thrown plunger's projectile (`plungerProjectile_C`) flew on the thrower's machine alone and, landed, left a frozen
+plunger stuck where it hit on that machine alone. The flight now goes out as it begins (`BoltShot`, kind 2, through the
+host, as a crossbow's bolt does): every other player flies a copy with the thrower's velocity, its swing and its tick
+refused (the tick's landing would stick a second plunger), and the copy ends where its flight turns. The stuck plunger
+the thrower's own landing leaves goes to the host as a torn sheet does (`coop/props/prop_drop_intent`), and the host
+makes it for everyone. `[V]` (`coop/dev/entity_probe`, `groupd` and `groupf`, three peers): slot 1's thrown plunger stood
+frozen where it landed on the host and the second client; slot 1's and the host's thrown plungers each flew on the two
+other players and ended there, two frozen plungers standing on every peer.
+
 ## Who owns what
 
 | State | Owner | Shape |

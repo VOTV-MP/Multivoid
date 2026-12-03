@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 332;
+inline constexpr uint16_t kProtocolVersion = 336;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1548,8 +1548,9 @@ enum class ReliableKind : uint16_t {
     // sound and flash and leaves its bullet holes. Not pre-world. GunShotPayload.
     GunShot = 359,
 
-    // CLIENT->HOST its crossbow's bolt, HOST->ALL a player's (coop/props/gun_sync): every other peer flies a copy of it,
-    // whose damage is refused (the shooter's hit lane carries that). Not pre-world. BoltShotPayload.
+    // CLIENT->HOST its crossbow's bolt or thrown plunger, HOST->ALL a player's (coop/props/gun_sync): every other peer
+    // flies a copy of it, a bolt's damage refused (the shooter's hit lane carries that), a plunger's landing left to the
+    // thrower's own (its stuck plunger is the host's). Not pre-world. BoltShotPayload.
     BoltShot = 372,
 
 
@@ -2607,11 +2608,11 @@ struct GunShotPayload {
 };
 static_assert(sizeof(GunShotPayload) == 28, "GunShotPayload must be 28 bytes");
 
-// A crossbow's bolt (BoltShot): the shooter's slot (the host's word), whether it is the Zeus bolt, where it began and
-// its velocity.
+// A crossbow's bolt or a thrown plunger (BoltShot): the shooter's slot (the host's word), what flies (0 a bolt, 1 the Zeus
+// bolt, 2 a plunger), where it began and its velocity.
 struct BoltShotPayload {
     uint8_t slot;
-    uint8_t zeus;
+    uint8_t kind;
     uint8_t _pad[2];
     float loc[3];
     float vel[3];
