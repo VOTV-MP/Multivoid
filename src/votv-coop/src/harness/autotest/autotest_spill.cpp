@@ -65,7 +65,6 @@ namespace R = ue_wrap::reflection;
 
 constexpr const wchar_t* kCupPath = L"/Game/objects/prop_food_coffeeCup.prop_food_coffeeCup_C";
 constexpr const wchar_t* kBeerPath = L"/Game/objects/prop_snack_beer.prop_snack_beer_C";
-constexpr const wchar_t* kWinePath = L"/Game/objects/prop_snack_wine.prop_snack_wine_C";
 constexpr const wchar_t* kGasPath = L"/Game/objects/prop_gasBottle.prop_gasBottle_C";
 constexpr const wchar_t* kCoffee = L"grime_coffee_C";
 const wchar_t* const kClasses[] = {L"grime_coffee_C", L"grime_beer_C", L"grime_wine_C", L"grime_gasoline_C"};
@@ -771,7 +770,7 @@ void RunRejoin() {
     }
     OnGameThread(count);
     Check(doubled == 0, "no live host spill lies here twice after the rejoin");
-    if (!ClassLoadClient()) return;
+    if (g_fails == 0 && !ClassLoadClient()) return;   // a decided FAIL ends the rejoin: no later leg
     RejoinSays(std::to_string(g_fails));
 }
 

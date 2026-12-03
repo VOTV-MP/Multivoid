@@ -44,6 +44,8 @@ void LogOff(const char* what, const std::vector<Row>& rows);
 // pours, `Near` the decals of `cls` within `cm` of `at`, `Check` a PASS or FAIL line that counts, `RejoinSays` the rejoined
 // client's word to the host.
 extern int g_fails;
+inline constexpr const wchar_t* kWinePath = L"/Game/objects/prop_snack_wine.prop_snack_wine_C";   // step C's, and the class-load leg's
+std::string Narrow(const std::wstring& w);
 void Check(bool ok, const char* what);
 bool Clean(void* decal, float sub, void* sponge);
 std::vector<void*> Pour(const wchar_t* path, const wchar_t* cls, float side, bool open, bool breakIt, const char* what);

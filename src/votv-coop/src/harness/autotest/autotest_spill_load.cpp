@@ -29,13 +29,8 @@ using PS::AwaitText;
 using PS::Mark;
 
 constexpr const wchar_t* kLoadClass = L"grime_wine_C";   // laid by step C only: the host can leave its world without one
-constexpr const wchar_t* kWinePath = L"/Game/objects/prop_snack_wine.prop_snack_wine_C";
 
-std::string Name() {
-    std::string out;
-    for (const wchar_t* c = kLoadClass; *c; ++c) out += static_cast<char>(*c);
-    return out;
-}
+std::string Name() { return Narrow(kLoadClass); }
 
 }  // namespace
 
@@ -53,8 +48,13 @@ void ClassLoadPrepare() {
 }
 
 bool ClassLoadHost() {
-    std::string ready;
-    if (!AwaitText("lc_ready", ready, 150)) return false;
+    // The rejoined client says lc_ready only as its last step; any earlier verdict of its (a failed check, an INVALID) comes as
+    // rejoin_done. That word ends this wait: the host lays no wine, and the caller reads it and judges.
+    std::string ready, said;
+    if (!PS::WaitFor("the rejoined client's lc_ready or rejoin_done", 150,
+                     [&] { return PS::Peek("lc_ready", ready) || PS::Peek("rejoin_done", said); }))
+        return false;
+    if (ready.empty()) return true;
     if (ready.rfind("INVALID", 0) == 0) {
         RV::Say("spill-drill", RV::Outcome::Invalid, "the rejoined client: %s", ready.c_str());
         return false;
