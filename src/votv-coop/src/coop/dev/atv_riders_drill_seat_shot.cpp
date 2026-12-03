@@ -4,8 +4,8 @@
 //
 // A seat is only seen from near it. The observer stands where it joined (the KPP gate, about 780 m from the ATV: the log of
 // its own teleport and the ATV's place), so before its picture it is put on foot beside the ATV: a NavMesh point on the ATV's
-// left or right, at least the ATV's half-width plus kClearCm from its root and kBodyClearCm from every player's body, with a
-// route to the ATV. The move is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's
+// left or right, at least the ATV's half-width plus kClearCm from the centre of its bounds and kBodyClearCm from every other
+// player's body and the drill's kerfur, with a route to the ATV. The move is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's
 // stage do), never a raw TeleportTo onto a computed offset. The ATV's front and rear are never stands: they lie on the axis of
 // the drill's drives. The observer stays at its stand: nothing its later steps read depends on where it stands (they read
 // events). A seated peer has no controller and so no camera to turn: it takes no picture and says so.
@@ -29,6 +29,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstdlib>
 #include <set>
 #include <string>
 #include <vector>
@@ -43,7 +44,7 @@ using ue_wrap::FVector;
 constexpr float kStandCm = 300.f;      // the least lateral distance of the stand from the ATV's root
 constexpr float kClearCm = 150.f;      // the stand lies at least the ATV's half-width plus this from its root
 constexpr float kBodyClearCm = 100.f;  // and at least this far (horizontally) from every player's body
-constexpr float kSlipCm = 100.f;       // the NavMesh point may lie this far (horizontally) from the wanted stand
+constexpr float kSlipCm = 50.f;        // the NavMesh point may lie this far (horizontally) from the wanted stand
 constexpr float kRouteEndCm = 150.f;   // a route to the ATV counts when it ends this near the ATV's own NavMesh point
 constexpr float kLandedCm = 40.f;      // the observer has landed when it stands this near its stand
 constexpr float kTurnedDeg = 3.f;      // the camera has turned when its view is this near the wanted one
@@ -68,20 +69,22 @@ void NoShot(const char* why) {
     if (g_said.insert(why).second) UE_LOGI("atv-seat: no picture of the seat is taken on this peer: %s", why);
 }
 
-// A player's body (a remote one) stands within kBodyClearCm of `at` horizontally. Game thread.
-bool NearABody(const FVector& at) {
+// A pawn stands within kBodyClearCm of `at` horizontally: a remote player's body, or the drill's kerfur (null: none).
+// Game thread.
+bool NearABody(const FVector& at, void* kerfur) {
     auto& reg = coop::players::Registry::Get();
+    FVector p{};
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         coop::RemotePlayer* const puppet = reg.Puppet(static_cast<uint8_t>(slot));
         void* const body = puppet && puppet->valid() ? puppet->GetActor() : nullptr;
-        FVector p{};
         if (body && E::TryGetActorLocation(body, p) && std::hypot(p.X - at.X, p.Y - at.Y) < kBodyClearCm) return true;
     }
-    return false;
+    return kerfur && E::TryGetActorLocation(kerfur, p) && std::hypot(p.X - at.X, p.Y - at.Y) < kBodyClearCm;
 }
 
 // The stand and the landing, on the game thread: false with `why` set when no stand was found or the teleport did not report.
-bool LandBesideAtv(const FVector& aim, FVector& centre, const char*& why) {
+// One log line says the ATV's measurements and why each side was refused.
+bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, const char*& why) {
     void* const me = AD::Me();
     void* const atv = AD::Atv(g_key);
     FVector root{}, origin{}, extent{};
@@ -103,35 +106,63 @@ bool LandBesideAtv(const FVector& aim, FVector& centre, const char*& why) {
     constexpr float kRad = 3.14159265358979f / 180.f;
     const float cy = std::cos(rot.Yaw * kRad), sy = std::sin(rot.Yaw * kRad);
     // The ATV's lateral axis is (-sy, cy); its half-width is the world box's reach along it (the box is world-aligned, so this
-    // is at least the ATV's own half-width).
+    // is at least the ATV's own half-width), measured from the box's centre `origin`, which is not the root. The wanted stand
+    // lies kSlipCm beyond the least lateral distance, so a NavMesh slip within kSlipCm cannot bring it under it.
     const float halfWidth = std::fabs(sy) * extent.X + std::fabs(cy) * extent.Y;
     const float minLateral = halfWidth + kClearCm;
-    const float lateral = minLateral > kStandCm ? minLateral : kStandCm;
-    for (const float side : {1.f, -1.f}) {
-        const FVector want{root.X - side * lateral * sy, root.Y + side * lateral * cy, root.Z};
+    const float lateral = minLateral + kSlipCm > kStandCm ? minLateral + kSlipCm : kStandCm;
+    void* const kerfur = kerfurEid ? KerfurActorGt(kerfurEid) : nullptr;
+    const char* refused[2] = {"not tried", "not tried"};
+    int pick = -1;
+    for (int i = 0; i < 2 && pick < 0; ++i) {
+        const float side = i == 0 ? 1.f : -1.f;
+        const FVector want{origin.X - side * lateral * sy, origin.Y + side * lateral * cy, root.Z};
         FVector stand{};
-        if (!E::ProjectToNav(me, want, {150.f, 150.f, 250.f}, &stand)) continue;
-        if (std::hypot(stand.X - want.X, stand.Y - want.Y) > kSlipCm) continue;
-        if (std::fabs(-(stand.X - root.X) * sy + (stand.Y - root.Y) * cy) < minLateral) continue;
-        if (NearABody(stand)) continue;
-        std::vector<FVector> route;
-        if (!E::FindNavPath(me, stand, atvNav, route) || route.empty() || Between(route.back(), atvNav) > kRouteEndCm) continue;
-        centre = {stand.X, stand.Y, stand.Z + half};   // the capsule's centre stands one half-height above the floor
-        coop::teleport_client::ApplyArgs args{};
-        args.locX = centre.X;
-        args.locY = centre.Y;
-        args.locZ = centre.Z;
-        args.rotPitch = 0.f;   // the stand's yaw only, as every other caller; the camera's pitch comes from the look-at after it
-        args.rotYaw = coop::director::LookAt(centre, aim).Yaw;
-        args.rotRoll = 0.f;
-        if (!coop::teleport_client::ApplyLocally(args)) {
-            why = "the game's teleport reported failure";
-            return false;
+        if (!E::ProjectToNav(me, want, {150.f, 150.f, 250.f}, &stand)) {
+            refused[i] = "no NavMesh within reach of the wanted stand";
+            continue;
         }
-        return true;
+        if (std::hypot(stand.X - want.X, stand.Y - want.Y) > kSlipCm) {
+            refused[i] = "the NavMesh point slipped too far from the wanted stand";
+            continue;
+        }
+        if (std::fabs(-(stand.X - origin.X) * sy + (stand.Y - origin.Y) * cy) < minLateral) {
+            refused[i] = "the NavMesh point lies inside the ATV's clearance";
+            continue;
+        }
+        if (NearABody(stand, kerfur)) {
+            refused[i] = "a pawn stands within 100 cm of it";
+            continue;
+        }
+        std::vector<FVector> route;
+        if (!E::FindNavPath(me, stand, atvNav, route) || route.empty() || Between(route.back(), atvNav) > kRouteEndCm) {
+            refused[i] = "no route from it to the ATV";
+            continue;
+        }
+        refused[i] = "taken";
+        pick = i;
+        centre = {stand.X, stand.Y, stand.Z + half};   // the capsule's centre stands one half-height above the floor
     }
-    why = "no free NavMesh stand with a route to the ATV lies at its left or right";
-    return false;
+    UE_LOGI("atv-seat: stand: root=(%.0f,%.0f,%.0f) origin=(%.0f,%.0f,%.0f) extent=(%.0f,%.0f,%.0f) "
+            "halfWidth=%.0f minLateral=%.0f wanted=%.0f; left: %s; right: %s",
+            root.X, root.Y, root.Z, origin.X, origin.Y, origin.Z, extent.X, extent.Y, extent.Z, halfWidth, minLateral, lateral,
+            refused[0], refused[1]);
+    if (pick < 0) {
+        why = "no free NavMesh stand with a route to the ATV lies at its left or right";
+        return false;
+    }
+    coop::teleport_client::ApplyArgs args{};
+    args.locX = centre.X;
+    args.locY = centre.Y;
+    args.locZ = centre.Z;
+    args.rotPitch = 0.f;   // the stand's yaw only, as every other caller; the camera's pitch comes from the look-at after it
+    args.rotYaw = coop::director::LookAt(centre, aim).Yaw;
+    args.rotRoll = 0.f;
+    if (!coop::teleport_client::ApplyLocally(args)) {
+        why = "the game's teleport reported failure";
+        return false;
+    }
+    return true;
 }
 
 // The observer put on foot beside the ATV, once per life. False (said) when it could not be, or did not land.
@@ -140,7 +171,11 @@ bool StageObserver(const FVector& aim) {
     FVector centre{};
     const char* why = nullptr;
     bool sent = false;
-    OnGt([&] { sent = LandBesideAtv(aim, centre, why); });
+    // The drill's kerfur stands beside the ATV: its eid is the rider's once named, else the one the host marked at the fixture.
+    uint32_t kerfurEid = g_eid;
+    std::string mark;
+    if (!kerfurEid && PS::Peek("kerfur-eid", mark)) kerfurEid = static_cast<uint32_t>(std::strtoul(mark.c_str(), nullptr, 10));
+    OnGt([&] { sent = LandBesideAtv(aim, kerfurEid, centre, why); });
     if (!sent) {
         NoShot(why);
         return false;
