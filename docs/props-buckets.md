@@ -230,6 +230,10 @@ are the fire lane's: the holder's own `fireRay` runs, and a client's ignites are
 (`coop/props/prop_act_fire_ask`). A copy shown on another peer refuses its own `fireRay`, so the host's copy of a client's
 flamethrower lights nothing beside the client's asks.
 
+A crank flashlight's crank (`crank`, each step of its held right use) goes out the same way (`CrankCue`), and every
+other peer cranks its copy of the holder's hand, whose lamp lights a moment. `[V]` (on the fork's build, `groupd`,
+three peers): slot 1's four cranks showed on both others.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

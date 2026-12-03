@@ -25,6 +25,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"marsstruct_test1_skeleton_animblueprint_c", L"blueprintupdateanimation", L"marsstruct_test1_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x0ffc590698427747ull},
     {L"mmann_rigg_skeleton_animblueprint_c", L"blueprintupdateanimation", L"mmann_rigg_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xe4ee9b42fe7fe767ull},
     {L"piramid_sk_prot_skeleton_animblueprint_c", L"blueprintupdateanimation", L"piramid_sk_prot_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x967dd224b19e6260ull},
+    {L"prop_equipment_flashlight_c_c", L"crank", L"prop_equipment_flashlight_c_c.crank", 0x6a2d5d90ab51fa2dull, 0xb877cb15b45ba8e5ull},
     {L"prop_flamethrower_c", L"playerhandrelease_lmb", L"prop_flamethrower_c.playerhandrelease_lmb", 0x5de5f12d89a97b5eull, 0x90019868584ec518ull},
     {L"prop_flamethrower_c", L"playerhanduse_lmb", L"prop_flamethrower_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x422d56b252a49a87ull},
     {L"rufus_skeleton_animblueprint_c", L"blueprintupdateanimation", L"rufus_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf4ab9b5d37adac21ull},
