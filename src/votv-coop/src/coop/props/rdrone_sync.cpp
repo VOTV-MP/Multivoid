@@ -15,10 +15,12 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_syncer.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -27,6 +29,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -303,6 +306,23 @@ void ClaimRide() {
     coop::prop_syncer::Claim(sled, N::PropSyncReason::Ride);
 }
 
+// Every peer: a swivel seat or a swing seat its own player sits on, or the boat its own player paddles from, is its to sync
+// while it sits: the seat's turn, the swing's push and the paddle's stroke are that player's forces on its own copy.
+void ClaimSeat() {
+    void* const me = coop::players::Registry::Get().Local();
+    void* seat = nullptr;
+    if (!me || !ue_wrap::engine::ReadMainPlayerSittingOn(me, seat) || !seat || !R::IsLive(seat)) return;
+    bool ours = false;
+    for (void* c = R::ClassOf(seat); c && !ours; c = R::SuperStructOf(c))
+        ours = R::NameEquals(R::NameOf(c), L"prop_seat_C") || R::NameEquals(R::NameOf(c), L"prop_sitSwingSeat_C");
+    if (!ours) {
+        // A paddle in the hand pushes whatever its player sits on (its own right use): a shared prop's drive is then its.
+        void* const hand = coop::hand_item::LocalHandActor();
+        ours = hand && R::NameEquals(R::NameOf(R::ClassOf(hand)), L"prop_paddle_C") && ue_wrap::prop::IsDescendantOfProp(seat);
+    }
+    if (ours) coop::prop_syncer::Claim(seat, N::PropSyncReason::Ride);
+}
+
 float Clamp(float v) { return std::isfinite(v) ? (v > kMaxAxis ? kMaxAxis : v < -kMaxAxis ? -kMaxAxis : v) : 0.f; }
 
 }  // namespace
@@ -323,7 +343,10 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (IsClient()) SendPending();
-    if (IsHost() || IsClient()) ClaimRide();
+    if (IsHost() || IsClient()) {
+        ClaimRide();
+        ClaimSeat();
+    }
     if (!g_watched || g_settled) return;
     sg::ResolvePendingNames();
     const struct { const ue_wrap::facts::Function* row; int tag; } rows[] = {
