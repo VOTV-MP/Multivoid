@@ -239,10 +239,11 @@ void RunHost() {
         if (!Await(kTag, Sig("ready", k).c_str(), kWalkSec, text)) return;
         // Before the go, so the client's press cannot land first: the host's copy as it stands and the lane's count.
         Sw was;
-        uint32_t landed0 = 0;
+        uint32_t landed0 = 0, clicks0 = 0;
         OnGameThread([&] {
             was = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop);
             landed0 = SW::Read().landed;
+            clicks0 = SW::Read().clicks;
         });
         PS::Mark(Sig("go", k).c_str());
         std::string said;
@@ -283,7 +284,23 @@ void RunHost() {
                    pr.what, host.on ? 1 : 0, host.level, client.on ? 1 : 0, client.level);
             return;
         }
-        UE_LOGI("switch-drill: HOST press %zu (%s) held: on=%d level=%d, one change landed", k, pr.what, host.on ? 1 : 0, host.level);
+        // The click: a lamp whose own action plays `lightswitch` clicks once on the host, which took the press, and once on
+        // the client, which took the host's state; the client's count is its own word (the third number of its answer).
+        int clientClicks = -1;
+        {
+            int on = 0, level = 0;
+            if (sscanf_s(said.c_str(), "%d %d %d", &on, &level, &clientClicks) != 3) clientClicks = -1;
+        }
+        const uint32_t wantClicks = c.click ? 1u : 0u;
+        const uint32_t hostClicks = c1.clicks - clicks0;
+        if (clientClicks < 0 || hostClicks != wantClicks || static_cast<uint32_t>(clientClicks) != wantClicks) {
+            Decide(kTag, RV::Outcome::Fail,
+                   "the client's press of %s was heard as %u click(s) on the host and %d on the client, wanted %u on each",
+                   pr.what, hostClicks, clientClicks, wantClicks);
+            return;
+        }
+        UE_LOGI("switch-drill: HOST press %zu (%s) held: on=%d level=%d, one change landed, %u click(s) on each peer", k, pr.what,
+                host.on ? 1 : 0, host.level, wantClicks);
         PS::Mark(Sig("ok", k).c_str());
     }
     SW::Counts c;
@@ -381,8 +398,12 @@ void RunClient() {
             return;
         }
         Sw now;
-        OnGameThread([&] { now = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop); });
-        PS::Mark(Sig("pressed", k).c_str(), SwText(now));
+        uint32_t clicks = 0;
+        OnGameThread([&] {
+            now = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop);
+            clicks = SW::Read().clicks - c0.clicks;   // the click is played as the state is taken, before the fence
+        });
+        PS::Mark(Sig("pressed", k).c_str(), SwText(now) + " " + std::to_string(clicks));
         if (!Await(kTag, Sig("ok", k).c_str(), kStepSec, text)) return;
     }
     UE_LOGI("switch-drill: DONE on client");

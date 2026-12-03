@@ -29,6 +29,16 @@ void PlayUseClick(void* propActor);
 // True when the play call was made; false when the faucet, the asset or the faucet's place did not resolve (said).
 bool PlayFaucetClick(void* faucet);
 
+// A light switch's click (lightswitch, vol 0.25 / pitch 1.0, att_default -- the lamps' and the spotlight's own action plays
+// it at the prop), at a prop another player's press switched (coop/props/prop_switch_sync). The asset is found once a
+// world; a miss is said once and not asked again until the world changes. True when the play call was made.
+bool PlaySwitchClick(void* prop);
+
+// A camera's shutter (digcam, vol 1.0 / pitch 1.0 -- mainGamemode_C::photo plays it 2D on the taker), at the camera's place
+// `loc` for the other players (coop/props/photo_flash_sync), spatialized through att_default. `worldCtx` = any live actor in
+// the world. Found once a world as the click is. True when the play call was made.
+bool PlayShutterAt(void* worldCtx, const ue_wrap::FVector& loc);
+
 // The grabbed prop's per-material pickup cue at the prop's location.
 // prop_C reads its cached physSoundData; plain-Actor grabs (the clump)
 // resolve root material -> physmat -> the same physSound row. Silent when

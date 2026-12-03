@@ -96,7 +96,8 @@ legs. The switch drill (`harness/autotest/autotest_switch`, the row `switch_dril
 client press seven props the host dropped, judges that the host's copy changed once and both copies read alike, has a
 client far from a lamp forge an ask the host must refuse and answer, has a rejoined client read the cast the host
 switched on after the cut of its world, and has a client publish its lamp's record switched on, which must leave the
-host's lamp off.
+host's lamp off. The press arm also counts the clicks (one on each peer for a lamp that clicks, none for the others, red
+`prop_switch_click_off`), and the join arm counts none for the joiner's states (red `prop_switch_click_in_join`).
 
 The smoke detector: a client's own check is cancelled and counted, its silence press turns the host's alarm off on
 every peer, and a forged ask to sound it is refused and answered `[?]`.
@@ -107,6 +108,12 @@ The churn's take is confirmed by the taker's word: a forged "returned" keeps the
 and a forged "poured" fills the churn without the carton's own spend being the host's to see. A reservation has no expiry: the
 answer or the holder's leaving ends it. Both are retired when the host reads the taker's inventory and hand itself
 (HELD-ITEM-HOST-KEY) `[?]`. The press's own sound plays on the presser's machine alone. The salt lamp's action is a lick, not a light; the UV light,
+The click (`lightswitch`, which the floor lamp's, the wall lights' and the spotlight's own action plays at the prop) is
+played by the lane for a press another player made: on the host for the press it took from a client, on a client for a
+state it takes as it arrives, through `coop/props/prop_sound`. A state held for a copy not bound yet and every state taken
+while the join's reconcile window is up, which holds the host's snapshot, play none, so a joiner hears no burst of
+switches it never saw pressed `[?]`. The desk lamp and the hot plate have no click of their own, and the beacon's `open`
+plays its own. The salt lamp's action is a lick, not a light; the UV light,
 the neon sign and the motion light have no switch of their own and follow their cord.
 
 ## Code map

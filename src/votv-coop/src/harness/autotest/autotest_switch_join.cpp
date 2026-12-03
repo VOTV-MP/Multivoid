@@ -446,8 +446,17 @@ void RunRejoin() {
             return;
         }
     }
+    // The host's snapshot changed the copies of the cast, which is no press this client saw: nothing of it was clicked.
+    uint32_t clicks = 0;
+    OnGameThread([&] { clicks = SW::Read().clicks; });
+    if (clicks != 0) {
+        Decide(kTagJoin, RV::Outcome::Fail,
+               "the joiner's copies took the host's states of the cast and played %u click(s) for switches it never saw pressed", clicks);
+        PS::Mark("rejoin_done", "F");
+        return;
+    }
     PS::Mark("rejoin_done", "P");
-    UE_LOGI("switch-drill: REJOIN DONE");
+    UE_LOGI("switch-drill: REJOIN DONE (%u click(s) played for the join's states)", clicks);
 }
 
 }  // namespace harness::autotest::switch_drill

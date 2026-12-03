@@ -28,18 +28,16 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/prop_record_claims.h"
 #include "coop/requester_feedback/requester_feedback.h"
+#include "coop/props/prop_sound.h"
+#include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
-#include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstddef>
@@ -97,6 +95,14 @@ const Kind kKinds[] = {
     {&kRowPad, L"prop_cookingPad_C", L"active", nullptr, nullptr, false, true, 8, 5, false},
     {&kRowBeacon, L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false},
     {&kRowSmoke, L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true},
+    bool click;            // the press plays `lightswitch` at the prop, which an apply of the field does not (the desk lamp and
+                           // the hot plate have none; the beacon's `open` plays its own)
+    {&kRowDesk, L"prop_deskLamp_C", L"active", false, false, 5, 0, false},
+    {&kRowFloor, L"prop_floorlamp_C", L"active", false, false, 4, 0, true},
+    {&kRowWall, L"prop_lightIntWall1_C", L"active", false, false, 4, 0, true},
+    {&kRowSpot, L"prop_spotlightHead_C", L"active", false, false, 4, 0, true},
+    {&kRowPad, L"prop_cookingPad_C", L"active", false, true, 8, 5, false},
+    {&kRowBeacon, L"prop_beacon_C", L"isActive", true, false, 0, 0, false},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr size_t kSpotKind = 3;
@@ -159,6 +165,13 @@ bool ReachOff() {
 }
 bool OffOnlyOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::switch_offonly_off);
+// The click drill's reds: no click is played; a state taken in the join's reconcile window clicks too.
+bool ClickOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_click_off);
+    return s;
+}
+bool ClickInJoin() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_click_in_join);
     return s;
 }
 
@@ -248,31 +261,6 @@ void* Resolve(const N::PropSwitchPayload& p) {
 // The state set on this copy through the prop's own body: `open(condition)`, or the fields written and `upd` run. True when
 // the body ran; whether it changed anything is the caller's to read back, as the beacon's `open` does nothing while its
 // animation plays.
-// The switch's click, as the press plays it on the presser's machine (the floor lamp's and the wall lights' action, the
-// spotlight's toggleLight: `lightswitch` at the prop, volume 0.25, att_default). An apply writes the field and runs `upd`,
-// which plays nothing, so the click is played here for a switch another player pressed. The beacon's `open` plays its
-// own; the desk lamp and the hot plate have none.
-void PlayClick(void* obj, int kind) {
-    if (kind != 1 && kind != 2 && kind != static_cast<int>(kSpotKind)) return;
-    static ue_wrap::CachedObjRef s_sound, s_att;
-    void* sound = s_sound.Get();
-    if (!sound) {
-        for (const wchar_t* cls : {L"SoundCue", L"SoundWave"})
-            for (void* o : R::FindObjectsByClass(cls))
-                if (o && R::NameEquals(R::NameOf(o), L"lightswitch")) sound = o;
-        s_sound.Set(sound);
-    }
-    void* att = s_att.Get();
-    if (!att) {
-        att = ue_wrap::asset_load::LoadObjectByPath(L"/Game/audio/misc/att_default.att_default");
-        s_att.Set(att);
-    }
-    ue_wrap::FVector at{};
-    if (!sound || !E::TryGetActorLocation(obj, at)) return;
-    ue_wrap::engine::PlaySoundAtLocation(obj, sound, at, att, 0.25f, 1.f);
-    static uint32_t s_n = 0;
-    if (++s_n <= 8) UE_LOGI("prop_switch: the %ls's click played here at (%.0f,%.0f,%.0f) (#%u)", kKinds[kind].cls, at.X, at.Y, at.Z, s_n);
-// The state set on this copy through the prop's own body: `open(condition)`, or the fields written and `upd` run.
 bool Apply(void* obj, int kind, const State& st) {
     void* const cls = R::ClassOf(obj);
     if (kKinds[kind].setFn) {
@@ -289,6 +277,13 @@ bool Apply(void* obj, int kind, const State& st) {
     if (int32_t* const lv = LevelOf(obj, kind)) *lv = st.level;
     void* const upd = R::FindDispatchFunctionCached(cls, L"upd");
     return upd && R::CallFunction(obj, upd, nullptr);
+}
+
+// The click of a press another player made, played here at the prop as the presser's machine played it: an apply of the
+// field runs `upd`, which plays nothing. Only a kind the game's own action clicks.
+void ClickFor(void* obj, int kind) {
+    if (ClickOff() || !kKinds[kind].click) return;
+    if (coop::prop_sound::PlaySwitchClick(obj)) ++g_counts.clicks;
 }
 
 // The state last sent, per prop (HOST): `upd` also runs for the cord's plug and the like, which change no switch.
@@ -476,14 +471,11 @@ sg::Verdict OnBeaconPre(const sg::Call& c) {
 enum class Take : uint8_t { Done, NotHere, NotLanded };
 
 // CLIENT: the host's state on this copy. NotHere: no copy of the prop to take it. NotLanded: the prop's own body ran and
-// left the switch as it was (the beacon's `open` does nothing while its animation plays).
-Take TakeState(const N::PropSwitchPayload& p) {
-// CLIENT: the host's state on this copy.
-// CLIENT: when this client's world was last ready. The host's states in the seconds after are its join's, which click
-// nothing: a joiner hears no burst of switches it never saw pressed.
-uint64_t g_readyAtMs = 0;
-constexpr uint64_t kQuietAfterReadyMs = 5000;
-bool TakeState(const N::PropSwitchPayload& p, bool live) {
+// left the switch as it was (the beacon's `open` does nothing while its animation plays). `live`: the state is a press
+// that just happened, which clicks. A state held for a copy not bound yet is offered later and is not one, and nor is any
+// state taken while the join's reconcile window is up: the host's snapshot rides inside it, and a joiner hears no burst of
+// switches it never saw pressed.
+Take TakeState(const N::PropSwitchPayload& p, bool live) {
     void* const obj = Resolve(p);
     const int kind = KindOf(obj);
     State cur;
@@ -498,13 +490,11 @@ bool TakeState(const N::PropSwitchPayload& p, bool live) {
     g_applying = nullptr;
     State after;
     const bool landed = ReadState(obj, kind, after) && after == want;
+    if (landed && live && cur.on != want.on && (!coop::world_load_episode::InReconcileWindow() || ClickInJoin()))
+        ClickFor(obj, kind);
     UE_LOGI("prop_switch: CLIENT %ls eid %u%hs is %hs, level %u, as the host's (ran=%d, landed=%d)", kKinds[kind].cls, p.eid,
             p.head ? " (its head)" : "", want.on ? "on" : "off", want.level, ran ? 1 : 0, landed ? 1 : 0);
     return landed ? Take::Done : Take::NotLanded;
-    if (ran && live && cur.on != want.on && ::GetTickCount64() - g_readyAtMs >= kQuietAfterReadyMs) PlayClick(obj, kind);
-    UE_LOGI("prop_switch: CLIENT %ls eid %u%hs is %hs, level %u, as the host's (ran=%d)", kKinds[kind].cls, p.eid,
-            p.head ? " (its head)" : "", want.on ? "on" : "off", want.level, ran ? 1 : 0);
-    return true;
 }
 
 // A state waits by prop, the newest: a copy not bound yet, a tripod whose head is not made yet, a body that did nothing.
@@ -664,6 +654,7 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropSwitchPayload& p) {
         return true;
     }
     ++g_counts.taken;
+    if (cur.on != want.on) ClickFor(obj, kind);  // the host's own copy is where the press happened for this machine
     UE_LOGI("prop_switch: HOST slot %u switched %ls eid %u%hs %hs, level %u", static_cast<unsigned>(slot), kKinds[kind].cls,
             p.eid, p.head ? " (its head)" : "", want.on ? "on" : "off", want.level);
     return true;
@@ -701,7 +692,7 @@ void RetryHeld() {
     if (now < g_nextRetryMs) return;
     g_nextRetryMs = now + kRetryMs;
     for (auto it = g_held.begin(); it != g_held.end();) {
-        if (!it->second.retry || TakeState(it->second.p) != Take::Done) ++it;
+        if (!it->second.retry || TakeState(it->second.p, false) != Take::Done) ++it;
         else it = g_held.erase(it);
     }
 }
@@ -763,65 +754,15 @@ void OnIntent(int senderSlot, const N::PropSwitchPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
     N::PropSwitchPayload copy = p;
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending)) RefuseAsk(static_cast<uint8_t>(senderSlot), p, Why::QueueFull);
-    void* const obj = Resolve(p);
-    const int kind = KindOf(obj);
-    State cur;
-    if (kind < 0 || !ReadState(obj, kind, cur)) {
-        UE_LOGW("prop_switch: HOST slot %d asked to switch eid %u%hs, which is no switched prop here -- refused", senderSlot,
-                p.eid, p.head ? " (its head)" : "");
-        return;
-    }
-    const uint64_t now = ::GetTickCount64();
-    if (now - g_windowAt[senderSlot] >= kWindowMs) {
-        g_windowAt[senderSlot] = now;
-        g_windowAsks[senderSlot] = 0;
-    }
-    if (++g_windowAsks[senderSlot] > kWindowAsks) {
-        UE_LOGW("prop_switch: HOST slot %d's ask of eid %u refused: past %d asks in %llu ms", senderSlot, p.eid,
-                kWindowAsks, static_cast<unsigned long long>(kWindowMs));
-        SendState(obj, kind, cur, senderSlot);  // the asker's copy takes the host's
-        return;
-    }
-    State want;
-    want.on = p.on != 0;
-    want.level = kKinds[kind].level && p.level <= kMaxLevel ? p.level : cur.level;
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(senderSlot));
-    void* const body = rp ? rp->actor() : nullptr;
-    ue_wrap::FVector bodyAt{}, at{};
-    const bool reach = body && E::TryGetActorLocation(body, bodyAt) && E::TryGetActorLocation(obj, at) &&
-                       (bodyAt.X - at.X) * (bodyAt.X - at.X) + (bodyAt.Y - at.Y) * (bodyAt.Y - at.Y) +
-                               (bodyAt.Z - at.Z) * (bodyAt.Z - at.Z) <= kReachCm * kReachCm;
-    if (!reach || cur == want) {
-        if (!reach)
-            UE_LOGW("prop_switch: HOST slot %d's switch of %ls eid %u refused: its body is not within %.0f m", senderSlot,
-                    kKinds[kind].cls, p.eid, kReachCm / 100.f);
-        SendState(obj, kind, cur, senderSlot);  // the asker's copy takes the host's
-        return;
-    }
-    const bool ran = Apply(obj, kind, want);  // the body's end is watched: its state goes to every client
-    if (ran && cur.on != want.on) PlayClick(obj, kind);
-    UE_LOGI("prop_switch: HOST slot %d switched %ls eid %u%hs %hs, level %u (ran=%d)", senderSlot, kKinds[kind].cls,
-            p.eid, p.head ? " (its head)" : "", want.on ? "on" : "off", want.level, ran ? 1 : 0);
 }
 
 void OnState(const N::PropSwitchPayload& p) {
     if (!IsClient()) return;
     ++g_counts.received;
     g_counts.lastEid = p.eid;
-    const Take r = TakeState(p);
+    const Take r = TakeState(p, true);
     if (r == Take::Done) {
         g_held.erase(HeldKey(p.eid, p.head));  // a state taken is newer than any held for the prop
-    if (!IsClient() || TakeState(p, /*live=*/true)) return;
-    for (N::PropSwitchPayload& h : g_held)
-        if (h.eid == p.eid && h.head == p.head) {
-            h = p;
-            return;
-        }
-    if (g_held.size() >= kMaxHeld) {
-        if (!g_heldFullSaid) {
-            g_heldFullSaid = true;
-            UE_LOGW("prop_switch: CLIENT %zu states are held for copies not bound -- eid %u's is dropped", kMaxHeld, p.eid);
-        }
         return;
     }
     Hold(p, r);
@@ -833,31 +774,11 @@ void OnBound(uint32_t eid, void* actor) {
         const auto it = g_held.find(HeldKey(eid, head));
         if (it == g_held.end()) continue;
         const N::PropSwitchPayload h = it->second.p;
-        if (TakeState(h) == Take::Done) g_held.erase(HeldKey(eid, head));
-    // The copy's state at its bind is its baseline, so its first press is a change: a hot plate or desk lamp runs no
-    // `upd` before it is pressed. A tripod's head is the switched prop, not the tripod.
-    void* target = actor;
-    int kind = KindOf(actor);
-    if (kind < 0 && g_tripodBase && R::IsDescendantOfAny(R::ClassOf(actor), &g_tripodBase, 1)) {
-        static R::InstanceOffset s_head(L"lighhead");
-        target = ObjectAt(actor, s_head);
-        kind = KindOf(target);
-    }
-    State st;
-    if (kind >= 0 && !FindSeen(target) && ReadState(target, kind, st)) Note(target, st);
-    for (size_t i = 0; i < g_held.size();) {
-        if (g_held[i].eid != eid) {
-            ++i;
-            continue;
-        }
-        const N::PropSwitchPayload h = g_held[i];
-        g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
-        TakeState(h, /*live=*/false);
+        if (TakeState(h, false) == Take::Done) g_held.erase(HeldKey(eid, head));
     }
 }
 
 void OnClientWorldReady() {
-    g_readyAtMs = ::GetTickCount64();
     g_held.clear();
     g_asked.clear();
     g_seen.clear();

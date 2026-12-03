@@ -171,7 +171,53 @@ void* FaucetClickSound() {
     }
     return sSound.Get();
 }
+
+// A sound asset the game's own Blueprints hold, found by its name once a world: a world with the prop that plays it has it
+// loaded, so a miss is said and not asked again until the world changes (the search is a walk of the object array).
+struct NamedSound {
+    const wchar_t* name;
+    const char* what;   // for the said miss
+    ue_wrap::CachedObjRef ref;
+    uint32_t world = 0;
+    bool asked = false;
+};
+NamedSound sSwitchClick{L"lightswitch", "switch click"};
+NamedSound sShutter{L"digcam", "camera shutter"};
+
+void* Found(NamedSound& s) {
+    const uint32_t world = ue_wrap::world_identity::Generation();
+    if (world != s.world) {
+        s.world = world;
+        s.ref.Reset();
+        s.asked = false;
+    }
+    if (!s.ref.Alive() && !s.asked) {
+        s.asked = true;
+        void* sound = R::FindObject(s.name, P::name::SoundWaveClass);
+        if (!sound) sound = R::FindObject(s.name, L"SoundCue");
+        s.ref.Set(sound);
+        if (!sound) UE_LOGW("prop_sound: '%ls' sound asset not found in this world -- no %s", s.name, s.what);
+    }
+    return s.ref.Get();
+}
 }  // namespace
+
+bool PlaySwitchClick(void* prop) {
+    if (!prop || !R::IsLive(prop)) return false;
+    void* const sound = Found(sSwitchClick);
+    ue_wrap::FVector loc{};
+    if (!sound || !ue_wrap::engine::TryGetActorLocation(prop, loc)) return false;
+    ue_wrap::engine::PlaySoundAtLocation(prop, sound, loc, ResolveAttenuation(), 0.25f, 1.0f);
+    return true;
+}
+
+bool PlayShutterAt(void* worldCtx, const ue_wrap::FVector& loc) {
+    if (!worldCtx || !R::IsLive(worldCtx)) return false;
+    void* const sound = Found(sShutter);
+    if (!sound) return false;
+    ue_wrap::engine::PlaySoundAtLocation(worldCtx, sound, loc, ResolveAttenuation(), 1.0f, 1.0f);
+    return true;
+}
 
 bool PlayFaucetClick(void* faucet) {
     if (!faucet || !R::IsLive(faucet)) return false;

@@ -39,7 +39,9 @@ void SendJoinSnapshotForSlot(int slot);
 // HOST: a client's ask, its length checked by the dispatcher. Queued; Tick judges it.
 void OnIntent(int senderSlot, const coop::net::PropSwitchPayload& p);
 
-// CLIENT: the host's state, its length checked by the dispatcher.
+// CLIENT: the host's state, its length checked by the dispatcher. A state that changes a lamp whose own action clicks
+// plays the `lightswitch` click at the prop, as the presser's machine did, unless it is held for a copy not bound yet or
+// arrives while the join's reconcile window (world_load_episode) is up: the host's snapshot rides inside it.
 void OnState(const coop::net::PropSwitchPayload& p);
 
 // CLIENT (coop/props/remote_prop): a prop copy was bound to element id `eid`; a state held for it is applied.
@@ -60,6 +62,8 @@ struct Counts {
     uint32_t refused = 0;     // HOST: an ask refused
     uint32_t unlanded = 0;    // HOST: an ask whose body ran and left the switch as it was (a refusal too)
     uint32_t seenFull = 0;    // HOST: a switch past the bound of the states known, sent on every change instead
+    uint32_t clicks = 0;      // EITHER: a click played here at a prop another player's press switched (the host's own copy for
+                              // a client's ask, a client's copy for the host's state)
     uint32_t asked = 0;       // CLIENT: a press refused here and asked of the host
     uint32_t received = 0;    // CLIENT: a state of the host's received
     uint32_t held = 0;        // CLIENT: states held for a copy not bound yet

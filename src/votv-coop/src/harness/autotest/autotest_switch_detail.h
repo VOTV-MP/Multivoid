@@ -35,15 +35,16 @@ struct Cast {
     const wchar_t* field;  // the switch
     bool level;            // carries a heat level, its int `power`
     bool tripod;
+    bool click;            // the game's own action plays `lightswitch` at it, so a press taken from another player clicks here
 };
 inline constexpr Cast kCast[] = {
-    {L"prop_deskLamp_C", "desk lamp", L"active", false, false},
-    {L"prop_floorlamp_C", "floor lamp", L"active", false, false},
-    {L"prop_lightIntWall1_C", "wall light", L"active", false, false},
-    {L"prop_spotlightHead_C", "spotlight head", L"active", false, false},
-    {L"prop_cookingPad_C", "hot plate", L"active", true, false},
-    {L"prop_beacon_C", "beacon", L"isActive", false, false},
-    {L"prop_spotlight_C", "spotlight tripod", L"active", false, true},
+    {L"prop_deskLamp_C", "desk lamp", L"active", false, false, false},
+    {L"prop_floorlamp_C", "floor lamp", L"active", false, false, true},
+    {L"prop_lightIntWall1_C", "wall light", L"active", false, false, true},
+    {L"prop_spotlightHead_C", "spotlight head", L"active", false, false, true},
+    {L"prop_cookingPad_C", "hot plate", L"active", true, false, false},
+    {L"prop_beacon_C", "beacon", L"isActive", false, false, false},
+    {L"prop_spotlight_C", "spotlight tripod", L"active", false, true, true},
 };
 inline constexpr size_t kCastCount = sizeof(kCast) / sizeof(kCast[0]);
 
