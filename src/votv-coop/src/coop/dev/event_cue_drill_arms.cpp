@@ -292,7 +292,17 @@ bool IsRefusal(Arm arm) { return arm == Arm::Box || arm == Arm::WandererRefuse |
 
 bool IsClientOriginated(Arm arm) { return arm == Arm::ShutterAsk; }
 
-int MaxTries(Arm arm) { return arm == Arm::Saucer || arm == Arm::UfoShow ? 120 : 12; }
+int MaxTries(Arm arm) { return arm == Arm::Saucer || arm == Arm::UfoShow ? 120 : arm == Arm::ShutterAsk ? 60 : 12; }
+
+// What the client says with "armed": for shutter_ask, where its body stands, so the host can wait for its puppet there.
+std::string ArmedText(Arm arm) {
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    if (arm != Arm::ShutterAsk || !me || !E::TryGetActorLocation(me, at)) return "armed";
+    char buf[96];
+    std::snprintf(buf, sizeof(buf), "armed %f %f %f", at.X, at.Y, at.Z);
+    return buf;
+}
 
 // ---- the host ---------------------------------------------------------------------------------
 
@@ -387,7 +397,7 @@ Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why) {
     return Step::Done;
 }
 
-Step HostAct(Arm arm, std::string& why) {
+Step HostAct(Arm arm, const std::string& armed, std::string& why) {
     switch (arm) {
     case Arm::HostEvent: return Fire("ventKnocker") ? Step::Done : Step::Wait;
     case Arm::Obelisk: {   // the event's own run arms a placed obelisk and spawns none: the obelisk is spawned as its event would
@@ -474,7 +484,17 @@ Step HostAct(Arm arm, std::string& why) {
         return f.valid() && f.Set<bool>(L"active", true) && ue_wrap::Call(chipper, f) ? Step::Done : Step::Wait;
     }
     case Arm::Shutter: return TakePhoto() ? Step::Done : Step::Wait;
-    case Arm::ShutterAsk: return Step::Done;   // the client's photo is the arm
+    case Arm::ShutterAsk: {   // the client's photo is the arm; the host's act is to have its puppet of the client stand where it does
+        float at[3] = {};
+        if (sscanf_s(armed.c_str(), "armed %f %f %f", &at[0], &at[1], &at[2]) != 3) {
+            why = "the client's armed mark carries no place";
+            return Step::Invalid;
+        }
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+        void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
+        ue_wrap::FVector there{};
+        return body && E::TryGetActorLocation(body, there) && Dist3(there.X, there.Y, there.Z, at) < kAtCm ? Step::Done : Step::Wait;
+    }
     default: why = "no act"; return Step::Invalid;
     }
 }
@@ -543,7 +563,8 @@ Step ClientArm(Arm arm, bool join, std::string& why) {
     case Arm::Fridge: {
         void* const fridge = FirstOf(L"fridgeGlow_C");
         if (!fridge) return Step::Wait;
-        if (BoolOf(fridge, L"knocked") == 1) { why = "this client's fridge has knocked already: its knock cannot be told from the host's"; return Step::Invalid; }
+        // A rejoined life is a new process whose join already carries the host's knock: that is the answer the arm judges.
+        if (!join && BoolOf(fridge, L"knocked") == 1) { why = "this client's fridge has knocked already: its knock cannot be told from the host's"; return Step::Invalid; }
         break;
     }
     case Arm::FridgeQuiet: {
@@ -559,13 +580,13 @@ Step ClientArm(Arm arm, bool join, std::string& why) {
     }
     case Arm::Skeleton:
         if (!FirstOf(L"triggerBase_skeleChair_C")) return Step::Wait;
-        g_s.base = CountOf(L"skeletonChair_C");
+        g_s.base = join ? 0 : CountOf(L"skeletonChair_C");   // the rejoined life's world had none before its join
         if (g_s.base > 0) { why = "a skeleton sits in this client's chair already: a new one cannot be told from it"; return Step::Invalid; }
         break;
     case Arm::Chipper: {
         void* const chipper = FirstOf(L"woodchipper_C");   // the host's chipper's copy, which the host's arm waits for here
         if (!chipper) return Step::Wait;
-        if (ChipLoopActive(chipper) != 0) {
+        if (!join && ChipLoopActive(chipper) != 0) {
             why = "this client's chipper's loop is active already (or does not read): a chip cannot be told from it";
             return Step::Invalid;
         }

@@ -39,7 +39,10 @@ int MaxTries(Arm arm);
 
 // HOST. `text` is the expectation said to the client before the host acts.
 Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why);
-Step HostAct(Arm arm, std::string& why);
+// `armed` is the client's armed mark: its text is ArmedText of the arm.
+Step HostAct(Arm arm, const std::string& armed, std::string& why);
+// CLIENT: what the "armed" mark says. Only shutter_ask says more than "armed": where the client's body stands.
+std::string ArmedText(Arm arm);
 // What the host repeats while it waits for the client: see the arms. Wait when the arm repeats nothing.
 Step HostAgain(Arm arm, bool rejoining);
 // HOST, for a client-originated arm once the client has done its part: whether the effect stands here.

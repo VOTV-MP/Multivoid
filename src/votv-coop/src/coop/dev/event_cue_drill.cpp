@@ -183,7 +183,8 @@ void HostTick() {
     case 1:   // the client armed: the act
         if (!PS::Peek("armed", text)) { Overdue(); return; }
         if (!Paced()) return;
-        if (Retry(D::HostAct(c.arm, why), why)) return;
+        if (Retry(D::HostAct(c.arm, text, why), why)) return;
+        if (D::IsClientOriginated(c.arm)) PS::Mark("go", "go");   // the client's act waits for the host's readiness
         UE_LOGI("%sthe host acted", kHead);
         g_stage = 2;
         Enter("the cue's effect on the client");
@@ -234,7 +235,7 @@ void Arming(const char* markName) {
     const Step st = D::ClientArm(c.arm, std::string(markName) == "expect2", why);
     if (st == Step::Invalid) { Decide(RV::Outcome::Invalid, "%s", why.c_str()); return; }
     if (st == Step::Wait) { Overdue(); return; }   // a watch the arm reads through is not live yet
-    if (std::string(markName) == "expect") PS::Mark("armed", "armed");
+    if (std::string(markName) == "expect") PS::Mark("armed", D::ArmedText(c.arm));
     UE_LOGI("%sthe client is armed (cue %u seen %u times, baseline %d)", kHead, D::CueOf(c.arm), D::g_s.c0, D::g_s.base);
     g_stage = 1;
     Enter("the cue's arrival");
@@ -248,6 +249,8 @@ void ClientTick(bool rejoined) {
     case 1:
         D::TickWatches(c.arm);
         if (D::IsClientOriginated(c.arm)) {   // the client's own act, which its lane is to tell the host
+            std::string go;
+            if (!PS::Peek("go", go)) { Overdue(); return; }   // the host's puppet of this client stands where it does
             const Step st = D::ClientOriginate(c.arm, why);
             if (st == Step::Wait) { Overdue(); return; }
             if (st == Step::Invalid) { Decide(RV::Outcome::Invalid, "%s", why.c_str()); return; }
