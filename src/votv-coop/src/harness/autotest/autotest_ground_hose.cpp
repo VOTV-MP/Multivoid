@@ -1,8 +1,8 @@
 // harness/autotest/autotest_ground_hose.cpp -- TEST-ONLY: a garden hose laid by each peer, run, cut and taken up; a joiner
-// laid the host's hoses; a forged client refused.
+// told what changed in its join window; a forged client refused.
 //
-// Each peer has its faucets under the host's keys (the save holds none, and a spawned one does not cross); the host drops
-// two sprinklers, which cross as props. Gated by VOTVCOOP_RUN_GROUND_HOSE on both peers; the peers' folder is
+// Each peer has its faucets under the host's keys (a spawned one does not cross; a rejoin's save holds the host's); the host
+// drops two sprinklers, which cross as props. Gated by VOTVCOOP_RUN_GROUND_HOSE on both peers; the peers' folder is
 // VOTVCOOP_CAN_DIR. Every leg is decided by an event, never a clock (ground_hose_drill.h), and the peer that finds a leg
 // missing says `rig: VERDICT ground-hose FAIL`, the host `PASS`. A hose is laid by its record, as the game's own load lays
 // one, not walked out. Arms, each its own run, the verdict line naming the arm:
@@ -23,6 +23,7 @@
 #include "coop/config/config.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/player/players_registry.h"
+#include "coop/save/save_transfer.h"
 #include "coop/session/net_pump.h"
 #include "coop/world/ground_hose_sync.h"
 #include "harness/session_runtime.h"
@@ -45,9 +46,12 @@
 //              hose as it was (relay); the client's copy must be the host's hose again (answer).
 //   red_judge  forge with ground_hose_red=no_judge on the HOST: the forged routes are laid, and the host says FAIL (forge).
 //   join       VOTVCOOP_GROUND_HOSE_REJOIN=1 on both peers, mp.py smoke --rejoin: the chain ends with h1, the client's first
-//              life leaves, and the rejoined life (VOTVCOOP_GROUND_HOSE_REJOINED=1, --rejoin-env) must be laid the host's
-//              hose, tied to its faucet and sprinkler.
-//   red_join   join with ground_hose_red=no_join on the HOST: the joiner is sent none, and it says FAIL.
+//              life leaves, and the host, once it has cut the returning client's save and before that client is ready, takes
+//              up its first hose and lays a new one from the second faucet to the second sprinkler. The rejoined life
+//              (VOTVCOOP_GROUND_HOSE_REJOINED=1, --rejoin-env) loads that save, with the faucets and the first hose in it,
+//              and the host's set at its ready edge must lay the new hose, tied, and take up the first (join).
+//   red_join   join with ground_hose_red=no_join on the HOST: the set is withheld, a broadcast in the window having no ready
+//              client to go to, so the new hose is missing and the first still stands on the joiner, and it says FAIL (join).
 
 namespace harness::autotest {
 namespace {
@@ -180,11 +184,20 @@ bool Chain(const Fix& fx, bool host, Mode mode) {
                     [&] { return D::HoseByKey(D::kHostHose) == nullptr; }, hostText);
 }
 
-// The join arm, host side: once the client's first life has left slot 1, the rejoined life is owed the host's hoses at its
-// ready edge, and must read them laid and tied. False after the verdict was said (or a word never came).
+// The join arm, host side. The rejoined life loads the host's live save, which already holds the host's hose, its faucets and
+// its sprinklers, so the lane's own state of them is no news to it. What the join set is for is what changes inside the join
+// window, after the host cut the joiner's save and before the joiner's world is ready: a broadcast then has no world-ready
+// client and sends none, so the set at the ready edge is the one way the joiner hears of it. Inside the window the host takes
+// up the hose the save carries (a gone, which the set names from the keys it kept at the cut) and lays a new hose, kJoinHose,
+// from its second faucet to its second sprinkler (a state). The red arm no_join withholds the set: neither reaches the joiner
+// (the broadcast was skipped), the hose taken up stays on its copy and the new one is missing, and it says FAIL. False after
+// the verdict was said (or a word never came). The red would not fail if a broadcast reached a joiner that is not world-ready
+// or were retried to it after its ready edge: SendState sends none to it and the dirty entry settles, so only the set can.
 bool HostRejoin(const Fix& fx) {
     auto& session = harness::session_runtime::Session();
     const uint32_t life1Gen = session.peerGenerationForSlot(1);
+    uint32_t capturesBefore = 0;
+    OnGameThread([&] { capturesBefore = coop::save_transfer::WorldCapturesFor(1); });
     PS::Mark("host_ack", "1");
     if (!D::Until("the client's life 1 gone from slot 1", 300, [&session, life1Gen] {
             return !session.IsSlotConnected(1) || session.peerGenerationForSlot(1) != life1Gen;
@@ -196,20 +209,44 @@ bool HostRejoin(const Fix& fx) {
     if (!D::UntilGame("this host's lane to close the left session", D::kBoundSec,
                       [] { return coop::ground_hose_sync::ReadCounters().statesSent == 0; }))
         return false;
+    // The cut of the returning client's world: the count of captures of slot 1 rising names this life's own, which the flag
+    // alone cannot while life 1's still stands.
+    if (!D::UntilGame("this host to cut the returning client's world", 400, [&] {
+            return coop::save_transfer::WorldTakenFor(1) && coop::save_transfer::WorldCapturesFor(1) > capturesBefore;
+        }))
+        return false;
+    // Inside the window, in one game-thread task: the world-ready edge is set on this thread, so what is read here holds
+    // while the two changes are made.
+    bool open = false, lost = false, laid = false;
+    OnGameThread([&] {
+        open = !session.IsSlotWorldReady(1);
+        if (!open) return;
+        void* carried = D::HoseByKey(D::kHostHose);
+        lost = carried != nullptr;
+        if (!carried) return;
+        E::DestroyActor(carried);
+        laid = LayChainHose(D::kJoinHose, D::Faucet(fx.fk2), D::Prop(fx.s2)) != nullptr;
+    });
+    if (!open) return D::Invalid("the join window closed before the host could act inside it");
+    if (!lost) return D::Invalid("the host's hose was not standing when the joiner's world was cut");
+    if (!laid) return D::Invalid("the host's hose of the join window could not be laid");
     std::string word;
     if (!D::AwaitMark("rejoin_ready", word, 400)) return false;
     // The keys again: a mark written before the rejoined life began would not count for it.
     PS::Mark("e_ends", D::EndsLine(fx));
     // The lane owes the joiner its set at the joiner's ready edge, and the words it owes are sent or dropped one by one: the
-    // count of states it sent in this session is what the joiner must have handled.
-    if (!D::UntilGame("this host's lane to owe the rejoined life its hoses", 120,
+    // count of words it sent in this session is what the joiner must have handled.
+    if (!D::UntilGame("this host's lane to owe the rejoined life its set", 120,
                       [] { return coop::ground_hose_sync::ReadCounters().joinsAttempted > 0; }))
         return false;
     if (!D::UntilGame("this host's lane to send or drop what it owes", D::kBoundSec,
                       [] { return coop::ground_hose_sync::ReadCounters().owedPending == 0; }))
         return false;
     const Counters now = D::Snap();
-    PS::Mark("sent_join", std::to_string(now.statesSent));
+    // The set is the new hose's state and the gone of the one taken up: fewer words owed means the cut held no hose of the
+    // host's, and the window changed nothing for the joiner to be told.
+    if (now.joinsAttempted < 2) return D::Invalid("this host's lane kept no hose of the cut, so owed no gone");
+    PS::Mark("sent_join", std::to_string(now.joinsSent));
     return D::AwaitMark("ok_join", word, D::kBoundSec);
 }
 
@@ -226,9 +263,12 @@ void LeaveForRejoin() {
     UE_LOGI("ground-hose: LIFE 1 DONE");
 }
 
-// The rejoined life: the host's hose is sent at this life's ready edge and the lane lays it once the faucet and sprinkler it
-// names are here (a spawned faucet is not in the save, and a state waits for one). This life loads no hose class of its own:
-// the lane does. So the player and the world come, then the faucet, then the host's word of how many states it sent.
+// The rejoined life loads the host's live save, which holds the host's faucets, its sprinklers and the hose it laid first, so
+// this life spawns none of them: a faucet made here would be a second one under the host's key. It reads them as the lane
+// resolves them. The host's set is sent at this life's ready edge, and what the join window changed since the save was cut
+// reaches this copy only by it: the hose the host laid inside the window must be here, tied to the second faucet and
+// sprinkler, and the hose the host took up there must be gone. The settle is the host's count of the words it sent, which
+// this lane has received (a gone counts as a word) with none waiting for an end.
 void RunRejoined() {
     if (!D::UntilGame("this life's player and announced world", D::kWorldSec, [] {
             return coop::players::Registry::Get().Local() && coop::net_pump::HasAnnouncedWorldReady();
@@ -243,14 +283,19 @@ void RunRejoined() {
         return;
     }
     if (!D::SetArm(Mode::Join, fx.hostRed, D::OwnRed())) return;
-    std::wstring mine;
-    OnGameThread([&] { mine = D::SpawnFaucet(fx.fk, fx.fkAt); });
-    if (mine != fx.fk) {
-        D::Invalid("this life's faucet did not take the host's key");
+    // The save's own: the second faucet and sprinkler a hose of the window is tied to (the hose taken up is read by the
+    // host's own count of what its cut held, since the host's gone may have been applied by now).
+    if (!D::UntilGame("the save's two faucets and second sprinkler here", D::kBoundSec, [&] {
+            return D::Faucet(fx.fk) && D::Faucet(fx.fk2) && D::Prop(fx.s2);
+        }))
         return;
-    }
-    if (D::Judge("join", "the rejoined client is laid the host's hose, tied", D::StatesHandled,
-                 [&] { return D::Tied(D::kHostHose, fx.fk, fx.s1); }, [&] { return D::Reading(D::kHostHose, fx.fk, fx.s1); }))
+    if (D::Judge("join", "the rejoined client is laid the hose of the join window, tied, and the hose taken up there is gone",
+                 D::StatesHandled,
+                 [&] { return D::Tied(D::kJoinHose, fx.fk2, fx.s2) && !D::HoseByKey(D::kHostHose); },
+                 [&] {
+                     return D::Reading(D::kJoinHose, fx.fk2, fx.s2) + "; the host's hose taken up in the window is " +
+                            (D::HoseByKey(D::kHostHose) ? "still here" : "gone");
+                 }))
         UE_LOGI("ground-hose: REJOIN DONE");
 }
 

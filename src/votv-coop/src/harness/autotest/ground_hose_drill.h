@@ -30,8 +30,9 @@ inline constexpr int kWorldSec = 480;   // a world to stand and be announced
 
 inline constexpr const wchar_t* kHostHose = L"mvdrill_hose_host";
 inline constexpr const wchar_t* kClientHose = L"mvdrill_hose_client";
+inline constexpr const wchar_t* kJoinHose = L"mvdrill_hose_join";   // the host's hose laid in a joiner's window (join arm)
 
-// Which drill a run is: the chain of legs (green), the forged routes (forge), or the joiner's replay (join).
+// Which drill a run is: the chain of legs (green), the forged routes (forge), or the joiner's join set (join).
 enum class Mode { Green, Forge, Join };
 Mode ModeOfRun();
 
