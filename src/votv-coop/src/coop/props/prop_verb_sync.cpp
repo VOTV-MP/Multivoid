@@ -208,6 +208,11 @@ UE_FACT_FN(kRowCarAlarm, "prop_verb_sync", L"ATV_C", L"alarm", Declared);
 // it to its copy: the float and the end cross as the host's pose and destroy.
 UE_FACT_FN(kRowZerogunShot, "prop_verb_sync", L"prop_zerogun_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowDisintShot, "prop_verb_sync", L"prop_arirDisint_C", L"shoot", Declared);
+// prop_discBox_C: a box of USB sticks, its `discs` a list of their kinds (at most 20), drawn by its own `gen`. Action 7 takes
+// the last into the hand (the stick crosses as the player's birth); a held stick used on it goes in. A client's take and put
+// run on its copy and are asked of the host (ops 36, 37); the sweep names the list (kind 39).
+UE_FACT_FN(kRowDiscTake, "prop_verb_sync", L"prop_discBox_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowDiscPut, "prop_verb_sync", L"prop_discBox_C", L"playerUsedOn", Declared);
 // prop_boarGray_C: its tick drives it at its machine's own camera and its sphere's touch punches any player; every copy ran
 // both. A client refuses them: the host's boar moves (its pose crosses) and hits.
 UE_FACT_FN(kRowBoarTick, "prop_verb_sync", L"prop_boarGray_C", L"ReceiveTick", Declared);
@@ -260,7 +265,7 @@ constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAn
               kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342,
               kTagSoftTick = 0x50565343, kTagSoftCharge = 0x50565344, kTagGastankUse = 0x50565345, kTagCookinator = 0x50565346, kTagYogurtEat = 0x50565347,
               kTagLibrarianIgnite = 0x50565348, kTagCarAlarm = 0x50565349, kTagZerogun = 0x5056534A,
-              kTagDisint = 0x5056534B;
+              kTagDisint = 0x5056534B, kTagDiscTake = 0x5056534C, kTagDiscPut = 0x5056534D;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -287,6 +292,41 @@ constexpr const wchar_t* kPie = L"prop_pumpkinpie_C";
 constexpr const wchar_t* kShrimp = L"prop_food_shrimp_C";
 constexpr const wchar_t* kYogurt = L"prop_arirGamerYogur_C";
 constexpr const wchar_t* kLibrarian = L"prop_librarian_C";
+constexpr const wchar_t* kDiscBox = L"prop_discBox_C";
+constexpr int32_t kMaxDiscs = 20;
+
+// A disc box's `discs` (a TArray of int32 kinds).
+struct IntArr {
+    int32_t* data;
+    int32_t num;
+    int32_t max;
+};
+IntArr* Discs(void* o) {
+    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), L"discs") : -1;
+    return off >= 0 ? reinterpret_cast<IntArr*>(static_cast<char*>(o) + off) : nullptr;
+}
+// Its list as `n` kinds; a list that outgrows its buffer takes a new one of 20 (the old is left, as a rewrite of a save
+// record leaves its buffers).
+bool SetDiscs(void* o, const int32_t* kinds, int32_t n) {
+    IntArr* const a = Discs(o);
+    if (!a || n < 0 || n > kMaxDiscs) return false;
+    if (n > a->max || !a->data) {
+        auto* const buf = static_cast<int32_t*>(R::EngineAlloc(sizeof(int32_t) * kMaxDiscs, alignof(int32_t)));
+        if (!buf) return false;
+        for (int32_t i = 0; i < a->num && i < kMaxDiscs; ++i) buf[i] = a->data[i];
+        a->data = buf;
+        a->max = kMaxDiscs;
+    }
+    for (int32_t i = 0; i < n; ++i) a->data[i] = kinds[i];
+    a->num = n;
+    return true;
+}
+// The list in base 3 (each kind 0..2; 3^20 fits 32 bits), its count apart.
+uint32_t PackDiscs(const IntArr* a) {
+    uint32_t v = 0;
+    for (int32_t i = (a ? a->num : 0) - 1; i >= 0; --i) v = v * 3u + static_cast<uint32_t>(a->data[i] < 0 ? 0 : a->data[i] > 2 ? 2 : a->data[i]);
+    return v;
+}
 // The count a counted prop keeps.
 const wchar_t* CountField(void* o);
 // A table clock's alarm, packed as the wire carries it, and written back.
@@ -299,11 +339,11 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29, kOpCook = 30, kOpLibrarian = 31, kOpCarAlarm = 32, kOpYogurtOpen = 33, kOpZeroG = 34, kOpDisint = 35;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29, kOpCook = 30, kOpLibrarian = 31, kOpCarAlarm = 32, kOpYogurtOpen = 33, kOpZeroG = 34, kOpDisint = 35, kOpDiscTake = 36, kOpDiscPut = 37;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30, kKindArg2 = 31, kKindSwitch = 32, kKindCount = 33, kKindLampFuel = 34, kKindClock = 35, kKindTankFuel = 36, kKindLibrarian = 37, kKindYogurt = 38;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30, kKindArg2 = 31, kKindSwitch = 32, kKindCount = 33, kKindLampFuel = 34, kKindClock = 35, kKindTankFuel = 36, kKindLibrarian = 37, kKindYogurt = 38, kKindDiscs = 39;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -518,6 +558,11 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindClock;
         p.value = static_cast<int32_t>(PackClock(o));
         p.flags = static_cast<uint8_t>(((p.value >> 11) & 3) | ((p.value & 0x3F) << 2));
+    } else if (IsClass(o, kDiscBox)) {
+        p.kind = kKindDiscs;
+        const IntArr* const a = Discs(o);
+        p.flags = static_cast<uint8_t>(a ? (a->num > kMaxDiscs ? kMaxDiscs : a->num) : 0);
+        p.value = static_cast<int32_t>(a && a->num <= kMaxDiscs ? PackDiscs(a) : 0u);
     } else if (IsClass(o, kYogurt)) {
         p.kind = kKindYogurt;
         const int32_t* const n = Int(o, L"uses");
@@ -826,6 +871,7 @@ const char* KindName(uint8_t k) {
     case kKindTankFuel: return "gas tank's fuel";
     case kKindLibrarian: return "librarian's light";
     case kKindYogurt: return "yogurt";
+    case kKindDiscs: return "disc box";
     case kKindClock: return "table clock's alarm";
     case kKindCount: return "counted take";
     case kKindDuc: return "duck";
@@ -1238,6 +1284,30 @@ void OnGunCompPost(const sg::Call& c) {
     g_compsBefore.clear();
 }
 
+// CLIENT: a disc box's take or put runs on its copy; the list's change is asked of the host.
+int32_t g_discsBefore = -1;
+sg::Verdict OnDiscPre(const sg::Call& c) {
+    g_discsBefore = -1;
+    if ((c.tag != kTagDiscTake && c.tag != kTagDiscPut) || !Live() || !IsClass(c.object, kDiscBox)) return sg::Verdict::Run;
+    if (const IntArr* const a = Discs(c.object)) g_discsBefore = a->num;
+    return sg::Verdict::Run;
+}
+void OnDiscPost(const sg::Call& c) {
+    if ((c.tag != kTagDiscTake && c.tag != kTagDiscPut) || g_discsBefore < 0 || !Live() || !IsClass(c.object, kDiscBox)) return;
+    const IntArr* const a = Discs(c.object);
+    const int32_t before = g_discsBefore;
+    g_discsBefore = -1;
+    if (!a || a->num == before) return;
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
+    if (eid == EL::kInvalidId) return;
+    N::PropVerbAskPayload p{};
+    p.eid = static_cast<uint32_t>(eid);
+    p.op = a->num < before ? kOpDiscTake : kOpDiscPut;
+    if (p.op == kOpDiscPut && a->num > 0) p._pad[0] = static_cast<uint8_t>(a->data[a->num - 1] & 0xFF);
+    if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
+        UE_LOGI("prop_verb_sync: CLIENT a disc box's %s at eid %u -- told the host", p.op == kOpDiscTake ? "take" : "put", p.eid);
+}
+
 // CLIENT: a safe's opening is the host's: its copy unlocks and spawns the loot once.
 sg::Verdict OnSafeOpenedPre(const sg::Call& c) {
     if (c.tag != kTagSafeOpened || !Live() || !IsClass(c.object, kSafe)) return sg::Verdict::Run;
@@ -1461,7 +1531,7 @@ void HostSweep(uint64_t now) {
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll,
                                kCompost, kVarg, kWire, kArg2, kSwitch, kPie, kShrimp, kOilLamp, kClock, kGastank, kYogurt,
-                               kLibrarian}) {
+                               kLibrarian, kDiscBox}) {
         // Each class's instances and its subclasses' (the pot's two smaller kinds among them), each prop once a pass.
         static std::vector<void*> found;
         static std::unordered_set<void*> seen;
@@ -1483,9 +1553,9 @@ void HostSweep(uint64_t now) {
             for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
                 if (joiner[slot]) g_session->SendReliableToSlot(slot, N::ReliableKind::PropVerbState, &q, sizeof(q));
             // The honey's count is sent only as it changes the hive's look: a roll each tick would be a message each tick.
-            // A tripod's angles are its state, so its value is part of what changes.
+            // A tripod's angles and a disc box's kinds are their state, so their value is part of what changes.
             const uint64_t sig = (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32) |
-                                 (p.kind == kKindTripod ? static_cast<uint32_t>(p.value) : 0u);
+                                 (p.kind == kKindTripod || p.kind == kKindDiscs ? static_cast<uint32_t>(p.value) : 0u);
             auto it = g_told.find(id);
             if (it == g_told.end()) {
                 g_told[id] = sig;
@@ -1562,6 +1632,8 @@ const Watch kWatches[] = {
     {&kRowCarAlarm, kTagCarAlarm, nullptr, &OnCarAlarmPost},
     {&kRowZerogunShot, kTagZerogun, &OnGunCompPre, &OnGunCompPost},
     {&kRowDisintShot, kTagDisint, &OnGunCompPre, &OnGunCompPost},
+    {&kRowDiscTake, kTagDiscTake, &OnDiscPre, &OnDiscPost},
+    {&kRowDiscPut, kTagDiscPut, &OnDiscPre, &OnDiscPost},
 };
 
 }  // namespace
@@ -1700,7 +1772,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     const bool cookable = p.op == kOpCook && IsKind(o, L"prop_cookingFood_C");
     const bool librarian = IsClass(o, kLibrarian);
     const bool shot = (p.op == kOpZeroG || p.op == kOpDisint) && o && R::IsLive(o);   // any prop the lane keys
-    const bool ours = shot || IsClass(o, kYogurt) || librarian || cookable || tank || pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+    const bool discBox = IsClass(o, kDiscBox);
+    const bool ours = discBox || shot || IsClass(o, kYogurt) || librarian || cookable || tank || pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
                       sliceable || flippable || tripod;
     const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
                           (static_cast<uint32_t>(p._pad[2]) << 16);
@@ -1750,7 +1823,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpLibrarian && !(librarian && !Get(o, L"lig"))          ? "no librarian, or lit"
                       : p.op == kOpYogurtOpen && !(IsClass(o, kYogurt) && !Get(o, L"open")) ? "no yogurt, or open"
                       : shot && !E::IsActorRootSimulatingPhysics(o)                      ? "not a physics prop here"
-                      : p.op < kOpOpen || p.op > kOpDisint || p.op == kOpCarAlarm || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : p.op == kOpDiscTake && !(discBox && Discs(o) && Discs(o)->num > 0) ? "no disc box, or empty"
+                      : p.op == kOpDiscPut && !(discBox && Discs(o) && Discs(o)->num < kMaxDiscs && p._pad[0] <= 2) ? "no disc box, or full"
+                      : p.op < kOpOpen || p.op > kOpDiscPut || p.op == kOpCarAlarm || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1803,6 +1878,15 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpClock) {
         // The asker's alarm: the sweep names it to every player.
         WriteClock(o, static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8));
+    } else if (p.op == kOpDiscTake || p.op == kOpDiscPut) {
+        // The asker's stick left the box or went in: the host's list follows, redrawn by its own gen.
+        const IntArr* const a = Discs(o);
+        int32_t kinds[kMaxDiscs] = {};
+        int32_t n = a->num;
+        for (int32_t i = 0; i < n; ++i) kinds[i] = a->data[i];
+        if (p.op == kOpDiscTake) --n;
+        else kinds[n++] = p._pad[0];
+        if (SetDiscs(o, kinds, n)) Run0(o, L"gen");
     } else if (p.op == kOpZeroG || p.op == kOpDisint) {
         // The gun's own component on the host's copy; a disintegrator's push along the asker's forward.
         void* const comp = AddComp(o, p.op == kOpZeroG ? L"comp_zerog_C" : L"comp_disintegrate_C");
@@ -1934,6 +2018,15 @@ void OnState(const N::PropVerbStatePayload& p) {
         const uint32_t v = static_cast<uint32_t>(p.value) & 0x1FFFu;
         if (PackClock(o) != v) WriteClock(o, v);
         g_clockKnown[o] = v;
+    } else if (p.kind == kKindDiscs && IsClass(o, kDiscBox)) {
+        const IntArr* const a = Discs(o);
+        const int32_t n = p.flags <= kMaxDiscs ? p.flags : kMaxDiscs;
+        int32_t kinds[kMaxDiscs] = {};
+        uint32_t v = static_cast<uint32_t>(p.value);
+        for (int32_t i = 0; i < n; ++i, v /= 3u) kinds[i] = static_cast<int32_t>(v % 3u);
+        bool same = a && a->num == n;
+        for (int32_t i = 0; same && i < n; ++i) same = a->data[i] == kinds[i];
+        if (!same && SetDiscs(o, kinds, n)) Run0(o, L"gen");
     } else if (p.kind == kKindYogurt && IsClass(o, kYogurt)) {
         bool* const open = Bool(o, L"open");
         bool* const cap = Bool(o, L"cap");
