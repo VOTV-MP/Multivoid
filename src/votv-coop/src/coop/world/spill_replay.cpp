@@ -23,7 +23,7 @@ std::vector<Sent> g_bloodSpills;  // the bleeding drops it sent, for a joiner: a
 std::vector<Sent> g_worldMarks;   // the world blood and poo splats it sent: a bleeder's drops never push them out
 
 // The live rows of the records a joiner is sent, in the order sent (the blood and world records not at all on the red arm
-// blood_replay_off); a row whose decal is gone is left out, the next tick says so to everyone (a leaf's end, the grime lane).
+// blood_replay_off); a row whose decal is gone is left out, and the next tick says its end (SayEndedRows; a leaf's goes by the grime lane).
 template <class Fn>
 void ForEachReplayRow(Fn&& fn) {
     for (const std::vector<Sent>* record : {&g_spills, &g_leafSpills, &g_bloodSpills, &g_worldMarks}) {
@@ -52,7 +52,8 @@ void ForgetEndedLeaves() {
 void SayEndedRows(coop::net::Session& s) {
     // With no client connected in any state nobody holds the mark, and the next joiner's save already lacks the ended
     // decal: its end is dropped unsaid, as a leaf's is. Said after that joiner's replay it would destroy a twin the replay
-    // just made. A client mid-join still counts: it has the save, so its end is said once it is world-ready.
+    // just made. A client mid-join counts as connected: while no client is world-ready the send refuses and the row waits;
+    // with one world-ready the end goes to the ready clients only, and the mid-join one keeps the decal its save holds.
     bool anyone = false;
     for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) anyone = anyone || s.HasPeerConn(slot);
     for (std::vector<Sent>* record : {&g_spills, &g_bloodSpills, &g_worldMarks})

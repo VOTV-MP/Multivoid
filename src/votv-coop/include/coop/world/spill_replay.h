@@ -38,7 +38,8 @@ void Keep(void* decal, const coop::net::SpillPayload& p, Rec which);
 // HOST: the fallen leaves whose decal has ended leave their record unsaid: a leaf's end is the grime lane's.
 void ForgetEndedLeaves();
 
-// HOST: each spill, bleeding drop and world mark whose decal has ended is said gone to every client and leaves its record.
+// HOST: each spill, bleeding drop and world mark whose decal has ended is said gone to the world-ready clients and leaves its
+// record; with no client connected it leaves unsaid.
 void SayEndedRows(coop::net::Session& s);
 
 // HOST: every live row of the records again to the joiner in `slot`, as a replay (no splash), and says how many.

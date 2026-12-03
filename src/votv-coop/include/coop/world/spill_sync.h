@@ -45,7 +45,8 @@ void QueueConnectBroadcastForSlot(int slot);
 // the host's replay records and its own flights.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
-// HOST: a slot left; its next occupant starts with full budgets (what its leaver spent is not charged to it).
+// HOST: a slot left; its next occupant starts with full budgets (what its leaver spent is not charged to it), and a spill
+// its hold drove here, still waiting on its word, stays the host's own.
 void OnPeerLeft(int slot);
 
 // A client's receiver of a pour the host heard or relays.

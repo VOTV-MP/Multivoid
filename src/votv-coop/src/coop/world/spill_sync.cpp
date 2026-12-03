@@ -613,16 +613,21 @@ void ClientTick(coop::net::Session& s) {
     }
 }
 
+// A decal pending from a departed holder's prop (slot 0: every holder's) stays the host's own: the intent that was to make
+// its spill will never come, so the tick must not remove the host's copy.
+void ReleaseHeldBy(int slot) {
+    for (Landed& l : g_landed)
+        if (l.foreignSlot > 0 && (slot == 0 || l.foreignSlot == slot)) {
+            l.foreignSlot = 0;
+            l.foreignCls.clear();
+        }
+}
+
 // What the peers' presence held, and the client-side state a host never has: it goes when the last client leaves.
 void ClearPeerState() {
     g_pourIntents.clear();
     g_foreign.clear();
-    // A decal pending from a departed holder's prop stays the host's own: the intent that was to make its spill will never
-    // come, so the tick must not remove the host's copy.
-    for (Landed& l : g_landed) {
-        l.foreignSlot = 0;
-        l.foreignCls.clear();
-    }
+    ReleaseHeldBy(0);
     g_intents.clear();
     g_copies.clear();
     ResetMatches();
@@ -699,7 +704,10 @@ void QueueConnectBroadcastForSlot(int slot) {
     ReplayTo(*s, slot);
 }
 
-void OnPeerLeft(int slot) { ResetIntentBudgetOf(slot); }
+void OnPeerLeft(int slot) {
+    ResetIntentBudgetOf(slot);
+    ReleaseHeldBy(slot);
+}
 
 // A host whose last client left lives on: its replay records stay (a rejoiner is sent the same ones, and the game's save
 // collapses identical twin marks to one, so its world alone would not give them back), and so do its own flights, pours
