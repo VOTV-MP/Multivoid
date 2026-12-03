@@ -47,6 +47,9 @@ void ReplayTo(coop::net::Session& s, int slot);
 // The live rows a joiner is sent now (the blood and world records not at all on the red arm blood_replay_off).
 size_t ReplayableRows();
 
+// The rows the four records hold, live or not.
+size_t RowsKept();
+
 // A world change or the end of the session: the records go.
 void ClearRecords();
 

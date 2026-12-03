@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 
 namespace coop::net {
@@ -39,7 +41,9 @@ void OnIntent(int senderSlot, const coop::net::SpillPayload& p);
 // Every live spill again, to a joiner.
 void QueueConnectBroadcastForSlot(int slot);
 
-void OnDisconnect();
+// SessionEnd drops everything; LastPeerLeft, a host whose session lives on, drops what the departed peers held and keeps
+// the host's replay records and its own flights.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // HOST: a slot left; its next occupant starts with full budgets (what its leaver spent is not charged to it).
 void OnPeerLeft(int slot);

@@ -613,19 +613,24 @@ void ClientTick(coop::net::Session& s) {
     }
 }
 
+// What the peers' presence held, and the client-side state a host never has: it goes when the last client leaves.
+void ClearPeerState() {
+    g_pourIntents.clear();
+    g_foreign.clear();
+    g_intents.clear();
+    g_copies.clear();
+    ResetMatches();
+    g_inbox.clear();
+    g_outbox.clear();
+}
+
 void Reset() {
     g_pours.clear();
-    g_pourIntents.clear();
     g_flights.clear();
-    g_foreign.clear();
     g_landed.clear();
     g_leafLanded.clear();
     ClearRecords();
-    g_copies.clear();
-    ResetMatches();
-    g_intents.clear();
-    g_inbox.clear();
-    g_outbox.clear();
+    ClearPeerState();
 }
 
 }  // namespace
@@ -690,11 +695,20 @@ void QueueConnectBroadcastForSlot(int slot) {
 
 void OnPeerLeft(int slot) { ResetIntentBudgetOf(slot); }
 
-void OnDisconnect() {
+// A host whose last client left lives on: its replay records stay (a rejoiner is sent the same ones, and the game's save
+// collapses identical twin marks to one, so its world alone would not give them back), and so do its own flights, pours
+// and counters. MTA: CGame::QuitPlayer deletes the player's element alone,
+// reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1596.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    ResetIntentBudgets();
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        ClearPeerState();
+        UE_LOGI("spill: the last client left -- %zu records stay with the host", RowsKept());
+        return;
+    }
     if (g_sent || g_made || g_refused || g_removed)
         UE_LOGI("spill: session end -- sent=%u made=%u refused=%u own removed=%u", g_sent, g_made, g_refused, g_removed);
     g_sent = g_made = g_refused = g_removed = 0;
-    ResetIntentBudgets();
     Reset();
     g_live.store(false);
     g_session.store(nullptr);

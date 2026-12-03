@@ -83,6 +83,8 @@ size_t ReplayableRows() {
     return n;
 }
 
+size_t RowsKept() { return g_spills.size() + g_leafSpills.size() + g_bloodSpills.size() + g_worldMarks.size(); }
+
 void ClearRecords() {
     g_spills.clear();
     g_leafSpills.clear();
