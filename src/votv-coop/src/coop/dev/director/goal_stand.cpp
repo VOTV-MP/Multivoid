@@ -11,8 +11,8 @@
 namespace coop::director {
 namespace {
 
-// The metres of route before the goal the stand is asked at, nearest the middle of the 8-12 m band first.
-constexpr float kBackCm[] = {1000.f, 900.f, 1100.f, 800.f, 1200.f};
+// The route before the goal the stand is asked at, as offsets from the asked distance: the middle of the band first.
+constexpr float kBandCm[] = {0.f, -100.f, 100.f, -200.f, 200.f};
 
 float Flat(const ue_wrap::FVector& a, const ue_wrap::FVector& b) { return std::hypot(a.X - b.X, a.Y - b.Y); }
 
@@ -35,16 +35,16 @@ bool PointAlong(const std::vector<ue_wrap::FVector>& route, float cm, ue_wrap::F
 }  // namespace
 
 bool GoalStand(void* walker, const ue_wrap::FVector& from, const ue_wrap::FVector& goal, ue_wrap::FVector* out,
-               const char** why) {
+               const char** why, float backCm) {
     std::vector<ue_wrap::FVector> route;
     if (!RouteFrom(walker, goal, from, &route) || route.size() < 2) {
         *why = "the goal has no NavMesh route toward the walker";
         return false;
     }
-    *why = "the goal's route is shorter than 8 m";
-    for (const float back : kBackCm) {
+    *why = "the goal's route is shorter than the stand's distance";
+    for (const float band : kBandCm) {
         ue_wrap::FVector at{};
-        if (!PointAlong(route, back, &at)) continue;
+        if (!PointAlong(route, backCm + band, &at)) continue;
         if (CheckedStand(walker, at, at.Z, nullptr, out, why)) return true;
     }
     return false;

@@ -3,6 +3,8 @@
 #include "coop/dev/director/stage.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/director/goal_stand.h"
 #include "coop/dev/director/peer_stand.h"
 #include "coop/dev/director/routes.h"
@@ -176,6 +178,8 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
     ue_wrap::FVector nearGoal{};
     bool haveNearGoal = false;
     const char* nearGoalWhy = "";
+    // dev.director_stuck_inject: the walk must be left short but real, for the stand-still the drill proves the hop with.
+    const bool inject = coop::config::ResolveFlag(coop::config_registry::rows::director_stuck_inject);
     if (!Hop(goal, epoch, "anchors", [&] {
             void* const me = LivePawn();
             if (!me) return;
@@ -183,6 +187,8 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
             if (bed.kind == SS::Kind::Bed) anchors.push_back({"bed", {bed.x, bed.y, bed.z}});
             peers = PeerStands(me, from, to);
             haveNearGoal = GoalStand(me, from, to, &nearGoal, &nearGoalWhy);
+            // The inject wants a stand 10-20 m of route short of the goal: when the 10 m one found none, one at 15 m.
+            if (inject && !haveNearGoal) haveNearGoal = GoalStand(me, from, to, &nearGoal, &nearGoalWhy, 1500.f);
         }))
         return false;
     anchors.push_back({"KPP", {PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}});
@@ -211,7 +217,16 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
     // A walker with no route (or one past the leg cap) is judged by its straight distance, a floor of its
     // true way: an anchor must still be both worth the hop and nearer than that line.
     const float walkerCm = pawnRouted ? pawnRoute : Flat(from, to);
-    const bool place = best && walkerCm > kStageMinRouteCm && walkerCm - best->route > kStageSavingCm;
+    // The inject's choice: the stand near the goal, whatever stands beside a player or the saving rule would pick, so the
+    // walk that remains is the 10-20 m one it stands still on. Only when it is nearer than the walker's own way.
+    bool injectPlace = false;
+    if (inject)
+        for (const Anchor& a : anchors)
+            if (a.kind == Anchor::Kind::NearGoal && a.routed && a.route > 0.f && a.route < walkerCm) {
+                best = &a;
+                injectPlace = true;
+            }
+    const bool place = injectPlace || (best && walkerCm > kStageMinRouteCm && walkerCm - best->route > kStageSavingCm);
     if (!place) {
         if (pawnRouted) Stay(goal, why, "route %.0f m, %s", pawnRoute / 100.f,
                              !best ? "no anchor has a route" : "no anchor's route is shorter by enough");
@@ -250,7 +265,10 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         return false;
     }
     goal.stagedAt = Where(*best);
-    if (pawnRouted)
+    if (injectPlace)
+        UE_LOGI("director: PLACED at the near-goal stand for the stuck inject: route %.0f m instead of %.0f m (%s)",
+                best->route / 100.f, walkerCm / 100.f, why);
+    else if (pawnRouted)
         UE_LOGI("director: PLACED %s for %s: route %.0f m instead of %.0f m", Where(*best).c_str(), why,
                 best->route / 100.f, pawnRoute / 100.f);
     else
