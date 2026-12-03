@@ -265,6 +265,7 @@ bool  g_haveApplied = false;
 uint32_t g_dApplied = 0;
 uint32_t g_dRebuilds = 0;
 int      g_dRollSaw = 0;
+uint32_t g_dIntervalFailed = 0;   // the summoner's tick interval reads that failed
 void* g_trackedMaster = nullptr;  // the master the tracked set belongs to (teardown guard)
 
 // `carryLooks`: the components are the ones the last set held (an ordinal drive moves them), so each keeps its look; after
@@ -362,8 +363,14 @@ long long SummonEveryMs() {
     if (now < g_intervalRetryMs) return 0;
     g_intervalRetryMs = now + kIntervalRetryMs;
     void* const cdo = R::FindClassDefaultObject(L"ticker_roachSummoner_C");
-    ue_wrap::ParamFrame f(cdo ? R::FindDispatchFunction(R::ClassOf(cdo), L"GetActorTickInterval", nullptr) : nullptr);
+    // roach_interval_off, the roach drill's red arm (interval): the function is not looked up, so the read fails as it did
+    // when it asked the summoner's own class alone.
+    static const bool intervalOff = coop::config::ResolveFlag(coop::config_registry::rows::roach_interval_off);
+    ue_wrap::ParamFrame f(cdo && !intervalOff
+                              ? R::FindDispatchFunction(R::ClassOf(cdo), L"GetActorTickInterval", nullptr)
+                              : nullptr);
     if (!cdo || !f.valid() || !ue_wrap::Call(cdo, f) || !(f.Get<float>(L"ReturnValue") > 0.f)) {
+        ++g_dIntervalFailed;
         UE_LOGW("roach_sync: the summoner's tick interval could not be read (default object %p); asked again in %lld s",
                 cdo, kIntervalRetryMs / 1000);
         return 0;
@@ -649,6 +656,8 @@ DevReading DevRead() {
     r.applied = g_dApplied;
     r.rebuilds = g_dRebuilds;
     r.rollSaw = g_dRollSaw;
+    r.intervalMs = g_lookEveryMs;
+    r.intervalFailed = g_dIntervalFailed;
     void* const master = Master();
     std::vector<RoachSlot> slots;
     ReadRoaches(master, slots);
