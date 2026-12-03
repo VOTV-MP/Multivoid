@@ -352,6 +352,8 @@ bool DispatchSteppedOn(const ue_wrap::CachedObjRef& poo) {
     return sent;
 }
 
+constexpr float kBesidePooCm = 100.f;  // within reach of the poo, past its collision
+
 // The client's step on its own poo: the walk, then the poo's own steppedOn, then the event, the lane's taking (told to the host)
 // or its removal (not told).
 bool Step(const ue_wrap::CachedObjRef& poo, std::vector<void*>& stepRows) {
@@ -367,8 +369,10 @@ bool Step(const ue_wrap::CachedObjRef& poo, std::vector<void*>& stepRows) {
     }
     std::vector<void*> before;
     OnGameThread([&] { before = Decals(kPoo); });
-    if (!meet::WalkToPoint("spill-drill", at, 25.f, "the client's poo")) {
-        EndW(RV::Outcome::Invalid, "the client could not walk onto its own poo");
+    // Beside the poo, not on it: the poo is solid, so the capsule stops about 40 cm from its centre (rig c2 p1: the director
+    // held at 40 cm for its whole budget) and a smaller reach can never be met. The step is the poo's own steppedOn below.
+    if (!meet::WalkToPoint("spill-drill", at, kBesidePooCm, "the client's poo")) {
+        EndW(RV::Outcome::Invalid, "the client could not walk beside its own poo");
         return false;
     }
     // A footstep on the way may have stepped already: those splats are told too, and stand in the rows below; the step this
