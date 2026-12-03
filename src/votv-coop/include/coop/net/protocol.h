@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 330;
+inline constexpr uint16_t kProtocolVersion = 331;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,10 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST its flamethrower's flame on or off, HOST->ALL a player's (coop/props/flame_sync): every other peer
+    // shows it on its copy of that player's hand item; the host's casts make the fires. Not pre-world. FlameStatePayload.
+    FlameState = 360,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2551,6 +2555,15 @@ struct PropSwitchPayload {
     uint8_t  pad;     // zero
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
+
+// A flamethrower's flame (FlameState): the slot of the player holding it (the host's word; a client's own is its
+// sender's) and whether it is on.
+struct FlameStatePayload {
+    uint8_t slot;
+    uint8_t on;
+    uint8_t _pad[2];
+};
+static_assert(sizeof(FlameStatePayload) == 4, "FlameStatePayload must be 4 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

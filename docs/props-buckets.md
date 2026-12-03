@@ -60,6 +60,20 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## A flamethrower
+
+A flamethrower (`prop_flamethrower_C`) held with the left button down shows its flame and sound and ticks `fireRay`, a
+sphere cast along the flame that ignites what is near its hit. All of it ran on the holder's machine, and a client's
+ignites were refused by the fire lane, so others never saw a player's flame and a client's flamethrower lit nothing.
+Now (`coop/props/flame_sync`) the holder's start and end go out (`FlameState`; a client's through the host), and every
+other peer shows the flame and its sound on its copy of the holder's hand item, a joiner the flames lit now. The host
+casts `fireRay` from its copy of a client's flamethrower each tick the flame is on, and its own as the game does; every
+other `fireRay` is refused, so the host's fires, which the fire lane carries, are the only ones.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): slot 1 held a flamethrower's trigger 6 s toward three coals the
+host spawned. The host showed slot 1's flame, cast about 350 times from its copy and lit two of the coals, which burned
+and went out on all three peers; slot 2 showed the flame and put it out with slot 1's release.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

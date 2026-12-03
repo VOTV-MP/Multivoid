@@ -37,6 +37,7 @@
 #include "coop/props/container_break.h"
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
+#include "coop/props/flame_sync.h"
 #include "coop/props/chip_scrap_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "ue_wrap/core/log.h"
@@ -333,6 +334,14 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::FlameState: {
+        // CLIENT->HOST its flame, HOST->ALL a player's (coop/props/flame_sync).
+        if (msg.payloadLen != sizeof(net::FlameStatePayload)) break;
+        net::FlameStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::flame_sync::OnState(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:
