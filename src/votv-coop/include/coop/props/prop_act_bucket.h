@@ -4,7 +4,7 @@
 // A client's PRE (on its own action, not our replay) lets the game refuse where the BP would refuse or do nothing; a verb it cannot
 // form from the copy, the hold or the amount it reads is cancelled and said once, never run unasked on a host-owned copy;
 // otherwise it announces the hold, asks the host and cancels. The host judges against its own copy, the hand lane's record of the
-// hold and the held item's ledger (coop/props/bucket_hold_ledger), RECORDS what the commit will apply, and grants; the target is
+// hold and the host's count of the held item (coop/items/item_contents), RECORDS what the commit will apply, and grants; the target is
 // reserved for the slot until its commit. The client replays its half (the game's verb, or a spend of the held item for the mix,
 // the trowel and the transfer) and commits 0 or 1; at 1 the host re-reads the judge's condition and writes the recorded value, and
 // bucket_sync tells every peer; at 0 the asker's copy is put back. The shape is MTA's vehicle in/out request: a request judged on
@@ -23,7 +23,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/bucket_hold_ledger.h"
+#include "coop/items/item_contents.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
@@ -170,6 +170,16 @@ inline bool HandHolds(N::Session& session, uint8_t slot, const wchar_t* base, st
     coop::hand_item::ApplyOwedNow(session, slot);
     cls = coop::hand_item::HeldClass(slot);
     return !cls.empty() && coop::hand_item::HeldClassIsA(slot, base);
+}
+
+// The held bag's key, waited for: FitFamilyWait while item_contents's window for the slot is open (the request stays at its queue
+// head), FitFamilyHand at its bound, nothing once the key is observed (or none is owed).
+inline std::optional<Tally> HeldKeyWait(uint8_t slot) {
+    switch (coop::item_contents::WaitForHeldKey(slot)) {
+    case coop::item_contents::KeyWait::Waiting: return Tally::FitFamilyWait;
+    case coop::item_contents::KeyWait::Expired: return Tally::FitFamilyHand;
+    default: return std::nullopt;
+    }
 }
 
 // A commit of 1 on a target the host's own player or tick changed inside the round trip: counted, the host's row sent to the asker

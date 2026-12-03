@@ -335,6 +335,8 @@ CFG_FLAG(voice_through_game, "voice.through_game", "voice", true, "VOTVCOOP_VOIC
 #include "coop/config/config_registry_rows_dev_item_spawn.inc"
 // The seams drill's switch and red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_seams.inc"
+// The item-contents drill's red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_item_contents.inc"
 // The farm drills' red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_farm.inc"
 // The garden hose drill's red arms: their own file, one concept.

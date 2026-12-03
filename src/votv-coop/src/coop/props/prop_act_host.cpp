@@ -340,11 +340,14 @@ bool FamilyFits(void* actor, uint8_t family) {
 
 // A family's budget refused the request just judged: its reply says so (QueueFull's line) instead of a wrong item.
 bool g_fitBudget = false;
+// A family's judge asked the request to wait (Tally::FitFamilyWait): ServeHead keeps it at its queue head.
+bool g_fitWait = false;
 
 // A registered family's own conditions, judged after the live, hold and reach steps; the term that refused it is tallied.
 bool RegisteredFits(const coop::prop_act_families::Family& fam, uint8_t slot, const Queued& q, void* actor) {
     const std::optional<Tally> why = fam.judge(*g_session, slot, q.req, actor);
-    if (why) ++g_tally[static_cast<int>(*why)];
+    g_fitWait = why && *why == Tally::FitFamilyWait;
+    if (why && !g_fitWait) ++g_tally[static_cast<int>(*why)];
     g_fitBudget = why && *why == Tally::FitFamilyBudget;
     return !why;
 }
@@ -361,6 +364,7 @@ bool Answer(uint8_t slot, const coop::net::PropActReplyPayload& reply) {
 // what the wait needs.
 void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& actor, float& dist, float& allowed) {
     g_fitBudget = false;
+    g_fitWait = false;
     in.worldReady = g_session->IsSlotWorldReady(slot);
     if (!in.worldReady) return;
     in.holdsReservation = coop::prop_hold::HoldsReservation(slot);
@@ -410,6 +414,10 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     void* actor = nullptr;
     float dist = -1.f, allowed = -1.f;
     ReadInputs(slot, q, in, actor, dist, allowed);
+    if (g_fitWait) {   // the family waits for the held item's key: the request stays, and the judge refuses it at the bound
+        ++g_slots[slot].waits[static_cast<int>(WaitCause::HeldKey)];
+        return coop::net::Served::Wait;
+    }
 
     internal::ActVerdict v = internal::Decide(in);
     if (v == internal::ActVerdict::Wait) {
@@ -631,7 +639,7 @@ const char* TallyName(Tally t) {
         "fit_collect_refused", "fit_pickup_refused", "fit_ignore_save", "fit_child", "fit_physics",
         "fit_can_collect", "fit_can_hold", "fit_heavy", "fit_mesh_root", "fit_volume", "fit_save_class",
         "fit_equip_row", "fit_not_edible", "fit_family_arg", "fit_family_rule", "fit_family_hand",
-        "fit_family_budget", "fit_family_unread"};
+        "fit_family_budget", "fit_family_unread", "fit_family_wait"};
     static_assert(std::size(kNames) == static_cast<size_t>(Tally::kCount), "a name for every tally");
     return t < Tally::kCount ? kNames[static_cast<int>(t)] : "";
 }

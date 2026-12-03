@@ -56,6 +56,15 @@ uint32_t g_heldForSerial = 0;
 // The consumers of a new world (SubscribeWorldChanged); added once at install, game thread.
 WorldChangedFn g_worldSubs[kMaxWorldSubscribers];
 
+// The amender (SetAmender), applied at the places bytes leave the store.
+AmendFn g_amender = nullptr;
+
+// A copy of `blob` as it leaves the store: amended when an amender is set and the GUID is one the store may hold.
+void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
+    if (!g_amender || g_quarantined.count(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
+    g_amender(guid, blob);
+}
+
 void DropHeldOfAnotherWorld() {
     const uint32_t serial = coop::save_transfer::HostSlotSerial();
     if (serial == g_heldForSerial) return;
@@ -377,11 +386,29 @@ PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::st
     return PutOutcome::Stored;
 }
 
+bool SetAmender(AmendFn fn) {
+    UE_ASSERT_GAME_THREAD("player_profile::SetAmender");
+    if (!fn) return false;
+    if (g_amender && g_amender != fn) {
+        UE_LOGW("player_profile: the store already has an amender -- a second one is refused");
+        return false;
+    }
+    g_amender = fn;
+    return true;
+}
+
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
     DropHeldOfAnotherWorld();
     const auto it = g_held.find(guid);
-    if (it != g_held.end()) { outBlob = it->second.blob; return Found::Yes; }
-    if (ReadFile(guid, outBlob)) return Found::Yes;
+    if (it != g_held.end()) {
+        outBlob = it->second.blob;
+        Amended(guid, outBlob);
+        return Found::Yes;
+    }
+    if (ReadFile(guid, outBlob)) {
+        Amended(guid, outBlob);
+        return Found::Yes;
+    }
     const fs::path file = PlayerFilePath(guid);
     std::error_code ec;
     const bool onDisk = !file.empty() &&
@@ -456,7 +483,9 @@ size_t CutToDisk(const std::wstring& writtenSlot) {
                 }
                 dirReady = true;
             }
-            if (WriteFile(it->first, h.atGather, h.nickAtGather)) {
+            std::vector<uint8_t> cut = h.atGather;   // the copy that leaves: the host's numbers, the held bytes untouched
+            Amended(it->first, cut);
+            if (WriteFile(it->first, cut, h.nickAtGather)) {
                 h.uncut = false;
                 h.atGather = {};
                 ++written;

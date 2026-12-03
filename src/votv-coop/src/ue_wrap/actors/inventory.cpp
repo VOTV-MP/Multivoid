@@ -235,7 +235,7 @@ std::wstring ReadHeldItemName() {
     return name;
 }
 
-bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel) {
+bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel, const wchar_t* key) {
     void* save = ResolveSaveSlot();
     if (!save) return false;
     const SR::Arr hd = SR::ReadArr(save, kOff_hold);
@@ -252,6 +252,7 @@ bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const flo
     SR::SaveRecord rec;
     SR::ReadSaveRecord(slot + kEquip_data, rec);
     rec.className = classLeaf ? classLeaf : L"";
+    if (key) rec.key = key;
     if (classLeaf) rec.names.assign(1, std::vector<std::wstring>{name});
     else rec.names.clear();
     if (fuel) {
@@ -263,6 +264,43 @@ bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const flo
     SR::WriteSaveRecord(slot + kEquip_data, rec, SR::ClassLoad::Immediate);
     SR::WriteFNameField(slot + kEquip_propName, name);
     return true;
+}
+
+namespace {
+
+// The index of the live personal store's record of `key`, or -1; `contents` is the store's array as read.
+int32_t FindByKey(const SR::Arr& contents, const std::wstring& key) {
+    if (key.empty()) return -1;
+    for (int32_t i = 0; i < contents.num; ++i)
+        if (SR::ReadRecordKeyAt(contents.data + static_cast<size_t>(i) * SR::kSaveStride) == key) return i;
+    return -1;
+}
+
+}  // namespace
+
+bool ReadByKey(const std::wstring& key, SR::SaveRecord& out) {
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) < 0) return false;
+    const int32_t at = FindByKey(contents, key);
+    if (at < 0) return false;
+    SR::ReadSaveRecord(contents.data + static_cast<size_t>(at) * SR::kSaveStride, out, /*withImage=*/false);
+    return true;
+}
+
+bool WriteFloatByKey(const std::wstring& key, size_t outer, size_t first, float value) {
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) < 0) return false;
+    const int32_t at = FindByKey(contents, key);
+    return at >= 0 &&
+           SR::WriteFloatAt(const_cast<uint8_t*>(contents.data) + static_cast<size_t>(at) * SR::kSaveStride, outer, first, value);
+}
+
+bool WriteIntByKey(const std::wstring& key, size_t outer, size_t first, int32_t value) {
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) < 0) return false;
+    const int32_t at = FindByKey(contents, key);
+    return at >= 0 &&
+           SR::WriteIntAt(const_cast<uint8_t*>(contents.data) + static_cast<size_t>(at) * SR::kSaveStride, outer, first, value);
 }
 
 bool ReadAll(PlayerInventory& out) {

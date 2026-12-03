@@ -52,6 +52,14 @@ using WorldChangedFn = void (*)(uint32_t serial);
 constexpr size_t kMaxWorldSubscribers = 4;
 bool SubscribeWorldChanged(WorldChangedFn fn);
 
+// The amender: a function that knows what a profile's items hold and rewrites a blob to the host's numbers. It is applied to a
+// copy of the blob at each place bytes LEAVE the store, the cut to disk and Get, and nowhere else: a Put that completes after
+// a leave-time amend would replace it with the client's own claim. The store never reads inside the blob. A GUID that is
+// quarantined or not valid is never amended. The function returns whether it changed the blob. One amender at most; a second
+// function is refused (false), the same one again is a no-op (true). Game thread.
+using AmendFn = bool (*)(const std::string& guid, std::vector<uint8_t>& blob);
+bool SetAmender(AmendFn fn);
+
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
 // to the .bak of the last good file). A corrupt file never yields unverified bytes, and it is NOT
 // the same answer as no file: Absent is the first-join test, Unreadable is a returning player

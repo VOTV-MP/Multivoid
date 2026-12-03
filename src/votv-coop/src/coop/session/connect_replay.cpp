@@ -92,6 +92,7 @@
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_nametag.h"  // the tags put on this session, again
 #include "coop/player/hand_record_sync.h"  // every held item's own record
+#include "coop/items/item_contents.h"  // the keys the host corrected for the joiner
 #include "coop/world/cover_sync.h"  // the desk's plates and every station's door
 #include "coop/props/fireext_sync.h"  // every spray, thrust and partly spent extinguisher
 #include "coop/props/miner_sync.h"   // every mining rig's counts and points
@@ -240,6 +241,8 @@ void ConnectReplayForSlot(int slot) {
     coop::creature_event_relay::SendJoinSnapshotForSlot(slot);
     // Every held item's own record, for its hand mirrors.
     coop::hand_record_sync::SendJoinSnapshotForSlot(slot);
+    // The keys of the joiner's own items whose number the host corrected, again: its profile may have been built before them.
+    coop::item_contents::SendJoinSnapshotForSlot(slot);
     // The rolled path of each ambient UFO still flying, after its world-actor spawn; the Midas run while it flies.
     coop::ufo_sync::SendJoinSnapshotForSlot(slot);
     // Every robot cleaner's switch; one that runs is followed through the drive stream.

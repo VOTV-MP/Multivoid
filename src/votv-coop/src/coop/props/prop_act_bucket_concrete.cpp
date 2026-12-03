@@ -83,13 +83,16 @@ std::optional<Tally> JudgeMix(N::Session& session, uint8_t slot, const N::PropAc
     std::wstring cls;
     if (!HandHolds(session, slot, L"prop_cementBag_C", cls)) return Tally::FitFamilyHand;
     if (!p.canConcrete || MixNeed(p) != need) return Tally::FitFamilyRule;
-    if (coop::bucket_hold::BagUnits(slot) < need) return Tally::FitFamilyHand;   // the held bag cannot pay it
+    if (const std::optional<Tally> wait = HeldKeyWait(slot)) return wait;
+    float held = 0.f;
+    if (!coop::item_contents::PeekHeldOrDefault(slot, L"prop_cementBag_C", held) || held < static_cast<float>(need))
+        return Tally::FitFamilyHand;   // the held bag cannot pay it
     if (!BudgetOf(N::PropActFamily::BucketMix, slot).Take(kMixBudget, N::NowMs())) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, need, cls};
     return std::nullopt;
 }
 
-// A mix's commit of 1: the water read again on the host's copy, the held bag's ledger spent (the client's replay spent the bag), then
+// A mix's commit of 1: the water read again on the host's copy, the held bag's count spent (the client's replay spent the bag), then
 // a concrete bucket of the recorded units in place of the bucket.
 std::optional<Tally> ApplyMix(uint8_t slot, void* bucket) {
     if (!InRoster(slot) || !g_judged[slot].valid || g_judged[slot].family != static_cast<uint8_t>(N::PropActFamily::BucketMix))
@@ -98,9 +101,8 @@ std::optional<Tally> ApplyMix(uint8_t slot, void* bucket) {
     if (ApplySkippedByRed(slot, "mix")) return std::nullopt;
     B::Plain p;
     if (!B::ReadPlain(bucket, p)) return FailedApply(slot, bucket, "mix", Tally::FitFamilyUnread);
-    const int32_t units = coop::bucket_hold::BagUnits(slot);
-    if (units < need) return FailedApply(slot, bucket, "mix", Tally::FitFamilyHand);
-    coop::bucket_hold::SetBagUnits(slot, units - need);
+    if (!coop::item_contents::SpendAllHeld(slot, static_cast<float>(need)))
+        return FailedApply(slot, bucket, "mix", Tally::FitFamilyHand);
     if (!p.canConcrete || MixNeed(p) != need) return FailedApply(slot, bucket, "mix", Tally::FitFamilyRule);
     void* const made = B::ReplaceProp(bucket, L"concreteBucket", bucket);
     if (!made || B::KindOf(made) != B::Kind::Concrete) return FailedApply(slot, bucket, "mix", Tally::FitFamilyUnread);

@@ -562,7 +562,7 @@ choice made during the load is not lost. Hand items and item states are replayed
 at its ready edge. A joiner is sent the host's sleeping flag and the rest state of every peer
 that is not awake. A joiner that rests before the host holds its world ready has that report refused, and repeats
 it each time the host's sleeping flag reaches it, which the host sends once it holds the joiner ready. The inventory is seeded before the world. A peer's death state is not seeded; a joiner sees a
-dead peer through the ragdoll bit of its next pose.
+dead peer through the ragdoll bit of its next pose. A joiner who holds a counted item (a gas can, a cement bag, a concrete bucket) is counted from its first profile: the hold arrives in the profile's hand record, an entry stands over any later claim, and a pour before the count exists waits for it (see [fuel-machines.md](fuel-machines.md), What an item holds). A rejoiner finds its entries standing, its stored profile rewritten to them, and the keys the host corrected sent again at its ready edge.
 
 ## Known limits
 
@@ -588,7 +588,7 @@ dead peer through the ragdoll bit of its next pose.
 | name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/hud`, `ui/scoreboard` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skins_panel`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
-| a held item's record on its mirrors | `coop/player/hand_record_sync` |
+| a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |
 | an extinguisher's foam | `coop/props/fireext_sync`, `coop/props/fireext_thrust_sync`, `coop/props/fireext_runaway_ask` |
 | damage and death | `coop/player/player_damage`, `coop/player/death_revive`, `coop/player/run_end_travel`, `coop/player/ragdoll_gate` |
 | no trip to another level | `coop/player/run_end_travel` |

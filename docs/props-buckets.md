@@ -55,9 +55,13 @@ cancels. A grant reserves the target for the sender until its commit; the client
 recorded value; when its own player or tick changed the target in the round trip the apply is counted, not written, and the
 asker's copy gets the host's row, sent to the asker alone. At 0 the asker's copy gets the host's row. A verb the client cannot
 form from what it reads (the copy, the hold, the amount) is cancelled and said once, never run unasked on the shared copy. The
-host keeps the held cement bag's units from the take (the destroy of the world copy it was taken from, claimed by the hold that
-follows it); the mix and transfer judges refuse what the count cannot pay, and a new hold or the peer leaving empties the
-count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
+host counts the held cement bag's units itself, by the bag's key (`coop/items/item_contents`; [fuel-machines.md](fuel-machines.md), What an
+item holds): from the take of the world copy it was taken from, else from the holder's profile bounded to the bag's 50, and its
+class default of 50, said once, when a hold has no entry yet but the host observed its key. The mix and transfer judges refuse what
+the count cannot pay, spend it whole or not at all, and the count ends with the item's drop, not with a hold or the peer leaving. A
+trowel's take is the game's own rule. A mix or a transfer asked before the host has observed the held bag's key waits at its queue
+head, in the same five-second window as a held pour, and is refused at its bound; that head blocks the sender's later requests for
+the while. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
 ## The metal detector
@@ -81,7 +85,8 @@ is `detector_drill` (`pulse`, `forged`).
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
 drop does not await, and one with a number past its class's range (the water above `maxHeight`, soap above 10000, concrete
-above 20 units or above the units the bucket had when its sender took it, a bag above its cap, a trowel above 5). A refusal
+above 20 units, a bag above its cap, a trowel above 5). The item-contents gate holds a concrete bucket's and a bag's units to
+the host's count of the dropped item (`coop/items/item_contents`). A refusal
 is final for the record: the element's rows are not held back, and the host's row of the element goes to the sender, when the
 host's copy has an element id `[?]`.
 

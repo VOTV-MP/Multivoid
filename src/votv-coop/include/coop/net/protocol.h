@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 339;
+inline constexpr uint16_t kProtocolVersion = 340;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1727,6 +1727,12 @@ enum class ReliableKind : uint16_t {
     // HOST->ALL: a base door's two leaves where the host's addDamage left them (coop/interactables/door_dent_sync); to a
     // joiner, every door sent. Never relayed; not pre-world. DoorDentStatePayload.
     DoorDentState = 348,
+    // HOST->HOLDER: what the host counts of one item the player owns, by the item's key: its contents set (the held item
+    // and the inventory record of that key), or a pour the host did not take given back to the item in the hand. Sent when a
+    // spend paid less than the client reported, when a seed bounded a claim, and again at the holder's world-ready edge. Never
+    // relayed; not pre-world (it assumes the holder's world). Late join: the world-ready replay of the holder's corrected keys.
+    // ItemContentStatePayload.
+    ItemContentState = 352,
 };
 
 #pragma pack(push, 1)
@@ -2157,6 +2163,21 @@ struct ChipScrapAskPayload {
 };
 static_assert(sizeof(ChipScrapAskPayload) == 16, "ChipScrapAskPayload must be 16 bytes");
 static_assert(sizeof(ChipScrapAskPayload) <= 256 - 20 - 8, "ChipScrapAskPayload must fit in one reliable datagram");
+
+// What the host counts of one item a player owns (ItemContentState), sent to that player alone. `op` 0 sets the contents of the
+// item named by `key` to `value` (the held item and the record of that key in the inventory); 1 gives back `value` to the item
+// in the hand, which names no key, for a pour the host did not take (a refused or expired pour). A receiver drops an op past 1,
+// a value that is not finite or negative, a set with no key, a restore with one, and a pad that is not zero.
+struct ItemContentStatePayload {
+    WireKey key;       // 32 -- the item's key; empty for op 1
+    float   value;     // 4
+    uint8_t op;        // 1
+    uint8_t pad[3];    // 3 -- zero
+};
+static_assert(sizeof(ItemContentStatePayload) == 40, "ItemContentStatePayload must be 40 bytes");
+static_assert(sizeof(ItemContentStatePayload) <= 256 - 20 - 8, "ItemContentStatePayload must fit in one reliable datagram");
+inline constexpr uint8_t kItemContentOpSet = 0;
+inline constexpr uint8_t kItemContentOpRestore = 1;
 
 // A pried prop's state (PryState). `flags` bit 0 is pried; `brokenMask` bit N-1 is set once PhysicsConstraintN of a
 // radiator or a security TV is broken (a plank has none). A nonzero mask implies pried.

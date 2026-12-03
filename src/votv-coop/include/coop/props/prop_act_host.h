@@ -42,9 +42,12 @@ enum class Tally : uint8_t { TargetGone, BadCommit, HeldAtDisconnect, DestroyFai
                              GrantUnsent, UnpackRollFailed, ConvertFailed, FitUnread, FitBadFamily, FitTrash, FitNotProp, FitDenied, FitNoUseRow,
                              FitCollectRefused, FitPickupRefused, FitIgnoreSave, FitChild, FitPhysics, FitCanCollect,
                              FitCanHold, FitHeavy, FitMeshRoot, FitVolume, FitSaveClass, FitEquipRow, FitNotEdible,
-                             FitFamilyArg, FitFamilyRule, FitFamilyHand, FitFamilyBudget, FitFamilyUnread,
+                             FitFamilyArg, FitFamilyRule, FitFamilyHand, FitFamilyBudget, FitFamilyUnread, FitFamilyWait,
                              kCount };
-const char* TallyName(Tally t);   // "target_gone" ... "fit_family_unread"; "" past kCount
+// FitFamilyWait is no refusal and is never counted: a family's judge returns it for a verb on the held item whose key the host has
+// not observed yet, and the request stays at its queue head (WaitCause::HeldKey) inside item_contents's bounded window. That head
+// blocks the slot's later requests for up to the window's five seconds; at the bound the judge refuses as any other fit.
+const char* TallyName(Tally t);   // "target_gone" ... "fit_family_wait"; "" past kCount
 
 namespace internal {   // pure, no engine call: prop_act_selftest drives these (NOT the game thread)
 enum class ActVerdict : uint8_t { Wait, Gone, WrongFamily, Held, Reach, Grant };
@@ -86,7 +89,7 @@ const char* VerdictName(ActVerdict v);   // "wait" "gone" "wrong-family" "held" 
 const char* CommitName(CommitStep s);    // "bad" "abort" "target-gone" "destroy" "snack-ended" "snack-applied" "family-apply"
 }  // namespace internal
 
-enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, kCount };
+enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, HeldKey, kCount };
 
 // The counters the drills judge by. A slot outside 1..kMaxPeers-1 reads 0.
 uint32_t AnsweredFor(int slot, coop::net::PropActReason reason);   // replies sent per reason (Granted = grants)

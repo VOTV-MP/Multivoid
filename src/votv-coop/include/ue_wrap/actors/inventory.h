@@ -92,6 +92,15 @@ bool ReadLivePersonalStore(LivePersonalStore& out);
 // field reads. Game thread.
 int32_t LivePersonalStoreCount();
 
+// The record of the live personal store whose key is `key`, copied into `out`. False when none holds it. Game thread.
+bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out);
+
+// WRITES BY KEY, to the live personal store (the same address assertions as the reader above): the record whose key is `key`
+// gets one float or int written in place at floats[outer][first] or ints[outer][first]. A key the store does not hold is no
+// error: false, nothing written. Game thread.
+bool WriteFloatByKey(const std::wstring& key, size_t outer, size_t first, float value);
+bool WriteIntByKey(const std::wstring& key, size_t outer, size_t first, int32_t value);
+
 // The WRITE side, the apply on join: overwrite the player's GObjStack slot, equipment and hold
 // on `saveSlot` with `inv`, as engine-OWNED TArrays built through reflection::EngineAlloc (FNames
 // interned, FStrings engine-minted, UClasses FindClass'd). The caller writes the REGISTERED save
@@ -120,8 +129,10 @@ bool ZeroEmptyEquipment(void* saveSlot);
 // the hand). False when the save slot or its hold slot cannot be reached, or `classLeaf` names no
 // loaded class. `fuel`, when given, is written as the record's second float group, the slot a gas can's
 // getData fills and its loadData reads back as its amount; null leaves the record's floats as they were.
+// `key`, when given, is the record's key, which the spawned item's loadData keeps as its own (a drill gives its staged item one
+// the host can name); null leaves the record's key as it was.
 // Game thread.
-bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel = nullptr);
+bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel = nullptr, const wchar_t* key = nullptr);
 
 // The item name in the live save slot's first hold slot, the hand: the name the player's updateHold
 // keys the game's item tables by (list_props, list_weapons). Empty when the hand holds nothing or the

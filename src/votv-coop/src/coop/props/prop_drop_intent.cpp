@@ -8,6 +8,7 @@
 #include "coop/dev/container_route_census.h"   // IsEnabled -- the dev read of the last place spawn is kept only while it runs
 #include "coop/dev/prop_birth_key_probe.h"   // the seam's key-timing and drain-exit instrumentation
 #include "coop/element/registry.h"          // EidForActor (drain: tracked/mirror exclusion)
+#include "coop/items/item_contents.h"        // a key another player's entry owns is refused at the drop
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"          // LocalHandActor (place detect: exclude the hand display)
@@ -641,6 +642,8 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
         UE_LOGW("[PROP-DROP] HOST drop intent from slot=%u missing key/class -- dropping", senderSlot);
         return;
     }
+    // A key another player's item entry owns is no item of the sender's to put into the world (the ledger says why, once).
+    if (coop::item_contents::RefusesDrop(senderSlot, key)) return;
     // The duplicate guard: if the host somehow still has this key live (the grab destroy did not
     // cross), do not spawn a second one. The park-set invariant normally guarantees the host has
     // no copy here.

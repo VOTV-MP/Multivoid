@@ -10,6 +10,7 @@
 
 #include "coop/element/registry.h"
 #include "coop/props/photo_flash_sync.h"  // a camera's shutter and flash, every player's
+#include "coop/items/item_contents.h"      // the host's count of a held item, set on its holder
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/props/printer_sync.h"
@@ -590,6 +591,24 @@ bool HandlePropDriveEvent(net::Session& session,
         std::memcpy(&c, msg.payload, sizeof(c));
         if (intent) ::coop::ground_hose_sync::OnIntentChunk(c, msg.senderPeerSlot);
         else ::coop::ground_hose_sync::OnStateChunk(c, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::ItemContentState: {
+        // HOST->HOLDER (coop/items/item_contents). Exact length.
+        net::ItemContentStatePayload p{};
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: an item content state the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const bool keyed = p.key.len > 0 && p.key.len <= sizeof(p.key.data);
+        if (p.op > net::kItemContentOpRestore || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0 || !std::isfinite(p.value) ||
+            p.value < 0.f || (p.op == net::kItemContentOpRestore) == keyed) {
+            UE_LOGW("event_feed: an item content state malformed -- dropping");
+            break;
+        }
+        ::coop::item_contents::OnState(p);
         break;
     }
     default:

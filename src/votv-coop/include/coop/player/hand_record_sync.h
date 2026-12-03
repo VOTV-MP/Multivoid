@@ -67,6 +67,12 @@ uint32_t StaleDropped(uint8_t slot);
 // owner's own state cannot move. Game thread.
 bool Settled(uint8_t slot);
 
+// HOST: the key the record of the item `slot` holds named when the host judged it, or empty when the hand holds no judged item.
+// The stored copy drops the key, so this is the one key of a held item the host observed; it is the client's word, tied to
+// nothing the host saw, and its only reader is coop/items/item_contents, which counts a held item's contents by it once a take
+// or a profile gave that key an entry. Game thread.
+std::wstring HeldKey(uint8_t slot);
+
 // Whether this peer's stored record of `slot` is of the class named `cls`.
 bool StoredClassIs(uint8_t slot, const wchar_t* cls);
 

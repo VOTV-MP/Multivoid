@@ -183,7 +183,6 @@ void OnPeerGone(uint8_t slot) {
 
 void OnDisconnect() {
     for (const char*& said : g_unreadSaid) said = nullptr;
-    coop::bucket_hold::OnDisconnect();
     for (Judged& j : g_judged) j = Judged{};
     for (auto& family : g_budget)
         for (N::IntentBucket& b : family) b.Reset();

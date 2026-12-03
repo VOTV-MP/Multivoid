@@ -74,6 +74,7 @@
 #include "coop/props/hacksaw_cut.h"
 #include "coop/props/prop_food_sync.h"
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
+#include "coop/items/item_contents.h"  // the host's count of the items a player owns
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/world/plant_gate.h"  // the plant bodies a client refuses: its counts end with the session
 #include "coop/interactables/woodchipper_gate.h"  // the chipper bodies a client refuses: its counts end with the session
@@ -226,6 +227,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::cremator_hit::OnDisconnect();  // say the cremator hits sent and applied, forget the once-per-session latches
     coop::vent_crawler_sync::OnDisconnect();
     coop::hand_record_sync::OnDisconnect();  // the hands' records and half-assemblies
+    coop::item_contents::OnDisconnect();  // the held pours are dropped; the counts stay with the world
     coop::cover_sync::OnDisconnect();  // the covers sent, the asks and states queued
     coop::sound_relay::OnDisconnect();
     coop::desk_short_sync::OnDisconnect();

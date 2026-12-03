@@ -65,7 +65,6 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/bucket_sync.cpp
     src/coop/props/bucket_pin.cpp
     src/coop/props/bucket_record_gate.cpp
-    src/coop/props/bucket_hold_ledger.cpp
     src/coop/props/prop_act_bucket_soap.cpp
     src/coop/props/prop_act_bucket_dip.cpp
     src/coop/props/prop_act_bucket_concrete.cpp
