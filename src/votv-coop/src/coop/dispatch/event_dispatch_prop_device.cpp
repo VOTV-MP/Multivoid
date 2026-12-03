@@ -2,7 +2,8 @@
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
 // (WoodchipperState, WoodchipperIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent), a butter
-// churn (ButterChurnState, ButterChurnAsk) and a placed radio or TV (MediaDeviceState, one kind both ways). Each case
+// churn (ButterChurnState, ButterChurnAsk), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
@@ -16,6 +17,7 @@
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/props/miner_bounds.h"  // what a mining rig can hold
 #include "coop/props/miner_sync.h"   // a GPU mining rig's counts and points, the host's
+#include "coop/props/detector_sync.h"  // a player's metal detector check, shown to the others
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
 #include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
 
@@ -257,6 +259,19 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         ::coop::media_device_sync::OnState(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::DetectorPulse: {
+        // CLIENT->HOST its detector's check; HOST->ALL one it passed on (coop/props/detector_sync).
+        if (msg.payloadLen != sizeof(net::DetectorPulsePayload)) {
+            UE_LOGW("event_feed: a detector check of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::DetectorPulsePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (std::fabs(p.x) > net::kMaxCoord || std::fabs(p.y) > net::kMaxCoord || std::fabs(p.z) > net::kMaxCoord) break;
+        ::coop::detector_sync::OnPulse(msg.senderPeerSlot, p);
         break;
     }
     default:
