@@ -1,6 +1,6 @@
 // harness/autotest/autotest_switch_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the switch drill's files
 // share. autotest_switch.cpp holds the cast, the helpers, the press arm and the thread; autotest_switch_join.cpp the join arm
-// and the refuse arm. Game thread for every read of the engine; the runners are on the drill's own thread.
+// and the refuse arm; autotest_switch_smoke.cpp the smoke arm. Game thread for every read of the engine; the runners are on the drill's own thread.
 
 #pragma once
 
@@ -17,6 +17,7 @@ inline constexpr const char* kTag = "switch";
 inline constexpr const char* kTagRefuse = "switch-refuse";
 inline constexpr const char* kTagRecord = "switch-record";
 inline constexpr const char* kTagJoin = "switch-join";
+inline constexpr const char* kTagSmoke = "switch-smoke";
 inline constexpr int kStepSec = 120;
 inline constexpr int kWalkSec = 300;       // the director's own deadline bounds a walk; the wait for its end is longer
 inline constexpr float kReachCm = 150.f;   // the client's walk ends this near a prop
@@ -95,6 +96,8 @@ bool Await(const char* tag, const char* name, int seconds, std::string& text);
 bool ClientPuppetUp();
 // HOST: the cast's prop `i` dropped on the floor `ahead` and `side` cm from the host, and its element id once enrolled.
 bool DropAt(size_t i, float ahead, float side, uint32_t& eid);
+// The same for a prop of class `className`, which the cast need not list (the smoke arm's detector).
+bool DropClass(const wchar_t* className, float ahead, float side, uint32_t& eid);
 bool DropAll(uint32_t (&eids)[kCastCount]);
 // CLIENT or HOST: every prop of the cast has a copy here, the tripod's head made.
 bool CopiesUp(const uint32_t (&eids)[kCastCount]);
@@ -108,5 +111,7 @@ void RunRecordClient();
 void RunJoinHost();      // join
 void RunJoinClient();
 void RunRejoin();
+void RunSmokeHost();     // smoke
+void RunSmokeClient();
 
 }  // namespace harness::autotest::switch_drill

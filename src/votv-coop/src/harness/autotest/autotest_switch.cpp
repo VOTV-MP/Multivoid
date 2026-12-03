@@ -173,12 +173,14 @@ bool ClientPuppetUp() {
 
 // HOST: a prop of the cast's class `i`, dropped on the floor `ahead` cm in front of the host and `side` cm to its right,
 // and its element id once the lane has enrolled it.
-bool DropAt(size_t i, float ahead, float side, uint32_t& eid) {
+bool DropAt(size_t i, float ahead, float side, uint32_t& eid) { return DropClass(kCast[i].cls, ahead, side, eid); }
+
+bool DropClass(const wchar_t* className, float ahead, float side, uint32_t& eid) {
     void* actor = nullptr;
     bool spawned = false;
     OnGameThread([&] {
         void* const me = coop::players::Registry::Get().Local();
-        void* const cls = ue_wrap::item_spawn::LoadedClass(kCast[i].cls);
+        void* const cls = ue_wrap::item_spawn::LoadedClass(className);
         ue_wrap::FVector at{};
         if (!me || !cls || !E::TryGetActorLocation(me, at)) return;
         const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
@@ -392,13 +394,16 @@ namespace harness::autotest {
 DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     namespace D = switch_drill;
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::switch_drill);
-    const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record";
-    if (!peer_signal::Begin(join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : D::kTag)) return 0;
+    const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke";
+    if (!peer_signal::Begin(join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke : D::kTag)) return 0;
     if (!IsClientRole()) {
-        if (join) D::RunJoinHost();
+        if (smoke) D::RunSmokeHost();
+        else if (join) D::RunJoinHost();
         else if (refuse) D::RunRefuseHost();
         else if (record) D::RunRecordHost();
         else D::RunHost();
+    } else if (smoke) {
+        D::RunSmokeClient();
     } else if (join) {
         if (coop::config::ReadEnv("VOTVCOOP_SWITCH_DRILL_REJOIN") == "1") D::RunRejoin();
         else D::RunJoinClient();

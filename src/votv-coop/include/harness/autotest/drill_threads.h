@@ -275,4 +275,7 @@ DWORD WINAPI MediaDeviceDrillThread(LPVOID arg);
 // switch_drill, both peers -- harness/autotest/autotest_switch.cpp
 DWORD WINAPI SwitchDrillThread(LPVOID arg);
 
+// churn_drill, both peers -- harness/autotest/autotest_churn.cpp
+DWORD WINAPI ChurnDrillThread(LPVOID arg);
+
 }  // namespace harness::autotest
