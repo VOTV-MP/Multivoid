@@ -8,7 +8,8 @@
 // next drain; a hose's end is the engine's end of play (ue_wrap/engine/actor_end_play); a world change clears the lane.
 // The one poll is the client's states that wait for a faucet or sprinkler not bound yet (ground_hose_client.cpp, which
 // names the seams checked). A save's hose finishing in the load and the lane's own apply are not a player's change. A send
-// the transport refuses is tried again each second, the refused ones only. Adapted from Watchers of the Void's garden hose
+// the transport refuses is tried again each second, the refused ones only; a broadcast with no world-ready client is none to
+// send, and a joiner's set at its ready edge answers it. Adapted from Watchers of the Void's garden hose
 // lane (ElvardFIC/WatchersOfTheVoid, MIT); see docs/credits.md. Game thread.
 
 #pragma once
@@ -72,7 +73,7 @@ struct Counters {
     // HOST
     uint32_t statesAttempted = 0;   // GroundHoseState sends: a changed hose, a gone, an answer, a joiner's hose
     uint32_t statesSent = 0;
-    uint32_t joinsAttempted = 0;    // the hoses a joiner is owed when it connects
+    uint32_t joinsAttempted = 0;    // the words a joiner is owed when it connects: a state for each hose, a gone for each it lost
     uint32_t joinsSent = 0;         // of them, the ones sent to it
     uint32_t routesLaid = 0;        // a client's routes laid or re-laid on the host
     uint32_t takesDone = 0;         // a client's removals done
@@ -118,8 +119,17 @@ void OnStateChunk(const coop::net::BlobChunkPayload& p, int senderSlot);
 // The host's receiver of a client's hose.
 void OnIntentChunk(const coop::net::BlobChunkPayload& p, int senderSlot);
 
-// The host's hoses, to the joiner alone.
+// The host's hoses, to the joiner alone, and a gone for each hose its save holds that the host's world does not now: the
+// join's reconcile of what changed between the cut and the ready edge (CaptureJoinKeys).
 void QueueConnectBroadcastForSlot(int slot);
+
+// HOST, the slot's save cut (coop/save/join_capture::TakeAtCut): the keys of the hoses standing now, kept for the slot's
+// connect replay, which names gone to it each one the world no longer holds. A broadcast that finds no world-ready client has
+// nothing to send, so the joiner's set is the one way a hose laid or taken up in its join window reaches it.
+void CaptureJoinKeys(int slot);
+
+// HOST: the slot's join fell to the stale fallback and takes no capture, so no earlier cut of the slot is read.
+void ClearJoinKeys(int slot);
 
 void OnPeerLeftSlot(int slot);
 

@@ -138,8 +138,11 @@ namespace host {
 void Tick(coop::net::Session& s, Clock::time_point now);
 // A client's blob, assembled: its budget spent, then queued for the next tick.
 void OnIntent(coop::net::Session& s, int slot, const std::vector<uint8_t>& blob);
-// The host's hoses, owed to the joiner alone.
+// The host's hoses, and a gone for each the joiner's save holds that none does now, owed to the joiner alone.
 void QueueJoin(int slot);
+// The keys of the hoses standing when slot's save was cut, kept for its QueueJoin; and their drop.
+void CaptureCut(int slot);
+void ClearCut(int slot);
 void OnPeerLeft(int slot);
 void Reset();
 void Summary();

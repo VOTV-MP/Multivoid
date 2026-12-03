@@ -79,6 +79,11 @@ struct Owed {
     Clock::time_point due{};
 };
 std::vector<Owed> g_owed;
+// The keys of the hoses the host held when a slot's save was cut: what that joiner's world holds. At its ready edge each one
+// no hose holds now is owed it as a gone, which a list of the live hoses could not say by leaving it out. The shape of
+// join_window_baseline's save-time keys (PILE-1C: the keys kept at the cut, reconciled when the slot is world-ready) and of
+// building_join's cut of the piece keys.
+std::vector<std::wstring> g_cut[N::kMaxPeers];
 Clock::time_point g_owedNext{};   // the earliest due time among g_owed, at or before it: ServeOwed does nothing sooner
 struct SlotState {
     N::IntentBucket intent, reply;
@@ -94,7 +99,11 @@ void* Body(int slot) {
 
 // The one site of the host's state send: to every client, or to one slot. The garden hose drill's red arm no_state (never
 // set) sends none, so a client never lays the host's hose.
+// A broadcast with no world-ready client has nothing to send, and is no failure to retry: a joiner is owed the host's whole
+// set at its ready edge (QueueJoin), so its copy comes from there and not from a send refused to it. A refusal with a ready
+// recipient still retries. AnyWorldReadyPeer is the session's own test for zero eligible receivers.
 Sent SendState(N::Session& s, const std::vector<uint8_t>& blob, int slot) {
+    if (slot < 0 && !s.AnyWorldReadyPeer()) return Sent::Withheld;
     ++g_counters.statesAttempted;
     static const bool redNoState = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_state";
     if (redNoState) return Sent::Withheld;
@@ -103,6 +112,20 @@ Sent SendState(N::Session& s, const std::vector<uint8_t>& blob, int slot) {
                              : coop::blob_chunks::SendBlobToSlot(&s, slot, kind, NextSeq(), blob);
     if (ok) ++g_counters.statesSent;
     return ok ? Sent::Ok : Sent::Failed;
+}
+
+// The keys of the hoses standing now that the wire can carry: a hose still being laid has none to send. getData keys a hose
+// that had no key yet, and Capture calls it.
+void LiveKeys(std::vector<std::wstring>& out) {
+    out.clear();
+    std::vector<void*> hoses;
+    H::ListHoses(hoses);
+    for (void* h : hoses) {
+        SaveRecord rec;
+        if (H::IsLaying(h) || !H::Capture(h, rec)) continue;
+        const std::wstring key = H::KeyOf(h);
+        if (ValidKey(key)) out.push_back(key);
+    }
 }
 
 void CountOwed() { g_counters.owedPending = static_cast<uint32_t>(g_owed.size()); }
@@ -378,19 +401,30 @@ void OnIntent(N::Session&, int slot, const std::vector<uint8_t>& blob) {
 }
 
 void QueueJoin(int slot) {
-    // The joiner's set goes to the joiner alone, as the host's truth for each key: the others have it.
-    // The red arm no_join (never set) owes it nothing, so a joiner never has the hoses laid before it came.
+    // The joiner's set goes to the joiner alone, as the host's truth for each key: the others have it. The keys are the live
+    // hoses', and those its save holds that no hose holds now (BuildTruth makes a gone of a key with no hose), consumed here.
+    // The red arm no_join (never set) owes it nothing, so a joiner never has a hose laid, or taken up, since its save was cut.
     static const bool redNoJoin = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_join";
-    std::vector<void*> hoses;
-    H::ListHoses(hoses);
-    for (void* h : hoses) {
-        SaveRecord rec;
-        if (H::IsLaying(h) || !H::Capture(h, rec)) continue;   // getData keys a hose that had no key yet
-        const std::wstring key = H::KeyOf(h);
-        if (!ValidKey(key)) continue;
+    std::vector<std::wstring> keys;
+    LiveKeys(keys);
+    std::vector<std::wstring> cut;
+    cut.swap(g_cut[slot]);
+    for (const std::wstring& key : cut)
+        if (std::find(keys.begin(), keys.end(), key) == keys.end()) keys.push_back(key);
+    for (const std::wstring& key : keys) {
         ++g_counters.joinsAttempted;
         if (!redNoJoin) Owe(slot, key, false);
     }
+}
+
+void CaptureCut(int slot) {
+    if (slot < 1 || slot >= static_cast<int>(N::kMaxPeers)) return;
+    LiveKeys(g_cut[slot]);
+    UE_LOGI("ground_hose: slot %d's save cut with %zu hose(s) standing", slot, g_cut[slot].size());
+}
+
+void ClearCut(int slot) {
+    if (slot >= 0 && slot < static_cast<int>(N::kMaxPeers)) g_cut[slot].clear();
 }
 
 void OnPeerLeft(int slot) {
@@ -400,6 +434,7 @@ void OnPeerLeft(int slot) {
                     g_intents.end());
     g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(), [slot](const Owed& o) { return o.slot == slot; }), g_owed.end());
     CountOwed();
+    ClearCut(slot);
     for (auto& m : g_makers)
         if (m.second.slot == slot) m.second.slot = kNoSender;
 }
@@ -411,6 +446,7 @@ void Reset() {
     g_owedNext = Clock::time_point{};
     CountOwed();
     g_makers.clear();
+    for (auto& cut : g_cut) cut.clear();
 }
 
 void Summary() {

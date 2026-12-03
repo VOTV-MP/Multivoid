@@ -10,7 +10,7 @@
 namespace coop::join_capture {
 
 // HOST: slot `peerSlot`'s world was just captured live. Takes the props' keyed baseline, the anchored hooks, the building
-// pieces, the meadow, signal, email and download-arm seeds, and runs the dev drills that act right after the cut.
+// pieces, the garden hoses, the meadow, signal, email and download-arm seeds, and runs the dev drills that act right after the cut.
 void TakeAtCut(int peerSlot);
 
 // HOST: slot `peerSlot`'s join falls to the stale fallback and takes no capture. A record an earlier capture of this slot

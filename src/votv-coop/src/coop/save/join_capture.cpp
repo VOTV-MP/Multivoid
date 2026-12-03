@@ -12,6 +12,7 @@
 #include "coop/items/hook_retrieve.h"  // the anchored hooks standing at the cut
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/world/email_sync.h"  // the seed snapshot capture and cancel
+#include "coop/world/ground_hose_sync.h"  // the hoses standing at the cut
 
 namespace coop::join_capture {
 
@@ -29,10 +30,12 @@ void TakeAtCut(int peerSlot) {
     coop::signal_sync::CaptureJoinSnapshot(peerSlot);
     coop::email_sync::CaptureJoinSnapshot(peerSlot);
     coop::download_arm_sync::CaptureJoinSnapshot(peerSlot);
+    coop::ground_hose_sync::CaptureJoinKeys(peerSlot);  // the garden hoses this blob holds, for the join's gones
 }
 
 void NoteStale(int peerSlot) {
     coop::building_join::ClearJoinPieces(peerSlot);  // a stale join is named no piece gone
+    coop::ground_hose_sync::ClearJoinKeys(peerSlot);  // nor a hose
 }
 
 }  // namespace coop::join_capture

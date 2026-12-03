@@ -212,6 +212,10 @@ void QueueConnectBroadcastForSlot(int slot) {
     detail::host::QueueJoin(slot);
 }
 
+void CaptureJoinKeys(int slot) { detail::host::CaptureCut(slot); }
+
+void ClearJoinKeys(int slot) { detail::host::ClearCut(slot); }
+
 void OnPeerLeftSlot(int slot) {
     if (slot <= 0 || slot >= static_cast<int>(coop::net::kMaxPeers)) return;
     g_asmIntent.ClearSlot(static_cast<uint8_t>(slot));

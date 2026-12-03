@@ -83,7 +83,9 @@ hoses of a client that left staying in the 64) `[?]` and lays a record it builds
 takes up its own, and its state answers; a route that names no faucet is judged only for a hose the host holds, the
 faucet's pickup. A refusal is counted by reason and answered with the host's hose of that key as an answer, which the
 client lays whatever it sent since (or a gone), the answers charged to the sender's reply budget by their chunks. A
-joiner is sent the host's hoses alone. A client that changed a hose drops an ordinary host state older than its
+joiner is sent the host's hoses alone at its ready edge, and a gone for each hose its save held that the host has taken up since:
+the host keeps the keys of the standing hoses when each save is cut (`join_capture`), and a broadcast with no
+world-ready client sends none and retries none, so the set is the one way a change in the join window reaches the joiner. A client that changed a hose drops an ordinary host state older than its
 change until the host's answer comes. The hose's `getData` keeps the key of a sprinkler cut since, so the lane's record
 names an end that is not tied now as `None` `[?]`. The drill (`harness/autotest/autotest_ground_hose.cpp`) `[?]` until
 its rig proof decides each leg by the lane's own counts and never by a clock, in seven arms: green (a hose from each
@@ -91,8 +93,9 @@ peer laid by its record, the host's faucets running the sprinkler on both, the c
 host's hose, which the host must do and tell); red_state and red_intent (the lane sends no state, or no intent);
 forge (the host's hose far from both players; a client's four forged routes, each refused by its own reason, answered
 and none laid, one of them a route past the cap; then the client's re-lay of its copy of the host's hose, refused and
-answered, its copy the host's again) with red_judge (the host's judge off); join (a rejoined client is laid the host's
-hose) with red_join (the joiner is sent none).
+answered, its copy the host's again) with red_judge (the host's judge off); join (the host, between the cut of a returning client's save and
+its ready edge, takes up the hose the save carries and lays a new one; the rejoined client must be laid the new hose, tied,
+and told the first gone) with red_join (the set is withheld).
 
 ## Who owns what
 
