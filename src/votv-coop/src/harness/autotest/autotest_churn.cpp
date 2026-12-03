@@ -283,18 +283,18 @@ void RunChurnHost() {
     uint32_t eid = 0;
     if (!HostStart(kTagChurn, eid) || !HostCrankLeg(kTagChurn, eid)) return;
     bool sent = false;
-    OnGameThread([&] { sent = DM::SendToSlot(harness::session_runtime::Session(), 1, DM::Tag::kChurn, kPingChurn); });
+    OnGameThread([&] { sent = DM::SendToSlot(harness::session_runtime::Session(), 1, DM::Tag::kChurn, kMarkChurn); });
     if (!sent) {
-        Decide(kTagChurn, RV::Outcome::Invalid, "the host's ping could not be sent");
+        Decide(kTagChurn, RV::Outcome::Invalid, "the host's marker could not be sent");
         return;
     }
     UE_LOGI("churn-drill: HOST its churn's butter is made; the marker is sent");
-    PS::Mark("pinged");
+    PS::Mark("marked");
     std::string text;
     if (!Await(kTagChurn, "done", kStepSec, text)) return;
     BC::Counts c;
     OnGameThread([&] { c = BC::Read(); });
-    Decide(kTagChurn, RV::Outcome::Pass, "the client's one crank was asked and ran on no copy, and the host's tick sent the butter before the ping: %s (tick sent %u)",
+    Decide(kTagChurn, RV::Outcome::Pass, "the client's one crank was asked and ran on no copy, and the host's tick sent the butter before the marker: %s (tick sent %u)",
            text.c_str(), c.tickSent);
     UE_LOGI("churn-drill: DONE on host");
 }
@@ -303,12 +303,12 @@ void RunChurnClient() {
     uint32_t eid = 0;
     if (!ClientStart(kTagChurn, true, eid) || !ClientCrankLeg(kTagChurn, eid)) return;
     std::string text;
-    if (!Await(kTagChurn, "pinged", kStepSec, text)) return;
-    if (!WaitGT("the host's marker", kStepSec, [&] { return DM::Count(DM::Tag::kChurn) > 0 && DM::Last(DM::Tag::kChurn) == kPingChurn; })) {
-        PS::Mark("end", "I the host's ping never reached the client");
+    if (!Await(kTagChurn, "marked", kStepSec, text)) return;
+    if (!WaitGT("the host's marker", kStepSec, [&] { return DM::Count(DM::Tag::kChurn) > 0 && DM::Last(DM::Tag::kChurn) == kMarkChurn; })) {
+        PS::Mark("end", "I the host's marker never reached the client");
         return;
     }
-    // The ping rides the lane the host's states do, in order: a butter state sent before it has landed.
+    // The marker rides the lane the host's states do, in order: a butter state sent before it has landed.
     BC::Counts c;
     Churn copy;
     OnGameThread([&] {
@@ -317,7 +317,7 @@ void RunChurnClient() {
     });
     if (!copy.butter) {
         Decide(kTagChurn, RV::Outcome::Fail,
-               "the host's ping arrived and no butter state had: the client's copy reads butter=%d after %u states", copy.butter ? 1 : 0, c.received);
+               "the host's marker arrived and no butter state had: the client's copy reads butter=%d after %u states", copy.butter ? 1 : 0, c.received);
         return;
     }
     PS::Mark("done", "the butter state landed first (" + std::to_string(c.received) + " states received)");
@@ -357,7 +357,7 @@ void RunTakeHost() {
         return;
     }
     // The client's marker, sent after its answer on the one ordered stream: once it has landed the answer is judged.
-    if (!WaitGT("the client's marker on the host", kStepSec, [&] { return DM::Last(DM::Tag::kChurn) == kPingTake; })) return;
+    if (!WaitGT("the client's marker on the host", kStepSec, [&] { return DM::Last(DM::Tag::kChurn) == kMarkTake; })) return;
     BC::Counts c1;
     Churn host;
     int props1 = 0;
@@ -452,14 +452,14 @@ void RunTakeClient() {
         return;
     }
     int inv1 = -1, pocketed = 0;
-    bool pinged = false;
+    bool marked = false;
     OnGameThread([&] {
         inv1 = ButterInInventory();
         pocketed = BC::Read().pocketed - c0.pocketed;
-        pinged = DM::Send(harness::session_runtime::Session(), DM::Tag::kChurn, kPingTake);
+        marked = DM::Send(harness::session_runtime::Session(), DM::Tag::kChurn, kMarkTake);
     });
-    if (!pinged) {
-        Decide(tag, RV::Outcome::Invalid, "the client's ping could not be sent");
+    if (!marked) {
+        Decide(tag, RV::Outcome::Invalid, "the client's marker could not be sent");
         return;
     }
     PS::Mark("took", std::to_string(pocketed) + " " + std::to_string(inv0) + " " + std::to_string(inv1));

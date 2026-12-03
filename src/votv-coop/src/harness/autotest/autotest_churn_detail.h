@@ -28,7 +28,7 @@ inline constexpr float kAwayCm = 2000.f;      // the far arm's client walks to a
 inline constexpr float kStopSlackCm = 300.f;  // a walk may stop this far short of its goal
 inline constexpr float kMinAwayCm = 1500.f;   // and must end at least this far: past the judge's reach 200, the churn's radius, pose pad 600
 inline constexpr float kSeedMilk = 0.05f;     // the milk a seeded churn holds: a press or two turns it to butter at once
-inline constexpr uint32_t kPingChurn = 1, kPingTake = 2;  // the tokens of the drill's pings
+inline constexpr uint32_t kMarkChurn = 1, kMarkTake = 2;  // the tokens of the drill's markers
 
 // A churn's own fields as they read here.
 struct Churn {
