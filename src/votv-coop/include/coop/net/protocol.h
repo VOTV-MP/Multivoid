@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 331;
+inline constexpr uint16_t kProtocolVersion = 332;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1544,6 +1544,27 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST a wire this client's player drew (coop/props/wire_sync): its two ends, which the host makes it from.
+    // Never relayed; not pre-world. WireAskPayload.
+    WireAsk = 361,
+
+    // HOST->ALL a wire the host's world has, its save key and its two ends (coop/props/wire_sync): every peer makes its
+    // copy, a joiner every wire made this session. Not pre-world. WireBornPayload.
+    WireBorn = 362,
+
+    // CLIENT->HOST a wire this client's player cut, HOST->ALL a wire the host's world lost (coop/props/wire_sync), by its
+    // save key. Not pre-world. WireCutPayload.
+    WireCut = 363,
+
+    // CLIENT->HOST this client's player's spark on a wire or a wire part, its spark held there or let go, or its press
+    // of a wire button (coop/props/wire_sync): the host runs it in its circuit. Never relayed; not pre-world.
+    // WirePulsePayload.
+    WirePulse = 364,
+
+    // HOST->ALL the wire parts its circuits turned on or off (coop/props/wire_sync): every client shows their light,
+    // sound and effects. Not pre-world. WirePowerPayload.
+    WirePower = 365,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
