@@ -4,10 +4,11 @@
 
 // A seat is only seen from near it. The watcher stands where it joined (the KPP gate, about 780 m from the ATV: the log of
 // its own teleport and the ATV's place), so before its picture it is put on foot beside the ATV: a NavMesh point on the ATV's
-// left or right, at least the ATV's half-width plus kClearCm from the centre of its bounds and kBodyClearCm from every other
-// player's body and the drill's kerfur, with a route to the ATV and a clear line of sight from its eye to the pelvis (both
-// sides are tried). The move is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's
-// stage do), never a raw TeleportTo onto a computed offset. The ATV's front and rear are never stands: they lie on the axis of
+// left or right, at least the ATV's half-width plus kClearCm from the centre of its bounds, with a route to the ATV and a
+// clear line of sight from its eye to the pelvis (both sides are tried). The stand itself is the director's checked stand
+// (coop/dev/director/stand_check: a NavMesh floor on the ATV's level, clear of the nearest pawn, its column free). The move
+// is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's stage do), never a raw
+// TeleportTo onto a computed offset. The ATV's front and rear are never stands: they lie on the axis of
 // the drill's drives. The watcher stays at its stand: nothing its later steps read depends on where it stands (they read
 // events). A seated peer has no controller and so no camera to turn: it takes no picture and says so. The host sets the
 // clock to noon at the drill's start (HostSetsNoon), so the pictures are taken in daylight.
@@ -19,6 +20,7 @@
 
 #include "coop/dev/atv_riders_join_hold.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/director/stand_check.h"
 #include "coop/dev/set_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -48,9 +50,10 @@ using ue_wrap::FVector;
 
 constexpr float kStandCm = 300.f;      // the least lateral distance of the stand from the ATV's root
 constexpr float kClearCm = 150.f;      // the stand lies at least the ATV's half-width plus this from its root
-constexpr float kBodyClearCm = 100.f;  // and at least this far (horizontally) from every player's body
+constexpr int kSideSteps = 3;          // the stands tried on a side, each kSideStepCm farther out when the director refuses one
+constexpr float kSideStepCm = 100.f;
 constexpr float kEyeCm = 160.f;        // the stand's eye above the NavMesh floor, for the sight trace
-constexpr float kSlipCm = 50.f;        // the NavMesh point may lie this far (horizontally) from the wanted stand
+constexpr float kSlipCm = 50.f;        // margin beyond the least clearance: the director's NavMesh query moves a stand up to 40 cm
 constexpr float kRouteEndCm = 150.f;   // a route to the ATV counts when it ends this near the ATV's own NavMesh point
 constexpr float kLandedCm = 40.f;      // the watcher has landed when it stands this near its stand
 constexpr float kTurnedDeg = 3.f;      // the camera has turned when its view is this near the wanted one
@@ -75,17 +78,28 @@ void NoShot(const char* why) {
     if (g_said.insert(why).second) UE_LOGI("atv-seat: no picture of the seat is taken on this peer: %s", why);
 }
 
-// A pawn stands within kBodyClearCm of `at` horizontally: a remote player's body, or the drill's kerfur (null: none).
-// Game thread.
-bool NearABody(const FVector& at, void* kerfur) {
+// The centre of the pawn nearest `at` (flat): a remote player's body or the drill's kerfur (null: none), the one the director's
+// checked stand is asked to stand clear of. False when no pawn reads. Game thread.
+bool NearestBody(const FVector& at, void* kerfur, FVector& out) {
     auto& reg = coop::players::Registry::Get();
-    FVector p{};
+    float best = 0.f;
+    bool found = false;
+    const auto consider = [&](void* body) {
+        FVector p{};
+        if (!body || !E::TryGetActorLocation(body, p)) return;
+        const float d = std::hypot(p.X - at.X, p.Y - at.Y);
+        if (!found || d < best) {
+            best = d;
+            out = p;
+            found = true;
+        }
+    };
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         coop::RemotePlayer* const puppet = reg.Puppet(static_cast<uint8_t>(slot));
-        void* const body = puppet && puppet->valid() ? puppet->GetActor() : nullptr;
-        if (body && E::TryGetActorLocation(body, p) && std::hypot(p.X - at.X, p.Y - at.Y) < kBodyClearCm) return true;
+        consider(puppet && puppet->valid() ? puppet->GetActor() : nullptr);
     }
-    return kerfur && E::TryGetActorLocation(kerfur, p) && std::hypot(p.X - at.X, p.Y - at.Y) < kBodyClearCm;
+    consider(kerfur);
+    return found;
 }
 
 // Why the camera at `eye` does not see `aim`: the class of the first thing a line trace between them meets (static and dynamic
@@ -140,40 +154,40 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
     void* const kerfur = kerfurEid ? KerfurActorGt(kerfurEid) : nullptr;
     std::string refused[2] = {"not tried", "not tried"};
     int pick = -1;
+    // The director's RingStand tries the points round a centre, the ATV's front and rear among them, so the sides are the drill's
+    // own candidates: each is proven by the director's CheckedStand (a NavMesh floor on the ATV's level, clear of the nearest pawn,
+    // the capsule's column free), then filtered by the ATV's lateral clearance, a route to the ATV and a clear line of sight.
     for (int i = 0; i < 2 && pick < 0; ++i) {
         const float side = i == 0 ? 1.f : -1.f;
-        const FVector want{origin.X - side * lateral * sy, origin.Y + side * lateral * cy, root.Z};
-        FVector stand{};
-        if (!E::ProjectToNav(me, want, {150.f, 150.f, 250.f}, &stand)) {
-            refused[i] = "no NavMesh within reach of the wanted stand";
-            continue;
+        for (int step = 0; step < kSideSteps && pick < 0; ++step) {
+            const float reach = lateral + static_cast<float>(step) * kSideStepCm;
+            const FVector want{origin.X - side * reach * sy, origin.Y + side * reach * cy, root.Z};
+            FVector body{}, stand{};
+            const char* why2 = nullptr;
+            if (!coop::director::CheckedStand(me, want, atvNav.Z, NearestBody(want, kerfur, body) ? &body : nullptr, &stand, &why2)) {
+                refused[i] = why2;
+                continue;
+            }
+            const FVector floor{stand.X, stand.Y, stand.Z - half};
+            if (std::fabs(-(stand.X - origin.X) * sy + (stand.Y - origin.Y) * cy) < minLateral) {
+                refused[i] = "the NavMesh point lies inside the ATV's clearance";
+                continue;
+            }
+            std::vector<FVector> route;
+            if (!E::FindNavPath(me, floor, atvNav, route) || route.empty() || Between(route.back(), atvNav) > kRouteEndCm) {
+                refused[i] = "no route from it to the ATV";
+                continue;
+            }
+            // A side is taken only when its camera sees the pelvis through nothing but the ATV and the pawns.
+            const std::string blocked = SightRefusal(me, atv, kerfur, {floor.X, floor.Y, floor.Z + kEyeCm}, aim);
+            if (!blocked.empty()) {
+                refused[i] = blocked;
+                continue;
+            }
+            refused[i] = "taken";
+            pick = i;
+            centre = stand;
         }
-        if (std::hypot(stand.X - want.X, stand.Y - want.Y) > kSlipCm) {
-            refused[i] = "the NavMesh point slipped too far from the wanted stand";
-            continue;
-        }
-        if (std::fabs(-(stand.X - origin.X) * sy + (stand.Y - origin.Y) * cy) < minLateral) {
-            refused[i] = "the NavMesh point lies inside the ATV's clearance";
-            continue;
-        }
-        if (NearABody(stand, kerfur)) {
-            refused[i] = "a pawn stands within 100 cm of it";
-            continue;
-        }
-        std::vector<FVector> route;
-        if (!E::FindNavPath(me, stand, atvNav, route) || route.empty() || Between(route.back(), atvNav) > kRouteEndCm) {
-            refused[i] = "no route from it to the ATV";
-            continue;
-        }
-        // Both sides are tried: a side is taken only when its camera sees the pelvis through nothing but the ATV and the pawns.
-        const std::string blocked = SightRefusal(me, atv, kerfur, {stand.X, stand.Y, stand.Z + kEyeCm}, aim);
-        if (!blocked.empty()) {
-            refused[i] = blocked;
-            continue;
-        }
-        refused[i] = "taken";
-        pick = i;
-        centre = {stand.X, stand.Y, stand.Z + half};   // the capsule's centre stands one half-height above the floor
     }
     UE_LOGI("atv-seat: stand: root=(%.0f,%.0f,%.0f) origin=(%.0f,%.0f,%.0f) extent=(%.0f,%.0f,%.0f) "
             "halfWidth=%.0f minLateral=%.0f wanted=%.0f; left: %s; right: %s",
