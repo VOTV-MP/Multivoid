@@ -72,8 +72,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge);
 // enables or disables it. Taken by net_pump::Tick on every tick of a running session, so the gate is on
 // from the session's first tick, ahead of a joining client's world load, and never without a session,
 // so solo play keeps it off. Released by DisconnectAll, which every session end reaches through
-// net_pump::TearDownSession (an aborted join included); a session that lives on past a DisconnectAll
-// (a host whose last client left) takes it again on its next tick. Both idempotent. Game thread.
+// net_pump::TearDownSession (an aborted join included) on the SessionEnd edge; a session that lives on past a
+// DisconnectAll (a host whose last client left) keeps the hold. Both idempotent. Game thread.
 void HoldSessionGate();
 void ReleaseSessionGateHold();
 

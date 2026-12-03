@@ -196,9 +196,11 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::kerfur_convert::OnDisconnect();  // clear the open conversion verbs
     coop::kerfur_form_assembler::OnDisconnect();  // dump the containment SUMMARY (always)
     // The session's hold on the script gate ends with the session's state here -- the one release path,
-    // reached from net_pump::TearDownSession -- so the lanes below tear down as they always have; a
-    // session that lives on (a host whose last client left) takes it again on its next tick.
-    ReleaseSessionGateHold();
+    // reached from net_pump::TearDownSession -- so the lanes below tear down as they always have. A session
+    // that lives on (a host whose last client left) keeps it: the host's own watches (an event that begins,
+    // a fire it runs) go on seeing, and the key index it feeds stays seeded; a release there left a gap of
+    // a tick in which an event the host made went unseen.
+    if (edge == DisconnectEdge::SessionEnd) ReleaseSessionGateHold();
     coop::kerfur_entity::OnDisconnect();  // clear the KerfurId table + free its reserved host ids
     coop::kerfur_command::OnDisconnect();  // drop pending menu commands
     coop::kerfur_command_seat::OnDisconnect();  // drop the cached session (the watch stays registered)
