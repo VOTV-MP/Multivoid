@@ -40,25 +40,15 @@ void AuditSink(Checker& check, TestSink& sink, const EndLog* ends, const char* l
 
 namespace {
 
-// The scenarios refuse, replay and abort on purpose, and the module says so on every one: those lines are counted here
-// and never reach the process log. Only the selftest's own verdict lines (printed directly) do.
-std::atomic<int> g_mutedInfo{0}, g_mutedWarn{0}, g_mutedError{0};
-
-void CountLine(ue_wrap::log::Level level, const char*) {
-    (level == ue_wrap::log::Level::Info ? g_mutedInfo : level == ue_wrap::log::Level::Warn ? g_mutedWarn : g_mutedError)
-        .fetch_add(1, std::memory_order_relaxed);
+// The scenarios refuse, replay and abort on purpose, and the module says so on every one: those lines are held by a
+// LogCapture and never reach the process log, unless their scenario fails, which prints the last of them. Only the
+// selftest's own verdict lines (printed directly) reach the log otherwise.
+void Scenario(LogCapture& held, Checker& check, const char* name, void (*run)(Checker&)) {
+    held.Clear();
+    const int failedBefore = check.total - check.pass;
+    run(check);
+    if (check.total - check.pass != failedBefore) held.PrintHeld(name);
 }
-
-class LogMute {
-public:
-    LogMute() : previous_(SetLogSink(&CountLine)) {}
-    ~LogMute() { SetLogSink(previous_); }
-    LogMute(const LogMute&) = delete;
-    LogMute& operator=(const LogMute&) = delete;
-
-private:
-    LogSink previous_;
-};
 
 void TestHappyPaths(Checker& check) {
     RxRig r;
@@ -442,25 +432,25 @@ bool RunSelftestBody() {
     const auto started = std::chrono::steady_clock::now();
     Checker check;
     {
-        const LogMute mute;
-        TestHappyPaths(check);
-        TestRefusals(check);
-        TestIdRules(check);
-        TestChunkRules(check);
-        TestEndings(check);
-        TestRoundtrips(check);
-        TestSenderRules(check);
-        TestSenderFaults(check);
-        TestMisbehaviour(check);
-        TestThreaded(check);
+        LogCapture held;
+        Scenario(held, check, "bulk selftest: happy paths", TestHappyPaths);
+        Scenario(held, check, "bulk selftest: refusals", TestRefusals);
+        Scenario(held, check, "bulk selftest: id rules", TestIdRules);
+        Scenario(held, check, "bulk selftest: chunk rules", TestChunkRules);
+        Scenario(held, check, "bulk selftest: endings", TestEndings);
+        Scenario(held, check, "bulk selftest: roundtrips", TestRoundtrips);
+        Scenario(held, check, "bulk selftest: sender rules", TestSenderRules);
+        Scenario(held, check, "bulk selftest: sender faults", TestSenderFaults);
+        Scenario(held, check, "bulk selftest: misbehaviour", TestMisbehaviour);
+        Scenario(held, check, "bulk selftest: threaded", TestThreaded);
     }
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
     if (check.pass == check.total) {
         UE_LOGI("bulk selftest: ALL PASS (%d checks) in %lld ms", check.total, ms);
         return true;
     }
-    UE_LOGE("bulk selftest FAIL: %d of %d checks passed (the scenarios' own log lines were muted: %d warn, %d error)",
-            check.pass, check.total, g_mutedWarn.load(), g_mutedError.load());
+    UE_LOGE("bulk selftest FAIL: %d of %d checks passed (a failing scenario printed its muted lines above)",
+            check.pass, check.total);
     return false;
 }
 

@@ -1500,6 +1500,9 @@ msgstr "[[The host could not read your proof.]]"
 msgid "The host could not send its challenge."
 msgstr "[[The host could not send its challenge.]]"
 
+msgid "The host could not send its world to this machine."
+msgstr "[[The host could not send its world to this machine.]]"
+
 msgid "The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute."
 msgstr "[[The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute.]]"
 

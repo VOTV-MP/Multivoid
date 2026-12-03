@@ -1883,6 +1883,10 @@ msgid "The host could not send its challenge."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The host could not send its world to this machine."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The host did not answer through the signaling server. It may be offline, or reconnecting -- try again in a minute."
 msgstr ""
 

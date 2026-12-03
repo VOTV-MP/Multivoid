@@ -8,11 +8,11 @@
 // whatever moved since the save was written. The zcoop_ prefix is one the game's save menu
 // never lists, per instance so same-machine peers cannot collide. The slot lives for the
 // session (the game re-reads it after the first load); a boot sweep removes stale zcoop_*
-// older than an hour, never a concurrent sibling's. Clients are
+// older than an hour, never one named for a running process (a concurrent sibling's). Clients are
 // blocked from saving during coop, so the game never refreshes it; only the slot file is
-// transferred, never the global progression file; a copy of the bytes mid-session is not
-// prevented. The host side runs on the game thread; the client side is the Save sink (the net thread admits, the
-// bulk worker stages, the game thread writes the slot) and the join loop's polls, behind one small mutex.
+// transferred, never the global progression file (a copy mid-session is not prevented). The host side (save_transfer.cpp) runs on the game
+// thread; the client side (save_receive.cpp) is the Save sink (the net thread admits, the bulk worker
+// stages, the game thread writes the slot) and the join loop's polls, behind one small mutex.
 
 #pragma once
 
@@ -32,7 +32,7 @@ namespace coop::save_transfer {
 std::wstring CoopSlotName();
 
 // Register the Save type (its sink) with the bulk transfer and remember the session pointer for
-// sends. Once at harness boot, before any session starts.
+// sends and for ending a joiner. Once at harness boot, before any session starts.
 void Install(coop::net::Session* session);
 
 // Host side, game thread.
@@ -86,8 +86,9 @@ enum class ClientState : int {
     Receiving,        // the Save stream's Begin was admitted; its bytes are coming or being checked
     ReadySlotWritten,  // blob complete, CRC ok, the zcoop slot written: load it
     NoSaveAvailable,  // the host has no save (an empty stream): the fresh-world fallback
-    Failed,           // any stream that ended without the slot written: a refused Begin, a bad CRC, a failed write,
-                      // a stream aborted or dropped. The join fails by name, logged
+    Failed,           // the first Save stream ended without the slot written: a refused Begin, a bad CRC, a failed write,
+                      // an abort. The cause is in the log; a stream ended by the link or the
+                      // session leaves the state alone, for the close notice
 };
 
 // Arm the transfer (a menu-mode browser join only; before the session starts). Env and script
@@ -110,7 +111,7 @@ void GetProgress(uint32_t& doneBytes, uint32_t& totalBytes);
 uint8_t ReceivedGameMode();
 
 // Boot-time sweep: delete stale zcoop_* files (slots and bulk stage files) older than an hour (crash
-// leftovers), never a fresh one (a concurrent same-machine sibling may be mid-join).
+// leftovers), never a fresh one and never one named for a running process (a concurrent same-machine sibling's).
 void CleanupStaleSlotsAtBoot();
 
 // Full client-side reset and delete this instance's zcoop_<pid>.sav.

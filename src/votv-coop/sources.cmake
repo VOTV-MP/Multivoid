@@ -341,7 +341,9 @@ set(VOTVCOOP_SOURCES
     src/ue_wrap/core/kismet_timer.cpp
     src/coop/save/join_capture.cpp
     src/coop/save/join_window_baseline.cpp
+    src/coop/save/save_receive.cpp
     src/coop/save/save_transfer.cpp
+    src/coop/save/save_transfer_selftest.cpp
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
     src/coop/session/session_join.cpp

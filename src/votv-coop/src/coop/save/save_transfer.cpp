@@ -3,11 +3,12 @@
 // of the Save type (coop/net/bulk), CRC-checked there and written to the client's coop slot by the
 // Save's sink. The photograph only; what the world did while it travelled is
 // coop/save/join_window_baseline, captured in the same breath here and flushed from this tick.
-// See coop/save/save_transfer.h.
+// The client's end (the Save's sink and the join's state) is coop/save/save_receive. See coop/save/save_transfer.h.
 
 #include "coop/save/save_transfer.h"
 
-#include "coop/atomic_file/atomic_file.h"
+#include "save_receive.h"  // co-located: the client's end, the Save sink, the Begin's meta
+
 #include "coop/comms/chat_feed.h"  // the join-window cue, behind the pile_delta_probe flag
 #include "coop/element/element.h"   // Element::GetActor
 #include "coop/element/registry.h"  // the host's eid-to-actor lookup
@@ -19,13 +20,10 @@
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
 #include "coop/world/email_sync.h"           // the seed snapshot capture and cancel
-#include "coop/net/bulk/bulk_receive.h"  // the Save type's sink, the join bar's progress
 #include "coop/net/bulk/bulk_send.h"     // the host's stream
-#include "coop/net/fake_link_steps.h"  // the `begin` origin of net.fakelink_steps
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState: g_asked, the once-per-occupancy request latch
 #include "coop/props/prop_element_tracker.h"  // the blob-versus-live key diff
-#include "coop/props/save_identity_bind.h"  // the client's eid-range bind
 #include "coop/props/save_identity_map.h"  // the host's keyless index-to-eid map
 #include "coop/session/join_beacon.h"  // the joiner hears which phase this stream is in
 #include "coop/session/host_world_settle.h"  // whether the host's world has finished starting
@@ -71,16 +69,6 @@ coop::net::Session* g_session = nullptr;  // set once at Install (boot), read th
 // The most a joiner may be sent: the Save type's bound (it does not deflate). A capture past it is refused before any
 // Begin (RefuseTooLarge_).
 constexpr uint32_t kSaveMaxBytes = 128u << 20;
-
-// The Save stream's Begin meta, both ends.
-#pragma pack(push, 1)
-struct SaveMeta {
-    uint8_t  gameMode;      // the host's enum_gamemode ordinal (story = 0); the zcoop_ slot prefix names no mode
-    uint8_t  pad[3];        // zero
-    uint32_t sidecarBytes;  // the leading bytes of the stream that are the identity sidecar (index-to-eid map); 0 = none
-};
-#pragma pack(pop)
-static_assert(sizeof(SaveMeta) == 8 && sizeof(SaveMeta) <= B::kMetaBytes, "the Save's meta must fit the Begin's");
 
 // The host side, game thread only: OnRequest, TickHost, CancelForSlot.
 
@@ -180,185 +168,6 @@ bool TryCaptureBlob_(int slot, HostStream& hs) {
     return true;
 }
 
-// The client side: the Save type's sink, and the state the game thread polls.
-
-std::mutex g_cliMu;
-ClientState g_cliState = ClientState::Idle;
-bool     g_cliArmed = false;
-bool     g_cliRequested = false;
-uint32_t g_cliTotal = 0;  // the stream's size, known once it is written
-uint8_t  g_cliGameMode = 0;
-std::chrono::steady_clock::time_point g_cliBeginAt{};  // when the Begin was admitted; times the download
-// The one Save stream this arm admitted (a refused second Begin must not fail it); cleared with the arm.
-struct AdmittedStream { bool set = false; uint32_t connection = 0, id = 0; };
-AdmittedStream g_cliAdmitted;
-const char* g_cliRefusal = "";  // why AdmitBegin refused (it logs nothing under the table lock); Aborted says it
-
-bool IsAdmitted_(const B::StreamRef& ref) {
-    return g_cliAdmitted.set && g_cliAdmitted.connection == ref.connection && g_cliAdmitted.id == ref.id;
-}
-
-std::wstring CoopSlotFileNameNoExt_() {
-    wchar_t buf[32];
-    swprintf(buf, 32, L"zcoop_%lu", static_cast<unsigned long>(::GetCurrentProcessId()));
-    return buf;
-}
-
-void DeleteFileLogged_(const fs::path& p) {
-    std::error_code ec;
-    if (fs::remove(p, ec)) UE_LOGI("save_transfer: deleted '%ls'", p.c_str());
-}
-
-// The stream's own staging file beside the slot, named by its connection and id so it never touches another join's.
-fs::path StagePath_(const B::StreamRef& ref) {
-    return coop::save_guard::SaveGamesDir() /
-           (CoopSlotFileNameNoExt_() + L".bulk-" + std::to_wstring(ref.connection) + L"-" + std::to_wstring(ref.id) +
-            L".stage");
-}
-
-SaveMeta MetaOf_(const B::StreamRef& ref) {
-    SaveMeta m{};
-    std::memcpy(&m, ref.meta, sizeof(m));
-    return m;
-}
-
-// What Validate (the worker) hands to Apply (the game thread).
-struct SaveResult {
-    bool     empty = false;   // the host has no save: nothing was staged
-    uint32_t totalBytes = 0;  // the whole stream: sidecar + .sav
-    uint32_t sidecarBytes = 0;
-    fs::path stage;
-    coop::save_identity_map::IdMap map;
-    bool     hasMap = false;
-};
-
-// The Save type's four calls (bulk_types.h). The bulk receiver judges the stream (CRC, size, one at a time); this holds
-// the Save's own: the mode, the one-per-arm latch, the slot's write, and the client state the join polls.
-class SaveSink final : public B::Sink {
-public:
-    // Net thread, under the receiver's table lock: no log, no engine object, no call back into the bulk transfer.
-    B::Reason AdmitBegin(const B::StreamRef& ref) override {
-        const SaveMeta m = MetaOf_(ref);
-        std::lock_guard<std::mutex> lk(g_cliMu);
-        auto refuse = [](const char* why) {
-            g_cliRefusal = why;
-            return B::Reason::SinkRefused;
-        };
-        if (!g_cliArmed) return refuse("this client asked for no world");
-        // An ordinal past the enum is no mode, and the load would write it raw into the GameInstance: a corrupt or
-        // hostile header (compatible peers share one enum), read before the no-save case, which boots a fresh world in
-        // the host's mode too.
-        if (!ue_wrap::game_mode::IsValid(m.gameMode)) return refuse("its mode names no game mode -- protocol violation");
-        // Once per arm: a second Begin is a protocol violation, and the stream in flight keeps its state.
-        if (g_cliState != ClientState::WaitingBegin)
-            return refuse("a second Begin during an active transfer -- protocol violation");
-        g_cliState = ClientState::Receiving;
-        g_cliAdmitted = {true, ref.connection, ref.id};
-        g_cliGameMode = m.gameMode;
-        g_cliBeginAt = std::chrono::steady_clock::now();
-        coop::net::fake_link_steps::NoteOrigin(coop::net::fake_link_steps::Origin::Begin);
-        return B::kAdmitted;
-    }
-
-    // Worker thread, no game state: the sidecar is parsed, and the slot's bytes are staged as their own file.
-    B::Result Validate(const B::StreamRef& ref, const B::Bytes& raw) override {
-        const SaveMeta m = MetaOf_(ref);
-        auto r = std::make_shared<SaveResult>();
-        r->totalBytes = static_cast<uint32_t>(raw.size());
-        r->sidecarBytes = m.sidecarBytes;
-        if (raw.empty()) {
-            r->empty = true;
-            return B::Result{true, std::move(r)};
-        }
-        // The host may have prepended the framed identity sidecar: framing, not part of the .sav, so it is stripped so
-        // the game's loadObjects sees a clean GVAS blob. The split length comes from the CRC-verified stream, so it
-        // holds even if the map's inner framing is malformed.
-        const uint8_t* blobStart = raw.data();
-        size_t blobLen = raw.size();
-        if (m.sidecarBytes > 0) {
-            if (m.sidecarBytes > raw.size()) {
-                UE_LOGE("save_transfer: sidecarBytes=%u exceeds blob %zu -- failing", m.sidecarBytes, raw.size());
-                return {};
-            }
-            size_t consumed = 0;
-            if (coop::save_identity_map::DeserializeSidecar(raw.data(), m.sidecarBytes, r->map, consumed) &&
-                consumed == m.sidecarBytes) {
-                coop::save_identity_map::LogReceivedMap(r->map);
-                r->hasMap = true;
-            } else {
-                UE_LOGE("save_transfer: identity sidecar parse failed (sidecarBytes=%u consumed=%zu) -- map "
-                        "ignored (stripping the bytes anyway; the .sav blob follows)", m.sidecarBytes, consumed);
-            }
-            blobStart = raw.data() + m.sidecarBytes;
-            blobLen = raw.size() - m.sidecarBytes;
-        }
-        r->stage = StagePath_(ref);
-        // Cached: a worker thread, and the host sends the save again when it is lost.
-        const atomic_file::Result wr = atomic_file::Write(
-            r->stage, std::string_view(reinterpret_cast<const char*>(blobStart), blobLen),
-            atomic_file::Mode::Replace, atomic_file::Sync::Cached);
-        if (!wr.ok()) {
-            UE_LOGE("save_transfer: staging '%ls' failed (%s)", r->stage.c_str(), atomic_file::Describe(wr).c_str());
-            return {};
-        }
-        return B::Result{true, std::move(r)};
-    }
-
-    // Game thread. False is a failed step: the stage is gone and the state is Failed, and Aborted does not follow.
-    bool Apply(const B::StreamRef& ref, B::Result& result) override {
-        SaveResult* r = static_cast<SaveResult*>(result.data.get());
-        std::lock_guard<std::mutex> lk(g_cliMu);
-        if (!r || !IsAdmitted_(ref) || g_cliState != ClientState::Receiving) {
-            UE_LOGE("save_transfer: stream %u reached Apply with no arm of its own -- failing", ref.id);
-            if (r && !r->empty) DeleteFileLogged_(r->stage);
-            return false;  // the arm's state is not this stream's to change
-        }
-        if (r->empty) {
-            g_cliState = ClientState::NoSaveAvailable;
-            UE_LOGW("save_transfer: host reports no save available -- falling back to a fresh world "
-                    "in the host's mode %u", static_cast<unsigned>(g_cliGameMode));
-            return true;
-        }
-        const fs::path dst = coop::save_guard::SaveGamesDir() / (CoopSlotFileNameNoExt_() + L".sav");
-        const atomic_file::Result cr = atomic_file::Commit(r->stage, dst, atomic_file::Mode::Replace);
-        if (!cr.ok()) {
-            UE_LOGE("save_transfer: slot write of '%ls' failed (%s)", dst.c_str(), atomic_file::Describe(cr).c_str());
-            DeleteFileLogged_(r->stage);
-            g_cliState = ClientState::Failed;
-            return false;
-        }
-        // The map goes to the eid-range bind before the harness loads the slot (the natives spawn during that
-        // loadObjects); a no-op unless the dev flag is on.
-        if (r->hasMap) coop::save_identity_bind::SetReceivedMap(r->map);
-        g_cliTotal = r->totalBytes;
-        g_cliState = ClientState::ReadySlotWritten;
-        UE_LOGI("save_transfer: host save written as '%ls' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
-                "-- ready to load", dst.c_str(), static_cast<size_t>(r->totalBytes - r->sidecarBytes), r->totalBytes,
-                r->sidecarBytes);
-        UE_LOGI("save_transfer: received %zu bytes in %lld ms", static_cast<size_t>(r->totalBytes),
-                static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                    std::chrono::steady_clock::now() - g_cliBeginAt).count()));
-        return true;
-    }
-
-    // Game thread. The stream ended without a write: its own stage file goes, and the join fails -- unless this arm
-    // already admitted a DIFFERENT Save, which a refused second one must not fail. A refused FIRST Save (the mode
-    // refusal included) is Failed.
-    void Aborted(const B::StreamRef& ref, B::Reason why, B::Result*) override {
-        DeleteFileLogged_(StagePath_(ref));  // found by the stream's name, so the finished result is not needed
-        std::lock_guard<std::mutex> lk(g_cliMu);
-        const char* detail = why == B::Reason::SinkRefused && *g_cliRefusal ? g_cliRefusal : B::ReasonName(why);
-        if (!g_cliArmed || (g_cliAdmitted.set && !IsAdmitted_(ref))) {
-            UE_LOGW("save_transfer: a Save stream (%u) ended without a write (%s) -- this arm's own state is kept",
-                    ref.id, detail);
-            return;
-        }
-        g_cliState = ClientState::Failed;
-        UE_LOGE("save_transfer: the host's world did not arrive (stream %u: %s) -- failing", ref.id, detail);
-    }
-};
-SaveSink g_saveSink;
-
 // The host's world is still coming in: the gamemode that owns its save is not there yet (the host is
 // loading the gameplay map, or between worlds on the way), or it is there and the world has not finished
 // starting up (host_world_settle: the prop processor's passes and the containers' inventories). A world
@@ -379,18 +188,26 @@ void NoteBegun_(HostStream& hs) {
     hs.beginAt = std::chrono::steady_clock::now();
 }
 
-// "sent N bytes in T ms": the Begin handed over to the last chunk handed over (the handle's Sent state). Once.
-void NoteSent_(int slot, HostStream& hs) {
-    NoteBegun_(hs);
+// "sent N bytes in T ms": the Begin handed over to the last chunk handed over, both read from the handle's states
+// (Sending, Sent). Once. A span with an end this host never saw (the stream went from Sending to Done inside one tick)
+// or no start is not printed as if it were that span: the line says there is no timing.
+void NoteSent_(int slot, HostStream& hs, bool sentSeen) {
     if (hs.sentSaid) return;
     hs.sentSaid = true;
+    if (!sentSeen || !hs.begun) {
+        UE_LOGI("save_transfer: slot %d sent %u bytes (the %s state was never observed: no timing)", slot, hs.totalBytes,
+                hs.begun ? "Sent" : "Sending");
+        return;
+    }
     UE_LOGI("save_transfer: slot %d sent %u bytes in %lld ms", slot, hs.totalBytes,
             static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
                 std::chrono::steady_clock::now() - hs.beginAt).count()));
 }
 
 // The sender's end callback (game thread, from the bulk tick): the joiner applied the world, or the stream ended
-// without it (the joiner refused it, left, or the session stopped).
+// without it (the joiner refused it, left, or the session stopped), or this host's own sender refused it before any Begin
+// went out (no worker, no Save type, a wire form past the bound), which the joiner cannot hear about from its own
+// receiver: it is ended at once with the reason that names it, instead of waiting out the phase watchdog.
 void OnStreamEnd_(int slot, B::Handle handle, const B::SendStatus& st) {
     if (slot < 1 || slot >= coop::net::kMaxPeers || !(g_host[slot].handle == handle)) return;
     HostStream& hs = g_host[slot];
@@ -398,9 +215,16 @@ void OnStreamEnd_(int slot, B::Handle handle, const B::SendStatus& st) {
         UE_LOGW("save_transfer: slot %d's world stream ended without the joiner applying it (%s)", slot,
                 B::ReasonName(st.reason));
         hs = HostStream{};
+        // The Begin never went out (no stream id) and the joiner is still there: only this host knows it failed.
+        if (st.state == B::SendState::Refused && st.id == 0 && st.reason != B::Reason::Leaving) {
+            const bool tooLarge = st.reason == B::Reason::Bound;
+            g_session->Kick(slot, tooLarge ? coop::net::EndReason::WorldTooLarge : coop::net::EndReason::WorldNotSent,
+                            tooLarge ? "the host's world is too large to download"
+                                     : "the host's transfer refused to send the world");
+        }
         return;
     }
-    NoteSent_(slot, hs);
+    NoteSent_(slot, hs, false);  // Sent was seen by PumpStream_ first, which said it: this runs only when it did not
     hs = HostStream{};
     coop::dev::atv_spawn_drill::OnSlotStreamComplete(slot);   // [dev] a no-op unless that drill's arm asks
 }
@@ -449,7 +273,7 @@ void PumpStream_(int slot, HostStream& hs) {
     // The sender said the dev hold (bulk: [dev] holdAtPct); the beacon is skipped too: a stalled stream reports no new
     // number.
     if (st.held) return;
-    if (st.state == B::SendState::Sent) NoteSent_(slot, hs);
+    if (st.state == B::SendState::Sent) NoteSent_(slot, hs, true);
     // The bytes this host has handed to the transport for this joiner: its own quantity, not the joiner's, which differs
     // by whatever is in flight.
     coop::join_beacon::NotePhase(slot, coop::net::HostJoinPhase::StreamingWorld,
@@ -459,19 +283,18 @@ void PumpStream_(int slot, HostStream& hs) {
 
 }  // namespace
 
-std::wstring CoopSlotName() { return CoopSlotFileNameNoExt_(); }
-
 const std::wstring& HostSlot() { return g_hostSlot; }
 
 uint32_t HostSlotSerial() { return g_hostSlotSerial.load(std::memory_order_acquire); }
 
 void Install(coop::net::Session* session) {
     g_session = session;
+    SetClientSession(session);
     // The world save as a bulk type: host to client, received before the world is up, empty when the host has no
     // save, top priority, never deflated.
     const B::TypeSpec spec{.type = B::kTypeSave, .maxBytes = kSaveMaxBytes, .maxRawBytes = kSaveMaxBytes,
                            .allowDeflate = false, .directions = B::kHostToClient, .emptyAllowed = true,
-                           .preWorld = true, .priority = 0, .sink = &g_saveSink};
+                           .preWorld = true, .priority = 0, .sink = &SaveSink()};
     if (!B::RegisterType(spec)) UE_LOGE("save_transfer: the Save type did not register -- no world can cross");
 }
 
@@ -528,7 +351,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
                 got = false;
             }
         }
-        DeleteFileLogged_(scratchFile);  // transient -- gone the instant it is read
+        DeleteFileLogged(scratchFile);  // transient -- gone the instant it is read
         if (got) {
             // The identity sidecar, dev-gated: the index-to-eid map of the keyless save-loaded
             // natives, prepended to the blob so it travels inside the same CRC'd stream the client
@@ -581,7 +404,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
 
 void OnRequest(int peerSlot) {
     if (!g_session || peerSlot < 1 || peerSlot >= coop::net::kMaxPeers) return;
-    // A joined peer asks for the world save exactly once (ClientNoteConnected, behind g_cliRequested).
+    // A joined peer asks for the world save exactly once (ClientNoteConnected sends it once per arm).
     // A second request in one visit is a protocol error: end the client (MV-H33), from the game thread
     // as the version gate kicks (Kick is thread-safe). MTA ends a repeated initial-data-stream request
     // the same way (CRPCFunctions.cpp:110-124, InitialDataStream, IsJoined-guarded); no flood history,
@@ -697,86 +520,8 @@ void CancelForSlot(int peerSlot) {
     coop::join_window_baseline::ClearForSlot(peerSlot);  // the unconsumed baseline and its late flush
 }
 
-// The client.
-
-void ClientArm() {
-    std::lock_guard<std::mutex> lk(g_cliMu);
-    g_cliState = ClientState::WaitingBegin;
-    g_cliArmed = true;
-    g_cliRequested = false;
-    g_cliBeginAt = {};
-    g_cliTotal = 0;
-    g_cliGameMode = 0;
-    g_cliAdmitted = AdmittedStream{};
-    g_cliRefusal = "";
-    UE_LOGI("save_transfer: client ARMED (menu-mode join -- will request the host save)");
-}
-
-void ClientNoteConnected() {
-    std::lock_guard<std::mutex> lk(g_cliMu);
-    if (!g_cliArmed || g_cliRequested || !g_session) return;
-    g_cliRequested = true;
-    g_session->SendReliableToSlot(0, coop::net::ReliableKind::SaveTransferRequest, nullptr, 0);
-    UE_LOGI("save_transfer: SaveTransferRequest sent to host");
-}
-
-ClientState GetClientState() {
-    std::lock_guard<std::mutex> lk(g_cliMu);
-    return g_cliState;
-}
-
-void GetProgress(uint32_t& doneBytes, uint32_t& totalBytes) {
-    // The receiver first, outside the client lock: its table lock is taken before the client's (AdmitBegin), never after.
-    uint64_t received = 0, total = 0;
-    B::ReceiveProgress(B::kTypeSave, received, total);
-    std::lock_guard<std::mutex> lk(g_cliMu);
-    // A written slot reports its full size (the stream's record is gone): a reader polling between the two once
-    // painted 0% for the whole world load.
-    const bool whole = g_cliState == ClientState::ReadySlotWritten;
-    doneBytes = static_cast<uint32_t>(whole ? g_cliTotal : received);
-    totalBytes = static_cast<uint32_t>(whole ? g_cliTotal : total);
-}
-
-uint8_t ReceivedGameMode() {
-    std::lock_guard<std::mutex> lk(g_cliMu);
-    return g_cliGameMode;
-}
-
-void CleanupStaleSlotsAtBoot() {
-    const fs::path dir = coop::save_guard::SaveGamesDir();
-    if (dir.empty()) return;
-    std::error_code ec;
-    const auto now = fs::file_time_type::clock::now();
-    for (const auto& e : fs::directory_iterator(dir, ec)) {
-        const std::wstring name = e.path().filename().wstring();
-        // The zcoop_ prefix covers the slots and the bulk stage files (zcoop_<pid>.bulk-<conn>-<id>.stage).
-        if (name.rfind(L"zcoop_", 0) != 0) continue;
-        // Age-gated: a concurrent same-machine sibling may be mid-join; only leftovers over an hour old are swept.
-        const auto mt = fs::last_write_time(e.path(), ec);
-        if (ec) continue;
-        if (now - mt > std::chrono::hours(1)) DeleteFileLogged_(e.path());
-    }
-}
-
 void OnDisconnect() {
-    {
-        std::lock_guard<std::mutex> lk(g_cliMu);
-        g_cliState = ClientState::Idle;
-        g_cliArmed = false;
-        g_cliRequested = false;
-        g_cliBeginAt = {};
-        // The total dies with the stream: a stale one left by a disconnect is a wrong number for the first path that
-        // reads the progress before arming. ClientArm re-zeroes the same set on the next join.
-        g_cliTotal = 0;
-        g_cliGameMode = 0;
-        g_cliAdmitted = AdmittedStream{};
-        g_cliRefusal = "";
-    }
-    coop::save_identity_bind::OnDisconnect();  // drop the received map and the bound-native set
-    const fs::path dir = coop::save_guard::SaveGamesDir();
-    if (!dir.empty()) {
-        DeleteFileLogged_(dir / (CoopSlotFileNameNoExt_() + L".sav"));
-    }
+    ResetClient();  // the client half (coop/save/save_receive)
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         g_host[slot] = HostStream{};
         g_worldTaken[slot] = false;

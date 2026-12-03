@@ -90,7 +90,8 @@ void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld) {
         // client's stream of a type that is not pre-world. A same-world re-seed (the join's menu-shadow drain, a small
         // transition) is not a world change. The first pass after the baseline was cleared stamps it and notes the
         // change, which is safe: no such stream can be open before a joiner's own world-ready, after those passes.
-        if (WLE::IsBaselineWorld(reapWorld)) return;
+        // A pass that read no world (a null read mid-travel, registry_reaper) is no world to compare, so it ends nothing.
+        if (!reapWorld || WLE::IsBaselineWorld(reapWorld)) return;
         WLE::SetBaselineWorld(reapWorld);
         session.NoteBulkWorldChange();
         return;

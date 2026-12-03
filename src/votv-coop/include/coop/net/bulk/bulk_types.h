@@ -65,7 +65,8 @@ class Sink {
 public:
     virtual ~Sink() = default;
     // Net thread, no engine object, and it must not call back into the bulk transfer: it runs under the receiver's
-    // table lock. It may latch its type's own state (the Save's "one per arm"); that latch is released by Aborted.
+    // table lock. It may latch its type's own state (the Save's "one per arm"); the type releases that latch itself
+    // (the Save's is released when the next join arms it).
     virtual Reason AdmitBegin(const StreamRef& ref) = 0;
     // Worker thread, no game state. The whole raw stream, inflated and CRC-checked.
     virtual Result Validate(const StreamRef& ref, const Bytes& raw) = 0;

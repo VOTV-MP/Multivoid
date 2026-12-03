@@ -1,21 +1,37 @@
-// coop/net/bulk/bulk_log.h -- the one door every log line of the bulk transfer goes through. The process's log takes
-// them unless a sink is set: the boot selftest drives scenarios that refuse, replay and abort on purpose, and sets a
-// counting sink for its duration so those lines never reach the log. Any thread.
+// coop/net/bulk/bulk_log.h -- the one door every log line of the bulk transfer goes through, and of the Save type's sink
+// that the transfer calls. The process's log takes them unless a LogCapture is alive: the boot selftests drive scenarios
+// that refuse, replay and abort on purpose, and hold those lines for their duration so they never reach the log, but a
+// failing scenario can still show them. Any thread.
 
 #pragma once
 
 #include "ue_wrap/core/log.h"
 
-namespace coop::net::bulk {
+#include <cstddef>
 
-// A sink gets the formatted line. It runs on whichever thread logged, so it must be cheap and must not log.
-using LogSink = void (*)(ue_wrap::log::Level level, const char* line);
+namespace coop::net::bulk {
 
 // Printf-style, ANSI, like ue_wrap::log::Write; a line longer than the buffer is cut.
 void Log(ue_wrap::log::Level level, const char* fmt, ...);
 
-// Replaces the sink; null puts the process log back. Returns the sink it replaced. Any thread.
-LogSink SetLogSink(LogSink sink);
+// While one is alive, every line the door gets is held instead of logged: counted by level, and the last kHeldLines kept.
+// One at a time (the selftests run one after the other). Clear starts a scenario; PrintHeld writes the kept lines to the
+// log at ERROR under a heading, which a failing scenario calls.
+class LogCapture {
+public:
+    static constexpr size_t kHeldLines = 20;
+
+    LogCapture();
+    ~LogCapture();
+    LogCapture(const LogCapture&) = delete;
+    LogCapture& operator=(const LogCapture&) = delete;
+
+    void Clear();
+    int Count(ue_wrap::log::Level level) const;
+    // Whether a kept line contains `text`.
+    bool Holds(const char* text) const;
+    void PrintHeld(const char* heading) const;
+};
 
 }  // namespace coop::net::bulk
 

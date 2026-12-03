@@ -117,6 +117,7 @@ enum class EndReason : uint8_t {
     Cremated,                // the host's /cremate sent this player to the crematorium and the burn killed it
     WorldTooLarge,           // the host's world is past the bulk transfer's bound for a save, so it never sent it
     MalformedTransfer,       // sent the host a bulk transfer an honest sender never makes (an id, a length, a field)
+    WorldNotSent,            // the host's own transfer refused to send the world (no worker, no type, no link), so it never went
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -130,7 +131,7 @@ enum class EndReason : uint8_t {
     kJoinerFirst = MasterUnreachable,
     kJoinerLast = ScriptHooksUnavailable,
     kHostFirst = WrongPassword,
-    kHostLast = MalformedTransfer,
+    kHostLast = WorldNotSent,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

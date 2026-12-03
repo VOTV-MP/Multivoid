@@ -80,7 +80,7 @@ inheritance: of the 87 classes that register an event, 21 implement it, eleven t
 `actor_save_C`, seven through `prop_C`, and `ATV`, `kerfurOmega` and `firetank` directly. A mirror
 lane that owns such a class already refuses its local spawn on a client; for the rest the joiner
 runs the event's own actor from its saved state. Neither has been measured per class.
-The host then sends the file as one bulk transfer of the Save type on the transfer lane, up to 128 MiB, paced by send-buffer backpressure (`coop/net/bulk`, `coop/save/save_transfer`); a world past the bound ends that join with MV-H36 and tells the host's player why. The game
+The host then sends the file as one bulk transfer of the Save type on the transfer lane, up to 128 MiB, paced by send-buffer backpressure (`coop/net/bulk`, `coop/save/save_transfer`); a world past the bound ends that join with MV-H36 and tells the host's player why, and a host whose own sender refuses the stream ends it at once with MV-H38. The game
 writes a save in place, with no rename, so the file is trusted only when its size and timestamp
 hold across two polls and two full reads agree. A joiner that asks while the host is still loading its
 world -- a quick rejoin after a rehost lands seconds after the host is up -- waits for that world, the
@@ -400,6 +400,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H35` | The host's `/cremate` sent this player to the crematorium and the burn killed it |
 | `MV-H36` | The host's world is past the bulk transfer's bound for a save (128 MiB), so it was never sent; the joiner ends with this code |
 | `MV-H37` | This client sent the host a bulk transfer an honest sender never makes (a wrong stream id, length or field) |
+| `MV-H38` | The host's own transfer refused to send the world (its worker did not start, the Save type was not registered, or its wire form passed the bound), so the joiner ends at once instead of waiting out the phase watchdog |
 | `MV-T01` | No answer from the host, at the dial or later |
 | `MV-T02` | No route to the host through its firewall or router |
 | `MV-T03` | The signaling server could not reach the host |

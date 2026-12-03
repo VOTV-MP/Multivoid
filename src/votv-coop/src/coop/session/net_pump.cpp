@@ -413,14 +413,14 @@ void Tick(coop::net::Session& session) {
     // the local player: a world is settling before one exists. A no-op on a client.
     coop::host_world_settle::Tick(session);
 
-    // The host's pending save-transfer chunk sends; a no-op without an active stream.
+    // The host's world captures and the hand-over of each to the bulk sender; a no-op without a joiner waiting.
     if (session.role() == coop::net::Role::Host) coop::save_transfer::TickHost();
     session.TickBulk();  // the bulk transfer: closed connections, the receiver's streams, the sender's pump
     coop::net::fake_link_steps::Tick();  // the fake-link steps that came due
 
 
     // The world-up gate: a save-transfer joiner runs this Tick at the menu for 30-60 s, where the
-    // gameplay sections have nothing to act on but real per-tick cost. The chunk pump, the deleter
+    // gameplay sections have nothing to act on but real per-tick cost. The bulk tick, the deleter
     // flush, the reaper, the connection edges, the announce and event_feed stay ungated. Local() is
     // the signal: non-null exactly when a possessed local player exists in a gameplay world, and
     // its negative-miss TTL keeps the menu poll cheap.
@@ -603,8 +603,8 @@ void Tick(coop::net::Session& session) {
     // empty).
     if (isConnected && worldUp) { PP::Scope _s{PP::Bucket::SnapshotDrain}; coop::prop_snapshot::DrainChunk(); }
 
-    // The host's once-a-second word to each joiner. Its owners: save_transfer (the chunk pump and
-    // the capture), prop_snapshot::DrainChunk (the bracket, just now), and join_beacon itself for
+    // The host's once-a-second word to each joiner. Its owners: save_transfer (the capture and
+    // the stream's progress), prop_snapshot::DrainChunk (the bracket, just now), and join_beacon itself for
     // the Draining phase once the bracket is closed. Ungated by worldUp: a host serving a joiner is
     // in a world, and the gate is for the joiner's own menu ticks. A no-op on a client; a slot
     // nobody worked falls silent, and a delivered bracket stops its own Draining.
