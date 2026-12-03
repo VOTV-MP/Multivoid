@@ -1,7 +1,7 @@
 // coop/dev/atv_riders_drill_seat_offset.cpp -- the ATV riders drill's measurement of where each peer puts the driver: one line
 // per seating, every point in the ATV root's own axes (the offset from the root, rotated by the root's rotation undone), so the
 // lines of different peers compare. The local driver's line is a measurement only; a remote driver's body is also judged against
-// the ATV's `playerHit` (JudgeRemoteSeat).
+// the ATV's driver seat (GetSeatTransform; JudgeRemoteSeat).
 
 #include "atv_riders_drill_detail.h"
 
@@ -67,9 +67,9 @@ void SayLocalSeatOffset() {
 
 namespace {
 
-// One remote driver's seating, said as a line and measured: the body's place against the ATV's `playerHit` (where the game's
-// own sit puts its player; GetSeatTransform reads it), both in the ATV root's axes. `read` is false when the body, the ATV's
-// root or `playerHit` does not read.
+// One remote driver's seating, said as a line and measured: the body's place against the ATV's driver seat (GetSeatTransform:
+// ahead of its camera, on the seat), both in the ATV root's axes. `read` is false when the body, the ATV's root or the seat
+// does not read.
 struct RemoteSeat {
     bool read = false;
     float offCm = -1.f;
@@ -93,7 +93,7 @@ RemoteSeat MeasureRemoteSeat(uint8_t slot) {
     const bool s = ue_wrap::atv::GetSitArrowLocation(atv, sit);
     m.body = Rooted(b, at, root, rot);
     m.hit = Rooted(t, seat, root, rot);
-    UE_LOGI("atv-riders: seat offset (remote driver slot %u) on the %s: body=%s playerHit=%s sitarrow=%s",
+    UE_LOGI("atv-riders: seat offset (remote driver slot %u) on the %s: body=%s seat=%s sitarrow=%s",
             static_cast<unsigned>(slot), RoleName(MyRole()), m.body.c_str(), m.hit.c_str(), Rooted(s, sit, root, rot).c_str());
     if (b && t) {
         m.read = true;
@@ -111,13 +111,13 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
     RemoteSeat m;
     OnGt([&] { m = MeasureRemoteSeat(slot); });
     if (!m.read) {
-        Invalid("the remote driver's body or the ATV's playerHit did not read (slot " + std::to_string(slot) + ")");
+        Invalid("the remote driver's body or the ATV's seat did not read (slot " + std::to_string(slot) + ")");
         return false;
     }
     if (m.offCm > kRigidCm) {
         Fail(step, "remote_seat_off",
-             "the remote driver's body " + m.body + " is " + Num("%.0f", m.offCm) + " cm from the ATV's playerHit " + m.hit +
-                 ", the seat the game's own sit uses (at most " + Num("%.0f", kRigidCm) + " cm)");
+             "the remote driver's body " + m.body + " is " + Num("%.0f", m.offCm) + " cm from the ATV's driver seat " + m.hit +
+                 ", ahead of its camera on the seat (at most " + Num("%.0f", kRigidCm) + " cm)");
         return false;
     }
     return true;

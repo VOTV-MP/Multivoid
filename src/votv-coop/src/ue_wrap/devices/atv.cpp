@@ -593,10 +593,23 @@ bool WriteKerfurList(void* atv, const std::vector<void*>& list) {
 
 bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot) {
     if (!atv || !R::IsLive(atv)) return false;
-    // The ATV's own sit attaches the player to the ATV and sets its location and rotation to the world transform of
-    // `playerHit` (in its `playerHitWith` event), so the body of a remote driver goes to the same place.
-    void* hit = ReadObj(atv, g_playerHit.Get());
-    return hit && engine::TryGetComponentLocation(hit, loc) && engine::TryGetComponentWorldRotation(hit, rot);
+    // The ATV's own sit attaches its player at `playerHit` and hides it: `playerHit` carries only the hidden capsule,
+    // about 1.15 m above the seat and 1 m behind the handlebars, over the passenger's place, so a body there floated
+    // behind the driver's seat (issue 46). The body sits forward of the camera, at the handlebars, on the seat: the
+    // placement the passenger's (ue_wrap/devices/atv_passenger_seat) is tuned to sit behind.
+    void* camera = ReadObj(atv, g_camera.Get());
+    void* sit = ReadObj(atv, g_sitarrow.Get());
+    FVector eye{}, seat{};
+    if (!camera || !sit || !engine::TryGetComponentLocation(camera, eye) || !engine::TryGetComponentLocation(sit, seat) ||
+        !engine::TryGetComponentWorldRotation(sit, rot))
+        return false;
+    constexpr float kForwardCm = 100.f;
+    constexpr float kUpCm = 25.f;  // on the seat, not in it
+    constexpr float kDeg2Rad = 0.01745329252f;
+    const float yaw = rot.Yaw * kDeg2Rad, pitch = rot.Pitch * kDeg2Rad;
+    loc = FVector{eye.X + std::cos(pitch) * std::cos(yaw) * kForwardCm, eye.Y + std::cos(pitch) * std::sin(yaw) * kForwardCm,
+                  seat.Z + std::sin(pitch) * kForwardCm + kUpCm};
+    return true;
 }
 
 bool GetSitArrowLocation(void* atv, FVector& loc) {
