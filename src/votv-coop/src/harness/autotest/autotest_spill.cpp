@@ -1,15 +1,16 @@
 // harness/autotest/autotest_spill.cpp -- TEST-ONLY: spilled liquids are the host's and lie on both peers.
-//
 // A. The host stands a coffee cup on its head: the client must have the host's decal at its place, none of its own, and
 //    hear the splash. B. The host wipes part of it, then the client does, with a sponge it holds (the host judges a client's
-//    wipe, a step a stroke): each fall must reach the other's copy. The host
-//    wipes it away: the client's goes. A second host spill the client wipes away: the host's goes. C. An opened beer and
-//    an opened wine turned over, and a gas bottle broken, on the host: every decal each leaves must lie on the client at
-//    its place, once. D. A cup in the client's hand turned over: its own decal goes, the host makes it and hears the
-//    splash, the client has it back once. F. Blood: each peer lets five drops of blood fall through the blood master, the
+//    wipe, a step a stroke): each fall must reach the other's copy. The host wipes it away: the client's goes. A second host
+//    spill the client wipes away: the host's goes. C. An opened beer and an opened wine turned over, and a gas bottle
+//    broken, on the host: every decal each leaves must lie on the client at its place, once. D. A cup in the client's hand
+//    turned over: its own decal goes, the host makes it and hears the splash, the client has it back once. F. Blood: each peer lets five drops of blood fall through the blood master, the
 //    client first; the other peer must hold each mark at its place once, and the client's own stay once each (red arm:
-//    blood_lane_off). E. The client is killed; the host spills once more; the rejoined client must
-//    have every live host spill at its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half). Gated by
+//    blood_lane_off). G, H. A falling body and a poo let fall on the host leave marks the client must hold once, and
+//    its own copy's are removed; a client's step on a poo is told to the host (autotest_spill_world.cpp; red arms:
+//    world_blood_off, poo_lane_off, poo_step_watch_off). E. The client is killed; the host spills and lets a body and a
+//    poo fall while it is away and in its join window; the rejoined client must have every live host spill and mark at
+//    its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red arm: blood_replay_off). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
@@ -394,6 +395,9 @@ void RunHost() {
     Mark("d2_heard");
     // F. The client bleeds, and its marks must lie here once each; then the host bleeds, for the client to hold.
     if (!BloodHostStep()) return;
+    // G and H. A falling body and a poo let fall on the host, then the client's own: the host's marks lie on both, the client's
+    // own are removed, and a client's step on a poo is told to the host.
+    if (!WorldHostStep()) return;
     // E.
     // The client's life 1 ends on client_done; the rig then kills it, and the host sees its slot closed.
     std::string clientText;
@@ -408,11 +412,22 @@ void RunHost() {
     const bool absent = !harness::session_runtime::Session().IsSlotConnected(1);
     CoffeeSpill(60.f);
     UE_LOGI("spill-drill: the host spilled with the client %s", absent ? "absent" : "already back (a weaker run)");
+    if (!HostMakesMarks(absent ? "while the client was away" : "with the client already back")) return;
+    // The marks of the join window: made once the slot is back and before its world is ready, when it is caught there.
+    if (!PS::WaitFor("the client back in slot 1", 300, [life1Gen] {
+            auto& s = harness::session_runtime::Session();
+            return s.IsSlotConnected(1) && s.peerGenerationForSlot(1) != life1Gen;
+        }))
+        return;
+    const bool inWindow = !harness::session_runtime::Session().IsSlotWorldReady(1);
+    if (!HostMakesMarks(inWindow ? "inside the client's join window" : "after the client's world was ready (a weaker run)")) return;
     // The rejoined life's drill begins when its process boots: it leaves rejoin_ready once its world is up, and only
     // then are the rows written, so it reads them as written since its own start.
     if (!Await("rejoin_ready", 400)) return;
     std::string live;
     OnGameThread([&] { live = Rows(AllDecals()); });
+    const std::string marks = HostMarkRows();   // the blood marks and poo splats of G, H and the two above
+    if (!marks.empty()) live += (live.empty() ? "" : " ") + marks;
     Mark("e_rows", live);
     UE_LOGI("spill-drill: %zu spills live for the rejoin", ParseRows(live).size());
     std::string rejoinText;
@@ -420,8 +435,13 @@ void RunHost() {
     OnGameThread([&] {
         for (void* d : AllDecals()) Clean(d, 100000.f);
     });
-    if (g_fails == 0 && clientFails == 0 && rejoinFails == 0) UE_LOGI("spill-drill: VERDICT PASS");
-    else UE_LOGW("spill-drill: VERDICT FAIL host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
+    if (g_fails == 0 && clientFails == 0 && rejoinFails == 0) {
+        UE_LOGI("spill-drill: VERDICT PASS");
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Pass, "every step held, and the rejoined client holds every live mark once");
+    } else {
+        UE_LOGW("spill-drill: VERDICT FAIL host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Fail, "host=%d client=%d rejoin=%d", g_fails, clientFails, rejoinFails);
+    }
     UE_LOGI("spill-drill: DONE on host fails=%d", g_fails);
 }
 
@@ -616,6 +636,7 @@ void RunClient() {
     // after that copy on the same ordered lane, must then lie here once each, and so must this player's own: a copy the host
     // echoed back would have come first.
     if (!BloodClientStep()) return;
+    if (!WorldClientStep()) return;
     Mark("client_done", std::to_string(g_fails));
     // The DONE line is the rig's cue to kill this life: printed only once the host watches slot 1, so the host's
     // E spill lands while this player is away (without it every run measured the client already back).

@@ -1,5 +1,5 @@
 // harness/autotest/autotest_spill_detail.h -- co-located private header of the spill drill (autotest_spill*.cpp): the reads the
-// drill's steps share and the blood step's two halves. Not a public header.
+// drill's steps share and the blood and world steps' halves. Not a public header.
 #pragma once
 
 #include "ue_wrap/core/game_thread.h"
@@ -24,6 +24,9 @@ bool WaitFor(const std::function<bool()>& pred, int seconds = 10);
 // The local player's pawn, or null.
 void* Me();
 
+// Every live decal of exactly `cls`, the class resolved first. Game thread.
+std::vector<void*> Decals(const wchar_t* cls);
+
 // One decal as the peers pass it: its class and place. Rows() writes them as one line of whitespace-separated tokens,
 // ParseRows() reads them back, AllHere() says whether every row lies here at its place as many times as the rows hold it,
 // and LogOff() logs the rows that do not.
@@ -40,5 +43,15 @@ void LogOff(const char* what, const std::vector<Row>& rows);
 // and the other peer told.
 bool BloodHostStep();
 bool BloodClientStep();
+
+// Steps G and H, the marks a monster, a body and a poo leave (autotest_spill_world.cpp). Each returns false when the run ends
+// there: its verdict is said and the other peer told.
+bool WorldHostStep();
+bool WorldClientStep();
+// HOST: a falling body and a poo let fall beside it, their marks taken by its lane and kept for the rejoin step; `when` names the
+// moment for the log. False ends the run.
+bool HostMakesMarks(const char* when);
+// HOST: the rows of the marks the world steps made that still stand, for the rejoined client (empty when none).
+std::string HostMarkRows();
 
 }  // namespace harness::autotest::spill_drill
