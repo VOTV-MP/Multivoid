@@ -511,7 +511,6 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the alarm, emails, the task | `coop/world/alarm_sync`, `coop/world/email_sync`, `coop/world/daily_task_sync`, `ue_wrap/world/email` |
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
 | the garage Soltomia | `coop/world/soltomia_sync` |
-| the Rozital scouts | `coop/creatures/scout_target`, `coop/creatures/served_player` |
 | the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |

@@ -292,7 +292,6 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::obelisk_sync::OnCue(payload)) return;  // the warning obelisk's fall
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter
     if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine
-    if (coop::scout_target::OnCue(payload)) return;  // the Rozital scouts hunt and pin any player
     if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
     if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
     if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
