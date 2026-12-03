@@ -665,6 +665,15 @@ msgstr "[[HOME also toggles it. WASD move, Space and Ctrl up and down, Shift fas
 msgid "HOST"
 msgstr "[[HOST]]"
 
+msgid ""
+"Hold the key to talk to every player at once, at any distance, over static.\n"
+"While an event is happening the radio is jammed: nothing is sent, and you\n"
+"hear only static. Click the key to change it."
+msgstr ""
+"[[Hold the key to talk to every player at once, at any distance, over static.\n"
+"While an event is happening the radio is jammed: nothing is sent, and you\n"
+"hear only static. Click the key to change it.]]"
+
 #, c-format
 msgid ""
 "Hold the key to talk. Change the key via %s\n"
@@ -915,6 +924,9 @@ msgstr "[[Not removable right now]]"
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr "[[Now: day %1$d, %2$02d:%3$02d]]"
 
+msgid "Off"
+msgstr "[[Off]]"
+
 msgid ""
 "Off = your floating name/health bar disappears on every peer's\n"
 "screen -- synced live and to late joiners; persists across sessions."
@@ -927,6 +939,9 @@ msgstr "[[Off by default; persists across sessions.]]"
 
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
+
+msgid "On the radio"
+msgstr "[[On the radio]]"
 
 msgid "Online"
 msgstr "[[Online]]"
@@ -1035,6 +1050,9 @@ msgstr "[[Position and camera readout]]"
 msgid "Position readout: the host has not allowed this."
 msgstr "[[Position readout: the host has not allowed this.]]"
 
+msgid "Press a key (Esc cancels)"
+msgstr "[[Press a key (Esc cancels)]]"
+
 msgid "Preview tile = <skin name>.png/.bmp beside the pak."
 msgstr "[[Preview tile = <skin name>.png/.bmp beside the pak.]]"
 
@@ -1050,6 +1068,15 @@ msgstr "[[RANDOM rep-tiered ariral prank (summonArirPrank)]]"
 
 msgid "RELAY"
 msgstr "[[RELAY]]"
+
+msgid "Radio"
+msgstr "[[Radio]]"
+
+msgid "Radio Interference"
+msgstr "[[Radio Interference]]"
+
+msgid "Radio push-to-talk"
+msgstr "[[Radio push-to-talk]]"
 
 msgid "Rain, fog and the rest of the weather are under Events > Weather."
 msgstr "[[Rain, fog and the rest of the weather are under Events > Weather.]]"
@@ -1378,6 +1405,12 @@ msgstr "[[That kerfur is no longer there.]]"
 
 msgid "That kerfur will not take orders."
 msgstr "[[That kerfur will not take orders.]]"
+
+msgid "That key is push-to-talk or whisper."
+msgstr "[[That key is push-to-talk or whisper.]]"
+
+msgid "That key is the mod's own (F1, ~, T, V)."
+msgstr "[[That key is the mod's own (F1, ~, T, V).]]"
 
 msgid "That line is too long."
 msgstr "[[That line is too long.]]"
@@ -2152,6 +2185,9 @@ msgstr "[[not present]]"
 #, c-format
 msgid "now: %s"
 msgstr "[[now: %s]]"
+
+msgid "off"
+msgstr "[[off]]"
 
 msgid "offline"
 msgstr "[[offline]]"

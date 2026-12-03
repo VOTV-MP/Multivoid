@@ -551,6 +551,15 @@ bool HandleStateEvent(net::Session& session,
         coop::voice_chat::OnVoiceState(vp, slot);
         break;
     }
+    case net::ReliableKind::RadioJam: {
+        // The radios jammed or clear, the host's word (coop/voice/voice_chat). A client's only; exact length.
+        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::RadioJamPayload)) break;
+        net::RadioJamPayload rp{};
+        std::memcpy(&rp, msg.payload, sizeof(rp));
+        if (rp.jammed > 1 || rp.pad[0] || rp.pad[1] || rp.pad[2]) break;
+        coop::voice_chat::OnRadioJam(rp);
+        break;
+    }
     // The client-to-host requests (the door open, the kerfur convert and command, the grab and
     // throw intents, the prop drop, and the pile resync kept for its planned sender) are in
     // event_dispatch_intent.cpp.

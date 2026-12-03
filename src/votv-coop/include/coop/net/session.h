@@ -265,6 +265,9 @@ public:
     // Drain every queued voice frame in one call (one lock per tick); the count written. Game
     // thread.
     int DrainVoiceFrames(VoiceFrameMsg* out, int maxCount);
+    // HOST: while the radios are jammed (an event runs), a radio frame a client sends is dropped where it arrives:
+    // neither stored nor relayed. Any thread.
+    void SetVoiceRadioJammed(bool jammed) { voiceRadioJammed_.store(jammed, std::memory_order_relaxed); }
 
     bool SendPropRelease(const PropReleasePayload& payload);
     bool SendPropSpawn(const PropSpawnPayload& payload);
@@ -708,6 +711,7 @@ private:
     };
     std::mutex voiceInboxMutex_;
     VoiceSlotRing voiceRings_[kMaxPeers];
+    std::atomic<bool> voiceRadioJammed_{false};
 
     // The bulk-chunk sink (SetBulkSink): written once at install, read per message on the net
     // thread.

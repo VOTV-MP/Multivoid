@@ -44,6 +44,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
     case ReliableKind::PropSwitchIntent:
+    case ReliableKind::RepeaterCue:    // a client's own use of a mic repeater; the host's passes them on
+    case ReliableKind::RepeaterFrame:  // a client's own recording's frames; the host's passes them on
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:
@@ -284,6 +286,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::MinerState:
     case ReliableKind::SwingerRestPose:
     case ReliableKind::GeomOctaEvent:
+    case ReliableKind::RadioJam:
     case ReliableKind::DevLoadFiller:
     case ReliableKind::SpillState:
     case ReliableKind::SpillPour:

@@ -226,6 +226,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/walk_timer.h"  // per-sync [WALK-TIME] attribution (diagnostic)
 #include "coop/items/hotbar_icon_edge.h"
+#include "coop/voice/repeater_voice.h"  // a mic repeater's clip and stream are every player's
 
 namespace coop::subsystems {
 
