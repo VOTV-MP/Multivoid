@@ -52,6 +52,9 @@ struct Pending {
 std::unordered_map<std::wstring, Pending> g_inbox;
 bool g_inboxFresh = false;   // a state arrived since the inbox was last tried
 
+// The keys the inbox holds, for a reader that waits on the host's words being laid (the counters).
+void CountWaiting() { g_counters.statesWaiting = static_cast<uint32_t>(g_inbox.size()); }
+
 // The one site of a client's intent send. The red arm no_intent (never set) sends none, so the host never lays or takes
 // up what this player did.
 Sent SendIntent(N::Session& s, const std::vector<uint8_t>& blob) {
@@ -226,6 +229,7 @@ void Tick(N::Session& s, Clock::time_point now) {
         }
         ++it;
     }
+    CountWaiting();
 }
 
 void OnState(const std::vector<uint8_t>& blob) {
@@ -242,13 +246,18 @@ void OnState(const std::vector<uint8_t>& blob) {
     pd.waitSince = Clock::time_point{};
     pd.waitSaid = false;
     g_inboxFresh = true;
+    ++g_counters.statesReceived;
+    CountWaiting();
 }
 
 void Reset() {
     g_known.clear();
     g_inbox.clear();
     g_inboxFresh = false;
+    CountWaiting();
 }
+
+bool DevSend(N::Session& s, const SaveRecord& rec) { return SendIntent(s, Blob(kOpState, rec.key, &rec)) == Sent::Ok; }
 
 void Summary() {
     const Counters& c = g_counters;

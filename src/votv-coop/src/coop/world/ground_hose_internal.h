@@ -146,6 +146,8 @@ namespace client {
 void Tick(coop::net::Session& s, Clock::time_point now);
 // The host's blob, assembled: kept until it can be laid.
 void OnState(const std::vector<uint8_t>& blob);
+// A route sent as a forged client's (DevSendIntent): counted as any intent. True when the transport took it.
+bool DevSend(coop::net::Session& s, const SaveRecord& rec);
 void Reset();
 void Summary();
 }  // namespace client

@@ -102,6 +102,8 @@ Sent SendState(N::Session& s, const std::vector<uint8_t>& blob, int slot) {
     return ok ? Sent::Ok : Sent::Failed;
 }
 
+void CountOwed() { g_counters.owedPending = static_cast<uint32_t>(g_owed.size()); }
+
 // A word owed to `slot` about `key`.
 void Owe(int slot, const std::wstring& key, bool answer) {
     size_t mine = 0;
@@ -122,6 +124,7 @@ void Owe(int slot, const std::wstring& key, bool answer) {
     o.key = key;
     o.answer = answer;
     g_owed.push_back(std::move(o));
+    CountOwed();
 }
 
 // A route or a removal the host did not take: counted by its reason, said once per reason and slot, and answered with the
@@ -184,6 +187,7 @@ void ServeOwed(N::Session& s, Clock::time_point now) {
         o.due = now + kRetryEvery;
         g_owed.push_back(std::move(o));
     }
+    CountOwed();
 }
 
 size_t MadeBy(int slot) {
@@ -356,6 +360,7 @@ void OnPeerLeft(int slot) {
     g_intents.erase(std::remove_if(g_intents.begin(), g_intents.end(), [slot](const Intent& in) { return in.slot == slot; }),
                     g_intents.end());
     g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(), [slot](const Owed& o) { return o.slot == slot; }), g_owed.end());
+    CountOwed();
     for (auto it = g_makers.begin(); it != g_makers.end();) it = it->second.slot == slot ? g_makers.erase(it) : std::next(it);
 }
 
@@ -363,6 +368,7 @@ void Reset() {
     g_rows.clear();
     g_intents.clear();
     g_owed.clear();
+    CountOwed();
     g_makers.clear();
 }
 

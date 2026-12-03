@@ -20,6 +20,10 @@ class Session;
 struct BlobChunkPayload;
 }  // namespace coop::net
 
+namespace ue_wrap::save_record {
+struct SaveRecord;
+}  // namespace ue_wrap::save_record
+
 namespace coop::ground_hose_sync {
 
 // Why the host refused or dropped a client's route or removal. Each is counted, said once per reason and slot, and answered to
@@ -65,9 +69,12 @@ struct Counters {
     uint32_t refused[static_cast<size_t>(Refusal::kCount)] = {};   // by Refusal
     uint32_t answersSent = 0;       // the host's truth sent to a refused sender
     uint32_t answersDropped = 0;    // an answer or a join not sent: past the per-slot cap, or never taken in its tries
+    uint32_t owedPending = 0;       // gauge: the words still owed to slots (answers and joins); 0 when each was sent or dropped
     // CLIENT
     uint32_t intentsAttempted = 0;  // GroundHoseIntent sends: this player's routes and removals
     uint32_t intentsSent = 0;
+    uint32_t statesReceived = 0;    // the host's states and goners that parsed
+    uint32_t statesWaiting = 0;     // gauge: of them, the keys not yet laid, dropped or gone here (one waits for an end)
     uint32_t statesApplied = 0;     // the host's hoses laid on this copy
 };
 const Counters& ReadCounters();
@@ -88,9 +95,9 @@ void Install(coop::net::Session* session);
 // The drains and the inboxes, on either role.
 void Tick();
 
-// Whether `hose` is being laid on this peer (its tick runs), which the garden hose drill waits on before it finishes a hose
-// it laid by hand. Game thread.
-bool WatchesLaying(void* hose);
+// [dev] CLIENT: send `rec` as a route under its own key, as a forged client would. Nothing of it is checked here, and it is
+// counted like any intent. False when this peer is no connected client or the transport took none. Game thread.
+bool DevSendIntent(const ue_wrap::save_record::SaveRecord& rec);
 
 // A client's receiver of the host's hoses.
 void OnStateChunk(const coop::net::BlobChunkPayload& p, int senderSlot);

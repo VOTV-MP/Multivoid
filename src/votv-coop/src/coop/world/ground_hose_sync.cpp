@@ -9,7 +9,6 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 
-#include "ue_wrap/actors/ground_hose.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -36,7 +35,6 @@ std::vector<Death> g_deaths;
 
 namespace {
 
-namespace H = ue_wrap::ground_hose;
 namespace R = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 using detail::Clock;
@@ -175,10 +173,6 @@ void Install(coop::net::Session* session) {
         UE_LOGE("ground_hose: the world-change list is full -- a hose of the last world is held in the next");
 }
 
-// The drill waits on it before it finishes a hose it laid by hand; a hose's finish is an event now, and what is read is
-// the hose's own tick.
-bool WatchesLaying(void* hose) { return hose && H::IsLaying(hose); }
-
 void Tick() {
     SettleWatch();
     coop::net::Session* s = detail::Live();
@@ -223,6 +217,11 @@ void OnPeerLeftSlot(int slot) {
 }
 
 const Counters& ReadCounters() { return detail::g_counters; }
+
+bool DevSendIntent(const ue_wrap::save_record::SaveRecord& rec) {
+    coop::net::Session* s = detail::Live();
+    return s && s->role() == coop::net::Role::Client && detail::client::DevSend(*s, rec);
+}
 
 void OnDisconnect() {
     detail::host::Summary();

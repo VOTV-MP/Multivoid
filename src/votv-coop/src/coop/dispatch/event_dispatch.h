@@ -123,7 +123,9 @@ bool HandleEconomyEvent(net::Session& session,
 // beehive branch's place, host to all; SusHoleIntent a client's sus hole for the host to make,
 // dropped on a client; ChipScrapAsk a client's shovel or rake scoop of a trash pile, for the host to judge and run;
 // WalkerSeen whether the player a walker hunts has it on screen, client to host, and WalkerState the
-// host's walker's pose and the player it hunts, host to all. DevLoadFiller
+// host's walker's pose and the player it hunts, host to all; GroundHoseState a laid garden hose's record or its end, host
+// to all, and GroundHoseIntent a client's hose route or take-up for the host to judge (both chunked blobs, the wrong way
+// dropped here). DevLoadFiller
 // is the developer filler of the syncer drill's load arm, host to client; DevParityReport is the pile deferral
 // drill's report, client to host; DevContainerParity is the container join drill's.
 bool HandlePropDriveEvent(net::Session& session,
