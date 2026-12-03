@@ -44,19 +44,18 @@ void LogOff(const char* what, const std::vector<Row>& rows);
 // pours, `Near` the decals of `cls` within `cm` of `at`, `Check` a PASS or FAIL line that counts, `RejoinSays` the rejoined
 // client's word to the host.
 extern int g_fails;
-inline constexpr const wchar_t* kWinePath = L"/Game/objects/prop_snack_wine.prop_snack_wine_C";   // step C's, and the class-load leg's
+inline constexpr const wchar_t* kWinePath = L"/Game/objects/prop_snack_wine.prop_snack_wine_C";   // step C's
 std::string Narrow(const std::wstring& w);
+std::wstring Widen(const std::string& s);
 void Check(bool ok, const char* what);
 bool Clean(void* decal, float sub, void* sponge);
 std::vector<void*> Pour(const wchar_t* path, const wchar_t* cls, float side, bool open, bool breakIt, const char* what);
 size_t Near(const wchar_t* cls, const ue_wrap::FVector& at, float cm);
 void RejoinSays(const std::string& word);
 
-// The class-load leg (autotest_spill_load.cpp), the rejoin step's last word. HOST, with the client away: the wine decals are
-// wiped, so the rejoin's save carries none. REJOINED CLIENT: once its replay is checked it says the wine class is not loaded
-// in its process (false, its INVALID said, when it is held) and judges the host's wine; HOST: lays that wine once the client
-// has said so. Each returns false when the run ends there.
-void ClassLoadPrepare();
+// The class-load leg (autotest_spill_load.cpp), the rejoin step's last word. REJOINED CLIENT: once its replay is checked it names the
+// first class of the lane's table its process has not loaded (false, its INVALID said, when there is none) and judges the host's
+// word of it; HOST: asks its lane for a decal of that class once the client has said so. Each returns false when the run ends there.
 bool ClassLoadClient();
 bool ClassLoadHost();
 

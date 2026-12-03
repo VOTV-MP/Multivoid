@@ -11,7 +11,7 @@
 //    world_blood_off, poo_lane_off, poo_step_watch_off). E. The client is killed; the host spills and lets a body and a
 //    poo fall while it is away and in its join window; the rejoined client must have every live host spill and mark at
 //    its place, once; the rejoined client reports and the host alone judges (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red
-//    arms: blood_replay_off, and spill_class_load_off for the wine class that life has not met, autotest_spill_load.cpp). Gated by
+//    arms: blood_replay_off, and spill_class_load_off for a decal class that life has not met, autotest_spill_load.cpp). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
@@ -421,7 +421,6 @@ void RunHost() {
         Mark("e_rows", "ABORT");
         return;
     }
-    ClassLoadPrepare();   // no wine stands when the save is cut: the rejoin's last leg needs the lane to load its class
     CoffeeSpill(60.f);
     UE_LOGI("spill-drill: the host spilled with the client absent");
     if (!HostMakesMarks("while the client was away")) return;

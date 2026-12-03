@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 
@@ -20,6 +21,12 @@ bool IsLaneClass(const std::wstring& name);
 // for a load that found nothing (not tried again), for a class loaded but not yet visible in the object index (asked of the
 // index again at the next word, never loaded or pinned twice), and on the red arm (spill_class_load_off). Game thread.
 void* DecalClassOf(const std::wstring& name);
+
+// DEV-DRILL ONLY: the table's rows, and whether this process holds the class of a row now (asked of the object index after a drain,
+// loading nothing). The class-load leg takes the first row a process has not met. Game thread.
+size_t DecalClassCount();
+const wchar_t* DecalClassName(size_t row);
+bool DecalClassLoadedHere(const wchar_t* name);
 
 // How many classes this process had not met and the table loaded.
 uint32_t ClassesLoaded();

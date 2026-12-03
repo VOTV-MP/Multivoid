@@ -52,7 +52,7 @@ CFG_FLAG(poo_step_watch_off, "poo_step_watch_off", "dev", false, "VOTVCOOP_POO_S
     "as a copy's, and the host is told nothing: the drill must say 'rig: VERDICT spill-drill FAIL'.")
 CFG_FLAG(spill_class_load_off, "spill_class_load_off", "dev", false, "VOTVCOOP_SPILL_CLASS_LOAD_OFF",
     "Developer red arm of the spill drill's rejoin step (VOTVCOOP_RUN_SPILL, VOTVCOOP_SPILL_REJOIN): never set; on the client. "
-    "A decal class this process has not met (the wine, laid by the host after the joiner's save was cut) is not loaded from the "
+    "A decal class this process has not met (the first row of the lane's table the joiner has not loaded, which the host then asks its lane for) is not loaded from the "
     "lane's table, so the host's word is refused and counted: the drill must say 'rig: VERDICT spill-drill FAIL' naming "
     "the refusal.")
 CFG_FLAG(blood_replay_off, "blood_replay_off", "dev", false, "VOTVCOOP_BLOOD_REPLAY_OFF",

@@ -1,55 +1,49 @@
 // harness/autotest/autotest_spill_load.cpp -- TEST-ONLY: the spill drill's class-load leg, the rejoin step's last word.
-// The rejoin's save carries every decal the host holds, so the classes of the replay are loaded in the rejoined process before
-// a word names them. The lane's own load from its table (spill_decal_class) is needed only by a word of a class the host
-// laid after the save was cut. So the host wipes the wine decals while the client is away (ClassLoadPrepare), and once the
-// rejoined client is world-ready and its replay checked, the client says the wine class is not loaded in its process
-// (ClassLoadClient); the host then lays a wine through the game's own spawn path (ClassLoadHost: an opened bottle on its head,
-// as the drill's step C does), and the client must make every decal of it, the class loaded from the lane's table. Red arm:
-// spill_class_load_off. The leg ends on the client's word event for the class (made or refused); a bound only says INVALID.
+// The rejoin's save carries every decal the host holds, and a class is loaded whenever any object that references it is, so no
+// fixed class is safe to call unmet in the rejoined process. The choice is made live: once the rejoined client is world-ready
+// and its replay checked, it walks the lane's table (spill_decal_class) for the first class its process has not loaded and
+// tells the host (ClassLoadClient). The host asks its own lane for a decal of that class at a spot near it, through the lane's
+// intent path as the rejoined client's slot (ClassLoadHost: the lane judges it, loads the class from the table on the host if
+// need be, spawns the decal and sends the host's word), and the client must make every decal of it, the class loaded from the
+// table. Red arm: spill_class_load_off. The leg ends on the client's word event for the class (made or refused); a bound only
+// says INVALID. A class every row of which is loaded, or a first unmet row that is a poo's splat (the host takes one only
+// beside a poo), is the leg's INVALID.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
 
 #include "harness/autotest/peer_signal.h"
 
+#include "coop/net/protocol.h"
+#include "coop/net/wire_key_util.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/world/spill_decal_class.h"
+#include "coop/world/spill_intent_judge.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/spill_word_match.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/engine/engine.h"
 
+#include <algorithm>
+#include <cstring>
 #include <string>
 #include <vector>
 
 namespace harness::autotest::spill_drill {
 namespace {
 
+namespace E = ue_wrap::engine;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 using PS::AwaitText;
 using PS::Mark;
 
-constexpr const wchar_t* kLoadClass = L"grime_wine_C";   // laid by step C only: the host can leave its world without one
-
-std::string Name() { return Narrow(kLoadClass); }
+constexpr int kSlot = 1;   // the rejoined client's slot, whose intent the host's lane judges
 
 }  // namespace
 
-void ClassLoadPrepare() {
-    size_t wiped = 0;
-    OnGameThread([&] {
-        for (void* d : Decals(kLoadClass)) {
-            Clean(d, 100000.f, nullptr);   // past its dirt, the decal's own clean ends it
-            ++wiped;
-        }
-    });
-    const bool none = WaitFor([] { return Decals(kLoadClass).empty(); }, 10);
-    UE_LOGI("spill-drill: the host wiped %zu %hs decal(s) while the client was away: %hs", wiped, Name().c_str(),
-            none ? "none stand" : "some still stand");
-}
-
 bool ClassLoadHost() {
-    // The rejoined client says lc_ready only as its last step; any earlier verdict of its (a failed check, an INVALID) comes as
-    // rejoin_done. That word ends this wait: the host lays no wine, and the caller reads it and judges.
+    // The rejoined client says lc_ready as the first step of its leg; any earlier verdict of its (a failed check, an INVALID)
+    // comes as rejoin_done. That word ends this wait: the host asks for no decal, and the caller reads it and judges.
     std::string ready;
     if (!PS::WaitFor("the rejoined client's lc_ready or rejoin_done", 150,
                      [&] { std::string word; return PS::Peek("lc_ready", ready) || PS::Peek("rejoin_done", word); }))
@@ -59,60 +53,94 @@ bool ClassLoadHost() {
         RV::Say("spill-drill", RV::Outcome::Invalid, "the rejoined client: %s", ready.c_str());
         return false;
     }
-    size_t standing = 0;
-    OnGameThread([&] { standing = Decals(kLoadClass).size(); });
-    if (standing != 0) {
+    const std::wstring cls = Widen(ready);   // the class the client has not loaded
+    const auto ended = [&](const char* why) {
         Mark("lc_rows", "ABORT");
-        RV::Say("spill-drill", RV::Outcome::Invalid, "%zu %s decal(s) stand on the host: the class is not absent from its world",
-                standing, Name().c_str());
+        RV::Say("spill-drill", RV::Outcome::Invalid, "%s (%s)", why, ready.c_str());
         return false;
-    }
-    const auto laid = Pour(kWinePath, kLoadClass, 240.f, true, false, "an opened wine on its head, for the class load");
+    };
+    // A spot beside the host, within the client's reach: the host's lane judges the intent as it judges a client's own.
+    std::vector<void*> before;
+    uint32_t refused0 = 0;
+    bool asked = false;
+    OnGameThread([&] {
+        ue_wrap::FVector at{};
+        if (!Me() || !E::TryGetActorLocation(Me(), at)) return;
+        before = Decals(cls.c_str());
+        refused0 = coop::spill_sync::Blood().refused_all;
+        coop::net::SpillPayload p{};
+        coop::net::WireKeyFromString(cls, p.cls);
+        p.loc[0] = at.X;
+        p.loc[1] = at.Y + 200.f;
+        p.loc[2] = at.Z;
+        p.scale[0] = p.scale[1] = p.scale[2] = 1.f;
+        p.process = 100.f;
+        p.origin = static_cast<uint8_t>(kSlot);
+        coop::spill_sync::OnIntent(kSlot, p);
+        asked = true;
+    });
+    if (!asked) return ended("the host's own place could not be read");
+    // The lane's tick judges the intent and makes the decal: the event is the decal standing, or the lane's refusal of it.
+    std::vector<void*> laid;
+    bool refused = false;
+    WaitFor([&] {
+        laid.clear();
+        for (void* d : Decals(cls.c_str()))
+            if (std::find(before.begin(), before.end(), d) == before.end()) laid.push_back(d);
+        refused = coop::spill_sync::Blood().refused_all > refused0;
+        return !laid.empty() || refused;
+    }, 30);
+    if (laid.empty()) return ended(refused ? "the host's lane refused the intent for the class" : "the host's lane made no decal of the class within 30 s");
     std::string rows;
     OnGameThread([&] { rows = Rows(laid); });
-    if (laid.empty() || rows.empty()) {
-        Mark("lc_rows", "ABORT");
-        RV::Say("spill-drill", RV::Outcome::Invalid, "the host's opened wine left no %s decal", Name().c_str());
-        return false;
-    }
-    UE_LOGI("spill-drill: the host laid %zu %hs decal(s), a class no decal of stood in its world", laid.size(), Name().c_str());
+    UE_LOGI("spill-drill: the host's lane made %zu %hs decal(s), a class the rejoined client had not loaded", laid.size(), ready.c_str());
     Mark("lc_rows", rows);
     return true;
 }
 
 bool ClassLoadClient() {
-    bool held = false;
-    uint32_t made0 = 0, refused0 = 0;
+    // The first row of the lane's table this process has not loaded: the class the host's word will need the lane to load.
+    std::wstring cls;
+    bool poo = false;
     OnGameThread([&] {
-        ue_wrap::object_index::DrainAll();   // a class the game loaded is in the index only after a drain
-        held = ue_wrap::object_index::ClassByName(kLoadClass) != nullptr;
-        made0 = coop::spill_sync::WordsMade(kLoadClass);
-        refused0 = coop::spill_sync::Blood().refused_all;
+        for (size_t i = 0; i < coop::spill_sync::DecalClassCount() && cls.empty(); ++i) {
+            const wchar_t* name = coop::spill_sync::DecalClassName(i);
+            if (coop::spill_sync::DecalClassLoadedHere(name)) continue;
+            if (coop::spill_sync::KindOf(name) == coop::spill_sync::Kind::Poo) poo = true;
+            else cls = name;
+        }
     });
-    if (held) {
-        const std::string why = "INVALID the rejoined client already held the class " + Name() + ": the host's word did not need the lane's load";
+    if (cls.empty()) {
+        const std::string why = poo ? "INVALID the only table class not loaded here is a poo's splat, which the host takes only beside a poo"
+                                    : "INVALID every table class is already loaded here";
         Mark("lc_ready", why);
         RejoinSays(why);
         return false;
     }
-    Mark("lc_ready", "ABSENT");
+    const std::string name = Narrow(cls);
+    uint32_t made0 = 0, refused0 = 0;
+    OnGameThread([&] {
+        made0 = coop::spill_sync::WordsMade(cls.c_str());
+        refused0 = coop::spill_sync::Blood().refused_all;
+    });
+    Mark("lc_ready", name);
     std::string text;
     if (!AwaitText("lc_rows", text, 120) || text == "ABORT") return false;
     const auto rows = ParseRows(text);
-    // Each word of the host's pour is made here or refused, and the lane counts which: the event the decals are read at.
+    // Each word of the host's is made here or refused, and the lane counts which: the event the decals are read at.
     if (!WaitFor([&] {
-            return (coop::spill_sync::WordsMade(kLoadClass) - made0) + (coop::spill_sync::Blood().refused_all - refused0) >= rows.size();
+            return (coop::spill_sync::WordsMade(cls.c_str()) - made0) + (coop::spill_sync::Blood().refused_all - refused0) >= rows.size();
         }, 60)) {
-        RejoinSays("INVALID the lane met no word of the host's " + Name() + " within 60 s");
+        RejoinSays("INVALID the lane met no word of the host's " + name + " within 60 s");
         return false;
     }
     OnGameThread([&] {
         const uint32_t refused = coop::spill_sync::Blood().refused_all - refused0;
         UE_LOGI("spill-drill: the rejoined client's lane made %u and refused %u of the host's %zu %hs words",
-                coop::spill_sync::WordsMade(kLoadClass) - made0, refused, rows.size(), Name().c_str());
+                coop::spill_sync::WordsMade(cls.c_str()) - made0, refused, rows.size(), name.c_str());
         Check(refused == 0, "the rejoined client's lane refused no word of a class it had not met");
-        Check(coop::spill_sync::LoadedFromTable(kLoadClass), "the lane loaded the class from its table");
-        Check(AllHere(rows), "every decal of the host's pour of that class lies here at its place");
+        Check(coop::spill_sync::LoadedFromTable(cls.c_str()), "the lane loaded the class from its table");
+        Check(AllHere(rows), "every decal of the host's word of that class lies here at its place");
         LogOff("rejoin load", rows);
     });
     return true;

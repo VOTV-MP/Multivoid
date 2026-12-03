@@ -101,6 +101,17 @@ void* DecalClassOf(const std::wstring& name) {
     return cls;
 }
 
+size_t DecalClassCount() { return static_cast<size_t>(kDecalClassCount); }
+
+const wchar_t* DecalClassName(size_t row) { return row < DecalClassCount() ? kDecalClasses[row].name : L""; }
+
+bool DecalClassLoadedHere(const wchar_t* name) {
+    namespace OI = ue_wrap::object_index;
+    void* found = OI::ClassByName(name);
+    if (!found && OI::DrainAll() != SIZE_MAX) found = OI::ClassByName(name);
+    return found != nullptr;
+}
+
 uint32_t ClassesLoaded() { return g_classesLoaded; }
 
 bool LoadedFromTable(const wchar_t* className) {
