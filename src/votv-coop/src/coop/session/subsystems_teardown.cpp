@@ -159,6 +159,7 @@
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
+#include "coop/props/gun_sync.h"  // a fun gun's shot is seen and heard by every player
 
 namespace coop::subsystems {
 
@@ -319,6 +320,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
+    coop::gun_sync::OnDisconnect();
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the

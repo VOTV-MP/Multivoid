@@ -17,6 +17,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"   // CurrentCallerFrame -- the calling Blueprint frame
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/explosion_source.h" // KindOfProjectileClass -- a launcher's projectile is the explosion lane's
 
 namespace coop::prop_spawn_authoring {
 namespace {
@@ -69,6 +70,25 @@ bool FunctionIs(void* fn, const R::FName& name, const wchar_t* className) {
     if (fname.ComparisonIndex != name.ComparisonIndex || fname.Number != name.Number) return false;
     void* owner = R::OuterOf(fn);
     return owner && R::NameEquals(R::NameOf(owner), className);
+}
+
+// A fun gun's own bullet function (fireBulletPrimary or fireBulletSecondary, declared by prop_funGun_C or by a gun of
+// its family that overrides it): a gun that fires a prop (the crossbow's bolt, the flare gun's flare, the nerf gun's
+// dart, the prop gun's prop) spawns it there, and only the player holding the gun fires it.
+bool GunShotFrame(void* fn) {
+    if (!fn) return false;
+    static R::FName s_primary{0, 0}, s_secondary{0, 0};
+    if (s_primary.ComparisonIndex == 0) {
+        s_primary = ue_wrap::fname_utils::StringToFName(L"fireBulletPrimary");
+        s_secondary = ue_wrap::fname_utils::StringToFName(L"fireBulletSecondary");
+    }
+    const R::FName& n = R::NameOf(fn);
+    if (!((n.ComparisonIndex == s_primary.ComparisonIndex && n.Number == s_primary.Number) ||
+          (n.ComparisonIndex == s_secondary.ComparisonIndex && n.Number == s_secondary.Number)))
+        return false;
+    for (void* c = R::OuterOf(fn); c; c = R::SuperStructOf(c))
+        if (R::NameEquals(R::NameOf(c), L"prop_funGun_C")) return true;
+    return false;
 }
 
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
@@ -177,6 +197,21 @@ bool BirthIsPlayerAuthored(void* born) {
         return false;
     }
     if (caller == g_toolUberFn) return true;
+    if (GunShotFrame(const_cast<void*>(caller))) {
+        // A launcher's rocket, sticky bomb or fireball is the explosion lane's shot (coop/world/explosion_request): its
+        // flight stays the shooter's and its blast is the host's on request. Crossed as a player's birth, the host flew
+        // a live copy of a client's rocket that blew up on its own, a second blast for one shot (three peers).
+        if (born && ue_wrap::explosion_source::KindOfProjectileClass(R::ClassOf(born)) !=
+                        ue_wrap::explosion_source::Kind::None)
+            return false;
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGI("prop_spawn_authoring: a fun gun's bullet function is the calling frame -- the prop it fires is a "
+                    "player's");
+        }
+        return true;
+    }
     // A class a world reloaded is a new function, so a miss of the latch is asked by name again.
     if (FunctionIs(const_cast<void*>(caller), g_toolUberName, L"tool_spawn_C")) {
         g_toolUberFn = const_cast<void*>(caller);

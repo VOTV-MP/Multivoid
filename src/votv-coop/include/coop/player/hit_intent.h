@@ -7,8 +7,9 @@
 // damage, the impact and the struck point. A creature's call is cancelled: its health and death stay the host's. A
 // prop's call runs and the intent carries a swing sequence: the host elects the sender the prop's syncer, as for a throw.
 //
-// The host queues a client's intents (cap 8, a pace of 4 then 2 a second), captures the sender's eye and newest
-// aim from its puppet at arrival, and serves one head a tick through coop/player/hit_judge: the held item, the sender
+// The host queues a client's intents (cap 8, a pace of 4 then 2 a second; a fun gun's, sent while one is held, in
+// their own queue of 32 at 24 then 20 a second), captures the sender's eye and newest aim from its puppet at arrival,
+// and serves them a head at a time through coop/player/hit_judge: the held item, the sender
 // alive, the reach, the facing, the sight and the point on the target. A creature's pass runs its own addDamage with
 // a null damager; a refused swing at a prop makes the host stream the prop's own pose back. A refusal is counted,
 // and said once per sender and reason. Game thread.

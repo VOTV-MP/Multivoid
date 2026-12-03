@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 331;
+inline constexpr uint16_t kProtocolVersion = 332;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1544,6 +1544,10 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST its fun gun's hitscan shot, HOST->ALL a player's (coop/props/gun_sync): every other peer plays its
+    // sound and flash and leaves its bullet holes. Not pre-world. GunShotPayload.
+    GunShot = 359,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2587,6 +2591,17 @@ struct ButterChurnAskPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
+
+// A fun gun's shot (GunShot): the shooter's slot (the host's word), its pellets, its eye, its aim and its spread.
+struct GunShotPayload {
+    uint8_t slot;
+    uint8_t pellets;
+    uint8_t _pad[2];
+    float x, y, z;
+    float pitch, yaw;
+    float spread;
+};
+static_assert(sizeof(GunShotPayload) == 28, "GunShotPayload must be 28 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

@@ -60,6 +60,41 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## A fun gun
+
+A fun gun (`prop_funGun_C`, and the pistol, shotgun, minigun and the other guns that are its data-only children) fires
+through `fireBulletPrimary`: one or more 100 m line traces from the holder's view, each hit's damage (the struck
+actor's `addDamage`, the holder the damager) and push, the struck material's impact sound and particles, a bullet hole,
+and the gun's own fire sound and muzzle flash. All of it ran on the shooter's machine. A client's hit on a creature
+already went to the host as the hit lane's intent (`coop/player/hit_intent`), but the host's judge knew only melee
+weapons from `list_weapons` and refused every shot as "no swinging item". Now:
+
+- **Damage:** the judge takes a fun gun in the shooter's hand as a 100 m reach whose damage is capped at the `damage` of
+  the host's copy of that gun (`coop/player/hit_judge`). Its facing, sight and on-target checks stand. A gun's hits,
+  sent while one is held, run from their own queue of 32 at 24 then 20 a second (a swing's is 8 at 4 then 2), so a
+  shotgun's pellets and an automatic's rate are not refused as a full queue.
+- **The shot** (`coop/props/gun_sync`): after each of its own hitscan shots, the shooter sends its eye, aim, pellets
+  and spread (`GunShot`; a client's through the host, at most forty a second). Every other peer plays the gun's fire
+  sound and muzzle flash on its copy of the shooter's hand item, and traces each pellet from the shooter's eye, with its
+  own spread, to leave the bullet hole and the material's impact sound and particles (`physSound`'s
+  `particles_damage`) where it lands.
+- **A fired prop:** a fun gun's own bullet function is a player's spawn verb (`coop/props/prop_spawn_authoring`), so the
+  prop a gun fires (the nerf gun's dart, the flare gun's flare, the prop gun's prop) crosses to the host as a player's
+  birth with its velocity, and the host flies it. Not a launcher's rocket or sticky bomb: those are the explosion lane's
+  shots, flown by the shooter alone, whose blast the host makes on request. Crossed as a birth, the host's live copy of a
+  client's rocket blew up beside the shooter, a second blast for one shot (`[V]` the explosion drill's `request_rocket`,
+  three peers: one blast on each after the fix). Not yet carried: the crossbow's bolt (`crossbowBolt_C`) and the
+  fireball gun's fireball (`fireball_C`), which are no props. A client's fireball's blast is dissolved like every
+  client blast, and is not yet one the explosion lane asks of the host.
+
+A story save forbids the guns: a held one is dropped with "the g*ns are prohibited!" unless the game is sandbox or
+Christmas, or the gamemode's `unlockFunGunsInStory` is set. `[V]` (on the fork's build, a fork-only probe, three peers, the drill
+setting that flag): before, slot 1's pistol shots at a zombie were refused by the host as "no swinging item" and it
+stayed at 40 health. After, its shots killed the host's zombie, gone on every peer, and each showed on the host and
+slot 2 with its sound, flash and bullet hole. A shotgun (16 pellets a shot) left 32 bullet holes and impact particles on
+the host for two shots, and its 17 hits on props in 3 s ran with no full-queue refusal. Slot 1's nerf darts (7000 cm/s)
+and flares (7500 cm/s) reached the host as player births, which flew them, and the flares burned there.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

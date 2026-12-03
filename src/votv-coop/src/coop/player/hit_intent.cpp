@@ -5,6 +5,7 @@
 #include "coop/creatures/hit_target_creature.h"
 #include "coop/element/element.h"
 #include "coop/net/intent_queue.h"
+#include "coop/player/hand_item.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -138,6 +139,10 @@ sg::Verdict OnAddDamagePre(const sg::Call& c) {
 // bounds a client's swing rate; the held item's own reload is not read.
 constexpr coop::net::IntentBudget kBudget{4.0f, 2.0f};
 constexpr size_t kMaxPending = 8;
+// A fun gun's hits (a hit sent while the sender holds one) run from their own queue: a shotgun's pellets and an
+// automatic's rate come many to a second, each judged as a swing is and capped at the gun's own damage.
+constexpr coop::net::IntentBudget kGunBudget{24.0f, 20.0f};
+constexpr size_t kGunMaxPending = 32;
 
 // An intent with the sender's eye and its unit aim vector as the host held them when the intent arrived: it is judged
 // against the pose the swing was made at, not the pose of the tick that serves it.
@@ -157,6 +162,7 @@ constexpr int kMaxReasons = 24;   // the serve's own six and the judge's eleven,
 
 struct Slot {
     coop::net::IntentQueue<Queued> queue;
+    coop::net::IntentQueue<Queued> gunQueue;
     Reason reasons[kMaxReasons];
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
@@ -250,6 +256,15 @@ void ServeQueues(coop::net::Session& s) {
             Serve(s, slot, q);
             return coop::net::Served::Done;
         });
+        // A gun's hits come many at once: as many as its budget allows in a tick.
+        for (int n = 0; n < 8 && !g_slots[slot].gunQueue.empty(); ++n) {
+            const size_t before = g_slots[slot].gunQueue.size();
+            g_slots[slot].gunQueue.Serve(kGunBudget, coop::net::NowMs, [&](const Queued& q) {
+                Serve(s, slot, q);
+                return coop::net::Served::Done;
+            });
+            if (g_slots[slot].gunQueue.size() == before) break;   // out of budget this tick
+        }
     }
 }
 
@@ -316,8 +331,11 @@ void OnIntent(int senderSlot, const coop::net::HitIntentPayload& payload) {
     }
     // Slot 0 is the host, whose own swings never arrive over the wire.
     if (senderSlot < 1 || senderSlot >= coop::players::kMaxPeers) return;
+    const bool gun = coop::hand_item::HeldClassIsA(static_cast<uint8_t>(senderSlot), L"prop_funGun_C");
+    coop::net::IntentQueue<Queued>& queue = gun ? g_slots[senderSlot].gunQueue : g_slots[senderSlot].queue;
+    const size_t cap = gun ? kGunMaxPending : kMaxPending;
     // A full queue refuses before anything is read: a flood must not pay the eye read per message.
-    if (g_slots[senderSlot].queue.size() >= kMaxPending) {
+    if (queue.size() >= cap) {
         Refuse(senderSlot, "queue full");
         return;
     }
@@ -328,7 +346,7 @@ void OnIntent(int senderSlot, const coop::net::HitIntentPayload& payload) {
     coop::RemotePlayer& rp = coop::puppet_drive::Puppet(senderSlot);
     q.haveEye = rp.valid() && rp.HasPose() && rp.TryGetEyePosition(q.eye);
     if (q.haveEye) q.aim = rp.GetLatestAimDirection();
-    g_slots[senderSlot].queue.Push(std::move(q), kMaxPending);   // room was checked above
+    queue.Push(std::move(q), cap);   // room was checked above
 }
 
 void OnDisconnect() {

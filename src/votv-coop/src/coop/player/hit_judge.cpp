@@ -6,6 +6,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/weapon_catalog.h"
@@ -25,6 +26,20 @@ float Dist(const FVector& a, const FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// A fun gun's shot (prop_funGun_C and its children, the hitscan ones through its fireBulletPrimary) is a line of 100 m
+// from the holder's view that deals the gun's own `damage`; a gun has no list_weapons row. The cap is read from the
+// host's copy of the slot's hand item.
+constexpr float kGunRangeCm = 10000.f;
+bool GunSwing(int slot, ue_wrap::weapon_catalog::Swing& swing) {
+    if (!coop::hand_item::HeldClassIsA(static_cast<uint8_t>(slot), L"prop_funGun_C")) return false;
+    void* const gun = coop::hand_item::MirrorActorForSlot(static_cast<uint8_t>(slot));
+    const int32_t off = gun ? ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(gun), L"damage") : -1;
+    swing.canSwing = off >= 0;
+    swing.length = kGunRangeCm;
+    swing.maxDamage = off >= 0 ? *reinterpret_cast<const float*>(static_cast<const char*>(gun) + off) : 0.f;
+    return true;
+}
+
 }  // namespace
 
 float FacingCosine(const FVector& aim, const FVector& eye, const FVector& hitLoc) {
@@ -38,7 +53,7 @@ bool JudgeHit(int slot, const FVector& eye, const FVector& aim, const FVector& h
               float claimedDamage, float& outDamage, const char*& outReason) {
     outDamage = 0.f;
     ue_wrap::weapon_catalog::Swing swing;
-    if (!ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(static_cast<uint8_t>(slot)), swing)) {
+    if (!GunSwing(slot, swing) && !ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(static_cast<uint8_t>(slot)), swing)) {
         outReason = "weapon table unreadable";
         return false;
     }
