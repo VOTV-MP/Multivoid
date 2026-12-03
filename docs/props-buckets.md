@@ -75,3 +75,35 @@ host's copy has an element id `[?]`.
 - A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
 - A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
 - Every behaviour above is `[?]` until the lane's drill has run on the rig.
+
+## A workbench's craft
+
+A workbench (`prop_workbench_C`) crafts through its own `craftItem`, which the crafting menu's pick runs on the picking
+player's machine: the bench's `Update` reads the props in its box, and when the pick is one of the crafts they make, the
+recipe (`list_craftrecipes`) joins the save's learned recipes, its ingredients in the box are destroyed, its results
+spawned over the bench and a 2D sound played. A client's craft destroyed the ingredients for every player (a client's
+destroy of a prop crosses) but spawned its results on that client alone (a client's spawn of a shared prop never reaches
+the host), so the results were lost to the world `[V]` (before: slot 1's coalToSmall left its own copy four coal pieces
+and the host none, and the host's coal gone). Now (`coop/props/craft_sync`) a client's `craftItem` is refused and asked of
+the host (`CraftAsk`: the bench's element id and the pick). The host judges it (a workbench, the sender's body within 4 m
+of it, two a second, a pick of letters, digits and underscores) and runs the bench's own `craftItem` on its copy, whose
+destroys and spawns the prop lanes carry to every player. A refused craft, or one whose ingredients are not on the host's
+bench, does nothing, without a word to the asker.
+
+The learned recipes are the host's save's `crafts`, which `saveSlot_C::addRecipe` appends to (with its "New craft recipe
+added" hint and the crafting book's refresh); the workbench's craft is its only caller. Each recipe the host's save
+learns goes to every client (`CraftRecipe`), whose own save slot's `addRecipe` takes it, so every player's crafting book
+shows it; a joiner gets the host's whole list at its world-ready, and `addRecipe` does nothing for a name already known.
+The name is read from the list `addRecipe` appended to, as its parameter is a reference its frame does not hold.
+
+The craft sound was the game's 2D `craftsound`, played on the machine that ran the craft. A pre-hook on
+`GameplayStatics::PlaySound2D` refuses it on every peer when a workbench plays it; the host plays it at the bench instead,
+with the game's default attenuation, and sends the bench's place (`EventCue` 142), where every client plays it too, so
+every player near the bench hears every craft and no one far off does.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): before, slot 1's coalToSmall left its own copy four coal
+pieces and the host none, and the host's coal gone. After, slot 1's craft ran on the host, which lost its coal and gained
+four pieces, as slot 1 did; the host's save learned coalToSmall and slot 1's took it; the host's own coalToBig then made
+one coal of the four on every peer and every save learned it; slot 2, joining between the two crafts, got the host's
+learned list at its world-ready and coalToBig live, and found the same two coals. Each craft played its sound once at the
+bench on all three peers, the host's 2D play refused each time.

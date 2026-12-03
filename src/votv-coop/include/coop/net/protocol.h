@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 336;
+inline constexpr uint16_t kProtocolVersion = 337;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1544,6 +1544,16 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/props/photo_flash_sync); the
     // host shows it and sends it on as EventCue 139 or 140. Never relayed; not pre-world. PhotoFlashAskPayload.
     PhotoFlashAsk = 347,
+    // CLIENT->HOST: a craft this client's player picked at a workbench, its own run refused (coop/props/craft_sync); the
+    // host judges it and runs the bench's own craftItem, whose destroys and spawns the prop lanes carry. Never relayed;
+    // not pre-world. CraftAskPayload.
+    CraftAsk = 319,
+
+    // HOST->ALL: a recipe the host's save learned (saveSlot_C::addRecipe), which each client's own save slot takes, as its
+    // crafting book shows it; to a joiner, every learned recipe at its world-ready (coop/props/craft_sync). Never
+    // relayed; not pre-world. CraftRecipePayload.
+    CraftRecipe = 320,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2598,6 +2608,19 @@ struct PropSwitchPayload {
     uint8_t  pad;     // zero
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
+// A craft a client's player picked (CraftAsk): the workbench by host element id, and the crafting menu's pick, a
+// list_craftrecipes row name and a 0 or 1, in ASCII, zero-terminated.
+struct CraftAskPayload {
+    uint32_t eid;
+    char result[60];
+};
+static_assert(sizeof(CraftAskPayload) == 64, "CraftAskPayload must be 64 bytes");
+
+// A recipe the host's save learned (CraftRecipe): a list_craftrecipes row name in ASCII, zero-terminated.
+struct CraftRecipePayload {
+    char name[64];
+};
+static_assert(sizeof(CraftRecipePayload) == 64, "CraftRecipePayload must be 64 bytes");
 
 // A photo a client's player took (PhotoFlashAsk): the camera's place, and whether its flash fired.
 struct PhotoFlashAskPayload {
