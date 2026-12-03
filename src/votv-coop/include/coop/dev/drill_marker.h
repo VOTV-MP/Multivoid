@@ -23,7 +23,8 @@ enum class Tag : uint16_t {
     kDoorDentJoin = 4, // the same drill's joiner leg: the host's leaves, sent after the joiner's snapshot
     kBulk = 5,         // the bulk transfer's drill
     kCraft = 6,        // the craft drill: the workbench's bench, ask, done and ended words
-    kCount = 7,
+    kDetector = 7,     // the metal detector drill: the client's counts, behind its checks
+    kCount = 8,
 };
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.
