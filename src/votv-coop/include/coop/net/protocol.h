@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 327;
+inline constexpr uint16_t kProtocolVersion = 328;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1522,6 +1522,12 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST: a soap bar this client's player used on its sponge, one taken on its copy (coop/props/soap_sync).
+    // Never relayed; not pre-world. SoapCountPayload, the count its copy has left.
+    SoapUseAsk = 315,
+    // HOST->ALL: a soap bar's count after a use, the host's or a client's it judged, or the host's count back to a refused
+    // asker. Never relayed; not pre-world; a joiner reads it in the bar's record. SoapCountPayload.
+    SoapCount = 316,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2522,6 +2528,13 @@ struct RoombaPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(RoombaPayload) == 8, "RoombaPayload must be 8 bytes");
+
+// A soap bar's count (SoapUseAsk, SoapCount): the bar by host element id, and its soapamount.
+struct SoapCountPayload {
+    uint32_t eid;
+    int32_t amount;
+};
+static_assert(sizeof(SoapCountPayload) == 8, "SoapCountPayload must be 8 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

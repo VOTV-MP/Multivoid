@@ -15,6 +15,7 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
+#include "coop/props/soap_sync.h"         // a soap bar's uses, the host's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
@@ -332,6 +333,21 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::SoapUseAsk:
+    case net::ReliableKind::SoapCount: {
+        // CLIENT->HOST a use of a soap bar; HOST->ALL its count (coop/props/soap_sync).
+        const bool ask = msg.kind == net::ReliableKind::SoapUseAsk;
+        if ((session.role() == net::Role::Host) != ask || msg.payloadLen != sizeof(net::SoapCountPayload)) {
+            UE_LOGW("event_feed: a soap bar row the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::SoapCountPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (ask) ::coop::soap_sync::OnAsk(msg.senderPeerSlot, p);
+        else ::coop::soap_sync::OnCount(p);
         break;
     }
     case net::ReliableKind::FloodState:
