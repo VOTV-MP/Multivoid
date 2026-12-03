@@ -202,3 +202,7 @@ slot 1's charge of a world soft physgun was refused; its soft physgun in hand be
 A Firetank's gas tank fills a held gas can from its `fuel`. A client's fill runs on its own copy and the fuel it took is
 asked of the host (op 29), whose sweep names the tank's fuel to every peer (kind 36). `[V]` (`states`, three peers): slot 1
 took 100 of the host's 500 and every copy held 400.
+A cookinator's shot at a shared cooking food is asked of the host (op 30), whose copy cooks it, so the cooked food is the
+host's birth. A server breaker's break of a server box is asked of the host on the server lane (a `ServerRepair` with its
+break flag), which breaks its box within reach. `[V]` (`tools2`, three peers): the patty cooked and box 23 broke on every
+peer.
