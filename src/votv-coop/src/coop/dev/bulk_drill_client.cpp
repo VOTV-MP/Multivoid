@@ -201,6 +201,9 @@ Prog RunPhase() {
 }  // namespace
 
 void ClientReset() {
+    // The red's leave ends the session before a later tick can read it: the teardown is the last place to judge the leg.
+    if (g_phase == kPHostMal && B::Events().hostLeft.load(std::memory_order_acquire) > g_baseLeft)
+        Fail("the client left the host over the host's malformed stream; it must stay");
     g_helloQueued = false;
     g_lifeDone = false;
     g_phase = -1;

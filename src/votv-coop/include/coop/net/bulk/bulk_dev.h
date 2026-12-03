@@ -33,7 +33,8 @@ struct DevEvents {
     std::atomic<uint32_t> connClosed{0};          // the sender's closed-connection line
     std::atomic<int32_t>  lastClosedStreams{-1};  // the number of streams that line counted
     std::atomic<uint32_t> hostStayed{0};          // the receiver's line that a host's malformed stream ended and it stays
-    std::atomic<uint32_t> clientEnded{0};         // the host ended a client for a malformed transfer (MV-H37)
+    std::atomic<uint32_t> clientEnded{0};         // the host ended a client (a malformed transfer MV-H37, or a flood MV-H32)
+    std::atomic<uint8_t>  lastClientEnd{0};       // the EndReason of that end, stored before clientEnded counts it
     std::atomic<uint32_t> hostLeft{0};            // the client left the host over a malformed stream (the red)
 };
 

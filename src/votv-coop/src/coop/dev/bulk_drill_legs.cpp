@@ -96,6 +96,11 @@ Prog Judge(int leg, Want want, B::Reason why) {
     const Sent& s = Of(leg);
     if (!s.started || !s.ended) return Prog::Running;
     const B::SendState state = s.st.state;
+    if (want == Want::Refused && s.st.id == 0) {  // no Begin went out: the sender refused it itself, the receiver never saw it
+        Fail("leg %s was refused locally (%s); the receiver's rule was never exercised", SpecOf(leg).name,
+             B::ReasonName(s.st.reason));
+        return Prog::Over;
+    }
     const bool ok = (want == Want::Done && state == B::SendState::Done) ||
                     (want == Want::Refused && state == B::SendState::Refused && s.st.reason == why) ||
                     (want == Want::Cancelled && state == B::SendState::Cancelled && s.st.reason == why);

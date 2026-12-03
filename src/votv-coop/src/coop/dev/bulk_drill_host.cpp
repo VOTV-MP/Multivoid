@@ -3,6 +3,7 @@
 
 #include "bulk_drill_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/net/end_reason.h"
 #include "coop/net/session.h"
 
 #include <cstdio>
@@ -194,6 +195,12 @@ Prog Disconnect() {
 // The client's skipped id ends that client; its next stream must not land.
 Prog ClientMalformed() {
     if (B::Events().clientEnded.load(std::memory_order_acquire) > g_baseEnded) {
+        const uint8_t why = B::Events().lastClientEnd.load(std::memory_order_acquire);
+        if (why != static_cast<uint8_t>(coop::net::EndReason::MalformedTransfer)) {
+            Fail("the host ended the client for end reason %u; its skipped id (MV-H37) was expected",
+                 static_cast<unsigned>(why));
+            return Prog::Over;
+        }
         if (Applies(kCmalA) + Applies(kCmalB) != 0) {
             Fail("a stream of the ended client landed on the host");
             return Prog::Over;
@@ -257,7 +264,8 @@ void HostTick(coop::net::Session& s) {
             g_stepMs = NowMs();
         } else {
             Wait("the client's hello");
-            if (g_stepMs == 0) g_stepMs = NowMs();
+            if (!s.connected()) g_stepMs = 0;  // the bound counts from a client's connect, not from an empty host
+            else if (g_stepMs == 0) g_stepMs = NowMs();
             else if (NowMs() - g_stepMs > kBoundMs) Invalid("the client's hello never came");
         }
         return;

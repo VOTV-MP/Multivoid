@@ -228,6 +228,7 @@ void Session::BulkHub::Violation(Session& s, int slot, uint32_t hConn, bool floo
     if (!s.peerConns_[slot].compare_exchange_strong(claimed, 0)) return;
     const EndReason code = flood ? EndReason::ReliableFlood : EndReason::MalformedTransfer;
     UE_LOGW("net: slot %d broke a bulk rule (%s) -- ending its link [%s]", slot, what, Describe(code).id);
+    bulk::Events().lastClientEnd.store(static_cast<uint8_t>(code), std::memory_order_release);
     bulk::Events().clientEnded.fetch_add(1, std::memory_order_acq_rel);
     if (flood) s.RecordFlood(slot, hConn);
     s.KickClaimed(slot, hConn, code, flood ? "this machine sent more than a player can" : "malformed bulk transfer");

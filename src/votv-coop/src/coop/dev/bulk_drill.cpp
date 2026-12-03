@@ -131,7 +131,10 @@ void Install(coop::net::Session*) {
 }
 
 void Tick(coop::net::Session* session) {
-    if (!IsEnabled() || !session || D::IsOver() || !session->connected()) return;
+    if (!IsEnabled() || !session || D::IsOver()) return;
+    // The host's drill ticks for as long as its session runs: its life-2 PASS, the disconnect leg and the host-skip leg are
+    // decided by the client leaving, which turns connected() false within a net pass. A client ticks only while linked.
+    if (D::IsHost() ? !session->running() : !session->connected()) return;
     if (!g_started) {
         g_started = true;
         coop::dev::drill_marker::Enable();
