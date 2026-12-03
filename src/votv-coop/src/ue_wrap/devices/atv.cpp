@@ -6,6 +6,8 @@
 
 #include "ue_wrap/devices/atv.h"
 
+#include "atv_internal.h"  // AtvClass, ReadObj, Field -- shared with atv_engine.cpp
+
 #include "ue_wrap/actors/item_spawn.h"  // LoadedClass -- the battery prop's class, loaded when this process has not
 #include "ue_wrap/actors/kerfur.h"   // the kerfur's own ATV functions (InviteKerfurs, ReleaseKerfurs)
 #include "ue_wrap/actors/save_record.h"  // ReadArr / ReplaceArray -- the Modules and allKerfuros arrays
@@ -29,9 +31,39 @@
 #include <vector>
 
 namespace ue_wrap::atv {
+
+namespace internal {
+
+// ATV_C as the object index holds it, looked up where it is used -- one lookup that walks nothing --
+// and never kept: a Blueprint class can come back as a new object after a world change (127 did in
+// a same-process rejoin, ATV_C not among them), and one still loading answers null here.
+void* AtvClass() { return object_index::ClassByName(L"ATV_C"); }
+
+void* ReadObj(void* atv, int32_t off) {
+    if (!atv || off < 0) return nullptr;
+    void* o = *reinterpret_cast<void* const*>(static_cast<const char*>(atv) + off);
+    return o && reflection::IsLive(o) ? o : nullptr;
+}
+
+int32_t Field::Get() {
+    if (!tried) {
+        void* cls = AtvClass();
+        if (!cls) return -1;
+        off = reflection::FindPropertyOffset(cls, name);
+        tried = true;
+        if (off < 0) UE_LOGW("atv: ATV_C has no `%ls`", name);
+    }
+    return off;
+}
+
+}  // namespace internal
+
 namespace {
 
 namespace R = reflection;
+using internal::AtvClass;
+using internal::Field;
+using internal::ReadObj;
 
 std::atomic<bool> g_resolved{false};
 int32_t g_keyOff      = -1;       // Key      (Alpha 0.9.0-n: 0x0618, FName)
@@ -79,11 +111,8 @@ int32_t ResolveOff(void* cls, const wchar_t* name, int32_t fallback) {
     return o;
 }
 
-// ATV_C as the object index holds it, looked up where it is used -- one lookup that walks nothing --
-// and never kept: a Blueprint class can come back as a new object after a world change (127 did in
-// a same-process rejoin, ATV_C not among them), and one still loading answers null here. The field
-// offsets above are its layout, the same in every world, so they are resolved once.
-void* AtvClass() { return object_index::ClassByName(L"ATV_C"); }
+// The field offsets above are the layout of ATV_C, the same in every world, so they are resolved once; the class itself is
+// looked up where it is used (internal::AtvClass) and never kept.
 
 // A class is an ATV when it descends from ATV_C (a skin subclass included).
 bool IsAtvClass(void* cls) {
@@ -565,46 +594,9 @@ bool DestroyMirror(void* atv) {
 
 namespace {
 
-// A field of ATV_C by name, resolved once per field: the layout is the same in every world. -1 while ATV_C is not loaded
-// (asked again) or when it has no such field.
-struct Field {
-    const wchar_t* name;
-    int32_t off = -1;
-    bool tried = false;
-    int32_t Get() {
-        if (!tried) {
-            void* cls = AtvClass();
-            if (!cls) return -1;
-            off = R::FindPropertyOffset(cls, name);
-            tried = true;
-            if (off < 0) UE_LOGW("atv: ATV_C has no `%ls`", name);
-        }
-        return off;
-    }
-};
 Field g_camera{L"Camera"}, g_sitarrow{L"sitarrow"}, g_playerHit{L"playerHit"}, g_sittingKerfuro{L"sittingKerfuro"},
     g_allKerfuros{L"allKerfuros"}, g_billboard4{L"Billboard4"}, g_lookAtTire{L"lookAtTire"},
     g_lookAtTireSocket{L"lookAtTireSocket"};
-
-void* ReadObj(void* atv, int32_t off) {
-    if (!atv || off < 0) return nullptr;
-    void* o = *reinterpret_cast<void* const*>(static_cast<const char*>(atv) + off);
-    return o && R::IsLive(o) ? o : nullptr;
-}
-
-// The engine's sound and smoke components, which the game switches only in its own sit, dismount and key events; indexed by
-// EngineComponent. The turbo loop and the volume timeline are driven here but never read.
-Field g_engineParts[] = {{L"audio_car_start_Cue"}, {L"audio_car_drive_loop"}, {L"audio_car_drive_start"},
-                         {L"audio_car_drive_brake"}, {L"eff_atvExhaust"}, {L"audio_car_stop"}};
-Field g_audioTurbo{L"audio_car_turbo"}, g_driveVolumeTL{L"driveVolumeTL"};
-
-void* EnginePart(void* atv, EngineComponent c) {
-    return ReadObj(atv, g_engineParts[static_cast<size_t>(c)].Get());
-}
-
-bool SetPartActive(void* atv, EngineComponent c, bool on) {
-    return component_calls::SetActive(EnginePart(atv, c), on, true);
-}
 
 bool WriteKerfurList(void* atv, const std::vector<void*>& list) {
     const int32_t off = g_allKerfuros.Get();
@@ -633,52 +625,6 @@ bool ReadIsDown(void* atv, bool& down) {
     ParamFrame p(fn);
     if (!fn || !p.valid() || !Call(atv, p)) return false;
     down = p.Get<bool>(L"ReturnValue");
-    return true;
-}
-
-// The game's sit starts the cue, the loop and the exhaust after its Delay(0), unless isDown() (ATV.cpp:542-558).
-bool EngineStart(void* atv, bool withCue) {
-    bool down = false;
-    if (!ReadIsDown(atv, down)) return false;
-    if (down) return true;
-    bool ok = !withCue || SetPartActive(atv, EngineComponent::StartCue, true);
-    ok = SetPartActive(atv, EngineComponent::DriveLoop, true) && ok;
-    return SetPartActive(atv, EngineComponent::Exhaust, true) && ok;
-}
-
-// The game's dismount (ATV.cpp:584-644), without its keys, which this copy never wrote.
-bool EngineStop(void* atv, bool wasDriving) {
-    if (!atv || !R::IsLive(atv)) return false;
-    bool ok = SetPartActive(atv, EngineComponent::StartCue, false);
-    ok = component_calls::SetActive(ReadObj(atv, g_audioTurbo.Get()), false, true) && ok;
-    ok = SetPartActive(atv, EngineComponent::Exhaust, false) && ok;
-    ok = SetPartActive(atv, EngineComponent::DriveStart, false) && ok;
-    ok = SetPartActive(atv, EngineComponent::DriveLoop, false) && ok;
-    ok = SetPartActive(atv, EngineComponent::DriveBrake, false) && ok;
-    if (wasDriving) ok = DriveSound(atv, false) && ok;
-    bool down = false;
-    if (!ReadIsDown(atv, down)) return false;
-    return (down || SetPartActive(atv, EngineComponent::Stop, true)) && ok;
-}
-
-// The sound branch of the game's sound_drive (ATV.cpp:4188-4215), after the isDrive it writes (4229-4274) and which a copy
-// never writes: the drive or the brake sound and the volume
-// timeline that eases the loop's volume and pitch (driveVolumeTL, ATV.cpp:3954-3974).
-bool DriveSound(void* atv, bool on) {
-    bool down = false;
-    if (!ReadIsDown(atv, down)) return false;
-    if (down) return true;
-    bool ok = SetPartActive(atv, EngineComponent::DriveStart, on);
-    ok = SetPartActive(atv, EngineComponent::DriveBrake, !on) && ok;
-    return component_calls::CallParamlessNamed(ReadObj(atv, g_driveVolumeTL.Get()), on ? L"Play" : L"Reverse") && ok;
-}
-
-bool ReadEngineComponentActive(void* atv, EngineComponent c, bool& active) {
-    void* const comp = atv && R::IsLive(atv) ? EnginePart(atv, c) : nullptr;
-    void* const fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive") : nullptr;
-    ParamFrame p(fn);
-    if (!fn || !p.valid() || !Call(comp, p)) return false;
-    active = p.Get<bool>(L"ReturnValue");
     return true;
 }
 
