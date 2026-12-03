@@ -89,11 +89,14 @@ state goes to every peer (`WireSwitchState`), and a client's copy flips by its o
 no save record of its own, so a loaded copy starts at its class's default, on. A joiner is sent, at its world-ready, every wire made and cut
 this session, the parts on and every switch; a birth whose end is not bound yet, and a switch state for a copy not bound
 yet, wait for the bind. The host sends the parts its circuits turn on and off (`WirePower`), and a client shows a bulb,
-pixel, polarized pane, buzzer, laser, laser sensor or teleport beam (the orb is one) by running its `wirePass` while it
-is on (the beam's teleport is refused on a client), and a jet's or turbine's flame and sound. Still the host's alone: a
-piston's slide, a motor's turn, a magnet's pull and a gripper's grab move only the host's copies, and the wire gun's
-shots and a teleport beam's teleport of a client's player are not carried. A wire saved before this build may have no
-key a client shares, so a client's spark or cut of one does nothing.
+pixel, polarized pane, buzzer, laser, laser sensor, teleport beam (the orb is one), piston or motor by running its
+`wirePass` while it is on (a piston slides its head and a motor turns its part on each copy), and a jet's or turbine's
+flame and sound. A beam's `tp` runs on the host alone (a client's copy moves nothing), and the host's beam (or orb)
+moving another player's body is that player's teleport, ordered to its machine (`teleportWObackrooms` on a puppet, from
+a beam, becomes a `TeleportClient` order, one a second). A wire gun's shots (`arirGun_shoot_C`, `tentacleBallShot_C`,
+`kavotiaShot_C`) are host spawns that cross as world-actor mirrors (the gun is a source row of the EX spawn catch).
+Still the host's alone: a magnet's pull and a gripper's grab move only the host's copies, whose props the prop lane
+carries. A wire saved before this build may have no key a client shares, so a client's spark or cut of one does nothing.
 
 `[V]` (the wire drill, `wire_drill`, three peers, client 2 joining after slot 1): each arm said PASS -- a client's draw
 was taken down and made by the host with its bulb lit on the client; its cut, button press and switch flip were refused on
@@ -113,6 +116,12 @@ circuit's passes came 110-220 ms apart on the rig (the 150 ms it had first blink
 on for a client, 9 samples in 100). `[V]` (on the fork's build, a fork-only probe, host and slot 1): a battery's jet and laser
 showed on, on slot 1, in all 99 half-second samples after they lit; a lit hydrogen balloon's burst, an explosive vehicle's
 blast on impact and a wire dynamite's blast were three explosions on the host and three on slot 1.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): the host wired a battery to a piston, a motor and a wire gun;
+the piston's head slid out and the motor's part turned on slot 1, and the gun's shots (some eighteen alive at a time)
+showed on both clients, a late joiner included, and wound down with the host's. Slot 1 sent onto a powered beam was
+ordered to the far beam's place and stood there; the host's own trip through the same beam (the game's own teleport)
+landed beside it.
 
 `[V]` (on the fork's build, a fork-only probe, host and slot 1): a host battery fed each of the seventeen logic parts, each
 lighting a bulb of its own, and six display parts; slot 1 showed the same parts on as the host at every sample for a minute
