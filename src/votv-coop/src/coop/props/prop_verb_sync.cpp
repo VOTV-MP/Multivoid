@@ -1879,6 +1879,15 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         *Bool(o, L"full") = false;
         if (int32_t* const h = Int(o, L"honey")) *h = 0;
         Upd(o);
+        // A collection angers the hive: its own body sends a wasp swarm for a minute (a world actor the host mirrors; the
+        // asker's own swarm is refused there as every client's is).
+        void* const cls = ue_wrap::object_index::ClassByName(L"waspSwarm_C");
+        ue_wrap::FVector at{};
+        void* const swarm = cls && E::TryGetActorLocation(o, at) ? E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{}) : nullptr;
+        if (swarm) {
+            if (float* const life = Float(swarm, L"lifespan")) *life = 60.f;
+            E::FinishDeferredSpawn(swarm, at, ue_wrap::FRotator{});
+        }
     }
     if (++g_taken <= 6) UE_LOGI("prop_verb_sync: HOST took slot %d's ask %u at eid %u", senderSlot, p.op, p.eid);
 }

@@ -74,11 +74,14 @@ points, since the host's balance is the shared one. Now (`coop/props/prop_verb_s
 - **Host:** checks each ask (the prop, the sender within 4 m, three a second, the prop's own state) and opens its chest
   or takes its gold (adding the points to the shared balance), or puts bees in or empties its hive. It sends each one's
   state (`PropVerbState`) when it changes and to a joiner, and a client writes it, redraws and plays the lid's opening.
+  A client's honey collection angers the host's hive, which sends its wasp swarm for a minute; the swarm is a world actor
+  every peer mirrors, and the collector's own is refused as every client's is.
 
 `[V]` (`coop/dev/entity_probe`, `chive`, three peers, the drill giving the host's chest its key and gold and filling
 its hive): slot 1 opened the chest and took its gold, and the host's chest opened and the points went from 5200 to
 10200 on the host and slot 1. Slot 1's bees and its honey reached the host's hive, and the host's filled hive showed on
-slot 1. The client that joined later found the chest open without its gold and the hive emptied.
+slot 1. The client that joined later found the chest open without its gold and the hive emptied. One wasp swarm stood
+on every peer after slot 1's collection.
 
 ## A pizza and a food's slice
 
