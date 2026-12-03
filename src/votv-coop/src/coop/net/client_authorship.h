@@ -46,6 +46,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PropSwitchIntent:
     case ReliableKind::ButterChurnAsk:
     case ReliableKind::GunShot:  // a client's own shot; the host's passes them on
+    case ReliableKind::BoltShot:  // a client's own bolt; the host's passes them on
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:

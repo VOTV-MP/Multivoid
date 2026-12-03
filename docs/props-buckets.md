@@ -83,9 +83,15 @@ weapons from `list_weapons` and refused every shot as "no swinging item". Now:
   birth with its velocity, and the host flies it. Not a launcher's rocket or sticky bomb: those are the explosion lane's
   shots, flown by the shooter alone, whose blast the host makes on request. Crossed as a birth, the host's live copy of a
   client's rocket blew up beside the shooter, a second blast for one shot (`[V]` the explosion drill's `request_rocket`,
-  three peers: one blast on each after the fix). Not yet carried: the crossbow's bolt (`crossbowBolt_C`) and the
-  fireball gun's fireball (`fireball_C`), which are no props. A client's fireball's blast is dissolved like every
-  client blast, and is not yet one the explosion lane asks of the host.
+  three peers: one blast on each after the fix).
+- **The fireball gun** is the explosion lane's fourth launcher (`coop/world/explosion_request`): a client's fireball
+  born in its fire body is a shot (`ProjectileFired`, projectile 3, launcher 4), and its blast a request the host
+  judges against the shot's origin at the fireball's 2500 cm/s, then makes with the fireball class's own force, damage
+  and radius and its fire. As for a rocket, the other peers see the blast, not the flight.
+- **The crossbow's bolt** (`crossbowBolt_C`, a flying actor) is owned by its shooter, so its hit is the shooter's and
+  the hit lane carries a client's. It also goes out as it begins (`BoltShot`, through the host), and every other peer
+  flies a copy owned by its copy of the shooter's crossbow. A copy's damage is refused on every peer (the `addDamage`
+  watch now runs on the host too, for this alone); its push and its sticking stand.
 
 A story save forbids the guns: a held one is dropped with "the g*ns are prohibited!" unless the game is sandbox or
 Christmas, or the gamemode's `unlockFunGunsInStory` is set. `[V]` (on the fork's build, a fork-only probe, three peers, the drill
@@ -93,7 +99,10 @@ setting that flag): before, slot 1's pistol shots at a zombie were refused by th
 stayed at 40 health. After, its shots killed the host's zombie, gone on every peer, and each showed on the host and
 slot 2 with its sound, flash and bullet hole. A shotgun (16 pellets a shot) left 32 bullet holes and impact particles on
 the host for two shots, and its 17 hits on props in 3 s ran with no full-queue refusal. Slot 1's nerf darts (7000 cm/s)
-and flares (7500 cm/s) reached the host as player births, which flew them, and the flares burned there.
+and flares (7500 cm/s) reached the host as player births, which flew them, and the flares burned there. Slot 1's
+crossbow sent 12 bolts, each flown on the host and slot 2, and one that struck a zombie 3.5 m away was judged on the
+host (51 damage) and killed it. Slot 1's fireball gun had both its shots and both blasts accepted by the host, whose
+blasts killed the zombie.
 
 ## A dropped item
 

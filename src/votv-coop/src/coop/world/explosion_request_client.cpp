@@ -47,12 +47,14 @@ using ue_wrap::FVector;
 UE_FACT_FN(kRowFireRpg,    "explosion_request", L"prop_funGun_rpg_C",            L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireSticky, "explosion_request", L"prop_funGun_stickyLauncher_C", L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireWitch,  "explosion_request", L"car1_witch_C", L"InpActEvt_LeftMouseButton_K2Node_InputKeyEvent_0", Declared);
+UE_FACT_FN(kRowFireFireball, "explosion_request", L"prop_funGun_fireballgun_C", L"fireBulletPrimary", Declared);
 
 constexpr int kTagFire = 0x45584652;  // 'EXFR'
 
-// The launchers are RC::Launcher's values 1..3; their arrays are indexed by one less.
-constexpr int kLaunchers = 3;
-const ue_wrap::facts::Function* const kFireRows[kLaunchers] = {&kRowFireRpg, &kRowFireSticky, &kRowFireWitch};
+// The launchers are RC::Launcher's values 1..4; their arrays are indexed by one less.
+constexpr int kLaunchers = 4;
+const ue_wrap::facts::Function* const kFireRows[kLaunchers] = {&kRowFireRpg, &kRowFireSticky, &kRowFireWitch,
+                                                                &kRowFireFireball};
 
 // The install runs off the pump every tick, so a watch that is refused is retried on a one-second throttle, at
 // most 30 tries, then said once; never a per-tick retry.
@@ -147,7 +149,9 @@ void NoteDropped(Msg m, const char* why) {
 }
 
 const char* ProjName(uint8_t projClass) {
-    return projClass == static_cast<uint8_t>(RC::ProjClass::Rocket) ? "rocket" : "sticky";
+    return projClass == static_cast<uint8_t>(RC::ProjClass::Rocket)   ? "rocket"
+           : projClass == static_cast<uint8_t>(RC::ProjClass::Fireball) ? "fireball"
+                                                                        : "sticky";
 }
 
 // The outbox, the client's messages in the order they go on the one ordered lane. A shot of a held launcher waits
@@ -322,8 +326,8 @@ void OnFirePost(const SG::Call&) {
     FlushLauncher(L);
 }
 
-constexpr SG::PreFn  kFirePre[kLaunchers]  = {&OnFirePre<1>, &OnFirePre<2>, &OnFirePre<3>};
-constexpr SG::PostFn kFirePost[kLaunchers] = {&OnFirePost<1>, &OnFirePost<2>, &OnFirePost<3>};
+constexpr SG::PreFn  kFirePre[kLaunchers]  = {&OnFirePre<1>, &OnFirePre<2>, &OnFirePre<3>, &OnFirePre<4>};
+constexpr SG::PostFn kFirePost[kLaunchers] = {&OnFirePost<1>, &OnFirePost<2>, &OnFirePost<3>, &OnFirePost<4>};
 
 bool AllSettled() {
     for (const FireWatch& w : g_watch)
@@ -438,8 +442,9 @@ void OnClientProjectileBirth(void* actor) {
     if (!actor || !coop::spawn_authority::IsActiveClientSession()) return;
     const XS::Kind kind = XS::KindOfProjectileClass(R::ClassOf(actor));
     if (kind == XS::Kind::None) return;
-    const uint8_t projClass = static_cast<uint8_t>(kind == XS::Kind::Rocket ? RC::ProjClass::Rocket
-                                                                            : RC::ProjClass::Sticky);
+    const uint8_t projClass = static_cast<uint8_t>(kind == XS::Kind::Rocket     ? RC::ProjClass::Rocket
+                                                   : kind == XS::Kind::Fireball ? RC::ProjClass::Fireball
+                                                                                : RC::ProjClass::Sticky);
     // A mirror's projectile is born outside every fire body, so it finds no launcher.
     int launcher = 0;
     for (int i = 0; i < kLaunchers; ++i) {
@@ -470,7 +475,8 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
     RC::RequestKind rk{};  // set by every case that goes on; the wire byte is made from it below
     switch (kind) {
         case XS::Kind::Rocket:
-        case XS::Kind::Sticky: {
+        case XS::Kind::Sticky:
+        case XS::Kind::Fireball: {
             shotAt = FindShot(sourceObject);
             if (shotAt < 0) {
                 // A host's projectile copied to this client is the normal case: its blast is the host's.

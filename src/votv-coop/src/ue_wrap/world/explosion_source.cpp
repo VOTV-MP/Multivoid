@@ -12,7 +12,7 @@ namespace {
 
 // The seven kinds that name a class, as indices 0..6 (Kind::None is 0 in the enum, so a kind's slot is its value
 // less one).
-constexpr int kCount = static_cast<int>(Kind::SoapGrenade);
+constexpr int kCount = static_cast<int>(Kind::Fireball);
 
 void*    g_cls[kCount] = {};
 uint64_t g_unlistVersion = ~0ull;
@@ -45,6 +45,7 @@ const wchar_t* ClassName(Kind k) {
         case Kind::Player:      return L"mainPlayer_C";
         case Kind::PoopGrenade: return L"prop_grenade_poop_C";
         case Kind::SoapGrenade: return L"prop_grenade_soap_C";
+        case Kind::Fireball:    return L"fireball_C";
         case Kind::None:        break;
     }
     return nullptr;
@@ -68,7 +69,7 @@ Kind KindOfProjectileClass(void* cls) {
     UE_ASSERT_GAME_THREAD("explosion_source::KindOfProjectileClass");
     if (!cls) return Kind::None;
     Sync();
-    for (const Kind k : {Kind::Rocket, Kind::Sticky}) {
+    for (const Kind k : {Kind::Rocket, Kind::Sticky, Kind::Fireball}) {
         if (void* known = g_cls[static_cast<int>(k) - 1]) {
             if (known == cls) return k;
         } else if (reflection::NameEquals(reflection::NameOf(cls), ClassName(k))) {

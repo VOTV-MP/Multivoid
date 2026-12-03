@@ -40,6 +40,9 @@ using ue_wrap::FVector;
 
 UE_FACT_FN(kRowShot, "gun_sync", L"prop_funGun_C", L"fireBulletPrimary", Declared);
 constexpr int kTagShot = 0x47554E31;   // 'GUN1'
+UE_FACT_FN(kRowBoltFire, "gun_sync", L"prop_funGun_crossbow_C", L"fireBulletPrimary", Declared);
+UE_FACT_FN(kRowBoltBegin, "gun_sync", L"crossbowBolt_C", L"ReceiveBeginPlay", Declared);
+constexpr int kTagBoltFire = 0x47554E32, kTagBoltBegin = 0x47554E33;   // 'GUN2', 'GUN3'
 constexpr float kRangeCm = 10000.f;
 constexpr int kMaxPellets = 16;
 constexpr uint64_t kMinGapMs = 25;   // a client's shots past forty a second are not passed on
@@ -47,7 +50,9 @@ constexpr uint64_t kMinGapMs = 25;   // a client's shots past forty a second are
 N::Session* g_session = nullptr;
 bool g_watched = false, g_settled = false;
 uint64_t g_lastAt[N::kMaxPeers] = {};
-uint32_t g_sent = 0, g_shown = 0, g_holes = 0, g_dropped = 0, g_particles = 0;
+uint32_t g_sent = 0, g_shown = 0, g_holes = 0, g_dropped = 0, g_particles = 0, g_bolts = 0, g_boltCopies = 0;
+int g_inBoltFire = 0;        // this peer's own crossbow's fire body is running
+bool g_flyingCopy = false;   // a bolt's copy is being made here
 std::mt19937 g_rng{0x47554E31u};
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
@@ -200,23 +205,80 @@ void OnShotPost(const sg::Call& c) {
         UE_LOGI("gun_sync: %s its shot sent (%u pellet(s))", IsHost() ? "HOST" : "CLIENT", p.pellets);
 }
 
+// This peer's own crossbow fires: the bolt it begins inside is the shooter's, and goes out.
+sg::Verdict OnBoltFirePre(const sg::Call& c) {
+    if (c.tag == kTagBoltFire && c.object == coop::hand_item::LocalHandActor()) ++g_inBoltFire;
+    return sg::Verdict::Run;
+}
+void OnBoltFirePost(const sg::Call& c) {
+    if (c.tag == kTagBoltFire && c.object == coop::hand_item::LocalHandActor() && g_inBoltFire > 0) --g_inBoltFire;
+}
+sg::Verdict OnBoltBeginPre(const sg::Call& c) {
+    if (c.tag != kTagBoltBegin || g_flyingCopy || g_inBoltFire <= 0 || !c.object) return sg::Verdict::Run;
+    if (!(IsHost() || IsClient()) || !g_session->connected()) return sg::Verdict::Run;
+    const FVector* const vel = Field<FVector>(c.object, L"velocity");
+    FVector at{};
+    if (!vel || !E::TryGetActorLocation(c.object, at)) return sg::Verdict::Run;
+    N::BoltShotPayload p{};
+    p.slot = static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId());
+    p.zeus = R::NameEquals(R::NameOf(R::ClassOf(c.object)), L"crossbowBolt_zeus_C") ? 1 : 0;
+    p.loc[0] = at.X;
+    p.loc[1] = at.Y;
+    p.loc[2] = at.Z;
+    p.vel[0] = vel->X;
+    p.vel[1] = vel->Y;
+    p.vel[2] = vel->Z;
+    if (g_session->SendReliable(N::ReliableKind::BoltShot, &p, sizeof(p)) && ++g_bolts <= 4)
+        UE_LOGI("gun_sync: %s its crossbow bolt sent", IsHost() ? "HOST" : "CLIENT");
+    return sg::Verdict::Run;
+}
+
+// A copy of `slot`'s bolt, flown here: owned by this peer's copy of that player's crossbow, its view camera off.
+void FlyBolt(uint8_t slot, const N::BoltShotPayload& p) {
+    void* const gun = coop::hand_item::MirrorActorForSlot(slot);
+    if (!IsGun(gun)) return;
+    void* const cls = R::FindClass(p.zeus ? L"crossbowBolt_zeus_C" : L"crossbowBolt_C");
+    if (!cls) return;
+    const FVector at{p.loc[0], p.loc[1], p.loc[2]};
+    const float speed = std::sqrt(p.vel[0] * p.vel[0] + p.vel[1] * p.vel[1] + p.vel[2] * p.vel[2]);
+    const ue_wrap::FRotator rot{speed > 0.f ? std::asin(p.vel[2] / speed) * 57.2957795f : 0.f,
+                                std::atan2(p.vel[1], p.vel[0]) * 57.2957795f, 0.f};
+    void* const bolt = E::BeginDeferredSpawn(cls, at, rot);
+    if (!bolt) return;
+    if (FVector* const v = Field<FVector>(bolt, L"velocity")) *v = FVector{p.vel[0], p.vel[1], p.vel[2]};
+    if (bool* const cam = Field<bool>(bolt, L"viewcam")) *cam = false;
+    ue_wrap::ParamFrame o(R::FindDispatchFunctionCached(R::ClassOf(bolt), L"SetOwner"));
+    if (o.valid() && o.Set<void*>(L"NewOwner", gun)) ue_wrap::Call(bolt, o);
+    g_flyingCopy = true;
+    const bool ok = E::FinishDeferredSpawn(bolt, at, rot);
+    g_flyingCopy = false;
+    if (ok && ++g_boltCopies <= 6) UE_LOGI("gun_sync: slot %u's crossbow bolt flown here", slot);
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    if (!sg::WatchName(kRowShot, kTagShot, nullptr, &OnShotPost))
-        UE_LOGE("gun_sync: the watch on the fun gun's fireBulletPrimary was refused");
+    if (!sg::WatchName(kRowShot, kTagShot, nullptr, &OnShotPost) ||
+        !sg::WatchName(kRowBoltFire, kTagBoltFire, &OnBoltFirePre, &OnBoltFirePost) ||
+        !sg::WatchName(kRowBoltBegin, kTagBoltBegin, &OnBoltBeginPre, nullptr))
+        UE_LOGE("gun_sync: a watch on the fun gun's shot or the crossbow's bolt was refused");
 }
 
 void Tick() {
     if (!g_watched || g_settled) return;
     sg::ResolvePendingNames();
-    if (!sg::NameWatchSettled(kRowShot, kTagShot)) return;
+    if (!sg::NameWatchSettled(kRowShot, kTagShot) || !sg::NameWatchSettled(kRowBoltFire, kTagBoltFire) ||
+        !sg::NameWatchSettled(kRowBoltBegin, kTagBoltBegin))
+        return;
     g_settled = true;
-    if (sg::NameWatchLive(kRowShot, kTagShot)) UE_LOGI("gun_sync: the watch on the fun gun's shot is live");
-    else UE_LOGE("gun_sync: the fun gun's shot watch is not live -- a shot stays the shooter's to see and hear");
+    if (sg::NameWatchLive(kRowShot, kTagShot) && sg::NameWatchLive(kRowBoltFire, kTagBoltFire) &&
+        sg::NameWatchLive(kRowBoltBegin, kTagBoltBegin))
+        UE_LOGI("gun_sync: the watches on the fun gun's shot and the crossbow's bolt are live");
+    else
+        UE_LOGE("gun_sync: a gun watch is not live -- a shot or bolt stays the shooter's to see and hear");
 }
 
 void OnShot(int senderSlot, const N::GunShotPayload& in) {
@@ -239,11 +301,29 @@ void OnShot(int senderSlot, const N::GunShotPayload& in) {
     Show(p.slot, p);
 }
 
+void OnBolt(int senderSlot, const N::BoltShotPayload& in) {
+    N::BoltShotPayload p = in;
+    if (IsHost()) {
+        if (senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+        if (!coop::hand_item::HeldClassIsA(static_cast<uint8_t>(senderSlot), L"prop_funGun_crossbow_C")) return;
+        p.slot = static_cast<uint8_t>(senderSlot);
+        FlyBolt(p.slot, p);
+        g_session->SendReliable(N::ReliableKind::BoltShot, &p, sizeof(p), senderSlot);
+        return;
+    }
+    if (!IsClient() || senderSlot != 0 || p.slot >= N::kMaxPeers) return;
+    if (p.slot == static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId())) return;
+    FlyBolt(p.slot, p);
+}
+
+bool IsCopyDamager(void* damager) { return IsGun(damager); }
+
 void OnDisconnect() {
     if (g_sent || g_shown || g_dropped)
         UE_LOGI("gun_sync: session end -- shots sent %u, shown %u, bullet holes %u, a client's past the pace %u", g_sent,
                 g_shown, g_holes, g_dropped);
-    g_sent = g_shown = g_holes = g_dropped = g_particles = 0;
+    g_sent = g_shown = g_holes = g_dropped = g_particles = g_bolts = g_boltCopies = 0;
+    g_inBoltFire = 0;
     for (uint64_t& t : g_lastAt) t = 0;
 }
 

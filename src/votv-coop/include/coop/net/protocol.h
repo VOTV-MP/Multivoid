@@ -1548,6 +1548,10 @@ enum class ReliableKind : uint16_t {
     // sound and flash and leaves its bullet holes. Not pre-world. GunShotPayload.
     GunShot = 359,
 
+    // CLIENT->HOST its crossbow's bolt, HOST->ALL a player's (coop/props/gun_sync): every other peer flies a copy of it,
+    // whose damage is refused (the shooter's hit lane carries that). Not pre-world. BoltShotPayload.
+    BoltShot = 372,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2602,6 +2606,17 @@ struct GunShotPayload {
     float spread;
 };
 static_assert(sizeof(GunShotPayload) == 28, "GunShotPayload must be 28 bytes");
+
+// A crossbow's bolt (BoltShot): the shooter's slot (the host's word), whether it is the Zeus bolt, where it began and
+// its velocity.
+struct BoltShotPayload {
+    uint8_t slot;
+    uint8_t zeus;
+    uint8_t _pad[2];
+    float loc[3];
+    float vel[3];
+};
+static_assert(sizeof(BoltShotPayload) == 28, "BoltShotPayload must be 28 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
@@ -5331,8 +5346,8 @@ static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
 
 // A client's own launcher fired (ProjectileFired); the host keeps the shot for the blast that names it.
 struct ProjectileFiredPayload {
-    uint8_t  projClass;   // 1 rocket, 2 sticky bomb
-    uint8_t  launcher;    // 1 prop_funGun_rpg_C, 2 prop_funGun_stickyLauncher_C, 3 car1_witch_C
+    uint8_t  projClass;   // 1 rocket, 2 sticky bomb, 3 fireball
+    uint8_t  launcher;    // 1 prop_funGun_rpg_C, 2 prop_funGun_stickyLauncher_C, 3 car1_witch_C, 4 prop_funGun_fireballgun_C
     uint32_t shotId;      // nonzero, unique per slot per session
     float    origin[3];
 };
@@ -5341,7 +5356,8 @@ static_assert(sizeof(ProjectileFiredPayload) <= 256 - 20 - 8, "ProjectileFiredPa
 // An explosion a client's own player caused (ExplosionRequest), which the host performs.
 struct ExplosionRequestPayload {
     uint8_t  kind;        // 1 projectile, 2 hand, 3 self
-    uint8_t  srcClass;    // 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade
+    uint8_t  srcClass;    // 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade,
+                          // 8 fireball
     uint32_t shotId;      // projectile; 0 otherwise
     float    pillLevel;   // self; 0 otherwise
     float    loc[3];      // projectile, hand; 0 for self

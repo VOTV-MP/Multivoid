@@ -337,6 +337,18 @@ bool HandlePropDriveEvent(net::Session& session,
         else ::coop::plant_sync::OnState(p);
         break;
     }
+    case net::ReliableKind::BoltShot: {
+        // CLIENT->HOST its bolt, HOST->ALL a player's (coop/props/gun_sync).
+        if (msg.payloadLen != sizeof(net::BoltShotPayload)) break;
+        net::BoltShotPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        bool ok = true;
+        for (int i = 0; i < 3; ++i)
+            ok = ok && std::isfinite(p.loc[i]) && std::isfinite(p.vel[i]) && std::fabs(p.loc[i]) <= net::kMaxCoord &&
+                 std::fabs(p.vel[i]) <= 100000.f;
+        if (ok) ::coop::gun_sync::OnBolt(msg.senderPeerSlot, p);
+        break;
+    }
     case net::ReliableKind::GunShot: {
         // CLIENT->HOST its shot, HOST->ALL a player's (coop/props/gun_sync).
         if (msg.payloadLen != sizeof(net::GunShotPayload)) break;

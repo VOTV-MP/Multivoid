@@ -6,11 +6,11 @@
 
 namespace ue_wrap::explosion_source {
 
-// Seven classes that spawn an explosion_C of their own.
-enum class Kind : uint8_t { None, Rocket, Sticky, Grenade, Pipebomb, Player, PoopGrenade, SoapGrenade };
+// Eight classes that spawn an explosion_C of their own.
+enum class Kind : uint8_t { None, Rocket, Sticky, Grenade, Pipebomb, Player, PoopGrenade, SoapGrenade, Fireball };
 
 // prop_rocket_C, prop_stickybomb_C, prop_grenade_C, prop_pipebomb_C, mainPlayer_C, prop_grenade_poop_C,
-// prop_grenade_soap_C; null for None.
+// prop_grenade_soap_C, fireball_C (the fireball gun's); null for None.
 const wchar_t* ClassName(Kind k);
 
 // The kind whose class is exactly `cls`, never a subclass (prop_moabRocket_C derives from prop_rocket_C and is not
@@ -18,8 +18,8 @@ const wchar_t* ClassName(Kind k);
 // any other class, and for null. Game thread.
 Kind KindOfClass(void* cls);
 
-// The same, for the two projectile classes only: Rocket, Sticky, or None for any other class and for null. Reads
-// two classes, not seven, for the per-spawn test of a client. Game thread.
+// The same, for the three projectile classes only: Rocket, Sticky, Fireball, or None for any other class and for null.
+// Reads three classes, not eight, for the per-spawn test of a client. Game thread.
 Kind KindOfProjectileClass(void* cls);
 
 // Each class by object_index::ClassByName once the index backlog is empty, re-resolved when the index's listing

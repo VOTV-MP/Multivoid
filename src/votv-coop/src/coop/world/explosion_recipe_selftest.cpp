@@ -41,28 +41,29 @@ struct Leveler {
 
 void RunSrcClass(Tally& check) {
     bool roundTrip = true;
-    for (uint8_t c = 1; c <= 7; ++c) {
+    for (uint8_t c = 1; c <= 8; ++c) {   // the fireball gun's fireball is 8
         const Kind k = KindOfSrcClass(c);
         roundTrip = roundTrip && k != Kind::None && SrcClassOf(k) == c;
     }
-    check(roundTrip, "srcClass: a value 1-7 does not round-trip");
+    check(roundTrip, "srcClass: a value 1-8 does not round-trip");
     check(KindOfSrcClass(0) == Kind::None, "srcClass: 0 does not map to None");
-    check(KindOfSrcClass(8) == Kind::None, "srcClass: 8 does not map to None");
+    check(KindOfSrcClass(9) == Kind::None, "srcClass: 9 does not map to None");
     check(KindOfSrcClass(255) == Kind::None, "srcClass: 255 does not map to None");
     check(SrcClassOf(Kind::None) == 0, "srcClass: None does not map to 0");
 }
 
 void RunNames(Tally& check) {
     bool named = true;
-    for (uint8_t c = 1; c <= 7; ++c) {
+    for (uint8_t c = 1; c <= 8; ++c) {
         named = named && ue_wrap::explosion_source::ClassName(KindOfSrcClass(c)) != nullptr;
     }
     check(named, "class name: a kind has no class name");
     check(ue_wrap::explosion_source::ClassName(Kind::None) == nullptr, "class name: None has one");
-    check(LauncherClassName(1) != nullptr && LauncherClassName(2) != nullptr && LauncherClassName(3) != nullptr,
-          "launcher: a value 1-3 has no class name");
+    check(LauncherClassName(1) != nullptr && LauncherClassName(2) != nullptr && LauncherClassName(3) != nullptr &&
+              LauncherClassName(4) != nullptr,
+          "launcher: a value 1-4 has no class name");
     check(LauncherClassName(0) == nullptr, "launcher: 0 has a class name");
-    check(LauncherClassName(4) == nullptr, "launcher: 4 has a class name");
+    check(LauncherClassName(5) == nullptr, "launcher: 5 has a class name");
 }
 
 void RunClamp(Tally& check, const Leveler& level) {

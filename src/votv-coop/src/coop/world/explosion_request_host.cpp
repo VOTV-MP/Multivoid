@@ -52,6 +52,7 @@ constexpr float kHandBlastCm  = 300.0f;
 
 // A rocket's speed from each launcher that fires one, cm/s, and the slack on its reach.
 constexpr float kRpgRocketSpeed  = 5000.0f;
+constexpr float kFireballSpeed   = 2500.0f;   // prop_funGun_fireballgun_C's launch, its view forward times 2500
 constexpr float kWitchRocketSpeed = 10000.0f;
 constexpr float kRocketReachSlackCm = 500.0f;
 // The slack on a rocket's flight time: the shot's and the blast's receive times can drift apart (a stalled drain,
@@ -101,7 +102,25 @@ float Slack(float maxSpeedCmS, uint8_t slot, float base) {
 }
 
 const char* ProjName(uint8_t projClass) {
-    return projClass == static_cast<uint8_t>(RC::ProjClass::Rocket) ? "rocket" : "sticky";
+    return projClass == static_cast<uint8_t>(RC::ProjClass::Rocket)   ? "rocket"
+           : projClass == static_cast<uint8_t>(RC::ProjClass::Fireball) ? "fireball"
+                                                                        : "sticky";
+}
+
+// A fireball's blast numbers are its class's own defaults (fireball_C's force, damage and radius, its scale on all
+// three axes), read from its class default object; false when that does not read, and the recipe's stand.
+bool FireballDefaults(X::Params& params, float scale[3]) {
+    void* const cdo = R::FindClassDefaultObject(L"fireball_C");
+    if (!cdo) return false;
+    auto f = [&](const wchar_t* n, float& out) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(cdo), n);
+        if (off >= 0) out = *reinterpret_cast<const float*>(static_cast<const char*>(cdo) + off);
+        return off >= 0;
+    };
+    float sc = 1.0f;
+    const bool ok = f(L"force", params.force) && f(L"damage", params.damage) && f(L"radius", params.radius);
+    if (f(L"scale", sc) && sc > 0.0f) scale[0] = scale[1] = scale[2] = sc;
+    return ok;
 }
 
 // Remove the entry at `i`, keeping the arrival order of the rest.
@@ -154,6 +173,13 @@ bool HostSpawn(uint8_t slot, XS::Kind src, const float loc[3], float level) {
     X::Params params{};
     float scale[3];
     RC::RecipeFor(src, level, params, scale);
+    if (src == XS::Kind::Fireball && !FireballDefaults(params, scale)) {
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGW("[EXPLOSION] fireball_C's defaults did not read -- its blast takes explosion_C's own");
+        }
+    }
     const float rot[3] = {0.0f, 0.0f, 0.0f};
     void* actor = nullptr;
     {
@@ -245,7 +271,7 @@ Served JudgeShot(uint8_t slot, Slot& s, const FiredItem& it) {
     sh.origin[2] = p.origin[2];
     sh.recvMs    = it.recvMs;
     ++MutCounters().shotsAccepted;
-    if (p.launcher < RC::kLauncherSlots) ++MutCounters().shotsAcceptedBy[p.launcher];  // LegalPair passed 1..3 only
+    if (p.launcher < RC::kLauncherSlots) ++MutCounters().shotsAcceptedBy[p.launcher];  // LegalPair passed 1..4 only
     UE_LOGI("[EXPLOSION] shot accepted slot=%u id=%u class=%s launcher=%u", static_cast<unsigned>(slot),
             static_cast<unsigned>(p.shotId), ProjName(p.projClass), static_cast<unsigned>(p.launcher));
     return Served::Done;
@@ -254,7 +280,9 @@ Served JudgeShot(uint8_t slot, Slot& s, const FiredItem& it) {
 Served JudgeShotBlast(uint8_t slot, Slot& s, const RequestItem& it) {
     const coop::net::ExplosionRequestPayload& p = it.p;
     const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
-    const uint8_t wanted = static_cast<uint8_t>(src == XS::Kind::Rocket ? RC::ProjClass::Rocket : RC::ProjClass::Sticky);
+    const uint8_t wanted = static_cast<uint8_t>(src == XS::Kind::Rocket     ? RC::ProjClass::Rocket
+                                                : src == XS::Kind::Fireball ? RC::ProjClass::Fireball
+                                                                            : RC::ProjClass::Sticky);
     size_t at = s.count;
     for (size_t i = 0; i < s.count; ++i)
         if (s.shots[i].shotId == p.shotId && s.shots[i].projClass == wanted) {
@@ -275,9 +303,10 @@ Served JudgeShotBlast(uint8_t slot, Slot& s, const RequestItem& it) {
     const Shot sh = s.shots[at];
     EraseShot(s, at);  // the shot's one blast is spent, accepted or not
     float reach = kStickyReachCm;
-    if (wanted == static_cast<uint8_t>(RC::ProjClass::Rocket)) {
-        const float speed = sh.launcher == static_cast<uint8_t>(RC::Launcher::WitchCar) ? kWitchRocketSpeed
-                                                                                        : kRpgRocketSpeed;
+    if (wanted != static_cast<uint8_t>(RC::ProjClass::Sticky)) {
+        const float speed = sh.launcher == static_cast<uint8_t>(RC::Launcher::WitchCar)      ? kWitchRocketSpeed
+                            : sh.launcher == static_cast<uint8_t>(RC::Launcher::FireballGun) ? kFireballSpeed
+                                                                                             : kRpgRocketSpeed;
         const float flightMs = it.recvMs > sh.recvMs ? static_cast<float>(it.recvMs - sh.recvMs) : 0.0f;
         reach = speed * (flightMs + RttMs(slot) + kRetransmitSlackMs) / 1000.0f + kRocketReachSlackCm;
     }

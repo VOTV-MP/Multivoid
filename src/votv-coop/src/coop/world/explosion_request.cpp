@@ -46,8 +46,10 @@ bool LegalPair(uint8_t projClass, uint8_t launcher) {
     const auto rpg    = static_cast<uint8_t>(RC::Launcher::Rpg);
     const auto sticky = static_cast<uint8_t>(RC::Launcher::StickyLauncher);
     const auto witch  = static_cast<uint8_t>(RC::Launcher::WitchCar);
+    const auto fireballGun = static_cast<uint8_t>(RC::Launcher::FireballGun);
     if (projClass == static_cast<uint8_t>(RC::ProjClass::Rocket)) return launcher == rpg || launcher == witch;
     if (projClass == static_cast<uint8_t>(RC::ProjClass::Sticky)) return launcher == sticky;
+    if (projClass == static_cast<uint8_t>(RC::ProjClass::Fireball)) return launcher == fireballGun;
     return false;
 }
 
@@ -61,7 +63,8 @@ bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
     const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
     switch (static_cast<RC::RequestKind>(p.kind)) {
         case RC::RequestKind::Projectile:
-            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 && p.pillLevel == 0.0f;
+            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky || src == XS::Kind::Fireball) && p.shotId != 0 &&
+                   p.pillLevel == 0.0f;
         case RC::RequestKind::Hand:
             return (src == XS::Kind::Grenade || src == XS::Kind::Pipebomb || src == XS::Kind::PoopGrenade ||
                     src == XS::Kind::SoapGrenade) && p.shotId == 0 && p.pillLevel == 0.0f;
@@ -82,7 +85,7 @@ void ExpireRockets(detail::Slot& sl) {
     const uint64_t now = coop::net::NowMs();
     for (size_t i = 0; i < sl.count;) {
         const detail::Shot& sh = sl.shots[i];
-        if (sh.projClass == static_cast<uint8_t>(RC::ProjClass::Rocket) && now > sh.recvMs + kRocketLifeMs) {
+        if (sh.projClass != static_cast<uint8_t>(RC::ProjClass::Sticky) && now > sh.recvMs + kRocketLifeMs) {
             for (size_t j = i + 1; j < sl.count; ++j) sl.shots[j - 1] = sl.shots[j];
             --sl.count;
             ++g_counters.expired;

@@ -14,6 +14,7 @@
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/gun_sync.h"
 #include "coop/props/hit_target_prop.h"
 
 #include "ue_wrap/core/log.h"
@@ -98,7 +99,16 @@ FVector HitPoint(const sg::Call& c, const ParamLayout& layout) {
 
 sg::Verdict OnAddDamagePre(const sg::Call& c) {
     coop::net::Session* s = LoadSession();
-    if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
+    if (!s || !s->connected()) return sg::Verdict::Run;
+    // A copy of another player's crossbow bolt (coop/props/gun_sync) is owned by a gun, and deals no damage on any
+    // peer: the shooter's own bolt's hit is the one this lane carries.
+    {
+        const ParamLayout& layout = LayoutOf(c.function);
+        const uint8_t* bytes = ParamBytes(c, layout.actor);
+        void* const damager = bytes ? *reinterpret_cast<void* const*>(bytes) : nullptr;
+        if (damager && coop::gun_sync::IsCopyDamager(damager)) return sg::Verdict::Cancel;
+    }
+    if (s->role() != coop::net::Role::Client) return sg::Verdict::Run;
     // The targets are asked in turn; a claim has read the swing as this machine's own player's, and hands it back.
     Swing swing;
     bool byProp = false;
@@ -302,8 +312,9 @@ bool ReadLocalSwing(const sg::Call& c, Swing& out) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!session || session->role() != coop::net::Role::Client || g_reg != Reg::Pending) return;
-    // A client cancels the hit by this watch; the gate refuses a watch it cannot keep for the process.
+    if (!session || g_reg != Reg::Pending) return;
+    // A client cancels the hit by this watch; on the host it only refuses a bolt copy's damage (coop/props/gun_sync).
+    // The gate refuses a watch it cannot keep for the process.
     g_reg = sg::WatchName(kRowAddDamage, kTag, &OnAddDamagePre, nullptr) ? Reg::Registered : Reg::Refused;
 }
 
