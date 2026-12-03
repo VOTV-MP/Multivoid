@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "ue_wrap/actors/container_inventory.h"
+#include "ue_wrap/actors/food.h"         // PaintLooks: a food mirror's steam from its record
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -525,6 +526,10 @@ void TickMirrors() {
         // view's placings and hangs in the air when it is put back. The write leaves it a display again.
         static const bool redoOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_display_redo_off);  // [dev] red arm
         if (!redoOff) coop::hand_item::MakeDisplay(mirror);
+        // A food mirror's tick is refused, so nothing paints what the record's temperature means: its steam stayed off in
+        // another player's hand until the holder's next FoodHand (the food drill's steps 12 and 16, three peers). The
+        // looks are painted from the record as the tick would.
+        if (ok && ue_wrap::food::IsFood(mirror)) ue_wrap::food::PaintLooks(mirror);
         h.appliedTo.Set(mirror);
         h.dirty = false;
         ++g_written[s];
