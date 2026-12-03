@@ -54,12 +54,13 @@ ue_wrap::script_gate::Verdict HostPre(void* target);
 // kFamily is a family registered in coop/props/prop_act_families (the Omega's put-on and take-off): its replay or its
 // apply at the grant is the family's own, found by the record's `family` byte.
 // kConvert is a use the host runs on its own copy and whose births reach every peer (prop_act_host's kConverts): a cooking
-// food's own action 4 that turns it into another, and the lantern prank's notepad, whatever the action.
+// food's own action 4 that turns it into another, a rolling snowball's action 4 that makes its snowman, and the lantern
+// prank's notepad, whatever the action.
 enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSoap, kSnack, kFamily, kConvert };
 
 // The convertible classes, in the order of prop_act_host's kConverts and of the watch rows built from them: the four foods,
-// then the notepad, last. prop_act_host static_asserts its table against the count.
-inline constexpr size_t kConvertCount = 5;
+// the rolling snowball, then the notepad, last. prop_act_host static_asserts its table against the count.
+inline constexpr size_t kConvertCount = 6;
 inline constexpr size_t kBusterNoteIndex = kConvertCount - 1;
 
 // The pending record: the target's element id and the call's arguments, as the replay needs them.

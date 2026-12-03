@@ -148,3 +148,9 @@ built reach a joiner only through the save.
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
+
+A garbage gun's clump has no key, so a client's lay on its machine alone. A client's own clump is removed when its use
+returns and its start and speed go to the host (GarbageShot, `coop/props/garbage_gun_sync`), which makes it within 6 m of
+the shooter's body; the host's clump, and the chip pile it lands as, cross as the host's. A rolling snowball's snowman is a
+conversion asked of the host (`coop/props/prop_act_request`): the host's snowman is a world actor every peer mirrors.
+`[V]` (on the fork's build, a fork-only probe, three peers): two client shots became two host piles on every peer; slot 1's snowman stood on all three.

@@ -27,6 +27,7 @@
 #include "coop/world/power_grid.h"
 #include "coop/items/inventory_pickup_sync.h"
 #include "coop/world/sky_sync.h"
+#include "coop/props/garbage_gun_sync.h"
 #include "coop/world/weather_lightning.h"
 #include "coop/world/weather_redsky.h"
 #include "coop/world/creature_event_relay.h"
@@ -490,6 +491,15 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         ue_wrap::game_thread::Post([pCopy] {
             ::coop::weather_lightning::Apply(pCopy);
         });
+        break;
+    }
+    case net::ReliableKind::GarbageShot: {
+        // CLIENT->HOST a clump its garbage gun fired (coop/props/garbage_gun_sync). Never relayed.
+        if (msg.payloadLen != sizeof(net::GarbageShotPayload)) break;   // the host alone takes it (OnGarbageShot)
+        net::GarbageShotPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const int slot = msg.senderPeerSlot;
+        ue_wrap::game_thread::Post([p, slot] { ::coop::garbage_gun_sync::OnGarbageShot(slot, p); });
         break;
     }
     case net::ReliableKind::ExplosionSpawn:

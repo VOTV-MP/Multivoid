@@ -171,7 +171,10 @@ constexpr const wchar_t* kGamemodeOutputs[] = {L"geomOcta_C",   L"eg_C",       L
 // The super fog mints its Thunder Wisp; the signal screen, among its other births, the TriFO.
 constexpr const wchar_t* kSuperFogOutputs[] = {L"HoelUfo_C", nullptr};
 constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
+// A rolling snowball's action 4 mints its snowman (a client's is asked of the host, coop/props/prop_act_request).
+constexpr const wchar_t* kSnowballOutputs[] = {L"snowman_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
+    {L"prop_snowballRoll_C",     kSnowballOutputs}, // a rolling snowball's snowman
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain
     {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps
