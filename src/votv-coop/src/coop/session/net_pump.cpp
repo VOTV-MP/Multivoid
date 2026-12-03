@@ -15,6 +15,7 @@
 #include "ui/voice_panel.h"          // Close() on flee -- don't leave the voice panel open across the transition
 #include "coop/dev/dev_lanes.h"
 #include "coop/dev/wa_keep_drill.h"  // NoteHostAlone: the keep drill's host edge
+#include "coop/dev/host_keep_drill.h"  // NoteHostAlone: the host-keeps drill's host edge
 #include "coop/dev/leak_probe.h"
 #include "coop/session/host_world_settle.h"  // the host world's settle walk and its ready line
 #include "coop/dev/heap_probe.h"
@@ -526,6 +527,7 @@ void Tick(coop::net::Session& session) {
             const auto edge = s_wipe ? coop::subsystems::DisconnectEdge::SessionEnd
                                      : coop::subsystems::DisconnectEdge::LastPeerLeft;
             coop::dev::wa_keep_drill::NoteHostAlone();  // [dev] the keep drill's host edge, whichever teardown follows
+            coop::dev::host_keep_drill::NoteHostAlone();  // [dev] the host-keeps drill's host edge
             const auto stats = coop::subsystems::DisconnectAll(edge);
             UE_LOGI("net: all peers gone (edge %s) -- cleared %zu un-enumerated snapshot candidate(s) + %zu Init-processed entries",
                     edge == coop::subsystems::DisconnectEdge::SessionEnd ? "SessionEnd by host_alone_wipe" : "LastPeerLeft",

@@ -1,0 +1,244 @@
+// coop/dev/host_keep_drill.cpp -- see coop/dev/host_keep_drill.h.
+
+#include "coop/dev/host_keep_drill.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"  // Local, kMaxPeers
+#include "coop/props/prop_snapshot.h"      // IsBracketClosed: a joiner's snapshot is over
+#include "coop/session/join_progress.h"
+#include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
+
+#include "harness/autotest/peer_signal.h"
+
+#include "ue_wrap/actors/ambient_creature.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <algorithm>
+#include <chrono>
+#include <cstdlib>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace coop::dev::host_keep_drill {
+namespace {
+
+namespace AC = ue_wrap::ambient_creature;
+namespace E = ue_wrap::engine;
+namespace PS = harness::autotest::peer_signal;
+namespace R = ue_wrap::reflection;
+namespace fam = coop::net::ambient_fixture;
+using coop::rig_verdict::Outcome;
+
+constexpr const char* kTag = "host-keep";
+// A bound says INVALID: the host's, from each phase's start to its event; the client's, from its join being over to its copy.
+constexpr auto kBound = std::chrono::seconds(240);
+// The host's word to the client: a FAIL or INVALID it has judged ends the client's wait, and the kept fixture's number is
+// said again at the connect snapshot, since a signal counts only when written after the reader's own drill began.
+constexpr const char* kHostSaidSignal = "host-keep-host-said";
+constexpr const char* kKeptIdSignal = "host-keep-kept-id";
+constexpr auto kPeekEvery = std::chrono::milliseconds(250);
+
+enum class Arm : uint8_t { Off, Fixture };
+enum class HostPhase : uint8_t { WaitJoin, Spawned, Fired, Alone, Awaiting, Done };
+
+HostPhase g_host = HostPhase::WaitJoin;
+bool      g_armSaid = false;
+bool      g_clientDone = false;
+std::chrono::steady_clock::time_point g_since{};  // HOST: its phase began; CLIENT: its join was over
+std::chrono::steady_clock::time_point g_nextPeek{};
+
+// The fixture arm's two arrows, and the numbers the lane gave them.
+void*    g_arrowA = nullptr;
+void*    g_arrowB = nullptr;
+int32_t  g_arrowBIndex = -1;
+uint32_t g_idA = 0;
+uint32_t g_idB = 0;
+std::vector<uint32_t> g_copyIds;  // CLIENT: the numbers of the warp arrow copies made
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::host_keep_drill);
+        if (v == "fixture") return Arm::Fixture;
+        return Arm::Off;
+    }();
+    return arm;
+}
+
+// The dispatcher's host_alone_wipe is every host-keeps row's red, and the lines say so.
+std::string ArmName() {
+    static const bool wipe = coop::config::ResolveFlag(::coop::config_registry::rows::host_alone_wipe);
+    return wipe ? "fixture+host_alone_wipe" : "fixture";
+}
+
+// The rejoined client is a second process of the run: the rig sets the rejoin variable for it alone.
+int LifeOf() {
+    static const int life = coop::config::ReadEnv("VOTVCOOP_HOST_KEEP_DRILL_REJOIN") == "1" ? 2 : 1;
+    return life;
+}
+
+// The host's FAIL or INVALID: said to the rig, and left for the client to read.
+template <class... Args>
+void HostSays(Outcome o, const char* fmt, Args... args) {
+    coop::rig_verdict::Say(kTag, o, fmt, args...);
+    PS::Mark(kHostSaidSignal, o == Outcome::Fail ? "FAIL" : "INVALID");
+    g_host = HostPhase::Done;
+}
+
+long long SecondsSince(std::chrono::steady_clock::time_point t) {
+    return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t).count();
+}
+
+bool ArrowBLive() { return g_arrowB && R::IsLiveByIndex(g_arrowB, g_arrowBIndex); }
+
+// The first client's join is over: the host makes two arrows, as the field drill makes the picnic's.
+void SpawnArrows(int slot) {
+    ue_wrap::FVector me{};
+    void* pawn = coop::players::Registry::Get().Local();
+    if (!pawn || !E::TryGetActorLocation(pawn, me)) return;  // the host's player is not up yet
+    g_arrowA = AC::SpawnFixtureOf(L"arirShipVanishing_C", {me.X, me.Y + 1500.f, me.Z + 100.f}, {0.f, 0.f, 0.f});
+    g_arrowB = AC::SpawnFixtureOf(L"arirShipVanishing_C", {me.X + 300.f, me.Y + 1500.f, me.Z + 100.f}, {0.f, 90.f, 0.f});
+    if (!g_arrowA || !g_arrowB) {
+        HostSays(Outcome::Invalid, "the warp arrows did not spawn");
+        return;
+    }
+    g_arrowBIndex = R::InternalIndexOf(g_arrowB);
+    UE_LOGI("host-keep: [H] arm %s -- slot %d's join is over; two warp arrows made, their numbers are awaited", ArmName().c_str(),
+            slot);
+    g_host = HostPhase::Spawned;
+    g_since = std::chrono::steady_clock::now();
+}
+
+void TickHost(coop::net::Session& s) {
+    const bool bounded = g_host == HostPhase::Spawned || g_host == HostPhase::Alone;
+    if (bounded && std::chrono::steady_clock::now() - g_since > kBound) {
+        HostSays(Outcome::Invalid, "no event came %lld s after the %s phase began", SecondsSince(g_since),
+                 g_host == HostPhase::Alone ? "alone" : "spawned");
+        return;
+    }
+    if (g_host == HostPhase::Spawned && g_idA && g_idB) {
+        // Both numbers are given: the first arrow ends, so the second's number is one a count begun again could not give it.
+        AC::Destroy(g_arrowA);
+        PS::Mark(kKeptIdSignal, std::to_string(g_idB));
+        UE_LOGI("host-keep: [H] arm %s: arrow A (fixture %u) ended, arrow B keeps fixture %u; the last client's leaving is awaited",
+                ArmName().c_str(), g_idA, g_idB);
+        g_host = HostPhase::Fired;
+        return;
+    }
+    if (g_host != HostPhase::WaitJoin) return;
+    for (int i = 1; i < static_cast<int>(coop::players::kMaxPeers); ++i)
+        if (s.IsSlotWorldReady(i) && coop::prop_snapshot::IsBracketClosed(i)) {
+            SpawnArrows(i);
+            return;
+        }
+}
+
+void TickClient() {
+    if (g_clientDone) return;
+    if (!coop::net_pump::HasAnnouncedWorldReady() ||
+        coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle)
+        return;
+    const auto now = std::chrono::steady_clock::now();
+    if (g_since == std::chrono::steady_clock::time_point{}) g_since = now;
+    if (now >= g_nextPeek) {
+        g_nextPeek = now + kPeekEvery;
+        std::string said;
+        if (PS::Peek(kHostSaidSignal, said)) {
+            UE_LOGI("host-keep: [C] the host judged %s -- this client's wait ends (life %d)", said.c_str(), LifeOf());
+            g_clientDone = true;
+            return;
+        }
+        std::string kept;
+        if (PS::Peek(kKeptIdSignal, kept) && !g_copyIds.empty()) {
+            const uint32_t id = static_cast<uint32_t>(std::strtoul(kept.c_str(), nullptr, 10));
+            const bool has = std::find(g_copyIds.begin(), g_copyIds.end(), id) != g_copyIds.end();
+            if (LifeOf() == 1) {
+                if (has) {
+                    g_clientDone = true;
+                    UE_LOGI("host-keep: LIFE1 DONE -- this client's copy of the host's warp arrow %u stands; the rig kills this client", id);
+                }
+                return;
+            }
+            g_clientDone = true;
+            coop::rig_verdict::Say(kTag, has ? Outcome::Pass : Outcome::Fail,
+                                   "arm %s: the lone rejoiner's copy of the host's warp arrow %s the number the host kept (%u)",
+                                   ArmName().c_str(), has ? "has" : "lacks", id);
+            return;
+        }
+    }
+    if (now - g_since > kBound) {
+        coop::rig_verdict::Say(kTag, Outcome::Invalid, "no warp arrow copy with the host's word %lld s after this client's join (life %d)",
+                               SecondsSince(g_since), LifeOf());
+        g_clientDone = true;
+    }
+}
+
+}  // namespace
+
+void Init() {
+    if (CurrentArm() == Arm::Off) return;
+    if (!PS::Begin(kTag)) g_host = HostPhase::Done;  // says its own INVALID line: VOTVCOOP_CAN_DIR is the peers' shared folder
+    else UE_LOGI("host-keep: signal clock started, dir='%s'", PS::Dir().c_str());
+}
+
+void Tick(coop::net::Session& session) {
+    if (CurrentArm() == Arm::Off || !session.running()) return;
+    const bool host = session.role() == coop::net::Role::Host;
+    if (!g_armSaid) {
+        g_armSaid = true;
+        UE_LOGI("host-keep: [%c] armed, arm %s, life %d -- %s", host ? 'H' : 'C', ArmName().c_str(), LifeOf(),
+                host ? "making two warp arrows once a client's join is over, then judging the next connect snapshot"
+                     : "waiting for the host's warp arrows to arrive as copies");
+    }
+    if (host) TickHost(session); else TickClient();
+}
+
+void NoteHostAlone() {
+    if (CurrentArm() == Arm::Off || g_host != HostPhase::Fired) return;
+    g_host = HostPhase::Alone;
+    g_since = std::chrono::steady_clock::now();
+    UE_LOGI("host-keep: [H] the last client left; the next connect snapshot is judged");
+}
+
+void NoteFixtureSent(void* actor, uint32_t id, uint8_t family) {
+    if (CurrentArm() == Arm::Off || family != fam::kShip) return;
+    if (g_host == HostPhase::Spawned) {
+        if (actor == g_arrowA) g_idA = id;
+        else if (actor == g_arrowB) g_idB = id;
+        return;
+    }
+    if (g_host != HostPhase::Alone || actor != g_arrowB) return;
+    PS::Mark(kKeptIdSignal, std::to_string(id));  // the rejoiner reads it beside its copy
+    if (id != g_idB) {
+        HostSays(Outcome::Fail, "arm %s: the connect snapshot sent the host's warp arrow as fixture %u, which was fixture %u "
+                 "before the last client left (the number was given again)", ArmName().c_str(), id, g_idB);
+        return;
+    }
+    UE_LOGI("host-keep: [H] arm %s: the connect snapshot sent the host's warp arrow as fixture %u, the number it kept; the "
+            "rejoiner's copy is awaited", ArmName().c_str(), id);
+    g_host = HostPhase::Awaiting;
+}
+
+void NoteCensusEnd(int slot) {
+    if (CurrentArm() == Arm::Off || g_host != HostPhase::Alone) return;
+    if (!ArrowBLive()) {
+        HostSays(Outcome::Invalid, "the warp arrow ended before the rejoin, so the snapshot has nothing to carry");
+        return;
+    }
+    HostSays(Outcome::Fail, "arm %s: the connect snapshot for slot %d ended with the host's warp arrow (fixture %u) not sent",
+             ArmName().c_str(), slot, g_idB);
+}
+
+void NoteFixtureCopy(uint32_t id, uint8_t family) {
+    if (CurrentArm() == Arm::Off || family != fam::kShip) return;
+    g_copyIds.push_back(id);
+}
+
+}  // namespace coop::dev::host_keep_drill

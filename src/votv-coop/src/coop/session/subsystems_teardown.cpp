@@ -236,7 +236,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the barrier queue and the cached gun
     coop::firefly_sync::OnDisconnect();
-    coop::subsystems::world_events::OnDisconnect();  // the event cues, the ambient creatures and fixtures, the scheduled and active events, the creature relay
+    coop::subsystems::world_events::OnDisconnect(edge);  // the event cues, the ambient creatures and fixtures, the scheduled and active events, the creature relay
     coop::npc_mirror_brain::OnDisconnect();  // what the graph watches refused, and every mark
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks
     coop::alarm_sync::OnDisconnect();  // drop the cached trigger + poll baseline

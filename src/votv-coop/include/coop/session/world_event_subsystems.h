@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 namespace coop::net { class Session; }
 
 namespace coop::subsystems::world_events {
@@ -21,7 +23,8 @@ void Install(coop::net::Session& session);
 // The family's per-tick calls, each in its perf bucket, in the fan-out's order. Game thread only.
 void Tick(coop::net::Session& session);
 
-// The family's session teardown calls, in the fan-out's order. Game thread only.
-void OnDisconnect();
+// The family's session teardown calls, in the fan-out's order; a lane that keeps a host's own state when its last
+// client leaves takes the edge. Game thread only.
+void OnDisconnect(DisconnectEdge edge);
 
 }  // namespace coop::subsystems::world_events

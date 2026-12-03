@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 
 namespace coop::net {
@@ -56,7 +58,8 @@ struct Counters {
 };
 Counters Read();
 
-// A client's copies go, for the world it stays in.
-void OnDisconnect();
+// A client's copies go, for the world it stays in. On LastPeerLeft (a host whose last client left) the host keeps its
+// fixtures and their numbers, and drops what the departed peers were owed; a world change drops the fixtures. Game thread.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::ambient_fixture_sync

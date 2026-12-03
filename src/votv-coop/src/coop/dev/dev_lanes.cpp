@@ -167,6 +167,7 @@
 #include "coop/dev/build_identity_drill.h"  // [dev] the nail, wall and poster pieces carry keys the prop lane reads, across a rejoin
 #include "coop/dev/building_join_drill.h"  // [dev] the host's walls and posters bound on a joiner, a lost one deleted by name
 #include "coop/dev/wa_keep_drill.h"  // [dev] a host keeps its world actors when its last client leaves: the rejoiner is sent them
+#include "coop/dev/host_keep_drill.h"  // [dev] a host keeps its owned state when its last client leaves: the rejoiner is told it as before
 #include "coop/dev/building_state_drill.h"  // [dev] the host's walls and posters born, changed and removed on every client
 #include "coop/dev/prop_birth_key_probe.h"  // the place/birth seam's key timing and drain exits
 #include "coop/dev/oven_progress_drill.h"  // [dev] the oven's screws and lid raised on one screen, read on the other
@@ -575,6 +576,7 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::build_identity_drill::Tick(session);  // [dev] the building identity drill (a latched read when off)
     coop::dev::building_join_drill::Tick(session);  // [dev] the building join drill (a latched read when off)
     coop::dev::wa_keep_drill::Tick(session);  // [dev] the world-actor keep drill (a latched read when off)
+    coop::dev::host_keep_drill::Tick(session);  // [dev] the host-keeps drill (a latched read when off)
     coop::dev::building_state_drill::Tick(session);  // [dev] the building state drill (a latched read when off)
 }
 

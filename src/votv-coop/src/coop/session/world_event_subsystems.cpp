@@ -49,10 +49,10 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:sus_hole_intent"}; coop::sus_hole_intent::Tick(session); }  // CLIENT: its stamped sus holes go to the host; HOST: the queued ones are made
 }
 
-void OnDisconnect() {
+void OnDisconnect(DisconnectEdge edge) {
     coop::event_cue_sync::OnDisconnect();  // drop the session the cue watch sends on
     coop::ambient_creature_sync::OnDisconnect();
-    coop::ambient_fixture_sync::OnDisconnect();
+    coop::ambient_fixture_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its fixtures and their numbers
     coop::sus_hole_intent::OnDisconnect();
     coop::ambient_births::OnDisconnect();
     coop::event_fire_sync::OnDisconnect();  // restore the client scheduler (allEvents.Num) + drop the queued fires
