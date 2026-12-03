@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 332;
+inline constexpr uint16_t kProtocolVersion = 337;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1549,7 +1549,6 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
-
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
     // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own
@@ -1642,7 +1641,7 @@ enum class ReliableKind : uint16_t {
     // mends its copy (FloodIntent). Not pre-world. FloodPayload.
     FloodState = 285,
     FloodIntent = 286,
-    // Client to host: this client's player took an ATV from the spawn menu (coop/interactables/atv_spawn_ask). The
+    // Client to host: this client's player took an ATV or the witch broom from the spawn menu (atv_spawn_ask). The
     // client's own ATV is removed and the host, judging the sender (world ready, the place within 20 m of its
     // body, one ask per 3 s), spawns the ATV there, which the ATV lane's AtvSpawn brings to every peer, the asker's
     // included. Never relayed. Not pre-world. Late join: none, an ask is an act. AtvSpawnAskPayload.
@@ -2626,12 +2625,15 @@ struct FloodPayload {
 };
 static_assert(sizeof(FloodPayload) == 40, "FloodPayload must be 40 bytes");
 
-// AtvSpawnAsk: where the client's spawn menu put its ATV, and its yaw.
+// AtvSpawnAsk: where the client's spawn menu put its ATV, its yaw, and which: 0 an ATV (ATV_C), 1 the witch broom
+// (car1_witch_C, an ATV's subclass).
 struct AtvSpawnAskPayload {
-    float x, y, z;  // 12
-    float yaw;      // 4
+    float x, y, z;     // 12
+    float yaw;         // 4
+    uint8_t kind;      // 1
+    uint8_t _pad[3];   // 3
 };
-static_assert(sizeof(AtvSpawnAskPayload) == 16, "AtvSpawnAskPayload must be 16 bytes");
+static_assert(sizeof(AtvSpawnAskPayload) == 20, "AtvSpawnAskPayload must be 20 bytes");
 // KerfurDressState (272): an Omega's outfit, by its NPC element id. `names` holds `count` rows of list_kerfurDrip, each
 // 1..kKerfurDressMaxRowChars printable ASCII characters followed by one NUL, back to back from names[0]; every byte past
 // the last NUL is zero. `flags` bit 0 says a pat plays on the Omega; the other bits and `pad` are zero. A pat carries the

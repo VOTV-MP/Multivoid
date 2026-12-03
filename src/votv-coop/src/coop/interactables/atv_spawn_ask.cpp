@@ -15,6 +15,7 @@
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -42,6 +43,7 @@ constexpr float kReachCm = 2000.f;
 // refuses pays its token too, so a refused ask is no way round the pace. The clock is the host's alone: the client reads
 // none, the host's answer carries the refusal.
 constexpr N::IntentBudget kAskBudget{1.0f, 1.0f / 3.0f};
+constexpr uint8_t kAtv = 0, kWitch = 1;   // AtvSpawnAskPayload::kind
 
 N::Session* g_session = nullptr;
 N::IntentBucket g_bucket[N::kMaxPeers];    // HOST: each slot's asks
@@ -163,6 +165,8 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     if (!ue_wrap::votv_lib::PropToObject(prop, c.object, obj) || !obj.objectClass) return sg::Verdict::Run;
     void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
     if (!atvCls || !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) return sg::Verdict::Run;
+    // The witch broom (car1_witch_C) is an ATV's subclass: the ask names which, so the host makes the same one.
+    const uint8_t kind = R::NameStartsWith(R::NameOf(obj.objectClass), L"car1_witch") ? kWitch : kAtv;
 
     if (!g_session->connected()) {
         // No host to ask, and this client's own spawn would be the duplicate the ask exists to prevent.
@@ -174,7 +178,7 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     }
     const auto& x = *reinterpret_cast<const ue_wrap::FTransform*>(c.locals + sXformOff);
     const ue_wrap::FRotator rot = E::QuatToRotator(x.RotX, x.RotY, x.RotZ, x.RotW);
-    const N::AtvSpawnAskPayload p{x.TX, x.TY, x.TZ, rot.Yaw};
+    const N::AtvSpawnAskPayload p{x.TX, x.TY, x.TZ, rot.Yaw, kind, {}};
     const bool cancel = !CancelOff();
     // The ATV is the host's to make either way: a refusal found here still cancels this client's own spawn, and asks nothing.
     char detail[160] = {};
@@ -188,8 +192,9 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     const bool sent = g_session->SendReliable(N::ReliableKind::AtvSpawnAsk, &p, sizeof(p));
     ++g_asked;
     if (!sent) ++g_sendFailed;
-    UE_LOGI("atv_spawn_ask: this player's spawn menu took an ATV for (%.0f, %.0f, %.0f) -- asked of the host (sent=%d), "
-            "this client's own spawn %s", p.x, p.y, p.z, sent ? 1 : 0, cancel ? "cancelled" : "left to run (the red arm)");
+    UE_LOGI("atv_spawn_ask: this player's spawn menu took %s for (%.0f, %.0f, %.0f) -- asked of the host (sent=%d), "
+            "this client's own spawn %s", kind == kWitch ? "a witch broom" : "an ATV", p.x, p.y, p.z, sent ? 1 : 0,
+            cancel ? "cancelled" : "left to run (the red arm)");
     // A cancelled verb leaves the menu's own actor local null, which its spawn() still hands to the gamemode's addUndo. That
     // call ends in removeUndoDuplicates, which blanks an undo entry holding no valid object and then removes it, so the
     // null is never kept and undo() never reads it (mainGamemode cfg dump, removeUndoDuplicates blocks 551/900/915/765).
@@ -219,10 +224,15 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     } else if (std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z) > kReachCm) {
         why = "the place is out of its reach";
         hint = l10n::T("Too far away to place this.");
-    }
+    } else if (p.kind != kAtv && p.kind != kWitch) why = "no such kind";
     void* atv = nullptr;
     if (!why) {
-        void* const cls = ue_wrap::object_index::ClassByName(L"ATV_C");
+        const wchar_t* const name = p.kind == kWitch ? L"car1_witch_C" : L"ATV_C";
+        void* cls = ue_wrap::object_index::ClassByName(name);
+        if (!cls) {   // the broom's class is loaded only once something has spawned one
+            namespace CR = ue_wrap::class_resolve;
+            cls = CR::ResolveClass(name, CR::AnyFamily(), CR::Load::Immediate).cls;
+        }
         const ue_wrap::FVector loc{p.x, p.y, p.z};
         const ue_wrap::FRotator rot{0.f, p.yaw, 0.f};
         // The game's own verb spawns with the adjusting collision handling (mainGamemode.cpp:13739): a place the menu's
@@ -245,8 +255,8 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
         return;
     }
     ++g_granted;
-    UE_LOGI("atv_spawn_ask: slot %d's spawn-menu ATV made here at (%.0f, %.0f, %.0f) -- the ATV lane announces it",
-            slot, p.x, p.y, p.z);
+    UE_LOGI("atv_spawn_ask: slot %d's spawn-menu %s made here at (%.0f, %.0f, %.0f) -- the ATV lane announces it",
+            slot, p.kind == kWitch ? "witch broom" : "ATV", p.x, p.y, p.z);
 }
 
 uint32_t Asked() { return g_asked; }
