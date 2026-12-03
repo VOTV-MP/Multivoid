@@ -283,6 +283,12 @@ void RunHost(Mode mode) {
         if (mode != Mode::Forge) D::Invalid("the fixture could not be made");
         return;
     }
+    // The host judges a client's route by the client's body here: its puppet must stand before the client may act.
+    if (!D::UntilGame("the client's puppet on the host", D::kBoundSec, [] {
+            coop::RemotePlayer* p = coop::players::Registry::Get().Puppet(1);
+            return p && p->valid();
+        }))
+        return;
     // Before the keys are marked: the client acts only on them.
     const Counters before = D::Snap();
     PS::Mark("ends", D::EndsLine(fx));
@@ -334,8 +340,9 @@ void RunClient(Mode mode) {
     if (!D::UntilGame("the host's sprinklers crossed and the faucets in the appliance lane's index", D::kBoundSec, [&] {
             void* f = D::Faucet(fx.fk);
             void* g = green ? D::Faucet(fx.fk2) : nullptr;
-            return D::Prop(fx.s1) && (!green || D::Prop(fx.s2)) && f && coop::interactable_sync::ApplianceKey(f) == fx.fk &&
-                   (!green || (g && coop::interactable_sync::ApplianceKey(g) == fx.fk2));
+            // The index names a faucet by its lane key (mv_...), never the game key: indexed is a non-empty key.
+            return D::Prop(fx.s1) && (!green || D::Prop(fx.s2)) && f && !coop::interactable_sync::ApplianceKey(f).empty() &&
+                   (!green || (g && !coop::interactable_sync::ApplianceKey(g).empty()));
         }))
         return;
     PS::Mark("ends_seen", "1");
