@@ -6,7 +6,8 @@
 // kind-to-channel router and the Install, Tick and event facade.
 
 #include "coop/interactables/interactable_sync.h"
-#include "coop/interactables/cargo_lift.h"            // the cargo lift adapter's read and apply
+#include "coop/interactables/door_dent_sync.h"        // a received DoorState erases the door's held dent
+#include "coop/interactables/cargo_lift.h"           // the cargo lift adapter's read and apply
 #include "coop/interactables/cremator_state.h"        // the cremator adapter's read and apply
 #include "coop/interactables/interactable_channel.h"  // the generic engine: Adapter and Channel
 #include "coop/interactables/swinger_join_pose.h"     // a joiner's open lids at their host's places
@@ -315,11 +316,16 @@ void Install(coop::net::Session* session) {
 }
 
 void OnReliable(uint16_t kind, const coop::net::KeyedTogglePayload& payload, uint8_t senderPeerSlot) {
+    // Before the channel applies or defers it: receipt on the ordered stream is "newer than a dent held for this door".
+    if (kind == static_cast<uint16_t>(coop::net::ReliableKind::DoorState))
+        coop::door_dent_sync::OnDoorStateReceived(coop::net::StringFromWireKey(payload.key));
     if (Channel* ch = ChannelForKind(static_cast<coop::net::ReliableKind>(kind)))
         ch->OnReliable(payload, senderPeerSlot);
 }
 
 std::wstring DoorKey(void* door) { return g_door.KeyForActor(door); }
+
+void SetDoorIndexedListener(void (*fn)()) { g_door.SetOnIndexed(fn); }
 
 void* ResolveDoor(const std::wstring& key) {
     if (key.empty() || !ue_wrap::door::EnsureResolved()) return nullptr;
@@ -406,6 +412,9 @@ std::wstring OvenKey(void* oven) { return g_oven.KeyForActor(oven); }
 
 void* OvenActor(const std::wstring& key) {
     return key.empty() || !ue_wrap::appliance::EnsureResolved() ? nullptr : g_oven.ActorForKey(key);
+}
+void LiveDoors(std::vector<std::pair<std::wstring, void*>>& out) {
+    if (ue_wrap::door::EnsureResolved()) g_door.LiveIndexed(out);
 }
 void LiveOvens(std::vector<std::pair<std::wstring, void*>>& out) {
     if (ue_wrap::appliance::EnsureResolved()) g_oven.LiveIndexed(out);

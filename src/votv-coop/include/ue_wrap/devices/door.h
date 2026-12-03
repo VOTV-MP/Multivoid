@@ -139,6 +139,10 @@ void* PartOf(void* door, const wchar_t* name);
 // thread.
 void ForceOpen(void* door);
 void ForceClose(void* door);
+// Stop the door's swing timeline where it stands (UTimelineComponent::Stop). A force-snap writes the swing's output,
+// not the timeline's position, so a door whose own swing is playing is stopped first, or the timeline's next tick
+// writes the leaves from where it still is. Game thread.
+void StopSwing(void* door);
 
 // Apply a door state with the right visual for this peer: near the local camera (visible and
 // within tick range) the native animated swing; far, the force-snap, invisible anyway, where
