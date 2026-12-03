@@ -293,6 +293,8 @@ void HostPass(coop::net::Session& s) {
                 if (!k.pendingSlots.Has(slot)) continue;
                 if (s.SendReliableToSlot(slot, coop::net::ReliableKind::AmbientFixtureState, &k.wire, sizeof(Payload))) {
                     k.pendingSlots.Clear(slot);
+                    k.sentAny = true;  // a joiner holds it now, so its end must reach that joiner
+                    k.sentHasNest = hasNest;
                     ++g_counters.sent;
                     coop::dev::host_keep_drill::NoteFixtureSent(obj, k.wire.id, k.wire.family);
                 } else
@@ -627,9 +629,13 @@ void OnWorldChange() noexcept {
 void Install(coop::net::Session* session) {
     g_session.store(session);
     static bool s_listening = false;  // a latched one-time registration
+    static bool s_said = false;       // a refusal is said once, not per pump tick
     if (s_listening) return;
     s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "ambient_fixture_sync");
-    if (!s_listening) UE_LOGE("ambient_fixture_sync: the world-change list is full -- a host's kept fixtures outlive their world");
+    if (!s_listening && !s_said) {
+        s_said = true;
+        UE_LOGE("ambient_fixture_sync: the world-change list is full -- a host's kept fixtures outlive their world");
+    }
 }
 
 void Tick() {
@@ -670,7 +676,10 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // ends queued for them. A world change drops the fixtures (OnWorldChange). MTA: CGame::QuitPlayer deletes the
     // player's element alone, reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1596.
     if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
-        for (auto& kv : g_known) kv.second.pendingSlots.ClearAll();
+        for (auto& kv : g_known) {
+            kv.second.pendingSlots.ClearAll();
+            kv.second.sentAny = false;  // no client holds it now: a death while alone queues no end for a joiner who never had it
+        }
         g_censusSlots.ClearAll();
         g_ends.clear();
         UE_LOGI("ambient_fixture_sync: the last client left -- %zu fixture(s) stay with the host, the next number is %u",

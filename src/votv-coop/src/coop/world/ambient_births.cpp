@@ -205,7 +205,7 @@ void SeedStanding() {
 }
 
 // A host whose last client left: the queues and the recording stay, and the lanes that dropped what they tracked (the
-// walking trees, the fog) are told every standing instance again, appended behind the events kept.
+// fog; the fixture lane keeps its own) are told every standing instance again, appended behind the events kept.
 bool g_reseed = false;
 
 }  // namespace
