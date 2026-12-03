@@ -6,7 +6,7 @@
 // light with the flashlight on and after the drain. Client first, then host; each direction logs
 // `flash-battery: VERDICT <owner> PASS|FAIL`. Gated by VOTVCOOP_RUN_FLASH_BATTERY; the peers' shared folder is
 // VOTVCOOP_CAN_DIR. Signals count only when written after this drill began, and every wait is on a game state with
-// a bound, never on a clock.
+// a bound, never on a clock. The rig launcher leaves VOTVCOOP_RIG_FLASHLIGHT off for it.
 
 #include "harness/autotest.h"
 #include "harness/autotest/peer_signal.h"

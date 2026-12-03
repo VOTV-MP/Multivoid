@@ -6,7 +6,7 @@
 // flashlight on, aims its view down onto the ground a few metres ahead and captures its own window; the HOST turns
 // its own view onto the spot that beam lands on and captures its window every half second, while the client
 // moves (run VOTVCOOP_RUN_MOVE_OSC beside it on the client). The captures land in coop-screenshots/ beside each
-// game's executable. Gated by VOTVCOOP_RUN_BEAM_LOOK.
+// game's executable. Gated by VOTVCOOP_RUN_BEAM_LOOK; the rig launcher leaves VOTVCOOP_RIG_FLASHLIGHT off for it.
 
 #include "harness/autotest.h"
 #include "harness/screenshot.h"
