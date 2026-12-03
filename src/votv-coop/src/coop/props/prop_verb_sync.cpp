@@ -1707,9 +1707,11 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     int32_t ax = 0, ay = 0, az = 0;
     // A cookinator shoots: its target stands as far as its shot carries.
     const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : cookable ? 3000.f : shot ? 5000.f : kReachCm;   // a held knife's copy lags its holder
+    // A TV remote in the asker's hand presses its linked prop from anywhere (its RMB runs the prop's own action).
+    const bool remote = coop::hand_item::HeldClassIs(static_cast<uint8_t>(senderSlot), L"prop_tvremote_C");
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
-                       (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
-                           reachCm * reachCm;
+                       (remote || (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
+                                      reachCm * reachCm);
     const uint64_t now = ::GetTickCount64();
     // A tripod's turns come as fast as its wheel steps, each only when its angles moved: the gap is not theirs.
     // A goose breaks however it was struck (a throw, a blast): its break is asked from wherever the asker stands, once.
