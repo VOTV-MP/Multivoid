@@ -15,8 +15,6 @@
 
 #include "atv_riders_drill_detail.h"
 
-#include "coop/dev/atv_riders_join_hold.h"
-#include "coop/dev/director/director.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 
@@ -27,7 +25,6 @@
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_bones.h"
-#include "ue_wrap/engine/engine_pawn.h"
 
 #include <cmath>
 #include <cstdio>
@@ -296,28 +293,6 @@ bool Seated(const SeatBody& b) {
 std::string Describe(const char* name, const SeatBody& b) {
     return std::string(name) + ": pelvis " + b.pelvis + " in the ATV's axes; thighs " + Num("%.0f", b.thighDeg[0]) + " and " +
            Num("%.0f", b.thighDeg[1]) + " degrees from horizontal";
-}
-
-// A dev aid, never a part of the verdict and never waited on: this peer's camera turned at the judged pelvis, then one line
-// `rig: SHOT <label>` that the rig's watcher answers with a picture of this peer's window (the game's own in-process capture
-// is black for 3D gameplay). The label is `atv-seat-<role|rejoined>-step<N>-<pass|fail>`, one per call site. A player with no
-// controller (a seated one), no camera or no ATV keeps its camera, and says so once.
-void PictureOfSeat(int step, bool seated, const FVector& aim) {
-    const char* skipped = nullptr;
-    OnGt([&] {
-        void* const me = AD::Me();
-        void* const ctrl = me ? E::GetController(me) : nullptr;
-        const FVector eye = E::GetCameraLocation();
-        if (!ctrl)
-            skipped = "this player has no controller";
-        else if (eye.X == 0.f && eye.Y == 0.f && eye.Z == 0.f)
-            skipped = "the camera's place does not read";
-        else
-            E::SetControlRotation(ctrl, coop::director::LookAt(eye, aim));
-    });
-    const std::string who = coop::dev::atv_riders_join_hold::RejoinedLife() ? "rejoined" : RoleName(MyRole());
-    if (skipped) UE_LOGI("atv-seat: the camera was not turned at the pelvis (%s)", skipped);
-    UE_LOGI("rig: SHOT atv-seat-%s-step%d-%s", who.c_str(), step, seated ? "pass" : "fail");
 }
 
 }  // namespace

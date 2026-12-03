@@ -128,15 +128,20 @@ bool SitLocal(int& invited);
 // AnimBP's state machine in atvState for the crossfade; INVALID after kPoseS), says the lines from the drill's own thread and
 // judges each body: its pelvis against the game's own seated kerfur's (height within 15 cm, 40..120 cm ahead of it, aside at
 // most 25) and both thighs within 35 degrees of horizontal, else FAIL `remote_seat_off` for `step` (naming both bodies' numbers),
-// and INVALID when a body, its pelvis or thighs or the sitarrow does not read. On a decision it turns this peer's camera at the
-// judged pelvis (not without a controller: logged) and logs `rig: SHOT atv-seat-<role|rejoined>-step<N>-<pass|fail>` for the
-// rig's watcher. False when it said a verdict.
+// and INVALID when a body, its pelvis or thighs or the sitarrow does not read. On a decision it takes PictureOfSeat (below, its
+// own file atv_riders_drill_seat_shot.cpp) at the judged pelvis, a dev aid the verdict does not depend on. False when it said a
+// verdict.
 // SayKerfurSeat waits for the kerfur of `eid` to take the sit pose (its machine in atvState for the crossfade; INVALID after
 // kPoseS) and says its `atv-seat BODY` line, from the drill's own thread; false when it said INVALID.
 void SayLocalSeatOffset();
 void SayRemoteSeatOffset(uint8_t slot);
 bool SayKerfurSeat(uint32_t eid);
 bool JudgeRemoteSeat(uint8_t slot, int step);
+// The picture of a judged seat, from the drill's own thread (atv_riders_drill_seat_shot.cpp): the observer is first put on foot
+// beside the ATV (once per life, by the game's own teleport onto a NavMesh point with a route to the ATV), this peer's camera is
+// turned at `aim` (the judged pelvis, in the world) and, once the view has turned, `rig: SHOT atv-seat-<role|rejoined>-step<N>-
+// <pass|fail>` is logged for the rig's watcher. A seated peer has no controller: it logs that once and takes no picture.
+void PictureOfSeat(int step, bool seated, const ue_wrap::FVector& aim);
 
 // ---- the steps, in the order the drill runs them ----
 

@@ -427,6 +427,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_riders_drill_late.cpp
     src/coop/dev/atv_riders_drill_drive.cpp
     src/coop/dev/atv_riders_drill_seat_offset.cpp
+    src/coop/dev/atv_riders_drill_seat_shot.cpp
     src/coop/dev/atv_riders_join_hold.cpp
     src/coop/dev/atv_part_drill.cpp
     src/coop/dev/atv_engine_drill.cpp
