@@ -50,8 +50,9 @@ constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveR
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
 constexpr const wchar_t* kHive = L"prop_beebox_C";
+constexpr const wchar_t* kNest = L"prop_waspnest_C";
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4;
-constexpr uint8_t kKindChest = 1, kKindHive = 2;
+constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3;
 constexpr int32_t kGoldPoints = 5000;
 constexpr float kReachCm = 400.f;
 constexpr uint64_t kGapMs = 300, kSweepMs = 250;
@@ -92,6 +93,9 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     if (IsClass(o, kChest)) {
         p.kind = kKindChest;
         p.flags = static_cast<uint8_t>((Get(o, L"hasKey") ? 1 : 0) | (Get(o, L"opened") ? 2 : 0) | (Get(o, L"hasGold") ? 4 : 0));
+    } else if (IsClass(o, kNest)) {
+        p.kind = kKindNest;
+        p.flags = Get(o, L"active") ? 1 : 0;
     } else {
         p.kind = kKindHive;
         p.flags = static_cast<uint8_t>((Get(o, L"hasBees") ? 1 : 0) | (Get(o, L"full") ? 2 : 0));
@@ -174,7 +178,7 @@ void HostSweep(uint64_t now) {
     }
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
-    for (const wchar_t* cls : {kChest, kHive}) {
+    for (const wchar_t* cls : {kChest, kHive, kNest}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -195,7 +199,7 @@ void HostSweep(uint64_t now) {
             it->second = sig;
             if (g_session->SendReliable(N::ReliableKind::PropVerbState, &p, sizeof(p)) && ++g_states <= 6)
                 UE_LOGI("prop_verb_sync: HOST %s eid %u is %u -- named to every client",
-                        p.kind == kKindChest ? "chest" : "hive", id, p.flags);
+                        p.kind == kKindChest ? "chest" : p.kind == kKindNest ? "wasp nest" : "hive", id, p.flags);
         }
     }
 }
@@ -292,11 +296,24 @@ void OnState(const N::PropVerbStatePayload& p) {
         if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
         if (int32_t* h = Int(o, L"honey")) *h = p.value;
         Upd(o);
+    } else if (p.kind == kKindNest && IsClass(o, kNest)) {
+        // A woken nest's swarm cloud and buzz; its swarms cross on their own (coop/world/world_actor_sync).
+        const bool on = (p.flags & 1) != 0;
+        if (bool* b = Bool(o, L"active")) *b = on;
+        for (const wchar_t* name : {L"particlesystem", L"wasps_cue"}) {
+            const int32_t off = R::FindPropertyOffset(R::ClassOf(o), name);
+            void* const c = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(o) + off) : nullptr;
+            if (!c || !R::IsLive(c)) continue;
+            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(c), on ? L"Activate" : L"Deactivate"));
+            if (!f.valid()) continue;
+            if (on) f.Set<bool>(L"bReset", true);
+            ue_wrap::Call(c, f);
+        }
     } else {
         return;
     }
     if (++g_applied <= 6) UE_LOGI("prop_verb_sync: CLIENT %s eid %u took the host's state %u",
-                                  p.kind == kKindChest ? "chest" : "hive", p.eid, p.flags);
+                                  p.kind == kKindChest ? "chest" : p.kind == kKindNest ? "wasp nest" : "hive", p.eid, p.flags);
 }
 
 void OnDisconnect() {
