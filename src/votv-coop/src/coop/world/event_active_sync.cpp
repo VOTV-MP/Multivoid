@@ -211,7 +211,7 @@ void OnSetEventPost(const sg::Call& call) {
     if (!sender || !R::IsLive(sender)) return;
     const bool active = call.locals[g_offActive] != 0;
     coop::host_event_presence::OnHostEdge(sender, active);   // a host-only event's count on every client (it sends to a connected peer only)
-    if (active) coop::dev::host_keep_drill::NoteEventBegan(RowForClass(Narrow(R::ClassNameOf(sender))));  // [dev] the game's setEvent ran
+    if (active && coop::dev::host_keep_drill::Armed()) coop::dev::host_keep_drill::NoteEventBegan(RowForClass(Narrow(R::ClassNameOf(sender))));  // [dev] the game's setEvent ran
     if (BeginNeedsPeer() && !s->connected()) return;
     ForgetOtherWorlds();
     const long long now = NowMs();

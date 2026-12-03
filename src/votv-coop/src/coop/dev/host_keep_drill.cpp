@@ -244,6 +244,8 @@ void TickClient() {
 
 }  // namespace
 
+bool Armed() { return CurrentArm() != Arm::Off; }
+
 void Init() {
     if (CurrentArm() == Arm::Off) return;
     if (!PS::Begin(kTag)) g_host = HostPhase::Done;  // says its own INVALID line: VOTVCOOP_CAN_DIR is the peers' shared folder

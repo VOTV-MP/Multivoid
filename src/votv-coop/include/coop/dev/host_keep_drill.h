@@ -23,6 +23,9 @@ namespace coop::dev::host_keep_drill {
 // peers): the host's FAIL or INVALID is left there, and the client's wait ends on it.
 void Init();
 
+// Whether any arm is set: a latched read, for a caller that builds its arguments for a Note only when armed.
+bool Armed();
+
 // Every pump tick, any role. A latched read when off.
 void Tick(coop::net::Session& session);
 
