@@ -189,12 +189,13 @@ bool Poops(ue_wrap::CachedObjRef& poo, ue_wrap::FVector& at, std::vector<void*>&
 }
 
 // The host's marks `marks` must have been taken by its lane since `t0`, every one.
-bool HostLaneTook(const coop::spill_sync::BloodTally& t0, size_t marks, const char* what) {
+bool HostLaneTook(const coop::spill_sync::BloodTally& t0, size_t marks, const char* what, bool poo) {
     if (!WaitFor(LaneDrained, 30)) {
         EndW(RV::Outcome::Invalid, std::string("the host's lane never drained its ") + what);
         return false;
     }
-    const uint32_t taken = Lane().taken - t0.taken;
+    const coop::spill_sync::BloodTally t = Lane();
+    const uint32_t taken = poo ? t.poo_taken - t0.poo_taken : t.taken - t0.taken;
     if (taken < marks) {
         EndW(RV::Outcome::Fail, std::string("the host's lane took ") + std::to_string(taken) + " of its " + std::to_string(marks) +
                                     " " + what + ": the others are the host's and no peer holds them");
@@ -228,7 +229,7 @@ bool HostPoo(float dx, float dy, const char* mark, std::vector<void*>& all) {
         EndW(RV::Outcome::Invalid, "the host's poo came to rest and left no splat");
         return false;
     }
-    if (!HostLaneTook(t0, splats.size(), "poo splats")) return false;
+    if (!HostLaneTook(t0, splats.size(), "poo splats", true)) return false;
     Record(splats);
     all.insert(all.end(), splats.begin(), splats.end());
     std::string rows;
@@ -252,7 +253,7 @@ bool BloodHost() {
         EndW(RV::Outcome::Invalid, "the host's falling body ended and left no blood mark");
         return false;
     }
-    if (!HostLaneTook(t0, marks.size(), "blood marks")) return false;
+    if (!HostLaneTook(t0, marks.size(), "blood marks", false)) return false;
     Record(marks);
     std::string rows;
     OnGameThread([&] { rows = Rows(marks); });
@@ -345,13 +346,13 @@ bool Step(const ue_wrap::CachedObjRef& poo, std::vector<void*>& stepRows) {
     // copy's (removed), and one of the two happens in the frame it is seen.
     if (!WaitFor([&] {
             const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
-            return t.taken > t0.taken || t.removed > t0.removed;
+            return t.poo_taken > t0.poo_taken || t.removed > t0.removed;
         }, 60)) {
         EndW(RV::Outcome::Invalid, "no step of the client's player on its poo reached the lane");
         return false;
     }
     const coop::spill_sync::BloodTally t = Lane();
-    if (t.taken <= t0.taken) {
+    if (t.poo_taken <= t0.poo_taken) {
         EndW(RV::Outcome::Fail, "the splat of the client's own step was removed as a copy's: the host was told nothing");
         return false;
     }
@@ -374,7 +375,7 @@ bool PooHost() {
         std::vector<void*> splats;
         if (!Poops(poo, at, splats)) return false;
         if (!splats.empty()) {
-            if (!HostLaneTook(t0, splats.size(), "poo splats")) return false;
+            if (!HostLaneTook(t0, splats.size(), "poo splats", true)) return false;
             Record(splats);
             all.insert(all.end(), splats.begin(), splats.end());
         }
@@ -541,7 +542,7 @@ bool HostMakesMarks(const char* when) {
         EndW(RV::Outcome::Invalid, std::string("the host's falling body left no mark ") + when);
         return false;
     }
-    if (!HostLaneTook(t0, marks.size(), "blood marks")) return false;
+    if (!HostLaneTook(t0, marks.size(), "blood marks", false)) return false;
     Record(marks);
     if (!HostPoo(-350.f, 200.f, nullptr, all)) return false;
     UE_LOGI("spill-drill: the host made %zu blood mark(s) and %zu poo splat(s) %hs", marks.size(), all.size(), when);

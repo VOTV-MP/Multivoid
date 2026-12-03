@@ -10,7 +10,7 @@
 //    its own copy's are removed; a client's step on a poo is told to the host (autotest_spill_world.cpp; red arms:
 //    world_blood_off, poo_lane_off, poo_step_watch_off). E. The client is killed; the host spills and lets a body and a
 //    poo fall while it is away and in its join window; the rejoined client must have every live host spill and mark at
-//    its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red arm: blood_replay_off). Gated by
+//    its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red arms: blood_replay_off, and spill_class_load_off for the poo class that life has not met). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
@@ -663,6 +663,18 @@ void RunRejoin() {
     // not pass before it can; nothing signals that a copy will not come.
     ::Sleep(5000);
     Check(WaitFor([&] { return AllHere(rows); }, 20), "every live host spill lies here after the rejoin, none twice");
+    // The joiner is sent a poo splat whose poo it does not have: this life's process has met no poo, so the lane loaded the
+    // class from its table, and a word it refused (the red arm: spill_class_load_off) is named as such.
+    coop::spill_sync::BloodTally lane{};
+    bool pooLoaded = false;
+    OnGameThread([&] {
+        lane = coop::spill_sync::Blood();
+        pooLoaded = coop::spill_sync::LoadedFromTable(L"grime_poo_C");
+    });
+    Check(lane.refused == 0, "the rejoined client's lane refused no word of the host (a decal class it had not met)");
+    if (lane.refused == 0 && !pooLoaded)
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Invalid,
+                               "the rejoined client already held the poo class: the host's poo splat did not need the lane's load");
     OnGameThread([&] {
         size_t missing = 0, doubled = 0;
         for (const Row& r : rows) {
