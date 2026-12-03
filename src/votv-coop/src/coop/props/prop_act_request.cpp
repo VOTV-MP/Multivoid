@@ -625,6 +625,7 @@ coop::net::Session* LinkedSession() { return g_session && g_session->connected()
 bool ReplayingTarget(void* target) { return g_latch.target && g_latch.target == target; }
 
 bool ReplayInProgress() { return g_latch.target != nullptr; }
+void* ReplayTarget() { return g_latch.target; }
 
 sg::Verdict HostPre(void* target) {
     if (!target || !coop::prop_hold::ReservedByOther(target, 0)) return sg::Verdict::Run;

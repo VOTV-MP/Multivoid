@@ -59,6 +59,7 @@ namespace RF = coop::requester_feedback;
 
 UE_FACT_FN(kRowDesk, "prop_switch_sync", L"prop_deskLamp_C", L"upd", Declared);
 UE_FACT_FN(kRowFloor, "prop_switch_sync", L"prop_floorlamp_C", L"upd", Declared);
+UE_FACT_FN(kRowOilLamp, "prop_switch_sync", L"prop_lamp_C", L"upd", Declared);
 UE_FACT_FN(kRowWall, "prop_switch_sync", L"prop_lightIntWall1_C", L"upd", Declared);
 UE_FACT_FN(kRowSpot, "prop_switch_sync", L"prop_spotlightHead_C", L"upd", Declared);
 UE_FACT_FN(kRowPad, "prop_switch_sync", L"prop_cookingPad_C", L"upd", Declared);
@@ -97,6 +98,8 @@ const Kind kKinds[] = {
     {&kRowPad, L"prop_cookingPad_C", L"active", nullptr, nullptr, false, true, 8, 5, false, false},
     {&kRowBeacon, L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false, false},
     {&kRowSmoke, L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true, false},
+    // The oil lamp: its use and its right use in the hand flip `active` (while it has fuel) and run `upd`.
+    {&kRowOilLamp, L"prop_lamp_C", L"active", nullptr, nullptr, false, false},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr size_t kSpotKind = 3;
