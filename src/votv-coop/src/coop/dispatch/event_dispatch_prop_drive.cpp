@@ -344,6 +344,14 @@ bool HandlePropDriveEvent(net::Session& session,
         ::coop::flame_sync::OnState(msg.senderPeerSlot, p);
         break;
     }
+    case net::ReliableKind::CrankCue: {
+        // CLIENT->HOST its crank, HOST->ALL a player's (coop/props/flame_sync).
+        if (msg.payloadLen != sizeof(net::CrankCuePayload)) break;
+        net::CrankCuePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::flame_sync::OnCrank(msg.senderPeerSlot, p);
+        break;
+    }
     case net::ReliableKind::FloodState:
     case net::ReliableKind::FloodIntent: {
         // FloodState HOST->ALL, FloodIntent CLIENT->HOST.

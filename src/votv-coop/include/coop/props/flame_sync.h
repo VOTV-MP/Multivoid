@@ -17,6 +17,7 @@
 namespace coop::net {
 class Session;
 struct FlameStatePayload;
+struct CrankCuePayload;
 }  // namespace coop::net
 
 namespace coop::flame_sync {
@@ -25,6 +26,10 @@ void Install(coop::net::Session* session);
 void Tick();
 
 void OnState(int senderSlot, const coop::net::FlameStatePayload& p);
+
+// A crank flashlight's crank: the host shows a client's on its copy of that hand and passes it on; a client shows the
+// host's word of another player's.
+void OnCrank(int senderSlot, const coop::net::CrankCuePayload& p);
 
 void OnDisconnect();
 
