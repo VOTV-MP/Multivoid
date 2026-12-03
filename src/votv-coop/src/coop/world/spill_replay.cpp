@@ -68,8 +68,9 @@ void SayEndedRows(coop::net::Session& s) {
                 gone.process = kGone;
                 gone.splash = 0;
                 if (!s.SendReliable(coop::net::ReliableKind::SpillState, &gone, sizeof(gone))) break;
-                coop::decal_end_tally::Note(coop::decal_end_tally::Lane::SpillSent, coop::net::StringFromWireKey(gone.cls),
-                                            {gone.loc[0], gone.loc[1], gone.loc[2]});
+                if (coop::decal_end_tally::Armed())
+                    coop::decal_end_tally::Note(coop::decal_end_tally::Lane::SpillSent, coop::net::StringFromWireKey(gone.cls),
+                                                {gone.loc[0], gone.loc[1], gone.loc[2]});
                 UE_LOGI("spill: a %ls was wiped away", coop::net::StringFromWireKey(gone.cls).c_str());
             }
             it = record->erase(it);

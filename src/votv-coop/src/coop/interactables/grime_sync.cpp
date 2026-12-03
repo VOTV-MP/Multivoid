@@ -487,17 +487,19 @@ std::wstring KeyOf(void* actor, int32_t idx, int32_t serial) {
 
 // A live fall, to the host (a client's ask) or to every client (the host's own). `skipSlot` leaves one client out: the
 // asker of a granted fall, whose own copy already stands at what it asked.
-void Send(const std::wstring& key, float value, int skipSlot = -1) {
+bool Send(const std::wstring& key, float value, int skipSlot = -1) {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected()) return;
+    if (!s || !s->connected()) return false;
     coop::net::KeyedScalarPayload p{};
     WireKeyFromString(key, p.key);
     p.value = value;
     p.adopt = 0;  // a live fall: receivers apply the minimum
-    if (!s->SendReliable(coop::net::ReliableKind::GrimeState, &p, sizeof(p), skipSlot))
+    if (!s->SendReliable(coop::net::ReliableKind::GrimeState, &p, sizeof(p), skipSlot)) {
         UE_LOGW("grime: SendReliable failed key='%ls'", key.c_str());
-    else if (ProbeLog())
-        UE_LOGI("grime: sent process=%.3f key='%ls'", value, key.c_str());
+        return false;
+    }
+    if (ProbeLog()) UE_LOGI("grime: sent process=%.3f key='%ls'", value, key.c_str());
+    return true;
 }
 
 sg::Verdict OnLowerPre(const sg::Call& call) {
@@ -592,10 +594,11 @@ void OnGrimeEnd(const DS::ActorEnd& end) {
     if (s && s->role() == coop::net::Role::Client) return;
     const float ended = GoneOff() ? 0.f : coop::net::kGrimeGone;
     Lower(key, ended);
-    Send(key, ended);
+    const bool sent = Send(key, ended);
     g_endsSent.fetch_add(1, std::memory_order_relaxed);
-    coop::decal_end_tally::Note(coop::decal_end_tally::Lane::GrimeSent, held ? R::ClassNameOf(end.actor) : std::wstring(),
-                                coop::decal_end_tally::AtBits(exact.x, exact.y, exact.z));
+    if (sent && coop::decal_end_tally::Armed())
+        coop::decal_end_tally::Note(coop::decal_end_tally::Lane::GrimeSent, held ? R::ClassNameOf(end.actor) : std::wstring(),
+                                    coop::decal_end_tally::AtBits(exact.x, exact.y, exact.z));
 }
 
 // The values refused at the receive edge: the first after a quiet spell is said at once, the rest of a burst summed.

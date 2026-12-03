@@ -112,8 +112,9 @@ void TwinCleanHost() {
         spillLane = coop::spill_sync::SaysEndOf(here.front());
         cleaned = Clean(here.front(), 100000.f, nullptr);
     });
-    if (!cleaned || held != twins) {
-        Abort(cleaned ? "the host holds a different number of marks at the place than it made" : "the host's clean of one mark failed");
+    if (held == 0 || !cleaned || held != twins) {
+        Abort(held == 0 ? "the host holds no mark at the place it staged" : !cleaned ? "the host's clean of one mark failed"
+                                                                      : "the host holds a different number of marks at the place than it made");
         return;
     }
     UE_LOGI("spill-drill: twin_clean: the host cleaned one of %zu marks; held by the grime lane %d, by the spill lane %d", twins,

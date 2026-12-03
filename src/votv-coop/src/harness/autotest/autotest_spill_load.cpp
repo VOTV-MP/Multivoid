@@ -50,9 +50,9 @@ void ClassLoadPrepare() {
 bool ClassLoadHost() {
     // The rejoined client says lc_ready only as its last step; any earlier verdict of its (a failed check, an INVALID) comes as
     // rejoin_done. That word ends this wait: the host lays no wine, and the caller reads it and judges.
-    std::string ready, said;
+    std::string ready;
     if (!PS::WaitFor("the rejoined client's lc_ready or rejoin_done", 150,
-                     [&] { return PS::Peek("lc_ready", ready) || PS::Peek("rejoin_done", said); }))
+                     [&] { std::string word; return PS::Peek("lc_ready", ready) || PS::Peek("rejoin_done", word); }))
         return false;
     if (ready.empty()) return true;
     if (ready.rfind("INVALID", 0) == 0) {
