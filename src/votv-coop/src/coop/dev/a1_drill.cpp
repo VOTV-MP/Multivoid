@@ -180,7 +180,7 @@ void RunFogHost(const std::string& tag, bool beforeJoin) {
     if (!WaitGT("the host's rolling fog actor", kStepSec, [&] {
             if (!spawned) spawned = WF::DevSpawnFog();
             d = WF::DevRead();
-            return d.live && d.time != 0.f;   // the actor rolls its noise time at begin play, after the spawn call returns: 0 is not started yet
+            return d.live && d.hostRolled;   // the gate saw the actor roll its noise time, 0.2 s after the spawn call returns
         }))
         return;
     UE_LOGI("a1-drill: HOST rolling fog started (noise time %.3f, pace %.0f, duration %.0f)%s", static_cast<double>(d.time),
@@ -194,7 +194,7 @@ void RunFogHost(const std::string& tag, bool beforeJoin) {
             if (now - lastMark >= 1000) {
                 lastMark = now;
                 OnGT([&] { d = WF::DevRead(); });
-                if (d.live && d.time != 0.f) PS::Mark("fog", FogText(d.time));
+                if (d.live && d.hostRolled) PS::Mark("fog", FogText(d.time));
             }
             return PS::Peek("client_done", done);
         }))
@@ -212,23 +212,24 @@ void RunFogClient(const std::string& tag) {
     WF::DevFog d;
     float hostTime = 0.f;
     // The host announces its fog once its noise is rolled, so the FIRST state this client gets carries the time that stays.
-    // The mirror rolls its own time 0.2 s after it is made; what it holds right after that roll is judged, with no later
-    // state to correct it.
+    // A mirror made by that state rolls its own time 0.2 s later; what it holds right after that roll is judged, with no later
+    // state to correct it. An actor the client already had keeps the first state's write: that is what it held then.
     if (!WaitGT("this client's fog mirror rolled over the host's first state", kStepSec, [&] {
             d = WF::DevRead();
             std::string t;
-            if (!d.rolled || d.rolledSnaps < 1 || !PS::Peek("fog", t)) return false;
+            if (d.snaps < 1 || (d.firstMirrored && (!d.rolled || d.rolledSnaps < 1)) || !PS::Peek("fog", t)) return false;
             hostTime = std::strtof(t.c_str(), nullptr);
             return true;
         }))
         return;
-    const float gap = std::fabs(d.rolledTime - hostTime);
+    const float held = d.firstMirrored ? d.rolledTime : d.firstTime;
+    const float gap = std::fabs(held - hostTime);
     UE_LOGI("a1-drill: CLIENT noise time %.3f after its own roll, the host's %.3f (gap %.3f), %u host state(s) written by then",
-            static_cast<double>(d.rolledTime), static_cast<double>(hostTime), static_cast<double>(gap), d.rolledSnaps);
+            static_cast<double>(held), static_cast<double>(hostTime), static_cast<double>(gap), d.rolledSnaps);
     if (gap > kFogTimeTol) {
         char why[200];
         std::snprintf(why, sizeof(why), "the client's fog noise time %.2f after its own roll is %.2f from the host's %.2f",
-                      static_cast<double>(d.rolledTime), static_cast<double>(gap), static_cast<double>(hostTime));
+                      static_cast<double>(held), static_cast<double>(gap), static_cast<double>(hostTime));
         ClientFails(tag, "client_done", why);
         return;
     }

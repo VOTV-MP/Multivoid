@@ -96,6 +96,8 @@ HostNoise               g_hostNoise;             // CLIENT: the noise of the hos
 bool     g_dRolled = false;                      // [dev] CLIENT: this client's mirror rolled its own time, and what it held after
 float    g_dRolledTime = 0.f;
 uint32_t g_dRolledSnaps = 0;
+float    g_dFirstTime = 0.f;                     // [dev] CLIENT: the time the actor held right after the first host state was written
+bool     g_dFirstMirrored = false;               // [dev] CLIENT: that first state made the mirror (its own roll followed)
 
 // The super fog is the game's only live instance of its class, so the 3 Hz fog-edge detector asks the object index for it
 // (world_singleton::Find): a cached reference revalidated by slot, and on a miss the class's own instance list, never a
@@ -379,7 +381,9 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
         // warm-up. Writing the actor's alpha is accepted (a plain accumulator, not timeline-locked)
         // and the actor keeps ramping from the written value, so the mirror tracks the host in
         // lockstep.
+        bool spawnedNow = false;
         if (!clientHasRolling && g_spawnFogFn) {
+            spawnedNow = true;
             g_spawnFogEchoSuppress.store(true, std::memory_order_release);
             ue_wrap::ParamFrame f(g_spawnFogFn);
             ue_wrap::Call(cycle, f);
@@ -399,6 +403,10 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
             // Kept for the mirror's own roll, which comes 0.2 s after its spawn and would otherwise overwrite this write.
             g_hostNoise = {true, payload.fogTime, payload.fogPhase, payload.fogDuration};
             WriteNoise(ab, g_hostNoise);
+            if (g_dSnaps == 0) {
+                g_dFirstTime = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
+                g_dFirstMirrored = spawnedNow;
+            }
             ++g_dSnaps;
         }
         // The visible height-fog density snap is unconditional below: a host-clear apply also pins
@@ -508,6 +516,8 @@ bool MirrorEchoActive() {
 DevFog DevRead() {
     DevFog r;
     r.snaps = g_dSnaps;
+    r.firstTime = g_dFirstTime;
+    r.firstMirrored = g_dFirstMirrored;
     r.rolled = g_dRolled;
     r.rolledTime = g_dRolledTime;
     r.rolledSnaps = g_dRolledSnaps;
@@ -517,6 +527,7 @@ DevFog DevRead() {
     if (!actor || !R::IsLive(actor)) return r;
     auto* const ab = reinterpret_cast<uint8_t*>(actor);
     r.live = true;
+    r.hostRolled = g_hostRolled.Is(actor);
     r.time = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
     r.phase = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_fogPhase);
     r.duration = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Duration);

@@ -67,6 +67,9 @@ struct DevFog {
     float    phase = 0.f;     // its pace
     float    duration = 0.f;  // alpha's
     uint32_t snaps = 0;
+    bool     hostRolled = false;   // HOST: the actor's noise time has been rolled (the gate saw it), so it is what stays
+    float    firstTime = 0.f;      // CLIENT: the time its actor held right after the first host state was written
+    bool     firstMirrored = false;  // CLIENT: that state made the mirror, so its own roll follows (`rolled`)
     bool     rolled = false;       // CLIENT: its mirror has rolled its own time since the process began
     float    rolledTime = 0.f;     // what the time held at that roll, once the host's was written over it
     uint32_t rolledSnaps = 0;      // the host states written by then
