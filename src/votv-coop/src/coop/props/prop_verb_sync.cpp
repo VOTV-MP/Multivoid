@@ -23,6 +23,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"     // RootComponentOf: the flipped prop's body
+#include "ue_wrap/engine/hit_result.h"        // ReadField: the spatula's target, as its player's trace holds it
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/facts/function_row.h"
@@ -104,7 +106,8 @@ UE_FACT_FN(kRowFurTick, "prop_verb_sync", L"prop_furfurPAltar_C", L"ReceiveTick"
 // runs updSlices and, at none left, pizzaEaten. The save keeps `open` and `health`; loadData replays openAnim. A food's
 // `slice` (the kitchen knife's left use calls it through int_objects) spawns what it cuts into (a raw steak's patties, a
 // carrot's pieces) and destroys the food: declared by prop_cookingFood_C, the raw steak, the carrot, the fish, the cheese
-// wedge, both cooked potatoes and the blood gib.
+// wedge, both cooked potatoes and the blood gib. prop_spatula_C: its right use, on a blocking hit, adds (0, 0, 300) cm/s to
+// the hit component's velocity and its player's facing times 300 deg/s to its spin: a flip of what it hits.
 UE_FACT_FN(kRowPizzaAction, "prop_verb_sync", L"prop_pizza_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowSliceFood, "prop_verb_sync", L"prop_cookingFood_C", L"slice", Declared);
 UE_FACT_FN(kRowSliceSteak, "prop_verb_sync", L"prop_cookingFood_rawSteak_C", L"slice", Declared);
@@ -114,6 +117,7 @@ UE_FACT_FN(kRowSliceCheese, "prop_verb_sync", L"prop_food_cheese_c_C", L"slice",
 UE_FACT_FN(kRowSlicePotato, "prop_verb_sync", L"prop_food_potatoCooked_C", L"slice", Declared);
 UE_FACT_FN(kRowSlicePotatoH, "prop_verb_sync", L"prop_food_potatoCooked_h_C", L"slice", Declared);
 UE_FACT_FN(kRowSliceGib, "prop_verb_sync", L"prop_bloodGib_C", L"slice", Declared);
+UE_FACT_FN(kRowSpatulaFlip, "prop_verb_sync", L"prop_spatula_C", L"playerHandUse_RMB", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -146,7 +150,7 @@ constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
 constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlot1 = 0x50565320, kTagFurSlot2 = 0x50565321,
               kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
-constexpr int kTagSlice = 0x50565324;
+constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -157,7 +161,7 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
@@ -366,7 +370,7 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack"
                 : op == kOpArgm ? "an argm's take" : op == kOpBloody ? "a ritual knife's blood"
                 : op == kOpAltar ? "a rune altar's check" : op == kOpLid ? "a pizza box's lid"
-                : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : "a hive's honey",
+                : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : op == kOpFlip ? "a spatula's flip" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -445,6 +449,19 @@ sg::Verdict OnSlicePre(const sg::Call& c) {
     if (c.tag < kTagSlice || c.tag > kTagSlice + 7 || !Live() || !c.object || EL::Registry::Get().EidForActor(c.object) == EL::kInvalidId)
         return sg::Verdict::Run;
     return Ask(c.object, kOpSlice) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// CLIENT: a spatula's flip of a keyed prop is the host's: done here it moved this copy alone, which the rest sync then put
+// back. The host flips its own copy with the asker's facing, and every copy follows the host's coast.
+sg::Verdict OnSpatulaFlipPre(const sg::Call& c) {
+    if (c.tag != kTagSpatulaFlip || !Live() || !c.locals) return sg::Verdict::Run;
+    const int32_t po = R::FindPropertyOffset(c.function, L"player");
+    void* const player = po >= 0 ? *reinterpret_cast<void* const*>(c.locals + po) : nullptr;
+    ue_wrap::hit_result::Hit hit;
+    if (!player || !ue_wrap::hit_result::ReadField(player, L"hitresult", &hit) || !hit.blocking || !hit.actor ||
+        EL::Registry::Get().EidForActor(hit.actor) == EL::kInvalidId)
+        return sg::Verdict::Run;
+    return Ask(hit.actor, kOpFlip) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
 const char* KindName(uint8_t k) {
@@ -865,6 +882,7 @@ const Watch kWatches[] = {
     {&kRowSliceCarrot, kTagSlice + 2, &OnSlicePre, nullptr},       {&kRowSliceFish, kTagSlice + 3, &OnSlicePre, nullptr},
     {&kRowSliceCheese, kTagSlice + 4, &OnSlicePre, nullptr},       {&kRowSlicePotato, kTagSlice + 5, &OnSlicePre, nullptr},
     {&kRowSlicePotatoH, kTagSlice + 6, &OnSlicePre, nullptr},      {&kRowSliceGib, kTagSlice + 7, &OnSlicePre, nullptr},
+    {&kRowSpatulaFlip, kTagSpatulaFlip, &OnSpatulaFlipPre, nullptr},
 };
 
 }  // namespace
@@ -927,8 +945,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     const bool argm = IsClass(o, kArgm), knife = IsClass(o, kKnife), pizza = IsClass(o, kPizza);
     bool sliceable = false;
     for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
+    const bool flippable = p.op == kOpFlip && o && R::IsLive(o);   // any prop the lane keys: the flip reads only its body
     const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
-                      sliceable;
+                      sliceable || flippable;
     const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : kReachCm;   // a held knife's copy lags its holder
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
@@ -956,7 +975,7 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpLid && !pizza                                         ? "no pizza"
                       : p.op == kOpBite && !(pizza && Int(o, L"health") && *Int(o, L"health") > 0) ? "no pizza, or eaten"
                       : p.op == kOpSlice && !sliceable                                   ? "nothing to slice"
-                      : p.op < kOpOpen || p.op > kOpSlice || p.op == kOpAltar            ? "an unknown ask"
+                      : p.op < kOpOpen || p.op > kOpFlip || p.op == kOpAltar             ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -999,6 +1018,19 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpBloody) {
         *Bool(o, L"bloody") = true;
         Upd(o);
+    } else if (p.op == kOpFlip) {
+        // The spatula's own flip, on the host's copy with the asker's facing.
+        const int32_t mo = R::FindPropertyOffset(R::ClassOf(o), L"StaticMesh");
+        void* const mesh = mo >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(o) + mo) : nullptr;
+        void* const comp = mesh ? mesh : E::RootComponentOf(o);
+        const ue_wrap::FVector fwd = E::GetActorForwardVector(body);
+        ue_wrap::ParamFrame lin(comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetPhysicsLinearVelocity") : nullptr);
+        if (lin.valid() && lin.Set<ue_wrap::FVector>(L"NewVel", ue_wrap::FVector{0.f, 0.f, 300.f}) && lin.Set<bool>(L"bAddToCurrent", true))
+            ue_wrap::Call(comp, lin);
+        ue_wrap::ParamFrame ang(comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"SetPhysicsAngularVelocityInDegrees") : nullptr);
+        if (ang.valid() && ang.Set<ue_wrap::FVector>(L"NewAngVel", ue_wrap::FVector{fwd.X * 300.f, fwd.Y * 300.f, fwd.Z * 300.f}) &&
+            ang.Set<bool>(L"bAddToCurrent", true))
+            ue_wrap::Call(comp, ang);
     } else if (p.op == kOpSlice) {
         Run0(o, L"slice");   // its pieces are host-born and its end the host's destroy, both of which reach every peer
     } else if (p.op == kOpLid) {
