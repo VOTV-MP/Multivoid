@@ -54,7 +54,7 @@ size_t Near(const wchar_t* cls, const ue_wrap::FVector& at, float cm);
 void RejoinSays(const std::string& word);
 
 // The class-load leg (autotest_spill_load.cpp), the rejoin step's last word. REJOINED CLIENT: once its replay is checked it names the
-// first class of the lane's table its process has not loaded (false, its INVALID said, when there is none) and judges the host's
+// first class of the lane's table its process has not loaded (none: it says NOT MEASURED and the verdict goes on) and judges the host's
 // word of it; HOST: asks its lane for a decal of that class once the client has said so. Each returns false when the run ends there.
 bool ClassLoadClient();
 bool ClassLoadHost();

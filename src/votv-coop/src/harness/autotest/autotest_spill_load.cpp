@@ -6,8 +6,8 @@
 // intent path as the rejoined client's slot (ClassLoadHost: the lane judges it, loads the class from the table on the host if
 // need be, spawns the decal and sends the host's word), and the client must make every decal of it, the class loaded from the
 // table. Red arm: spill_class_load_off. The leg ends on the client's word event for the class (made or refused); a bound only
-// says INVALID. A class every row of which is loaded, or a first unmet row that is a poo's splat (the host takes one only
-// beside a poo), is the leg's INVALID.
+// says INVALID. When every row is loaded (the world's own props load them), or the first unmet row is a poo's splat (the host
+// takes one only beside a poo), the leg says `class-load NOT MEASURED -- <why>` and decides nothing: the verdict goes on without it.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
 
@@ -49,6 +49,10 @@ bool ClassLoadHost() {
                      [&] { std::string word; return PS::Peek("lc_ready", ready) || PS::Peek("rejoin_done", word); }))
         return false;
     if (ready.empty()) return true;
+    if (ready.rfind("NOTMEASURED", 0) == 0) {
+        UE_LOGI("spill-drill: class-load NOT MEASURED -- %s", ready.c_str() + 12);
+        return true;
+    }
     if (ready.rfind("INVALID", 0) == 0) {
         RV::Say("spill-drill", RV::Outcome::Invalid, "the rejoined client: %s", ready.c_str());
         return false;
@@ -110,12 +114,12 @@ bool ClassLoadClient() {
             else cls = name;
         }
     });
-    if (cls.empty()) {
-        const std::string why = poo ? "INVALID the only table class not loaded here is a poo's splat, which the host takes only beside a poo"
-                                    : "INVALID every table class is already loaded here";
-        Mark("lc_ready", why);
-        RejoinSays(why);
-        return false;
+    if (cls.empty()) {   // the world's own props load every class: the leg is not measured, and the verdict goes on without it
+        const std::string why = poo ? "the only table class not loaded here is a poo's splat, which the host takes only beside a poo"
+                                    : "every table class is already loaded here";
+        UE_LOGI("spill-drill: class-load NOT MEASURED -- %s", why.c_str());
+        Mark("lc_ready", "NOTMEASURED " + why);
+        return true;
     }
     const std::string name = Narrow(cls);
     uint32_t made0 = 0, refused0 = 0;

@@ -287,14 +287,26 @@ bool Arrived(const coop::spill_sync::BloodTally& s0, size_t count, const char* w
 }
 
 // A host impact: a poo dropped, its splats recorded and told to the client as `mark`. Appends to `all`.
+// A drop that struck but left no splat standing is dropped once more, as PooFalls drops one that rested unstruck; only a second
+// miss is INVALID.
 bool HostPoo(float dx, float dy, const char* mark, std::vector<void*>& all) {
-    const coop::spill_sync::BloodTally t0 = Lane();
-    ue_wrap::CachedObjRef poo;
-    std::vector<void*> splats, before;
-    if (!PooFalls(dx, dy, poo, splats, before)) return false;
-    if (splats.empty()) {
-        EndW(RV::Outcome::Invalid, "the host's poo came to rest and left no splat");
-        return false;
+    coop::spill_sync::BloodTally t0{};
+    std::vector<void*> splats;
+    for (int drop = 1;; ++drop) {
+        ue_wrap::CachedObjRef poo;
+        std::vector<void*> before;
+        t0 = Lane();
+        splats.clear();
+        if (!PooFalls(dx, dy, poo, splats, before)) return false;
+        if (!splats.empty()) break;
+        UE_LOGI("spill-drill: the host's poo came to rest and left no splat (drop %d of 2)", drop);
+        if (drop == 2) {
+            EndW(RV::Outcome::Invalid, "the host's poo came to rest and left no splat twice");
+            return false;
+        }
+        OnGameThread([&] {
+            if (void* p = poo.Get()) E::DestroyActor(p);   // the prop that left nothing is not left lying beside the next drop
+        });
     }
     if (!HostLaneTook(t0, splats.size(), "poo splats", true)) return false;
     Record(splats);
