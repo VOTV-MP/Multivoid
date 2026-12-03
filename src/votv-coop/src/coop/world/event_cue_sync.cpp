@@ -16,6 +16,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
+#include "coop/props/photo_flash_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_tower_ship_sync.h"
@@ -301,6 +302,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
+    if (coop::photo_flash_sync::OnCue(payload)) return;  // a camera's shutter and flash
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);

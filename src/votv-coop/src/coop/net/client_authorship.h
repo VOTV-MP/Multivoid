@@ -45,6 +45,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::RoombaIntent:
     case ReliableKind::PropSwitchIntent:
     case ReliableKind::ButterChurnAsk:
+    case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::PrintAsk:

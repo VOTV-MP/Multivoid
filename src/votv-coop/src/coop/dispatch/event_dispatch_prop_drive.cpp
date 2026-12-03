@@ -9,6 +9,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/registry.h"
+#include "coop/props/photo_flash_sync.h"  // a camera's shutter and flash, every player's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/props/printer_sync.h"
@@ -254,6 +255,18 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PhotoFlashAsk: {
+        // CLIENT->HOST a photo its player took (coop/props/photo_flash_sync).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::PhotoFlashAskPayload)) {
+            UE_LOGW("event_feed: a photo flash row the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::PhotoFlashAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::photo_flash_sync::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:
