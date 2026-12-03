@@ -6,7 +6,12 @@
 //
 // Mid-join: a pulse is a transient act of one 0.25 s check, so a joiner is replayed nothing. A detector held and on when
 // a client joins keeps checking, and each next check reaches the joiner once its slot is world ready (the kind is not
-// pre-world sendable, so the host's send path holds it back until then and drops no later one).
+// pre-world sendable: the host's send path skips a slot that is not world ready and queues nothing for it, and the next
+// check, 250 ms later, reaches it once it is).
+//
+// Divergences from MTA's bullet sync, the shape this follows (source from the connection, validated, relayed to the others):
+// it is bound on state (the player owns the weapon and its ammo) and on the shot's origin near the player's own position
+// (CBulletsyncPacket.cpp:166-186); here the host bounds the rate and the hit's reach of the sender's body, see below.
 
 #include "coop/props/detector_sync.h"
 
@@ -47,7 +52,10 @@ constexpr int kTag = 0x4D444554;   // 'MDET'
 constexpr uint64_t kFreshMs = 700;     // a holder's checks come each 250 ms; past this its detector is off
 constexpr float kReachCm = 1000.f;     // HOST: the hit within this of the sender's body (the trace is 500 long)
 // HOST: one sender's checks. A detector checks four times a second; a stalled link delivers its reliable backlog at once,
-// so the bucket holds a second's worth and a half of them and refills a little over the real rate.
+// so the bucket holds a second's worth and a half of them and refills a little over the real rate. MTA bounds a bullet
+// by the weapon's ammo (CBulletsyncPacket.cpp:178-186); a detector has none, so the rate is the nearest state to bound. No
+// held-detector test: the hand item's state arrives after the pose and would refuse a real check, and the reach bound already
+// confines a found pulse to 10 m around the sender's body.
 constexpr N::IntentBudget kBudget{6.f, 5.f};
 
 // What a refused check is told as: one line for each reason, then the count at the session's end.
@@ -133,12 +141,17 @@ void OnCheckPost(const sg::Call& c) {
     if (s_off || !MD::ReadCheck(c.object, chk)) return;
     N::DetectorPulsePayload p{};
     EncodeCheck(chk, p);
+    // Reliable, as MTA sends a bullet (a continuous state is on its unreliable list, CNetBufferWatchDog.cpp:340-358): each
+    // check is the game's own 0.25 s timer event, not a state stream, and a found one must not be lost. The empty ones say
+    // "still on"; the bucket bounds the burst a stalled link delivers.
     if (g_session->SendReliable(N::ReliableKind::DetectorPulse, &p, sizeof(p)) && ++g_counts.sent <= 3)
         UE_LOGI("detector_sync: %s its detector's check sent (found %d, strength %u)", IsHost() ? "HOST" : "CLIENT", chk.found ? 1 : 0,
                 p.powr);
 }
 
 // HOST: the pulse's hit within the sender's reach of the body this host sees of it (a body not up yet is out of reach).
+// Measured against the puppet's actor, the tree's host bound (intent_authority.cpp:167-209); MTA measures against the
+// position the server holds of the player (CBulletsyncPacket.cpp:166-176), which is the pose stream's here.
 bool HitWithinReach(int slot, const N::DetectorPulsePayload& p) {
     void* const body = Body(slot);
     ue_wrap::FVector by{};
@@ -220,7 +233,9 @@ void OnPulse(int senderSlot, const N::DetectorPulsePayload& p) {
         return;
     }
     Play(senderSlot, p);
-    // Each field copied into a zeroed payload: a client's pad bytes are not relayed.
+    // Relayed to every other world-ready peer with no relevance filter, where MTA sends to the player's near list
+    // (CGame.cpp:2617-2656): one pulse is 20 bytes and every player sees every detector by design.
+    // Each field is copied into a zeroed payload: a client's pad bytes are not relayed.
     N::DetectorPulsePayload out{};
     out.x = p.x;
     out.y = p.y;

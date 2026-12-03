@@ -73,9 +73,9 @@ The host judges a client's check by its budget (a detector checks four times a s
 second) and, for a found one, its hit within 10 m of the client's body; it plays what passes and passes it on, with
 the slot of the sender it saw whatever the message says. The other players show the pulse and beep at the holder's
 body, on the game's own interval and pitch, while the holder's checks keep coming. A check is a transient act, so a
-joiner is replayed nothing: the checks of a detector already on reach it once it is world ready. The game restarts one
-beep for each found check as well as for its tick; the mirror beeps on the tick's clock alone. The drill is
-`detector_drill` (`pulse`, `forged`).
+joiner is replayed nothing: the checks of a detector already on reach it once it is world ready. Each found check
+restarts that holder's one beep on the others' machines, as the game's does on the holder's, besides the tick's. The drill
+is `detector_drill` (`pulse`, `forged`).
 
 ## A dropped item
 
