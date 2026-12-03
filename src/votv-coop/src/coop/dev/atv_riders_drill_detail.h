@@ -128,8 +128,8 @@ bool SitLocal(int& invited);
 // AnimBP's state machine in atvState for the crossfade; INVALID after kPoseS), says the lines from the drill's own thread and
 // judges each body: its pelvis against the game's own seated kerfur's (height within 15 cm, 40..120 cm ahead of it, aside at
 // most 25) and both thighs within 35 degrees of horizontal, else FAIL `remote_seat_off` for `step` (naming both bodies' numbers),
-// and INVALID when a body, its pelvis or thighs or the sitarrow does not read. On a decision it takes PictureOfSeat (below, its
-// own file atv_riders_drill_seat_shot.cpp) at the judged pelvis, a dev aid the verdict does not depend on. False when it said a
+// and INVALID when a body, its pelvis or thighs or the sitarrow does not read. A PASS takes PictureOfSeat (below) before it
+// returns, a FAIL says its verdict first and then takes it: a dev aid the verdict does not depend on. False when it said a
 // verdict.
 // SayKerfurSeat waits for the kerfur of `eid` to take the sit pose (its machine in atvState for the crossfade; INVALID after
 // kPoseS) and says its `atv-seat BODY` line, from the drill's own thread; false when it said INVALID.

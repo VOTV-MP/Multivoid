@@ -363,14 +363,19 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
         return false;
     }
     const bool seated = Seated(m.bodies[0]) && Seated(m.bodies[1]);
-    PictureOfSeat(step, seated, m.bodies[0].pelvisWorld);
-    if (seated) return true;
+    if (seated) {
+        PictureOfSeat(step, true, m.bodies[0].pelvisWorld);   // the step goes on after its picture
+        return true;
+    }
     Fail(step, "remote_seat_off",
          "the remote driver is not at the driver's place of the ATV (sitarrow " + m.sit +
              "; the game's seated kerfur's pelvis is (" + Num("%.0f", kKerfurPelvisX) + ",0," + Num("%.0f", kKerfurPelvisZ) +
              "): the driver's within " + Num("%.0f", kHeightTolCm) + " cm of its height, " + Num("%.0f", kAheadMinCm) + ".." +
              Num("%.0f", kAheadMaxCm) + " cm ahead of it, at most " + Num("%.0f", kSideCm) + " aside; thighs at most " +
-             Num("%.0f", kThighMaxDeg) + " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " + Describe("mesh_playerVisible", m.bodies[1]));
+             Num("%.0f", kThighMaxDeg) + " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " +
+             Describe("mesh_playerVisible", m.bodies[1]));
+    // The verdict is said and marked; the rig's grace after it (--done-grace, 8 s) covers the stand, the turn and the picture.
+    PictureOfSeat(step, false, m.bodies[0].pelvisWorld);
     return false;
 }
 
