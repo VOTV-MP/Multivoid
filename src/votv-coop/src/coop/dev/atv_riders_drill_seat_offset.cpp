@@ -58,15 +58,17 @@ std::string Rooted(bool read, const FVector& world, const FVector& root, const F
     return read ? Triple(InRootFrame(world, root, rot)) : "(unread)";
 }
 
-// The MEASURE line of one seating: `actor` is the player's pawn (the driver's own machine) or the driver's body (every other
+// The one line of a seating: `actor` is the player's pawn (the driver's own machine) or the driver's body (every other
 // peer); its place, `playerHit` and `sitarrow` are in the ATV root's axes, its capsule half-height and its visible mesh's
-// relative location (raw, to its attach parent) as the engine holds them.
-void SayMeasure(const char* role, void* actor, const std::string& at, const std::string& hit, const std::string& sit) {
+// relative location (raw, to its attach parent) as the engine holds them. `extra` is what only one role has, appended: the
+// ATV's camera for the driver's own machine, the driver's slot for a remote body.
+void SayMeasure(const char* role, void* actor, const std::string& at, const std::string& hit, const std::string& sit,
+                const std::string& extra) {
     const float half = E::GetActorCharacterHalfHeight(actor);
     void* const mesh = ue_wrap::puppet::GetMeshPlayerVisibleComponent(actor);
     const FVector rel = mesh ? E::GetComponentRelativeLocation(mesh) : FVector{};
-    UE_LOGI("atv-seat MEASURE role=%s actor=%s capsuleHalf=%.1f meshRel=%s playerHit=%s sitarrow=%s", role, at.c_str(),
-            static_cast<double>(half), mesh ? Triple(rel).c_str() : "(unread)", hit.c_str(), sit.c_str());
+    UE_LOGI("atv-seat MEASURE role=%s actor=%s capsuleHalf=%.1f meshRel=%s playerHit=%s sitarrow=%s%s", role, at.c_str(),
+            static_cast<double>(half), mesh ? Triple(rel).c_str() : "(unread)", hit.c_str(), sit.c_str(), extra.c_str());
 }
 
 }  // namespace
@@ -82,12 +84,11 @@ void SayLocalSeatOffset() {
     const bool p = E::TryGetActorLocation(AD::Me(), player);
     const bool c = ue_wrap::atv::GetCameraLocation(atv, camera);
     const bool s = ue_wrap::atv::GetSitArrowLocation(atv, sit);
-    UE_LOGI("atv-riders: seat offset (local driver) on the %s: player=%s camera=%s sitarrow=%s", RoleName(MyRole()),
-            Rooted(p, player, root, rot).c_str(), Rooted(c, camera, root, rot).c_str(), Rooted(s, sit, root, rot).c_str());
     FVector hit{};
     FRotator hitRot{};
     const bool h = ue_wrap::atv::GetSeatTransform(atv, hit, hitRot);
-    SayMeasure("driver", AD::Me(), Rooted(p, player, root, rot), Rooted(h, hit, root, rot), Rooted(s, sit, root, rot));
+    SayMeasure("driver", AD::Me(), Rooted(p, player, root, rot), Rooted(h, hit, root, rot), Rooted(s, sit, root, rot),
+               " camera=" + Rooted(c, camera, root, rot));
 }
 
 namespace {
@@ -118,9 +119,7 @@ RemoteSeat MeasureRemoteSeat(uint8_t slot) {
     const bool s = ue_wrap::atv::GetSitArrowLocation(atv, sit);
     m.body = Rooted(b, at, root, rot);
     m.hit = Rooted(t, seat, root, rot);
-    UE_LOGI("atv-riders: seat offset (remote driver slot %u) on the %s: body=%s playerHit=%s sitarrow=%s",
-            static_cast<unsigned>(slot), RoleName(MyRole()), m.body.c_str(), m.hit.c_str(), Rooted(s, sit, root, rot).c_str());
-    SayMeasure("puppet", body, m.body, m.hit, Rooted(s, sit, root, rot));
+    SayMeasure("puppet", body, m.body, m.hit, Rooted(s, sit, root, rot), " slot=" + std::to_string(static_cast<unsigned>(slot)));
     if (b && t) {
         m.read = true;
         const float dx = at.X - seat.X, dy = at.Y - seat.Y, dz = at.Z - seat.Z;
