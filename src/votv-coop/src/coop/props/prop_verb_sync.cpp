@@ -23,6 +23,7 @@
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -54,6 +55,19 @@ namespace E  = ue_wrap::engine;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
 namespace CR = ue_wrap::class_resolve;
+
+// Each listed instance of a class and of its subclasses, through the class list.
+void EachOfKind(void* base, ue_wrap::object_index::InstanceFn fn, void* ctx) {
+    static void* s_base;
+    s_base = base;
+    std::vector<void*> classes;
+    ue_wrap::object_index::ForEachClass(
+        [](void* c, void* cls, void*) {
+            if (R::IsDescendantOfAny(cls, &s_base, 1, 16)) static_cast<std::vector<void*>*>(c)->push_back(cls);
+        },
+        &classes);
+    for (void* cls : classes) ue_wrap::object_index::ForEachInstance(cls, fn, ctx);
+}
 
 UE_FACT_FN(kRowChestAction, "prop_verb_sync", L"prop_treasureChest_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowChestKey, "prop_verb_sync", L"prop_treasureChest_C",
@@ -141,6 +155,9 @@ UE_FACT_FN(kRowTioHit, "prop_verb_sync", L"prop_shitlog_C", L"addDamage", Declar
 // prop_goose_C: broken, it mints 100 Rufus (rufus_C, AI characters) in a ring around it. A client's break is asked of the host,
 // whose copy runs its own `broken`; the host's Rufus are NPC mirrors on every peer (coop/creatures/npc_world_enum's source row).
 UE_FACT_FN(kRowGooseBroken, "prop_verb_sync", L"prop_goose_C", L"broken", Declared);
+// prop_dirtyjar_C: in water it replaces itself with a clean jar (replaceProp). Every copy entered the water, so each client made
+// a jar of its own; a client refuses it and the host's clean jar and the dirty one's end cross.
+UE_FACT_FN(kRowJarWater, "prop_verb_sync", L"prop_dirtyjar_C", L"enteredTheWater", Declared);
 UE_FACT_FN(kRowBananaEaten, "prop_verb_sync", L"prop_food_banana_C", L"eaten", Declared);
 UE_FACT_FN(kRowFoodBoxEaten, "prop_verb_sync", L"prop_foodBox_C", L"eaten", Declared);
 UE_FACT_FN(kRowRollHit, "prop_verb_sync", L"prop_toiletPaperRoll_C",
@@ -178,7 +195,7 @@ constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlo
               kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
 constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E, kTagBananaEaten = 0x5056532F, kTagFoodBoxEaten = 0x50565330, kTagCompostFreeze = 0x50565331,
-              kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335;
+              kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335, kTagJarWater = 0x50565336;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -236,7 +253,10 @@ uint32_t g_pours = 0, g_walksRefused = 0, g_hopsRefused = 0, g_dreamsRefused = 0
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
-bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
+// A class of this lane, or one of its subclasses: the store's pizzas, the runes, the Arir and argem kinds and the bee nest
+// are data-only children whose verbs are their parent's, so they are the parent's here too.
+bool IsKind(void* o, const wchar_t* cls);
+bool IsClass(void* o, const wchar_t* cls) { return IsKind(o, cls); }
 
 bool IsKind(void* o, const wchar_t* cls) {
     if (!o || !R::IsLive(o)) return false;
@@ -374,8 +394,12 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     } else if (IsClass(o, kRad)) {
         p.kind = kKindRad;
         const int32_t* const i = Int(o, L"i");
-        p.value = i ? *i : 0;
-        p.flags = static_cast<uint8_t>(p.value & 0xFF);
+        // A hidden argem (prop_radArgem_3_C) shows once a hit reveals it (`b`, its `set`): bit 30 of the value, and the
+        // top bit of the flags so the reveal is a change.
+        const bool* const shown = Bool(o, L"b");
+        const bool revealed = shown && *shown;
+        p.value = (i ? *i : 0) | (revealed ? (1 << 30) : 0);
+        p.flags = static_cast<uint8_t>(((i ? *i : 0) & 0x7F) | (revealed ? 0x80 : 0));
     } else if (IsClass(o, kUnwise)) {
         // Its feeds (a count kept here, its `i` falling back to none on a slap), then its slaps and its `i` packed.
         p.kind = kKindUnwise;
@@ -788,7 +812,7 @@ sg::Verdict OnDucUsePre(const sg::Call& c) {
 // a dream plush's evil, and a motion light's light, are the host's.
 sg::Verdict OnRefusePre(const sg::Call& c) {
     if ((c.tag != kTagLlamaCheck && c.tag != kTagDreamFire && c.tag != kTagDreamWater && c.tag != kTagMotionSense &&
-         c.tag != kTagRollHit && c.tag != kTagCompostFreeze && c.tag != kTagVargCoal && c.tag != kTagVargWater) ||
+         c.tag != kTagRollHit && c.tag != kTagCompostFreeze && c.tag != kTagVargCoal && c.tag != kTagVargWater && c.tag != kTagJarWater) ||
         !Live())
         return sg::Verdict::Run;
     return sg::Verdict::Cancel;
@@ -1027,11 +1051,20 @@ void HostSweep(uint64_t now) {
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
-                               kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll, kCompost, kVarg, kWire}) {
-        static void* found[128];
-        const int n = ue_wrap::world_instances::Find(cls, found, 128);
+                               kDream, kMotion, kArgm, kRad, kUnwise, kPot, kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll,
+                               kCompost, kVarg, kWire}) {
+        // Each class's instances and its subclasses' (the pot's two smaller kinds among them), each prop once a pass.
+        static std::vector<void*> found;
+        static std::unordered_set<void*> seen;
+        if (cls == kChest) seen.clear();
+        found.clear();
+        if (void* const base = ue_wrap::object_index::ClassByName(cls))
+            EachOfKind(
+                base, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &found);
+        const int n = static_cast<int>(found.size());
         for (int i = 0; i < n; ++i) {
+            if (!found[i] || !R::IsLive(found[i]) || R::NameStartsWith(R::NameOf(found[i]), L"Default__") || !seen.insert(found[i]).second)
+                continue;
             const EL::ElementId eid = EL::Registry::Get().EidForActor(found[i]);
             if (eid == EL::kInvalidId) continue;
             const uint32_t id = static_cast<uint32_t>(eid);
@@ -1098,6 +1131,7 @@ const Watch kWatches[] = {
     {&kRowVargWater, kTagVargWater, &OnRefusePre, nullptr},
     {&kRowTioHit, kTagTioHit, &OnTioHitPre, nullptr},
     {&kRowGooseBroken, kTagGooseBroken, &OnGooseBrokenPre, nullptr},
+    {&kRowJarWater, kTagJarWater, &OnRefusePre, nullptr},
 };
 
 }  // namespace
@@ -1488,13 +1522,20 @@ void OnState(const N::PropVerbStatePayload& p) {
     } else if (p.kind == kKindArgm && IsClass(o, kArgm)) {
         if (bool* b = Bool(o, L"taken")) *b = (p.flags & 1) != 0;
     } else if (p.kind == kKindRad && IsClass(o, kRad)) {
+        // A hidden argem the host's hit revealed shows here by its own `set`.
+        if ((p.value >> 30) & 1)
+            if (bool* const shown = Bool(o, L"b"); shown && !*shown) {
+                *shown = true;
+                Run0(o, L"set");
+            }
+        const int32_t count = p.value & ~(1 << 30);
         // The host's feed: its count, a pulse of its light and its eat (once, where the host's plays ten).
         int32_t* const i = Int(o, L"i");
-        if (!i || p.value <= *i) {
-            if (i) *i = p.value;
+        if (!i || count <= *i) {
+            if (i) *i = count;
             return;
         }
-        *i = p.value;
+        *i = count;
         if (!p.catchUp) {
             if (void* const a = Comp(o, L"a")) {
                 ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(a), L"PlayFromStart"));

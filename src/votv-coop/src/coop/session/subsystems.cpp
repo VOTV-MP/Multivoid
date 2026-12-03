@@ -234,6 +234,7 @@
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/prop_verb_sync.h"  // a treasure chest's and a bee box's state are the host's
+#include "coop/props/verb_birth.h"  // what a client's verb on a shared prop makes is the host's
 
 namespace coop::subsystems {
 
@@ -407,6 +408,7 @@ void Install(coop::net::Session& session) {
     coop::woodchipper_chip_sync::Install(&session);  // a woodchipper's chipping on every peer
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer
     coop::prop_verb_sync::Install(&session);  // a treasure chest's and a bee box's state are the host's
+    coop::verb_birth::Install(&session);  // a client's verb on a shared prop: what it makes is the host's
     // The shutdown install and the window title are called from the boot timeline directly, not
     // here: they must work before the local player is possessed, since a player may close the
     // window on the splash.

@@ -54,11 +54,14 @@ Kind KindOfClass(void* cls) {
     UE_ASSERT_GAME_THREAD("explosion_source::KindOfClass");
     if (!cls) return Kind::None;
     Sync();
-    for (int i = 0; i < kCount; ++i) {
-        if (void* known = g_cls[i]) {
-            if (known == cls) return At(i);
-        } else if (reflection::NameEquals(reflection::NameOf(cls), ClassName(At(i)))) {
-            return At(i);
+    // The class, then the classes it descends from: a source's data-only child (the sticky pipe bomb) is that source.
+    for (void* c = cls; c; c = reflection::SuperStructOf(c)) {
+        for (int i = 0; i < kCount; ++i) {
+            if (void* known = g_cls[i]) {
+                if (known == c) return At(i);
+            } else if (reflection::NameEquals(reflection::NameOf(c), ClassName(At(i)))) {
+                return At(i);
+            }
         }
     }
     return Kind::None;

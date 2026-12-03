@@ -16,6 +16,7 @@
 #include "coop/props/prop_lifecycle.h"      // IsPerPlayerPropClass (the host gate)
 #include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_save_data.h"
+#include "coop/props/verb_birth.h"
 #include "coop/props/prop_spawn_authoring.h" // BirthIsPlayerAuthored (the spawn menu, the toolgun, the hacksaw, the pry)
 #include "coop/props/prop_drive_rules.h"    // kRestVelCmS: the floor under which a spawn is written no velocity
 #include "coop/props/prop_throw.h"          // ThrowSeqFor: the throw that launched a drained place
@@ -102,6 +103,9 @@ struct PendingPlace {
     // unmarked birth here is. Read at the seam because that is the only moment the VM still holds
     // the calling frame.
     bool    playerSpawn = false;
+    // True when a client's own verb on a shared prop was running at the finish (coop/props/verb_birth): what the verb
+    // made is the host's, as a torn sheet is.
+    bool    verbBirth = false;
 };
 std::vector<PendingPlace> g_pending;         // GT-only
 ue_wrap::CachedObjRef g_lastPlace;           // GT-only; the most recent pending place spawn's actor (dev read only)
@@ -219,7 +223,7 @@ void OnClientFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
     }
     if (coop::dev::container_route_census::IsEnabled()) g_lastPlace.Set(actor);   // the census drill's read, armed by its row only
     g_pending.push_back(PendingPlace{actor, R::InternalIndexOf(actor), 0, fromContainerExtract,
-                                     playerAuthored});
+                                     playerAuthored, coop::verb_birth::InVerb()});
     if (fromContainerExtract)
         UE_LOGI("[PROP-DROP] CLIENT enqueued container-EXTRACT birth actor=%p (admitted at drain)", actor);
     if (playerAuthored) {
@@ -493,12 +497,14 @@ void Tick(coop::net::Session* session) {
         // tore it out. Like a menu prop and unlike a freshBirth it is not born into a hand: it falls
         // where it was torn, so it goes as an ordinary drop intent and its host copy is not put to sleep.
         // The same route takes a cig pack's last cig's empty pack (the `cigop` row), a balloon pack's balloon tied to a
-        // nail and the Monique plush a baguette's eat leaves in place of another baguette.
+        // nail, the Monique plush a baguette's eat leaves in place of another baguette and what a client's verb on a
+        // shared prop makes (coop/props/verb_birth).
         const bool isNotebookSheet =
             ue_wrap::notebook::IsNotebookSheet(e.actor) ||
             IsEmptyCigPack(e.actor) ||
             IsTiedBalloon(e.actor) ||
-            IsMoniquePlush(e.actor);
+            IsMoniquePlush(e.actor) ||
+            e.verbBirth;
         const bool freshBirth = !parked &&
             (isDiscBirth ||
              (ue_wrap::tape_caddy::EnsureResolved() &&
@@ -615,6 +621,7 @@ void Tick(coop::net::Session* session) {
                 freshBirth     ? "FRESH-BIRTH intent"
                 : e.playerSpawn ? "PLAYER-SPAWN intent"
                 : isNotebookSheet ? "NOTEBOOK-SHEET intent"
+                  "a client verb's making)"
                                 : "drop intent",
                 key.c_str(), cls.c_str(),
                 WireToWide(p.propName.len, p.propName.data, sizeof(p.propName.data)).c_str(),
