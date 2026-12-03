@@ -304,3 +304,19 @@ names the angles to every player, the camcorder on it turning with the host's.
 
 `[V]` (`coop/dev/entity_probe`, three peers): slot 1's torch in the host's holder and camcorder on its tripod stood
 mounted on all three, and its turn of the tripod to 20, 0, 30 reached the host and slot 2.
+
+## A prop's own action 4, run by the host
+
+A bandage bag's action 4 opens it (its opened bag in its place, a bandage beside it), a scuba mask's takes its tank off (the
+tank beside it with its fuel, the mask empty), a toilet roll's tears a sheet off (at none, its empty roll in its place) and a
+brick stack's takes a brick into the player's hands (the stack ends at none). On a client each made its props there alone
+and moved its own copy's count, so a stack or a mask could give the same brick or tank twice. Now a client's action 4 on a
+shared one is cancelled and asked of the host (`HostAction`, `coop/props/prop_act_hostact`, applied at the grant): the host
+runs the prop's own action 4 with the asker's body as its player, or counts a brick off the stack and spawns it at the
+stack's socket (the host cannot put an item in a client's hands, so the asker picks the brick up). The mask's fuel, the
+roll's sheets and the stack's bricks go out on `prop_verb_sync`'s sweep. A poo striking a toilet roll is the host's strike
+alone: a client's copy is refused it, and the host's explosion and both ends reach every player.
+
+`[V]` (`coop/dev/entity_probe`, `hostact`, three peers): slot 1's action 4 opened the host's bandage bag, took the tank of 50
+off the mask, tore two sheets off the roll (24 to 22) and took two bricks off the stack (48 to 46), the same on the host and
+slot 1; slot 2 had the host's tank and counts.

@@ -121,6 +121,10 @@ UE_FACT_FN(kRowSpatulaFlip, "prop_verb_sync", L"prop_spatula_C", L"playerHandUse
 // prop_vidcamTripod_C: its turns (ActionName rotX+/-, rotY+/-, rotZ+/-, and the wheel while it is used) step `angle_x`, `angle_y`
 // and `angle_z` and run setAngle, which clamps them (x to 45, y to 90, z round 360) and turns its `axis`, its camcorder with it.
 UE_FACT_FN(kRowTripodAngle, "prop_verb_sync", L"prop_vidcamTripod_C", L"setAngle", Declared);
+// prop_toiletPaperRoll_C: a poo striking it (its own hit event) destroys both and spawns an explosion; each copy struck its own
+// poo, and a client's explosion is dissolved. Only the host's strike runs: its explosion and both ends reach every player.
+UE_FACT_FN(kRowRollHit, "prop_verb_sync", L"prop_toiletPaperRoll_C",
+           L"BndEvt__prop_poo_physicsImpact_K2Node_ComponentBoundEvent_1_hitEvent__DelegateSignature", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -153,7 +157,7 @@ constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
 constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlot1 = 0x50565320, kTagFurSlot2 = 0x50565321,
               kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
-constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D;
+constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -161,6 +165,9 @@ constexpr const wchar_t* kPizza = L"prop_pizza_C";
 // on it (coop/props/prop_act_usedon) or taken off fills or empties it on the host, and the sweep names it.
 constexpr const wchar_t* kScuba = L"prop_equipment_scuba_C";
 constexpr const wchar_t* kTripod = L"prop_vidcamTripod_C";
+// A brick stack's `bricks` and a toilet roll's `sheets`, which the host action family (coop/props/prop_act_hostact) counts.
+constexpr const wchar_t* kStack = L"prop_container_brickstack_C";
+constexpr const wchar_t* kRoll = L"prop_toiletPaperRoll_C";
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
                                          L"prop_food_potatoCooked_C", L"prop_bloodGib_C"};
@@ -172,7 +179,7 @@ constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm 
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -354,6 +361,12 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindPot;
         const uint8_t* const d = Byte(o, L"dirtlevel");
         p.flags = d ? *d : 0;
+    } else if (IsClass(o, kStack) || IsClass(o, kRoll)) {
+        // Its count, the low byte its state.
+        const int32_t* const n = Int(o, IsClass(o, kStack) ? L"bricks" : L"sheets");
+        p.kind = IsClass(o, kStack) ? kKindStack : kKindRoll;
+        p.value = n ? *n : 0;
+        p.flags = static_cast<uint8_t>(p.value & 0xFF);
     } else if (IsClass(o, kTripod)) {
         // Its angles, packed.
         uint32_t packed = 0;
@@ -547,6 +560,8 @@ const char* KindName(uint8_t k) {
     case kKindPizza: return "pizza";
     case kKindScuba: return "scuba mask";
     case kKindTripod: return "tripod";
+    case kKindStack: return "brick stack";
+    case kKindRoll: return "toilet roll";
     case kKindDuc: return "duck";
     case kKindLlama: return "llama";
     case kKindDream: return "dream plush";
@@ -670,7 +685,8 @@ sg::Verdict OnDucUsePre(const sg::Call& c) {
 // CLIENT: a llama's scare is the host's roll (its launch crosses as the prop's motion, its cry and light as its `h`);
 // a dream plush's evil, and a motion light's light, are the host's.
 sg::Verdict OnRefusePre(const sg::Call& c) {
-    if ((c.tag != kTagLlamaCheck && c.tag != kTagDreamFire && c.tag != kTagDreamWater && c.tag != kTagMotionSense) ||
+    if ((c.tag != kTagLlamaCheck && c.tag != kTagDreamFire && c.tag != kTagDreamWater && c.tag != kTagMotionSense &&
+         c.tag != kTagRollHit) ||
         !Live())
         return sg::Verdict::Run;
     return sg::Verdict::Cancel;
@@ -892,7 +908,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba, kTripod}) {
+                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -954,6 +970,7 @@ const Watch kWatches[] = {
     {&kRowSlicePotatoH, kTagSlice + 6, &OnSlicePre, nullptr},      {&kRowSliceGib, kTagSlice + 7, &OnSlicePre, nullptr},
     {&kRowSpatulaFlip, kTagSpatulaFlip, &OnSpatulaFlipPre, nullptr},
     {&kRowTripodAngle, kTagTripodAngle, nullptr, &OnTripodAnglePost},
+    {&kRowRollHit, kTagRollHit, &OnRefusePre, nullptr},
 };
 
 }  // namespace
@@ -1150,6 +1167,8 @@ void OnState(const N::PropVerbStatePayload& p) {
         if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
         if (int32_t* h = Int(o, L"honey")) *h = p.value;
         Upd(o);
+    } else if ((p.kind == kKindStack && IsClass(o, kStack)) || (p.kind == kKindRoll && IsClass(o, kRoll))) {
+        if (int32_t* const n = Int(o, p.kind == kKindStack ? L"bricks" : L"sheets")) *n = p.value;
     } else if (p.kind == kKindTripod && IsClass(o, kTripod)) {
         int32_t x = 0, y = 0, z = 0;
         uint32_t now = 0;
