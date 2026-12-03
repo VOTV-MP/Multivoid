@@ -4,8 +4,8 @@
 // (ue_wrap/actors/grime_spill). Each peer would land its own at its own spot, so:
 //   - HOST: a decal its projectile leaves is sent where it landed, with its turn and its dirt (SpillState).
 //   - CLIENT: a decal its own projectile leaves is removed. When that liquid was in this player's hand, the decal is
-//     sent to the host first (SpillIntent); the host checks its class (only the lane's table names one), its reach and, for
-//     a mark, its budget and, for a poo's splat, a poo near it, makes it and sends it back.
+//     sent to the host first (SpillIntent); the host checks its class (only the lane's table names one), its slot's budget, its
+//     reach and, for a poo's splat, a poo near it, makes it and sends it back.
 // A decal is made at the same transform on every peer, so grime_sync carries its cleaning as a saved decal's. A joiner gets
 // every live spill again. A spill that just landed carries its splash, which every peer whose own flight did not land
 // it plays. A pour's sound is sent too (SpillPour; a client's from a bottle in hand, SpillPourIntent). A bleeding body's

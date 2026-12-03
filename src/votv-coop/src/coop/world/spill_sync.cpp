@@ -504,7 +504,7 @@ void HostTick(coop::net::Session& s) {
             continue;
         }
         if (ruling.wipe) {   // the client wiped the host's spill away: the host's goes, and its end says so
-            void* d = ruling.inReach ? GS::FindSpill(sp.className, sp.location, kSameSpotCm) : nullptr;
+            void* d = GS::FindSpill(sp.className, sp.location, kSameSpotCm);
             if (d) {
                 E::DestroyActor(d);
                 UE_LOGI("spill: slot %d wiped a %ls away -- gone on the host", in.slot, sp.className.c_str());
@@ -733,7 +733,7 @@ void OnDisconnect() {
     if (g_sent || g_made || g_refused || g_removed)
         UE_LOGI("spill: session end -- sent=%u made=%u refused=%u own removed=%u", g_sent, g_made, g_refused, g_removed);
     g_sent = g_made = g_refused = g_removed = 0;
-    ResetMarkBudgets();
+    ResetIntentBudgets();
     Reset();
     g_live.store(false);
     g_session.store(nullptr);

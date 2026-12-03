@@ -31,7 +31,13 @@ struct IntentRuling {
     Kind kind = Kind::Other;
 };
 
-// HOST: the ruling on `p`, sent by `slot` whose body stands at `by`; `cls` is the class name `p` carries. Game thread.
+// HOST: the ruling on `p`, sent by `slot` whose body stands at `by`; `cls` is the class name `p` carries. Every kind of intent
+// (a spill, a mark, a wipe) spends one token of its slot's bucket once its class is a row of the table, before the reach, the
+// poo or the class load is looked at; a refused intent has spent it all the same. Game thread.
 IntentRuling JudgeIntent(int slot, const coop::net::SpillPayload& p, const std::wstring& cls, const ue_wrap::FVector& by);
+
+// Every slot's buckets full again (a session's end), and one slot's (that slot's leave).
+void ResetIntentBudgets();
+void ResetIntentBudgetOf(int slot);
 
 }  // namespace coop::spill_sync
