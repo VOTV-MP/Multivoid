@@ -4,17 +4,22 @@
 #include "coop/dev/event_cue_drill_detail.h"
 
 #include "coop/dev/event_trigger.h"
+#include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/photo_flash_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/event_cue_sync.h"
 #include "coop/world/flyover_sync.h"
+#include "coop/world/fridge_knock_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/obelisk_sync.h"
 #include "coop/world/sirenpost_sync.h"
+#include "coop/world/skele_chair_sync.h"
 #include "coop/world/wanderer_sync.h"
 #include "coop/world/world_actor_sync.h"
+#include "ue_wrap/actors/woodchipper.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -202,6 +207,65 @@ const wchar_t* MirrorClass(Arm arm) { return arm == Arm::Wisp ? L"HoelUfo_C" : L
 
 const wchar_t* MovedClass(Arm arm) { return arm == Arm::SirenPost ? L"sirenpost_C" : L"teleBooth_C"; }
 
+// ---- the sound lanes' arms ----
+// fridge and fridge_quiet (cues 133, 134), skeleton (141), chipper (137), shutter (140) and shutter_ask, and the joins of
+// the fridge, the skeleton and the chipper. A sound's effect is read as the state its cue was to set (the fridge's knocked
+// flag, the quiet knock's volume and pitch, the skeleton actor, the chip loop's bIsActive) or, for a shutter and its flash,
+// the lane's count of the play calls it made. shutter_ask is the one arm whose act is the client's and whose effect the
+// host reads. Reds: the client's event_cue_send_off, and photo_flash_ask_off for shutter_ask.
+
+constexpr float kQuietVolume = 0.7f, kQuietPitch = 1.3f;   // the quiet knock's sound as the host's arm sets it
+constexpr float kSameEps = 0.01f;
+constexpr const wchar_t* kChipperPath = L"/Game/objects/woodchipper.woodchipper_C";
+constexpr float kChipperAheadCm = 250.f;
+
+// A component or actor a class holds in the property `name`, if it is live.
+void* PartOf(void* obj, const wchar_t* name) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    void* v = nullptr;
+    if (off >= 0) std::memcpy(&v, static_cast<const uint8_t*>(obj) + off, sizeof(v));
+    return v && R::IsLive(v) ? v : nullptr;
+}
+
+int32_t* IntPtrOf(void* obj, const wchar_t* name) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    return off < 0 ? nullptr : reinterpret_cast<int32_t*>(static_cast<uint8_t*>(obj) + off);
+}
+
+bool WriteBool(void* obj, const wchar_t* name, bool v) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), name, off, mask) || off < 0 || mask == 0) return false;
+    uint8_t& b = static_cast<uint8_t*>(obj)[off];
+    b = v ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
+    return true;
+}
+
+bool SetFloat(void* comp, const wchar_t* fn, const wchar_t* param, float v) {
+    ue_wrap::ParamFrame f(comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), fn) : nullptr);
+    return f.valid() && f.Set<float>(param, v) && ue_wrap::Call(comp, f);
+}
+
+bool Near(float a, float b) { return std::fabs(a - b) < kSameEps; }
+
+// The quiet knock's sound component on a peer's basement fridge.
+void* QuietKnockAudio() { return PartOf(FirstOf(L"fridgeGlow_C"), L"audio_knockObscure"); }
+
+// A chipper's chip loop is on: the component chippingSnd(true) activates.
+int ChipLoopActive(void* chipper) { return BoolOf(PartOf(chipper, L"woodchipper_chipLoop"), L"bIsActive"); }
+
+// mainGamemode_C::photo at the local player, with the flash: what a camera's click calls on its taker's machine.
+bool TakePhoto() {
+    void* const gm = FirstOf(L"mainGamemode_C");
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    if (!gm || !me || !E::TryGetActorLocation(me, at)) return false;
+    ue_wrap::FRotator rot{};
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gm), L"photo"));
+    return f.valid() && f.SetRaw(L"newLocation", &at, sizeof(at)) && f.SetRaw(L"newRotation", &rot, sizeof(rot)) &&
+           f.Set<bool>(L"flash", true) && f.Set<void*>(L"attach", nullptr) && ue_wrap::Call(gm, f);
+}
+
 }  // namespace
 
 uint32_t CueOf(Arm arm) {
@@ -215,11 +279,18 @@ uint32_t CueOf(Arm arm) {
     case Arm::Ghost: return coop::wanderer_sync::kCueWhich;
     case Arm::UfoShow: return coop::flyover_sync::kCueMorningShow;
     case Arm::Saucer: return coop::flyover_sync::kCueDropperDeploy;
+    case Arm::Fridge: return coop::fridge_knock_sync::kCueKnocking;
+    case Arm::FridgeQuiet: return coop::fridge_knock_sync::kCueObscure;
+    case Arm::Skeleton: return coop::skele_chair_sync::kCueSkeleChair;
+    case Arm::Chipper: return coop::woodchipper_chip_sync::kCueChipOn;
+    case Arm::Shutter: return coop::photo_flash_sync::kCueShutterFlash;
     default: return 0;
     }
 }
 
 bool IsRefusal(Arm arm) { return arm == Arm::Box || arm == Arm::WandererRefuse || arm == Arm::SaucerRefuse; }
+
+bool IsClientOriginated(Arm arm) { return arm == Arm::ShutterAsk; }
 
 int MaxTries(Arm arm) { return arm == Arm::Saucer || arm == Arm::UfoShow ? 120 : 12; }
 
@@ -249,6 +320,57 @@ Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why) {
         g_s.exp[0] = BoolOf(gost, L"bHidden") == 1 ? 0.f : 1.f;
         break;
     }
+    case Arm::Fridge: {
+        void* const fridge = FirstOf(L"fridgeGlow_C");
+        if (!fridge) return Step::Wait;
+        if (BoolOf(fridge, L"knocked") == 1) {   // once a session: startKnocking returns at once
+            why = "the host's fridge has knocked already: its big knock cannot be run again";
+            return Step::Invalid;
+        }
+        text = "none";
+        return Step::Done;
+    }
+    case Arm::FridgeQuiet: {   // the volume and pitch the host's quiet knock will carry
+        void* const audio = QuietKnockAudio();
+        if (!audio) return Step::Wait;
+        if (!SetFloat(audio, L"SetVolumeMultiplier", L"NewVolumeMultiplier", kQuietVolume) ||
+            !SetFloat(audio, L"SetPitchMultiplier", L"NewPitchMultiplier", kQuietPitch)) {
+            why = "the host's quiet knock sound could not be given a volume and a pitch";
+            return Step::Invalid;
+        }
+        g_s.exp[0] = kQuietVolume;
+        g_s.exp[1] = kQuietPitch;
+        g_s.exp[2] = 0.f;
+        break;
+    }
+    case Arm::Skeleton:
+        if (!FirstOf(L"triggerBase_skeleChair_C")) return Step::Wait;
+        if (CountOf(L"skeletonChair_C") > 0) {
+            why = "a skeleton sits in the host's chair already: a joiner's copy of it proves nothing";
+            return Step::Invalid;
+        }
+        text = "none";
+        return Step::Done;
+    case Arm::Chipper:   // the world's chipper, or one the host makes beside itself, which its copy on the client waits for
+        if (!FirstOf(L"woodchipper_C")) {
+            void* const cls = R::FindClass(L"woodchipper_C") ? R::FindClass(L"woodchipper_C")
+                                                             : ue_wrap::asset_load::LoadObjectByPath(kChipperPath);
+            void* const me = coop::players::Registry::Get().Local();
+            ue_wrap::FVector at{};
+            if (!cls || !me || !E::TryGetActorLocation(me, at)) return Step::Wait;
+            const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
+            if (!E::SpawnActor(cls, ue_wrap::FVector{at.X + fwd.X * kChipperAheadCm, at.Y + fwd.Y * kChipperAheadCm, at.Z + 60.f}))
+                return Step::Wait;
+            UE_LOGI("%sthe host: a woodchipper spawned beside it (the world has none)", kHead);
+        }
+        text = "none";
+        return Step::Done;
+    case Arm::Shutter: case Arm::ShutterAsk:
+        if (!FirstOf(L"mainGamemode_C")) return Step::Wait;
+        g_s.base = static_cast<int>(coop::photo_flash_sync::Read().shutters);   // the host's own count, for shutter_ask
+        g_s.base2 = static_cast<int>(coop::photo_flash_sync::Read().flashes);
+        text = "none";
+        return Step::Done;
     case Arm::SirenPost: case Arm::Wanderer: {
         void* const a = FirstOf(MovedClass(arm));
         ue_wrap::FVector at{};
@@ -317,19 +439,82 @@ Step HostAct(Arm arm, std::string& why) {
         if (!AnyDropper()) { FireOnce("fallbody_0"); return Step::Wait; }
         return Step::Done;
     case Arm::Box: case Arm::WandererRefuse: return Step::Done;   // the client's call is the arm
+    case Arm::Fridge: {   // the fridge's own startKnocking, as its timer's roll would run it
+        void* const fridge = FirstOf(L"fridgeGlow_C");
+        return fridge && CallOn(fridge, L"startKnocking") ? Step::Done : Step::Wait;
+    }
+    case Arm::FridgeQuiet: {   // knockamount seen standing for a look, then spent: the lane's own mark of a quiet knock played
+        int32_t* const amount = IntPtrOf(FirstOf(L"fridgeGlow_C"), L"knockAmount");
+        if (!amount) return Step::Wait;
+        if (*amount <= 0) {
+            *amount = 3;
+            return Step::Wait;
+        }
+        *amount = 0;
+        return Step::Done;
+    }
+    case Arm::Skeleton: {   // the trigger's own run, as its box's overlap would make it
+        void* const trigger = FirstOf(L"triggerBase_skeleChair_C");
+        if (!trigger) return Step::Wait;
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(trigger), L"runTrigger"));
+        if (!f.valid() || !f.Set<void*>(L"owner", nullptr) || !f.Set<int32_t>(L"index", 0) || !ue_wrap::Call(trigger, f)) {
+            why = "the skeleton chair trigger's runTrigger could not be called";
+            return Step::Invalid;
+        }
+        if (CountOf(L"skeletonChair_C") == 0) {   // the body spawns none without a chair to seat it in
+            why = "the host's run of the skeleton chair trigger made no skeleton";
+            return Step::Invalid;
+        }
+        return Step::Done;
+    }
+    case Arm::Chipper: {   // the intake's own call, which the host's chip makes as it eats
+        void* const chipper = FirstOf(L"woodchipper_C");
+        if (!chipper) return Step::Wait;
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(chipper), L"chippingSnd"));
+        return f.valid() && f.Set<bool>(L"active", true) && ue_wrap::Call(chipper, f) ? Step::Done : Step::Wait;
+    }
+    case Arm::Shutter: return TakePhoto() ? Step::Done : Step::Wait;
+    case Arm::ShutterAsk: return Step::Done;   // the client's photo is the arm
     default: why = "no act"; return Step::Invalid;
     }
 }
 
 // What the host repeats while it waits: the tower ship raised again while the rejoined client is on its way (the game's own
-// loop lowers it within five seconds).
+// loop lowers it within five seconds); the fridge's knock run and the chipper's chipping held open, since each lasts seconds
+// and a rejoin's world-ready is not on a schedule. Each is said when it had to be set again.
 Step HostAgain(Arm arm, bool rejoining) {
     if (arm == Arm::TowerShip && rejoining) {
         void* const ship = FirstOf(L"arirShip_tower_C");
         if (ship && BoolOf(ship, L"visible") != 1) Appear(ship, true);
         return Step::Done;
     }
+    if (arm == Arm::Fridge && rejoining) {
+        void* const fridge = FirstOf(L"fridgeGlow_C");
+        if (fridge && BoolOf(fridge, L"knocking") != 1 && WriteBool(fridge, L"knocking", true))
+            UE_LOGI("%sthe host holds its fridge's knock run open (knocking set again)", kHead);
+        return Step::Done;
+    }
+    if (arm == Arm::Chipper && rejoining) {
+        void* const chipper = FirstOf(L"woodchipper_C");
+        if (chipper && (BoolOf(chipper, L"chipping") != 1 || BoolOf(chipper, L"active") != 1)) {
+            ue_wrap::woodchipper::WriteFuel(chipper, ue_wrap::woodchipper::kMaxFuel);
+            ue_wrap::woodchipper::WriteActive(chipper, true);
+            WriteBool(chipper, L"chipping", true);
+            UE_LOGI("%sthe host holds its chipper chipping (active and chipping set again)", kHead);
+        }
+        return Step::Done;
+    }
     return Step::Wait;
+}
+
+bool HostHolds(Arm arm, std::string& why) {
+    if (arm != Arm::ShutterAsk) { why = "no host reading"; return true; }
+    const coop::photo_flash_sync::Counts c = coop::photo_flash_sync::Read();
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "the host played %u shutter(s) and spawned %u flash(es) for the client's photo",
+                  c.shutters - static_cast<unsigned>(g_s.base), c.flashes - static_cast<unsigned>(g_s.base2));
+    why = buf;
+    return c.shutters > static_cast<unsigned>(g_s.base) && c.flashes > static_cast<unsigned>(g_s.base2);
 }
 
 // ---- the client -------------------------------------------------------------------------------
@@ -355,8 +540,61 @@ Step ClientArm(Arm arm, bool join, std::string& why) {
         g_s.base = CountOf(MirrorClass(arm));
         if (g_s.base > 0) { why = "one stands here already: a mirror cannot be told from it"; return Step::Invalid; }
         break;
+    case Arm::Fridge: {
+        void* const fridge = FirstOf(L"fridgeGlow_C");
+        if (!fridge) return Step::Wait;
+        if (BoolOf(fridge, L"knocked") == 1) { why = "this client's fridge has knocked already: its knock cannot be told from the host's"; return Step::Invalid; }
+        break;
+    }
+    case Arm::FridgeQuiet: {
+        void* const audio = QuietKnockAudio();
+        const float* const vol = FloatOf(audio, L"VolumeMultiplier");
+        const float* const pitch = FloatOf(audio, L"PitchMultiplier");
+        if (!vol || !pitch) return Step::Wait;
+        if (Near(*vol, kQuietVolume) && Near(*pitch, kQuietPitch)) {
+            why = "this client's quiet knock sound has the host's volume and pitch already";
+            return Step::Invalid;
+        }
+        break;
+    }
+    case Arm::Skeleton:
+        if (!FirstOf(L"triggerBase_skeleChair_C")) return Step::Wait;
+        g_s.base = CountOf(L"skeletonChair_C");
+        if (g_s.base > 0) { why = "a skeleton sits in this client's chair already: a new one cannot be told from it"; return Step::Invalid; }
+        break;
+    case Arm::Chipper: {
+        void* const chipper = FirstOf(L"woodchipper_C");   // the host's chipper's copy, which the host's arm waits for here
+        if (!chipper) return Step::Wait;
+        if (ChipLoopActive(chipper) != 0) {
+            why = "this client's chipper's loop is active already (or does not read): a chip cannot be told from it";
+            return Step::Invalid;
+        }
+        break;
+    }
+    case Arm::Shutter: case Arm::ShutterAsk: {
+        if (!FirstOf(L"mainGamemode_C")) return Step::Wait;
+        const coop::photo_flash_sync::Counts c = coop::photo_flash_sync::Read();
+        g_s.base = static_cast<int>(c.shutters);
+        g_s.base2 = static_cast<int>(c.flashes);
+        break;
+    }
     default: break;
     }
+    return Step::Done;
+}
+
+Step ClientOriginate(Arm arm, std::string& why) {
+    if (arm != Arm::ShutterAsk) { why = "no client act"; return Step::Invalid; }
+    const unsigned asked0 = coop::photo_flash_sync::Read().asked;
+    if (!TakePhoto()) return Step::Wait;
+    const unsigned asked = coop::photo_flash_sync::Read().asked - asked0;
+    char buf[120];
+    if (asked != 1) {
+        std::snprintf(buf, sizeof(buf), "the client's photo was taken and its lane sent %u ask(s) for it, wanted 1", asked);
+        why = buf;
+        return Step::Fail;
+    }
+    why = "the client's photo was asked of the host";
     return Step::Done;
 }
 
@@ -420,7 +658,8 @@ bool Arrived(Arm arm) {
         return Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Wanderer: return g_s.join ? s.count >= WandererPresent() : Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Ghost: return static_cast<int>(s.x) == 2 && ((static_cast<int>(s.y) & 1) != 0) == (g_s.exp[0] > 0.5f);
-    default: return true;   // the obelisk, the UFO's show, the saucer's deploy: the cue's arrival
+    case Arm::FridgeQuiet: return Near(s.x, g_s.exp[0]) && Near(s.y, g_s.exp[1]);   // the host's volume and pitch
+    default: return true;   // the obelisk, the UFO's show, the saucer's deploy, the other sound cues: the cue's arrival
     }
 }
 
@@ -494,6 +733,42 @@ bool Holds(Arm arm, std::string& why) {
         std::snprintf(buf, sizeof(buf), "the copy is %.0f cm from the host's place", d);
         why = buf;
         return d < kAtCm;
+    }
+    case Arm::Fridge: {
+        const int knocked = BoolOf(FirstOf(L"fridgeGlow_C"), L"knocked");
+        std::snprintf(buf, sizeof(buf), "this client's basement fridge: knocked %d", knocked);
+        why = buf;
+        return knocked == 1;
+    }
+    case Arm::FridgeQuiet: {
+        void* const audio = QuietKnockAudio();
+        const float* const vol = FloatOf(audio, L"VolumeMultiplier");
+        const float* const pitch = FloatOf(audio, L"PitchMultiplier");
+        std::snprintf(buf, sizeof(buf), "the quiet knock sound has volume %.2f and pitch %.2f, the host's %.2f and %.2f",
+                      vol ? *vol : -1.f, pitch ? *pitch : -1.f, g_s.exp[0], g_s.exp[1]);
+        why = buf;
+        return vol && pitch && Near(*vol, g_s.exp[0]) && Near(*pitch, g_s.exp[1]);
+    }
+    case Arm::Skeleton: {
+        const int n = CountOf(L"skeletonChair_C");
+        std::snprintf(buf, sizeof(buf), "skeletonChair_C %d -> %d", g_s.base, n);
+        why = buf;
+        return n > g_s.base;
+    }
+    case Arm::Chipper: {
+        const EC::CueSeen s = EC::SeenOf(CueOf(arm));
+        void* const chipper = NearestOf(L"woodchipper_C", s.x, s.y, s.z);
+        const int active = chipper ? ChipLoopActive(chipper) : -1;
+        std::snprintf(buf, sizeof(buf), "the chipper's copy: chip loop active %d", active);
+        why = buf;
+        return active == 1;
+    }
+    case Arm::Shutter: {
+        const coop::photo_flash_sync::Counts c = coop::photo_flash_sync::Read();
+        std::snprintf(buf, sizeof(buf), "this client played %u shutter(s) and spawned %u flash(es) for the host's photo",
+                      c.shutters - static_cast<unsigned>(g_s.base), c.flashes - static_cast<unsigned>(g_s.base2));
+        why = buf;
+        return c.shutters > static_cast<unsigned>(g_s.base) && c.flashes > static_cast<unsigned>(g_s.base2);
     }
     default: why = "no state"; return false;
     }

@@ -55,9 +55,12 @@ Chosen Choose() {
             {"ghost", Arm::Ghost, false}, {"ufo_show", Arm::UfoShow, false}, {"saucer", Arm::Saucer, false},
             {"wisp", Arm::Wisp, false}, {"trifo", Arm::Trifo, false}, {"box", Arm::Box, false},
             {"wanderer_refuse", Arm::WandererRefuse, false}, {"saucer_refuse", Arm::SaucerRefuse, false},
+            {"fridge", Arm::Fridge, false}, {"fridge_quiet", Arm::FridgeQuiet, false}, {"skeleton", Arm::Skeleton, false},
+            {"chipper", Arm::Chipper, false}, {"shutter", Arm::Shutter, false}, {"shutter_ask", Arm::ShutterAsk, false},
             {"join", Arm::TowerShip, true}, {"join_tower_ship", Arm::TowerShip, true},
             {"join_host_event", Arm::HostEvent, true}, {"join_sirenpost", Arm::SirenPost, true}, {"join_borg", Arm::Borg, true},
-            {"join_wanderer", Arm::Wanderer, true},
+            {"join_wanderer", Arm::Wanderer, true}, {"join_fridge", Arm::Fridge, true}, {"join_skeleton", Arm::Skeleton, true},
+            {"join_chipper", Arm::Chipper, true},
         };
         static char tag[64];
         for (const Row& r : rows)
@@ -187,6 +190,11 @@ void HostTick() {
         return;
     case 2:
         if (!PS::Peek("got", text)) { Overdue(); return; }
+        if (D::IsClientOriginated(c.arm)) {   // the client's act, and the effect of it that the host reads in its own world
+            if (!D::HostHolds(c.arm, why)) { Overdue(); return; }
+            Decide(RV::Outcome::Pass, "%s; %s", text.c_str(), why.c_str());
+            return;
+        }
         if (!c.join) {
             Decide(RV::Outcome::Pass, "the client shows the effect: %s", text.c_str());
             return;
@@ -239,6 +247,16 @@ void ClientTick(bool rejoined) {
     case 0: Arming(rejoined ? "expect2" : "expect"); return;
     case 1:
         D::TickWatches(c.arm);
+        if (D::IsClientOriginated(c.arm)) {   // the client's own act, which its lane is to tell the host
+            const Step st = D::ClientOriginate(c.arm, why);
+            if (st == Step::Wait) { Overdue(); return; }
+            if (st == Step::Invalid) { Decide(RV::Outcome::Invalid, "%s", why.c_str()); return; }
+            if (st == Step::Fail) { Decide(RV::Outcome::Fail, "%s", why.c_str()); return; }
+            PS::Mark("got", why);
+            UE_LOGI("%sthe client acted: %s", kHead, why.c_str());
+            g_stage = 3;
+            return;
+        }
         if (D::IsRefusal(c.arm)) {   // the client's own call, which the lane is to stop
             bool refused = false;
             const Step st = D::ClientAct(c.arm, refused, why);
