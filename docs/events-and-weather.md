@@ -84,7 +84,7 @@ client spawns its own copy at the host's start, or at a join while it runs, and 
 eyes its timer spawns stay the host's, a client's copy refused them (`coop/world/weather_fog`) `[RD]` (the fork's first log probe, since replaced by the verdict drill `coop/dev/blackfog_probe`, not yet run on this build:
 the client's fog began and ended in the same second as the host's). The rolling fog's density follows a noise its
 controller seeds at random on each peer; the host's state carries its time, pace and duration too, which a client writes on
-its copy (Ghezra/Multivoid issue 55).
+its copy (Ghezra/Multivoid issue 55). The actor rolls that time 0.2 s after it is made, so the host announces its fog only after the script gate has seen the roll, and a client's mirror, which rolls its own at the same delay, gets the host's time written back at once (`coop/world/weather_fog`).
 
 Fireflies are the one peer-symmetric weather: the spawner rolls a ring around the local camera,
 so every peer keeps its own and shares each spawn, and the union is fireflies near everyone

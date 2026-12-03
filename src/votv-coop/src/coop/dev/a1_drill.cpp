@@ -54,7 +54,6 @@ namespace CR  = coop::config_registry;
 constexpr int kStepSec = 120;             // a bound on the other peer's step or an effect's arrival: INVALID only
 constexpr int kJoinSec = 480;             // a bound on a join
 constexpr float kFogTimeTol = 2.0f;       // the noise time's allowed gap: its own drift over a second is below 0.01, a client's own roll is -1000..1000
-constexpr uint32_t kFogSnaps = 2;         // host fog states written onto the client's actor before it is judged
 constexpr int kDeepCancelDepth = 257;     // the watched body the recursion is cancelled at: the gate names a loop at 256 below it
 constexpr int kDeepTag = 0x41314431;      // 'A1D1'
 constexpr unsigned long kDeepVerdictMs = 2500;   // the verdict reaches the log before the unwinding recursion quits the game
@@ -201,8 +200,8 @@ void RunFogHost(const std::string& tag, bool beforeJoin) {
         }))
         return;
     if (done[0] == 'P')
-        RV::Say(tag.c_str(), RV::Outcome::Pass, "the client's fog noise time stood within %.1f of the host's after %u host states%s",
-                static_cast<double>(kFogTimeTol), kFogSnaps, beforeJoin ? ", the fog having started before its join" : "");
+        RV::Say(tag.c_str(), RV::Outcome::Pass, "the client's fog noise time stood within %.1f of the host's after its own roll over the first host state%s",
+                static_cast<double>(kFogTimeTol), beforeJoin ? ", the fog having started before its join" : "");
 }
 
 void RunFogClient(const std::string& tag) {
@@ -212,24 +211,24 @@ void RunFogClient(const std::string& tag) {
     if (!PS::AwaitText("fog", text, kJoinSec)) return;
     WF::DevFog d;
     float hostTime = 0.f;
-    // The host marks only once its noise is rolled, so states written from here on carry it: judged after kFogSnaps of them.
-    uint32_t armedAt = 0;
-    OnGT([&] { armedAt = WF::DevRead().snaps; });
-    if (!WaitGT("host fog states written onto this client's fog actor", kStepSec, [&] {
+    // The host announces its fog once its noise is rolled, so the FIRST state this client gets carries the time that stays.
+    // The mirror rolls its own time 0.2 s after it is made; what it holds right after that roll is judged, with no later
+    // state to correct it.
+    if (!WaitGT("this client's fog mirror rolled over the host's first state", kStepSec, [&] {
             d = WF::DevRead();
             std::string t;
-            if (d.snaps < armedAt + kFogSnaps || !d.live || !PS::Peek("fog", t)) return false;
+            if (!d.rolled || d.rolledSnaps < 1 || !PS::Peek("fog", t)) return false;
             hostTime = std::strtof(t.c_str(), nullptr);
             return true;
         }))
         return;
-    const float gap = std::fabs(d.time - hostTime);
-    UE_LOGI("a1-drill: CLIENT noise time %.3f, the host's %.3f (gap %.3f) after %u host states", static_cast<double>(d.time),
-            static_cast<double>(hostTime), static_cast<double>(gap), d.snaps);
+    const float gap = std::fabs(d.rolledTime - hostTime);
+    UE_LOGI("a1-drill: CLIENT noise time %.3f after its own roll, the host's %.3f (gap %.3f), %u host state(s) written by then",
+            static_cast<double>(d.rolledTime), static_cast<double>(hostTime), static_cast<double>(gap), d.rolledSnaps);
     if (gap > kFogTimeTol) {
         char why[200];
-        std::snprintf(why, sizeof(why), "the client's fog noise time %.2f is %.2f from the host's %.2f after %u host states",
-                      static_cast<double>(d.time), static_cast<double>(gap), static_cast<double>(hostTime), d.snaps);
+        std::snprintf(why, sizeof(why), "the client's fog noise time %.2f after its own roll is %.2f from the host's %.2f",
+                      static_cast<double>(d.rolledTime), static_cast<double>(gap), static_cast<double>(hostTime));
         ClientFails(tag, "client_done", why);
         return;
     }

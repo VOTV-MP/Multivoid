@@ -67,6 +67,9 @@ struct DevFog {
     float    phase = 0.f;     // its pace
     float    duration = 0.f;  // alpha's
     uint32_t snaps = 0;
+    bool     rolled = false;       // CLIENT: its mirror has rolled its own time since the process began
+    float    rolledTime = 0.f;     // what the time held at that roll, once the host's was written over it
+    uint32_t rolledSnaps = 0;      // the host states written by then
 };
 DevFog DevRead();
 
