@@ -17,6 +17,7 @@
 #include "coop/config/config.h"
 #include "coop/element/death_seam.h"
 #include "coop/interactables/decal_end_tally.h"
+#include "coop/interactables/grime_census.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
@@ -285,24 +286,17 @@ bool g_scanIsFull = false;                                  // pass context
 uint32_t g_replayEpoch = 0;
 uint32_t g_passEpoch = 0;
 
-// What the full pass found, by key: once per world, the places that more than one decal holds (twins share their
-// place's key by design, so this is a census and no fault), and the longest key against the wire's limit.
+// What the full pass found, by key: once per world, handed to the census (coop/interactables/grime_census), which says the
+// places that more than one decal holds (twins share their place's key by design), the values their decals hold, and the
+// longest key against the wire's limit.
 void KeyCensus(uint32_t worldGen) {
     static uint32_t s_gen = 0;
     if (s_gen == worldGen || g_scanFound.empty()) return;
     s_gen = worldGen;
-    std::unordered_map<std::wstring, int> byKey;
-    size_t longest = 0;
-    for (const auto& f : g_scanFound) {
-        ++byKey[f.key];
-        longest = std::max(longest, f.key.size());
-    }
-    size_t shared = 0, extra = 0;
-    for (const auto& kv : byKey) if (kv.second > 1) { ++shared; extra += static_cast<size_t>(kv.second - 1); }
-    UE_LOGI("grime: key census -- %zu decal(s) on %zu key(s): %zu place(s) hold more than one decal (%zu extra, twins "
-            "that share their place's key); the longest key is %zu of the wire's %zu characters (the longest ever made: "
-            "%zu; %u refused as too long, %u spawn-time twin(s) kept out)", g_scanFound.size(), byKey.size(), shared,
-            extra, longest, kWireKeyChars, g_longestKey, g_keysRefused, g_indexNowTwins);
+    std::vector<coop::grime_census::Decal> decals;
+    decals.reserve(g_scanFound.size());
+    for (const auto& f : g_scanFound) decals.push_back({&f.key, f.ref.actor, Holds(f.ref)});
+    coop::grime_census::Report(decals, {kWireKeyChars, g_longestKey, g_keysRefused, g_indexNowTwins});
 }
 
 void HubPassBegin(void*, bool isFull) {
