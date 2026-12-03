@@ -22,7 +22,8 @@ enum class Tag : uint16_t {
     kDoorDent = 3,     // the door drill's dent arms: the host's leaves at the hit, in the token
     kDoorDentJoin = 4, // the same drill's joiner leg: the host's leaves, sent after the joiner's snapshot
     kBulk = 5,         // the bulk transfer's drill
-    kCount = 6,
+    kCraft = 6,        // the craft drill: the workbench's bench, ask, done and ended words
+    kCount = 7,
 };
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.
@@ -39,5 +40,8 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p);
 // The last token received under `tag` (0 before any) and how many markers of it have been received.
 uint32_t Last(Tag tag);
 uint32_t Count(Tag tag);
+// The token of the marker received at `index` under `tag` (0-based, in arrival order): 0 before it arrived or once more than
+// eight later ones have.
+uint32_t TokenAt(Tag tag, uint32_t index);
 
 }  // namespace coop::dev::drill_marker
