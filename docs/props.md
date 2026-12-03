@@ -295,7 +295,7 @@ save object, addressed by an index the container holds, and every mutating verb 
 two dispatch seams a hook can intercept. The script-body gate does see it -- that is how this lane learns a container
 changed -- but it runs on the presser's own machine, and no local body can wait for an answer from across the network. So
 the host publishes the contents (`coop/props/container_contents_sync`): one slice of its array per live container is
-sent at a joiner's ready edge and on change, and a client's mirror is display only. A client's only slice is a thrown
+sent at a joiner's ready edge and on change, and a client's mirror is display only. A slice past the chunk ceiling (about 56 KB: a storage holding a full box) crosses deflated (`coop/net/blob_chunks`). A client's only slice is a thrown
 container's birth, bounded by its arrival rate; the host refuses every other client slice and answers the author with
 its own truth (`coop/props/container_truth`). A change a client makes to a shared container is an act the host judges,
 and an extraction on a client is a container-extract birth through the intent door above. The game arms a container's
@@ -393,7 +393,7 @@ text is the prop's save record and crosses on the record lane above with no mess
 A page torn out of a notebook is `prop_notebook_paper_C`, born by a client's prop birth route
 (`coop/props/prop_drop_intent`). The drawn pixels of `prop_paper_drawable_C` are in no save
 record and do not cross; that paper has a claim only. `[RD]` for the Blueprints, `[?]` until the
-notebook drill has run.
+notebook drill has run. A drawable paper's drawing (`prop_paper_drawable_C`, its 210x128 render target) crosses when its drawer's screen closes (`coop/props/paper_draw_sync`, PaperImage): the picture as PNG, a client's to the host, which takes it from a drawer within 8 m and sends it on, and each peer draws it over its copy; a joiner gets every paper drawn this session `[V]` (on the fork's build, a fork-only probe, three peers: slot 1's red paper hashed the same on the host and reached the second client).
 
 ### Sleeping bags and mattresses
 

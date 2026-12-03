@@ -4,6 +4,7 @@
 #include "coop/session/subsystems.h"
 
 #include "coop/world/balance_sync.h"
+#include "coop/props/paper_draw_sync.h"
 #include "coop/interactables/comp_sync.h"
 #include "coop/interactables/console_state_sync.h"
 #include "coop/interactables/desk_input_sync.h"
@@ -156,6 +157,7 @@ void ConnectReplayForSlot(int slot) {
     coop::flood_sync::SendJoin(slot);                            // and the basement's pipes and flood
     coop::generator_sync::SendJoin(slot);                        // and every portable generator
     coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
+    coop::paper_draw_sync::SendJoin(slot);                       // and every paper drawn this session
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm

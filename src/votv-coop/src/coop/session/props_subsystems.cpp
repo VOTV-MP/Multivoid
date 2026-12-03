@@ -4,6 +4,7 @@
 
 #include <cstdint>
 
+#include "coop/props/paper_draw_sync.h"
 #include "coop/dev/cleanup_trace.h"  // each call named as it runs when the row is set
 #include "coop/props/bracket_position_wait.h"
 #include "coop/props/container_birth.h"
@@ -93,6 +94,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_throw::OnDisconnect());  // the thrower's records of its own throws
     COOP_CLEANUP_STEP("disconnect", coop::trash_pile_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::pack_trash_intent::OnDisconnect());  // with no session the game's own bagging stands
+    COOP_CLEANUP_STEP("disconnect", coop::paper_draw_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::trash_collect_sync::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::trash_channel::OnDisconnect());  // drop the per-eid trash sync-time-context map
     COOP_CLEANUP_STEP("disconnect", coop::trash_sweep::OnDisconnect());  // drop the swept clumps still rolling
