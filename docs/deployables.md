@@ -148,3 +148,15 @@ built reach a joiner only through the save.
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
+
+A kavotia gun's and an Igetis gun's shot (`kavotiaShot_C`, `tentacleBallShot_C`) is a world actor the host mirrors; a
+client's own was its alone. The shot a client's own fire makes is removed when the fire returns and asked of the host
+(`GunShotAsk`, `coop/props/gun_sync`), which fires it within 6 m of the shooter for every peer. `[V]` (on the fork's build, a fork-only probe, three
+peers): both of slot 1's shots were fired by the host and mirrored on both clients. A doohickey gun's laser
+(`doohickeyLazer_C`) shoots its beam and damage in its own begin play, so a client's fire is refused before the laser is
+made and asked of the host from the player's eyes; the host's laser is a world actor every peer mirrors, the shooter's
+own copy included. `[V]` (the same probe): the laser began at slot 1's eyes on the host and both clients.
+A sonic gun's blast pushes and damages the physics props around its holder's camera; a client's ran on copies the
+host's pose overwrote. Its own knockback, sound and wave stay the shooter's, and its eye and aim go to the host
+(`GunShotAsk` shot 3), which pushes and damages its own props the same way, level geometry shielding as the blast's own
+trace does. `[V]` (on the fork's build, a fork-only probe, three peers): three boxes slot 1 blasted moved 3.6 m on the host and on slot 1's copy alike.

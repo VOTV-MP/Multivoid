@@ -1548,6 +1548,12 @@ enum class ReliableKind : uint16_t {
     // sound and flash and leaves its bullet holes. Not pre-world. GunShotPayload.
     GunShot = 359,
 
+    // CLIENT->HOST a shot its player's kavotia or Igetis gun fired (coop/props/gun_sync): the shot's class and its spawn
+    // transform. The host fires it, a world actor every peer mirrors. Never relayed; not pre-world. GunShotAskPayload.
+    // CLIENT->HOST a shot its player's kavotia, Igetis or doohickey gun fired (coop/props/gun_sync): the shot's class
+    // and its spawn transform. The host fires it, a world actor every peer mirrors. Never relayed; not pre-world.
+    // GunShotAskPayload.
+    GunShotAsk = 371,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -5326,6 +5332,15 @@ struct ExplosionSpawnPayload {
     uint32_t ignoreId;                   // per ignoreKind; 0 when none
 };
 static_assert(sizeof(ExplosionSpawnPayload) == 72, "ExplosionSpawnPayload must be 72 bytes");
+// A client's fun gun shot for the host to fire (GunShotAsk): which shot class, where it began and its rotation.
+struct GunShotAskPayload {
+    uint8_t shot;      // coop/props/gun_sync's shot row
+    uint8_t _pad[3];
+    float locX, locY, locZ;
+    float pitch, yaw, roll;
+};
+static_assert(sizeof(GunShotAskPayload) == 28, "GunShotAskPayload must be 28 bytes");
+
 static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
               "ExplosionSpawnPayload must fit in one reliable datagram");
 
