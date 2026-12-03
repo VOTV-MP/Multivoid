@@ -1,7 +1,8 @@
 // coop/dev/atv_riders_drill_seat_offset.cpp -- the ATV riders drill's measurement of where each peer puts the driver: one line
 // per seating, every point in the ATV root's own axes (the offset from the root, rotated by the root's rotation undone), so the
-// lines of different peers compare. The local driver's line is a measurement only; a remote driver's VISIBLE body (its pelvis
-// bone) is also judged against the game's own seat point, the ATV's `sitarrow`, once the sit pose has applied (JudgeRemoteSeat).
+// lines of different peers compare. The local driver's line is a measurement only; each of a remote driver's two bodies (its pelvis
+// bone against the game's own seat point, the ATV's `sitarrow`, and both thighs against the horizontal) is also judged once the
+// sit pose has applied (JudgeRemoteSeat).
 //
 // The MEASURE line (`atv-seat MEASURE role=<driver|puppet>`) is the measurement the placement of a remote driver's body waits
 // on: where the body's actor stands against `playerHit` and `sitarrow`, with its capsule half-height, its visible mesh's relative
@@ -248,17 +249,20 @@ RemoteSeat MeasureRemoteSeat(uint8_t slot) {
         void* const mesh = comps[i] && R::IsLive(comps[i]) ? comps[i] : nullptr;
         if (mesh) m.bodies[i] = SayBody("puppet", kBodyName[i], body, mesh, s, sit, root, rot);
     }
-    m.read = s && m.bodies[1].pelvisRead;
+    m.read = s;
+    for (const SeatBody& sb : m.bodies) m.read = m.read && sb.pelvisRead && sb.legsRead;
     if (s) m.sit = Triple(InRootFrame(sit, root, rot));
     return m;
 }
 
-// The body's seat pose, read on the game thread: false when the puppet or its AnimBP's state machine does not read.
-bool ReadPose(uint8_t slot, ue_wrap::puppet::SeatPoseState& pose) {
+// The two bodies' seat poses, read on the game thread ([0] ACharacter::Mesh, [1] mesh_playerVisible): false for a body whose
+// puppet or AnimBP state machine does not read.
+void ReadPoses(uint8_t slot, ue_wrap::puppet::SeatPoseState (&pose)[2], bool (&read)[2]) {
     coop::RemotePlayer* puppet = coop::players::Registry::Get().Puppet(slot);
     void* const body = puppet && puppet->valid() ? puppet->GetActor() : nullptr;
-    void* const mesh = body ? ue_wrap::puppet::GetMeshPlayerVisibleComponent(body) : nullptr;
-    return mesh && ue_wrap::puppet::ReadSeatPoseState(mesh, pose);
+    void* const comps[2] = {body ? ue_wrap::puppet::GetNativeBodyMeshComponent(body) : nullptr,
+                            body ? ue_wrap::puppet::GetMeshPlayerVisibleComponent(body) : nullptr};
+    for (int i = 0; i < 2; ++i) read[i] = comps[i] && ue_wrap::puppet::ReadSeatPoseState(comps[i], pose[i]);
 }
 
 // The sit pose has applied once the AnimBP's state machine is in atvState and has stayed there for the crossfade of its
@@ -270,6 +274,25 @@ bool PoseApplied(const ue_wrap::puppet::SeatPoseState& p) { return p.inAtvState 
 // above, and the red's body at playerHit 161 above, 53 behind and 28 aside: the vertical band keeps 30+ cm of margin to the
 // seated and the standing read, and the red fails on the vertical and the ahead axes.
 constexpr float kUpMinCm = 20.f, kUpMaxCm = 90.f, kAheadMinCm = 20.f, kAheadMaxCm = 100.f, kSideCm = 25.f;
+
+// A seated body's thigh (thigh bone to knee bone) lies within this many degrees of horizontal in the ATV's axes, both legs: a
+// standing body's thigh is near vertical.
+constexpr float kThighMaxDeg = 35.f;
+
+// A body is seated when its pelvis stands in the band from the sitarrow and both its thighs are near horizontal.
+bool Seated(const SeatBody& b) {
+    const FVector& d = b.fromSeat;
+    return d.Z >= kUpMinCm && d.Z <= kUpMaxCm && d.X >= kAheadMinCm && d.X <= kAheadMaxCm && std::fabs(d.Y) <= kSideCm &&
+           b.thighDeg[0] <= kThighMaxDeg && b.thighDeg[1] <= kThighMaxDeg;
+}
+
+// One body's numbers for the verdict's text.
+std::string Describe(const char* name, const SeatBody& b) {
+    const FVector& d = b.fromSeat;
+    return std::string(name) + ": pelvis " + b.pelvis + " is " + Num("%.0f", d.Z) + " cm above the sitarrow, " + Num("%.0f", d.X) +
+           " ahead of it, " + Num("%.0f", d.Y) + " aside; thighs " + Num("%.0f", b.thighDeg[0]) + " and " +
+           Num("%.0f", b.thighDeg[1]) + " degrees from horizontal";
+}
 
 }  // namespace
 
@@ -311,36 +334,39 @@ bool SayKerfurSeat() {
 }
 
 bool JudgeRemoteSeat(uint8_t slot, int step) {
-    ue_wrap::puppet::SeatPoseState pose;
-    bool poseRead = false;
-    // The read waits for the pose, which the AnimBP's own state machine reports; the bound only ends the run INVALID.
-    if (!PollFn("the remote driver's body takes the sit pose", kPoseS,
+    ue_wrap::puppet::SeatPoseState pose[2];
+    bool poseRead[2] = {false, false};
+    // The read waits for both bodies' pose, which each AnimBP's own state machine reports; the bound only ends the run INVALID.
+    if (!PollFn("the remote driver's bodies take the sit pose", kPoseS,
                 [&]() -> int {
-                    OnGt([&] { poseRead = ReadPose(slot, pose); });
-                    return poseRead && PoseApplied(pose) ? 1 : 0;
+                    OnGt([&] { ReadPoses(slot, pose, poseRead); });
+                    return poseRead[0] && poseRead[1] && PoseApplied(pose[0]) && PoseApplied(pose[1]) ? 1 : 0;
                 },
                 [&] {
-                    return poseRead ? std::string("the AnimBP's machine: atvState ") + (pose.inAtvState ? "yes" : "no") +
-                                          ", " + Num("%.2f", pose.inStateSec) + " s in it, crossfade " +
-                                          Num("%.2f", pose.crossfadeSec) + " s"
-                                    : std::string("the body's AnimBP state machine did not read");
+                    std::string s;
+                    constexpr const char* kName[2] = {"Mesh", "mesh_playerVisible"};
+                    for (int i = 0; i < 2; ++i)
+                        s += std::string(i ? "; " : "") + kName[i] +
+                             (poseRead[i] ? std::string(": the AnimBP's machine in atvState ") + (pose[i].inAtvState ? "yes" : "no") +
+                                                ", " + Num("%.2f", pose[i].inStateSec) + " s in it, crossfade " +
+                                                Num("%.2f", pose[i].crossfadeSec) + " s"
+                                          : std::string(": the AnimBP state machine did not read"));
+                    return s;
                 }))
         return false;
     RemoteSeat m;
     OnGt([&] { m = MeasureRemoteSeat(slot); });
     if (!m.read) {
-        Invalid("the remote driver's body, its pelvis or the ATV's sitarrow did not read (slot " + std::to_string(slot) + ")");
+        Invalid("the remote driver's bodies, their pelvis or thighs or the ATV's sitarrow did not read (slot " +
+                std::to_string(slot) + ")");
         return false;
     }
-    const SeatBody& v = m.bodies[1];
-    const FVector& d = v.fromSeat;
-    const bool upOk = d.Z >= kUpMinCm && d.Z <= kUpMaxCm;
-    if (upOk && d.X >= kAheadMinCm && d.X <= kAheadMaxCm && std::fabs(d.Y) <= kSideCm) return true;
+    if (Seated(m.bodies[0]) && Seated(m.bodies[1])) return true;
     Fail(step, "remote_seat_off",
-         "the remote driver's visible pelvis " + v.pelvis + " is " + Num("%.0f", d.Z) + " cm above the ATV's sitarrow " + m.sit +
-             (upOk ? ", inside the band " : ", outside the band ") + Num("%.0f", kUpMinCm) + ".." + Num("%.0f", kUpMaxCm) +
-             " cm; ahead of it " + Num("%.0f", d.X) + " cm (band " + Num("%.0f", kAheadMinCm) + ".." +
-             Num("%.0f", kAheadMaxCm) + "), aside " + Num("%.0f", d.Y) + " cm (at most " + Num("%.0f", kSideCm) + ")");
+         "the remote driver is not seated on the ATV's sitarrow " + m.sit + " (the band: " + Num("%.0f", kUpMinCm) + ".." +
+             Num("%.0f", kUpMaxCm) + " cm above it, " + Num("%.0f", kAheadMinCm) + ".." + Num("%.0f", kAheadMaxCm) +
+             " ahead, at most " + Num("%.0f", kSideCm) + " aside; thighs at most " + Num("%.0f", kThighMaxDeg) +
+             " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " + Describe("mesh_playerVisible", m.bodies[1]));
     return false;
 }
 

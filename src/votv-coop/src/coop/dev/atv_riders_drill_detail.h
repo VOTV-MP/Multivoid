@@ -124,10 +124,11 @@ bool SitLocal(int& invited);
 // `playerHit` (where the game parks its hidden player) and the sitarrow, then the camera on both roles and the slot and seat
 // pose (`onAtv`) of a remote body; last, where the visible mesh renders: `meshWorld` and its `head` and `pelvis` bones (`none`
 // for a bone the mesh lacks). Both Say calls run on the game thread.
-// JudgeRemoteSeat waits for the body of `slot` to take the sit pose (its AnimBP's state machine in atvState for the crossfade;
-// INVALID after kPoseS), says the line from the drill's own thread and judges the visible pelvis against the ATV's `sitarrow`:
-// within the measured band above, ahead and aside, else FAIL `remote_seat_off` for `step` (naming the pelvis's height above
-// the sitarrow and the band), and INVALID when the body, its pelvis or the sitarrow does not read. False when it said a verdict.
+// JudgeRemoteSeat waits for both rendered bodies of `slot` (ACharacter::Mesh and mesh_playerVisible) to take the sit pose (each
+// AnimBP's state machine in atvState for the crossfade; INVALID after kPoseS), says the lines from the drill's own thread and
+// judges each body: its pelvis against the ATV's `sitarrow` within the measured band above, ahead and aside, and both thighs
+// within 35 degrees of horizontal, else FAIL `remote_seat_off` for `step` (naming both bodies' numbers), and INVALID when a
+// body, its pelvis or thighs or the sitarrow does not read. False when it said a verdict.
 // SayKerfurSeat waits for the kerfur of g_eid to take the sit pose (its machine in atvState for the crossfade; INVALID after
 // kPoseS) and says its `atv-seat BODY` line, from the drill's own thread; false when it said INVALID.
 void SayLocalSeatOffset();
