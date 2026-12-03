@@ -10,6 +10,9 @@
 
 #include "coop/props/wire_sync.h"
 
+#include "coop/props/actor_frame.h"
+#include "coop/props/save_key.h"
+
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -17,7 +20,6 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -109,42 +111,9 @@ uint32_t EidOf(void* a) {
 
 // ---- keys ----
 
-std::string Narrow(const std::wstring& w) {
-    std::string s;
-    for (wchar_t c : w) s.push_back(c < 128 ? static_cast<char>(c) : '?');
-    return s;
-}
-std::string KeyOf(void* wire) {
-    const R::FName* k = Field<R::FName>(wire, L"Key");
-    if (!k || k->ComparisonIndex == 0) return {};
-    std::string s = Narrow(R::ToString(*k));
-    return s == "None" ? std::string{} : s;
-}
-void SetKey(void* wire, const char* key);
-// The wire's key, given one when it has none yet: the game's own GetKey (lib_C::assignKey) hands one back without
-// keeping it, so it is set here, and one of ours when even that is none.
-std::string AssignKey(void* wire) {
-    std::string k = KeyOf(wire);
-    if (!k.empty()) return k;
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(wire), L"GetKey"));
-    if (f.valid() && ue_wrap::Call(wire, f)) {
-        const R::FName out = f.Get<R::FName>(L"key");
-        if (out.ComparisonIndex != 0) k = Narrow(R::ToString(out));
-    }
-    if (k.empty() || k == "None") {
-        static uint32_t s_n = 0;
-        k = "mvwire_" + std::to_string(::GetTickCount64() % 100000000ull) + "_" + std::to_string(++s_n);
-    }
-    SetKey(wire, k.c_str());
-    return KeyOf(wire);
-}
-void SetKey(void* wire, const char* key) {
-    std::wstring w;
-    for (const char* c = key; *c; ++c) w.push_back(static_cast<wchar_t>(*c));
-    const R::FName n = ue_wrap::fname_utils::StringToFName(w);
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(wire), L"setKey"));
-    if (f.valid() && f.Set<R::FName>(L"key", n)) ue_wrap::Call(wire, f);
-}
+using coop::save_key::KeyOf;
+using coop::save_key::SetKey;
+std::string AssignKey(void* wire) { return coop::save_key::AssignKey(wire, "mvwire"); }
 void CopyKey(char (&dst)[N::kWireKeyChars], const std::string& k) {
     std::memset(dst, 0, sizeof(dst));
     std::strncpy(dst, k.c_str(), sizeof(dst) - 1);
@@ -174,33 +143,8 @@ void Destroy(void* a) {
 
 // ---- ends: an actor's own frame ----
 
-struct Axes { FVector x, y, z; };
-Axes AxesOf(const ue_wrap::FRotator& r) {
-    const float d = 3.14159265f / 180.f;
-    const float sp = std::sin(r.Pitch * d), cp = std::cos(r.Pitch * d), sy = std::sin(r.Yaw * d), cy = std::cos(r.Yaw * d),
-                sr = std::sin(r.Roll * d), cr = std::cos(r.Roll * d);
-    return {{cp * cy, cp * sy, sp}, {sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp}, {-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp}};
-}
-bool ToLocal(void* a, const FVector& w, float (&rel)[3]) {
-    FVector at{};
-    ue_wrap::FRotator rot{};
-    if (!E::TryGetActorLocation(a, at) || !E::TryGetActorRotation(a, rot)) return false;
-    const Axes ax = AxesOf(rot);
-    const FVector d{w.X - at.X, w.Y - at.Y, w.Z - at.Z};
-    rel[0] = d.X * ax.x.X + d.Y * ax.x.Y + d.Z * ax.x.Z;
-    rel[1] = d.X * ax.y.X + d.Y * ax.y.Y + d.Z * ax.y.Z;
-    rel[2] = d.X * ax.z.X + d.Y * ax.z.Y + d.Z * ax.z.Z;
-    return true;
-}
-bool ToWorld(void* a, const float (&rel)[3], FVector& w) {
-    FVector at{};
-    ue_wrap::FRotator rot{};
-    if (!E::TryGetActorLocation(a, at) || !E::TryGetActorRotation(a, rot)) return false;
-    const Axes ax = AxesOf(rot);
-    w = {at.X + ax.x.X * rel[0] + ax.y.X * rel[1] + ax.z.X * rel[2], at.Y + ax.x.Y * rel[0] + ax.y.Y * rel[1] + ax.z.Y * rel[2],
-         at.Z + ax.x.Z * rel[0] + ax.y.Z * rel[1] + ax.z.Z * rel[2]};
-    return true;
-}
+using coop::actor_frame::ToLocal;
+using coop::actor_frame::ToWorld;
 
 // The end a hit names: false for an actor no peer can name (the level's own geometry, a creature).
 bool EndOf(const HR::Hit& h, N::WireEnd& e) {

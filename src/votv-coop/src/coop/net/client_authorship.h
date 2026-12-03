@@ -48,6 +48,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::WireAsk:
     case ReliableKind::WireCut:  // a client's own cut; the host's are its own
     case ReliableKind::WirePulse:
+    case ReliableKind::WeldAsk:
+    case ReliableKind::GstAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:
@@ -286,6 +288,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ButterChurnState:
     case ReliableKind::WireBorn:
     case ReliableKind::WirePower:
+    case ReliableKind::WeldBorn:
+    case ReliableKind::GstTie:
+    case ReliableKind::GlueBorn:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:
