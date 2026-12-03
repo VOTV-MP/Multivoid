@@ -129,11 +129,11 @@ bool SitLocal(int& invited);
 // judges each body: its pelvis against the ATV's `sitarrow` within the measured band above, ahead and aside, and both thighs
 // within 35 degrees of horizontal, else FAIL `remote_seat_off` for `step` (naming both bodies' numbers), and INVALID when a
 // body, its pelvis or thighs or the sitarrow does not read. False when it said a verdict.
-// SayKerfurSeat waits for the kerfur of g_eid to take the sit pose (its machine in atvState for the crossfade; INVALID after
+// SayKerfurSeat waits for the kerfur of `eid` to take the sit pose (its machine in atvState for the crossfade; INVALID after
 // kPoseS) and says its `atv-seat BODY` line, from the drill's own thread; false when it said INVALID.
 void SayLocalSeatOffset();
 void SayRemoteSeatOffset(uint8_t slot);
-bool SayKerfurSeat();
+bool SayKerfurSeat(uint32_t eid);
 bool JudgeRemoteSeat(uint8_t slot, int step);
 
 // ---- the steps, in the order the drill runs them ----

@@ -298,14 +298,14 @@ std::string Describe(const char* name, const SeatBody& b) {
 
 void SayRemoteSeatOffset(uint8_t slot) { MeasureRemoteSeat(slot); }
 
-bool SayKerfurSeat() {
+bool SayKerfurSeat(uint32_t eid) {
     ue_wrap::puppet::SeatPoseState pose;
     bool poseRead = false;
     // The kerfur's body is its ACharacter::Mesh; its pose has applied when its machine is in atvState for the crossfade.
     if (!PollFn("the kerfur takes the sit pose", kPoseS,
                 [&]() -> int {
                     OnGt([&] {
-                        void* const actor = KerfurActorGt(g_eid);
+                        void* const actor = KerfurActorGt(eid);
                         void* const mesh = actor ? ue_wrap::puppet::GetNativeBodyMeshComponent(actor) : nullptr;
                         poseRead = mesh && ue_wrap::puppet::ReadSeatPoseState(mesh, pose);
                     });
@@ -320,7 +320,7 @@ bool SayKerfurSeat() {
         return false;
     bool said = false;
     OnGt([&] {
-        void* const actor = KerfurActorGt(g_eid);
+        void* const actor = KerfurActorGt(eid);
         void* const mesh = actor ? ue_wrap::puppet::GetNativeBodyMeshComponent(actor) : nullptr;
         void* const atv = AD::Atv(g_key);
         FVector root{}, sit{};

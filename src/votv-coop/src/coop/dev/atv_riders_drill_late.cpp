@@ -235,7 +235,7 @@ static std::string Reading(const KerfurRead& k, bool withSitarrow) {
 
 bool JudgeKerfurSeat(char leg, const char* when) {
     // The kerfur's body is measured once, at the first read after its seat: the reference a seated puppet body must match.
-    if (leg == 'a' && !SayKerfurSeat()) return false;
+    if (leg == 'a' && !SayKerfurSeat(g_eid)) return false;
     const uint32_t eid = g_eid;
     const KerfurRead k = ReadKerfur(eid);
     if (!k.exists || k.sitarrowCm < 0.f) {

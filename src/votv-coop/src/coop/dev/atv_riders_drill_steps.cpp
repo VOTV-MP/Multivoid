@@ -530,6 +530,9 @@ bool HostFirstJoin() {
         }))
         return false;
     UE_LOGI("atv-riders: step 0: the host sits with its kerfur eid %u; waiting for the driver's reveal", eid);
+    // The game's own kerfur, seated by its own occupyCar, is the reference a seated body must match; it is said here, before
+    // step 1's verdict can end the run.
+    if (!SayKerfurSeat(eid)) return false;
     std::string t, why;
     if (!AwaitMark("s0_done", t, kJoinS, "the driver decides at its reveal")) return false;
     if (!AD::Brake(g_key, why) || !AD::Leave(g_key, why)) {
