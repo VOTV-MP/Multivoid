@@ -301,6 +301,7 @@ set(VOTVCOOP_SOURCES
     src/coop/world/spill_mark_bound.cpp
     src/coop/world/spill_poo_step.cpp
     src/coop/world/spill_sync.cpp
+    src/coop/world/spill_word_match.cpp
     src/coop/world/sus_hole_intent.cpp
     src/coop/world/weather_fog.cpp
     src/coop/world/weather_lightning.cpp

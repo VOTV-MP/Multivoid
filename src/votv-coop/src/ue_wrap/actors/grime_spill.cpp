@@ -95,19 +95,25 @@ bool ReadSpill(void* decal, Spill& out) {
 }
 
 void* FindSpill(const std::wstring& className, const FVector& location, float toleranceCm) {
+    return FindSpillWhere(className, location, toleranceCm, nullptr, nullptr);
+}
+
+void* FindSpillWhere(const std::wstring& className, const FVector& location, float toleranceCm, SpillFilter accept, void* ctx) {
     void* cls = object_index::ClassByName(className.c_str());
     if (!cls) return nullptr;
     struct Find {
         FVector at;
         float tolSq;
+        SpillFilter accept;
+        void* ctx;
         void* found;
-    } find{location, toleranceCm * toleranceCm, nullptr};
-    object_index::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
-        auto* f = static_cast<Find*>(ctx);
+    } find{location, toleranceCm * toleranceCm, accept, ctx, nullptr};
+    object_index::ForEachInstance(cls, [](void* self, void* obj, int32_t) {
+        auto* f = static_cast<Find*>(self);
         FVector l{};
         if (f->found || !R::IsLive(obj) || Default(obj) || !E::TryGetActorLocation(obj, l)) return;
         const float dx = l.X - f->at.X, dy = l.Y - f->at.Y, dz = l.Z - f->at.Z;
-        if (dx * dx + dy * dy + dz * dz <= f->tolSq) f->found = obj;
+        if (dx * dx + dy * dy + dz * dz <= f->tolSq && (!f->accept || f->accept(f->ctx, obj))) f->found = obj;
     }, &find);
     return find.found;
 }

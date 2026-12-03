@@ -7,6 +7,7 @@
 #include "coop/world/spill_intent_judge.h"
 #include "coop/world/spill_mark_bound.h"
 #include "coop/world/spill_poo_step.h"
+#include "coop/world/spill_word_match.h"
 
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_sync.h"
@@ -56,9 +57,6 @@ UE_FACT_FN(kRowFinishSpawningActor, "spill_sync", L"GameplayStatics", L"FinishSp
 // decal that lands later names the master as its source), so a client's own player is told here (effect_bloodLoss_C).
 UE_FACT_FN(kRowAddParticle, "spill_sync", L"bloodDecalMaster_C", L"addParticle", Declared);
 constexpr int kBloodTag = 0x424C4431;   // 'BLD1'
-
-constexpr float kSameSpotCm = 0.001f;    // a decal of the class this near is the one a state names: a copy, and the save's
-                                         // own, lie at the host's floats, and a bottle's pours land a millimetre apart
 constexpr size_t kCap = 64;
 constexpr size_t kMaxSpills = 512;       // the host's spills kept for a joiner
 constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken by a tick
@@ -615,8 +613,8 @@ void ClientTick(coop::net::Session& s) {
             ++g_met;
             continue;
         }
-        void* here = GS::FindSpill(sp.className, sp.location, kSameSpotCm);
         if (p.process == kGone) {
+            void* const here = GS::FindSpill(sp.className, sp.location, kSameSpotCm);
             for (auto it = g_copies.begin(); it != g_copies.end();) it = it->decal.Is(here) ? g_copies.erase(it) : std::next(it);
             if (here) {
                 coop::grime_sync::ForgetDecal(here);   // the host's end, not a wipe of this peer's
@@ -626,7 +624,8 @@ void ClientTick(coop::net::Session& s) {
             }
             continue;
         }
-        if (here && !p.splash) {   // a replay of a spill the save already gave this world
+        // A mark or a replayed spill (no splash) whose decal this world holds is left alone, one decal to one word (spill_word_match.h)
+        if (!p.splash && ClaimUnmatched(sp.className, sp.location)) {
             ++g_met;
             continue;
         }
@@ -636,6 +635,7 @@ void ClientTick(coop::net::Session& s) {
         void* const d = cls ? GS::SpawnSpill(sp) : nullptr;
         ++g_met;
         if (d) {
+            ClaimMade(d);
             if (sp.className != kLeafClass) {   // a leaf's end is the grime lane's, so no wipe of it is asked of the host
                 Sent copy;
                 copy.decal.Set(d);
@@ -670,6 +670,7 @@ void Reset() {
     g_bloodSpills.clear();
     g_worldMarks.clear();
     g_copies.clear();
+    ResetMatches();
     g_intents.clear();
     g_inbox.clear();
     g_outbox.clear();
