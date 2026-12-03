@@ -67,7 +67,7 @@ void*    g_arrowB = nullptr;
 int32_t  g_arrowBIndex = -1;
 uint32_t g_idA = 0;
 uint32_t g_idB = 0;
-std::vector<uint32_t> g_copyIds;  // CLIENT: the numbers of the warp arrow copies made
+std::vector<uint32_t> g_copyIds;  // CLIENT: the numbers of the host's warp arrows held here (copied or bound)
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -306,7 +306,7 @@ void NoteCensusEnd(int slot) {
              ArmName().c_str(), slot, g_idB);
 }
 
-void NoteFixtureCopy(uint32_t id, uint8_t family) {
+void NoteFixtureHeld(uint32_t id, uint8_t family) {
     if (CurrentArm() != Arm::Fixture || family != fam::kShip) return;
     g_copyIds.push_back(id);
 }

@@ -35,8 +35,8 @@ void NoteFixtureSent(void* actor, uint32_t id, uint8_t family);
 // HOST, ambient_fixture_sync: a joiner's census-end for `slot` was sent, after every fixture the host holds.
 void NoteCensusEnd(int slot);
 
-// CLIENT, ambient_fixture_sync: a copy of the host's fixture `id` was made.
-void NoteFixtureCopy(uint32_t id, uint8_t family);
+// CLIENT, ambient_fixture_sync: the host's fixture `id` is held here, as a copy made or a loaded fixture bound to it.
+void NoteFixtureHeld(uint32_t id, uint8_t family);
 
 // HOST, event_active_sync: the game's setEvent began an event of list_events row `row` (null when it maps to none), with
 // or without a peer; the lane records its begin time right after.

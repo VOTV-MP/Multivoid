@@ -569,9 +569,9 @@ void ApplyInbox() {
             c.actor = Ref{copy, R::InternalIndexOf(copy)};
             g_spawned[copy] = c.actor.index;
             ++(ship ? g_counters.shipCopies : branch ? g_counters.branchCopies : g_counters.holeCopies);
-            coop::dev::host_keep_drill::NoteFixtureCopy(p.id, p.family);
         }
         Copy& stored = g_copies.emplace(p.id, c).first->second;
+        coop::dev::host_keep_drill::NoteFixtureHeld(p.id, p.family);  // [dev] the keep drill: a copy made, or a loaded fixture bound
         if (branch) ApplyNest(stored, p.hasNest);
     }
 }
