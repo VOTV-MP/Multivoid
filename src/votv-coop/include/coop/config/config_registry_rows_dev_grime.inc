@@ -38,6 +38,22 @@ CFG_FLAG(blood_lane_off, "blood_lane_off", "dev", false, "VOTVCOOP_BLOOD_LANE_OF
     "Developer red arm of the spill drill's blood step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane does "
     "not take a bleeding body's marks (bloodDecalMaster_C, blooder_C), so each peer keeps its own and no other peer holds "
     "them: the drill must say 'spill-drill: VERDICT FAIL'.")
+CFG_FLAG(world_blood_off, "world_blood_off", "dev", false, "VOTVCOOP_WORLD_BLOOD_OFF",
+    "Developer red arm of the spill drill's world blood step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane does "
+    "not take the grime_blood2_C a monster's or a body's own graph leaves (a falling body, the killer birch), so each peer "
+    "keeps its own copy's marks and no peer holds the host's: the drill must say 'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(poo_lane_off, "poo_lane_off", "dev", false, "VOTVCOOP_POO_LANE_OFF",
+    "Developer red arm of the spill drill's poo impact step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane "
+    "does not take the grime_poo_C a prop_poo_C leaves where it strikes, so each peer keeps its own copy's splat and no "
+    "peer holds the host's: the drill must say 'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(poo_step_watch_off, "poo_step_watch_off", "dev", false, "VOTVCOOP_POO_STEP_WATCH_OFF",
+    "Developer red arm of the spill drill's poo step (VOTVCOOP_RUN_SPILL): never set; on the client. The watch on "
+    "prop_poo_C.steppedOn is not registered, so the splat of this player's own step reads as an impact's and is removed "
+    "as a copy's, and the host is told nothing: the drill must say 'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(blood_replay_off, "blood_replay_off", "dev", false, "VOTVCOOP_BLOOD_REPLAY_OFF",
+    "Developer red arm of the spill drill's rejoin step (VOTVCOOP_RUN_SPILL, VOTVCOOP_SPILL_REJOIN): never set; on the host. "
+    "A joiner is not sent the blood and poo marks the host recorded, so a joiner whose world does not carry them lacks them: "
+    "the drill must say 'rig: VERDICT spill-drill FAIL' naming the marks the rejoined client does not hold.")
 CFG_FLAG(grime_judge_off, "grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
     "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
     "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "

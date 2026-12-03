@@ -65,15 +65,19 @@ struct LeafTally {
 };
 LeafTally Leaves();
 
-// DEV-DRILL ONLY: the blood part of the lane, read by the spill drill's blood step. `pending` is the blood marks the lane's
-// hook has seen that its tick has not yet taken, `taken` the ones it has taken (the host sent each, a client queued each for
-// the host) and `made` the ones this peer made from another peer's word (the host from a client's intent, a client from
-// the host's state). Counts only ever rise. Game thread.
+// DEV-DRILL ONLY: the blood part of the lane (a poo's splat rides it too), read by the spill drill's blood steps.
+// `pending` is the blood marks the lane's hook has seen that its tick has not yet taken, `taken` the ones it has taken
+// (the host sent each, a client queued each for the host) and `made` the ones this peer made from another peer's word
+// (the host from a client's intent, a client from the host's state; a poo's splat is not counted). Counts only ever
+// rise. Game thread.
 struct BloodTally {
     uint32_t pending;
     uint32_t taken;
     uint32_t made;
     uint32_t foreign;   // CLIENT: blood drops of another source (an NPC, a fish) the lane refused to let fall here
+    uint32_t removed;   // the decals of this peer's own copies the lane removed (any kind: a spill, a mark, a splat)
+    uint32_t made_all;  // the decals this peer made from another peer's word, of any class
+    uint32_t refused;   // the words of another peer this peer did not make or took no further (a class not loaded here, a reach)
 };
 BloodTally Blood();
 
