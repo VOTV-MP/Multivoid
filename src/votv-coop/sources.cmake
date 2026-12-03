@@ -288,6 +288,10 @@ set(VOTVCOOP_SOURCES
     src/coop/player/puppet_carry_drive.cpp
     src/coop/world/weather_sync.cpp
     src/coop/world/ground_hose_sync.cpp
+    src/coop/world/ground_hose_judge.cpp
+    src/coop/world/ground_hose_wire.cpp
+    src/coop/world/ground_hose_host.cpp
+    src/coop/world/ground_hose_client.cpp
     src/coop/world/spill_sync.cpp
     src/coop/world/sus_hole_intent.cpp
     src/coop/world/weather_fog.cpp

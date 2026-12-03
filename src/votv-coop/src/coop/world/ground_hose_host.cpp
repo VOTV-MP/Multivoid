@@ -1,0 +1,407 @@
+// coop/world/ground_hose_host.cpp -- the host's half of the garden hose lane: what it tells the clients, what it takes of
+// them, and what it answers. See coop/world/ground_hose_sync.h.
+
+#include "coop/world/ground_hose_sync.h"
+
+#include "ground_hose_internal.h"
+
+#include "coop/config/config.h"   // the garden hose drill's red arms
+#include "coop/config/config_registry.h"
+#include "coop/net/blob_chunks.h"
+#include "coop/net/intent_bucket.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/player/roster_ledger.h"
+
+#include "ue_wrap/actors/ground_hose.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <string>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+namespace coop::ground_hose_sync::detail::host {
+namespace {
+
+namespace E = ue_wrap::engine;
+namespace H = ue_wrap::ground_hose;
+namespace R = ue_wrap::reflection;
+namespace N = coop::net;
+
+constexpr size_t kMaxClientHoses = 64;      // the hoses the host holds that it laid for clients, all told: live, not ever
+constexpr size_t kMaxHosesPerSender = 16;   // and one client's share of them
+constexpr size_t kQueueCap = 32;            // intents waiting for the host's next tick
+constexpr size_t kMaxOwedPerSlot = 128;     // answers and joins a slot is owed at once: past it they are dropped, counted
+constexpr uint8_t kOweTries = 10;           // a send to a slot is tried this often, each second, before it is dropped
+// A client's routes and removals: four at once, then one each two seconds (the dingus report's budget; a hose laid by hand is
+// a minute's work). The answers a refused sender is owed have a budget of their own, a hostile flood losing its answers
+// (container_break's reply budget).
+constexpr N::IntentBudget kIntentBudget{4.0f, 0.5f};
+constexpr N::IntentBudget kReplyBudget{4.0f, 2.0f};
+
+// What each hose last told the clients.
+struct Row {
+    ue_wrap::CachedObjRef ref;
+    uint64_t print = 0;
+};
+std::unordered_map<std::wstring, Row> g_rows;
+struct Intent {
+    int slot = 0;
+    uint8_t op = 0;
+    std::wstring key;
+    SaveRecord rec;
+};
+std::vector<Intent> g_intents;
+// The hoses the host laid for a client, by key, until they go: the live caps are counted from them.
+struct Maker {
+    int slot = 0;
+    void* hose = nullptr;
+};
+std::unordered_map<std::wstring, Maker> g_makers;
+// A word owed to a slot: the host's hose of that key (a state), or that it has none (a gone). A refusal's answer is charged
+// to the slot's reply budget; a joiner's set is not, which a base's whole garden would spend.
+struct Owed {
+    int slot = 0;
+    std::wstring key;
+    bool answer = false;
+    uint8_t tries = 0;
+    Clock::time_point due{};
+};
+std::vector<Owed> g_owed;
+struct SlotState {
+    N::IntentBucket intent, reply;
+    bool said[static_cast<size_t>(Refusal::kCount)] = {};
+};
+coop::roster_ledger::PerSlotState<SlotState> g_slot;   // the sender's budgets and the reasons already said of it
+uint32_t g_refusedBy[static_cast<size_t>(Refusal::kCount)] = {};
+uint32_t g_answersSent = 0, g_answersDropped = 0, g_sent = 0, g_routes = 0;
+
+void* Body(int slot) {
+    coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+    void* body = rp && rp->valid() ? rp->GetActor() : nullptr;
+    return body && R::IsLive(body) ? body : nullptr;
+}
+
+// The one site of the host's state send: to every client, or to one slot. The garden hose drill's red arm no_state (never
+// set) sends none, so a client never lays the host's hose.
+Sent SendState(N::Session& s, const std::vector<uint8_t>& blob, int slot) {
+    static const bool redNoState = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_state";
+    if (redNoState) return Sent::Withheld;
+    const auto kind = N::ReliableKind::GroundHoseState;
+    const bool ok = slot < 0 ? coop::blob_chunks::SendBlob(&s, kind, NextSeq(), blob)
+                             : coop::blob_chunks::SendBlobToSlot(&s, slot, kind, NextSeq(), blob);
+    return ok ? Sent::Ok : Sent::Failed;
+}
+
+// A word owed to `slot` about `key`.
+void Owe(int slot, const std::wstring& key, bool answer) {
+    size_t mine = 0;
+    for (Owed& o : g_owed) {
+        if (o.slot != slot) continue;
+        if (o.key == key) {
+            o.answer = o.answer || answer;
+            return;
+        }
+        ++mine;
+    }
+    if (mine >= kMaxOwedPerSlot) {
+        ++g_answersDropped;
+        return;
+    }
+    Owed o;
+    o.slot = slot;
+    o.key = key;
+    o.answer = answer;
+    g_owed.push_back(std::move(o));
+}
+
+// A route or a removal the host did not take: counted by its reason, said once per reason and slot, and answered with the
+// host's truth for the key (the host's own finish is the answer to a hose it is laying).
+void Refuse(int slot, Refusal why, const std::wstring& key) {
+    ++g_refusedBy[static_cast<size_t>(why)];
+    SlotState& st = g_slot[slot];
+    if (!st.said[static_cast<size_t>(why)]) {
+        st.said[static_cast<size_t>(why)] = true;
+        UE_LOGW("ground_hose: slot %d's hose '%ls' refused: %s (counted from here, said once per reason)", slot, key.c_str(),
+                RefusalName(why));
+    }
+    if (why != Refusal::LayingOnHost && ValidKey(key)) Owe(slot, key, true);
+}
+
+// The host's truth for `key` to one slot: its hose's record, or a gone when it holds none. The hose the host is laying
+// answers itself at its finish. A hose told here is a hose the clients know, so its end is told to all.
+Sent SendTruth(N::Session& s, int slot, const std::wstring& key) {
+    void* hose = HoseByKey(key);
+    std::vector<uint8_t> blob;
+    if (hose) {
+        if (H::IsLaying(hose)) return Sent::Ok;
+        SaveRecord rec;
+        if (!H::Capture(hose, rec) || H::KeyOf(hose) != key || rec.key != key) return Sent::Failed;
+        blob = Blob(kOpState, key, &rec);
+        const uint64_t print = Print(rec);
+        if (!Sendable(rec, blob, key, print)) return Sent::Ok;
+        if (g_rows.find(key) == g_rows.end()) {
+            Row row;
+            row.ref.Set(hose);
+            row.print = print;
+            g_rows.emplace(key, std::move(row));
+            Track(hose, key);
+        }
+    } else {
+        blob = Blob(kOpGone, key, nullptr);
+    }
+    return SendState(s, blob, slot);
+}
+
+void ServeOwed(N::Session& s, Clock::time_point now) {
+    std::vector<Owed> owed;
+    owed.swap(g_owed);
+    for (Owed& o : owed) {
+        bool done = false;
+        if (now < o.due) {
+            g_owed.push_back(std::move(o));
+            continue;
+        }
+        if (s.IsSlotWorldReady(o.slot) && (!o.answer || g_slot[o.slot].reply.Take(kReplyBudget, N::NowMs()))) {
+            const Sent r = SendTruth(s, o.slot, o.key);
+            done = r != Sent::Failed;
+            if (r == Sent::Ok && o.answer) ++g_answersSent;
+        }
+        if (done) continue;
+        if (++o.tries >= kOweTries) {
+            ++g_answersDropped;
+            continue;
+        }
+        o.due = now + kRetryEvery;
+        g_owed.push_back(std::move(o));
+    }
+}
+
+size_t MadeBy(int slot) {
+    size_t n = 0;
+    for (const auto& m : g_makers)
+        if (m.second.slot == slot) ++n;
+    return n;
+}
+
+void Route_(N::Session& s, const Intent& in) {
+    void* body = Body(in.slot);
+    ue_wrap::FVector by{};
+    if (!s.IsSlotWorldReady(in.slot)) return Refuse(in.slot, Refusal::NotReady, in.key);
+    if (!body || !E::TryGetActorLocation(body, by)) return Refuse(in.slot, Refusal::NoBody, in.key);
+    void* hose = HoseByKey(in.key);
+    const bool made = !hose;
+    if (made && g_makers.size() >= kMaxClientHoses) return Refuse(in.slot, Refusal::LiveCap, in.key);
+    if (made && MadeBy(in.slot) >= kMaxHosesPerSender) return Refuse(in.slot, Refusal::SenderCap, in.key);
+    Route route;
+    Refusal why = Refusal::Malformed;
+    if (!JudgeRoute(in.rec, in.key, hose, by, route, why)) return Refuse(in.slot, why, in.key);
+    const auto& pts = route.rec.vectors[0];
+    if (made) {
+        if (!H::LoadHoseClass()) return Refuse(in.slot, Refusal::NoClass, in.key);
+        hose = H::Spawn({pts.front()[0], pts.front()[1], pts.front()[2]});
+        if (!hose) return Refuse(in.slot, Refusal::SpawnFailed, in.key);
+    }
+    {
+        // The record is the host's own, built by the judge from the checked fields; the class it names is loaded already.
+        Applying applying;
+        if (!H::Apply(hose, route.rec, route.faucet, route.sprinkler, ue_wrap::save_record::ClassLoad::LookupOnly)) {
+            if (made) E::DestroyActor(hose);
+            return Refuse(in.slot, Refusal::ApplyFailed, in.key);
+        }
+    }
+    if (made) g_makers[in.key] = Maker{in.slot, hose};
+    ++g_routes;
+    Track(hose, in.key);
+    Note(hose, true);   // the client waits for the host's state of its route
+    UE_LOGI("ground_hose: slot %d %s '%ls' (%zu points, sprinkler %s) on the host", in.slot, made ? "laid" : "re-laid",
+            in.key.c_str(), pts.size(), route.sprinkler ? "tied" : "none");
+}
+
+void Take(N::Session& s, const Intent& in) {
+    void* body = Body(in.slot);
+    void* hose = HoseByKey(in.key);
+    ue_wrap::FVector by{};
+    SaveRecord rec;
+    if (!s.IsSlotWorldReady(in.slot)) return Refuse(in.slot, Refusal::NotReady, in.key);
+    if (!body || !E::TryGetActorLocation(body, by)) return Refuse(in.slot, Refusal::NoBody, in.key);
+    if (!hose) return Refuse(in.slot, Refusal::NoHose, in.key);
+    if (H::IsLaying(hose)) return Refuse(in.slot, Refusal::LayingOnHost, in.key);
+    if (!H::Capture(hose, rec) || rec.vectors.empty()) return Refuse(in.slot, Refusal::CaptureFailed, in.key);
+    if (!InTakeReach(by, rec)) return Refuse(in.slot, Refusal::Reach, in.key);
+    E::DestroyActor(hose);
+    UE_LOGI("ground_hose: slot %d took up '%ls'", in.slot, in.key.c_str());
+}
+
+// One hose to the clients. Retry: the lane refused the send, try again at its due time.
+Verdict SendHose(N::Session& s, void* hose, bool force) {
+    if (H::IsLaying(hose)) return Verdict::Done;   // the finish will name it
+    SaveRecord rec;
+    if (!H::Capture(hose, rec)) return Verdict::Done;   // getData keys a hose that had no key yet
+    const std::wstring key = H::KeyOf(hose);
+    if (!ValidKey(key) || rec.key != key) return Verdict::Done;
+    const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
+    const uint64_t print = Print(rec);
+    if (!Sendable(rec, blob, key, print)) return Verdict::Done;
+    auto row = g_rows.find(key);
+    if (!force && row != g_rows.end() && row->second.print == print && row->second.ref.Is(hose)) return Verdict::Done;
+    switch (SendState(s, blob, -1)) {
+        case Sent::Failed: return Verdict::Retry;
+        case Sent::Withheld: return Verdict::Done;
+        case Sent::Ok: break;
+    }
+    if (row == g_rows.end()) {
+        UE_LOGI("ground_hose: '%ls' laid (%zu points)", key.c_str(), rec.vectors[0].size());
+        row = g_rows.emplace(key, Row{}).first;
+    }
+    row->second.ref.Set(hose);
+    row->second.print = print;
+    Track(hose, key);
+    ++g_sent;
+    return Verdict::Done;
+}
+
+}  // namespace
+
+void Tick(N::Session& s, Clock::time_point now) {
+    if (!g_intents.empty()) {
+        std::vector<Intent> intents;
+        intents.swap(g_intents);
+        for (const Intent& in : intents) {
+            if (in.op == kOpState) Route_(s, in);
+            else Take(s, in);
+        }
+    }
+    if (!g_owed.empty()) ServeOwed(s, now);
+    // The ends before the records: a key that went and came again is told gone, then laid.
+    if (!g_deaths.empty()) {
+        std::vector<Death> deaths;
+        deaths.swap(g_deaths);
+        for (Death& d : deaths) {
+            if (now < d.due) {
+                g_deaths.push_back(std::move(d));
+                continue;
+            }
+            auto made = g_makers.find(d.key);
+            if (made != g_makers.end() && made->second.hose == d.hose) g_makers.erase(made);
+            auto row = g_rows.find(d.key);
+            if (row == g_rows.end() || row->second.ref.Raw() != d.hose) continue;   // never told, or another hose has the key now
+            switch (SendState(s, Blob(kOpGone, d.key, nullptr), -1)) {
+                case Sent::Failed:
+                    d.due = now + kRetryEvery;
+                    g_deaths.push_back(std::move(d));
+                    continue;
+                case Sent::Withheld:
+                case Sent::Ok: break;
+            }
+            UE_LOGI("ground_hose: '%ls' went", d.key.c_str());
+            g_rows.erase(row);
+        }
+    }
+    if (!g_dirty.empty()) {
+        std::vector<Dirty> dirty;
+        dirty.swap(g_dirty);
+        for (Dirty& d : dirty) {
+            void* hose = d.ref.Get();
+            if (!hose) continue;
+            if (now < d.due || SendHose(s, hose, d.force) == Verdict::Retry) {
+                if (now >= d.due) d.due = now + kRetryEvery;
+                g_dirty.push_back(std::move(d));
+            }
+        }
+    }
+}
+
+void OnIntent(N::Session&, int slot, const std::vector<uint8_t>& blob) {
+    // The sender's budget is spent before the record is read: a flood costs a key read, an answer under its own budget, and
+    // a count.
+    Intent in;
+    uint8_t op = 0;
+    std::wstring key;
+    if (!PeekKey(blob, op, key)) key.clear();
+    if (!g_slot[slot].intent.Take(kIntentBudget, N::NowMs())) return Refuse(slot, Refusal::Budget, key);
+    if (key.empty() || !Parse(blob, in.op, in.key, in.rec)) return Refuse(slot, Refusal::Malformed, key);
+    if (g_intents.size() >= kQueueCap) return Refuse(slot, Refusal::QueueFull, key);
+    in.slot = slot;
+    g_intents.push_back(std::move(in));
+}
+
+void QueueJoin(int slot) {
+    // The joiner's set goes to the joiner alone, as the host's truth for each key: the others have it.
+    std::vector<void*> hoses;
+    H::ListHoses(hoses);
+    for (void* h : hoses) {
+        SaveRecord rec;
+        if (H::IsLaying(h) || !H::Capture(h, rec)) continue;   // getData keys a hose that had no key yet
+        const std::wstring key = H::KeyOf(h);
+        if (ValidKey(key)) Owe(slot, key, false);
+    }
+}
+
+void OnPeerLeft(int slot) {
+    // The leaver's queued intents, the words owed it, and its share of the caps: its hoses stay the host's.
+    g_intents.erase(std::remove_if(g_intents.begin(), g_intents.end(), [slot](const Intent& in) { return in.slot == slot; }),
+                    g_intents.end());
+    g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(), [slot](const Owed& o) { return o.slot == slot; }), g_owed.end());
+    for (auto it = g_makers.begin(); it != g_makers.end();) it = it->second.slot == slot ? g_makers.erase(it) : std::next(it);
+}
+
+void Reset() {
+    g_rows.clear();
+    g_intents.clear();
+    g_owed.clear();
+    g_makers.clear();
+}
+
+void Summary() {
+    uint32_t refused = 0;
+    for (uint32_t n : g_refusedBy) refused += n;
+    if (g_sent || g_routes || refused)
+        UE_LOGI("ground_hose: host session end -- states sent=%u client hoses=%u refused=%u answered=%u unanswered=%u", g_sent,
+                g_routes, refused, g_answersSent, g_answersDropped);
+    g_sent = g_routes = g_answersSent = g_answersDropped = 0;
+    for (uint32_t& n : g_refusedBy) n = 0;
+}
+
+}  // namespace coop::ground_hose_sync::detail::host
+
+namespace coop::ground_hose_sync {
+
+const char* RefusalName(Refusal why) {
+    switch (why) {
+        case Refusal::NotReady: return "the sender's world is not ready";
+        case Refusal::NoBody: return "the sender has no body with a place";
+        case Refusal::Budget: return "past the sender's budget";
+        case Refusal::QueueFull: return "the host's queue is full";
+        case Refusal::Malformed: return "not a hose record";
+        case Refusal::NoHose: return "the host holds no hose of that key";
+        case Refusal::LayingOnHost: return "the host's own player is laying it";
+        case Refusal::Reach: return "out of the sender's reach";
+        case Refusal::NoFaucet: return "no faucet of that key here";
+        case Refusal::FaucetTaken: return "the faucet holds another hose";
+        case Refusal::NotSprinkler: return "the sprinkler end is no sprinkler";
+        case Refusal::SprinklerTaken: return "the sprinkler holds another hose";
+        case Refusal::KeyTaken: return "another actor holds the key";
+        case Refusal::BadStart: return "the first point is not at the faucet";
+        case Refusal::BadStep: return "two points are too far apart";
+        case Refusal::LiveCap: return "the host holds the most hoses it lays for clients";
+        case Refusal::SenderCap: return "the sender holds the most hoses";
+        case Refusal::NoClass: return "the hose class would not load";
+        case Refusal::SpawnFailed: return "the host could not make a hose";
+        case Refusal::ApplyFailed: return "the hose would not take the record";
+        case Refusal::CaptureFailed: return "the host could not read the hose";
+        case Refusal::kCount: break;
+    }
+    return "?";
+}
+
+}  // namespace coop::ground_hose_sync

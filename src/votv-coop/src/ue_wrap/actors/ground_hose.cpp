@@ -7,6 +7,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
 
 #include <cstdint>
 #include <cstring>
@@ -25,6 +26,7 @@ R::InstanceOffset g_hoseFaucet{L"faucet"};
 R::InstanceOffset g_hoseSprinkler{L"sprinkler"};
 R::InstanceOffset g_faucetHose{L"hose"};
 R::InstanceOffset g_sprinklerHose{L"hose"};
+R::InstanceOffset g_faucetConnect{L"connect"};
 
 template <class T>
 bool ReadAt(void* obj, R::InstanceOffset& field, T& out) {
@@ -144,6 +146,26 @@ bool Apply(void* hose, const SR::SaveRecord& r, void* faucet, void* sprinkler, S
 }
 
 bool CallDetachSprinkler(void* hose) { return CallNoArgs(hose, L"detachSprinkler"); }
+
+void* FaucetHose(void* faucet) { return LiveObj(faucet, g_faucetHose); }
+void* SprinklerHose(void* sprinkler) { return LiveObj(sprinkler, g_sprinklerHose); }
+
+bool IsSprinkler(void* actor) {
+    static void* s_cls = nullptr;
+    static uint64_t s_listing = 0;
+    // The class pointer is kept while the index lists the same class object under it; a class unloaded and loaded again
+    // answers another listing id, and the name is asked again.
+    if (!s_cls || object_index::ClassListingId(s_cls) != s_listing) {
+        s_cls = object_index::ClassByName(L"prop_sprinkler_C");
+        s_listing = s_cls ? object_index::ClassListingId(s_cls) : 0;
+    }
+    return actor && s_cls && R::ClassOf(actor) == s_cls;
+}
+
+bool FaucetConnector(void* faucet, FVector& out) {
+    void* connect = LiveObj(faucet, g_faucetConnect);
+    return connect && engine::TryGetComponentLocation(connect, out);
+}
 
 bool RecordKeys(const SR::SaveRecord& r, std::wstring& faucetKey, std::wstring& sprinklerKey) {
     if (r.names.empty() || r.names[0].size() != 2) return false;

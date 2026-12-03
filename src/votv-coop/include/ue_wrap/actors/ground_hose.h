@@ -55,6 +55,16 @@ bool Apply(void* hose, const save_record::SaveRecord& r, void* faucet, void* spr
 // The hose's own detachSprinkler.
 bool CallDetachSprinkler(void* hose);
 
+// The hose a faucet or a sprinkler holds (its `hose` field), or null.
+void* FaucetHose(void* faucet);
+void* SprinklerHose(void* sprinkler);
+
+// Whether `actor` is a prop_sprinkler_C, the one class the hose's BP casts its sprinkler end to.
+bool IsSprinkler(void* actor);
+
+// The faucet's connector in the world: where a hose laid on it starts (its first point is the connector's location).
+bool FaucetConnector(void* faucet, FVector& out);
+
 // The record's two keys (names[0]); false when the record does not carry them.
 bool RecordKeys(const save_record::SaveRecord& r, std::wstring& faucetKey, std::wstring& sprinklerKey);
 

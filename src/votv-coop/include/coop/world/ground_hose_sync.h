@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net {
 class Session;
 struct BlobChunkPayload;
@@ -19,15 +21,46 @@ struct BlobChunkPayload;
 
 namespace coop::ground_hose_sync {
 
-// HOST: a hose that changed is sent as a state (GroundHoseState), a hose that went as a gone. A client's finished hose
-// (GroundHoseIntent, a route) is checked -- a faucet of this world, its points in the world and not too many, its sender
-// standing by its end -- and laid here under the client's key, or onto the host's hose of that key; a client's removal is
-// checked against its reach and the hose destroyed.
+// Why the host refused or dropped a client's route or removal. Each is counted, said once per reason and slot, and answered to
+// the sender with the host's truth for that key (a state of the host's hose, or a gone), except LayingOnHost, which the host's
+// own finish answers.
+enum class Refusal : uint8_t {
+    NotReady,       // the sender's world is not announced to the host
+    NoBody,         // the sender has no puppet with a place
+    Budget,         // past the sender's budget of intents
+    QueueFull,      // the host's queue of intents is full
+    Malformed,      // not a hose record, or one the wire grammar refuses
+    NoHose,         // a removal of a key the host has no hose under
+    LayingOnHost,   // the host's own player is laying that hose
+    Reach,          // out of the sender's reach: a route's end, or the hose a route re-lays or a removal takes up
+    NoFaucet,       // the faucet key names no faucet of this world
+    FaucetTaken,    // the faucet holds another hose
+    NotSprinkler,   // the sprinkler key names an actor that is no sprinkler
+    SprinklerTaken, // the sprinkler holds another hose
+    KeyTaken,       // another actor holds the hose's key
+    BadStart,       // the first point is not at the faucet's connector
+    BadStep,        // two neighbouring points are further apart than a laid hose's
+    LiveCap,        // the host holds the most hoses it lays for clients
+    SenderCap,      // the sender holds the most
+    NoClass,        // the host could not load the hose class
+    SpawnFailed,    // the host could not make a hose
+    ApplyFailed,    // the hose would not take the record
+    CaptureFailed,  // the host could not read the hose a removal names
+    kCount,
+};
+const char* RefusalName(Refusal why);
+
+// HOST: a hose that changed is sent as a state (GroundHoseState), a hose that went as a gone, and a joiner is sent the set
+// to itself alone. A client's finished hose (GroundHoseIntent, a route) is judged (ground_hose_judge): the host lays a
+// record it builds from the checked points and the two keys, never the client's record, under the client's key or onto the
+// host's hose of that key. A removal is checked against the sender's reach. A sender has a budget of intents, and the
+// hoses the host holds that it laid for clients are capped, in all and per sender. Every refusal is counted by its reason,
+// said once per reason and slot, and answered to the sender with the host's hose of that key or a gone.
 // CLIENT: the host's hose is laid on this copy, made if missing (the class loads when a state needs it), and tied to this
 // world's faucet and sprinkler of the record's keys; the faucet's water, already shared, then runs it here too. A hose this
 // player laid, re-laid, cut from its sprinkler or took up goes to the host, whose state answers. A hose being laid here
-// is left to its player. A state whose faucet or sprinkler is not bound here yet waits and is tried on a poll of the
-// waiting states alone, since nothing announces an end's birth.
+// is left to its player. A state whose faucet or sprinkler is not bound here yet waits for it, as long as it takes, and is
+// tried on a poll of the waiting states alone, since nothing announces an end's birth.
 void Install(coop::net::Session* session);
 
 // The drains and the inboxes, on either role.
@@ -43,7 +76,7 @@ void OnStateChunk(const coop::net::BlobChunkPayload& p, int senderSlot);
 // The host's receiver of a client's hose.
 void OnIntentChunk(const coop::net::BlobChunkPayload& p, int senderSlot);
 
-// Every hose again, for a joiner.
+// The host's hoses, to the joiner alone.
 void QueueConnectBroadcastForSlot(int slot);
 
 void OnPeerLeftSlot(int slot);
