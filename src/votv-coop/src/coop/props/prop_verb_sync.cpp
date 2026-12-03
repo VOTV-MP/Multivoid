@@ -188,6 +188,7 @@ constexpr const wchar_t* kStack = L"prop_container_brickstack_C";
 constexpr const wchar_t* kRoll = L"prop_toiletPaperRoll_C";
 constexpr const wchar_t* kCompost = L"prop_compostBucket_C";
 constexpr const wchar_t* kVarg = L"prop_varg_C";
+constexpr const wchar_t* kWire = L"prop_copperwire_C";
 constexpr const wchar_t* kTio = L"prop_shitlog_C";
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
@@ -200,7 +201,7 @@ constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm 
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -400,10 +401,10 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindCompost;
         p.flags = static_cast<uint8_t>(lv ? *lv : 0);
         p.value = ao >= 0 ? static_cast<int32_t>(*reinterpret_cast<float*>(static_cast<char*>(o) + ao) * 1000.f) : 0;
-    } else if (IsClass(o, kStack) || IsClass(o, kRoll)) {
+    } else if (IsClass(o, kStack) || IsClass(o, kRoll) || IsClass(o, kWire)) {
         // Its count, the low byte its state.
-        const int32_t* const n = Int(o, IsClass(o, kStack) ? L"bricks" : L"sheets");
-        p.kind = IsClass(o, kStack) ? kKindStack : kKindRoll;
+        const int32_t* const n = Int(o, IsClass(o, kStack) ? L"bricks" : IsClass(o, kRoll) ? L"sheets" : L"uses");
+        p.kind = IsClass(o, kStack) ? kKindStack : IsClass(o, kRoll) ? kKindRoll : kKindWire;
         p.value = n ? *n : 0;
         p.flags = static_cast<uint8_t>(p.value & 0xFF);
     } else if (IsClass(o, kTripod)) {
@@ -617,6 +618,7 @@ const char* KindName(uint8_t k) {
     case kKindRoll: return "toilet roll";
     case kKindCompost: return "compost bucket";
     case kKindVarg: return "varg";
+    case kKindWire: return "copper wire";
     case kKindDuc: return "duck";
     case kKindLlama: return "llama";
     case kKindDream: return "dream plush";
@@ -975,7 +977,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll, kCompost, kVarg}) {
+                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll, kCompost, kVarg, kWire}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -1305,8 +1307,9 @@ void OnState(const N::PropVerbStatePayload& p) {
             *lv = p.flags;
             Upd(o);
         }
-    } else if ((p.kind == kKindStack && IsClass(o, kStack)) || (p.kind == kKindRoll && IsClass(o, kRoll))) {
-        if (int32_t* const n = Int(o, p.kind == kKindStack ? L"bricks" : L"sheets")) *n = p.value;
+    } else if ((p.kind == kKindStack && IsClass(o, kStack)) || (p.kind == kKindRoll && IsClass(o, kRoll)) ||
+               (p.kind == kKindWire && IsClass(o, kWire))) {
+        if (int32_t* const n = Int(o, p.kind == kKindStack ? L"bricks" : p.kind == kKindRoll ? L"sheets" : L"uses")) *n = p.value;
     } else if (p.kind == kKindTripod && IsClass(o, kTripod)) {
         int32_t x = 0, y = 0, z = 0;
         uint32_t now = 0;

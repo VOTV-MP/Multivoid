@@ -374,6 +374,13 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
     return actor;
 }
 
+// A cig pack's empty pack, which its last cig leaves: a prop of the `cigop` row.
+bool IsEmptyCigPack(void* actor) {
+    static R::InstanceOffset s_name(L"name");
+    const int32_t off = actor && ue_wrap::prop::IsDescendantOfProp(actor) ? s_name.Of(actor) : -1;
+    return off >= 0 && R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(actor) + off)) == L"cigop";
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
@@ -472,7 +479,10 @@ void Tick(coop::net::Session* session) {
         // needs the host-authoritative keyed-prop birth route or it exists only for the client that
         // tore it out. Like a menu prop and unlike a freshBirth it is not born into a hand: it falls
         // where it was torn, so it goes as an ordinary drop intent and its host copy is not put to sleep.
-        const bool isNotebookSheet = ue_wrap::notebook::IsNotebookSheet(e.actor);
+        // The same route takes a cig pack's last cig's empty pack (the `cigop` row).
+        const bool isNotebookSheet =
+            ue_wrap::notebook::IsNotebookSheet(e.actor) ||
+            IsEmptyCigPack(e.actor);
         const bool freshBirth = !parked &&
             (isDiscBirth ||
              (ue_wrap::tape_caddy::EnsureResolved() &&
