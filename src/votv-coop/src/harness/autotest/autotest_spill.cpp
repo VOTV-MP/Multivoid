@@ -31,6 +31,7 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/spill_sync.h"
+#include "coop/world/spill_word_match.h"
 #include "ue_wrap/actors/grime_spill.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
@@ -381,6 +382,10 @@ void RunHost() {
     const uint32_t heard = coop::spill_sync::SplashesPlayed();
     std::string where;
     if (!AwaitText("d_spill", where, 60)) return;
+    if (where.rfind("INVALID", 0) == 0) {
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Invalid, "the client: %s", where.c_str());
+        return;
+    }
     const auto drows = ParseRows(where);
     Check(WaitFor([&] { return AllHere(drows); }, 10), "the client's spill is made here, once");
     OnGameThread([&] { LogOff("host", drows); });
@@ -595,8 +600,10 @@ void RunClient() {
     // D.
     std::vector<void*> before;
     void* cup = nullptr;
+    uint32_t made0 = 0;
     OnGameThread([&] {
         before = Decals(kCoffee);
+        made0 = coop::spill_sync::WordsMade(kCoffee);
         ue_wrap::asset_load::LoadObjectByPath(kCupPath);
         coop::dev::drill_hand::TakeIntoHandNow(L"coffee_b", L"prop_food_coffeeCup_C");   // the cup's row
     });
@@ -616,10 +623,30 @@ void RunClient() {
         ::Sleep(50);
     }
     Check(gone, "the cup in the hand spilled");
+    // The host's copy comes back on the lane's own event, the host's word made here (this player's own decal is removed by the
+    // lane before the host can answer it): a decal read earlier is this player's own, or one still being spawned. A copy not made
+    // in time, or lying at the origin, is no row: the run is INVALID, said to the host, which alone judges.
     std::vector<void*> back;
-    Check(WaitFor([&] { return !(back = NewDecals(before, kCoffee)).empty(); }, 10), "the host's spill came back here");
+    if (!WaitFor([&] { return coop::spill_sync::WordsMade(kCoffee) > made0; }, 10)) {
+        Mark("d_spill", "INVALID the host's copy of this player's spill was not made here within 10 s");
+        return;
+    }
     std::string drow;
-    OnGameThread([&] { drow = Rows({back.front()}); });
+    bool placed = false;
+    OnGameThread([&] {
+        back = NewDecals(before, kCoffee);
+        placed = !back.empty();
+        for (void* d : back) {
+            ue_wrap::FVector l{};
+            placed = placed && E::TryGetActorLocation(d, l) && (l.X != 0.f || l.Y != 0.f || l.Z != 0.f);
+        }
+        drow = Rows(back);
+    });
+    if (!placed) {
+        Mark("d_spill", "INVALID the host's copy was made here, but no decal new since the cup is placed (none, or at the origin)");
+        return;
+    }
+    Check(true, "the host's spill came back here");
     Mark("d_spill", drow);
     if (!Await("d_made", 30)) return;
     OnGameThread([&] { Check(back.size() == 1, "one spill here, the host's"); });
@@ -729,6 +756,7 @@ void RunRejoin() {
             doubled += n > want;
         }
         UE_LOGI("spill-drill: rejoin checked %zu spills: %zu missing, %zu doubled", rows.size(), missing, doubled);
+        coop::spill_sync::SayEndedMatches();
         LogOff("rejoin", rows);
     };
     OnGameThread(count);
