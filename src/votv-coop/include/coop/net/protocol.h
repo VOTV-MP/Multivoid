@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 329;
+inline constexpr uint16_t kProtocolVersion = 330;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,12 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST: a building act of this client's player that the building lane cancels here -- a wall builder's
+    // wall, a poster put up or taken down, a nail put in, a hit on a nail or a wall, a wall fixed -- asked of the host,
+    // which judges the reach and does it, and the building lane carries the piece (coop/building/building_ask). Never
+    // relayed; not pre-world. BlobChunkPayload: [u8 op][u32 eid][u32 eid2][wstr class][f32 x9][i32 a][i32 b][u8 flags]
+    // [wstr name][f32 amount][a nail's record].
+    BuildingAsk = 358,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender

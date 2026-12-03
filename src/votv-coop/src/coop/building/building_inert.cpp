@@ -95,6 +95,9 @@ void RequestHint(const char* row, uint32_t* counter) {
 
 SG::Verdict Verdict() { return ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run; }
 
+// coop/building/building_ask's hook; see the header.
+AskFn g_ask = nullptr;
+
 // The rows this lane added for a client's own tools: each freed by the red client_build_off alone.
 bool MustCancelBuild() {
     if (!ClientMustCancel()) return false;
@@ -107,8 +110,13 @@ bool MustCancelBuild() {
     return false;
 }
 
-SG::Verdict CancelBuild(dev::Act act, const char* row) {
+SG::Verdict CancelBuild(dev::Act act, const char* row, AskAct ask, const SG::Call& c) {
     if (!MustCancelBuild()) return SG::Verdict::Run;
+    switch (Ask(ask, c)) {
+    case AskAnswer::Run: return SG::Verdict::Run;
+    case AskAnswer::Cancel: return SG::Verdict::Cancel;
+    case AskAnswer::None: break;
+    }
     ++g_cancelled[static_cast<size_t>(act)];
     RequestHint(row, &g_requested[static_cast<size_t>(act)]);
     return SG::Verdict::Cancel;
@@ -135,6 +143,7 @@ SG::Verdict OnFixPre(const SG::Call& c) {
     if (!ClientMustCancel()) return SG::Verdict::Run;
     const int32_t off = g_isFineOff.Of(c.function);
     if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) *out = 1;
+    if (Ask(AskAct::WallFix, c) != AskAnswer::None) return SG::Verdict::Cancel;   // the hook wrote isFine and asked
     RequestHint("customWall_C::fix", nullptr);
     return SG::Verdict::Cancel;
 }
@@ -145,11 +154,19 @@ SG::Verdict OnPosterActionPre(const SG::Call& c) {
     if (off < 0 || !c.locals) return SG::Verdict::Run;
     const uint8_t action = c.locals[off];
     if (action != kActionTake && action != kActionPicker) return SG::Verdict::Run;
+    if (!ClientMustCancel()) return SG::Verdict::Run;
+    switch (Ask(action == kActionTake ? AskAct::PosterTake : AskAct::PosterPicker, c)) {
+    case AskAnswer::Run: return SG::Verdict::Run;
+    case AskAnswer::Cancel: return SG::Verdict::Cancel;
+    case AskAnswer::None: break;
+    }
     return ActVerdict("poster_C::actionOptionIndex");
 }
 
-SG::Verdict OnBuilderUsePre(const SG::Call&) {
-    return CancelBuild(dev::Act::BuilderUse, "prop_wallbuilder_C::playerHandUse_LMB");
+SG::Verdict OnBuilderUsePre(const SG::Call& c) {
+    // With the hook the press runs: the tool's preview and its release's addWall, which the hook asks of the host.
+    if (g_ask && BSD::CurrentArm() == BSD::Arm::Off && MustCancelBuild()) return SG::Verdict::Run;
+    return CancelBuild(dev::Act::BuilderUse, "prop_wallbuilder_C::playerHandUse_LMB", AskAct::BuilderAdd, c);
 }
 
 // A tool's bool property cleared in place.
@@ -165,21 +182,23 @@ bool ClearBool(void* obj, const wchar_t* name) {
 // own tick shows its cube from `isHit && editing`. Its pivot and text widget stay shown until the right click, the one
 // path of the tool that hides them.
 SG::Verdict OnBuilderAddPre(const SG::Call& c) {
-    const SG::Verdict v = CancelBuild(dev::Act::BuilderAdd, "prop_wallbuilder_C::addWall");
+    const SG::Verdict v = CancelBuild(dev::Act::BuilderAdd, "prop_wallbuilder_C::addWall", AskAct::BuilderAdd, c);
     if (v == SG::Verdict::Cancel && c.object) ClearBool(c.object, L"editing");
     return v;
 }
 
-SG::Verdict OnPosterPutPre(const SG::Call&) { return CancelBuild(dev::Act::PosterPut, "prop_poster_C::put"); }
-SG::Verdict OnNailUsePre(const SG::Call&) {
-    return CancelBuild(dev::Act::NailUse, "prop_nail_C::playerHandUse_LMB");
+SG::Verdict OnPosterPutPre(const SG::Call& c) {
+    return CancelBuild(dev::Act::PosterPut, "prop_poster_C::put", AskAct::PosterPut, c);
+}
+SG::Verdict OnNailUsePre(const SG::Call& c) {
+    return CancelBuild(dev::Act::NailUse, "prop_nail_C::playerHandUse_LMB", AskAct::NailUse, c);
 }
 
 // The one nail source of the nailgun and the hammer: `success` is written false, as `isFine` is written above, so the
 // caller spawns nothing and spends no pocket nail.
 R::ParamOffset g_successOff{L"success"};
 SG::Verdict OnTryGetNailPre(const SG::Call& c) {
-    const SG::Verdict v = CancelBuild(dev::Act::TryGetNail, "mainPlayer_C::tryGetNail");
+    const SG::Verdict v = CancelBuild(dev::Act::TryGetNail, "mainPlayer_C::tryGetNail", AskAct::TryGetNail, c);
     if (v != SG::Verdict::Cancel) return v;
     const int32_t off = g_successOff.Of(c.function);
     if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) {
@@ -215,7 +234,7 @@ SG::Verdict OnFixingPre(const SG::Call& c) {
         }
     }
     if (sOff < 0 || (*(static_cast<const uint8_t*>(c.object) + sOff) & sMask) == 0) return SG::Verdict::Run;
-    return CancelBuild(dev::Act::FixerFixing, "prop_wallfixer_C::fixing");
+    return CancelBuild(dev::Act::FixerFixing, "prop_wallfixer_C::fixing", AskAct::WallFix, c);
 }
 
 BW::Row g_rows[] = {
@@ -237,6 +256,13 @@ BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_inert"};
 }  // namespace
 
 void TickWatches() { BW::Drive(g_set); }
+
+void SetAskHook(AskFn fn) { g_ask = fn; }
+
+AskAnswer Ask(AskAct act, const SG::Call& call) {
+    if (!g_ask || BSD::CurrentArm() != BSD::Arm::Off) return AskAnswer::None;
+    return g_ask(act, call);
+}
 
 namespace dev {
 uint32_t Cancelled(Act a) { return g_cancelled[static_cast<size_t>(a)]; }

@@ -319,6 +319,13 @@ SG::Verdict OnClientPre(const SG::Call&) {
     return coop::building_inert::ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
 
+// A client player's hit on a nail goes to the host (coop/building/building_ask), which runs its own nail's.
+SG::Verdict OnClientAddDamagePre(const SG::Call& c) {
+    if (!coop::building_inert::ClientMustCancel()) return SG::Verdict::Run;
+    coop::building_inert::Ask(coop::building_inert::AskAct::NailHit, c);
+    return SG::Verdict::Cancel;
+}
+
 // d1 and d2 are the destroy of an end: [dev] nail_dcancel_off lets them run, so the end's destroy takes the copy and its drop.
 SG::Verdict OnClientPreEnd(const SG::Call& c) {
     return Red(BSD::Arm::NailDcancelOff, "nail_dcancel_off") ? SG::Verdict::Run : OnClientPre(c);
@@ -328,7 +335,7 @@ BW::Row g_rows[] = {
     {&kRowAea, kTagAea, nullptr, &OnAeaPost},
     {&kRowNailNail, kTagNailNail, nullptr, &OnNailNailPost},
     {&kRowBroken, kTagBroken, &OnClientPre, &OnChangePost},
-    {&kRowAddDamage, kTagAddDamage, &OnClientPre, &OnAddDamagePost},
+    {&kRowAddDamage, kTagAddDamage, &OnClientAddDamagePre, &OnAddDamagePost},
     {&kRowD1, kTagD1, &OnClientPreEnd, nullptr},
     {&kRowD2, kTagD2, &OnClientPreEnd, nullptr},
     {&kRowSetNail, kTagSetNail, nullptr, &OnSetNailPost},
