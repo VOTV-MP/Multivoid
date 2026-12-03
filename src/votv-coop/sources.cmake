@@ -72,6 +72,9 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_intent.cpp
     src/coop/dispatch/event_dispatch_prop_drive.cpp
     src/coop/dispatch/event_dispatch_prop_device.cpp
+    src/coop/dispatch/event_dispatch_food.cpp
+    src/coop/dispatch/event_dispatch_ambient.cpp
+    src/coop/dispatch/event_dispatch_dev.cpp
     src/coop/dispatch/event_dispatch_requester_feedback.cpp
     src/coop/dispatch/event_dispatch_atv_part.cpp
     src/coop/dispatch/event_dispatch_kerfur_command.cpp

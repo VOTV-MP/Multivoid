@@ -117,19 +117,29 @@ bool HandleEconomyEvent(net::Session& session,
 // and answer. PropDriveEnd on the host is a syncing client's End, handed to the claim judge; on a client
 // it is the host's End, applied by the stream's receiver. PropSyncClaim checks role()==Host AND a client
 // sender slot; PropSyncAnswer is the HOST->CLIENT verdict, refused from a client at the host's edge, and
-// PropHoldRefused the host's refusal of a second hold, to every client; FoodState a world food's condition,
-// host to all, FoodBite a client's bite and FoodRelease the food it let go, client to host, FoodHand the
-// food in a hand, holder to all; AmbientTreeState a walking tree's size and landing and AmbientFixtureState a dirt hole's or
-// beehive branch's place, host to all; SusHoleIntent a client's sus hole for the host to make,
-// dropped on a client; ChipScrapAsk a client's shovel or rake scoop of a trash pile, for the host to judge and run;
-// WalkerSeen whether the player a walker hunts has it on screen, client to host, and WalkerState the
-// host's walker's pose and the player it hunts, host to all; GroundHoseState a laid garden hose's record or its end, host
-// to all, and GroundHoseIntent a client's hose route or take-up for the host to judge (both chunked blobs, the wrong way
-// dropped here). DevLoadFiller is the developer filler of the syncer drill's load arm, host to client; DevParityReport
-// is the pile deferral drill's report, client to host; DevContainerParity is the container join drill's; DevDrillMarker
-// a drill's ordered marker, both ways.
+// PropHoldRefused the host's refusal of a second hold, to every client; SusHoleIntent a client's sus hole for the host
+// to make, dropped on a client; ChipScrapAsk a client's shovel or rake scoop of a trash pile, for the host to judge
+// and run; GroundHoseState a laid garden hose's record or its end, host to all, and GroundHoseIntent a client's hose
+// route or take-up for the host to judge (both chunked blobs, the wrong way dropped here).
 bool HandlePropDriveEvent(net::Session& session,
                           const net::Session::ReliableMessage& msg);
+
+// Food family: FoodState a world food's condition, host to all, FoodBite a client's bite and FoodRelease the food it
+// let go, client to host, FoodHand the food in a hand, holder to all.
+bool HandleFoodEvent(net::Session& session,
+                     const net::Session::ReliableMessage& msg);
+
+// Ambient family: AmbientTreeState a walking tree's size and landing and AmbientFixtureState a dirt hole's or beehive
+// branch's place, host to all; WalkerSeen whether the player a walker hunts has it on screen, client to host, and
+// WalkerState the host's walker's pose and the player it hunts, host to all.
+bool HandleAmbientEvent(net::Session& session,
+                        const net::Session::ReliableMessage& msg);
+
+// Developer family: DevLoadFiller is the developer filler of the syncer drill's load arm, host to client;
+// DevParityReport is the pile deferral drill's report, client to host; DevContainerParity is the container join
+// drill's; DevDrillMarker is a drill's ordered marker, both ways.
+bool HandleDevEvent(net::Session& session,
+                    const net::Session::ReliableMessage& msg);
 
 // Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
 // extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner

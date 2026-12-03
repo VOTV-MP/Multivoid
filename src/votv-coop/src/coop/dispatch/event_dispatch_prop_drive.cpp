@@ -1,20 +1,13 @@
 // coop/dispatch/event_dispatch_prop_drive.cpp -- the reliable kinds of world props and world state that no family file
-// of its own carries: a driven prop's stream and its syncer, a second hold refused, containers and pries, food and hand
-// records, covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets, ambient fixtures and creatures, sus
-// holes, the walker and the developer reports. The machines a player runs are event_dispatch_prop_device.cpp's. Each
-// case validates at the trust boundary and hands off to its module. The switch below is the family's membership
-// declaration; nothing re-lists it. Family contract per coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
+// of its own carries: a driven prop's stream and its syncer, a second hold refused, containers and pries, hand records,
+// covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets and sus holes. The machines a player runs are
+// event_dispatch_prop_device.cpp's, a world food's event_dispatch_food.cpp's, the ambient creatures' and fixtures'
+// event_dispatch_ambient.cpp's and the developer reports' event_dispatch_dev.cpp's. Each case validates at the trust
+// boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
+// Family contract per coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
-#include "coop/creatures/ambient_creature_sync.h"
-#include "coop/creatures/walker_gaze_host.h"
-#include "coop/creatures/walker_state_client.h"
-#include "coop/world/ambient_fixture_sync.h"
-#include "coop/dev/container_parity.h"     // the container join drill's report receiver
-#include "coop/dev/drill_marker.h"         // a drill's ordered marker
-#include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
-#include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
@@ -25,7 +18,6 @@
 #include "coop/props/prop_drive_stream.h"  // the driven-prop end edge
 #include "coop/props/prop_hold_claim.h"    // the client's receiver of a refused hold
 #include "coop/props/dingus_sync.h"  // a found dingus: a client's report, the host's word
-#include "coop/props/prop_food_sync.h"     // a world food's condition and a client's bite
 #include "coop/props/prop_pry_host.h"      // a client's pry ask, judged by the host
 #include "coop/props/prop_pry_sync.h"      // the host's pried-prop state, applied by a client
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
@@ -174,88 +166,6 @@ bool HandlePropDriveEvent(net::Session& session,
             break;
         }
         ::coop::prop_hold_claim::OnRefused(p);
-        break;
-    }
-    case net::ReliableKind::FoodState: {
-        // HOST->ALL: refused from a client at the host's edge (client_authorship).
-        if (msg.payloadLen < sizeof(net::FoodStatePayload)) {
-            UE_LOGW("event_feed: FoodState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::FoodStatePayload));
-            break;
-        }
-        net::FoodStatePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.key.len == 0 || p.key.len > sizeof(p.key.data) || !std::isfinite(p.temperature) ||
-            !std::isfinite(p.ripeness) || !std::isfinite(p.poisonDelay) || !std::isfinite(p.poisonStrength)) {
-            UE_LOGW("event_feed: FoodState malformed -- dropping");
-            break;
-        }
-        ::coop::props::prop_food_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::FoodBite: {
-        // CLIENT->HOST: never relayed. The host's lane judges it.
-        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {
-            UE_LOGW("event_feed: FoodBite from slot %d on this role -- dropping", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::FoodBitePayload)) {
-            UE_LOGW("event_feed: FoodBite payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::FoodBitePayload));
-            break;
-        }
-        net::FoodBitePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.key.len == 0 || p.key.len > sizeof(p.key.data)) {
-            UE_LOGW("event_feed: FoodBite malformed -- dropping");
-            break;
-        }
-        ::coop::props::prop_food_sync::OnBite(msg.senderPeerSlot, p);
-        break;
-    }
-    case net::ReliableKind::FoodRelease: {
-        // CLIENT->HOST: never relayed. The host's lane judges it.
-        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {
-            UE_LOGW("event_feed: FoodRelease from slot %d on this role -- dropping", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::FoodStatePayload)) {
-            UE_LOGW("event_feed: FoodRelease payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::FoodStatePayload));
-            break;
-        }
-        net::FoodStatePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.key.len == 0 || p.key.len > sizeof(p.key.data) || !std::isfinite(p.temperature) ||
-            !std::isfinite(p.ripeness)) {
-            UE_LOGW("event_feed: FoodRelease malformed -- dropping");
-            break;
-        }
-        ::coop::props::prop_food_sync::OnRelease(msg.senderPeerSlot, p);
-        break;
-    }
-    case net::ReliableKind::FoodHand: {
-        // ANY->ALL: a client's copy is relayed at the host's receive edge (session_lanes.h).
-        if (msg.senderPeerSlot < 0 || msg.senderPeerSlot >= net::kMaxPeers) {
-            UE_LOGW("event_feed: FoodHand from invalid senderPeerSlot=%d -- dropping", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::FoodHandPayload)) {
-            UE_LOGW("event_feed: FoodHand payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::FoodHandPayload));
-            break;
-        }
-        net::FoodHandPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (!std::isfinite(p.temperature) || !std::isfinite(p.ripeness)) {
-            UE_LOGW("event_feed: FoodHand malformed -- dropping");
-            break;
-        }
-        if (p.uses < 0) {  // every receiver judges it; the host has relayed it already
-            ::coop::props::prop_food_sync::OnBadHand(msg.senderPeerSlot);
-            break;
-        }
-        ::coop::props::prop_food_sync::OnHand(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::HandRecord: {
@@ -407,82 +317,6 @@ bool HandlePropDriveEvent(net::Session& session,
         ::coop::atv_host_sync::OnState(p);
         break;
     }
-    case net::ReliableKind::DevLoadFiller: {
-        // HOST->CLIENT, developer only: one message of the prop syncer drill's load arm. A client never sends it;
-        // the drill drops it at once when its row is off.
-        if (session.role() == net::Role::Host) {
-            UE_LOGW("event_feed: DevLoadFiller received on the host -- dropping");
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::DevLoadFillerPayload)) {
-            UE_LOGW("event_feed: DevLoadFiller payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::DevLoadFillerPayload));
-            break;
-        }
-        net::DevLoadFillerPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::dev::prop_syncer_drill::OnFiller(p.seq, p.total);
-        break;
-    }
-    case net::ReliableKind::DevParityReport: {
-        // CLIENT->HOST, developer only: one chunk of a joiner's pose report for the pile deferral drill. Refused on a
-        // client; the report module drops it at once when the drill row is off.
-        if (session.role() != net::Role::Host) {
-            UE_LOGW("event_feed: DevParityReport received on a client -- dropping");
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) {
-            UE_LOGW("event_feed: DevParityReport payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::BlobChunkPayload));
-            break;
-        }
-        net::BlobChunkPayload chunk{};
-        std::memcpy(&chunk, msg.payload, sizeof(chunk));
-        const uint8_t slot =
-            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
-                ? static_cast<uint8_t>(msg.senderPeerSlot)
-                : static_cast<uint8_t>(0xFF);
-        ::coop::dev::pile_defer_report::OnChunk(chunk, slot);
-        break;
-    }
-    case net::ReliableKind::DevContainerParity: {
-        // CLIENT->HOST, developer only: one chunk of a joiner's container content report for the container join
-        // drill. Refused on a client; the report module drops it at once until the drill enables it.
-        if (session.role() != net::Role::Host) {
-            UE_LOGW("event_feed: DevContainerParity received on a client -- dropping");
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) {
-            UE_LOGW("event_feed: DevContainerParity payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::BlobChunkPayload));
-            break;
-        }
-        net::BlobChunkPayload chunk{};
-        std::memcpy(&chunk, msg.payload, sizeof(chunk));
-        const uint8_t slot =
-            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
-                ? static_cast<uint8_t>(msg.senderPeerSlot)
-                : static_cast<uint8_t>(0xFF);
-        ::coop::dev::container_parity::OnChunk(chunk, slot);
-        break;
-    }
-    case net::ReliableKind::DevDrillMarker: {
-        // BOTH WAYS, developer only: a drill's ordered marker. Exact length, a pad of zero; the module drops it, and
-        // says so once, until a drill enables it.
-        net::DevDrillMarkerPayload p{};
-        if (msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: DevDrillMarker of %zu bytes from slot %d -- dropping", static_cast<size_t>(msg.payloadLen),
-                    msg.senderPeerSlot);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.pad != 0) {
-            UE_LOGW("event_feed: DevDrillMarker with a pad that is not zero -- dropping");
-            break;
-        }
-        ::coop::dev::drill_marker::OnMarker(msg.senderPeerSlot, p);
-        break;
-    }
     case net::ReliableKind::SpillState:
     case net::ReliableKind::SpillIntent: {
         // SpillState HOST->ALL, SpillIntent CLIENT->HOST.
@@ -516,48 +350,6 @@ bool HandlePropDriveEvent(net::Session& session,
         else ::coop::spill_sync::OnPour(p);
         break;
     }
-    case net::ReliableKind::AmbientTreeState: {
-        // HOST->ALL.
-        if (session.role() == net::Role::Host) {
-            UE_LOGW("event_feed: AmbientTreeState from slot %d -- dropping (host-authored)", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::AmbientTreeStatePayload)) {
-            UE_LOGW("event_feed: AmbientTreeState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::AmbientTreeStatePayload));
-            break;
-        }
-        net::AmbientTreeStatePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.landed > 1 || !std::isfinite(p.scale) || p.scale <= 0.f) {
-            UE_LOGW("event_feed: AmbientTreeState malformed -- dropping");
-            break;
-        }
-        ::coop::ambient_creature_sync::OnTreeState(p);
-        break;
-    }
-    case net::ReliableKind::AmbientFixtureState: {
-        // HOST->ALL.
-        if (session.role() == net::Role::Host) {
-            UE_LOGW("event_feed: AmbientFixtureState from slot %d -- dropping (host-authored)", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::AmbientFixtureStatePayload)) {
-            UE_LOGW("event_feed: AmbientFixtureState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::AmbientFixtureStatePayload));
-            break;
-        }
-        net::AmbientFixtureStatePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.family > net::ambient_fixture::kShip || p.alive > 1 || p.hasNest > 1 || p.birthKey.len > sizeof(p.birthKey.data) ||
-            !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || !std::isfinite(p.pitch) || !std::isfinite(p.yaw) ||
-            !std::isfinite(p.roll)) {
-            UE_LOGW("event_feed: AmbientFixtureState malformed -- dropping");
-            break;
-        }
-        ::coop::ambient_fixture_sync::OnState(p);
-        break;
-    }
     case net::ReliableKind::SusHoleIntent: {
         // CLIENT->HOST. The place's finiteness, the ring and the slot's range are the lane's to judge (as the spill case).
         if (session.role() != net::Role::Host || msg.payloadLen < sizeof(net::SusHoleIntentPayload)) {
@@ -579,44 +371,6 @@ bool HandlePropDriveEvent(net::Session& session,
         net::ChipScrapAskPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::chip_scrap_sync::OnAsk(static_cast<uint8_t>(msg.senderPeerSlot), p);
-        break;
-    }
-    case net::ReliableKind::WalkerSeen: {
-        // CLIENT->HOST. The flag, the key, the sender's standing as the walker's target and its distance are the module's to
-        // judge, counted there.
-        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {
-            UE_LOGW("event_feed: WalkerSeen from slot %d -- dropping (a client's, to the host)", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::WalkerSeenPayload)) {
-            UE_LOGW("event_feed: WalkerSeen payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::WalkerSeenPayload));
-            break;
-        }
-        net::WalkerSeenPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::walker_gaze_host::OnSeen(p, static_cast<uint8_t>(msg.senderPeerSlot));
-        break;
-    }
-    case net::ReliableKind::WalkerState: {
-        // HOST->ALL.
-        if (session.role() == net::Role::Host) {
-            UE_LOGW("event_feed: WalkerState from slot %d -- dropping (host-authored)", msg.senderPeerSlot);
-            break;
-        }
-        if (msg.payloadLen < sizeof(net::WalkerStatePayload)) {
-            UE_LOGW("event_feed: WalkerState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::WalkerStatePayload));
-            break;
-        }
-        net::WalkerStatePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.looking > 1 || p.key.len == 0 || p.key.len > sizeof(p.key.data) ||
-            (p.target >= net::kMaxPeers && p.target != 0xFF)) {
-            UE_LOGW("event_feed: WalkerState malformed -- dropping");
-            break;
-        }
-        ::coop::walker_state_client::OnState(p);
         break;
     }
     case net::ReliableKind::GarbageBinState: {
