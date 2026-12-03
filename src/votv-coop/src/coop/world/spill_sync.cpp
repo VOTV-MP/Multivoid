@@ -3,6 +3,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/spill_decal_class.h"
 #include "coop/world/spill_dev_flags.h"
+#include "coop/world/spill_intent_judge.h"
 #include "coop/world/spill_mark_bound.h"
 #include "coop/world/spill_poo_step.h"
 
@@ -55,7 +56,6 @@ UE_FACT_FN(kRowFinishSpawningActor, "spill_sync", L"GameplayStatics", L"FinishSp
 UE_FACT_FN(kRowAddParticle, "spill_sync", L"bloodDecalMaster_C", L"addParticle", Declared);
 constexpr int kBloodTag = 0x424C4431;   // 'BLD1'
 
-constexpr float kReachCm = 1500.f;       // a client's spill from its body: a cup tipped or thrown near it
 constexpr float kSameSpotCm = 0.001f;    // a decal of the class this near is the one a state names: a copy, and the save's
                                          // own, lie at the host's floats, and a bottle's pours land a millimetre apart
 constexpr size_t kCap = 64;
@@ -75,7 +75,6 @@ const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
 //   the lane's own: bloodDecalMaster_C (the drops of a bleeding body) and blooder_C (the blood event), taken below.
 // grime_blood2_drip_C is a grime_blood2_C and rides the bloodDecalMaster_C's drops. A sixth spawner joins the table by its class.
 constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C", L"npc_angryErieFlesh_C"};
-constexpr float kGone = -1.f;            // a payload's process: the spill was wiped away (state) or taken (intent)
 
 // CLIENT: the blood drops of another source (an NPC or a fish bleeding in this world) the lane refused to let fall here, and
 // how many of them the tick has said. The host's copy of such a mark arrives over the lane; a local one would stand beside it.
@@ -180,13 +179,6 @@ uint32_t g_met = 0;   // CLIENT: the host's words the tick has finished with (ma
 coop::net::RefusalTally g_refusals{"spill"};        // a word of another peer this peer did not make, said once per window with its reason
 coop::net::RefusalTally g_unroutedTally{"spill"};   // a decal the lane's pending list had no room for
 coop::net::RefusalTally g_inboxTally{"spill"};      // a host word dropped at the door: the inbox was full
-
-enum class Kind { Other, Blood, Poo };
-// A blood drop or a poo's splat: a mark with no splash. The class name compares without case, as the table does.
-Kind KindOf(const std::wstring& cls) {
-    if (_wcsnicmp(cls.c_str(), L"grime_poo", 9) == 0) return Kind::Poo;
-    return _wcsnicmp(cls.c_str(), L"grime_blood", 11) == 0 ? Kind::Blood : Kind::Other;
-}
 
 // A word of another peer this peer did not make: counted, with its kind, and said once per window with its reason.
 void Refuse(const std::wstring& cls, int slot, const char* why) {
@@ -506,34 +498,21 @@ void HostTick(coop::net::Session& s) {
             Refuse(sp.className, in.slot, "an intent of a slot whose world is not ready or whose body is unread");
             continue;
         }
-        const float dx = in.p.loc[0] - by.X, dy = in.p.loc[1] - by.Y, dz = in.p.loc[2] - by.Z;
-        const bool inReach = dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm;
-        if (!IsLaneClass(sp.className)) {   // the table is an allow-list for what a client names, a wipe too
-            Refuse(sp.className, in.slot, "an intent naming a decal class outside the lane's table");
+        const IntentRuling ruling = JudgeIntent(in.slot, in.p, sp.className, by);
+        if (ruling.refusal) {
+            Refuse(sp.className, in.slot, ruling.refusal);
             continue;
         }
-        if (in.p.process == kGone) {   // the client wiped the host's spill away: the host's goes, and its end says so
-            void* d = inReach ? GS::FindSpill(sp.className, sp.location, kSameSpotCm) : nullptr;
+        if (ruling.wipe) {   // the client wiped the host's spill away: the host's goes, and its end says so
+            void* d = ruling.inReach ? GS::FindSpill(sp.className, sp.location, kSameSpotCm) : nullptr;
             if (d) {
                 E::DestroyActor(d);
                 UE_LOGI("spill: slot %d wiped a %ls away -- gone on the host", in.slot, sp.className.c_str());
             }
             continue;
         }
-        const Kind kind = KindOf(sp.className);
+        const Kind kind = ruling.kind;
         const bool quiet = kind != Kind::Other;
-        if (quiet) {   // a client's marks come at the pace of a bleeding body's drops and a stride's steps, and a poo's splat needs a poo
-            const MarkVerdict v = inReach ? JudgeMark(in.slot, kind == Kind::Poo, {in.p.loc[0], in.p.loc[1], in.p.loc[2]}) : MarkVerdict::Ok;
-            if (v != MarkVerdict::Ok) {
-                Refuse(sp.className, in.slot, v == MarkVerdict::Rate ? "a mark intent past the slot's budget" : "a poo splat intent with no poo near it on the host");
-                continue;
-            }
-        }
-        void* const cls = DecalClassOf(sp.className);
-        if (!inReach || !GS::IsDecalClass(cls)) {
-            Refuse(sp.className, in.slot, !inReach ? "an intent out of the slot's reach" : "an intent whose decal class is not loaded here and its table row did not load it");
-            continue;
-        }
         void* d = GS::SpawnSpill(sp);
         if (!d) {
             Refuse(sp.className, in.slot, "an intent whose decal did not spawn");
