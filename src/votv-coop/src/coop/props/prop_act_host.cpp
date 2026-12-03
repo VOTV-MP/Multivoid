@@ -197,7 +197,7 @@ bool IsConvertible(void* actor) {
 bool Convert(void* actor, uint8_t slot, uint32_t eid) {
     ue_wrap::CachedObjRef before;
     before.Set(actor);
-    constexpr uint8_t kConvertAction = 4;   // the action the four bodies switch on; it reads no player
+    constexpr uint8_t kConvertAction = 4;   // the action the foods' and the bomb box's bodies switch on; it reads no player
     // The births of this call are named exactly: the act drill's convert steps say what the host made from them.
     coop::host_spawn_watcher::dev::CaptureBirths(true);
     const bool ran = ue_wrap::prop_use::CallActionOptionIndex(actor, coop::players::Registry::Get().Local(), nullptr, {},

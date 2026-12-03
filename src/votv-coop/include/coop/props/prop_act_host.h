@@ -96,7 +96,7 @@ uint32_t MaxDepthOf(int slot);                                    // the deepest
 uint32_t AnsweredTotal(int slot);                                 // the sum of AnsweredFor over every reason
 uint32_t CommitsOf(int slot, internal::CommitStep s);             // commits taken per step
 uint32_t UnpacksRolled();                                   // unpacks (an MRE's, a kit's) rolled on the host for a client
-uint32_t ConversionsRun();                                  // conversions (a raw food's, the notepad's) the host ran for a client
+uint32_t ConversionsRun();                                  // conversions (a raw food's, the bomb box's, the notepad's) the host ran for a client
 
 namespace dev {   // called only from src/coop/dev/ (the act drills); compiled always, inert unless called
 // Would the judge accept `family` on `actor`? FamilyFits' path with no tally bumped. `*first` is the term that
