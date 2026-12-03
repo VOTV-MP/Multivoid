@@ -1512,7 +1512,7 @@ enum class ReliableKind : uint16_t {
     // plate) landed on the host's copy (coop/props/prop_switch_sync); to a joiner, every one at its ready edge. Never
     // relayed; not pre-world. PropSwitchPayload.
     PropSwitchState = 306,
-    // CLIENT->HOST: this client's press of such a switch, run on its copy and asked of the host, which judges the
+    // CLIENT->HOST: this client's press of such a switch, refused on its copy and asked of the host, which judges the
     // sender's reach and switches its own copy, whose PropSwitchState answers; a refusal is answered with the host's
     // state, to the asker. Never relayed. PropSwitchPayload.
     PropSwitchIntent = 307,

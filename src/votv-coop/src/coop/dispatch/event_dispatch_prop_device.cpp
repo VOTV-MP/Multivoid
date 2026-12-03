@@ -1,9 +1,9 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
-// (WoodchipperState, WoodchipperIntent) and a placed radio or TV (MediaDeviceState, one kind both ways). Each case
-// validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration;
-// nothing re-lists it.
+// (WoodchipperState, WoodchipperIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent) and a placed
+// radio or TV (MediaDeviceState, one kind both ways). Each case validates at the trust boundary and hands off to its
+// module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
@@ -127,7 +127,7 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.on > 1 || p.head > 1 || p.level > 4 || p.eid == 0) {
+        if (p.on > 1 || p.head > 1 || p.level > 4 || p.pad != 0 || p.eid == 0) {
             UE_LOGW("event_feed: a light switch message malformed -- dropping");
             break;
         }

@@ -1,0 +1,36 @@
+// coop/config/config_registry_rows_dev_switch.inc -- the [dev] rows of the light and hot plate switch drill
+// (coop/props/prop_switch_sync): its arms and its three reds. Included by config_registry_rows_dev_siblings.inc after the
+// placed radio and TV rows, so each row keeps its place in every expansion of the list. The entry forms are
+// config_registry_rows.inc's.
+
+CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join", "VOTVCOOP_SWITCH_DRILL",
+    "Drill, a light's and the hot plate's switch; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. press: the host "
+    "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon and a spotlight tripod by "
+    "the game's own spawn; the client walks to each with the director and presses its switch by the prop's own verb "
+    "(the action menu's number, the tripod head's \"use\", the plate's switch and then its heat level). A press is "
+    "refused on the client's copy and asked of the host: after each the host must have switched its own copy once and "
+    "the client's copy must read the host's state: rig: VERDICT switch PASS|FAIL|INVALID. A press whose own verb does "
+    "not reach the prop's switch is INVALID, with its class named. refuse: the host drops a lamp beside itself and "
+    "the client walks 15 m or more away from it with the director, sets its own copy of the lamp on and sends a "
+    "PropSwitchIntent for it; the host must refuse it (out of reach), leave its own copy off and answer, and the "
+    "client's copy must read off again: rig: VERDICT switch-refuse PASS|FAIL|INVALID. record: the host drops a desk "
+    "lamp; the client writes its copy's switch on and publishes the copy's save record, as a drop does; the lane owns "
+    "that bit, so the host's lamp must read off when the record lands and no state of it be sent: rig: VERDICT "
+    "switch-record PASS|FAIL|INVALID. join: with the rig's --rejoin, the host drops the seven props off, the client "
+    "leaves, and once the returning client's world is cut the host switches them on; at the client's ready edge "
+    "(second life: VOTVCOOP_SWITCH_DRILL_REJOIN=1) the host must have sent the switches and each copy must read the "
+    "host's state: rig: VERDICT switch-join PASS|FAIL|INVALID. Reds: prop_switch_host_refuse for press, "
+    "prop_switch_reach_off for refuse, fieldmask_off for record (the keep of owned fields turned off), "
+    "prop_switch_snapshot_off for join. It MUTATES the world (props are dropped). Run it on a fresh host world.")
+CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
+    "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every "
+    "PropSwitchIntent, so a client's press never switches the host's copy and is answered with the host's state: the "
+    "drill must FAIL at the first press. 0 = the host judges the ask and switches its copy, as designed.")
+CFG_FLAG(prop_switch_reach_off, "prop_switch_reach_off", "dev", false, "VOTVCOOP_PROP_SWITCH_REACH_OFF",
+    "Developer red arm of the switch drill (switch_drill=refuse on both peers); the host. 1 does not measure the "
+    "sender's reach of the prop, so the forged ask from far away is taken and the host's lamp is switched: the drill must "
+    "FAIL. 0 = a sender out of reach is refused and answered, as designed.")
+CFG_FLAG(prop_switch_snapshot_off, "prop_switch_snapshot_off", "dev", false, "VOTVCOOP_PROP_SWITCH_SNAPSHOT_OFF",
+    "Developer red arm of the switch drill (switch_drill=join on both peers); the host. 1 sends a joiner no switch at "
+    "its ready edge, so the drill must FAIL at the edge. 0 = every switched prop's state goes to the joiner, as "
+    "designed.")

@@ -131,10 +131,10 @@ bool HandlePropDriveEvent(net::Session& session,
 
 // Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
 // extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner
-// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent) and the portable generator
-// (GeneratorState, GeneratorIntent) each check the direction against role() and the length here, then hand the payload to
-// the device's own module. A placed radio or TV (MediaDeviceState) is one kind both ways, so the module reads the role and
-// this checks the slot and the fields.
+// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent), the portable generator
+// (GeneratorState, GeneratorIntent) and a light or the hot plate switch (PropSwitchState, PropSwitchIntent) each check
+// the direction against role() and the length here, then hand the payload to the device's own module. A placed radio or
+// TV (MediaDeviceState) is one kind both ways, so the module reads the role and this checks the slot and the fields.
 bool HandlePropDeviceEvent(net::Session& session,
                            const net::Session::ReliableMessage& msg);
 
