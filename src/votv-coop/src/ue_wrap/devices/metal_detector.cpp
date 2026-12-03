@@ -89,6 +89,17 @@ bool PulseStopped(PulseStep step, const char* why) {
     return false;
 }
 
+// The step a beep stopped at, said once per step: a step that fails fails every beep, up to twenty a second.
+enum BeepStep : uint8_t { kBeepNoRoot, kBeepSpawnFailed, kBeepRestartFailed, kBeepStepCount };
+
+bool BeepStopped(BeepStep step, const char* why, int detail) {
+    static bool s_said[kBeepStepCount] = {};
+    if (s_said[step]) return false;
+    s_said[step] = true;
+    UE_LOGW("metal_detector: PlayBeep stopped -- %s (said once for this step; detail %d)", why, detail);
+    return false;
+}
+
 float Square(float v) { return v * v; }
 float Clamp01(float v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
 
@@ -198,12 +209,23 @@ bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found) {
     if (!sound) return false;
     const float pitch = found ? 1.f + 0.5f * Square(Clamp01(powr)) : 0.8f;
     // The game's own beep: one audio component, its pitch set and Activate(true) for each beep, which starts the sound over.
-    if (void* const comp = beeper.Get()) return component_calls::SetPitchMultiplier(comp, pitch) && component_calls::Activate(comp);
-    // The game's SpawnSoundAttached takes no attenuation asset (the wave's own) and no concurrency; the component stays after
-    // the sound ends, so the next beep restarts it, and goes with the body.
+    // It is used while it sits on this body (a component spawned by SpawnSoundAttached is owned by the actor it attaches to);
+    // one on another actor is dropped from `beeper` and a new one spawned.
+    if (void* const comp = beeper.Get()) {
+        if (R::OuterOf(comp) == body) {
+            if (component_calls::SetPitchMultiplier(comp, pitch) && component_calls::Activate(comp)) return true;
+            return BeepStopped(kBeepRestartFailed, "SetPitchMultiplier or Activate on the kept beep component did not run", 0);
+        }
+        beeper.Reset();
+    }
+    // The game's SpawnSoundAttached takes no attenuation asset (the wave's own) and no concurrency, and does not stop the sound
+    // with its owner (as init's call passes); the component stays after the sound ends, so the next beep
+    // restarts it, and it goes with the body.
     void* const root = engine::RootComponentOf(body);
-    void* const comp = root ? engine::SpawnSoundAttached(sound, root, nullptr, kBeepVolume, pitch, true, false) : nullptr;
-    if (!comp) return false;
+    if (!root) return BeepStopped(kBeepNoRoot, "the body has no root component to attach the beep to", 0);
+    engine::SpawnSoundStage stage = engine::SpawnSoundStage::Spawned;
+    void* const comp = engine::SpawnSoundAttached(sound, root, nullptr, kBeepVolume, pitch, false, false, &stage);
+    if (!comp) return BeepStopped(kBeepSpawnFailed, "SpawnSoundAttached returned no component (detail: its spawn stage)", static_cast<int>(stage));
     beeper.Set(comp);
     return true;
 }

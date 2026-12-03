@@ -17,6 +17,7 @@
 #include "l10n/l10n.h"
 #include "printer_internal.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -186,11 +187,7 @@ void SetPitch(Mirror& m, float speedCmPerSec) {
     const float pitch = 0.5f + 0.5f * x * x;
     if (std::fabs(pitch - m.pitch) < 0.02f) return;
     m.pitch = pitch;
-    void* const fn = m.loop ? R::FindDispatchFunctionCached(R::ClassOf(m.loop), L"SetPitchMultiplier") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    if (!fn || !f.valid()) return;
-    f.Set<float>(L"NewPitchMultiplier", pitch);
-    ue_wrap::Call(m.loop, f);
+    ue_wrap::component_calls::SetPitchMultiplier(m.loop, pitch);
 }
 
 // The mirror's end: the sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
