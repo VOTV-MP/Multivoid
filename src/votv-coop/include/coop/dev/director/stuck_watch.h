@@ -12,6 +12,7 @@
 
 #include <chrono>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace coop::director {
@@ -21,10 +22,12 @@ namespace coop::director {
 float RouteLeftCm(const ue_wrap::FVector& pos, const std::vector<ue_wrap::FVector>& waypoints, size_t wp,
                   const ue_wrap::FVector& goal);
 
-// The first checked stand (stand_check.h) on `waypoints` at least ~5 m of route ahead of `pos`, within ~25 m of it;
-// else the goal's own. False, `*why` naming the last refusal, when none passes.
+// The first checked stand (stand_check.h) along the route from `pos` through `waypoints` (from `wp`), tried every 2 m of
+// route from 3 m on to the route's end, however far that is; then the goal's near stand (goal_stand.h), never the goal's
+// own point, which is often a solid thing (the ATV). False when none passes: `*tried` then names each of the first six
+// refused candidates, with where it was and why, and the near-goal stand's refusal.
 bool StandAhead(void* walker, const ue_wrap::FVector& pos, const std::vector<ue_wrap::FVector>& waypoints, size_t wp,
-                const ue_wrap::FVector& goal, ue_wrap::FVector* out, const char** why);
+                const ue_wrap::FVector& goal, ue_wrap::FVector* out, std::string* tried);
 
 // What a STUCK came to: the walker was put on a stand further along (the caller asks its route again from there), the
 // walk was ended (`goal.failed` and `failReason` set), or it is a carry, which keeps its prop and grinds on.

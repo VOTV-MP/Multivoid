@@ -2,18 +2,22 @@
 
 #include "coop/dev/director/stuck_watch.h"
 
+#include "coop/dev/director/goal_stand.h"
 #include "coop/dev/director/stand_check.h"
 #include "coop/session/teleport_client.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <cmath>
+#include <cstdio>
+#include <string>
 
 namespace coop::director {
 namespace {
 
-constexpr float kHopMinCm = 500.f;    // a stand nearer than this along the route is not past what holds the walker
-constexpr float kHopMaxCm = 2500.f;   // and one further than this is not "further along": the walk resumes from here
+constexpr float kHopFirstCm = 300.f;   // a stand nearer than this along the route is not past what holds the walker
+constexpr float kHopStepCm  = 200.f;   // route points are tried this far apart
+constexpr int   kTriedShown = 6;       // refused candidates the failure line names
 
 constexpr float kHopLandedCm = 150.f;  // the hop landed when the walker reads this near its stand
 
@@ -30,18 +34,38 @@ float RouteLeftCm(const ue_wrap::FVector& pos, const std::vector<ue_wrap::FVecto
 }
 
 bool StandAhead(void* walker, const ue_wrap::FVector& pos, const std::vector<ue_wrap::FVector>& waypoints, size_t wp,
-                const ue_wrap::FVector& goal, ue_wrap::FVector* out, const char** why) {
-    *why = "the route has no point ahead";
-    float along = 0.f;
+                const ue_wrap::FVector& goal, ue_wrap::FVector* out, std::string* tried) {
+    int refused = 0;
+    auto note = [&](const char* where, const ue_wrap::FVector& at, const char* why) {
+        if (++refused > kTriedShown) return;
+        char buf[200];
+        std::snprintf(buf, sizeof buf, "%s (%.0f,%.0f,%.0f): %s; ", where, at.X, at.Y, at.Z, why);
+        *tried += buf;
+    };
+    // The route from the walker to its end, a point every kHopStepCm from kHopFirstCm on.
+    float along = 0.f, next = kHopFirstCm;
     ue_wrap::FVector last = pos;
-    for (size_t i = wp; i < waypoints.size() && along <= kHopMaxCm; ++i) {
-        along += Flat(last, waypoints[i]);
+    for (size_t i = wp; i < waypoints.size(); ++i) {
+        const float seg = Flat(last, waypoints[i]);
+        for (; seg > 0.f && next <= along + seg; next += kHopStepCm) {
+            const float t = (next - along) / seg;
+            const ue_wrap::FVector at{last.X + (waypoints[i].X - last.X) * t, last.Y + (waypoints[i].Y - last.Y) * t,
+                                      last.Z + (waypoints[i].Z - last.Z) * t};
+            const char* why = "";
+            if (CheckedStand(walker, at, at.Z, nullptr, out, &why)) return true;
+            char where[32];
+            std::snprintf(where, sizeof where, "route +%.0f m", next / 100.f);
+            note(where, at, why);
+        }
+        along += seg;
         last = waypoints[i];
-        if (along < kHopMinCm) continue;
-        if (CheckedStand(walker, waypoints[i], waypoints[i].Z, nullptr, out, why)) return true;
     }
-    // The route ends before it is far enough, or its points are no place to stand: the goal's own stand.
-    return CheckedStand(walker, goal, goal.Z, nullptr, out, why);
+    // The goal's own point is no candidate (a solid thing stands there more often than not): its near stand is.
+    const char* why = "";
+    if (GoalStand(walker, pos, goal, out, &why)) return true;
+    *tried += std::string("near the goal: ") + why;
+    if (refused > kTriedShown) *tried += " (" + std::to_string(refused - kTriedShown) + " more route points refused)";
+    return false;
 }
 
 StuckAnswer HopPastStuck(DirectorGoal& goal, void* walker, const ue_wrap::FVector& pos, int leg, int hits, bool carry,
@@ -57,8 +81,9 @@ StuckAnswer HopPastStuck(DirectorGoal& goal, void* walker, const ue_wrap::FVecto
     };
     if (hits > 1) return end("stuck", "the walk was stuck again after the hop");
     ue_wrap::FVector at{}, now{};
-    const char* why = "";
-    if (!StandAhead(walker, pos, waypoints, wp, goal.targetPos, &at, &why)) return end("stuck_no_stand", why);
+    std::string tried;
+    if (!StandAhead(walker, pos, waypoints, wp, goal.targetPos, &at, &tried))
+        return end("stuck_no_stand", ("no stand to hop to: " + tried).c_str());
     if (!coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, 0.f, 0.f, 0.f}) ||
         !ue_wrap::engine::TryGetActorLocation(walker, now) || Flat(now, at) > kHopLandedCm)
         return end("stuck_hop_failed", "the game's teleport did not land the walker on the stand");
