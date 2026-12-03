@@ -2,15 +2,13 @@
 // rejoins ALONE is told it as before. Ini host_keep_drill / env VOTVCOOP_HOST_KEEP_DRILL on BOTH peers, a New Game,
 // mp.py --rejoin with --rejoin-marker 'host-keep: LIFE1 DONE' and the rejoined client's VOTVCOOP_HOST_KEEP_DRILL_REJOIN=1,
 // and VOTVCOOP_CAN_DIR (one absolute folder) on both. Events only; a time bound says INVALID, never a verdict.
-//   fixture        once the first client's join is over the host makes two warp arrows (the picnic's, one of the
-//                  ambient fixtures), waits until the lane has sent both, and ends the first: the second keeps a
-//                  number that a lane starting its count again could not give it. Life 1 says `host-keep: LIFE1 DONE`
-//                  when its copy of the second is made. When the last client leaves, the next joiner's connect snapshot is judged at the
-//                  event: the second arrow must be sent with the SAME number (else FAIL), and the rejoiner says PASS
-//                  when its copy has it.
 // Every arm's red is the dispatcher's host_alone_wipe=1 on the host (--host-config): its last-client edge runs the session
-// end's teardown, the number is given again and the host's verdict is FAIL. A host FAIL or INVALID is left as a peer
-// signal, and ends the client's wait. Game thread.
+// end's teardown, and the host's verdict is FAIL at the next joiner's snapshot. A host FAIL or INVALID is left as a peer
+// signal, and ends the client's wait. Game thread. The arms are told in the config row host_keep_drill.
+
+// fixture: two warp arrows, the first ended; the second keeps a number a count begun again could not give it, and the
+// rejoiner's connect snapshot must send it under that number.
+// event_elapsed: the game's alien sounds fired; the rejoiner's join snapshot must carry the time since they began.
 
 #pragma once
 
@@ -38,5 +36,18 @@ void NoteCensusEnd(int slot);
 
 // CLIENT, ambient_fixture_sync: a copy of the host's fixture `id` was made.
 void NoteFixtureCopy(uint32_t id, uint8_t family);
+
+// HOST, event_active_sync: an event of list_events row `row` (null when it maps to none) began and its begin time is held.
+void NoteEventBegan(const char* row);
+
+// HOST, event_active_sync: the join snapshot of the event row `row` was sent; `known` says it carried a begin time, and
+// `elapsedSec` is the time sent.
+void NoteEventSnapshotSent(const char* row, bool known, long long elapsedSec);
+
+// HOST, event_active_sync: a joiner's join snapshot for `slot` ended, after every event in flight.
+void NoteJoinSnapshotEnd(int slot);
+
+// CLIENT, event_active_sync: the host's join snapshot of the event row `row` arrived, carrying `elapsedSec`.
+void NoteEventSnapshot(const char* row, unsigned elapsedSec);
 
 }  // namespace coop::dev::host_keep_drill

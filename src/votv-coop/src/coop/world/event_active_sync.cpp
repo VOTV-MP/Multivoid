@@ -17,6 +17,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/host_keep_drill.h"  // [dev] the keep drill: an event began, its join snapshot sent and received
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -207,7 +208,10 @@ void OnSetEventPost(const sg::Call& call) {
     const long long now = NowMs();
     if (active) {
         const auto [it, fresh] = g_began.emplace(sender, Began{R::InternalIndexOf(sender), Narrow(R::ClassNameOf(sender)), now});
-        if (fresh) UE_LOGI("event_active: BEGIN class=%s n=%d", it->second.className.c_str(), ReadRefcount());
+        if (fresh) {
+            UE_LOGI("event_active: BEGIN class=%s n=%d", it->second.className.c_str(), ReadRefcount());
+            coop::dev::host_keep_drill::NoteEventBegan(RowForClass(it->second.className));
+        }
         return;
     }
     const auto it = g_began.find(sender);
@@ -297,6 +301,7 @@ void SendJoinSnapshotForSlot(int slot) {
             UE_LOGI("event_active: join-edge slot=%d SNAPSHOT class=%s row=%s elapsed=%s", slot,
                     className.c_str(), row ? row : "<unmapped>",
                     known ? (std::to_string(elapsed) + "s").c_str() : "unknown (began before this host watched)");
+            coop::dev::host_keep_drill::NoteEventSnapshotSent(row, known, elapsed);
         } else {
             UE_LOGW("event_active: join-edge slot=%d EventSnapshot send FAILED (class=%s)",
                     slot, className.c_str());
@@ -304,6 +309,7 @@ void SendJoinSnapshotForSlot(int slot) {
     }
     if (sent.empty())
         UE_LOGI("event_active: join-edge slot=%d -- 0 in flight (no EventSnapshot needed)", slot);
+    coop::dev::host_keep_drill::NoteJoinSnapshotEnd(slot);  // [dev] the keep drill: nothing more will be told this joiner
 }
 
 void OnReliable(const coop::net::EventSnapshotPayload& payload) {
@@ -326,6 +332,7 @@ void OnReliable(const coop::net::EventSnapshotPayload& payload) {
     }
     UE_LOGI("event_active: join snapshot -- in-flight class=%s row=%s elapsed=%us",
             cls, row, static_cast<unsigned>(payload.elapsedSec));
+    coop::dev::host_keep_drill::NoteEventSnapshot(row, static_cast<unsigned>(payload.elapsedSec));
     coop::event_fire_sync::ReplayInFlightRow(row);
 }
 
@@ -334,7 +341,14 @@ uint32_t JoinSnapshotsSent(const char* row) {
     return it == g_snapshotsByRow.end() ? 0 : it->second;
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // The begin times are the host's own (its watch saw each event begin) and its session lives on, so they stay for a lone
+    // rejoiner's join snapshot; the sends counter stays too, as the drills read it as a delta across the leaving. A world
+    // that left takes the times by its generation (ForgetOtherWorlds, before every read), so no listener is needed.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        UE_LOGI("event_active: the last client left -- %zu begin time(s) stay with the host", g_began.size());
+        return;
+    }
     g_began.clear();
     g_beganGen = 0;
     g_snapshotsByRow.clear();

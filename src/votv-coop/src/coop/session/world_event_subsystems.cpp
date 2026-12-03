@@ -56,7 +56,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::sus_hole_intent::OnDisconnect();
     coop::ambient_births::OnDisconnect();
     coop::event_fire_sync::OnDisconnect();  // restore the client scheduler (allEvents.Num) + drop the queued fires
-    coop::event_active_sync::OnDisconnect();  // drop the begun-events map and its world stamp
+    coop::event_active_sync::OnDisconnect(edge);  // drop the begun-events map and its world stamp; on LastPeerLeft the host keeps both
     coop::creature_event_relay::OnDisconnect();  // a client's applied creature events back out; both halves' state; the session
     coop::wanderer_sync::OnDisconnect();
     coop::host_event_presence::OnDisconnect();
