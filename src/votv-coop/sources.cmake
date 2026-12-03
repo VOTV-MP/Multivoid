@@ -144,6 +144,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/woodchipper_sync.cpp
     src/coop/creatures/kerfur_dress_sync.cpp
     src/coop/props/scoop.cpp
+    src/coop/props/bucket_pour.cpp
     src/coop/interactables/generator_sync.cpp
     src/coop/interactables/woodchipper_gate.cpp
     src/coop/interactables/generator_gate.cpp

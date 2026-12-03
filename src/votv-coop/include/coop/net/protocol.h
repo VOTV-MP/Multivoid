@@ -1542,6 +1542,15 @@ enum class ReliableKind : uint16_t {
     // can the pour filled travels as its own record (prop_save_data), not here. Never relayed; not pre-world.
     // CrematorFuelPayload.
     CrematorFuel = 349,
+    // CLIENT->HOST: the pour blobs this client's tipped bucket spawned in its world, their place and velocity, which the
+    // host spawns itself (coop/props/bucket_pour). Never relayed; not pre-world. BucketPourAskPayload.
+    BucketPourAsk = 329,
+
+    // CLIENT->HOST: water a client's bucket took on its own -- the game's own fill while the bucket is carried,
+    // where the host's rows pin the copy and the client's change would otherwise be overwritten within a tick
+    // (coop/props/bucket_sync, from the pin). The host judges the sender (its body within reach of its copy) and
+    // writes the level on its own bucket, which goes out as a BucketState row. Never relayed; not pre-world.
+    BucketFillAsk = 330,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2944,6 +2953,29 @@ struct CrematorFuelPayload {
 };
 static_assert(sizeof(CrematorFuelPayload) == 40, "CrematorFuelPayload must be 40 bytes");
 static_assert(sizeof(CrematorFuelPayload) <= 256 - 20 - 8, "CrematorFuelPayload must fit in one reliable datagram");
+
+// One pour blob of a client's tipped bucket (BucketPourAsk): where it was born and its velocity, cm and cm/s.
+struct BucketPourBlob {
+    float px, py, pz;
+    float vx, vy, vz;
+};
+inline constexpr uint8_t kBucketPourMaxBlobs = 8;
+struct BucketPourAskPayload {
+    uint32_t       eid;     // the bucket's element id
+    uint8_t        count;   // 1..kBucketPourMaxBlobs
+    uint8_t        pad[3];  // zero
+    float          level;   // the client's copy's `height` after the pour, which the host takes within a bound per blob
+    BucketPourBlob blobs[kBucketPourMaxBlobs];
+};
+static_assert(sizeof(BucketPourAskPayload) == 204, "BucketPourAskPayload must be 204 bytes");
+
+// Water a client's carried bucket took on its own (BucketFillAsk): the bucket by element id and its `height` after the
+// fill. The host accepts a rise only, keeps it inside the copy's own maxHeight, and repaints its bucket.
+struct BucketFillAskPayload {
+    uint32_t eid;    // the bucket's element id
+    float    level;  // the client's copy's `height` after the fill, cm
+};
+static_assert(sizeof(BucketFillAskPayload) == 8, "BucketFillAskPayload must be 8 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

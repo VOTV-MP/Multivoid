@@ -10,8 +10,12 @@
 
 #include "coop/props/prop_act_bucket.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
+
+#include <cstring>
 
 namespace coop::prop_act_bucket {
 namespace {
@@ -21,7 +25,7 @@ constexpr int kTagDipped = 0x50424430;   // "PBD0"
 constexpr const char* kDead = "a client's sponge dipped in a water bucket runs on its own copy only, unasked, and the copies diverge";
 
 constexpr float kDipMinHeight = 10.f;    // the BP's dipped does nothing at or below this
-constexpr float kDipWater = 2.f;         // the water a dip takes
+constexpr float kDipWater = 2.f;         // the water a dip takes: prop_bucket_C::dipped's own `height -= 2` (40000000 is 2.0; 4.0 would be 40800000)
 
 // Set by the PRE when the nested dipped of the replay runs; the commit word.
 bool g_dipRan = false;
@@ -37,7 +41,20 @@ void SetDipped(const sg::Call& c, bool v) {
 
 // ---- the client's half ----
 
-bool RunDip(void*, void* local, const PF::Verb& verb) {
+// The item's own tail after a dip, as its click runs it once the bucket's dipped answers true: wet (`power` 1) and the
+// wade sound. The arm swing (its montage) is the click's alone and is not played here.
+void WetLikeClick(void* sponge, void* local) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(sponge), L"power");
+    if (off >= 0) {
+        const float wet = 1.f;
+        std::memcpy(static_cast<char*>(sponge) + off, &wet, sizeof(wet));
+    }
+    static ue_wrap::CachedObjRef s_wade;
+    if (!s_wade.Alive()) s_wade.Set(R::FindObject(L"wade_cue", L"SoundCue"));
+    if (s_wade.Alive()) ue_wrap::engine::PlaySound2D(local, s_wade.Raw(), 0.5f, 1.f, 0.f, false);
+}
+
+bool RunDip(void* bucket, void* local, const PF::Verb& verb) {
     uint8_t branch = 0;
     std::wstring name;
     void* sponge = nullptr;
@@ -46,7 +63,17 @@ bool RunDip(void*, void* local, const PF::Verb& verb) {
         !IsClass(sponge, L"prop_sponge_C"))
         return false;
     g_dipRan = false;
-    return B::CallHandUseLmb(sponge, local);
+    const bool ran = B::CallHandUseLmb(sponge, local);
+    if (g_dipRan || !bucket || !R::IsLive(bucket)) return ran;
+    // The click traces from the player's view as it is now, so a player who looked away from the bucket in the round trip
+    // misses it and the dip the host granted never lands. The granted bucket's dipped is run itself, named as the item's
+    // own click names it (a mop names no tool), and the item's tail follows when it dips.
+    bool dipped = false;
+    if (!B::CallDipped(bucket, IsClass(sponge, L"prop_mop_C") ? nullptr : sponge, dipped) || !dipped) return ran;
+    WetLikeClick(sponge, local);
+    UE_LOGI("prop_act: this player's dip landed on its bucket without the click's trace (the view left it in the round "
+            "trip)");
+    return true;
 }
 
 uint8_t DipCommit(void*, const PF::Verb&) { return g_dipRan ? 1 : 0; }
@@ -85,12 +112,17 @@ std::optional<Tally> ApplyDip(uint8_t slot, void* bucket) {
     } else {
         p.height -= kDipWater;
         B::WritePlain(bucket, p.height, p.soap, p.alcoholP, p.alcohol, p.alcReady);
+        B::CallUpd(bucket);   // the BP's dip repaints the water it took; a copy here has no tick to do it
         B::CallDipEffect(bucket);
     }
     coop::bucket_sync::Note(coop::bucket_sync::Count::FamilyApplies);
     coop::bucket_sync::MarkDirty(bucket);
-    UE_LOGI("prop_act: slot %u's dip took %s of a water bucket (water %.1f, soap %d)", static_cast<unsigned>(slot),
-            soapBranch ? "a soap" : "2 cm", p.height, static_cast<int>(p.soap));
+    if (soapBranch)
+        UE_LOGI("prop_act: slot %u's dip took a soap from a water bucket (soap now %d)", static_cast<unsigned>(slot),
+                static_cast<int>(p.soap));
+    else
+        UE_LOGI("prop_act: slot %u's dip took %.1f cm of a water bucket (water %.1f)", static_cast<unsigned>(slot),
+                kDipWater, p.height);
     return std::nullopt;
 }
 
@@ -134,9 +166,15 @@ sg::Verdict PreDipped(const sg::Call& c) {
         SetDipped(c, false);
         return CancelUnread(why);
     }
-    if (held != ParamObject(c, sSponge)) return sg::Verdict::Run;
+    // The call names the tool it dips -- except a mop's, which passes no object at all (prop_mop_C::playerHandUse_LMB's
+    // `dipped` is called with NoObject). A call that names nothing is this player's held sponge-family item, so a mop's
+    // dip is asked like a sponge's instead of running on its own copy unasked.
+    if (void* const named = ParamObject(c, sSponge); named ? named != held : !IsClass(held, L"prop_sponge_C"))
+        return sg::Verdict::Run;
     PF::Verb v;
     PutVerbByte(v, p.soap > 0 ? 1 : 0);
+    // A second dip while this one waits on the host is the same press: the request lane's one open record refuses it and
+    // AskFamily cancels it, so it neither runs here nor asks again.
     SetDipped(c, false);
     return AskFamily(*s, local, held, bucket, eid, N::PropActFamily::BucketDip, &v);
 }
