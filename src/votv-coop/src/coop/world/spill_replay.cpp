@@ -1,6 +1,7 @@
 // coop/world/spill_replay.cpp -- see coop/world/spill_replay.h.
 
 #include "coop/world/spill_replay.h"
+#include "coop/world/spill_sync.h"
 #include "coop/world/spill_dev_flags.h"
 #include "coop/world/spill_intent_judge.h"
 
@@ -21,6 +22,7 @@ std::vector<Sent> g_spills;
 std::vector<Sent> g_leafSpills;   // the fallen leaves it sent, for a joiner; a leaf's end goes by the grime lane
 std::vector<Sent> g_bloodSpills;  // the bleeding drops it sent, for a joiner: a bleeder never pushes a spill out of g_spills
 std::vector<Sent> g_worldMarks;   // the world blood and poo splats it sent: a bleeder's drops never push them out
+uint32_t g_endsSaid = 0;          // the ends of a decal sent to the clients (GoneSent)
 
 // The live rows of the records a joiner is sent, in the order sent (the blood and world records not at all on the red arm
 // blood_replay_off); a row whose decal is gone is left out, and the next tick says its end (SayEndedRows; a leaf's goes by the grime lane).
@@ -67,11 +69,14 @@ void SayEndedRows(coop::net::Session& s) {
                 gone.process = kGone;
                 gone.splash = 0;
                 if (!s.SendReliable(coop::net::ReliableKind::SpillState, &gone, sizeof(gone))) break;
+                ++g_endsSaid;
                 UE_LOGI("spill: a %ls was wiped away", coop::net::StringFromWireKey(gone.cls).c_str());
             }
             it = record->erase(it);
         }
 }
+
+uint32_t GoneSent() { return g_endsSaid; }
 
 void ReplayTo(coop::net::Session& s, int slot) {
     size_t sent = 0, leaves = 0, blood = 0;

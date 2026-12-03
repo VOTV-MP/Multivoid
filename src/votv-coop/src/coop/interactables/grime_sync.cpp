@@ -81,7 +81,7 @@ bool ProbeLog() {
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 // What the lane has done, for Tallies. Written on the game thread, read on any.
-std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_passGen{0};
+std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_passGen{0}, g_endsApplied{0};
 // A save replay's window: open from its begin until kReplayWindowPasses index passes have completed after it. The decals the
 // lane lowers inside it are the ones the replay's deletes can have floored (Tallies counts only those).
 std::atomic<bool> g_replayWindow{false};
@@ -233,10 +233,15 @@ void ApplyResolved(void* actor, const std::wstring& key, float target, const cha
     // first, so its own end of play here is no wipe of this peer's and is not sent again.
     if (target <= coop::net::kGrimeGone + kProcessEps) {
         coop::grime_sync::ForgetDecal(actor);
+        const std::wstring cls = R::ClassNameOf(actor);
+        ue_wrap::FVector at{};
+        E::TryGetActorLocation(actor, at);
         const coop::grime_judge::AllowDestroy allow;   // this peer's own apply of the host's end: the hold lets it through
         const bool ok = E::DestroyActor(actor);
         if (g_replayWindow.load(std::memory_order_relaxed)) g_lowered.fetch_add(1, std::memory_order_relaxed);
-        UE_LOGI("grime: a decal another peer ended is destroyed here (%s) ok=%d key='%ls'", why, ok ? 1 : 0, key.c_str());
+        if (ok) g_endsApplied.fetch_add(1, std::memory_order_relaxed);
+        UE_LOGI("grime: a decal another peer ended is destroyed here (%s) ok=%d %ls at (%.0f %.0f %.0f) key='%ls'", why, ok ? 1 : 0,
+                cls.c_str(), at.X, at.Y, at.Z, key.c_str());
         return;
     }
     float cur = 0.f;
@@ -772,7 +777,8 @@ void AnswerAsker(coop::net::Session& session, const std::wstring& key, float hos
 
 Tally Tallies() {
     return Tally{g_replays.load(std::memory_order_relaxed), g_passes.load(std::memory_order_relaxed),
-                 g_lowered.load(std::memory_order_relaxed), g_endsSent.load(std::memory_order_relaxed), g_passGen.load(std::memory_order_relaxed)};
+                 g_lowered.load(std::memory_order_relaxed), g_endsSent.load(std::memory_order_relaxed), g_passGen.load(std::memory_order_relaxed),
+                 g_endsApplied.load(std::memory_order_relaxed)};
 }
 
 std::wstring DebugPosKeyForActor(void* actor) {

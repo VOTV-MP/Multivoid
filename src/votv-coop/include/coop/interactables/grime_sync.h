@@ -91,13 +91,14 @@ void AnswerAsker(coop::net::Session& session, const std::wstring& key, float hos
 // the index passes completed in the world generation `passGen` since its first or the last replay, `lowered` the decals
 // it wrote or destroyed here from a floor, a parked value or a peer's value inside a replay's window (from its begin to
 // three index passes after it), and `endsSent` the ends of decals (a
-// destroy, never a stream-out) it has sent. Any thread.
+// destroy, never a stream-out) it has sent, and `endsApplied` the decals it destroyed here on another peer's end. Any thread.
 struct Tally {
     uint32_t replays;
     uint32_t passes;
     uint32_t lowered;
     uint32_t endsSent;
     uint32_t passGen;
+    uint32_t endsApplied;
 };
 Tally Tallies();
 

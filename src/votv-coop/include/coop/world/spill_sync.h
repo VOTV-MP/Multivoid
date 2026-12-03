@@ -105,6 +105,11 @@ struct BloodTally {
 };
 BloodTally Blood();
 
+// DEV-DRILL ONLY: the host's ends of a decal this client applied by destroying the decal here (the twin_clean arm reads how
+// many copies the spill lane ended), and the ends of a decal the host's lane sent. Only ever rise. Game thread.
+uint32_t GoneApplied();
+uint32_t GoneSent();
+
 // DEV-DRILL ONLY: whether the lane loaded this decal class from its table (this process had not met it). Game thread.
 bool LoadedFromTable(const wchar_t* className);
 
