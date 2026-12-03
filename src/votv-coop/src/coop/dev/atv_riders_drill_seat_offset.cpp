@@ -269,10 +269,10 @@ void ReadPoses(uint8_t slot, ue_wrap::puppet::SeatPoseState (&pose)[2], bool (&r
 // transitions (a seat point `isOnAtv` asks for is not the pose: the machine takes it at its next update and blends into it).
 bool PoseApplied(const ue_wrap::puppet::SeatPoseState& p) { return p.inAtvState && p.inStateSec > 0.f && p.inStateSec >= p.crossfadeSec; }
 
-// The game's own seated kerfur is the reference: its pelvis in the ATV root's axes, read in run c1 p6 (the `atv-seat BODY
-// role=kerfur` row, seated by occupyCar, machine in atvState 0.60 s) at (-99, 0, 80), thighs 19 degrees from horizontal. A driver
-// sits at the kerfur's height within 15 cm and at the driver's place, 40..120 cm ahead of the kerfur's pelvis: the same run's
-// puppet bodies read (-20, 0, 79), 79 ahead, and its red, a body at `playerHit`, read pelvis (-119, 0, 194).
+// The game's own seated kerfur is the reference: its pelvis in the ATV root's axes, read from its `atv-seat BODY role=kerfur`
+// row (seated by occupyCar, machine in atvState 0.60 s) at (-99, 0, 80), thighs 19 degrees from horizontal. A driver sits at the
+// kerfur's height within 15 cm and at the driver's place, 40..120 cm ahead of the kerfur's pelvis: the puppet's two bodies read
+// (-20, 0, 79), 79 ahead, and a body put at `playerHit` (the red) reads pelvis (-119, 0, 194).
 constexpr float kKerfurPelvisX = -99.f, kKerfurPelvisZ = 80.f;
 constexpr float kHeightTolCm = 15.f, kAheadMinCm = 40.f, kAheadMaxCm = 120.f, kSideCm = 25.f;
 
@@ -364,7 +364,7 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
     }
     const bool seated = Seated(m.bodies[0]) && Seated(m.bodies[1]);
     if (seated) {
-        PictureOfSeat(step, true, m.bodies[0].pelvisWorld);   // the step goes on after its picture
+        PictureOfSeat(step, m.bodies[0].pelvisWorld);   // the step goes on after its picture
         return true;
     }
     Fail(step, "remote_seat_off",
@@ -374,8 +374,7 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
              Num("%.0f", kAheadMaxCm) + " cm ahead of it, at most " + Num("%.0f", kSideCm) + " aside; thighs at most " +
              Num("%.0f", kThighMaxDeg) + " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " +
              Describe("mesh_playerVisible", m.bodies[1]));
-    // The verdict is said and marked; the rig's grace after it (--done-grace, 8 s) covers the stand, the turn and the picture.
-    PictureOfSeat(step, false, m.bodies[0].pelvisWorld);
+    UE_LOGI("atv-seat: no picture: a FAIL ends the run");   // the rig kills the peers on a FAIL; no later leg follows it
     return false;
 }
 
