@@ -57,6 +57,13 @@ inline bool IsBulkKind(ReliableKind k) {
     return k == ReliableKind::BulkBegin || k == ReliableKind::BulkChunk || k == ReliableKind::BulkEnd;
 }
 
+// The kinds a pump paces straight into the transport (TrySendReliableToSlot), never through the backlog: a Begin or End
+// that waited in the backlog would be overtaken by the chunks that bypass it on the same lane. The save's own pump and
+// the bulk transfer's pump; a stray caller of the backlog paths is routed to the paced one.
+inline bool IsPacedStreamKind(ReliableKind k) {
+    return k == ReliableKind::SaveTransferBegin || k == ReliableKind::SaveTransferChunk || IsBulkKind(k);
+}
+
 // The reliable kinds exempt from the send buffer's headroom reserve. That reserve exists to keep
 // the unreliable pose and voice datagrams flowing while a bulk stream holds the buffer, and the
 // link probe is the measurement of the round trip those datagrams take: holding it back would
@@ -95,10 +102,12 @@ inline Lane LaneForKind(ReliableKind k) {
     case ReliableKind::RestoreVitals:  return Lane::High;
     // The save stream and the drill filler: the transfers that can exceed the blob ceiling. The filler's lane is
     // the drill knob's (LoadFillerOnDefault above), so a red arm can stand it on Default.
-    // MTA's latent shape is the bulk transfer's (coop/net/bulk): it applies a stream on completion, ends the
-    // streams of a peer that leaves, keeps one stream per type in flight, bounds a stream's size and paces the
-    // chunks through its pump (CLatentReceiver.cpp:121-126,160-186; CLatentTransferManager.cpp:85-115,188-210;
-    // CLatentSendQueue.cpp:62-70). The save's own pump still paces the save kinds, and the dev filler rides beside.
+    // MTA's latent shape is the bulk transfer's (coop/net/bulk): it applies a stream on completion
+    // (CLatentReceiver.cpp:160-186), ends the streams of a peer that leaves (CLatentTransferManager.cpp:85-100,
+    // RemoveRemote), bounds a stream's size (CLatentReceiver.cpp:128-129) and paces the chunks through its pump
+    // (CLatentSendQueue.cpp:62-83). It keeps ONE stream in flight per peer (CLatentReceiver.cpp:126-127); ours is one per
+    // (connection, type), so a picture is not held behind the world save on the same link, and each type has its own
+    // budget. The save's own pump still paces the save kinds, and the dev filler rides beside.
     case ReliableKind::SaveTransferBegin: return Lane::Transfer;
     case ReliableKind::SaveTransferChunk: return Lane::Transfer;
     case ReliableKind::BulkBegin:         return Lane::Transfer;

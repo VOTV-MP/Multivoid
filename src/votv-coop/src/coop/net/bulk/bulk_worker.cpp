@@ -12,6 +12,9 @@
 #include <system_error>
 #include <utility>
 
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>  // SetThreadPriority
+
 namespace coop::net::bulk {
 namespace {
 
@@ -35,8 +38,9 @@ bool Inflate(const Bytes& in, uint32_t rawBytes, Bytes& out) {
 
 }  // namespace
 
-ReceiveOutcome ProcessReceive(ReceiveJob& job) {
+ReceiveOutcome ProcessReceive(ReceiveJob& job, const std::atomic<bool>* stopping) {
     ReceiveOutcome out;
+    const auto halted = [stopping] { return stopping && stopping->load(std::memory_order_relaxed); };
     try {
         Bytes inflated;
         const Bytes* raw = &job.bytes;
@@ -48,8 +52,16 @@ ReceiveOutcome ProcessReceive(ReceiveJob& job) {
             raw = &inflated;
             Bytes().swap(job.bytes);  // the deflated form is spent
         }
+        if (halted()) {
+            out.reason = Reason::Leaving;
+            return out;
+        }
         if (raw->size() != job.rawBytes || coop::net::Crc32(raw->data(), raw->size()) != job.crc) {
             out.reason = Reason::Crc;
+            return out;
+        }
+        if (halted()) {
+            out.reason = Reason::Leaving;
             return out;
         }
         out.result = job.spec->sink->Validate(job.ref, *raw);
@@ -111,27 +123,45 @@ bool BulkWorker::Start() {
     std::lock_guard<std::mutex> lk(mu_);
     if (thread_.joinable()) return false;
     stop_ = false;
+    stopping_.store(false, std::memory_order_release);
+    startFailed_.store(false, std::memory_order_release);
     try {
         thread_ = std::thread([this] { Loop_(); });
     } catch (const std::system_error& e) {
-        UE_LOGE("bulk: the worker thread did not start (%s)", e.what());
+        startFailed_.store(true, std::memory_order_release);
+        UE_LOGE("bulk: the worker thread did not start (%s) -- every bulk stream is refused busy", e.what());
         return false;
     }
+    // Below normal: a 128 MiB stream's CRC must not take the core the render thread wants.
+    SetThreadPriority(thread_.native_handle(), THREAD_PRIORITY_BELOW_NORMAL);
     return true;
 }
 
 void BulkWorker::Stop() {
     std::deque<ReceiveJob> dropRx;
     std::deque<SendJob> dropTx;
+    std::deque<Bytes> dropGarbage;
+    stopping_.store(true, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lk(mu_);
         stop_ = true;
         dropRx.swap(receive_);
         dropTx.swap(send_);
+        dropGarbage.swap(garbage_);
     }
     cv_.notify_all();
     if (thread_.joinable()) thread_.join();
     // The queued jobs are destroyed here, off the lock and with the thread gone.
+}
+
+void BulkWorker::Discard(Bytes&& buffer) {
+    if (buffer.capacity() < kDiscardMinBytes) return;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        if (stop_ || !thread_.joinable()) return;
+        garbage_.push_back(std::move(buffer));
+    }
+    cv_.notify_one();
 }
 
 void BulkWorker::SubmitReceive(ReceiveJob&& job) {
@@ -152,7 +182,7 @@ void BulkWorker::SubmitSend(SendJob&& job) {
 
 size_t BulkWorker::Pending() const {
     std::lock_guard<std::mutex> lk(mu_);
-    return receive_.size() + send_.size();
+    return receive_.size() + send_.size() + running_;
 }
 
 bool BulkWorker::RunOne() {
@@ -169,8 +199,9 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
             if (receive_[i].spec->priority < receive_[best].spec->priority) best = i;
         ReceiveJob job = std::move(receive_[best]);
         receive_.erase(receive_.begin() + static_cast<std::ptrdiff_t>(best));
+        ++running_;
         lk.unlock();
-        ReceiveOutcome out = ProcessReceive(job);
+        ReceiveOutcome out = ProcessReceive(job, &stopping_);
         if (job.done) {
             try {
                 job.done(std::move(out));
@@ -179,6 +210,7 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
             }
         }
         lk.lock();
+        --running_;
         return true;
     }
     if (!send_.empty()) {
@@ -187,6 +219,7 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
             if (send_[i].priority < send_[best].priority) best = i;
         SendJob job = std::move(send_[best]);
         send_.erase(send_.begin() + static_cast<std::ptrdiff_t>(best));
+        ++running_;
         lk.unlock();
         SendOutcome out = ProcessSend(job);
         if (job.done) {
@@ -197,6 +230,15 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
             }
         }
         lk.lock();
+        --running_;
+        return true;
+    }
+    if (!garbage_.empty()) {
+        Bytes dead = std::move(garbage_.front());
+        garbage_.pop_front();
+        lk.unlock();
+        Bytes().swap(dead);  // the free runs here, off the lock and off the game thread
+        lk.lock();
         return true;
     }
     return false;
@@ -206,7 +248,7 @@ void BulkWorker::Loop_() {
     std::unique_lock<std::mutex> lk(mu_);
     while (!stop_) {
         if (RunNext_(lk)) continue;
-        cv_.wait(lk, [this] { return stop_ || !receive_.empty() || !send_.empty(); });
+        cv_.wait(lk, [this] { return stop_ || !receive_.empty() || !send_.empty() || !garbage_.empty(); });
     }
 }
 

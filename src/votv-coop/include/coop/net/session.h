@@ -201,9 +201,9 @@ public:
                             int len, uint8_t senderSlot = 0);
 
     // One direct GNS attempt, no backlog: false on send-buffer backpressure, which is the
-    // save-transfer pump's pacing signal (retry next tick). Its two callers are that pump and the
-    // link probe, which must not be queued either -- a probe delayed behind our own backlog would
-    // time that queue instead of the link.
+    // save-transfer pump's pacing signal (retry next tick). Its callers are that pump, the bulk
+    // pump and the link probe, which must not be queued either -- a probe delayed behind our own
+    // backlog would time that queue instead of the link.
     bool TrySendReliableToSlot(int peerSlot, ReliableKind kind, const void* payload,
                                int len, uint8_t senderSlot = 0);
 
@@ -253,10 +253,9 @@ public:
     // Game thread: pop one delivered reliable message (a FIFO of arrivals across peers).
     bool TryGetReliable(ReliableMessage& out);
 
-    // The bulk transfer (coop/net/bulk), built by Start and ended by Stop. Game thread: TickBulk each net_pump tick;
-    // NoteBulkWorldChange when this peer's own world changed (a stream of a type that is not pre-world ends).
-    void TickBulk();
-    void NoteBulkWorldChange();
+    // The bulk transfer (coop/net/bulk), game thread: TickBulk each net_pump tick and from the teardown after a Stop (where a
+    // stopped session's streams get their sinks' Aborted); NoteBulkWorldChange on this peer's own world change.
+    void TickBulk();  void NoteBulkWorldChange();
     // Voice: one VoiceFrame datagram (kVoiceFrameHeadBytes + frame.opusLen) to every world-ready
     // peer (a client: to the host). Fire and forget; the jitter buffer and PLC cover a dropped
     // frame. Game thread.
@@ -725,15 +724,8 @@ private:
     // The SaveTransferBegin sink (SetSaveBeginSink), the same lifetime.
     std::atomic<BulkSinkFn> saveBeginSink_{nullptr};
 
-    // The bulk transfer's worker, receiver and sender (session_bulk.h); null while the session is not running.
-    struct BulkState;
-    std::unique_ptr<BulkState> bulk_;
-    void StartBulk_();  // Start, before the net thread spawns
-    void StopBulk_();   // DoStop_, after the net thread has joined
-    void RouteBulk_(int peerSlot, uint32_t hConn, ReliableKind kind, const uint8_t* body, int len);  // net thread
-    void NoteBulkConnClosed_(uint32_t hConn);  // any thread; TickBulk tells both halves
-    void BulkViolation_(int slot, uint32_t hConn, bool flood, const char* what);  // ends a client by its handle
-
+    struct BulkHub;  // the bulk transfer's worker, receiver and sender across Start and Stop (session_bulk.h)
+    std::unique_ptr<BulkHub> bulk_;
     // Per-slot world-ready flags (see MarkSlotWorldReady).
     std::array<std::atomic<bool>, kMaxPeers> slotWorldReady_{};
     // The receive lanes holding the receive loop paused (see SetApplyPause); reset by Start.

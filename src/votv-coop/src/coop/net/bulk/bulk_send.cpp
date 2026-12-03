@@ -72,6 +72,8 @@ struct BulkSender::Entry {
     uint32_t        nextChunk = 0;
     uint32_t        chunkCount = 0;
     uint64_t        sentBytes = 0;
+    uint32_t        group = 0;         // the SendToReady group sharing this stream's CRC and deflate; 0 = none
+    bool            groupHeld = false;  // still counted in that group
 };
 
 struct BulkSender::Conn {
@@ -164,8 +166,18 @@ SendStatus BulkSender::StatusOf_(const Entry& e) const {
 }
 
 Handle BulkSender::Send(int slot, TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts) {
+    return Send_(slot, type, meta, std::move(bytes), opts, 0);
+}
+
+Handle BulkSender::Send_(int slot, TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts,
+                         uint32_t group) {
     const Handle h{nextHandle_++};
     const uint64_t size = bytes ? bytes->size() : 0;
+    // A worker that never started would leave every stream preparing forever: nothing is queued, nothing sticks.
+    if (worker_.Failed()) {
+        RefuseNow_(h, opts, Reason::Busy, size);
+        return h;
+    }
     const TypeSpec* spec = types_.Find(type);
     if (!spec) {
         RefuseNow_(h, opts, Reason::UnknownType, size);
@@ -220,18 +232,34 @@ Handle BulkSender::Send(int slot, TypeId type, const uint8_t* meta, BytesPtr byt
     if (meta) std::memcpy(e->meta, meta, kMetaBytes);
     e->raw = std::move(bytes);
     e->opts = opts;
+    if (group != 0) {
+        e->group = group;
+        e->groupHeld = true;
+        ++groups_[group].members;
+    }
     byHandle_[h.value] = e.get();
     c.entries.push_back(std::move(e));
     return h;
 }
 
+// One buffer to several peers: the streams form a group, so the CRC and the deflate run once on the worker and every
+// stream takes that outcome (a 15-peer fan-out of a picture is one job, not fifteen).
 std::vector<Handle> BulkSender::SendToReady(TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts) {
     std::vector<Peer> peers;
     if (hooks_.readyPeers) hooks_.readyPeers(peers);
     std::vector<Handle> out;
     out.reserve(peers.size());
-    for (const Peer& p : peers) out.push_back(Send(p.slot, type, meta, bytes, opts));
+    const uint32_t group = peers.size() > 1 ? nextGroup_++ : 0;
+    for (const Peer& p : peers) out.push_back(Send_(p.slot, type, meta, bytes, opts, group));
     return out;
+}
+
+// A stream leaves its group once it has taken the outcome or ended without it; the last one out erases the group.
+void BulkSender::LeaveGroup_(Entry& e) {
+    if (!e.groupHeld) return;
+    e.groupHeld = false;
+    auto g = groups_.find(e.group);
+    if (g != groups_.end() && --g->second.members == 0) groups_.erase(g);
 }
 
 SendStatus BulkSender::Status(Handle h) const {
@@ -248,6 +276,10 @@ bool BulkSender::Cancel(Handle h) {
     auto it = byHandle_.find(h.value);
     if (it == byHandle_.end()) return false;
     Entry* e = it->second;
+    // MTA CLatentSendQueue.cpp:174-178: "Too late to cancel" once the last packet is out. A Sent stream has every chunk
+    // in the ordered lane already, so an abort End behind them would reach a receiver that is applying it: no End, and
+    // the handle waits for the receiver's own.
+    if (e->state == SendState::Sent) return false;
     auto ci = conns_.find(e->connection);
     if (ci == conns_.end()) return false;
     CancelEntry_(*ci->second, *e, Reason::Abort);
@@ -265,6 +297,7 @@ void BulkSender::Terminate_(Conn& c, Entry* e, SendState final, Reason why) {
     const Handle h{e->handle};
     for (auto& o : c.outstanding)
         if (o.handle == e->handle) o.handle = 0;
+    LeaveGroup_(*e);
     byHandle_.erase(e->handle);
     RingPush_(h, st);
     if (e->opts.onEnd) fire_.push_back(Fire{h, st, e->opts.onEnd});
@@ -280,8 +313,9 @@ void BulkSender::Terminate_(Conn& c, Entry* e, SendState final, Reason why) {
     }
 }
 
-// The sender's own End for a stream the transport already took the Begin of: it follows that stream's chunks, so it
-// goes in the out queue in order. The dev chunk (chunkAfterCancel) follows the End.
+// The sender's own End for a stream the transport already took the Begin of and is still handing chunks of: it follows
+// that stream's chunks, so it goes in the out queue in order (MTA's SendCancelNotification, CLatentSendQueue.cpp:298-312,
+// rides the same ordered channel). A bounded few: one per started stream. The dev chunk (chunkAfterCancel) follows it.
 void BulkSender::QueueAbort_(Conn& c, Entry& e, Reason why) {
     Conn::OutMsg end;
     end.kind = WireKind::End;
@@ -302,16 +336,18 @@ void BulkSender::QueueAbort_(Conn& c, Entry& e, Reason why) {
 }
 
 void BulkSender::CancelEntry_(Conn& c, Entry& e, Reason why) {
-    if (e.state == SendState::Sending || e.state == SendState::Sent) QueueAbort_(c, e, why);
+    if (e.state == SendState::Sending) QueueAbort_(c, e, why);
     Terminate_(c, &e, SendState::Cancelled, why);
 }
 
-void BulkSender::QueueEnd(const Peer& peer, const BulkEndPayload& end) {
+bool BulkSender::QueueEnd(const Peer& peer, const BulkEndPayload& end) {
     Conn& c = ConnFor_(peer);
+    if (c.out.size() >= kOutLimit) return false;
     Conn::OutMsg m;
     m.kind = WireKind::End;
     m.payload.assign(reinterpret_cast<const uint8_t*>(&end), reinterpret_cast<const uint8_t*>(&end) + sizeof(end));
     c.out.push_back(std::move(m));
+    return true;
 }
 
 // The receiver's End about one of our streams. It must name a stream whose Begin the transport took: anything else
@@ -373,7 +409,19 @@ void BulkSender::SubmitPrepares_(Conn& c) {
             e.crc = 0;
             e.chunkCount = 0;
             e.prepared = true;
+            LeaveGroup_(e);
             continue;
+        }
+        // One job per group: the first stream submits it, the others wait on it (or take the outcome it already left).
+        if (e.group != 0) {
+            Group& g = groups_[e.group];
+            if (g.done) {
+                PostPrepared_(Prepared{e.handle, 0, g.outcome});
+                continue;
+            }
+            g.waiters.push_back(e.handle);
+            if (g.submitted) continue;
+            g.submitted = true;
         }
         SendJob job;
         job.raw = e.raw;
@@ -381,12 +429,44 @@ void BulkSender::SubmitPrepares_(Conn& c) {
         job.corruptAfterCrc = devOptions_ && e.opts.corruptAfterCrc;
         job.priority = e.spec->priority;
         const uint32_t handle = e.handle;
-        job.done = [this, handle](SendOutcome&& out) {
-            std::lock_guard<std::mutex> lk(resultsMu_);
-            results_.push_back(Prepared{handle, std::move(out)});
-        };
+        const uint32_t group = e.group;
+        job.done = [this, handle, group](SendOutcome&& out) { PostPrepared_(Prepared{handle, group, std::move(out)}); };
         worker_.SubmitSend(std::move(job));
     }
+}
+
+void BulkSender::PostPrepared_(Prepared&& p) {
+    {
+        std::lock_guard<std::mutex> lk(resultsMu_);
+        results_.push_back(std::move(p));
+    }
+    resultsPending_.store(true, std::memory_order_release);
+}
+
+// A finished outcome becomes the stream's wire form, or ends it.
+void BulkSender::ApplyOutcome_(Entry& e, const SendOutcome& out) {
+    Conn& c = *conns_[e.connection];
+    if (!out.ok) {
+        Terminate_(c, &e, SendState::Refused, Reason::Busy);
+        return;
+    }
+    e.wire = out.wire;
+    e.rawBytes = out.rawBytes;
+    e.crc = out.crc;
+    e.deflated = out.deflated;
+    e.totalBytes = static_cast<uint32_t>(e.wire->size());
+    e.chunkCount = (e.totalBytes + kBulkChunkBytes - 1) / kBulkChunkBytes;
+    // The wire form must fit the type's bound: raw bytes that would not deflate can be over it though they were
+    // under the raw bound.
+    if (!(devOptions_ && e.opts.skipLocalBound) && e.totalBytes > e.spec->maxBytes) {
+        Terminate_(c, &e, SendState::Refused, Reason::Bound);
+        return;
+    }
+    e.prepared = true;
+    // The deflated form replaces the raw buffer: holding both would be raw + 7/8 raw until the last chunk. A buffer
+    // other streams or the caller share stays alive through their own references.
+    if (e.wire != e.raw) e.raw.reset();
+    LeaveGroup_(e);
 }
 
 void BulkSender::DrainPrepared_() {
@@ -394,30 +474,28 @@ void BulkSender::DrainPrepared_() {
     {
         std::lock_guard<std::mutex> lk(resultsMu_);
         take.swap(results_);
+        resultsPending_.store(false, std::memory_order_release);
     }
     for (Prepared& p : take) {
+        if (p.group != 0) {
+            auto g = groups_.find(p.group);
+            if (g == groups_.end()) continue;  // every stream of the group ended while the job ran
+            g->second.done = true;
+            g->second.outcome = p.outcome;
+            std::vector<uint32_t> waiters;
+            waiters.swap(g->second.waiters);
+            for (const uint32_t handle : waiters) {
+                auto it = byHandle_.find(handle);
+                if (it == byHandle_.end() || it->second->state != SendState::Preparing || it->second->prepared) continue;
+                ApplyOutcome_(*it->second, p.outcome);
+            }
+            continue;
+        }
         auto it = byHandle_.find(p.handle);
         if (it == byHandle_.end()) continue;  // cancelled while it was being prepared
         Entry& e = *it->second;
         if (e.state != SendState::Preparing || e.prepared) continue;
-        Conn& c = *conns_[e.connection];
-        if (!p.outcome.ok) {
-            Terminate_(c, &e, SendState::Refused, Reason::Busy);
-            continue;
-        }
-        e.wire = p.outcome.wire;
-        e.rawBytes = p.outcome.rawBytes;
-        e.crc = p.outcome.crc;
-        e.deflated = p.outcome.deflated;
-        e.totalBytes = static_cast<uint32_t>(e.wire->size());
-        e.chunkCount = (e.totalBytes + kBulkChunkBytes - 1) / kBulkChunkBytes;
-        // The wire form must fit the type's bound: raw bytes that would not deflate can be over it though they were
-        // under the raw bound.
-        if (!(devOptions_ && e.opts.skipLocalBound) && e.totalBytes > e.spec->maxBytes) {
-            Terminate_(c, &e, SendState::Refused, Reason::Bound);
-            continue;
-        }
-        e.prepared = true;
+        ApplyOutcome_(e, p.outcome);
     }
 }
 
@@ -501,6 +579,8 @@ bool BulkSender::SendChunk_(Conn& c, Entry& e, uint64_t nowMs) {
     const size_t len = std::min<size_t>(e.wire->size() - off, kBulkChunkBytes);
     const size_t total = sizeof(BulkChunkHeader) + len;
     if (!c.Allow(nowMs, false, total)) return false;
+    // Admission before the copy: a link that is full refuses here at no cost, instead of after a 56 KiB copy each tick.
+    if (hooks_.admits && !hooks_.admits(c.peer, total)) return false;
     const BulkChunkHeader hdr{e.id, e.nextChunk};
     std::memcpy(scratch_.data(), &hdr, sizeof(hdr));
     std::memcpy(scratch_.data() + sizeof(hdr), e.wire->data() + off, len);
@@ -562,8 +642,15 @@ void BulkSender::FlushFires_() {
     flushing_ = false;
 }
 
+bool BulkSender::Idle() const {
+    if (resultsPending_.load(std::memory_order_acquire) || !fire_.empty()) return false;
+    for (const auto& kv : conns_)
+        if (!kv.second->entries.empty() || !kv.second->out.empty()) return false;
+    return true;
+}
+
 void BulkSender::Tick(uint64_t nowMs) {
-    DrainPrepared_();
+    if (resultsPending_.load(std::memory_order_acquire)) DrainPrepared_();
     for (auto& kv : conns_) {
         Conn& c = *kv.second;
         if (c.entries.empty() && c.out.empty()) continue;
@@ -594,8 +681,9 @@ void BulkSender::NoteWorldChange() {
     for (auto& kv : conns_) {
         Conn& c = *kv.second;
         std::vector<Entry*> all;
+        // A Sent stream is past cancelling (its last chunk is out): the receiver judges it against its own world.
         for (auto& up : c.entries)
-            if (!up->spec->preWorld) all.push_back(up.get());
+            if (!up->spec->preWorld && up->state != SendState::Sent) all.push_back(up.get());
         for (Entry* e : all) CancelEntry_(c, *e, Reason::World);
     }
     FlushFires_();
@@ -609,9 +697,11 @@ void BulkSender::EndAll() {
         for (Entry* e : all) Terminate_(c, e, SendState::Cancelled, Reason::Leaving);
     }
     conns_.clear();
+    groups_.clear();
     {
         std::lock_guard<std::mutex> lk(resultsMu_);
         results_.clear();
+        resultsPending_.store(false, std::memory_order_release);
     }
     FlushFires_();
 }

@@ -290,6 +290,9 @@ void TearDownSession(coop::net::Session& session, const char* why) {
         ~FinishGuard() { g_tornDownFinished.store(stops, std::memory_order_release); }
     } finish{stops};
     coop::revive_protection::End(coop::revive_protection::EndWhy::Session);
+    // The stop parked the bulk transfer's state; its streams end here, on the game thread (no Tick runs for a stopped
+    // session): each sink gets its Aborted and each sender callback fires before the lanes below are torn down.
+    session.TickBulk();
     g_wasConnected = false;
     g_wasConnectedBySlot.fill(false);
     ForgetWorldReadyAnnounce();

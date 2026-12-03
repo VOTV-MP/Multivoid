@@ -11,7 +11,6 @@
 // Per connection: the high-water id (the next Begin is exactly one above), a byte budget, a count per type; a
 // CLIENT's connection also has flood buckets and an outbox bound, and a rule it breaks is reported through the
 // violation callback. A HOST's bad stream is ended and logged; the client stays.
-// MTA: CLatentReceiver.cpp:42-48, :126-141. Divergence: typed refusals, one stream per type, a budget per connection.
 
 #pragma once
 
@@ -20,15 +19,23 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/refusal_tally.h"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <functional>
 #include <memory>
 #include <mutex>
 #include <unordered_map>
+#include <unordered_set>
+#include <utility>
+#include <vector>
 
 namespace coop::net::bulk {
 
+// MTA: CLatentReceiver.cpp:48-56 (a receive error ends the connection), :123-141 (the head and id checks). Divergences,
+// each with its reason at the code: a typed refusal at the Begin instead of ending the connection (the sender learns why,
+// and chunks already in flight behind a refused Begin are dropped, not fatal); one stream per type, not per peer (a
+// picture must not wait behind the world save); a byte budget per connection; a host's bad stream never ends the client.
 class BulkReceiver {
 public:
     // A client connection on the host: 16 MiB (a Picture at its bound charges 10). The host's connection on a
@@ -47,8 +54,9 @@ public:
         // Whether the receiver's world is up for this peer (a non-preWorld type is refused before it). Net thread, under
         // the table lock: it must be cheap and must not call back into bulk.
         std::function<bool(const Peer&)> worldReady;
-        // An End the receiver owes the sender of a stream: the send side's queue takes it. Game thread.
-        std::function<void(const Peer&, const BulkEndPayload&)> queueEnd;
+        // An End the receiver owes the sender of a stream: the send side's queue takes it. False: the queue is full, and
+        // the End stays in the connection's outbox for the next tick (never dropped here). Game thread.
+        std::function<bool(const Peer&, const BulkEndPayload&)> queueEnd;
         // An End (whose = receiver) the other side sent about one of OUR streams, handed to the send side. Game thread.
         std::function<void(const Peer&, const BulkEndPayload&)> inboundEnd;
     };
@@ -62,8 +70,8 @@ public:
     void SetHooks(Hooks hooks);
     // Dev rows (the drill's): the Dev types' extra budget on every connection made afterwards; and a log line per
     // stale chunk (a chunk of a stream that is over), which the boundary legs of the drill read.
-    void SetDevBudget(bool on) { devBudget_ = on; }
-    void SetLogStale(bool on) { logStale_ = on; }
+    void SetDevBudget(bool on) { devBudget_.store(on, std::memory_order_relaxed); }
+    void SetLogStale(bool on) { logStale_.store(on, std::memory_order_relaxed); }
 
     // ---- net thread ----
     // `data`/`len` is the message payload as the session delivers it. `nowMs`: a steady clock's milliseconds.
@@ -75,8 +83,12 @@ public:
     // Each tick: the outbox (Aborted calls, Ends onto the send queue), the worker's results (Apply or Aborted, then
     // the End), the Ends the other side sent about our streams, and the refusal tally's window.
     void Tick();
-    // A connection is gone: its outbox is drained first, every receiving stream of it ends Aborted(leaving), every
-    // validating one becomes `ending` and ends when its worker result comes.
+    // Nothing owes the game thread a drain (no outbox entry, worker result or inbound End since the last Tick, no
+    // refusal window open): Tick would do nothing. Game thread.
+    bool Idle() const { return !dirty_.load(std::memory_order_acquire) && !tally_.Open(); }
+    // A connection is gone: its outbox is drained with it (one lock section), every receiving stream of it ends
+    // Aborted(leaving), every validating one becomes `ending` and ends when its worker result comes. A message that
+    // arrives later on that handle is a dead handle and is dropped, until EndAll.
     void OnDisconnect(uint32_t connection);
     // The receiver's own world changed: every receiving non-preWorld stream ends Aborted(world) and is answered
     // End(world); a validating one ends so when its result comes.
@@ -116,10 +128,13 @@ private:
         BulkEndPayload end{};
     };
 
-    Conn& ConnFor_(const Peer& peer);
+    Conn* ConnFor_(const Peer& peer);  // null for a connection OnDisconnect closed
     bool ChargeFlood_(Conn& c, uint64_t nowMs, bool message, size_t len);
     void Malformed_(Conn& c, uint32_t id, const char* what, Pending& pend);
     void PushOutbox_(Conn& c, OutboxEntry&& e, Pending& pend);
+    void TakeOutbox_(Conn& c, std::vector<OutboxEntry>& take, std::vector<std::pair<uint32_t, uint32_t>>& dropped);
+    void Park_(const OutboxEntry& e);
+    void Say_(const Pending& pend);
     void Refuse_(Conn& c, const BulkBeginPayload& b, const StreamRef& ref, const TypeSpec* spec, Reason why,
                  Pending& pend);
     void BeginLocked_(Conn& c, const uint8_t* data, int len, Pending& pend);
@@ -137,15 +152,18 @@ private:
     const TypeRegistry& types_;
     BulkWorker&         worker_;
     Hooks               hooks_;
-    bool                devBudget_ = false;
-    bool                logStale_ = false;
+    std::atomic<bool>   devBudget_{false};
+    std::atomic<bool>   logStale_{false};
+    // Something was queued for the game thread (outbox, result, inbound End) since Tick last drained.
+    std::atomic<bool>   dirty_{false};
 
     mutable std::mutex mu_;
+    std::unordered_set<uint32_t>                          closedHandles_;  // OnDisconnect's, until EndAll
     std::unordered_map<uint32_t, std::unique_ptr<Conn>>   conns_;
     std::unordered_map<uint64_t, std::unique_ptr<Record>> records_;
     std::deque<Posted>                                    results_;
     std::deque<Inbound>                                   inbox_;
-    RefusalTally                                          tally_{"bulk"};
+    RefusalTally                                          tally_{"bulk"};  // game thread only (Finish_, Tick)
     uint32_t                                              gen_ = 1;  // the receiver's world generation
     uint32_t                                              staleTotal_ = 0;
 };

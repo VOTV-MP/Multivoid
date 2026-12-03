@@ -32,7 +32,7 @@ bool BanCheck(const char* playerId, const char* address, char* whyOut, int whyLe
 const coop::net::NetHooks& Game(coop::net::Role role) {
     static const coop::net::NetHooks host{&HostElementId, &ClientPose, &DriveMerged, &BanCheck};
     static const coop::net::NetHooks client{&HostElementId, &ClientPose, &DriveMerged, nullptr,
-                                            &coop::net_pump::HasAnnouncedWorldReady};
+                                            &coop::net_pump::IsWorldSettled};
     return role == coop::net::Role::Host ? host : client;
 }
 

@@ -16,6 +16,7 @@
 #include "coop/net/peer_admission.h"
 #include "coop/net/peer_identity.h"
 #include "coop/net/session_serial.h"
+#include "session_bulk.h"                // co-located: the bulk hub Start builds and Stop parks
 #include "coop/text/case_fold.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/repertoire.h"
@@ -274,7 +275,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
     aggregateDue_.store(false);
     state_.store(ConnState::Handshaking);
     for (auto& r : rttMsBySlot_) r.store(-1, std::memory_order_relaxed);  // per-slot RTT reset
-    StartBulk_();  // before the net thread: its first message may be a Begin
+    bulk_->Start(*this);  // before the net thread: its first message may be a Begin
     running_.store(true);
     thread_ = std::thread(&Session::NetThread, this);
     UE_LOGI("net: session started role=%s topology=%s sendHz=%d",
@@ -598,9 +599,10 @@ void Session::DoStop_() {
     { std::lock_guard<std::mutex> lk(voiceInboxMutex_);
       for (VoiceSlotRing& r : voiceRings_) r.head = r.tail = 0; }
 
-    // Every stream still open ends here, the net thread long gone: the worker stops, then both halves answer their
-    // sinks (Aborted) for what was in flight.
-    StopBulk_();
+    // The bulk worker stops and its state is parked, the net thread long gone. This may be the timeline or shutdown
+    // thread, so the streams still open are NOT ended here: the game thread's next TickBulk does it (the sinks and the
+    // sender are game-thread-only), and the teardown that follows every stop runs one.
+    bulk_->Stop();
 
     state_.store(ConnState::Disconnected);
     linkStage_.store(static_cast<uint8_t>(LinkStage::Idle), std::memory_order_release);

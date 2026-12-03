@@ -14,6 +14,7 @@
 #include "coop/net/net_clock.h"           // NowMs, the net layer's one steady clock
 #include "coop/net/peer_admission.h"      // the exchange state a pending entry owns
 #include "coop/net/player_limit.h"        // Max: the seats the host's row offers
+#include "session_bulk.h"                 // co-located: the bulk hub told of a closed connection
 #include "signaling_client.h"             // co-located: DialReport, the rendezvous half of a dial
 #include "ue_wrap/core/log.h"
 
@@ -601,7 +602,7 @@ void Session::HandleConnStatusChanged(void* info) {
             rateControl_.FreeSlot(slot);
             admission_.FreeSlot(slot);
             relayEligible_[slot].store(0, std::memory_order_release);
-            NoteBulkConnClosed_(hConn);  // its streams end on the next game tick
+            bulk_->ConnClosed(hConn);  // its streams end on the next game tick
         }
         // A terminal state requires CloseConnection to release the handle (the GNS header).
         sockets->CloseConnection(hConn, 0, nullptr, false);

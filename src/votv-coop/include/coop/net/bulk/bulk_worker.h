@@ -16,6 +16,7 @@
 
 #include "coop/net/bulk/bulk_types.h"
 
+#include <atomic>
 #include <condition_variable>
 #include <cstdint>
 #include <deque>
@@ -58,30 +59,42 @@ struct SendJob {
     std::function<void(SendOutcome&&)> done;  // runs on the worker thread
 };
 
-// The two jobs' work as pure functions, so they run the same on the worker and in the selftest.
-ReceiveOutcome ProcessReceive(ReceiveJob& job);
+// The two jobs' work as pure functions, so they run the same on the worker and in the selftest. `stopping` (the worker's
+// own flag) is read between the inflate, the CRC and the sink's Validate: a stop ends the job there as Leaving, so a
+// 128 MiB stream does not make Stop wait out its CRC and a disk write.
+ReceiveOutcome ProcessReceive(ReceiveJob& job, const std::atomic<bool>* stopping = nullptr);
 SendOutcome ProcessSend(const SendJob& job);
 
 class BulkWorker {
 public:
     ~BulkWorker();
 
-    // Starts the thread. False when it is already running or the thread could not start.
+    // A buffer at least this big, handed to Discard, is freed on the worker's thread.
+    static constexpr size_t kDiscardMinBytes = 1u << 20;
+
+    // Starts the thread. False when it is already running or the thread could not start; Failed() then reads true until
+    // the next successful Start, and the receiver and sender refuse every stream busy meanwhile.
     bool Start();
+    bool Failed() const { return startFailed_.load(std::memory_order_acquire); }
     // Stop flag, wake, join; queued jobs are destroyed unrun. Safe when never started or already stopped; a later
     // Start begins a fresh run.
     void Stop();
 
     void SubmitReceive(ReceiveJob&& job);
     void SubmitSend(SendJob&& job);
+    // A large buffer to free off the caller's thread (the game thread's tick, the net thread): taken only when it is at
+    // least kDiscardMinBytes and the worker is running; otherwise it stays with the caller.
+    void Discard(Bytes&& buffer);
 
     // Runs the next queued job on the CALLING thread; false when none is queued. For a worker whose thread was
     // never started (the selftest drives the record machine with it, so each result lands at a fixed moment).
     bool RunOne();
 
+    // Jobs queued or running (a buffer to discard is not a job).
     size_t Pending() const;
 
 private:
+    friend struct SelftestAccess;  // the boot selftest stands a worker in its start-failure state
     void Loop_();
     bool RunNext_(std::unique_lock<std::mutex>& lk);
 
@@ -89,8 +102,12 @@ private:
     std::condition_variable cv_;
     std::deque<ReceiveJob>  receive_;
     std::deque<SendJob>     send_;
+    std::deque<Bytes>       garbage_;
     std::thread             thread_;
     bool                    stop_ = false;
+    size_t                  running_ = 0;
+    std::atomic<bool>       stopping_{false};
+    std::atomic<bool>       startFailed_{false};
 };
 
 }  // namespace coop::net::bulk

@@ -32,26 +32,37 @@ constexpr char kConnDroppedLine[] = "bulk: connection %u dropped: %d receiving e
 
 }  // namespace
 
-// What a message decided about its sender, acted on after the table lock is released.
+// What a message decided, acted on after the table lock is released: a violation of its sender, and the one log line
+// the message owes (nothing is logged under the lock).
 struct BulkReceiver::Pending {
+    enum class Said : uint8_t { None, HostMalformed, HostChunkAbove, Stale, InboxFull };
     bool      violation = false;
     Violation kind = Violation::Malformed;
     char      what[64] = {};
+    Said      said = Said::None;
+    uint32_t  id = 0;
+    uint32_t  count = 0;
+    uint64_t  highWater = 0;
+    uint32_t  connection = 0;
+    int       slot = 0;
 };
 
 // A stream's ending, decided under the lock and carried out on the game thread: the sink's Aborted (when `spec` is
-// set), the End the sender is owed (when `hasEnd`), and the charge released once the sink call returned.
+// set), the End the sender is owed (when `hasEnd`), and the charge released once the sink call returned. `endOnly` is
+// an End the sender's queue refused, parked until the queue has room: nothing else of the stream is left to do.
 struct BulkReceiver::OutboxEntry {
     Peer            peer;
     StreamRef       ref;
     const TypeSpec* spec = nullptr;
     Reason          why = Reason::Malformed;
     bool            hasEnd = false;
+    bool            refusal = false;  // refused at the Begin: said through the refusal tally, not a line each
+    bool            endOnly = false;
     BulkEndPayload  end{};
     uint64_t        charge = 0;
     uint32_t        bytes = 0;
     uint32_t        crc = 0;
-    Bytes           dead;  // a half-received buffer: freed with the entry on the game thread, not on the net thread
+    Bytes           dead;  // a half-received buffer: a big one is freed by the worker, never on the net or game thread
 };
 
 struct BulkReceiver::Record {
@@ -92,14 +103,16 @@ BulkReceiver::~BulkReceiver() = default;
 
 void BulkReceiver::SetHooks(Hooks hooks) { hooks_ = std::move(hooks); }
 
-BulkReceiver::Conn& BulkReceiver::ConnFor_(const Peer& peer) {
+BulkReceiver::Conn* BulkReceiver::ConnFor_(const Peer& peer) {
+    if (closedHandles_.count(peer.connection) != 0) return nullptr;
     std::unique_ptr<Conn>& slot = conns_[peer.connection];
     if (!slot) {
         slot = std::make_unique<Conn>();
         slot->peer = peer;
-        slot->budget = (peer.fromClient ? kClientBudgetBytes : kHostBudgetBytes) + (devBudget_ ? kDevBudgetBytes : 0);
+        slot->budget = (peer.fromClient ? kClientBudgetBytes : kHostBudgetBytes) +
+                       (devBudget_.load(std::memory_order_relaxed) ? kDevBudgetBytes : 0);
     }
-    return *slot;
+    return slot.get();
 }
 
 // Both of a client's buckets are charged for every message, open or dropped (a Chunk spends bytes only): a client
@@ -114,6 +127,8 @@ bool BulkReceiver::ChargeFlood_(Conn& c, uint64_t nowMs, bool message, size_t le
 // A message that breaks a rule an honest sender never breaks. From a client it is a violation (bounds apply to
 // clients only): the session ends the client, and the streams it held end with its connection. From the host it
 // ends nothing here: the caller ends the record it names, the line says the client stays.
+// MTA: CLatentReceiver::OnReceiveError (CLatentReceiver.cpp:48-56) disconnects on every receive error, whoever sent
+// it; here a host's bad stream ends only its own record, because the host may cheat and we relay.
 void BulkReceiver::Malformed_(Conn& c, uint32_t id, const char* what, Pending& pend) {
     if (c.peer.fromClient) {
         if (c.violated) return;
@@ -123,7 +138,9 @@ void BulkReceiver::Malformed_(Conn& c, uint32_t id, const char* what, Pending& p
         std::snprintf(pend.what, sizeof(pend.what), "%s", what);
         return;
     }
-    UE_LOGW(kHostMalformedLine, id, what);
+    pend.said = Pending::Said::HostMalformed;
+    pend.id = id;
+    std::snprintf(pend.what, sizeof(pend.what), "%s", what);
 }
 
 void BulkReceiver::PushOutbox_(Conn& c, OutboxEntry&& e, Pending& pend) {
@@ -136,7 +153,10 @@ void BulkReceiver::PushOutbox_(Conn& c, OutboxEntry&& e, Pending& pend) {
                 std::snprintf(pend.what, sizeof(pend.what), "bulk outbox");
             }
         } else {
-            // The oldest End is dropped and counted; an Aborted is never dropped, only its End.
+            // The oldest End is dropped and counted; an Aborted is never dropped, only its End. A dropped End leaves the
+            // host's stream of that type blocked on this connection until it closes: its sender waits for the End and no
+            // clock ends the wait (MTA has no reply, so it has no reply to lose). Only a host that sends past 64
+            // Begins faster than the game thread answers them reaches this, so it wedges its own sends to us.
             for (auto it = c.outbox.begin(); it != c.outbox.end(); ++it) {
                 if (!it->hasEnd) continue;
                 ++c.endsDropped;
@@ -147,20 +167,20 @@ void BulkReceiver::PushOutbox_(Conn& c, OutboxEntry&& e, Pending& pend) {
         }
     }
     c.outbox.push_back(std::move(e));
+    dirty_.store(true, std::memory_order_release);
 }
 
 // A Begin refused: nothing is allocated, the type's Aborted runs when the type is registered, and the sender gets
-// one End(receiver, reason).
+// one End(receiver, reason). The refusal is said through the tally when the game thread finishes it.
 void BulkReceiver::Refuse_(Conn& c, const BulkBeginPayload& b, const StreamRef& ref, const TypeSpec* spec, Reason why,
                            Pending& pend) {
-    tally_.Note(static_cast<std::uint8_t>(c.peer.slot < 0 ? 255 : c.peer.slot), ReasonName(why),
-                RefusalTally::Clock::now());
     OutboxEntry e;
     e.peer = c.peer;
     e.ref = ref;
     e.spec = spec;
     e.why = why;
     e.hasEnd = true;
+    e.refusal = true;
     e.end = BulkEndPayload{b.id, kWhoseReceiver, static_cast<uint8_t>(why), 0};
     e.bytes = b.totalBytes;
     e.crc = b.crc32;
@@ -182,27 +202,37 @@ void BulkReceiver::BeginLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     ref.type = b.type;
     std::memcpy(ref.meta, b.meta, kMetaBytes);
 
-    // Reserved bits are judged before the id: a Begin that is not even well formed moves nothing and reaches no sink.
+    // A host's Begin that fails the id check: the high-water moves forward when the id is ahead of it, never back, and
+    // the host's handle is told malformed. Only an id AHEAD has such a handle: an id at or below the high-water names a
+    // stream this side already answered or is still receiving, and a reply naming it would end that live stream at its
+    // sender. That one is logged by Malformed_ and dropped.
+    const auto hostBadId = [&] {
+        if (c.peer.fromClient || b.id <= c.highWater) return;
+        c.highWater = b.id;
+        Refuse_(c, b, ref, nullptr, Reason::Malformed, pend);
+    };
+
+    // Reserved bits are judged before the id: a Begin that is not even well formed reaches no sink.
     if (b.reserved != 0 || (b.flags & ~kFlagDeflated) != 0) {
         Malformed_(c, b.id, "begin reserved bits", pend);
-        if (!c.peer.fromClient) Refuse_(c, b, ref, nullptr, Reason::Malformed, pend);
+        hostBadId();
         return;
     }
 
     if (static_cast<uint64_t>(b.id) != c.highWater + 1) {
-        // A replay or a skip. A client is ended; a host's Begin is refused (so its handle resolves) and the high-water
-        // moves forward when the id is ahead of it, never back.
         char what[64];
         std::snprintf(what, sizeof(what), "begin id %u after %llu", b.id, static_cast<unsigned long long>(c.highWater));
         Malformed_(c, b.id, what, pend);
-        if (!c.peer.fromClient) {
-            if (b.id > c.highWater) c.highWater = b.id;
-            Refuse_(c, b, ref, nullptr, Reason::Malformed, pend);
-        }
+        hostBadId();
         return;
     }
     c.highWater = b.id;
 
+    // The four refusals below (unknown type, direction, bound, busy by a second stream of a type) are answered with the
+    // typed End and no strike against a client: a client's own Send refuses each of them locally (bulk_send.cpp Send,
+    // BeginAllowed_), so only a hostile one arrives, and the flood bucket (16 messages a second) bounds what it can
+    // cost. MTA ends the connection at each (CLatentReceiver.cpp:126-129); a refusal the sender can act on is kept
+    // because the typed answer is what the sender's handle resolves on.
     const TypeSpec* spec = types_.Find(b.type);
     if (!spec) return Refuse_(c, b, ref, nullptr, Reason::UnknownType, pend);
 
@@ -218,8 +248,10 @@ void BulkReceiver::BeginLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     if (!spec->preWorld && !(hooks_.worldReady && hooks_.worldReady(c.peer)))
         return Refuse_(c, b, ref, spec, Reason::PreWorld, pend);
 
+    // A worker that never started cannot validate anything: every stream would sit validating and hold its charge.
     const uint64_t charge = static_cast<uint64_t>(b.totalBytes) + (deflated ? b.rawBytes : 0u);
-    if (c.receiving[b.type] > 0 || c.charged + charge > c.budget) return Refuse_(c, b, ref, spec, Reason::Busy, pend);
+    if (worker_.Failed() || c.receiving[b.type] > 0 || c.charged + charge > c.budget)
+        return Refuse_(c, b, ref, spec, Reason::Busy, pend);
 
     const Reason admit = spec->sink->AdmitBegin(ref);
     if (admit != kAdmitted) return Refuse_(c, b, ref, spec, admit, pend);
@@ -269,18 +301,25 @@ void BulkReceiver::ChunkLocked_(Conn& c, const uint8_t* data, int len, Pending& 
             Malformed_(c, h.id, "chunk above the high-water", pend);
         } else if (!c.aboveLogged) {
             c.aboveLogged = true;
-            UE_LOGW(kHostChunkAboveLine, h.id,
-                    static_cast<unsigned long long>(c.highWater));
+            pend.said = Pending::Said::HostChunkAbove;
+            pend.id = h.id;
+            pend.highWater = c.highWater;
         }
         return;
     }
     auto it = records_.find(Key(c.peer.connection, h.id));
     if (it == records_.end() || it->second->state != State::Receiving) {
         // A stream that is over (refused, ended, cancelled) whose sender has not heard yet: dropped, counted, and no
-        // reply -- the sender's End is on its way.
+        // reply -- the sender's End is on its way. MTA fails the connection on an id that is not the active one
+        // (CLatentReceiver.cpp:140-141); a typed refusal leaves chunks in flight behind its Begin, so here that is
+        // normal and never fatal.
         ++staleTotal_;
-        if (logStale_)
-            UE_LOGI(kStaleChunkLine, c.peer.slot, h.id, staleTotal_);
+        if (logStale_.load(std::memory_order_relaxed)) {
+            pend.said = Pending::Said::Stale;
+            pend.slot = c.peer.slot;
+            pend.id = h.id;
+            pend.count = staleTotal_;
+        }
         return;
     }
     Record& r = *it->second;
@@ -325,15 +364,19 @@ void BulkReceiver::EndLocked_(Conn& c, const uint8_t* data, int len, Pending& pe
                     std::snprintf(pend.what, sizeof(pend.what), "bulk inbox");
                 }
             } else if (++c.inboxDropped == 1) {
-                UE_LOGW(kInboxFullLine, c.peer.connection);
+                pend.said = Pending::Said::InboxFull;
+                pend.connection = c.peer.connection;
             }
             return;
         }
         ++c.inboxed;
         inbox_.push_back(Inbound{c.peer, e});
+        dirty_.store(true, std::memory_order_release);
         return;
     }
-    // The sender ends one of its own streams that this side is still receiving; anything else is ignored.
+    // The sender ends one of its own streams that this side is still receiving; anything else is ignored. MTA takes a
+    // cancel for any other id as a receive error (CLatentReceiver.cpp:140-141); here the receiver may already have ended
+    // that stream itself (a refusal, a world change) before the sender's abort arrived, so the late abort is no error.
     auto it = records_.find(Key(c.peer.connection, e.id));
     if (it == records_.end() || it->second->state != State::Receiving) return;
     PushOutbox_(c, Detach_(*it->second, Reason::Abort, true), pend);
@@ -371,13 +414,30 @@ void BulkReceiver::SubmitJob_(Record& r) {
     job.bytes = std::move(r.buf);
     const uint64_t key = Key(r.peer.connection, r.ref.id);
     job.done = [this, key](ReceiveOutcome&& out) {
-        std::lock_guard<std::mutex> lk(mu_);
-        results_.push_back(Posted{key, std::move(out)});
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            results_.push_back(Posted{key, std::move(out)});
+        }
+        dirty_.store(true, std::memory_order_release);
     };
     worker_.SubmitReceive(std::move(job));
 }
 
+// What a message owes the log and the session once the table lock is released.
+void BulkReceiver::Say_(const Pending& pend) {
+    switch (pend.said) {
+    case Pending::Said::None: break;
+    case Pending::Said::HostMalformed: UE_LOGW(kHostMalformedLine, pend.id, pend.what); break;
+    case Pending::Said::HostChunkAbove:
+        UE_LOGW(kHostChunkAboveLine, pend.id, static_cast<unsigned long long>(pend.highWater));
+        break;
+    case Pending::Said::Stale: UE_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count); break;
+    case Pending::Said::InboxFull: UE_LOGW(kInboxFullLine, pend.connection); break;
+    }
+}
+
 void BulkReceiver::Fire_(const Peer& peer, const Pending& pend) {
+    Say_(pend);
     if (pend.violation && hooks_.violation) hooks_.violation(peer, pend.kind, pend.what);
 }
 
@@ -385,15 +445,15 @@ void BulkReceiver::OnBegin(const Peer& peer, const uint8_t* data, int len, uint6
     Pending pend;
     {
         std::lock_guard<std::mutex> lk(mu_);
-        Conn& c = ConnFor_(peer);
-        if (c.violated) return;
-        if (!ChargeFlood_(c, nowMs, true, static_cast<size_t>(len))) {
-            c.violated = true;
+        Conn* c = ConnFor_(peer);
+        if (!c || c->violated) return;
+        if (!ChargeFlood_(*c, nowMs, true, static_cast<size_t>(len))) {
+            c->violated = true;
             pend.violation = true;
             pend.kind = Violation::Flood;
             std::snprintf(pend.what, sizeof(pend.what), "bulk begin flood");
         } else {
-            BeginLocked_(c, data, len, pend);
+            BeginLocked_(*c, data, len, pend);
         }
     }
     Fire_(peer, pend);
@@ -403,15 +463,15 @@ void BulkReceiver::OnChunk(const Peer& peer, const uint8_t* data, int len, uint6
     Pending pend;
     {
         std::lock_guard<std::mutex> lk(mu_);
-        Conn& c = ConnFor_(peer);
-        if (c.violated) return;
-        if (!ChargeFlood_(c, nowMs, false, static_cast<size_t>(len))) {
-            c.violated = true;
+        Conn* c = ConnFor_(peer);
+        if (!c || c->violated) return;
+        if (!ChargeFlood_(*c, nowMs, false, static_cast<size_t>(len))) {
+            c->violated = true;
             pend.violation = true;
             pend.kind = Violation::Flood;
             std::snprintf(pend.what, sizeof(pend.what), "bulk chunk flood");
         } else {
-            ChunkLocked_(c, data, len, pend);
+            ChunkLocked_(*c, data, len, pend);
         }
     }
     Fire_(peer, pend);
@@ -421,15 +481,15 @@ void BulkReceiver::OnEnd(const Peer& peer, const uint8_t* data, int len, uint64_
     Pending pend;
     {
         std::lock_guard<std::mutex> lk(mu_);
-        Conn& c = ConnFor_(peer);
-        if (c.violated) return;
-        if (!ChargeFlood_(c, nowMs, true, static_cast<size_t>(len))) {
-            c.violated = true;
+        Conn* c = ConnFor_(peer);
+        if (!c || c->violated) return;
+        if (!ChargeFlood_(*c, nowMs, true, static_cast<size_t>(len))) {
+            c->violated = true;
             pend.violation = true;
             pend.kind = Violation::Flood;
             std::snprintf(pend.what, sizeof(pend.what), "bulk end flood");
         } else {
-            EndLocked_(c, data, len, pend);
+            EndLocked_(*c, data, len, pend);
         }
     }
     Fire_(peer, pend);
@@ -444,35 +504,64 @@ void BulkReceiver::ReleaseCharge_(uint32_t connection, uint64_t charge) {
     c.charged = c.charged > charge ? c.charged - charge : 0;
 }
 
-// The game-thread half of a stream's ending: the sink's Aborted, the End the sender is owed, the stream's one log
-// line, and the charge released once the sink call has returned.
+// An End the sender's queue refused goes back to the front of its connection's outbox as an End and nothing else, so
+// the next tick offers it again and no End is lost on this path.
+void BulkReceiver::Park_(const OutboxEntry& e) {
+    OutboxEntry parked;
+    parked.peer = e.peer;
+    parked.why = e.why;
+    parked.hasEnd = true;
+    parked.endOnly = true;
+    parked.end = e.end;
+    std::lock_guard<std::mutex> lk(mu_);
+    auto it = conns_.find(e.peer.connection);
+    if (it == conns_.end()) return;
+    it->second->outbox.push_front(std::move(parked));
+    dirty_.store(true, std::memory_order_release);
+}
+
+// The game-thread half of a stream's ending: the sink's Aborted, the stream's one log line (a refusal goes through the
+// tally's rate instead), the charge released once the sink call has returned, and the End the sender is owed.
 void BulkReceiver::Finish_(OutboxEntry& e, Result* finished) {
-    if (e.spec) e.spec->sink->Aborted(e.ref, e.why, finished);
-    if (e.hasEnd && hooks_.queueEnd) hooks_.queueEnd(e.peer, e.end);
-    if (e.why == Reason::Applied)
-        UE_LOGI(kStreamAppliedLine, e.ref.id,
-                static_cast<unsigned>(e.ref.type), e.ref.slot, e.bytes, e.crc);
-    else
-        UE_LOGI(kStreamEndedLine, e.ref.id, static_cast<unsigned>(e.ref.type),
-                e.ref.slot, ReasonName(e.why), e.bytes);
-    ReleaseCharge_(e.peer.connection, e.charge);
+    if (!e.endOnly) {
+        if (e.spec) e.spec->sink->Aborted(e.ref, e.why, finished);
+        if (e.refusal)
+            tally_.Note(static_cast<std::uint8_t>(e.ref.slot < 0 ? 255 : e.ref.slot), ReasonName(e.why),
+                        RefusalTally::Clock::now());
+        else if (e.why == Reason::Applied)
+            UE_LOGI(kStreamAppliedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, e.bytes, e.crc);
+        else
+            UE_LOGI(kStreamEndedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, ReasonName(e.why),
+                    e.bytes);
+        ReleaseCharge_(e.peer.connection, e.charge);
+        worker_.Discard(std::move(e.dead));
+    }
+    if (e.hasEnd && hooks_.queueEnd && !hooks_.queueEnd(e.peer, e.end)) Park_(e);
+}
+
+// Under the lock: the connection's outbox, in order, onto `take`; its dropped-End count onto `dropped` for the caller to
+// say once the lock is released.
+void BulkReceiver::TakeOutbox_(Conn& c, std::vector<OutboxEntry>& take,
+                               std::vector<std::pair<uint32_t, uint32_t>>& dropped) {
+    if (c.endsDropped != 0) {
+        dropped.emplace_back(c.peer.connection, c.endsDropped);
+        c.endsDropped = 0;
+    }
+    for (OutboxEntry& e : c.outbox) take.push_back(std::move(e));
+    c.outbox.clear();
 }
 
 void BulkReceiver::DrainOutbox_(uint32_t onlyConnection) {
     std::vector<OutboxEntry> take;
+    std::vector<std::pair<uint32_t, uint32_t>> dropped;
     {
         std::lock_guard<std::mutex> lk(mu_);
         for (auto& kv : conns_) {
-            Conn& c = *kv.second;
-            if (onlyConnection != 0 && c.peer.connection != onlyConnection) continue;
-            if (c.endsDropped != 0) {
-                UE_LOGW(kOutboxFullLine, c.peer.connection, c.endsDropped);
-                c.endsDropped = 0;
-            }
-            for (OutboxEntry& e : c.outbox) take.push_back(std::move(e));
-            c.outbox.clear();
+            if (onlyConnection != 0 && kv.second->peer.connection != onlyConnection) continue;
+            TakeOutbox_(*kv.second, take, dropped);
         }
     }
+    for (const auto& d : dropped) UE_LOGW(kOutboxFullLine, d.first, d.second);
     for (OutboxEntry& e : take) Finish_(e, nullptr);
 }
 
@@ -532,19 +621,29 @@ void BulkReceiver::DrainInbox_() {
 }
 
 void BulkReceiver::Tick() {
-    DrainOutbox_(0);
-    DrainResults_();
-    DrainInbox_();
-    std::lock_guard<std::mutex> lk(mu_);
+    if (dirty_.exchange(false, std::memory_order_acq_rel)) {
+        DrainOutbox_(0);
+        DrainResults_();
+        DrainInbox_();
+    }
     tally_.Flush(RefusalTally::Clock::now());
 }
 
 void BulkReceiver::OnDisconnect(uint32_t connection) {
-    DrainOutbox_(connection);
     std::vector<OutboxEntry> closing;
+    std::vector<std::pair<uint32_t, uint32_t>> dropped;
     int receiving = 0, validating = 0;
+    bool had = false;
     {
+        // One lock section: the outbox is taken and the connection erased together, so a refusal the net thread pushes
+        // can never fall between them and be destroyed with the connection unanswered.
         std::lock_guard<std::mutex> lk(mu_);
+        closedHandles_.insert(connection);
+        auto ci = conns_.find(connection);
+        if (ci != conns_.end()) {
+            had = true;
+            TakeOutbox_(*ci->second, closing, dropped);
+        }
         std::vector<uint64_t> keys;
         for (auto& kv : records_)
             if (kv.second->peer.connection == connection) keys.push_back(kv.first);
@@ -564,8 +663,9 @@ void BulkReceiver::OnDisconnect(uint32_t connection) {
             else ++it;
         }
     }
+    for (const auto& d : dropped) UE_LOGW(kOutboxFullLine, d.first, d.second);
     for (OutboxEntry& e : closing) Finish_(e, nullptr);
-    UE_LOGI(kConnDroppedLine, connection, receiving, validating);
+    if (had || receiving + validating > 0) UE_LOGI(kConnDroppedLine, connection, receiving, validating);
 }
 
 void BulkReceiver::NoteWorldChange() {
@@ -598,6 +698,7 @@ void BulkReceiver::EndAll() {
             closing.push_back(Detach_(*records_[key], Reason::Leaving, false));
         }
         conns_.clear();
+        closedHandles_.clear();
         inbox_.clear();
     }
     for (size_t i = 0; i < closing.size(); ++i) Finish_(closing[i], finished[i].data ? &finished[i] : nullptr);

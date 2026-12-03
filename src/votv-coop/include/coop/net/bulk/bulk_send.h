@@ -10,14 +10,13 @@
 // IDS: the connection's counter, from 1, taken when the transport ACCEPTS the Begin, so the ids are contiguous.
 // Game thread throughout, except the worker's completions, queued and drained in Tick; every status callback
 // runs on the game thread from Tick (or a mutator that cancels), never from inside Send.
-// MTA: CLatentSendQueue.cpp:46-133. Divergence: the transport's admission paces the pump; priority classes on
-// one channel; the receiver's End completes the transfer.
 
 #pragma once
 
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/bulk_worker.h"
 
+#include <atomic>
 #include <cstdint>
 #include <deque>
 #include <functional>
@@ -71,10 +70,23 @@ struct SendOptions {
     bool    chunkAfterCancel = false;     // one chunk follows the stream's own abort End
 };
 
+// MTA: CLatentSendQueue.cpp:46-133 (DoPulse), :161-189 (CancelSend: no cancel once the last packet is out), :298-312
+// (SendCancelNotification, in the stream's own channel). Divergences, each with its reason at the code: the transport's
+// admission paces the pump, not bytes per elapsed millisecond (MTA's owed-bytes carry needs a send rate we do not own:
+// GNS paces, and the send buffer's time rule says when it is full); priority classes on one channel (a picture must not
+// wait behind the world save); the receiver's End completes the transfer, so a sender knows the outcome and a stream
+// of one type waits for the End of the last (one per connection and type, not per peer).
 class BulkSender {
 public:
+    // At most this many chunks per connection per game tick: a ceiling, since the transport's admission ends a turn
+    // sooner. MTA paces by bytes per elapsed millisecond (CLatentSendQueue.cpp:62-83, CLatentTransferManager.cpp:56-75);
+    // here admission is the pacer and the speed follows the frame rate up to what admission lets through.
     static constexpr int    kChunksPerTick = 4;
     static constexpr size_t kQueuedPerType = 8;  // unstarted streams per (connection, type)
+    // The Ends owed to one connection's peer that wait for the pump (the receiver's, and our own aborts). The receiver
+    // owes at most one per Begin it read, and its own outbox is bounded, so past this QueueEnd answers false and the
+    // End stays in the receiver's outbox: an End is never dropped on this side.
+    static constexpr size_t kOutLimit = 128;
 
     struct Hooks {
         // The connection behind a slot; a Peer with connection 0 is no connection.
@@ -83,6 +95,9 @@ public:
         std::function<bool(const Peer&)> worldReady;
         // One message into the transport: false means admission refused and nothing was sent; the message stays first.
         std::function<bool(const Peer&, WireKind, const void* payload, int len)> send;
+        // Whether the transport would take `payloadBytes` more for the peer right now: asked before a chunk is copied, so
+        // a saturated link costs a refused tick nothing. Optional (null reads as yes). It counts the refusal itself.
+        std::function<bool(const Peer&, size_t payloadBytes)> admits;
         // Every peer a stream may go to now (SendToReady).
         std::function<void(std::vector<Peer>&)> readyPeers;
         // A Begin the transport accepted (the save's fake-link origin is stamped here); optional.
@@ -107,14 +122,18 @@ public:
     // The same bytes, shared, to every peer SendToReady names; one handle each.
     std::vector<Handle> SendToReady(TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts);
     // Ends the stream: unstarted, it simply goes; started, a BulkEnd(sender) follows its chunks, and the type's next
-    // Begin waits for the receiver's answer. False for an unknown or finished handle.
+    // Begin waits for the receiver's answer. False for an unknown or finished handle, and for a stream whose last chunk
+    // is already handed over (`Sent`): too late, as in MTA, and it stays Sent until the receiver's End.
     bool Cancel(Handle h);
     SendStatus Status(Handle h) const;
 
     // Each game tick: the worker's prepared streams, the Begins and chunks, the callbacks.
     void Tick(uint64_t nowMs);
-    // An End the receiver owes the other side (the receiver's queueEnd hook): sent ahead of chunks.
-    void QueueEnd(const Peer& peer, const BulkEndPayload& end);
+    // No stream, no queued message, no prepared result and no callback: Tick would do nothing. Game thread.
+    bool Idle() const;
+    // An End the receiver owes the other side (the receiver's queueEnd hook): sent ahead of chunks. False when the
+    // connection already holds kOutLimit messages: the caller keeps the End and offers it again.
+    bool QueueEnd(const Peer& peer, const BulkEndPayload& end);
     // The other side's End (receiver) about one of our streams (the receiver's inboundEnd hook).
     void OnInboundEnd(const Peer& peer, const BulkEndPayload& end);
     // A connection is gone: its streams are Cancelled(leaving) and its queue is dropped.
@@ -134,11 +153,27 @@ private:
         SendStatus                                     status;
         std::function<void(Handle, const SendStatus&)> cb;
     };
+    // A finished send job. `group` non-zero: the job served every stream of that SendToReady group, and `handle` is the
+    // one that submitted it.
     struct Prepared {
         uint32_t    handle = 0;
+        uint32_t    group = 0;
         SendOutcome outcome;
     };
+    // The streams one SendToReady made from one buffer share ONE CRC and deflate: the first to be prepared submits the
+    // job, the rest wait on it or take its finished outcome. Erased when its last stream has taken or lost it.
+    struct Group {
+        uint32_t              members = 0;
+        bool                  submitted = false;
+        bool                  done = false;
+        SendOutcome           outcome;
+        std::vector<uint32_t> waiters;
+    };
 
+    Handle Send_(int slot, TypeId type, const uint8_t* meta, BytesPtr bytes, const SendOptions& opts, uint32_t group);
+    void ApplyOutcome_(Entry& e, const SendOutcome& out);
+    void LeaveGroup_(Entry& e);
+    void PostPrepared_(Prepared&& p);
     Conn& ConnFor_(const Peer& peer);
     void RefuseNow_(Handle h, const SendOptions& opts, Reason why, uint64_t total);
     void Terminate_(Conn& c, Entry* e, SendState final, Reason why);
@@ -163,6 +198,8 @@ private:
     bool                misbehave_ = false;
 
     uint32_t                                            nextHandle_ = 1;
+    uint32_t                                            nextGroup_ = 1;
+    std::unordered_map<uint32_t, Group>                 groups_;
     std::unordered_map<uint32_t, std::unique_ptr<Conn>> conns_;
     std::unordered_map<uint32_t, Entry*>                byHandle_;
     std::deque<std::pair<uint32_t, SendStatus>>         finished_;  // the last streams' final status, for Status
@@ -173,6 +210,7 @@ private:
 
     std::mutex            resultsMu_;
     std::deque<Prepared>  results_;  // the worker's finished send jobs
+    std::atomic<bool>     resultsPending_{false};
 };
 
 // The sender the session runs: the customers call these (the Save from its pump, the drills, later the pictures).

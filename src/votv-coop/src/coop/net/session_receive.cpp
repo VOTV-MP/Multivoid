@@ -13,6 +13,7 @@
 #include "coop/net/peer_identity.h"    // GuidForPublicKey -- the proved storage name
 #include "coop/net/player_limit.h"     // Max -- the number the refusal names
 #include "client_authorship.h"  // co-located private header: which kinds a client may author
+#include "session_bulk.h"       // co-located private header: the bulk hub the receive divert routes to
 #include "session_lanes.h"      // co-located private header: the admission and relayable kind lists
 #include "ue_wrap/core/log.h"
 
@@ -347,8 +348,8 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
         // inbox slot, and all three reach the receiver's one table in lane order. Never inboxed, never relayed.
         if (IsBulkKind(static_cast<ReliableKind>(rh.kind))) {
             if (len < static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader)) + payloadLen) return;
-            RouteBulk_(peerSlot, hConn, static_cast<ReliableKind>(rh.kind),
-                       static_cast<const uint8_t*>(data) + sizeof(PacketHeader) + sizeof(ReliableHeader), payloadLen);
+            bulk_->Route(*this, peerSlot, hConn, static_cast<ReliableKind>(rh.kind),
+                         static_cast<const uint8_t*>(data) + sizeof(PacketHeader) + sizeof(ReliableHeader), payloadLen);
             return;
         }
         if (payloadLen > kMaxReliablePayload) return;

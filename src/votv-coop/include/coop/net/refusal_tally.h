@@ -29,6 +29,8 @@ public:
     void Flush(Clock::time_point now);
 
     void Clear();
+    // A window is open: its closing line is still owed, so a lane that skips idle ticks still ticks.
+    bool Open() const { return open_; }
 
 private:
     const char* lane_;

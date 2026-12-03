@@ -15,7 +15,7 @@
 #include "coop/net/peer_identity.h"    // GuidForPublicKey -- the proved storage name
 #include "ice_config.h"         // co-located: TickTurnCredential
 #include "session_lanes.h"      // co-located private header (src tree, not include/)
-#include "session_bulk.h"       // co-located: the complete BulkState for the constructor and destructor
+#include "session_bulk.h"       // co-located: the complete BulkHub for the constructor and destructor
 #include "signaling_client.h"   // co-located: complete type for the shared_ptr<SignalingClient> dtor + Poll()
 #include "ue_wrap/core/log.h"
 
@@ -43,7 +43,7 @@ static_assert(static_cast<int>(Lane::Count) == 3,
 
 }  // namespace
 
-Session::Session() = default;
+Session::Session() : bulk_(std::make_unique<BulkHub>()) {}
 
 Session::~Session() {
     // The listener's owner may be gone at process end, and the game's own quit runs no orderly
@@ -52,6 +52,8 @@ Session::~Session() {
     // Start/Stop thread still holds, and at process exit nothing runs concurrently to need it.
     stopListener_.store(nullptr);
     DoStop_();
+    // No game thread is left to answer a sink: the streams a stop parked are dropped, counted in one line.
+    bulk_->DropAtExit();
 }
 
 bool Session::TryGetReliable(ReliableMessage& out) {
@@ -101,11 +103,10 @@ thread_local std::vector<uint8_t> t_batchWire;
 
 bool Session::SendReliableToSlot(int peerSlot, ReliableKind kind, const void* payload,
                                  int len, uint8_t senderSlot) {
-    // The save-stream family is the pump's pacing lane and must not mix with the backlog (a
-    // bypassing chunk would overtake a queued Begin in the same lane); the pump calls
-    // TrySendReliableToSlot itself, and this routing keeps a stray caller correct.
-    if (kind == ReliableKind::SaveTransferBegin || kind == ReliableKind::SaveTransferChunk)
-        return TrySendReliableToSlot(peerSlot, kind, payload, len, senderSlot);
+    // The save-stream and bulk kinds are the pumps' pacing lane and must not mix with the backlog (a
+    // bypassing chunk would overtake a queued Begin in the same lane); the pumps call
+    // TrySendReliableToSlot themselves, and this routing keeps a stray caller correct.
+    if (IsPacedStreamKind(kind)) return TrySendReliableToSlot(peerSlot, kind, payload, len, senderSlot);
     if (peerSlot < 0 || peerSlot >= kMaxPeers) return false;
     if (len < 0 || len > kMaxReliablePayload) {
         UE_LOGW("net: SendReliableToSlot rejected (slot=%d len=%d > %d)",
@@ -272,9 +273,9 @@ bool Session::SendReliableBatchToSlot(int peerSlot, ReliableKind kind, const voi
                 peerSlot, payloadLen, count);
         return false;
     }
-    // The save-stream family never joins the backlog (see SendReliableToSlot): each payload takes
+    // The paced stream kinds never join the backlog (see SendReliableToSlot): each payload takes
     // the paced single path, and the first refusal is the caller's pacing signal.
-    if (kind == ReliableKind::SaveTransferBegin || kind == ReliableKind::SaveTransferChunk) {
+    if (IsPacedStreamKind(kind)) {
         for (int i = 0; i < count; ++i) {
             if (!TrySendReliableToSlot(peerSlot, kind,
                                        static_cast<const uint8_t*>(payloads) +
@@ -304,9 +305,9 @@ bool Session::SendReliableBatch(ReliableKind kind, const void* payloads, int pay
         UE_LOGW("net: SendReliableBatch rejected (len=%d count=%d)", payloadLen, count);
         return false;
     }
-    // The save-stream family never joins the backlog (see SendReliableToSlot): the fan-out takes
+    // The paced stream kinds never join the backlog (see SendReliableToSlot): the fan-out takes
     // the to-slot form, which paces each payload through the single path.
-    if (kind == ReliableKind::SaveTransferBegin || kind == ReliableKind::SaveTransferChunk) {
+    if (IsPacedStreamKind(kind)) {
         bool anySent = false;
         for (int i = 0; i < kMaxPeers; ++i) {
             if (peerConns_[i].load() == 0) continue;

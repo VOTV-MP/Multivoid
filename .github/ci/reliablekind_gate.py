@@ -123,7 +123,7 @@ NET_THREAD_TERMINAL = {
                   "the net-thread branch that diverts the announce to saveBeginSink_")],
     },
     "SaveTransferChunk": {
-        "reason": "v56: the one BULK kind -- 65000B payloads bypass the 228B inbox. Losing "
+        "reason": "v56: a BULK kind (BulkChunk is the other) -- 65000B payloads bypass the 228B inbox. Losing "
                   "this branch makes the chunk fail the payload cap and return SILENTLY, "
                   "with no warning at all.",
         "must": [(SESSION, r"==\s*ReliableKind::SaveTransferChunk\s*\)\s*\{",

@@ -79,12 +79,16 @@ void ForgetWorldReadyAnnounce() {
     coop::world_load_episode::ClearBaselineWorld();
 }
 
-// The announce axis' one owner; registry_reaper only requests through here. No-op on the host.
+// The announce axis' one owner; registry_reaper only requests through here. On the host it announces nothing, and tells
+// the bulk transfer that its world changed (the reaper's re-seed edge is the host's one world-change signal).
 // MTA never re-announces: the server owns a map change, and a repeated in-game notice is a
 // disconnect (reference/mtasa-blue/Server/mods/deathmatch/logic/CRPCFunctions.cpp:94-122). A level
 // travel here is local to the client, so the client says it and the host caps the repeat.
 void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld) {
-    if (session.role() == coop::net::Role::Host) return;
+    if (session.role() == coop::net::Role::Host) {
+        session.NoteBulkWorldChange();  // a client's stream of a type that is not pre-world cannot outlive the host's world
+        return;
+    }
     // A world is the same only when the same address holds the same live object. Without a baseline
     // world there is nothing to compare: the join's own announce covers it.
     if (!WLE::HasBaselineWorld()) {

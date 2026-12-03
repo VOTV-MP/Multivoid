@@ -30,75 +30,146 @@ ReliableKind KindOf(bulk::WireKind k) {
 
 }  // namespace
 
+void Session::TickBulk() { bulk_->Tick(); }
+void Session::NoteBulkWorldChange() { bulk_->WorldChange(); }
+
+std::shared_ptr<BulkState> Session::BulkHub::Live() {
+    std::lock_guard<std::mutex> lk(mu_);
+    return live_;
+}
+
 // Called before the net thread spawns, so the first message the receive divert routes finds the receiver built.
-void Session::StartBulk_() {
-    bulk_ = std::make_unique<BulkState>();
-    BulkState* const b = bulk_.get();
-    const bool host = cfg_.role == Role::Host;
+void Session::BulkHub::Start(Session& s) {
+    auto state = std::make_shared<BulkState>();
+    BulkState* const b = state.get();
+    Session* const self = &s;
+    const bool host = s.cfg_.role == Role::Host;
 
     bulk::BulkReceiver::Hooks rx;
-    rx.violation = [this](const bulk::Peer& p, bulk::Violation v, const char* what) {
-        BulkViolation_(p.slot, p.connection, v == bulk::Violation::Flood, what);
+    rx.violation = [this, self](const bulk::Peer& p, bulk::Violation v, const char* what) {
+        Violation(*self, p.slot, p.connection, v == bulk::Violation::Flood, what);
     };
-    // The host's receiver serves seated clients only (the divert drops the rest), and a client's world is judged by
-    // its own announce.
-    rx.worldReady = [this](const bulk::Peer& p) {
-        return p.fromClient || (hooks_.ownWorldReady && hooks_.ownWorldReady());
+    // The host's receiver serves seated clients only (the divert drops the rest). A client's world is judged by the
+    // announce settled: false from a world change until the re-announce, so a Begin in between is refused pre-world.
+    rx.worldReady = [self](const bulk::Peer& p) {
+        return p.fromClient || (self->hooks_.ownWorldReady && self->hooks_.ownWorldReady());
     };
-    rx.queueEnd = [b](const bulk::Peer& p, const bulk::BulkEndPayload& e) { b->sender.QueueEnd(p, e); };
+    rx.queueEnd = [b](const bulk::Peer& p, const bulk::BulkEndPayload& e) { return b->sender.QueueEnd(p, e); };
     rx.inboundEnd = [b](const bulk::Peer& p, const bulk::BulkEndPayload& e) { b->sender.OnInboundEnd(p, e); };
     b->receiver.SetHooks(std::move(rx));
 
     bulk::BulkSender::Hooks tx;
-    tx.peerOf = [this, host](int slot) {
+    tx.peerOf = [self, host](int slot) {
         if (slot < 0 || slot >= kMaxPeers) return bulk::Peer{};
-        return bulk::Peer{peerConns_[slot].load(), slot, host};
+        return bulk::Peer{self->peerConns_[slot].load(), slot, host};
     };
-    tx.worldReady = [this](const bulk::Peer& p) { return IsSlotWorldReady(p.slot); };
+    tx.worldReady = [self](const bulk::Peer& p) { return self->IsSlotWorldReady(p.slot); };
     // One message through the paced path: false is the transport's admission refusing it, and the pump retries the
-    // same message next tick. A handle that is no longer the slot's is a closed connection, which TickBulk ends.
-    tx.send = [this](const bulk::Peer& p, bulk::WireKind k, const void* payload, int len) {
-        if (p.slot < 0 || p.slot >= kMaxPeers || peerConns_[p.slot].load() != p.connection) return false;
-        return TrySendReliableToSlot(p.slot, KindOf(k), payload, len);
+    // same message next tick. A handle that is no longer the slot's is a closed connection, which Tick ends.
+    tx.send = [self](const bulk::Peer& p, bulk::WireKind k, const void* payload, int len) {
+        if (p.slot < 0 || p.slot >= kMaxPeers || self->peerConns_[p.slot].load() != p.connection) return false;
+        return self->TrySendReliableToSlot(p.slot, KindOf(k), payload, len);
     };
-    tx.readyPeers = [this, host](std::vector<bulk::Peer>& out) {
-        for (int s = 0; s < kMaxPeers; ++s) {
-            const uint32_t conn = peerConns_[s].load();
-            if (conn != 0 && IsSlotWorldReady(s)) out.push_back(bulk::Peer{conn, s, host});
+    // The same two admission tests TrySendReliableToSlot makes, asked before a chunk is copied; each refusal is counted
+    // here and TrySend is not reached, so it is counted once.
+    tx.admits = [self](const bulk::Peer& p, size_t bytes) {
+        if (p.slot < 0 || p.slot >= kMaxPeers || self->peerConns_[p.slot].load() != p.connection) return false;
+        const int total = static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader) + bytes);
+        if (!self->admission_.Admits(p.slot, total)) {
+            self->admission_.NoteRefused(p.slot);
+            return false;
+        }
+        if (!self->admission_.AdmitsPacedStream(p.slot, total)) {
+            self->admission_.NotePacedHold(p.slot);
+            return false;
+        }
+        return true;
+    };
+    tx.readyPeers = [self, host](std::vector<bulk::Peer>& out) {
+        for (int slot = 0; slot < kMaxPeers; ++slot) {
+            const uint32_t conn = self->peerConns_[slot].load();
+            if (conn != 0 && self->IsSlotWorldReady(slot)) out.push_back(bulk::Peer{conn, slot, host});
         }
     };
-    tx.violation = [this](const bulk::Peer& p, bulk::Violation v, const char* what) {
-        BulkViolation_(p.slot, p.connection, v == bulk::Violation::Flood, what);
+    tx.violation = [this, self](const bulk::Peer& p, bulk::Violation v, const char* what) {
+        Violation(*self, p.slot, p.connection, v == bulk::Violation::Flood, what);
     };
     b->sender.SetHooks(std::move(tx));
 
+    // A worker that did not start has said so (its one error line) and reads Failed(): the receiver refuses every Begin
+    // busy and the sender every Send, so no stream is left waiting on a thread that is not there.
     b->worker.Start();
     bulk::SetCurrentSender(&b->sender);
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        live_ = std::move(state);
+    }
+    liveFlag_.store(true, std::memory_order_release);
 }
 
-// After the net thread has joined: the worker stops with its queue unrun, and every stream still open ends with its
-// sink's Aborted, so each admitted Begin gets exactly one of Apply and Aborted.
-void Session::StopBulk_() {
-    if (!bulk_) return;
+// Any thread, after the net thread has joined: the worker stops (the running job finishes, queued jobs do not run) and
+// the state is parked. Every stream still open is ended by the game thread's next Tick, each admitted Begin getting
+// exactly one of Apply and Aborted there: the sinks and the sender are game-thread-only.
+void Session::BulkHub::Stop() {
+    std::shared_ptr<BulkState> state;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        state = std::move(live_);
+        liveFlag_.store(false, std::memory_order_release);
+    }
+    if (!state) return;
     bulk::SetCurrentSender(nullptr);
-    bulk_->worker.Stop();
-    bulk_->receiver.EndAll();
-    bulk_->sender.EndAll();
-    bulk_.reset();
+    state->worker.Stop();
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        ending_.push_back(std::move(state));
+    }
+    endingOwed_.store(true, std::memory_order_release);
+}
+
+// The game thread: every parked state's streams end here, and the state dies when the last reference goes.
+void Session::BulkHub::DrainEnding() {
+    std::vector<std::shared_ptr<BulkState>> take;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        take.swap(ending_);
+        endingOwed_.store(false, std::memory_order_release);
+    }
+    for (std::shared_ptr<BulkState>& state : take) {
+        state->receiver.EndAll();
+        state->sender.EndAll();
+    }
+}
+
+// The session object is going away with no game thread left to answer a sink: what is still parked is dropped, with
+// one line counting the streams that never got their Aborted.
+void Session::BulkHub::DropAtExit() {
+    std::vector<std::shared_ptr<BulkState>> take;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        take.swap(ending_);
+    }
+    if (take.empty()) return;
+    size_t streams = 0;
+    for (const std::shared_ptr<BulkState>& state : take) {
+        const bulk::BulkReceiver::Counts n = state->receiver.Count();
+        streams += static_cast<size_t>(n.receiving + n.validating + n.ending) + state->sender.LiveStreams();
+    }
+    UE_LOGW("bulk: the process ended with %zu stream(s) still open -- their sinks' Aborted calls are dropped", streams);
 }
 
 // The net thread's route. A message on a handle the slot no longer holds is dropped before the table; a client takes
 // nothing from the host before the host proved itself.
-void Session::RouteBulk_(int peerSlot, uint32_t hConn, ReliableKind kind, const uint8_t* body, int len) {
-    BulkState* const b = bulk_.get();
-    if (!b || peerConns_[peerSlot].load() != hConn) return;
-    if (cfg_.role == Role::Client && !peer_admission::ClientProvedHost()) {
+void Session::BulkHub::Route(Session& s, int peerSlot, uint32_t hConn, ReliableKind kind, const uint8_t* body, int len) {
+    const std::shared_ptr<BulkState> b = Live();
+    if (!b || s.peerConns_[peerSlot].load() != hConn) return;
+    if (s.cfg_.role == Role::Client && !peer_admission::ClientProvedHost()) {
         if (b->preProofSaid.exchange(hConn) != hConn)
             UE_LOGW("net: a bulk message before the host proved itself -- dropped; the rest of this connection's "
                     "are dropped unsaid");
         return;
     }
-    const bulk::Peer peer{hConn, peerSlot, cfg_.role == Role::Host};
+    const bulk::Peer peer{hConn, peerSlot, s.cfg_.role == Role::Host};
     const uint64_t now = NowMs();
     switch (kind) {
     case ReliableKind::BulkBegin: b->receiver.OnBegin(peer, body, len, now); break;
@@ -108,31 +179,38 @@ void Session::RouteBulk_(int peerSlot, uint32_t hConn, ReliableKind kind, const 
     }
 }
 
-void Session::NoteBulkConnClosed_(uint32_t hConn) {
-    BulkState* const b = bulk_.get();
-    if (!b || hConn == 0) return;
-    std::lock_guard<std::mutex> lk(b->closedMutex);
-    b->closed.push_back(hConn);
+// Any thread. Under the hub's lock, so a Stop that parks the state cannot run between the test and the push.
+void Session::BulkHub::ConnClosed(uint32_t hConn) {
+    if (hConn == 0) return;
+    std::lock_guard<std::mutex> lk(mu_);
+    if (!live_) return;
+    {
+        std::lock_guard<std::mutex> closedLock(live_->closedMutex);
+        live_->closed.push_back(hConn);
+    }
+    live_->closedPending.store(true, std::memory_order_release);
 }
 
 // A client broke a rule an honest sender never breaks (bounds apply to clients only). The claim is by the handle the
 // message arrived on, so a successor in the same slot is never ended for its predecessor.
-void Session::BulkViolation_(int slot, uint32_t hConn, bool flood, const char* what) {
+void Session::BulkHub::Violation(Session& s, int slot, uint32_t hConn, bool flood, const char* what) {
     if (slot < 1 || slot >= kMaxPeers) return;
     uint32_t claimed = hConn;
     // GEN: clear -- the claim only; KickClaimed clears the generation after the inbox erase, as Kick does.
-    if (!peerConns_[slot].compare_exchange_strong(claimed, 0)) return;
+    if (!s.peerConns_[slot].compare_exchange_strong(claimed, 0)) return;
     const EndReason code = flood ? EndReason::ReliableFlood : EndReason::MalformedTransfer;
     UE_LOGW("net: slot %d broke a bulk rule (%s) -- ending its link [%s]", slot, what, Describe(code).id);
-    if (flood) RecordFlood(slot, hConn);
-    KickClaimed(slot, hConn, code, flood ? "this machine sent more than a player can" : "malformed bulk transfer");
+    if (flood) s.RecordFlood(slot, hConn);
+    s.KickClaimed(slot, hConn, code, flood ? "this machine sent more than a player can" : "malformed bulk transfer");
 }
 
-void Session::TickBulk() {
-    BulkState* const b = bulk_.get();
-    if (!b) return;
+void Session::BulkHub::Tick() {
+    if (endingOwed_.load(std::memory_order_acquire)) DrainEnding();
+    if (!liveFlag_.load(std::memory_order_acquire)) return;
+    const std::shared_ptr<BulkState> b = Live();
+    if (!b || b->Idle()) return;
     std::vector<uint32_t> gone;
-    {
+    if (b->closedPending.exchange(false, std::memory_order_acq_rel)) {
         std::lock_guard<std::mutex> lk(b->closedMutex);
         gone.swap(b->closed);
     }
@@ -144,8 +222,8 @@ void Session::TickBulk() {
     b->sender.Tick(NowMs());
 }
 
-void Session::NoteBulkWorldChange() {
-    BulkState* const b = bulk_.get();
+void Session::BulkHub::WorldChange() {
+    const std::shared_ptr<BulkState> b = Live();
     if (!b) return;
     b->receiver.NoteWorldChange();
     b->sender.NoteWorldChange();
