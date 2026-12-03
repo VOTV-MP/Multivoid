@@ -613,11 +613,14 @@ void ClientTick(coop::net::Session& s) {
     }
 }
 
-// A decal pending from a departed holder's prop (slot 0: every holder's) stays the host's own: the intent that was to make
-// its spill will never come, so the tick must not remove the host's copy.
+// A spill a departed holder's prop drove here, in flight or landed and waiting on its word, stays the host's own: the intent
+// that was to make it will never come, so the tick must not remove the host's copy.
+constexpr int kEveryHolder = -1;
 void ReleaseHeldBy(int slot) {
+    const auto held = [slot](int s) { return s > 0 && (slot == kEveryHolder || s == slot); };
+    for (auto it = g_foreign.begin(); it != g_foreign.end();) it = held(it->slot) ? g_foreign.erase(it) : std::next(it);
     for (Landed& l : g_landed)
-        if (l.foreignSlot > 0 && (slot == 0 || l.foreignSlot == slot)) {
+        if (held(l.foreignSlot)) {
             l.foreignSlot = 0;
             l.foreignCls.clear();
         }
@@ -626,8 +629,7 @@ void ReleaseHeldBy(int slot) {
 // What the peers' presence held, and the client-side state a host never has: it goes when the last client leaves.
 void ClearPeerState() {
     g_pourIntents.clear();
-    g_foreign.clear();
-    ReleaseHeldBy(0);
+    ReleaseHeldBy(kEveryHolder);
     g_intents.clear();
     g_copies.clear();
     ResetMatches();
