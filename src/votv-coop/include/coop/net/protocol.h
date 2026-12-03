@@ -2591,6 +2591,7 @@ struct PropSwitchPayload {
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
 
+
 // A butter churn's state (ButterChurnState): its element id, its `speed`, its `milkPercent`, and whether it holds butter;
 // `granted` is set on the one copy of a take or a pour the host granted, sent to its asker alone. A receiver drops a
 // `granted` past 2 and a pad that is not zero.
