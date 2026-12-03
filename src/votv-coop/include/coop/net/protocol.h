@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 334;
+inline constexpr uint16_t kProtocolVersion = 335;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1707,6 +1707,9 @@ enum class ReliableKind : uint16_t {
     // relayed; the host lays or takes up its own and its next GroundHoseState answers. BlobChunkPayload, op 1 or 2 as
     // above (an answer op from a client is malformed).
     GroundHoseIntent = 313,
+    // HOST->ALL: a base door's two leaves where the host's addDamage left them (coop/interactables/door_dent_sync); to a
+    // joiner, every door sent. Never relayed; not pre-world. DoorDentStatePayload.
+    DoorDentState = 348,
 };
 
 #pragma pack(push, 1)
@@ -5703,6 +5706,14 @@ struct FireExtPayload {
     float    life;  // op 0: the charge, 0..1; ops 1, 2: the hand's charge; op 3: zero
 };
 static_assert(sizeof(FireExtPayload) == 12, "FireExtPayload must be 12 bytes");
+
+// A base door's leaves (DoorDentState), by the door lane's key: door_r_root's and door_l_root's relative locations, cm.
+struct DoorDentStatePayload {
+    WireKey key;
+    float right[3];
+    float left[3];
+};
+static_assert(sizeof(DoorDentStatePayload) == 56, "DoorDentStatePayload must be 56 bytes");
 
 #pragma pack(pop)
 
