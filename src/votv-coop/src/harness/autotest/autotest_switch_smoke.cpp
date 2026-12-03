@@ -207,11 +207,16 @@ void RunSmokeClient() {
         return;
     }
     if (!Await(kTagSmoke, "silenced", kStepSec, text)) return;
-    if (!WaitGT("the host's silence on the client's copy", kStepSec, [&] {
-            const Siren s = ReadSiren(PropOf(eid));
-            return s.ok && !s.on;
-        })) {
-        Decide(kTagSmoke, RV::Outcome::Fail, "the host silenced its detector and the client's copy still reads it sounding");
+    // The host's state of the silence lands after the press was asked: that landing is the event, and the copy is judged at it.
+    if (!WaitGT("the host's state of the silence on the client", kStepSec, [&] { return SW::Read().received > c1.received; })) {
+        PS::Mark("end", "I the host's silence reached the host and no state of it reached the client");
+        return;
+    }
+    Siren copy;
+    OnGameThread([&] { copy = ReadSiren(PropOf(eid)); });
+    if (!copy.ok || copy.on) {
+        Decide(kTagSmoke, RV::Outcome::Fail, "the host silenced its detector and its state landed, and the client's copy reads it %s",
+               copy.ok ? "sounding" : "unread");
         return;
     }
     UE_LOGI("switch-drill: CLIENT its copy follows the host's silence");

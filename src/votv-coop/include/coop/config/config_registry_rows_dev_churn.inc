@@ -11,7 +11,7 @@ CFG_FLAG(churn_gate_off, "churn_gate_off", "dev", false, "VOTVCOOP_CHURN_GATE_OF
     "crank, pour and take run on its copy instead of asking the host, so the drill must FAIL at the first count of its "
     "action 4 running ungated. 0 = a press is refused on the copy and asked, as designed.")
 CFG_FLAG(churn_grant_twice, "churn_grant_twice", "dev", false, "VOTVCOOP_CHURN_GRANT_TWICE",
-    "Developer red arm of the butter churn drill (churn_drill=take or race on both peers); the host. 1 keeps no "
+    "Developer red arm of the butter churn drill (churn_drill=race on both peers); the host. 1 keeps no "
     "reservation, so a second ask for the same butter is granted too and the drill must FAIL at the second grant. 0 = a "
     "take is reserved for its asker and a second is refused, as designed.")
 CFG_FLAG(churn_holder_off, "churn_holder_off", "dev", false, "VOTVCOOP_CHURN_HOLDER_OFF",
@@ -42,5 +42,5 @@ CFG_ENUM(churn_drill, "churn_drill", "dev", "off", "off|churn|take|return|race|p
     "VERDICT churn-race. pour: the client's hand takes a carton of milk and pours it: rig: VERDICT churn-pour. nohand: a "
     "pour forged with an empty hand is refused: rig: VERDICT churn-nohand. far: a crank forged from 15 m or more away is "
     "refused and answered: rig: VERDICT churn-far. Reds: churn_tick_send_off and churn_gate_off for churn, "
-    "churn_grant_twice for take or race, churn_holder_off for race, churn_pour_nohand for nohand, churn_reach_off for "
+    "churn_grant_twice and churn_holder_off for race, churn_pour_nohand for nohand, churn_reach_off for "
     "far. It MUTATES the world (a churn is dropped). Run it on a fresh host world.")

@@ -98,8 +98,20 @@ int ButterInInventory() {
     return n;
 }
 
+// Each prop a butter may be (a food or a plain prop) is asked for its own save record, whose row name says what it is: a
+// butter is the record named `butter`, whatever else of the world a count would take in.
 int ButterPropsInWorld() {
-    return R::CountObjectsByClass(L"prop_food_C") + R::CountObjectsByClass(L"prop_C");
+    int n = 0;
+    for (const wchar_t* cls : {L"prop_food_C", L"prop_C"}) {
+        for (void* const actor : R::FindObjectsByClass(cls)) {
+            ue_wrap::save_record::SaveRecord rec;
+            std::wstring name;
+            if (R::IsLive(actor) && ue_wrap::save_record::CaptureOwnRecord(actor, rec) &&
+                ue_wrap::save_record::RecordName(rec, name) && name == L"butter")
+                ++n;
+        }
+    }
+    return n;
 }
 
 void Decide(const char* tag, RV::Outcome o, const char* fmt, ...) {
@@ -423,12 +435,19 @@ void RunTakeClient() {
         Decide(tag, RV::Outcome::Invalid, "the take asked the host %u times: the lane's gate missed it", c1.askedByOp[3] - c0.askedByOp[3]);
         return;
     }
-    // The grant runs the copy's own action 7 and answers with op 4 or 5: the pocket's end is the event.
-    if (!WaitGT("the client's answer to the grant", kStepSec, [&] {
+    // The host grants (the copy's own action 7 runs and answers with op 4 or 5: the pocket's end is the event) or refuses with
+    // a state alone, which lands with no answer.
+    bool answered = false;
+    if (!WaitGT("the host's grant or refusal of the take", kStepSec, [&] {
             const BC::Counts c = BC::Read();
-            return c.askedByOp[4] + c.askedByOp[5] > c0.askedByOp[4] + c0.askedByOp[5];
+            answered = c.askedByOp[4] + c.askedByOp[5] > c0.askedByOp[4] + c0.askedByOp[5];
+            return answered || c.received > c0.received;
         })) {
-        PS::Mark("end", "I the host granted the take and the client never answered");
+        PS::Mark("end", "I the host answered the take with neither a grant nor a refusal");
+        return;
+    }
+    if (!answered) {
+        Decide(tag, RV::Outcome::Fail, "the host refused the take of its butter (a state with no grant)");
         return;
     }
     int inv1 = -1, pocketed = 0;

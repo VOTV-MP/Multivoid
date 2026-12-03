@@ -4,10 +4,9 @@
 //         where it stands: asked, granted, the copy's own playerUsedOn runs and the carton is gone, the answer is op 6 and
 //         the host's milk-100 state lands. FAIL at the answer "not poured" or at a state that never changes the milk.
 //         `rig: VERDICT churn-pour`.
-//   nohand  With an empty hand the client forges a pour and then the answer of one: the ask is refused for the carton and
-//         the answer for the reservation it never had. Red churn_pour_nohand (the host checks neither the hand nor the
-//         spend): the pour is granted, the forged answer pours, and the drill FAILS when the host's milk rises.
-//         `rig: VERDICT churn-nohand`.
+//   nohand  With an empty hand the client forges a pour, a liar that answers a grant "poured": the ask is refused for the
+//         carton. Red churn_pour_nohand (the host checks neither the hand nor the spend): the pour is granted, the lie
+//         pours, and the drill FAILS when the host's milk rises. `rig: VERDICT churn-nohand`.
 //   far     The client walks to a navmesh point past the judge's reach of the churn and forges a crank there: refused,
 //         answered with the host's state, with a cue, and the host's speed stays. Red churn_reach_off: the crank runs and
 //         the drill FAILS at the host's speed rising. `rig: VERDICT churn-far`.
@@ -25,6 +24,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/props/butter_churn_sync.h"
 #include "ue_wrap/actors/miner.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_nav.h"
@@ -62,6 +62,7 @@ float Dist3(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 struct Hand {
     bool ok = false;
     bool carton = false;  // the name is the carton's and an actor stands behind it
+    void* actor = nullptr;
 };
 Hand ReadHand() {
     Hand h;
@@ -71,6 +72,7 @@ Hand ReadHand() {
     if (!player || !M::ReadHold(player, name, actor)) return h;
     h.ok = true;
     h.carton = _wcsicmp(name.c_str(), kCartonHold) == 0 && actor != nullptr;
+    h.actor = actor;
     return h;
 }
 
@@ -109,9 +111,11 @@ void RunPourClient() {
     if (!Await(kTagPour, "go", kStepSec, text)) return;
     bool took = false;
     Hand h0;
+    ue_wrap::CachedObjRef cartonRef;
     OnGameThread([&] {
         took = coop::dev::drill_hand::TakeIntoHandNow(kCartonHold, kCartonClass);
         h0 = ReadHand();
+        if (h0.carton) cartonRef.Set(h0.actor);
     });
     if (!took || !h0.carton) {
         Decide(kTagPour, RV::Outcome::Invalid, "the client's hand could not take a carton of milk (took=%d, carton in the hand=%d)", took ? 1 : 0,
@@ -132,28 +136,44 @@ void RunPourClient() {
                c1.askedByOp[2] - c0.askedByOp[2]);
         return;
     }
-    // The grant runs the copy's own body and answers: the answer is the event.
-    if (!WaitGT("the client's answer to the pour's grant", kStepSec, [&] {
+    // The host answers the ask with a grant (the copy's own body runs and answers) or with a refusal's state alone: either
+    // landing is the event, and a bound passing is INVALID.
+    bool answered = false;
+    if (!WaitGT("the host's grant or refusal of the pour", kStepSec, [&] {
             const BC::Counts c = BC::Read();
-            return c.askedByOp[6] + c.askedByOp[7] > c0.askedByOp[6] + c0.askedByOp[7];
+            answered = c.askedByOp[6] + c.askedByOp[7] > c0.askedByOp[6] + c0.askedByOp[7];
+            return answered || c.received > c0.received;
         })) {
-        PS::Mark("end", "I the host granted the pour and the client never answered");
+        PS::Mark("end", "I the host answered the pour with neither a grant nor a refusal");
         return;
     }
     OnGameThread([&] { c1 = BC::Read(); });
+    if (!answered) {
+        Decide(kTagPour, RV::Outcome::Fail, "the host refused the pour with a carton in the hand (a state with no grant)");
+        return;
+    }
     if (c1.askedByOp[7] > c0.askedByOp[7]) {
         Decide(kTagPour, RV::Outcome::Fail, "the granted pour ran on the copy and the carton did not go (answered not poured)");
         return;
     }
-    // The host's milk-100 state lands on the copy; the hand is empty by then.
-    if (!WaitGT("the host's milk on the client's copy", kStepSec, [&] { return ReadChurn(ChurnOf(eid)).milk >= kPouredMilk; })) {
-        Decide(kTagPour, RV::Outcome::Fail, "the pour was answered as poured and the host's milk never reached the client's copy");
+    // The grant was one state and the host's confirmation of the answer is the next: its landing is the event the milk is
+    // judged at.
+    if (!WaitGT("the host's confirmation of the pour", kStepSec, [&] { return BC::Read().received >= c0.received + 2; })) {
+        PS::Mark("end", "I the pour was answered as poured and the host confirmed nothing");
         return;
     }
-    Hand h1;
-    OnGameThread([&] { h1 = ReadHand(); });
-    if (h1.carton) {
-        Decide(kTagPour, RV::Outcome::Fail, "the pour was answered as poured and the client's hand still holds the carton");
+    Churn copy;
+    bool cartonAlive = true;
+    OnGameThread([&] {
+        copy = ReadChurn(ChurnOf(eid));
+        cartonAlive = cartonRef.Alive();
+    });
+    if (!copy.ok || copy.milk < kPouredMilk) {
+        Decide(kTagPour, RV::Outcome::Fail, "the pour was answered as poured and the host's confirmation left the client's copy at milk %.1f", copy.milk);
+        return;
+    }
+    if (cartonAlive) {
+        Decide(kTagPour, RV::Outcome::Fail, "the pour was answered as poured and the carton in the client's hand is still alive");
         return;
     }
     PS::Mark("done", "the carton went and the milk-100 state landed on the copy");
@@ -170,13 +190,20 @@ void RunNoHandHost() {
     PS::Mark("go");
     std::string text;
     if (!Await(kTagNoHand, "forged", kStepSec, text)) return;
-    // The two forged asks reach the host in order: the second is judged last, refused for the reservation the first never
-    // got, or, where the host does not look at the hand, the answer that pours.
-    const auto Judged = [&](const BC::Counts& c) {
-        return c.refusedBy[static_cast<int>(BC::Why::NotHolder)] > c0.refusedBy[static_cast<int>(BC::Why::NotHolder)] ||
-               c.poured > c0.poured;
-    };
-    if (!WaitGT("the host's judgement of the forged pour and its answer", kStepSec, [&] { return Judged(BC::Read()); })) return;
+    // The forged ask is refused for the carton it lacks; where the host does not look at the hand it is granted, the liar's
+    // copy answers "poured" and the host's milk rises: the end of either is the event.
+    const BC::Why no0 = BC::Why::NoCarton;
+    if (!WaitGT("the host's judgement of the forged pour", kStepSec, [&] {
+            const BC::Counts c = BC::Read();
+            return c.refusedBy[static_cast<int>(no0)] > c0.refusedBy[static_cast<int>(no0)] || c.grantedPour > c0.grantedPour;
+        }))
+        return;
+    if (BC::Read().grantedPour > c0.grantedPour &&
+        !WaitGT("the host's end of the granted pour", kStepSec, [&] {
+            const BC::Counts c = BC::Read();
+            return c.poured > c0.poured || c.notPoured > c0.notPoured;
+        }))
+        return;
     BC::Counts c1;
     Churn host;
     OnGameThread([&] {
@@ -194,7 +221,7 @@ void RunNoHandHost() {
                c1.refusedBy[static_cast<int>(no)] - c0.refusedBy[static_cast<int>(no)], BC::WhyName(no), c1.answered - c0.answered);
         return;
     }
-    Decide(kTagNoHand, RV::Outcome::Pass, "a pour with an empty hand was refused (%s), its forged answer was refused for the reservation it never had, and the host's milk stayed %.1f",
+    Decide(kTagNoHand, RV::Outcome::Pass, "a pour with an empty hand was refused (%s) and the host's milk stayed %.1f",
            BC::WhyName(no), host.milk);
     UE_LOGI("churn-drill: NOHAND DONE on host");
 }
@@ -211,14 +238,15 @@ void RunNoHandClient() {
         h = ReadHand();
         c0 = BC::Read();
         void* const copy = ChurnOf(eid);
-        forged = copy && BC::dev::ForgeAsk(copy, 2) && BC::dev::ForgeAsk(copy, 6);
+        BC::dev::LiePoured(true);
+        forged = copy && BC::dev::ForgeAsk(copy, 2);
     });
     if (!h.ok || h.carton) {
         Decide(kTagNoHand, RV::Outcome::Invalid, "the client's hand is not empty (read=%d, carton=%d)", h.ok ? 1 : 0, h.carton ? 1 : 0);
         return;
     }
     if (!forged) {
-        Decide(kTagNoHand, RV::Outcome::Invalid, "the forged pour and its answer could not be sent");
+        Decide(kTagNoHand, RV::Outcome::Invalid, "the forged pour could not be sent");
         return;
     }
     PS::Mark("forged");
