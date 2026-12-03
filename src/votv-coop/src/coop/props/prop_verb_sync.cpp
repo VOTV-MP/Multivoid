@@ -202,6 +202,12 @@ UE_FACT_FN(kRowLibrarianIgnite, "prop_verb_sync", L"prop_librarian_C", L"attempt
 // ATV_C::alarm: the car keys' locator (its beeps and lights). A client's is asked of the host (op 32), which sounds its car
 // and has every peer sound its own (EventCue 144).
 UE_FACT_FN(kRowCarAlarm, "prop_verb_sync", L"ATV_C", L"alarm", Declared);
+// prop_zerogun_C and prop_arirDisint_C: each shot adds a component to the physics prop it hits (comp_zerog_C, ten seconds
+// of floating; comp_disintegrate_C, its dissolve along the shooter's forward and its end). On a client that ran on a copy the
+// host's pose overwrote. A client's own component on a shared prop is removed and asked of the host (ops 34, 35), which adds
+// it to its copy: the float and the end cross as the host's pose and destroy.
+UE_FACT_FN(kRowZerogunShot, "prop_verb_sync", L"prop_zerogun_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowDisintShot, "prop_verb_sync", L"prop_arirDisint_C", L"shoot", Declared);
 // prop_boarGray_C: its tick drives it at its machine's own camera and its sphere's touch punches any player; every copy ran
 // both. A client refuses them: the host's boar moves (its pose crosses) and hits.
 UE_FACT_FN(kRowBoarTick, "prop_verb_sync", L"prop_boarGray_C", L"ReceiveTick", Declared);
@@ -253,7 +259,8 @@ constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAn
               kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C, kTagLambertHeal = 0x5056533D, kTagIgpMicrowave = 0x5056533E,
               kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342,
               kTagSoftTick = 0x50565343, kTagSoftCharge = 0x50565344, kTagGastankUse = 0x50565345, kTagCookinator = 0x50565346, kTagYogurtEat = 0x50565347,
-              kTagLibrarianIgnite = 0x50565348, kTagCarAlarm = 0x50565349;
+              kTagLibrarianIgnite = 0x50565348, kTagCarAlarm = 0x50565349, kTagZerogun = 0x5056534A,
+              kTagDisint = 0x5056534B;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -292,7 +299,7 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29, kOpCook = 30, kOpLibrarian = 31, kOpCarAlarm = 32, kOpYogurtOpen = 33;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29, kOpCook = 30, kOpLibrarian = 31, kOpCarAlarm = 32, kOpYogurtOpen = 33, kOpZeroG = 34, kOpDisint = 35;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
@@ -1165,6 +1172,72 @@ void OnCarAlarmPost(const sg::Call& c) {
         UE_LOGI("prop_verb_sync: CLIENT the car keys' alarm -- told the host");
 }
 
+// A gun's component on its target: the ones there before the shot, and the class its shot adds.
+const wchar_t* ShotComp(int tag) { return tag == kTagZerogun ? L"comp_zerog_C" : L"comp_disintegrate_C"; }
+std::unordered_set<void*> g_compsBefore;
+void ListComps(const wchar_t* cls, std::unordered_set<void*>& out) {
+    out.clear();
+    for (void* o : R::FindObjectsByClass(cls))
+        if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) out.insert(o);
+}
+bool DestroyComp(void* comp) {
+    static void* s_fn = nullptr;
+    if (!s_fn)
+        if (void* const cls = R::FindClass(L"ActorComponent")) s_fn = R::FindFunction(cls, L"K2_DestroyComponent");
+    ue_wrap::ParamFrame f(s_fn);
+    return f.valid() && f.Set<void*>(L"Object", comp) && ue_wrap::Call(comp, f);
+}
+// The component of class `cls` added to `actor` as the gun's own node adds it.
+void* AddComp(void* actor, const wchar_t* cls) {
+    static void* s_fn = nullptr;
+    if (!s_fn)
+        if (void* const a = R::FindClass(L"Actor")) s_fn = R::FindFunction(a, L"AddComponentByClass");
+    void* const c = ue_wrap::object_index::ClassByName(cls);
+    ue_wrap::ParamFrame f(s_fn);
+    struct Xf {
+        float rot[4] = {0.f, 0.f, 0.f, 1.f};
+        float loc[4] = {0.f, 0.f, 0.f, 0.f};
+        float scale[4] = {1.f, 1.f, 1.f, 0.f};
+    } xf;
+    if (!c || !f.valid() || !f.Set<void*>(L"Class", c) || !f.Set<bool>(L"bManualAttachment", false) ||
+        !f.SetRaw(L"RelativeTransform", &xf, sizeof(xf)) || !f.Set<bool>(L"bDeferredFinish", false) || !ue_wrap::Call(actor, f))
+        return nullptr;
+    return f.Get<void*>(L"ReturnValue");
+}
+sg::Verdict OnGunCompPre(const sg::Call& c) {
+    if ((c.tag == kTagZerogun || c.tag == kTagDisint) && Live()) ListComps(ShotComp(c.tag), g_compsBefore);
+    return sg::Verdict::Run;
+}
+// CLIENT: the component its shot added to a shared prop goes, and the shot is asked of the host.
+void OnGunCompPost(const sg::Call& c) {
+    if ((c.tag != kTagZerogun && c.tag != kTagDisint) || !Live()) return;
+    std::unordered_set<void*> now;
+    ListComps(ShotComp(c.tag), now);
+    for (void* comp : now) {
+        if (g_compsBefore.count(comp)) continue;
+        void* const owner = R::OuterOf(comp);
+        const EL::ElementId eid = owner ? EL::Registry::Get().EidForActor(owner) : EL::kInvalidId;
+        if (eid == EL::kInvalidId) continue;   // a prop of its own: its float is its own
+        N::PropVerbAskPayload p{};
+        p.eid = static_cast<uint32_t>(eid);
+        p.op = c.tag == kTagZerogun ? kOpZeroG : kOpDisint;
+        if (c.tag == kTagDisint) {
+            // Its push, the shooter's forward, as a yaw and a pitch in 256 steps each.
+            const int32_t off = R::FindPropertyOffset(R::ClassOf(comp), L"force");
+            ue_wrap::FVector v{};
+            if (off >= 0) std::memcpy(&v, static_cast<const char*>(comp) + off, sizeof(v));
+            const float yaw = std::atan2(v.Y, v.X), pitch = std::atan2(v.Z, std::sqrt(v.X * v.X + v.Y * v.Y));
+            p._pad[0] = static_cast<uint8_t>(std::lround((yaw + 3.14159265f) / 6.2831853f * 255.f));
+            p._pad[1] = static_cast<uint8_t>(std::lround((pitch + 1.5707963f) / 3.14159265f * 255.f));
+        }
+        DestroyComp(comp);
+        if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
+            UE_LOGI("prop_verb_sync: CLIENT a %s at eid %u -- told the host", c.tag == kTagZerogun ? "zero-g shot" : "disintegrator shot",
+                    p.eid);
+    }
+    g_compsBefore.clear();
+}
+
 // CLIENT: a safe's opening is the host's: its copy unlocks and spawns the loot once.
 sg::Verdict OnSafeOpenedPre(const sg::Call& c) {
     if (c.tag != kTagSafeOpened || !Live() || !IsClass(c.object, kSafe)) return sg::Verdict::Run;
@@ -1487,6 +1560,8 @@ const Watch kWatches[] = {
     {&kRowYogurtEat, kTagYogurtEat, &OnCountTakePre, &OnCountTakePost},
     {&kRowLibrarianIgnite, kTagLibrarianIgnite, &OnLibrarianIgnitePre, nullptr},
     {&kRowCarAlarm, kTagCarAlarm, nullptr, &OnCarAlarmPost},
+    {&kRowZerogunShot, kTagZerogun, &OnGunCompPre, &OnGunCompPost},
+    {&kRowDisintShot, kTagDisint, &OnGunCompPre, &OnGunCompPost},
 };
 
 }  // namespace
@@ -1624,13 +1699,14 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     const bool tank = IsClass(o, kGastank);
     const bool cookable = p.op == kOpCook && IsKind(o, L"prop_cookingFood_C");
     const bool librarian = IsClass(o, kLibrarian);
-    const bool ours = IsClass(o, kYogurt) || librarian || cookable || tank || pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+    const bool shot = (p.op == kOpZeroG || p.op == kOpDisint) && o && R::IsLive(o);   // any prop the lane keys
+    const bool ours = shot || IsClass(o, kYogurt) || librarian || cookable || tank || pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
                       sliceable || flippable || tripod;
     const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
                           (static_cast<uint32_t>(p._pad[2]) << 16);
     int32_t ax = 0, ay = 0, az = 0;
     // A cookinator shoots: its target stands as far as its shot carries.
-    const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : cookable ? 3000.f : kReachCm;   // a held knife's copy lags its holder
+    const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : cookable ? 3000.f : shot ? 5000.f : kReachCm;   // a held knife's copy lags its holder
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
                            reachCm * reachCm;
@@ -1671,7 +1747,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpCook && !cookable                                     ? "no cooking food"
                       : p.op == kOpLibrarian && !(librarian && !Get(o, L"lig"))          ? "no librarian, or lit"
                       : p.op == kOpYogurtOpen && !(IsClass(o, kYogurt) && !Get(o, L"open")) ? "no yogurt, or open"
-                      : p.op < kOpOpen || p.op > kOpYogurtOpen || p.op == kOpCarAlarm || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : shot && !E::IsActorRootSimulatingPhysics(o)                      ? "not a physics prop here"
+                      : p.op < kOpOpen || p.op > kOpDisint || p.op == kOpCarAlarm || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1724,6 +1801,18 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpClock) {
         // The asker's alarm: the sweep names it to every player.
         WriteClock(o, static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8));
+    } else if (p.op == kOpZeroG || p.op == kOpDisint) {
+        // The gun's own component on the host's copy; a disintegrator's push along the asker's forward.
+        void* const comp = AddComp(o, p.op == kOpZeroG ? L"comp_zerog_C" : L"comp_disintegrate_C");
+        if (comp && p.op == kOpDisint) {
+            const float yaw = static_cast<float>(p._pad[0]) / 255.f * 6.2831853f - 3.14159265f;
+            const float pitch = static_cast<float>(p._pad[1]) / 255.f * 3.14159265f - 1.5707963f;
+            const ue_wrap::FVector v{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
+            if (const int32_t off = R::FindPropertyOffset(R::ClassOf(comp), L"force"); off >= 0)
+                std::memcpy(static_cast<char*>(comp) + off, &v, sizeof(v));
+        }
+        if (++g_taken <= 6) UE_LOGI("prop_verb_sync: HOST slot %d's %s on eid %u (added=%d)", senderSlot,
+                                    p.op == kOpZeroG ? "zero-g shot" : "disintegrator shot", p.eid, comp ? 1 : 0);
     } else if (p.op == kOpYogurtOpen) {
         // Opened, with the cap the asker's roll gave it.
         if (bool* const open = Bool(o, L"open")) *open = true;
