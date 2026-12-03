@@ -6,10 +6,15 @@
 
 #include <string>
 
+namespace coop::net { class Session; }
+
 namespace coop::dev::door_drill::detail {
 
 // "host" or "client".
 const char* Side();
+
+// The milestone the drill starts on: a client once the host's snapshot is applied, the host once a client is in.
+bool PeerIsReady(coop::net::Session& s);
 
 // This copy's open state: the swing's intent, or with `settled` the flag the swing's end sets. -1 when
 // the read failed.

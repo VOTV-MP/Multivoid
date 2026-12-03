@@ -14,6 +14,7 @@
 #include <cstdint>
 
 namespace coop::net { class Session; struct ItemActivatePayload; }
+namespace ue_wrap::facts { class Function; }
 
 namespace coop::item_activate {
 
@@ -80,10 +81,15 @@ void OnDisconnectForSlot(int peerSlot);
 uint32_t HashClassName(const wchar_t* utf16);
 
 // The autonomous-test entry point. Flips the pawn's flashlight flag directly and invokes our
-// send path with the new state; the LAN flashlight test drives toggles with it without
-// relying on the blueprint graph (calling the blueprint's update via reflection runs the
-// graph but does not toggle the flag, since the blueprint is gated on input state we cannot
-// fake). Returns the new state. Game thread only.
+// send path with the new state, without the blueprint's `Flashlight Update` (which the observer
+// would answer with a send of its own); the LAN flashlight test drives toggles with it. Returns
+// the new state. Game thread only.
 bool DebugForceToggle(void* mainPlayer);
+
+// The rows this lane declares for the game's own flashlight functions, for a dev caller to resolve and dispatch:
+// `Flashlight Update` (the F release flips `flashlight`, then calls it) and `updateFlashlight` (recomputes
+// `hasFlashlight` from the worn equipment).
+const ue_wrap::facts::Function& FlashlightUpdateRow();
+const ue_wrap::facts::Function& UpdateFlashlightRow();
 
 }  // namespace coop::item_activate

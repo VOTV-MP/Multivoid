@@ -336,6 +336,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/lookat_churn_probe.cpp
     src/coop/dev/door_drill.cpp
     src/coop/dev/door_drill_aim.cpp
+    src/coop/dev/door_drill_dent.cpp
     src/coop/dev/event_drill.cpp
     src/coop/dev/settings_drill.cpp
     src/coop/dev/mannequin_drill.cpp

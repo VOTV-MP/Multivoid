@@ -12,6 +12,24 @@ CFG_FLAG(door_drill, "door_drill", "dev", false, "VOTVCOOP_DOOR_DRILL",
 CFG_FLAG(door_drill_host, "door_drill_host", "dev", false, "VOTVCOOP_DOOR_DRILL_HOST",
     "With door_drill: the walker runs on the HOST instead of the client, so its own player in its own "
     "door is single player's reading of the same phases -- the control for the client's run.")
+CFG_ENUM(door_drill_arm, "door_drill_arm", "dev", "off", "off|dent|dent-swing|dent-join", "VOTVCOOP_DOOR_DRILL_ARM",
+    "Drill (BOTH peers, with door_drill_door naming the door; no walker): the HOST hits the shut door once and sends "
+    "the leaves it stands with, and the client judges that its copy at rest stands within 1 cm of them. dent: a door "
+    "at rest. dent-swing: the host closes the door and hits it as that swing ends, so the dent reaches a copy still "
+    "swinging, which must hold it (INVALID when the copy was at rest). dent-join: the host acts as dent in the first "
+    "life, whose client prints `client dent-join LIFE 1 DONE` and no verdict; with --rejoin the host sends a marker of "
+    "its own to the joiner once its snapshot is sent, and the joiner's copy must stand where the host's dented door "
+    "does. One `rig: VERDICT door-dent[-swing|-join] PASS|FAIL|INVALID` line, said by the client; lines tagged "
+    "[DOOR-DRILL].")
+CFG_FLAG(door_dent_send_off, "door_dent_send_off", "dev", false, "VOTVCOOP_DOOR_DENT_SEND_OFF",
+    "Red arm for door_drill_arm (HOST): a dent at rest is kept and not sent, so the drill's marker reaches a client "
+    "whose copy was never dented and must FAIL.")
+CFG_FLAG(door_dent_replay_off, "door_dent_replay_off", "dev", false, "VOTVCOOP_DOOR_DENT_REPLAY_OFF",
+    "Red arm for door_drill_arm=dent-join (HOST): the connect replay sends a joiner no dent (logged once), so the "
+    "joiner's copy is undented and must FAIL.")
+CFG_FLAG(door_dent_pending_off, "door_dent_pending_off", "dev", false, "VOTVCOOP_DOOR_DENT_PENDING_OFF",
+    "Red arm for door_drill_arm=dent-swing (CLIENT): a dent for a copy that swings, or for a door not indexed yet, "
+    "is dropped as it was before the hold, so the copy ends undented and must FAIL.")
 CFG_FLAG(blackout_drill, "blackout_drill", "dev", false, "VOTVCOOP_BLACKOUT_DRILL",
     "Drill (BOTH peers): once a client's world is ready the host lights the power panel's light groups and "
     "shuts its blackout doors, then fires the solar event, cutting every breaker on both peers (the client "

@@ -3,9 +3,9 @@
 // the other peer's puppet.
 //
 // The local flashlight is toggled five times, 2 s apart, through item_activate::DebugForceToggle
-// -- the Blueprint path is gated on real engine input, which reflection cannot synthesise -- and
+// -- the flag and the light flipped directly, no `Flashlight Update` call -- and
 // each toggle sends ItemActivate, so the other peer's puppet reflects it
-// (item_activate::ApplyToPuppet). Blocks about 25 s.
+// (item_activate::ApplyToPuppet). Blocks about 25 s. The rig launcher leaves VOTVCOOP_RIG_FLASHLIGHT off for it.
 
 #include "harness/autotest.h"
 
@@ -76,7 +76,7 @@ void RunAutonomousFlashlightTest() {
     // ---- Setup. The local flashlight must be equipped and charged before any
     // toggle path can flip the light. The save should carry one, and
     // coop::dev::flashlight_setup::EnsureFlashlightReady() makes sure of it: it
-    // reads hasFlashlight and calls addPropToPlayer when false, writes
+    // reads hasFlashlight and equips one through the game's AddEquipment when false, writes
     // saveSlot.battery = 100 (the scale is 0-100, not 0-1) and
     // saveSlot.flashlightBattery = prop_batts_C, and logs the state before and
     // after.
@@ -87,22 +87,15 @@ void RunAutonomousFlashlightTest() {
             ensureDone->store(1);
         });
         while (ensureDone->load() == 0) ::Sleep(5);
-        ::Sleep(500);  // let the BP equip path settle if addPropToPlayer ran
+        ::Sleep(500);  // let the game's AddEquipment settle the equipped flashlight
     }
 
-    // ---- Toggle loop, 2 s apart. The Blueprint graph cannot be driven from here:
-    // every reflected path -- updateFlashlight, 'Flashlight Update', the InpActEvt
-    // entries -- either dispatches and no-ops or wants input state we cannot
-    // synthesise, the graph being gated on the engine input system actually firing
-    // an InputAction event. So the test bypasses it.
-    // coop::item_activate::DebugForceToggle flips the player's flashlight bool and
-    // drives the local light_R Intensity through SetIntensity -- what the Blueprint
-    // would have done -- then builds and sends the ItemActivate packet itself,
-    // rather than through the POST observer that path never reaches. The sender's
-    // own light therefore toggles, a packet flies on every iteration since each is
-    // a genuine state change, and the receiver applies the same intensity to the
-    // puppet. The iteration count is ODD so both peers end ON, which is what an
-    // end-of-run screenshot should show.
+    // ---- Toggle loop, 2 s apart. coop::item_activate::DebugForceToggle flips the player's flashlight bool and
+    // drives the local light_R Intensity through SetIntensity, then builds and sends the ItemActivate packet
+    // itself, so no Blueprint call and no POST observer is involved. The sender's own light therefore toggles,
+    // a packet flies on every iteration since each is a genuine state change, and the receiver applies the same
+    // intensity to the puppet. The iteration count is ODD so both peers end ON, which is what an end-of-run
+    // screenshot should show.
     const int kIterations = 5;
     for (int i = 0; i < kIterations; ++i) {
         UE_LOGI("flashlight_test: iteration %d -- DebugForceToggle (local visual + wire)", i);

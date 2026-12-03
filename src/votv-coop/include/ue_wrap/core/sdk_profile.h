@@ -438,10 +438,7 @@ inline constexpr size_t USceneComponent_AttachParent      = 0x00C0;
 // USceneComponent::AttachChildren @ +0x00D0 (Engine.hpp:17902), TArray<USceneComponent*>: the walk
 // that finds the Characters attached to a prop, as AActor::GetAttachedActors finds attached actors.
 inline constexpr size_t USceneComponent_AttachChildren    = 0x00D0;
-// USceneComponent flag bytes: bVisible is bit 4 of 0x14C, bHiddenInGame bit 2 of 0x14D
-// (Engine.hpp:17917 ordering); logged raw, masked at the read site.
-inline constexpr size_t USceneComponent_VisFlagsByte      = 0x014C;  // bVisible @ bit 4
-inline constexpr size_t USceneComponent_HiddenFlagsByte   = 0x014D;  // bHiddenInGame @ bit 2
+// A scene component's bVisible and bHiddenInGame: engine::ReadComponentVisible / ReadComponentHiddenInGame (reflection).
 
 // USceneComponent::RelativeLocation @ +0x011C (Engine.hpp:17904): the BP-authored offset to the
 // parent, read raw because K2_GetComponentLocation returns a world location that is unsettled
@@ -502,8 +499,8 @@ inline constexpr size_t AmainPlayer_flashlightMode = 0x0C79;  // uint8 -- beam m
 inline constexpr size_t AmainPlayer_hasFlashlight  = 0x0CC2;  // bool -- equipped guard (mainPlayer.hpp:260)
 inline constexpr size_t AmainPlayer_crankFlashlight = 0x0CC4;  // bool -- _c variant marker (mainPlayer.hpp:262)
 
-// ULightComponentBase::Intensity (Engine.hpp:13569). The game's flashlight BP toggles Intensity,
-// not bVisible, so the sender reads it and the receiver mirrors it through SetIntensity.
+// ULightComponentBase::Intensity (Engine.hpp:13569). The game's `Flashlight Update` shows and hides light_R with
+// SetVisibility; the wire carries the intensity, and the receiver mirrors it through SetIntensity.
 inline constexpr size_t ULightComponentBase_Intensity = 0x020C;  // float
 
 // USpotLightComponent cone angles (the stock UE4.27 layout): read raw on the sender, written on

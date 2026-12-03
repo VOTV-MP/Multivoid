@@ -277,14 +277,16 @@ void OnUpdateFlashlightPost(void* self, void* function, void* /*params*/) {
 
 }  // namespace
 
+const ue_wrap::facts::Function& FlashlightUpdateRow() { return kRowFlashlightUpdate; }
+const ue_wrap::facts::Function& UpdateFlashlightRow() { return kRowUpdateFlashlight; }
+
 bool DebugForceToggle(void* mp) {
     if (!mp) return false;
 
     // The field flip runs on the game thread (UObject memory), posted and awaited from this worker
     // thread; the autotest calls this from its worker, never inside a posted lambda. The local
-    // light_R's intensity is driven too, so the sender's own light toggles: the BP path is gated
-    // by input state reflection cannot reach, so calling Flashlight Update by reflection produces
-    // no visible toggle, and writing the bool and the intensity is the pair the BP would write.
+    // light_R's intensity is driven too, so the sender's own light toggles with the bool; this path never calls
+    // `Flashlight Update`, which the observer would answer with a send of its own.
     auto done = std::make_shared<std::atomic<int>>(0);
     auto newStateOut = std::make_shared<std::atomic<bool>>(false);
     GT::Post([mp, done, newStateOut] {

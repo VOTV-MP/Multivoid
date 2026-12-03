@@ -406,6 +406,16 @@ static void ForceTo(void* door, bool open) {
 void ForceOpen(void* door)  { if (door) ForceTo(door, true); }
 void ForceClose(void* door) { if (door) ForceTo(door, false); }
 
+void StopSwing(void* door) {
+    if (!door || g_moveOff < 0) return;
+    void* const move = *reinterpret_cast<void* const*>(reinterpret_cast<const char*>(door) + g_moveOff);
+    if (!move || !R::IsLive(move)) return;
+    if (void* fn = R::FindDispatchFunctionCached(R::ClassOf(move), L"Stop")) {
+        ParamFrame f(fn);
+        if (f.valid()) Call(move, f);
+    }
+}
+
 void SmartApply(void* door, bool open) {
     if (!door) return;
     // If the door is already swinging toward this target, do nothing: re-triggering the swing, or

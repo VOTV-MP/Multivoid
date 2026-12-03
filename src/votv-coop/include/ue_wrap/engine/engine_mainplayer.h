@@ -233,8 +233,8 @@ struct MainPlayerFlashlightState {
 };
 
 bool ReadMainPlayerFlashlightState(void* mainPlayer, MainPlayerFlashlightState& out);
-
-// Direct write of AmainPlayer_C::flashlight (the dev auto-toggle; the BP's input-guarded toggle is
+// Direct write of AmainPlayer_C::flashlight, the bool the game's F release flips before it calls `Flashlight Update`
+// (the rig's light-on writes it, then makes that call). Game thread.
 // out of reach). Game thread.
 bool WriteMainPlayerFlashlight(void* mainPlayer, bool newState);
 

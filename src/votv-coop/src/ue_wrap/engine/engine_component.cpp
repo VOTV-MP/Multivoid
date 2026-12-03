@@ -229,6 +229,37 @@ bool IsComponentVisible(void* component) {
     return f.valid() && Call(component, f) && f.Get<bool>(L"ReturnValue");
 }
 
+namespace {
+// One flag's storage on USceneComponent, which every scene component shares: the byte offset and bit mask
+// FindBoolProperty reports, latched at the first read that finds them.
+struct FlagSlot {
+    bool resolved = false;
+    int32_t off = -1;
+    uint8_t mask = 0;
+};
+
+bool ReadSceneFlag(FlagSlot& slot, const wchar_t* name, void* component, bool& out) {
+    if (!component || !R::IsLive(component)) return false;
+    if (!slot.resolved) {
+        void* sceneClass = R::FindClass(L"SceneComponent");
+        if (!sceneClass || !R::FindBoolProperty(sceneClass, name, slot.off, slot.mask) || slot.off < 0) return false;
+        slot.resolved = true;
+    }
+    out = (static_cast<const uint8_t*>(component)[slot.off] & slot.mask) != 0;
+    return true;
+}
+}  // namespace
+
+bool ReadComponentVisible(void* component, bool& out) {
+    static FlagSlot sSlot;
+    return ReadSceneFlag(sSlot, L"bVisible", component, out);
+}
+
+bool ReadComponentHiddenInGame(void* component, bool& out) {
+    static FlagSlot sSlot;
+    return ReadSceneFlag(sSlot, L"bHiddenInGame", component, out);
+}
+
 bool SetComponentCastShadow(void* component, bool castShadow) {
     if (!component || !R::IsLive(component)) return false;
     static void* sFn = nullptr;

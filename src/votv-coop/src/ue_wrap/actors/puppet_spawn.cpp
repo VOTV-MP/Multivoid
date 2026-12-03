@@ -8,6 +8,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"  // ReadComponentVisible, ReadComponentHiddenInGame
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
@@ -317,16 +318,16 @@ static void* SpawnPuppetMainPlayer(const FVector& loc,
             return;
         }
         void* attachParent = ReadPtr(comp, P::off::USceneComponent_AttachParent);
-        const uint8_t visByte = ReadAt<uint8_t>(comp, P::off::USceneComponent_VisFlagsByte);
-        const uint8_t hiddenByte = ReadAt<uint8_t>(comp, P::off::USceneComponent_HiddenFlagsByte);
-        const bool bVisible = (visByte & (1u << 4)) != 0;
-        const bool bHiddenInGame = (hiddenByte & (1u << 2)) != 0;
+        // Both flags by reflection (-1 = unread).
+        bool flag = false;
+        const int bVisible = engine::ReadComponentVisible(comp, flag) ? (flag ? 1 : 0) : -1;
+        const int bHiddenInGame = engine::ReadComponentHiddenInGame(comp, flag) ? (flag ? 1 : 0) : -1;
         void* skinAsset = ReadPtr(comp, P::off::USkinnedMesh_SkeletalMesh);
         std::wstring parentClass = attachParent ? R::ClassNameOf(attachParent) : L"<null>";
-        UE_LOGI("puppet-state[%ls]: comp=%p AttachParent=%p(%ls) visByte=0x%02x bVisible=%d bHiddenInGame=%d SkelMesh=%p",
+        UE_LOGI("puppet-state[%ls]: comp=%p AttachParent=%p(%ls) bVisible=%d bHiddenInGame=%d SkelMesh=%p",
                 label, comp,
                 attachParent, parentClass.c_str(),
-                (unsigned)visByte, (int)bVisible, (int)bHiddenInGame, skinAsset);
+                bVisible, bHiddenInGame, skinAsset);
     };
     dumpMeshComp(L"mesh_playerVisible", meshComp);
     dumpMeshComp(L"arms",               ReadPtr(actor, P::off::AmainPlayer_arms));

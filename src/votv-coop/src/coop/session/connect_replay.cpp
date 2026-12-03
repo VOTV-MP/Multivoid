@@ -97,6 +97,7 @@
 #include "coop/world/alarm_sync.h"  // base radar alarm shared-world toggle
 #include "coop/interactables/serverbox_sync.h"  // host-authoritative signal-server sim state
 #include "coop/interactables/server_upgrade_sync.h"  // the servers' physical upgrades
+#include "coop/interactables/door_dent_sync.h"  // every hit door's leaves
 #include "coop/creatures/roach_sync.h"  // host-authoritative roach-infestation mirror
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_retrieve.h"
@@ -253,6 +254,8 @@ void ConnectReplayForSlot(int slot) {
     coop::fireext_sync::SendJoinSnapshotForSlot(slot);
     // Every GPU mining rig's counts, points and heat.
     coop::miner_sync::SendJoinSnapshotForSlot(slot);
+    // Every hit door's leaves, where the host's hits left them.
+    coop::door_dent_sync::SendJoinSnapshotForSlot(slot);
     // The alarm lane's late-join answer: the current alarm state, unconditionally, so a mid-alarm
     // joiner starts its klaxon on arrival.
     coop::alarm_sync::QueueConnectBroadcastForSlot(slot);

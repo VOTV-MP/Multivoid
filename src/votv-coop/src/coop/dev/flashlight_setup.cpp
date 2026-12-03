@@ -1,22 +1,33 @@
-// coop/dev/flashlight_setup.cpp -- autotest-only flashlight setup helpers. See
-// coop/dev/flashlight_setup.h.
+// coop/dev/flashlight_setup.cpp -- the dev flashlight setup: the autotests' helpers and the rig's light held on.
+// See coop/dev/flashlight_setup.h.
 
 #include "coop/dev/flashlight_setup.h"
 
-#include "ue_wrap/core/call.h"
-#include "ue_wrap/core/log.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/player/item_activate.h"
+#include "coop/player/players_registry.h"
+#include "ue_wrap/actors/begin_equipment.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/game_thread.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
-#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/facts/function_row.h"
+
+#include <windows.h>
 
 #include <cstdint>
+#include <cstring>
+#include <string>
 
 namespace coop::dev::flashlight_setup {
 namespace {
 
 namespace P = ue_wrap::profile;
 namespace R = ue_wrap::reflection;
+namespace E = ue_wrap::engine;
 
 // Cached reflection state (resolved on first call, then constant).
 struct Cache {
@@ -26,12 +37,16 @@ struct Cache {
     int32_t batteryOff = -1;            // saveSlot.battery (float)
     int32_t flashlightBatteryOff = -1;  // saveSlot.flashlightBattery (TSubclassOf<Aprop_batts_C>)
     void* battsClass = nullptr;         // UClass* for prop_batts_C
-    void* flashlightClass = nullptr;    // UClass* for prop_equipment_flashlight_C
-    R::FName flashlightClassName{0, 0}; // FName of that UClass (= "prop_equipment_flashlight_C")
-    void* mainPlayerClass = nullptr;
-    void* addPropToPlayerFn = nullptr;
 };
 Cache g_cache;
+
+// The charge below which the rig's slow top-up refills; the scale is 0-100.
+constexpr float kRefillBelow = 40.f;
+// The top-up's cadence. The drain is 0.1 per second of light, so a check every 20 s never lets the charge reach empty.
+constexpr uint64_t kTopUpEveryMs = 20000;
+
+bool g_rigArmed = false;       // an apply reached a lit flashlight on this process: the top-up may read the charge
+uint64_t g_nextTopUpMs = 0;
 
 bool EnsureReflectionResolved(void* mainPlayer) {
     if (!mainPlayer) return false;
@@ -78,28 +93,6 @@ bool EnsureReflectionResolved(void* mainPlayer) {
             return false;
         }
     }
-    if (!g_cache.flashlightClass) {
-        g_cache.flashlightClass = R::FindClass(P::name::FlashlightEquipmentClass);
-        if (!g_cache.flashlightClass) {
-            UE_LOGW("flashlight_setup: prop_equipment_flashlight_C class not yet alive");
-            return false;
-        }
-        // The UClass UObject's NamePrivate IS the class's FName -- this is
-        // exactly what AmainPlayer_C::addPropToPlayer(FName) expects.
-        g_cache.flashlightClassName = R::NameOf(g_cache.flashlightClass);
-    }
-    if (!g_cache.mainPlayerClass) {
-        g_cache.mainPlayerClass = R::ClassOf(mainPlayer);
-        if (!g_cache.mainPlayerClass) return false;
-    }
-    if (!g_cache.addPropToPlayerFn) {
-        g_cache.addPropToPlayerFn =
-            R::FindFunction(g_cache.mainPlayerClass, P::name::MainPlayerAddPropToPlayerFn);
-        if (!g_cache.addPropToPlayerFn) {
-            UE_LOGW("flashlight_setup: addPropToPlayer UFunction not found on mainPlayer_C");
-            return false;
-        }
-    }
     return true;
 }
 
@@ -109,21 +102,75 @@ void* GetLiveSaveSlot() {
         reinterpret_cast<uint8_t*>(g_cache.mainGameInstance.Raw()) + g_cache.saveGameInstOff);
 }
 
+// The live charge, or -1 when the slot or the offsets are not there. Needs EnsureReflectionResolved to have run.
+float ReadBattery() {
+    void* slot = GetLiveSaveSlot();
+    if (!slot || g_cache.batteryOff < 0) return -1.f;
+    return *reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(slot) + g_cache.batteryOff);
+}
+
+// A parameterless mainPlayer function by its row, through the engine's own dispatch (so the POST observers on it run:
+// the wire sends the light's state). False when the row does not resolve or the call faulted.
+bool CallPlayerFn(void* mainPlayer, const ue_wrap::facts::Function& row) {
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(row);
+    if (!fn) {
+        UE_LOGW("flashlight_setup: '%ls' not found on %ls", row.Name(), row.Class());
+        return false;
+    }
+    const bool ok = R::CallFunction(mainPlayer, fn.Fn(), nullptr);
+    if (!ok) UE_LOGW("flashlight_setup: '%ls' faulted", row.Name());
+    return ok;
+}
+
+bool Enabled() {
+    static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::rig_flashlight) == "on";
+    return on;
+}
+
+// The local player holds a charged flashlight and its light is lit, the game's way: the equipment through the
+// gamemode's AddEquipment, the charge in the live save slot, the light through `flashlight` and `Flashlight Update`.
+// Idempotent: a lit flashlight is left as it is, so the milestones that repeat (a rejoin) never switch it off.
+void ApplyLightOn(const char* why) {
+    void* mp = coop::players::Registry::Get().Local();
+    E::MainPlayerFlashlightState fl{};
+    if (!mp || !E::ReadMainPlayerFlashlightState(mp, fl)) {
+        UE_LOGI("flashlight_setup: rig light (%s): no local player yet", why);
+        return;
+    }
+    if (!fl.hasFlashlight) {
+        GiveFlashlight(mp);
+        if (E::ReadMainPlayerFlashlightState(mp, fl) && !fl.hasFlashlight) {
+            CallPlayerFn(mp, coop::item_activate::UpdateFlashlightRow());
+            E::ReadMainPlayerFlashlightState(mp, fl);
+        }
+        if (!fl.hasFlashlight) {
+            UE_LOGW("flashlight_setup: rig light (%s): the player holds no flashlight after the equip", why);
+            return;
+        }
+    }
+    if (!SetBatteryFull(mp)) return;
+    if (!fl.flashlight) {
+        E::WriteMainPlayerFlashlight(mp, true);
+        CallPlayerFn(mp, coop::item_activate::FlashlightUpdateRow());
+    }
+    E::MainPlayerFlashlightState now{};
+    E::FlashlightSnapshot snap{};
+    void* light = E::GetMainPlayerLightR(mp);
+    const bool read = E::ReadMainPlayerFlashlightState(mp, now) && light && E::ReadFlashlightSnapshot(light, snap);
+    const bool lit = read && now.hasFlashlight && now.flashlight && snap.visible;
+    UE_LOGI("flashlight_setup: rig light (%s): hasFlashlight=%d flashlight=%d lightVisible=%d intensity=%.2f "
+            "battery=%.1f -> %s",
+            why, read && now.hasFlashlight ? 1 : 0, read && now.flashlight ? 1 : 0, read && snap.visible ? 1 : 0,
+            read ? snap.intensity : 0.f, ReadBattery(), lit ? "ON" : "NOT ON");
+    g_rigArmed = lit;
+}
+
 }  // namespace
 
-bool GiveFlashlight(void* mainPlayer) {
-    if (!EnsureReflectionResolved(mainPlayer)) return false;
-    // addPropToPlayer(FName prop). The FName the UFunction expects is
-    // exactly the UClass's name (e.g. "prop_equipment_flashlight_C").
-    // The live UClass UObject's NamePrivate IS that FName -- no string
-    // construction needed; we cached it in EnsureReflectionResolved.
-    ue_wrap::ParamFrame f(g_cache.addPropToPlayerFn);
-    f.SetRaw(L"prop", &g_cache.flashlightClassName, sizeof(g_cache.flashlightClassName));
-    const bool ok = ue_wrap::Call(mainPlayer, f);
-    UE_LOGI("flashlight_setup: GiveFlashlight: addPropToPlayer(prop=%ls / FName{idx=%u,num=%u}) -> %d",
-            P::name::FlashlightEquipmentClass,
-            g_cache.flashlightClassName.ComparisonIndex,
-            g_cache.flashlightClassName.Number, ok ? 1 : 0);
+bool GiveFlashlight(void* /*mainPlayer*/) {
+    const bool ok = ue_wrap::begin_equipment::GiveFromClass(P::name::FlashlightEquipmentClass);
+    UE_LOGI("flashlight_setup: GiveFlashlight: begin_equipment(%ls) -> %d", P::name::FlashlightEquipmentClass,
+            ok ? 1 : 0);
     return ok;
 }
 
@@ -172,10 +219,8 @@ bool EnsureFlashlightReady(void* mainPlayer) {
             "batteryClass=%p saveSlot=%p",
             hadFlashlight ? 1 : 0, crankFlashlight ? 1 : 0, battery, batteryClass, slot);
 
-    // Give the flashlight if missing. addPropToPlayer is idempotent in
-    // intent (cheat menu calls it freely) but may stack duplicates --
-    // skip the call if hasFlashlight is already true so we don't
-    // accumulate items.
+    // Give the flashlight if missing: a second one is refused by the game ("This type is already equipped"), but
+    // the call is skipped when hasFlashlight is already true.
     if (!hadFlashlight) {
         GiveFlashlight(mainPlayer);
     } else {
@@ -197,6 +242,34 @@ bool EnsureFlashlightReady(void* mainPlayer) {
             nowHasFlashlight ? 1 : 0, nowBattery,
             (nowHasFlashlight && nowBattery > 1.f) ? 1 : 0);
     return nowHasFlashlight && nowBattery > 1.f;
+}
+
+// Raised by the session at a milestone, so no tick finds the moment. Every milestone that follows a world coming up
+// (the host's, a client's first and every later one after a world change or a rejoin, the join's end, a solo load)
+// lights the flashlight again; the apply posts to the game thread, since the solo milestone is said from a worker.
+void OnMilestone(const char* milestone) {
+    if (!Enabled() || !milestone) return;
+    static const char* const kLightMilestones[] = {"hosting", "world-ready", "joined", "solo-world"};
+    for (const char* m : kLightMilestones) {
+        if (std::strcmp(milestone, m) != 0) continue;
+        const std::string why = milestone;
+        ue_wrap::game_thread::Post([why] { ApplyLightOn(why.c_str()); });
+        return;
+    }
+}
+
+// The game drains the charge in its own tick (a native write to the save slot, no function and no event), and an
+// empty charge switches the light off without a call: so the charge is read on a slow cadence and refilled, which
+// keeps the light lit without ever toggling it again.
+void Tick() {
+    if (!g_rigArmed || !Enabled()) return;
+    const uint64_t now = ::GetTickCount64();
+    if (now < g_nextTopUpMs) return;
+    g_nextTopUpMs = now + kTopUpEveryMs;
+    void* mp = coop::players::Registry::Get().Local();
+    if (!mp || !EnsureReflectionResolved(mp)) return;
+    const float charge = ReadBattery();
+    if (charge >= 0.f && charge < kRefillBelow) SetBatteryFull(mp);
 }
 
 }  // namespace coop::dev::flashlight_setup

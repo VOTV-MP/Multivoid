@@ -47,6 +47,10 @@ std::wstring DoorKey(void* door);
 // The live door the door lane indexes under `key` in the current world, or null. Game thread.
 void* ResolveDoor(const std::wstring& key);
 
+// `fn` runs after each rebuild of the door index, the point a door first answers to DoorKey and ResolveDoor (one
+// callback; game thread). For the door dent lane, which holds a dent for a door that is not indexed yet.
+void SetDoorIndexedListener(void (*fn)());
+
 // Host: a door's state verb just ran on `door` (coop/interactables/door_state_verbs); the door lane
 // sends the state it left when that changed. Game thread.
 void OnDoorStateVerb(void* door);
@@ -110,6 +114,9 @@ std::wstring OvenKey(void* oven);
 
 // The live oven the oven lane indexes under `key` (the key OvenKey gives), or null. Game thread.
 void* OvenActor(const std::wstring& key);
+
+// The door lane's live indexed doors, key and actor, appended to `out` (empty with a stale index). Game thread.
+void LiveDoors(std::vector<std::pair<std::wstring, void*>>& out);
 
 // The oven lane's live indexed ovens, key and actor, appended to `out` (empty with a stale index). Game thread.
 void LiveOvens(std::vector<std::pair<std::wstring, void*>>& out);

@@ -448,6 +448,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/meadow_db_hash.cpp
     src/coop/interactables/signal_sync.cpp
     src/coop/interactables/comp_sync.cpp
+    src/coop/interactables/door_dent_sync.cpp
     src/coop/voice/voice_chat.cpp
     src/coop/voice/voice_capture.cpp
     src/coop/voice/voice_engine_play.cpp

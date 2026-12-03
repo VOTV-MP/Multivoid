@@ -540,11 +540,6 @@ inline constexpr const wchar_t* MaterialInstanceConstantClassName = L"MaterialIn
 // SceneProxy stays null under reflection-only writes.
 inline constexpr const wchar_t* SpotLightComponentClass = L"SpotLightComponent";
 
-// The autotest's give/equip/battery setup: AmainPlayer_C::addPropToPlayer(FName prop), the
-// cheat-menu path (spawns the actor, adds it to the inventory and may auto-equip an equipment
-// item).
-inline constexpr const wchar_t* MainPlayerAddPropToPlayerFn = L"addPropToPlayer";
-
 // The standard flashlight's battery class (Aprop_batts_C): a TSubclassOf written into
 // saveSlot.flashlightBattery marks "a battery is inserted" (a class reference, not an instance).
 inline constexpr const wchar_t* BattsClass = L"prop_batts_C";
