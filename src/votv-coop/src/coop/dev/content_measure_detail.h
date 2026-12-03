@@ -72,9 +72,24 @@ bool SpawnBoard(Board& b, int slot);
 bool SpawnPen(ue_wrap::CachedObjRef& pen);
 // The surface and its render target exist (the board's own makeRT has run).
 bool Ready(Board& b);
-// The board turned to face the camera, and the control rotation that looks at its plane (`flip` turns it half a circle first).
+// The board turned about the vertical until its plane component's normal (not the actor's axis) points at the camera, or
+// away from it with `flip`; the same target every call, so repeating it is harmless.
 bool Face(Board& b, bool flip);
+// The control rotation that looks at the plane component's world centre, plus the offsets.
 bool LookAtBoard(Board& b, float yawOffset, float pitchOffset);
+
+// What a stroke's ticks have shown so far, for the closing line.
+struct Sights {
+    int ticks = 0, met = 0, moved = 0;
+    float prevPoint[2] = {0.f, 0.f};
+    bool havePrev = false;
+};
+// One line saying what the board's own tick would see now: the camera manager actor's place and forward (what lineTrace
+// reads), the ray's hit and the board pixel it lands on, and the state the board's last tick left (`pointLoc` moves only
+// when a tick got as far as its draw). 1 the ray met the plane, 0 it did not, -1 the call did not run.
+int Sight(Board& b, const char* when, int k, Sights& s);
+// Whether the board holds an open canvas and is active, the two things initDraw(true) sets, and a line saying so.
+bool CanvasOpen(Board& b);
 void Destroy(Board& b);
 void* Surface(Board& b);
 

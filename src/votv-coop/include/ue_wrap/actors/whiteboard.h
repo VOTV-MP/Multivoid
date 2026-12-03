@@ -49,10 +49,20 @@ bool ResolutionOf(void* surface, int32_t& x, int32_t& y);
 bool ReadState(void* surface, StrokeState& out);
 bool WriteState(void* surface, const StrokeState& in);
 
-// The game's own functions, called on the board. initDraw(active, pen); lineTrace reports whether the local camera's ray
-// meets the board's plane.
+// The game's own functions, called on the board. initDraw(active, pen).
 bool InitDraw(void* surface, bool active, void* pen);
-bool LineTrace(void* surface, bool& hit);
+
+// What the board's own tick would see now: lineTrace (the local camera manager's ray, 1000 uu, against the board's plane)
+// and, on a hit, transformPoint of the hit (the board pixel it lands on).
+struct TraceView {
+    bool hit = false;
+    float at[3] = {0.f, 0.f, 0.f};       // the hit location, world
+    float board[2] = {0.f, 0.f};         // the same point in board pixels
+};
+bool Trace(void* surface, TraceView& out);
+
+// Whether the board holds an open canvas and its `active` flag, the two things initDraw(true) sets.
+bool ReadFlags(void* surface, bool& canvasOpen, bool& active);
 
 // makeTris(size) with the board's current state; `out` is the engine-allocated triangle array, to be given to FreeTris.
 bool MakeTris(void* surface, float size, ue_wrap::field_io::TArrayView& out);

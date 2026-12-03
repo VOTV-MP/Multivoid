@@ -27,11 +27,13 @@ struct Table {
     void* propCls = nullptr;
     void* penCls = nullptr;
     int32_t offSurface = -1, offRt = -1, offPlane = -1, offRes = -1;
-    int32_t offLast = -1, offPoint = -1, offVec1 = -1, offVec2 = -1, offMat = -1;
-    void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr;
+    int32_t offLast = -1, offPoint = -1, offVec1 = -1, offVec2 = -1, offMat = -1, offCanvas = -1;
+    int32_t activeOff = -1;
+    uint8_t activeMask = 0;
+    void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr, *transformPoint = nullptr;
     void *begin = nullptr, *end = nullptr, *draw = nullptr, *readRaw = nullptr, *toBytes = nullptr;
     void *krlCdo = nullptr, *leCdo = nullptr;
-    Params pInit, pMake, pTrace, pBegin, pEnd, pDraw, pRaw, pBytes;
+    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes;
     bool failed = false;
 };
 Table g;
@@ -61,6 +63,9 @@ bool Resolve1() {
     g.initDraw = R::FindFunction(wb, L"initDraw");
     g.makeTris = R::FindFunction(wb, L"makeTris");
     g.lineTrace = R::FindFunction(wb, L"lineTrace");
+    g.transformPoint = R::FindFunction(wb, L"transformPoint");
+    g.offCanvas = R::FindPropertyOffset(wb, L"canvas");
+    R::FindBoolProperty(wb, L"active", g.activeOff, g.activeMask);
     void* const krl = R::FindClass(L"KismetRenderingLibrary");
     void* const canvas = R::FindClass(L"Canvas");
     void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
@@ -76,6 +81,7 @@ bool Resolve1() {
     if (g.initDraw) g.pInit = R::FunctionParams(g.initDraw);
     if (g.makeTris) g.pMake = R::FunctionParams(g.makeTris);
     if (g.lineTrace) g.pTrace = R::FunctionParams(g.lineTrace);
+    if (g.transformPoint) g.pXform = R::FunctionParams(g.transformPoint);
     if (g.begin) g.pBegin = R::FunctionParams(g.begin);
     if (g.end) g.pEnd = R::FunctionParams(g.end);
     if (g.draw) g.pDraw = R::FunctionParams(g.draw);
@@ -83,7 +89,7 @@ bool Resolve1() {
     if (g.toBytes) g.pBytes = R::FunctionParams(g.toBytes);
     const bool ok = g.offSurface >= 0 && g.offRt >= 0 && g.offPlane >= 0 && g.offRes >= 0 && g.offLast >= 0 &&
                     g.offPoint >= 0 && g.offVec1 >= 0 && g.offVec2 >= 0 && g.offMat >= 0 && g.krlCdo && g.initDraw &&
-                    g.makeTris && g.lineTrace && g.begin && g.end && g.draw && Enough(g.pInit, 2) && Enough(g.pMake, 2) &&
+                    g.makeTris && g.lineTrace && g.transformPoint && g.offCanvas >= 0 && g.activeOff >= 0 && Enough(g.pTrace, 2) && Enough(g.pXform, 2) && g.begin && g.end && g.draw && Enough(g.pInit, 2) && Enough(g.pMake, 2) &&
                     Enough(g.pBegin, 5) && Enough(g.pEnd, 2) && Enough(g.pDraw, 2);
     if (!ok) {
         g.failed = true;
@@ -176,11 +182,25 @@ bool InitDraw(void* surface, bool active, void* pen) {
     return f.valid() && Put(f, g.pInit, 0, &flag, 1) && Put(f, g.pInit, 1, &pen, sizeof(pen)) && Call(surface, f);
 }
 
-bool LineTrace(void* surface, bool& hit) {
+bool Trace(void* surface, TraceView& out) {
+    out = TraceView{};
     if (!Resolve1() || !surface || !R::IsLive(surface)) return false;
     ParamFrame f(g.lineTrace);
     if (!f.valid() || !Call(surface, f)) return false;
-    hit = f.Get<uint8_t>(L"ReturnValue") != 0;
+    out.hit = f.Get<uint8_t>(L"ReturnValue") != 0;
+    if (!Take(f, g.pTrace, 0, out.at, sizeof(out.at))) return false;
+    if (!out.hit) return true;
+    ParamFrame x(g.transformPoint);
+    return x.valid() && Put(x, g.pXform, 0, out.at, sizeof(out.at)) && Call(surface, x) &&
+           Take(x, g.pXform, 1, out.board, sizeof(out.board));
+}
+
+bool ReadFlags(void* surface, bool& canvasOpen, bool& active) {
+    void* canvas = nullptr;
+    uint8_t byte = 0;
+    if (!Resolve1() || !ReadField(surface, g.offCanvas, canvas) || !ReadField(surface, g.activeOff, byte)) return false;
+    canvasOpen = canvas != nullptr;
+    active = (byte & g.activeMask) != 0;
     return true;
 }
 

@@ -155,6 +155,7 @@ struct Job {
     WB::Image mid;
     int k = 0, aim = 0;
     bool flipped = false;
+    D::Sights sights;               // what the stroke's ticks showed, said when it closes
 };
 Job g_job;
 
@@ -171,15 +172,16 @@ int StepJob() {
     void* const surface = D::Surface(*j.b);
     switch (j.s) {
     case Job::S::Aim:
-        if (j.aim == 0 && !D::Face(*j.b, j.flipped)) return Fail("a board's plane could not be read to face it");
+        if (!D::Face(*j.b, j.flipped)) return Fail("a board's plane could not be read, or lies flat, so it cannot be faced");
         if (!D::LookAtBoard(*j.b, 0.f, 0.f)) return Fail("the camera could not be turned to a board");
         if (++j.aim >= kAimTicks) j.s = Job::S::Trace;
         return 0;
     case Job::S::Trace: {
-        bool hit = false;
-        if (!WB::LineTrace(surface, hit)) return Fail("the board's lineTrace did not run");
-        if (hit) {
+        const int met = D::Sight(*j.b, j.flipped ? "turned, aim" : "aim", j.aim, j.sights);
+        if (met < 0) return Fail("the board's lineTrace did not run");
+        if (met > 0) {
             D::Note("slot %d: the camera's ray meets the board's plane%s", j.b->slot, j.flipped ? " (after turning it)" : "");
+            j.sights = D::Sights{};
             j.s = Job::S::Open;
             return 0;
         }
@@ -191,12 +193,15 @@ int StepJob() {
     }
     case Job::S::Open:
         if (!WB::InitDraw(surface, true, g_pen.Get())) return Fail("initDraw(true) did not run");
+        // initDraw returns before it opens the canvas when the analog panels are playing a signal; then nothing can draw.
+        if (!D::CanvasOpen(*j.b)) return Fail("initDraw(true) left the board's canvas closed or the board inactive");
         j.k = 0;
         j.s = Job::S::Run;
         return 0;
     case Job::S::Run: {
         const float k = static_cast<float>(j.k);
         D::LookAtBoard(*j.b, kYawSweep * std::sin(k * 0.35f), kPitchSweep * std::sin(k * 0.55f));
+        if (D::Sight(*j.b, "stroke tick", j.k, j.sights) < 0) return Fail("the board's lineTrace did not run");
         if (j.k == kMidTick) {
             if (j.midRead) Read(*j.b, j.mid);
             if (j.interfereOn && g_haveRef && !D::DrawOne(D::Surface(*j.interfereOn), g_pen.Get(), g_ref))
@@ -207,6 +212,8 @@ int StepJob() {
     }
     case Job::S::Close:
         if (!WB::InitDraw(surface, false, g_pen.Get())) return Fail("initDraw(false) did not run");
+        D::Note("slot %d: stroke closed; of %d ticks the ray met the plane on %d and the board's pointLoc moved on %d", j.b->slot,
+                j.sights.ticks, j.sights.met, j.sights.moved);
         D::LookAtBoard(*j.b, 0.f, 0.f);
         return 1;
     }
