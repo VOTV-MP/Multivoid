@@ -138,7 +138,7 @@ bool g_seenFullSaid = false;
 uint64_t g_nextRetryMs = 0;
 
 // The switch drill's reds (developer knobs, off): the host refuses every ask; the host sends a joiner no snapshot; the host
-// does not measure the sender's reach.
+// does not measure the sender's reach; the host sounds an offOnly kind (the smoke alarm) for a client's ask.
 bool HostRefuseOn() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_host_refuse);
     return s;
@@ -149,6 +149,10 @@ bool SnapshotOff() {
 }
 bool ReachOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_reach_off);
+    return s;
+}
+bool OffOnlyOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::switch_offonly_off);
     return s;
 }
 
@@ -413,7 +417,12 @@ sg::Verdict OnPressPre(const sg::Call& c) {
 }
 
 // CLIENT: the smoke detector's once-a-second check for fire is the host's, whose fires are the shared ones.
-sg::Verdict OnSmokeCheckPre(const sg::Call&) { return IsClient() ? sg::Verdict::Cancel : sg::Verdict::Run; }
+sg::Verdict OnSmokeCheckPre(const sg::Call&) {
+    if (!IsClient()) return sg::Verdict::Run;
+    if (++g_counts.checkCancelled == 1)
+        UE_LOGI("prop_switch: CLIENT the smoke detector's own fire check is cancelled (the host's fires are the shared ones)");
+    return sg::Verdict::Cancel;
+}
 
 // CLIENT: the beacon's `open(condition)`: the press asks for the state it wants. The host's own state applied here, and the
 // beacon's own restating of its field at its begin and its load, carry the state it holds and run.
@@ -594,7 +603,7 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropSwitchPayload& p) {
     State want;
     want.on = p.on != 0;
     want.level = kKinds[kind].level && p.level <= kMaxLevel ? p.level : cur.level;
-    if (kKinds[kind].offOnly && want.on && !cur.on) {
+    if (kKinds[kind].offOnly && want.on && !cur.on && !OffOnlyOff()) {
         RefuseAsk(slot, p, Why::OffOnly);
         return true;
     }

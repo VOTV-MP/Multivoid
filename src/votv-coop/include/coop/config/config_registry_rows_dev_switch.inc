@@ -3,7 +3,7 @@
 // placed radio and TV rows, so each row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join", "VOTVCOOP_SWITCH_DRILL",
+CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join|smoke", "VOTVCOOP_SWITCH_DRILL",
     "Drill, a light's and the hot plate's switch; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. press: the host "
     "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon and a spotlight tripod by "
     "the game's own spawn; the client walks to each with the director and presses its switch by the prop's own verb "
@@ -21,7 +21,10 @@ CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|jo
     "(second life: VOTVCOOP_SWITCH_DRILL_REJOIN=1) the host must have sent the switches and each copy must read the "
     "host's state: rig: VERDICT switch-join PASS|FAIL|INVALID. Reds: prop_switch_host_refuse for press, "
     "prop_switch_reach_off for refuse, fieldmask_off for record (the keep of owned fields turned off), "
-    "prop_switch_snapshot_off for join. It MUTATES the world (props are dropped). Run it on a fresh host world.")
+    "prop_switch_snapshot_off for join. smoke: the host drops a smoke detector and sounds it; the client reads it on, its own "
+    "fire check is cancelled and counted, its silence press turns it off on every peer, a forged ask to sound it is "
+    "refused and answered with the host's state, and a silence on a quiet detector is answered and not refused: rig: "
+    "VERDICT switch-smoke PASS|FAIL|INVALID; red switch_offonly_off. It MUTATES the world (props are dropped). Run it on a fresh host world.")
 CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
     "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every "
     "PropSwitchIntent, so a client's press never switches the host's copy and is answered with the host's state: the "
@@ -34,3 +37,7 @@ CFG_FLAG(prop_switch_snapshot_off, "prop_switch_snapshot_off", "dev", false, "VO
     "Developer red arm of the switch drill (switch_drill=join on both peers); the host. 1 sends a joiner no switch at "
     "its ready edge, so the drill must FAIL at the edge. 0 = every switched prop's state goes to the joiner, as "
     "designed.")
+CFG_FLAG(switch_offonly_off, "switch_offonly_off", "dev", false, "VOTVCOOP_SWITCH_OFFONLY_OFF",
+    "Developer red arm of the switch drill (switch_drill=smoke on both peers); the host. 1 lets a client's ask sound the "
+    "smoke detector, so the forged ask switches the host's detector on and the drill must FAIL there. 0 = a client may "
+    "only ask it off, as designed.")

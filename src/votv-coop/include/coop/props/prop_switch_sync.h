@@ -65,6 +65,7 @@ struct Counts {
     uint32_t held = 0;        // CLIENT: states held for a copy not bound yet
     uint32_t heldDropped = 0; // CLIENT: states past the bound of the held, dropped (said)
     uint32_t lastEid = 0;     // CLIENT: the element id the last received state named (a spotlight head's tripod)
+    uint32_t checkCancelled = 0;  // CLIENT: the smoke detector's own fire check, cancelled (the first is said)
 };
 Counts Read();
 
