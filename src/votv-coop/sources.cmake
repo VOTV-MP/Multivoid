@@ -90,6 +90,7 @@ set(VOTVCOOP_SOURCES
     src/coop/world/flyover_sync.cpp
     src/coop/world/sirenpost_sync.cpp
     src/coop/world/wanderer_sync.cpp
+    src/coop/creatures/kerfur_camera.cpp
     src/coop/world/sound_relay.cpp
     src/coop/world/sound_catalog.cpp
     src/coop/world/sound_judge.cpp
@@ -375,6 +376,9 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/drone_call_intent.cpp
     src/coop/interactables/door_verb_intent.cpp
     src/coop/interactables/camera_toggle_intent.cpp
+    src/coop/interactables/camera_watch_sync.cpp
+    src/coop/interactables/camera_aim_sync.cpp
+    src/coop/interactables/camera_screen_sync.cpp
     src/coop/interactables/door_state_verbs.cpp
     src/coop/interactables/lightgroup_verbs.cpp
     src/coop/interactables/verb_lanes.cpp

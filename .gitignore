@@ -254,6 +254,7 @@ docs/**
 !docs/credits-reports.md
 !docs/credits-code/
 !docs/credits-code/*.md
+!docs/devices-cameras.md
 !docs/devs-gauntlet.md
 !docs/feasibility.md
 !docs/install.md

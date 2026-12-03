@@ -156,6 +156,10 @@
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
+#include "coop/creatures/kerfur_camera.h"   // a client's Omega camera on its laptop list
+#include "coop/interactables/camera_watch_sync.h"
+#include "coop/interactables/camera_aim_sync.h"
+#include "coop/interactables/camera_screen_sync.h"
 
 namespace coop::subsystems {
 
@@ -309,6 +313,9 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
+    coop::camera_watch_sync::OnDisconnect();
+    coop::camera_aim_sync::OnDisconnect();
+    coop::camera_screen_sync::OnDisconnect();
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the

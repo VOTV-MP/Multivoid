@@ -100,6 +100,9 @@
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
+#include "coop/interactables/camera_screen_sync.h"  // every camera renamed, every TV set
+#include "coop/interactables/camera_aim_sync.h"  // every camera turned
+#include "coop/interactables/camera_watch_sync.h"  // every watched camera
 #include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/spill_sync.h"
@@ -233,6 +236,12 @@ void ConnectReplayForSlot(int slot) {
     coop::roomba_sync::SendJoinSnapshotForSlot(slot);
     // Every lamp's, wall light's, spotlight's, beacon's and hot plate's switch.
     coop::prop_switch_sync::SendJoinSnapshotForSlot(slot);
+    // Every camera some player watches.
+    coop::camera_watch_sync::SendJoinSnapshotForSlot(slot);
+    // Every camera turned this session, as it points.
+    coop::camera_aim_sync::SendJoinSnapshotForSlot(slot);
+    // Every camera renamed and every TV set to a camera this session.
+    coop::camera_screen_sync::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.
