@@ -2,9 +2,9 @@
 // state (the streamed pose, the interpolation, the vitals) and a pointer to the engine actor it
 // renders through: a mainPlayer_C orphan spawned inert, its per-screen systems stripped, its
 // GameMode pointer nulled and its actor and movement ticks disabled. The puppet's AnimBP reads
-// its own movement component's Velocity and MovementMode for locomotion and leg IK, and
-// ApplyToEngine writes those fields each tick from the streamed pose, as the local player's
-// possessed component does. Engine memory is reached only through ue_wrap.
+// its own movement component's Velocity for locomotion, and ApplyToEngine writes that field
+// (and MovementMode, which the AnimBP does not read) each tick from the streamed pose, as the
+// local player's possessed component does. Engine memory is reached only through ue_wrap.
 
 #pragma once
 
@@ -287,7 +287,7 @@ private:
     coop::puppet_footsteps::Stride footsteps_{};
     // The state bits (in air, ragdolled, burning), snapped on every SetTargetPose, never
     // interpolated. ApplyToEngine drives the movement mode from bit 0: set is falling, clear is
-    // walking, which the AnimBP reads to gate the foot IK.
+    // walking; the AnimBP reads no MovementMode (its foot IK lives in normalState's cached pose).
     uint8_t          curStateBits_ = 0;
     // The ragdoll display. Its whole lifecycle (the wire-bit edge spawning an invisible
     // playerRagdoll_C attached at the pelvis, the pelvis stream, the attached-transform drive, the

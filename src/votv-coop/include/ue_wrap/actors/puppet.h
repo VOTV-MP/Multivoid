@@ -120,7 +120,8 @@ void DumpKerfurHeadGraph(void* skeletalMeshComponent);
 
 // Write the puppet's CharacterMovement state (Velocity and MovementMode) from a streamed pose:
 // the AnimBP's update pulls Velocity from the pawn's movement component for the locomotion
-// blend, so a puppet with no velocity written stays in idle (the AnimBP reads no MovementMode). A direct memory write, no dispatch on the per-tick interp. `inAir` selects MOVE_Falling
+// blend, so a puppet with no velocity written stays in idle (the AnimBP reads no MovementMode).
+// A direct memory write, no dispatch on the per-tick interp. `inAir` selects MOVE_Falling
 // or MOVE_Walking. No-op on a null or dead actor or CMC.
 void DriveCharacterMovement(void* puppetActor,
                             const FVector& worldVelocity,

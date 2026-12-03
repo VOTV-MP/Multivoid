@@ -201,9 +201,9 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     }
 
     // The anim drive: the puppet is a mainPlayer_C, so its AnimBP's update reads the puppet's own
-    // CharacterMovement velocity and mode; that component's tick is parked at spawn, so nothing
-    // else writes them, and ApplyToEngine writes them each tick from the streamed pose. The
-    // locomotion blend then works natively, as on the local player.
+    // CharacterMovement velocity; that component's tick is parked at spawn, so nothing else
+    // writes the velocity or the mode, and ApplyToEngine writes both each tick from the streamed
+    // pose. The locomotion blend then works natively, as on the local player.
 
     // Face the puppet toward the local player (the yaw from puppet to player, in the source actor's
     // convention).
