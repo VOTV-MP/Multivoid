@@ -65,11 +65,12 @@ struct LeafTally {
 };
 LeafTally Leaves();
 
-// DEV-DRILL ONLY: the blood part of the lane (a poo's splat rides it too), read by the spill drill's blood steps.
-// `pending` is the blood marks the lane's hook has seen that its tick has not yet taken, `taken` the ones it has taken
-// (the host sent each, a client queued each for the host) and `made` the ones this peer made from another peer's word
-// (the host from a client's intent, a client from the host's state; a poo's splat is not counted). Counts only ever
-// rise. Game thread.
+// DEV-DRILL ONLY: the blood and poo part of the lane, read by the spill drill's world steps. `pending` is the marks the
+// lane's hook has seen that its tick has not yet taken (blood and poo), `taken` the blood marks it has taken (the host sent
+// each, a client queued each for the host) and `made` the ones this peer made from another peer's word (the host from a
+// client's intent, a client from the host's state); `poo_taken` and `poo_made` are the same for a poo's splats, and
+// `classes_loaded` the decal classes this process had not met and the lane loaded from its table. Counts only ever rise.
+// Game thread.
 struct BloodTally {
     uint32_t pending;
     uint32_t taken;
@@ -78,7 +79,13 @@ struct BloodTally {
     uint32_t removed;   // the decals of this peer's own copies the lane removed (any kind: a spill, a mark, a splat)
     uint32_t made_all;  // the decals this peer made from another peer's word, of any class
     uint32_t refused;   // the words of another peer this peer did not make or took no further (a class not loaded here, a reach)
+    uint32_t poo_taken;
+    uint32_t poo_made;
+    uint32_t classes_loaded;
 };
 BloodTally Blood();
+
+// DEV-DRILL ONLY: whether the lane loaded this decal class from its table (this process had not met it). Game thread.
+bool LoadedFromTable(const wchar_t* className);
 
 }  // namespace coop::spill_sync
