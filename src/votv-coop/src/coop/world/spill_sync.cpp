@@ -65,8 +65,8 @@ constexpr size_t kMaxLeaves = 512;       // the host's fallen leaves kept for a 
 constexpr size_t kMaxBlood = 512;        // the host's blood marks and poo splats kept for a joiner (the bleeding drops share it)
 const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
 
-// The decal classes the lane receives, each with the /Game path of its Blueprint (research/bp_reflection/cpp/<class>.cpp, line
-// 4: Content/objects/<class>.<class>_C). A word of another peer names a class; a class not loaded here (a poo's splat on a
+// The decal classes the lane receives, each with the /Game path of its Blueprint (the game's own package of the class:
+// /Game/objects/<class>.<class>_C). A word of another peer names a class; a class not loaded here (a poo's splat on a
 // machine that has met no poo) is loaded once from its row, never from a path the wire names. A name not in the table is
 // refused.
 struct DecalRow {
