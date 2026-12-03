@@ -21,6 +21,10 @@ namespace ue_wrap::ground_hose {
 // groundHose_C, once something has loaded it (the coil's class names it). Null before.
 void* HoseClass();
 
+// HoseClass, the class loaded from its asset when this peer has not loaded it (class_resolve, Immediate): a lane with a
+// hose to lay does not wait for a coil to have loaded it. Null when the class cannot be loaded.
+void* LoadHoseClass();
+
 // Every live hose of this world.
 void ListHoses(std::vector<void*>& out);
 

@@ -66,8 +66,10 @@ a mirror and a save-loaded copy, and the host takes its hook while the client ho
 A garden hose (`coop/world/ground_hose_sync`) is laid on one peer: the coil used on a faucet spawns a
 `groundHose_C` there, and until the coil finishes it the hose's tick lays a point wherever that peer's own
 player walks. So only a finished hose crosses, as its own save record: its points and the keys of its
-faucet and sprinkler. The host sends each of its finished hoses when it is new or changed and its key once
-when it goes; a client lays the record on its copy, makes the copy when it has none, and ties it to its own
+faucet and sprinkler. The game announces what changes a finished hose, and the lane polls nothing: the hose's
+`finish`, `detachSprinkler` and, from a faucet's pickup, `gen` are watched through the script gate, and its
+end is the engine's end of play `[?]` until the rig proof. The host sends each hose an announcement names and
+its key when it goes; a client lays the record on its copy, makes the copy when it has none, and ties it to its own
 faucet and sprinkler of those keys, so the faucet's water, which the appliance lane already shares, runs
 its sprinkler there too. A hose a client lays, re-lays, cuts from its sprinkler or takes up goes to the host
 as a route or a removal; the host checks it (a faucet of its world, the points in the world and no more

@@ -19,16 +19,20 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/actor_end_play.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/facts/function_row.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
+#include <utility>
 #include <vector>
 
 namespace coop::ground_hose_sync {
@@ -38,33 +42,79 @@ namespace E = ue_wrap::engine;
 namespace H = ue_wrap::ground_hose;
 namespace R = ue_wrap::reflection;
 namespace W = coop::save_record_wire;
+namespace sg = ue_wrap::script_gate;
 using Clock = std::chrono::steady_clock;
 using SaveRecord = ue_wrap::save_record::SaveRecord;
+
+// What changes a hose a player can reach is announced by the game, so the lane watches and polls nothing. Watched:
+// finish (the route is final; prop_sprinkler's connectHose writes the sprinkler AFTER its finish, so the record is read at
+// the next drain, and processKeys, the load's tie of a saved hose to its faucet, also finishes it and is no player's),
+// detachSprinkler (the sprinkler cut) and gen from another actor's script (the faucet's pickup, which drops the first
+// point and clears `faucet`). Not watched: resume (the tick on; its finish comes, and IsLaying reads the tick where a
+// decision needs it), addPoint and ReceiveTick (the laying, point by point: not final). A hose's end is the engine's end of
+// play, the moment of the destroy, where the object index's delete list reports at the purge, tens of seconds later.
+UE_FACT_FN(kRowFinish, "ground_hose_sync", L"groundHose_C", L"finish", Declared);
+UE_FACT_FN(kRowDetach, "ground_hose_sync", L"groundHose_C", L"detachSprinkler", Declared);
+UE_FACT_FN(kRowGen, "ground_hose_sync", L"groundHose_C", L"gen", Declared);
+constexpr int kTagFinish = 0x47485346;   // 'GHSF'
+constexpr int kTagDetach = 0x47485344;   // 'GHSD'
+constexpr int kTagGen = 0x47485347;      // 'GHSG'
 
 constexpr uint8_t kOpState = 1;   // GroundHoseState: the record. GroundHoseIntent: a route, the client's record
 constexpr uint8_t kOpGone = 2;    // the hose went (state) or was taken up (intent)
 
-constexpr size_t kMaxPoints = 512;
+// A record's points leave the blob bound (blob_chunks::MaxBlobBytes) less this headroom, at three floats each: the
+// record's own header, the two keys and the empty groups around them.
+constexpr size_t kBlobHeadroomBytes = 2048;
+constexpr size_t kMaxPoints = (coop::blob_chunks::MaxBlobBytes() - kBlobHeadroomBytes) / (3 * sizeof(float));
 constexpr float kRouteReachCm = 1000.f;   // a route's sender from its last point: the coil finishes where it stands
 constexpr float kTakeReachCm = 800.f;     // a removal's sender from the nearest point
 constexpr size_t kMaxClientHoses = 64;    // hoses the host lays for clients, all told
 constexpr auto kStateLife = std::chrono::seconds(10);   // a state whose faucet is not here yet waits this long
 constexpr auto kEchoLife = std::chrono::seconds(5);     // a client's route the host has not answered by then was refused
+constexpr auto kRetryEvery = std::chrono::seconds(1);   // a send the lane refused is tried again this often
 constexpr auto kSweepEvery = std::chrono::seconds(1);
 constexpr auto kAssemblyTtl = std::chrono::seconds(20);
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-coop::session::PollTimer g_poll{std::chrono::milliseconds(250)};
+coop::session::PollTimer g_poll{std::chrono::milliseconds(250)};   // the waiting states only: nothing announces an end's birth
 coop::blob_chunks::Assembler g_asmState, g_asmIntent;
 Clock::time_point g_lastSweep{};
 uint32_t g_blobSeq = 0;
-uint32_t g_world = 0;
+int g_applying = 0;   // the lane's own apply is running: its finish and detach are not a player's
+bool g_installed = false;
+bool g_watchTaken = false, g_watchSettled = false;
 
-// HOST: what each finished hose last told the clients.
+// A hose the lane's own apply is writing: the game's finish and detachSprinkler run inside it.
+struct Applying {
+    Applying() { ++g_applying; }
+    ~Applying() { --g_applying; }
+};
+
+// The hoses an event named, read at the next drain and not inside the call that named them, so a function that writes
+// more after its finish (connectHose's sprinkler) has written it. `force` sends although the print is the one told.
+struct Dirty {
+    ue_wrap::CachedObjRef ref;
+    bool force = false;
+    Clock::time_point due{};
+};
+std::vector<Dirty> g_dirty;
+// A hose's end of play, from the sink, which reads nothing of the actor.
+struct Death {
+    void* hose = nullptr;
+    std::wstring key;
+    Clock::time_point due{};
+};
+std::vector<Death> g_deaths;
+std::unordered_map<void*, std::wstring> g_tracked;   // the hoses a peer has told, by pointer, for the sink: key
+
+// A record the wire could not carry, by key: its print, so the same record is refused once.
+std::unordered_map<std::wstring, uint64_t> g_unsendable;
+
+// HOST: what each hose last told the clients.
 struct Row {
     ue_wrap::CachedObjRef ref;
     uint64_t print = 0;
-    bool pending = true;
 };
 std::unordered_map<std::wstring, Row> g_rows;
 struct Intent {
@@ -76,7 +126,7 @@ struct Intent {
 std::vector<Intent> g_intents;
 size_t g_clientLaid = 0;
 
-// CLIENT: the host's hoses as last laid here, the states waiting to be laid and the hoses this player is laying.
+// CLIENT: the host's hoses as last laid here, the states waiting to be laid and the hoses this player laid.
 struct Known {
     ue_wrap::CachedObjRef ref;
     uint64_t print = 0;
@@ -90,7 +140,7 @@ struct Pending {
     Clock::time_point at{};
 };
 std::unordered_map<std::wstring, Pending> g_inbox;
-std::unordered_set<void*> g_laying;
+bool g_inboxFresh = false;   // a state arrived since the inbox was last tried
 
 uint32_t g_sent = 0, g_applied = 0, g_routes = 0, g_refused = 0;
 
@@ -128,9 +178,11 @@ bool RecordSane(const SaveRecord& r) {
 uint64_t Print(const SaveRecord& r) {
     std::vector<uint8_t> b;
     W::AppWStr(b, r.key);
-    for (const auto& p : r.vectors.empty() ? std::vector<std::array<float, 3>>{} : r.vectors[0])
-        for (float v : p) W::AppF32(b, v);
-    for (const auto& n : r.names.empty() ? std::vector<std::wstring>{} : r.names[0]) W::AppWStr(b, n);
+    if (!r.vectors.empty())
+        for (const auto& p : r.vectors[0])
+            for (float v : p) W::AppF32(b, v);
+    if (!r.names.empty())
+        for (const auto& n : r.names[0]) W::AppWStr(b, n);
     return coop::blob_chunks::Fnv64(b);
 }
 
@@ -147,6 +199,20 @@ bool Parse(const std::vector<uint8_t>& b, uint8_t& op, std::wstring& key, SaveRe
     if (!W::RdU8(b, o, op) || !W::RdWStr(b, o, key) || !ValidKey(key)) return false;
     if (op == kOpGone) return o == b.size();
     return op == kOpState && W::DeSave(b, o, rec) && o == b.size() && rec.key == key && RecordSane(rec);
+}
+
+// A record this peer read from a hose and the wire can carry: sane, and its blob under the transport's bound. One that is
+// not is said once, with its key and size, and remembered by its print, so the next event on the same record is silent.
+bool Sendable(const SaveRecord& rec, const std::vector<uint8_t>& blob, const std::wstring& key, uint64_t print) {
+    if (RecordSane(rec) && blob.size() <= coop::blob_chunks::MaxBlobBytes()) return true;
+    auto it = g_unsendable.find(key);
+    if (it == g_unsendable.end() || it->second != print) {
+        g_unsendable[key] = print;
+        UE_LOGW("ground_hose: '%ls' cannot cross (%zu points, %zu bytes; at most %zu points and %zu bytes) -- not sent",
+                key.c_str(), rec.vectors.empty() ? size_t{0} : rec.vectors[0].size(), blob.size(), kMaxPoints,
+                coop::blob_chunks::MaxBlobBytes());
+    }
+    return false;
 }
 
 void* HoseByKey(const std::wstring& key) {
@@ -176,14 +242,89 @@ void Ends(const SaveRecord& r, void*& faucet, void*& sprinkler) {
     sprinkler = ValidKey(s) ? coop::prop_key_index::Find(s) : nullptr;
 }
 
+// ---- the game's announcements --------------------------------------------------------------------------------------
+
+bool Active() {
+    coop::net::Session* s = Live();
+    return s && (s->role() == coop::net::Role::Host || s->role() == coop::net::Role::Client);
+}
+
+// A hose a player changed, to be read at the next drain.
+void Note(void* hose, bool force) {
+    if (!hose || !Active()) return;
+    for (Dirty& d : g_dirty) {
+        if (d.ref.Raw() == hose) {
+            d.force = d.force || force;
+            return;
+        }
+    }
+    Dirty d;
+    d.ref.Set(hose);
+    d.force = force;
+    g_dirty.push_back(std::move(d));
+}
+
+// processKeys is the load's tie of a saved hose to its faucet, and it finishes the hose: no player did that.
+bool IsLoad(const sg::Call& c) {
+    return c.callerFunction && R::NameEquals(R::NameOf(c.callerFunction), L"processKeys");
+}
+
+void OnFinishPost(const sg::Call& c) {
+    if (g_applying > 0 || IsLoad(c)) return;
+    Note(c.object, false);
+}
+
+void OnDetachPost(const sg::Call& c) {
+    if (g_applying > 0) return;
+    Note(c.object, false);
+}
+
+// gen from the hose's own finish and its construction is covered; from another actor's script it is the faucet's pickup.
+void OnGenPost(const sg::Call& c) {
+    if (g_applying > 0 || !c.callerObject || c.callerObject == c.object) return;
+    Note(c.object, false);
+}
+
+// The engine's end of play of any actor. A destroy is a hose taken up or cut away; a level's end is not.
+void OnEndPlay(void* actor, ue_wrap::actor_end_play::Reason reason) {
+    if (reason != ue_wrap::actor_end_play::Reason::Destroyed || g_tracked.empty()) return;
+    auto it = g_tracked.find(actor);
+    if (it == g_tracked.end()) return;
+    Death d;
+    d.hose = actor;
+    d.key = std::move(it->second);
+    g_deaths.push_back(std::move(d));
+    g_tracked.erase(it);
+}
+
+void Track(void* hose, const std::wstring& key) { g_tracked[hose] = key; }
+
+void SettleWatch() {
+    if (!g_installed || g_watchSettled) return;
+    sg::ResolvePendingNames();
+    const bool taken = g_watchTaken;
+    if (taken && !(sg::NameWatchSettled(kRowFinish, kTagFinish) && sg::NameWatchSettled(kRowDetach, kTagDetach) &&
+                   sg::NameWatchSettled(kRowGen, kTagGen)))
+        return;
+    g_watchSettled = true;
+    if (taken && sg::NameWatchLive(kRowFinish, kTagFinish) && sg::NameWatchLive(kRowDetach, kTagDetach) &&
+        sg::NameWatchLive(kRowGen, kTagGen))
+        UE_LOGI("ground_hose: the watches on the hose's finish, detachSprinkler and gen are live");
+    else
+        UE_LOGE("ground_hose: a watch on the hose is dead or refused -- a hose a player lays or cuts reaches no one");
+}
+
 // ---- HOST ----------------------------------------------------------------------------------------------------------
+
+enum class Sent : uint8_t { Ok, Failed, Withheld };
 
 // The one site of the host's state send. The garden hose drill's red arm no_state (never set) sends none, so a client
 // never lays the host's hose.
-bool SendState(coop::net::Session& s, const std::vector<uint8_t>& blob) {
+Sent SendState(coop::net::Session& s, const std::vector<uint8_t>& blob) {
     static const bool redNoState = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_state";
-    if (redNoState) return false;
-    return coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseState, ++g_blobSeq, blob);
+    if (redNoState) return Sent::Withheld;
+    return coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseState, ++g_blobSeq, blob) ? Sent::Ok
+                                                                                                         : Sent::Failed;
 }
 
 void HostRoute(coop::net::Session& s, const Intent& in) {
@@ -214,18 +355,23 @@ void HostRoute(coop::net::Session& s, const Intent& in) {
             UE_LOGW("ground_hose: %zu hoses laid for clients -- slot %d's refused", g_clientLaid, in.slot);
             return;
         }
+        if (!H::LoadHoseClass()) return;
         hose = H::Spawn({pts.front()[0], pts.front()[1], pts.front()[2]});
         if (!hose) return;
     }
-    // A client's record loads no class here; the host's record on a client cannot wait for one.
-    if (!H::Apply(hose, in.rec, faucet, sprinkler, ue_wrap::save_record::ClassLoad::LookupOnly)) {
-        if (made) E::DestroyActor(hose);
-        UE_LOGW("ground_hose: slot %d's hose '%ls' would not load", in.slot, in.key.c_str());
-        return;
+    {
+        // A client's record loads no class here; the host's record on a client cannot wait for one.
+        Applying applying;
+        if (!H::Apply(hose, in.rec, faucet, sprinkler, ue_wrap::save_record::ClassLoad::LookupOnly)) {
+            if (made) E::DestroyActor(hose);
+            UE_LOGW("ground_hose: slot %d's hose '%ls' would not load", in.slot, in.key.c_str());
+            return;
+        }
     }
     if (made) ++g_clientLaid;
     ++g_routes;
-    g_rows[in.key].pending = true;
+    Track(hose, in.key);
+    Note(hose, true);   // the client waits for the host's state of its route
     UE_LOGI("ground_hose: slot %d %s '%ls' (%zu points, sprinkler %s) on the host", in.slot, made ? "laid" : "re-laid",
             in.key.c_str(), pts.size(), sprinkler ? "tied" : "none");
 }
@@ -252,50 +398,79 @@ void HostTake(coop::net::Session& s, const Intent& in) {
     UE_LOGI("ground_hose: slot %d took up '%ls'", in.slot, in.key.c_str());
 }
 
-void HostPoll(coop::net::Session& s) {
-    std::vector<Intent> intents;
-    intents.swap(g_intents);
-    for (const Intent& in : intents) {
-        if (in.op == kOpState) HostRoute(s, in);
-        else HostTake(s, in);
+// One hose to the clients. Retry: the lane refused the send, try again at its due time.
+enum class Verdict : uint8_t { Done, Retry };
+
+Verdict HostSend(coop::net::Session& s, void* hose, bool force) {
+    if (H::IsLaying(hose)) return Verdict::Done;   // the finish will name it
+    SaveRecord rec;
+    if (!H::Capture(hose, rec)) return Verdict::Done;   // getData keys a hose that had no key yet
+    const std::wstring key = H::KeyOf(hose);
+    if (!ValidKey(key) || rec.key != key) return Verdict::Done;
+    const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
+    const uint64_t print = Print(rec);
+    if (!Sendable(rec, blob, key, print)) return Verdict::Done;
+    auto row = g_rows.find(key);
+    if (!force && row != g_rows.end() && row->second.print == print && row->second.ref.Is(hose)) return Verdict::Done;
+    switch (SendState(s, blob)) {
+        case Sent::Failed: return Verdict::Retry;
+        case Sent::Withheld: return Verdict::Done;
+        case Sent::Ok: break;
     }
-    std::vector<void*> hoses;
-    H::ListHoses(hoses);
-    std::unordered_set<std::wstring> seen;
-    for (void* h : hoses) {
-        std::wstring key = H::KeyOf(h);
-        if (ValidKey(key)) seen.insert(key);
-        if (H::IsLaying(h)) continue;
-        SaveRecord rec;
-        if (!H::Capture(h, rec)) continue;   // getData keys a hose that had no key yet
-        key = H::KeyOf(h);
-        if (!ValidKey(key) || rec.key != key || !RecordSane(rec)) continue;
-        seen.insert(key);
-        Row& row = g_rows[key];
-        const uint64_t print = Print(rec);
-        if (!row.pending && row.print == print && row.ref.Is(h)) continue;
-        const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
-        if (!SendState(s, blob)) continue;
-        if (!row.print) UE_LOGI("ground_hose: '%ls' laid (%zu points)", key.c_str(), rec.vectors[0].size());
-        row.ref.Set(h);
-        row.print = print;
-        row.pending = false;
-        ++g_sent;
+    if (row == g_rows.end()) {
+        UE_LOGI("ground_hose: '%ls' laid (%zu points)", key.c_str(), rec.vectors[0].size());
+        row = g_rows.emplace(key, Row{}).first;
     }
-    for (auto it = g_rows.begin(); it != g_rows.end();) {
-        if (seen.count(it->first)) {
-            ++it;
-            continue;
+    row->second.ref.Set(hose);
+    row->second.print = print;
+    Track(hose, key);
+    ++g_sent;
+    return Verdict::Done;
+}
+
+void HostTick(coop::net::Session& s, Clock::time_point now) {
+    if (!g_intents.empty()) {
+        std::vector<Intent> intents;
+        intents.swap(g_intents);
+        for (const Intent& in : intents) {
+            if (in.op == kOpState) HostRoute(s, in);
+            else HostTake(s, in);
         }
-        if (it->second.print) {
-            const std::vector<uint8_t> blob = Blob(kOpGone, it->first, nullptr);
-            if (!SendState(s, blob)) {
-                ++it;
+    }
+    // The ends before the records: a key that went and came again is told gone, then laid.
+    if (!g_deaths.empty()) {
+        std::vector<Death> deaths;
+        deaths.swap(g_deaths);
+        for (Death& d : deaths) {
+            if (now < d.due) {
+                g_deaths.push_back(std::move(d));
                 continue;
             }
-            UE_LOGI("ground_hose: '%ls' went", it->first.c_str());
+            auto row = g_rows.find(d.key);
+            if (row == g_rows.end() || row->second.ref.Raw() != d.hose) continue;   // never told, or another hose has the key now
+            switch (SendState(s, Blob(kOpGone, d.key, nullptr))) {
+                case Sent::Failed:
+                    d.due = now + kRetryEvery;
+                    g_deaths.push_back(std::move(d));
+                    continue;
+                case Sent::Withheld:
+                case Sent::Ok: break;
+            }
+            UE_LOGI("ground_hose: '%ls' went", d.key.c_str());
+            g_rows.erase(row);
         }
-        it = g_rows.erase(it);
+    }
+    if (!g_dirty.empty()) {
+        std::vector<Dirty> dirty;
+        dirty.swap(g_dirty);
+        for (Dirty& d : dirty) {
+            void* hose = d.ref.Get();
+            if (!hose) continue;
+            if (now < d.due || HostSend(s, hose, d.force) == Verdict::Retry) {
+                if (now >= d.due) d.due = now + kRetryEvery;
+                g_dirty.push_back(std::move(d));
+            }
+        }
     }
 }
 
@@ -303,11 +478,11 @@ void HostPoll(coop::net::Session& s) {
 
 // The one site of a client's intent send. The red arm no_intent (never set) sends none, so the host never lays or takes
 // up what this player did.
-bool SendIntent(coop::net::Session& s, uint8_t op, const std::wstring& key, const SaveRecord* rec) {
+Sent SendIntent(coop::net::Session& s, const std::vector<uint8_t>& blob) {
     static const bool redNoIntent = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_intent";
-    if (redNoIntent) return false;
-    const std::vector<uint8_t> blob = Blob(op, key, rec);
-    return coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseIntent, ++g_blobSeq, blob);
+    if (redNoIntent) return Sent::Withheld;
+    return coop::blob_chunks::SendBlob(&s, coop::net::ReliableKind::GroundHoseIntent, ++g_blobSeq, blob) ? Sent::Ok
+                                                                                                          : Sent::Failed;
 }
 
 // The host's hose on this copy. False to try again on a later poll.
@@ -332,68 +507,114 @@ bool Lay(const std::wstring& key, const SaveRecord& rec, bool lastTry, Clock::ti
         hose = H::Spawn({p[0], p[1], p[2]});
         if (!hose) return false;
     }
-    if (!H::Apply(hose, rec, faucet, sprinkler, ue_wrap::save_record::ClassLoad::Immediate)) {
-        if (made) E::DestroyActor(hose);
-        return false;
+    {
+        Applying applying;
+        if (!H::Apply(hose, rec, faucet, sprinkler, ue_wrap::save_record::ClassLoad::Immediate)) {
+            if (made) E::DestroyActor(hose);
+            return false;
+        }
     }
     SaveRecord here;
     Known& k = g_known[key];
     k.ref.Set(hose);
     k.print = H::Capture(hose, here) ? Print(here) : Print(rec);
+    Track(hose, key);
     ++g_applied;
     UE_LOGI("ground_hose: the host's '%ls' laid here (%zu points, faucet %s, sprinkler %s)", key.c_str(),
             rec.vectors[0].size(), faucet ? "tied" : "none", sprinkler ? "tied" : "none");
     return true;
 }
 
-void ClientPoll(coop::net::Session& s, Clock::time_point now) {
-    if (!coop::net_pump::HasAnnouncedWorldReady()) return;
-    std::vector<void*> hoses;
-    H::ListHoses(hoses);
-    std::unordered_set<void*> live(hoses.begin(), hoses.end());
-    for (auto it = g_laying.begin(); it != g_laying.end();) it = live.count(*it) ? std::next(it) : g_laying.erase(it);
-    for (void* h : hoses) {
-        if (H::IsLaying(h)) {
-            g_laying.insert(h);
-            continue;
-        }
-        std::wstring key = H::KeyOf(h);
-        const bool laid = g_laying.erase(h) > 0;
-        auto known = ValidKey(key) ? g_known.find(key) : g_known.end();
-        if (!laid && known == g_known.end()) continue;   // a hose of the save, which the host's state will name
-        SaveRecord rec;
-        if (!H::Capture(h, rec)) continue;
-        key = H::KeyOf(h);
-        if (!ValidKey(key) || rec.key != key) continue;
-        const uint64_t print = Print(rec);
-        Known& k = g_known[key];
-        if (!laid && k.print == print) continue;
-        if (!RecordSane(rec) || !SendIntent(s, kOpState, key, &rec)) continue;
-        k.ref.Set(h);
-        k.print = print;
-        k.awaiting = print;
-        k.sentAt = now;
-        UE_LOGI("ground_hose: this player %s '%ls' (%zu points) -- the host lays it", laid ? "laid" : "changed", key.c_str(),
-                rec.vectors[0].size());
+// This player's hose to the host: its route, when it differs from what the host last said of it.
+Verdict ClientSend(coop::net::Session& s, void* hose, Clock::time_point now) {
+    if (H::IsLaying(hose)) return Verdict::Done;
+    SaveRecord rec;
+    if (!H::Capture(hose, rec)) return Verdict::Done;
+    const std::wstring key = H::KeyOf(hose);
+    if (!ValidKey(key) || rec.key != key) return Verdict::Done;
+    const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
+    const uint64_t print = Print(rec);
+    if (!Sendable(rec, blob, key, print)) return Verdict::Done;
+    auto known = g_known.find(key);
+    if (known != g_known.end() && known->second.print == print && known->second.ref.Is(hose)) return Verdict::Done;
+    switch (SendIntent(s, blob)) {
+        case Sent::Failed: return Verdict::Retry;
+        case Sent::Withheld: return Verdict::Done;
+        case Sent::Ok: break;
     }
-    for (auto it = g_known.begin(); it != g_known.end();) {
-        if (it->second.ref.Get() || g_inbox.count(it->first)) {
-            ++it;
-            continue;
-        }
-        if (!SendIntent(s, kOpGone, it->first, nullptr)) break;
-        UE_LOGI("ground_hose: this player took up '%ls' -- the host takes it up", it->first.c_str());
-        it = g_known.erase(it);
+    // Known only now that the host has been told: a send that failed leaves nothing a take-up would answer.
+    Known& k = g_known[key];
+    k.ref.Set(hose);
+    k.print = print;
+    k.awaiting = print;
+    k.sentAt = now;
+    Track(hose, key);
+    UE_LOGI("ground_hose: this player laid or changed '%ls' (%zu points) -- the host lays it", key.c_str(),
+            rec.vectors[0].size());
+    return Verdict::Done;
+}
+
+void ClientTick(coop::net::Session& s, Clock::time_point now) {
+    // Before this world is announced a hose's events are the load's: nothing of this player's yet.
+    if (!coop::net_pump::HasAnnouncedWorldReady()) {
+        g_dirty.clear();
+        g_deaths.clear();
+        return;
     }
-    // The host's states last: a local edit since the last poll is sent first, so an older state cannot undo it.
+    // A hose this player took up: told the host, unless the death is the lane's own apply of the host's Gone (which forgets
+    // the hose first, so the sink never names it).
+    if (!g_deaths.empty()) {
+        std::vector<Death> deaths;
+        deaths.swap(g_deaths);
+        for (Death& d : deaths) {
+            if (now < d.due) {
+                g_deaths.push_back(std::move(d));
+                continue;
+            }
+            auto known = g_known.find(d.key);
+            if (known == g_known.end() || known->second.ref.Raw() != d.hose) continue;   // not told, or another hose has the key
+            if (SendIntent(s, Blob(kOpGone, d.key, nullptr)) == Sent::Failed) {
+                d.due = now + kRetryEvery;
+                g_deaths.push_back(std::move(d));
+                continue;
+            }
+            UE_LOGI("ground_hose: this player took up '%ls' -- the host takes it up", d.key.c_str());
+            g_known.erase(known);
+        }
+    }
+    if (!g_dirty.empty()) {
+        std::vector<Dirty> dirty;
+        dirty.swap(g_dirty);
+        for (Dirty& d : dirty) {
+            void* hose = d.ref.Get();
+            if (!hose) continue;
+            if (now < d.due || ClientSend(s, hose, now) == Verdict::Retry) {
+                if (now >= d.due) d.due = now + kRetryEvery;
+                g_dirty.push_back(std::move(d));
+            }
+        }
+    }
+    // The host's states last: a local edit since is sent first, so an older state cannot undo it. A state is tried when it
+    // arrives, and, while its ends are not here, on the poll: nothing announces the birth of an end.
+    if (g_inbox.empty()) return;
+    if (!g_inboxFresh && !g_poll.Due(now)) return;
+    g_inboxFresh = false;
     for (auto it = g_inbox.begin(); it != g_inbox.end();) {
         if (it->second.op == kOpGone) {
             if (void* hose = HoseByKey(it->first)) {
-                if (!H::IsLaying(hose)) E::DestroyActor(hose);
+                if (!H::IsLaying(hose)) {
+                    g_tracked.erase(hose);   // its end of play is the host's word, not this player's take-up
+                    E::DestroyActor(hose);
+                }
             }
             g_known.erase(it->first);
             UE_LOGI("ground_hose: the host's '%ls' went here", it->first.c_str());
             it = g_inbox.erase(it);
+            continue;
+        }
+        // The class loads here when a state needs it: no coil of this player's has to have loaded it.
+        if (!H::LoadHoseClass()) {
+            ++it;
             continue;
         }
         const bool last = now - it->second.at > kStateLife;
@@ -406,34 +627,48 @@ void Reset() {
     g_intents.clear();
     g_known.clear();
     g_inbox.clear();
-    g_laying.clear();
+    g_dirty.clear();
+    g_deaths.clear();
+    g_tracked.clear();
+    g_unsendable.clear();
+    g_inboxFresh = false;
     g_clientLaid = 0;
 }
 
+void OnWorldChange() noexcept { Reset(); }
+
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_installed) return;
+    g_installed = true;
+    g_watchTaken = sg::WatchName(kRowFinish, kTagFinish, nullptr, &OnFinishPost);
+    g_watchTaken = sg::WatchName(kRowDetach, kTagDetach, nullptr, &OnDetachPost) && g_watchTaken;
+    g_watchTaken = sg::WatchName(kRowGen, kTagGen, nullptr, &OnGenPost) && g_watchTaken;
+    if (!g_watchTaken) UE_LOGE("ground_hose: the script gate refused a watch on the hose -- a hose a player lays reaches no one");
+    if (!ue_wrap::actor_end_play::AddSink(&OnEndPlay))
+        UE_LOGE("ground_hose: the end-of-play sink table is full -- a hose taken up reaches no one");
+    if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "ground_hose_sync"))
+        UE_LOGE("ground_hose: the world-change list is full -- a hose of the last world is held in the next");
+}
 
-bool WatchesLaying(void* hose) { return hose && g_laying.count(hose) > 0; }
+// The drill waits on it before it finishes a hose it laid by hand; a hose's finish is an event now, and what is read is
+// the hose's own tick.
+bool WatchesLaying(void* hose) { return hose && H::IsLaying(hose); }
 
 void Tick() {
+    SettleWatch();
     coop::net::Session* s = Live();
     if (!s) return;
     const Clock::time_point now = Clock::now();
     if (now - g_lastSweep >= kSweepEvery) {
         g_lastSweep = now;
-        g_asmState.Sweep(now, kAssemblyTtl);
-        g_asmIntent.Sweep(now, kAssemblyTtl);
+        if (!g_asmState.Idle()) g_asmState.Sweep(now, kAssemblyTtl);
+        if (!g_asmIntent.Idle()) g_asmIntent.Sweep(now, kAssemblyTtl);
     }
-    if (!g_poll.Due(now)) return;
-    const uint32_t world = ue_wrap::world_identity::Generation();
-    if (world != g_world) {
-        g_world = world;
-        Reset();
-    }
-    if (!H::HoseClass()) return;   // nothing has loaded a hose yet
-    if (s->role() == coop::net::Role::Host) HostPoll(*s);
-    else if (s->role() == coop::net::Role::Client) ClientPoll(*s, now);
+    if (s->role() == coop::net::Role::Host) HostTick(*s, now);
+    else if (s->role() == coop::net::Role::Client) ClientTick(*s, now);
 }
 
 void OnStateChunk(const coop::net::BlobChunkPayload& p, int senderSlot) {
@@ -452,6 +687,7 @@ void OnStateChunk(const coop::net::BlobChunkPayload& p, int senderSlot) {
     pd.op = op;
     pd.rec = std::move(rec);
     pd.at = Clock::now();
+    g_inboxFresh = true;
 }
 
 void OnIntentChunk(const coop::net::BlobChunkPayload& p, int senderSlot) {
@@ -471,7 +707,11 @@ void OnIntentChunk(const coop::net::BlobChunkPayload& p, int senderSlot) {
 }
 
 void QueueConnectBroadcastForSlot(int /*slot*/) {
-    for (auto& entry : g_rows) entry.second.pending = true;
+    coop::net::Session* s = Live();
+    if (!s || s->role() != coop::net::Role::Host) return;
+    std::vector<void*> hoses;
+    H::ListHoses(hoses);
+    for (void* h : hoses) Note(h, true);
 }
 
 void OnPeerLeftSlot(int slot) {

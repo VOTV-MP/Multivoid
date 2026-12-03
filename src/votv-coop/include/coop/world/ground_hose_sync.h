@@ -2,16 +2,13 @@
 // sprinkler.
 //
 // A hose is laid on one peer only: it follows that peer's own player until the coil finishes it (ue_wrap/actors/
-// ground_hose). So the lane carries finished hoses, as the hose's own save record, and the host's copy is the one:
-//   - HOST: a poll lists the finished hoses and sends each one's record when it is new or changed (GroundHoseState), and
-//     its key once when it goes. A client's finished hose (GroundHoseIntent, a route) is checked -- a faucet of this
-//     world, its points in the world and not too many, its sender standing by its end -- and laid here under the client's
-//     key, or onto the host's hose of that key; a client's removal is checked against its reach and the hose destroyed.
-//   - CLIENT: the host's hose is laid on this copy, made if missing, and tied to this world's faucet and sprinkler of the
-//     record's keys; the faucet's water, already shared, then runs it here too. A hose this player laid, re-laid, cut from
-//     its sprinkler or took up goes to the host, whose state answers. A hose being laid here is left to its player.
-// The faucets themselves are coop/interactables/interactable_sync's. Adapted from Watchers of the Void's garden hose
-// lane (ElvardFIC/WatchersOfTheVoid, MIT); see docs/credits.md. Game thread.
+// ground_hose). So the lane carries finished hoses, as the hose's own save record, and the host's copy is the one. What
+// changes a finished hose is announced by the game, and the lane takes the announcements and polls nothing: the hose's
+// finish, detachSprinkler and gen (the faucet's pickup) are script_gate watches whose POST names the hose, read at the
+// next drain; a hose's end is the engine's end of play (ue_wrap/engine/actor_end_play); a world change clears the lane.
+// A save's hose finishing in the load and the lane's own apply are not a player's change. A send the transport refuses is
+// tried again each second, the refused ones only. Adapted from Watchers of the Void's garden hose lane
+// (ElvardFIC/WatchersOfTheVoid, MIT); see docs/credits.md. Game thread.
 
 #pragma once
 
@@ -22,13 +19,22 @@ struct BlobChunkPayload;
 
 namespace coop::ground_hose_sync {
 
+// HOST: a hose that changed is sent as a state (GroundHoseState), a hose that went as a gone. A client's finished hose
+// (GroundHoseIntent, a route) is checked -- a faucet of this world, its points in the world and not too many, its sender
+// standing by its end -- and laid here under the client's key, or onto the host's hose of that key; a client's removal is
+// checked against its reach and the hose destroyed.
+// CLIENT: the host's hose is laid on this copy, made if missing (the class loads when a state needs it), and tied to this
+// world's faucet and sprinkler of the record's keys; the faucet's water, already shared, then runs it here too. A hose this
+// player laid, re-laid, cut from its sprinkler or took up goes to the host, whose state answers. A hose being laid here
+// is left to its player. A state whose faucet or sprinkler is not bound here yet waits and is tried on a poll of the
+// waiting states alone, since nothing announces an end's birth.
 void Install(coop::net::Session* session);
 
-// The poll and the inboxes, on either role.
+// The drains and the inboxes, on either role.
 void Tick();
 
-// Client: whether the poll has seen `hose` laying here, so the hose finished next is sent as this player's route. The
-// garden hose drill waits on it before it finishes a hose it laid by hand. Game thread.
+// Whether `hose` is being laid on this peer (its tick runs), which the garden hose drill waits on before it finishes a hose
+// it laid by hand. Game thread.
 bool WatchesLaying(void* hose);
 
 // A client's receiver of the host's hoses.

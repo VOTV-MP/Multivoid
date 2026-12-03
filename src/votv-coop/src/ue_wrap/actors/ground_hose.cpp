@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/ground_hose.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
@@ -16,25 +17,34 @@ namespace {
 namespace R = reflection;
 namespace SR = save_record;
 
+// Each field is looked up once per class object (R::InstanceOffset), so a read is a cached offset and a copy. One cache
+// per (class, field): a cache asked of two classes in turn would look the offset up each time.
+R::InstanceOffset g_hoseKey{L"Key"};
+R::InstanceOffset g_faucetKey{L"Key"};
+R::InstanceOffset g_hoseFaucet{L"faucet"};
+R::InstanceOffset g_hoseSprinkler{L"sprinkler"};
+R::InstanceOffset g_faucetHose{L"hose"};
+R::InstanceOffset g_sprinklerHose{L"hose"};
+
 template <class T>
-bool ReadField(void* obj, const wchar_t* name, T& out) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+bool ReadAt(void* obj, R::InstanceOffset& field, T& out) {
+    const int32_t off = obj ? field.Of(obj) : -1;
     if (off < 0) return false;
     std::memcpy(&out, static_cast<const uint8_t*>(obj) + off, sizeof(out));
     return true;
 }
 
 template <class T>
-bool WriteField(void* obj, const wchar_t* name, const T& v) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+bool WriteAt(void* obj, R::InstanceOffset& field, const T& v) {
+    const int32_t off = obj ? field.Of(obj) : -1;
     if (off < 0) return false;
     std::memcpy(static_cast<uint8_t*>(obj) + off, &v, sizeof(v));
     return true;
 }
 
-void* LiveObj(void* obj, const wchar_t* name) {
+void* LiveObj(void* obj, R::InstanceOffset& field) {
     void* v = nullptr;
-    return ReadField(obj, name, v) && v && R::IsLive(v) ? v : nullptr;
+    return ReadAt(obj, field, v) && v && R::IsLive(v) ? v : nullptr;
 }
 
 bool CallNoArgs(void* obj, const wchar_t* name) {
@@ -44,9 +54,9 @@ bool CallNoArgs(void* obj, const wchar_t* name) {
     return f.valid() && Call(obj, f);
 }
 
-std::wstring SaveKey(void* actor) {
+std::wstring SaveKey(void* actor, R::InstanceOffset& field) {
     R::FName key{};
-    return ReadField(actor, L"Key", key) ? R::ToString(key) : std::wstring();
+    return ReadAt(actor, field, key) ? R::ToString(key) : std::wstring();
 }
 
 bool Default(void* obj) { return R::NameStartsWith(R::NameOf(obj), L"Default__"); }
@@ -54,6 +64,15 @@ bool Default(void* obj) { return R::NameStartsWith(R::NameOf(obj), L"Default__")
 }  // namespace
 
 void* HoseClass() { return object_index::ClassByName(L"groundHose_C"); }
+
+void* LoadHoseClass() {
+    if (void* cls = HoseClass()) return cls;
+    // The name is the lane's own, in no record or message, so a host may load it for a client's route as for any class
+    // its own fixed table names (class_resolve::Load).
+    const class_resolve::Resolved r =
+        class_resolve::ResolveClass(L"groundHose_C", class_resolve::AnyFamily(), class_resolve::Load::Immediate);
+    return r.state == class_resolve::ClassState::Found ? r.cls : nullptr;
+}
 
 void ListHoses(std::vector<void*>& out) {
     out.clear();
@@ -66,10 +85,10 @@ void ListHoses(std::vector<void*>& out) {
 
 bool IsLaying(void* hose) { return engine::IsActorTickEnabled(hose); }
 
-std::wstring KeyOf(void* hose) { return SaveKey(hose); }
+std::wstring KeyOf(void* hose) { return SaveKey(hose, g_hoseKey); }
 
-void* FaucetOf(void* hose) { return LiveObj(hose, L"faucet"); }
-void* SprinklerOf(void* hose) { return LiveObj(hose, L"sprinkler"); }
+void* FaucetOf(void* hose) { return LiveObj(hose, g_hoseFaucet); }
+void* SprinklerOf(void* hose) { return LiveObj(hose, g_hoseSprinkler); }
 
 bool Capture(void* hose, SR::SaveRecord& out) {
     void* fn = hose ? R::FindDispatchFunctionCached(R::ClassOf(hose), L"getData") : nullptr;
@@ -91,7 +110,7 @@ void* FindFaucet(const std::wstring& key) {
     } find{&key, nullptr};
     object_index::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
         auto* f = static_cast<Find*>(ctx);
-        if (!f->found && R::IsLive(obj) && !Default(obj) && SaveKey(obj) == *f->key) f->found = obj;
+        if (!f->found && R::IsLive(obj) && !Default(obj) && SaveKey(obj, g_faucetKey) == *f->key) f->found = obj;
     }, &find);
     return find.found;
 }
@@ -113,11 +132,11 @@ bool Apply(void* hose, const SR::SaveRecord& r, void* faucet, void* sprinkler, S
     if (!loadFn || !SR::ApplyRecordVia(hose, loadFn, r, load)) return false;
     void* had = SprinklerOf(hose);
     if (had && had != sprinkler) CallDetachSprinkler(hose);
-    WriteField(hose, L"faucet", faucet);
-    if (faucet) WriteField(faucet, L"hose", hose);
+    WriteAt(hose, g_hoseFaucet, faucet);
+    if (faucet) WriteAt(faucet, g_faucetHose, hose);
     if (sprinkler) {
-        WriteField(hose, L"sprinkler", sprinkler);
-        WriteField(sprinkler, L"hose", hose);
+        WriteAt(hose, g_hoseSprinkler, sprinkler);
+        WriteAt(sprinkler, g_sprinklerHose, hose);
     }
     // Finish: the tick off, the meshes built from the points, collision on and the faucet refreshed, which refreshes
     // the sprinkler through the hose.
