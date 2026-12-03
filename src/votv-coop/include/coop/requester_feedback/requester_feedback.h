@@ -54,6 +54,15 @@ class Scope {
     bool     active_;
 };
 
+// The game's own refusal sound (use_deny), found once and held, or null while it is not loaded (said once). A host's own
+// refused verb plays it for the host with E::PlaySound2D. Game thread.
+void* DenyCue();
+
+// HOST: the game's own refusal sound (use_deny, the one mainPlayer's useAction plays), played for `slot` alone through a
+// scope of its own: for a verb the host refused that the asker could not foresee. Nothing plays unless the seams stand,
+// the slot holds a world-ready peer and the cue is loaded (a cue not loaded is said once). Game thread.
+void Deny(coop::net::Session& s, uint8_t slot);
+
 // HOST: the slot and request number of the scope open, 0xFF and 0 outside one. Game thread.
 uint8_t  CurrentSlot();
 uint32_t CurrentSeq();

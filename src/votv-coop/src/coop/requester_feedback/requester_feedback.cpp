@@ -4,11 +4,13 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/text/utf8_codec.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -16,6 +18,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/votv_lib.h"
 
@@ -368,6 +371,46 @@ void OnFeedback(const RequesterFeedbackPayload& p) {
         return;
     }
     }
+}
+
+namespace {
+
+// The refusal sound, found once and held; one that is not loaded is said once and looked for again no oftener than
+// every kCueRetryMs.
+constexpr const wchar_t* kDenyCue = L"SoundWave /Game/audio/interface/use_deny.use_deny";
+constexpr uint64_t kCueRetryMs = 10000;
+ue_wrap::CachedObjRef g_cue;
+uint64_t g_cueTryMs = 0;
+bool g_cueMissSaid = false;
+
+}  // namespace
+
+void* DenyCue() {
+    if (void* const held = g_cue.Get()) return held;
+    const uint64_t now = coop::net::NowMs();
+    if (now < g_cueTryMs) return nullptr;
+    g_cueTryMs = now + kCueRetryMs;
+    void* const cue = E::FindSound(kDenyCue);
+    if (cue) {
+        g_cue.Set(cue);
+        return cue;
+    }
+    if (!g_cueMissSaid) {
+        g_cueMissSaid = true;
+        UE_LOGW("[REQUESTER-FEEDBACK] the refusal cue '%ls' is not loaded -- refusals are silent until it is (said once)",
+                kDenyCue);
+    }
+    return nullptr;
+}
+
+// Only with the seams standing and a peer in the slot: a scope that opens nothing would play the cue on the host's speakers.
+void Deny(coop::net::Session& s, uint8_t slot) {
+    void* const ctx = coop::players::Registry::Get().Local();
+    if (!ctx || Refused() || !Ready() || !s.IsSlotWorldReady(slot)) return;
+    void* const cue = DenyCue();
+    if (!cue) return;
+    Scope feedback(slot, 0);
+    E::PlaySound2D(ctx, cue, 1.f, 1.f, 0.f, true);
 }
 
 void OnDisconnect() {

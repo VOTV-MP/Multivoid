@@ -30,7 +30,6 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/requester_feedback/requester_feedback.h"
 
-#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -38,7 +37,6 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -73,10 +71,6 @@ constexpr float kPlaceCm = 150.f;         // the asked place to a pile with no e
 constexpr N::IntentBudget kBudget{4.0f, 4.0f};
 constexpr size_t   kMaxPending   = 8;
 constexpr uint64_t kRefusalSayMs = 10000;
-
-// The refusal's own cue: the sound mainPlayer's useAction plays when a use is denied (mainPlayer.cpp:2311, use_deny, 2D,
-// volume 1), made inside the asker's requester-feedback scope so that machine plays it and the host does not.
-constexpr const wchar_t* kDenyCue = L"SoundWave /Game/audio/interface/use_deny.use_deny";
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false;
@@ -135,39 +129,6 @@ float Dist2(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return dx * dx + dy * dy + dz * dz;
 }
 
-// The refusal sound, played inside the asker's scope so the machine that asked is the one that hears it. Only with the
-// seams standing and a peer in the slot: a scope that opens nothing would play the cue on the host's speakers. The cue is
-// found once and held; one that is not loaded is said once and looked for again no oftener than a refusal is said.
-ue_wrap::CachedObjRef g_cue;
-uint64_t g_cueTryMs = 0;
-bool g_cueMissSaid = false;
-
-void* DenyCue() {
-    if (void* const held = g_cue.Get()) return held;
-    const uint64_t now = N::NowMs();
-    if (now < g_cueTryMs) return nullptr;
-    g_cueTryMs = now + kRefusalSayMs;
-    void* const cue = E::FindSound(kDenyCue);
-    if (cue) {
-        g_cue.Set(cue);
-        return cue;
-    }
-    if (!g_cueMissSaid) {
-        g_cueMissSaid = true;
-        UE_LOGW("chip_scrap: the refusal cue '%ls' is not loaded -- refusals are silent until it is (said once)", kDenyCue);
-    }
-    return nullptr;
-}
-
-void Deny(N::Session& s, uint8_t slot) {
-    void* const ctx = coop::players::Registry::Get().Local();
-    if (!ctx || RF::Refused() || !RF::Ready() || !s.IsSlotWorldReady(slot)) return;
-    void* const cue = DenyCue();
-    if (!cue) return;
-    RF::Scope feedback(slot, 0);
-    E::PlaySound2D(ctx, cue, 1.f, 1.f, 0.f, true);
-}
-
 // A refusal: counted, said once per slot per kRefusalSayMs, and answered to the asker where it could not know.
 void Refuse(N::Session& s, uint8_t slot, uint32_t eid, Why why) {
     ++g_counts.refused;
@@ -179,7 +140,7 @@ void Refuse(N::Session& s, uint8_t slot, uint32_t eid, Why why) {
         UE_LOGW("chip_scrap: slot %u's scoop of eid=%u refused -- %s (#%u this session)", static_cast<unsigned>(slot), eid,
                 WhyName(why), g_counts.refused);
     }
-    if (Answered(why)) Deny(s, slot);
+    if (Answered(why)) RF::Deny(s, slot);
 }
 
 // CLIENT: the scoop is the host's to run.
