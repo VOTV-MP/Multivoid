@@ -23,7 +23,8 @@ namespace coop::shots {
 // retried once a second, at most 30 times, then said once.
 void Install(coop::net::Session* s);
 
-// Close the bodies that began and never ended. Game thread, every tick.
+// Close the bodies that began and never ended, and the receive boundary's refusal window (coop/shots/shot_wire.h). Game
+// thread, every tick.
 void Tick();
 
 // Every Blueprint deferred spawn: `sourceObject` is the spawning Blueprint, `born` the unfinished actor. A shot actor

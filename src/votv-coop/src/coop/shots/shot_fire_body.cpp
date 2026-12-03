@@ -8,6 +8,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/shots/shot_registry.h"
 #include "coop/shots/shot_rows.h"
+#include "coop/shots/shot_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
@@ -248,6 +249,7 @@ void Install(coop::net::Session* s) {
 // A body still open while the gate's scope of its function is gone lost its post: the tick runs from the pump, outside
 // the body. A tick that did run inside the body leaves it open.
 void Tick() {
+    FlushRefusals();
     if (!AnyOpen()) return;
     for (Body& b : g_body) {
         if (!b.open) continue;
@@ -288,6 +290,7 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_counters.unrowed));
     registry::Clear();
     ForgetBodies();
+    ResetWire();
     g_counters      = Counters{};
     g_lastSeq       = 0;
     g_orphanLogged  = false;

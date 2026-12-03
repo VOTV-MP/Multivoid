@@ -103,6 +103,12 @@ bool HandleAtvPartEvent(net::Session& session,
 bool HandleKerfurCommandEvent(net::Session& session,
                               const net::Session::ReliableMessage& msg);
 
+// Shots family: a client's gun shot and its hits (ShotReport, ShotHit), client to host, and the host's cue for a judged shot
+// (ShotCue), host to clients. Each case checks the role, the sender slot, the length and every field here and counts what
+// it drops (coop/shots/shot_wire); the receivers behind it are in coop/shots.
+bool HandleShotsEvent(net::Session& session,
+                      const net::Session::ReliableMessage& msg);
+
 // Economy family: the delivery order with its queue, the coin gun's sale and collect, the laptop
 // upgrade purchase and the point sack. OrderRequest, CoinGunSell and CoinCollect check the slot here
 // and leave the role gate to the module they call; UpgradeIntent and PointSackRedeem check role()==Host

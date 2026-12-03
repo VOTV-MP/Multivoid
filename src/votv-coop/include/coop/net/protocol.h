@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 341;
+inline constexpr uint16_t kProtocolVersion = 342;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1741,6 +1741,19 @@ enum class ReliableKind : uint16_t {
     // relayed; not pre-world (it assumes the holder's world). Late join: the world-ready replay of the holder's corrected keys.
     // ItemContentStatePayload.
     ItemContentState = 352,
+    // CLIENT->HOST: a shot this client's gun fired (coop/shots): the gun's row, the shot's number, the origin, direction and
+    // end the gun read for itself, and the hits its own body counted, one entry per target (at most 5 here; the rest follow
+    // as ShotHit). The host judges the shot, then sends ShotCue. Client-authored: taken on the host only. Never relayed; not
+    // pre-world. Late join: none, a shot is an act. ShotReportPayload.
+    ShotReport = 359,
+    // CLIENT->HOST: more hits of a shot already reported, or hits a shot actor counted after its body ended, by the shot's
+    // number (at most 6 per message). Same direction, relay and late-join answer as ShotReport. ShotHitPayload.
+    ShotHit = 373,
+    // HOST->CLIENTS: a judged shot as the host accepted it, so each peer shows it: the shooter's slot, its row and number,
+    // and the origin, direction and end; flag bit 0 SPENT says the shot's blast happened and its show copy ends. Host
+    // authored: a client's copy is refused at the host's receive edge. Never relayed; not pre-world. Late join: none, a shot
+    // is an act. ShotCuePayload.
+    ShotCue = 374,
 };
 
 #pragma pack(push, 1)
@@ -5798,6 +5811,63 @@ struct DoorDentStatePayload {
     float left[3];
 };
 static_assert(sizeof(DoorDentStatePayload) == 56, "DoorDentStatePayload must be 56 bytes");
+
+// One target's hits of one shot (ShotReport, ShotHit): the target's element id, the prop swing sequence last minted for it (0
+// for a creature), how many of the shot's hits it took, and their summed damage and impulse. hitLoc is the FIRST hit's point.
+struct ShotHitEntry {
+    uint32_t targetEid;
+    uint16_t propSeq;
+    uint8_t  count;
+    uint8_t  pad;
+    float    damage;
+    float    hitLoc[3];
+    float    impact[3];
+};
+static_assert(sizeof(ShotHitEntry) == 36, "ShotHitEntry must be 36 bytes");
+
+inline constexpr uint8_t kShotReportMaxHits = 5;
+inline constexpr uint8_t kShotHitMaxHits    = 6;
+inline constexpr uint8_t kShotCueSpent      = 1;  // ShotCue.flags bit 0: the blast happened, the show copy ends
+
+// A shot a client's gun fired (ShotReport). The wire carries the 40 bytes before `hits` and `nHits` entries after them.
+struct ShotReportPayload {
+    uint8_t      row;
+    uint8_t      nHits;
+    uint16_t     shotSeq;
+    float        origin[3];
+    float        dir[3];
+    float        end[3];
+    ShotHitEntry hits[kShotReportMaxHits];
+};
+static_assert(offsetof(ShotReportPayload, hits) == 40, "ShotReportPayload's fixed part must be 40 bytes");
+static_assert(sizeof(ShotReportPayload) == 220, "ShotReportPayload must be 220 bytes at its most");
+static_assert(sizeof(ShotReportPayload) <= 256 - 20 - 8, "ShotReportPayload must fit in one reliable datagram");
+
+// More hits of a reported shot (ShotHit). The wire carries the 4 bytes before `hits` and `nHits` entries after them; flags is
+// reserved and must be 0.
+struct ShotHitPayload {
+    uint16_t     shotSeq;
+    uint8_t      nHits;
+    uint8_t      flags;
+    ShotHitEntry hits[kShotHitMaxHits];
+};
+static_assert(offsetof(ShotHitPayload, hits) == 4, "ShotHitPayload's fixed part must be 4 bytes");
+static_assert(sizeof(ShotHitPayload) == 220, "ShotHitPayload must be 220 bytes at its most");
+static_assert(sizeof(ShotHitPayload) <= 256 - 20 - 8, "ShotHitPayload must fit in one reliable datagram");
+
+// A judged shot (ShotCue): `slot` is the shooter's, written by the host, never taken from the report. flags: the kShotCue*
+// bits; every other bit is reserved and 0.
+struct ShotCuePayload {
+    uint8_t  row;
+    uint8_t  slot;
+    uint16_t shotSeq;
+    uint8_t  flags;
+    float    origin[3];
+    float    dir[3];
+    float    end[3];
+};
+static_assert(sizeof(ShotCuePayload) == 41, "ShotCuePayload must be 41 bytes");
+static_assert(sizeof(ShotCuePayload) <= 256 - 20 - 8, "ShotCuePayload must fit in one reliable datagram");
 
 #pragma pack(pop)
 
