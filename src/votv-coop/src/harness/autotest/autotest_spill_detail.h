@@ -39,6 +39,25 @@ std::vector<Row> ParseRows(const std::string& s);
 bool AllHere(const std::vector<Row>& rows);
 void LogOff(const char* what, const std::vector<Row>& rows);
 
+// The drill's own reads and its verdict word, which the legs of the other files report through (autotest_spill.cpp). `Clean` is
+// the decal's own clean by `sub` (past its dirt it ends the decal), `Pour` every decal of `cls` a bottle leaves while it
+// pours, `Near` the decals of `cls` within `cm` of `at`, `Check` a PASS or FAIL line that counts, `RejoinSays` the rejoined
+// client's word to the host.
+extern int g_fails;
+void Check(bool ok, const char* what);
+bool Clean(void* decal, float sub, void* sponge);
+std::vector<void*> Pour(const wchar_t* path, const wchar_t* cls, float side, bool open, bool breakIt, const char* what);
+size_t Near(const wchar_t* cls, const ue_wrap::FVector& at, float cm);
+void RejoinSays(const std::string& word);
+
+// The class-load leg (autotest_spill_load.cpp), the rejoin step's last word. HOST, with the client away: the wine decals are
+// wiped, so the rejoin's save carries none. REJOINED CLIENT: once its replay is checked it says the wine class is not loaded
+// in its process (false, its INVALID said, when it is held) and judges the host's wine; HOST: lays that wine once the client
+// has said so. Each returns false when the run ends there.
+void ClassLoadPrepare();
+bool ClassLoadClient();
+bool ClassLoadHost();
+
 // Step F, a bleeding body's blood (autotest_spill_blood.cpp). Each returns false when the run ends there: its verdict is said
 // and the other peer told.
 bool BloodHostStep();

@@ -11,7 +11,7 @@
 //    world_blood_off, poo_lane_off, poo_step_watch_off). E. The client is killed; the host spills and lets a body and a
 //    poo fall while it is away and in its join window; the rejoined client must have every live host spill and mark at
 //    its place, once; the rejoined client reports and the host alone judges (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red
-//    arms: blood_replay_off, and spill_class_load_off for the poo class that life has not met). Gated by
+//    arms: blood_replay_off, and spill_class_load_off for the wine class that life has not met, autotest_spill_load.cpp). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
@@ -422,6 +422,7 @@ void RunHost() {
         Mark("e_rows", "ABORT");
         return;
     }
+    ClassLoadPrepare();   // no wine stands when the save is cut: the rejoin's last leg needs the lane to load its class
     CoffeeSpill(60.f);
     UE_LOGI("spill-drill: the host spilled with the client absent");
     if (!HostMakesMarks("while the client was away")) return;
@@ -457,6 +458,7 @@ void RunHost() {
     Mark("e_words", std::to_string(words));   // the words the lane holds for a joiner: the event the rejoined client reads at
     Mark("e_rows", live);
     UE_LOGI("spill-drill: %zu spills live for the rejoin, %u words held for a joiner", ParseRows(live).size(), words);
+    if (!ClassLoadHost()) return;
     // The rejoined client reports and the host alone judges: its failure count, or INVALID with the reason. A bound says INVALID itself.
     std::string rejoinText;
     const bool rejoinHeard = AwaitText("rejoin_done", rejoinText, 400);
@@ -731,14 +733,10 @@ void RunRejoin() {
                    std::to_string(lane.inbox_dropped) + " dropped at the door)");
         return;
     }
-    // The joiner is sent a poo splat whose poo it does not have: this life's process has met no poo, so the lane loads the
-    // class from its table. A word it refused (the red arm: spill_class_load_off) is the lane's own verdict, said first.
+    // The replay's classes come with the save, so none of its words refused is the lane's own verdict, said first; the class
+    // the lane loads from its table is the last leg's (autotest_spill_load.cpp).
     coop::spill_sync::BloodTally lane{};
-    bool pooLoaded = false;
-    OnGameThread([&] {
-        lane = coop::spill_sync::Blood();
-        pooLoaded = coop::spill_sync::LoadedFromTable(L"grime_poo_C");
-    });
+    OnGameThread([&] { lane = coop::spill_sync::Blood(); });
     if (lane.refused_all != 0) {
         Check(false, "the rejoined client's lane refused no word of the host (a decal class it had not met)");
         RejoinSays(std::to_string(g_fails));
@@ -773,10 +771,7 @@ void RunRejoin() {
     }
     OnGameThread(count);
     Check(doubled == 0, "no live host spill lies here twice after the rejoin");
-    if (doubled == 0 && !pooLoaded) {
-        RejoinSays("INVALID the rejoined client already held the poo class: the host's poo splat did not need the lane's load");
-        return;
-    }
+    if (!ClassLoadClient()) return;
     RejoinSays(std::to_string(g_fails));
 }
 
