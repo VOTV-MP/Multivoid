@@ -11,7 +11,7 @@
 
 namespace coop::net::bulk {
 
-// Printf-style, ANSI, like ue_wrap::log::Write; a line longer than the buffer is cut.
+// Printf-style, formatted by ue_wrap::log (UTF-8, %ls right), held or written whole.
 void Log(ue_wrap::log::Level level, const char* fmt, ...);
 
 // While one is alive, every line the door gets is held instead of logged: counted by level, and the last kHeldLines kept.

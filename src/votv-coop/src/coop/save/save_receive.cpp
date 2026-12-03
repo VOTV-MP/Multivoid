@@ -43,8 +43,8 @@ std::chrono::steady_clock::time_point g_cliBeginAt{};  // when the Begin was adm
 // The one Save stream this arm admitted (a refused second Begin must not fail it); cleared with the arm.
 struct AdmittedStream { bool set = false; uint32_t connection = 0, id = 0; };
 AdmittedStream g_cliAdmitted;
-// Why AdmitBegin refused one stream (it logs nothing under the table lock), kept with that stream so Aborted names it
-// and no other.
+// Why AdmitBegin refused the arm's FIRST refused stream (it logs nothing under the table lock), kept with that stream so
+// Aborted names it and no other: that one alone fails the join, and a later refusal is only counted by the receiver.
 struct Refusal { bool set = false; uint32_t connection = 0, id = 0; const char* why = ""; };
 Refusal g_cliRefusal;
 
@@ -80,7 +80,7 @@ public:
         const SaveMeta m = MetaOf_(ref);
         std::lock_guard<std::mutex> lk(g_cliMu);
         auto refuse = [&ref](const char* why) {
-            g_cliRefusal = Refusal{true, ref.connection, ref.id, why};
+            if (!g_cliRefusal.set) g_cliRefusal = Refusal{true, ref.connection, ref.id, why};
             return B::Reason::SinkRefused;
         };
         if (!g_cliArmed) return refuse("this client asked for no world");
@@ -146,37 +146,51 @@ public:
     // Game thread. False is a failed step: the stage is gone and the state is Failed, and Aborted does not follow.
     bool Apply(const B::StreamRef& ref, B::Result& result) override {
         SaveResult* r = static_cast<SaveResult*>(result.data.get());
-        std::lock_guard<std::mutex> lk(g_cliMu);
-        if (!r || !IsAdmitted_(ref) || g_cliState != ClientState::Receiving) {
+        // The disk rename runs outside g_cliMu: AdmitBegin takes it on the net thread, under the receiver's table lock, and
+        // must never wait on a Commit. Nothing moves the arm between the two sections: the state is Receiving, which
+        // AdmitBegin refuses, and the other writers (arm, reset) run on this thread.
+        fs::path dst;
+        std::chrono::steady_clock::time_point beganAt;
+        bool ownArm = true;
+        {
+            std::lock_guard<std::mutex> lk(g_cliMu);
+            ownArm = r && IsAdmitted_(ref) && g_cliState == ClientState::Receiving;
+            if (ownArm && r->empty) {
+                g_cliState = ClientState::NoSaveAvailable;
+                BULK_LOGW("save_transfer: host reports no save available -- falling back to a fresh world "
+                          "in the host's mode %u", static_cast<unsigned>(g_cliGameMode));
+                return true;
+            }
+            beganAt = g_cliBeginAt;
+        }
+        if (!ownArm) {
             BULK_LOGE("save_transfer: stream %u reached Apply with no arm of its own -- failing", ref.id);
             if (r && !r->empty) DeleteFileLogged(r->stage);
             return false;  // the arm's state is not this stream's to change
         }
-        if (r->empty) {
-            g_cliState = ClientState::NoSaveAvailable;
-            BULK_LOGW("save_transfer: host reports no save available -- falling back to a fresh world "
-                      "in the host's mode %u", static_cast<unsigned>(g_cliGameMode));
-            return true;
-        }
-        const fs::path dst = coop::save_guard::SaveGamesDir() / (CoopSlotFileNameNoExt_() + L".sav");
+        dst = coop::save_guard::SaveGamesDir() / (CoopSlotFileNameNoExt_() + L".sav");
         const atomic_file::Result cr = atomic_file::Commit(r->stage, dst, atomic_file::Mode::Replace);
         if (!cr.ok()) {
             BULK_LOGE("save_transfer: slot write of '%ls' failed (%s)", dst.c_str(), atomic_file::Describe(cr).c_str());
             DeleteFileLogged(r->stage);
+            std::lock_guard<std::mutex> lk(g_cliMu);
             g_cliState = ClientState::Failed;
             return false;
         }
         // The map goes to the eid-range bind before the harness loads the slot (the natives spawn during that
         // loadObjects); a no-op unless the dev flag is on.
         if (r->hasMap) coop::save_identity_bind::SetReceivedMap(r->map);
-        g_cliTotal = r->totalBytes;
-        g_cliState = ClientState::ReadySlotWritten;
+        {
+            std::lock_guard<std::mutex> lk(g_cliMu);
+            g_cliTotal = r->totalBytes;
+            g_cliState = ClientState::ReadySlotWritten;
+        }
         BULK_LOGI("save_transfer: host save written as '%ls' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
                   "-- ready to load", dst.c_str(), static_cast<size_t>(r->totalBytes - r->sidecarBytes), r->totalBytes,
                   r->sidecarBytes);
         BULK_LOGI("save_transfer: received %zu bytes in %lld ms", static_cast<size_t>(r->totalBytes),
                   static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                      std::chrono::steady_clock::now() - g_cliBeginAt).count()));
+                      std::chrono::steady_clock::now() - beganAt).count()));
         return true;
     }
 
@@ -184,13 +198,22 @@ public:
     // already admitted a DIFFERENT Save (a refused second one must not fail it), or the link or the session ended
     // under the stream (Leaving: the link-close notice or the session's stop owns that end, and a Failed here could
     // beat it to the join loop and read as a damaged world). A refused FIRST Save (the mode refusal included) is Failed.
+    // A stream this sink never admitted staged nothing: it deletes no file, and says no line unless it fails the join
+    // (a refusal's own line is the receiver's tally), so a flood of refused Begins costs this call a lock and a compare.
     void Aborted(const B::StreamRef& ref, B::Reason why, B::Result*) override {
-        DeleteFileLogged(StagePath_(ref));  // found by the stream's name, so the finished result is not needed
+        bool admitted;
+        {
+            std::lock_guard<std::mutex> lk(g_cliMu);
+            admitted = IsAdmitted_(ref);
+        }
+        if (admitted) DeleteFileLogged(StagePath_(ref));  // found by the stream's name, so the finished result is not needed
         std::lock_guard<std::mutex> lk(g_cliMu);
+        const bool otherAdmitted = g_cliAdmitted.set && !admitted;
+        if (!admitted && (!g_cliArmed || otherAdmitted || g_cliState != ClientState::WaitingBegin)) return;
         const bool refusedHere = g_cliRefusal.set && g_cliRefusal.connection == ref.connection &&
                                  g_cliRefusal.id == ref.id;
         const char* detail = why == B::Reason::SinkRefused && refusedHere ? g_cliRefusal.why : B::ReasonName(why);
-        if (!g_cliArmed || (g_cliAdmitted.set && !IsAdmitted_(ref))) {
+        if (!g_cliArmed) {
             BULK_LOGW("save_transfer: a Save stream (%u) ended without a write (%s) -- this arm's own state is kept",
                       ref.id, detail);
             return;
@@ -272,7 +295,8 @@ void ResetClientState() {
     // reads the progress before arming. ClientArm re-zeroes the same set on the next join.
     g_cliTotal = 0;
     g_cliGameMode = 0;
-    g_cliAdmitted = AdmittedStream{};
+    // g_cliAdmitted stays until the next arm: the stream it names may still be validating, and its Aborted finds and
+    // deletes its stage file by that identity.
     g_cliRefusal = Refusal{};
 }
 

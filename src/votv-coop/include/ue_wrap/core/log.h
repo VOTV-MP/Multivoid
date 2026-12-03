@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <cstdarg>
 #include <string>
 #include <string_view>
 
@@ -21,6 +22,12 @@ enum class Level { Info, Warn, Error };
 
 // printf-style (ANSI). Use %ls for wide strings (FName text is wide).
 void Write(Level level, const char* fmt, ...);
+// Write over a va_list, for a door that adds a step of its own and must not pre-format: the line is formatted here, in
+// the UTF-8 locale, so %ls is right whatever the process locale is.
+void WriteV(Level level, const char* fmt, va_list args);
+// The line Write would format, as a string, for a door that holds its lines instead of writing them (the bulk
+// transfer's selftest capture). A line the formatter cannot finish is its format string with a marker.
+std::string FormatV(const char* fmt, va_list args);
 
 // Optional log SINK: a callback that receives every formatted line (level + the message
 // body, WITHOUT the "[ts] [TAG] " prefix) in addition to the file write. The in-game

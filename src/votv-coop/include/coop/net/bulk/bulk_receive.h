@@ -10,7 +10,7 @@
 // exactly one. What the net thread decides goes into the connection's OUTBOX, drained on the game thread.
 // Per connection: the high-water id (the next Begin is exactly one above), a byte budget, a count per type; a
 // CLIENT's connection also has flood buckets and an outbox bound, and a rule it breaks is reported through the
-// violation callback. A HOST's bad stream is ended and logged; the client stays.
+// violation callback. A HOST's bad stream is ended and counted (said through a tally); the client stays.
 
 #pragma once
 
@@ -46,7 +46,8 @@ public:
     static constexpr uint64_t kClientBudgetBytes = 16ull << 20;
     static constexpr uint64_t kHostBudgetBytes = 136ull << 20;
     static constexpr uint64_t kDevBudgetBytes = 64ull << 20;
-    // The outbox of one connection: past it, a client is a flood; a host's oldest Ends are dropped and counted.
+    // The outbox of one connection: past it, a client is a flood; a host's further Begins are dropped and counted (and
+    // the oldest End of a stream ending, past it).
     static constexpr size_t kOutboxLimit = 64;
     // The same bound on the Ends about our own streams waiting for the game thread's tick (whose=1).
     static constexpr size_t kInboxLimit = 64;
@@ -89,7 +90,9 @@ public:
     void Tick();
     // Nothing owes the game thread a drain (no outbox entry, worker result or inbound End since the last Tick, no
     // refusal window open): Tick would do nothing. Game thread.
-    bool Idle() const { return !dirty_.load(std::memory_order_acquire) && !tally_.Open(); }
+    bool Idle() const {
+        return !dirty_.load(std::memory_order_acquire) && !tally_.Open() && !endTally_.Open() && !malformedTally_.Open();
+    }
     // A connection is gone: its outbox is drained with it (one lock section), every receiving stream of it ends
     // Aborted(leaving), every validating one becomes `ending` and ends when its worker result comes. A message that
     // arrives later on that handle is a dead handle and is dropped, until EndAll.
@@ -131,13 +134,23 @@ private:
         Peer           peer;
         BulkEndPayload end{};
     };
+    // What a connection's net-thread side counted for the game thread to say: a host's messages dropped at a full
+    // outbox, and its malformed ones with the last one's static reason.
+    struct ConnCounts {
+        int         slot = -1;
+        uint32_t    dropped = 0;
+        uint32_t    malformed = 0;
+        const char* malformedWhy = "";
+    };
 
     Conn* ConnFor_(const Peer& peer);  // null for a connection OnDisconnect closed
     bool EndsPeer_(const Peer& peer) const;  // whether a malformed stream of this peer ends the peer (the reds swap it)
     bool ChargeFlood_(Conn& c, uint64_t nowMs, bool message, size_t len);
-    void Malformed_(Conn& c, uint32_t id, const char* what, Pending& pend);
+    void Malformed_(Conn& c, const char* what, Pending& pend, const char* detail = nullptr);
+    bool HostFull_(Conn& c);
     void PushOutbox_(Conn& c, OutboxEntry&& e, Pending& pend);
-    void TakeOutbox_(Conn& c, std::vector<OutboxEntry>& take, std::vector<std::pair<uint32_t, uint32_t>>& dropped);
+    void TakeOutbox_(Conn& c, std::vector<OutboxEntry>& take, std::vector<ConnCounts>& counts);
+    void SayCounts_(const std::vector<ConnCounts>& counts);
     void Park_(const OutboxEntry& e);
     void Say_(const Pending& pend);
     void Refuse_(Conn& c, const BulkBeginPayload& b, const StreamRef& ref, const TypeSpec* spec, Reason why,
@@ -169,7 +182,11 @@ private:
     std::unordered_map<uint64_t, std::unique_ptr<Record>> records_;
     std::deque<Posted>                                    results_;
     std::deque<Inbound>                                   inbox_;
-    RefusalTally                                          tally_{"bulk", &Log};  // game thread only (Finish_, Tick)
+    // Game thread only (Finish_, SayCounts_, Tick): the Begin refusals and the full outbox, the ends of every type but the
+    // Save's, and a host's malformed messages, each in a window of its own so none hides another.
+    RefusalTally                                          tally_{"bulk", &Log};
+    RefusalTally                                          endTally_{"bulk stream end", &Log};
+    RefusalTally                                          malformedTally_{"bulk host malformed", &Log};
     uint32_t                                              gen_ = 1;  // the receiver's world generation
     uint32_t                                              staleTotal_ = 0;
 };

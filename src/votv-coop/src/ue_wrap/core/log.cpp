@@ -238,6 +238,30 @@ std::string Addr(std::string_view value) {
 }
 
 void Write(Level level, const char* fmt, ...) {
+    va_list args;
+    va_start(args, fmt);
+    WriteV(level, fmt, args);
+    va_end(args);
+}
+
+std::string FormatV(const char* fmt, va_list args) {
+    va_list measure;
+    va_copy(measure, args);
+    const _locale_t loc = Utf8Locale();
+    // The non-secure locale variants, for the reason WriteV gives: a malformed specifier must not fast-fail the process.
+#pragma warning(suppress : 4996)
+    const int need = loc ? ::_vscprintf_l(fmt, loc, measure) : std::vsnprintf(nullptr, 0, fmt, measure);
+    va_end(measure);
+    if (need < 0) return std::string(fmt) + " [args unformattable]";
+    std::string out(static_cast<size_t>(need) + 1, '\0');
+#pragma warning(suppress : 4996)
+    const int wrote = loc ? ::_vsnprintf_l(out.data(), out.size(), fmt, loc, args)
+                          : std::vsnprintf(out.data(), out.size(), fmt, args);
+    out.resize(wrote < 0 ? 0 : static_cast<size_t>(wrote < need ? wrote : need));
+    return out;
+}
+
+void WriteV(Level level, const char* fmt, va_list args0) {
     EnsureOpen();
     if (!g_file) return;
 
@@ -256,7 +280,7 @@ void Write(Level level, const char* fmt, ...) {
     // uninitialised stack whenever the formatter returns without writing.
     msg[0] = '\0';
     va_list args;
-    va_start(args, fmt);
+    va_copy(args, args0);
     // Two copies, taken before the first format consumes the list: one to measure a line that did
     // not fit, one to format it again at its real length.
     va_list measure;

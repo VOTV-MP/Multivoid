@@ -6,7 +6,9 @@
 //
 // The sink's contract, for every Begin that passes the id check and names a registered type: exactly ONE of
 // Apply or Aborted runs for it, whatever happens (a refusal at the Begin, a cancel either way, a drop, a stale
-// result, a disconnect, a session stop, a failed Apply step).
+// result, a disconnect, a session stop, a failed Apply step; an Apply that throws is followed by Aborted). Two
+// stated exceptions, neither a stream of the type: a Begin refused for its DIRECTION reaches no sink, and a HOST's
+// Begin that meets a full outbox (a flood while the game thread is busy) is dropped, counted, before any sink.
 
 #pragma once
 

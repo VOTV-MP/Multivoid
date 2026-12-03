@@ -3,7 +3,8 @@
 // mid-stream or stops with a result pending, so the receiver's record machine is driven through those events here on
 // pinned sequences, with a sink that counts every call, and the sender and receiver are wired to each other in memory
 // for the roundtrips (bulk_selftest_send.cpp). The invariant checked at the end of every scenario (AuditSink): each
-// Begin that passed the id check and named a registered type got exactly one Apply or Aborted, and the sender was sent
+// Begin that passed the id check and named a registered type got exactly one Apply or Aborted (a direction refusal and a
+// host Begin dropped at a full outbox reach no sink: bulk_types.h), and the sender was sent
 // the End its stream is owed.
 
 #include "coop/net/bulk/bulk_selftest.h"
@@ -47,6 +48,14 @@ void Scenario(LogCapture& held, Checker& check, const char* name, void (*run)(Ch
     held.Clear();
     const int failedBefore = check.total - check.pass;
     run(check);
+    if (check.total - check.pass != failedBefore) held.PrintHeld(name);
+}
+
+// The same for a scenario that reads the held lines.
+void Scenario(LogCapture& held, Checker& check, const char* name, void (*run)(Checker&, LogCapture&)) {
+    held.Clear();
+    const int failedBefore = check.total - check.pass;
+    run(check, held);
     if (check.total - check.pass != failedBefore) held.PrintHeld(name);
 }
 
@@ -138,10 +147,10 @@ void TestRefusals(Checker& check) {
     r.Begin(r.client, MkBegin(1, 7, 100, 100, 0, crc));
     r.rx.Tick();
     check(r.EndsFor(1, Reason::UnknownType) == 1, "an unregistered type is refused unknown-type with one End");
-    // direction: a Save from a client
+    // direction: a Save from a client is no stream of the type: the typed End, and the sink is never called
     r.Begin(r.client, MkBegin(2, kSave, 100, 100, 0, crc));
     r.rx.Tick();
-    check(r.EndsFor(2, Reason::Direction) == 1 && r.save.AbortedWith(r.K(r.client, 2), Reason::Direction), "a refused direction ends once, Aborted once");
+    check(r.EndsFor(2, Reason::Direction) == 1 && r.save.Keys().empty(), "a refused direction is answered once and reaches no sink");
     // bounds (the flag on a type that does not deflate is the fifth)
     r.Begin(r.client, MkBegin(3, kPic, 256u << 10 | 1u, 256u << 10 | 1u, 0, crc));
     r.Begin(r.client, MkBegin(4, kPic, 100, 99, 0, crc));
@@ -188,10 +197,10 @@ void TestRefusals(Checker& check) {
     // every admitted-or-refused id of a registered type got exactly one terminal call, and an End when refused
     bool once = true;
     for (uint32_t id = 2; id <= 14; ++id) {
-        if (id == 10 || id == 12 || id == 14) continue;  // opened, then ended by the sender's abort below
+        if (id == 2 || id == 10 || id == 12 || id == 14) continue;  // refused for direction (no sink), or opened, then ended below
         once = once && r.save.Terminal(r.K(r.client, id)) + r.other.Terminal(r.K(r.client, id)) == 1 && r.EndsOf(id) == 1;
     }
-    check(once, "one terminal call and one End for every refused Begin of a registered type");
+    check(once && r.EndsOf(2) == 1, "one terminal call and one End for every refused Begin of a registered type");
     check(r.other.AbortedWith(r.K(r.client, 10), Reason::Abort) && r.EndsFor(10, Reason::Abort) == 1, "a sender's abort ends its receiving stream, answered abort once");
     check(r.rx.Count().receiving == 0 && r.rx.Count().outbox == 0, "the refusals left no record and no outbox");
     AuditSink(check, r.other, &r.ends, "refusals");
@@ -290,10 +299,6 @@ void TestChunkRules(Checker& check) {
     RxRig f;
     for (int i = 0; i < 40 && f.violations.empty(); ++i) f.Begin(f.client, MkBegin(static_cast<uint32_t>(i + 1), 7, 1, 1, 0, 0));
     check(f.violations.size() == 1 && f.violations[0].rfind("flood", 0) == 0, "past its message bucket a client is a flood, once");
-
-    RxRig o;
-    for (uint32_t i = 1; i <= 100; ++i) o.Begin(o.host, MkBegin(i, 7, 1, 1, 0, 0));
-    check(o.rx.Count().outbox <= BulkReceiver::kOutboxLimit && o.violations.empty(), "a host's outbox is bounded by dropping its oldest Ends");
 
     RxRig hi;
     for (uint32_t i = 1; i <= 100; ++i) hi.End(hi.host, i, kWhoseReceiver, Reason::Applied);
@@ -428,6 +433,106 @@ void TestEndings(Checker& check) {
     }
 }
 
+// What a hostile host can make this side hold or write. Its Begins have no budget here, so the bounds are the outbox's,
+// the tally's and the sink's guard.
+void TestHostFlood(Checker& check, LogCapture& held) {
+    // An unregistered type: nothing owed a sink, and the outbox stops at its bound.
+    RxRig o;
+    for (uint32_t i = 1; i <= 100; ++i) o.Begin(o.host, MkBegin(i, 7, 1, 1, 0, 0));
+    check(o.rx.Count().outbox == BulkReceiver::kOutboxLimit && o.violations.empty(),
+          "a host's Begins of an unregistered type stop at the outbox bound");
+    // A REGISTERED type: a refusal carries a sink call, and is bounded the same way (the one stated exception to one
+    // Aborted per Begin: a Begin dropped at a full outbox, its id consumed, never reaches the sink).
+    RxRig f;
+    constexpr uint32_t kFlood = 1000, kLimit = static_cast<uint32_t>(BulkReceiver::kOutboxLimit);
+    for (uint32_t i = 1; i <= kFlood; ++i) f.Begin(f.host, MkBegin(i, kPic, 300u << 10, 300u << 10, 0, 0));
+    check(f.rx.Count().outbox == BulkReceiver::kOutboxLimit && f.violations.empty(),
+          "a host's refusals of a registered type stop at the outbox bound, the client staying");
+    held.Clear();
+    f.rx.Tick();
+    check(f.other.Aborts(f.K(f.host, kLimit)) == 1 &&
+              f.other.Aborts(f.K(f.host, kLimit + 1)) == 0 && f.other.Keys().size() == kLimit,
+          "the first refusals reach the sink's Aborted once each and the dropped Begins never reach it");
+    check(held.Count(ue_wrap::log::Level::Warn) == 1, "the refusals and the drops are said as one line through the tally");
+    f.Begin(f.host, MkBegin(kFlood + 1, kPic, 10, 10, 0, 0));
+    f.rx.Tick();
+    check(f.other.Admits(f.K(f.host, kFlood + 1)) == 1 && f.rx.Count().receiving == 1,
+          "the dropped ids were consumed: the next honest id is the one after them");
+    f.rx.EndAll();
+    AuditSink(check, f.other, &f.ends, "host flood");
+
+    // A host's malformed Begins: each counted for the drill, the log says two lines (the refusal of the skipped id and
+    // the malformed reason), never one a message.
+    RxRig m;
+    const uint32_t stayedBefore = Events().hostStayed.load();
+    BulkBeginPayload bad = MkBegin(1, kPic, 10, 10, 0, 0);
+    bad.reserved = 1;
+    held.Clear();
+    for (int i = 0; i < 200; ++i) m.Begin(m.host, bad);
+    m.rx.Tick();
+    check(Events().hostStayed.load() - stayedBefore == 200 && m.violations.empty(),
+          "a host's malformed messages are each counted and the client stays");
+    check(held.Count(ue_wrap::log::Level::Warn) <= 2, "two hundred malformed messages of a host are said in at most two lines");
+}
+
+// A sink whose Apply throws: that stream ends Aborted(sink-refused) with its End, and the drain goes on to the next.
+void TestApplyThrows(Checker& check) {
+    RxRig r;
+    r.other.applyThrows = true;
+    const Bytes data = Pattern(100, 3);
+    r.Stream(r.client, 1, kPic, data);
+    r.Stream(r.host, 1, kSave, data);
+    r.Settle();
+    check(r.other.AbortedWith(r.K(r.client, 1), Reason::SinkRefused) && r.other.Applies(r.K(r.client, 1)) == 0 &&
+              r.EndsFor(1, Reason::SinkRefused) == 1,
+          "a sink whose Apply throws ends that stream Aborted(sink-refused), answered once");
+    check(r.save.Applies(r.K(r.host, 1)) == 1 && r.EndsFor(1, Reason::Applied) == 1,
+          "the drain goes on: the next result applies");
+    r.other.applyThrows = false;
+    r.Stream(r.client, 2, kPic, data);
+    r.Settle();
+    check(r.other.Applies(r.K(r.client, 2)) == 1 && r.rx.Count().receiving == 0 && r.rx.Count().validating == 0,
+          "the throwing stream's charge was released: the type takes the next stream");
+    AuditSink(check, r.other, &r.ends, "apply throws");
+    AuditSink(check, r.save, &r.ends, "apply throws (save)");
+}
+
+// The line each ended stream owes: an applied stream says its one INFO line, whatever its type (a peer's applied
+// streams are bounded by its flood bucket); a failed end of another type goes through a tally's window, so a sender
+// whose streams keep failing cannot make the log the cost.
+void TestEndLines(Checker& check, LogCapture& held) {
+    const Bytes data = Pattern(300, 8);
+    RxRig s;
+    s.Stream(s.client, 1, kPic, data);
+    s.Settle();
+    check(held.Count(ue_wrap::log::Level::Info) == 1, "an applied stream of the Save's type says its one line");
+    held.Clear();
+    RxRig r;
+    for (uint32_t id = 1; id <= 20; ++id) {
+        r.Stream(r.client, id, kLow, data);
+        r.Settle();
+    }
+    check(r.other.Applies(r.K(r.client, 20)) == 1 && held.Count(ue_wrap::log::Level::Info) == 20 &&
+              held.Count(ue_wrap::log::Level::Warn) == 0,
+          "twenty applied streams of another type say one INFO line each, and no WARN");
+    held.Clear();
+    r.other.applyThrows = true;
+    for (uint32_t id = 21; id <= 40; ++id) {
+        r.Stream(r.client, id, kLow, data);
+        r.Settle();
+    }
+    r.other.applyThrows = false;
+    check(held.Count(ue_wrap::log::Level::Warn) == 1, "twenty failed ends of another type say one tally line, not twenty");
+}
+
+// A wide string reaches the log in UTF-8 whatever the process locale is: a user name outside ASCII is in the Save's paths.
+void TestLogUtf8(Checker& check, LogCapture& held) {
+    BULK_LOGI("path '%ls' written", L"C:\\Users\\\u041f\u0440\u0438\u0432\u0435\u0442\\Saved");
+    check(held.Count(ue_wrap::log::Level::Info) == 1 &&
+              held.Holds("path 'C:\\Users\\\xD0\x9F\xD1\x80\xD0\xB8\xD0\xB2\xD0\xB5\xD1\x82\\Saved' written"),
+          "a wide string with non-ASCII text is logged whole, as UTF-8");
+}
+
 bool RunSelftestBody() {
     const auto started = std::chrono::steady_clock::now();
     Checker check;
@@ -438,6 +543,10 @@ bool RunSelftestBody() {
         Scenario(held, check, "bulk selftest: id rules", TestIdRules);
         Scenario(held, check, "bulk selftest: chunk rules", TestChunkRules);
         Scenario(held, check, "bulk selftest: endings", TestEndings);
+        Scenario(held, check, "bulk selftest: host flood", TestHostFlood);
+        Scenario(held, check, "bulk selftest: apply throws", TestApplyThrows);
+        Scenario(held, check, "bulk selftest: end lines", TestEndLines);
+        Scenario(held, check, "bulk selftest: utf-8 log", TestLogUtf8);
         Scenario(held, check, "bulk selftest: roundtrips", TestRoundtrips);
         Scenario(held, check, "bulk selftest: sender rules", TestSenderRules);
         Scenario(held, check, "bulk selftest: sender faults", TestSenderFaults);

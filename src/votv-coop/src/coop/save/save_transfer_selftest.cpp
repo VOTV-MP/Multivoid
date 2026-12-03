@@ -80,6 +80,31 @@ void TestSecondSaveRefused(Checker& check, B::LogCapture& held) {
     ResetClientState();
 }
 
+// A flood of refused Begins costs the sink a lock and a compare: no line and no state change beyond the one the first
+// refusal of an arm owes (the join's failure, once).
+void TestRefusalsAreQuiet(Checker& check, B::LogCapture& held) {
+    B::Sink& sink = SaveSink();
+    const B::StreamRef unarmed = RefOf(11);
+    held.Clear();
+    check(sink.AdmitBegin(unarmed) == B::Reason::SinkRefused, "a client that asked for no world refuses a Begin");
+    sink.Aborted(unarmed, B::Reason::SinkRefused, nullptr);
+    check(held.Count(ue_wrap::log::Level::Warn) == 0 && held.Count(ue_wrap::log::Level::Error) == 0 &&
+              GetClientState() == ClientState::Idle,
+          "a refused Begin at an unarmed client says nothing and changes nothing");
+    ClientArm();
+    const B::StreamRef first = RefOf(12, kNoSuchMode), second = RefOf(13, kNoSuchMode);
+    check(sink.AdmitBegin(first) == B::Reason::SinkRefused && sink.AdmitBegin(second) == B::Reason::SinkRefused,
+          "two Begins that name no game mode are refused");
+    held.Clear();
+    sink.Aborted(first, B::Reason::SinkRefused, nullptr);
+    check(GetClientState() == ClientState::Failed && held.Count(ue_wrap::log::Level::Error) == 1,
+          "the arm's first refused Save fails the join with one line");
+    sink.Aborted(second, B::Reason::SinkRefused, nullptr);
+    check(held.Count(ue_wrap::log::Level::Error) == 1 && held.Count(ue_wrap::log::Level::Warn) == 0,
+          "a later refused Save says nothing");
+    ResetClientState();
+}
+
 void TestEmptyStream(Checker& check) {
     B::Sink& sink = SaveSink();
     ClientArm();
@@ -140,6 +165,7 @@ bool RunSelftestBody() {
         };
         scenario("save_transfer selftest: first Save refused", [&] { TestFirstSaveRefused(check); });
         scenario("save_transfer selftest: second Save refused", [&] { TestSecondSaveRefused(check, held); });
+        scenario("save_transfer selftest: refusals are quiet", [&] { TestRefusalsAreQuiet(check, held); });
         scenario("save_transfer selftest: empty stream", [&] { TestEmptyStream(check); });
         scenario("save_transfer selftest: slot write fails", [&] { TestSlotWriteFails(check); });
         scenario("save_transfer selftest: stale result and leaving", [&] { TestStaleAndLeaving(check); });

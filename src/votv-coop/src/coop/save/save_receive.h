@@ -41,7 +41,7 @@ coop::net::bulk::Sink& SaveSink();
 // The session the client's request goes out on; set once by Install.
 void SetClientSession(coop::net::Session* session);
 
-// The client's per-arm state back to Idle (the stream's latch, its refusal, its totals), nothing else.
+// The client's per-arm state back to Idle (its refusal, its totals; the admitted stream's name stays until the next arm), nothing else.
 void ResetClientState();
 
 // The client half of the disconnect: ResetClientState, the identity bind's map, this instance's slot file.

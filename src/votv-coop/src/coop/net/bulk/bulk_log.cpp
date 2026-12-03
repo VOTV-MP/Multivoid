@@ -24,19 +24,20 @@ int Slot_(Level level) { return level == Level::Info ? 0 : level == Level::Warn 
 }  // namespace
 
 void Log(Level level, const char* fmt, ...) {
-    char line[1024];
     va_list args;
     va_start(args, fmt);
-    std::vsnprintf(line, sizeof(line), fmt, args);
-    va_end(args);
+    // Both branches format in the log's own UTF-8 locale (FormatV / WriteV), so a wide string of a non-ASCII path reads
+    // the same held as written.
     if (g_capturing.load(std::memory_order_acquire)) {
+        std::string line = ue_wrap::log::FormatV(fmt, args);
         std::lock_guard<std::mutex> lk(g_heldMu);
         ++g_counts[Slot_(level)];
-        g_held.emplace_back(line);
+        g_held.emplace_back(std::move(line));
         if (g_held.size() > LogCapture::kHeldLines) g_held.pop_front();
-        return;
+    } else {
+        ue_wrap::log::WriteV(level, fmt, args);
     }
-    ue_wrap::log::Write(level, "%s", line);
+    va_end(args);
 }
 
 LogCapture::LogCapture() {

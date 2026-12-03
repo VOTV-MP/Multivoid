@@ -16,6 +16,7 @@
 #include <map>
 #include <mutex>
 #include <set>
+#include <stdexcept>
 #include <string>
 #include <utility>
 #include <vector>
@@ -59,6 +60,7 @@ public:
     Reason admit = kAdmitted;
     bool   validateOk = true;
     bool   applyOk = true;
+    bool   applyThrows = false;  // Apply throws before it counts the call: the stream then ends in Aborted alone
 
     Reason AdmitBegin(const StreamRef& r) override {
         std::lock_guard<std::mutex> lk(mu_);
@@ -74,6 +76,7 @@ public:
         return res;
     }
     bool Apply(const StreamRef& r, Result&) override {
+        if (applyThrows) throw std::runtime_error("selftest: the sink's Apply throws");
         std::lock_guard<std::mutex> lk(mu_);
         ++applies_[KeyOf(r)];
         return applyOk;
