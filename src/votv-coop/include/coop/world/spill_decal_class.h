@@ -17,8 +17,8 @@ namespace coop::spill_sync {
 bool IsLaneClass(const std::wstring& name);
 
 // The class `name` names as this process holds it, else the one its table row loads now. Null for a name outside the table,
-// for a load that found nothing (not tried again), for a class loaded but not yet visible in the object index (asked for
-// again at the next word), and on the red arm (spill_class_load_off). Game thread.
+// for a load that found nothing (not tried again), for a class loaded but not yet visible in the object index (asked of the
+// index again at the next word, never loaded or pinned twice), and on the red arm (spill_class_load_off). Game thread.
 void* DecalClassOf(const std::wstring& name);
 
 // How many classes this process had not met and the table loaded.
