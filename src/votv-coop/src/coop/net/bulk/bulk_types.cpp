@@ -2,7 +2,7 @@
 
 #include "coop/net/bulk/bulk_types.h"
 
-#include "ue_wrap/core/log.h"
+#include "coop/net/bulk/bulk_log.h"
 
 namespace coop::net::bulk {
 
@@ -15,13 +15,13 @@ bool TypeSpec::SameAs(const TypeSpec& o) const {
 bool TypeRegistry::Register(const TypeSpec& spec) {
     if (spec.type >= kMaxTypes || !spec.sink || (spec.directions & (kHostToClient | kClientToHost)) == 0 ||
         (spec.directions & ~(kHostToClient | kClientToHost)) != 0) {
-        UE_LOGE("bulk: RegisterType refused a bad spec (type %u)", static_cast<unsigned>(spec.type));
+        BULK_LOGE("bulk: RegisterType refused a bad spec (type %u)", static_cast<unsigned>(spec.type));
         return false;
     }
     Slot& s = slots_[spec.type];
     if (s.set.load(std::memory_order_acquire)) {
         if (s.spec.SameAs(spec)) return true;
-        UE_LOGE("bulk: RegisterType refused a changed spec for type %u", static_cast<unsigned>(spec.type));
+        BULK_LOGE("bulk: RegisterType refused a changed spec for type %u", static_cast<unsigned>(spec.type));
         return false;
     }
     s.spec = spec;

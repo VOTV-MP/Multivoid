@@ -2531,6 +2531,11 @@ msgstr ""
 msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
 msgstr ""
 
+#: src/coop/save/save_transfer.cpp
+#, c-format
+msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
+msgstr ""
+
 #: src/ui/cheat_events_pane.cpp
 msgid "[ARMED - walk in]"
 msgstr ""

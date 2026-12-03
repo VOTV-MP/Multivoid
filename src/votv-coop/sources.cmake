@@ -764,6 +764,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/master_slots.cpp
     src/coop/net/blob_chunks.cpp
     src/coop/net/crc32.cpp
+    src/coop/net/bulk/bulk_log.cpp
     src/coop/net/bulk/bulk_types.cpp
     src/coop/net/bulk/bulk_receive.cpp
     src/coop/net/bulk/bulk_send.cpp

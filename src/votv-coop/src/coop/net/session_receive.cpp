@@ -333,19 +333,9 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
         }
         // payloadLen is a uint16, so only the upper bound is a real guard.
         const int payloadLen = static_cast<int>(rh.payloadLen);
-        // The save-blob chunk exceeds the inbox payload by design: diverted whole to the bulk sink
-        // (save_transfer's heap assembler) on the net thread; it never enters the inbox and is
-        // never relayed (host to one client only).
-        if (static_cast<ReliableKind>(rh.kind) == ReliableKind::SaveTransferChunk) {
-            if (len < static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader)) + payloadLen) return;
-            if (BulkSinkFn sink = bulkSink_.load(std::memory_order_acquire)) {
-                sink(static_cast<const uint8_t*>(data) + sizeof(PacketHeader) + sizeof(ReliableHeader),
-                     payloadLen);
-            }
-            return;
-        }
-        // The bulk transfer's three kinds are net-thread-terminal beside the save chunk: a chunk is larger than an
-        // inbox slot, and all three reach the receiver's one table in lane order. Never inboxed, never relayed.
+        // The bulk transfer's three kinds are net-thread-terminal: a chunk is larger than an inbox slot, and all
+        // three reach the receiver's one table in lane order. Never inboxed, never relayed. The world save rides
+        // them too.
         if (IsBulkKind(static_cast<ReliableKind>(rh.kind))) {
             if (len < static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader)) + payloadLen) return;
             bulk_->Route(*this, peerSlot, hConn, static_cast<ReliableKind>(rh.kind),
@@ -416,16 +406,6 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
                 std::memcpy(&p, static_cast<const uint8_t*>(data) + sizeof(PacketHeader) +
                                     sizeof(ReliableHeader), sizeof(p));
                 rateControl_.NoteProbeReply(peerSlot, p, NowMs());
-            }
-            return;
-        }
-        // The save-blob announce is diverted to the net thread too, so it lands on the same thread
-        // and in the same lane order as the chunks: diverted for ordering, not size, and the sole
-        // Begin path (two paths for one message is what created the window).
-        if (static_cast<ReliableKind>(rh.kind) == ReliableKind::SaveTransferBegin) {
-            if (BulkSinkFn sink = saveBeginSink_.load(std::memory_order_acquire)) {
-                sink(static_cast<const uint8_t*>(data) + sizeof(PacketHeader) + sizeof(ReliableHeader),
-                     payloadLen);
             }
             return;
         }

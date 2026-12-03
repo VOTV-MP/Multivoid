@@ -14,6 +14,7 @@
 
 #pragma once
 
+#include "coop/net/bulk/bulk_log.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/bulk_worker.h"
 #include "coop/net/intent_bucket.h"
@@ -163,9 +164,14 @@ private:
     std::unordered_map<uint64_t, std::unique_ptr<Record>> records_;
     std::deque<Posted>                                    results_;
     std::deque<Inbound>                                   inbox_;
-    RefusalTally                                          tally_{"bulk"};  // game thread only (Finish_, Tick)
+    RefusalTally                                          tally_{"bulk", &Log};  // game thread only (Finish_, Tick)
     uint32_t                                              gen_ = 1;  // the receiver's world generation
     uint32_t                                              staleTotal_ = 0;
 };
+
+// The receiver the session runs, and the progress of its streams of a type for a reader on any thread (the join
+// screen's download bar). Progress is false, and zero, with no receiver or no stream of the type open.
+void SetCurrentReceiver(BulkReceiver* receiver);
+bool ReceiveProgress(TypeId type, uint64_t& received, uint64_t& total);
 
 }  // namespace coop::net::bulk

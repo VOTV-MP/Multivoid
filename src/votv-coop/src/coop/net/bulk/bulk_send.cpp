@@ -2,7 +2,7 @@
 
 #include "coop/net/bulk/bulk_send.h"
 
-#include "ue_wrap/core/log.h"
+#include "coop/net/bulk/bulk_log.h"
 
 #include <algorithm>
 #include <atomic>
@@ -152,7 +152,7 @@ void BulkSender::RefuseNow_(Handle h, const SendOptions& opts, Reason why, uint6
     st.totalBytes = total;
     RingPush_(h, st);
     if (opts.onEnd) fire_.push_back(Fire{h, st, opts.onEnd});
-    UE_LOGW("bulk: send refused locally (%s), %llu B", ReasonName(why), static_cast<unsigned long long>(total));
+    BULK_LOGW("bulk: send refused locally (%s), %llu B", ReasonName(why), static_cast<unsigned long long>(total));
 }
 
 SendStatus BulkSender::StatusOf_(const Entry& e) const {
@@ -302,7 +302,7 @@ void BulkSender::Terminate_(Conn& c, Entry* e, SendState final, Reason why) {
     RingPush_(h, st);
     if (e->opts.onEnd) fire_.push_back(Fire{h, st, e->opts.onEnd});
     const char* name = final == SendState::Done ? "done" : final == SendState::Refused ? "refused" : "cancelled";
-    UE_LOGI(kSendEndedLine, st.id, static_cast<unsigned>(e->type),
+    BULK_LOGI(kSendEndedLine, st.id, static_cast<unsigned>(e->type),
             c.peer.slot, name, final == SendState::Done ? "" : ": ", final == SendState::Done ? "" : ReasonName(why),
             static_cast<unsigned long long>(st.sentBytes), static_cast<unsigned long long>(st.totalBytes));
     for (auto it = c.entries.begin(); it != c.entries.end(); ++it) {
@@ -373,7 +373,7 @@ void BulkSender::OnInboundEnd(const Peer& peer, const BulkEndPayload& end) {
             bool& said = ci != conns_.end() ? ci->second->strayEndSaid : strayEndSaid_;
             if (!said) {
                 said = true;
-                UE_LOGW("bulk: host End for stream %u is not ours (%s) -- ignored", end.id,
+                BULK_LOGW("bulk: host End for stream %u is not ours (%s) -- ignored", end.id,
                         match ? "applied before the last chunk" : "no such stream");
             }
         }
@@ -513,7 +513,7 @@ bool BulkSender::HeldNow_(Entry& e) {
     if (stallAfter == 0 || e.nextChunk < stallAfter) return false;
     if (!e.heldSaid) {
         e.heldSaid = true;
-        UE_LOGW(kHoldLine,
+        BULK_LOGW(kHoldLine,
                 static_cast<unsigned>(e.opts.holdAtPct), e.id, e.nextChunk, e.chunkCount);
     }
     return true;
@@ -533,7 +533,7 @@ BulkSender::Entry* BulkSender::PickNext_(Conn& c) {
             seen[e.type] = true;
             if (c.nextId >= kLastId && !c.exhaustedSaid) {
                 c.exhaustedSaid = true;
-                UE_LOGW("bulk: connection %u has used every stream id -- no more streams on it", c.peer.connection);
+                BULK_LOGW("bulk: connection %u has used every stream id -- no more streams on it", c.peer.connection);
             }
             candidate = e.prepared && BeginAllowed_(c, e);
         } else if (e.state == SendState::Sending && e.nextChunk < e.chunkCount) {
@@ -562,7 +562,7 @@ bool BulkSender::SendBegin_(Conn& c, Entry& e, uint64_t nowMs) {
     e.id = b.id;
     c.outstanding.push_back(Conn::Outstanding{b.id, e.type, e.handle});
     if (hooks_.beginSent) hooks_.beginSent(c.peer, e.type, b.id);
-    UE_LOGI(kBegunLine, b.id, static_cast<unsigned>(e.type),
+    BULK_LOGI(kBegunLine, b.id, static_cast<unsigned>(e.type),
             c.peer.slot, e.totalBytes, e.rawBytes, e.deflated ? ", deflated" : "");
     if (e.chunkCount == 0) {
         e.state = SendState::Sent;
@@ -617,7 +617,7 @@ void BulkSender::Pump_(Conn& c, uint64_t nowMs) {
             auto last = byHandle_.find(c.lastHandle);
             if (last != byHandle_.end() && last->second->state == SendState::Sending &&
                 last->second->nextChunk < last->second->chunkCount)
-                UE_LOGI(kClassSwitchLine, c.lastClass, cls);
+                BULK_LOGI(kClassSwitchLine, c.lastClass, cls);
         }
         c.lastHandle = e->handle;
         c.lastClass = cls;
@@ -636,8 +636,15 @@ void BulkSender::FlushFires_() {
     while (!fire_.empty()) {
         std::vector<Fire> take;
         take.swap(fire_);
-        for (Fire& f : take)
-            if (f.cb) f.cb(f.handle, f.status);
+        // A customer's fault in its own callback must not leave `flushing_` set or skip the other streams' callbacks.
+        for (Fire& f : take) {
+            if (!f.cb) continue;
+            try {
+                f.cb(f.handle, f.status);
+            } catch (...) {
+                BULK_LOGE("bulk: stream %u -- an end callback threw; the stream is over anyway", f.status.id);
+            }
+        }
     }
     flushing_ = false;
 }
@@ -672,7 +679,7 @@ void BulkSender::OnDisconnect(uint32_t connection) {
         else ++queued;
         Terminate_(c, e, SendState::Cancelled, Reason::Leaving);
     }
-    UE_LOGI(kConnClosedLine, connection, streams, queued);
+    BULK_LOGI(kConnClosedLine, connection, streams, queued);
     conns_.erase(ci);
     FlushFires_();
 }

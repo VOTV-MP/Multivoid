@@ -80,13 +80,19 @@ void ForgetWorldReadyAnnounce() {
 }
 
 // The announce axis' one owner; registry_reaper only requests through here. On the host it announces nothing, and tells
-// the bulk transfer that its world changed (the reaper's re-seed edge is the host's one world-change signal).
+// the bulk transfer when its world changed (a different world at the reaper's re-seed edge, the host's one signal).
 // MTA never re-announces: the server owns a map change, and a repeated in-game notice is a
 // disconnect (reference/mtasa-blue/Server/mods/deathmatch/logic/CRPCFunctions.cpp:94-122). A level
 // travel here is local to the client, so the client says it and the host caps the repeat.
 void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld) {
     if (session.role() == coop::net::Role::Host) {
-        session.NoteBulkWorldChange();  // a client's stream of a type that is not pre-world cannot outlive the host's world
+        // The host holds the baseline too, as the world its streams were judged in: only a different world ends a
+        // client's stream of a type that is not pre-world. A same-world re-seed (the join's menu-shadow drain, a small
+        // transition) is not a world change. The first pass after the baseline was cleared stamps it and notes the
+        // change, which is safe: no such stream can be open before a joiner's own world-ready, after those passes.
+        if (WLE::IsBaselineWorld(reapWorld)) return;
+        WLE::SetBaselineWorld(reapWorld);
+        session.NoteBulkWorldChange();
         return;
     }
     // A world is the same only when the same address holds the same live object. Without a baseline

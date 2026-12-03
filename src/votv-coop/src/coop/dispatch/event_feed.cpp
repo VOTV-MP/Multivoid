@@ -194,10 +194,6 @@ void Update(net::Session& session, void* localPlayer) {
             }
             break;
         }
-        // SaveTransferBegin is not handled here: it is diverted to the net thread beside the chunks
-        // it announces (save_transfer's begin sink), since draining the announce on the game thread
-        // while the payload landed on the net thread let a hostile host accumulate bytes with no
-        // announced size.
         case net::ReliableKind::ClientWorldReady: {
             // The joiner's world is up and registry-coherent. The first announce completes the join
             // (marks the slot world-ready and runs the connect replay); a later one runs under a

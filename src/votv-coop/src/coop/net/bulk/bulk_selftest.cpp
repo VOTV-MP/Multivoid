@@ -9,6 +9,7 @@
 #include "coop/net/bulk/bulk_selftest.h"
 
 #include "bulk_selftest_rig.h"  // co-located: the instruments
+#include "coop/net/bulk/bulk_log.h"  // SetLogSink: the scenarios' own lines are muted
 
 #include <atomic>
 #include <chrono>
@@ -38,6 +39,26 @@ void AuditSink(Checker& check, TestSink& sink, const EndLog* ends, const char* l
 }
 
 namespace {
+
+// The scenarios refuse, replay and abort on purpose, and the module says so on every one: those lines are counted here
+// and never reach the process log. Only the selftest's own verdict lines (printed directly) do.
+std::atomic<int> g_mutedInfo{0}, g_mutedWarn{0}, g_mutedError{0};
+
+void CountLine(ue_wrap::log::Level level, const char*) {
+    (level == ue_wrap::log::Level::Info ? g_mutedInfo : level == ue_wrap::log::Level::Warn ? g_mutedWarn : g_mutedError)
+        .fetch_add(1, std::memory_order_relaxed);
+}
+
+class LogMute {
+public:
+    LogMute() : previous_(SetLogSink(&CountLine)) {}
+    ~LogMute() { SetLogSink(previous_); }
+    LogMute(const LogMute&) = delete;
+    LogMute& operator=(const LogMute&) = delete;
+
+private:
+    LogSink previous_;
+};
 
 void TestHappyPaths(Checker& check) {
     RxRig r;
@@ -420,22 +441,26 @@ void TestEndings(Checker& check) {
 bool RunSelftestBody() {
     const auto started = std::chrono::steady_clock::now();
     Checker check;
-    TestHappyPaths(check);
-    TestRefusals(check);
-    TestIdRules(check);
-    TestChunkRules(check);
-    TestEndings(check);
-    TestRoundtrips(check);
-    TestSenderRules(check);
-    TestSenderFaults(check);
-    TestMisbehaviour(check);
-    TestThreaded(check);
+    {
+        const LogMute mute;
+        TestHappyPaths(check);
+        TestRefusals(check);
+        TestIdRules(check);
+        TestChunkRules(check);
+        TestEndings(check);
+        TestRoundtrips(check);
+        TestSenderRules(check);
+        TestSenderFaults(check);
+        TestMisbehaviour(check);
+        TestThreaded(check);
+    }
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
     if (check.pass == check.total) {
         UE_LOGI("bulk selftest: ALL PASS (%d checks) in %lld ms", check.total, ms);
         return true;
     }
-    UE_LOGE("bulk selftest FAIL: %d of %d checks passed", check.pass, check.total);
+    UE_LOGE("bulk selftest FAIL: %d of %d checks passed (the scenarios' own log lines were muted: %d warn, %d error)",
+            check.pass, check.total, g_mutedWarn.load(), g_mutedError.load());
     return false;
 }
 

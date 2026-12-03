@@ -6,7 +6,10 @@
 #include "coop/net/session.h"
 
 #include "coop/net/bulk/bulk_receive.h"  // the receiver and its hooks
+#include "coop/config/config.h"           // ResolveInt
+#include "coop/config/config_registry.h"  // rows::stall_world_stream_at_pct
 #include "coop/net/bulk/bulk_send.h"     // SetCurrentSender
+#include "coop/net/fake_link_steps.h"  // NoteOrigin
 #include "coop/net/net_clock.h"       // NowMs
 #include "coop/net/peer_admission.h"  // ClientProvedHost
 #include "session_bulk.h"             // co-located private header: the state this file builds
@@ -70,20 +73,15 @@ void Session::BulkHub::Start(Session& s) {
         if (p.slot < 0 || p.slot >= kMaxPeers || self->peerConns_[p.slot].load() != p.connection) return false;
         return self->TrySendReliableToSlot(p.slot, KindOf(k), payload, len);
     };
-    // The same two admission tests TrySendReliableToSlot makes, asked before a chunk is copied; each refusal is counted
-    // here and TrySend is not reached, so it is counted once.
+    // The admission test TrySendReliableToSlot makes (one function, AdmitsPaced_), asked before a chunk is copied; a
+    // refusal is counted there and TrySend is not reached, so it is counted once.
     tx.admits = [self](const bulk::Peer& p, size_t bytes) {
         if (p.slot < 0 || p.slot >= kMaxPeers || self->peerConns_[p.slot].load() != p.connection) return false;
-        const int total = static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader) + bytes);
-        if (!self->admission_.Admits(p.slot, total)) {
-            self->admission_.NoteRefused(p.slot);
-            return false;
-        }
-        if (!self->admission_.AdmitsPacedStream(p.slot, total)) {
-            self->admission_.NotePacedHold(p.slot);
-            return false;
-        }
-        return true;
+        return self->AdmitsPaced_(p.slot, static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader) + bytes));
+    };
+    // The Save's fake-link origin (net.fakelink_steps `begin`): the instant the transport took the Begin.
+    tx.beginSent = [](const bulk::Peer&, bulk::TypeId type, uint32_t) {
+        if (type == bulk::kTypeSave) fake_link_steps::NoteOrigin(fake_link_steps::Origin::Begin);
     };
     tx.readyPeers = [self, host](std::vector<bulk::Peer>& out) {
         for (int slot = 0; slot < kMaxPeers; ++slot) {
@@ -99,7 +97,10 @@ void Session::BulkHub::Start(Session& s) {
     // A worker that did not start has said so (its one error line) and reads Failed(): the receiver refuses every Begin
     // busy and the sender every Send, so no stream is left waiting on a thread that is not there.
     b->worker.Start();
+    // The dev options (a stream's own hold) are read only while the Save's stall row asks for one.
+    b->sender.SetDevOptions(coop::config::ResolveInt(coop::config_registry::rows::stall_world_stream_at_pct) > 0);
     bulk::SetCurrentSender(&b->sender);
+    bulk::SetCurrentReceiver(&b->receiver);
     {
         std::lock_guard<std::mutex> lk(mu_);
         live_ = std::move(state);
@@ -119,6 +120,7 @@ void Session::BulkHub::Stop() {
     }
     if (!state) return;
     bulk::SetCurrentSender(nullptr);
+    bulk::SetCurrentReceiver(nullptr);
     state->worker.Stop();
     {
         std::lock_guard<std::mutex> lk(mu_);
@@ -149,13 +151,13 @@ void Session::BulkHub::DropAtExit() {
         std::lock_guard<std::mutex> lk(mu_);
         take.swap(ending_);
     }
-    if (take.empty()) return;
     size_t streams = 0;
     for (const std::shared_ptr<BulkState>& state : take) {
         const bulk::BulkReceiver::Counts n = state->receiver.Count();
         streams += static_cast<size_t>(n.receiving + n.validating + n.ending) + state->sender.LiveStreams();
     }
-    UE_LOGW("bulk: the process ended with %zu stream(s) still open -- their sinks' Aborted calls are dropped", streams);
+    if (streams > 0)
+        UE_LOGI("bulk: the process ended with %zu stream(s) still open -- their sinks' Aborted calls are dropped", streams);
 }
 
 // The net thread's route. A message on a handle the slot no longer holds is dropped before the table; a client takes

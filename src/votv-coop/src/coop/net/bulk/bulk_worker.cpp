@@ -3,7 +3,7 @@
 #include "coop/net/bulk/bulk_worker.h"
 
 #include "coop/net/crc32.h"
-#include "ue_wrap/core/log.h"
+#include "coop/net/bulk/bulk_log.h"
 
 #include "miniz.h"
 
@@ -70,12 +70,12 @@ ReceiveOutcome ProcessReceive(ReceiveJob& job, const std::atomic<bool>* stopping
         out = ReceiveOutcome{};
         out.reason = Reason::Busy;
     } catch (const std::exception& e) {
-        UE_LOGE("bulk: stream %u type %u -- a receive job threw (%s)", job.ref.id, static_cast<unsigned>(job.ref.type),
+        BULK_LOGE("bulk: stream %u type %u -- a receive job threw (%s)", job.ref.id, static_cast<unsigned>(job.ref.type),
                 e.what());
         out = ReceiveOutcome{};
         out.reason = Reason::SinkRefused;
     } catch (...) {
-        UE_LOGE("bulk: stream %u type %u -- a receive job threw", job.ref.id, static_cast<unsigned>(job.ref.type));
+        BULK_LOGE("bulk: stream %u type %u -- a receive job threw", job.ref.id, static_cast<unsigned>(job.ref.type));
         out = ReceiveOutcome{};
         out.reason = Reason::SinkRefused;
     }
@@ -111,7 +111,7 @@ SendOutcome ProcessSend(const SendJob& job) {
         out.ok = true;
     } catch (...) {
         // A failed allocation or a compressor fault: the sender reads ok=false and refuses the stream busy.
-        UE_LOGE("bulk: a send job threw (%zu raw bytes)", job.raw ? job.raw->size() : size_t{0});
+        BULK_LOGE("bulk: a send job threw (%zu raw bytes)", job.raw ? job.raw->size() : size_t{0});
         out = SendOutcome{};
     }
     return out;
@@ -129,7 +129,7 @@ bool BulkWorker::Start() {
         thread_ = std::thread([this] { Loop_(); });
     } catch (const std::system_error& e) {
         startFailed_.store(true, std::memory_order_release);
-        UE_LOGE("bulk: the worker thread did not start (%s) -- every bulk stream is refused busy", e.what());
+        BULK_LOGE("bulk: the worker thread did not start (%s) -- every bulk stream is refused busy", e.what());
         return false;
     }
     // Below normal: a 128 MiB stream's CRC must not take the core the render thread wants.
@@ -206,7 +206,7 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
             try {
                 job.done(std::move(out));
             } catch (...) {
-                UE_LOGE("bulk: stream %u -- a receive job's completion threw", job.ref.id);
+                BULK_LOGE("bulk: stream %u -- a receive job's completion threw", job.ref.id);
             }
         }
         lk.lock();
@@ -226,7 +226,7 @@ bool BulkWorker::RunNext_(std::unique_lock<std::mutex>& lk) {
             try {
                 job.done(std::move(out));
             } catch (...) {
-                UE_LOGE("bulk: a send job's completion threw");
+                BULK_LOGE("bulk: a send job's completion threw");
             }
         }
         lk.lock();

@@ -8,6 +8,8 @@
 // game thread, the receive edge's on the net thread.
 #pragma once
 
+#include "ue_wrap/core/log.h"
+
 #include <chrono>
 #include <cstdint>
 
@@ -19,8 +21,12 @@ public:
     static constexpr std::chrono::seconds kWindow{10};
     static constexpr int kSlots = 17;   // the senders told apart in a window's sum: slots 0..15, and the rest as one
 
+    // The door a line goes out through: ue_wrap::log::Write, or a lane's own (the bulk transfer's, which its selftest
+    // mutes). Printf-style.
+    using Writer = void (*)(ue_wrap::log::Level level, const char* fmt, ...);
+
     // `lane` names the lane in every line ("signal_sync"); a static string.
-    explicit RefusalTally(const char* lane) : lane_(lane) {}
+    explicit RefusalTally(const char* lane, Writer writer = &ue_wrap::log::Write) : lane_(lane), writer_(writer) {}
 
     // One refusal of a row from `slot`, for the reason `why` (a static string).
     void Note(std::uint8_t slot, const char* why, Clock::time_point now);
@@ -34,6 +40,7 @@ public:
 
 private:
     const char* lane_;
+    Writer writer_;
     bool open_ = false;
     Clock::time_point openedAt_{};
     // Refusals after the first, per sender: slots below kSlots - 1 by number, every other sender in the last bucket.

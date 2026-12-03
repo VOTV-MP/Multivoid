@@ -60,8 +60,8 @@ public:
     // ---- The control law's constants ----
 
     // The envelope. The floor is an honest minimum -- a join on a link that thin is slow, not
-    // broken. The ceiling is the save pump's own output, the biggest producer in the tree:
-    // kChunksPerTick (coop/save/save_transfer.cpp) x kSaveChunkBytes (coop/net/protocol.h) at
+    // broken. The ceiling is the bulk pump's own output, the biggest producer in the tree:
+    // BulkSender::kChunksPerTick x kBulkChunkBytes (coop/net/bulk) at
     // 60 Hz. A rate above it paces nothing that exists.
     static constexpr int64_t kFloorBps   = 32 * 1024;
     static constexpr int64_t kCeilingBps = 4LL * 56 * 1024 * 60;

@@ -1,18 +1,18 @@
 // coop/save/save_transfer.h -- the save-transfer join bootstrap: the host's save to the joining
 // client. A menu-mode joining client does not generate its own fresh world (its first-run
 // spawns and litter would never match the host's): it connects at the menu, requests the
-// host's save, receives it chunked on the Transfer lane, writes it as the ephemeral slot
-// zcoop_<pid>, loads it through the game's own story load (the engine places every prop at
-// rest, with the host's keys), then announces world-ready, and the host runs the connect
-// replay (the key diff, the snapshot bracket, the state broadcasts) as a thin true-up for
+// host's save, receives it as one bulk transfer of the Save type (coop/net/bulk), writes it as
+// the ephemeral slot zcoop_<pid>, loads it through the game's own story load (the engine places
+// every prop at rest, with the host's keys), then announces world-ready, and the host runs the
+// connect replay (the key diff, the snapshot bracket, the state broadcasts) as a thin true-up for
 // whatever moved since the save was written. The zcoop_ prefix is one the game's save menu
 // never lists, per instance so same-machine peers cannot collide. The slot lives for the
 // session (the game re-reads it after the first load); a boot sweep removes stale zcoop_*
 // older than an hour, never a concurrent sibling's. Clients are
 // blocked from saving during coop, so the game never refreshes it; only the slot file is
 // transferred, never the global progression file; a copy of the bytes mid-session is not
-// prevented. The host side runs on the game thread; the client side spans the net thread (the
-// chunk and begin sinks) and the harness join loop (the polls), behind one small mutex.
+// prevented. The host side runs on the game thread; the client side is the Save sink (the net thread admits, the
+// bulk worker stages, the game thread writes the slot) and the join loop's polls, behind one small mutex.
 
 #pragma once
 
@@ -31,7 +31,7 @@ namespace coop::save_transfer {
 // prefix match cannot map an unknown prefix.
 std::wstring CoopSlotName();
 
-// Register the chunk and begin sinks with the session and remember the session pointer for
+// Register the Save type (its sink) with the bulk transfer and remember the session pointer for
 // sends. Once at harness boot, before any session starts.
 void Install(coop::net::Session* session);
 
@@ -60,8 +60,9 @@ uint32_t HostSlotSerial();
 void OnRequest(int peerSlot);
 
 // The host pump: per waiting slot, the capture once the host's world is in (one a tick); per active
-// slot, the stable-read attempt until the blob is captured, then chunk sends paced by send-buffer
-// backpressure (a failed send stops the pass; retried next tick). From the net pump's tick on the host.
+// slot, the stable-read attempt until the blob is captured, then the capture handed to the bulk sender
+// and its progress read from the stream's handle (the join beacon, the timing line, the end). From the
+// net pump's tick on the host.
 void TickHost();
 
 // A peer left mid-stream: drop its pump state (the disconnect edge).
@@ -82,10 +83,11 @@ uint32_t WorldCapturesFor(int peerSlot);
 enum class ClientState : int {
     Idle = 0,         // not armed (an env or script client, or the host role)
     WaitingBegin,     // armed and the request sent or queued; nothing received yet
-    Receiving,        // Begin seen and/or chunks flowing
+    Receiving,        // the Save stream's Begin was admitted; its bytes are coming or being checked
     ReadySlotWritten,  // blob complete, CRC ok, the zcoop slot written: load it
-    NoSaveAvailable,  // the host has no save (a zero-byte begin): the fresh-world fallback
-    Failed,           // CRC mismatch or write failure: the fresh-world fallback, logged
+    NoSaveAvailable,  // the host has no save (an empty stream): the fresh-world fallback
+    Failed,           // any stream that ended without the slot written: a refused Begin, a bad CRC, a failed write,
+                      // a stream aborted or dropped. The join fails by name, logged
 };
 
 // Arm the transfer (a menu-mode browser join only; before the session starts). Env and script
@@ -96,25 +98,19 @@ void ClientArm();
 // The connect edge (client): send the request once if armed. Idempotent.
 void ClientNoteConnected();
 
-// The begin arrived. Net thread: the session's receive path diverts it to this module's begin
-// sink, deliberately the same thread as the chunk sink, since an announce processed on a
-// different thread from its payload opened an unbounded pre-begin window. Everything this
-// reaches, including the CRC check and the slot write, already runs on the net thread when
-// the final chunk completes the transfer.
-void OnBegin(const coop::net::SaveTransferBeginPayload& p);
-
 // Poll the state machine; the harness's join wait loop drives the join on it.
 ClientState GetClientState();
 
-// Download progress for the loading screen, in bytes; the total is 0 until the begin.
+// Download progress for the loading screen, in bytes, read from the bulk receiver's stream; the total is 0 until the
+// begin is admitted, and a written slot reports its full size.
 void GetProgress(uint32_t& doneBytes, uint32_t& totalBytes);
 
-// The host's game mode for the transferred save (from the begin; 0 is the story default). The
+// The host's game mode for the transferred save (from the begin's meta; 0 is the story default). The
 // harness threads it into the story load's forced mode for the zcoop slot.
 uint8_t ReceivedGameMode();
 
-// Boot-time sweep: delete stale zcoop_*.sav older than an hour (crash leftovers), never a
-// fresh one (a concurrent same-machine sibling may be mid-join).
+// Boot-time sweep: delete stale zcoop_* files (slots and bulk stage files) older than an hour (crash
+// leftovers), never a fresh one (a concurrent same-machine sibling may be mid-join).
 void CleanupStaleSlotsAtBoot();
 
 // Full client-side reset and delete this instance's zcoop_<pid>.sav.

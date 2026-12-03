@@ -7,7 +7,7 @@
 // Rules of the file. kProtocolVersion is the build number of the version pair and bumps on
 // every change a peer would parse differently and on every release. A retired wire value is
 // never reused. Every reliable payload fits one datagram (kMaxReliablePayload) unless the
-// session diverts the kind to the bulk sink. The direction, the trust and the late-join answer
+// session diverts the kind to the bulk receiver. The direction, the trust and the late-join answer
 // of each kind are stated at the kind; which lane it rides, whether the host relays a client's
 // copy and whether it may be sent before the joiner's world exists are the tables in
 // session_lanes.h. The subsystem pages under docs/ carry the why.
@@ -137,7 +137,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 71 and 138 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 71 and 138 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -316,17 +316,9 @@ enum class ReliableKind : uint16_t {
     // landing. The receiver re-skins its single rendering of the eid in place. PropConvertPayload.
     PropConvert = 41,
 
-    // Client to host, once, from the menu: send me your world save. No payload.
+    // Client to host, once, from the menu: send me your world save. No payload. The host answers with a bulk
+    // transfer of the Save type (coop/net/bulk).
     SaveTransferRequest = 42,
-
-    // Host to one client: the save transfer header (size, chunk count, CRC, game mode, sidecar
-    // size). Transfer lane, ahead of its chunks. SaveTransferBeginPayload.
-    SaveTransferBegin = 43,
-
-    // Host to one client: one chunk of the save blob, a u32 index plus up to kSaveChunkBytes.
-    // Larger than a datagram by design: the session diverts this kind to the bulk sink and the
-    // transport fragments it; it never enters the reliable inbox.
-    SaveTransferChunk = 44,
 
     // Client to host: my world is loaded. The only trigger of the host's connect replay. No payload.
     ClientWorldReady = 45,
@@ -3086,29 +3078,6 @@ struct PropDropIntentPayload {
 static_assert(sizeof(PropDropIntentPayload) == 192, "PropDropIntentPayload must be 192 bytes");
 static_assert(sizeof(PropDropIntentPayload) <= 256 - 20 - 8, "PropDropIntentPayload must fit one datagram");
 
-// --- The save transfer ---
-// Data bytes per SaveTransferChunk message (plus a 4-byte index prefix). Far above
-// kMaxReliablePayload by design: the session diverts the kind to the bulk sink and the transport
-// fragments the message; the 16-bit payload length caps the whole payload at 65535, so 56K plus
-// the index fits with headroom. A 17 MB save is about 308 messages on the Transfer lane.
-inline constexpr uint32_t kSaveChunkBytes = 56u * 1024u;
-
-// SaveTransferBegin: the blob header. totalBytes==0 == "host has no save file"
-// (fresh-hosted world whose slot never wrote, or a persistent read failure) ->
-// the client falls back to the fresh-world boot instead of waiting forever.
-struct SaveTransferBeginPayload {
-    uint32_t totalBytes;   // whole STREAMED blob size = sidecarBytes + .sav size (0 = no save available)
-    uint32_t chunkCount;   // ceil(totalBytes / kSaveChunkBytes)
-    uint32_t crc32;        // CRC-32 of the whole streamed blob (sidecar + .sav; client verifies pre-write)
-    uint8_t  gameMode;     // host's enum_gamemode ordinal (story=0) -- the zcoop_
-                           // slot prefix can't prefix-match a mode, so the client
-                           // threads this into LoadStorySave(forceGameMode)
-    uint8_t  pad[3] = {};  // zero
-    uint32_t sidecarBytes;  // the leading bytes of the blob that are the identity sidecar (the map from save object
-                           // index to host eid for the keyless natives), carried inside the same CRC'd stream. 0 = no
-                           // sidecar.
-};
-static_assert(sizeof(SaveTransferBeginPayload) == 20, "SaveTransferBeginPayload must be 20 bytes");
 static_assert(sizeof(PropDestroyPayload) <= 256 - 20 - 8,
               "PropDestroyPayload must fit in one reliable datagram");
 

@@ -220,8 +220,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SkyState:
     case ReliableKind::DroneState:
     case ReliableKind::PropConvert:
-    case ReliableKind::SaveTransferBegin:
-    case ReliableKind::SaveTransferChunk:
     case ReliableKind::TurbineState:
     case ReliableKind::WoodchipperState:
     case ReliableKind::FloodState:

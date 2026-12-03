@@ -2,7 +2,7 @@
 
 #include "coop/net/bulk/bulk_receive.h"
 
-#include "ue_wrap/core/log.h"
+#include "coop/net/bulk/bulk_log.h"
 
 #include <cstdio>
 #include <cstring>
@@ -29,6 +29,11 @@ constexpr char kStreamEndedLine[] = "bulk: stream %u type %u slot %d ended: %s (
 constexpr char kOutboxFullLine[] = "bulk: connection %u outbox full: %u Ends dropped";
 constexpr char kInboxFullLine[] = "bulk: connection %u inbox full: the host's Ends are dropped";
 constexpr char kConnDroppedLine[] = "bulk: connection %u dropped: %d receiving ended, %d validating marked";
+
+// The receiver the session runs, for a reader on any thread (the join screen's progress). The mutex is what makes the
+// answer safe: SetCurrentReceiver(nullptr) returns only after no reader is inside the receiver.
+std::mutex g_currentMu;
+BulkReceiver* g_current = nullptr;
 
 }  // namespace
 
@@ -99,7 +104,10 @@ struct BulkReceiver::Conn {
 
 BulkReceiver::BulkReceiver(const TypeRegistry& types, BulkWorker& worker) : types_(types), worker_(worker) {}
 
-BulkReceiver::~BulkReceiver() = default;
+BulkReceiver::~BulkReceiver() {
+    std::lock_guard<std::mutex> lk(g_currentMu);
+    if (g_current == this) g_current = nullptr;
+}
 
 void BulkReceiver::SetHooks(Hooks hooks) { hooks_ = std::move(hooks); }
 
@@ -427,12 +435,12 @@ void BulkReceiver::SubmitJob_(Record& r) {
 void BulkReceiver::Say_(const Pending& pend) {
     switch (pend.said) {
     case Pending::Said::None: break;
-    case Pending::Said::HostMalformed: UE_LOGW(kHostMalformedLine, pend.id, pend.what); break;
+    case Pending::Said::HostMalformed: BULK_LOGW(kHostMalformedLine, pend.id, pend.what); break;
     case Pending::Said::HostChunkAbove:
-        UE_LOGW(kHostChunkAboveLine, pend.id, static_cast<unsigned long long>(pend.highWater));
+        BULK_LOGW(kHostChunkAboveLine, pend.id, static_cast<unsigned long long>(pend.highWater));
         break;
-    case Pending::Said::Stale: UE_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count); break;
-    case Pending::Said::InboxFull: UE_LOGW(kInboxFullLine, pend.connection); break;
+    case Pending::Said::Stale: BULK_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count); break;
+    case Pending::Said::InboxFull: BULK_LOGW(kInboxFullLine, pend.connection); break;
     }
 }
 
@@ -524,14 +532,23 @@ void BulkReceiver::Park_(const OutboxEntry& e) {
 // tally's rate instead), the charge released once the sink call has returned, and the End the sender is owed.
 void BulkReceiver::Finish_(OutboxEntry& e, Result* finished) {
     if (!e.endOnly) {
-        if (e.spec) e.spec->sink->Aborted(e.ref, e.why, finished);
+        // A customer's fault in its own Aborted ends no one else's stream: this one still releases its charge and sends
+        // its End, and the rest of the drain (the session's teardown among it) still runs.
+        if (e.spec) {
+            try {
+                e.spec->sink->Aborted(e.ref, e.why, finished);
+            } catch (...) {
+                BULK_LOGE("bulk: stream %u type %u -- the sink's Aborted threw; the stream ends anyway", e.ref.id,
+                          static_cast<unsigned>(e.ref.type));
+            }
+        }
         if (e.refusal)
             tally_.Note(static_cast<std::uint8_t>(e.ref.slot < 0 ? 255 : e.ref.slot), ReasonName(e.why),
                         RefusalTally::Clock::now());
         else if (e.why == Reason::Applied)
-            UE_LOGI(kStreamAppliedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, e.bytes, e.crc);
+            BULK_LOGI(kStreamAppliedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, e.bytes, e.crc);
         else
-            UE_LOGI(kStreamEndedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, ReasonName(e.why),
+            BULK_LOGI(kStreamEndedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, ReasonName(e.why),
                     e.bytes);
         ReleaseCharge_(e.peer.connection, e.charge);
         worker_.Discard(std::move(e.dead));
@@ -561,7 +578,7 @@ void BulkReceiver::DrainOutbox_(uint32_t onlyConnection) {
             TakeOutbox_(*kv.second, take, dropped);
         }
     }
-    for (const auto& d : dropped) UE_LOGW(kOutboxFullLine, d.first, d.second);
+    for (const auto& d : dropped) BULK_LOGW(kOutboxFullLine, d.first, d.second);
     for (OutboxEntry& e : take) Finish_(e, nullptr);
 }
 
@@ -663,9 +680,9 @@ void BulkReceiver::OnDisconnect(uint32_t connection) {
             else ++it;
         }
     }
-    for (const auto& d : dropped) UE_LOGW(kOutboxFullLine, d.first, d.second);
+    for (const auto& d : dropped) BULK_LOGW(kOutboxFullLine, d.first, d.second);
     for (OutboxEntry& e : closing) Finish_(e, nullptr);
-    if (had || receiving + validating > 0) UE_LOGI(kConnDroppedLine, connection, receiving, validating);
+    if (had || receiving + validating > 0) BULK_LOGI(kConnDroppedLine, connection, receiving, validating);
 }
 
 void BulkReceiver::NoteWorldChange() {
@@ -717,6 +734,19 @@ bool BulkReceiver::Progress(TypeId type, uint64_t& received, uint64_t& total) co
         total += r.totalBytes;
     }
     return any;
+}
+
+void SetCurrentReceiver(BulkReceiver* receiver) {
+    std::lock_guard<std::mutex> lk(g_currentMu);
+    g_current = receiver;
+}
+
+bool ReceiveProgress(TypeId type, uint64_t& received, uint64_t& total) {
+    std::lock_guard<std::mutex> lk(g_currentMu);
+    if (g_current) return g_current->Progress(type, received, total);
+    received = 0;
+    total = 0;
+    return false;
 }
 
 BulkReceiver::Counts BulkReceiver::Count() const {

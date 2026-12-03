@@ -81,7 +81,7 @@ struct View {
     uint32_t applied = 0;   // props applied so far (<= total)
     uint32_t total = 0;     // prop candidate total from SnapshotBegin (0 until Receiving)
     uint32_t doneBytes = 0;  // world blob received so far (0 outside Downloading)
-    uint32_t totalBytes = 0; // world blob size from SaveTransferBegin (0 until it lands)
+    uint32_t totalBytes = 0; // world blob size from the Save stream's Begin (0 until it is admitted)
     uint64_t stageMs = 0;   // in the current phase, or stage while Connecting: the "still working"
     uint8_t  hostPhase = 0;  // the host's last beacon (net::HostJoinPhase); 0 = none heard yet
 };

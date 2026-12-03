@@ -103,9 +103,9 @@ thread_local std::vector<uint8_t> t_batchWire;
 
 bool Session::SendReliableToSlot(int peerSlot, ReliableKind kind, const void* payload,
                                  int len, uint8_t senderSlot) {
-    // The save-stream and bulk kinds are the pumps' pacing lane and must not mix with the backlog (a
-    // bypassing chunk would overtake a queued Begin in the same lane); the pumps call
-    // TrySendReliableToSlot themselves, and this routing keeps a stray caller correct.
+    // The bulk kinds are the pump's pacing lane and must not mix with the backlog (a bypassing chunk would
+    // overtake a queued Begin in the same lane); the pump calls TrySendReliableToSlot itself, and this routing
+    // keeps a stray caller correct.
     if (IsPacedStreamKind(kind)) return TrySendReliableToSlot(peerSlot, kind, payload, len, senderSlot);
     if (peerSlot < 0 || peerSlot >= kMaxPeers) return false;
     if (len < 0 || len > kMaxReliablePayload) {
@@ -134,13 +134,24 @@ bool Session::SendReliableToSlot(int peerSlot, ReliableKind kind, const void* pa
     return rc != SendOutcome::Dropped;
 }
 
+bool Session::AdmitsPaced_(int peerSlot, int totalBytes) {
+    if (!admission_.Admits(peerSlot, totalBytes)) {
+        admission_.NoteRefused(peerSlot);
+        return false;
+    }
+    if (!admission_.AdmitsPacedStream(peerSlot, totalBytes)) {
+        admission_.NotePacedHold(peerSlot);
+        return false;
+    }
+    return true;
+}
+
 bool Session::TrySendReliableToSlot(int peerSlot, ReliableKind kind, const void* payload,
                                     int len, uint8_t senderSlot) {
     if (peerSlot < 0 || peerSlot >= kMaxPeers) return false;
-    // SaveTransferChunk and BulkChunk are the bulk kinds: they bypass the inbox on the receiver (the bulk
-    // sink), so its bound is ReliableHeader.payloadLen's uint16; everything else keeps the
-    // event-datagram cap.
-    const int cap = (kind == ReliableKind::SaveTransferChunk || kind == ReliableKind::BulkChunk) ? 65000 : kMaxReliablePayload;
+    // BulkChunk is the bulk kind: it bypasses the inbox on the receiver (the bulk receiver), so its bound is
+    // ReliableHeader.payloadLen's uint16; everything else keeps the event-datagram cap.
+    const int cap = kind == ReliableKind::BulkChunk ? 65000 : kMaxReliablePayload;
     if (len < 0 || len > cap) {
         UE_LOGW("net: TrySendReliableToSlot rejected (slot=%d len=%d > %d)",
                 peerSlot, len, cap);
@@ -154,23 +165,14 @@ bool Session::TrySendReliableToSlot(int peerSlot, ReliableKind kind, const void*
     // This path skips the backlog, so the headroom rule is the only thing between a bulk stream
     // and a buffer with no room left for the realtime lane. The probe pair is the one exemption:
     // it is 32 bytes, and it is the measurement the reserve is being kept for, so refusing it
-    // would make the reserve invisible exactly where it matters. The save pump reads a false as
+    // would make the reserve invisible exactly where it matters. The bulk pump reads a false as
     // the pacing signal it already reads a full buffer as, and retries on its next tick.
     //
     // And because a refusal here IS that pacing signal -- nothing queues behind this path -- the
     // time bound applies here and nowhere else: the queue a bulk stream is allowed to stand behind
     // is measured in this link's own seconds, not in a buffer size that means 1.5 s on a LAN and
     // two minutes on a contended uplink. See send_admission.h.
-    if (!IsReserveExemptKind(kind)) {
-        if (!admission_.Admits(peerSlot, total)) {
-            admission_.NoteRefused(peerSlot);
-            return false;
-        }
-        if (!admission_.AdmitsPacedStream(peerSlot, total)) {
-            admission_.NotePacedHold(peerSlot);
-            return false;
-        }
-    }
+    if (!IsReserveExemptKind(kind) && !AdmitsPaced_(peerSlot, total)) return false;
     const uint32_t seq = sendSeq_.fetch_add(1);
     const int laneIdx = static_cast<int>(LaneForKind(kind));
 
@@ -191,7 +193,7 @@ bool Session::TrySendReliableToSlot(int peerSlot, ReliableKind kind, const void*
     int64 outMsgNum = 0;
     sockets->SendMessages(1, &msg, &outMsgNum, /*bDeleteFailedMessages*/true);
     if (outMsgNum < 0) {
-        // Save-family sends fail routinely under send-buffer backpressure: that is the pump's
+        // Bulk sends fail routinely under send-buffer backpressure: that is the pump's
         // pacing signal, not a warning.
         return false;
     }

@@ -40,7 +40,7 @@ WHAT IT HOLDS -- these FAIL the build:
      read its subject must not return PASS.
 
   5. The receive edge no longer asking the authorship table, or no longer refusing Host and NotAKind with a
-     return before the save-transfer diversion and the inbox; or the table (`client_authorship.h`, which
+     return before the bulk diversion and the inbox; or the table (`client_authorship.h`, which
      the host's receive edge reads to refuse a kind a client may not author) out of step with the enum: an
      enumerator with no row, a row named twice, a row that is not Client or Host, a row for a name that is
      not a kind, or a relayable kind that is not Client (the edge would refuse what the relay forwards).
@@ -115,20 +115,6 @@ FEED_FILE = "src/coop/dispatch/event_feed.cpp"
 # true. `must` entries are (file, regex, what the regex is looking at); the regex runs
 # over comment-stripped source, so a commented-out interception does not satisfy it.
 NET_THREAD_TERMINAL = {
-    "SaveTransferBegin": {
-        "reason": "W3: diverted to the net thread so the announce lands in the same lane "
-                  "order as its chunks. Retired the game-thread case with it (RULE 2), so "
-                  "losing this branch drops the announce entirely and joins break.",
-        "must": [(SESSION, r"==\s*ReliableKind::SaveTransferBegin\s*\)\s*\{",
-                  "the net-thread branch that diverts the announce to saveBeginSink_")],
-    },
-    "SaveTransferChunk": {
-        "reason": "v56: a BULK kind (BulkChunk is the other) -- 65000B payloads bypass the 228B inbox. Losing "
-                  "this branch makes the chunk fail the payload cap and return SILENTLY, "
-                  "with no warning at all.",
-        "must": [(SESSION, r"==\s*ReliableKind::SaveTransferChunk\s*\)\s*\{",
-                  "the net-thread branch that diverts the chunk to bulkSink_")],
-    },
     "LinkProbe": {
         "reason": "The round-trip probe is answered on the net thread in both directions. Through "
                   "the game-thread inbox the echo would carry that thread's frame time, which on a "
@@ -261,15 +247,15 @@ def matching(src: str, i: int) -> int:
 def edge_findings(src: str) -> list:
     """The receive edge, comment-stripped, read as code: on the host only, the table's answer is tested at once
     for exactly Host or NotAKind, the block that test opens ends in a return, and all of it comes before the
-    save-transfer diversion and the inbox. Tokens alone are not enough: a removed Host test once left
+    bulk diversion and the inbox. Tokens alone are not enough: a removed Host test once left
     `ClientAuthorship::Host` standing in the log line's ternary."""
     m = EDGE_READS_TABLE.search(src)
     if not m:
         return [f"{SESSION} no longer asks AuthorshipOf about a received kind: the table below would "
                 f"refuse nothing, however complete it is."]
-    after = [src.find(tok, m.end()) for tok in ("ReliableKind::SaveTransferChunk", "reliableInbox_.emplace_back")]
+    after = [src.find(tok, m.end()) for tok in ("IsBulkKind(", "reliableInbox_.emplace_back")]
     if min(after) < 0:
-        return [f"{SESSION}: the AuthorshipOf check no longer precedes the save-transfer diversion and the "
+        return [f"{SESSION}: the AuthorshipOf check no longer precedes the bulk diversion and the "
                 f"inbox, so a refused kind would be acted on first."]
     shape = EDGE_SHAPE.search(src)
     if not shape or not shape.start() < m.start() < shape.end():
@@ -289,7 +275,7 @@ def edge_findings(src: str) -> list:
         out.append(f"{SESSION}: the edge no longer returns on a refusal, so a refused kind goes on to the "
                    f"inbox and the relay.")
     elif body_end > min(after):
-        out.append(f"{SESSION}: the edge's refusal block runs past the save-transfer diversion or the inbox.")
+        out.append(f"{SESSION}: the edge's refusal block runs past the bulk diversion or the inbox.")
     elif not src[body_end:].lstrip().startswith("}"):
         out.append(f"{SESSION}: the host-only block holds more than the table's question and its refusal, "
                    f"so what follows the refusal there runs on every message a client sends.")
@@ -621,15 +607,7 @@ def drill() -> int:
     controls.append(("the admission interception deleted (mentions intact)", t,
                      "AuthProof is declared net-thread-terminal"))
 
-    # 2b. the same for a SaveTransfer divert: drop only the branch's opening.
-    t = dict(base)
-    t[SESSION] = t[SESSION].replace(
-        "if (static_cast<ReliableKind>(rh.kind) == ReliableKind::SaveTransferBegin) {",
-        "if (false) {", 1)
-    controls.append(("the SaveTransferBegin divert deleted (mentions intact)", t,
-                     "SaveTransferBegin is declared net-thread-terminal"))
-
-    # 2c. the same for the bulk divert: drop only the branch's opening.
+    # 2b. the same for the bulk divert: drop only the branch's opening.
     t = dict(base)
     t[SESSION] = t[SESSION].replace(
         "if (IsBulkKind(static_cast<ReliableKind>(rh.kind))) {",
