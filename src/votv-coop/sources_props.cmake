@@ -84,6 +84,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_birth_ledger.cpp
     src/coop/props/prop_nametag.cpp
     src/coop/props/disc_record_ceiling.cpp
+    src/coop/props/detector_sync.cpp
     src/coop/props/prop_record_gates.cpp
     src/coop/props/prop_record_awaits.cpp
     src/coop/props/prop_record_claims.cpp

@@ -60,6 +60,15 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## The metal detector
+
+`comp_metalDetector_C::checkRadius` runs every 0.25 s while the detector is
+on. It traces 5 m along the detector's own forward vector, finds the closest buried item within 25 m of the hit that
+lies ahead of the hit along that vector, and sets the strength (`powr`) and the beep interval (`maxt`). It then shows
+a pulse at the hit and beeps (`detectbeep`). After each of its own checks, the holder sends the hit, normal, strength
+and found flag (`DetectorPulse`, `coop/props/detector_sync`). The host plays a client's pulse, if its hit is within 10 m of the client's body, and
+passes it on. The other players show the pulse and beep at the holder's body, with the game's own interval and pitch.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

@@ -1555,6 +1555,13 @@ enum class ReliableKind : uint16_t {
     CraftRecipe = 320,
 
 
+    // CLIENT->HOST a check of this client's player's metal detector, HOST->ALL its own or a client's it passed on
+    // (coop/props/detector_sync): the hit, its normal, the strength and whether anything was found. Not pre-world.
+    // DetectorPulsePayload.
+    DetectorPulse = 356,
+
+
+
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
     // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own
@@ -2651,6 +2658,18 @@ struct ButterChurnAskPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
+
+// A metal detector's check (DetectorPulse): the trace's hit, its normal (each axis times 127), the strength (0 to 255),
+// flags (1 the trace hit, 2 something was found) and, from the host, the slot of the player whose detector it is.
+struct DetectorPulsePayload {
+    float x, y, z;
+    int8_t nx, ny, nz;
+    uint8_t powr;
+    uint8_t flags;
+    uint8_t slot;
+    uint8_t _pad[2];
+};
+static_assert(sizeof(DetectorPulsePayload) == 20, "DetectorPulsePayload must be 20 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

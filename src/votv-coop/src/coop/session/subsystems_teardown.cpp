@@ -166,6 +166,7 @@
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
+#include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
 
 namespace coop::subsystems {
 
@@ -333,6 +334,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::photo_flash_sync::OnDisconnect();
     coop::door_dent_sync::OnDisconnect();
     coop::craft_sync::OnDisconnect();
+    coop::detector_sync::OnDisconnect();
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the
