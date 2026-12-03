@@ -3,6 +3,7 @@
 #include "coop/dev/director/stage.h"
 
 #include "coop/config/config.h"
+#include "coop/dev/director/peer_stand.h"
 #include "coop/dev/director/routes.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/shelter_spot.h"
@@ -86,11 +87,15 @@ bool Hop(DirectorGoal& goal, uint32_t epoch, const char* what, F&& body) {
 }
 
 struct Anchor {
-    const char*      name;
+    std::string      name;
     ue_wrap::FVector at;
     bool             routed = false;
     float            route  = 0.f;
+    bool             beside = false;   // a stand beside another player, not a fixed spot of the map
 };
+
+// How the log names where an anchor is: "at the bed anchor", "beside slot 0 (Name)".
+std::string Where(const Anchor& a) { return a.beside ? "beside " + a.name : "at the " + a.name + " anchor"; }
 
 }  // namespace
 
@@ -144,16 +149,20 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         return true;
     }
 
-    // The anchors: the bed spot where the base has one, and the KPP gate.
+    // The anchors: the bed spot where the base has one, the KPP gate, and a stand beside each other player. The fixed
+    // spots come first, so an equal route (a goal both are within reach of) is the spot the game has always accepted.
     std::vector<Anchor> anchors;
-    if (!Hop(goal, epoch, "bed", [&] {
+    std::vector<PeerStand> peers;
+    if (!Hop(goal, epoch, "anchors", [&] {
             void* const me = LivePawn();
             if (!me) return;
             const SS::Target bed = SS::Choose(me);
             if (bed.kind == SS::Kind::Bed) anchors.push_back({"bed", {bed.x, bed.y, bed.z}});
+            peers = PeerStands(me, from, to);
         }))
         return false;
     anchors.push_back({"KPP", {PN::kKPPSpawnX, PN::kKPPSpawnY, PN::kKPPSpawnZ}});
+    for (const PeerStand& s : peers) anchors.push_back({s.label, s.at, false, 0.f, true});
     for (Anchor& a : anchors) {
         // An anchor already within reach of the goal is the goal itself: a route of nothing, which RouteInLegs does not
         // answer (it asks the NavMesh for a way, and there is none to take). Without this a walk TO the KPP gate never
@@ -208,18 +217,18 @@ bool StageWalk(DirectorGoal& goal, const char* why) {
         ::Sleep(kLandPollMs);
     }
     if (!teleported || off < 0.f || off > kLandedCm) {
-        UE_LOGW("director: the stage's teleport to the %s anchor for %s %s", best->name, why,
+        UE_LOGW("director: the stage's teleport %s for %s %s", Where(*best).c_str(), why,
                 teleported ? "did not land: the pawn does not read at it" : "reported failure");
         goal.failed = true;
         goal.failReason = "the stage's teleport did not land";
         return false;
     }
     if (pawnRouted)
-        UE_LOGI("director: PLACED at the %s anchor for %s: route %.0f m instead of %.0f m", best->name, why,
+        UE_LOGI("director: PLACED %s for %s: route %.0f m instead of %.0f m", Where(*best).c_str(), why,
                 best->route / 100.f, pawnRoute / 100.f);
     else
-        UE_LOGI("director: PLACED at the %s anchor for %s: route %.0f m instead of a straight %.0f m with no route",
-                best->name, why, best->route / 100.f, walkerCm / 100.f);
+        UE_LOGI("director: PLACED %s for %s: route %.0f m instead of a straight %.0f m with no route",
+                Where(*best).c_str(), why, best->route / 100.f, walkerCm / 100.f);
     return true;
 }
 

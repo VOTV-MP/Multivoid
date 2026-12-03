@@ -101,8 +101,8 @@ public:
 class ControlManager {
 public:
     void Add(std::unique_ptr<IProcess> proc);
-    // First the stage (stage.h): a walk that would cross the map starts at the known-good anchor nearest its
-    // goal, and the deadline counts from there. Then drive until goal.grabbed / goal.reached / goal.failed /
+    // First the stage (stage.h): a walk that would cross the map starts at the anchor (a fixed spot, or a stand beside
+    // another player) nearest its goal, and the deadline counts from there. Then drive until goal.grabbed / goal.reached / goal.failed /
     // the deadline, or until the walks' epoch moves past the goal's. Returns true iff the goal was grabbed or
     // reached.
     bool Run(DirectorGoal& goal, int maxSeconds);

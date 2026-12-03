@@ -442,6 +442,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/director/player_context.cpp
     src/coop/dev/director/control_manager.cpp
     src/coop/dev/director/stage.cpp
+    src/coop/dev/director/peer_stand.cpp
     src/coop/dev/director/detour.cpp
     src/coop/dev/director/leg_blocker.cpp
     src/coop/dev/director/blocker_delete.cpp
