@@ -121,7 +121,9 @@ bool CallPlayerFn(void* mainPlayer, const ue_wrap::facts::Function& row) {
         UE_LOGW("flashlight_setup: '%ls' not found on %ls", row.Name(), row.Class());
         return false;
     }
-    return R::CallFunction(mainPlayer, fn.Fn(), nullptr);
+    const bool ok = R::CallFunction(mainPlayer, fn.Fn(), nullptr);
+    if (!ok) UE_LOGW("flashlight_setup: '%ls' faulted", row.Name());
+    return ok;
 }
 
 bool Enabled() {

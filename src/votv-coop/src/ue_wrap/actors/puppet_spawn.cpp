@@ -10,6 +10,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/reflected_offset.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -319,7 +320,10 @@ static void* SpawnPuppetMainPlayer(const FVector& loc,
         void* attachParent = ReadPtr(comp, P::off::USceneComponent_AttachParent);
         const uint8_t visByte = ReadAt<uint8_t>(comp, P::off::USceneComponent_VisFlagsByte);
         const uint8_t hiddenByte = ReadAt<uint8_t>(comp, P::off::USceneComponent_HiddenFlagsByte);
-        const bool bVisible = (visByte & (1u << 4)) != 0;
+        int32_t visOff = -1;
+        uint8_t visMask = 0;
+        const bool bVisible = R::FindBoolProperty(R::ClassOf(comp), L"bVisible", visOff, visMask) && visOff >= 0 &&
+                              (ReadAt<uint8_t>(comp, static_cast<size_t>(visOff)) & visMask) != 0;
         const bool bHiddenInGame = (hiddenByte & (1u << 2)) != 0;
         void* skinAsset = ReadPtr(comp, P::off::USkinnedMesh_SkeletalMesh);
         std::wstring parentClass = attachParent ? R::ClassNameOf(attachParent) : L"<null>";

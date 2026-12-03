@@ -438,9 +438,10 @@ inline constexpr size_t USceneComponent_AttachParent      = 0x00C0;
 // USceneComponent::AttachChildren @ +0x00D0 (Engine.hpp:17902), TArray<USceneComponent*>: the walk
 // that finds the Characters attached to a prop, as AActor::GetAttachedActors finds attached actors.
 inline constexpr size_t USceneComponent_AttachChildren    = 0x00D0;
-// USceneComponent flag bytes: bVisible is bit 4 of 0x14C, bHiddenInGame bit 2 of 0x14D
-// (Engine.hpp:17917 ordering); logged raw, masked at the read site.
-inline constexpr size_t USceneComponent_VisFlagsByte      = 0x014C;  // bVisible @ bit 4
+// USceneComponent flag bytes: the visibility bits sit in 0x14C and bHiddenInGame in 0x14D (Engine.hpp:17917 ordering).
+// bVisible is NOT bit 4 (a visible body mesh reads 0x63): read it by reflection (reflection::FindBoolProperty).
+// The bytes are logged raw.
+inline constexpr size_t USceneComponent_VisFlagsByte      = 0x014C;  // the byte holding bVisible
 inline constexpr size_t USceneComponent_HiddenFlagsByte   = 0x014D;  // bHiddenInGame @ bit 2
 
 // USceneComponent::RelativeLocation @ +0x011C (Engine.hpp:17904): the BP-authored offset to the
