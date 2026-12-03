@@ -54,7 +54,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::ambient_creature_sync::OnDisconnect();
     coop::ambient_fixture_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its fixtures and their numbers
     coop::sus_hole_intent::OnDisconnect();
-    coop::ambient_births::OnDisconnect();
+    coop::ambient_births::OnDisconnect(edge);  // on LastPeerLeft the queues stay and the standing are announced again
     coop::event_fire_sync::OnDisconnect();  // restore the client scheduler (allEvents.Num) + drop the queued fires
     coop::event_active_sync::OnDisconnect(edge);  // drop the begun-events map and its world stamp; on LastPeerLeft the host keeps both
     coop::creature_event_relay::OnDisconnect();  // a client's applied creature events back out; both halves' state; the session

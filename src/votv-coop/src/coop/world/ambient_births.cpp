@@ -187,6 +187,27 @@ void SeedLate() {
     }
 }
 
+// Every instance that stands, announced as a birth: the six classes are asked by name once. Births it repeats are the
+// header's allowed repeat.
+void SeedStanding() {
+    g_setAsked = ~uint64_t{0};
+    for (size_t i = 0; i < kClasses; ++i) g_seeded[i] = g_seedPending[i] = false;
+    for (size_t i = 0; i < kClasses; ++i) {
+        Class c = static_cast<Class>(i);
+        Class seen;
+        void* cls = OI::ClassByName(kNames[i]);
+        if (cls && Recognise(cls, seen)) {
+            g_seeded[i] = true;
+            g_seedPending[i] = false;
+            OI::ForEachInstance(cls, &SeedOne, &c);
+        }
+    }
+}
+
+// A host whose last client left: the queues and the recording stay, and the lanes that dropped what they tracked (the
+// walking trees, the fog) are told every standing instance again, appended behind the events kept.
+bool g_reseed = false;
+
 }  // namespace
 
 // The session pump calls this every tick until the session ends: the end subscriptions are asked until they take, the
@@ -196,6 +217,12 @@ void Install() {
     SubscribeEnds();
     if (g_active) {
         SeedLate();
+        if (g_reseed) {
+            g_reseed = false;
+            const size_t before = g_raw.size();
+            SeedStanding();
+            UE_LOGI("ambient_births: the last client left; %zu standing ambient actors announced again", g_raw.size() - before);
+        }
         return;
     }
     if (!g_listening) {
@@ -213,19 +240,9 @@ void Install() {
     g_ready.clear();
     g_loading.clear();
     g_fullSaid = false;
-    g_setAsked = ~uint64_t{0};  // the seed below asks each class by name once
+    g_reseed = false;
     g_active = true;
-    for (size_t i = 0; i < kClasses; ++i) g_seeded[i] = g_seedPending[i] = false;
-    for (size_t i = 0; i < kClasses; ++i) {
-        Class c = static_cast<Class>(i);
-        Class seen;
-        void* cls = OI::ClassByName(kNames[i]);
-        if (cls && Recognise(cls, seen)) {
-            g_seeded[i] = true;
-            g_seedPending[i] = false;
-            OI::ForEachInstance(cls, &SeedOne, &c);
-        }
-    }
+    SeedStanding();
     UE_LOGI("ambient_births: recording; %zu ambient actors stand", g_raw.size());
 }
 
@@ -241,7 +258,14 @@ void Drain(Mask mask, std::vector<Event>& out) {
     g_ready.resize(keep);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // The queues hold what happened since the last drain (a lane drains every tick), the death of a fixture the host
+    // keeps among it: they stay, and so does the recording. A queued object is checked live or compared by its slot by
+    // each consumer, so none needs dropping on a world change.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        g_reseed = true;
+        return;
+    }
     g_active = false;
     g_raw.clear();
     g_ready.clear();
