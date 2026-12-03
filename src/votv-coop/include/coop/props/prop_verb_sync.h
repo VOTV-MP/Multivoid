@@ -14,10 +14,13 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net {
 class Session;
 struct PropVerbAskPayload;
 struct PropVerbStatePayload;
+struct EventCuePayload;
 }  // namespace coop::net
 
 namespace coop::prop_verb_sync {
@@ -27,6 +30,9 @@ void Tick();
 
 void OnAsk(int senderSlot, const coop::net::PropVerbAskPayload& p);  // HOST
 void OnState(const coop::net::PropVerbStatePayload& p);              // CLIENT
+// The car keys' alarm, as the host sounded it (EventCue 144): each copy sounds its own car. True when it was this cue.
+inline constexpr uint32_t kCueCarAlarm = 144;
+bool OnCue(const coop::net::EventCuePayload& p);
 
 void OnDisconnect();
 
