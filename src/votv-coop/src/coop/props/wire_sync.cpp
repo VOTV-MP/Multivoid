@@ -16,6 +16,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/session/teleport_client.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
@@ -51,6 +52,7 @@ using ue_wrap::FVector;
 UE_FACT_FN(kRowPass, "wire_sync", L"wire_C", L"pass", Declared);
 UE_FACT_FN(kRowPart, "wire_sync", nullptr, L"wirePass", AnyClass);
 UE_FACT_FN(kRowTp, "wire_sync", L"prop_wireComponent_tpBeam_C", L"tp", Declared);
+UE_FACT_FN(kRowTeleport, "wire_sync", L"mainPlayer_C", L"teleportWObackrooms", Declared);
 UE_FACT_FN(kRowSparkL, "wire_sync", L"prop_wireSpark_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowSparkR, "wire_sync", L"prop_wireSpark_C", L"playerHandUse_RMB", Declared);
 UE_FACT_FN(kRowSparkUp, "wire_sync", L"prop_wireSpark_C", L"playerHandRelease_RMB", Declared);
@@ -93,7 +95,8 @@ Show ShowOf(void* part) {
     static const wchar_t* const kReplay[] = {L"prop_wireComponent_bulb_C",      L"prop_wireComponent_pixel_C",
                                              L"prop_wireComponent_polarized_C", L"prop_wireComponent_polarizedRef_C",
                                              L"prop_wireComponent_piezo_C",     L"prop_wireComponent_laserSensor_C",
-                                             L"prop_wireComponent_laser_C",     L"prop_wireComponent_tpBeam_C"};
+                                             L"prop_wireComponent_laser_C",     L"prop_wireComponent_tpBeam_C",
+                                             L"prop_wireComponent_piston_C",    L"prop_wireComponent_axis_C"};
     const R::FName& n = R::NameOf(R::ClassOf(part));
     for (const wchar_t* c : kReplay)
         if (R::NameEquals(n, c)) return Show::Replay;
@@ -416,7 +419,31 @@ void OnPartPost(const sg::Call& c) {
     }
 }
 
-sg::Verdict OnTpPre(const sg::Call&) { return IsClient() && !g_applying ? sg::Verdict::Cancel : sg::Verdict::Run; }
+// A teleport beam's `tp` moves what stands in it, the host's alone: a client's copy (its look replayed) moves nothing,
+// and the host's beam moving another player's body there is that player's teleport, ordered to its machine.
+sg::Verdict OnTpPre(const sg::Call&) { return IsClient() ? sg::Verdict::Cancel : sg::Verdict::Run; }
+uint64_t g_tpAt[N::kMaxPeers] = {};
+uint32_t g_tpSent = 0;
+sg::Verdict OnTeleportPre(const sg::Call& c) {
+    if (!IsHost() || !c.callerObject || !R::NameEquals(R::NameOf(R::ClassOf(c.callerObject)), L"prop_wireComponent_tpBeam_C"))
+        return sg::Verdict::Run;
+    const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
+    if (slot == 0 || slot >= N::kMaxPeers) return sg::Verdict::Run;   // the host's own player, or no player's
+    const int32_t ot = R::FindPropertyOffset(c.function, L"newTransform");
+    const float* const xf = ot >= 0 ? reinterpret_cast<const float*>(sg::OutParamPtr(c, ot)) : nullptr;
+    if (!xf) return sg::Verdict::Cancel;
+    // FTransform: its rotation's quaternion (x, y, z, w), then its translation.
+    const float qx = xf[0], qy = xf[1], qz = xf[2], qw = xf[3];
+    const float yaw = std::atan2(2.f * (qw * qz + qx * qy), 1.f - 2.f * (qy * qy + qz * qz)) * 57.2957795f;
+    const uint64_t now = ::GetTickCount64();
+    if (g_tpAt[slot] && now < g_tpAt[slot] + 1000) return sg::Verdict::Cancel;   // a beam passes each frame: one order
+    g_tpAt[slot] = now;
+    const ue_wrap::FVector to{xf[4], xf[5], xf[6]};
+    if (coop::teleport_client::OrderToPose(*g_session, slot, to, ue_wrap::FRotator{0.f, yaw, 0.f}) && ++g_tpSent <= 6)
+        UE_LOGI("wire_sync: HOST a teleport beam moved slot %u -- ordered to (%.0f, %.0f, %.0f), yaw %.0f (scale %.2f %.2f %.2f)",
+                slot, to.X, to.Y, to.Z, yaw, xf[8], xf[9], xf[10]);
+    return sg::Verdict::Cancel;
+}
 
 void RunPass(void* wire) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(wire), L"pass"));
@@ -542,7 +569,8 @@ void Install(N::Session* session) {
         {&kRowTp, 0x57495233, &OnTpPre, nullptr},              {&kRowSparkL, 0x57495234, &OnSparkLmbPre, nullptr},
         {&kRowSparkR, 0x57495235, nullptr, &OnSparkRmbPost},   {&kRowSparkUp, 0x57495236, nullptr, &OnSparkUpPost},
         {&kRowButton, 0x57495237, &OnButtonPre, nullptr},      {&kRowAttachA, 0x57495238, &OnAttachAPre, nullptr},
-        {&kRowAttachB, 0x57495239, &OnAttachBPre, &OnAttachBPost}, {&kRowCut, 0x5749523A, &OnCutPre, nullptr}};   // 'WIR1'..
+        {&kRowAttachB, 0x57495239, &OnAttachBPre, &OnAttachBPost}, {&kRowCut, 0x5749523A, &OnCutPre, nullptr},
+        {&kRowTeleport, 0x5749523B, &OnTeleportPre, nullptr}};   // 'WIR1'..
     for (const Row& r : kRows)
         if (!sg::WatchName(*r.row, r.tag, r.pre, r.post)) UE_LOGE("wire_sync: a watch on a wire's verbs was refused");
 }
