@@ -3,6 +3,7 @@
 #include "coop/interactables/window_stroke_sync.h"
 
 #include "coop/config/config.h"
+#include "coop/interactables/window_dirt_sync.h"
 #include "coop/element/object_scan_hub.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -10,6 +11,8 @@
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/devices/window_canvas.h"
 #include "ue_wrap/engine/world_identity.h"
@@ -18,6 +21,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <deque>
 #include <utility>
 #include <vector>
@@ -49,11 +53,21 @@ std::atomic<bool> g_armed{false};  // connected: the observer ignores every draw
 int  g_wireApplyDepth = 0;         // GT: our own replay's draw is not a local stroke
 bool g_hookInstalled = false;
 bool g_hookArmed = false;
+bool g_preInstalled = false;
+bool g_preArmed = false;
+int32_t g_offPos = -1, g_offSize = -1, g_offRot = -1;   // K2_DrawMaterial's parameters
+float g_lastDabSize = 0.f;   // the size of the dab the pre-hook just saw, for the post-hook's corner
 ue_wrap::facts::Resolved g_drawHook;  // the function the post-hook is installed on, armed and disarmed there
 int  g_resolveRetry = 0;   // frames left before the next resolve attempt (GT only)
 
-// Outbound: stroke corners taken inside the Func hook, sent from Tick (both game thread).
-std::vector<std::pair<float, float>> g_outbound;
+// Outbound: stroke corners (and edges) taken inside the Func hook, sent from Tick (both game thread).
+struct Corner {
+    float x, y, size;
+};
+std::vector<Corner> g_outbound;
+// HOST: splotches its window drew, taken inside the pre-hook, sent from Tick.
+std::vector<coop::net::WindowSplotchPayload> g_splotches;
+uint64_t g_splotchesSent = 0, g_splotchesDrawn = 0;
 
 // Inbound: dabs waiting for the window to be present and the canvas to be free.
 struct Pending {
@@ -63,6 +77,7 @@ struct Pending {
 std::deque<Pending> g_inbound;
 
 uint64_t g_sent = 0, g_applied = 0, g_unsent = 0, g_expired = 0;
+uint64_t g_seen = 0;  // this player's own dabs observed
 
 // ---- the window singleton, found by the shared scan ----
 void*    g_window = nullptr;
@@ -114,22 +129,45 @@ void OnDrawPost(void* /*canvas*/, void* sourceObject, void* /*result*/) {
     if (!WC::IsStrokeDraw(sourceObject)) return;
     float x = 0.f, y = 0.f;
     if (!WC::ReadStrokeCorner(sourceObject, x, y) || g_outbound.size() >= kMaxQueued) return;
-    g_outbound.emplace_back(x, y);
+    g_outbound.push_back(Corner{x, y, g_lastDabSize});
+    ++g_seen;
+}
+
+// Func pre-hook on the same K2_DrawMaterial, armed on the host while connected: the draw's own parameters. A draw on
+// the window from its `dirty` is a splotch, taken whole; a stroke's leaves its edge for the post-hook's corner.
+ue_wrap::script_gate::Verdict OnDrawPre(void* /*canvas*/, void* sourceObject, const uint8_t* parms) {
+    if (g_wireApplyDepth > 0 || !parms || !WC::IsWindow(sourceObject) || g_offPos < 0 || g_offSize < 0 || g_offRot < 0)
+        return ue_wrap::script_gate::Verdict::Run;
+    ue_wrap::FVector2D pos{}, size{};
+    float rot = 0.f;
+    std::memcpy(&pos, parms + g_offPos, sizeof(pos));
+    std::memcpy(&size, parms + g_offSize, sizeof(size));
+    std::memcpy(&rot, parms + g_offRot, sizeof(rot));
+    void* const splotchFn = WC::SplotchFunction();
+    if (splotchFn && ue_wrap::ufunction_hook::CurrentCallerFrame().function == splotchFn) {
+        if (g_splotches.size() < kMaxQueued) g_splotches.push_back(coop::net::WindowSplotchPayload{pos.X, pos.Y, size.X, rot});
+    } else {
+        g_lastDabSize = size.X;
+    }
+    return ue_wrap::script_gate::Verdict::Run;
 }
 
 void SendOutbound(coop::net::Session* s) {
     if (g_outbound.empty()) return;
     float size = 0.f, opac = 0.f, col = 0.f;
     if (!WC::ReadHeldBrush(coop::players::Registry::Get().Local(), size, opac, col)) {
-        g_unsent += g_outbound.size();  // not the local hand's sponge: a thrown sponge hit the window
+        // Not the local hand's sponge: a thrown sponge, or a sponge no one holds, hit the window. No brush to send; on
+        // the host its place goes to the grime lane, which sends that part of the picture.
+        g_unsent += g_outbound.size();
+        for (const Corner& c : g_outbound) coop::window_dirt_sync::MarkChanged(c.x, c.y, c.size, c.size);
         if (Verbose()) UE_LOGI("window_stroke: %zu dab(s) without a held sponge -- not sent", g_outbound.size());
         g_outbound.clear();
         return;
     }
-    for (const auto& corner : g_outbound) {
+    for (const Corner& corner : g_outbound) {
         coop::net::WindowStrokePayload p{};
-        p.x = corner.first;
-        p.y = corner.second;
+        p.x = corner.x;
+        p.y = corner.y;
         p.size = size;
         p.opac = opac;
         p.col = col;
@@ -140,6 +178,18 @@ void SendOutbound(coop::net::Session* s) {
                     static_cast<unsigned long long>(g_sent), p.x, p.y, p.size, p.opac, p.col);
     }
     g_outbound.clear();
+}
+
+// HOST: its window's splotches, to every client.
+void SendSplotches(coop::net::Session* s) {
+    for (const coop::net::WindowSplotchPayload& p : g_splotches) {
+        if (!s->SendReliable(coop::net::ReliableKind::WindowSplotch, &p, sizeof(p))) continue;
+        ++g_splotchesSent;
+        if (Verbose() || g_splotchesSent <= 6)
+            UE_LOGI("window_stroke: HOST sent splotch #%llu at (%.1f,%.1f) size=%.0f rot=%.0f",
+                    static_cast<unsigned long long>(g_splotchesSent), p.x, p.y, p.size, p.rot);
+    }
+    g_splotches.clear();
 }
 
 void ApplyInbound() {
@@ -181,6 +231,13 @@ void ApplyInbound() {
                     dab.x, dab.y);
             return;
         }
+        if (dab.splotch) {
+            ++g_splotchesDrawn;
+            if (Verbose() || g_splotchesDrawn <= 6)
+                UE_LOGI("window_stroke: CLIENT drew the host's splotch #%llu at (%.1f,%.1f) size=%.0f rot=%.0f",
+                        static_cast<unsigned long long>(g_splotchesDrawn), dab.x, dab.y, dab.size, dab.rot);
+            continue;
+        }
         ++g_applied;
         if (Verbose() || g_applied <= 3 || g_applied % 200 == 0)
             UE_LOGI("window_stroke: applied #%llu at (%.1f,%.1f) size=%.0f opac=%.2f",
@@ -210,6 +267,20 @@ void OnReliable(const coop::net::WindowStrokePayload& payload, uint8_t senderPee
     if (Verbose())
         UE_LOGI("window_stroke: received (%.1f,%.1f) from slot %u", dab.x, dab.y,
                 static_cast<unsigned>(senderPeerSlot));
+}
+
+void OnSplotch(const coop::net::WindowSplotchPayload& payload) {
+    WC::Dab dab;
+    dab.x = payload.x;
+    dab.y = payload.y;
+    dab.size = payload.size;
+    dab.rot = payload.rot;
+    dab.splotch = true;
+    if (g_inbound.size() >= kMaxQueued) {
+        g_inbound.pop_front();
+        ++g_expired;
+    }
+    g_inbound.push_back(Pending{dab, Clock::now() + kInboundTtl});
 }
 
 void Tick() {
@@ -252,23 +323,50 @@ void Tick() {
         ue_wrap::ufunction_hook::SetArmed(g_drawHook.Fn(), &OnDrawPost, connected);
         g_hookArmed = connected;
     }
+    // The pre-hook reads the draw's parameters, which only the host needs: its splotches, and the edge of a dab it
+    // cannot send.
+    const bool host = connected && s->role() == coop::net::Role::Host;
+    if (!g_preInstalled && g_hookInstalled) {
+        void* const fn = g_drawHook.Fn();
+        g_offPos = R::FindParamOffset(fn, L"ScreenPosition");
+        g_offSize = R::FindParamOffset(fn, L"ScreenSize");
+        g_offRot = R::FindParamOffset(fn, L"Rotation");
+        g_preInstalled = ue_wrap::ufunction_hook::InstallPreHook(g_drawHook, &OnDrawPre, /*armed=*/host);
+        g_preArmed = host;
+        if (g_preInstalled) UE_LOGI("window_stroke: K2_DrawMaterial pre-hook installed (pos@%d size@%d rot@%d)", g_offPos,
+                                    g_offSize, g_offRot);
+        else UE_LOGW("window_stroke: K2_DrawMaterial pre-hook refused -- the host's splotches go out in its pictures");
+    }
+    if (g_preInstalled && g_preArmed != host) {
+        ue_wrap::ufunction_hook::SetArmed(g_drawHook.Fn(), &OnDrawPre, host);
+        g_preArmed = host;
+    }
     if (!connected) {
         g_outbound.clear();
         return;
     }
     SendOutbound(s);
+    if (host) SendSplotches(s);
+    else g_splotches.clear();
     ApplyInbound();
 }
 
+void* Window() { return ResolveWindow(); }
+
+uint64_t DabsDrawn(bool local) { return local ? g_seen : g_seen + g_applied; }
+
 void OnDisconnect() {
-    if (g_sent || g_applied || g_unsent || g_expired)
-        UE_LOGI("window_stroke: session end -- sent=%llu applied=%llu unsent=%llu expired=%llu",
-                static_cast<unsigned long long>(g_sent), static_cast<unsigned long long>(g_applied),
-                static_cast<unsigned long long>(g_unsent), static_cast<unsigned long long>(g_expired));
+    if (g_sent || g_applied || g_unsent || g_expired || g_splotchesSent || g_splotchesDrawn)
+        UE_LOGI("window_stroke: session end -- sent=%llu applied=%llu unsent=%llu expired=%llu splotches sent=%llu "
+                "drawn=%llu", static_cast<unsigned long long>(g_sent), static_cast<unsigned long long>(g_applied),
+                static_cast<unsigned long long>(g_unsent), static_cast<unsigned long long>(g_expired),
+                static_cast<unsigned long long>(g_splotchesSent), static_cast<unsigned long long>(g_splotchesDrawn));
     g_armed.store(false, std::memory_order_relaxed);
     g_outbound.clear();
+    g_splotches.clear();
+    g_splotchesSent = g_splotchesDrawn = 0;
     g_inbound.clear();
-    g_sent = g_applied = g_unsent = g_expired = 0;
+    g_sent = g_applied = g_unsent = g_expired = g_seen = 0;
     WC::ReleaseBrush();
 }
 

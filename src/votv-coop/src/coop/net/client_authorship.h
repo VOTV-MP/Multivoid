@@ -277,6 +277,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
     case ReliableKind::PropSwitchState:
+    case ReliableKind::WindowImage:
+    case ReliableKind::WindowSplotch:
+    case ReliableKind::WindowTile:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:

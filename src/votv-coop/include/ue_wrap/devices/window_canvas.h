@@ -15,14 +15,20 @@
 
 #pragma once
 
+#include <cstdint>
+#include <vector>
+
 namespace ue_wrap::window_canvas {
 
-// One dab, in the render target's pixel space.
+// One dab, in the render target's pixel space. A splotch is the window's own dirt draw (`dirty`): the material
+// mat_cleanbrush_glassdirt, square, turned by `rot` degrees about its centre; opac and col are unused for it.
 struct Dab {
     float x = 0.f, y = 0.f;  // top-left corner (the window's field A)
     float size = 0.f;        // edge length
     float opac = 0.f;        // brush material scalar "opac"
     float col = 0.f;         // brush material scalar "col" (0 = paint clean)
+    bool splotch = false;
+    float rot = 0.f;         // degrees, a splotch's
 };
 
 // Resolve d_window_C (fields A, canv, cv; the Canvas event) and UCanvas::K2_DrawMaterial.
@@ -48,8 +54,35 @@ bool ReadHeldBrush(void* mainPlayer, float& size, float& opac, float& col);
 bool IsSignalPlaying();
 
 // Replay one dab on `window`: open or join the session through Canvas, then draw with a brush
-// material instance this module owns. False when anything is unresolved. Game thread.
+// material instance this module owns (a splotch with the window's own dirt material). False when anything is
+// unresolved. Game thread.
 bool DrawDab(void* window, const Dab& d);
+
+// The window's `dirty`, the function whose K2_DrawMaterial is a splotch. Null until resolved.
+void* SplotchFunction();
+
+// The window's render target size in pixels (1645x512 in 0.9.0n). False when unresolved.
+bool TargetSize(void* window, int32_t& w, int32_t& h);
+
+// True while the window's stroke session is open (`cv`): a dab drew within the last 0.25 s. Raw field read.
+bool SessionOpen(void* window);
+
+// The window's whole picture as the game saves it: its own getCode, the render target's encoded bytes (image format
+// 2, quality 90), read back without the canvas. False when unresolved or empty. Game thread.
+bool ReadImage(void* window, std::vector<uint8_t>& out);
+
+// Draw a picture ReadImage gave over the whole render target, replacing it, inside the window's own Canvas session as
+// a dab is (never through setCode, whose own endDraw can close a session another draw holds). False while a signal
+// plays or when anything is unresolved. Game thread.
+bool DrawImage(void* window, const std::vector<uint8_t>& bytes);
+
+// One part of the window's picture, encoded as getCode encodes the whole (JPEG, quality 90): the target's pixels
+// x..x+w, y..y+h copied into a render target of that size this module keeps, then that target's bytes. False when
+// anything is unresolved. Game thread.
+bool ReadTile(void* window, int32_t x, int32_t y, int32_t w, int32_t h, std::vector<uint8_t>& out);
+
+// Draw a picture ReadTile gave over that part of the render target, as DrawImage draws the whole. Game thread.
+bool DrawImageAt(void* window, const std::vector<uint8_t>& bytes, int32_t x, int32_t y, int32_t w, int32_t h);
 
 // Release the owned brush material (session teardown). Game thread.
 void ReleaseBrush();

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 329;
+inline constexpr uint16_t kProtocolVersion = 330;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,20 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // HOST->ALL, chunked (BlobChunkPayload): the bay window's whole grime picture in parts
+    // (coop/interactables/window_dirt_sync): to a joiner at its connect, and in place of its tiles when most of the
+    // window changed at once. Never relayed; not pre-world.
+    WindowImage = 326,
+
+    // HOST->ALL: a dirt splotch the host's window drew (its `dirty`: mat_cleanbrush_glassdirt at a random place, size
+    // and angle); every client draws the same splotch (coop/interactables/window_stroke_sync). Never relayed; not
+    // pre-world. WindowSplotchPayload.
+    WindowSplotch = 327,
+
+    // HOST->ALL, chunked (BlobChunkPayload): one tile of the bay window's picture, [u16 x][u16 y][u16 w][u16 h][JPEG],
+    // after a change no other message carried (a dab of a sponge no one holds); a client draws it over that part of its
+    // window (coop/interactables/window_dirt_sync). Never relayed; not pre-world.
+    WindowTile = 328,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -3713,6 +3727,16 @@ struct WindowStrokePayload {
 static_assert(sizeof(WindowStrokePayload) == 24, "WindowStrokePayload must be 24 bytes");
 static_assert(sizeof(WindowStrokePayload) <= 256 - 20 - 8,
               "WindowStrokePayload must fit in one reliable datagram");
+
+// One dirt splotch on the bay window (WindowSplotch): the draw's top-left pixel, its edge (the splotch is square, 10 to
+// 200 px) and its rotation in degrees, as the host's `dirty` drew it.
+struct WindowSplotchPayload {
+    float x;      // 4 -- top-left, render-target pixels
+    float y;      // 4
+    float size;   // 4 -- edge, pixels
+    float rot;    // 4 -- degrees
+};
+static_assert(sizeof(WindowSplotchPayload) == 16, "WindowSplotchPayload must be 16 bytes");
 
 static_assert(sizeof(BroomStrokePayload) == 48, "BroomStrokePayload must be 48 bytes");
 static_assert(sizeof(BroomStrokePayload) <= 256 - 20 - 8,
