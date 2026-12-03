@@ -9,6 +9,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/world/explosion_parking.h"
@@ -224,12 +225,21 @@ void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     if (classId == static_cast<int>(X::Cls::Explosion)) coop::explosion_request::OnClientBirth(sourceObject, result);
     // A shared prop's own explosion, no source kind of the request lane's: kept to its begin play, whose capture reads it
     // and asks the host for it (OnCapturePre); the explosion itself never runs here.
-    if (const uint32_t eid = SharedPropEid(sourceObject);
-        eid && ue_wrap::explosion_source::KindOfClass(R::ClassOf(sourceObject)) == ue_wrap::explosion_source::Kind::None) {
-        g_propBlasts.push_back(PropBlast{result, R::InternalIndexOf(result), eid, NowMs()});
-        UE_LOGI("[EXPLOSION] a shared prop's explosion here (src=%ls eid=%u): asked of the host at its begin play",
-                R::ClassNameOf(sourceObject).c_str(), eid);
-        return;
+    // So is a grenade's or a pipe bomb's out of the hand (the request lane asks for one only in it), and the blast of this
+    // player's own held item that is no source kind (a rifle's shot, the fork in a socket): that one with no prop (eid 0).
+    {
+        namespace XS = ue_wrap::explosion_source;
+        const XS::Kind k = XS::KindOfClass(sourceObject ? R::ClassOf(sourceObject) : nullptr);
+        const bool inHand = sourceObject && coop::hand_item::IsLocalHandViewActor(sourceObject);
+        const bool thrown = (k == XS::Kind::Grenade || k == XS::Kind::Pipebomb || k == XS::Kind::PoopGrenade ||
+                             k == XS::Kind::SoapGrenade) && !inHand;
+        const uint32_t eid = SharedPropEid(sourceObject);
+        if ((eid && (k == XS::Kind::None || thrown)) || (inHand && k == XS::Kind::None)) {
+            g_propBlasts.push_back(PropBlast{result, R::InternalIndexOf(result), eid, NowMs()});
+            UE_LOGI("[EXPLOSION] a %s explosion here (src=%ls eid=%u): asked of the host at its begin play",
+                    eid ? "shared prop's" : "held item's", R::ClassNameOf(sourceObject).c_str(), eid);
+            return;
+        }
     }
     const int32_t index = R::InternalIndexOf(result);
     if (void** r = static_cast<void**>(UH::CurrentResult())) *r = nullptr;
@@ -505,6 +515,25 @@ void OnPropRequest(int senderSlot, const uint8_t* data, size_t len) {
         return dx * dx + dy * dy + dz * dz;
     };
     const auto it = g_propAskAt.find(p.eid);
+    if (p.eid == 0) {
+        // A held item's own blast (its holder's): no prop to stand; the sender's body within 150 m of it, at its pace.
+        const bool near = rp && rp->valid() && E::TryGetActorLocation(rp->GetActor(), body) && dist2(body) <= 15000.f * 15000.f;
+        const char* why = !near ? "the sender is far" : g_slotAskAt[senderSlot] && now < g_slotAskAt[senderSlot] + 150 ? "too soon" : nullptr;
+        if (why) {
+            UE_LOGI("[EXPLOSION] HOST refused slot %d's held item's explosion: %s", senderSlot, why);
+            return;
+        }
+        g_slotAskAt[senderSlot] = now;
+        const X::Cls cls = static_cast<X::Cls>(p.blast.classId);
+        if (!X::ResolveNow(cls)) return;
+        const X::Params params{p.blast.damage, p.blast.radius, p.blast.force, p.blast.fireStrength, p.blast.fireFuel,
+                               p.blast.innerShake, p.blast.outerShake, static_cast<int32_t>(p.blast.objType),
+                               (p.blast.flags & 1u) != 0, (p.blast.flags & 2u) != 0};
+        void* const actor = X::SpawnDeferred(cls, p.blast.loc, p.blast.rot, p.blast.scale, params, IgnoreActorOf(p.blast));
+        UE_LOGI("[EXPLOSION] HOST made slot %d's held item's explosion (class=%u ok=%d)", senderSlot,
+                static_cast<unsigned>(p.blast.classId), actor ? 1 : 0);
+        return;
+    }
     const char* why = !src                                                               ? "its prop is gone here"
                       : !E::TryGetActorLocation(src, at) || dist2(at) > 600.f * 600.f     ? "not at its prop"
                       : !rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), body) || dist2(body) > 8000.f * 8000.f

@@ -1534,6 +1534,9 @@ enum class ReliableKind : uint16_t {
     // a dingus's blast): the prop by its eid and the explosion as the host would send it (coop/world/explosion_sync). The
     // host makes it if its own copy of the prop still stands. Never relayed; not pre-world. PropExplosionRequestPayload.
     PropExplosionRequest = 368,
+    // CLIENT->HOST a strike its player's lightning rod made (coop/world/weather_lightning): its place. The host makes its own
+    // strike there, which goes to every other peer as LightningStrike. Never relayed; not pre-world. LightningStrikePayload.
+    RodStrike = 369,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
