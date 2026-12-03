@@ -179,6 +179,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PropSyncClaim:
     case ReliableKind::DevParityReport:
     case ReliableKind::DevContainerParity:
+    case ReliableKind::DevDrillMarker:
     case ReliableKind::PropPropsIntent:
     case ReliableKind::WalkerSeen:
     case ReliableKind::CheatRequest:

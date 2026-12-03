@@ -125,9 +125,9 @@ bool HandleEconomyEvent(net::Session& session,
 // WalkerSeen whether the player a walker hunts has it on screen, client to host, and WalkerState the
 // host's walker's pose and the player it hunts, host to all; GroundHoseState a laid garden hose's record or its end, host
 // to all, and GroundHoseIntent a client's hose route or take-up for the host to judge (both chunked blobs, the wrong way
-// dropped here). DevLoadFiller
-// is the developer filler of the syncer drill's load arm, host to client; DevParityReport is the pile deferral
-// drill's report, client to host; DevContainerParity is the container join drill's.
+// dropped here). DevLoadFiller is the developer filler of the syncer drill's load arm, host to client; DevParityReport
+// is the pile deferral drill's report, client to host; DevContainerParity is the container join drill's; DevDrillMarker
+// a drill's ordered marker, both ways.
 bool HandlePropDriveEvent(net::Session& session,
                           const net::Session::ReliableMessage& msg);
 

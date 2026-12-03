@@ -1,0 +1,40 @@
+// coop/dev/drill_marker.h -- [dev] a drill's reliable ordered marker (ReliableKind::DevDrillMarker).
+//
+// A two-peer drill that must judge "after the lane's own earlier messages have landed" sends a marker behind them: the
+// reliable stream is ordered, so everything the sender sent before the marker has been received before it is. The receiver
+// keeps, per tag, the last token and a count. Dropped at the door until a drill enables the module (Enable), and said once
+// when one arrives before. Game thread.
+
+#pragma once
+
+#include "coop/net/protocol.h"
+
+#include <cstdint>
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::drill_marker {
+
+// Whose marker it is: one tag per drill.
+enum class Tag : uint16_t {
+    kChurn = 1,        // the butter churn drill
+    kSwitchSmoke = 2,  // the switch drill's smoke arm
+    kCount = 3,
+};
+
+// Turn the door on. A drill calls it when it starts; nothing else reads a marker.
+void Enable();
+
+// Send a marker: to the host from a client, to every client from the host, or to one slot from the host. False when the
+// session refused it.
+bool Send(coop::net::Session& session, Tag tag, uint32_t token);
+bool SendToSlot(coop::net::Session& session, int slot, Tag tag, uint32_t token);
+
+// One marker off the wire. A no-op until Enable.
+void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p);
+
+// The last token received under `tag` (0 before any) and how many markers of it have been received.
+uint32_t Last(Tag tag);
+uint32_t Count(Tag tag);
+
+}  // namespace coop::dev::drill_marker

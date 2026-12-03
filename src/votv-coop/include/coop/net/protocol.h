@@ -1525,6 +1525,11 @@ enum class ReliableKind : uint16_t {
     // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
     // reserved for one asker. Never relayed. ButterChurnAskPayload.
     ButterChurnAsk = 309,
+    // BOTH WAYS, DEV: a drill's reliable ordered marker (coop/dev/drill_marker), so a verdict can be decided at the point
+    // after which the lane's own earlier messages have landed: what the sender sent on this stream before the marker has
+    // been received before it. Dropped by the receiver unless a drill row is on (said once); never relayed; not
+    // pre-world; no late join. DevDrillMarkerPayload.
+    DevDrillMarker = 316,
     // HOST->ALL: a garbage container's contents (the keys of the props its itemsInside lists) and whether it can be held
     // and collected, when any changes, and every container again to a joiner at its ready edge. A client's copy writes the
     // flags and the list and glues the props as the container's own glue does, once every listed prop is here. A chunked
@@ -2774,6 +2779,15 @@ struct DevParityEntry {
     float    pitch, yaw, roll;   // 12 -- the actor's rotation, degrees
 };
 static_assert(sizeof(DevParityEntry) == 29, "DevParityEntry must be 29 bytes");
+
+// A drill's marker (DevDrillMarker): which drill it is for and one number the drill chose. The receiver keeps the last token
+// per tag and counts the markers of each tag. A pad that is not zero is dropped.
+struct DevDrillMarkerPayload {
+    uint16_t tag;    // 2 -- coop::dev::drill_marker::Tag
+    uint16_t pad;    // 2 -- zero
+    uint32_t token;  // 4 -- the drill's own number
+};
+static_assert(sizeof(DevDrillMarkerPayload) == 8, "DevDrillMarkerPayload must be 8 bytes");
 
 // One row of the DevContainerParity blob: a world container, how many records it holds and the hash of them.
 struct DevContainerParityEntry {

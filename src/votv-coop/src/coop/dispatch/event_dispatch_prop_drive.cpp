@@ -12,6 +12,7 @@
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
 #include "coop/dev/container_parity.h"     // the container join drill's report receiver
+#include "coop/dev/drill_marker.h"         // a drill's ordered marker
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
@@ -463,6 +464,23 @@ bool HandlePropDriveEvent(net::Session& session,
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
         ::coop::dev::container_parity::OnChunk(chunk, slot);
+        break;
+    }
+    case net::ReliableKind::DevDrillMarker: {
+        // BOTH WAYS, developer only: a drill's ordered marker. Exact length, a pad of zero; the module drops it, and
+        // says so once, until a drill enables it.
+        net::DevDrillMarkerPayload p{};
+        if (msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: DevDrillMarker of %zu bytes from slot %d -- dropping", static_cast<size_t>(msg.payloadLen),
+                    msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.pad != 0) {
+            UE_LOGW("event_feed: DevDrillMarker with a pad that is not zero -- dropping");
+            break;
+        }
+        ::coop::dev::drill_marker::OnMarker(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::SpillState:
