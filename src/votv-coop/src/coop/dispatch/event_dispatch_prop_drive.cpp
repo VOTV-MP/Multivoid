@@ -15,6 +15,7 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
+#include "coop/props/fishing_sync.h"  // a fishing rod's line, bait and catch, every player's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
@@ -55,6 +56,15 @@ void DropFlood(const net::Session::ReliableMessage& msg) {
     const uint64_t n = ++s_dropped;
     if ((n & (n - 1)) == 0)
         UE_LOGW("event_feed: a flood message dropped (the wrong way, of %zu bytes or malformed), from slot %d: %llu so far",
+                static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot, static_cast<unsigned long long>(n));
+}
+
+// Every fishing message the dispatcher drops (the wrong way, the wrong length or out of range), one counter.
+void DropFish(const net::Session::ReliableMessage& msg) {
+    static uint64_t s_dropped = 0;
+    const uint64_t n = ++s_dropped;
+    if ((n & (n - 1)) == 0)
+        UE_LOGW("event_feed: a fishing message dropped (the wrong way, of %zu bytes or out of range), from slot %d: %llu so far",
                 static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot, static_cast<unsigned long long>(n));
 }
 
@@ -281,6 +291,24 @@ bool HandlePropDriveEvent(net::Session& session,
         std::memcpy(&p, msg.payload, sizeof(p));
         if (intent) ::coop::cover_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::cover_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::FishAsk:
+    case net::ReliableKind::FishState: {
+        // FishAsk CLIENT->HOST, FishState HOST->ALL (coop/props/fishing_sync). Exact length, fields checked by the lane.
+        const bool ask = msg.kind == net::ReliableKind::FishAsk;
+        net::FishPayload p{};
+        if (ask != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(net::FishPayload)) {
+            DropFish(msg);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (!::coop::fishing_sync::WellFormed(ask, p)) {
+            DropFish(msg);
+            break;
+        }
+        if (ask) ::coop::fishing_sync::OnAsk(msg.senderPeerSlot, p);
+        else ::coop::fishing_sync::OnState(p);
         break;
     }
     case net::ReliableKind::DingusFound:
