@@ -4,6 +4,7 @@
 #include "coop/session/subsystems.h"
 
 #include "coop/world/balance_sync.h"
+#include "coop/props/doll_sync.h"
 #include "coop/interactables/comp_sync.h"
 #include "coop/interactables/console_state_sync.h"
 #include "coop/interactables/desk_input_sync.h"
@@ -169,6 +170,7 @@ void ConnectReplayForSlot(int slot) {
     coop::flood_sync::SendJoin(slot);                            // and the basement's pipes and flood
     coop::generator_sync::SendJoin(slot);                        // and every portable generator
     coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
+    coop::doll_sync::SendJoin(slot);                             // and every bunny doll's place
     coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has

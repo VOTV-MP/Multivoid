@@ -148,3 +148,10 @@ built reach a joiner only through the save.
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
+
+The Store's bunny doll (`ragdoll_bunnydoll_C`) is a ragdoll, not a prop, so every peer's doll lay and fell on its own.
+It is known by its save key, kept in its own `key` field (a new doll takes a random one on the host), so the copies a save
+loads on every peer are one doll (`coop/props/doll_sync`, `DollPose`). The host sends a doll's place (its body's, the
+skeletal mesh's) when it moves and to a joiner; a client keeps its copy's ragdoll physics and puts it at the host's place
+when it strays past 30 cm. A client dragging a doll drives it, its place to the host within 6 m of its body. `[V]` (`doll`,
+three peers): the host's doll reached slot 1, slot 1's drag moved the host's, and the joiner's saved copy was put there.

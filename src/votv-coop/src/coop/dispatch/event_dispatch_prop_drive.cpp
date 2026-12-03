@@ -8,6 +8,7 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/props/doll_sync.h"
 #include "coop/element/registry.h"
 #include "coop/props/photo_flash_sync.h"  // a camera's shutter and flash, every player's
 #include "coop/world/plant_edit_gate.h"
@@ -267,6 +268,14 @@ bool HandlePropDriveEvent(net::Session& session,
         net::PhotoFlashAskPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::photo_flash_sync::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::DollPose: {
+        // HOST->ALL a bunny doll's place, CLIENT->HOST a drag (coop/props/doll_sync). Exact length.
+        if (msg.payloadLen != sizeof(net::DollPosePayload)) break;
+        net::DollPosePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::doll_sync::OnPose(p, msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::FloodState:

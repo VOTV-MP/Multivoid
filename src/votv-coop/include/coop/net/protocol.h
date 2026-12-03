@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 334;
+inline constexpr uint16_t kProtocolVersion = 336;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1552,6 +1552,9 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/props/photo_flash_sync); the
     // host shows it and sends it on as EventCue 139 or 140. Never relayed; not pre-world. PhotoFlashAskPayload.
     PhotoFlashAsk = 347,
+    // HOST->ALL a bunny doll's place when it moves, its end, and to a joiner; CLIENT->HOST the place of a doll its player
+    // drags (coop/props/doll_sync). Never relayed; not pre-world. DollPosePayload.
+    DollPose = 382,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -5473,6 +5476,16 @@ struct ExplosionSpawnPayload {
     uint32_t ignoreId;                   // per ignoreKind; 0 when none
 };
 static_assert(sizeof(ExplosionSpawnPayload) == 72, "ExplosionSpawnPayload must be 72 bytes");
+// A bunny doll's place (DollPose): its save key, its place and turn, and flags (1 a client drags it, 2 it ended).
+struct DollPosePayload {
+    WireKey key;
+    float x, y, z;
+    float pitch, yaw, roll;
+    uint8_t flags;
+    uint8_t _pad[3];
+};
+static_assert(sizeof(DollPosePayload) == 60, "DollPosePayload must be 60 bytes");
+
 static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
               "ExplosionSpawnPayload must fit in one reliable datagram");
 
