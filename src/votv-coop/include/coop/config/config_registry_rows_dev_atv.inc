@@ -179,6 +179,10 @@ CFG_FLAG(atv_engine_throttle_off, "atv_engine_throttle_off", "dev", false, "VOTV
 CFG_FLAG(atv_engine_stop_off, "atv_engine_stop_off", "dev", false, "VOTVCOOP_ATV_ENGINE_STOP_OFF",
     "Developer red arm: never set (the LISTENING peer). 1 never stops the engine of a copy whose seat emptied, so the ATV "
     "engine drill must FAIL at its third step (the loop is still active at the seat's change to empty).")
+CFG_FLAG(atv_driver_seat_playerhit, "atv_driver_seat_playerhit", "dev", false, "VOTVCOOP_ATV_DRIVER_SEAT_PLAYERHIT",
+    "Developer red arm: never set. 1 seats a remote driver's body at the ATV's playerHit (where the game parks its hidden "
+    "player, about 1.15 m above and 1 m behind the seat) instead of ahead of the camera on the seat, so the riders "
+    "drill's remote_seat_off check must FAIL.")
 CFG_FLAG(atv_engine_adopt_cue, "atv_engine_adopt_cue", "dev", false, "VOTVCOOP_ATV_ENGINE_ADOPT_CUE",
     "Developer red arm: never set (the LISTENING peer, in the join mode). 1 plays the engine's start cue for a seat adopted "
     "from a snapshot, as for a live one, so the ATV engine drill's join arm must FAIL at its first step (the rejoined copy's "
