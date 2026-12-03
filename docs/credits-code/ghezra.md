@@ -471,3 +471,11 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   asked of the host, judged by the project's intent queue and reach, a refusal answered with the host's state; the lamps'
   save records no longer write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
   record and rejoins, each with a red.
+- **A laid garden hose on every peer** ([#91](https://github.com/VOTV-MP/Multivoid/pull/91)), brought over from Watchers of the
+  Void (ElvardFIC, MIT; see `THIRD-PARTY-NOTICES.md`): a hose laid from a faucet to a sprinkler stood on its layer's copy alone.
+  Kept as written: the hose crosses as its own save record, tied to its faucet and sprinkler by key, and a client's lay, change
+  or take-up goes to the host; renumbered from kinds 240/241 to 312/313 and from build 279 to this tree's build. On top: the
+  lane takes the game's own finish, cut and pickup events instead of a poll; the host builds a client's hose from checked
+  points and ends (reach, the faucet's connector, the step, the sprinkler at the end, a length cap), with a budget and live
+  caps, and answers every refusal with its own hose; a joiner is sent the host's hoses and the removals since its save was
+  cut; and a drill lays, runs, cuts, forges and rejoins, each with a red.
