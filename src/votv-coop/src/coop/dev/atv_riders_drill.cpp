@@ -195,12 +195,15 @@ bool RunHost() {
     UE_LOGI("atv-riders: the host's ATV key='%ls'", g_key.c_str());
     PS::Mark("atv-key", Narrow(g_key));
     if (!HostFixture()) return false;
-    if (!AwaitMark("c_has", t, kSignalS) || !AwaitMark("o_has", t, kSignalS) || !AwaitMark("c_at_atv", t, kWalkS)) return false;
+    if (!AwaitMark("c_has", t, kSignalS) || !AwaitMark("o_has", t, kSignalS)) return false;
+    // The host reaches the ATV first, so the driver's walk after it is staged beside the host (the director's peer anchor)
+    // instead of walking from the bed anchor too.
     if (!AD::WalkToAtv(g_key, why)) {
         Invalid(why);
         return false;
     }
     PS::Mark("h_at_atv");
+    if (!AwaitMark("c_at_atv", t, kWalkS)) return false;
 
     Cur cur = Snap();
     if (!Barrier("arm1") || !HostRide(cur) || !HostDrive() || !HostRejoin()) return false;
@@ -220,13 +223,12 @@ bool RunHost() {
 
 bool RunDriver() {
     std::string t, why;
-    if (!ClientArrive(kDriver)) return false;
+    if (!ClientArrive(kDriver) || !AwaitMark("h_at_atv", t, kWalkS)) return false;
     if (!AD::WalkToAtv(g_key, why)) {
         Invalid(why);
         return false;
     }
     PS::Mark("c_at_atv");
-    if (!AwaitMark("h_at_atv", t, kWalkS)) return false;
 
     Cur cur = Snap();
     if (!Barrier("arm1") || !DriverSit(cur)) return false;
