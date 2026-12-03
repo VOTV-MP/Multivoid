@@ -235,6 +235,9 @@ sled stand. The rider's machine now claims it through the prop syncer (`coop/pro
 tick it rides, watched from its own `playerSit` to its `playerUnsit` (`coop/props/rdrone_sync`): the host grants the
 claim and the rider's rows stream to every peer, or, when the host rides, the host's own drive streams them. On flat
 ground the push loses to friction; it slides on a slope or on the winter's ice.
+A prop a player's physgun holds is that player's to sync while it holds it, by the same claim with its own reason,
+`Tool`: the physgun's pull was that player's force on a copy the host's pose overwrote. `[V]` (on the fork's build, a
+fork-only probe, three peers): slot 1's hold of a box was granted and its place crossed.
 
 The remote drone (`prop_rdrone_C`) hovers by its own tick while it is `active` and drains its `energy` (its cord
 charges it); the laptop's drone app flies it through `move(forward, rot, up)`, one frame's acceleration per slider

@@ -15,10 +15,12 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_syncer.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -303,6 +305,20 @@ void ClaimRide() {
     coop::prop_syncer::Claim(sled, N::PropSyncReason::Ride);
 }
 
+// Every peer: the prop its own player's physgun holds (its `objectPickup`; the soft physgun's too) is its to sync while held:
+// the beam moves its own copy, which the host's pose would otherwise overwrite.
+void ClaimHeld() {
+    void* const gun = coop::hand_item::LocalHandActor();
+    bool physgun = false;
+    for (void* c = gun ? R::ClassOf(gun) : nullptr; c && !physgun; c = R::SuperStructOf(c))
+        physgun = R::NameEquals(R::NameOf(c), L"prop_physgun_C");
+    if (!physgun) return;
+    static R::InstanceOffset s_pick(L"objectPickup");
+    const int32_t off = s_pick.Of(gun);
+    void* const held = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(gun) + off) : nullptr;
+    if (held && R::IsLive(held) && ue_wrap::prop::IsDescendantOfProp(held)) coop::prop_syncer::Claim(held, N::PropSyncReason::Tool);
+}
+
 float Clamp(float v) { return std::isfinite(v) ? (v > kMaxAxis ? kMaxAxis : v < -kMaxAxis ? -kMaxAxis : v) : 0.f; }
 
 }  // namespace
@@ -324,6 +340,7 @@ void Install(N::Session* session) {
 void Tick() {
     if (IsClient()) SendPending();
     if (IsHost() || IsClient()) ClaimRide();
+        ClaimHeld();
     if (!g_watched || g_settled) return;
     sg::ResolvePendingNames();
     const struct { const ue_wrap::facts::Function* row; int tag; } rows[] = {
