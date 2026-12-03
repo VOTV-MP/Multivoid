@@ -196,6 +196,27 @@ host's argem's shrimp and the arir's five showed on both clients (its `i` 5 on a
 filled the pot to 3 on all three and its second turned it on all three, a late joiner included. Not seen: a slap (its
 odds did not come up in five shrimps).
 
+## A ritual knife, a rune altar and a furfur altar
+
+- **A ritual knife** (`prop_ritualKnife_C`): its stab out bloodies it (`bloody`, its material in `upd`); a client's is
+  told to the host, which bloodies its copy, and `bloody` is named, every client's copy bloodied too. Its gib crosses on
+  the prop lanes and its hurt is its user's.
+- **A rune altar** (`altar_C`, the level's): its `check` (a knife's stab in beside it) mints a lambert when its four
+  runes are of their kinds. A client's check is refused and asked of the host, which runs the check of its own altar
+  nearest that player (within 30 m), so only the host's runes count and its lambert crosses on the prop lanes.
+- **A furfur altar** (`prop_furfurPAltar_C`): a client refuses its slots' touches and its tick. The host's `has_1`,
+  `has_2` and `activated` are named, every client shutting each slot to its piece (the pieces' places cross as props)
+  and, as it wakes, flashing its light and playing its sound; its furfur plush crosses on the prop lanes.
+
+A blood pipe's spray (`prop_bloodPipe_C`) falls through the blood master, whose marks the spill lane already carries
+(coop/world/spill_sync): a client's drops go to the host. Its spray was run on the rig, but among the other blood falling
+there it was not told apart.
+
+`[V]` (`coop/dev/entity_probe`, `ritual`, three peers): the host's two pieces filled the furfur altar's slots on all
+three, and a burning gib in its sphere woke it, whose plush and `activated` reached both clients, a late joiner
+included. Slot 1's knife stab was the host's and bloodied the knife on all three; slot 1's check of the rune altar was
+run by the host.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

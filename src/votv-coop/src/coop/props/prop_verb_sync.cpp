@@ -90,6 +90,15 @@ UE_FACT_FN(kRowPotDirt, "prop_verb_sync", L"prop_emptyFillablePot_C",
            Declared);
 UE_FACT_FN(kRowPotBroken, "prop_verb_sync", L"prop_emptyFillablePot_C", L"broken", Declared);
 UE_FACT_FN(kRowPotFire, "prop_verb_sync", L"prop_emptyFillablePot_C", L"broken_fire", Declared);
+UE_FACT_FN(kRowKnifeUpd, "prop_verb_sync", L"prop_ritualKnife_C", L"upd", Declared);
+UE_FACT_FN(kRowAltarCheck, "prop_verb_sync", L"altar_C", L"check", Declared);
+UE_FACT_FN(kRowFurSlot1, "prop_verb_sync", L"prop_furfurPAltar_C",
+           L"BndEvt__prop_furfurPaltar_1_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowFurSlot2, "prop_verb_sync", L"prop_furfurPAltar_C",
+           L"BndEvt__prop_furfurPaltar_2_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowFurTick, "prop_verb_sync", L"prop_furfurPAltar_C", L"ReceiveTick", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -119,13 +128,19 @@ constexpr int kTagArgmUse = 0x50565318, kTagRadHit = 0x50565319, kTagUnwiseHit =
 constexpr const wchar_t* kArgm = L"prop_argm_C";
 constexpr const wchar_t* kRad = L"prop_radArgem_C";
 constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
+constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlot1 = 0x50565320, kTagFurSlot2 = 0x50565321,
+              kTagFurTick = 0x50565322;
+constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
+constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
+constexpr float kKnifeReachCm = 1000.f;
+constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -147,6 +162,9 @@ std::unordered_map<uint32_t, uint8_t> g_shots;     // HOST: a sky piece's captur
 std::unordered_map<uint32_t, bool> g_quacking;     // HOST: each duck's quack as the last sweep saw it
 std::unordered_map<uint32_t, int32_t> g_slaps;     // HOST: an unwise arir's slaps; CLIENT: as last shown
 uint8_t g_toldKind[32] = {}, g_tookKind[32] = {};   // each kind's first few states are logged
+struct Flash { void* altar; uint64_t until; };
+std::vector<Flash> g_flashes;                       // CLIENT: a woken furfur altar's light, while it shows
+std::unordered_set<uint32_t> g_bloodAsked;          // CLIENT: knives whose blood it told the host
 int32_t g_unwiseBefore = 0;                         // HOST: an unwise arir's `i` before the hit it is running
 std::unordered_set<uint32_t> g_pullAsked;          // CLIENT: obelisks whose pull it asked of the host
 uint32_t g_pours = 0, g_walksRefused = 0, g_hopsRefused = 0, g_dreamsRefused = 0;
@@ -279,6 +297,12 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         const auto sl = g_slaps.find(eid);
         const int32_t* const i = Int(o, L"i");
         p.value = ((sl == g_slaps.end() ? 0 : sl->second) << 16) | ((i ? *i : 0) & 0xFFFF);
+    } else if (IsClass(o, kKnife)) {
+        p.kind = kKindKnife;
+        p.flags = Get(o, L"bloody") ? 1 : 0;
+    } else if (IsClass(o, kFur)) {
+        p.kind = kKindFur;
+        p.flags = static_cast<uint8_t>((Get(o, L"has_1") ? 1 : 0) | (Get(o, L"has_2") ? 2 : 0) | (Get(o, L"activated") ? 4 : 0));
     } else if (IsKind(o, kPot)) {
         p.kind = kKindPot;
         const uint8_t* const d = Byte(o, L"dirtlevel");
@@ -299,8 +323,8 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
 }
 
 bool Ask(void* o, uint8_t op) {
-    const EL::ElementId eid = EL::Registry::Get().EidForActor(o);
-    if (eid == EL::kInvalidId) return false;
+    const EL::ElementId eid = op == kOpAltar ? EL::ElementId{} : EL::Registry::Get().EidForActor(o);
+    if (op != kOpAltar && eid == EL::kInvalidId) return false;
     N::PropVerbAskPayload p{};
     p.eid = static_cast<uint32_t>(eid);
     p.op = op;
@@ -312,7 +336,8 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpRune ? "a rune's grab" : op == kOpWake ? "an obelisk's waking" : op == kOpPull ? "an obelisk's pull"
                 : op == kOpVaccine ? "a vaccine's use" : op == kOpSky ? "a sky piece's capture"
                 : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack"
-                : op == kOpArgm ? "an argm's take" : "a hive's honey",
+                : op == kOpArgm ? "an argm's take" : op == kOpBloody ? "a ritual knife's blood"
+                : op == kOpAltar ? "a rune altar's check" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -385,6 +410,8 @@ const char* KindName(uint8_t k) {
     case kKindRad: return "radiant argem";
     case kKindUnwise: return "unwise arir";
     case kKindPot: return "fillable pot";
+    case kKindKnife: return "ritual knife";
+    case kKindFur: return "furfur altar";
     default: return "prop";
     }
 }
@@ -589,6 +616,52 @@ void SlapMe(void* o) {
     ue_wrap::Call(me, f);
 }
 
+// prop_ritualKnife_C: its stab out (montageEvent `stabout`) bloodies it (`bloody`, upd's material); its stab in checks
+// the `altar_C` beside its player (`check`: four runes of their kinds there mint a lambert). prop_furfurPAltar_C: its
+// two slots take their pieces as they touch them aligned (`has_1`, `has_2`, the piece attached), and its tick, both in,
+// upright and a burning blood gib in `sphere`, wakes it (`activated`, its light, a sound, a furfur plush).
+// CLIENT: a knife's blood is told to the host; a rune altar's check is the host's, of its own altar; a furfur altar's
+// slots and waking are the host's (its pieces' places and its plush cross on the prop lanes).
+void OnKnifeUpdPost(const sg::Call& c) {
+    if (c.tag != kTagKnifeUpd || !Live() || !IsClass(c.object, kKnife) || !Get(c.object, L"bloody")) return;
+    if (const uint32_t eid = EidOf(c.object); eid && g_bloodAsked.insert(eid).second) Ask(c.object, kOpBloody);
+}
+sg::Verdict OnAltarCheckPre(const sg::Call& c) {
+    if (c.tag != kTagAltarCheck || !Live()) return sg::Verdict::Run;
+    Ask(c.object, kOpAltar);
+    return sg::Verdict::Cancel;
+}
+sg::Verdict OnFurPre(const sg::Call& c) {
+    if ((c.tag != kTagFurSlot1 && c.tag != kTagFurSlot2 && c.tag != kTagFurTick) || !Live()) return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+// HOST: the rune altar nearest the asking player's body, within reach.
+void* AltarNear(void* body) {
+    ue_wrap::FVector by{};
+    if (!body || !E::TryGetActorLocation(body, by)) return nullptr;
+    static void* found[16];
+    const int n = ue_wrap::world_instances::Find(L"altar_C", found, 16);
+    void* best = nullptr;
+    float bestD = kAltarReachCm * kAltarReachCm;
+    for (int i = 0; i < n; ++i) {
+        ue_wrap::FVector at{};
+        if (!found[i] || !R::IsLive(found[i]) || !E::TryGetActorLocation(found[i], at)) continue;
+        const float d = (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z);
+        if (d < bestD) {
+            bestD = d;
+            best = found[i];
+        }
+    }
+    return best;
+}
+void ClientFlashes(uint64_t now) {
+    for (size_t i = 0; i < g_flashes.size();) {
+        if (now < g_flashes[i].until) { ++i; continue; }
+        if (R::IsLive(g_flashes[i].altar)) SetVisible(g_flashes[i].altar, L"pointlight", false);
+        g_flashes.erase(g_flashes.begin() + static_cast<ptrdiff_t>(i));
+    }
+}
+
 // HOST: an obelisk freed by a client's hook, as its own hookTension frees it.
 void HostLoosen(void* o, uint32_t eid) {
     g_loose.insert(eid);
@@ -674,7 +747,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C"}) {
+                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -724,7 +797,9 @@ const Watch kWatches[] = {
     {&kRowMotionSense, kTagMotionSense, &OnRefusePre, nullptr},    {&kRowArgmUse, kTagArgmUse, &OnArgmPre, nullptr},
     {&kRowRadHit, kTagRadHit, &OnHitPre, nullptr},                 {&kRowUnwiseHit, kTagUnwiseHit, &OnHitPre, &OnUnwiseHitPost},
     {&kRowPotDirt, kTagPotDirt, &OnHitPre, nullptr},               {&kRowPotBroken, kTagPotBroken, &OnHitPre, nullptr},
-    {&kRowPotFire, kTagPotFire, &OnHitPre, nullptr},
+    {&kRowPotFire, kTagPotFire, &OnHitPre, nullptr},               {&kRowKnifeUpd, kTagKnifeUpd, nullptr, &OnKnifeUpdPost},
+    {&kRowAltarCheck, kTagAltarCheck, &OnAltarCheckPre, nullptr},  {&kRowFurSlot1, kTagFurSlot1, &OnFurPre, nullptr},
+    {&kRowFurSlot2, kTagFurSlot2, &OnFurPre, nullptr},             {&kRowFurTick, kTagFurTick, &OnFurPre, nullptr},
 };
 
 }  // namespace
@@ -754,6 +829,7 @@ void Tick() {
                 UE_LOGE("prop_verb_sync: a prop verb watch is not live -- that prop's state stays each machine's own");
         }
     }
+    if (IsClient()) ClientFlashes(::GetTickCount64());
     if (IsHost()) {
         HostAlarms(::GetTickCount64());
         HostSweep(::GetTickCount64());
@@ -762,6 +838,20 @@ void Tick() {
 
 void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+    if (p.op == kOpAltar) {
+        coop::RemotePlayer* const who = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(senderSlot));
+        void* const altar = AltarNear(who && who->valid() ? who->GetActor() : nullptr);
+        const uint64_t at = ::GetTickCount64();
+        if (!altar || (g_lastAt[senderSlot] && at < g_lastAt[senderSlot] + kGapMs)) {
+            if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's rune altar check refused (%s)", senderSlot,
+                                          altar ? "too soon" : "no rune altar near");
+            return;
+        }
+        g_lastAt[senderSlot] = at;
+        Run0(altar, L"check");
+        if (++g_taken <= 6) UE_LOGI("prop_verb_sync: HOST ran slot %d's rune altar check", senderSlot);
+        return;
+    }
     void* const o = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(senderSlot));
     void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
@@ -769,9 +859,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
     const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune), obelisk = IsClass(o, kObelisk);
     const bool vaccine = IsClass(o, kVaccine), sky = IsClass(o, kSky), toy = IsClass(o, kToy), duc = IsClass(o, kDuc);
-    const bool argm = IsClass(o, kArgm);
-    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm;
-    const float reachCm = obelisk ? kObeliskReachCm : kReachCm;
+    const bool argm = IsClass(o, kArgm), knife = IsClass(o, kKnife);
+    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife;
+    const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : kReachCm;   // a held knife's copy lags its holder
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
                            reachCm * reachCm;
@@ -794,7 +884,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpToy && !(toy && !Comp(o, L"a"))                       ? "no toy, or flying"
                       : p.op == kOpQuack && !duc                                         ? "no duck"
                       : p.op == kOpArgm && !(argm && !Get(o, L"taken"))                  ? "no argm, or taken"
-                      : p.op < kOpOpen || p.op > kOpArgm                                 ? "an unknown ask"
+                      : p.op == kOpBloody && !knife                                      ? "no knife"
+                      : p.op < kOpOpen || p.op > kOpBloody                               ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -834,6 +925,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         Sound(o, L"qwak", true);
     } else if (p.op == kOpArgm) {
         *Bool(o, L"taken") = true;
+    } else if (p.op == kOpBloody) {
+        *Bool(o, L"bloody") = true;
+        Upd(o);
     } else if (p.op == kOpBees) {
         *Bool(o, L"hasBees") = true;
         Upd(o);
@@ -985,6 +1079,29 @@ void OnState(const N::PropVerbStatePayload& p) {
             SlapMe(o);
         }
         if (!fed && !slapped) return;
+    } else if (p.kind == kKindKnife && IsClass(o, kKnife)) {
+        if (Get(o, L"bloody") == ((p.flags & 1) != 0)) return;
+        *Bool(o, L"bloody") = (p.flags & 1) != 0;
+        g_bloodAsked.insert(p.eid);   // the host's word: its upd here asks nothing back
+        Upd(o);
+    } else if (p.kind == kKindFur && IsClass(o, kFur)) {
+        // The host's slots (each shut to its piece once taken) and its waking: a flash of its light and its sound.
+        const bool was = Get(o, L"activated");
+        for (int k = 0; k < 2; ++k) {
+            const bool on = (p.flags & (1 << k)) != 0;
+            if (Get(o, k ? L"has_2" : L"has_1") == on) continue;
+            *Bool(o, k ? L"has_2" : L"has_1") = on;
+            if (void* const slot = Comp(o, k ? L"2" : L"1")) {
+                ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(slot), L"SetCollisionEnabled"));
+                if (f.valid() && f.Set<uint8_t>(L"NewType", 1)) ue_wrap::Call(slot, f);
+            }
+        }
+        *Bool(o, L"activated") = (p.flags & 4) != 0;
+        if ((p.flags & 4) && !was && !p.catchUp) {
+            SetVisible(o, L"pointlight", true);
+            g_flashes.push_back({o, ::GetTickCount64() + 2000});
+            if (void* const snd = SoundAsset(L"halloweenAmb_8")) E::PlaySound2D(o, snd, 2.f, 0.9f, 0.f, false);
+        }
     } else if (p.kind == kKindPot && IsKind(o, kPot)) {
         uint8_t* const d = Byte(o, L"dirtlevel");
         if (!d || *d == p.flags) return;
@@ -1041,6 +1158,8 @@ void OnDisconnect() {
     g_hopsRefused = g_dreamsRefused = 0;
     g_quacking.clear();
     g_slaps.clear();
+    g_flashes.clear();
+    g_bloodAsked.clear();
     for (uint8_t& n : g_toldKind) n = 0;
     for (uint8_t& n : g_tookKind) n = 0;
     g_loose.clear();
