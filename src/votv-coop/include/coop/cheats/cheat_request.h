@@ -31,6 +31,10 @@ void Install(coop::net::Session* session);
 // The host's setting net.allow_player_cheats: on a client, the host's value as replicated. Any thread.
 bool PlayersMayCheat();
 
+// HOST: whether the sender in `slot` may use cheats: the master setting above, then the per-player right (the node
+// multivoid.dev.local.cheats, proved by the sender's id). Any lane that a client's ask would let spend a cheat tool asks it.
+bool SenderMayCheat(const coop::net::Session& s, uint8_t slot);
+
 // CLIENT: what this machine's panes know of its cheat rights, read once per frame by the menu: the host's master setting
 // (`hostAllows`) and this machine's own right, the projected grant `Cheats` the host sends (`mine`, the node
 // multivoid.dev.local.cheats). Offered only when both hold. A gate on the UI only: a client moves its own body without

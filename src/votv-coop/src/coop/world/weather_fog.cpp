@@ -3,22 +3,27 @@
 #include "coop/world/weather_fog.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/world/ambient_births.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_singleton.h"
 
+#include <cmath>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace coop::weather_fog {
@@ -46,6 +51,7 @@ void* g_spawnFogFn      = nullptr;
 void* g_setFogDensityFn = nullptr;  // the cycle's SetFogDensity (pushes the final density into the height fog)
 bool  g_installed  = false;
 bool  g_clientInterceptorReg = false;
+uint32_t g_dSnaps = 0;   // [dev] host fog states this peer wrote onto its rolling-fog actor (DevRead)
 
 // The client echo-suppress for spawnFog: while false, the client's spawnFog interceptor
 // cancels the blueprint body (the client never independently makes fog); ApplyFromHost sets
@@ -73,6 +79,26 @@ bool      g_haveHostFog        = false;  // received >=1 host fog state
 bool      g_lastHostFogActive  = false;  // host's last-known rolling-fog presence (kFogActive)
 long long g_lastReconcileMs    = 0;
 
+// The rolling fog actor's begin play delays 0.2 s and then rolls its noise time at random, so a state read before that roll
+// carries a time nothing keeps. The script gate sees the roll: the ubergraph resumes at entry 15 after the delay, and its post
+// is the event. HOST: the fog is announced once its time is rolled (HostFogRolled). CLIENT: its mirror's own roll is
+// followed at once by the host's last time (OnFogGraphPost), so no state needs a second to be right.
+UE_FACT_FN(kRowFogGraph, "weather_fog", L"weatherFogController_C", L"ExecuteUbergraph_weatherFogController", Declared);
+constexpr int     kFogGraphTag   = 0x46474754;   // 'FGGT'
+constexpr int32_t kFogRollEntry  = 15;
+bool                    g_graphWatch  = false;
+R::ParamOffset          g_graphEntry{L"EntryPoint"};
+ue_wrap::CachedObjRef   g_hostRolled;            // HOST: the fog actor whose time has been rolled
+bool                    g_rollMoved   = false;   // HOST: a roll since the detector's last pass, which skips its throttle
+bool                    g_seedChecked = false;   // HOST: a fog already standing when the watch went live is counted as rolled
+struct HostNoise { bool valid = false; float time = 0.f, phase = 0.f, duration = 0.f; };
+HostNoise               g_hostNoise;             // CLIENT: the noise of the host's last fog state
+bool     g_dRolled = false;                      // [dev] CLIENT: this client's mirror rolled its own time, and what it held after
+float    g_dRolledTime = 0.f;
+uint32_t g_dRolledSnaps = 0;
+float    g_dFirstTime = 0.f;                     // [dev] CLIENT: the time the actor held right after the first host state was written
+bool     g_dFirstMirrored = false;               // [dev] CLIENT: that first state made the mirror (its own roll followed)
+
 // The super fog is the game's only live instance of its class, so the 3 Hz fog-edge detector asks the object index for it
 // (world_singleton::Find): a cached reference revalidated by slot, and on a miss the class's own instance list, never a
 // walk of the object array. The black fog (blackFog_C) is a host roll whose actor fades in, holds, fades out and destroys
@@ -86,6 +112,8 @@ int32_t   g_blackIdx  = -1;
 std::vector<coop::ambient_births::Event> g_blackEvents;   // reused by every drain
 // CLIENT: the host's black fog as last applied, for its edges.
 bool      g_lastHostBlack = false;
+// CLIENT: the host's super fog as last applied (true once this client's own stands), for its start edge.
+bool      g_lastHostSuper = false;
 // CLIENT: the host's fog ended and this client's copy is being run out through its own fade (StepBlackEnd). Stage 0 has
 // written nothing yet, 1 has written the hold's start, 2 has written the fade-out's.
 bool      g_blackEnding = false;
@@ -170,6 +198,58 @@ sg::Verdict OnSpawnGhostPre(const sg::Call&) {
     return g_isClient.load(std::memory_order_acquire) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+// weather_fog_time_off, the a1 drill's red arm (fog): never set; the client leaves the noise as it rolled it.
+bool NoiseOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::weather_fog_time_off);
+    return off;
+}
+
+// weather_fog_early_off, the a1 drill's red arm (fog): never set; the host announces its fog at the first detector pass after
+// the spawn, before its time is rolled. Without it that pass waits on the 3 Hz throttle, and the roll can come first.
+bool EarlyAnnounce() {
+    static const bool on = ::coop::config::ResolveFlag(::coop::config_registry::rows::weather_fog_early_off);
+    return on;
+}
+
+// The noise the density rides, and the paces of it and of alpha: the client's own were rolled at random.
+void WriteNoise(uint8_t* actorBytes, const HostNoise& n) {
+    if (NoiseOff() || !n.valid) return;
+    if (std::isfinite(n.time)) *reinterpret_cast<float*>(actorBytes + P::off::WeatherFogController_Time) = n.time;
+    if (n.phase > 0.f && std::isfinite(n.phase))
+        *reinterpret_cast<float*>(actorBytes + P::off::WeatherFogController_fogPhase) = n.phase;
+    if (n.duration > 0.f && std::isfinite(n.duration))
+        *reinterpret_cast<float*>(actorBytes + P::off::WeatherFogController_Duration) = n.duration;
+}
+
+// The post of the fog actor's ubergraph, every entry: only the one after the begin play's delay is the roll.
+void OnFogGraphPost(const sg::Call& call) {
+    if (!GT::IsGameThread() || !call.object) return;
+    const int32_t off = g_graphEntry.Of(call.function);
+    int32_t entry = -1;
+    if (off >= 0 && call.locals) std::memcpy(&entry, call.locals + off, sizeof(entry));
+    if (entry != kFogRollEntry) return;
+    if (!g_isClient.load(std::memory_order_acquire)) {
+        g_hostRolled.Set(call.object);
+        g_rollMoved = true;
+        return;
+    }
+    if (!g_haveHostFog || !g_lastHostFogActive) return;
+    auto* const ab = reinterpret_cast<uint8_t*>(call.object);
+    WriteNoise(ab, g_hostNoise);
+    g_dRolledTime = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
+    g_dRolledSnaps = g_dSnaps;
+    g_dRolled = true;
+}
+
+// HOST: has this fog actor's time been rolled, so a state read now carries the time that stays? A fog standing when the watch
+// went live was rolled before it (seeded once); with the watch dead there is no event to wait for, and the gate has said so.
+bool HostFogRolled(void* actor) {
+    if (!actor || !R::IsLive(actor)) return false;
+    if (EarlyAnnounce() || g_hostRolled.Is(actor)) return true;
+    if (!sg::NameWatchSettled(kRowFogGraph, kFogGraphTag)) return false;
+    return !sg::NameWatchLive(kRowFogGraph, kFogGraphTag);
+}
+
 // The black fog drill's red arm: the host's weather state never carries the black fog bit.
 bool BlackFogLaneOff() {
     static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::blackfog_lane_off);
@@ -185,7 +265,7 @@ uint8_t ComputeHostFogBits(void* cycle) {
     using namespace coop::net::fog_flags2;
     auto* b = reinterpret_cast<uint8_t*>(cycle);
     uint8_t f2 = 0;
-    if (*reinterpret_cast<void**>(b + P::off::AdaynightCycle_fogEventObject) != nullptr)
+    if (HostFogRolled(*reinterpret_cast<void**>(b + P::off::AdaynightCycle_fogEventObject)))
         f2 |= kFogActive;
     if (HostHasSuperFog())
         f2 |= kSuperFogActive;
@@ -217,6 +297,7 @@ bool Install(bool isHost) {
         if (!sg::NameWatchLive(kRowSpawnGhost, kGhostTag))
             UE_LOGE("weather_fog: the watch on blackFog_C spawnGhost is dead -- a client's own black fog spawns its eyes");
     }
+    if (!g_graphWatch && sg::WatchName(kRowFogGraph, kFogGraphTag, nullptr, &OnFogGraphPost)) g_graphWatch = true;
     if (g_installed) return true;
 
     void* cls = R::FindClass(P::name::DaynightCycleClass);
@@ -262,6 +343,9 @@ void ReadHostFogState(void* cycle, coop::net::WeatherStatePayload& out) {
         auto* ab = reinterpret_cast<uint8_t*>(actor);
         out.fogAlpha    = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Alpha);
         out.fogStrength = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Strength);
+        out.fogTime     = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
+        out.fogPhase    = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_fogPhase);
+        out.fogDuration = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Duration);
     }
 }
 
@@ -298,7 +382,9 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
         // warm-up. Writing the actor's alpha is accepted (a plain accumulator, not timeline-locked)
         // and the actor keeps ramping from the written value, so the mirror tracks the host in
         // lockstep.
+        bool spawnedNow = false;
         if (!clientHasRolling && g_spawnFogFn) {
+            spawnedNow = true;
             g_spawnFogEchoSuppress.store(true, std::memory_order_release);
             ue_wrap::ParamFrame f(g_spawnFogFn);
             ue_wrap::Call(cycle, f);
@@ -315,11 +401,20 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
             auto* ab = reinterpret_cast<uint8_t*>(actor);
             *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Alpha)    = payload.fogAlpha;
             *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Strength) = payload.fogStrength;
+            // Kept for the mirror's own roll, which comes 0.2 s after its spawn and would otherwise overwrite this write.
+            g_hostNoise = {true, payload.fogTime, payload.fogPhase, payload.fogDuration};
+            WriteNoise(ab, g_hostNoise);
+            if (g_dSnaps == 0) {
+                g_dFirstTime = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
+                g_dFirstMirrored = spawnedNow;
+            }
+            ++g_dSnaps;
         }
         // The visible height-fog density snap is unconditional below: a host-clear apply also pins
         // the client's base haze, not just the fog case.
-        UE_LOGI("weather_fog: host FOG snap -> Alpha=%.4f Strength=%.4f finalFogDensity=%.4f",
-                payload.fogAlpha, payload.fogStrength, payload.finalFogDensity);
+        UE_LOGI("weather_fog: host FOG snap -> Alpha=%.4f Strength=%.4f time=%.2f phase=%.0f duration=%.0f "
+                "finalFogDensity=%.4f", payload.fogAlpha, payload.fogStrength, payload.fogTime, payload.fogPhase,
+                payload.fogDuration, payload.finalFogDensity);
     }
 
     // The black fog: the client's own copy from the host's start edge (or a join while it runs) to its end edge. Its
@@ -343,9 +438,25 @@ void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload) {
     }
     g_lastHostBlack = hostBlack;
 
-    // Super fog: clear-only (destroy a stray when the host has none). The spawn is deferred: the
-    // super-fog actor owns a UFO encounter, and its spawn was not reliably reproducible in the
-    // probe. A bounded loop, since the find returns one.
+    // Super fog: this client's own fog while the host's stands. Its UFO encounter is the host's (the Thunder Wisp crosses on
+    // the world-actor lane, and this copy's spawnUfo is refused on a client, coop/world/spawn_authority). Made at the host's
+    // start edge, and latched only once one stands: a spawn that failed is tried again at the host's next state. A stray is
+    // destroyed when the host has none; a bounded loop, since the find returns one.
+    if (hostSuperActive && !g_lastHostSuper) {
+        bool stands = LiveSuperFog() != nullptr;
+        if (!stands) {
+            void* cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/superFog.superFog_C");
+            if (!cls) cls = R::FindClass(P::name::SuperFogClass);
+            g_spawnFogEchoSuppress.store(true, std::memory_order_release);
+            void* const sf = cls ? E::SpawnActor(cls, ue_wrap::FVector{}) : nullptr;
+            g_spawnFogEchoSuppress.store(false, std::memory_order_release);
+            UE_LOGI("weather_fog: host SUPER FOG -> this client's own super fog %s", sf ? "spawned" : "NOT spawned");
+            stands = sf != nullptr;
+        }
+        g_lastHostSuper = stands;
+    } else if (!hostSuperActive) {
+        g_lastHostSuper = false;
+    }
     if (!hostSuperActive) {
         for (int k = 0; k < 8; ++k) {
             void* sf = LiveSuperFog();
@@ -403,13 +514,48 @@ bool MirrorEchoActive() {
     return g_spawnFogEchoSuppress.load(std::memory_order_acquire);
 }
 
+DevFog DevRead() {
+    DevFog r;
+    r.snaps = g_dSnaps;
+    r.firstTime = g_dFirstTime;
+    r.firstMirrored = g_dFirstMirrored;
+    r.rolled = g_dRolled;
+    r.rolledTime = g_dRolledTime;
+    r.rolledSnaps = g_dRolledSnaps;
+    void* const cycle = WS::Find(P::name::DaynightCycleClass);
+    if (!cycle || !R::IsLive(cycle)) return r;
+    void* const actor = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(cycle) + P::off::AdaynightCycle_fogEventObject);
+    if (!actor || !R::IsLive(actor)) return r;
+    auto* const ab = reinterpret_cast<uint8_t*>(actor);
+    r.live = true;
+    r.hostRolled = g_hostRolled.Is(actor);
+    r.time = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Time);
+    r.phase = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_fogPhase);
+    r.duration = *reinterpret_cast<float*>(ab + P::off::WeatherFogController_Duration);
+    return r;
+}
+
+bool DevSpawnFog() {
+    void* const cycle = WS::Find(P::name::DaynightCycleClass);
+    if (!cycle || !R::IsLive(cycle) || !g_spawnFogFn || g_isClient.load(std::memory_order_acquire)) return false;
+    ue_wrap::ParamFrame f(g_spawnFogFn);
+    return f.valid() && ue_wrap::Call(cycle, f);
+}
+
 bool HostFogStateChanged(void* cycle) {
     const bool blackMoved = DrainBlackFog();   // an event, taken at once: it skips the throttle below
     if (!cycle || !R::IsLive(cycle)) return false;
     // The polled bits are throttled to 3 Hz, never per frame: the super fog is an index-slot revalidate, or the class's own
     // instance list on a miss.
+    if (!g_seedChecked && sg::NameWatchLive(kRowFogGraph, kFogGraphTag)) {
+        g_seedChecked = true;
+        void* const standing = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(cycle) + P::off::AdaynightCycle_fogEventObject);
+        if (standing && R::IsLive(standing)) g_hostRolled.Set(standing);
+    }
+    const bool rolled = g_rollMoved;   // an event, taken at once as the black fog's is
+    g_rollMoved = false;
     const long long now = NowMs();
-    if (!blackMoved && now - g_lastDetectMs < 300) return false;
+    if (!blackMoved && !rolled && !EarlyAnnounce() && now - g_lastDetectMs < 300) return false;
     g_lastDetectMs = now;
 
     const uint8_t bits = ComputeHostFogBits(cycle);
@@ -423,10 +569,15 @@ void OnDisconnect() {
     g_lastHostFogBits = 0xFF;
     g_lastDetectMs    = 0;
     g_lastHostBlack   = false;
+    g_lastHostSuper   = false;
     g_blackLive       = false;
     g_blackObj        = nullptr;
     g_blackIdx        = -1;
     g_blackEnding     = false;
+    g_seedChecked = false;        // the next session looks again for a fog already standing
+    g_hostRolled.Reset();
+    g_rollMoved = false;
+    g_hostNoise = {};
     g_haveHostFog       = false;  // the next session re-learns the host's fog state
     g_lastHostFogActive = false;
     g_lastReconcileMs   = 0;

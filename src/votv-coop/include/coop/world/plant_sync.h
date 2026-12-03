@@ -51,8 +51,14 @@ void* Materialize(const coop::net::PlantStatePayload& p, void* cls);
 struct HarvestCounts {
     uint64_t asked = 0;
     uint64_t sent = 0;
+    uint64_t sounds = 0;   // a plant's own harvestSound played here for another player's harvest (either role)
 };
 HarvestCounts GetHarvestCounts();
+
+// The plant's own harvestSound, played here for a harvest another player made: a crop's end or a bush's emptying in a
+// PlantState on a client, a client's emptied bush on the host (coop/world/plant_edit_gate). Counted when the call was made.
+// Game thread.
+void PlayHarvestSound(void* plant);
 
 // Every plant again for a joiner.
 void QueueConnectBroadcastForSlot(int slot);

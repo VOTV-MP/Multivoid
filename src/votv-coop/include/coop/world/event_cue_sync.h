@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; struct EventCuePayload; }
 
 namespace coop::event_cue_sync {
@@ -51,6 +53,17 @@ void OnDisconnect();
 
 // [dev] How many cue emitters this peer has replayed, for the event drill. Any thread.
 unsigned ReplayCount();
+
+// [dev] What this peer received of one cue id: how many, and the place or value of the latest. Read by the event cue
+// drill, which waits on a cue's arrival and then reads the state the cue was to set. Game thread.
+struct CueSeen {
+    unsigned count = 0;
+    float x = 0.f, y = 0.f, z = 0.f;
+};
+CueSeen SeenOf(uint32_t cueId);
+
+// [dev] The event cue drill's red arm for the refusals a client's event lanes make: with it set they let the call run.
+bool RefusalsOff();
 
 // [dev] How many cues this peer, as host, has sent (to every peer or to one slot), for the plant drill. Any thread.
 unsigned SentCount();

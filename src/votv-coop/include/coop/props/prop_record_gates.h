@@ -2,7 +2,7 @@
 //
 // The record lane carries every covered prop's state and knows nothing of what a class does with it. A
 // class that has a rule about who may write its record, or about when a record may be applied, registers
-// the rule here from its own Install (the shape of prop_save_data::DeclareClassOwnedElsewhere, and for the
+// the rule here from its own Install (the shape of prop_record_claims::DeclareClassOwnedElsewhere, and for the
 // same reason: the rule is declared where the class's lane lives, and the generic lane names no class).
 //   - an INTENT gate: the HOST asks it before a client's record lands on an actor of the class, with the
 //     slot that sent it;

@@ -1,23 +1,20 @@
-// coop/voice/voice_playback.h -- receive-side voice: a per-slot jitter buffer, PLC and opus decode
-// on the game thread, feeding per-slot PCM rings that a miniaudio callback mixes and spatializes. A
-// faithful Simple Voice Chat port, summarised in docs/voice-and-chat.md; the numbers that
-// make it faithful are a jitter threshold of 3 frames (in order delivers at once, out of order
-// sorts, an overflow pops the oldest, a stop marker flushes the buffer and resets lastSeq and the
-// decoder), a gap of up to 5 frames covered by opus PLC and a wider one resetting the decoder,
-// dupes dropped, ~100 ms of prebuffer (5 frames) before a channel plays again after silence, a
-// distance gain of 1 - d/maxDist (a whisper halves the radius; the range is the session's
-// voice.distance_cm, 0 = unlimited), a vertical fade of 1 - |dz|/(range * kVerticalFadeRatio), the
-// REDUCED-mode pan in [-0.5,0.5] (volume clamp(1 -+ pan*1.4, 0.3, 1)), talking = decoded <250 ms.
-// Threading: OnFrame, TickDecode, SetListener and SetSpeaker are GAME THREAD; the miniaudio
-// callback touches only the PCM rings (SPSC), the position atomics, the range atomic (distanceCm_)
-// and the row's default (DefaultRangeCm(), a constant read). No engine access anywhere, and no
-// allocation after Start beyond the lazily created per-slot opus decoders.
+// coop/voice/voice_playback.h -- receive-side voice: a per-slot jitter buffer, PLC and opus decode on the game thread, then one of two
+// outputs chosen by voice.through_game: per-slot PCM rings that a miniaudio callback mixes and pans (off), or voice_engine_play, the
+// game's own audio (on; no device is opened). A faithful Simple Voice Chat port, summarised in docs/voice-and-chat.md; the numbers that
+// make it faithful are a jitter threshold of 3 frames (in order delivers at once, out of order sorts, an overflow pops the oldest, a stop
+// marker flushes the buffer and resets lastSeq and the decoder), a gap of up to 5 frames covered by opus PLC and a wider one resetting
+// the decoder, dupes dropped, ~100 ms of prebuffer (5 frames) before a ring channel plays again after silence, the distance gain of
+// voice_gain.h, the REDUCED-mode pan in [-0.5,0.5] (volume clamp(1 -+ pan*1.4, 0.3, 1)), talking = decoded <250 ms.
+// Threading: OnFrame, TickDecode, SetListener, SetSpeaker, SlotGain and SetThroughGame are GAME THREAD; the miniaudio callback touches
+// only the PCM rings (SPSC), the position atomics, the range atomic (distanceCm_) and the row's default (DefaultRangeCm(), a constant
+// read), and makes no engine access. No allocation after Start beyond the lazily created per-slot opus decoders.
 
 #pragma once
 
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
+#include "coop/voice/voice_gain.h"
 
 #include <atomic>
 #include <cstdint>
@@ -26,28 +23,30 @@
 
 namespace coop::voice {
 
-// The vertical fade scales with the range: 3200 cm of fade at the 4800 cm default (SVC's 32-block
-// fade over its 48-block range).
-constexpr float kVerticalFadeRatio = 3200.0f / 4800.0f;
-
-// The row's default range, read where it lives.
-inline float DefaultRangeCm() {
-    return ::coop::config_registry::rows::voice_distance_cm.row->defF;
-}
-
 struct PlaybackConfig {
     std::string device;          // output device name substring ("" = system default)
     float volume = 1.0f;         // master voice volume 0..3 (SVC range)
     float distanceCm = 4800.0f;  // proximity radius (whisper = half)
     int   jitterThreshold = 3;   // 0 disables buffering
     int   prebufferFrames = 5;   // ~100 ms latency floor
+    bool  throughGame = true;    // voice.through_game: the game's audio plays the voices and no device is opened
 };
 
 class Playback {
 public:
+    // False when the output device failed to open (never in through-game mode, which opens none).
     bool Start(const PlaybackConfig& cfg);
     void Stop();
     bool running() const { return running_; }
+
+    // Game thread: switch the output. Every open voice ends and every channel's stream state resets, then the miniaudio device closes
+    // (on) or opens on the configured device (off). False when that device failed to open.
+    bool SetThroughGame(bool on);
+    bool ThroughGame() const { return throughGame_; }
+
+    // Game thread: `slot`'s volume multiplier for the engine voice: the shared distance gain (when `positional` and the speaker's
+    // position was snapshotted) times the master and per-player volumes, with no pan. True when the position was used.
+    bool SlotGain(int slot, bool positional, float& gain) const;
 
     // Game thread: one wire frame for `slot` (jitter-buffer insert).
     void OnFrame(int slot, const coop::net::VoiceFramePayload& f);
@@ -112,8 +111,12 @@ private:
     void DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f);
     void PushPcm(Channel& ch, const int16_t* samples, int count);
     void MixOutput(float* out, uint32_t frameCount);
+    bool OpenDevice();
+    void CloseDevice();
 
     Channel channels_[coop::players::kMaxPeers];
+    std::string deviceName_;
+    bool throughGame_ = false;
 
     std::atomic<float> listenerX_{0}, listenerY_{0}, listenerZ_{0}, listenerYaw_{0};
     std::atomic<float> masterVolume_{1.0f};

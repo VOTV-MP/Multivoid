@@ -82,7 +82,13 @@ bool ReadFuseLook(void* tower, int32_t& slot);
 
 // A use as `player` makes it: `at` written as getActionOptions writes it, then actionOptionIndex(player, a hit on
 // the part, 4, the part), then the look-at the tower held put back, so another player's look survives it.
-bool Use(void* tower, void* player, const LookAt& at);
+//
+// A use that did not reach the game says which piece was missing (`why`, when given): the tower or the player, the
+// part component the look-at names, the tower's actionOptionIndex, the call's frame or one of its parameters, the hit
+// write, or the call itself.
+enum class UseFail : uint8_t { None, Tower, Part, Function, Frame, Hit, Call };
+const char* UseFailName(UseFail why);
+bool Use(void* tower, void* player, const LookAt& at, UseFail* why = nullptr);
 
 // The world location of the part `at` names, where a use reaches. False while the part is not there.
 bool PartLocation(void* tower, const LookAt& at, FVector& out);

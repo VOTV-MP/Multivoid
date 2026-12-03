@@ -93,7 +93,7 @@ void ArmCloseWatch() {
     static bool sArmed = false;
     if (sArmed) return;
     sArmed = true;
-    if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange))
+    if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "spawn_menu"))
         UE_LOGE("spawn_menu: the world-change list is full -- a menu left open across a world change stays owed a close");
     if (!sg::WatchName(kRowQRelease, kTagQRelease, nullptr, &OnQRelease))
         UE_LOGE("spawn_menu: the watch on %ls::%ls was refused -- the menu stays owed a close until Q is pressed",
@@ -279,6 +279,19 @@ bool Toggle(void* localPlayer) {
     void* widget = FindSpawnMenuWidget();
     if (widget && Shown(ReadVis(widget))) return CloseUnlessTyping(localPlayer);  // drawn -> dismiss
     return Open(localPlayer);                                       // collapsed / not-yet-created -> open
+}
+
+bool SpawnReady() {
+    void* const widget = FindSpawnMenuWidget();
+    return widget && R::FindFunction(R::ClassOf(widget), L"spawn") != nullptr;
+}
+
+bool SpawnRow(const R::FName& row) {
+    void* const widget = FindSpawnMenuWidget();
+    void* const fn = widget ? R::FindFunction(R::ClassOf(widget), L"spawn") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.SetRaw(L"name", &row, sizeof(row)) && ue_wrap::Call(widget, f);
 }
 
 bool CloseUnlessTyping(void* localPlayer) {

@@ -208,9 +208,14 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
         const std::wstring key = coop::net::StringFromWireKey(p.key);
         auto it = index.find(key);
         if (!p.alive) {
-            g_gone.erase(key);
+            // A crop another player harvested whole: its sound, which only the harvester's game played. One this player
+            // removed (g_gone) or never had sounds nothing.
+            const bool removedHere = g_gone.erase(key) != 0;
             g_copies.erase(key);
-            if (it != index.end()) GP::Destroy(it->second);
+            if (it != index.end()) {
+                if (!removedHere && GP::HarvestTakesPlant(it->second)) PlayHarvestSound(it->second);
+                GP::Destroy(it->second);
+            }
             index.erase(key);
             UE_LOGI("plant_sync: plant '%ls' ended here", key.c_str());
             continue;
@@ -227,7 +232,11 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
             UE_LOGI("plant_sync: plant '%ls' row '%ls' stands here", key.c_str(), coop::net::StringFromWireKey(p.row).c_str());
         }
         const std::wstring row = coop::net::StringFromWireKey(p.row);
+        // A bush emptied by another player: its berries' sound. This player's own pick has emptied its copy already.
+        GP::Values had;
+        const bool picked = GP::Read(plant, had) && had.amount > 0 && p.amount == 0;
         GP::Apply(plant, row, ValuesOf(p));
+        if (picked) PlayHarvestSound(plant);
         g_loaded.erase(plant);
         Copy& c = g_copies[key];
         c.actor = plant;
@@ -341,6 +350,7 @@ constexpr uint64_t kHarvestRepeatMs = 2000;
 bool g_watchRegistered = false, g_watchSettled = false;
 std::unordered_map<std::wstring, uint64_t> g_harvestAsked;   // a crop asked of the host, and when
 uint64_t g_harvestPresses = 0, g_harvestSent = 0;            // this player's ripe-crop presses the watch took, and asks sent
+uint64_t g_harvestSounds = 0;                                // another player's harvests heard here
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count());
@@ -403,7 +413,12 @@ void SettleWatch() {
 
 void Install(coop::net::Session* session) { g_session.store(session); }
 
-HarvestCounts GetHarvestCounts() { return HarvestCounts{g_harvestPresses, g_harvestSent}; }
+HarvestCounts GetHarvestCounts() { return HarvestCounts{g_harvestPresses, g_harvestSent, g_harvestSounds}; }
+
+void PlayHarvestSound(void* plant) {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::plant_harvest_sound_off);
+    if (!s_off && GP::HarvestSound(plant)) ++g_harvestSounds;
+}
 
 void Tick() {
     coop::net::Session* s = g_session.load();

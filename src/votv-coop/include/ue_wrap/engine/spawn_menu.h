@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/reflection.h"
+
 namespace ue_wrap::spawn_menu {
 
 // Open the prop-spawn menu for the given local mainPlayer_C pawn (`localPlayer` -- the caller
@@ -51,5 +53,14 @@ bool CloseUnlessTyping(void* localPlayer);
 // this is true. When the game does close it, a watch on the Q release event reads the widget's
 // visibility once and ends the debt; a world change ends it too, the widget going with the world.
 bool IsOpen();
+
+// Whether the menu's own spawn(name) can be driven: its widget stands in this world (the game's propProcessor
+// creates it while the world starts) and carries the function. GAME THREAD ONLY.
+bool SpawnReady();
+
+// The menu's own spawn(name), the function a click on a catalog slot calls: it traces from the camera, makes a
+// transform at the hit and calls the gamemode's spawnPropThroughGamemode(name, transform, 1). The menu need not be
+// open: the function reads no visibility. False when SpawnReady is not true or the call fails. GAME THREAD ONLY.
+bool SpawnRow(const ue_wrap::reflection::FName& row);
 
 }  // namespace ue_wrap::spawn_menu

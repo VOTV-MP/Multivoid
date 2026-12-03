@@ -278,6 +278,8 @@ docs/**
 !docs/prop-coasting.md
 !docs/props-buckets.md
 !docs/radio-and-tv.md
+!docs/props-switches.md
+!docs/props-printer.md
 !docs/send-path.md
 !docs/signals.md
 !docs/testing.md

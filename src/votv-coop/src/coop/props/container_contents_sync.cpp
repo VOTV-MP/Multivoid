@@ -6,7 +6,7 @@
 // coop/props/container_contents_sync.h. The host-to-peers half (the dirty drain, the broadcast, the relay) is
 // container_contents_publish.cpp.
 
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_claims.h"
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/container_contents_internal.h"
 #include "coop/props/container_apply_hold.h"
@@ -377,7 +377,7 @@ void ApplyHeld(const std::vector<uint8_t>& blob, uint8_t senderSlot);   // defin
 void Install(coop::net::Session* session) {
     // This lane owns a container's GObjStack slice, which the host publishes; the container's own
     // save record carries the index into that stack, with none of the contents.
-    coop::prop_save_data::DeclareClassOwnedElsewhere(L"prop_container_C");
+    coop::prop_record_claims::DeclareClassOwnedElsewhere(L"prop_container_C");
     g_session.store(session, std::memory_order_release);
     coop::props::container_apply_hold::SetApply(&ApplyHeld);
     cww::Install(session);

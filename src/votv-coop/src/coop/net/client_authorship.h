@@ -43,8 +43,13 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantEdit:
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
+    case ReliableKind::PropSwitchIntent:
+    case ReliableKind::ButterChurnAsk:
+    case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
+    case ReliableKind::PrintAsk:
+    case ReliableKind::PrintedIntent:
     case ReliableKind::DeskShortRequest:
     case ReliableKind::ContainerBreakRequest:
     case ReliableKind::MinerIntent:
@@ -171,17 +176,21 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SpillIntent:
     case ReliableKind::SpillPourIntent:
     case ReliableKind::SusHoleIntent:
+    case ReliableKind::GroundHoseIntent:
     case ReliableKind::CameraToggleIntent:
     case ReliableKind::LaptopTabReport:
     case ReliableKind::PropDriveEnd:
     case ReliableKind::PropSyncClaim:
     case ReliableKind::DevParityReport:
     case ReliableKind::DevContainerParity:
+    case ReliableKind::DevDrillMarker:
     case ReliableKind::PropPropsIntent:
     case ReliableKind::WalkerSeen:
     case ReliableKind::CheatRequest:
     case ReliableKind::AtvPartIntent:
+    case ReliableKind::AtvSpawnAsk:
     case ReliableKind::PryAsk:
+    case ReliableKind::ChipScrapAsk:
     case ReliableKind::OvenProgressState:
         return ClientAuthorship::Client;
     // The Host row matches MTA's protected element data, which a client may not write: opt-in there
@@ -214,6 +223,10 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FloodState:
     case ReliableKind::KerfurDressState:
     case ReliableKind::GeneratorState:
+    case ReliableKind::PrintReply:
+    case ReliableKind::PrintedState:
+    case ReliableKind::PrinterJob:
+    case ReliableKind::PrinterJobEnd:
     case ReliableKind::FishingState:
     case ReliableKind::FishingDestroy:
     case ReliableKind::AtvHostState:
@@ -276,6 +289,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodState:
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
+    case ReliableKind::PropSwitchState:
+    case ReliableKind::ButterChurnState:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:
@@ -303,6 +318,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BucketState:
     case ReliableKind::BuildingSnapshot:
     case ReliableKind::BuildingState:
+    case ReliableKind::GroundHoseState:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

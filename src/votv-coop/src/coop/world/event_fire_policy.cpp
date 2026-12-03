@@ -24,7 +24,8 @@ const char* const kReplayRows[] = {
     // the same resulting state, echo-suppressed by its last-known prime):
     "solar", "call0",
     // Trigger-box scare arms, per-viewer scares by design; arming both sides is the correct coop
-    // semantics (each player gets the scare on their own overlap):
+    // semantics (each player gets the scare on their own overlap). toeStab's box drops a shared gun,
+    // so a client's own copy of it is refused (coop/world/event_box_authority) and the host's runs:
     "toeStab", "falseEnter", "mann", "vent", "crys", "fakeGrays", "susArir",
     // Three noisers walk 25 to 35 m around player 0, sound every 5 to 10 s and go when that player sees one: each player
     // gets their own, as with the scares. No lane carries the host's, which walk around the host:
@@ -53,9 +54,9 @@ const NoReplayRow kNoReplayRows[] = {
     // a lane:
     { "arirShip", "actor spawn on armed overlap (no lane)" },
     // The obelisk's graph is not a bare flag flip: obelisk_C spawns prop_C/prop_obelisk_C actors
-    // and punches getMainPlayer -- a replay would double-spawn the props client-local and hit the
-    // client's own player. Host-only until the scene gets a lane:
-    { "obelisk", "obelisk_C prop spawns + getMainPlayer punch (no lane)" },
+    // and punches getMainPlayer, so a replay would double-spawn the props client-local. Its fall
+    // and landing reach a client through coop/world/obelisk_sync, which makes the client's copy:
+    { "obelisk", "obelisk_C's fall rides obelisk_sync (EventCue 107/108); its props the prop lane" },
     // earthTp fires newsky_C.tp, which a client refuses: its sky and black hole flip ride SkyState, its emails the
     // host's append feed and its two 2D sounds EventCue ids 100 and 101 (coop/world/world_sound_sync):
     { "earthTp", "newsky_C.tp: the flip rides SkyState, the emails the append feed, the sounds EventCue 100 and 101" },
@@ -79,20 +80,21 @@ const NoReplayRow kNoReplayRows[] = {
     // grays and the tentacle balls are mirrored; the eventer's other outputs are not (its catch
     // enrols only what a client's copy is kept inert for, npc_world_enum), so they stay host-only:
     { "ventCrawler", "npc lane (allowlisted; eventer EX-catch)" },
-    { "ventKnocker", "world-actor spawn (no lane yet: the eventer's catch leaves kocker_C out)" },
+    { "ventKnocker", "host-only actor; its count rides host_event_presence (EventCue 104), its knocks the sound relay" },
     { "tentacleBalls", "npc lane (follower EX-catch)" },
-    { "morningGay", "world-actor spawn (no lane yet: the eventer's catch leaves morningUfo_C out)" },
-    { "borgRozital", "world-actor spawn (no lane yet: the eventer's catch leaves rozitBorg_C out)" },
+    { "morningGay", "world-actor lane (eventer EX-catch); its show and look ride flyover_sync (EventCue 113)" },
+    { "borgRozital", "world-actor lane (eventer EX-catch); its alpha rides flyover_sync (EventCue 115)" },
     { "graysforest", "npc lane (controller EX-catch)" },
     { "graystank", "creature spawn (no lane yet)" }, { "arirBuster", "creature spawn (no lane yet)" },
     { "eggvasion", "npc and world-actor lanes (eventer and egger EX-catch)" },
     { "boarwar", "creature spawn (no lane yet)" },
-    { "soltoClean", "world-actor spawn (no lane yet: soltomiaCleaning_C plays gameplay on a mirror)" },
+    { "soltoClean", "soltomiaCleaning_C's show, throw and end ride soltomia_sync (EventCue 110-112 and 131) on a copy; "
+                    "a joiner is answered by its SendJoin" },
     { "salt", "save-actor spawn (no lane)" }, { "rozitalHole", "save-actor spawn (no lane)" },
     { "dreambase", "save-actor spawn (no lane)" },
-    { "fallbody_0", "dropper spawn (no lane yet: the eventer's catch leaves the droppers out)" },
-    { "fallbody_1", "dropper spawn (no lane yet: the eventer's catch leaves the droppers out)" },
-    { "fallcar_0", "dropper spawn (no lane yet: the eventer's catch leaves the droppers out)" },
+    { "fallbody_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
+    { "fallbody_1", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
+    { "fallcar_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
     // The prank layer (host-local RNG; thrown-prop outputs ride the prop lane):
     { "food", "prank special (prop lane)" }, { "drive", "prank special (prop lane)" },
     { "atvFuel", "prank special (prop lane)" }, { "atvFix", "prank special (prop lane)" },

@@ -285,7 +285,7 @@ void Render() {
                     const bool localSilenced =
                         !self && r.slot >= 0 &&
                         r.slot < static_cast<int>(coop::players::kMaxPeers) &&
-                        vs.slotVolume[r.slot] <= 0.001f;
+                        coop::voice_chat::SlotVolume(r.slot) <= 0.001f;
                     if (ImGui::InvisibleButton("##vicon", ImVec2(S(20.0f), ih))) {
                         if (self) coop::voice_chat::SetMuted(vs.muted == 0);
                         else if (r.connected) ImGui::OpenPopup("##vvol");
@@ -312,7 +312,7 @@ void Render() {
                     if (!self && ImGui::BeginPopup("##vvol")) {
                         ImGui::TextDisabled("%s", nick);
                         ImGui::Separator();
-                        float v = vs.slotVolume[r.slot];
+                        float v = coop::voice_chat::SlotVolume(r.slot);
                         bool silenced = v <= 0.001f;
                         if (ImGui::Checkbox(l10n::Label(l10n::T("Mute for me"), "mute_for_me"), &silenced))
                             coop::voice_chat::SetSlotVolume(r.slot, silenced ? 0.0f : 1.0f);

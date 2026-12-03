@@ -270,8 +270,11 @@ UE_FACT_FN(kRowSausage, "prop_act", L"prop_cookingFood_rawSausage_C",  L"actionO
 UE_FACT_FN(kRowBurger,  "prop_act", L"prop_cookingFood_doughBurger_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowHotdog,  "prop_act", L"prop_cookingFood_doughHotdog_C", L"actionOptionIndex", Declared);
 // The lantern prank's notepad: any use of it leaves a plain notebook, sends an Ariral at the door and destroys it.
+// The Arirals' bomb box (a trigger_eventer gift): its action 4 spawns an explosion at its `exp` and destroys it. A client's
+// blast is its own world's and the explosion lane removes it there, so the open is the host's, as a conversion is.
+UE_FACT_FN(kRowBombBox, "prop_act", L"prop_bombbox_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowBusterNote, "prop_act", L"prop_notebook_busterSpawner_C", L"actionOptionIndex", Declared);
-constexpr int kTagConvert = 0x50414341;   // "PACA".."PACE", one per conversion row
+constexpr int kTagConvert = 0x50414341;   // "PACA".."PACF", one per conversion row
 constexpr int kBusterNote = static_cast<int>(kBusterNoteIndex);   // its conversion row, whatever the action
 constexpr int kTagPocket = 0x50414331, kTagHold = 0x50414332, kTagFood = 0x50414333,
               kTagMre = 0x50414334, kTagPills = 0x50414335, kTagSoap = 0x50414336,
@@ -577,7 +580,8 @@ std::vector<Watch> g_watches = {
     {kRowSausage, kTagConvert + 1, &PreConvert<1>, "use", WatchState::Pending},
     {kRowBurger,  kTagConvert + 2, &PreConvert<2>, "use", WatchState::Pending},
     {kRowHotdog,  kTagConvert + 3, &PreConvert<3>, "use", WatchState::Pending},
-    {kRowBusterNote, kTagConvert + 4, &PreConvert<4>, "use", WatchState::Pending},
+    {kRowBombBox, kTagConvert + 4, &PreConvert<4>, "use", WatchState::Pending},
+    {kRowBusterNote, kTagConvert + 5, &PreConvert<5>, "use", WatchState::Pending},
 };
 bool g_watchesSettled = false;
 bool g_familyWatchesAdded = false;

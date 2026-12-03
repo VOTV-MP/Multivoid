@@ -2,18 +2,18 @@
 
 #include "coop/interactables/sat_console_sync.h"
 
+#include "coop/interactables/device_occupancy.h"  // HolderOf, SatClaimKey: who is at a console
+#include "coop/interactables/sat_console_screen.h"  // the console this machine shows
 #include "coop/interactables/sat_console_table.h"
+#include "coop/interactables/sat_console_terminals.h"
 #include "coop/items/save_record_wire.h"  // the blob's read and append primitives
 #include "coop/net/blob_chunks.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/session/player_handshake.h"  // GuidForSlot: a typist's durable identity
 
 #include "ue_wrap/core/game_thread.h"
-#include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/desk/console_desk.h"  // Instance: the desk a host terminal names as its panel
 #include "ue_wrap/desk/dish.h"          // IndexOf, DishByIndex, Count
 #include "ue_wrap/desk/sat_console.h"
 #include "ue_wrap/facts/function_row.h"
@@ -34,25 +34,28 @@ namespace T  = coop::sat_console_table;
 namespace W  = coop::save_record_wire;
 namespace GT = ue_wrap::game_thread;
 namespace WI = ue_wrap::world_identity;
+namespace TM = coop::sat_console_terminals;
+using TM::Context;
+using TM::kMaxLogChars;
+using TM::kNoDish;
+using TM::Printable;
+using TM::Terminal;
 namespace sg = ue_wrap::script_gate;
 using Clock = std::chrono::steady_clock;
 using coop::net::kMaxPeers;
 using coop::net::ReliableKind;
 
-// The blobs. A dish is named by its gamemode.dishs index, a panel by its placed actor's name.
+// The blobs. A dish is named by its gamemode.dishs index, a console by its panel's placed actor's name.
 constexpr uint8_t kOpLine = 0;  // typist -> host: [i32 dish][str name][str used panel][str line]
-constexpr uint8_t kOpLog  = 1;  // host -> typist: [u8 bracketsType][str text]
-constexpr uint8_t kOpBusy = 2;  // host -> typist: [u8 busy], the level, on each change and as a seed
-
-constexpr int32_t kNoDish = -1;  // init with no dish: the ROOT console
+constexpr uint8_t kOpLog  = 1;  // host -> typist: [u8 bracketsType][str text], an answer to that typist alone
+constexpr uint8_t kOpBusy = 2;  // host -> all: [str panel][u8 busy], a console's level, on each change and as a seed
+constexpr uint8_t kOpShow = 3;  // host -> all: [str panel][str log], a console's printed lines, on change and as a seed
 
 constexpr size_t kMaxLineChars   = 255;   // MTA's clamp too; every command name is short
 constexpr size_t kMaxNameChars   = 64;
-constexpr size_t kMaxLogChars    = 8192;  // `debug rules` prints the game rules as JSON, a few thousand
 constexpr int    kLinesPerWindow = 4;     // a person types slower: lines a typist may run per window
 constexpr auto   kWindow         = std::chrono::seconds(1);
 constexpr auto   kSpawnEvery     = std::chrono::seconds(2);  // a typist's spawn-on-every-call commands
-constexpr size_t kMaxTerminals   = 16;    // kept terminals, by identity, while the session lasts
 constexpr size_t kOutboxCap      = 512;   // blobs owed to one slot while its sends are refused
 constexpr auto   kResendEvery    = std::chrono::milliseconds(250);  // a refused slot is tried this often
 const wchar_t* const kBusyLine = L"<r>The terminal is busy</>";  // the game's answer to a line it cannot take
@@ -61,9 +64,15 @@ const wchar_t* const kErrLine  = L"<r>err</>";                   // the game's a
 UE_FACT_FN(kRowEnterCommand, "sat_console_sync", L"ui_console_C", L"enterCommand", Declared);
 UE_FACT_FN(kRowUbergraph, "sat_console_sync", L"ui_console_C", L"ExecuteUbergraph_ui_console", Declared);
 UE_FACT_FN(kRowWriteToLog, "sat_console_sync", L"ui_console_C", L"writeToLog", Declared);
+// The world's broken-device alerts: the shown terminal's own three, which its Construct binds, and the panel's.
+UE_FACT_FN(kRowServerBroken, "sat_console_sync", L"ui_console_C", L"serverBroken", Declared);
+UE_FACT_FN(kRowTowerBroken, "sat_console_sync", L"ui_console_C", L"radioTowerBroken", Declared);
+UE_FACT_FN(kRowCoordBroken, "sat_console_sync", L"ui_console_C", L"coordDishBroken", Declared);
+UE_FACT_FN(kRowServerAlert, "sat_console_sync", L"panel_SATconsole_C", L"Server Alert", Declared);
 constexpr int kTagEnter = 0x53434E45;  // 'SCNE'
 constexpr int kTagWrite = 0x53434E57;  // 'SCNW'
 constexpr int kTagGraph = 0x53434E47;  // 'SCNG'
+constexpr int kTagAlert = 0x53434E41;  // 'SCNA'
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watched = false;
@@ -71,12 +80,13 @@ coop::blob_chunks::Assembler g_asm;
 uint32_t g_seq = 1;
 Clock::time_point g_nextSweep{};
 Counts g_counts{};
+std::wstring g_lastConflict;  // the console whose running command last made a line wait
 bool g_saidOffThread = false;
 
 // Blobs owed to a slot whose send was refused. A blob goes whole or not at all, and one refused waits
-// at the head, so a slot's blobs arrive in the order they were made. The host keeps one per typist's
+// at the head, so a slot's blobs arrive in the order they were made. The host keeps one per client's
 // slot; a client keeps slot 0's, to the host. At its cap an outbox gives up its oldest blob that is not a
-// busy level, which the typist's terminal needs to stop being busy.
+// busy level, which a console needs to stop being busy.
 struct Outbox {
     std::deque<std::vector<uint8_t>> q;
     Clock::time_point nextTry{};
@@ -84,47 +94,36 @@ struct Outbox {
 };
 Outbox g_out[kMaxPeers];
 
-// HOST: the terminal each typist runs on, keyed by its durable identity, not its slot: a typist that
-// leaves mid-command leaves its terminal running that command, as the game's terminal runs on when its
-// player walks away, and a typist that comes back finds it again. A terminal lasts while the session
-// does and its world stays current; the last client's leave ends the session, and each terminal is
-// then discarded, its command stopping where it stands.
-struct Terminal {
-    std::string guid;
-    ue_wrap::GcPin pin;
-    void*   world = nullptr;  // the world it was made in, when known
-    int     slot = -1;        // its typist's slot while connected, -1 once it left
-    bool    busySent = false; // the busy level its typist last got
-    bool    haveContext = false;
-    int32_t dish = kNoDish;
-    std::wstring name;
-    int     lines = 0;        // lines run in the current window
+// HOST: each typist's pace, by slot (0 the host's own player).
+struct Typist {
+    int lines = 0;
     Clock::time_point windowStart{};
     Clock::time_point nextSpawnOk{};
 };
-std::vector<Terminal> g_terms;
+Typist g_typists[kMaxPeers];
 bool g_saidRefused[kMaxPeers] = {};
 bool g_saidMalformed[kMaxPeers] = {};
 bool g_saidNoTerminal[kMaxPeers] = {};
 bool g_saidNoContext[kMaxPeers] = {};
+bool g_saidNotHeld[kMaxPeers] = {};
 
-// CLIENT: the host's busy level for this terminal, and whether a line this terminal ran itself holds
-// the flag: the mirror sets it while the host's terminal is busy and clears only what it set.
-bool g_mirrorBusy = false;
-bool g_localHolds = false;
+// HOST: the host's own lines, refused at its terminal's enterCommand and run from Tick, never inside the watch.
+struct HostLine {
+    int32_t dish = kNoDish;
+    std::wstring name, used, line;
+};
+std::deque<HostLine> g_hostLines;
+
+// HOST: the alert lines owed to the ROOT console's terminal, written from Tick.
+std::deque<std::pair<std::wstring, uint8_t>> g_rootLines;
+int g_alertDepth = 0;  // inside an alert's body: its write is the ROOT console's
 
 coop::net::Session* SessionIf(coop::net::Role role) {
     auto* s = g_session.load(std::memory_order_acquire);
     return (s && s->running() && s->role() == role) ? s : nullptr;
 }
 
-// A client's text, as the host's log shows it: printable characters only, so a line cannot forge one.
-std::wstring Printable(const std::wstring& s) {
-    std::wstring out;
-    out.reserve(s.size());
-    for (wchar_t ch : s) out.push_back(ch < 0x20 || ch == 0x7F ? L'?' : ch);
-    return out;
-}
+// ---- the wire ----
 
 void Flush(uint8_t slot) {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -167,30 +166,69 @@ void SendLog(uint8_t slot, const std::wstring& text, uint8_t bracketsType) {
     Enqueue(slot, std::move(b));
 }
 
-void SendBusy(uint8_t slot, bool busy) {
+void SendBusy(uint8_t slot, const std::wstring& panel, bool busy) {
     std::vector<uint8_t> b;
     W::AppU8(b, kOpBusy);
+    W::AppWStr(b, panel);
     W::AppU8(b, busy ? 1 : 0);
     Enqueue(slot, std::move(b));
 }
 
-// A line the host will not run is answered as the game answers one it cannot take or run: its echo,
-// then the reason's line. The typist already consumed it.
+void SendShow(uint8_t slot, const std::wstring& panel, const std::wstring& log) {
+    std::vector<uint8_t> b;
+    W::AppU8(b, kOpShow);
+    W::AppWStr(b, panel);
+    W::AppWStr(b, log);
+    Enqueue(slot, std::move(b));
+    ++g_counts.linesReturned;
+}
+
+// Every client whose world is ready.
+template <class F>
+void ToReadyClients(F&& f) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected()) return;
+    for (int slot = 1; slot < kMaxPeers; ++slot)
+        if (s->IsSlotWorldReady(slot)) f(static_cast<uint8_t>(slot));
+}
+
+// What the host's terminals tell: a console's level and its lines, to every ready client and to this machine's screen.
+void TellBusy(const std::wstring& panel, bool busy) {
+    ToReadyClients([&](uint8_t slot) { SendBusy(slot, panel, busy); });
+    coop::sat_console_screen::ApplyBusy(panel, busy);
+}
+
+void TellShow(const std::wstring& panel, const std::wstring& log) {
+    ToReadyClients([&](uint8_t slot) { SendShow(slot, panel, log); });
+    coop::sat_console_screen::ApplyShow(panel, log);
+}
+
+// A line the host will not run is answered as the game answers one it cannot take or run: its echo, then the
+// reason's line, on the typist's own terminal alone. The typist already consumed it.
 void AnswerRefused(uint8_t slot, const std::wstring& line, const wchar_t* why) {
+    if (slot == 0) {
+        ++g_counts.hostRefused;
+        if (void* term = SC::LocalTerminal()) {
+            SC::CallWriteToLog(term, line, 1);
+            SC::CallWriteToLog(term, why, 0);
+        }
+        return;
+    }
     SendLog(slot, line, 1);
     SendLog(slot, why, 0);
 }
 
 // ---- the typist ----
 
-// A line whose command rests on the shared world goes to the host, with the terminal's context as it
-// stands: the dish its panel pointed it at (or ROOT), its name, and the panel last used. A busy
-// terminal answers the line itself, as it would alone; so does a line the terminal owns. The body is
-// refused, which leaves its own tail unrun, so the input is consumed here as that tail does
-// (ui_console.enterCommand: `command = ""`, the text box emptied); the echo and every answer come back
-// from the host.
+// A line whose command rests on the shared world goes to the console's terminal on the host, with the
+// terminal's context as it stands: the dish its panel pointed it at (or ROOT), its name, and the panel last
+// used, which names the console. A busy console answers the line itself, as it would alone; so does a line
+// the terminal owns. The body is refused, which leaves its own tail unrun, so the input is consumed here as
+// that tail does (ui_console.enterCommand: `command = ""`, the text box emptied); the echo and every line come
+// back with the console's. The host's own player's lines go the same way, run from its Tick.
 sg::Verdict OnEnterPre(const sg::Call& c) {
-    if (!SessionIf(coop::net::Role::Client)) return sg::Verdict::Run;
+    const bool host = SessionIf(coop::net::Role::Host) != nullptr;
+    if (!host && !SessionIf(coop::net::Role::Client)) return sg::Verdict::Run;
     void* term = c.object;
     if (term != SC::LocalTerminal()) return sg::Verdict::Run;
     bool busy = false;
@@ -206,40 +244,28 @@ sg::Verdict OnEnterPre(const sg::Call& c) {
     const int32_t dishIdx = dish ? ue_wrap::dish::IndexOf(dish) : kNoDish;
     std::wstring used = SC::PanelName(SC::ReadUsed(term));
     if (used.size() > kMaxNameChars) used.clear();
-    std::vector<uint8_t> b;
-    W::AppU8(b, kOpLine);
-    W::AppI32(b, dishIdx < 0 ? kNoDish : dishIdx);
-    W::AppWStr(b, name);
-    W::AppWStr(b, used);
-    W::AppWStr(b, line);
-    Enqueue(0, std::move(b));
-    SC::ConsumeInput(term);
-    ++g_counts.linesSent;
-    UE_LOGI("sat_console: CLIENT '%ls' runs on the host's terminal (dish %d)", line.c_str(), dishIdx);
-    return sg::Verdict::Cancel;
-}
-
-// After this terminal ran a body of its own. While the host's terminal is busy the flag is the mirror's:
-// a line this terminal ran itself may have cleared it, and it is set again, the line's hold over. Else
-// the flag is the line's own.
-void ClientAfterLocalBody(void* term) {
-    bool busy = false;
-    if (!SC::ReadProcessing(term, busy)) return;
-    if (g_mirrorBusy) {
-        if (!busy) {
-            g_localHolds = false;
-            SC::WriteProcessing(term, true);
-        }
+    if (host) {
+        g_hostLines.push_back(HostLine{dishIdx < 0 ? kNoDish : dishIdx, name, used, line});
     } else {
-        g_localHolds = busy;
+        std::vector<uint8_t> b;
+        W::AppU8(b, kOpLine);
+        W::AppI32(b, dishIdx < 0 ? kNoDish : dishIdx);
+        W::AppWStr(b, name);
+        W::AppWStr(b, used);
+        W::AppWStr(b, line);
+        Enqueue(0, std::move(b));
+        ++g_counts.linesSent;
     }
+    SC::ConsumeInput(term);
+    UE_LOGI("sat_console: %s '%ls' runs on the host's terminal for console '%ls' (dish %d)", host ? "HOST" : "CLIENT",
+            Printable(line).c_str(), used.c_str(), dishIdx);
+    return sg::Verdict::Cancel;
 }
 
 void ClientOnBlob(const std::vector<uint8_t>& blob) {
     size_t o = 0;
     uint8_t op = 0;
     if (!W::RdU8(blob, o, op)) return;
-    void* term = SC::LocalTerminal();
     if (op == kOpLog) {
         uint8_t type = 0;
         std::wstring text;
@@ -247,15 +273,26 @@ void ClientOnBlob(const std::vector<uint8_t>& blob) {
             UE_LOGW("sat_console: a malformed line from the host -- dropped");
             return;
         }
+        void* term = SC::LocalTerminal();
         if (!term || !SC::CallWriteToLog(term, text, type))
             UE_LOGW("sat_console: a line from the host found no terminal here -- dropped");
         return;
     }
+    std::wstring panel;
     if (op == kOpBusy) {
         uint8_t busy = 0;
-        if (!W::RdU8(blob, o, busy)) return;
-        g_mirrorBusy = busy != 0;
-        if (term && (g_mirrorBusy || !g_localHolds)) SC::WriteProcessing(term, g_mirrorBusy);
+        if (!W::RdWStr(blob, o, panel) || panel.size() > kMaxNameChars || !W::RdU8(blob, o, busy)) return;
+        coop::sat_console_screen::ApplyBusy(panel, busy != 0);
+        return;
+    }
+    if (op == kOpShow) {
+        std::wstring log;
+        if (!W::RdWStr(blob, o, panel) || panel.size() > kMaxNameChars || !W::RdWStr(blob, o, log) ||
+            log.size() > kMaxLogChars) {
+            UE_LOGW("sat_console: a malformed console from the host -- dropped");
+            return;
+        }
+        coop::sat_console_screen::ApplyShow(panel, log);
         return;
     }
     UE_LOGW("sat_console: op %u reached a client -- dropped", static_cast<unsigned>(op));
@@ -263,100 +300,111 @@ void ClientOnBlob(const std::vector<uint8_t>& blob) {
 
 // ---- the host ----
 
-Terminal* ByObject(void* obj) {
-    if (!obj) return nullptr;
-    for (Terminal& t : g_terms)
-        if (t.pin.Raw() == obj) return &t;
-    return nullptr;
-}
-
-Terminal* ByGuid(const std::string& guid) {
-    for (Terminal& t : g_terms)
-        if (t.guid == guid) return &t;
-    return nullptr;
-}
-
-// Unpin a terminal and stop what it runs; its typist, if still here, is told it is no longer busy.
-void Discard(Terminal& t) {
-    void* term = t.pin.Raw();
-    if (t.slot >= 0 && t.busySent) SendBusy(static_cast<uint8_t>(t.slot), false);
-    t.pin.Release();
-    SC::DiscardTerminal(term);
-}
-
-void DiscardAt(size_t i) {
-    Discard(g_terms[i]);
-    g_terms.erase(g_terms.begin() + static_cast<std::ptrdiff_t>(i));
-}
-
-// A typist back at the terminal it left: bound to it again and told its busy level, so its own terminal
-// is busy while the command it left runs on, and gets that command's lines from here on.
-void Rebind(Terminal& t, uint8_t slot) {
-    t.slot = slot;
-    bool busy = false;
-    SC::ReadProcessing(t.pin.Raw(), busy);
-    t.busySent = busy;
-    SendBusy(slot, busy);
-    ++g_counts.rebinds;
-    if (busy) ++g_counts.busyRebinds;
-    UE_LOGI("sat_console: HOST slot %u is back at its terminal (busy=%d)", static_cast<unsigned>(slot), busy ? 1 : 0);
-}
-
-// The typist's terminal, made on its first line. At the cap, a departed typist's idle terminal gives way;
-// with none, the line is refused.
-Terminal* TerminalFor(uint8_t slot, const std::string& guid) {
-    if (Terminal* t = ByGuid(guid)) {
-        if (t->slot != slot) Rebind(*t, slot);
-        return t;
+void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std::wstring& used,
+                 const std::wstring& line) {
+    Typist& ty = g_typists[slot];
+    const auto now = Clock::now();
+    if (now - ty.windowStart >= kWindow) {
+        ty.windowStart = now;
+        ty.lines = 0;
     }
-    if (g_terms.size() >= kMaxTerminals) {
-        for (size_t i = 0; i < g_terms.size(); ++i) {
-            bool busy = true;
-            if (g_terms[i].slot < 0 && SC::ReadProcessing(g_terms[i].pin.Raw(), busy) && !busy) {
-                DiscardAt(i);
-                break;
+    const bool spawns = T::SpawnsEveryCall(line);
+    if (++ty.lines > kLinesPerWindow || (spawns && now < ty.nextSpawnOk)) {
+        AnswerRefused(slot, line, kBusyLine);  // the terminal cannot take the line, as the game says it
+        return;
+    }
+    // The console's panel: none is a real answer (a terminal no panel named), a name that does not resolve here is not,
+    // and no terminal is made for it. A line runs only for the player who holds the console: the occupancy table's
+    // claim, made when its interface was entered, is the host's word for who is at it.
+    void* const panel = used.empty() ? nullptr : SC::FindPanelByName(used);
+    if (!used.empty() && !panel) {
+        if (!g_saidNoContext[slot]) {
+            g_saidNoContext[slot] = true;
+            UE_LOGW("sat_console: HOST no panel '%ls' for slot %u's line -- answered err", Printable(used).c_str(),
+                    static_cast<unsigned>(slot));
+        }
+        AnswerRefused(slot, line, kErrLine);
+        return;
+    }
+    // A client's line names its console: one that names none holds none, and is no way round the claim. The host's own
+    // lines may name none (a terminal no panel was used at).
+    if (panel || (slot != 0 && used.empty())) {
+        const std::wstring key = panel ? coop::device_occupancy::SatClaimKey(panel) : std::wstring();
+        if (key.empty() || coop::device_occupancy::HolderOf(key.c_str()) != slot) {
+            ++g_counts.notHeld;
+            if (!g_saidNotHeld[slot]) {
+                g_saidNotHeld[slot] = true;
+                UE_LOGW("sat_console: HOST slot %u typed '%ls' at console '%ls' it does not hold -- answered err (its first; "
+                        "the rest are counted)", static_cast<unsigned>(slot), Printable(line).c_str(), used.c_str());
             }
-        }
-        if (g_terms.size() >= kMaxTerminals) return nullptr;
-    }
-    void* desk = ue_wrap::console_desk::Instance();
-    void* term = desk ? SC::CreateTerminal(desk) : nullptr;
-    Terminal made;
-    if (!term || !made.pin.Pin(term) || !SC::WritePanel(term, desk)) {
-        made.pin.Release();
-        SC::DiscardTerminal(term);
-        return nullptr;
-    }
-    made.guid = guid;
-    made.world = WI::CurrentWorld();  // null while unknown: the world term then fails open
-    made.slot = slot;
-    g_terms.push_back(std::move(made));
-    UE_LOGI("sat_console: HOST made slot %u's terminal (%zu kept)", static_cast<unsigned>(slot), g_terms.size());
-    return &g_terms.back();
-}
-
-// Whether a terminal stands in the context a line names. A dish index that does not resolve yet, or a
-// context whose init fails, answers the line err rather than running it against none; nothing is kept,
-// so the next line with the same index tries again. An index past the host's dishes is no dish at all.
-enum class Context { Ready, NotYet, Bad };
-
-Context ApplyContext(Terminal& t, int32_t dish, const std::wstring& name) {
-    if (t.haveContext && dish == t.dish && name == t.name) return Context::Ready;
-    void* d = nullptr;
-    if (dish >= 0) {
-        d = ue_wrap::dish::DishByIndex(dish);
-        if (!d) {
-            const int32_t count = ue_wrap::dish::Count();
-            return count > 0 && dish >= count ? Context::Bad : Context::NotYet;
+            AnswerRefused(slot, line, kErrLine);
+            return;
         }
     }
-    // An init that fails may have set part of the context: nothing is kept, so the next line inits again.
-    t.haveContext = false;
-    if (!SC::CallInit(t.pin.Raw(), name, false, d)) return Context::NotYet;
-    t.haveContext = true;
-    t.dish = dish;
-    t.name = name;
-    return Context::Ready;
+    Terminal* t = TM::TerminalFor(used);
+    if (!t) {
+        if (!g_saidNoTerminal[slot]) {
+            g_saidNoTerminal[slot] = true;
+            UE_LOGW("sat_console: HOST no terminal for console '%ls' (slot %u) -- answered err", used.c_str(),
+                    static_cast<unsigned>(slot));
+        }
+        AnswerRefused(slot, line, kErrLine);
+        return;
+    }
+    // A console still running a command keeps its context: its latent continuation reads the dish, name and
+    // panel it started with. The game's own terminal refuses a line while busy, so does this.
+    bool busy = false;
+    const bool readOk = SC::ReadProcessing(t->pin.Raw(), busy);
+    if (!readOk || busy) {
+        AnswerRefused(slot, line, readOk ? kBusyLine : kErrLine);   // an unreadable flag is not "busy"
+        return;
+    }
+    // A long command that writes what another console's running command writes waits for it: the host decides,
+    // and the console that asked second is told which console runs it.
+    for (const Terminal& o : TM::All()) {
+        if (&o == t || o.running.empty() || !T::Conflicts(line, o.running)) continue;
+        const std::wstring who = o.name.empty() ? std::wstring(L"?") : o.name;
+        const std::wstring why = L"<r>Console '" + who + L"' is running " + T::CommandOf(o.running) + L"</>";
+        UE_LOGI("sat_console: HOST '%ls' at console '%ls' waits: console '%ls' runs '%ls'", Printable(line).c_str(),
+                used.c_str(), o.panel.c_str(), Printable(o.running).c_str());
+        ++g_counts.conflicts;
+        g_lastConflict = o.panel;
+        AnswerRefused(slot, line, why.c_str());
+        return;
+    }
+    // The line runs only in the context it names. One that cannot be set up is answered err and not
+    // retried: a command with an effect in the world must not run twice.
+    const Context ctx = TM::ApplyContext(*t, dish < kNoDish ? kNoDish : dish, name);
+    if (ctx != Context::Ready) {
+        if (!g_saidNoContext[slot]) {
+            g_saidNoContext[slot] = true;
+            UE_LOGW("sat_console: HOST no context for slot %u's line (dish %d: %s) -- answered err",
+                    static_cast<unsigned>(slot), dish,
+                    ctx == Context::Bad ? "past the host's dishes" : "not resolved, or the init failed");
+        }
+        AnswerRefused(slot, line, kErrLine);
+        return;
+    }
+    if (!SC::WriteUsed(t->pin.Raw(), panel)) {
+        if (!g_saidNoContext[slot]) {
+            g_saidNoContext[slot] = true;
+            UE_LOGW("sat_console: HOST the terminal took no panel '%ls' for slot %u's line -- answered err",
+                    Printable(used).c_str(), static_cast<unsigned>(slot));
+        }
+        AnswerRefused(slot, line, kErrLine);
+        return;
+    }
+    if (spawns) ty.nextSpawnOk = now + kSpawnEvery;
+    UE_LOGI("sat_console: HOST runs '%ls' for slot %u at console '%ls' (dish %d)", Printable(line).c_str(),
+            static_cast<unsigned>(slot), used.c_str(), dish);
+    if (!SC::RunCommand(t->pin.Raw(), line)) {
+        AnswerRefused(slot, line, kErrLine);
+        return;
+    }
+    t->running = line;
+    t->logDirty = t->busyDirty = true;
+    if (slot != 0) ++g_counts.linesRun;
+    else ++g_counts.hostRan;
 }
 
 void HostOnBlob(uint8_t slot, const std::vector<uint8_t>& blob) {
@@ -383,119 +431,107 @@ void HostOnBlob(uint8_t slot, const std::vector<uint8_t>& blob) {
         }
         return;
     }
-    const std::string& guid = coop::player_handshake::GuidForSlot(slot);
-    Terminal* t = guid.empty() ? nullptr : TerminalFor(slot, guid);
-    if (!t) {
-        if (!g_saidNoTerminal[slot]) {
-            g_saidNoTerminal[slot] = true;
-            UE_LOGW("sat_console: HOST no terminal for slot %u (%s) -- its lines are answered err",
-                    static_cast<unsigned>(slot), guid.empty() ? "its identity not in yet" : "none could be made");
-        }
-        AnswerRefused(slot, line, kErrLine);
-        return;
-    }
-    const auto now = Clock::now();
-    if (now - t->windowStart >= kWindow) {
-        t->windowStart = now;
-        t->lines = 0;
-    }
-    const bool spawns = T::SpawnsEveryCall(line);
-    if (++t->lines > kLinesPerWindow || (spawns && now < t->nextSpawnOk)) {
-        AnswerRefused(slot, line, kBusyLine);  // the terminal cannot take the line, as the game says it
-        return;
-    }
-    // A terminal still running a command keeps its context: its latent continuation reads the dish,
-    // name and panel it started with. The game's own terminal refuses a line while busy, so does this.
-    bool busy = false;
-    const bool readOk = SC::ReadProcessing(t->pin.Raw(), busy);
-    if (!readOk || busy) {
-        AnswerRefused(slot, line, readOk ? kBusyLine : kErrLine);   // an unreadable flag is not "busy"
-        return;
-    }
-    // The line runs only in the context it names. One that cannot be set up is answered err and not
-    // retried: a command with an effect in the world must not run twice.
-    const Context ctx = ApplyContext(*t, dish < kNoDish ? kNoDish : dish, name);
-    if (ctx != Context::Ready) {
-        if (!g_saidNoContext[slot]) {
-            g_saidNoContext[slot] = true;
-            UE_LOGW("sat_console: HOST no context for slot %u's line (dish %d: %s) -- answered err",
-                    static_cast<unsigned>(slot), dish,
-                    ctx == Context::Bad ? "past the host's dishes" : "not resolved, or the init failed");
-        }
-        AnswerRefused(slot, line, kErrLine);
-        return;
-    }
-    // The panel the typist last used: none is a real answer (ROOT), a name that does not resolve here
-    // is not, and the line does not run against no panel in its place.
-    void* panel = used.empty() ? nullptr : SC::FindPanelByName(used);
-    if ((!used.empty() && !panel) || !SC::WriteUsed(t->pin.Raw(), panel)) {
-        if (!g_saidNoContext[slot]) {
-            g_saidNoContext[slot] = true;
-            UE_LOGW("sat_console: HOST no panel '%ls' for slot %u's line -- answered err",
-                    Printable(used).c_str(), static_cast<unsigned>(slot));
-        }
-        AnswerRefused(slot, line, kErrLine);
-        return;
-    }
-    if (spawns) t->nextSpawnOk = now + kSpawnEvery;
-    UE_LOGI("sat_console: HOST runs '%ls' for slot %u (dish %d)", Printable(line).c_str(),
-            static_cast<unsigned>(slot), dish);
-    if (!SC::RunCommand(t->pin.Raw(), line)) {
-        AnswerRefused(slot, line, kErrLine);
-        return;
-    }
-    ++g_counts.linesRun;
+    HostRunLine(slot, dish, name, used, line);
 }
 
-// Every write of a terminal's busy flag lies in its enterCommand or its ubergraph, the latent
-// continuations included, so the level is read after each and sent when it moved.
-void HostAfterBody(Terminal& t) {
-    bool busy = false;
-    if (t.slot < 0 || !SC::ReadProcessing(t.pin.Raw(), busy) || busy == t.busySent) return;
-    t.busySent = busy;
-    SendBusy(static_cast<uint8_t>(t.slot), busy);
+// The ROOT console's terminal, in its own context, for the alerts.
+Terminal* RootTerminal() {
+    void* root = SC::RootPanel();
+    if (!root) return nullptr;
+    Terminal* t = TM::TerminalFor(SC::PanelName(root));
+    if (!t) return nullptr;
+    // A ROOT console made by a typist's line has its context already, and may be running that line.
+    if (!t->haveContext && (TM::ApplyContext(*t, kNoDish, L"root") != Context::Ready || !SC::WriteUsed(t->pin.Raw(), root)))
+        return nullptr;
+    return t;
 }
 
+void DrainHostWork() {
+    while (!g_hostLines.empty()) {
+        HostLine l = std::move(g_hostLines.front());
+        g_hostLines.pop_front();
+        HostRunLine(0, l.dish, l.name, l.used, l.line);
+    }
+    if (!g_rootLines.empty()) {
+        Terminal* t = RootTerminal();
+        UE_LOGI("sat_console: HOST %zu alert line(s) onto the ROOT console%s", g_rootLines.size(),
+                t ? "" : " -- no ROOT console here, dropped");
+        while (!g_rootLines.empty()) {
+            if (t) SC::CallWriteToLog(t->pin.Raw(), g_rootLines.front().first, g_rootLines.front().second);
+            g_rootLines.pop_front();
+        }
+    }
+}
+
+// An alert writes into the shown terminal, whichever console it shows: on the host the line is the ROOT
+// console's, written there from Tick, and on a client the host's ROOT console carries it.
 sg::Verdict OnWritePre(const sg::Call& c) {
-    if (!SessionIf(coop::net::Role::Host)) return sg::Verdict::Run;
-    Terminal* t = ByObject(c.object);
-    if (!t || t->slot < 0) return sg::Verdict::Run;  // the host's own terminal, or no typist to show it to
-    std::wstring text;
-    uint8_t type = 0;
-    if (!SC::ReadWriteToLogArgs(c.locals, text, type)) return sg::Verdict::Run;
-    if (text.size() > kMaxLogChars) text.resize(kMaxLogChars);
-    SendLog(static_cast<uint8_t>(t->slot), text, type);
-    ++g_counts.linesReturned;
+    if (SessionIf(coop::net::Role::Host))
+        if (Terminal* t = TM::ByObject(c.object)) {
+            t->logDirty = true;  // read once the write ran, from Tick
+            return sg::Verdict::Run;
+        }
+    if (g_alertDepth <= 0 || !c.object || c.object != SC::LocalTerminal()) return sg::Verdict::Run;
+    if (SessionIf(coop::net::Role::Host)) {
+        std::wstring text;
+        uint8_t type = 0;
+        if (SC::ReadWriteToLogArgs(c.locals, text, type) && g_rootLines.size() < kOutboxCap) {
+            if (text.size() > kMaxLogChars) text.resize(kMaxLogChars);
+            g_rootLines.emplace_back(std::move(text), type);
+        }
+        return sg::Verdict::Cancel;
+    }
+    return SessionIf(coop::net::Role::Client) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+sg::Verdict OnAlertPre(const sg::Call&) {
+    ++g_alertDepth;
     return sg::Verdict::Run;
 }
 
-void OnBodyPost(const sg::Call& c) {
-    if (SessionIf(coop::net::Role::Host)) {
-        if (Terminal* t = ByObject(c.object)) HostAfterBody(*t);
-    } else if (SessionIf(coop::net::Role::Client)) {
-        if (c.object == SC::LocalTerminal()) ClientAfterLocalBody(c.object);
-    }
+void OnAlertPost(const sg::Call&) {
+    if (g_alertDepth > 0) --g_alertDepth;
 }
 
-// The three watches stand or fall together: a line refused on a client whose answers no watch would send
-// back would vanish.
+void OnBodyPost(const sg::Call& c) {
+    if (SessionIf(coop::net::Role::Host))
+        if (Terminal* t = TM::ByObject(c.object)) {
+            t->busyDirty = true;
+            return;
+        }
+    if (!SessionIf(coop::net::Role::Host) && !SessionIf(coop::net::Role::Client)) return;
+    if (c.object && c.object == SC::LocalTerminal()) coop::sat_console_screen::AfterLocalBody(c.object);
+}
+
+// The three terminal watches stand or fall together: a line refused at a terminal whose console no watch would
+// show would vanish. The alert watches are their own: without them an alert shows on whichever console is up.
 void EnsureWatched() {
     if (g_watched) return;
     g_watched = true;
     const bool enter = sg::WatchName(kRowEnterCommand, kTagEnter, OnEnterPre, OnBodyPost);
     const bool graph = sg::WatchName(kRowUbergraph, kTagGraph, nullptr, OnBodyPost);
     const bool write = sg::WatchName(kRowWriteToLog, kTagWrite, OnWritePre, nullptr);
-    if (enter && graph && write) return;
-    if (enter) sg::UnwatchName(kRowEnterCommand, kTagEnter, OnEnterPre, OnBodyPost);
-    if (graph) sg::UnwatchName(kRowUbergraph, kTagGraph, nullptr, OnBodyPost);
-    if (write) sg::UnwatchName(kRowWriteToLog, kTagWrite, OnWritePre, nullptr);
-    UE_LOGE("sat_console: a terminal watch did not register -- none kept, the SAT console's lines run where typed");
+    if (!(enter && graph && write)) {
+        if (enter) sg::UnwatchName(kRowEnterCommand, kTagEnter, OnEnterPre, OnBodyPost);
+        if (graph) sg::UnwatchName(kRowUbergraph, kTagGraph, nullptr, OnBodyPost);
+        if (write) sg::UnwatchName(kRowWriteToLog, kTagWrite, OnWritePre, nullptr);
+        UE_LOGE("sat_console: a terminal watch did not register -- none kept, the SAT console's lines run where typed");
+        return;
+    }
+    const bool a1 = sg::WatchName(kRowServerBroken, kTagAlert, OnAlertPre, OnAlertPost);
+    const bool a2 = sg::WatchName(kRowTowerBroken, kTagAlert, OnAlertPre, OnAlertPost);
+    const bool a3 = sg::WatchName(kRowCoordBroken, kTagAlert, OnAlertPre, OnAlertPost);
+    const bool a4 = sg::WatchName(kRowServerAlert, kTagAlert, OnAlertPre, OnAlertPost);
+    if (!(a1 && a2 && a3 && a4))
+        UE_LOGW("sat_console: an alert watch did not register (server=%d tower=%d coord=%d panel=%d) -- that alert "
+                "shows on whichever console is up", a1 ? 1 : 0, a2 ? 1 : 0, a3 ? 1 : 0, a4 ? 1 : 0);
 }
 
 }  // namespace
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
+    TM::SetSink(TM::Sink{TellBusy, TellShow});
     EnsureWatched();
 }
 
@@ -510,14 +546,21 @@ void Tick() {
     // A terminal holds its world's desk, dish and panel: one made in a world that is known and no longer
     // the current one goes. An unknown world keeps it.
     if (void* world = WI::CurrentWorld()) {
-        for (size_t i = 0; i < g_terms.size();) {
-            if (!g_terms[i].world || g_terms[i].world == world) {
+        for (size_t i = 0; i < TM::All().size();) {
+            if (!TM::All()[i].world || TM::All()[i].world == world) {
                 ++i;
                 continue;
             }
             UE_LOGI("sat_console: HOST a terminal discarded with its world");
-            DiscardAt(i);
+            TM::DiscardAt(i);
         }
+    }
+    if (s->connected()) {
+        if (s->role() == coop::net::Role::Host) {
+            DrainHostWork();
+            TM::HostTellConsoles();
+        }
+        coop::sat_console_screen::FollowShown();
     }
     if (!g_asm.Idle() && now >= g_nextSweep) {
         g_nextSweep = now + std::chrono::seconds(1);
@@ -545,41 +588,51 @@ void OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
 
 void OnPeerWorldReady(int slot) {
     if (!SessionIf(coop::net::Role::Host) || slot < 1 || slot >= kMaxPeers) return;
-    const std::string& guid = coop::player_handshake::GuidForSlot(slot);
-    if (guid.empty()) return;
-    if (Terminal* t = ByGuid(guid))
-        if (t->slot != slot) Rebind(*t, static_cast<uint8_t>(slot));
+    // Every console's lines and level, so a joiner's consoles show what they ran before it came.
+    for (Terminal& t : TM::All()) {
+        SendShow(static_cast<uint8_t>(slot), t.panel, t.logSent);
+        SendBusy(static_cast<uint8_t>(slot), t.panel, t.busySent);
+        ++g_counts.rebinds;
+        if (t.busySent) ++g_counts.busyRebinds;
+    }
+    if (!TM::All().empty())
+        UE_LOGI("sat_console: HOST slot %d's world is ready -- %zu console(s) sent to it", slot, TM::All().size());
 }
 
 void OnPeerGone(uint8_t slot) {
     if (slot >= kMaxPeers) return;
     g_asm.ClearSlot(slot);
     g_out[slot] = Outbox{};
-    g_saidRefused[slot] = g_saidMalformed[slot] = g_saidNoTerminal[slot] = g_saidNoContext[slot] = false;
-    for (Terminal& t : g_terms) {
-        if (t.slot != slot) continue;
-        t.slot = -1;  // its command, if any, runs to its end; the terminal waits for its typist
-        UE_LOGI("sat_console: HOST slot %u left -- its terminal kept", static_cast<unsigned>(slot));
-    }
+    g_typists[slot] = Typist{};
+    g_saidRefused[slot] = g_saidMalformed[slot] = g_saidNoTerminal[slot] = g_saidNoContext[slot] = g_saidNotHeld[slot] = false;
 }
 
 void OnDisconnect() {
-    // A busy flag this terminal holds only as the host's mirror goes with the session.
-    if (g_mirrorBusy && !g_localHolds)
-        if (void* term = SC::LocalTerminal()) SC::WriteProcessing(term, false);
-    g_mirrorBusy = g_localHolds = false;
-    while (!g_terms.empty()) DiscardAt(g_terms.size() - 1);
+    coop::sat_console_screen::ReleaseLocal();
+    g_hostLines.clear();
+    g_rootLines.clear();
+    g_alertDepth = 0;
+    TM::DiscardAll();
+    coop::sat_console_screen::Clear();
+    TM::ForgetHistory();
     for (auto& o : g_out) o = Outbox{};
+    for (auto& t : g_typists) t = Typist{};
     for (bool& b : g_saidRefused) b = false;
     for (bool& b : g_saidMalformed) b = false;
     for (bool& b : g_saidNoTerminal) b = false;
     for (bool& b : g_saidNoContext) b = false;
+    for (bool& b : g_saidNotHeld) b = false;
     g_asm.Clear();
     if (g_counts.linesSent || g_counts.linesRun)
         UE_LOGI("sat_console: session end -- %llu line(s) sent to the host, %llu run for clients",
                 static_cast<unsigned long long>(g_counts.linesSent),
                 static_cast<unsigned long long>(g_counts.linesRun));
     g_counts = Counts{};
+    g_lastConflict.clear();
+}
+
+std::wstring LastConflictPanel() {
+    return g_lastConflict;
 }
 
 Counts LaneCounts() {
@@ -588,7 +641,7 @@ Counts LaneCounts() {
 
 size_t KeptTerminals(void** out, size_t cap) {
     size_t n = 0;
-    for (const Terminal& t : g_terms)
+    for (const Terminal& t : TM::All())
         if (n < cap) out[n++] = t.pin.Raw();
     return n;
 }

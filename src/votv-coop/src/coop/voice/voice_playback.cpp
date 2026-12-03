@@ -2,6 +2,8 @@
 
 #include "coop/voice/voice_playback.h"
 
+#include "coop/voice/voice_engine_play.h"
+
 #include "ue_wrap/core/log.h"
 
 #include <chrono>
@@ -42,7 +44,17 @@ bool Playback::Start(const PlaybackConfig& cfg) {
     distanceCm_.store(cfg.distanceCm, std::memory_order_relaxed);
     jitterThreshold_ = cfg.jitterThreshold;
     prebufferFrames_ = cfg.prebufferFrames;
+    deviceName_ = cfg.device;
+    throughGame_ = cfg.throughGame;
+    if (!throughGame_ && !OpenDevice()) return false;
+    running_ = true;
+    UE_LOGI("voice_playback: running (%s, radius %.0f cm, jitter %d, prebuffer %d)",
+            throughGame_ ? "through the game's sound" : "own output device", distanceCm_.load(std::memory_order_relaxed),
+            jitterThreshold_, prebufferFrames_);
+    return true;
+}
 
+bool Playback::OpenDevice() {
     auto* ctx = new ma_context();
     if (ma_context_init(nullptr, 0, nullptr, ctx) != MA_SUCCESS) {
         UE_LOGW("voice_playback: ma_context_init failed");
@@ -53,12 +65,12 @@ bool Playback::Start(const PlaybackConfig& cfg) {
 
     ma_device_id chosenId{};
     bool haveId = false;
-    if (!cfg.device.empty()) {
+    if (!deviceName_.empty()) {
         ma_device_info* outs = nullptr;
         ma_uint32 outCount = 0;
         if (ma_context_get_devices(ctx, &outs, &outCount, nullptr, nullptr) == MA_SUCCESS) {
             for (ma_uint32 i = 0; i < outCount; ++i) {
-                if (std::strstr(outs[i].name, cfg.device.c_str())) {
+                if (std::strstr(outs[i].name, deviceName_.c_str())) {
                     chosenId = outs[i].id;
                     haveId = true;
                     UE_LOGI("voice_playback: device '%s'", outs[i].name);
@@ -68,7 +80,7 @@ bool Playback::Start(const PlaybackConfig& cfg) {
         }
         if (!haveId)
             UE_LOGW("voice_playback: no output device matches '%s' -- using default",
-                    cfg.device.c_str());
+                    deviceName_.c_str());
     }
 
     ma_device_config dc = ma_device_config_init(ma_device_type_playback);
@@ -100,16 +112,50 @@ bool Playback::Start(const PlaybackConfig& cfg) {
         return false;
     }
     device_ = dev;
-    running_ = true;
-    UE_LOGI("voice_playback: output running (48 kHz stereo f32, radius %.0f cm, "
-            "jitter %d, prebuffer %d)",
-            distanceCm_.load(std::memory_order_relaxed), jitterThreshold_, prebufferFrames_);
+    UE_LOGI("voice_playback: output device running (48 kHz stereo f32)");
     return true;
 }
 
 void Playback::Stop() {
     if (!running_) return;
     running_ = false;
+    CloseDevice();
+    for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+    coop::voice::engine_play::EndAll();   // the drained components too: nothing of this session plays on
+}
+
+bool Playback::SetThroughGame(bool on) {
+    if (on == throughGame_) return true;
+    throughGame_ = on;
+    if (!running_) return true;
+    coop::voice::engine_play::EndAll();
+    if (on) {
+        CloseDevice();   // joins the callback: the rings are safe to reset after
+        for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+        return true;
+    }
+    for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+    return OpenDevice();
+}
+
+bool Playback::SlotGain(int slot, bool positional, float& gain) const {
+    gain = 0.f;
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
+    const Channel& ch = channels_[slot];
+    float g = 1.0f;
+    const bool positioned = positional && ch.posValid.load(std::memory_order_relaxed);
+    if (positioned) {
+        const float dx = ch.posX.load(std::memory_order_relaxed) - listenerX_.load(std::memory_order_relaxed);
+        const float dy = ch.posY.load(std::memory_order_relaxed) - listenerY_.load(std::memory_order_relaxed);
+        const float dz = ch.posZ.load(std::memory_order_relaxed) - listenerZ_.load(std::memory_order_relaxed);
+        g = DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, distanceCm_.load(std::memory_order_relaxed),
+                         ch.whispering.load(std::memory_order_relaxed));
+    }
+    gain = g * masterVolume_.load(std::memory_order_relaxed) * ch.volume.load(std::memory_order_relaxed);
+    return positioned;
+}
+
+void Playback::CloseDevice() {
     if (device_) {
         auto* dev = static_cast<ma_device*>(device_);
         ma_device_uninit(dev);  // joins the callback; rings are safe to reset after
@@ -122,11 +168,11 @@ void Playback::Stop() {
         delete ctx;
         context_ = nullptr;
     }
-    for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
 }
 
 void Playback::ResetSlot(int slot) {
     if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    coop::voice::engine_play::EndSlot(slot);
     Channel& ch = channels_[slot];
     ch.bufCount = 0;
     ch.flushing = false;
@@ -247,6 +293,7 @@ void Playback::TickDecode() {
 void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f) {
     if ((f.flags & coop::net::kVoiceFlagStop) != 0 || f.opusLen == 0) {
         // Burst end: reset stream state; the decoder starts the next burst fresh.
+        if (throughGame_) coop::voice::engine_play::OnStop(static_cast<int>(&ch - channels_));
         ch.lastSeq = -1;
         if (ch.decoder)
             opus_decoder_ctl(static_cast<OpusDecoder*>(ch.decoder), OPUS_RESET_STATE);
@@ -297,6 +344,11 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
 }
 
 void Playback::PushPcm(Channel& ch, const int16_t* samples, int count) {
+    // The one seam where decoded audio leaves for an output: the game's own sound (voice.through_game) or the device's rings.
+    if (throughGame_) {
+        coop::voice::engine_play::Feed(*this, static_cast<int>(&ch - channels_), samples, count);
+        return;
+    }
     const uint64_t write = ch.ringWrite.load(std::memory_order_relaxed);
     const uint64_t read = ch.ringRead.load(std::memory_order_acquire);
     const uint64_t free = Channel::kRingSamples - (write - read);
@@ -343,23 +395,9 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             const float dy = ch.posY.load(std::memory_order_relaxed) - ly;
             const float dz = ch.posZ.load(std::memory_order_relaxed) - lz;
             const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
-            // The range, four cases. range > 0, speaking: maxDist = range, the vertical fade
-            // spans range * kVerticalFadeRatio. range > 0, whispering: maxDist = range / 2 and
-            // the same fade (a whisper halves the reach, not the fade). range == 0 (unlimited),
-            // speaking: no attenuation and no fade. range == 0, whispering: as under the row's
-            // default range, so a whisper stays local on a server with global voice.
+            // The distance gain is voice_gain's, shared with the engine voice; the pan below is this mixer's own.
             const bool whispering = ch.whispering.load(std::memory_order_relaxed);
-            float att = 1.0f;    // SVC AL_LINEAR_DISTANCE: 1 - dist / maxDist
-            float vfade = 1.0f;  // SVC vertical fade: 1 - |dz| / fade
-            if (range > 0.0f || whispering) {
-                const float base = range > 0.0f ? range : DefaultRangeCm();
-                const float maxDist = whispering ? base * 0.5f : base;
-                att = 1.0f - dist / maxDist;
-                if (att < 0) att = 0;
-                if (att > 1) att = 1;
-                vfade = 1.0f - std::fabs(dz) / (base * kVerticalFadeRatio);
-                if (vfade < 0) vfade = 0;
-            }
+            const float g = DistanceGain(dist, dz, range, whispering);
             // SVC REDUCED-mode pan: lateral/forward in listener space (UE:
             // yaw 0 = +X, right = (-sin yaw, cos yaw)).
             const float fwd = dx * std::cos(yawRad) + dy * std::sin(yawRad);
@@ -376,7 +414,6 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             if (volL < 0.3f) volL = 0.3f;
             if (volR > 1) volR = 1;
             if (volR < 0.3f) volR = 0.3f;
-            const float g = att * vfade;
             gainL = g * volL;
             gainR = g * volR;
         }

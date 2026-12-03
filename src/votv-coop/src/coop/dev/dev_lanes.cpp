@@ -98,6 +98,7 @@
 #include "coop/dev/mannequin_drill.h"  // [dev] the walking mannequin's spawn and baseline drill
 #include "coop/dev/fireext_drill.h"  // [dev] a wall-mounted fire extinguisher taken off and carried, watched on both peers
 #include "coop/dev/body_push_drill.h"  // [dev] a client walks into a crate: the copies must rest alike
+#include "coop/dev/voice_engine_drill.h"  // [dev] voices played by the engine: heard in range, silent beyond it, recorded by the camcorder
 #include "coop/dev/coast_drill.h"  // [dev] a crate a hand lets go of rests alike on both peers
 #include "coop/dev/letgo_release_delay.h"  // [dev] the coast drill's held release
 #include "coop/dev/constraint_join_drill.h"  // [dev] what a constraint ties to a driven prop gets a row and converges
@@ -139,19 +140,25 @@
 #include "coop/dev/vent_probe.h"   // [dev] a crouched player's steps counted on the other peer
 #include "coop/dev/dingus_drill.h"   // [dev] the dingus drill: a dingus found on one peer is found on every peer
 #include "coop/dev/flood_drill.h"   // [dev] the basement flood is the host's on every peer: burst, mend, far, join
+#include "coop/dev/soltomia_drill.h"   // [dev] the garage Soltomia on every machine: show, join
+#include "coop/dev/printer_drill.h"   // [dev] a 3D print is the host's job and every peer draws it: host-print, client-print, stand-in, join-mid
 #include "coop/dev/basedmove_drill.h"   // [dev] what a client riding the cargo lift does to the host's lift, measured
 #include "coop/dev/kdress_drill.h"   // [dev] an Omega's outfit and its pat: put-on, take-off, pat, birth and join judged on both peers
 #include "coop/dev/sound_drill.h"   // [dev] the sound relay's drill: a melee hit, the vent knock, and sounds the host must refuse
 #include "coop/dev/blackfog_probe.h"   // [dev] the host rolls a black fog, logged on both
+#include "coop/dev/event_cue_drill.h"   // [dev] the host-only world events' drill: each event the EventCue lane shows a client
+#include "coop/dev/puppet_gravgun_drill.h"   // [dev] a puppet's gravity gun component ticks nowhere but its owner's machine
 #include "coop/dev/native_spawn_probe.h"  // [dev] every allowlisted creature a Blueprint graph spawns here
 #include "coop/dev/hand_record_drill.h"  // [dev] a held item's record on the other players' mirrors of that hand, judged by the host
 #include "coop/dev/miner_drill.h"  // [dev] the mining rig drill: use, claim, record and join, judged by the host
 #include "coop/dev/desk_dial_drill.h"  // [dev] the desk's polarity dial turned by the clients, judged by the host
+#include "coop/dev/fieldmask_drill.h"  // [dev] a client's record intent against the fields a lane owns: camera, kerfus and drop
 #include "coop/dev/order_probe.h"  // who writes the order queue, and what the drone delivers, per peer
 #include "coop/dev/bind_wait_selftest.h"  // [dev] the bind wait's rules on stated inputs
 #include "coop/dev/pile_late_load.h"   // [dev] the late-load seam: one save-loaded clump kept aside until its row defers
 #include "coop/dev/pile_defer_drill.h"  // [dev] a joiner's real pile deferrals counted and their outcome checked, the host comparing poses
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
+#include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
 #include "coop/dev/physmods_drill.h"  // [dev] a module plug and unplug are sent at their verbs, and a rejoin's load sends none
 #include "coop/dev/pinecone_probe.h"
@@ -161,6 +168,8 @@
 #include "coop/dev/build_state_probe.h"  // [dev] how a nail, a wall and a poster are born, changed and found
 #include "coop/dev/build_identity_drill.h"  // [dev] the nail, wall and poster pieces carry keys the prop lane reads, across a rejoin
 #include "coop/dev/building_join_drill.h"  // [dev] the host's walls and posters bound on a joiner, a lost one deleted by name
+#include "coop/dev/wa_keep_drill.h"  // [dev] a host keeps its world actors when its last client leaves: the rejoiner is sent them
+#include "coop/dev/host_keep_drill.h"  // [dev] a host keeps its owned state when its last client leaves: the rejoiner is told it as before
 #include "coop/dev/building_state_drill.h"  // [dev] the host's walls and posters born, changed and removed on every client
 #include "coop/dev/prop_birth_key_probe.h"  // the place/birth seam's key timing and drain exits
 #include "coop/dev/oven_progress_drill.h"  // [dev] the oven's screws and lid raised on one screen, read on the other
@@ -336,6 +345,7 @@ void EndSession() {
     coop::dev::pile_late_load::OnDisconnect();  // [dev] a clump still aside goes back to its saved pose
     coop::dev::pile_defer_drill::OnDisconnect();  // [dev] a rejoin's client counts and reports again
     coop::dev::pile_orphan_drill::OnDisconnect();  // [dev] a rejoin's client reads and judges again
+    coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner
     coop::dev::meadow_selftest::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::lid_drill::OnDisconnect();  // [dev] the PC and the legs belong to one world
     coop::dev::subject_drill::OnDisconnect();  // [dev] the drives and the legs belong to one world
@@ -343,10 +353,14 @@ void EndSession() {
     coop::dev::fireext_drill::OnDisconnect();  // [dev] back to the first step, the watch emptied
     coop::dev::dingus_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::flood_drill::OnDisconnect();  // [dev] back to the first step (the join arm's burst stands)
+    coop::dev::soltomia_drill::OnDisconnect();  // [dev] back to the first step (the join arm remembers its first life)
+    coop::dev::printer_drill::OnDisconnect();  // [dev] back to the first step (the join arm remembers its first life)
     coop::dev::kdress_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bucket_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::miner_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::fieldmask_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::body_push_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
+    coop::dev::voice_engine_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::coast_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::letgo_release_delay::OnDisconnect();  // [dev] a held release dies with its session
     coop::dev::constraint_join_drill::OnDisconnect();  // [dev] a rejoin runs the drill again (a c2 host keeps its set)
@@ -418,6 +432,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::keypad_drill::Tick(&session);  // [dev] the keypad drill's legs (a single bool read when off)
     coop::dev::fireext_drill::Tick(&session);  // [dev] the fire extinguisher drill (a single bool read when off)
     coop::dev::body_push_drill::Tick(&session);  // [dev] the body-push drill (a latched bool read when off)
+    coop::dev::voice_engine_drill::Tick(&session);  // [dev] the voice engine drill (a latched enum read when off)
     coop::dev::coast_drill::Tick(&session);  // [dev] the coast drill (a latched enum read when off)
     coop::dev::letgo_release_delay::Tick();  // [dev] the client's held releases (an empty-queue check when off)
     coop::dev::constraint_join_drill::Tick(&session);  // [dev] the constraint-join drill (a latched enum read when off)
@@ -466,6 +481,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::late_join_drill::Tick(&session);  // [dev] the bind wait's tallies (a latched bool read when off)
     coop::dev::pile_late_load::Tick();  // [dev] the late-load seam (a cached bool read when off)
     coop::dev::pile_defer_drill::Tick(&session);  // [dev] the pile deferral drill (a latched enum read when off)
+    coop::dev::chipscrap_drill::Tick(&session);  // [dev] the chip pile scoop drill (a latched enum read when off)
     coop::dev::download_drill::Tick(&session);  // [dev] the download drill (two short string compares when off)
     coop::dev::laptop_drill::Tick(&session);  // [dev] the laptop drill (a latched read when off)
     coop::dev::laptop_power_drill::Tick(&session);  // [dev] the laptop power drill (a bool read when off)
@@ -516,11 +532,16 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::sleep_speedup_drill::Tick(&session);  // [dev] whose sleep speeds the world up (a latched read when off)
     coop::dev::vent_probe::Tick(&session);  // [dev] the vent crawl drill (a latched read when off)
     coop::dev::miner_drill::Tick(&session);  // [dev] the mining rig drill (a latched enum read when off)
+    coop::dev::fieldmask_drill::Tick(&session);  // [dev] the record field-mask drill (a latched enum read when off)
     coop::dev::flood_drill::Tick(&session);  // [dev] the basement flood drill (a latched enum read when off)
+    coop::dev::soltomia_drill::Tick(&session);  // [dev] the garage Soltomia drill (a latched enum read when off)
+    coop::dev::printer_drill::Tick(&session);  // [dev] the 3D printer drill (a latched enum read when off)
     coop::dev::basedmove_drill::Tick(&session);  // [dev] the based-movement drill (a latched bool read when off)
     coop::dev::kdress_drill::Tick(&session);  // [dev] the Omega outfit drill (a latched enum read when off)
     coop::dev::sound_drill::Tick(&session);  // [dev] the sound relay's drill (a latched read when off)
     coop::dev::blackfog_probe::Tick(&session);  // [dev] the black fog (a latched read when off)
+    coop::dev::event_cue_drill::Tick(&session);  // [dev] the host-only world events' drill (a latched enum read when off)
+    coop::dev::puppet_gravgun_drill::Tick(&session);  // [dev] the puppet gravity gun drill (a latched read when off)
     coop::dev::death_seam_census::Tick();  // [dev] every element end the death seam announces (latched read when off)
     coop::dev::damage_probe::Tick();  // [dev] every player damage verb call: whose body, source, caller (latched read when off)
     coop::dev::hand_record_drill::Tick(&session);  // [dev] the held item's record drill (a latched read when off)
@@ -560,6 +581,8 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::build_state_probe::Tick(session);  // [dev] the building-state probe, with or without a session (a latched read when off)
     coop::dev::build_identity_drill::Tick(session);  // [dev] the building identity drill (a latched read when off)
     coop::dev::building_join_drill::Tick(session);  // [dev] the building join drill (a latched read when off)
+    coop::dev::wa_keep_drill::Tick(session);  // [dev] the world-actor keep drill (a latched read when off)
+    coop::dev::host_keep_drill::Tick(session);  // [dev] the host-keeps drill (a latched read when off)
     coop::dev::building_state_drill::Tick(session);  // [dev] the building state drill (a latched read when off)
 }
 

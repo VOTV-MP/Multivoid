@@ -15,7 +15,7 @@
 #include "coop/interactables/signal_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
-#include "coop/props/prop_save_data.h"        // DeclareClassOwnedElsewhere (the rack's rows are this lane's)
+#include "coop/props/prop_record_claims.h"        // DeclareClassOwnedElsewhere (the rack's rows are this lane's)
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -586,12 +586,12 @@ void Install(coop::net::Session* session) {
     // This lane owns prop_driveRack's rows by canonical; the save-record lane's loadData must not
     // rewrite them from a second address space (a reset there reads as the player taking every
     // drive). Idempotent -- only a NEW claim does any work -- so a per-tick call is safe.
-    coop::prop_save_data::DeclareClassOwnedElsewhere(L"prop_driveRack_C");
+    coop::prop_record_claims::DeclareClassOwnedElsewhere(L"prop_driveRack_C");
     g_session.store(session, std::memory_order_release);
     static bool s_listening = false;
     if (!s_listening) {
         s_listening = true;
-        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange))
+        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "drive_rack_sync"))
             UE_LOGE("drive_rack: the world-change list is full -- the pocketed boxes' tables are forgotten at the session's end only");
     }
     // Verb matchers live in drive_sync (one-callback-per-verb-name; putDriveIn

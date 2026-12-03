@@ -5,6 +5,7 @@
 #include "coop/dev/building_nail_selftest.h"
 #include "coop/player/nickname_arbiter.h"
 #include "coop/props/prop_drive_rules.h"
+#include "coop/props/prop_record_claims.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/player_handshake.h"
 #include "coop/text/novelty_ledger.h"
@@ -16,12 +17,14 @@ void RunOnce() {
     // displacing stem characters at the cap, a variant colliding with a name another player holds:
     // several peers with chosen names to stage), the nickname's trims, and the novelty cap's
     // diverse-alphabet peer (its first draft passed by construction above a budget of 32), and the
-    // drive's turn measure on a prop lying on its side: none of them is staged by a LAN drill.
+    // drive's turn measure on a prop lying on its side, and the record lane's keep of a lane's own fields against a
+    // forged, empty or longer record: none of them is staged by a LAN drill.
     static const bool kJoinDrainingOk = coop::join_beacon::RunDrainingSelftest();
     static const bool kNickArbiterOk = coop::nickname_arbiter::RunNicknameArbiterSelftest();
     static const bool kNickSanitizerOk = coop::player_handshake::RunNicknameSanitizerSelftest();
     static const bool kNoveltyOk = coop::text::RunNoveltyLedgerSelftest();
     static const bool kTurnDegOk = coop::prop_drive_rules::RunTurnDegSelftest();
+    static const bool kKeepOk = coop::prop_record_claims::RunKeepSelftest();
     // And a client's nail link: a copy waiting on its two ends links only when both have bound, which no live run can force
     // (a live run cannot make a nail arrive ahead of its ends). It drives game-thread state, so it is posted there.
     static const bool kNailLinkOk = coop::dev::building_nail_selftest::RunOnce();
@@ -30,6 +33,7 @@ void RunOnce() {
     (void)kNickSanitizerOk;
     (void)kNoveltyOk;
     (void)kTurnDegOk;
+    (void)kKeepOk;
     (void)kNailLinkOk;
 }
 

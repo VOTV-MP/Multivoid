@@ -189,7 +189,7 @@ void PendYield(uint32_t eid, uint8_t gen, void* actor) {
     static bool s_listening = false;
     if (!s_listening) {
         s_listening = true;
-        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange))
+        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "prop_drive_stream"))
             UE_LOGE("[PROP-DRIVE] the world-change list is full -- a pending yield is dropped at the session's end only");
     }
     if (SaidAt(++g_pendingN))

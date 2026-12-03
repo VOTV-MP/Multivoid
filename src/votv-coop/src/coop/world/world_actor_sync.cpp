@@ -322,6 +322,7 @@ bool WorldActorSuppress_Interceptor(void* self, void* params) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    detail::ListenForWorldChange();  // a latched one-time registration
     if (g_installed.load(std::memory_order_acquire)) return;
     // The unresolved-window retries are throttled, since a class miss walks the object array. Unlike
     // npc_sync this waits only for the engine-core spawn path, not the actor classes, so it
@@ -406,39 +407,6 @@ void Install(coop::net::Session* session) {
 }
 
 bool IsInstalled() { return g_installed.load(std::memory_order_acquire); }
-
-void ClearMirrorActors();   // defined below with the mirror-set helpers
-
-void OnDisconnect() {
-    // Drain the WorldActor manager: K2_DestroyActor only the client mirror actors; the host's real
-    // elements are release-only, and the real actors stay in the host world.
-    std::vector<coop::element::WorldActor*> snap;
-    WaMirrors().Snapshot(snap);
-    size_t nMirrors = 0, nHost = 0, nK2 = 0;
-    for (coop::element::WorldActor* el : snap) {
-        if (!el) continue;
-        if (!el->IsMirror()) { ++nHost; continue; }
-        ++nMirrors;
-        void* actor = el->GetActor();
-        // IsLiveByIndex, not plain IsLive: a teardown drain of a cached mirror actor followed by a
-        // K2_DestroyActor call is exactly the recycled-slot shape, where a foreign live occupant
-        // passes IsLive and the call runs on the wrong object. The WorldActor stores its index.
-        if (actor && g_k2DestroyFn && R::IsLiveByIndex(actor, el->GetInternalIdx())) {
-            R::CallFunction(actor, g_k2DestroyFn, nullptr);  // K2_DestroyActor (game thread)
-            ++nK2;
-        }
-    }
-    ClearMirrorActors();   // the raw-pointer mirror set must not outlive the mirrors
-    const size_t total = WaMirrors().DrainAll();
-    if (total > 0)
-        UE_LOGI("world-actor: drained %zu WorldActor element(s) (%zu host release-only, %zu client "
-                "mirror(s); K2 on %zu live mirror actor(s))", total, nHost, nMirrors, nK2);
-    {
-        std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
-        g_actorToWaId.clear();
-    }
-    g_incomingWorldActorClass.store(nullptr, std::memory_order_release);
-}
 
 void TickPoseStream() {
     // Host only: read each live WA's transform each tick and publish one pose batch for the net
@@ -552,60 +520,6 @@ void TickPoseStream() {
     if (!batch.empty() && !s_loggedFirst) { s_loggedFirst = true;
         UE_LOGI("world-actor-pose: streaming %zu WorldActor(s) -> peers (first batch)", batch.size()); }
     s->SetLocalWorldActorPoseBatch(batch);  // by const-ref copy; our static `batch` keeps its buffer
-}
-
-void QueueConnectBroadcastForSlot(int peerSlot) {
-    // Host only: re-send the spawn (class and current transform) for every already-spawned WA to a
-    // freshly connected client, so a joiner mirrors actors that spawned before it joined. The
-    // client's materialise is idempotent through the mirror manager.
-    auto* s = LoadSession();
-    if (!s || s->role() != coop::net::Role::Host) return;
-    if (peerSlot < 1) return;  // SendReliableToSlot range-validates the upper bound
-
-    std::vector<coop::element::WorldActor*> elems;
-    WaMirrors().Snapshot(elems);
-    int sent = 0, unbound = 0, unread = 0;
-    for (coop::element::WorldActor* el : elems) {
-        if (!el) continue;
-        void* actor = el->GetActor();
-        if (!actor || !R::IsLiveByIndex(actor, el->GetInternalIdx())) { ++unbound; continue; }
-        // A row at the origin or at a zero facing would misplace the joiner's mirror: an actor whose
-        // location or rotation cannot be read is left out, named and counted.
-        ue_wrap::FVector loc{};
-        ue_wrap::FRotator rot{};
-        if (!E::TryGetActorLocation(actor, loc) || !E::TryGetActorRotation(actor, rot)) {
-            UE_LOGW("world-actor: connect-snapshot -- WA eid=%u left out for slot %d, its location or rotation "
-                    "could not be read", static_cast<unsigned>(el->GetId()), peerSlot);
-            ++unread;
-            continue;
-        }
-        coop::net::WorldActorSpawnPayload p{};
-        const std::string& tn = el->GetTypeName();
-        p.className.len = 0;
-        for (size_t i = 0; i < tn.size() && i < 63; ++i)
-            p.className.data[p.className.len++] = tn[i];
-        p.elementId = static_cast<uint32_t>(el->GetId());
-        const auto scl = E::GetActorScale3D(actor);  // the piramid is scale 2
-        p.locX = loc.X; p.locY = loc.Y; p.locZ = loc.Z;
-        p.rotPitch = rot.Pitch; p.rotYaw = rot.Yaw; p.rotRoll = rot.Roll;
-        p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
-        FillBirthBlob(p, R::ClassOf(actor), actor);
-        // The late-join half of the birth instrument: without it this leg printed on the client
-        // only, and a joiner's coins had no host-side value to pair against.
-        if (coop::coingun_sync::IsCoinClass(R::ClassOf(actor))) {
-            int32_t pts = -1;
-            std::wstring mat;
-            coop::coingun_sync::DescribeCoin(actor, pts, mat);
-            UE_LOGI("world-actor[host snapshot]: baocoin_C eid=%u birthLen=%u points=%d mat='%ls' "
-                    "-> slot %d", p.elementId, p.birthLen, pts,
-                    mat.empty() ? L"<unresolved>" : mat.c_str(), peerSlot);
-        }
-        if (s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::WorldActorSpawn, &p, sizeof(p)))
-            ++sent;
-    }
-    if (sent > 0 || unbound > 0 || unread > 0)
-        UE_LOGI("world-actor: connect-snapshot -- sent %d existing WA(s) to slot %d (%zu element(s), "
-                "%d unbound-skipped, %d unread-skipped)", sent, peerSlot, elems.size(), unbound, unread);
 }
 
 // Mirror identity and the materialisation window (see world_actor_sync.h).
@@ -777,6 +691,15 @@ void ClearIncomingClass() {
 
 bool IsAllowlistedClassNameW(const std::wstring& nm) {
     return coop::world_actor_sync::IsAllowlistedClassNameW(nm);
+}
+
+void ClearHostReverseMap() {
+    std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
+    g_actorToWaId.clear();
+}
+
+void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor) {
+    ::coop::world_actor_sync::FillBirthBlob(p, cls, actor);
 }
 
 }  // namespace detail

@@ -223,6 +223,12 @@ bool SetComponentVisible(void* component, bool visible, bool propagate) {
     return true;
 }
 
+bool IsComponentVisible(void* component) {
+    if (!component || !R::IsLive(component)) return false;
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(component), L"IsVisible"));
+    return f.valid() && Call(component, f) && f.Get<bool>(L"ReturnValue");
+}
+
 bool SetComponentCastShadow(void* component, bool castShadow) {
     if (!component || !R::IsLive(component)) return false;
     static void* sFn = nullptr;
@@ -235,7 +241,7 @@ bool SetComponentCastShadow(void* component, bool castShadow) {
     return Call(component, f);
 }
 
-void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex) {
+void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex, void* sourceMaterial) {
     if (!component || !ResolveMidFns()) {
         UE_LOGE("engine: CreateDynamicMaterialInstance unresolved (comp=%p fn=%p)",
                 component, g_createMidFn);
@@ -243,7 +249,8 @@ void* CreateDynamicMaterialInstance(void* component, int32_t elementIndex) {
     }
     ParamFrame f(g_createMidFn);
     f.Set<int32_t>(L"ElementIndex", elementIndex);
-    // SourceMaterial stays null (use the slot's current material as the MID parent);
+    f.Set<void*>(L"SourceMaterial", sourceMaterial);
+    // A null SourceMaterial uses the slot's current material as the MID parent;
     // OptionalName stays zeroed (FName{0,0} == NAME_None).
     if (!Call(component, f)) return nullptr;
     return f.Get<void*>(L"ReturnValue");
@@ -282,6 +289,47 @@ bool GetScalarParameterValue(void* materialInstanceDynamic, const R::FName& para
     if (!Call(materialInstanceDynamic, f)) return false;
     out = f.Get<float>(L"ReturnValue");
     return true;
+}
+
+bool GetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, FLinearColor& out) {
+    static void* fn = nullptr;
+    if (!materialInstanceDynamic || !paramName) return false;
+    if (!fn) {
+        if (!g_midClass) g_midClass = R::FindClass(L"MaterialInstanceDynamic");
+        if (g_midClass) fn = R::FindFunction(g_midClass, L"K2_GetVectorParameterValue");
+    }
+    ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"ReturnValue") < 0) return false;
+    f.Set<R::FName>(L"ParameterName", ue_wrap::fname_utils::StringToFName(paramName));
+    if (!Call(materialInstanceDynamic, f)) return false;
+    out = f.Get<FLinearColor>(L"ReturnValue");
+    return true;
+}
+
+bool SetVectorParameterValue(void* materialInstanceDynamic, const wchar_t* paramName, const FLinearColor& value) {
+    static void* fn = nullptr;
+    if (!materialInstanceDynamic || !paramName) return false;
+    if (!fn) {
+        if (!g_midClass) g_midClass = R::FindClass(L"MaterialInstanceDynamic");
+        if (g_midClass) fn = R::FindFunction(g_midClass, L"SetVectorParameterValue");
+    }
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<R::FName>(L"ParameterName", ue_wrap::fname_utils::StringToFName(paramName));
+    f.Set<FLinearColor>(L"Value", value);
+    return Call(materialInstanceDynamic, f);
+}
+
+bool SetComponentRelativeLocation(void* sceneComponent, const FVector& location) {
+    static void* fn = nullptr;
+    if (!sceneComponent) return false;
+    if (!fn && SceneCompClass()) fn = R::FindFunction(g_sceneCompClass, L"K2_SetRelativeLocation");
+    ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.Set<FVector>(L"NewLocation", location);
+    f.Set<bool>(L"bSweep", false);
+    f.Set<bool>(L"bTeleport", true);
+    return Call(sceneComponent, f);
 }
 
 bool DestroyComponent(void* component, void* contextObject) {

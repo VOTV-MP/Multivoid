@@ -22,6 +22,7 @@
 #include "coop/props/remote_prop.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/save/join_window_baseline.h"
+#include "coop/world/explosion_sync.h"
 
 #include "ue_wrap/actors/prop_flags.h"
 #include "ue_wrap/actors/prop_gather.h"
@@ -182,6 +183,7 @@ Baseline TakeBaseline(const Row& row, EL::ElementId eid, EL::ElementId eid2) {
     b.snackApplied = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackApplied);
     b.snackEnded = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackEnded);
     b.conversions = PAH::ConversionsRun();
+    b.explosionsCaptured = coop::explosion_sync::GetCounters().captured;
     return b;
 }
 
@@ -433,6 +435,12 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
                 return;
             }
         }
+        if (row.ends == Ends::Exploded) {
+            if (const char* why = ExplodedHostWatch(row, g_eid, g_base)) {
+                HostFail(&row, why);
+                return;
+            }
+        }
         std::string rest;
         if (!ClientSaid(kClientSlot, DoneHead(row), &rest)) {
             if (HExpired(kDoneBoundMs)) HostInvalid(&row, "the client never said it was done");
@@ -595,6 +603,11 @@ void Install(coop::net::Session* s) {
             RigSay(End::Invalid, std::string("the seams phase borrows the row '") + missing + "' and its table has none");
             return;
         }
+    }
+    if (g_phase == "convert" && !ConvertRowsInvalid().empty()) {
+        UE_LOGW("%s %s -- nothing will run", kTag, ConvertRowsInvalid().c_str());
+        RigSay(End::Invalid, ConvertRowsInvalid());
+        return;
     }
     if (!ActivePhase() && !RaceArmed() && !DepartArmed() && !EdgeArmed()) {
         UE_LOGW("%s phase '%s' has no steps in this build -- nothing will run", kTag, g_phase.c_str());

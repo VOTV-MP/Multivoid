@@ -15,6 +15,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 #include <vector>
 
@@ -41,7 +43,9 @@ void Install();
 // queue. Call it every tick, on either role: an event nobody takes waits, up to the queue's cap. Game thread.
 void Drain(Mask mask, std::vector<Event>& out);
 
-// The session ended: recording stops and both queues clear.
-void OnDisconnect();
+// The session ended: recording stops and both queues clear. On LastPeerLeft (a host whose last client left) the recording
+// and the queues stay, so no death is lost, and every standing instance is announced again at the next Install for the lanes
+// that dropped what they tracked.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::ambient_births

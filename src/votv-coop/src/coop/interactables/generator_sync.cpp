@@ -17,7 +17,7 @@
 #include "coop/player/sleep_rest.h"
 #include "coop/player/slot_mask.h"
 #include "coop/props/prop_key_index.h"
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_claims.h"
 
 #include "ue_wrap/actors/generator_portable.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -537,7 +537,7 @@ void Install(N::Session* session) {
     // This lane owns the generator's fuel and switch. The class declares its own getData and loadData, so the generic prop
     // record would cover it: a client's record intent would write both fields on the host past this lane's judge, and
     // loadData runs neither watched body. The join's state (SendJoin) and the announced changes carry what the record did.
-    coop::prop_save_data::DeclareClassOwnedElsewhere(L"prop_generatorP_C");
+    coop::prop_record_claims::DeclareClassOwnedElsewhere(L"prop_generatorP_C");
     g_session.store(session, std::memory_order_release);
     coop::sleep_rest::SubscribeFactorEdge(&NoteTimeScaleEdge);
     coop::generator_gate::Install(session);

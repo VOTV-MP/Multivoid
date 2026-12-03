@@ -36,7 +36,8 @@ void* ReadActiveInterface(void* player);
 // Classify an ACTIVE INTERFACE widget into its cross-peer claim key:
 //   ui_consolesAtlas_C -> "desk"   (the 4-screen main desk; coords is the
 //                                   only enterable screen of it)
-//   ui_console_C       -> "sat"    (ALL SAT consoles share this one widget)
+//   ui_console_C       -> "sat_<hash of the panel>" (all SAT consoles share this one widget; the panel its
+//                                   player used, sat_console ReadUsed, names the console)
 //   ui_radar_C         -> "radar"
 //   ui_reactor_C       -> "reactor"
 //   ui_laptop_C        -> "laptop" (base laptop + every portable PC -- ONE
@@ -51,7 +52,7 @@ std::wstring ClassifyWidgetClaimKey(void* widget);
 
 // Classify an AIMED ACTOR into the claim key its E-press would enter (the
 // deny-gate side): analogDScreenTest_C -> "desk", panel_SATconsole_C ->
-// "sat", panel_radar_C -> "radar", panel_reactor_C -> "reactor", laptop_C /
+// "sat_<hash of its name>", panel_radar_C -> "radar", panel_reactor_C -> "reactor", laptop_C /
 // prop_portablePc_C -> "laptop", transformerMGPanel_C -> "tfm_<posKey>",
 // prop_arcade_C -> "arc_<posKey>", prop_notebook_C (the torn sheet too) -> "note_<hash>",
 // prop_paper_drawable_C -> "draw_<hash>". Empty for a non-device actor, for a transformer or arcade
@@ -79,5 +80,10 @@ bool HasClearedAim();
 // BROADCASTs exitInterface). Game thread. Returns false if the function or
 // player is unresolved.
 bool ForceExitInterface(void* player);
+
+// The way the game's own enter ends: reflected setActiveInterface(widget, 3D) on the local player, so `widget` becomes
+// its active interface and the occupancy poll sees the rising edge. A drill's enter; a player's own enter goes
+// through the device's use. Game thread. False if the function, the player or the widget is unresolved.
+bool EnterInterface(void* player, void* widget);
 
 }  // namespace ue_wrap::device_screen

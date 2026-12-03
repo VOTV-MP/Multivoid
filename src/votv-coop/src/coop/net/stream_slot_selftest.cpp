@@ -126,6 +126,24 @@ bool RunSelftest() {
               "the reader's leftover, another element's pose, was not merged into the next take");
     }
 
+    // 7b. A merge latched per element: the datagram of one element that arrives behind the next element's is still that
+    //     element's newest, and a duplicate of an element's own is refused.
+    {
+        EidPoseMerge<PrinterProgressRow, true> m;
+        PrinterProgressRow a{}, b{};
+        a.printerEid = 1;
+        b.printerEid = 2;
+        a.s = 1.f;
+        b.s = 2.f;
+        m.Merge(&b, 1, 11);
+        m.Merge(&a, 1, 10);
+        std::vector<PrinterProgressRow> out;
+        check(m.Take(out) && out.size() == 2, "a printer's older datagram behind another printer's is kept");
+        m.Merge(&a, 1, 10);
+        std::vector<PrinterProgressRow> none;
+        check(!m.Take(none), "a printer's duplicate datagram is refused");
+    }
+
     // 8. The host's group resets whole: a batch slot's latch and a merge's latch both take a new
     //    sender's low sequence after it.
     {

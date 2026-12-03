@@ -108,7 +108,7 @@ void Arm() {
             UE_LOGE("cheats: the watch on %ls::%ls was refused -- the list is read only when it is asked for",
                     kRowFilled.Class(), kRowFilled.Name());
         sg::ResolvePendingNames();
-        if (!WI::AddWorldChangeListener(&OnWorldChange))
+        if (!WI::AddWorldChangeListener(&OnWorldChange, "item_catalog"))
             UE_LOGE("cheats: the world-change list is full -- the catalog's gate hold ends only at its next read");
     }
     if (g_watchLive && !g_held) {

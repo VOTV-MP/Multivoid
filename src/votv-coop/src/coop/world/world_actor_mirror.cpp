@@ -8,6 +8,7 @@
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/piramid_sync.h"  // the heading, look and wisp-target consumers
+#include "coop/dev/wa_keep_drill.h"  // [dev] the keep drill: a mirror materialized
 
 #include "coop/element/identity_create.h"  // the single WorldActor mirror create funnel
 #include "coop/items/coingun_sync.h"
@@ -19,6 +20,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/world/ufo_sync.h"  // a UFO copy flies again; one the host ends gives back its event
+#include "coop/world/flyover_sync.h"  // the sixth week's flyovers: the mothership's tick, its event given back
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -257,6 +259,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     // dead-reckoning model).
     E::SetActorTickEnabled(spawned, false);
     coop::ufo_sync::OnMirrorMaterialized(spawned);  // an ambient UFO animates its own parts and flies again
+    coop::flyover_sync::OnMirrorMaterialized(spawned);  // the mothership flies its ships on its own tick
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the
     // host's transform. The coin simulates with its sphere and the jellyfish with its capsule, each its
     // root; whatever component a mirrored class simulates with is stopped, found from its members.
@@ -285,6 +288,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
                 "scale=(%.2f,%.2f,%.2f)", payload.elementId, classW.c_str(), spawned,
                 payload.locX, payload.locY, payload.locZ, xform.SX, xform.SY, xform.SZ);
     }
+    coop::dev::wa_keep_drill::NoteMirrorMaterialized(classW.c_str());  // [dev] the keep drill's client verdict point
 }
 
 void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
@@ -314,6 +318,7 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
     // check passes the foreign occupant and the call runs on the wrong object.
     if (actor && sp.k2DestroyFn && R::IsLiveByIndex(actor, drained->GetInternalIdx())) {
         coop::ufo_sync::OnMirrorEnding(actor);
+        coop::flyover_sync::OnMirrorEnding(actor);
         R::CallFunction(actor, sp.k2DestroyFn, nullptr);
         UE_LOGI("world-actor[client OnDestroy]: K2_DestroyActor on mirror eid=%u actor=%p",
                 payload.elementId, actor);

@@ -50,9 +50,15 @@ UE_FACT_FN(kRowRadioInsert, "fuse_tower_kind", L"radiotower_C", L"playerUsedOn",
 UE_FACT_FN(kRowRadioGenPuzzle, "fuse_tower_kind", L"radiotower_C", L"genPuzzle", Declared);
 UE_FACT_FN(kRowRadioGenFuses, "fuse_tower_kind", L"radiotower_C", L"genFuses", Declared);
 
+// The coordinate panel's montage notify (coordRadarDish.cpp:455-457 binds it, :1045 is its body): its "finish" branch
+// clears `isAnim` and flips `opened` (:99-116), the only place either changes after a retract.
+UE_FACT_FN(kRowCoordPanelNotify, "fuse_tower_kind", L"coordRadarDish_C", L"OnNotifyBegin_EF603E1346C61AF058F04FA9FE5C1BDE",
+           Declared);
+
 const WatchRows kWatches[kKinds] = {
-    { &kRowCoordRoll, &kRowCoordJudge, &kRowCoordUse, &kRowCoordInsert, nullptr, nullptr },
-    { &kRowRadioRoll, &kRowRadioJudge, &kRowRadioUse, &kRowRadioInsert, &kRowRadioGenPuzzle, &kRowRadioGenFuses },
+    { &kRowCoordRoll, &kRowCoordJudge, &kRowCoordUse, &kRowCoordInsert, nullptr, nullptr, &kRowCoordPanelNotify },
+    { &kRowRadioRoll, &kRowRadioJudge, &kRowRadioUse, &kRowRadioInsert, &kRowRadioGenPuzzle, &kRowRadioGenFuses,
+      nullptr },
 };
 
 bool LightBit(uint32_t lights, int i) { return ((lights >> i) & 1u) != 0; }
@@ -422,16 +428,19 @@ void ApplyRow(Kind kind, void* tower, const FuseTowerRow& row, const ApplyCtx& c
     else CoordApply(tower, row, ctx);
 }
 
-bool ConvergePanel(Kind kind, void* tower, void* player, const FuseTowerRow& row, bool& opens, bool& ran) {
-    if (kind != Kind::Coordinate) return false;
+PanelAsk ConvergePanel(Kind kind, void* tower, void* player, const FuseTowerRow& row, bool& opens,
+                       const char*& why) {
+    if (kind != Kind::Coordinate) return PanelAsk::None;
     CT::State l;
-    if (!CT::Read(tower, l) || l.isAnim) return false;
+    if (!CT::Read(tower, l) || l.isAnim) return PanelAsk::None;
     const bool open = (row.flags & coop::net::kFuseTowerOpened) != 0;
     const bool target = (row.flags & coop::net::kFuseTowerAnim) ? !open : open;
-    if (l.opened == target) return false;
+    if (l.opened == target) return PanelAsk::None;
     opens = target;
-    ran = CT::Use(tower, player, CT::LookAt{CT::Part::Retract, -1});
-    return true;
+    CT::UseFail fail = CT::UseFail::None;
+    if (CT::Use(tower, player, CT::LookAt{CT::Part::Retract, -1}, &fail)) return PanelAsk::Asked;
+    why = CT::UseFailName(fail);
+    return PanelAsk::Failed;
 }
 
 bool PartLocation(Kind kind, void* tower, uint8_t op, int32_t index, ue_wrap::FVector& out) {

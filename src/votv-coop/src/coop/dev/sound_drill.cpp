@@ -18,9 +18,11 @@
 #include "coop/world/sound_relay.h"
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/devices/grime.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
@@ -49,13 +51,13 @@ constexpr int kMaxTries = 6;
 constexpr float kFarCm = 8000.f;        // the far arm's place, from the sender's body: far past any swing's reach
 constexpr int kPeers = 3;
 
-enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index };
+enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime };
 
 Arm TheArm() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::sound_drill);
         return v == "hit" ? Arm::Hit : v == "knock" ? Arm::Knock : v == "far" ? Arm::Far
-             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : Arm::Off;
+             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : Arm::Off;
     }();
     return a;
 }
@@ -67,6 +69,7 @@ const char* Tag() {
     case Arm::Far: return "sound-far";
     case Arm::HostWorld: return "sound-hostworld";
     case Arm::Index: return "sound-index";
+    case Arm::Grime: return "sound-grime";
     default: return "sound-off";
     }
 }
@@ -259,6 +262,29 @@ void HitHost() {
                static_cast<unsigned>(c.lastPlayed), heard.c_str());
 }
 
+// What a host's own call did at the relay's hook, judged once the call returns: the sound did not play for the table
+// (INVALID or FAIL), played and sent nothing (FAIL), or played and was sent (the arm moves on to wait for the listeners).
+// False while the call played no catalogued sound.
+bool JudgePlay(const SR::Counts& before, const SR::Counts& after, const char* what, const char* nextPhase) {
+    if (after.notReadyHere > before.notReadyHere) {
+        Decide(RV::Outcome::Invalid, "the host's sound table was not built when %s played: nothing could be sent", what);
+        return true;
+    }
+    if (after.notCatalogued > before.notCatalogued) {
+        Decide(RV::Outcome::Fail, "%s played a sound the table does not hold for its caller", what);
+        return true;
+    }
+    if (after.playedHere <= before.playedHere) return false;
+    if (after.sent == before.sent) {
+        Decide(RV::Outcome::Fail, "%s played index %u here and sent nothing for it", what,
+               static_cast<unsigned>(after.lastPlayedHere));
+        return true;
+    }
+    g_stage = 2;
+    Enter(nextPhase);
+    return true;
+}
+
 // ---- knock -----------------------------------------------------------------------------------
 
 // The host: the vent knocker event, then the knocker's own knock, as its box's overlap runs it.
@@ -285,30 +311,64 @@ void KnockHost() {
         const bool ran = f.valid() && ue_wrap::Call(kocker, f);
         const SR::Counts after = SR::GetCounts();
         UE_LOGI("%sthe host: the knocker's knock %d (ran=%d)", kHead, g_tries, ran ? 1 : 0);
-        if (after.notReadyHere > before.notReadyHere) {
-            Decide(RV::Outcome::Invalid, "the host's sound table was not built when the knock played: nothing could be sent");
-            return;
-        }
-        if (after.notCatalogued > before.notCatalogued) {
-            Decide(RV::Outcome::Fail, "the knock played a sound the table does not hold for the knocker");
-            return;
-        }
-        if (after.playedHere > before.playedHere) {
-            if (after.sent == before.sent) {
-                Decide(RV::Outcome::Fail, "the knock played index %u here and sent nothing for it",
-                       static_cast<unsigned>(after.lastPlayedHere));
-                return;
-            }
-            g_stage = 2;
-            Enter("both clients playing the knock");
-            return;
-        }
+        if (JudgePlay(before, after, "the knock", "both clients playing the knock")) return;
         if (g_tries >= kMaxTries) Decide(RV::Outcome::Invalid, "the knocker's knock ran %d times and played no sound here", g_tries);
         return;
     }
     std::string a, b;
     if (PeekOf("heard", 1, a) && PeekOf("heard", 2, b))
         Decide(RV::Outcome::Pass, "the vent knock played on client 1 (%s) and on client 2 (%s)", a.c_str(), b.c_str());
+}
+
+// ---- grime -----------------------------------------------------------------------------------
+
+// The host: a sponge in the hand, then the game's own clean of a grime decal with it, which plays the squelch inside
+// grime_C's graph. The decal is the first live one the game can clean.
+void GrimeHost() {
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me) return;
+    if (g_stage == 0) {
+        const bool held = coop::dev::drill_hand::TakeIntoHandNow(L"sponge", L"prop_sponge_C");
+        UE_LOGI("%sthe host: a sponge in the hand (%d)", kHead, held ? 1 : 0);
+        g_stage = 1;
+        g_nextTryAt = Now() + kTryEveryMs;
+        return;
+    }
+    if (g_stage == 1) {
+        if (Now() < g_nextTryAt) return;
+        g_nextTryAt = Now() + kTryEveryMs;
+        E::MainPlayerGrabState gs{};
+        void* const sponge = E::ReadMainPlayerGrabState(me, gs) ? gs.holdingActor : nullptr;
+        // Every decal class, the game's own decals: the base class alone holds none (the world's are its subclasses).
+        void* decal = nullptr;
+        ue_wrap::grime::ForEachDecal(
+            [](void* ctx, void* o) {
+                void*& pick = *static_cast<void**>(ctx);
+                bool cleanable = false;
+                float process = 0.f;
+                if (!pick && ue_wrap::grime::ReadIsCleanable(o, cleanable) && cleanable && ue_wrap::grime::ReadProcess(o, process) &&
+                    process > 0.f)
+                    pick = o;
+            },
+            &decal);
+        if (!sponge || !decal) {
+            if (++g_tries >= kMaxTries) Decide(RV::Outcome::Invalid, "the host has %s", !sponge ? "no sponge in its hand" : "no decal to scrub");
+            return;
+        }
+        ++g_tries;
+        const SR::Counts before = SR::GetCounts();
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(decal), L"clean"));
+        const bool ran = f.valid() && f.Set<void*>(L"sponge", sponge) && f.Set<float>(L"Sub", 0.01f) && f.Set<bool>(L"noSound", false) &&
+                         ue_wrap::Call(decal, f);
+        const SR::Counts after = SR::GetCounts();
+        UE_LOGI("%sthe host: the sponge's clean %d (ran=%d)", kHead, g_tries, ran ? 1 : 0);
+        if (JudgePlay(before, after, "the scrub", "both clients playing the squelch")) return;
+        if (g_tries >= kMaxTries) Decide(RV::Outcome::Invalid, "the host's clean ran %d times and played no sound here", g_tries);
+        return;
+    }
+    std::string a, b;
+    if (PeekOf("heard", 1, a) && PeekOf("heard", 2, b))
+        Decide(RV::Outcome::Pass, "the scrubbed decal's squelch played on client 1 (%s) and on client 2 (%s)", a.c_str(), b.c_str());
 }
 
 // ---- far, hostworld, index -------------------------------------------------------------------
@@ -394,6 +454,10 @@ void Tick(coop::net::Session* session) {
         break;
     case Arm::Knock:
         if (host) KnockHost();
+        else SayHeard();
+        break;
+    case Arm::Grime:
+        if (host) GrimeHost();
         else SayHeard();
         break;
     default:

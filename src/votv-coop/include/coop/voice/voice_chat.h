@@ -46,8 +46,8 @@ struct PeerVoiceState {
 void Install(coop::net::Session* session);
 void Tick();
 
-// Follow the six voice rows a pane sets: once, at boot. The mode and the two device rows reopen the
-// devices at the next Tick in a session; the three slider rows apply at once.
+// Follow the seven voice rows a pane sets: once, at boot. The mode and the two device rows reopen the
+// devices at the next Tick in a session; the output row switches the output there; the three slider rows apply at once.
 void SubscribeRows();
 
 // Wire ingest (display-only state).
@@ -81,11 +81,11 @@ void  SetMasterVolume(float v);
 // next game tick performs the reopen (never the render thread).
 struct UiSnapshot {
     uint8_t icons[coop::players::kMaxPeers] = {};       // VoiceIcon per slot (self = local chain)
-    float   slotVolume[coop::players::kMaxPeers] = {};  // local per-player volume (0 = muted for me)
     uint8_t localSlot = 0xFF;
     uint8_t localIcon = 0;
     uint8_t enabled = 0, started = 0, muted = 0, activationMode = 0;
     uint8_t captureOk = 0, playbackOk = 0, transmitting = 0;
+    uint8_t throughGame = 1;    // voice.through_game as applied: voices play through the game's sound
     float   micLevelDb = -127.0f;
     float   masterVolume = 1.0f;
     float   thresholdDb = -50.0f;
@@ -93,6 +93,9 @@ struct UiSnapshot {
     float   distanceCm = 0.0f;  // the applied range (cm; 0 = unlimited): the session's, not a Resolve
 };
 void GetUiSnapshot(UiSnapshot& out);
+// The per-player voice volume, 0..2: the ONE action every view of it (the scoreboard popup, the voice panel's Players pane, a later
+// pause-menu list) reads and writes, so none stores a volume of its own. "Mute for me" is the volume 0. Any thread (an atomic); it resets
+// to 1 where the person leaves.
 void  SetSlotVolume(int slot, float v);
 float SlotVolume(int slot);
 // PREVIEW of the voice panel's drag (as SetMasterVolume): the row's subscriber is the apply.

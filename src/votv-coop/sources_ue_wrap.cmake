@@ -61,8 +61,11 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/save_capture.cpp
     src/ue_wrap/engine/save_to_slot_hook.cpp
     src/ue_wrap/engine/engine_audio.cpp
+    src/ue_wrap/engine/engine_audio_stream.cpp
     src/ue_wrap/engine/engine_bones.cpp
     src/ue_wrap/engine/engine_component.cpp
+    src/ue_wrap/engine/engine_anim.cpp
+    src/ue_wrap/engine/engine_procmesh.cpp
     src/ue_wrap/engine/engine_timeline.cpp
     src/ue_wrap/engine/hit_result.cpp
     src/ue_wrap/engine/engine_hurt_flash.cpp
@@ -209,5 +212,6 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/world/upgrades.cpp
     src/ue_wrap/world/game_rules_pane.cpp
     src/ue_wrap/engine/spawn_menu.cpp
+    src/ue_wrap/actors/ground_hose.cpp
     src/ue_wrap/actors/grime_spill.cpp
 )

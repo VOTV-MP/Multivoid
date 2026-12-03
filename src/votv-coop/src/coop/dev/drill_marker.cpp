@@ -1,0 +1,69 @@
+// coop/dev/drill_marker.cpp -- see coop/dev/drill_marker.h.
+
+#include "coop/dev/drill_marker.h"
+
+#include "coop/net/session.h"
+#include "ue_wrap/core/log.h"
+
+#include <atomic>
+
+namespace coop::dev::drill_marker {
+namespace {
+
+constexpr size_t kTags = static_cast<size_t>(Tag::kCount);
+
+std::atomic<bool> g_enabled{false};
+std::atomic<bool> g_offSaid{false};
+std::atomic<bool> g_badTagSaid{false};
+std::atomic<uint32_t> g_last[kTags];
+std::atomic<uint32_t> g_count[kTags];
+
+bool Pack(Tag tag, uint32_t token, coop::net::DevDrillMarkerPayload& p) {
+    if (static_cast<size_t>(tag) >= kTags) return false;
+    p = coop::net::DevDrillMarkerPayload{};
+    p.tag = static_cast<uint16_t>(tag);
+    p.token = token;
+    return true;
+}
+
+}  // namespace
+
+void Enable() { g_enabled.store(true, std::memory_order_release); }
+
+bool Send(coop::net::Session& session, Tag tag, uint32_t token) {
+    coop::net::DevDrillMarkerPayload p;
+    return Pack(tag, token, p) && session.SendReliable(coop::net::ReliableKind::DevDrillMarker, &p, sizeof(p));
+}
+
+bool SendToSlot(coop::net::Session& session, int slot, Tag tag, uint32_t token) {
+    coop::net::DevDrillMarkerPayload p;
+    return Pack(tag, token, p) && session.SendReliableToSlot(slot, coop::net::ReliableKind::DevDrillMarker, &p, sizeof(p));
+}
+
+void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p) {
+    if (!g_enabled.load(std::memory_order_acquire)) {
+        if (!g_offSaid.exchange(true))
+            UE_LOGW("drill_marker: a marker from slot %d arrived and no drill is on -- dropped (said once)", senderSlot);
+        return;
+    }
+    if (p.tag == 0 || p.tag >= kTags) {
+        if (!g_badTagSaid.exchange(true))
+            UE_LOGW("drill_marker: a marker from slot %d names tag %u, which no drill owns -- dropped (said once)",
+                    senderSlot, static_cast<unsigned>(p.tag));
+        return;
+    }
+    g_last[p.tag].store(p.token, std::memory_order_release);
+    g_count[p.tag].fetch_add(1, std::memory_order_acq_rel);
+}
+
+uint32_t Last(Tag tag) {
+    const size_t i = static_cast<size_t>(tag);
+    return i < kTags ? g_last[i].load(std::memory_order_acquire) : 0u;
+}
+
+uint32_t Count(Tag tag) {
+    const size_t i = static_cast<size_t>(tag);
+    return i < kTags ? g_count[i].load(std::memory_order_acquire) : 0u;
+}
+
+}  // namespace coop::dev::drill_marker

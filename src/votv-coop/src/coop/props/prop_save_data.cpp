@@ -8,6 +8,8 @@
 #include "coop/interactables/atv_drill_events.h"   // NoteRecordLanded: the ATV drill's battery charge event
 #include "coop/props/disc_record_ceiling.h"
 #include "coop/props/prop_birth_ledger.h"          // the host birth path's traffic ledger
+#include "coop/props/prop_record_awaits.h"          // the records the host owes a dropper
+#include "coop/props/prop_record_claims.h"         // the classes a lane owns of the record
 #include "coop/props/prop_record_gates.h"          // a class's say over who writes its record and when it lands
 #include "coop/items/save_record_wire.h"
 #include "coop/net/blob_chunks.h"
@@ -113,20 +115,6 @@ struct Refused {
 std::map<std::wstring, Refused> g_retry;
 coop::net::Session* g_session = nullptr;          // for the retry, which has no caller of its own
 
-// Keys the host spawned from a client's intent and whose record is still in flight behind it. Each
-// row names WHO is owed and until WHEN: without both, a client that drops, an intent the rate bound
-// refuses, or a prop that dies first would silence this key's publisher for the rest of the session
-// -- including the join seed, so a later joiner would never get that prop's record at all.
-constexpr size_t   kMaxAwaiting   = 256;
-constexpr uint64_t kAwaitTimeoutMs = 15000;   // an intent rides one FIFO behind its spawn; 15 s is generous
-struct Await { uint8_t senderSlot = 0; uint64_t deadlineMs = 0; };
-std::map<std::wstring, Await> g_awaiting;
-// Classes a dedicated lane owns, by name, and the resolved answer per UClass.
-// Transparent comparator so the per-tick re-declaration below can LOOK UP a `const wchar_t*`
-// without minting a std::wstring for it -- every claimed name is past the small-string buffer, so
-// the plain set allocated one per lane per net_pump tick to answer a question it already knew.
-std::set<std::wstring, std::less<>> g_ownedElsewhere;
-std::map<void*, bool>  g_ownedCache;
 
 std::wstring g_parkCursor;      // where the next frame's park scan resumes
 int g_applyBudget = kAppliesPerFrame;
@@ -135,7 +123,7 @@ uint64_t g_nextSweepMs = 0;
 // so this is the number a run is read for, printed when the park empties.
 uint64_t g_appliedTotal = 0;
 void (*g_landObserver)(void* actor, const std::wstring& key) = nullptr;   // [dev] a drill's read at a record's land
-uint32_t g_awaitsExpired = 0;                                              // [dev] waits that ran out, for a drill's read
+uint32_t g_republishedOwn = 0;                                             // [dev] owned-class re-publishes, for a drill's read
 
 coop::blob_chunks::Assembler g_asmCanonical;
 coop::blob_chunks::Assembler g_asmIntent;
@@ -281,7 +269,14 @@ bool AllowIntent(uint8_t senderSlot, bool* firstRefusal = nullptr) {
 // class gate belongs with the write and not with the send: `Covers` answers both "does this class
 // carry save state of its own" and "has another lane claimed it", and a record that reaches a
 // claimed class would write the field that lane arbitrates with a compare-and-swap.
-bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec) {
+// `intentSlot` is the client slot whose record intent this is, -1 for the host's own record. On the HOST a client's
+// intent keeps the host's own values at the fields a lane owns of the class (prop_record_claims). The record the host
+// awaits from that very slot (ExpectRecordFor) is exempt: it births a NEW prop from what the dropper held. MTA drops a
+// client's change to a protected key whole and sends nothing back (CGame.cpp:2745-2752); this splices the owned
+// fields out of a record that also carries fields the client may set, and the re-publish heals the author's copy.
+// `refused` is set when the keep could not be made: the record was not applied and is not to wait.
+bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec, int intentSlot = -1,
+              bool* refused = nullptr) {
     if (!actor) return false;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
     // The HOST applies only a CLIENT's record here (its receive edge refuses a canonical from a
@@ -289,8 +284,27 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec) {
     // never makes it load (LookupOnly). A CLIENT applies only the host's own record, and loads a class
     // it has not loaded. Immediate there: the record applies in place to a live actor and answers true or false at
     // once, so the apply cannot wait for a load (a food or a disc names few classes).
-    const SR::ClassLoad load = PT::SessionIsHost() ? SR::ClassLoad::LookupOnly : SR::ClassLoad::Immediate;
-    if (!SR::ApplyRecord(actor, rec, load)) return false;
+    const bool host = PT::SessionIsHost();
+    const SR::ClassLoad load = host ? SR::ClassLoad::LookupOnly : SR::ClassLoad::Immediate;
+    SR::RecordKeep keep;
+    static const bool s_keepOff = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_off);   // [dev] the red
+    static const bool s_maskDrop = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_mask_drop);   // [dev] the drop red
+    if (host && !s_keepOff && intentSlot >= 0) {
+        keep.fields = coop::prop_record_claims::OwnedFieldsFor(actor);   // empty for almost every class: asked first
+        if (!keep.fields.empty() && !s_maskDrop && coop::prop_record_awaits::AwaitsRecordFrom(key, static_cast<uint8_t>(intentSlot)))
+            keep.fields.clear();
+    }
+    const bool masked = !keep.fields.empty();
+    if (!SR::ApplyRecord(actor, rec, load, masked ? &keep : nullptr)) {
+        if (keep.refused) {
+            if (coop::prop_record_claims::NoteCaptureFailed(actor, static_cast<uint8_t>(intentSlot)))
+                UE_LOGW("prop_save_data: slot %d's record for key '%ls' is refused -- the host's own value of a field a lane owns "
+                        "could not be read, and a record is never applied unkept (said once per slot and class)", intentSlot, key.c_str());
+            if (refused) *refused = true;
+        }
+        return false;
+    }
+    if (masked) coop::prop_record_claims::NoteKept(actor, static_cast<uint8_t>(intentSlot), keep.replaced);
     ++g_appliedTotal;
     coop::dev::food_clock_probe::NoteApply(actor, key, rec);
     coop::atv_drill_events::NoteRecordLanded(actor);   // [dev] the ATV drill's charge of a battery mirror; one compare with the row off
@@ -299,16 +313,19 @@ bool TryApply(void* actor, const std::wstring& key, const SR::SaveRecord& rec) {
     // what it now holds: a peer that became ready while the key was awaited was declined by its join
     // seed then. Not at its arrival: a record that arrives before the host's actor is indexed is
     // parked, and the spawn drain runs in that gap and would publish the class default it spawned.
-    if (g_awaiting.erase(key) && g_session) Publish(g_session, actor, key);
+    // A kept record is not the awaited author's unless it comes from the awaited slot: another sender's land
+    // leaves the wait to the one it names.
+    if (coop::prop_record_awaits::EndLanded(key, masked ? intentSlot : -1) && g_session) Publish(g_session, actor, key);
     return true;
 }
 
 // Apply to the live actor if there is one, park by Key if there is not. Both arrival paths land
 // here, so the predecessor rule is kept in one place. True when the record was applied.
 // `budgeted` spends the per-frame apply budget; the host's take of a client intent does not, its
-// rate being bounded per sender at the door.
+// rate being bounded per sender at the door. `keepRefused` is set when the host could not keep its own owned fields: the record
+// was dropped.
 bool LandRecord(const std::wstring& key, SR::SaveRecord&& rec, uint8_t senderSlot, size_t bytes,
-                bool budgeted, bool intent) {
+                bool budgeted, bool intent, bool* keepRefused = nullptr) {
     // The predecessor goes BEFORE the apply, so a record parked under this Key while loadData runs
     // can only be a newer one, and nothing below removes it.
     DropParked(key);
@@ -331,9 +348,14 @@ bool LandRecord(const std::wstring& key, SR::SaveRecord&& rec, uint8_t senderSlo
                 key.c_str());
         return false;
     }
-    if (actor && TryApply(actor, key, rec)) {
+    bool refused = false;
+    if (actor && TryApply(actor, key, rec, intent ? static_cast<int>(senderSlot) : -1, &refused)) {
         if (budgeted) --g_applyBudget;
         return true;
+    }
+    if (refused) {   // the host could not keep its own values: the record is dropped, not parked
+        if (keepRefused) *keepRefused = true;
+        return false;
     }
     if (g_parked.count(key)) return false;   // a newer record arrived during the apply; it stays
     Park(key, std::move(rec), senderSlot, bytes, intent);
@@ -377,80 +399,24 @@ bool SendBody(coop::net::Session* s, int peerSlot, const std::wstring& key,
     return ok;
 }
 
-}  // namespace
-
-void ExpectRecordFor(void* actor, const std::wstring& key, uint8_t senderSlot) {
-    if (key.empty() || !Covers(actor)) return;   // no record of its own here: none is owed
-    if (g_awaiting.size() >= kMaxAwaiting && !g_awaiting.count(key)) {
-        // OLDEST, not lexicographically first: evicting by key order drops a wait minted seconds
-        // ago and keeps a stale one, which is the opposite of what a cap is for.
-        auto oldest = g_awaiting.begin();
-        for (auto it = g_awaiting.begin(); it != g_awaiting.end(); ++it)
-            if (it->second.deadlineMs < oldest->second.deadlineMs) oldest = it;
-        g_awaiting.erase(oldest);
+// The host's re-publish of a client's record intent that landed: its OWN copy for a class whose fields a lane owns (the
+// client's bytes there carry values the keep did not take), the client's bytes for every other class.
+void RepublishLanded(coop::net::Session* s, void* actor, const std::wstring& key, const SR::SaveRecord& rec) {
+    static const bool s_raw = coop::config::ResolveFlag(coop::config_registry::rows::fieldmask_republish_raw);   // [dev] red
+    if (actor && !coop::prop_record_claims::OwnedFieldsFor(actor).empty()) {
+        ++g_republishedOwn;
+        if (!s_raw) { Publish(s, actor, key); return; }
     }
-    Await a;
-    a.senderSlot = senderSlot;
-    a.deadlineMs = NowMs() + kAwaitTimeoutMs;
-    g_awaiting[key] = a;
+    SendBody(s, -1, key, rec);
 }
 
-bool AwaitsRecordFrom(const std::wstring& key, uint8_t senderSlot) {
-    const auto it = g_awaiting.find(key);
-    return it != g_awaiting.end() && it->second.senderSlot == senderSlot && NowMs() < it->second.deadlineMs;
-}
-
-// True while the author's record for this key has not landed here. A wait that has run out is
-// dropped here rather than lingering: an intent can be lost to a refused rate window, a malformed
-// body, a dropped peer or a prop that died first, or sit parked on an apply that keeps failing, and
-// a key nobody clears would silence this lane's publisher for that prop for the rest of the session
-// -- the join seed included.
-bool StillAwaited(const std::wstring& key) {
-    auto it = g_awaiting.find(key);
-    if (it == g_awaiting.end()) return false;
-    if (NowMs() < it->second.deadlineMs) return true;
-    UE_LOGW("prop_save_data: waited %llu ms for slot %u's record for key '%ls' and it never landed "
-            "-- publishing this key again from what the host has",
-            static_cast<unsigned long long>(kAwaitTimeoutMs),
-            static_cast<unsigned>(it->second.senderSlot), key.c_str());
-    ++g_awaitsExpired;
-    g_awaiting.erase(it);
-    return false;
-}
-
-void EndAwaitFrom(const std::wstring& key, uint8_t senderSlot) {
-    const auto it = g_awaiting.find(key);
-    if (it != g_awaiting.end() && it->second.senderSlot == senderSlot) g_awaiting.erase(it);
-}
-
-void DeclareClassOwnedElsewhere(const wchar_t* className) {
-    if (!className || !*className) return;
-    // Only a claim that is actually NEW invalidates the cache. Every caller declares from its
-    // lane's Install, and subsystems::Install is a retry pump re-entered every net_pump tick, so
-    // clearing unconditionally emptied this cache ~60 times a second: Covers then re-resolved every
-    // claimed name with FindClass per UClass forever, and a name whose class this world never loads
-    // is a miss, which walks the whole object array and is never cached.
-    if (g_ownedElsewhere.find(className) != g_ownedElsewhere.end()) return;
-    g_ownedElsewhere.insert(className);
-    g_ownedCache.clear();
-}
+}  // namespace
 
 bool Covers(void* actor) {
     if (!actor) return false;
     void* cls = R::ClassOf(actor);
     if (!SR::OverridesGetData(cls)) return false;
-    if (g_ownedElsewhere.empty()) return true;
-    // The claim is by NAME because a lane declares its class before that class is loaded; the
-    // resolved answer is cached per UClass, so the name compare happens once per class.
-    const auto it = g_ownedCache.find(cls);
-    if (it != g_ownedCache.end()) return !it->second;
-    bool owned = false;
-    for (const std::wstring& n : g_ownedElsewhere) {
-        void* oc = R::FindClass(n.c_str());
-        if (oc && (cls == oc || R::IsDescendantOfAny(cls, &oc, 1))) { owned = true; break; }
-    }
-    g_ownedCache[cls] = owned;
-    return !owned;
+    return !coop::prop_record_claims::ClassOwned(cls);
 }
 
 bool Publish(coop::net::Session* s, void* actor, const std::wstring& key, size_t* bytesOut) {
@@ -459,7 +425,7 @@ bool Publish(coop::net::Session* s, void* actor, const std::wstring& key, size_t
     // world births every keyed prop it owns, and paying getData plus a serialize per prop for a
     // send that cannot land is the whole cost of the lane spent on nothing.
     if (!s->connected() || !s->AnyWorldReadyPeer()) return false;
-    if (StillAwaited(key)) return false;       // the author's own record is still in flight
+    if (coop::prop_record_awaits::StillAwaited(key)) return false;       // the author's own record is still in flight
     g_session = s;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
     SR::SaveRecord rec;
@@ -492,7 +458,7 @@ bool PublishHostBirth(coop::net::Session* s, void* actor) {
 bool PublishToSlot(coop::net::Session* s, int peerSlot, void* actor, const std::wstring& key) {
     if (!s || !actor || peerSlot < 0 || key.empty() || key.size() > kMaxKeyChars) return false;
     if (!s->IsSlotWorldReady(peerSlot)) return false;
-    if (StillAwaited(key)) return false;       // the author's own record is still in flight
+    if (coop::prop_record_awaits::StillAwaited(key)) return false;       // the author's own record is still in flight
     g_session = s;
     if (!Covers(actor)) { coop::dev::food_clock_probe::NoteRefused(actor); return false; }
     SR::SaveRecord rec;
@@ -526,7 +492,7 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
     // with it, and honouring it would make every peer an author. A canonical is the other half of
     // the same rule: only the host writes one, and the host's receive edge refuses a client's
     // (client_authorship.h). A refusal of a message sent by the wrong role, not a gate on state --
-    // the record itself is never second-guessed.
+    // a record is never refused for what it says, though the host keeps its own owned fields out of it (TryApply).
     const bool host = PT::SessionIsHost();
     if (intent && !host) return;
     std::vector<uint8_t> body;
@@ -562,10 +528,9 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
         LandRecord(key, std::move(rec), senderSlot, body.size(), /*budgeted=*/true, /*intent=*/false);
         return;
     }
-    // The host takes a client's claim: apply or park it locally, then re-publish it as the canonical
-    // so every peer -- the author included, as the acknowledgement -- takes the same bytes from the
-    // same authority. A birth's record (a prop the host spawned from this author's intent) is
-    // published by its land instead (TryApply), from what the host then holds.
+    // The host takes a client's claim: apply or park it locally, then re-publish it as the canonical so every peer --
+    // the author included, as the acknowledgement -- takes the same bytes from the same authority. A birth's record (a
+    // prop the host spawned from this author's intent) is published by its land instead (TryApply).
     g_session = &s;
     void* actor = coop::prop_key_index::Find(key);
     if (actor && !Covers(actor)) {
@@ -577,7 +542,7 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
                 key.c_str(), static_cast<unsigned>(senderSlot));
         return;
     }
-    const bool birth = g_awaiting.count(key) != 0;
+    const bool birth = coop::prop_record_awaits::Awaited(key);
     // A class that has a rule about who writes its record judges the sender here (the gate logs its
     // refusals). A record for a prop this host does not index yet is judged where it lands, from the park.
     if (actor && !coop::prop_record_gates::IntentAllows(actor, senderSlot)) {
@@ -587,8 +552,13 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
     if (actor && !coop::prop_record_gates::IntentRecordAllows(actor, senderSlot, rec)) return;
     // A claim is published to every peer only once it has landed here and passed its class's gates; one
     // that parked is published by its land (Drive, ApplyParked), never at arrival unjudged.
+    bool keepRefused = false;
     const bool landed = LandRecord(key, SR::SaveRecord(rec), senderSlot, body.size(), /*budgeted=*/false,
-                                   /*intent=*/true);
+                                   /*intent=*/true, &keepRefused);
+    if (keepRefused) {   // dropped: the author's copy still holds what it sent, so it is answered with the host's own
+        AnswerRefused(s, senderSlot, key);
+        return;
+    }
     if (landed) {
         UE_LOGI("prop_save_data: HOST took a client record (key '%ls', slot %u) -- %s",
                 key.c_str(), static_cast<unsigned>(senderSlot),
@@ -598,7 +568,7 @@ void OnChunk(coop::net::Session& s, const coop::net::BlobChunkPayload& p, uint8_
                 key.c_str(), static_cast<unsigned>(senderSlot),
                 birth ? "published when it lands" : "published if it lands");
     }
-    if (landed && !birth) SendBody(&s, -1, key, rec);
+    if (landed && !birth) RepublishLanded(&s, actor, key, rec);
 }
 void DropParkedFor(const std::wstring& key) { DropParked(key); }
 
@@ -612,11 +582,16 @@ bool ApplyParked(void* actor, const std::wstring& key) {
     if (DropRowForGates(key, actor)) return false;
     const uint64_t seq = it->second.seq;
     const SR::SaveRecord rec(it->second.rec);
-    const bool republish = it->second.intent && g_awaiting.count(key) == 0;
-    if (!TryApply(actor, key, rec)) return false;
+    const bool republish = it->second.intent && !coop::prop_record_awaits::Awaited(key);
+    const int intentSlot = it->second.intent ? static_cast<int>(it->second.senderSlot) : -1;
+    bool refused = false;
+    if (!TryApply(actor, key, rec, intentSlot, &refused)) {
+        if (refused) UnparkIfSame(key, seq);   // the keep could not be made: the record is dropped, not retried
+        return false;
+    }
     UE_LOGI("prop_save_data: parked record applied at birth (key '%ls')", key.c_str());
     UnparkIfSame(key, seq);
-    if (republish && g_session) SendBody(g_session, -1, key, rec);
+    if (republish && g_session) RepublishLanded(g_session, actor, key, rec);
     return true;
 }
 
@@ -690,12 +665,16 @@ void Drive() {
             --g_applyBudget;
             const uint64_t seq = it->second.seq;
             const SR::SaveRecord rec(it->second.rec);
-            const bool republish = it->second.intent && g_awaiting.count(key) == 0;
-            if (TryApply(actor, key, rec)) {
+            const bool republish = it->second.intent && !coop::prop_record_awaits::Awaited(key);
+            const int intentSlot = it->second.intent ? static_cast<int>(it->second.senderSlot) : -1;
+            bool refused = false;
+            if (TryApply(actor, key, rec, intentSlot, &refused)) {
                 ++applied;
                 UnparkIfSame(key, seq);
                 // A client's claim that waited in the park is published as the canonical now that it landed.
-                if (republish && g_session) SendBody(g_session, -1, key, rec);
+                if (republish && g_session) RepublishLanded(g_session, actor, key, rec);
+            } else if (refused) {
+                UnparkIfSame(key, seq);   // the keep could not be made: the record is dropped, not retried
             } else {
                 auto row = g_parked.find(key);
                 if (row != g_parked.end() && row->second.seq == seq &&
@@ -739,14 +718,12 @@ void OnDisconnect() {
     g_intentRate.clear();
     g_parkUse.clear();
     g_session = nullptr;
-    g_awaiting.clear();
+    coop::prop_record_awaits::OnDisconnect();
     // The codec's cached prop_C and per-class override answers are world-scoped: a Blueprint class
     // can be unloaded and reloaded across a level change, and a stale UClass pointer would answer
     // the membership test for a class that no longer exists.
     SR::ResetCodecCache();
-    // Same reason, same keys: g_ownedCache is keyed by UClass pointer, and a recycled address
-    // would answer the ownership question for a different class.
-    g_ownedCache.clear();
+    coop::prop_record_claims::OnDisconnect();
     g_parked.clear();
     g_parkSeq = 1;
     g_asmCanonical.Clear();
@@ -764,15 +741,13 @@ void OnPeerGone(uint8_t senderSlot) {
     // The occupancy goes with the rows: left behind, a recycled slot's next occupant is wedged to one parked record.
     g_parkUse.erase(senderSlot);
     g_intentRate.erase(senderSlot);   // and a fresh occupant starts with a fresh rate window
-    for (auto it = g_awaiting.begin(); it != g_awaiting.end();) {
-        if (it->second.senderSlot == senderSlot) it = g_awaiting.erase(it);
-        else ++it;
-    }
+    coop::prop_record_awaits::OnPeerGone(senderSlot);
 }
 
 namespace dev {
 bool Unsettled(const std::wstring& key) { return g_parked.count(key) != 0 || g_retry.count(key) != 0; }
 void SetLandObserver(LandObserver fn) { g_landObserver = fn; }
-uint32_t AwaitsExpired() { return g_awaitsExpired; }
+
+uint32_t RepublishedOwn() { return g_republishedOwn; }
 }  // namespace dev
 }  // namespace coop::prop_save_data

@@ -4,7 +4,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/props/prop_lifecycle.h"      // DestroyLocalProp -- a ghost the unscrew left, destroyed with no broadcast
+#include "coop/interactables/atv_spawn_ask.h"  // a spawn-menu ATV is asked of the host and cancelled here
+#include "coop/props/prop_lifecycle.h"     // DestroyLocalProp -- a ghost the unscrew left, destroyed with no broadcast
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/fname_utils.h"     // StringToFName -- the two verb names, once
@@ -73,11 +74,14 @@ bool FunctionIs(void* fn, const R::FName& name, const wchar_t* className) {
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
 // bracket, and `BirthIsPlayerAuthored` reads it. This callback only resolves the menu's spawn()
 // pointer the first time the menu is the caller -- the widget class is loaded by definition there,
-// since its bytecode is what is running -- and counts the two columns the run is judged on.
+// since its bytecode is what is running -- counts the two columns the run is judged on, and lets the menu's ATV row be
+// cancelled and asked of the host (atv_spawn_ask); no other call is refused.
 sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
     if (!g_menuSpawnFn && FunctionIs(call.callerFunction, g_menuSpawnName, L"ui_spawnmenu_C"))
         g_menuSpawnFn = call.callerFunction;
     if (call.callerFunction && call.callerFunction == g_menuSpawnFn) {
+        // An ATV the menu takes is the host's to make: this client's own spawn does not run (coop/interactables/atv_spawn_ask).
+        if (coop::atv_spawn_ask::OnMenuSpawn(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         ++g_verbFromMenu;
     } else {
         ++g_verbFromOther;
@@ -99,7 +103,7 @@ sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
             }
         }
     }
-    return sg::Verdict::Run;                    // observation only; the verb always runs
+    return sg::Verdict::Run;                    // every other spawn runs: only an ATV the menu takes is cancelled
 }
 
 }  // namespace

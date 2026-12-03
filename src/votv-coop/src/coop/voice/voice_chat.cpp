@@ -7,6 +7,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/voice/voice_capture.h"
+#include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_playback.h"
 
 #include "coop/config/config.h"
@@ -76,6 +77,8 @@ UiSnapshot g_uiSnap;
 bool g_captureOk = false;
 bool g_playbackOk = false;
 std::atomic<bool> g_restartRequested{false};
+// voice.through_game changed (its subscriber raises it); the next Tick in a session switches the output on the game thread.
+std::atomic<bool> g_throughGameChanged{false};
 // Device reopens Tick has performed since boot; any thread reads it (the settings drill's readiness).
 std::atomic<uint32_t> g_reopens{0};
 
@@ -115,11 +118,15 @@ void StartDevices() {
     cc.gainDb = CFG::ResolveFloat(coop::config_registry::rows::voice_mic_gain_db);
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
     cc.testTone = CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
+    cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
+    cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
+    cc.toneOffMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_off_ms));
     g_muteVk = ParseKey(CFG::ResolveString(coop::config_registry::rows::voice_mute_key), 0);
     g_loopback = CFG::ResolveFlag(coop::config_registry::rows::voice_loopback);
 
     coop::voice::PlaybackConfig pc;
     pc.device = CFG::ResolveString(coop::config_registry::rows::voice_output_device);
+    pc.throughGame = CFG::ResolveFlag(coop::config_registry::rows::voice_through_game);
     pc.volume = CFG::ResolveFloat(coop::config_registry::rows::voice_volume);
     // The host's value in a session (the row's session layer); the subscriber below keeps
     // it applied live, so this read is only the initial value.
@@ -141,7 +148,6 @@ void PublishUiSnapshot(coop::net::Session* s) {
     for (int i = 0; i < coop::players::kMaxPeers; ++i) {
         snap.icons[i] = static_cast<uint8_t>(
             i == snap.localSlot ? LocalHudIcon() : IconForSlot(i));
-        snap.slotVolume[i] = g_playback.SlotVolume(i);
     }
     snap.localIcon = static_cast<uint8_t>(LocalHudIcon());
     snap.enabled = g_enabled ? 1 : 0;
@@ -150,6 +156,7 @@ void PublishUiSnapshot(coop::net::Session* s) {
     snap.activationMode = g_capture.ActivationMode() ? 1 : 0;
     snap.captureOk = g_captureOk ? 1 : 0;
     snap.playbackOk = g_playbackOk ? 1 : 0;
+    snap.throughGame = g_playback.ThroughGame() ? 1 : 0;
     snap.transmitting = g_capture.IsTransmitting() ? 1 : 0;
     snap.micLevelDb = g_capture.MicLevelDb();
     snap.masterVolume = g_playback.MasterVolume();
@@ -172,6 +179,12 @@ void OnVoiceDeviceRowChanged() {
     UE_LOGI("voice_chat: a device row changed (mode=%s); the devices reopen at the next voice tick in a session",
             CFG::ResolveEnum(coop::config_registry::rows::voice_mode).c_str());
     RequestDevicesRestart();
+}
+
+// The setting's own change event: engine calls are game-thread, so it raises a flag the next Tick answers.
+void OnVoiceThroughGameRowChanged() {
+    UE_LOGI("voice_chat: voice.through_game changed; the output switches at the next voice tick in a session");
+    g_throughGameChanged.store(true, std::memory_order_release);
 }
 
 // The three slider rows are applied here. The panel's drag shows the same value live through the
@@ -207,6 +220,7 @@ void SubscribeRows() {
     CFG::Subscribe(::coop::config_registry::rows::voice_mode, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_device, &OnVoiceDeviceRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_output_device, &OnVoiceDeviceRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_through_game, &OnVoiceThroughGameRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_threshold_db, &OnVoiceThresholdRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_gain_db, &OnVoiceGainRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_volume, &OnVoiceVolumeRowChanged);
@@ -233,6 +247,7 @@ void Install(coop::net::Session* session) {
     // A device row set before the session (the panel opens only while voice runs) would queue a
     // reopen that the first Tick runs right after this open of the same devices.
     g_restartRequested.store(false, std::memory_order_release);
+    g_throughGameChanged.store(false, std::memory_order_release);
     StartDevices();
     g_started = true;
 }
@@ -248,6 +263,9 @@ void Tick() {
         StartDevices();
         g_reopens.fetch_add(1);
     }
+    // The output switch: every open voice ends and the next spurt opens on the new path. A device reopen above already read the row.
+    if (g_throughGameChanged.exchange(false, std::memory_order_acq_rel))
+        g_playbackOk = g_playback.SetThroughGame(CFG::ResolveFlag(coop::config_registry::rows::voice_through_game));
 
     // Mute-key toggle edge (GT poll, GetAsyncKeyState -- foreground-gated: the key is
     // global across processes, same hazard as the capture-thread PTT gate). Also
@@ -292,6 +310,7 @@ void Tick() {
             g_playback.OnFrame(vm.senderSlot, vm.frame);
     }
     g_playback.TickDecode();
+    coop::voice::engine_play::Tick(g_playback);
 
     // Listener and speaker positions for the spatial mixer, throttled to about 20 Hz: the block
     // costs two reflected dispatches plus a head read per other peer, and position freshness

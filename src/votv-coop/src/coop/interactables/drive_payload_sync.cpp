@@ -11,7 +11,7 @@
 #include "coop/interactables/signal_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
-#include "coop/props/prop_save_data.h"           // DeclareClassOwnedElsewhere
+#include "coop/props/prop_record_claims.h"           // DeclareClassOwnedElsewhere
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -442,7 +442,7 @@ void SweepNotes() {
 
 void Install(coop::net::Session* session) {
     // This lane owns prop_drive's data_0 by eid; the save-record lane must not write it from a second address space.
-    coop::prop_save_data::DeclareClassOwnedElsewhere(L"prop_drive_C");
+    coop::prop_record_claims::DeclareClassOwnedElsewhere(L"prop_drive_C");
     g_session.store(session, std::memory_order_release);
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpd, kTagUpd, nullptr, &OnUpdPost) ? Reg::Registered : Reg::Refused;

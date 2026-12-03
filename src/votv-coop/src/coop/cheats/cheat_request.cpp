@@ -217,6 +217,18 @@ void TellHost(const std::string& nick, const Request& r, int done) {
     coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
 }
 
+bool PrintableAscii(const char* s, size_t n) {
+    for (size_t i = 0; i < n; ++i)
+        if (static_cast<unsigned char>(s[i]) < 0x20 || static_cast<unsigned char>(s[i]) > 0x7E) return false;
+    return true;
+}
+
+}  // namespace
+
+void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+
+bool PlayersMayCheat() { return coop::config::ResolveFlag(coop::config_registry::rows::net_allow_player_cheats); }
+
 // Whether the host lets this sender use cheats: its master setting, then the per-player right. The id is proved the way
 // the remover derives it; an id that is not proved holds no right.
 bool SenderMayCheat(const coop::net::Session& s, uint8_t slot) {
@@ -229,18 +241,6 @@ bool SenderMayCheat(const coop::net::Session& s, uint8_t slot) {
         coop::permissions::grants::kProjected[static_cast<size_t>(coop::permissions::grants::Projected::Cheats)];
     return coop::permissions::host::Allows(guid, right.node, right.defaultGranted, false);
 }
-
-bool PrintableAscii(const char* s, size_t n) {
-    for (size_t i = 0; i < n; ++i)
-        if (static_cast<unsigned char>(s[i]) < 0x20 || static_cast<unsigned char>(s[i]) > 0x7E) return false;
-    return true;
-}
-
-}  // namespace
-
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
-
-bool PlayersMayCheat() { return coop::config::ResolveFlag(coop::config_registry::rows::net_allow_player_cheats); }
 
 ClientRights ReadClientRights() {
     ClientRights r;

@@ -304,18 +304,42 @@ bool ReadFuseLook(void* tower, int32_t& slot) {
     return true;
 }
 
-bool Use(void* tower, void* player, const LookAt& at) {
-    if (!Usable(tower) || !player) return false;
-    void* part = PartComponent(tower, at);
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(tower), L"actionOptionIndex");
-    if (!part || !fn) return false;
-    const SavedLook saved = SaveLook(tower);
-    WriteLook(tower, at);
-    const FVector where = engine::GetComponentLocation(part);
-    ParamFrame f(fn);
-    const bool ok = f.valid() && f.Set<void*>(L"player", player) && hit_result::Write(f, L"hit", tower, part, where) &&
-                    f.Set<uint8_t>(L"action", 4) && f.Set<void*>(L"lookAtComponent", part) && Call(tower, f);
-    if (R::IsLive(tower)) RestoreLook(tower, saved);
+const char* UseFailName(UseFail why) {
+    switch (why) {
+    case UseFail::Tower:    return "tower";
+    case UseFail::Part:     return "part";
+    case UseFail::Function: return "function";
+    case UseFail::Frame:    return "frame";
+    case UseFail::Hit:      return "hit";
+    case UseFail::Call:     return "call";
+    default:                return "none";
+    }
+}
+
+bool Use(void* tower, void* player, const LookAt& at, UseFail* why) {
+    UseFail fail = UseFail::None;
+    bool ok = false;
+    void* part = nullptr;
+    void* fn = nullptr;
+    if (!Usable(tower) || !player) {
+        fail = UseFail::Tower;
+    } else if (part = PartComponent(tower, at); !part) {
+        fail = UseFail::Part;
+    } else if (fn = R::FindDispatchFunctionCached(R::ClassOf(tower), L"actionOptionIndex"); !fn) {
+        fail = UseFail::Function;
+    } else {
+        const SavedLook saved = SaveLook(tower);
+        WriteLook(tower, at);
+        const FVector where = engine::GetComponentLocation(part);
+        ParamFrame f(fn);
+        if (!f.valid() || !f.Set<void*>(L"player", player)) fail = UseFail::Frame;
+        else if (!hit_result::Write(f, L"hit", tower, part, where)) fail = UseFail::Hit;
+        else if (!f.Set<uint8_t>(L"action", 4) || !f.Set<void*>(L"lookAtComponent", part)) fail = UseFail::Frame;
+        else if (!Call(tower, f)) fail = UseFail::Call;
+        else ok = true;
+        if (R::IsLive(tower)) RestoreLook(tower, saved);
+    }
+    if (why) *why = fail;
     return ok;
 }
 

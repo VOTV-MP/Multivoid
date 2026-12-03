@@ -50,7 +50,7 @@ void Install(coop::net::Session* session) {
     coop::building_birth::Install();
     coop::building_apply::Install();
     if (!g_listening) {
-        g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+        g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "building_lifecycle");
         if (!g_listening) UE_LOGE("building_lifecycle: the world-change list is full -- rows end only with their session");
     }
     if (!g_subscribed) {

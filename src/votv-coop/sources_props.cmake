@@ -6,6 +6,7 @@
 set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_decide.cpp
     src/coop/props/prop_act_host.cpp
+    src/coop/props/photo_flash_sync.cpp
     src/coop/props/prop_act_families.cpp
     src/coop/props/prop_act_lines.cpp
     src/coop/props/prop_act_omega.cpp
@@ -24,6 +25,8 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/remote_prop_convert.cpp
     src/coop/props/remote_prop_destroy.cpp
     src/coop/props/roomba_sync.cpp
+    src/coop/props/prop_switch_sync.cpp
+    src/coop/props/butter_churn_sync.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp
@@ -81,6 +84,9 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_nametag.cpp
     src/coop/props/disc_record_ceiling.cpp
     src/coop/props/prop_record_gates.cpp
+    src/coop/props/prop_record_awaits.cpp
+    src/coop/props/prop_record_claims.cpp
+    src/coop/props/prop_record_claims_selftest.cpp
     src/coop/props/glowstick_stick_record.cpp
     src/coop/props/glowstick_stick_judge.cpp
     src/coop/props/glowstick_struck.cpp

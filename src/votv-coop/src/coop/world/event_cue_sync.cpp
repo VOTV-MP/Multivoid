@@ -10,10 +10,23 @@
 
 #include "coop/world/event_cue_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/interactables/woodchipper_chip_sync.h"
+#include "coop/props/photo_flash_sync.h"
+#include "coop/world/soltomia_sync.h"
+#include "coop/world/host_event_presence.h"
+#include "coop/world/arir_tower_ship_sync.h"
+#include "coop/world/obelisk_sync.h"
+#include "coop/world/flyover_sync.h"
+#include "coop/world/sirenpost_sync.h"
 #include "coop/world/vent_crawler_sync.h"
+#include "coop/world/wanderer_sync.h"
+#include "coop/world/fridge_knock_sync.h"
+#include "coop/world/skele_chair_sync.h"
 #include "coop/world/world_sound_sync.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -80,6 +93,9 @@ bool g_rowsResolved = false;
 // Reflected spawn path (resolved once -- cloned from firefly_sync).
 void* g_gameplayStaticsCdo = nullptr;
 void* g_spawnEmitterFn     = nullptr;
+
+constexpr uint32_t kSeenIds = 256;   // the cue ids SeenOf keeps; the registry's are well under it
+CueSeen g_seen[kSeenIds] = {};       // what this peer received of each cue id, written on the game thread
 
 std::atomic<unsigned> g_replays{0};  // emitters this peer replayed (ReplayCount)
 std::atomic<unsigned> g_sent{0};     // cues the host broadcast, to every peer or to one (SentCount)
@@ -264,8 +280,29 @@ void Install(coop::net::Session* session) {
 
 void OnReliable(const coop::net::EventCuePayload& payload) {
     if (!GT::IsGameThread()) { UE_LOGW("event_cue: OnReliable off-game-thread -- dropping"); return; }
+    if (payload.cueId < kSeenIds) {
+        CueSeen& seen = g_seen[payload.cueId];
+        ++seen.count;
+        seen.x = payload.x;
+        seen.y = payload.y;
+        seen.z = payload.z;
+    }
+    // The drill's red arm: the cue arrived and no lane takes it, as if the host's lanes had sent nothing.
+    static const bool s_sendOff = coop::config::ResolveFlag(coop::config_registry::rows::event_cue_send_off);
+    if (s_sendOff) return;
     if (coop::vent_crawler_sync::OnCue(payload)) return;  // a crawl's start
+    if (coop::host_event_presence::OnCue(payload)) return;  // a host-only event's count
+    if (coop::arir_tower_ship_sync::OnCue(payload)) return;  // the tower's Ariral ship
+    if (coop::obelisk_sync::OnCue(payload)) return;  // the warning obelisk's fall
     if (coop::world_sound_sync::OnCue(payload)) return;  // a sound cue, not an emitter
+    if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine
+    if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
+    if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
+    if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
+    if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks
+    if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
+    if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
+    if (coop::photo_flash_sync::OnCue(payload)) return;  // a camera's shutter and flash
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);
@@ -353,6 +390,13 @@ void OnDisconnect() {
 
 unsigned ReplayCount() { return g_replays.load(std::memory_order_relaxed); }
 unsigned SentCount() { return g_sent.load(std::memory_order_relaxed); }
+
+CueSeen SeenOf(uint32_t cueId) { return cueId < kSeenIds ? g_seen[cueId] : CueSeen{}; }
+
+bool RefusalsOff() {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::event_refusal_off);
+    return s_off;
+}
 
 void LastReplayAt(float (&xyz)[3]) { for (int i = 0; i < 3; ++i) xyz[i] = g_lastReplay[i]; }
 void LastSentAt(float (&xyz)[3]) { for (int i = 0; i < 3; ++i) xyz[i] = g_lastSent[i]; }

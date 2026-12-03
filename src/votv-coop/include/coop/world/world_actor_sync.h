@@ -17,6 +17,7 @@
 #pragma once
 
 #include "ue_wrap/core/class_resolve.h"  // Family (WorldActorFamily)
+#include "coop/session/subsystems.h"       // DisconnectEdge
 
 namespace coop::net {
 class Session;
@@ -39,8 +40,10 @@ bool IsInstalled();
 const ue_wrap::class_resolve::Family& WorldActorFamily();
 
 // Teardown: drain the mirrors (destroy the client ones, release-only the host ones) and clear
-// the host reverse map and the bypass slot. Game thread.
-void OnDisconnect();
+// the host reverse map and the bypass slot. On LastPeerLeft (a host whose last client left)
+// it keeps its tracked actors and the reverse map, and forgets only the poses the peers were sent, so a
+// lone rejoiner's connect snapshot carries them. Game thread.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // Host: read each live allowlisted actor's transform each tick and publish one pose batch for
 // the net thread to fan out, so client mirrors move. Also the pose walk's dead-retire seam: a

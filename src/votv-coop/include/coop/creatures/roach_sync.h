@@ -66,7 +66,8 @@ void QueueConnectBroadcastForSlot(int slot);
 // [dev], for the roach drill alone (game thread). CLIENT: what this peer has done with the host's snapshots and the look
 // of its roaches. `applied` snapshots applied, `rebuilds` of them that deleted and re-added the population, `local` the
 // roaches in the master's array, `tracked` the live ones this lane tracks, `burgers` of those whose mesh is the burger
-// (read off the component), `rollSaw` the tracked roaches the last look roll passed over (0 before any roll).
+// (read off the component), `rollSaw` the tracked roaches the last look roll passed over (0 before any roll),
+// `intervalMs` the summoner's tick interval once read (0 before), `intervalFailed` the reads of it that failed.
 struct DevReading {
     uint32_t applied = 0;
     uint32_t rebuilds = 0;
@@ -74,6 +75,8 @@ struct DevReading {
     int tracked = 0;
     int burgers = 0;
     int rollSaw = 0;
+    long long intervalMs = 0;
+    uint32_t intervalFailed = 0;
 };
 DevReading DevRead();
 

@@ -1,4 +1,4 @@
-// coop/dev/roach_drill.h -- [dev] the roach lane's two client-side effects (the roach_drill row, VOTVCOOP_ROACH_DRILL, both
+// coop/dev/roach_drill.h -- [dev] the roach lane's three client-side effects (the roach_drill row, VOTVCOOP_ROACH_DRILL, both
 // peers, VOTVCOOP_CAN_DIR on both; MUTATES the world: roaches are added, and the client's food is set).
 //
 // take: cockroachMaster_C::addRoach adds nothing past the master's maxAmount (its Blueprint tests `count < maxAmount`
@@ -9,13 +9,18 @@
 // look: summonRoach gives each roach the burger mesh with the chance 1 - food/15. The client sets its own food to 0, the
 // host adds the roaches, and a roll of the look that passed over three roaches must have left the burger mesh on every
 // one, read off the component, not off the lane's own record. `rig: VERDICT roach-look`. The red is roach_look_off on the
-// client: the roll sets no mesh. The client says its own FAIL and INVALID; the host says PASS.
+// client: the roll sets no mesh. The client says its own FAIL and INVALID; the host says PASS. interval: below.
 
 #pragma once
 
 #include <windows.h>
 
 namespace coop::dev::roach_drill {
+
+// The interval arm: the look is rolled again by the summoner's own tick interval, read from its class through the parents
+// (GetActorTickInterval is Actor's, not the summoner's). The client is fed when the host's roaches arrive and the first roll
+// leaves them the roach mesh; its food is then set to 0, and a later roll with no rebuild must turn every roach to the burger
+// mesh. `rig: VERDICT roach-interval`. The red is roach_interval_off on the client: the interval's read fails, said as the FAIL.
 
 // The drill's thread, spawned by the harness when the row is set; one per process, the role read from the config.
 DWORD WINAPI Thread(LPVOID arg);

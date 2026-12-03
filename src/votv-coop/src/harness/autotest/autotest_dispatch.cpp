@@ -16,6 +16,7 @@
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
+#include "coop/dev/a1_drill.h"
 #include "coop/dev/generator_drill.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/mannequin_walker_drill.h"
@@ -281,6 +282,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // death chain, and our seam shown to refuse the menu travel it asks for.
     SpawnIf("VOTVCOOP_RUN_SLIP_DRILL", "slip / death re-entry drill", &SlipDrillThread, role);
     SpawnIf("VOTVCOOP_RUN_SPILL", "spill drill", &SpillThread, role);
+    SpawnIf("VOTVCOOP_RUN_GROUND_HOSE", "garden hose drill", &GroundHoseThread, role);
 
     // The ambient creatures: deer and walking trees; dirt holes and beehive branches; a sus hole around a client.
     SpawnIf("VOTVCOOP_RUN_AMBIENT_CREATURE", "ambient creature drill", &AmbientCreatureThread, role);
@@ -295,6 +297,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfRow(coop::config_registry::rows::drive_deny_drill, "drive deny drill", &coop::dev::drive_deny_drill::Thread, role);
     // The roach lane's client-side effects: the roaches a client's cap lets it take, and its burger look.
     SpawnIfEnum(coop::config_registry::rows::roach_drill, "roach drill", &coop::dev::roach_drill::Thread, role);
+    // The a1 drill: the main effects of the script gate's loop naming, the fog's noise, the skin lines' switches and the
+    // refused trip to a sub-level.
+    SpawnIfEnum(coop::config_registry::rows::a1_drill, "a1 drill", &coop::dev::a1_drill::Thread, role);
     // The class-resolve drill: the host spawns prop classes the client has not loaded, and the client must load and
     // mirror each.
     SpawnIfRow(coop::config_registry::rows::class_resolve_drill, "class-resolve drill", &ClassResolveDrillThread, role);
@@ -328,6 +333,10 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The ATV's riders: the driver's body and the host's kerfur on every peer, green and fifteen reds, three peers and a rejoin.
     SpawnIfEnum(coop::config_registry::rows::atv_riders_drill, "ATV riders drill", &coop::dev::atv_riders_drill::Thread, role);
     SpawnIfEnum(coop::config_registry::rows::media_device_drill, "media device drill", &MediaDeviceDrillThread, role);
+    // A light's and the hot plate's switch: the client's press is asked of the host, a joiner is sent every switch.
+    SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
+    // The butter churn: the client's crank, pour and take are asked of the host, which keeps the milk and the butter.
+    SpawnIfEnum(coop::config_registry::rows::churn_drill, "churn drill", &ChurnDrillThread, role);
 }
 
 }  // namespace harness::autotest

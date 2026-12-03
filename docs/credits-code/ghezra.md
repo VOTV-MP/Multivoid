@@ -212,7 +212,8 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   written. On top, the take-back has its own message kind and build, a joiner loses a hook taken
   while it loaded, and the drill proves each case.
 - **A prop's nametag** ([#113](https://github.com/VOTV-MP/Multivoid/pull/113)): a nametag put on a prop showed only on the peer that clicked it; now a client's tag is asked of the host, which puts it on its copy and tells every peer. Kept as written; on top, the tag has its own message kind and build, a joiner gets the tags put on while it loaded, and the drill proves each case.
-- **A fuse or an upgrade a client installs from its hand** ([#110](https://github.com/VOTV-MP/Multivoid/pull/110)): a client's fuse insert or generator upgrade from its hand was refused and rolled back above the easiest difficulties, because the host only took an install against a spend it saw in the world; now the host takes it against the hand the client holds. Kept as written; on top, the two time windows became the hand lane's own facts (the last held item and one use per hold, judged as the request arrives, the judge the ATV already used), an item pays for one install only, and the drills prove a forged and a doubled install refused.
+- **A fuse or an upgrade a client installs from its hand** ([#110](https://github.com/VOTV-MP/Multivoid/pull/110)): a client's fuse insert or generator upgrade from its hand was refused and rolled back above the easiest difficulties, because the host only took an install against a spend it saw in the world; now the host takes it against the hand the client holds.
+  Kept as written; on top, the two time windows became the hand lane's own facts (the last held item and one use per hold, judged as the request arrives, the judge the ATV already used), an item pays for one install only, and the drills prove a forged and a doubled install refused.
 - **The refiner's cap label** ([#106](https://github.com/VOTV-MP/Multivoid/pull/106)): the refiner's cap label (the cap button's tag and the screen's
   level) showed a different level on each peer; now every peer repaints its own label from the
   synced cap level and module, a joiner included. Kept as written: the repaint at the cap press
@@ -440,3 +441,41 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **The mushrooms measured** ([#107](https://github.com/VOTV-MP/Multivoid/pull/107)): his drill reads the mushroom spawner, a
   client's pickup, the growing stage, the puffball and the spore's planting on both peers. Kept as written, with the hit result's
   optional physical material. On top: it ends on the family verdict, with two reds that drop the spawner's and the spore's rows.
+- **A client's scoop of a trash pile is the host's** ([#248](https://github.com/VOTV-MP/Multivoid/pull/248)): a client's shovel or rake
+  scoop of a trash pile ran on its own copy, so the pile and what it gave stayed on that screen alone. Kept as written: the client
+  asks the host, and the scoop is run there. On top: the host's judge rides the intent queue and checks the tool, that the pile is
+  still there and that the player is in reach, the dig sound goes to the asker, and the pile drill forges asks, each with a red.
+- **A client's spawn-menu ATV is made by the host** ([#221](https://github.com/VOTV-MP/Multivoid/pull/221)): an ATV a client took
+  from the spawn menu stood on that client alone. Kept as written: the client asks the host with its place and yaw, and the host
+  makes the ATV for a sender whose world is ready, near its body, one ask in a while, and the ATV lane announces it to everyone;
+  renumbered from kind 300 to 305 and from build 316 to this tree's build. On top: the client's copy is cancelled at the menu's
+  spawn verb instead of removed a tick later, the host judges the ask like a cheat-menu spawn (a client whose host disallows
+  cheats is refused), a refused player is told why, and a drill presses the menu as a player does, with reds.
+- **Each SAT console its own terminal** ([#224](https://github.com/VOTV-MP/Multivoid/pull/224)): one claim held every SAT console,
+  and a client's line ran on a terminal kept per typist. Kept as written: a terminal per console on the host, every line typed
+  there run at that console's dish and server, each console's lines and busy flag on every peer and a joiner, a clashing long
+  calibration refused with the other console's name, and the claim per console; build 316 dropped. On top: a line runs only for
+  the player holding its console, a refused player leaves at the terminal's own enter instead of a few ticks late, the terminals
+  and the shown console have files of their own, and drills hold two consoles at once and clash two calibrations, with reds.
+- **The garage Soltomia on every screen** ([#238](https://github.com/VOTV-MP/Multivoid/pull/238)): the day-34 Soltomia ran
+  on the host alone, so a client saw its ATV move and a sponge appear from nothing. Kept as written: the host sends its show and
+  its opening, and a client's copy shows and throws with its own gameplay refused. On top: the show crosses once per Soltomia
+  and never doubles a copy, its end crosses too, a joiner is shown the Soltomia that stands when it arrives, and a drill opens
+  the garage the game's way (its keypad code, then the door) and proves the show, the joiner and the end, each with a red.
+- **The tower panel asked again forever** ([#217](https://github.com/VOTV-MP/Multivoid/pull/217), reported): a client re-asked
+  a coordinate tower's panel every two seconds. The report led to the root: the re-ask came from a two-second poll, and the
+  panel now converges on the host's row and on its own montage's end, with a failed ask said once. The back-off was not taken.
+- **A light's or the hot plate's switch** ([#249](https://github.com/VOTV-MP/Multivoid/pull/249)): a lamp, a wall light, a spotlight,
+  the beacon and the hot plate flipped their switch on the presser's machine alone. Kept as written: the host sends each
+  change with the plate's heat level, and every switch to a joiner. On top: a client's press is refused where it enters and
+  asked of the host, judged by the project's intent queue and reach, a refusal answered with the host's state; the lamps'
+  save records no longer write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
+  record and rejoins, each with a red.
+- **A laid garden hose on every peer** ([#91](https://github.com/VOTV-MP/Multivoid/pull/91)), brought over from Watchers of the
+  Void (ElvardFIC, MIT; see `THIRD-PARTY-NOTICES.md`): a hose laid from a faucet to a sprinkler stood on its layer's copy alone.
+  Kept as written: the hose crosses as its own save record, tied to its faucet and sprinkler by key, and a client's lay, change
+  or take-up goes to the host; renumbered from kinds 240/241 to 312/313 and from build 279 to this tree's build. On top: the
+  lane takes the game's own finish, cut and pickup events instead of a poll; the host builds a client's hose from checked
+  points and ends (reach, the faucet's connector, the step, the sprinkler at the end, a length cap), with a budget and live
+  caps, and answers every refusal with its own hose; a joiner is sent the host's hoses and the removals since its save was
+  cut; and a drill lays, runs, cuts, forges and rejoins, each with a red.

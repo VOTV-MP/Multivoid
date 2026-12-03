@@ -72,6 +72,23 @@ private:
     int32_t off_ = -1;
 };
 
+// A bool property's byte offset and mask on a class, kept as InstanceOffset keeps an offset: asked again when an instance of
+// another class object comes. False when that class does not declare it (said once per class object). `Of` is for a read
+// per frame: it walks nothing while the class stays. Game thread.
+class BoolOffset {
+public:
+    explicit constexpr BoolOffset(const wchar_t* propName) : prop_(propName) {}
+    bool Of(void* obj, int32_t& byteOffset, uint8_t& mask);
+
+private:
+    const wchar_t* prop_;
+    void* cls_ = nullptr;
+    int32_t clsIdx_ = -1;
+    int32_t clsSerial_ = 0;
+    int32_t off_ = -1;
+    uint8_t mask_ = 0;
+};
+
 // A parameter's offset in the frame of the function it is asked with (FindParamOffset), for a watch handed its
 // UFunction with each call: kept per function object, held by its slot and serial as InstanceOffset holds a class,
 // and asked again when another function comes. -1 when that function has no such parameter. Game thread.

@@ -40,7 +40,8 @@ struct HostStreams {
     StreamSlot<std::vector<WorldActorPoseSnapshot>> worldActorBatch;
     EidPoseMerge<TrashClumpPoseSnapshot>            trashCarry;
     EidPoseMerge<PropDriveRow>                     propDrive;
-    std::uint32_t                                   clockRefused = 0;  // failed ValidateClock, for the line
+    EidPoseMerge<PrinterProgressRow, true>         printer;  // a latch per printer: its rows leave in adjacent datagrams
+    std::uint32_t                                  clockRefused = 0;  // failed ValidateClock, for the line
 
     void Reset() { *this = HostStreams{}; }
 };

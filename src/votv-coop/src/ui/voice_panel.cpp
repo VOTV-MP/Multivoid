@@ -10,6 +10,7 @@
 #include "l10n/l10n.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
+#include "ui/voice_panel_players.h"
 
 #include "imgui.h"
 
@@ -127,7 +128,7 @@ void Render() {
     using ui::scale::S;
     ImGui::SetNextWindowPos(ImVec2(io.DisplaySize.x * 0.5f, io.DisplaySize.y * 0.45f),
                             ImGuiCond_FirstUseEver, ImVec2(0.5f, 0.5f));
-    ImGui::SetNextWindowSize(ImVec2(S(380.0f), 0.0f), ImGuiCond_Always);
+    ImGui::SetNextWindowSize(ImVec2(S(760.0f), 0.0f), ImGuiCond_Always);
     // Begin's close-X needs a plain bool*, so the atomic is bridged through a local and written
     // back by a destructor rather than at each exit. Written back by hand, it has to be repeated on
     // every path out of this function, and the one path that forgets it is invisible: with voice
@@ -155,6 +156,15 @@ void Render() {
             ImGui::End();
             return;  // closeOnX writes the X back on the way out
         }
+        // Two columns: the settings, then every other player's volume (voice_panel_players). The column is the table's, so each stays its width.
+        if (!ImGui::BeginTable("##voicepanel", 2, ImGuiTableFlags_SizingFixedFit)) {
+            ImGui::End();
+            return;
+        }
+        ImGui::TableSetupColumn("##settings", ImGuiTableColumnFlags_WidthFixed, S(370.0f));
+        ImGui::TableSetupColumn("##players", ImGuiTableColumnFlags_WidthFixed, S(370.0f));
+        ImGui::TableNextRow();
+        ImGui::TableSetColumnIndex(0);
         if (!s.captureOk)
             ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f), "%s",
                                l10n::T("No microphone -- voice is receive-only."));
@@ -317,8 +327,21 @@ void Render() {
         ImGui::SeparatorText(l10n::Label(l10n::T("Devices"), "devices"));
         DeviceCombo(l10n::T("Microphone"), "microphone", coop::config_registry::rows::voice_mic_device,
                     g_micCurrent, sizeof(g_micCurrent), g_micDevices);
+        bool throughGame = s.throughGame != 0;
+        if (ImGui::Checkbox(l10n::Label(l10n::T("Play voices through the game's sound"), "voices_through_game"), &throughGame))
+            coop::config::SetValue(::coop::config_registry::rows::voice_through_game, throughGame ? "1" : "0");
+        ImGui::SameLine();
+        ImGui::TextDisabled("(?)");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", l10n::T("Mainly for the in-game video camera: with this on, the camera records\n"
+                                            "other players' voices, and voices come from where each player stands.\n"
+                                            "Turn it off to send voices to a separate output device instead."));
+        // Shown, not removed: while the game plays the voices there is no device of ours to choose.
+        ImGui::BeginDisabled(throughGame);
         DeviceCombo(l10n::T("Output"), "output", coop::config_registry::rows::voice_output_device,
                     g_outCurrent, sizeof(g_outCurrent), g_outDevices);
+        ImGui::EndDisabled();
+        if (throughGame) ImGui::TextDisabled("%s", l10n::T("(off while voices play through the game)"));
         if (ImGui::SmallButton(l10n::Label(l10n::T("Rescan devices"), "rescan_devices")))
             RefreshDevices();
         ImGui::SameLine();
@@ -326,6 +349,9 @@ void Render() {
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("%s", l10n::T("Device changes apply immediately (the voice engine\n"
                                             "reopens on the game's next tick)."));
+        ImGui::TableSetColumnIndex(1);
+        ui::voice_panel_players::Draw(s);
+        ImGui::EndTable();
     }
     ImGui::End();
 }

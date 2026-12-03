@@ -130,6 +130,10 @@ CFG_FLAG(hand_announce_off, "hand_announce_off", "dev", false, "VOTVCOOP_HAND_AN
     "Developer red arm (the CLIENT): the hooks on a fuse tower's and a generator's insert do not announce the held item "
     "ahead of the claim, as before they existed, so tower_drill=radiofusesametick and grid_drill=upgradesametick (an item "
     "taken up and inserted in one tick) must FAIL on the host's refusal. The host never reads it.")
+CFG_FLAG(fuse_panel_converge_off, "fuse_panel_converge_off", "dev", false, "VOTVCOOP_FUSE_PANEL_CONVERGE_OFF",
+    "Developer red arm (the CLIENT): a fuse tower's panel is never brought to the host's, neither on the host's row nor "
+    "on the panel's finish notify, so tower_drill=run's leg 'the host's panel opened here' must FAIL. The host never "
+    "reads it.")
 CFG_ENUM(seat_ragdoll_device, "seat_ragdoll_device", "dev", "laptop", "laptop|desk|sat", "VOTVCOOP_SEAT_RAGDOLL_DEVICE",
     "Drill (BOTH peers, VOTVCOOP_RUN_SEAT_RAGDOLL): the device the acting peer enters before it is knocked down or "
     "leaves -- the laptop, the desk's coordinates screen or the SAT console.")

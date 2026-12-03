@@ -36,7 +36,11 @@ float HorizDist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 
 constexpr float kMinPileCm     = 250.f;
 constexpr float kMaxPileCm     = 5000.f;
-constexpr int   kMaxCandidates = 10;
+// The routes are asked of the nearest piles by straight line, a batch at a time, and the first batch with a reachable one
+// decides: a pile off the NavMesh (on a shelf) must not end the pick while a reachable one stands farther. At most
+// kMaxRouted piles are asked (the NavMesh query is dear).
+constexpr size_t kBatch        = 10;
+constexpr size_t kMaxRouted    = 40;
 }  // namespace
 
 bool PickReachablePile(void* player, float minCm, float maxCm, DirectorGoal& goal,
@@ -72,21 +76,24 @@ bool PickReachablePile(void* player, float minCm, float maxCm, DirectorGoal& goa
         return false;
     }
     std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.dist < b.dist; });
-    if (cands.size() > kMaxCandidates) cands.resize(kMaxCandidates);
     // Score by TOTAL ROUTE LENGTH (not point count): a pile in genuinely open space has a route ~=
     // its straight distance, while a pile behind a wall winds far around (measured: a
     // 553cm-straight pile had a 24m NavMesh detour that straight-steer could not traverse). Prefer
     // the shortest actual walk, and REJECT a pile whose route detours > 3x its straight distance.
     float bestLen = 1e30f;
-    for (const Cand& c : cands) {
-        // GRAB-REACHABILITY: the route must END within grab distance of the pile. A pile up on a
-        // desk/shelf sits far off the navmesh -- the bot reaches the route-end but never the pile
-        // (measured: a pile 833cm out whose route ended 500cm short -> ungrabbable).
-        float len = 0.f;
-        if (!RouteInLegs(player, at, c.pos, 160.f, &len)) continue;
-        // Among grab-reachable piles, prefer the SHORTEST actual walk (doors are fine -- Goto opens
-        // them + re-paths through).
-        if (len < bestLen) { bestLen = len; goal.targetActor = c.pile; goal.targetPos = c.pos; }
+    for (size_t from = 0; from < cands.size() && from < kMaxRouted && !goal.targetActor; from += kBatch) {
+        const size_t to = (std::min)({from + kBatch, cands.size(), kMaxRouted});
+        for (size_t i = from; i < to; ++i) {
+            const Cand& c = cands[i];
+            // GRAB-REACHABILITY: the route must END within grab distance of the pile. A pile up on a
+            // desk/shelf sits far off the navmesh -- the bot reaches the route-end but never the pile
+            // (measured: a pile 833cm out whose route ended 500cm short -> ungrabbable).
+            float len = 0.f;
+            if (!RouteInLegs(player, at, c.pos, 160.f, &len)) continue;
+            // Among grab-reachable piles, prefer the SHORTEST actual walk (doors are fine -- Goto opens
+            // them + re-paths through).
+            if (len < bestLen) { bestLen = len; goal.targetActor = c.pile; goal.targetPos = c.pos; }
+        }
     }
     if (!goal.targetActor) {   // no grab-reachable pile -- honest: this save has none in the open
         UE_LOGW("director: NO grab-reachable chipPile (all sit off the navmesh / behind locked doors) "

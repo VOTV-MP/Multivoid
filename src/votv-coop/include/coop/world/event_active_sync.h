@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 
 namespace coop::net {
@@ -43,7 +45,9 @@ uint32_t JoinSnapshotsSent(const char* row);
 // mapped rows go to event_fire_sync::ReplayInFlightRow (policy + active-override live there).
 void OnReliable(const coop::net::EventSnapshotPayload& payload);
 
-// Teardown: drop the begin times, clear the session.
-void OnDisconnect();
+// Teardown: drop the begin times, clear the session. On LastPeerLeft (a host whose last client left) the host keeps the
+// times its own events began and its session: a lone rejoiner's join snapshot carries the elapsed time. The world
+// generation drops the times of a world that left (ForgetOtherWorlds). Game thread.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::event_active_sync

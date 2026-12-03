@@ -200,6 +200,8 @@ DWORD WINAPI RunEndDrillThread(LPVOID arg);
 DWORD WINAPI SpillThread(LPVOID arg);
 // VOTVCOOP_RUN_CONTAINER_GAPS, both peers -- harness/autotest/autotest_container_gaps.cpp
 DWORD WINAPI ContainerGapsThread(LPVOID arg);
+// VOTVCOOP_RUN_GROUND_HOSE, both peers -- harness/autotest/autotest_ground_hose.cpp
+DWORD WINAPI GroundHoseThread(LPVOID arg);
 
 // VOTVCOOP_RUN_AMBIENT_CREATURE -- the ambient creatures: one set of deer and walking trees, the host's
 DWORD WINAPI AmbientCreatureThread(LPVOID arg);
@@ -269,5 +271,11 @@ DWORD WINAPI GlowstickThread(LPVOID arg);
 
 // media_device_drill, both peers -- harness/autotest/autotest_media.cpp
 DWORD WINAPI MediaDeviceDrillThread(LPVOID arg);
+
+// switch_drill, both peers -- harness/autotest/autotest_switch.cpp
+DWORD WINAPI SwitchDrillThread(LPVOID arg);
+
+// churn_drill, both peers -- harness/autotest/autotest_churn.cpp
+DWORD WINAPI ChurnDrillThread(LPVOID arg);
 
 }  // namespace harness::autotest

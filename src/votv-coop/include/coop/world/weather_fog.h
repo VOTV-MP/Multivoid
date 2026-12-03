@@ -11,10 +11,12 @@
 // carries kFogActive, kSuperFogActive and kPermanentFog, the host stamps them, and the
 // client suppresses its own spawnFog and asserts what the host reports. The rolling actor
 // self-destructs with NO observable UFunction, so the scheduler observers miss the fog END
-// and HostFogStateChanged supplies the edge. Super-fog SPAWN is deferred, leaving this lane
-// clear-only for it. docs/events-and-weather.md is the player-facing page.
+// and HostFogStateChanged supplies the edge. Super fog: a client runs its own while the host's stands (the Thunder
+// Wisp it brings is the host's, coop/world/spawn_authority). docs/events-and-weather.md is the player-facing page.
 
 #pragma once
+
+#include <cstdint>
 
 namespace coop::net { struct WeatherStatePayload; }
 
@@ -37,7 +39,7 @@ void ReadHostFogState(void* cycle, coop::net::WeatherStatePayload& out);
 // CLIENT receiver: assert the host's fog state on the local cycle (MTA DoPulse,
 // no diff-skip). Rolling fog: host clear + client actor live -> destroy + null
 // the slot; host fog + client none -> echo-suppressed spawnFog(). Super fog:
-// clear-only (destroy stray when host has none). Always mirror enable_fog /
+// the client's own while the host's stands, a stray destroyed when it has none. Always mirror enable_fog /
 // enable_superfog / permanentFog. Game thread. Called from weather_sync::ApplyFromHost.
 void ApplyFromHost(void* cycle, const coop::net::WeatherStatePayload& payload);
 
@@ -56,6 +58,26 @@ void TickClientReconcile(void* cycle);
 // rolling actor's silent self-destruct END that the scheduler observers miss.
 // Game thread.
 bool HostFogStateChanged(void* cycle);
+
+// [dev], for the a1 drill alone (game thread). What this peer's rolling-fog actor holds (`live` false with no actor) and how
+// many host fog states it has written onto one (`snaps`; 0 on the host).
+struct DevFog {
+    bool     live = false;
+    float    time = 0.f;      // the noise's input
+    float    phase = 0.f;     // its pace
+    float    duration = 0.f;  // alpha's
+    uint32_t snaps = 0;
+    bool     hostRolled = false;   // HOST: the actor's noise time has been rolled (the gate saw it), so it is what stays
+    float    firstTime = 0.f;      // CLIENT: the time its actor held right after the first host state was written
+    bool     firstMirrored = false;  // CLIENT: that state made the mirror, so its own roll follows (`rolled`)
+    bool     rolled = false;       // CLIENT: its mirror has rolled its own time since the process began
+    float    rolledTime = 0.f;     // what the time held at that roll, once the host's was written over it
+    uint32_t rolledSnaps = 0;      // the host states written by then
+};
+DevFog DevRead();
+
+// [dev], HOST: the cycle's own spawnFog, as its scheduler would call it. False on a client or with no cycle.
+bool DevSpawnFog();
 
 // Disconnect hook: clear the echo-suppress flag + the cached host detector state.
 void OnDisconnect();

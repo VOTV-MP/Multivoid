@@ -5,12 +5,13 @@
 //             PASS on the host once it and client 2 have played it; FAIL on the host's refusal of the honest hit.
 //   knock     The host fires the vent knocker and runs its knock: FAIL when played and not sent (red sound_send_off);
 //             PASS when both clients have played it.
+//   grime     The host takes a sponge and scrubs a grime decal with the game's own clean: the same FAIL and PASS.
 //   far       Client 1 sends a sound far beyond its reach: PASS at the host's `reach` refusal.
 //   hostworld Client 1 sends the church's bell: PASS at the host's `caller` refusal.
 //   index     Client 1 sends an index past the table: PASS at the host's `index` refusal.
 // The raw arms FAIL at the first play of the sound on the host or client 2 (reds sound_judge_off; sound_index_check_off).
-// Not driven: a client's own church or knocker cancel, and the church's bell end to end. The church is a level actor
-// with no cheap trigger, so both are read in coop/world/sound_relay, and the host's knock stands for the host world.
+// Not driven: a client's own church or knocker cancel, the church's bell, and a cleaning item's own sound (the hand's
+// PlaySound2D, which the hook reads from the item that played it; no call made here plays it as the item does).
 #pragma once
 
 namespace coop::net { class Session; }

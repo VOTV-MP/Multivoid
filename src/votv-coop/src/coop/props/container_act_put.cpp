@@ -38,6 +38,7 @@
 #include <cstring>
 #include <cwchar>
 #include <iterator>
+#include <type_traits>
 #include <limits>
 #include <string>
 #include <vector>
@@ -478,44 +479,44 @@ PutCheck CheckPutR3(bool containerLive, bool handIsAsked, bool hashMatches) {
 namespace {
 
 // The fields of a held actor that tick by themselves, one row per class (a subclass matches its parent's row). A row
-// zeroes `count` elements from [group][outer][first] of the record before the hash. Safe because the commit carries the
+// zeroes `field.count` elements from [group][outer][first] of the record before the hash. Safe because the commit carries the
 // record AS THE CONTAINER STORED IT and the replay still requires the same live holding_actor: an excluded field only
 // stops a ticking value from aborting the put, it never lets a different item through. Each row's (:N) is the line of the
 // class's own Blueprint dump that writes the field. A subclass appends one mFloat as floats[1], one mInt as ints[0] and
 // one mBool as bools[1] to its parent's record, and prop_food replaces floats[0].
-enum class Group : uint8_t { Floats, Ints, Bools, Vectors };
+using ue_wrap::save_record::RecordField;
+using ue_wrap::save_record::RecordGroup;
 struct Exclusion {
     const wchar_t* cls;
-    Group group;
-    uint8_t outer, first, count;
+    RecordField    field;
 };
 constexpr Exclusion kExclusions[] = {
     // Temperature and ripeness drift (measured); the clock is written fresh by every getData (:808-832).
-    {L"prop_food_C", Group::Floats, 0, 1, 3},
-    {L"prop_atvcarbattery_C", Group::Floats, 1, 1, 1},   // heat cools each tick (:43)
-    {L"prop_funGun_crossbow_C", Group::Floats, 1, 0, 1},  // temp, FInterpTo each tick (:41)
-    {L"prop_concreteBucket_C", Group::Bools, 1, 0, 1},    // dry flips on its own timer (:370-377)
-    {L"prop_lamp_C", Group::Floats, 1, 0, 1},             // fuel burns while lit (:38)
-    {L"prop_torch_C", Group::Floats, 1, 0, 1},            // fuel burns while lit (:143)
-    {L"prop_fireExt_C", Group::Floats, 1, 0, 1},          // life drains while spraying (:82)
-    {L"prop_grenade_C", Group::Floats, 1, 0, 1},          // timer counts down when armed (:21)
-    {L"prop_pipebomb_C", Group::Floats, 1, 0, 1},         // timer counts down when armed (:25)
-    {L"prop_lemonade_C", Group::Floats, 1, 0, 1},         // timer, after activation (:24)
-    {L"prop_radio_local_C", Group::Floats, 1, 0, 1},      // time, while playing (:136)
-    {L"prop_librarian_C", Group::Ints, 0, 0, 1},          // secs, while counting (:48)
-    {L"prop_physgun_soft_C", Group::Floats, 1, 0, 1},     // time, in use (:20)
-    {L"prop_popcorn_C", Group::Floats, 1, 0, 1},          // inflat, heating (:70)
+    {L"prop_food_C", {RecordGroup::Floats, 0, 1, 3}},
+    {L"prop_atvcarbattery_C", {RecordGroup::Floats, 1, 1, 1}},    // heat cools each tick (:43)
+    {L"prop_funGun_crossbow_C", {RecordGroup::Floats, 1, 0, 1}},  // temp, FInterpTo each tick (:41)
+    {L"prop_concreteBucket_C", {RecordGroup::Bools, 1, 0, 1}},    // dry flips on its own timer (:370-377)
+    {L"prop_lamp_C", {RecordGroup::Floats, 1, 0, 1}},             // fuel burns while lit (:38)
+    {L"prop_torch_C", {RecordGroup::Floats, 1, 0, 1}},            // fuel burns while lit (:143)
+    {L"prop_fireExt_C", {RecordGroup::Floats, 1, 0, 1}},          // life drains while spraying (:82)
+    {L"prop_grenade_C", {RecordGroup::Floats, 1, 0, 1}},          // timer counts down when armed (:21)
+    {L"prop_pipebomb_C", {RecordGroup::Floats, 1, 0, 1}},         // timer counts down when armed (:25)
+    {L"prop_lemonade_C", {RecordGroup::Floats, 1, 0, 1}},         // timer, after activation (:24)
+    {L"prop_radio_local_C", {RecordGroup::Floats, 1, 0, 1}},      // time, while playing (:136)
+    {L"prop_librarian_C", {RecordGroup::Ints, 0, 0, 1}},          // secs, while counting (:48)
+    {L"prop_physgun_soft_C", {RecordGroup::Floats, 1, 0, 1}},     // time, in use (:20)
+    {L"prop_popcorn_C", {RecordGroup::Floats, 1, 0, 1}},          // inflat, heating (:70)
     // The cord head's world location and rotation: a world pose, the transform's kind (:187-215).
-    {L"prop_corded_C", Group::Vectors, 0, 0, 2},
+    {L"prop_corded_C", {RecordGroup::Vectors, 0, 0, 2}},
 };
 constexpr size_t kExclusionCount = std::size(kExclusions);
 static_assert(kExclusionCount <= 32, "PutHandHash's row mask is 32 bits");
 
 template <class V>
-void ZeroElements(std::vector<std::vector<V>>& groups, const Exclusion& e, const V& zero) {
-    if (e.outer >= groups.size()) return;
-    std::vector<V>& group = groups[e.outer];
-    for (size_t i = e.first; i < e.first + e.count && i < group.size(); ++i) group[i] = zero;
+void ZeroElements(std::vector<std::vector<V>>& groups, const RecordField& f, const V& zero) {
+    if (f.outer >= groups.size()) return;
+    std::vector<V>& group = groups[f.outer];
+    for (size_t i = f.first; i < static_cast<size_t>(f.first) + f.count && i < group.size(); ++i) group[i] = zero;
 }
 
 // One row's class, found again when the class table dropped it (ClassListingId moves on an unload).
@@ -569,12 +570,9 @@ uint64_t PutHandHash(const ue_wrap::save_record::SaveRecord& record, uint32_t ro
     for (size_t i = 0; i < kExclusionCount; ++i) {
         if (!(rows & (1u << i))) continue;
         const Exclusion& e = kExclusions[i];
-        switch (e.group) {
-            case Group::Floats:  ZeroElements(copy.floats, e, 0.f); break;
-            case Group::Ints:    ZeroElements(copy.ints, e, int32_t{0}); break;
-            case Group::Bools:   ZeroElements(copy.bools, e, uint8_t{0}); break;
-            case Group::Vectors: ZeroElements(copy.vectors, e, std::array<float, 3>{}); break;
-        }
+        ue_wrap::save_record::VisitGroup(e.field.group, [&](auto& group) {
+            ZeroElements(group, e.field, typename std::decay_t<decltype(group)>::value_type::value_type{});
+        }, copy);
     }
     return coop::props::container_slice_wire::RecordHash(copy);
 }

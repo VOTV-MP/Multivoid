@@ -1,0 +1,159 @@
+// coop/props/printer_internal.h (the src tree, private) -- what the 3D printer lane's files share: printer_sync (install, tick, the watches),
+// printed_object_host and printed_object_client (the printed objects), printer_job_host and printer_job_client (the print
+// itself). Nothing outside coop/props includes it.
+
+#pragma once
+
+#include "coop/element/death_seam.h"
+#include "coop/element/element.h"
+#include "coop/net/protocol.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace coop::net { class Session; }
+
+namespace coop::printer_sync::detail {
+
+constexpr float kReachCm = 800.f;
+constexpr float kMovedCm = 2.f, kTurnedDeg = 3.f;
+// The period of a running job's samples: the host takes one this often and a mirror eases over this long, so a mirror needs
+// no estimate of its own (MTA gives its interpolator the stream's known period: CNetAPI.h:24, CUnoccupiedVehicleSync.cpp:19).
+constexpr double kSampleMs = 100.0;
+
+// This lane's own calls of the watched functions, which its gates let run. (Not the gate's fromOurCode: any other mod
+// call, a probe's press included, is judged as the game's.)
+inline bool g_ours = false;
+struct Ours {
+    bool was;
+    Ours() : was(g_ours) { g_ours = true; }
+    ~Ours() { g_ours = was; }
+};
+
+// The session while it runs, and the role this process holds in it. A host's job and object records and a client's park
+// stand or fall with the session, not with a peer being connected at the moment: a spell with no peer ends a job and a
+// death the same as one with a peer.
+coop::net::Session* Running();
+bool IsHost();
+bool IsClient();
+// The session when it runs and a peer is connected: the one a message or a stream sample is sent through.
+coop::net::Session* Live();
+
+// The classes of the lane, and whether an actor is a printer.
+void* PrintedClass();
+bool IsPrinter(void* actor);
+std::vector<void*> AllPrinted();
+
+inline int32_t Off(void* obj, const wchar_t* name) {
+    return obj ? ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(obj), name) : -1;
+}
+template <class T>
+T Get(void* obj, const wchar_t* name, T dflt) {
+    const int32_t o = Off(obj, name);
+    return o >= 0 ? *reinterpret_cast<const T*>(static_cast<const char*>(obj) + o) : dflt;
+}
+template <class T>
+void Put(void* obj, const wchar_t* name, T v) {
+    const int32_t o = Off(obj, name);
+    if (o >= 0) *reinterpret_cast<T*>(static_cast<char*>(obj) + o) = v;
+}
+inline std::wstring Str(void* obj, const wchar_t* name) {
+    const int32_t o = Off(obj, name);
+    return o >= 0 ? ue_wrap::field_io::ReadFStringAt(obj, o) : std::wstring();
+}
+std::wstring KeyOf(void* obj);
+
+bool CallNoArgs(void* obj, const wchar_t* fn);
+coop::element::ElementId EidOf(void* actor);
+void* ActorOf(uint32_t eid);
+
+// The game's own selectMesh on `printer` with `name`, run as this lane's (the gates let it through). False when it did not
+// dispatch.
+bool SelectMesh(void* printer, const std::wstring& name);
+
+template <size_t M>
+uint8_t PutText(char (&dst)[M], const std::string& s) {
+    const size_t n = s.size() < M ? s.size() : M;
+    std::memcpy(dst, s.data(), n);
+    return static_cast<uint8_t>(n);
+}
+std::wstring TextOf(const char* s, uint8_t len, size_t max);
+
+// A float of centimetres as the wire's whole centimetres, clamped.
+int16_t Cm16(float v);
+
+// Whether the puppet of `slot` stands within kReachCm of `actor`.
+bool InReach(int slot, void* actor);
+
+// ---- printed_object_host.cpp ----------------------------------------------------------------------------------
+
+// HOST: where each printed object rests, one object read per pump tick, round-robin, none twice within 500 ms.
+void HostObjectsTick();
+// HOST: a printed object the game's own load has built is tracked; a body that ran on one may have changed its light or
+// bites; one ended its play.
+void NoteLoaded(void* actor);
+void NoteChanged(void* actor);
+void OnPrintedEnd(const coop::element::death_seam::ActorEnd& end);
+// HOST: a printed object the printer's tick has just finished spawning: its element exists from here, so the eid is known
+// before its model loads. Nothing is sent.
+void MintProduct(void* product);
+// HOST: the product's model is loaded (the printer's own loadFromPrinter): its state is sent to every peer. The eid, or
+// kInvalidId.
+coop::element::ElementId AnnounceProduct(void* product);
+// HOST: every tracked printed object, to a joiner.
+void SendObjects(int slot);
+void ResetHostObjects();
+
+// ---- printed_object_client.cpp --------------------------------------------------------------------------------
+
+ue_wrap::script_gate::Verdict OnLoadPre(const ue_wrap::script_gate::Call& c);
+void OnLoadPost(const ue_wrap::script_gate::Call& c);
+ue_wrap::script_gate::Verdict OnActionPre(const ue_wrap::script_gate::Call& c);
+void OnActionPost(const ue_wrap::script_gate::Call& c);
+void ResetClientObjects();
+// A box of the host's bounds on `proceduralMesh` (a printer's or a printed object's): the model of a player whose folder
+// is not the host's. Section 0, with its own instance of the print material set to `colour` and fully revealed (the
+// caller drives `alpha` of a printing mesh), and `collision` its convex hull. `mid` receives that instance, or null when
+// the material did not load. False when nothing was built: the red arm printer_standin_off builds none, and a mesh with
+// no bounds has nothing to box. Each half axis is built at least 1 cm (a thin print's rounds to 0).
+bool BuildStandIn(void* proceduralMesh, const ue_wrap::FVector& centre, const ue_wrap::FVector& half, bool collision,
+                  const ue_wrap::FLinearColor& colour, void** mid);
+
+// ---- printer_job_host.cpp -------------------------------------------------------------------------------------
+
+void OnPrintPost(const ue_wrap::script_gate::Call& c);
+void OnTickPost(const ue_wrap::script_gate::Call& c);
+void OnFromPrinterPost(const ue_wrap::script_gate::Call& c);
+// The FinishSpawningActor Func patch's callback: a printed object the printer's tick finished spawning.
+void OnFinishSpawn(void* context, void* sourceObject, void* spawnedResult);
+// Whether any job runs on this host: the FinishSpawningActor patch is armed while one does.
+bool HostJobsRunning();
+// Arms or disarms the FinishSpawningActor patch (printer_sync installed it disarmed).
+void ArmFinishHook(bool on);
+// A printer's actor ended its play: its job ends, and every peer is told it ended with no object.
+void OnPrinterEnd(const coop::element::death_seam::ActorEnd& end);
+// HOST: every running job, to a joiner, with the live state as its resume fields.
+void SendJobs(int slot);
+void ResetHostJobs();
+
+// ---- printer_job_client.cpp -----------------------------------------------------------------------------------
+
+ue_wrap::script_gate::Verdict OnSelectPre(const ue_wrap::script_gate::Call& c);
+ue_wrap::script_gate::Verdict OnPrintPre(const ue_wrap::script_gate::Call& c);
+ue_wrap::script_gate::Verdict OnFinishPre(const ue_wrap::script_gate::Call& c);
+ue_wrap::script_gate::Verdict OnTickPre(const ue_wrap::script_gate::Call& c);
+// CLIENT: the host's PrintedState for printed object `eid` is settled here, bound or refused. A printer's mirror that waits
+// for it ends; otherwise the outcome is kept for the job end that names the object.
+void NoteProductSettled(uint32_t eid, bool bound);
+// CLIENT: the mirrors' interpolation and the sound, per pump tick.
+void ClientJobTick();
+void ResetClientJobs();
+
+}  // namespace coop::printer_sync::detail

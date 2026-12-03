@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/host_keep_drill.h"  // [dev] the keep drill: a fixture sent to a joiner, its census-end, a client's copy
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
@@ -22,6 +23,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"  // AddWorldChangeListener: the kept fixtures belong to one world
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -282,6 +284,7 @@ void HostPass(coop::net::Session& s) {
                 k.sentHasNest = hasNest;
                 ++sends;
                 ++g_counters.sent;
+                coop::dev::host_keep_drill::NoteFixtureSent(obj, k.wire.id, k.wire.family);
             } else {
                 again = true;
             }
@@ -290,7 +293,10 @@ void HostPass(coop::net::Session& s) {
                 if (!k.pendingSlots.Has(slot)) continue;
                 if (s.SendReliableToSlot(slot, coop::net::ReliableKind::AmbientFixtureState, &k.wire, sizeof(Payload))) {
                     k.pendingSlots.Clear(slot);
+                    k.sentAny = true;  // a joiner holds it now, so its end must reach that joiner
+                    k.sentHasNest = hasNest;
                     ++g_counters.sent;
+                    coop::dev::host_keep_drill::NoteFixtureSent(obj, k.wire.id, k.wire.family);
                 } else
                     again = true;
             }
@@ -317,6 +323,7 @@ void HostPass(coop::net::Session& s) {
             g_censusSlots.Clear(slot);
             ++g_counters.censusSent;
             UE_LOGI("ambient_fixture_sync: census to slot %d complete, %zu fixtures stand", slot, g_known.size());
+            coop::dev::host_keep_drill::NoteCensusEnd(slot);
         } else {
             again = true;
         }
@@ -566,6 +573,7 @@ void ApplyInbox() {
             ++(ship ? g_counters.shipCopies : branch ? g_counters.branchCopies : g_counters.holeCopies);
         }
         Copy& stored = g_copies.emplace(p.id, c).first->second;
+        coop::dev::host_keep_drill::NoteFixtureHeld(p.id, p.family);  // [dev] the keep drill: a copy made, or a loaded fixture bound
         if (branch) ApplyNest(stored, p.hasNest);
     }
 }
@@ -604,7 +612,31 @@ void ResolveWatches() {
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session); }
+namespace {
+
+// The world changed: the fixtures a host kept across its last client's leaving name actors of the world that left, and
+// their addresses can be taken by new ones. They go now; the id counter stays, so no number is ever given twice. A client
+// holds none of these, so this is a no-op there.
+void OnWorldChange() noexcept {
+    g_known.clear();
+    g_ends.clear();
+    g_censusSlots.ClearAll();
+    g_work = false;
+}
+
+}  // namespace
+
+void Install(coop::net::Session* session) {
+    g_session.store(session);
+    static bool s_listening = false;  // a latched one-time registration
+    static bool s_said = false;       // a refusal is said once, not per pump tick
+    if (s_listening) return;
+    s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "ambient_fixture_sync");
+    if (!s_listening && !s_said) {
+        s_said = true;
+        UE_LOGE("ambient_fixture_sync: the world-change list is full -- a host's kept fixtures outlive their world");
+    }
+}
 
 void Tick() {
     coop::net::Session* s = g_session.load();
@@ -638,7 +670,22 @@ void QueueConnectBroadcastForSlot(int slot) {
     g_work = true;
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // A host whose last client left lives on: its fixtures and their numbers stay (a rejoiner is sent the same ones, none
+    // reused), and what the departed peers held goes: the joiners a fixture was still owed to, the census-ends owed, the
+    // ends queued for them. A world change drops the fixtures (OnWorldChange). MTA: CGame::QuitPlayer deletes the
+    // player's element alone, reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1596.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        for (auto& kv : g_known) {
+            kv.second.pendingSlots.ClearAll();
+            kv.second.sentAny = false;  // no client holds it now: a death while alone queues no end for a joiner who never had it
+        }
+        g_censusSlots.ClearAll();
+        g_ends.clear();
+        UE_LOGI("ambient_fixture_sync: the last client left -- %zu fixture(s) stay with the host, the next number is %u",
+                g_known.size(), g_nextId);
+        return;
+    }
     g_counters = Counters{};
     if (g_session.load() && g_session.load()->role() == coop::net::Role::Client) {
         for (const auto& kv : g_spawned)

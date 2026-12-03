@@ -32,7 +32,7 @@ Portions of this software are copyright (c) 2006-2024 The FreeType Project
 Statically linked libraries: MinHook, Dear ImGui, GameNetworkingSockets
 (bundling Abseil, WebRTC, curve25519-donna, ed25519-donna), Opus, FreeType,
 miniaudio, miniz, Protocol Buffers, OpenSSL, nlohmann/json. Compile-time headers: Vulkan-Headers. Ported code: RE-UE4SS, LuckPerms,
-UAssetAPI.
+UAssetAPI, Watchers of the Void (the garden hose lane, adapted).
 Embedded fonts: Roboto, JetBrains Mono, Cascadia Code, Fixedsys Excelsior,
 Twemoji Mozilla.
 
@@ -1294,6 +1294,35 @@ No UAssetAPI code is linked; the operand layout of each UE4.27 Kismet bytecode i
 MIT License
 
 Copyright (c) 2023 Atenfyr
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## Watchers of the Void (adapted code)
+
+No Watchers of the Void binary is linked. The garden hose lane (a laid `groundHose_C` carried as its own save record, tied to its faucet and sprinkler by key on every peer and on a joiner, a client's hose route and take-up sent to the host) was ADAPTED from Watchers of the Void's garden hose lane, contributed as pull request #91, into `src/votv-coop/src/coop/world/ground_hose_sync.cpp` (with `ground_hose_client.cpp`, `ground_hose_host.cpp`, `ground_hose_judge.cpp`, `ground_hose_wire.cpp`) and `src/votv-coop/src/ue_wrap/actors/ground_hose.cpp`, with attribution comments, and those portions carry the upstream MIT notice. Upstream: https://github.com/ElvardFIC/WatchersOfTheVoid. Source of this text: the licence file provided with this adoption, MIT; the upstream commit it was read at is not recorded (`[?]`).
+
+```text
+MIT License
+
+Copyright (c) 2026 ElvardFIC (original contributions to Watchers of the Void)
+Copyright (c) 2026 pelmentor and Multivoid contributors
 
 Permission is hereby granted, free of charge, to any person obtaining a copy
 of this software and associated documentation files (the "Software"), to deal

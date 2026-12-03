@@ -48,9 +48,19 @@
 #include "coop/comms/chat_sync.h"
 #include "coop/interactables/upgrade_sync.h"
 #include "coop/interactables/turbine_sync.h"
+#include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/flood_sync.h"
+#include "coop/world/soltomia_sync.h"
+#include "coop/world/host_event_presence.h"
+#include "coop/world/flyover_sync.h"
+#include "coop/world/sirenpost_sync.h"
+#include "coop/world/wanderer_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
 #include "coop/interactables/generator_sync.h"
+#include "coop/props/printer_sync.h"
+#include "coop/world/fridge_knock_sync.h"
+#include "coop/world/skele_chair_sync.h"
+#include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/keypad_sync.h"
@@ -95,7 +105,10 @@
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
+#include "coop/props/butter_churn_sync.h"  // every butter churn's milk, speed and butter
+#include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
+#include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
@@ -134,7 +147,7 @@ void ConnectReplayForSlot(int slot) {
     coop::bucket_sync::OnPeerWorldReady(slot);  // every bucket's water and concrete
     coop::prop_drive_host::OnPeerWorldReady();  // every driven prop's pose again, so the joiner parks the resting ones the delta gate would never send it
     coop::kerfus_lanes::OnPeerWorldReady(slot);  // and every Kerfus's on, charging and energy
-    coop::sat_console_sync::OnPeerWorldReady(slot);  // a SAT console typist back at a terminal still running finds it
+    coop::sat_console_sync::OnPeerWorldReady(slot);  // every SAT console's lines and busy flag
     // Deliver the current position of any save-authoritative chipPile the host moved in this
     // joiner's connect window (the move's convert was dropped pre-world, and chipPiles carry no
     // position in the snapshot). After the snapshot, so the join gate holds it behind the snapshot's spawns; the
@@ -153,8 +166,18 @@ void ConnectReplayForSlot(int slot) {
     coop::order_queue_sync::QueueConnectBroadcastForSlot(slot);  // the delivery order queue: a reset + every queued order
     coop::turbine_sync::QueueConnectBroadcastForSlot(slot);  // wind-turbine facing/spin snap
     coop::woodchipper_sync::QueueConnectBroadcastForSlot(slot);  // every woodchipper again
+    coop::woodchipper_chip_sync::SendJoin(slot);  // and each one that is chipping: the cue is an edge, the state above carries none
     coop::flood_sync::SendJoin(slot);                            // and the basement's pipes and flood
     coop::generator_sync::SendJoin(slot);                        // and every portable generator
+    coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
+    coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
+    coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
+    coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
+    coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
+    coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
+    coop::printer_sync::SendJoin(slot);                          // and every printed object
+    coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
+    coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm
@@ -220,6 +243,10 @@ void ConnectReplayForSlot(int slot) {
     coop::ufo_sync::SendJoinSnapshotForSlot(slot);
     // Every robot cleaner's switch; one that runs is followed through the drive stream.
     coop::roomba_sync::SendJoinSnapshotForSlot(slot);
+    // Every lamp's, wall light's, spotlight's, beacon's and hot plate's switch.
+    coop::prop_switch_sync::SendJoinSnapshotForSlot(slot);
+    // Every butter churn's milk, speed and butter.
+    coop::butter_churn_sync::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.
@@ -250,6 +277,7 @@ void ConnectReplayForSlot(int slot) {
     // you were not in across your screen; it is there when you open the chat.
     coop::chat_sync::QueueConnectBroadcastForSlot(slot);
     coop::spill_sync::QueueConnectBroadcastForSlot(slot);  // every live spill again
+    coop::ground_hose_sync::QueueConnectBroadcastForSlot(slot);  // every hose again
     coop::vent_crawler_sync::QueueConnectBroadcastForSlot(slot);  // the vent crawl's state, when one began in this world
     coop::desk_short_sync::SendCurrentToSlot(slot);  // the base computer, when the host's is shorting at this ready edge
 }

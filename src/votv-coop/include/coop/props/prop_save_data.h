@@ -28,14 +28,8 @@ namespace coop::prop_save_data {
 // joiner, paced over ticks, and each record ships behind its own spawn row there. A seed beside
 // it was a second walk of the same set, and its burst was what refused chunks on the wire.
 
-// A class whose save state a dedicated lane already carries declares itself here, from that
-// lane's own Install. The record then skips it. Two lanes writing one field is the parallel path
-// RULE 2 forbids, and the dedicated lane is the one that can hold the field properly: it has the
-// compare-and-swap, the conflict window and the per-verb dirty mark that a birth-time record
-// cannot have. Declared at the owner, so a lane that gains a class says so where it lives.
-void DeclareClassOwnedElsewhere(const wchar_t* className);
-
-// True when this actor's class carries save state of its own AND no other lane has claimed it.
+// True when this actor's class carries save state of its own AND no other lane has claimed it
+// (coop/props/prop_record_claims).
 // Cheap after the first call per class; safe to ask on a birth path.
 bool Covers(void* actor);
 
@@ -63,32 +57,6 @@ bool PublishToSlot(coop::net::Session* s, int peerSlot, void* actor, const std::
 // an intent adds one line rather than a conversion. peerSlot < 0 is every peer.
 bool PublishWithSpawn(coop::net::Session* s, void* actor, const coop::net::WireKey& key,
                       int peerSlot = -1);
-
-// The host spawned this prop FROM a client's intent, so the client's record for it is still in
-// flight behind that intent. Until it lands, the host must not publish a record for this key: what
-// it would publish is the class default it just spawned, and every peer -- the author included --
-// would take that over the state the author actually has. `senderSlot` is who is owed. Cleared when
-// the record LANDS here, at once or from the park once the actor is indexed (not at its arrival: a
-// record that arrives first is parked, and the spawn drain publishes in that gap); when that peer
-// goes; at teardown; or on a timeout -- an intent can be lost to a refused rate window or a
-// malformed body, and a key nobody clears would silence this lane's publisher for that prop for the
-// whole session, the join seed included. Its land publishes the record. A class this lane does not
-// carry (`Covers`) is never owed one, so `actor` of such a class is not awaited at all.
-void ExpectRecordFor(void* actor, const std::wstring& key, uint8_t senderSlot);
-
-// Whether the host's wait for this key's author record names `senderSlot` and has not run out: the record that
-// slot sends next for the key is the one its drop owes. Read-only; the wait is cleared by the record's land. A
-// class gate on who may write its record asks it (coop/props/prop_record_gates). Host, game thread.
-bool AwaitsRecordFrom(const std::wstring& key, uint8_t senderSlot);
-
-// Whether the host still waits for any peer's author record for this key (ExpectRecordFor, not yet landed). A wait that has run
-// out is dropped here, as the publishers drop it. A lane that sends the prop's own state asks it first: until the record lands the
-// host's numbers are the class default's. Host, game thread.
-bool StillAwaited(const std::wstring& key);
-
-// A class gate refused the record `senderSlot` sent for this key: the refusal is final for it, so the wait ends and the lane that
-// holds the key's own state back sends it. A wait that names another slot is left. Host, game thread.
-void EndAwaitFrom(const std::wstring& key, uint8_t senderSlot);
 
 // A chunk of either kind off the wire. `intent` distinguishes PropSaveDataIntent (a client's
 // claim, which only the host acts on) from PropSaveData (the canonical). The session is the one
@@ -131,9 +99,8 @@ bool Unsettled(const std::wstring& key);
 using LandObserver = void (*)(void* actor, const std::wstring& key);
 void SetLandObserver(LandObserver fn);
 
-// How many waits for an author record ran out in this process (StillAwaited's expiry). A refused record ends its wait at once, so a
-// drill that expects the refusal reads this not moving.
-uint32_t AwaitsExpired();
+// How many times the host re-published a landed client record intent of a class whose fields a lane owns (RepublishLanded).
+uint32_t RepublishedOwn();
 }  // namespace dev
 
 }  // namespace coop::prop_save_data

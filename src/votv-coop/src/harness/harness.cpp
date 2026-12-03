@@ -30,6 +30,8 @@
 #include "coop/dev/spawn_menu_unlock.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
 #include "coop/dev/building_join_drill.h"  // the building join drill's signal clock, started at boot
+#include "coop/dev/wa_keep_drill.h"  // the keep drill's signal clock, started at boot
+#include "coop/dev/host_keep_drill.h"  // the host-keeps drill's signal clock, started at boot
 #include "coop/dev/building_state_drill.h"  // the building state drill's signal clock and mark op
 #include "coop/dev/seams_drill.h"  // the seams drill's subscribers, taken at boot
 #include "coop/dev/spawn_npc.h"
@@ -530,6 +532,8 @@ void Start() {
     // The building join drill's peer-signal clock, at boot, for the same reason: the host leaves its signal when the
     // rejoiner's world is cut.
     coop::dev::building_join_drill::Init();
+    coop::dev::wa_keep_drill::Init();  // the keep drill's signal clock, at boot: the host's word is read by the rejoined client
+    coop::dev::host_keep_drill::Init();  // the host-keeps drill's signal clock, at boot: the host's word is read by the rejoined client
     coop::dev::building_state_drill::Init();  // the same, and the wire kind's mark op
 
     // The other dev features (snow, restore vitals, teleport clients, the position and camera

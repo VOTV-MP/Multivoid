@@ -139,6 +139,10 @@ inline constexpr int32_t kMaxHashcodeChars = 4096;
 bool ReadHashcode(int32_t index, std::wstring& out);
 bool WriteHashcode(int32_t index, const std::wstring& code);
 
+// The dish's own generteHashcode() on gamemode.dishs[index]: the game writes the code, as the day rollover's caller
+// does. Test fixtures use it; the rollover is the game's caller. Game thread.
+bool CallGenerteHashcode(int32_t index);
+
 // The gamemode.dishs index `dish` sits at, or -1 (not in the array, or the array unresolved).
 int32_t IndexOf(void* dish);
 

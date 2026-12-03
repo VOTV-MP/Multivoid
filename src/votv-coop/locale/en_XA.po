@@ -301,6 +301,9 @@ msgstr "[[(no nick)]]"
 msgid "(no preview)"
 msgstr "[[(no preview)]]"
 
+msgid "(off while voices play through the game)"
+msgstr "[[(off while voices play through the game)]]"
+
 msgid "(others can find your game)"
 msgstr "[[(others can find your game)]]"
 
@@ -642,6 +645,9 @@ msgstr "[[Exchanging identities with the host]]"
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
 
+msgid "Filter by name"
+msgstr "[[Filter by name]]"
+
 #, c-format
 msgid "Finding a route to %s"
 msgstr "[[Finding a route to %s]]"
@@ -757,6 +763,15 @@ msgstr "[[MULTIPLAYER]]"
 msgid "MULTIVOID SETTINGS CHECK"
 msgstr "[[MULTIVOID SETTINGS CHECK]]"
 
+msgid ""
+"Mainly for the in-game video camera: with this on, the camera records\n"
+"other players' voices, and voices come from where each player stands.\n"
+"Turn it off to send voices to a separate output device instead."
+msgstr ""
+"[[Mainly for the in-game video camera: with this on, the camera records\n"
+"other players' voices, and voices come from where each player stands.\n"
+"Turn it off to send voices to a separate output device instead.]]"
+
 msgid "Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose."
 msgstr "[[Maximum voice audibility distance in centimeters (4800 = 48 m); 0 = unlimited (a whisper stays local); the host's setting in a session. A value of 1..99 is a near-mute range, the host's to choose.]]"
 
@@ -869,6 +884,9 @@ msgstr "[[No banned players.]]"
 msgid "No microphone -- voice is receive-only."
 msgstr "[[No microphone -- voice is receive-only.]]"
 
+msgid "No other players"
+msgstr "[[No other players]]"
+
 msgid "No output device -- you can't hear voice."
 msgstr "[[No output device -- you can't hear voice.]]"
 
@@ -893,8 +911,14 @@ msgstr "[[Nobody in the registry yet (players are recorded when they join).]]"
 msgid "Not changeable right now"
 msgstr "[[Not changeable right now]]"
 
+msgid "Not connected to the host."
+msgstr "[[Not connected to the host.]]"
+
 msgid "Not enough space."
 msgstr "[[Not enough space.]]"
+
+msgid "Not ready to place this yet."
+msgstr "[[Not ready to place this yet.]]"
 
 msgid "Not ready yet -- try again in a moment."
 msgstr "[[Not ready yet -- try again in a moment.]]"
@@ -978,6 +1002,9 @@ msgstr "[[Pick an item from the list.]]"
 
 msgid "Ping"
 msgstr "[[Ping]]"
+
+msgid "Play voices through the game's sound"
+msgstr "[[Play voices through the game's sound]]"
 
 msgid "Player"
 msgstr "[[Player]]"
@@ -1208,6 +1235,15 @@ msgid "Sets the game's own clock. Jumping the day forward runs every event sched
 msgstr "[[Sets the game's own clock. Jumping the day forward runs every event scheduled in between at once.]]"
 
 msgid ""
+"Show a chat line when another player changes their skin.\n"
+"Local preference; the host can also turn these off for\n"
+"everyone (ui.chat.skin_changes)."
+msgstr ""
+"[[Show a chat line when another player changes their skin.\n"
+"Local preference; the host can also turn these off for\n"
+"everyone (ui.chat.skin_changes).]]"
+
+msgid ""
 "Show a chat line when another player does a shared action\n"
 "(e.g. deletes an email). Local preference; persists across\n"
 "sessions (ui.chat.peer_actions)."
@@ -1215,6 +1251,9 @@ msgstr ""
 "[[Show a chat line when another player does a shared action\n"
 "(e.g. deletes an email). Local preference; persists across\n"
 "sessions (ui.chat.peer_actions).]]"
+
+msgid "Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting."
+msgstr "[[Show every player a chat line when someone changes their skin. Off, nobody in this session sees them, whatever their own setting.]]"
 
 msgid "Show in folder"
 msgstr "[[Show in folder]]"
@@ -1238,6 +1277,9 @@ msgstr "[[Signal]]"
 #, c-format
 msgid "Skin '%s' is not installed here -- keeping your current one"
 msgstr "[[Skin '%s' is not installed here -- keeping your current one]]"
+
+msgid "Skin change messages"
+msgstr "[[Skin change messages]]"
 
 #, c-format
 msgid "Skin: %s"
@@ -1355,6 +1397,9 @@ msgstr "[[That is being held]]"
 msgid "That is busy right now."
 msgstr "[[That is busy right now.]]"
 
+msgid "That is not a model the host can print."
+msgstr "[[That is not a model the host can print.]]"
+
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
 
@@ -1381,6 +1426,9 @@ msgstr "[[That player is not here.]]"
 
 msgid "That text is too long."
 msgstr "[[That text is too long.]]"
+
+msgid "That way is closed while playing together."
+msgstr "[[That way is closed while playing together.]]"
 
 msgid "That's your own server -- you're already hosting it."
 msgstr "[[That's your own server -- you're already hosting it.]]"
@@ -1437,6 +1485,9 @@ msgstr "[[The host could not be asked; try again.]]"
 msgid "The host could not check the password."
 msgstr "[[The host could not check the password.]]"
 
+msgid "The host could not place this."
+msgstr "[[The host could not place this.]]"
+
 msgid "The host could not prove its identity."
 msgstr "[[The host could not prove its identity.]]"
 
@@ -1458,6 +1509,12 @@ msgstr "[[The host does not allow the properties tool]]"
 msgid "The host does not allow the remover"
 msgstr "[[The host does not allow the remover]]"
 
+msgid "The host does not have that model."
+msgstr "[[The host does not have that model.]]"
+
+msgid "The host does not know that printer."
+msgstr "[[The host does not know that printer.]]"
+
 msgid "The host does not offer that to players."
 msgstr "[[The host does not offer that to players.]]"
 
@@ -1470,8 +1527,14 @@ msgstr "[[The host has no randomness to challenge with.]]"
 msgid "The host has not allowed cheats."
 msgstr "[[The host has not allowed cheats.]]"
 
+msgid "The host has not allowed you to use the printer"
+msgstr "[[The host has not allowed you to use the printer]]"
+
 msgid "The host has not given you the cheat tools."
 msgstr "[[The host has not given you the cheat tools.]]"
+
+msgid "The host is printing your model."
+msgstr "[[The host is printing your model.]]"
 
 msgid "The host is settling its world"
 msgstr "[[The host is settling its world]]"
@@ -1532,6 +1595,9 @@ msgstr "[[The identity proof did not arrive in time.]]"
 
 msgid "The join failed before it started. The log has the error."
 msgstr "[[The join failed before it started. The log has the error.]]"
+
+msgid "The printer is already printing."
+msgstr "[[The printer is already printing.]]"
 
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "[[The properties tool cannot change that in multiplayer]]"
@@ -1645,6 +1711,9 @@ msgstr "[[Time speeds up while sleeping]]"
 
 msgid "To stop, look at the camera and press Alt+E. A click or E alone only pauses it."
 msgstr "[[To stop, look at the camera and press Alt+E. A click or E alone only pauses it.]]"
+
+msgid "Too far away to place this."
+msgstr "[[Too far away to place this.]]"
 
 msgid "Too fast -- wait a moment."
 msgstr "[[Too fast -- wait a moment.]]"
@@ -1792,6 +1861,9 @@ msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)
 msgid "Voice volume"
 msgstr "[[Voice volume]]"
 
+msgid "Wait a moment before placing another."
+msgstr "[[Wait a moment before placing another.]]"
+
 #, c-format
 msgid "Waiting for the %s list..."
 msgstr "[[Waiting for the %s list...]]"
@@ -1848,6 +1920,9 @@ msgstr "[[You are too far from that kerfur.]]"
 msgid "You are too far from that."
 msgstr "[[You are too far from that.]]"
 
+msgid "You are too far from the printer."
+msgstr "[[You are too far from the printer.]]"
+
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr "[[You can play anyway. This message will not show again for this game version.]]"
 
@@ -1882,6 +1957,9 @@ msgstr "[[Your identity changed during the exchange.]]"
 msgid "Your identity proof did not verify."
 msgstr "[[Your identity proof did not verify.]]"
 
+msgid "Your last print is still running."
+msgstr "[[Your last print is still running.]]"
+
 msgid "Your mic is muted -- click to unmute"
 msgstr "[[Your mic is muted -- click to unmute]]"
 
@@ -1903,6 +1981,9 @@ msgstr "[[Your net.ice=relay allows only a relayed connection, and this session 
 
 msgid "Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini."
 msgstr "[[Your net.ice=relay keeps your address from other players, and a direct connection would show it to the host. Join a lobby that is not direct, or remove net.ice from multivoid.ini.]]"
+
+msgid "Your own volume for each player's voice; only you hear the change."
+msgstr "[[Your own volume for each player's voice; only you hear the change.]]"
 
 #, c-format
 msgid "Your player id %s"

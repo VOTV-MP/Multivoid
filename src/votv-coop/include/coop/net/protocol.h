@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 324;
+inline constexpr uint16_t kProtocolVersion = 334;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -120,6 +120,11 @@ enum class MsgType : uint8_t {
     // interaction moves (PropSyncClaim) sends the same batch to the host alone, which judges every
     // row by the sender, the eid's row and its generation before it relays one.
     PropDrivePose = 41,
+
+    // Host to all: the state of one running 3D print, about ten times a second while it runs, one datagram per printer
+    // (no cap on how many run): its element id, job and sample number, the reveal, the height, the head and the mover. A
+    // receiver keeps the newest row per printer. PrinterProgressPacket.
+    PrinterProgress = 42,
 
     // One 20 ms Opus frame: a stream, not a state. The receiver queues every arrival per sender
     // and the payload's own seq orders the jitter buffer, so the newest-wins drop of the pose kinds
@@ -967,11 +972,12 @@ enum class ReliableKind : uint16_t {
     // Never relayed. ServerUpgradeStatePayload.
     ServerUpgradeState = 156,
 
-    // The SAT console's shared commands. Client to host: a typed line whose command rests on the shared
-    // world, with its terminal's context (its dish or ROOT, its name, the panel last used); the host
-    // runs the line on a terminal it keeps for that client. Host to that client alone: each line that
-    // terminal prints, and each change of its busy flag. Never relayed; a joiner
-    // has nothing to replay. BlobChunkPayload: [u8 op] then the op's fields (sat_console_sync).
+    // The SAT consoles' shared commands. Client to host: a typed line whose command rests on the shared
+    // world, with its terminal's context (its dish or ROOT, its name, the panel last used, which names the
+    // console); the host runs the line on the terminal it keeps for that console. Host to every client: each
+    // console's printed lines and its busy flag as they change, and to the typist alone the answer to a line
+    // it refused. Never relayed; a joiner gets every console's lines and flag at its world-ready.
+    // BlobChunkPayload: [u8 op] then the op's fields (sat_console_sync).
     SatConsole = 157,
 
     // Client to host: the dishes whose precision this client's player just set with a verb of its
@@ -1507,6 +1513,28 @@ enum class ReliableKind : uint16_t {
     // The host judges the sender's reach and presses its own cleaner, whose RoombaState answers. Never relayed.
     // RoombaPayload.
     RoombaIntent = 246,
+    // HOST->ALL: a light's or the hot plate's switch (a lamp, a wall light, a spotlight's head, the beacon, the hot
+    // plate) landed on the host's copy (coop/props/prop_switch_sync); to a joiner, every one at its ready edge. Never
+    // relayed; not pre-world. PropSwitchPayload.
+    PropSwitchState = 306,
+    // CLIENT->HOST: this client's press of such a switch, refused on its copy and asked of the host, which judges the
+    // sender's reach and switches its own copy, whose PropSwitchState answers; a refusal is answered with the host's
+    // state, to the asker. Never relayed. PropSwitchPayload.
+    PropSwitchIntent = 307,
+    // HOST->ALL: a butter churn's milk, churning speed and butter (coop/props/butter_churn_sync), when a churn, a pour, a
+    // take or its own tick changed them; to a joiner, every churn at its ready edge; to one asker, a refusal's state, or
+    // the grant of a pour or a take (`granted`), which its copy runs on its own side. Never relayed; not pre-world.
+    // ButterChurnStatePayload.
+    ButterChurnState = 308,
+    // CLIENT->HOST: this client's churn, pour or take of a churn's butter, and its answer to a grant (taken or returned,
+    // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
+    // reserved for one asker. Never relayed. ButterChurnAskPayload.
+    ButterChurnAsk = 309,
+    // BOTH WAYS, DEV: a drill's reliable ordered marker (coop/dev/drill_marker), so a verdict can be decided at the point
+    // after which the lane's own earlier messages have landed: what the sender sent on this stream before the marker has
+    // been received before it. Dropped by the receiver unless a drill row is on (said once); never relayed; not
+    // pre-world; no late join. DevDrillMarkerPayload.
+    DevDrillMarker = 316,
     // HOST->ALL: a garbage container's contents (the keys of the props its itemsInside lists) and whether it can be held
     // and collected, when any changes, and every container again to a joiner at its ready edge. A client's copy writes the
     // flags and the list and glues the props as the container's own glue does, once every listed prop is here. A chunked
@@ -1521,6 +1549,9 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/props/photo_flash_sync); the
+    // host shows it and sends it on as EventCue 139 or 140. Never relayed; not pre-world. PhotoFlashAskPayload.
+    PhotoFlashAsk = 347,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -1537,6 +1568,26 @@ enum class ReliableKind : uint16_t {
     // screws), records what it grants and sends the record to every client but the asker. Never relayed.
     // OvenProgressStatePayload.
     OvenProgressState = 275,
+    // A 3D printer's print and the object it prints (coop/props/printer_sync), VOTV-MP/Multivoid#49. The host prints
+    // what it wants. CLIENT->HOST: this client's player asked its copy of a printer to print a model (PrintAsk); the
+    // host judges it. HOST->ALL: a printed object, its key, model, light, bites and where it is, at its print, at a
+    // change, when it comes to rest moved and every one to a joiner; or that it is gone (PrintedState). CLIENT->HOST: this
+    // client's player toggled a printed object's light or bit it (PrintedIntent). Whether a held printed object rides the
+    // held-prop stream by its element id has not been measured.
+    // Never relayed. Not pre-world. PrintAskPayload, PrintReplyPayload, PrintedStatePayload, PrintedIntentPayload.
+    PrintAsk = 287,
+    // HOST->CLIENT: the host's answer to one PrintAsk, to the asker alone: that its job started, or why it did not
+    // (PrintReply, PrintReplyPayload); the client shows it as the game's hint.
+    PrintReply = 288,
+    // HOST->ALL: a printer's job ended: the printer, the job, why, and the object it printed by its element id
+    // (PrinterJobEnd, PrinterJobEndPayload). A client's mirror of the job ends once that object is bound there.
+    PrinterJobEnd = 289,
+    // HOST->ALL: a printer began a job: the model, its hash and bounds, the print colour, and where the printer's mesh
+    // sits (PrinterJob, PrinterJobPayload). To a joiner, each running job, with the printer's live state in its resume
+    // fields. Never relayed; not pre-world. The job's state then rides MsgType::PrinterProgress.
+    PrinterJob = 290,
+    PrintedState = 291,
+    PrintedIntent = 292,
 
     // Client to host: one cheat a player asks for -- spawn items, add or remove points, fire a game event -- which the
     // host runs only while its setting net.allow_player_cheats is on and the sender holds the right
@@ -1594,6 +1645,11 @@ enum class ReliableKind : uint16_t {
     // mends its copy (FloodIntent). Not pre-world. FloodPayload.
     FloodState = 285,
     FloodIntent = 286,
+    // Client to host: this client's player took an ATV from the spawn menu (coop/interactables/atv_spawn_ask). The
+    // client's own ATV is removed and the host, judging the sender (world ready, the place within 20 m of its
+    // body, one ask per 3 s), spawns the ATV there, which the ATV lane's AtvSpawn brings to every peer, the asker's
+    // included. Never relayed. Not pre-world. Late join: none, an ask is an act. AtvSpawnAskPayload.
+    AtvSpawnAsk = 305,
     // An Omega's outfit and its pat (coop/creatures/kerfur_dress_sync). HOST->ALL (272): an Omega's whole `drip` outfit, at
     // each change of it and to a joiner for every Omega (none at a registration: no game route dresses an Omega before it
     // registers), and a pat to show (flags bit 0, the outfit riding along). CLIENT->HOST (273): this client's player patted an Omega; a client's put-on and
@@ -1635,13 +1691,29 @@ enum class ReliableKind : uint16_t {
     // press, to the host, which judges it and runs it on its copy (GeneratorIntent). Not pre-world. GeneratorPayload.
     GeneratorState = 270,
     GeneratorIntent = 271,
+    // Client to host: this client's shovel or rake scooped a trash pile, asked instead of run (its own turnIntoScrap
+    // is cancelled). The host queues the ask per sender and judges it (a live asker holding a shovel or a rake, in
+    // reach of a live pile) and runs the pile's turnIntoScrap on its copy; the scrap and the pile's end cross as props.
+    // Never relayed; not pre-world. Late join: none, an ask is an act. ChipScrapAskPayload.
+    ChipScrapAsk = 303,
 
     // A client used its held fishing rod; the host runs the verb and owns the resulting cast.
     FishingIntent = 310,
     // The host's active fishing line, including the float and hook world poses.
     FishingState = 311,
     // The host ended an active cast.
-    FishingDestroy = 312,
+    FishingDestroy = 314,
+
+    // HOST->ALL: a finished garden hose of the host's, as its own save record, when it is new or changed, or its key once
+    // when it went. A client lays it on its copy, tied to its faucet and sprinkler. Not relayed, not pre-world. Late
+    // join: every hose again at the ready edge. BlobChunkPayload: [u8 op 1 state | 2 gone | 3 answer][wstr key][record if
+    // state or answer]. An answer is a state the host sends to the one client whose route it refused, which that client
+    // lays whatever it changed since; a refusal of a key the host holds no hose under is answered with a gone.
+    GroundHoseState = 312,
+    // CLIENT->HOST: a hose this client's player finished laying or changed (op 1, its record), or took up (op 2). Never
+    // relayed; the host lays or takes up its own and its next GroundHoseState answers. BlobChunkPayload, op 1 or 2 as
+    // above (an answer op from a client is malformed).
+    GroundHoseIntent = 313,
 };
 
 #pragma pack(push, 1)
@@ -2063,6 +2135,15 @@ struct PryAskPayload {
 };
 static_assert(sizeof(PryAskPayload) == 44, "PryAskPayload must be 44 bytes");
 static_assert(sizeof(PryAskPayload) <= 256 - 20 - 8, "PryAskPayload must fit in one reliable datagram");
+
+// A client's scoop of a trash pile (ChipScrapAsk): the pile's element id (element::kInvalidId, 0xFFFFFFFF, for a pile with
+// none) and its place. An id the host cannot resolve to a live pile is refused; only an ask with no id is found by place.
+struct ChipScrapAskPayload {
+    uint32_t elementId;
+    float    x, y, z;
+};
+static_assert(sizeof(ChipScrapAskPayload) == 16, "ChipScrapAskPayload must be 16 bytes");
+static_assert(sizeof(ChipScrapAskPayload) <= 256 - 20 - 8, "ChipScrapAskPayload must fit in one reliable datagram");
 
 // A pried prop's state (PryState). `flags` bit 0 is pried; `brokenMask` bit N-1 is set once PhysicsConstraintN of a
 // radiator or a security TV is broken (a plank has none). A nonzero mask implies pried.
@@ -2509,6 +2590,47 @@ struct RoombaPayload {
 };
 static_assert(sizeof(RoombaPayload) == 8, "RoombaPayload must be 8 bytes");
 
+// A light's or the hot plate's switch (PropSwitchState, PropSwitchIntent): the prop's element id, or with `head` set
+// the spotlight tripod's, whose child actor is the head.
+struct PropSwitchPayload {
+    uint32_t eid;     // the prop's element id (the tripod's, for its head)
+    uint8_t  on;      // 1 on, 0 off: the state (a state) or the one asked for (an intent)
+    uint8_t  head;    // 1: the switch is the head of the spotlight `eid` names
+    uint8_t  level;   // the hot plate's heat level (its `power`, 0..4); 0 for the others
+    uint8_t  pad;     // zero
+};
+static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
+
+// A photo a client's player took (PhotoFlashAsk): the camera's place, and whether its flash fired.
+struct PhotoFlashAskPayload {
+    float loc[3];
+    uint8_t flash;   // 1 the flash fired
+    uint8_t pad[3];  // zero
+};
+static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
+
+// A butter churn's state (ButterChurnState): its element id, its `speed`, its `milkPercent`, and whether it holds butter;
+// `granted` is set on the one copy of a take or a pour the host granted, sent to its asker alone. A receiver drops a
+// `granted` past 2 and a pad that is not zero.
+struct ButterChurnStatePayload {
+    uint32_t eid;
+    float    speed;
+    float    milk;
+    uint8_t  hasButter;  // 1: the milk is churned to butter, not yet taken
+    uint8_t  granted;    // 0 none; 1 this slot's take is granted (its copy runs its own take); 2 its pour is granted
+    uint8_t  pad[2];     // zero
+};
+static_assert(sizeof(ButterChurnStatePayload) == 16, "ButterChurnStatePayload must be 16 bytes");
+
+// A client's act on a butter churn (ButterChurnAsk): the churn's element id and the act.
+struct ButterChurnAskPayload {
+    uint32_t eid;
+    uint8_t  op;      // 1 churn (its action 4), 2 pour a carton of milk, 3 take the butter (its action 7); the answers to a
+                      // grant: 4 taken, 5 returned (a take), 6 poured, 7 not poured (a pour); any other is refused
+    uint8_t  pad[3];  // zero
+};
+static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
+
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
 // a client's repair of a pipe.
@@ -2521,6 +2643,13 @@ struct FloodPayload {
     uint8_t _pad[2];   // 2 -- zero
 };
 static_assert(sizeof(FloodPayload) == 40, "FloodPayload must be 40 bytes");
+
+// AtvSpawnAsk: where the client's spawn menu put its ATV, and its yaw.
+struct AtvSpawnAskPayload {
+    float x, y, z;  // 12
+    float yaw;      // 4
+};
+static_assert(sizeof(AtvSpawnAskPayload) == 16, "AtvSpawnAskPayload must be 16 bytes");
 // KerfurDressState (272): an Omega's outfit, by its NPC element id. `names` holds `count` rows of list_kerfurDrip, each
 // 1..kKerfurDressMaxRowChars printable ASCII characters followed by one NUL, back to back from names[0]; every byte past
 // the last NUL is zero. `flags` bit 0 says a pat plays on the Omega; the other bits and `pad` are zero. A pat carries the
@@ -2573,6 +2702,125 @@ struct GeneratorPayload {
     uint8_t _pad[2];   // 2 -- zero
 };
 static_assert(sizeof(GeneratorPayload) == 40, "GeneratorPayload must be 40 bytes");
+
+// The 3D printer's lane (coop/props/printer_sync). A model is its folder's name, UTF-8, 1 to 95 bytes, not terminated;
+// a printed object is the host's element id of it, with its save key (an FName as text, up to 63 bytes) for a joiner's
+// save-loaded copy.
+inline constexpr int kPrintNameMax = 95;
+inline constexpr int kPrintKeyMax = 63;
+// PrintAsk. A client's press of the printer (its selectMesh and print, cancelled on its copy): the host's element id of the printer
+// and the model. The host judges it by the node multivoid.printer.use (declared default granted), the printer, the name, the
+// sender's reach of 8 m and the printer's state, and answers it with one PrintReply.
+struct PrintAskPayload {
+    uint32_t printerEid;           // 4
+    uint8_t  nameLen;              // 1
+    char     name[kPrintNameMax];  // 95
+};
+static_assert(sizeof(PrintAskPayload) == 100, "PrintAskPayload must be 100 bytes");
+// PrintReply. The printer the ask named, and why the host did or did not start the job. Every ask is answered once.
+inline constexpr uint8_t kPrintReplyPrinting = 0;        // the job started
+inline constexpr uint8_t kPrintReplyNodeRefused = 1;     // the host withholds multivoid.printer.use from the asker
+inline constexpr uint8_t kPrintReplyHostLacksModel = 2;  // the host holds no folder of that name
+inline constexpr uint8_t kPrintReplyBusy = 3;            // the asker's job still runs (host); an earlier ask unanswered (client)
+inline constexpr uint8_t kPrintReplyOutOfReach = 4;
+inline constexpr uint8_t kPrintReplyPrinterActive = 5;   // the printer is printing
+inline constexpr uint8_t kPrintReplyNoModel = 6;         // an empty or unusable model name
+inline constexpr uint8_t kPrintReplyNoPrinter = 7;       // the host knows no printer of that element id
+struct PrintReplyPayload {
+    uint32_t printerEid;  // 4
+    uint8_t  reason;      // 1
+    uint8_t  pad[3];      // 3, zero
+};
+static_assert(sizeof(PrintReplyPayload) == 8, "PrintReplyPayload must be 8 bytes");
+// PrintedState. op kPrintedBorn: a printed object as the host holds it, where it rests; op kPrintedGone: destroyed on
+// the host (eid alone). The hash is the host's model folder's, so a client tells its own copy from it.
+inline constexpr uint8_t kPrintedBorn = 0;
+inline constexpr uint8_t kPrintedGone = 1;
+struct PrintedStatePayload {
+    uint32_t eid;                    // 4
+    uint8_t  op;                     // 1
+    uint8_t  light;                  // 1 -- lightActive
+    uint8_t  keyLen;                 // 1
+    uint8_t  nameLen;                // 1
+    int32_t  bites;                  // 4
+    int16_t  half[3];                // 6 -- the model's half extent in its own space, whole cm
+    int16_t  centre[3];              // 6 -- and its bounding centre; 0 when the host read none
+    uint64_t hash;                   // 8
+    float    loc[3];                 // 12
+    float    rot[3];                 // 12 -- pitch, yaw, roll
+    char     key[kPrintKeyMax + 1];  // 64
+    char     name[kPrintNameMax];    // 95
+    uint8_t  pad2;                   // 1
+};
+static_assert(sizeof(PrintedStatePayload) == 216, "PrintedStatePayload must be 216 bytes");
+// PrinterJob. A printer began printing: the model (a folder name, its hash, so a player holding that folder builds it and
+// any other a box of the bounds), the model's half extent and bounding centre in the printer mesh's space, in whole
+// centimetres, where the printer's mesh sits, the printer's `offset` and the print colour of its sections (RGBA, 0..255).
+// The resume fields are zero at a live start; sent to a joiner (flag kPrinterJobResumed) they are the printer's state at
+// that moment. (The printer's tick state is the five floats s..moverY: a mirror parks the printer's brain, so the
+// waypoint count and the mesh's rotation of the printer have no reader and are not sent.)
+inline constexpr uint8_t kPrinterJobResumed = 1;
+struct PrinterJobPayload {
+    uint32_t printerEid;           // 4
+    uint16_t job;                  // 2 -- per printer, never 0
+    uint8_t  nameLen;              // 1
+    uint8_t  flags;                // 1 -- bit 0: kPrinterJobResumed
+    uint64_t hash;                 // 8
+    int16_t  half[3];              // 6
+    int16_t  centre[3];            // 6
+    float    meshLoc[3];           // 12 -- the printer's `mesh`, relative location
+    float    offset[3];            // 12 -- the printer's `offset`, the material's shift of the model
+    uint8_t  colour[4];            // 4
+    float    s;                    // 4 -- the reveal height, 0..300
+    float    hz;                   // 4 -- `h`'s height
+    float    headX;                // 4 -- `head`'s relative location, in `h`
+    float    headY;                // 4
+    float    moverY;               // 4 -- the mover's y
+    char     name[kPrintNameMax];  // 95
+    uint8_t  pad2[5];              // 5, zero
+};
+static_assert(sizeof(PrinterJobPayload) == 176, "PrinterJobPayload must be 176 bytes");
+// PrinterJobEnd. The job ended: its object printed (kPrinterJobDone, productEid names it) or the printer went with no
+// object (kPrinterJobGone, productEid 0).
+inline constexpr uint8_t kPrinterJobDone = 0;
+inline constexpr uint8_t kPrinterJobGone = 1;
+struct PrinterJobEndPayload {
+    uint32_t printerEid;  // 4
+    uint32_t productEid;  // 4
+    uint16_t job;         // 2
+    uint8_t  reason;      // 1
+    uint8_t  pad;         // 1, zero
+};
+static_assert(sizeof(PrinterJobEndPayload) == 12, "PrinterJobEndPayload must be 12 bytes");
+// The progress stream (MsgType::PrinterProgress): one row per datagram, one datagram per running printer per sample, newest
+// row per printer wins. A mirror takes a row of its job only and one of a later sample than the last it took.
+struct PrinterProgressRow {
+    uint32_t printerEid;  // 4
+    uint16_t job;         // 2
+    uint16_t seq;         // 2 -- this job's sample number, wrapping
+    float    s;           // 4 -- the reveal height, 0..300
+    float    hz;          // 4 -- `h`'s height
+    float    headX;       // 4 -- `head`'s relative location, in `h`
+    float    headY;       // 4
+    float    moverY;      // 4 -- the mover's y
+};
+static_assert(sizeof(PrinterProgressRow) == 28, "PrinterProgressRow must be 28 bytes");
+struct PrinterProgressPacket {
+    PacketHeader       header;  // 20
+    PrinterProgressRow row;     // 28
+};
+static_assert(sizeof(PrinterProgressPacket) == 48, "PrinterProgressPacket must be 48 bytes");
+// PrintedIntent. op kPrintedLight: this client's player pressed its light, and `value` is the state its own body left (0 or
+// 1), which the host sets and sends to every peer; kPrintedBite: this client's player took a bite (value 0).
+inline constexpr uint8_t kPrintedLight = 0;
+inline constexpr uint8_t kPrintedBite = 1;
+struct PrintedIntentPayload {
+    uint32_t eid;  // 4
+    uint8_t  op;   // 1
+    uint8_t  value; // 1
+    uint16_t pad;  // 2
+};
+static_assert(sizeof(PrintedIntentPayload) == 8, "PrintedIntentPayload must be 8 bytes");
 
 // A client's press of the toolgun's prop-properties tool (PropPropsIntent): the element it hit, the camera point it
 // looked from and the point its shot struck in world centimetres, and the tool's own four values as the spawn menu set
@@ -2693,6 +2941,15 @@ struct DevParityEntry {
     float    pitch, yaw, roll;   // 12 -- the actor's rotation, degrees
 };
 static_assert(sizeof(DevParityEntry) == 29, "DevParityEntry must be 29 bytes");
+
+// A drill's marker (DevDrillMarker): which drill it is for and one number the drill chose. The receiver keeps the last token
+// per tag and counts the markers of each tag. A pad that is not zero is dropped.
+struct DevDrillMarkerPayload {
+    uint16_t tag;    // 2 -- coop::dev::drill_marker::Tag
+    uint16_t pad;    // 2 -- zero
+    uint32_t token;  // 4 -- the drill's own number
+};
+static_assert(sizeof(DevDrillMarkerPayload) == 8, "DevDrillMarkerPayload must be 8 bytes");
 
 // One row of the DevContainerParity blob: a world container, how many records it holds and the hash of them.
 struct DevContainerParityEntry {
@@ -4409,8 +4666,15 @@ struct WeatherStatePayload {
     float    windTargetX;       // AdirectionalWind_C::windTarget->RelativeLocation.X
     float    windTargetY;       //                                              .Y
     float    windTargetZ;       //                                              .Z
+    // The rolling fog's noise: its density is (perlin(time) + 1) / 2 * Strength, faded by Alpha, and time starts at a
+    // random -1000..1000 on each peer and advances by dt / fogPhase, Alpha by dt / Duration. Without these a client's
+    // fog sat at another point of the noise, thin where the host's was dense (Ghezra/Multivoid issue 55). 0 when the
+    // host has no rolling-fog actor.
+    float    fogTime;           // AweatherFogController_C::time
+    float    fogPhase;          // AweatherFogController_C::fogphase
+    float    fogDuration;       // AweatherFogController_C::duration
 };
-static_assert(sizeof(WeatherStatePayload) == 68, "WeatherStatePayload must be 68 bytes");
+static_assert(sizeof(WeatherStatePayload) == 80, "WeatherStatePayload must be 80 bytes");
 static_assert(sizeof(WeatherStatePayload) <= 256 - 20 - 8,
               "WeatherStatePayload must fit in one reliable datagram");
 

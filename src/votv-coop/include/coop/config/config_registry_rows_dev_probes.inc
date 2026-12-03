@@ -131,6 +131,35 @@ CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|en
     "the joiner binds nothing, j1 FAILs. gone_off: the host names nothing gone, j2 FAILs. nail_drop_off: the joiner "
     "destroys the nail without suppressing its drop, j2b FAILs. Lines tagged building-join; the "
     "host ends on rig: VERDICT building-join PASS.")
+CFG_FLAG(host_alone_wipe, "host_alone_wipe", "dev", false, "VOTVCOOP_HOST_ALONE_WIPE",
+    "Red switch (the HOST): when its last client leaves, the session lives on, but the teardown that runs is the "
+    "session end's: everything a lane keeps for a host that is alone is dropped, as before the host-keeps rows. "
+    "Every host-keeps drill's red arm sets it; it changes only which teardown runs, so it is armed per run.")
+CFG_ENUM(wa_keep_drill, "wa_keep_drill", "dev", "off", "off|green", "VOTVCOOP_WA_KEEP_DRILL",
+    "Drill (BOTH peers, the same value; run on a New Game with VOTVCOOP_CAN_DIR (one absolute folder) on both, --rejoin, --rejoin-marker 'wa-keep: LIFE1 DONE' and "
+    "--rejoin-env VOTVCOOP_WA_KEEP_DRILL_REJOIN=1): a host whose last client left keeps its tracked world actors, so "
+    "a client that rejoins alone is sent them. Once the first client's join is over the host runs the jellyfish path's spawn; the "
+    "client says LIFE1 DONE when a fish mirror is materialized and the rig kills it. The rejoiner is the "
+    "host's lone client: at the host's connect snapshot for it a live jellyfish must have been sent (else FAIL), "
+    "and the rejoiner says PASS when its mirror is materialized. green: judge it. The red is host_alone_wipe=1 on the "
+    "host (--host-config): the snapshot sends none and the host "
+    "FAILs. Lines tagged wa-keep; the verdict is rig: VERDICT wa-keep.")
+CFG_ENUM(host_keep_drill, "host_keep_drill", "dev", "off", "off|fixture|event_elapsed|event_alone", "VOTVCOOP_HOST_KEEP_DRILL",
+    "Drill (BOTH peers, the same value; run on a New Game with VOTVCOOP_CAN_DIR (one absolute folder) on both, --rejoin, "
+    "--rejoin-marker 'host-keep: LIFE1 DONE' and --rejoin-env VOTVCOOP_HOST_KEEP_DRILL_REJOIN=1): a host whose last client "
+    "left keeps what it owns, so a client that rejoins alone is told it as before. fixture: once the first client's join "
+    "is over the host makes two warp arrows and ends the first; the client says LIFE1 DONE when its copy of the second "
+    "stands and the rig kills it. At the host's connect snapshot for the rejoiner the second arrow must be sent under "
+    "the number it had (else FAIL), and the rejoiner says PASS when its copy has it. event_elapsed: the host fires the game's "
+    "alien sounds and life 1 says LIFE1 DONE when it has begun; at the host's join snapshot for the rejoiner the event "
+    "must carry its begin time (else FAIL), and the rejoiner says PASS when its snapshot carries an elapsed of a second or "
+    "more. event_alone: the same, but the host fires the sounds after the client left (LIFE1 DONE is the host's word that "
+    "the join is over). The red is host_alone_wipe=1 on the host (--host-config): the number is given again, the begin "
+    "time is lost, and the host FAILs; event_alone's is event_begin_needs_peer=1 on the host. Lines tagged host-keep; the verdict is rig: VERDICT host-keep.")
+CFG_FLAG(event_begin_needs_peer, "event_begin_needs_peer", "dev", false, "VOTVCOOP_EVENT_BEGIN_NEEDS_PEER",
+    "Red switch (the HOST): the watch on the game's event registry records no begin or end while the host has no peer, as "
+    "it once did, so an event that begins while the host is alone has no begin time at the next join. The host_keep_drill "
+    "arm event_alone's red; it changes only that early return, so it is armed per run.")
 CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "off|green|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"

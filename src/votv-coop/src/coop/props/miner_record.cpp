@@ -2,7 +2,7 @@
 //
 // A rig travels through a hand (the store sells it), and a drop's record carries its counts: the record lane takes a client's
 // record for the actor its drop made. This gate lets one of a rig land on the host only when (a) the record is the one the
-// sender's own drop awaits (prop_save_data::AwaitsRecordFrom, set by the drop lane's ExpectRecordFor), and (b) every number
+// sender's own drop awaits (prop_record_awaits::AwaitsRecordFrom, set by the drop lane's ExpectRecordFor), and (b) every number
 // is one the game can reach (coop/props/miner_bounds.h). Any other record -- a client's edit of a world rig it did not drop,
 // a number past the bounds -- is refused, final for that record, and the host's state of the rig goes back to the sender. A
 // rig in a hand is its holder's inventory, which every hand lane takes as the holder's word (coop/player/hand_spend); the gate
@@ -19,7 +19,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/props/miner_bounds.h"
 #include "coop/props/prop_record_gates.h"
-#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_record_awaits.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -95,7 +95,7 @@ void Note(void* actor, const std::wstring& key, const M::Fields& f) {
 
 bool Judge(void* actor, uint8_t slot, const SR::SaveRecord& rec) {
     const std::wstring key = ue_wrap::prop::GetKeyString(actor);
-    if (key.empty() || !coop::prop_save_data::AwaitsRecordFrom(key, slot))
+    if (key.empty() || !coop::prop_record_awaits::AwaitsRecordFrom(key, slot))
         return Refuse(actor, slot, key, "no drop of this sender awaits it");
     M::Fields f;
     if (!M::ReadRecord(rec, f)) return Refuse(actor, slot, key, "it is not a rig's record layout");

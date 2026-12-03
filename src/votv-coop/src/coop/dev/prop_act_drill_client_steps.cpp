@@ -1,5 +1,5 @@
 // coop/dev/prop_act_drill_client_steps.cpp -- the act drill's client steps that wait on the host's word after the act: an
-// unpacked MRE's or first aid kit's contents and the poison bite, and a snack arm's copies. Split from
+// unpacked MRE's or first aid kit's contents and the poison bite, a snack arm's copies, and the bomb box's blast. Split from
 // prop_act_drill_client.cpp (the step machine) with no change of behaviour. See coop/dev/prop_act_drill.h.
 
 #include "coop/dev/prop_act_drill.h"
@@ -9,6 +9,7 @@
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_drop_intent.h"
+#include "coop/world/explosion_sync.h"
 
 #include "ue_wrap/actors/effects.h"
 #include "ue_wrap/core/log.h"
@@ -173,6 +174,44 @@ void StepAwaitCopy(const Row& row, void* /*player*/, uint64_t now) {
 }
 
 uint32_t g_intentsBefore = 0;
+
+namespace {
+uint32_t g_blastAppliedBefore = 0, g_blastDroppedBefore = 0;
+
+uint32_t AppliedNow(const coop::explosion_sync::Counters& c) { return c.applied[0] + c.applied[1] + c.applied[2]; }
+
+uint32_t DroppedNow(const coop::explosion_sync::Counters& c) {
+    uint32_t sum = 0;
+    for (const uint32_t n : c.dropped) sum += n;
+    return sum;
+}
+}  // namespace
+
+void BlastBaseline() {
+    const coop::explosion_sync::Counters c = coop::explosion_sync::GetCounters();
+    g_blastAppliedBefore = AppliedNow(c);
+    g_blastDroppedBefore = DroppedNow(c);
+}
+
+void StepAwaitBlast(const Row& row, void* /*player*/, uint64_t now) {
+    // The host's ExplosionSpawn is on the ordered reliable lane ahead of the box's destroy and is applied from a post on
+    // receive, so it lands within a tick or two of the box being gone here. A refused one moves `dropped` (a FAIL); the apply
+    // not yet counted only waits, and a bound that runs out first says INVALID.
+    if (now < g_cNextMs) return;
+    g_cNextMs = now + kPollEveryMs;
+    const coop::explosion_sync::Counters c = coop::explosion_sync::GetCounters();
+    if (DroppedNow(c) != g_blastDroppedBefore) {
+        ClientFail(row, "the host's explosion was refused here (dropped)");
+        return;
+    }
+    const bool gone = !g_mirror.Alive() && !(g_ceid != coop::element::kInvalidId && coop::element::LivePropActor(g_ceid));
+    if (gone && AppliedNow(c) != g_blastAppliedBefore) {
+        ClientPass(row, "asked, granted; the host's explosion applied here and the box is gone");
+        return;
+    }
+    if (CExpired(kContentsBoundMs))
+        ClientInvalid(row, gone ? "the host's explosion never applied here" : "the box's mirror stayed after the host's answer");
+}
 
 void StepAwaitDrop(const Row& row, void* player, uint64_t now) {
     if (now < g_cNextMs) return;

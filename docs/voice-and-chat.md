@@ -41,14 +41,28 @@ default or by a level threshold, with a gain and a rolling-peak limiter
 (`coop/voice/voice_capture`). Frames stream unreliable through the host, sequence-stamped
 (`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
 and sorts the rest, a small gap is concealed by the decoder and a large one resets it, a channel
-prebuffers about a hundred milliseconds after silence, and a playback callback mixes the slots
-with linear distance attenuation, a vertical fade and a stereo pan
-(`coop/voice/voice_playback`). Whispering halves the radius. The voice range is the host's
+prebuffers about a hundred milliseconds after silence (`coop/voice/voice_playback`). The decoded
+voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in the voice panel,
+on by default). On, the game's own audio plays it (`coop/voice/voice_engine_play`): one streaming
+sound wave and one audio component per talk spurt, attached to the speaker's head, panned by the
+engine, with our distance gain as the component's volume. The game's video camera records the
+master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
+ours mixes the slots to the output device chosen in the voice panel, with the same distance gain
+and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
+(`coop/voice/voice_gain`): linear distance attenuation and a vertical fade. Whispering halves the radius. The voice range is the host's
 setting (`voice.distance_cm`, in centimetres: `/set` or F1's Administration > Server settings,
 or the host's multivoid.ini); 0 is unlimited,
 and a whisper stays local `[?]`. A peer is drawn as talking when a
 frame of theirs decoded within the last quarter second; mute, disabled and whisper are presence
 states relayed on change. A developer flag replaces the microphone with a test tone.
+
+A talk spurt opens on a speaker's first frame that is not silence and ends on 300 milliseconds of
+silent frames, 300 milliseconds without a frame, the speaker's stop frame, the end or birth of the
+speaker's puppet, or 60 seconds of sound. The first five frames of a spurt are held and appended
+together (the hundred-millisecond prime). The engine never plays a sound again once it has culled
+it at exactly zero volume, so the volume is never below 0.001 `[?]`. A speaker with no puppet is
+heard in 2D at full gain, as before. The voice panel's Players pane sets each other player's volume
+for you alone (`ui/voice_panel_players`), through the same setting the scoreboard's mic icon opens.
 
 ## Who owns what
 
@@ -79,7 +93,8 @@ is contiguous so a seed can never be discarded as old. Voice presence states are
 
 | Limit | Evidence |
 |---|---|
-| Walls do not muffle voice; attenuation is distance and height only | `[V]` `coop/voice/voice_playback` |
+| Walls do not muffle voice; attenuation is distance and height only | `[V]` `coop/voice/voice_gain` |
+| The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `ui/voice_panel` |
 | No noise suppression or automatic gain; the level threshold and the manual gain are what ships | `[V]` `coop/voice/voice_capture` |
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
 
@@ -88,6 +103,6 @@ is contiguous so a seed can never be discarded as old. Voice presence states are
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/chat_input`, `ui/chat_view`, `ui/hud` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `ui/voice_panel`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_panel`, `ui/voice_panel_players`, `ui/voice_icons`, `third_party/opus`, `third_party/miniaudio` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire` |
 | tests | the `chathistory` and `chatseed` scenarios, each with a must-fail injection |

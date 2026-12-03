@@ -57,12 +57,15 @@ ALLOWLIST = [
     "src/coop/creatures/kerfur_command_answer.cpp",
     "src/coop/dev/event_trigger.cpp",
     "src/coop/dispatch/event_feed.cpp",
+    "src/coop/interactables/atv_spawn_ask.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/player/local_body.cpp",
     "src/coop/player/nameplate.cpp",
     "src/coop/player/nick_color.cpp",
+    "src/coop/player/run_end_travel.cpp",
     "src/coop/player/sleep_sync.cpp",
     "src/coop/props/container_act_request.cpp",
+    "src/coop/props/printer_job_client.cpp",
     "src/coop/props/prop_act_lines.cpp",
     "src/coop/props/prop_tool_flags.cpp",
     "src/coop/props/remover_request.cpp",
@@ -103,6 +106,7 @@ ALLOWLIST = [
     "src/ui/skins_panel.cpp",
     "src/ui/voice_icons.cpp",
     "src/ui/voice_panel.cpp",
+    "src/ui/voice_panel_players.cpp",
     "src/ui/world_rules_panel.cpp",
 ]
 # The layer itself, which looks strings up on purpose and extracts nothing.

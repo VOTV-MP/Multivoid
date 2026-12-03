@@ -80,5 +80,17 @@
 #include "coop/config/config_registry_rows_dev_basedmove.inc"
 #include "coop/config/config_registry_rows_dev_drive_deny.inc"  // the drive deny drill and its red arm: their own file
 #include "coop/config/config_registry_rows_dev_roach.inc"  // the roach drill and its red arms: their own file
+#include "coop/config/config_registry_rows_dev_a1.inc"  // the a1 drill and its red arms: their own file
 // The placed radio and TV drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_media.inc"
+#include "coop/config/config_registry_rows_dev_fieldmask.inc"  // the record field-mask drill and its two red arms: their own file
+#include "coop/config/config_registry_rows_dev_soltomia.inc"  // the garage Soltomia's red arms: their own file
+// The light and hot plate switch drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_switch.inc"
+// The event cue drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_event_cue.inc"
+// The puppet gravity gun drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_puppet_gravgun.inc"
+// The butter churn drill's red arms and its knob: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_churn.inc"
+#include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file

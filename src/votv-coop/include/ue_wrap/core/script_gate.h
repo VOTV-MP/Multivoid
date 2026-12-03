@@ -150,6 +150,14 @@ private:
 };
 bool IsEnabled();
 
+// True once a watched body was met nested 256 deep on a thread: the gate logged, once, the body, its object's class and the
+// watch, before the stack ran out. For a drill; any thread.
+bool NamedLoop();
+
+// [dev] The nesting at which the gate names a loop, 256 by default; the a1 drill's red arm raises it past reach, so the
+// gate never says it. Any thread.
+void DevSetLoopNestDepth(int depth);
+
 // The calling thread's innermost watched body, for a consumer's own downstream seams (a finish
 // spawn, a destroy) firing inside the body. `name` is the registered name of a name watch, null
 // for an exact watch; gate on `function` or `name`, never on `active` alone, which is true for

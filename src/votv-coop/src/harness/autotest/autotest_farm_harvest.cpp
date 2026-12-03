@@ -8,7 +8,11 @@
 // A tree is reported only. At the end the host turns its white mushrooms: the client's copies go, the puffballs stand.
 // Lines `farm-harvest: ROW ...` and the verdict `rig: VERDICT farm-harvest PASS|FAIL|INVALID`: the first FAIL ends the run.
 // Gated by VOTVCOOP_RUN_FARM_HARVEST; the peers' folder is VOTVCOOP_CAN_DIR; VOTVCOOP_FARM_HARVEST_ROWS names the rows.
-// Red: farm_harvest_ask_off on the client (its first crop row says FAIL at the press, whatever the plant yields).
+// Another player's harvest is heard: the client's copy of a crop or a bush the host took sounds the plant's own harvestSound
+// once, so does the client's copy of the crop it asked for, and the host's copy of a bush the client emptied (the plant lane's
+// own count; a discard and a tree sound nothing).
+// Red: farm_harvest_ask_off on the client (its first crop row says FAIL at the press, whatever the plant yields), and
+// plant_harvest_sound_off on the client (its first crop row says FAIL at the sound count).
 
 #include "harness/autotest.h"
 #include "harness/autotest/meet.h"
@@ -333,9 +337,11 @@ bool HostRow(size_t i, const Row& row, int& judged) {
     Count aDrops{};
     if (!NativeTake(row, a, "the host's", aState, aDrops)) return false;
     Count beforeB{};
+    uint64_t hostSounds0 = 0;
     coop::plant_edit_gate::Counts was;
     OnGameThread([&] {
         beforeB = CountDrop(row.drop);
+        hostSounds0 = coop::plant_sync::GetHarvestCounts().sounds;
         was = coop::plant_edit_gate::GetCounts();
     });
     PS::Mark(("hosttook_" + n).c_str(), std::to_string(aDrops.world));
@@ -411,6 +417,15 @@ bool HostRow(size_t i, const Row& row, int& judged) {
                 return Ended(kind, bState);
             }, false)) {
             SayRow(RV::Outcome::Invalid, row, Fmt("the client's take left the host's copy %s: its edit did not arrive", bState.c_str()));
+            return false;
+        }
+        // A client's emptied bush is the host's to hear: the plant_edit_gate plays its own harvestSound as the edit lands.
+        uint64_t heard = 0;
+        OnGameThread([&] { heard = coop::plant_sync::GetHarvestCounts().sounds - hostSounds0; });
+        const uint64_t want = kind == Kind::Bush ? 1 : 0;
+        if (heard != want) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the client's take emptied the host's copy and the host played %llu harvest sound(s), wanted %llu",
+                                            static_cast<unsigned long long>(heard), static_cast<unsigned long long>(want)));
             return false;
         }
     }
@@ -515,12 +530,17 @@ bool ClientRow(size_t i, const Row& row) {
         return false;
     }
     Count before{};
-    OnGameThread([&] { before = CountDrop(row.drop); });
+    uint64_t sounds0 = 0;
+    OnGameThread([&] {
+        before = CountDrop(row.drop);
+        sounds0 = coop::plant_sync::GetHarvestCounts().sounds;
+    });
     PS::Mark(("seen_" + n).c_str());
     // The host's take of A, as its births and its state cross: A ended here and the host's yield stands here.
     std::string hostWord;
     if (!PS::AwaitText(("hosttook_" + n).c_str(), hostWord, kStep)) return false;
     const int hostWorld = std::atoi(hostWord.c_str());
+    uint64_t heardA = 0;
     if (kind != Kind::Tree) {
         std::string aState;
         int got = 0;
@@ -533,6 +553,15 @@ bool ClientRow(size_t i, const Row& row) {
             }, false)) {
             SayRow(RV::Outcome::Invalid, row, Fmt("the host's take reached this client as plant %s and +%d of the host's +%d yield",
                                                aState.c_str(), got, hostWorld));
+            return false;
+        }
+        // The host's harvest is another player's: the plant's own harvestSound plays once here for a crop's end or a bush's
+        // emptying, and not for a discard, which has no yield.
+        OnGameThread([&] { heardA = coop::plant_sync::GetHarvestCounts().sounds - sounds0; });
+        const uint64_t wantA = kind == Kind::Crop || kind == Kind::Bush ? 1 : 0;
+        if (heardA != wantA) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the host's harvest ended its plant here and this client played %llu harvest sound(s), wanted %llu",
+                                            static_cast<unsigned long long>(heardA), static_cast<unsigned long long>(wantA)));
             return false;
         }
     }
@@ -577,6 +606,14 @@ bool ClientRow(size_t i, const Row& row) {
             }, false)) {
             SayRow(RV::Outcome::Invalid, row, Fmt("the host's run reached this client as plant %s and +%d of the host's +%d yield",
                                                bState.c_str(), got, hostBorn));
+            return false;
+        }
+        // This client's press ran nothing here, so the harvest it asked for sounds as the host's end of the plant reaches it.
+        uint64_t heardB = 0;
+        OnGameThread([&] { heardB = coop::plant_sync::GetHarvestCounts().sounds - sounds0 - heardA; });
+        if (heardB != 1) {
+            SayRow(RV::Outcome::Fail, row, Fmt("the host's run of this client's harvest ended the plant here and this client played %llu "
+                                            "harvest sound(s), wanted 1", static_cast<unsigned long long>(heardB)));
             return false;
         }
         if (row.drop == "shroom_7") {   // the puffball roll is the host's: this client's copies have no timer

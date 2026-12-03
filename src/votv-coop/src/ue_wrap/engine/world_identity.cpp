@@ -256,12 +256,22 @@ void* CurrentWorld() {
 
 uint32_t Generation() { return g_generation.load(std::memory_order_relaxed); }
 
-bool AddWorldChangeListener(WorldChangeFn fn) {
+bool AddWorldChangeListener(WorldChangeFn fn, const char* who) {
     UE_ASSERT_GAME_THREAD("world_identity::AddWorldChangeListener");
     if (!fn) return false;
     for (int i = 0; i < g_listenerCount; ++i)
         if (g_listeners[i] == fn) return true;
-    if (g_listenerCount >= kMaxWorldChangeListeners) return false;
+    if (g_listenerCount >= kMaxWorldChangeListeners) {
+        // One Error per refused function: a caller that retries each tick says it once.
+        static WorldChangeFn s_refused[kMaxWorldChangeListeners] = {};
+        for (WorldChangeFn& r : s_refused) {
+            if (r == fn) return false;
+            if (!r) { r = fn; break; }
+        }
+        UE_LOGE("world_identity: the world-change list is full (%d) -- '%s' is NOT registered; raise kMaxWorldChangeListeners",
+                kMaxWorldChangeListeners, who ? who : "?");
+        return false;
+    }
     g_listeners[g_listenerCount++] = fn;
     return true;
 }

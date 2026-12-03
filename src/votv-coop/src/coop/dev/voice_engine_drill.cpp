@@ -1,0 +1,132 @@
+// coop/dev/voice_engine_drill.cpp -- see coop/dev/voice_engine_drill.h. The entry, the peers' roles and the verdict's one voice.
+
+#include "coop/dev/voice_engine_drill.h"
+
+#include "voice_engine_drill_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/roster.h"
+#include "coop/session/rig_verdict.h"
+#include "coop/voice/voice_chat.h"
+
+#include "ue_wrap/core/log.h"
+
+#include <chrono>
+
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+
+namespace coop::dev::voice_engine_drill {
+namespace detail {
+namespace {
+
+bool g_over = false;
+
+std::string Tag() { return std::string("voice-engine-") + ArmName(); }
+
+}  // namespace
+
+Arm ArmOf() {
+    static const Arm a = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::voice_engine_drill);
+        return v == "near" ? Arm::Near : v == "latency" ? Arm::Latency : v == "far" ? Arm::Far : v == "return" ? Arm::Return
+             : v == "mute" ? Arm::Mute : v == "switch" ? Arm::Switch : v == "camcorder" ? Arm::Camcorder : Arm::Off;
+    }();
+    return a;
+}
+
+const char* ArmName() {
+    switch (ArmOf()) {
+    case Arm::Near:      return "near";
+    case Arm::Latency:   return "latency";
+    case Arm::Far:       return "far";
+    case Arm::Return:    return "return";
+    case Arm::Mute:      return "mute";
+    case Arm::Switch:    return "switch";
+    case Arm::Camcorder: return "camcorder";
+    default:             return "off";
+    }
+}
+
+float ToneHz() {
+    static const float hz = static_cast<float>(coop::config::ResolveInt(::coop::config_registry::rows::voice_engine_tone_hz));
+    return hz;
+}
+
+// The clock voice_engine_play stamps a spurt's first frame with (std::chrono::steady_clock), so the two subtract.
+double NowMs() {
+    using namespace std::chrono;
+    return duration<double, std::milli>(steady_clock::now().time_since_epoch()).count();
+}
+
+void Info(const char* fmt, ...) {
+    char buf[600];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    UE_LOGI("[VOICE-ENGINE-DRILL] %s", buf);
+}
+
+namespace {
+void Say(coop::rig_verdict::Outcome outcome, const char* fmt, va_list ap) {
+    if (g_over) return;
+    g_over = true;
+    char buf[380];
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    coop::rig_verdict::Say(Tag().c_str(), outcome, "%s", buf);
+    if (coop::roster::LocalIsHost()) Restore();
+}
+}  // namespace
+
+void Pass(const char* fmt, ...) { va_list ap; va_start(ap, fmt); Say(coop::rig_verdict::Outcome::Pass, fmt, ap); va_end(ap); }
+void Fail(const char* fmt, ...) { va_list ap; va_start(ap, fmt); Say(coop::rig_verdict::Outcome::Fail, fmt, ap); va_end(ap); }
+void Invalid(const char* fmt, ...) { va_list ap; va_start(ap, fmt); Say(coop::rig_verdict::Outcome::Invalid, fmt, ap); va_end(ap); }
+
+bool Over() { return g_over; }
+void Rearm() { g_over = false; }
+
+}  // namespace detail
+
+namespace {
+
+bool g_bystanderMuted = false;
+bool g_speakerSaid = false;
+
+}  // namespace
+
+void Tick(coop::net::Session* session) {
+    if (detail::ArmOf() == detail::Arm::Off || !session || !session->connected() || detail::Over()) return;
+    if (coop::roster::LocalIsHost()) {
+        detail::HostTick(*session);
+        return;
+    }
+    // The clients: the speaker's tone is voice chat's own (the rows set on its peer); a bystander speaks nothing.
+    const uint8_t me = coop::players::Registry::Get().LocalPeerId();
+    if (me == detail::kSpeakerSlot) {
+        if (!g_speakerSaid) {
+            g_speakerSaid = true;
+            detail::Info("speaker (slot %u): the test tone goes through the capture's own path", static_cast<unsigned>(me));
+        }
+    } else if (!g_bystanderMuted && coop::voice_chat::Enabled()) {
+        g_bystanderMuted = true;
+        coop::voice_chat::SetMuted(true);
+        detail::Info("bystander (slot %u): microphone muted", static_cast<unsigned>(me));
+    }
+}
+
+void OnDisconnect() {
+    detail::HostReset();
+    detail::WalkReset();
+    detail::PlanReset();
+    detail::CamcorderReset();
+    detail::Rearm();
+    g_bystanderMuted = false;
+    g_speakerSaid = false;
+}
+
+}  // namespace coop::dev::voice_engine_drill

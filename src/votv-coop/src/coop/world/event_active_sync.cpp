@@ -17,10 +17,12 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/host_keep_drill.h"  // [dev] the keep drill: an event began, its join snapshot sent and received
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/world/event_fire_sync.h"
+#include "coop/world/host_event_presence.h"
 
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -31,6 +33,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/active_events.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
 #include <cstdint>
@@ -141,6 +144,13 @@ bool AlienJoinOff() {
     return off;
 }
 
+// The drill's red (event_alone): the watch records no begin or end while the host has no peer, as it once did, so an event
+// that begins while the host is alone has no begin time at the next join.
+bool BeginNeedsPeer() {
+    static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::event_begin_needs_peer);
+    return on;
+}
+
 // Does the registry name `actor` an Npc element: a creature, whose count rides coop/world/creature_event_relay?
 bool IsCreature(void* actor) {
     const coop::element::Registry& reg = coop::element::Registry::Get();
@@ -195,11 +205,14 @@ void ForgetOtherWorlds() {
 // print is the one it left.
 void OnSetEventPost(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
+    if (!s || s->role() != coop::net::Role::Host) return;  // the begin time is the host's own, whatever the peer count
     if (!ResolveSetEvent() || call.function != g_setEventFn) return;
     void* sender = *reinterpret_cast<void* const*>(call.locals + g_offContext);
     if (!sender || !R::IsLive(sender)) return;
     const bool active = call.locals[g_offActive] != 0;
+    coop::host_event_presence::OnHostEdge(sender, active);   // a host-only event's count on every client (it sends to a connected peer only)
+    if (active && coop::dev::host_keep_drill::Armed()) coop::dev::host_keep_drill::NoteEventBegan(RowForClass(Narrow(R::ClassNameOf(sender))));  // [dev] the game's setEvent ran
+    if (BeginNeedsPeer() && !s->connected()) return;
     ForgetOtherWorlds();
     const long long now = NowMs();
     if (active) {
@@ -285,14 +298,16 @@ void SendJoinSnapshotForSlot(int slot) {
         const bool known = b != g_began.end() && R::IsLiveByIndex(obj, b->second.objIdx);
         const long long elapsed = known ? (now - b->second.ms) / 1000 : 0;
         coop::net::EventSnapshotPayload p{};  // zero-init -> both name[]s pre-NUL-bound
-        std::strncpy(p.className, className.c_str(), sizeof(p.className) - 1);
-        if (row) std::strncpy(p.rowName, row, sizeof(p.rowName) - 1);
+        const size_t nClass = std::min(className.size(), sizeof(p.className) - 1);
+        std::memcpy(p.className, className.c_str(), nClass);
+        if (row) std::memcpy(p.rowName, row, std::min(std::strlen(row), sizeof(p.rowName) - 1));
         p.elapsedSec = static_cast<uint16_t>(elapsed < 0 ? 0 : (elapsed > 65535 ? 65535 : elapsed));
         if (s->SendReliableToSlot(slot, coop::net::ReliableKind::EventSnapshot, &p, sizeof(p))) {
             ++g_snapshotsByRow[row ? row : ""];
             UE_LOGI("event_active: join-edge slot=%d SNAPSHOT class=%s row=%s elapsed=%s", slot,
                     className.c_str(), row ? row : "<unmapped>",
                     known ? (std::to_string(elapsed) + "s").c_str() : "unknown (began before this host watched)");
+            coop::dev::host_keep_drill::NoteEventSnapshotSent(row, known, elapsed);
         } else {
             UE_LOGW("event_active: join-edge slot=%d EventSnapshot send FAILED (class=%s)",
                     slot, className.c_str());
@@ -300,6 +315,7 @@ void SendJoinSnapshotForSlot(int slot) {
     }
     if (sent.empty())
         UE_LOGI("event_active: join-edge slot=%d -- 0 in flight (no EventSnapshot needed)", slot);
+    coop::dev::host_keep_drill::NoteJoinSnapshotEnd(slot);  // [dev] the keep drill: nothing more will be told this joiner
 }
 
 void OnReliable(const coop::net::EventSnapshotPayload& payload) {
@@ -322,6 +338,7 @@ void OnReliable(const coop::net::EventSnapshotPayload& payload) {
     }
     UE_LOGI("event_active: join snapshot -- in-flight class=%s row=%s elapsed=%us",
             cls, row, static_cast<unsigned>(payload.elapsedSec));
+    coop::dev::host_keep_drill::NoteEventSnapshot(row, static_cast<unsigned>(payload.elapsedSec));
     coop::event_fire_sync::ReplayInFlightRow(row);
 }
 
@@ -330,7 +347,14 @@ uint32_t JoinSnapshotsSent(const char* row) {
     return it == g_snapshotsByRow.end() ? 0 : it->second;
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // The begin times are the host's own (its watch saw each event begin) and its session lives on, so they stay for a lone
+    // rejoiner's join snapshot; the sends counter stays too, as the drills read it as a delta across the leaving. A world
+    // that left takes the times by its generation (ForgetOtherWorlds, before every read), so no listener is needed.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
+        UE_LOGI("event_active: the last client left -- %zu begin time(s) stay with the host", g_began.size());
+        return;
+    }
     g_began.clear();
     g_beganGen = 0;
     g_snapshotsByRow.clear();

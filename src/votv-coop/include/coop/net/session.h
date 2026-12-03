@@ -164,6 +164,11 @@ public:
     // Client: the latest reel corrector plus isNew.
     bool TryGetHostReelPose(ReelPosePayload& out, bool* outIsNew = nullptr);
 
+    // Host: a running 3D print's row, one PrinterProgress datagram per printer per publish; a waiting row is replaced.
+    void PublishPrinterProgress(const PrinterProgressRow& row);
+    // Client: every row merged since the last take, the newest per printer.
+    bool TakeHostPrinterProgress(std::vector<PrinterProgressRow>& out);
+
     // Client: swap out the latest NPC pose batch, consumed once (false when nothing new arrived);
     // `out` keeps its capacity, and a reader that keeps it allocates nothing.
     bool TakeRemoteNpcBatch(std::vector<EntityPoseSnapshot>& out);
@@ -669,6 +674,7 @@ private:
     // them is in host_; what the host receives of a client's driven-prop rows is in origin_).
     EidPoseQueue<TrashClumpPoseSnapshot> trashCarryPoses_;
     EidPoseQueue<PropDriveRow>       propDrivePoses_;
+    EidPoseQueue<PrinterProgressRow> printerRows_;
     // The batch kinds only the host originates: a host refuses each from a client, said once per
     // kind and per session (the net thread sets, Stop clears).
     enum class HostBatch : uint8_t { Npc, WorldActor, TrashCarry, Count };

@@ -6,8 +6,8 @@
 // save-denied fail sound. Mirroring what is ON those screens is a separate concern, owned by the
 // state lanes.
 //
-// Claim keys are SHARED-WIDGET identities ("desk", "sat", "radar", "reactor", "laptop"), a per-instance
-// "tfm_<posKey>" / "arc_<posKey>", and a per-prop "note_<hash>" / "draw_<hash>". Five device families
+// Claim keys are SHARED-WIDGET identities ("desk", "radar", "reactor", "laptop"), a per-console "sat_<hash>",
+// a per-instance "tfm_<posKey>" / "arc_<posKey>", and a per-prop "note_<hash>" / "draw_<hash>". Five device families
 // render ONE shared widget instance each, so a per-widget claim is correctness rather than
 // simplification: two peers in "different" laptops would type into one screen (ue_wrap/device_screen).
 //
@@ -17,6 +17,8 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+
+#include <string>
 
 namespace coop::net { class Session; }
 
@@ -61,6 +63,10 @@ bool LocalHolds(const wchar_t* key);
 // The slot currently holding `key`, or 0xFF if unclaimed. On the host this
 // is authoritative; on a client it is the broadcast mirror. Game thread.
 uint8_t HolderOf(const wchar_t* key);
+
+// The claim key this peer's table holds a SAT console under: the panel's own (the per-console key), what a drill asks
+// to read HolderOf for a console it names. Empty for no panel or while the device classes are unresolved. Game thread.
+std::wstring SatClaimKey(void* panel);
 
 // HOST, for the seat-ragdoll drill: whether `slot`'s player lies in its ragdoll or is dead, by the read the desk
 // hold's reconcile makes, and how many passes that reconcile has run. A verdict about the hold is taken once a pass has

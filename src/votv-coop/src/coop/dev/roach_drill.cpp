@@ -48,7 +48,10 @@ constexpr uint32_t kSettledSnapshots = 2; // snapshots applied past the cap with
 constexpr int kLookRoaches = 3;           // roaches a look roll must have passed over to be judged
 
 std::string Arm() { return coop::config::ResolveEnum(coop::config_registry::rows::roach_drill); }
-const char* Tag(const std::string& arm) { return arm == "look" ? "roach-look" : "roach-take"; }
+const char* Tag(const std::string& arm) {
+    if (arm == "look") return "roach-look";
+    return arm == "interval" ? "roach-interval" : "roach-take";
+}
 
 template <class Fn>
 void OnGT(Fn&& fn) {
@@ -121,6 +124,8 @@ void RunHost(const std::string& arm) {
     if (!PS::AwaitText("client_done", done, kStepSec) || done[0] != 'P') return;
     if (arm == "look")
         RV::Say(tag, RV::Outcome::Pass, "a client at food 0 held the burger mesh on every one of its roaches after a roll of the look");
+    else if (arm == "interval")
+        RV::Say(tag, RV::Outcome::Pass, "a client fed at the first roll and set to food 0 after it turned every roach to the burger mesh by the summoner's own tick interval, with no rebuild");
     else
         RV::Say(tag, RV::Outcome::Pass, "a client capped at %d roaches settled at them and applied %u more snapshots without a rebuild",
                 kClientCap, kSettledSnapshots);
@@ -206,9 +211,76 @@ void RunClientLook(const char* tag) {
     PS::Mark("client_done", "P");
 }
 
+// The look after the first roll, rolled by the summoner's own interval. The client is fed at the roll the first snapshot
+// sets (weight 1: every roach keeps the roach mesh), then set to food 0; a roll that passes over the roaches again, with no
+// rebuild to cause it, can only be the timer, and it must turn every one to the burger mesh. The interval is read off the
+// summoner's class through its parents: a failed read is the FAIL, said at the read, since no later roll ever runs.
+void RunClientInterval(const char* tag) {
+    bool fed = false;
+    OnGT([&] {
+        float food = 0.f;
+        fed = ue_wrap::vitals::Write(ue_wrap::vitals::Field::Food, 100.f) &&
+              ue_wrap::vitals::Read(ue_wrap::vitals::Field::Food, &food) && food >= 99.5f;
+    });
+    if (!fed) {
+        PS::Mark("client_done", "I");
+        RV::Say(tag, RV::Outcome::Invalid, "this client's food could not be set to 100");
+        return;
+    }
+    PS::Mark("client_ready");
+    std::string added;
+    if (!PS::AwaitText("roaches", added, kStepSec)) return;
+
+    RS::DevReading r;
+    if (!WaitGT("the first roll of the look over this client's roaches", kStepSec, [&] {
+            r = RS::DevRead();
+            return r.intervalFailed > 0 || (r.rollSaw >= kLookRoaches && r.tracked >= kLookRoaches);
+        }))
+        return;
+    if (r.intervalFailed > 0) {
+        PS::Mark("client_done", "F");
+        RV::Say(tag, RV::Outcome::Fail, "the summoner's tick interval could not be read (%u failed read(s), interval %lld ms): the look is rolled once per rebuild and never by the timer",
+                r.intervalFailed, r.intervalMs);
+        return;
+    }
+    if (r.burgers != 0) {
+        PS::Mark("client_done", "I");
+        RV::Say(tag, RV::Outcome::Invalid, "%d of %d roaches already held the burger mesh at a fed roll", r.burgers, r.tracked);
+        return;
+    }
+    const RS::DevReading base = r;
+    bool hungry = false;
+    OnGT([&] {
+        float food = 100.f;
+        hungry = ue_wrap::vitals::Write(ue_wrap::vitals::Field::Food, 0.f) &&
+                 ue_wrap::vitals::Read(ue_wrap::vitals::Field::Food, &food) && food <= 0.5f;
+    });
+    if (!hungry) {
+        PS::Mark("client_done", "I");
+        RV::Say(tag, RV::Outcome::Invalid, "this client's food could not be set to 0 after the first roll");
+        return;
+    }
+    bool rebuilt = false;
+    if (!WaitGT("a timed roll of the look that turned this client's roaches to the burger mesh", kStepSec, [&] {
+            r = RS::DevRead();
+            rebuilt = r.rebuilds > base.rebuilds;
+            return rebuilt || (r.tracked >= kLookRoaches && r.burgers == r.tracked);
+        }))
+        return;
+    if (rebuilt) {
+        PS::Mark("client_done", "I");
+        RV::Say(tag, RV::Outcome::Invalid, "a rebuild of the roaches rolled the look: the timer was not what turned it");
+        return;
+    }
+    UE_LOGI("roach-drill: CLIENT interval %lld ms: %d of %d tracked roaches hold the burger mesh, no rebuild since", r.intervalMs,
+            r.burgers, r.tracked);
+    PS::Mark("client_done", "P");
+}
+
 void RunClient(const std::string& arm) {
     if (!ClientJoined()) return;
     if (arm == "look") RunClientLook(Tag(arm));
+    else if (arm == "interval") RunClientInterval(Tag(arm));
     else RunClientTake(Tag(arm));
 }
 

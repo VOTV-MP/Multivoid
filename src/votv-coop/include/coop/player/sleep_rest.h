@@ -23,6 +23,8 @@
 
 #include <cstddef>
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 namespace coop::net { class Session; }
 
 namespace coop::sleep_rest {
@@ -62,6 +64,6 @@ bool SubscribeFactorEdge(FactorEdgeFn fn);
 
 // The session ended: a client's rest in progress is handed back at factor 1, and a host's sleep takes the game's factor.
 // A host's last client left with the session living on: the host's sleep is declared again with nobody connected.
-void OnDisconnect();
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::sleep_rest

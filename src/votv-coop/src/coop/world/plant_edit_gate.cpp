@@ -374,8 +374,14 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         UE_LOGI("plant_edit_gate: a client's player planted '%ls', row '%ls'", key.c_str(), coop::net::StringFromWireKey(p.row).c_str());
     }
     GP::Values v = coop::plant_sync::ValuesOf(p);
-    if (!planting && GP::Read(plant, v)) MergeEdit(p, v);
+    int32_t had = 0;
+    if (!planting && GP::Read(plant, v)) {
+        had = v.amount;
+        MergeEdit(p, v);
+    }
     GP::Apply(plant, boundRow, v);
+    // A client emptied a bush: the host hears its berries as the harvester did (a whole crop sounds by its own harvest).
+    if (!planting && had > 0 && v.amount == 0) coop::plant_sync::PlayHarvestSound(plant);
     changed.push_back(key);
     return true;
 }

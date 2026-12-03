@@ -18,7 +18,20 @@ CFG_FLAG(atv_corrector, "atv_corrector", "dev", true, "VOTVCOOP_ATV_CORRECTOR",
 CFG_STRING(atv_spawn_drill, "atv_spawn_drill", "dev", "", "VOTVCOOP_ATV_SPAWN_DRILL", false,
     "Drill (BOTH peers): a client holds one actor per ATV the host holds, none the host does not. run -- one is "
     "spawned once the client's world is ready; join -- while it loads, so its save carries it; park -- as run, with "
-    "atv_park_first_spawn=1 on the client; divergence -- as join, destroyed as the stream ends. The DONE line ends it.")
+    "atv_park_first_spawn=1 on the client; divergence -- as join, destroyed as the stream ends; menu -- the client takes "
+    "the ATV from its spawn menu: the host must make it, the client mirror it, and no ATV may stand on the client of "
+    "its own; nocheat -- the host does not let its players cheat, the client takes the ATV from its menu, and no ATV "
+    "may stand anywhere. The DONE line ends it.")
+CFG_FLAG(atv_spawn_cancel_off, "atv_spawn_cancel_off", "dev", false, "VOTVCOOP_ATV_SPAWN_CANCEL_OFF",
+    "Developer red arm: never set (CLIENT). 1 asks the host for the spawn menu's ATV but lets the client's own spawn "
+    "run, so the ATV spawn drill's menu arm must FAIL with an ATV standing on the client.")
+CFG_FLAG(atv_spawn_cheat_mirror_off, "atv_spawn_cheat_mirror_off", "dev", false, "VOTVCOOP_ATV_SPAWN_CHEAT_MIRROR_OFF",
+    "Developer red arm: never set (CLIENT). 1 skips the client's own read of the host's cheat setting, so the spawn "
+    "menu's ATV is asked of the host although the host does not let its players cheat (the ATV spawn drill's nocheat arm).")
+CFG_FLAG(atv_spawn_host_cheat_check_off, "atv_spawn_host_cheat_check_off", "dev", false,
+    "VOTVCOOP_ATV_SPAWN_HOST_CHEAT_CHECK_OFF",
+    "Developer red arm: never set (HOST). 1 skips the host's cheat check on a client's spawn-menu ATV, so an ask from a "
+    "player it has not let cheat is made; with the client's mirror off too, the nocheat arm must FAIL with an ATV standing.")
 CFG_FLAG(atv_park_first_spawn, "atv_park_first_spawn", "dev", false, "VOTVCOOP_ATV_PARK_FIRST_SPAWN",
     "Developer: the first ATV arrival that would spawn a mirror is parked once per session, as if the world were "
     "not ready, and spawned by the park's hand-back (the ATV spawn drill's park arm).")
