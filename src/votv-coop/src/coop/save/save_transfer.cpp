@@ -77,6 +77,7 @@ struct HostStream {
     // deleted and the chunks followed with no announce. Staged here, TickHost try-sends it
     // (retrying next tick) before any chunk, so Begin always precedes its chunks in the lane.
     bool     beginSent = false;
+    std::chrono::steady_clock::time_point beginAt{};  // when Begin went to the transport; times the stream
     coop::net::SaveTransferBeginPayload beginPayload{};
     uint32_t nextChunk = 0;
     uint32_t chunkCount = 0;
@@ -192,6 +193,7 @@ uint32_t g_cliCrc = 0;
 uint8_t  g_cliGameMode = 0;
 uint32_t g_cliSidecarBytes = 0;  // leading bytes of the buffer that are the framed identity map
 bool     g_cliHaveBegin = false;
+std::chrono::steady_clock::time_point g_cliBeginAt{};  // when the Begin was accepted; times the download
 uint32_t g_cliChunksSeen = 0;
 std::vector<uint8_t> g_cliBuf;
 
@@ -264,6 +266,9 @@ void MaybeFinishLocked_() {
     g_cliState = ClientState::ReadySlotWritten;
     UE_LOGI("save_transfer: host save written as '%ls' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
             "-- ready to load", dst.c_str(), blobLen, g_cliTotal, g_cliSidecarBytes);
+    UE_LOGI("save_transfer: received %zu bytes in %lld ms", static_cast<size_t>(g_cliTotal),
+            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                std::chrono::steady_clock::now() - g_cliBeginAt).count()));
 }
 
 // Net thread, the session's bulk sink. A chunk is a u32 index plus raw bytes; one stream's chunks
@@ -551,6 +556,7 @@ void TickHost() {
                 continue;
             }
             hs.beginSent = true;
+            hs.beginAt = std::chrono::steady_clock::now();
         }
         // [dev] stall_world_stream_at_pct: stop handing chunks over once this much of the blob
         // has gone, and keep the connection and the beacon alive. It stages a download that STOPS
@@ -605,6 +611,10 @@ void TickHost() {
         }
         if (hs.nextChunk >= hs.chunkCount) {
             UE_LOGI("save_transfer: slot %d stream complete (%u chunks)", slot, hs.chunkCount);
+            UE_LOGI("save_transfer: slot %d sent %u bytes in %lld ms", slot,
+                    static_cast<uint32_t>(hs.blob.size()),
+                    static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                        std::chrono::steady_clock::now() - hs.beginAt).count()));
             coop::dev::atv_spawn_drill::OnSlotStreamComplete(slot);   // [dev] a no-op unless that drill's arm asks
             hs = HostStream{};  // frees the 17MB blob
         }
@@ -637,6 +647,7 @@ void ClientArm() {
     g_cliArmed = true;
     g_cliRequested = false;
     g_cliHaveBegin = false;
+    g_cliBeginAt = {};
     g_cliChunksSeen = 0;
     g_cliTotal = g_cliChunkCount = g_cliCrc = 0;
     g_cliGameMode = 0;
@@ -683,6 +694,7 @@ void OnBegin(const coop::net::SaveTransferBeginPayload& p) {
         return;
     }
     g_cliHaveBegin = true;
+    g_cliBeginAt = std::chrono::steady_clock::now();
     g_cliTotal = p.totalBytes;
     g_cliChunkCount = p.chunkCount;
     g_cliCrc = p.crc32;
@@ -742,6 +754,7 @@ void OnDisconnect() {
         g_cliArmed = false;
         g_cliRequested = false;
         g_cliHaveBegin = false;
+        g_cliBeginAt = {};
         g_cliChunksSeen = 0;
         g_cliSidecarBytes = 0;
         // The denominator dies with the buffer: a stale total left by a disconnect is a wrong
