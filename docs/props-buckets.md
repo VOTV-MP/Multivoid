@@ -72,7 +72,9 @@ other `fireRay` is refused, so the host's fires, which the fire lane carries, ar
 
 `[V]` (on the fork's build, a fork-only probe, three peers): slot 1 held a flamethrower's trigger 6 s toward three coals the
 host spawned. The host showed slot 1's flame, cast about 350 times from its copy and lit two of the coals, which burned
-and went out on all three peers; slot 2 showed the flame and put it out with slot 1's release.
+and went out on all three peers; slot 2 showed the flame and put it out with slot 1's release. A crank flashlight's crank
+(`crank`, each step of its held right use) goes out the same way (`CrankCue`), and every other peer cranks its copy of the
+holder's hand, whose lamp lights a moment. `[V]` (`groupd`, three peers): slot 1's four cranks showed on both others.
 
 ## A dropped item
 
