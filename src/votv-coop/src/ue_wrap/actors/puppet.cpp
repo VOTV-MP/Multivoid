@@ -2,6 +2,7 @@
 #include "puppet_internal.h"  // offset templates, g_meshComp, LiveAnimInstance
 
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -331,6 +332,41 @@ bool GetOnAtv(void* puppetActor, bool& out) {
     }
     if (any) out = all;
     return any;
+}
+
+bool ReadSeatPoseState(void* puppetActor, SeatPoseState& out) {
+    if (!puppetActor || !R::IsLive(puppetActor)) return false;
+    void* const mesh = ReadPtr(puppetActor, P::off::AmainPlayer_mesh_playerVisible);
+    void* const anim = mesh && R::IsLive(mesh) ? LiveAnimInstance(mesh) : nullptr;
+    if (!anim || !IsKerfurAnimBP(anim)) return false;
+    static void* s_nameFn = nullptr, *s_elapsedFn = nullptr, *s_fadeFn = nullptr;
+    if (!s_nameFn || !s_elapsedFn || !s_fadeFn) {
+        void* const cls = R::FindClass(P::name::AnimInstanceClass);
+        if (!cls) return false;
+        s_nameFn = R::FindFunction(cls, P::name::GetCurrentStateNameFn);
+        s_elapsedFn = R::FindFunction(cls, P::name::GetCurrentStateElapsedFn);
+        s_fadeFn = R::FindFunction(cls, P::name::GetTransitionCrossfadeFn);
+        if (!s_nameFn || !s_elapsedFn || !s_fadeFn) return false;
+    }
+    constexpr int32_t kMachine = 0, kTransitions = 2;   // atvState's machine; its two transitions (to and from atvState)
+    ParamFrame nf(s_nameFn);
+    nf.Set<int32_t>(L"MachineIndex", kMachine);
+    ParamFrame ef(s_elapsedFn);
+    ef.Set<int32_t>(L"MachineIndex", kMachine);
+    if (!Call(anim, nf) || !Call(anim, ef)) return false;
+    float fade = 0.f;
+    for (int32_t t = 0; t < kTransitions; ++t) {
+        ParamFrame ff(s_fadeFn);
+        ff.Set<int32_t>(L"MachineIndex", kMachine);
+        ff.Set<int32_t>(L"TransitionIndex", t);
+        if (!Call(anim, ff)) return false;
+        const float d = ff.Get<float>(L"ReturnValue");
+        if (d > fade) fade = d;
+    }
+    out.inAtvState = R::ToString(nf.Get<R::FName>(L"ReturnValue")) == P::name::AnimBPKerfurAtvState;
+    out.inStateSec = ef.Get<float>(L"ReturnValue");
+    out.crossfadeSec = fade;
+    return true;
 }
 
 bool ReadPuppetHeadLookProbe(void* puppetActor, PuppetHeadLookProbe& out) {

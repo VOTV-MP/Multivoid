@@ -65,6 +65,18 @@ bool SetNpcOnAtv(void* npcActor, bool on);
 // False, `out` untouched, when neither body's AnimInstance reads. Game thread.
 bool GetOnAtv(void* puppetActor, bool& out);
 
+// Where the visible body's AnimBP state machine stands on the seat pose (`isOnAtv` only asks for it; the machine's update takes
+// it and blends into it): the engine's own UAnimInstance getters, read on mesh_playerVisible's AnimInstance. `inAtvState` is the
+// machine's current state being atvState (it turns true when the blend starts), `inStateSec` the time the machine has spent in
+// that state, and `crossfadeSec` the longer crossfade of its two transitions. The pose has applied when inAtvState and
+// inStateSec >= crossfadeSec. False, `out` untouched, when the AnimInstance is not a kerfur AnimBP or a getter does not
+// resolve. Game thread.
+struct SeatPoseState {
+    bool inAtvState = false;
+    float inStateSec = 0.f, crossfadeSec = 0.f;
+};
+bool ReadSeatPoseState(void* puppetActor, SeatPoseState& out);
+
 // A read-only probe of the puppet's head-look state: the LookAt clamps and alphas, the AnimBP
 // gate flags, and the world rotation of the head and neck bones. The LookAt nodes live inside
 // the AnimBP state `lookAtPlayer`, exited when lookingAtPlayer flips false, so with the

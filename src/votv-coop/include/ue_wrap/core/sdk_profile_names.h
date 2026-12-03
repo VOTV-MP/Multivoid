@@ -291,6 +291,13 @@ inline constexpr const wchar_t* MainPlayerArmEndParam = L"end";
 // The kerfur AnimBP generated class (the asset AnimBlueprint_kerfurOmega_regular plus the '_C'
 // suffix of BP-generated classes).
 inline constexpr const wchar_t* AnimBPKerfurRegularClass = L"AnimBlueprint_kerfurOmega_regular_C";
+// That AnimBP's first state machine (index 0) has two states, normalState and atvState; atvState plays the sit pose a kerfur and
+// the puppet ride in. The engine's own UAnimInstance getters (AnimGetter natives) report the machine's state by index.
+inline constexpr const wchar_t* AnimInstanceClass = L"AnimInstance";
+inline constexpr const wchar_t* AnimBPKerfurAtvState = L"atvState";
+inline constexpr const wchar_t* GetCurrentStateNameFn = L"GetCurrentStateName";                        // (MachineIndex)->FName
+inline constexpr const wchar_t* GetCurrentStateElapsedFn = L"GetInstanceCurrentStateElapsedTime";      // (MachineIndex)->float s
+inline constexpr const wchar_t* GetTransitionCrossfadeFn = L"GetInstanceTransitionCrossfadeDuration";  // (MachineIndex, TransitionIndex)->float s
 
 // The dev freecam: a spawned ACameraActor the view is pointed at (SetViewTargetWithBlend), look
 // from the game's own control rotation, moved by WASD per frame.

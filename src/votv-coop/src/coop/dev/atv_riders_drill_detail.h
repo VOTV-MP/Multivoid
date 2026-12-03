@@ -38,6 +38,7 @@ inline constexpr int kRideS = 240;     // the host's kerfur walks to the ATV and
 inline constexpr int kDriveS = 180;    // the ATV's drive to its 600 cm
 inline constexpr int kRejoinS = 480;   // the observer's restart, boot and join
 inline constexpr int kEventS = 60;     // a decision event of one step
+inline constexpr int kPoseS = 30;      // a remote body's sit pose applies (the AnimBP's machine blends in under a second)
 // A barrier between peers that are up and past the step before it. The skew at a barrier is the gap between the peers' previous
 // steps, not measured: a peer later than this ends the run INVALID, never with a wrong verdict.
 inline constexpr int kBarrierS = 60;
@@ -122,9 +123,10 @@ bool SitLocal(int& invited);
 // `playerHit` (where the game parks its hidden player) and the sitarrow, then the camera on both roles and the slot and seat
 // pose (`onAtv`) of a remote body; last, where the visible mesh renders: `meshWorld` and its `head` and `pelvis` bones (`none`
 // for a bone the mesh lacks). Both Say calls run on the game thread.
-// JudgeRemoteSeat says the line from the drill's own thread and judges it: the body of `slot` within kRigidCm of `seat`, else
-// FAIL `remote_seat_off` for `step` (naming both places), and INVALID when the body or `seat` does not read. False when it
-// said a verdict.
+// JudgeRemoteSeat waits for the body of `slot` to take the sit pose (its AnimBP's state machine in atvState for the crossfade;
+// INVALID after kPoseS), says the line from the drill's own thread and judges the visible pelvis against the ATV's `sitarrow`:
+// within the measured band above, ahead and aside, else FAIL `remote_seat_off` for `step` (naming the pelvis's height above
+// the sitarrow and the band), and INVALID when the body, its pelvis or the sitarrow does not read. False when it said a verdict.
 void SayLocalSeatOffset();
 void SayRemoteSeatOffset(uint8_t slot);
 bool JudgeRemoteSeat(uint8_t slot, int step);

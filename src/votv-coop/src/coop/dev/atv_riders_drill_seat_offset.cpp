@@ -1,7 +1,7 @@
 // coop/dev/atv_riders_drill_seat_offset.cpp -- the ATV riders drill's measurement of where each peer puts the driver: one line
 // per seating, every point in the ATV root's own axes (the offset from the root, rotated by the root's rotation undone), so the
-// lines of different peers compare. The local driver's line is a measurement only; a remote driver's body is also judged against
-// the ATV's driver seat (GetSeatTransform; JudgeRemoteSeat).
+// lines of different peers compare. The local driver's line is a measurement only; a remote driver's VISIBLE body (its pelvis
+// bone) is also judged against the game's own seat point, the ATV's `sitarrow`, once the sit pose has applied (JudgeRemoteSeat).
 //
 // The MEASURE line (`atv-seat MEASURE role=<driver|puppet>`) is the measurement the placement of a remote driver's body waits
 // on: where the body's actor stands against `playerHit` and `sitarrow`, with its capsule half-height, its visible mesh's relative
@@ -61,14 +61,16 @@ std::string Rooted(bool read, const FVector& world, const FVector& root, const F
 
 // One bone of the visible mesh in the root's axes. GetSocketLocation answers the component's own transform for a bone the
 // mesh lacks (engine_bones.h), so an answer equal to `meshWorld` is printed `none`, as is a bone that did not read.
+bool BoneWorld(void* mesh, const wchar_t* bone, const FVector& meshWorld, FVector& w) {
+    if (!E::GetBoneWorldLocationByName(mesh, bone, w)) return false;
+    constexpr float kSameCm = 0.01f;
+    return !(std::fabs(w.X - meshWorld.X) < kSameCm && std::fabs(w.Y - meshWorld.Y) < kSameCm &&
+             std::fabs(w.Z - meshWorld.Z) < kSameCm);
+}
+
 std::string BoneRooted(void* mesh, const wchar_t* bone, const FVector& meshWorld, const FVector& root, const FRotator& rot) {
     FVector w{};
-    if (!E::GetBoneWorldLocationByName(mesh, bone, w)) return "none";
-    constexpr float kSameCm = 0.01f;
-    if (std::fabs(w.X - meshWorld.X) < kSameCm && std::fabs(w.Y - meshWorld.Y) < kSameCm &&
-        std::fabs(w.Z - meshWorld.Z) < kSameCm)
-        return "none";
-    return Triple(InRootFrame(w, root, rot));
+    return BoneWorld(mesh, bone, meshWorld, w) ? Triple(InRootFrame(w, root, rot)) : "none";
 }
 
 // The one line of a seating: `actor` is the player's pawn (the driver's own machine) or the driver's body (every other
@@ -114,14 +116,26 @@ void SayLocalSeatOffset() {
 
 namespace {
 
-// One remote driver's seating, said as a line and measured: the body's place against the ATV's driver seat (GetSeatTransform:
-// ahead of its camera, on the seat), both in the ATV root's axes. `read` is false when the body, the ATV's root or the seat
-// does not read.
+// One remote driver's seating, said as a line and measured: where the visible body's pelvis stands against the ATV's `sitarrow`
+// (the game's own seat point, where its kerfur sits), both in the ATV root's axes. `read` is false when the body, the ATV's
+// root, the sitarrow or the pelvis does not read.
 struct RemoteSeat {
     bool read = false;
-    float offCm = -1.f;
-    std::string body, seat;
+    FVector fromSeat{};       // the pelvis minus the sitarrow: x ahead, y to the side, z above
+    std::string pelvis, sit;  // each in the root's axes, for the verdict's text
 };
+
+// The visible pelvis from the sitarrow, in the root's axes. False when the mesh, its pelvis bone or the sitarrow does not read.
+bool PelvisFromSeat(void* body, const FVector& sit, const FVector& root, const FRotator& rot, RemoteSeat& m) {
+    void* const mesh = ue_wrap::puppet::GetMeshPlayerVisibleComponent(body);
+    FVector meshWorld{}, pelvis{};
+    if (!mesh || !E::TryGetComponentLocation(mesh, meshWorld) || !BoneWorld(mesh, L"pelvis", meshWorld, pelvis)) return false;
+    const FVector p = InRootFrame(pelvis, root, rot), s = InRootFrame(sit, root, rot);
+    m.fromSeat = {p.X - s.X, p.Y - s.Y, p.Z - s.Z};
+    m.pelvis = Triple(p);
+    m.sit = Triple(s);
+    return true;
+}
 
 RemoteSeat MeasureRemoteSeat(uint8_t slot) {
     RemoteSeat m;
@@ -140,40 +154,69 @@ RemoteSeat MeasureRemoteSeat(uint8_t slot) {
     const bool h = ue_wrap::atv::GetPlayerHitTransform(atv, hit, hitRot);
     const bool s = ue_wrap::atv::GetSitArrowLocation(atv, sit);
     const bool c = ue_wrap::atv::GetCameraLocation(atv, camera);
-    m.body = Rooted(b, at, root, rot);
-    m.seat = Rooted(t, seat, root, rot);
     bool onAtv = false;
     const bool onRead = ue_wrap::puppet::GetOnAtv(body, onAtv);
-    SayMeasure("puppet", body, m.body, m.seat, Rooted(h, hit, root, rot), Rooted(s, sit, root, rot),
+    SayMeasure("puppet", body, Rooted(b, at, root, rot), Rooted(t, seat, root, rot), Rooted(h, hit, root, rot),
+               Rooted(s, sit, root, rot),
                " camera=" + Rooted(c, camera, root, rot) + " slot=" + std::to_string(static_cast<unsigned>(slot)) +
                    " onAtv=" + (onRead ? (onAtv ? "1" : "0") : "(unread)"),
                root, rot);
-    if (b && t) {
-        m.read = true;
-        const float dx = at.X - seat.X, dy = at.Y - seat.Y, dz = at.Z - seat.Z;
-        m.offCm = std::sqrt(dx * dx + dy * dy + dz * dz);
-    }
+    m.read = s && PelvisFromSeat(body, sit, root, rot, m);
     return m;
 }
+
+// The body's seat pose, read on the game thread: false when the puppet or its AnimBP's state machine does not read.
+bool ReadPose(uint8_t slot, ue_wrap::puppet::SeatPoseState& pose) {
+    coop::RemotePlayer* puppet = coop::players::Registry::Get().Puppet(slot);
+    void* const body = puppet && puppet->valid() ? puppet->GetActor() : nullptr;
+    return body && ue_wrap::puppet::ReadSeatPoseState(body, pose);
+}
+
+// The sit pose has applied once the AnimBP's state machine is in atvState and has stayed there for the crossfade of its
+// transitions (a seat point `isOnAtv` asks for is not the pose: the machine takes it at its next update and blends into it).
+bool PoseApplied(const ue_wrap::puppet::SeatPoseState& p) { return p.inAtvState && p.inStateSec > 0.f && p.inStateSec >= p.crossfadeSec; }
+
+// The band of the visible pelvis from the sitarrow (root axes, cm): MEASURED in run c1 p3 on the green's settled seated body,
+// pelvis 50..52 above, 43..54 ahead, 0..7 aside. The same run's standing pose (read before the pose applied) was 123..132
+// above, and the red's body at playerHit 161 above, 53 behind and 28 aside: the vertical band keeps 30+ cm of margin to the
+// seated and the standing read, and the red fails on the vertical and the ahead axes.
+constexpr float kUpMinCm = 20.f, kUpMaxCm = 90.f, kAheadMinCm = 20.f, kAheadMaxCm = 100.f, kSideCm = 25.f;
 
 }  // namespace
 
 void SayRemoteSeatOffset(uint8_t slot) { MeasureRemoteSeat(slot); }
 
 bool JudgeRemoteSeat(uint8_t slot, int step) {
+    ue_wrap::puppet::SeatPoseState pose;
+    bool poseRead = false;
+    // The read waits for the pose, which the AnimBP's own state machine reports; the bound only ends the run INVALID.
+    if (!PollFn("the remote driver's body takes the sit pose", kPoseS,
+                [&]() -> int {
+                    OnGt([&] { poseRead = ReadPose(slot, pose); });
+                    return poseRead && PoseApplied(pose) ? 1 : 0;
+                },
+                [&] {
+                    return poseRead ? std::string("the AnimBP's machine: atvState ") + (pose.inAtvState ? "yes" : "no") +
+                                          ", " + Num("%.2f", pose.inStateSec) + " s in it, crossfade " +
+                                          Num("%.2f", pose.crossfadeSec) + " s"
+                                    : std::string("the body's AnimBP state machine did not read");
+                }))
+        return false;
     RemoteSeat m;
     OnGt([&] { m = MeasureRemoteSeat(slot); });
     if (!m.read) {
-        Invalid("the remote driver's body or the ATV's seat did not read (slot " + std::to_string(slot) + ")");
+        Invalid("the remote driver's body, its pelvis or the ATV's sitarrow did not read (slot " + std::to_string(slot) + ")");
         return false;
     }
-    if (m.offCm > kRigidCm) {
-        Fail(step, "remote_seat_off",
-             "the remote driver's body " + m.body + " is " + Num("%.0f", m.offCm) + " cm from the ATV's driver seat " + m.seat +
-                 ", ahead of its camera on the seat (at most " + Num("%.0f", kRigidCm) + " cm)");
-        return false;
-    }
-    return true;
+    const FVector& d = m.fromSeat;
+    const bool upOk = d.Z >= kUpMinCm && d.Z <= kUpMaxCm;
+    if (upOk && d.X >= kAheadMinCm && d.X <= kAheadMaxCm && std::fabs(d.Y) <= kSideCm) return true;
+    Fail(step, "remote_seat_off",
+         "the remote driver's visible pelvis " + m.pelvis + " is " + Num("%.0f", d.Z) + " cm above the ATV's sitarrow " + m.sit +
+             (upOk ? ", inside the band " : ", outside the band ") + Num("%.0f", kUpMinCm) + ".." + Num("%.0f", kUpMaxCm) +
+             " cm; ahead of it " + Num("%.0f", d.X) + " cm (band " + Num("%.0f", kAheadMinCm) + ".." +
+             Num("%.0f", kAheadMaxCm) + "), aside " + Num("%.0f", d.Y) + " cm (at most " + Num("%.0f", kSideCm) + ")");
+    return false;
 }
 
 }  // namespace coop::dev::atv_riders_drill::detail
