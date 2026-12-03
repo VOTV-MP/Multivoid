@@ -411,9 +411,15 @@ void RunHost() {
         }))
         return;
     const bool absent = !harness::session_runtime::Session().IsSlotConnected(1);
+    if (!absent) {   // the marks made while it was away are not that: a run that cannot make them is INVALID, as the window's twin below
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Invalid,
+                               "the client was back before the away marks were made: no mark was made while it was away");
+        Mark("e_rows", "ABORT");
+        return;
+    }
     CoffeeSpill(60.f);
-    UE_LOGI("spill-drill: the host spilled with the client %s", absent ? "absent" : "already back (a weaker run)");
-    if (!HostMakesMarks(absent ? "while the client was away" : "with the client already back")) return;
+    UE_LOGI("spill-drill: the host spilled with the client absent");
+    if (!HostMakesMarks("while the client was away")) return;
     // The marks of the join window: made once the slot is back and before its world is ready, when it is caught there.
     if (!PS::WaitFor("the client back in slot 1", 300, [life1Gen] {
             auto& s = harness::session_runtime::Session();
@@ -711,13 +717,12 @@ void RunRejoin() {
         RejoinSays(std::to_string(g_fails));
         return;
     }
-    // A dwell, not a readiness wait: a spill this life would make twice lands within seconds, and the check below must not
-    // pass before it can; nothing signals that a copy will not come.
-    ::Sleep(5000);
-    bool here = false;
-    OnGameThread([&] {
-        here = AllHere(rows);
-        size_t missing = 0, doubled = 0;
+    // The replay is in. Its words are sent in one call when the host learns this world is ready, so on the ordered lane they
+    // precede any word the host makes later, and the lane takes them in order: `met` at the host's count means every word
+    // of the replay is done, and a row not here is missing, judged now. (A live word after them only raises `met` past it.)
+    size_t missing = 0, doubled = 0;
+    const auto count = [&] {
+        missing = doubled = 0;
         for (const Row& r : rows) {
             const size_t n = Near(r.cls.c_str(), r.at, kExact), want = Expected(rows, r);
             missing += n < want;
@@ -725,9 +730,22 @@ void RunRejoin() {
         }
         UE_LOGI("spill-drill: rejoin checked %zu spills: %zu missing, %zu doubled", rows.size(), missing, doubled);
         LogOff("rejoin", rows);
-    });
-    Check(here, "every live host spill lies here after the rejoin, none twice");
-    if (here && !pooLoaded) {
+    };
+    OnGameThread(count);
+    if (missing != 0 || rows.empty()) {
+        Check(false, "every live host spill lies here after the rejoin");
+        RejoinSays(std::to_string(g_fails));
+        return;
+    }
+    // A copy of this life's own would come through its own hook and stand until the lane's tick removes it, so the doubled check
+    // waits for the lane to have taken every decal its hook saw; a bound only says INVALID.
+    if (!WaitFor([&] { return coop::spill_sync::Blood().pending == 0 && coop::spill_sync::Leaves().pending == 0; }, 30)) {
+        RejoinSays("INVALID the lane still held decals its hook saw, so the doubled check had no settled world to read");
+        return;
+    }
+    OnGameThread(count);
+    Check(doubled == 0, "no live host spill lies here twice after the rejoin");
+    if (doubled == 0 && !pooLoaded) {
         RejoinSays("INVALID the rejoined client already held the poo class: the host's poo splat did not need the lane's load");
         return;
     }
