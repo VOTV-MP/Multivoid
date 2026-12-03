@@ -166,7 +166,8 @@ CFG_ENUM(atv_engine_drill, "atv_engine_drill", "dev", "off", "off|on|host_drives
     "'atv-engine: REJOIN' --rejoin-env VOTVCOOP_ATV_ENGINE_REJOIN=1); the rejoined copy must sound the engine, with no "
     "start cue, from the snapshot's seat. Each step is decided on events the lane records (coop/interactables/"
     "atv_drill_events), never a clock; the run ends on rig: VERDICT atv-engine PASS|FAIL|INVALID, said by the peer that "
-    "decided it. The reds are the rows atv_engine_sound_off, atv_engine_throttle_off and atv_engine_stop_off on the "
+    "decided it. The reds are the rows atv_engine_sound_off, atv_engine_throttle_off, atv_engine_stop_off and "
+    "atv_engine_adopt_cue on the "
     "listening peer. MUTATES the ATV.")
 CFG_FLAG(atv_engine_sound_off, "atv_engine_sound_off", "dev", false, "VOTVCOOP_ATV_ENGINE_SOUND_OFF",
     "Developer red arm: never set (the LISTENING peer). 1 starts no engine sound on the copy of an ATV another peer drives, "
@@ -178,3 +179,7 @@ CFG_FLAG(atv_engine_throttle_off, "atv_engine_throttle_off", "dev", false, "VOTV
 CFG_FLAG(atv_engine_stop_off, "atv_engine_stop_off", "dev", false, "VOTVCOOP_ATV_ENGINE_STOP_OFF",
     "Developer red arm: never set (the LISTENING peer). 1 never stops the engine of a copy whose seat emptied, so the ATV "
     "engine drill must FAIL at its third step (the loop is still active at the seat's change to empty).")
+CFG_FLAG(atv_engine_adopt_cue, "atv_engine_adopt_cue", "dev", false, "VOTVCOOP_ATV_ENGINE_ADOPT_CUE",
+    "Developer red arm: never set (the LISTENING peer, in the join mode). 1 plays the engine's start cue for a seat adopted "
+    "from a snapshot, as for a live one, so the ATV engine drill's join arm must FAIL at its first step (the rejoined copy's "
+    "start cue component is active).")

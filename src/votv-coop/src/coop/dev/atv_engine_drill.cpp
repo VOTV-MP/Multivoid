@@ -174,6 +174,15 @@ bool ListenerSteps(Cursors c) {
         Fail(1, "the seat was announced as the driver's and this copy's engine loop is not active");
         return false;
     }
+    // The cue component itself, not the code's own argument: a live seat's start leaves it active, a snapshot's leaves it as the
+    // game left it (inactive; the BP default is bAutoActivate false, ATV.json export 256).
+    bool cue = false;
+    if (!ReadPart(A::EngineComponent::StartCue, "start cue", cue)) return false;
+    if (cue == (join && g_second)) {
+        Fail(1, join && g_second ? "the joiner's copy shows an active start cue component for an engine that was already running"
+                                 : "a live seat's start left this copy's start cue component inactive");
+        return false;
+    }
     DE::Rec start;
     if (!NextOf(DE::kEngine, c.engine, [](const DE::Rec& r) { return r.i0 == 0; }, start) || start.i1 != 1) {
         Fail(1, "the engine loop is active and no start of this copy's engine was recorded as run");
@@ -184,8 +193,8 @@ bool ListenerSteps(Cursors c) {
                                  : "a live seat's start played no start cue");
         return false;
     }
-    UE_LOGI("atv-engine: step 1 PASS: the engine loop is active at the driver's seat change (start cue %s)",
-            start.i2 == 1 ? "played" : "suppressed");
+    UE_LOGI("atv-engine: step 1 PASS: the engine loop is active at the driver's seat change (start cue %s, component %s)",
+            start.i2 == 1 ? "played" : "suppressed", cue ? "active" : "inactive");
 
     std::string t;
     if (!g_second && !AwaitMark("d_driving", t, kSignalS)) return false;
@@ -219,26 +228,46 @@ bool ListenerSteps(Cursors c) {
     return true;
 }
 
-// The listener's baseline: the game starts no engine on a down ATV (no fuel, battery or health, underwater, zapped), so a down
-// copy is no test of the start; and with no driver the copy's loop is off, or its start could not be told from what was
-// already there. A rejoined life reads the loop only when no seat change has been recorded yet; later it would read an engine
-// already started.
+// The listener's baseline, one read on the game thread: the game starts no engine on a down ATV (no fuel, battery or health,
+// underwater, zapped), so a down copy is no test of the start; and with no driver the copy's loop and its drive sound are off
+// (the BP default of both is bAutoActivate false, ATV.json exports 254 and 255), or the start and the throttle could not be told
+// from what was already there. A rejoined life reads each only while its own event is not recorded yet: a seat change for the
+// loop, a throttle edge for the drive sound; later it would read an engine already started.
 bool Baseline() {
-    bool read = false, down = false;
-    OnGt([&] { read = A::ReadIsDown(AD::Atv(g_key), down); });
-    if (!read || down) {
-        Invalid(read ? "the ATV is down (fuel, battery, health, water or a zap), so no engine starts on any copy"
-                     : "the copy's isDown could not be read");
+    bool down = false, readDown = false, readLoop = false, readDrive = false, loop = false, drive = false;
+    uint32_t seats = 0, throttles = 0;
+    OnGt([&] {
+        void* const atv = AD::Atv(g_key);
+        readDown = A::ReadIsDown(atv, down);
+        seats = DE::Count(DE::kSeatChange);
+        throttles = DE::Count(DE::kThrottle);
+        readLoop = A::ReadEngineComponentActive(atv, A::EngineComponent::DriveLoop, loop);
+        readDrive = A::ReadEngineComponentActive(atv, A::EngineComponent::DriveStart, drive);
+    });
+    if (!readDown || down) {
+        Invalid(readDown ? "the ATV is down (fuel, battery, health, water or a zap), so no engine starts on any copy"
+                         : "the copy's isDown could not be read");
         return false;
     }
-    if (g_second && DE::Count(DE::kSeatChange) != 0) {
-        UE_LOGI("atv-engine: the rejoined copy's seat was announced before its baseline: not read (a new world's loop is off)");
-        return true;
+    if (g_second && seats != 0) {
+        UE_LOGI("atv-engine: the rejoined copy's seat was announced before its baseline: the loop is not read (a new world's loop is off)");
+    } else {
+        if (!readLoop) {
+            Invalid("the copy's engine loop component could not be read");
+            return false;
+        }
+        if (loop) {
+            Invalid("the copy's engine loop is active before any seat, so its start could not be told");
+            return false;
+        }
     }
-    bool on = false;
-    if (!ReadPart(A::EngineComponent::DriveLoop, "engine loop", on)) return false;
-    if (on) {
-        Invalid("the copy's engine loop is active before any seat, so its start could not be told");
+    if (g_second && throttles != 0) return true;
+    if (!readDrive) {
+        Invalid("the copy's drive-start component could not be read");
+        return false;
+    }
+    if (drive) {
+        Invalid("the copy's drive-start component is active before any throttle, so its start could not be told");
         return false;
     }
     return true;
@@ -349,8 +378,8 @@ bool RunListener() {
     if (g_mode == Mode::Join && !g_second) {
         // Life 1 ends here: the rig restarts this client at the marker, with the host still on the throttle.
         if (!AwaitMark("d_driving", t, kSignalS)) return false;
+        PS::Mark("l_leaving");   // the marker first: the rig restarts this peer on the line below
         UE_LOGI("atv-engine: REJOIN the listener leaves and is restarted by the rig");
-        PS::Mark("l_leaving");
         PollFn("the rig's restart of the listener", kSignalS, [] { return 0; });
         return false;
     }

@@ -60,6 +60,11 @@ bool RedStopOff() {
     return v;
 }
 
+bool RedAdoptCue() {
+    static const bool v = coop::config::ResolveFlag(coop::config_registry::rows::atv_engine_adopt_cue);
+    return v;
+}
+
 // Settles the copy's engine against the table, the local slot and the engine's own seat fields, read now. Called at each event
 // that can change what the table and the game's own sound say: a seat change (OnSeatEngine), and the end of the game's own
 // dismount of this peer's player (OnDismountPost, `gameSwitchedOff`: the game has just stopped every sound this copy made, ours
@@ -105,7 +110,7 @@ void SettleEngine(AtvEntry& e, bool withCue, bool gameSwitchedOff) {
 void OnSeatEngine(const coop::atv_seat_table::Change& c) {
     if (c.occupantBefore == c.occupantAfter) return;   // a syncer or rider change
     AtvEntry* const e = FindEntryMutable(*c.key);
-    if (e) SettleEngine(*e, std::strcmp(c.why, coop::atv_seat_table::kWhyAdopt) != 0, false);
+    if (e) SettleEngine(*e, RedAdoptCue() || std::strcmp(c.why, coop::atv_seat_table::kWhyAdopt) != 0, false);
 }
 
 // The game's dismount reads `player` (a valid one, or it does nothing, ATV.cpp:4048-4056), so a dismount of this peer's own
