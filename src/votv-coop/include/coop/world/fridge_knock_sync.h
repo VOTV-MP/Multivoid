@@ -33,6 +33,11 @@ void Tick();
 // A client's receiver: true when the cue was this lane's.
 bool OnCue(const coop::net::EventCuePayload& p);
 
+// HOST: a joiner at its world-ready while the fridge is knocking (`knocking` set, from startKnocking's start to its last
+// knock) is sent the big knock, which runs on its copy from its start. The quiet knock is one sound with no state that
+// stands, so a joiner is sent nothing for it (coop/session/connect_replay). Game thread.
+void SendJoin(int slot);
+
 void OnDisconnect();
 
 }  // namespace coop::fridge_knock_sync

@@ -277,6 +277,21 @@ host has none (116: the host's saucers, sent to a joiner at its world-ready, the
 with the lane off, its mothership stood at alpha 0 and its saucers never showed; after, its mothership tracked the host's
 alpha, its UFO showed and flew, its saucers showed and blinked its lights, and the host's car reached it.
 
+### The basement fridge and the skeleton chair
+
+The basement fridge (`fridgeGlow_C`) rolls its own knocks on each machine: past day 14 its `timer_3knock` may run
+`startKnocking` once a session (three knocks with a world camera shake each, then the figure), and its
+`timer_removeObscurity` may run `knockObscurity` (a quieter knock). A client refuses both timers; the host's fridge is the
+one, and `coop/world/fridge_knock_sync` sends a knock that started (`knocked` set: EventCue 133; `knockamount` spent: 134,
+its volume and pitch), which the client plays on its own fridge. A joiner whose world-ready finds the host's fridge
+mid-knock (`knocking` set) is sent 133 and runs the knock from its start; the quiet knock is one sound with no state
+that stands, so a joiner is sent none `[?]`. The centre chair's skeleton (`triggerBase_skeleChair_C::runTrigger`, a level
+box touched once) is the host's too (`coop/world/skele_chair_sync`, EventCue 141): a client's own run is refused, the host's
+run is sent at the trigger's place and run once on each client unless a skeleton already sits there, and a joiner is sent
+it while the host's skeleton stands. The skeleton is a plain actor the game does not save, so the cue is its only carrier
+`[?]`. The drill is `coop/dev/event_cue_drill` (arms `fridge`, `fridge_quiet`, `skeleton`, `join_fridge`, `join_skeleton`;
+red: the client's `event_cue_send_off`); its rig proof is owed `[?]`.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's

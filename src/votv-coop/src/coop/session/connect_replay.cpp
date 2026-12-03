@@ -58,7 +58,9 @@
 #include "coop/creatures/kerfur_dress_sync.h"
 #include "coop/interactables/generator_sync.h"
 #include "coop/props/printer_sync.h"
+#include "coop/world/fridge_knock_sync.h"
 #include "coop/world/skele_chair_sync.h"
+#include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/keypad_sync.h"
@@ -163,6 +165,7 @@ void ConnectReplayForSlot(int slot) {
     coop::order_queue_sync::QueueConnectBroadcastForSlot(slot);  // the delivery order queue: a reset + every queued order
     coop::turbine_sync::QueueConnectBroadcastForSlot(slot);  // wind-turbine facing/spin snap
     coop::woodchipper_sync::QueueConnectBroadcastForSlot(slot);  // every woodchipper again
+    coop::woodchipper_chip_sync::SendJoin(slot);  // and each one that is chipping: the cue is an edge, the state above carries none
     coop::flood_sync::SendJoin(slot);                            // and the basement's pipes and flood
     coop::generator_sync::SendJoin(slot);                        // and every portable generator
     coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
@@ -173,6 +176,7 @@ void ConnectReplayForSlot(int slot) {
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
     coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
+    coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm

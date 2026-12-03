@@ -95,6 +95,15 @@ void SendCue(uint32_t cue, float x, float y) {
     if (g_session->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p))) ++g_sent;
 }
 
+// The big knock to one joiner: the run that is under way, from its start (its knocks, the shake, the figure).
+void SendCueToSlot(uint32_t cue, float x, float y, int slot) {
+    N::EventCuePayload p{};
+    p.cueId = cue;
+    p.x = x;
+    p.y = y;
+    if (g_session->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p))) ++g_sent;
+}
+
 // The fridge's two timers are each player's own dice: a client's are refused, so only the host's fridge knocks.
 sg::Verdict OnTimerPre(const sg::Call&) {
     if (!IsClient() || g_running) return sg::Verdict::Run;
@@ -165,6 +174,14 @@ bool OnCue(const N::EventCuePayload& p) {
     UE_LOGI("fridge_knock_sync: CLIENT the host's %s (ran=%d)",
             p.cueId == kCueKnocking ? "fridge knocking" : "quiet fridge knock", ran ? 1 : 0);
     return true;
+}
+
+void SendJoin(int slot) {
+    if (!IsHost() || slot <= 0) return;
+    void* const fridge = Fridge();
+    if (!fridge || !ReadFlag(fridge, L"knocking")) return;
+    SendCueToSlot(kCueKnocking, 0.f, 0.f, slot);
+    UE_LOGI("fridge_knock_sync: HOST slot %d's world is ready while the fridge is knocking -- sent to it", slot);
 }
 
 void OnDisconnect() {
