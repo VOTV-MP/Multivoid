@@ -166,7 +166,14 @@ void TakeThrottle(AtvEntry& e, uint8_t driveBits) {
     e.throttle = throttle;
     const bool shown = e.engineShown && !e.localSeated;
     if (shown) SteerDriveSound(e);
-    if (DE::On()) DE::Note(DE::kThrottle, throttle ? 1 : 0, shown ? 1 : 0, 0, 0.f, 0.f, 0.f, DE::KeyTag(e.key));
+    if (DE::On()) {
+        // The drive-start component as the steer left it, read at the edge: the sound it plays follows the throttle, the
+        // brake and the ATV's own course, so a later read says what the ATV did since, not what the edge made.
+        int32_t driveActive = -1;
+        bool on = false;
+        if (shown && A::ReadEngineComponentActive(e.actor, A::EngineComponent::DriveStart, on)) driveActive = on ? 1 : 0;
+        DE::Note(DE::kThrottle, throttle ? 1 : 0, shown ? 1 : 0, driveActive, 0.f, 0.f, 0.f, DE::KeyTag(e.key));
+    }
 }
 
 }  // namespace coop::atv_sync

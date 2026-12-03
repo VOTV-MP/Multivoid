@@ -1,13 +1,13 @@
 // coop/dev/atv_engine_drill.h -- [dev] the ATV engine drill: the engine of an ATV another peer drives is heard on this peer's
 // copy, decided on events the ATV lane records (coop/interactables/atv_drill_events), never a clock. Two peers, armed by
-// `atv_engine_drill=<mode>` on BOTH: the host picks an ATV; the DRIVER walks to it, sits, holds the throttle, lets go and gets off;
+// `atv_engine_drill=<mode>` on BOTH: the host picks an ATV; the DRIVER walks to it, sits, holds the throttle, lets go, gets off;
 // the LISTENER reads its own copy's engine components. `on`: the client in slot 1 drives, the host listens. `host_drives`: the
-// host drives, the client listens. `join`: `host_drives` with the listening client leaving and rejoining on the host's held
-// throttle (mp.py --rejoin; the second life is told by VOTVCOOP_ATV_ENGINE_REJOIN=1). The listener's steps:
+// host drives, the client listens. `join`: `host_drives`, the listening client leaving and rejoining on the host's held throttle
+// (mp.py --rejoin; the second life: VOTVCOOP_ATV_ENGINE_REJOIN=1). The listener's steps:
 //   0 a baseline, one read: the loop (`audio_car_drive_loop`) is inactive before any seat, the drive-start component before a throttle
-//   1 at the seat's change to the driver: the loop is active, and the start cue component (`audio_car_start_Cue`) is active for a
-//     live seat, inactive for the rejoined copy's snapshot seat
-//   2 when its copy takes the driver's throttle: the drive-start component (`audio_car_drive_start`) is active
+//   1 at the seat's change to the driver: the loop is active, the start cue (`audio_car_start_Cue`) active for a live seat only
+//   2 when its copy takes the driver's throttle: the drive-start component (`audio_car_drive_start`) is active, as the lane read it
+//     at the edge (the sound follows the ATV's course after it)
 //   3 at the seat's change to empty: the loop and the drive-start component are inactive
 // An unreadable component is INVALID, never "inactive". The listener says `rig: VERDICT atv-engine PASS|FAIL|INVALID`; either
 // peer's FAIL or INVALID is marked for the other, and a time bound can only say INVALID. The reds are the rows `atv_engine_sound_off`,

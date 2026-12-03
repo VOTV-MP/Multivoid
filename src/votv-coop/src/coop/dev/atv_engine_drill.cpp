@@ -196,16 +196,19 @@ bool ListenerSteps(Cursors c) {
     UE_LOGI("atv-engine: step 1 PASS: the engine loop is active at the driver's seat change (start cue %s, component %s)",
             start.i2 == 1 ? "played" : "suppressed", cue ? "active" : "inactive");
 
-    std::string t;
-    if (!g_second && !AwaitMark("d_driving", t, kSignalS)) return false;
+    // The throttle's edge, judged by what the lane recorded at it: the drive-start component read right after the steer. The
+    // driver's hold goes on while the ATV runs on, and that sound follows the ATV's course, so a read made later would judge
+    // the ride and not the edge.
     DE::Rec edge;
     if (!PollFn("the driver's throttle taken by this copy", kSignalS, [&] {
             return NextOf(DE::kThrottle, c.throttle, [](const DE::Rec& r) { return r.i0 == 1; }, edge) ? 1 : 0;
         }))
         return false;
-    bool drive = false;
-    if (!ReadPart(A::EngineComponent::DriveStart, "drive-start", drive)) return false;
-    if (edge.i1 != 1 || !drive) {
+    if (edge.i1 == 1 && edge.i2 < 0) {
+        Invalid("the copy's drive-start component could not be read at the throttle's edge");
+        return false;
+    }
+    if (edge.i1 != 1 || edge.i2 != 1) {
         Fail(2, edge.i1 != 1 ? "the driver's throttle was taken by a copy that shows no engine"
                              : "the driver's throttle was taken and this copy's drive-start component is not active");
         return false;

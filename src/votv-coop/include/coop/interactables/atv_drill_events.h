@@ -49,7 +49,7 @@ enum Event : int {
     kRefused,      // HOST: a request answered with a refusal. i0 op, i1 reason, i2 slot
     kBatteryBound, // a prop_atvcarbattery_C mirror bound by the prop lane (a client's arrival of a host-spawned battery). i0 the actor's object slot
     kBatteryCharged, // a save record applied onto a prop_atvcarbattery_C (a client's mirror takes the charge only from it). i0 the actor's object slot, f0 its charge after
-    kThrottle,     // a block's throttle edge was taken by this copy (atv_engine). i0 1 down / 0 up, i1 1 when this copy shows the engine (the drive sound is steered), i3 KeyTag
+    kThrottle,     // a block's throttle edge was taken by this copy (atv_engine). i0 1 down / 0 up, i1 1 when this copy shows the engine (the drive sound is steered), i2 the drive-start component's IsActive read after the steer (1 active, 0 inactive, -1 not read: no engine shown or the call failed), i3 KeyTag
     kEngine,       // a copy's engine sound was started or stopped for a seat change (atv_engine), after its calls ran. i0 0 start / 1 stop, i1 1 when every call ran, i2 1 when a start played the start cue, i3 KeyTag
     kEventCount
 };
