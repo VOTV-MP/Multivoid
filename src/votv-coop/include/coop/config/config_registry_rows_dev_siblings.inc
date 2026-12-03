@@ -90,3 +90,5 @@
 #include "coop/config/config_registry_rows_dev_event_cue.inc"
 // The puppet gravity gun drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_puppet_gravgun.inc"
+// The butter churn drill's red arms and its knob: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_churn.inc"

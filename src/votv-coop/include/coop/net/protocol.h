@@ -1516,12 +1516,14 @@ enum class ReliableKind : uint16_t {
     // sender's reach and switches its own copy, whose PropSwitchState answers; a refusal is answered with the host's
     // state, to the asker. Never relayed. PropSwitchPayload.
     PropSwitchIntent = 307,
-    // HOST->ALL: a butter churn's milk, churning speed and butter (coop/props/butter_churn_sync), when a churn, a pour or a
-    // take changed them; to a joiner, every churn at its ready edge; to one asker, a refusal's state, or the grant of a
-    // take (`grant`), which its copy runs into its own inventory. Never relayed; not pre-world. ButterChurnStatePayload.
+    // HOST->ALL: a butter churn's milk, churning speed and butter (coop/props/butter_churn_sync), when a churn, a pour, a
+    // take or its own tick changed them; to a joiner, every churn at its ready edge; to one asker, a refusal's state, or
+    // the grant of a pour or a take (`granted`), which its copy runs on its own side. Never relayed; not pre-world.
+    // ButterChurnStatePayload.
     ButterChurnState = 308,
-    // CLIENT->HOST: this client's churn, pour or take of a churn's butter. The host judges the sender's reach and runs
-    // it on its own copy; a take is granted to one asker. Never relayed. ButterChurnAskPayload.
+    // CLIENT->HOST: this client's churn, pour or take of a churn's butter, and its answer to a grant (taken or returned,
+    // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
+    // reserved for one asker. Never relayed. ButterChurnAskPayload.
     ButterChurnAsk = 309,
     // HOST->ALL: a garbage container's contents (the keys of the props its itemsInside lists) and whether it can be held
     // and collected, when any changes, and every container again to a joiner at its ready edge. A client's copy writes the
@@ -2560,13 +2562,14 @@ struct PropSwitchPayload {
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
 
 // A butter churn's state (ButterChurnState): its element id, its `speed`, its `milkPercent`, and whether it holds butter;
-// `grant` is set on the one copy of a take the host granted, sent to its asker alone.
+// `granted` is set on the one copy of a take or a pour the host granted, sent to its asker alone. A receiver drops a
+// `granted` past 2 and a pad that is not zero.
 struct ButterChurnStatePayload {
     uint32_t eid;
     float    speed;
     float    milk;
     uint8_t  hasButter;  // 1: the milk is churned to butter, not yet taken
-    uint8_t  grant;      // 1: this slot's take is granted; its copy runs its own take
+    uint8_t  granted;    // 0 none; 1 this slot's take is granted (its copy runs its own take); 2 its pour is granted
     uint8_t  pad[2];     // zero
 };
 static_assert(sizeof(ButterChurnStatePayload) == 16, "ButterChurnStatePayload must be 16 bytes");
@@ -2574,7 +2577,8 @@ static_assert(sizeof(ButterChurnStatePayload) == 16, "ButterChurnStatePayload mu
 // A client's act on a butter churn (ButterChurnAsk): the churn's element id and the act.
 struct ButterChurnAskPayload {
     uint32_t eid;
-    uint8_t  op;      // 1 churn (its action 4), 2 pour a carton of milk, 3 take the butter (its action 7)
+    uint8_t  op;      // 1 churn (its action 4), 2 pour a carton of milk, 3 take the butter (its action 7); the answers to a
+                      // grant: 4 taken, 5 returned (a take), 6 poured, 7 not poured (a pour); any other is refused
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");

@@ -41,8 +41,9 @@ each record, the desk lamp's neck aim and the tripod's angle, is the record lane
 no switch. The shape is MTA's: the server judges a
 client's change to a synced element and sends the authoritative value back to the source when it refuses.
 
-A client refuses the smoke detector's own `check`, since the fires are the host's, and may only ask it silenced: an ask
-to sound it is refused and answered with the host's state.
+A client refuses the smoke detector's own `check`, since the fires are the host's (each refusal is counted, the first is
+said), and may only ask it silenced: a press asks it off whatever the copy reads, and an ask to sound it is refused and
+answered with the host's state.
 
 ## The butter churn
 
@@ -50,14 +51,18 @@ The butter churn (`prop_butterchurn_C`) takes a held milk carton poured on it (i
 `milkPercent` 100), is cranked by its action 4 (`speed` raised, its tick on), turns the milk to butter in its own tick
 (`hasButter`), and its action 7 puts the butter in the taker's inventory. Each peer ran that alone, so a client's churn
 made butter on its machine only and two players could each take one. It is the host's (`coop/props/butter_churn_sync`):
-a client's crank and take are refused at the script-body gate and asked of the host (`ButterChurnAsk`), and its pour
-runs on its copy, where the carton is in its hand, and is asked too. The host judges the sender's reach (6 m), cranks
-its own churn, pours, or clears the butter and grants the take to that one asker, whose copy then runs its own action 7
-into its own inventory. Each change goes to every client (`ButterChurnState`), which writes the host's milk and butter
-and replays a crank through its copy's own action 4, so its crank turns and its sound plays; a joiner gets every churn
-at its ready edge `[V]` (a fork-only drill, three peers: slot 1's ten cranks made the host's butter, its copy and a slot
-that joined after showed it, and slot 1's take was granted to it alone, the butter pocketed and every peer's churn
-empty after). A pour is not run on the rig: it wants a carton in a hand.
+a client's crank, pour and take are refused at the script-body gate and asked of the host (`ButterChurnAsk`), which
+judges them as it judges a switch (a queue per sender, the sender's reach of the churn, a body that has taken a pose, a
+living sender). A crank the host runs on its own churn. A pour and a take are two phases: the host reserves the churn
+for the asker and grants (`ButterChurnState`), the asker's copy runs its own body, the carton destroyed or the butter
+pocketed into its own inventory, and answers what came of it; only then does the host change the churn, and a peer that
+answers without holding the reservation is refused. A pour needs a carton of milk in the asker's hand, which the host
+reads from the hand lane and spends at the answer. A butter that did not fit the asker's inventory is returned, and the
+host keeps its butter. The butter a take makes is spawned on the asker and pocketed, never an element. Each change goes
+to every client, which writes the host's milk and butter and replays a crank through its copy's own action 4, so its
+crank turns and its sound plays; the butter the host's own tick makes is announced as its edge, and a client's copy keeps
+the host's milk and butter across its own tick. A joiner gets every churn at its ready edge. A reservation ends with its
+holder's answer or its leaving.
 
 ## Who owns what
 
@@ -74,7 +79,7 @@ empty after). A pour is not run on the rig: it wants a carton in a hand.
 |---|---|---|
 | `PropSwitchState` | the host to all, or a joiner or a refused asker alone | the prop's id (a tripod's, for its head), whether it is on, the plate's heat level |
 | `PropSwitchIntent` | a client to the host | the same, as the press would leave the prop |
-| `ButterChurnState`, `ButterChurnAsk` | the host to all, a grant or a refusal to its asker alone; a client to the host | a churn's speed, milk and butter, and a take granted; a client's crank, pour or take |
+| `ButterChurnState`, `ButterChurnAsk` | the host to all, a grant or a refusal to its asker alone; a client to the host | a churn's speed, milk and butter, and a pour or take granted; a client's crank, pour or take, and its answer to a grant |
 
 ## Late join
 
@@ -85,15 +90,16 @@ counted.
 
 ## Measured
 
-Nothing is measured on this tree yet `[?]`. A drill (`harness/autotest/autotest_switch`, the row `switch_drill`) has the
+Nothing is measured on this tree yet `[?]`. The drills: `churn_drill` (`harness/autotest/autotest_churn`) judges the
+churn's crank, take, return, race, pour, empty-hand pour and far crank, and `switch_drill=smoke` the smoke detector's
+legs. The switch drill (`harness/autotest/autotest_switch`, the row `switch_drill`) has the
 client press seven props the host dropped, judges that the host's copy changed once and both copies read alike, has a
 client far from a lamp forge an ask the host must refuse and answer, has a rejoined client read the cast the host
 switched on after the cut of its world, and has a client publish its lamp's record switched on, which must leave the
 host's lamp off.
 
-`[V]` on the fork's build of the smoke detector (a fork-only drill, three peers): the host's alarm sounded on slot 1's
-copy, slot 1's silence switched the host's off, slot 1's own alarm was refused and its copy put back, and the host's
-alarm again reached slot 1 and a slot that joined after.
+The smoke detector: a client's own check is cancelled and counted, its silence press turns the host's alarm off on
+every peer, and a forged ask to sound it is refused and answered `[?]`.
 
 ## Known limits
 
