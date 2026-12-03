@@ -111,6 +111,21 @@ carries the body's flight to every player.
 `[V]` (`coop/dev/entity_probe`, `tools`, three peers): slot 1 flipped a can; the host took the ask, drove the can's
 flight and rested it 15 cm higher, and slot 2 was handed the new place.
 
+## A held item used on a world prop that turns it into another
+
+A baking tray used with cookie dough in the hand becomes a tray of raw cookies (the library's `replaceProp`), a bread mold
+used with a dough ball becomes a filled mold, and a meatball used with fries makes a streamer bait beside it (each the
+game's `playerUsedOn`). A client's result was born on that client alone, since no player spawn verb authored it, while the
+tray's and the mold's end crossed: everyone else lost the item. Now a client's use is cancelled and asked of the host as a
+prop_act family (`UsedOn`, `coop/props/prop_act_usedon`): the host checks the hand holds the right item and grants; the
+client's replay destroys its own held item, as the game's verb does, and commits; the host spends the hold and makes the
+result on its copy (the library's replace for the tray, the gamemode's own spawn by row name for the mold and the meatball),
+so the result and the old prop's end reach every player.
+
+`[V]` (`coop/dev/entity_probe`, `usedon`, three peers): slot 1's cookie dough, dough ball and fries on the host's tray, mold
+and meatball made a cookie tray, a filled mold and a streamer bait on the host; slot 1 showed the same three, the originals
+gone, and slot 2 was sent the cookie tray.
+
 ## What a wasp nest, the wend skull and a bomb bottle mint
 
 A wasp nest's `hitted` wakes it (its swarm cloud and buzz) and loops minting `waspSwarm_C` swarms while player 0 is

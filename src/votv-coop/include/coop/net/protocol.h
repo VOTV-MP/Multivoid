@@ -3581,8 +3581,10 @@ static_assert(sizeof(BucketStatePayload) <= 256 - 20 - 8,
 // 1..20; BucketTrowel (a held trowel into a concrete bucket) nothing; BagTransfer (a held cement bag against a world bag) one
 // byte, 0 a unit from the held bag to the world bag, 1 a unit from the world bag to the held bag.
 inline constexpr uint8_t kPropActVerbBytes = 28;
+// UsedOn (a held item used on a world prop that turns it into another, coop/props/prop_act_usedon) names the prop and
+// carries its kind in `verb`, one byte 1..3.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
-                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11 };
+                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, UsedOn = 12 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5 };
 inline constexpr uint8_t kPropActReasons = 6;   // Granted..QueueFull: the per-reason counter width
 
