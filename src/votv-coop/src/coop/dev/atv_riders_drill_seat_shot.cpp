@@ -1,15 +1,17 @@
 // coop/dev/atv_riders_drill_seat_shot.cpp -- the ATV riders drill's picture of a judged seat. A dev aid, never a part of the
 // verdict: the peer's camera is turned at the judged pelvis and one line, `rig: SHOT <label>`, tells the rig's watcher to take
 // a picture of this peer's window (the game's own in-process capture is black for 3D gameplay).
-//
+
 // A seat is only seen from near it. The observer stands where it joined (the KPP gate, about 780 m from the ATV: the log of
 // its own teleport and the ATV's place), so before its picture it is put on foot beside the ATV: a NavMesh point on the ATV's
 // left or right, at least the ATV's half-width plus kClearCm from the centre of its bounds and kBodyClearCm from every other
-// player's body and the drill's kerfur, with a route to the ATV. The move is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's
+// player's body and the drill's kerfur, with a route to the ATV and a clear line of sight from its eye to the pelvis (both
+// sides are tried). The move is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's
 // stage do), never a raw TeleportTo onto a computed offset. The ATV's front and rear are never stands: they lie on the axis of
 // the drill's drives. The observer stays at its stand: nothing its later steps read depends on where it stands (they read
-// events). A seated peer has no controller and so no camera to turn: it takes no picture and says so.
-//
+// events). A seated peer has no controller and so no camera to turn: it takes no picture and says so. The host sets the
+// clock to noon at the drill's start (HostSetsNoon), so the pictures are taken in daylight.
+
 // Only a PASS is pictured: a FAIL ends the run at once (the rig kills the peers on it), so no picture follows one.
 // The label is `atv-seat-<role|rejoined>-step<N>-pass`, one per call site (the rejoined life names itself).
 
@@ -17,11 +19,14 @@
 
 #include "coop/dev/atv_riders_join_hold.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/set_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/teleport_client.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_nav.h"
@@ -44,6 +49,7 @@ using ue_wrap::FVector;
 constexpr float kStandCm = 300.f;      // the least lateral distance of the stand from the ATV's root
 constexpr float kClearCm = 150.f;      // the stand lies at least the ATV's half-width plus this from its root
 constexpr float kBodyClearCm = 100.f;  // and at least this far (horizontally) from every player's body
+constexpr float kEyeCm = 160.f;        // the stand's eye above the NavMesh floor, for the sight trace
 constexpr float kSlipCm = 50.f;        // the NavMesh point may lie this far (horizontally) from the wanted stand
 constexpr float kRouteEndCm = 150.f;   // a route to the ATV counts when it ends this near the ATV's own NavMesh point
 constexpr float kLandedCm = 40.f;      // the observer has landed when it stands this near its stand
@@ -82,6 +88,26 @@ bool NearABody(const FVector& at, void* kerfur) {
     return kerfur && E::TryGetActorLocation(kerfur, p) && std::hypot(p.X - at.X, p.Y - at.Y) < kBodyClearCm;
 }
 
+// Why the camera at `eye` does not see `aim`: the class of the first thing a line trace between them meets (static and dynamic
+// level geometry and props, and physics bodies; the ATV, the remote players' bodies and the kerfur are ignored, they are what
+// is looked at), or the text that the trace did not resolve; empty when the line is clear. Game thread.
+std::string SightRefusal(void* me, void* atv, void* kerfur, const FVector& eye, const FVector& aim) {
+    std::vector<void*> ignore{atv};
+    if (kerfur) ignore.push_back(kerfur);
+    auto& reg = coop::players::Registry::Get();
+    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+        coop::RemotePlayer* const puppet = reg.Puppet(static_cast<uint8_t>(slot));
+        if (void* const body = puppet && puppet->valid() ? puppet->GetActor() : nullptr) ignore.push_back(body);
+    }
+    constexpr uint8_t kTypes[3] = {0, 1, 3};   // WorldStatic, WorldDynamic, PhysicsBody
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::LineHitForObjects(me, eye, aim, kTypes, 3, ignore.data(), static_cast<int32_t>(ignore.size()), &hit))
+        return "the sight trace did not resolve";
+    if (!hit.blocked) return {};
+    const std::wstring cls = hit.actor ? ue_wrap::reflection::ClassNameOf(hit.actor) : L"(no actor)";
+    return "sight blocked by " + std::string(cls.begin(), cls.end());   // class names are ASCII
+}
+
 // The stand and the landing, on the game thread: false with `why` set when no stand was found or the teleport did not report.
 // One log line says the ATV's measurements and why each side was refused.
 bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, const char*& why) {
@@ -112,7 +138,7 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
     const float minLateral = halfWidth + kClearCm;
     const float lateral = minLateral + kSlipCm > kStandCm ? minLateral + kSlipCm : kStandCm;
     void* const kerfur = kerfurEid ? KerfurActorGt(kerfurEid) : nullptr;
-    const char* refused[2] = {"not tried", "not tried"};
+    std::string refused[2] = {"not tried", "not tried"};
     int pick = -1;
     for (int i = 0; i < 2 && pick < 0; ++i) {
         const float side = i == 0 ? 1.f : -1.f;
@@ -139,6 +165,12 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
             refused[i] = "no route from it to the ATV";
             continue;
         }
+        // Both sides are tried: a side is taken only when its camera sees the pelvis through nothing but the ATV and the pawns.
+        const std::string blocked = SightRefusal(me, atv, kerfur, {stand.X, stand.Y, stand.Z + kEyeCm}, aim);
+        if (!blocked.empty()) {
+            refused[i] = blocked;
+            continue;
+        }
         refused[i] = "taken";
         pick = i;
         centre = {stand.X, stand.Y, stand.Z + half};   // the capsule's centre stands one half-height above the floor
@@ -146,7 +178,7 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
     UE_LOGI("atv-seat: stand: root=(%.0f,%.0f,%.0f) origin=(%.0f,%.0f,%.0f) extent=(%.0f,%.0f,%.0f) "
             "halfWidth=%.0f minLateral=%.0f wanted=%.0f; left: %s; right: %s",
             root.X, root.Y, root.Z, origin.X, origin.Y, origin.Z, extent.X, extent.Y, extent.Z, halfWidth, minLateral, lateral,
-            refused[0], refused[1]);
+            refused[0].c_str(), refused[1].c_str());
     if (pick < 0) {
         why = "no free NavMesh stand with a route to the ATV lies at its left or right";
         return false;
@@ -240,6 +272,19 @@ void PictureOfSeat(int step, const FVector& aim) {
     }
     const std::string who = coop::dev::atv_riders_join_hold::RejoinedLife() ? "rejoined" : RoleName(MyRole());
     UE_LOGI("rig: SHOT atv-seat-%s-step%d-pass", who.c_str(), step);
+}
+
+void HostSetsNoon() {
+    bool set = false;
+    for (int i = 0; i < kWaitSteps && !set; ++i) {
+        if (Aborted()) return;
+        OnGt([&] { set = coop::dev::set_clock::ApplyTimeFraction(0.5f); });
+        if (!set) PS::detail::SleepStep();   // the clock is not resolved yet
+    }
+    if (set)
+        UE_LOGI("atv-riders: the host set the clock to noon: the pictures are taken in daylight");
+    else
+        UE_LOGI("atv-riders: the host could not set the clock to noon: the pictures are taken at the save's hour");
 }
 
 }  // namespace coop::dev::atv_riders_drill::detail

@@ -185,6 +185,7 @@ bool ClientArrive(Role me) {
 
 bool RunHost() {
     std::string t, why;
+    HostSetsNoon();   // before any join window: a joiner loads into the host's day
     if (coop::dev::atv_riders_arm::RunsFirstJoin() && !HostFirstJoin()) return false;
     if (!AwaitMark("c_ready", t, kJoinS) || !AwaitMark("o_ready", t, kJoinS)) return false;
     if (g_key.empty()) g_key = coop::dev::atv_gate_drill::detail::ChooseAtv();   // step 0 chose it when it ran

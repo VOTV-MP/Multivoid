@@ -143,6 +143,9 @@ bool JudgeRemoteSeat(uint8_t slot, int step);
 // atv-seat-<role|rejoined>-step<N>-pass` is logged for the rig's watcher. A seated peer has no controller: it logs the reason
 // (each reason once) and takes no picture.
 void PictureOfSeat(int step, const ue_wrap::FVector& aim);
+// The host sets the game clock to noon (set_clock::ApplyTimeFraction, which time_sync carries to every peer) before the join
+// window, so the pictures are taken in daylight. A dev aid: a clock that does not resolve in 5 s is logged, never a verdict.
+void HostSetsNoon();
 
 // ---- the steps, in the order the drill runs them ----
 
