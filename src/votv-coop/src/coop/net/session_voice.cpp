@@ -72,6 +72,11 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
     if (vm.frame.opusLen > kVoiceMaxOpusBytes ||
         kVoiceFrameHeadBytes + vm.frame.opusLen > bodyLen)
         return;  // truncated/poisoned datagram
+    // A jam drops a radio frame here, on the host, before anyone can hear it; a burst's stop marker still passes.
+    if (cfg_.role == Role::Host && (vm.frame.flags & kVoiceFlagRadio) != 0 && vm.frame.opusLen > 0 &&
+        voiceRadioJammed_.load(std::memory_order_relaxed)) {
+        return;
+    }
     {
         std::lock_guard<std::mutex> lk(voiceInboxMutex_);
         VoiceSlotRing& r = voiceRings_[routeSlot];

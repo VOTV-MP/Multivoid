@@ -250,6 +250,8 @@ CFG_ENUM(voice_mode, "voice.mode", "voice", "ptt", "ptt|activation", "VOTVCOOP_V
     "Voice transmit mode: ptt = push-to-talk, activation = voice-activated.")
 CFG_STRING(voice_ptt_key, "voice.ptt_key", "voice", "G", nullptr, false,
     "Push-to-talk key: a single letter, or a virtual-key number.")
+CFG_STRING(voice_radio_ptt_key, "voice.radio_ptt_key", "voice", "H", nullptr, false,
+    "Radio key: hold to talk to every player at once, at any distance, over static. Empty = disabled.")
 CFG_STRING(voice_whisper_key, "voice.whisper_key", "voice", "", nullptr, false,
     "Whisper key (reduced voice range while held). Empty = disabled.")
 CFG_STRING(voice_mute_key, "voice.mute_key", "voice", "", nullptr, false,

@@ -837,6 +837,13 @@ msgid "HOST"
 msgstr ""
 
 #: src/ui/voice_panel.cpp
+msgid ""
+"Hold the key to talk to every player at once, at any distance, over static.\n"
+"While an event is happening the radio is jammed: nothing is sent, and you\n"
+"hear only static. Click the key to change it."
+msgstr ""
+
+#: src/ui/voice_panel.cpp
 #, c-format
 msgid ""
 "Hold the key to talk. Change the key via %s\n"
@@ -1158,6 +1165,10 @@ msgstr ""
 msgid "Now: day %1$d, %2$02d:%3$02d"
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "Off"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid ""
 "Off = your floating name/health bar disappears on every peer's\n"
@@ -1170,6 +1181,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Offline (seen before)"
+msgstr ""
+
+#: src/ui/voice_icons.cpp
+msgid "On the radio"
 msgstr ""
 
 #: src/ui/admin_panel.cpp
@@ -1247,7 +1262,7 @@ msgstr ""
 msgid "Ping"
 msgstr ""
 
-#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/scoreboard.cpp
+#: src/coop/comms/peer_action_feed.cpp src/ui/admin_panel.cpp src/ui/hud.cpp src/ui/scoreboard.cpp
 msgid "Player"
 msgstr ""
 
@@ -1309,6 +1324,10 @@ msgstr ""
 msgid "Position readout: the host has not allowed this."
 msgstr ""
 
+#: src/ui/voice_panel.cpp
+msgid "Press a key (Esc cancels)"
+msgstr ""
+
 #: src/ui/skins_panel.cpp
 msgid "Preview tile = <skin name>.png/.bmp beside the pak."
 msgstr ""
@@ -1328,6 +1347,18 @@ msgstr ""
 
 #: src/ui/link_format.cpp
 msgid "RELAY"
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "Radio"
+msgstr ""
+
+#: src/ui/hud.cpp
+msgid "Radio Interference"
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "Radio push-to-talk"
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -1729,6 +1760,14 @@ msgstr ""
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "That kerfur will not take orders."
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "That key is push-to-talk or whisper."
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "That key is the mod's own (F1, ~, T, V)."
 msgstr ""
 
 #: src/coop/commands/command_sync.cpp
@@ -2736,6 +2775,10 @@ msgstr ""
 #: src/ui/server_settings_pane.cpp
 #, c-format
 msgid "now: %s"
+msgstr ""
+
+#: src/ui/voice_panel.cpp
+msgid "off"
 msgstr ""
 
 #: src/ui/scoreboard.cpp

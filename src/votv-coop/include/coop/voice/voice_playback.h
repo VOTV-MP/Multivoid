@@ -15,6 +15,7 @@
 
 #pragma once
 
+#include "coop/voice/radio_fx.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
@@ -29,11 +30,21 @@ namespace coop::voice {
 // The vertical fade scales with the range: 3200 cm of fade at the 4800 cm default (SVC's 32-block
 // fade over its 48-block range).
 constexpr float kVerticalFadeRatio = 3200.0f / 4800.0f;
+// The radio: a voice over it is heard at 0.8 of a voice beside the listener, with static at about -30 dB under it, through the radio's own sound (coop/voice/radio_fx);
+// the jam's static, heard by the player pressing the key during an event, is louder.
+constexpr float kRadioGain = 0.8f;
+constexpr float kRadioStatic = 0.03f;
+constexpr float kJamStatic = 0.05f;
 
 // The row's default range, read where it lives.
 inline float DefaultRangeCm() {
     return ::coop::config_registry::rows::voice_distance_cm.row->defF;
 }
+
+// The channels past the players': a mic repeater's clip or stream, heard from the repeater (coop/voice/repeater_voice).
+inline constexpr int kRepeaterChannels = 4;
+inline constexpr int kRepeaterChannelBase = coop::players::kMaxPeers;
+inline constexpr int kChannels = coop::players::kMaxPeers + kRepeaterChannels;
 
 struct PlaybackConfig {
     std::string device;          // output device name substring ("" = system default)
@@ -69,6 +80,12 @@ public:
 
     // Live-tunable (dev menu).
     void SetMasterVolume(float v) { masterVolume_.store(v, std::memory_order_relaxed); }
+    // The jam's static, heard by this player alone while it holds the radio key during a jam. Any thread.
+    void SetJamStatic(bool on) { jamStatic_.store(on, std::memory_order_relaxed); }
+    // Whether `slot`'s voice is coming over the radio (its newest frame's flag), and how many radio frames this peer
+    // decoded since its devices opened. Any thread.
+    bool IsOnRadio(int slot) const;
+    uint32_t RadioFramesHeard() const { return radioFrames_.load(std::memory_order_relaxed); }
     float MasterVolume() const { return masterVolume_.load(std::memory_order_relaxed); }
     // The proximity range (cm; 0 = unlimited): the session's voice.distance_cm, applied live by
     // the row's subscriber; the mixer thread reads it.
@@ -100,6 +117,10 @@ private:
         // TalkCache + per-frame whisper state (icons + attenuation radius).
         std::atomic<int64_t> lastFrameMs{0};
         std::atomic<bool> whispering{false};
+        std::atomic<bool> radio{false};   // the newest frame came over the radio: one level, no distance, static
+        // The radio's sound for this channel: the audio callback's alone, started as each transmission starts.
+        RadioFx fx;
+        bool fxOn = false;
 
         // Mixer position (GT writes, callback reads; per-component atomics --
         // a torn read across components misplaces one 10 ms block, inaudible).
@@ -113,10 +134,16 @@ private:
     void PushPcm(Channel& ch, const int16_t* samples, int count);
     void MixOutput(float* out, uint32_t frameCount);
 
-    Channel channels_[coop::players::kMaxPeers];
+    Channel channels_[kChannels];   // the players' slots, then the repeater channels
 
     std::atomic<float> listenerX_{0}, listenerY_{0}, listenerZ_{0}, listenerYaw_{0};
     std::atomic<float> masterVolume_{1.0f};
+    std::atomic<bool> jamStatic_{false};
+    std::atomic<uint32_t> radioFrames_{0};
+    // The static's generator: the audio callback's own state.
+    uint32_t noiseState_ = 0x9E3779B9u;
+    float noiseLow_ = 0.f, noiseHigh_ = 0.f;
+    float NextStatic();
     std::atomic<float> distanceCm_{4800.0f};
     int jitterThreshold_ = 3;
     int prebufferFrames_ = 5;

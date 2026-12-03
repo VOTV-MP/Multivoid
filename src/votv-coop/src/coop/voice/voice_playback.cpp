@@ -122,11 +122,11 @@ void Playback::Stop() {
         delete ctx;
         context_ = nullptr;
     }
-    for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+    for (int i = 0; i < kChannels; ++i) ResetSlot(i);
 }
 
 void Playback::ResetSlot(int slot) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    if (slot < 0 || slot >= kChannels) return;
     Channel& ch = channels_[slot];
     ch.bufCount = 0;
     ch.flushing = false;
@@ -140,6 +140,7 @@ void Playback::ResetSlot(int slot) {
     ch.primed.store(false);
     ch.lastFrameMs.store(0);
     ch.whispering.store(false);
+    ch.radio.store(false);
     ch.posValid.store(false);
 }
 
@@ -151,7 +152,7 @@ void Playback::SetListener(float x, float y, float z, float yawDeg) {
 }
 
 void Playback::SetSpeaker(int slot, float x, float y, float z, bool valid) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    if (slot < 0 || slot >= kChannels) return;
     Channel& ch = channels_[slot];
     ch.posX.store(x, std::memory_order_relaxed);
     ch.posY.store(y, std::memory_order_relaxed);
@@ -160,12 +161,12 @@ void Playback::SetSpeaker(int slot, float x, float y, float z, bool valid) {
 }
 
 void Playback::SetSlotVolume(int slot, float v) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
+    if (slot < 0 || slot >= kChannels) return;
     channels_[slot].volume.store(v, std::memory_order_relaxed);
 }
 
 float Playback::SlotVolume(int slot) const {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return 1.0f;
+    if (slot < 0 || slot >= kChannels) return 1.0f;
     return channels_[slot].volume.load(std::memory_order_relaxed);
 }
 
@@ -173,7 +174,7 @@ bool Playback::IsTalking(int slot, bool* whispering) const {
     // `whispering` is written on EVERY return, not only the talking one: an out-param the caller
     // has to pre-initialise to read it safely is one a future caller will not.
     if (whispering) *whispering = false;
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
+    if (slot < 0 || slot >= kChannels) return false;
     const Channel& ch = channels_[slot];
     const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
     if (last == 0 || NowMs() - last >= kTalkTimeoutMs) return false;
@@ -184,7 +185,7 @@ bool Playback::IsTalking(int slot, bool* whispering) const {
 // ---- jitter buffer (the SVC AudioPacketBuffer port; GT only) ----
 
 void Playback::OnFrame(int slot, const coop::net::VoiceFramePayload& f) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers || !running_) return;
+    if (slot < 0 || slot >= kChannels || !running_) return;
     Channel& ch = channels_[slot];
 
     if (jitterThreshold_ <= 0) {
@@ -226,7 +227,7 @@ void Playback::TickDecode() {
     // The jitter buffer delivers eagerly from OnFrame; this drain covers the
     // threshold residue when a burst pauses (deliver aged frames so a short
     // utterance under the threshold still plays out).
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+    for (int slot = 0; slot < kChannels; ++slot) {
         Channel& ch = channels_[slot];
         if (ch.bufCount == 0) continue;
         const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
@@ -293,6 +294,9 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
 
     ch.whispering.store((f.flags & coop::net::kVoiceFlagWhisper) != 0,
                         std::memory_order_relaxed);
+    const bool radio = (f.flags & coop::net::kVoiceFlagRadio) != 0;
+    ch.radio.store(radio, std::memory_order_relaxed);
+    if (radio) radioFrames_.fetch_add(1, std::memory_order_relaxed);
     ch.lastFrameMs.store(NowMs(), std::memory_order_relaxed);
 }
 
@@ -314,6 +318,27 @@ void Playback::PushPcm(Channel& ch, const int16_t* samples, int count) {
 
 // ---- the mixer (miniaudio callback thread) ----
 
+bool Playback::IsOnRadio(int slot) const {
+    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
+    const Channel& ch = channels_[slot];
+    const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
+    return ch.radio.load(std::memory_order_relaxed) && last != 0 && NowMs() - last < 250;
+}
+
+// One sample of the radio's static: white noise through a band (a fast low-pass less a slow one, the hiss of a
+// small speaker) with a rare crackle. The audio callback's alone.
+float Playback::NextStatic() {
+    noiseState_ ^= noiseState_ << 13;
+    noiseState_ ^= noiseState_ >> 17;
+    noiseState_ ^= noiseState_ << 5;
+    const float white = static_cast<float>(static_cast<int32_t>(noiseState_)) / 2147483648.0f;
+    noiseLow_ += 0.45f * (white - noiseLow_);
+    noiseHigh_ += 0.03f * (noiseLow_ - noiseHigh_);
+    float s = (noiseLow_ - noiseHigh_) * 2.0f;
+    if ((noiseState_ & 0x7FFu) == 0u) s += (noiseState_ & 0x800u) ? 0.6f : -0.6f;
+    return s;
+}
+
 void Playback::MixOutput(float* out, uint32_t frameCount) {
     std::memset(out, 0, sizeof(float) * 2 * frameCount);
     const float lx = listenerX_.load(std::memory_order_relaxed);
@@ -324,7 +349,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
     // The session's range (0 = unlimited), read once per block; never resolved here.
     const float range = distanceCm_.load(std::memory_order_relaxed);
 
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
+    for (int slot = 0; slot < kChannels; ++slot) {
         Channel& ch = channels_[slot];
         if (!ch.primed.load(std::memory_order_acquire)) continue;
         const uint64_t write = ch.ringWrite.load(std::memory_order_acquire);
@@ -333,12 +358,17 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         if (avail == 0) {
             // Underrun: re-prebuffer before this channel speaks again.
             ch.primed.store(false, std::memory_order_release);
+            ch.fxOn = false;   // a radio voice that comes back is a new transmission
             continue;
         }
 
         // Spatial params once per callback block (~10 ms).
         float gainL = 1.0f, gainR = 1.0f;
-        if (ch.posValid.load(std::memory_order_relaxed)) {
+        const bool radio = ch.radio.load(std::memory_order_relaxed);
+        if (radio) {
+            // Over the radio: every player hears it at one level, below a voice beside them, from no side.
+            gainL = gainR = kRadioGain;
+        } else if (ch.posValid.load(std::memory_order_relaxed)) {
             const float dx = ch.posX.load(std::memory_order_relaxed) - lx;
             const float dy = ch.posY.load(std::memory_order_relaxed) - ly;
             const float dz = ch.posZ.load(std::memory_order_relaxed) - lz;
@@ -386,15 +416,39 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
 
         const uint32_t take =
             avail < frameCount ? static_cast<uint32_t>(avail) : frameCount;
+        // A radio voice through the radio's sound, its static under it; a proximity voice as it came.
+        const bool viaRadio = radio;
+        if (!viaRadio) {
+            ch.fxOn = false;
+        } else if (!ch.fxOn) {
+            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(slot));
+            ch.fxOn = true;
+        }
+        const float hiss = viaRadio ? kRadioStatic * vol : 0.0f;
         for (uint32_t i = 0; i < take; ++i) {
-            const float s =
-                static_cast<float>(ch.ring[(read + i) % Channel::kRingSamples]) / 32768.0f;
-            out[2 * i + 0] += s * gainL;
-            out[2 * i + 1] += s * gainR;
+            float s = static_cast<float>(ch.ring[(read + i) % Channel::kRingSamples]) / 32768.0f;
+            float n = 0.0f;
+            if (viaRadio) {
+                float noise = 0.0f;
+                s = ch.fx.Process(s, noise);
+                n = noise * hiss;
+            }
+            out[2 * i + 0] += s * gainL + n;
+            out[2 * i + 1] += s * gainR + n;
         }
         ch.ringRead.store(read + take, std::memory_order_release);
         // (take < frameCount leaves silence for the tail -- the underrun
         // re-prime triggers on the next callback when avail hits 0.)
+    }
+
+    // The jam: this player pressed the radio key during an event, and hears only static, louder than the radio's.
+    if (jamStatic_.load(std::memory_order_relaxed)) {
+        const float level = kJamStatic * master;
+        for (uint32_t i = 0; i < frameCount; ++i) {
+            const float n = NextStatic() * level;
+            out[2 * i + 0] += n;
+            out[2 * i + 1] += n;
+        }
     }
 
     // Soft clip.

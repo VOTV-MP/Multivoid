@@ -8,14 +8,18 @@
 #include "coop/config/config.h"
 #include "coop/player/roster.h"
 #include "l10n/l10n.h"
+#include "l10n/mark.h"
 #include "ui/scale.h"
 #include "ui/voice_icons.h"
 
 #include "imgui.h"
 
+#include <windows.h>
+
 #include <algorithm>
 #include <atomic>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -39,6 +43,76 @@ std::vector<std::string> g_outDevices;
 char g_micCurrent[160] = {};
 char g_outCurrent[160] = {};
 char g_pttKey[32] = {};
+char g_radioKey[32] = {};
+
+// The radio key's capture. Its button arms it; the next key pressed down that was not already down when it armed is the
+// key (the click that armed it is a mouse button, never a key here); Escape cancels. The mod's own keys and the voice's
+// other two are refused, with a note.
+bool g_radioCapturing = false;
+bool g_capDown[256] = {};
+const char* g_radioNote = nullptr;
+
+int KeyOf(const char* s) {
+    if (!s || !s[0]) return 0;
+    if (!s[1]) return (s[0] >= 'a' && s[0] <= 'z') ? s[0] - 'a' + 'A' : static_cast<unsigned char>(s[0]);
+    return static_cast<int>(std::strtol(s, nullptr, 0));
+}
+// A key's name as the keyboard calls it, UTF-8 for ImGui.
+std::string KeyName(int vk) {
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
+    if (vk == VK_XBUTTON1) return "Mouse 4";
+    if (vk == VK_XBUTTON2) return "Mouse 5";
+    LONG scan = static_cast<LONG>(MapVirtualKeyW(static_cast<UINT>(vk), MAPVK_VK_TO_VSC)) << 16;
+    switch (vk) {
+    case VK_INSERT: case VK_DELETE: case VK_HOME: case VK_END: case VK_PRIOR: case VK_NEXT:
+    case VK_LEFT: case VK_RIGHT: case VK_UP: case VK_DOWN: case VK_RCONTROL: case VK_RMENU: case VK_DIVIDE:
+        scan |= 1 << 24;   // the extended keys, or the name is the number pad's
+        break;
+    default: break;
+    }
+    wchar_t w[64] = {};
+    char out[160] = {};
+    if (scan && GetKeyNameTextW(scan, w, 64) > 0 && WideCharToMultiByte(CP_UTF8, 0, w, -1, out, sizeof(out), nullptr, nullptr) > 0)
+        return out;
+    char hex[16];
+    std::snprintf(hex, sizeof(hex), "0x%02X", vk);
+    return hex;
+}
+// The row's spelling of a key: a letter or digit as itself, anything else as its virtual-key number.
+std::string KeyValue(int vk) {
+    if ((vk >= 'A' && vk <= 'Z') || (vk >= '0' && vk <= '9')) return std::string(1, static_cast<char>(vk));
+    char hex[16];
+    std::snprintf(hex, sizeof(hex), "0x%02X", vk);
+    return hex;
+}
+// While armed, a frame's look at the keyboard: the first key newly down is the radio's.
+void PollRadioCapture() {
+    if (!g_radioCapturing) return;
+    for (int vk = 0x05; vk < 256; ++vk) {
+        if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU) continue;   // the sided keys name them
+        const bool down = (GetAsyncKeyState(vk) & 0x8000) != 0;
+        const bool was = g_capDown[vk];
+        g_capDown[vk] = down;
+        if (!down || was) continue;
+        g_radioCapturing = false;
+        if (vk == VK_ESCAPE) return;
+        const int ptt = KeyOf(coop::config::ResolveString(coop::config_registry::rows::voice_ptt_key).c_str());
+        const int whisper = KeyOf(coop::config::ResolveString(coop::config_registry::rows::voice_whisper_key).c_str());
+        if (vk == VK_F1 || vk == VK_OEM_3 || vk == 'T' || vk == 'V') {
+            g_radioNote = L10N_MARK("That key is the mod's own (F1, ~, T, V).");
+            return;
+        }
+        if (vk == ptt || vk == whisper) {
+            g_radioNote = L10N_MARK("That key is push-to-talk or whisper.");
+            return;
+        }
+        g_radioNote = nullptr;
+        const std::string value = KeyValue(vk);
+        coop::config::SetValue(coop::config_registry::rows::voice_radio_ptt_key, value.c_str());
+        std::snprintf(g_radioKey, sizeof(g_radioKey), "%s", value.c_str());
+        return;
+    }
+}
 
 // Each slider's handle value -- stored on every frame the handle is held, and on the frame a
 // typed value (Ctrl+click, Enter) applies, when the item is already inactive -- and whether an
@@ -70,6 +144,8 @@ void RefreshDevices() {
                   coop::config::ResolveString(coop::config_registry::rows::voice_output_device).c_str());
     std::snprintf(g_pttKey, sizeof(g_pttKey), "%s",
                   coop::config::ResolveString(coop::config_registry::rows::voice_ptt_key).c_str());
+    std::snprintf(g_radioKey, sizeof(g_radioKey), "%s",
+                  coop::config::ResolveString(coop::config_registry::rows::voice_radio_ptt_key).c_str());
     g_devicesFresh = true;
 }
 
@@ -98,10 +174,14 @@ void DeviceCombo(const char* text, const char* id, const coop::config_registry::
 
 void Toggle() {
     g_open = !g_open;
+    g_radioCapturing = false;
     if (g_open) g_devicesFresh = false;  // re-enumerate on each open
 }
 
-void Close() { g_open = false; }
+void Close() {
+    g_open = false;
+    g_radioCapturing = false;
+}
 
 bool IsOpen() { return g_open; }
 
@@ -206,6 +286,36 @@ void Render() {
         }
         if (ImGui::RadioButton(l10n::Label(l10n::T("Voice activation"), "voice_activation"), &mode, 1))
             coop::config::SetValue(::coop::config_registry::rows::voice_mode, "activation");
+        // The radio key: every player hears it, at any distance, over static; jammed while an event runs. Its button
+        // takes the next key pressed; Off clears it.
+        ImGui::Spacing();
+        ImGui::SeparatorText(l10n::Label(l10n::T("Radio"), "radio"));
+        ImGui::AlignTextToFramePadding();
+        ImGui::TextUnformatted(l10n::T("Radio push-to-talk"));
+        ImGui::SameLine();
+        const int radioVk = KeyOf(g_radioKey);
+        const std::string radioName = g_radioCapturing ? std::string(l10n::T("Press a key (Esc cancels)"))
+                                      : radioVk ? KeyName(radioVk) : std::string(l10n::T("off"));
+        if (ImGui::Button(l10n::Label(radioName.c_str(), "radio_key")) && !g_radioCapturing) {
+            g_radioCapturing = true;
+            g_radioNote = nullptr;
+            for (int vk = 0; vk < 256; ++vk) g_capDown[vk] = (GetAsyncKeyState(vk) & 0x8000) != 0;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(l10n::Label(l10n::T("Off"), "radio_key_off"))) {
+            g_radioCapturing = false;
+            g_radioNote = nullptr;
+            g_radioKey[0] = 0;
+            coop::config::SetValue(coop::config_registry::rows::voice_radio_ptt_key, "");
+        }
+        ImGui::SameLine();
+        ImGui::TextDisabled("(?)");
+        if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("%s", l10n::T("Hold the key to talk to every player at once, at any distance, over static.\n"
+                                            "While an event is happening the radio is jammed: nothing is sent, and you\n"
+                                            "hear only static. Click the key to change it."));
+        PollRadioCapture();
+        if (g_radioNote) ImGui::TextDisabled("%s", l10n::T(g_radioNote));
         // The three sliders: the drag previews live through the voice_chat setters, and the
         // release commits the row (CommitSlider), whose subscriber is the apply. The pending atomic
         // holds the handle's value from every active frame and from the frame a typed value is

@@ -36,6 +36,7 @@
 #include "coop/interactables/garbage_bin_sync.h"
 #include "coop/props/container_break.h"
 #include "coop/world/spill_sync.h"
+#include "coop/voice/repeater_voice.h"
 #include "coop/props/chip_scrap_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "ue_wrap/core/log.h"
@@ -332,6 +333,22 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::RepeaterCue: {
+        // CLIENT->HOST its use of a mic repeater, HOST->ALL a player's (coop/voice/repeater_voice).
+        if (msg.payloadLen != sizeof(net::RepeaterCuePayload)) break;
+        net::RepeaterCuePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::voice::repeater_voice::OnCue(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::RepeaterFrame: {
+        // CLIENT->HOST its recording's frames, HOST->ALL the recorder's (coop/voice/repeater_voice).
+        if (msg.payloadLen != sizeof(net::RepeaterFramePayload)) break;
+        net::RepeaterFramePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::voice::repeater_voice::OnFrame(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:

@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 329;
+inline constexpr uint16_t kProtocolVersion = 330;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,16 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // HOST->ALL: whether the radios are jammed: while the host's game runs an event (its activeEvents count above
+    // zero) no radio voice crosses, and the host drops any it is sent (coop/voice/voice_chat). Sent on change; late
+    // join: the current state. Not pre-world. RadioJamPayload.
+    RadioJam = 352,
+    // CLIENT->HOST its player's use of a mic repeater (a recording's start, a play, a clear, a stream's start or end),
+    // HOST->ALL a player's (coop/voice/repeater_voice). Not pre-world; late join: none. RepeaterCuePayload.
+    RepeaterCue = 353,
+    // CLIENT->HOST a voice frame of its player's recording on a mic repeater, HOST->ALL the recorder's (coop/voice/
+    // repeater_voice): every peer keeps the repeater's clip. Not pre-world; late join: none. RepeaterFramePayload.
+    RepeaterFrame = 354,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2020,10 +2030,12 @@ static_assert(sizeof(DeskCursorPosePacket) == 28, "DeskCursorPosePacket must be 
 // One 20 ms Opus frame (MsgType::VoiceFrame). The datagram carries 8 + opusLen bytes. seq is the
 // per-sender voice sequence the jitter buffer orders by. A stop marker (flag bit 1, opusLen 0)
 // ends a burst: the receiver flushes and resets its decoder. Whisper (bit 0) halves the
-// attenuation radius. The speaker is the header's senderSlot.
+// attenuation radius. Radio (bit 2) is heard by every player at one level, with no distance or pan, and over static.
+// The speaker is the header's senderSlot.
 inline constexpr int kVoiceMaxOpusBytes = 200;  // encoder hard cap (48 kbps VOIP ~ 120 B typical)
 inline constexpr uint8_t kVoiceFlagWhisper = 0x01;
 inline constexpr uint8_t kVoiceFlagStop    = 0x02;
+inline constexpr uint8_t kVoiceFlagRadio   = 0x04;
 struct VoiceFramePayload {
     uint8_t  flags;     // kVoiceFlag*
     uint8_t  _pad;
@@ -2038,8 +2050,22 @@ struct VoiceFramePacket {
 };
 static_assert(sizeof(VoiceFramePayload) == kVoiceFrameHeadBytes + kVoiceMaxOpusBytes,
               "VoiceFramePayload layout drifted");
+
+// A voice frame of a mic repeater's recording (RepeaterFrame): the repeater's eid and the recorder's frame.
+struct RepeaterFramePayload {
+    uint32_t eid;
+    VoiceFramePayload frame;
+};
+static_assert(sizeof(RepeaterFramePayload) == 4 + sizeof(VoiceFramePayload), "RepeaterFramePayload layout");
 static_assert(sizeof(VoiceFramePacket) == 228,  // 20+8+200; kMaxPacketBytes (256) declared below
               "VoiceFramePacket must fit one datagram");
+
+// The radios jammed or not (ReliableKind::RadioJam).
+struct RadioJamPayload {
+    uint8_t jammed;   // 1 while the host's game runs an event
+    uint8_t pad[3];   // zero
+};
+static_assert(sizeof(RadioJamPayload) == 4, "RadioJamPayload must be 4 bytes");
 
 // Voice presence for the icon surfaces (ReliableKind::VoiceState).
 struct VoiceStatePayload {
@@ -2541,6 +2567,18 @@ struct PropSwitchPayload {
     uint8_t  pad;     // zero
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
+
+// A mic repeater's cue (RepeaterCue): the repeater's eid, what happened (kRepeater*) and the player who did it (the host's
+// word; a client's own is its sender's).
+inline constexpr uint8_t kRepeaterRecord = 1, kRepeaterPlay = 2, kRepeaterClear = 3, kRepeaterStreamOn = 4,
+                         kRepeaterStreamOff = 5;
+struct RepeaterCuePayload {
+    uint32_t eid;
+    uint8_t op;
+    uint8_t slot;
+    uint8_t _pad[2];
+};
+static_assert(sizeof(RepeaterCuePayload) == 8, "RepeaterCuePayload must be 8 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
