@@ -10,7 +10,8 @@
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
 # own (sources_dev.cmake), as are the cheat tools (sources_cheats.cmake), the props lanes
-# (sources_props.cmake) and the world lanes (sources_world.cmake), appended at the end.
+# (sources_props.cmake), the world lanes (sources_world.cmake) and the items lanes
+# (sources_items.cmake), appended at the end.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ue_wrap.cmake)
@@ -22,13 +23,6 @@ set(VOTVCOOP_SOURCES
     src/loader/cppmod_entry.cpp
     src/loader/cppmod_stubs.asm
     ${VOTVCOOP_SOURCES_UE_WRAP_1}
-    src/coop/items/hook_sync.cpp
-    src/coop/items/hook_anchor.cpp
-    src/coop/items/hook_retrieve.cpp
-    src/coop/items/hook_prop_claim.cpp
-    src/coop/items/hook_constraint.cpp
-    src/coop/items/broom_stroke.cpp
-    src/coop/items/broom_push.cpp
     ${VOTVCOOP_SOURCES_UE_WRAP_2}
     src/coop/player/movement_ledger.cpp
     src/coop/player/puppet_gravgun.cpp
@@ -135,12 +129,6 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_hit_guard.cpp
     src/coop/interactables/atv_damage_gate.cpp
     src/coop/interactables/drone_sync.cpp
-    src/coop/items/coingun_sync.cpp
-    src/coop/items/coingun_arbiter.cpp
-    src/coop/items/coingun_collect.cpp
-    src/coop/items/point_sack_intent.cpp
-    src/coop/items/order_sync.cpp
-    src/coop/items/order_queue_sync.cpp
     src/coop/interactables/serverbox_sync.cpp
     src/coop/interactables/server_upgrade_sync.cpp
     src/coop/interactables/sat_console_table.cpp
@@ -178,7 +166,6 @@ set(VOTVCOOP_SOURCES
     src/coop/player/vidcam_hint.cpp
     src/coop/player/skin_preview.cpp
     src/coop/player/flashlight_click_sound.cpp
-    src/coop/items/inventory_pickup_sync.cpp
     src/coop/session/shutdown.cpp
     src/coop/player/players_registry.cpp
     src/coop/player/puppet_identity.cpp
@@ -348,7 +335,6 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/wisp_attack_sync.cpp
     src/coop/creatures/wisp_grab_hold.cpp
     src/coop/creatures/wisp_tear_mirror.cpp
-    src/coop/items/player_inventory_sync.cpp
     src/coop/player/player_profile_store.cpp
     src/coop/player/stat_orders.cpp
     src/coop/player/stat_orders_wire.cpp
@@ -357,11 +343,8 @@ set(VOTVCOOP_SOURCES
     src/coop/build_trust/build_trust_selftest.cpp
     src/coop/build_trust/self_identity.cpp
     src/coop/game_build/game_build.cpp
-    src/coop/items/inventory_wire.cpp
-    src/coop/items/save_record_wire.cpp
     src/ue_wrap/actors/inventory.cpp
     src/ue_wrap/hotbar/icons.cpp
-    src/coop/items/hotbar_icon_edge.cpp
     src/ue_wrap/actors/save_record.cpp
     src/coop/interactables/signal_wire.cpp
     src/coop/interactables/meadow_db_sync.cpp
@@ -635,6 +618,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_props.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PROPS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_world.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_WORLD_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_items.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_ITEMS_SOURCES})
 
 # The net library's translation units (coop-net, CMakeLists.txt): the session and what its closure
 # stands on, which reaches no engine object -- the game-side calls of the session are NetHooks the
