@@ -678,6 +678,19 @@ bool Live() { return IsClient() && g_session->connected(); }
 // HOST: the geese whose break and the safes whose opening a client asked, so a second ask makes nothing twice.
 std::unordered_set<uint32_t> g_doneOnce;
 
+// The live instances of `cls` (exactly, or with its subclasses), from the object index's per-class lists. The timed passes
+// below read these: a FindObjectsByClass walks the whole object array, and three of those a second cost a host 7 ms each.
+// None while the index is not seeded or the class not loaded (then it has no instances).
+std::vector<void*>& InstancesOf(const wchar_t* cls, bool kind, std::vector<void*>& out) {
+    out.clear();
+    void* const c = ue_wrap::object_index::IsSeeded() ? ue_wrap::object_index::ClassByName(cls) : nullptr;
+    if (!c) return out;
+    const auto add = [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); };
+    if (kind) EachOfKind(c, add, &out);
+    else ue_wrap::object_index::ForEachInstance(c, add, &out);
+    return out;
+}
+
 // EVERY PEER: a balloon with a nail's key and no nail is tied to the nail of that key by its own setNail, as the game's
 // restore (processKeys) does on load: the host's copy of a client's tied balloon, and every client's copy of a host's. A nail not here
 // yet is tried again, up to ten times a balloon.
@@ -687,8 +700,9 @@ void TieBalloons(uint64_t now) {
     if (now < s_next) return;
     s_next = now + 1000;
     static const wchar_t* const kBalloons[] = {L"prop_balloon_C", L"prop_balloon_b_C", L"prop_balloon_h_C"};
+    static std::vector<void*> s_balloons, s_nails;
     for (const wchar_t* cls : kBalloons)
-        for (void* b : R::FindObjectsByClass(cls)) {
+        for (void* b : InstancesOf(cls, false, s_balloons)) {
             if (!b || !R::IsLive(b) || R::NameStartsWith(R::NameOf(b), L"Default__")) continue;
             const int32_t no = R::FindPropertyOffset(R::ClassOf(b), L"nail");
             void* const* const nail = no >= 0 ? reinterpret_cast<void* const*>(static_cast<const char*>(b) + no) : nullptr;
@@ -703,7 +717,7 @@ void TieBalloons(uint64_t now) {
             // map, where the game's own processKeys looks), then the balloon's own setNail with it.
             const std::wstring key = R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(b) + ko));
             void* found = nullptr;
-            for (void* n : R::FindObjectsByClass(L"nail_C")) {
+            for (void* n : InstancesOf(L"nail_C", true, s_nails)) {
                 const int32_t nk = n && R::IsLive(n) ? R::FindPropertyOffset(R::ClassOf(n), L"Key") : -1;
                 if (nk >= 0 && R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(n) + nk)) == key)
                     found = n;
@@ -1083,7 +1097,8 @@ void ClientClocks(uint64_t now) {
     static uint64_t s_next = 0;
     if (now < s_next) return;
     s_next = now + 500;
-    for (void* o : R::FindObjectsByClass(kClock)) {
+    static std::vector<void*> s_clocks;
+    for (void* o : InstancesOf(kClock, false, s_clocks)) {
         if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
         const uint32_t v = PackClock(o);
         const auto it = g_clockKnown.find(o);
@@ -1543,22 +1558,46 @@ void HostSweep(uint64_t now) {
     }
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
-    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
+    // The concrete classes of the swept kinds (each base and its subclasses, the pot's two smaller kinds among them), found
+    // once per change of the index's class set: asking for each kind's instances walked every listed class, 40 times a
+    // pass, four passes a second (about 6 ms each on a lived-in save).
+    static const wchar_t* const kSwept[] = {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll,
                                kCompost, kVarg, kWire, kArg2, kSwitch, kPie, kShrimp, kOilLamp, kClock, kGastank, kYogurt,
-                               kLibrarian, kDiscBox}) {
-        // Each class's instances and its subclasses' (the pot's two smaller kinds among them), each prop once a pass.
+                               kLibrarian, kDiscBox};
+    static uint64_t s_version = ~0ull;
+    static void* s_bases[std::size(kSwept)] = {};
+    static std::vector<void*> s_classes;
+    bool rebuild = ue_wrap::object_index::ClassSetVersion() != s_version;
+    for (size_t i = 0; i < std::size(kSwept); ++i) {
+        void* const b = ue_wrap::object_index::ClassByName(kSwept[i]);
+        rebuild = rebuild || b != s_bases[i];
+        s_bases[i] = b;
+    }
+    if (rebuild) {
+        s_version = ue_wrap::object_index::ClassSetVersion();
+        s_classes.clear();
+        ue_wrap::object_index::ForEachClass(
+            [](void* ctx, void* cls, void*) {
+                int hops = 0;
+                for (void* c = cls; c && hops < 16; c = R::SuperStructOf(c), ++hops)
+                    for (void* b : s_bases)
+                        if (b && c == b) {
+                            static_cast<std::vector<void*>*>(ctx)->push_back(cls);
+                            return;
+                        }
+            },
+            &s_classes);
+    }
+    {
         static std::vector<void*> found;
-        static std::unordered_set<void*> seen;
-        if (cls == kChest) seen.clear();
         found.clear();
-        if (void* const base = ue_wrap::object_index::ClassByName(cls))
-            EachOfKind(
-                base, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &found);
+        for (void* cls : s_classes)
+            ue_wrap::object_index::ForEachInstance(
+                cls, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &found);
         const int n = static_cast<int>(found.size());
         for (int i = 0; i < n; ++i) {
-            if (!found[i] || !R::IsLive(found[i]) || R::NameStartsWith(R::NameOf(found[i]), L"Default__") || !seen.insert(found[i]).second)
-                continue;
+            if (!found[i] || !R::IsLive(found[i]) || R::NameStartsWith(R::NameOf(found[i]), L"Default__")) continue;
             const EL::ElementId eid = EL::Registry::Get().EidForActor(found[i]);
             if (eid == EL::kInvalidId) continue;
             const uint32_t id = static_cast<uint32_t>(eid);
