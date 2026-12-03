@@ -159,8 +159,9 @@ int CountLive(const wchar_t* cls) {
 // fixture's .obj stands in it, read by the lane's own reader.
 bool PrepareAssets() {
     std::string dir;
-    if (const char* const why = coop::dev::rig_asset_folder::Point(&dir)) {
-        Invalid(why);
+    std::string why;
+    if (!coop::dev::rig_asset_folder::Check(&dir, &why)) {
+        Invalid(why.c_str());
         return false;
     }
     if (coop::printer_models::HasModel(kModel)) return true;

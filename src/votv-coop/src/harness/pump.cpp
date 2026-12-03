@@ -10,6 +10,7 @@
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "coop/dev/init_seam_probe.h"
+#include "coop/dev/rig_asset_folder.h"
 #include "coop/dev/key_parity_probe.h"
 #include "coop/dev/mannequin_drill.h"
 #include "coop/dev/object_overlay.h"
@@ -135,6 +136,8 @@ void TickFrameTail() {
     coop::dev::class_lifetime_probe::Tick();
     // [dev] Every keyed Init body the script gate sees; a latched read when off.
     coop::dev::init_seam_probe::Tick();
+    // [dev] The rig's asset folder written at each gamemode's begin play, the menu's world included; a latched read when the row is unset.
+    coop::dev::rig_asset_folder::Tick();
     // [dev] A key index fed only at the key writes, and the one we keep, against the world; a latched read
     // when off.
     coop::dev::key_parity_probe::Tick();

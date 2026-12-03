@@ -13,8 +13,8 @@ CFG_ENUM(printer_drill, "printer_drill", "dev", "off", "off|host-print|client-pr
     "VOTVCOOP_PRINTER_DRILL",
     "Drill (BOTH peers, default off; run with mp.py smoke on a fresh host world, ending on rig: VERDICT printer-drill PASS, FAIL "
     "or INVALID): a 3D print is the host's job and its copy is drawn on the client. Needs rig_asset_folder set on both peers to "
-    "the same folder holding the model 'mvtest' (its .obj; tools/rig_media.py): each peer points the game's asset folder "
-    "there first and the arm says INVALID when it is unset or the model is missing. The host holds a printer (it spawns one "
+    "the same folder holding the model 'mvtest' (its .obj; tools/rig_media.py): each peer's game holds the asset folder "
+    "from the gamemode's begin play and the arm says INVALID when it is not or the model is missing. The host holds a printer (it spawns one "
     "when its world has none) and the Custom Content rule is set on in both processes. host-print: the host prints; the client's mirror reads the host's reveal "
     "within 5 cm at the same sample number, to the job's end, and holds exactly one product. client-print: the client is "
     "walked to the printer by the director and presses; the host answers 'printing' and runs the job, followed as above. "

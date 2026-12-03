@@ -87,8 +87,8 @@ The host enrols a printed object as a keyless prop element at the printer's own 
 ## The drill
 
 `printer_drill` (`coop/dev/printer_drill`, both peers, a fresh host) needs the model folder `mvtest` in the rig's one asset
-folder, the row `rig_asset_folder` (env `VOTVCOOP_RIG_ASSET_FOLDER`, the same path on both peers): each peer points the game's
-asset folder there before any print and says INVALID when it is unset or the model is missing. Each arm ends on
+folder, the row `rig_asset_folder` (env `VOTVCOOP_RIG_ASSET_FOLDER`, the same path on both peers): each peer's game holds the
+asset folder there from the gamemode's begin play and says INVALID when it does not or the model is missing. Each arm ends on
 `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
 
 | Arm | Green | Red |

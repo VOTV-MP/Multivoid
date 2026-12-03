@@ -50,7 +50,7 @@ bool PeerFailed();
 // The first live printer that holds an element id, and that id.
 void* PrinterWithEid(uint32_t* eidOut);
 int CountLive(const wchar_t* cls);
-// Custom Content allowed and the game's asset folder pointed at the rig's (the row rig_asset_folder), the fixture model there:
+// Custom Content allowed and the game's asset folder checked to be the rig's (the row rig_asset_folder), the fixture model there:
 // false with INVALID said. Game thread; each peer's first step, before any print.
 bool PrepareAssets();
 bool CallNoArgs(void* obj, const wchar_t* fn);

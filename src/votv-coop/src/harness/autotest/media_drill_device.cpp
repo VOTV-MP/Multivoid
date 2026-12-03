@@ -105,18 +105,17 @@ std::string TvFacts(void* tv) {
 }  // namespace
 
 bool PrepareCatalog(const char* tag) {
-    const char* why = nullptr;
+    std::string why;
     std::string dir;
     bool ok = false;
     OnGameThread([&] {
-        why = coop::dev::rig_asset_folder::Point(&dir);
-        if (why) return;
+        if (!coop::dev::rig_asset_folder::Check(&dir, &why)) return;
         void* const gamemode = R::FindObjectByClass(L"mainGamemode_C");
         // The fill is the game's: the events read the folder lib_C::GetAssetFolder names, which is this property when it is set.
         ok = RunEvent(gamemode, L"import_radio") && RunEvent(gamemode, L"import_tv");
     });
-    if (why) {
-        coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Invalid, "%s", why);
+    if (!why.empty()) {
+        coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Invalid, "%s", why.c_str());
         return false;
     }
     if (!ok) {

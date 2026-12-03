@@ -4,7 +4,7 @@
 
 CFG_ENUM(media_device_drill, "media_device_drill", "dev", "off", "off|radio|tv|atv|join", "VOTVCOOP_MEDIA_DEVICE_DRILL",
     "Drill, the placed radio, TV and the ATV's radio; set on BOTH peers, with rig_asset_folder and VOTVCOOP_CAN_DIR on both. "
-    "Before its arm each peer points the game's asset folder at rig_asset_folder and refills the radio and TV lists from it "
+    "Before its arm each peer checks that the game's asset folder is rig_asset_folder (written at the gamemode's begin play) and refills the radio and TV lists from it "
     "(the game's own import_radio and import_tv), so the catalog is the rig's two tracks per device and not the player's; none "
     "there ends the arm INVALID. radio, tv, atv -- the host places the device (atv: the world's first ATV's radio); the client opens "
     "its interface and picks a track, stops, plays and changes the mode (the TV: a channel and the picture), each judged "
@@ -27,6 +27,6 @@ CFG_FLAG(media_device_send_off, "media_device_send_off", "dev", false, "VOTVCOOP
 CFG_STRING(rig_asset_folder, "rig_asset_folder", "dev", "", "VOTVCOOP_RIG_ASSET_FOLDER", false,
     "The rig's one asset folder, for the media device drill (media_device_drill) and the printer drill (printer_drill); set on "
     "BOTH peers to the SAME folder, which holds radio/a.mp3, radio/b.mp3, tv/a.mp4 and tv/b.mp4 and "
-    "meshes/printer/mvtest/mvtest.obj (tools/rig_media.py writes it). Each peer points the game's asset folder here at the start "
-    "of either drill and allows Custom Content, so the player's own folder is neither read nor written; a drill with it unset "
+    "meshes/printer/mvtest/mvtest.obj (tools/rig_media.py writes it). Each peer's game holds the asset folder here from the gamemode's begin play "
+    "and either drill allows Custom Content, so the player's own folder is neither read nor written; a drill with it unset "
     "says INVALID. A rig game, never a play game.")
