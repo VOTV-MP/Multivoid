@@ -24,6 +24,10 @@ bool WaitFor(const std::function<bool()>& pred, int seconds = 10);
 // The local player's pawn, or null.
 void* Me();
 
+// A sponge this player spawns and takes into its hand as a pickup does (autotest_spill.cpp). Null when it did not spawn or was
+// not held. Not on the game thread: it waits on it.
+void* HoldSponge();
+
 // Every live decal of exactly `cls`, the class resolved first. Game thread.
 std::vector<void*> Decals(const wchar_t* cls);
 

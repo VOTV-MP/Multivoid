@@ -559,6 +559,12 @@ bool GoneOff() {
     return off;
 }
 
+// The twin drill's red arm: the host's lane sends no end of a decal that ended, so no peer is told.
+bool EndSendOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_end_send_off);
+    return off;
+}
+
 // A decal's end of play. A stream-out leaves the index and parks its process under its exact place,
 // for its stream-back; a destroy -- a clean or a repair past zero, leaves raked or expired, fuel burnt
 // out -- ends the decal on this peer, sent as a wipe (kGrimeGone, which ends it on every peer) and kept as the floor for a joiner's
@@ -588,7 +594,7 @@ void OnGrimeEnd(const DS::ActorEnd& end) {
     if (s && s->role() == coop::net::Role::Client) return;
     const float ended = GoneOff() ? 0.f : coop::net::kGrimeGone;
     Lower(key, ended);
-    const bool sent = Send(key, ended);
+    const bool sent = !EndSendOff() && Send(key, ended);
     g_endsSent.fetch_add(1, std::memory_order_relaxed);
     if (sent && coop::decal_end_tally::Armed())
         coop::decal_end_tally::Note(coop::decal_end_tally::Lane::GrimeSent, held ? R::ClassNameOf(end.actor) : std::wstring(),
