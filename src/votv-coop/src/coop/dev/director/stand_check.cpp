@@ -68,4 +68,19 @@ bool CheckedStand(void* walker, const ue_wrap::FVector& want, float levelZ, cons
     return true;
 }
 
+bool RingStand(void* walker, const ue_wrap::FVector& centre, float radiusCm, float dx, float dy, float levelZ,
+               const ue_wrap::FVector* clearOf, ue_wrap::FVector* out, const char** why) {
+    // The bearing, then each way round by 45 degrees, nearest first, the far side last.
+    constexpr float kCos[8] = {1.f, 0.70710678f, 0.70710678f, 0.f, 0.f, -0.70710678f, -0.70710678f, -1.f};
+    constexpr float kSin[8] = {0.f, 0.70710678f, -0.70710678f, 1.f, -1.f, 0.70710678f, -0.70710678f, 0.f};
+    *why = "no NavMesh floor on any side";
+    for (int i = 0; i < 8; ++i) {
+        const float rx = dx * kCos[i] - dy * kSin[i];
+        const float ry = dx * kSin[i] + dy * kCos[i];
+        const ue_wrap::FVector at{centre.X + rx * radiusCm, centre.Y + ry * radiusCm, centre.Z};
+        if (CheckedStand(walker, at, levelZ, clearOf, out, why)) return true;
+    }
+    return false;
+}
+
 }  // namespace coop::director

@@ -24,22 +24,6 @@ constexpr float kRingCm = 175.f;          // from the player: beside it, outside
 // A player this close to the goal, flat, has no side toward it; the side toward the walker is the first then.
 constexpr float kAtGoalCm = 100.f;
 
-// The first of the eight ring points, `dir` (a flat unit vector) first, that passes the stand check (stand_check.h).
-bool Stand(void* walker, const ue_wrap::FVector& peer, float feetZ, float dx, float dy, ue_wrap::FVector* out,
-           const char** why) {
-    // The side toward `dir`, then each way round by 45 degrees, nearest first, the far side last.
-    constexpr float kCos[8] = {1.f, 0.70710678f, 0.70710678f, 0.f, 0.f, -0.70710678f, -0.70710678f, -1.f};
-    constexpr float kSin[8] = {0.f, 0.70710678f, -0.70710678f, 1.f, -1.f, 0.70710678f, -0.70710678f, 0.f};
-    *why = "no NavMesh floor on any side";
-    for (int i = 0; i < 8; ++i) {
-        const float rx = dx * kCos[i] - dy * kSin[i];
-        const float ry = dx * kSin[i] + dy * kCos[i];
-        const ue_wrap::FVector at{peer.X + rx * kRingCm, peer.Y + ry * kRingCm, peer.Z};
-        if (CheckedStand(walker, at, feetZ, &peer, out, why)) return true;
-    }
-    return false;
-}
-
 std::string Label(uint8_t slot, const std::wstring& nick) {
     char buf[32];
     std::snprintf(buf, sizeof buf, "slot %u", static_cast<unsigned>(slot));
@@ -77,7 +61,7 @@ std::vector<PeerStand> PeerStands(void* walker, const ue_wrap::FVector& from, co
         const float feetZ = peer.Z - (ph > 0.f ? ph : halfH);
         ue_wrap::FVector at{};
         const char* why = "";
-        if (!Stand(walker, peer, feetZ, dx, dy, &at, &why)) {
+        if (!RingStand(walker, peer, kRingCm, dx, dy, feetZ, &peer, &at, &why)) {
             UE_LOGI("director: no stand beside %s: %s", label.c_str(), why);
             continue;
         }

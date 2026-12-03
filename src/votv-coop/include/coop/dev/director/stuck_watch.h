@@ -23,11 +23,13 @@ float RouteLeftCm(const ue_wrap::FVector& pos, const std::vector<ue_wrap::FVecto
                   const ue_wrap::FVector& goal);
 
 // The first checked stand (stand_check.h) along the route from `pos` through `waypoints` (from `wp`), tried every 2 m of
-// route from 3 m on to the route's end, however far that is; then the goal's near stand (goal_stand.h), never the goal's
-// own point, which is often a solid thing (the ATV). False when none passes: `*tried` then names each of the first six
-// refused candidates, with where it was and why, and the near-goal stand's refusal.
+// route from 3 m on to the route's end, however far that is; then the goal's near stand (goal_stand.h); last, the ring
+// about the goal at its reach less 40 cm (at least 120 cm), the bearing facing the walker first, from which the walk
+// is within reach at once. The goal's own point is never a candidate: it is often a solid thing (the ATV). False when
+// none passes: `*tried` then names each of the first six refused route points, with where it was and why, and the
+// refusal of the near stand and of the ring.
 bool StandAhead(void* walker, const ue_wrap::FVector& pos, const std::vector<ue_wrap::FVector>& waypoints, size_t wp,
-                const ue_wrap::FVector& goal, ue_wrap::FVector* out, std::string* tried);
+                const ue_wrap::FVector& goal, float reachCm, ue_wrap::FVector* out, std::string* tried);
 
 // What a STUCK came to: the walker was put on a stand further along (the caller asks its route again from there), the
 // walk was ended (`goal.failed` and `failReason` set), or it is a carry, which keeps its prop and grinds on.

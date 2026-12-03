@@ -16,4 +16,11 @@ namespace coop::director {
 bool CheckedStand(void* walker, const ue_wrap::FVector& want, float levelZ, const ue_wrap::FVector* clearOf,
                   ue_wrap::FVector* out, const char** why);
 
+// The first of eight points on the ring of `radiusCm` about `centre`, on the bearing (`dx`,`dy`, a flat unit vector) first,
+// then each way round by 45 degrees (nearest first, the far side last), that passes CheckedStand with `levelZ` and
+// `clearOf`. `*why` names the last refusal, or that no NavMesh floor lay on any side. The ring both the stands beside a
+// player (peer_stand.h) and the stands about a goal (stuck_watch.h) are taken on.
+bool RingStand(void* walker, const ue_wrap::FVector& centre, float radiusCm, float dx, float dy, float levelZ,
+               const ue_wrap::FVector* clearOf, ue_wrap::FVector* out, const char** why);
+
 }  // namespace coop::director
