@@ -465,3 +465,9 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **The tower panel asked again forever** ([#217](https://github.com/VOTV-MP/Multivoid/pull/217), reported): a client re-asked
   a coordinate tower's panel every two seconds. The report led to the root: the re-ask came from a two-second poll, and the
   panel now converges on the host's row and on its own montage's end, with a failed ask said once. The back-off was not taken.
+- **A light's or the hot plate's switch** ([#249](https://github.com/VOTV-MP/Multivoid/pull/249)): a lamp, a wall light, a spotlight,
+  the beacon and the hot plate flipped their switch on the presser's machine alone. Kept as written: the host sends each
+  change with the plate's heat level, and every switch to a joiner. On top: a client's press is refused where it enters and
+  asked of the host, judged by the project's intent queue and reach, a refusal answered with the host's state; the lamps'
+  save records no longer write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
+  record and rejoins, each with a red.
