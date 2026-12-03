@@ -198,7 +198,9 @@ void RunNoHandHost() {
             return c.refusedBy[static_cast<int>(no0)] > c0.refusedBy[static_cast<int>(no0)] || c.grantedPour > c0.grantedPour;
         }))
         return;
-    if (BC::Read().grantedPour > c0.grantedPour &&
+    bool granted = false;
+    OnGameThread([&] { granted = BC::Read().grantedPour > c0.grantedPour; });
+    if (granted &&
         !WaitGT("the host's end of the granted pour", kStepSec, [&] {
             const BC::Counts c = BC::Read();
             return c.poured > c0.poured || c.notPoured > c0.notPoured;

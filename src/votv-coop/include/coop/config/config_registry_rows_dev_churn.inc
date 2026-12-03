@@ -5,7 +5,7 @@
 CFG_FLAG(churn_tick_send_off, "churn_tick_send_off", "dev", false, "VOTVCOOP_CHURN_TICK_SEND_OFF",
     "Developer red arm of the butter churn drill (churn_drill=churn on both peers); the host. 1 does not announce the "
     "butter edge of the host's own churn tick, so the client's copy never learns the butter and the drill must FAIL at "
-    "the host's drill ping. 0 = the edge is sent to every client, as designed.")
+    "the host's drill marker. 0 = the edge is sent to every client, as designed.")
 CFG_FLAG(churn_gate_off, "churn_gate_off", "dev", false, "VOTVCOOP_CHURN_GATE_OFF",
     "Developer red arm of the butter churn drill (churn_drill=churn on both peers); the client. 1 lets the client's own "
     "crank, pour and take run on its copy instead of asking the host, so the drill must FAIL at the first count of its "
@@ -34,7 +34,7 @@ CFG_ENUM(churn_drill, "churn_drill", "dev", "off", "off|churn|take|return|race|p
     "Drill, the butter churn; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. The host drops a churn in front of itself "
     "and the client walks to it with the director. churn: the host seeds its churn with a little milk and the client "
     "presses its crank once; the press must be asked and run nowhere on the copy, and the host's butter state must land "
-    "before the host's drill ping: rig: VERDICT churn PASS|FAIL|INVALID. take: after the crank the client takes the butter "
+    "before the host's drill marker: rig: VERDICT churn PASS|FAIL|INVALID. take: after the crank the client takes the butter "
     "(asked, granted, pocketed into its own inventory, confirmed): the host's butter clear, one butter more in the "
     "client's inventory, no butter prop in the host's world: rig: VERDICT churn-take. return: the take with "
     "churn_pocket_refuse on the client: the butter is returned and the host keeps it: rig: VERDICT churn-return. race: a "
