@@ -283,17 +283,7 @@ sg::Verdict OnPressPre(const sg::Call& call) {
 
 // ---- the host's intake, resumed: a copy a client drives is set simulating for the chipper's own check ----
 
-int32_t EntryOf(const sg::Call& call) {
-    static void*   sFn = nullptr;
-    static int32_t sOff = -1;
-    if (call.function != sFn) {
-        sFn = call.function;
-        sOff = R::FindParamOffset(call.function, L"EntryPoint");
-    }
-    int32_t entry = -1;
-    if (sOff >= 0 && call.locals) std::memcpy(&entry, call.locals + sOff, sizeof(entry));
-    return entry;
-}
+sg::EntryReader g_entry;
 
 // What the host's gate captured at the PRE of one resume of the overlap's Delay(0): the prop's name and identity are read
 // there, while the prop lives, because the intake destroys it in that very call. The POST takes the capture by chipper and
@@ -474,7 +464,7 @@ void EndResume(const sg::Call& call) {
 }
 
 sg::Verdict OnGraphPre(const sg::Call& call) {
-    if (coop::spawn_authority::IsActiveClientSession() || EntryOf(call) != W::kIntakeResumeEntry) return sg::Verdict::Run;
+    if (coop::spawn_authority::IsActiveClientSession() || g_entry.Of(call) != W::kIntakeResumeEntry) return sg::Verdict::Run;
     bool process = false;
     void* actor = nullptr;
     void* comp = nullptr;

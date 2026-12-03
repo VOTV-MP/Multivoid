@@ -560,4 +560,11 @@ Stats GetStats() {
 
 void SetPerfCounting(bool on) { g_countOn.store(on, std::memory_order_relaxed); }
 
+int32_t EntryReader::Of(const Call& call) {
+    const int32_t off = off_.Of(call.function);
+    int32_t entry = -1;
+    if (off >= 0 && call.locals) std::memcpy(&entry, call.locals + off, sizeof(entry));
+    return entry;
+}
+
 }  // namespace ue_wrap::script_gate

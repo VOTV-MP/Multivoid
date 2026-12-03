@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
@@ -206,6 +207,19 @@ uintptr_t ScopeBits(void* function);
 // treats its install as failed. Scans the owners taken so far: resolve once at install, not per dispatch.
 // Game thread.
 uintptr_t ScopeBitFor(const void* owner);
+
+// The EntryPoint an ubergraph call starts from, read from the call's frame at the gate's pre. The offset is kept for the
+// function last asked, so a consumer holds one reader per ubergraph it watches (two watches sharing one reader would
+// look the offset up again at every call). -1 when the function has no EntryPoint or the call has no frame. The
+// frame's value is the last entry written, so a read after a nested entry of the same ubergraph sees that one.
+// Game thread.
+class EntryReader {
+public:
+    int32_t Of(const Call& call);
+
+private:
+    reflection::ParamOffset off_{L"EntryPoint"};
+};
 
 // The caller's storage for the out parameter at `paramOffset` (an Offset_Internal), or null when
 // the frame carries no such record.

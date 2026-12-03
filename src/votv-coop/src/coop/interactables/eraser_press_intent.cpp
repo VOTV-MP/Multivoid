@@ -197,22 +197,12 @@ void OnActionPost(const sg::Call& call) {
             sent ? "sent to every client" : "NOT sent (the session refused it)");
 }
 
-int32_t EntryOf(const sg::Call& call) {
-    static void*   sFn = nullptr;
-    static int32_t sOff = -1;
-    if (call.function != sFn) {
-        sFn = call.function;
-        sOff = R::FindParamOffset(call.function, L"EntryPoint");
-    }
-    int32_t entry = -1;
-    if (sOff >= 0 && call.locals) std::memcpy(&entry, call.locals + sOff, sizeof(entry));
-    return entry;
-}
+sg::EntryReader g_entry;
 
 // HOST: the press's resume after its 3 s: a wipe clears `processing`, a deny leaves it set.
 void OnResumePost(const sg::Call& call) {
     auto* s = HostSession();
-    if (!s || !call.object || EntryOf(call) != DE::kResumeEntry) return;
+    if (!s || !call.object || g_entry.Of(call) != DE::kResumeEntry) return;
     bool busy = true;
     DE::ReadProcessing(call.object, busy);
     const bool sent = Send(s, -1, 0, static_cast<uint8_t>(busy ? DE::Show::Deny : DE::Show::Done));

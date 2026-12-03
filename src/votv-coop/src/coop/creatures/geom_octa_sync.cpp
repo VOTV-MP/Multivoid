@@ -127,7 +127,7 @@ struct AggroEntry {
 AggroEntry g_aggroEntry;
 
 R::ParamOffset g_aggroArg{L"actor"};
-R::ParamOffset g_graphEntry{L"EntryPoint"};
+sg::EntryReader g_graphEntry;
 
 bool IsHost() {
     coop::net::Session* s = g_session.load(std::memory_order_acquire);
@@ -428,15 +428,8 @@ sg::Verdict OnPropSphereOverlapPre(const sg::Call& call) { return NoteOverlap(ca
 constexpr int kMaxDepth = 32;
 thread_local int32_t t_entryAtDepth[kMaxDepth];
 
-int32_t EntryOf(const sg::Call& call) {
-    const int32_t off = g_graphEntry.Of(call.function);
-    int32_t entry = -1;
-    if (off >= 0 && call.locals) std::memcpy(&entry, call.locals + off, sizeof(entry));
-    return entry;
-}
-
 sg::Verdict OnGraphPre(const sg::Call& call) {
-    if (call.depth >= 1 && call.depth <= kMaxDepth) t_entryAtDepth[call.depth - 1] = EntryOf(call);
+    if (call.depth >= 1 && call.depth <= kMaxDepth) t_entryAtDepth[call.depth - 1] = g_graphEntry.Of(call);
     return sg::Verdict::Run;
 }
 
