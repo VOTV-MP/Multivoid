@@ -107,13 +107,12 @@ every peer, and a forged ask to sound it is refused and answered `[?]`.
 The churn's take is confirmed by the taker's word: a forged "returned" keeps the host's butter while the taker pocketed one,
 and a forged "poured" fills the churn without the carton's own spend being the host's to see. A reservation has no expiry: the
 answer or the holder's leaving ends it. Both are retired when the host reads the taker's inventory and hand itself
-(HELD-ITEM-HOST-KEY) `[?]`. The press's own sound plays on the presser's machine alone. The salt lamp's action is a lick, not a light; the UV light,
-The click (`lightswitch`, which the floor lamp's, the wall lights' and the spotlight's own action plays at the prop) is
-played by the lane for a press another player made: on the host for the press it took from a client, on a client for a
-state it takes as it arrives, through `coop/props/prop_sound`. A state held for a copy not bound yet and every state taken
-while the join's reconcile window is up, which holds the host's snapshot, play none, so a joiner hears no burst of
-switches it never saw pressed `[?]`. The desk lamp and the hot plate have no click of their own, and the beacon's `open`
-plays its own. The salt lamp's action is a lick, not a light; the UV light,
+(HELD-ITEM-HOST-KEY) `[?]`. The click (`lightswitch`, which the floor lamp's, the wall lights' and the spotlight's own
+action plays at the prop) is played by the lane for a press another player made: on the host for the press it took from a
+client, on a client for a state it takes as it arrives, through `coop/props/prop_sound`. A state held for a copy not bound
+yet and every state taken while the join's reconcile window is up, which holds the host's snapshot, play none, so a joiner
+hears no burst of switches it never saw pressed `[?]`. The desk lamp, the hot plate and the smoke alarm have no click of their
+own, and the beacon's `open` plays its own. The salt lamp's action is a lick, not a light; the UV light,
 the neon sign and the motion light have no switch of their own and follow their cord.
 
 ## Code map

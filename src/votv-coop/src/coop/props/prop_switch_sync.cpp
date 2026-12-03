@@ -27,8 +27,8 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/prop_record_claims.h"
-#include "coop/requester_feedback/requester_feedback.h"
 #include "coop/props/prop_sound.h"
+#include "coop/requester_feedback/requester_feedback.h"
 #include "coop/session/world_load_episode.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
@@ -86,23 +86,17 @@ struct Kind {
     uint8_t switchAction;  // the action menu's number that flips the switch (0: none; a `gateAtSetFn` kind is gated there)
     uint8_t levelAction;   // and the one that steps the level (0: none)
     bool offOnly;          // a client may ask it off, never on (the smoke alarm: the host's fires sound it)
+    bool click;            // the press plays `lightswitch` at the prop, which an apply of the field does not (the desk lamp, the
+                           // hot plate and the smoke alarm have none; the beacon's `open` plays its own)
 };
 const Kind kKinds[] = {
-    {&kRowDesk, L"prop_deskLamp_C", L"active", nullptr, nullptr, false, false, 5, 0, false},
-    {&kRowFloor, L"prop_floorlamp_C", L"active", nullptr, nullptr, false, false, 4, 0, false},
-    {&kRowWall, L"prop_lightIntWall1_C", L"active", nullptr, nullptr, false, false, 4, 0, false},
-    {&kRowSpot, L"prop_spotlightHead_C", L"active", nullptr, nullptr, false, false, 4, 0, false},
-    {&kRowPad, L"prop_cookingPad_C", L"active", nullptr, nullptr, false, true, 8, 5, false},
-    {&kRowBeacon, L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false},
-    {&kRowSmoke, L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true},
-    bool click;            // the press plays `lightswitch` at the prop, which an apply of the field does not (the desk lamp and
-                           // the hot plate have none; the beacon's `open` plays its own)
-    {&kRowDesk, L"prop_deskLamp_C", L"active", false, false, 5, 0, false},
-    {&kRowFloor, L"prop_floorlamp_C", L"active", false, false, 4, 0, true},
-    {&kRowWall, L"prop_lightIntWall1_C", L"active", false, false, 4, 0, true},
-    {&kRowSpot, L"prop_spotlightHead_C", L"active", false, false, 4, 0, true},
-    {&kRowPad, L"prop_cookingPad_C", L"active", false, true, 8, 5, false},
-    {&kRowBeacon, L"prop_beacon_C", L"isActive", true, false, 0, 0, false},
+    {&kRowDesk, L"prop_deskLamp_C", L"active", nullptr, nullptr, false, false, 5, 0, false, false},
+    {&kRowFloor, L"prop_floorlamp_C", L"active", nullptr, nullptr, false, false, 4, 0, false, true},
+    {&kRowWall, L"prop_lightIntWall1_C", L"active", nullptr, nullptr, false, false, 4, 0, false, true},
+    {&kRowSpot, L"prop_spotlightHead_C", L"active", nullptr, nullptr, false, false, 4, 0, false, true},
+    {&kRowPad, L"prop_cookingPad_C", L"active", nullptr, nullptr, false, true, 8, 5, false, false},
+    {&kRowBeacon, L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false, false},
+    {&kRowSmoke, L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true, false},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr size_t kSpotKind = 3;
@@ -165,6 +159,8 @@ bool ReachOff() {
 }
 bool OffOnlyOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::switch_offonly_off);
+    return s;
+}
 // The click drill's reds: no click is played; a state taken in the join's reconcile window clicks too.
 bool ClickOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_click_off);
@@ -471,9 +467,9 @@ sg::Verdict OnBeaconPre(const sg::Call& c) {
 enum class Take : uint8_t { Done, NotHere, NotLanded };
 
 // CLIENT: the host's state on this copy. NotHere: no copy of the prop to take it. NotLanded: the prop's own body ran and
-// left the switch as it was (the beacon's `open` does nothing while its animation plays). `live`: the state is a press
-// that just happened, which clicks. A state held for a copy not bound yet is offered later and is not one, and nor is any
-// state taken while the join's reconcile window is up: the host's snapshot rides inside it, and a joiner hears no burst of
+// left the switch as it was (the beacon's `open` does nothing while its animation plays). `live`: the state is a press that
+// just happened, which clicks. A state held for a copy not bound yet is offered later and is not one, and nor is any state
+// taken while the join's reconcile window is up: the host's snapshot rides inside it, and a joiner hears no burst of
 // switches it never saw pressed.
 Take TakeState(const N::PropSwitchPayload& p, bool live) {
     void* const obj = Resolve(p);

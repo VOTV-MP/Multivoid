@@ -24,11 +24,10 @@ CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|jo
     "host's state, and the rejoined client must have played no click for them: rig: VERDICT switch-join "
     "PASS|FAIL|INVALID. Reds: prop_switch_host_refuse and prop_switch_click_off (on the client) for press, "
     "prop_switch_reach_off for refuse, fieldmask_off for record (the keep of owned fields turned off), "
-    "prop_switch_snapshot_off for join. smoke: the host drops a smoke detector and sounds it; the client reads it on, its own "
+    "prop_switch_snapshot_off and prop_switch_click_in_join (on the client) for join. smoke: the host drops a smoke detector and sounds it; the client reads it on, its own "
     "fire check is cancelled and counted, its silence press turns it off on every peer, a forged ask to sound it is "
     "refused and answered with the host's state, and a silence on a quiet detector is answered and not refused: rig: "
     "VERDICT switch-smoke PASS|FAIL|INVALID; red switch_offonly_off. It MUTATES the world (props are dropped). Run it on a fresh host world.")
-    "prop_switch_snapshot_off and prop_switch_click_in_join (on the client) for join. It MUTATES the world (props are dropped). Run it on a fresh host world.")
 CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
     "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every "
     "PropSwitchIntent, so a client's press never switches the host's copy and is answered with the host's state: the "
