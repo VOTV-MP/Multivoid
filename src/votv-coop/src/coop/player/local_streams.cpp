@@ -112,9 +112,9 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     // AnimBP head look-at reads it so the head turns where the source's camera looks.
     out.headYawDelta = ue_wrap::NormalizeAxis(ctlRot.Yaw - actorRot.Yaw);
     out.speed = std::sqrt(vel.X * vel.X + vel.Y * vel.Y);
-    // The airborne bit: the receiver clears the puppet's leg IK for the airborne window so the foot
-    // trace does not plant its feet while the source jumps or falls. Read through the wrapper,
-    // which guards the actor and the movement component.
+    // The airborne bit: the receiver writes the puppet's MovementMode (falling or walking) from it. The
+    // AnimBP reads Velocity only and useLegIK is never written, so the mode changes no pose. Read
+    // through the wrapper, which guards the actor and the movement component.
     out.stateBits = 0;
     if (ue_wrap::puppet::ReadCharacterIsFalling(local)) {
         out.stateBits |= coop::net::kStateBitInAir;

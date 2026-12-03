@@ -129,7 +129,7 @@ void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
                 // noise + wasted reflection calls). Only retry once per second
                 // after a failure (RULE 1: don't crutch the engine, just wait).
                 if (now < sNextSpawnAttempt[slot]) continue;
-                // The ATV riders drill's hold: the rejoined observer's driver is born after its first applied ATV stamp.
+                // The ATV riders drill's hold: the rejoined watcher's driver is born after its first applied ATV stamp.
                 if (coop::dev::atv_riders_join_hold::BirthHeld(static_cast<uint8_t>(slot))) continue;
                 UE_LOGI("net: first remote pose on slot %d -> auto-spawning puppet", slot);
                 // The puppet wears the skin this peer announced (the Join field
