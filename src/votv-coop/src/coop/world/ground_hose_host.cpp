@@ -82,8 +82,6 @@ struct SlotState {
     bool said[static_cast<size_t>(Refusal::kCount)] = {};
 };
 coop::roster_ledger::PerSlotState<SlotState> g_slot;   // the sender's budgets and the reasons already said of it
-uint32_t g_refusedBy[static_cast<size_t>(Refusal::kCount)] = {};
-uint32_t g_answersSent = 0, g_answersDropped = 0, g_sent = 0, g_routes = 0;
 
 void* Body(int slot) {
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
@@ -94,11 +92,13 @@ void* Body(int slot) {
 // The one site of the host's state send: to every client, or to one slot. The garden hose drill's red arm no_state (never
 // set) sends none, so a client never lays the host's hose.
 Sent SendState(N::Session& s, const std::vector<uint8_t>& blob, int slot) {
+    ++g_counters.statesAttempted;
     static const bool redNoState = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_state";
     if (redNoState) return Sent::Withheld;
     const auto kind = N::ReliableKind::GroundHoseState;
     const bool ok = slot < 0 ? coop::blob_chunks::SendBlob(&s, kind, NextSeq(), blob)
                              : coop::blob_chunks::SendBlobToSlot(&s, slot, kind, NextSeq(), blob);
+    if (ok) ++g_counters.statesSent;
     return ok ? Sent::Ok : Sent::Failed;
 }
 
@@ -114,7 +114,7 @@ void Owe(int slot, const std::wstring& key, bool answer) {
         ++mine;
     }
     if (mine >= kMaxOwedPerSlot) {
-        ++g_answersDropped;
+        ++g_counters.answersDropped;
         return;
     }
     Owed o;
@@ -127,7 +127,7 @@ void Owe(int slot, const std::wstring& key, bool answer) {
 // A route or a removal the host did not take: counted by its reason, said once per reason and slot, and answered with the
 // host's truth for the key (the host's own finish is the answer to a hose it is laying).
 void Refuse(int slot, Refusal why, const std::wstring& key) {
-    ++g_refusedBy[static_cast<size_t>(why)];
+    ++g_counters.refused[static_cast<size_t>(why)];
     SlotState& st = g_slot[slot];
     if (!st.said[static_cast<size_t>(why)]) {
         st.said[static_cast<size_t>(why)] = true;
@@ -174,11 +174,11 @@ void ServeOwed(N::Session& s, Clock::time_point now) {
         if (s.IsSlotWorldReady(o.slot) && (!o.answer || g_slot[o.slot].reply.Take(kReplyBudget, N::NowMs()))) {
             const Sent r = SendTruth(s, o.slot, o.key);
             done = r != Sent::Failed;
-            if (r == Sent::Ok && o.answer) ++g_answersSent;
+            if (r == Sent::Ok) ++(o.answer ? g_counters.answersSent : g_counters.joinsSent);
         }
         if (done) continue;
         if (++o.tries >= kOweTries) {
-            ++g_answersDropped;
+            ++g_counters.answersDropped;
             continue;
         }
         o.due = now + kRetryEvery;
@@ -220,7 +220,7 @@ void Route_(N::Session& s, const Intent& in) {
         }
     }
     if (made) g_makers[in.key] = Maker{in.slot, hose};
-    ++g_routes;
+    ++g_counters.routesLaid;
     Track(hose, in.key);
     Note(hose, true);   // the client waits for the host's state of its route
     UE_LOGI("ground_hose: slot %d %s '%ls' (%zu points, sprinkler %s) on the host", in.slot, made ? "laid" : "re-laid",
@@ -239,6 +239,7 @@ void Take(N::Session& s, const Intent& in) {
     if (!H::Capture(hose, rec) || rec.vectors.empty()) return Refuse(in.slot, Refusal::CaptureFailed, in.key);
     if (!InTakeReach(by, rec)) return Refuse(in.slot, Refusal::Reach, in.key);
     E::DestroyActor(hose);
+    ++g_counters.takesDone;
     UE_LOGI("ground_hose: slot %d took up '%ls'", in.slot, in.key.c_str());
 }
 
@@ -266,7 +267,6 @@ Verdict SendHose(N::Session& s, void* hose, bool force) {
     row->second.ref.Set(hose);
     row->second.print = print;
     Track(hose, key);
-    ++g_sent;
     return Verdict::Done;
 }
 
@@ -337,13 +337,17 @@ void OnIntent(N::Session&, int slot, const std::vector<uint8_t>& blob) {
 
 void QueueJoin(int slot) {
     // The joiner's set goes to the joiner alone, as the host's truth for each key: the others have it.
+    // The red arm no_join (never set) owes it nothing, so a joiner never has the hoses laid before it came.
+    static const bool redNoJoin = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_join";
     std::vector<void*> hoses;
     H::ListHoses(hoses);
     for (void* h : hoses) {
         SaveRecord rec;
         if (H::IsLaying(h) || !H::Capture(h, rec)) continue;   // getData keys a hose that had no key yet
         const std::wstring key = H::KeyOf(h);
-        if (ValidKey(key)) Owe(slot, key, false);
+        if (!ValidKey(key)) continue;
+        ++g_counters.joinsAttempted;
+        if (!redNoJoin) Owe(slot, key, false);
     }
 }
 
@@ -363,13 +367,14 @@ void Reset() {
 }
 
 void Summary() {
+    const Counters& c = ReadCounters();
     uint32_t refused = 0;
-    for (uint32_t n : g_refusedBy) refused += n;
-    if (g_sent || g_routes || refused)
-        UE_LOGI("ground_hose: host session end -- states sent=%u client hoses=%u refused=%u answered=%u unanswered=%u", g_sent,
-                g_routes, refused, g_answersSent, g_answersDropped);
-    g_sent = g_routes = g_answersSent = g_answersDropped = 0;
-    for (uint32_t& n : g_refusedBy) n = 0;
+    for (uint32_t n : c.refused) refused += n;
+    if (c.statesSent || c.routesLaid || refused)
+        UE_LOGI("ground_hose: host session end -- states sent=%u of %u, joins sent=%u of %u, client hoses=%u, takes=%u, "
+                "refused=%u, answered=%u, unanswered=%u",
+                c.statesSent, c.statesAttempted, c.joinsSent, c.joinsAttempted, c.routesLaid, c.takesDone, refused,
+                c.answersSent, c.answersDropped);
 }
 
 }  // namespace coop::ground_hose_sync::detail::host

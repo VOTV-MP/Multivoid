@@ -51,14 +51,16 @@ struct Pending {
 };
 std::unordered_map<std::wstring, Pending> g_inbox;
 bool g_inboxFresh = false;   // a state arrived since the inbox was last tried
-uint32_t g_applied = 0, g_told = 0;
 
 // The one site of a client's intent send. The red arm no_intent (never set) sends none, so the host never lays or takes
 // up what this player did.
 Sent SendIntent(N::Session& s, const std::vector<uint8_t>& blob) {
+    ++g_counters.intentsAttempted;
     static const bool redNoIntent = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_intent";
     if (redNoIntent) return Sent::Withheld;
-    return coop::blob_chunks::SendBlob(&s, N::ReliableKind::GroundHoseIntent, NextSeq(), blob) ? Sent::Ok : Sent::Failed;
+    const bool ok = coop::blob_chunks::SendBlob(&s, N::ReliableKind::GroundHoseIntent, NextSeq(), blob);
+    if (ok) ++g_counters.intentsSent;
+    return ok ? Sent::Ok : Sent::Failed;
 }
 
 enum class Lay : uint8_t { Done, Waiting, Failed };
@@ -107,7 +109,7 @@ Lay LayHose(const std::wstring& key, const SaveRecord& rec, Clock::time_point no
     k.ref.Set(hose);
     k.print = H::Capture(hose, here) ? Print(here) : told;
     Track(hose, key);
-    ++g_applied;
+    ++g_counters.statesApplied;
     UE_LOGI("ground_hose: the host's '%ls' laid here (%zu points, faucet %s, sprinkler %s)", key.c_str(),
             rec.vectors[0].size(), faucet ? "tied" : "none", sprinkler ? "tied" : "none");
     return Lay::Done;
@@ -137,7 +139,6 @@ Verdict SendHose(N::Session& s, void* hose, Clock::time_point now) {
     k.awaiting = print;
     k.sentAt = now;
     Track(hose, key);
-    ++g_told;
     UE_LOGI("ground_hose: this player laid or changed '%ls' (%zu points) -- the host lays it", key.c_str(),
             rec.vectors[0].size());
     return Verdict::Done;
@@ -250,9 +251,10 @@ void Reset() {
 }
 
 void Summary() {
-    if (g_applied || g_told)
-        UE_LOGI("ground_hose: client session end -- host hoses laid here=%u this player's hoses told=%u", g_applied, g_told);
-    g_applied = g_told = 0;
+    const Counters& c = g_counters;
+    if (c.statesApplied || c.intentsSent)
+        UE_LOGI("ground_hose: client session end -- host hoses laid here=%u, intents sent=%u of %u", c.statesApplied,
+                c.intentsSent, c.intentsAttempted);
 }
 
 }  // namespace coop::ground_hose_sync::detail::client

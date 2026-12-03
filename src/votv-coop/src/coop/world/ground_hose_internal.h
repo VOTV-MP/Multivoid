@@ -24,6 +24,7 @@ namespace coop::ground_hose_sync::detail {
 
 using Clock = std::chrono::steady_clock;
 using SaveRecord = ue_wrap::save_record::SaveRecord;
+using coop::ground_hose_sync::Counters;
 
 // The blob's op byte: GroundHoseState carries a record or a gone, GroundHoseIntent a client's route or its removal.
 inline constexpr uint8_t kOpState = 1;
@@ -84,6 +85,7 @@ bool InTakeReach(const ue_wrap::FVector& by, const SaveRecord& hoseRec);
 
 // ---- the core (ground_hose_sync.cpp) --------------------------------------------------------------------------------
 
+extern Counters g_counters;
 coop::net::Session* Live();
 uint32_t NextSeq();
 

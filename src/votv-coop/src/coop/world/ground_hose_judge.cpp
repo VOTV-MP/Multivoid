@@ -8,6 +8,8 @@
 
 #include "ground_hose_internal.h"
 
+#include "coop/config/config.h"   // the garden hose drill's red arms
+#include "coop/config/config_registry.h"
 #include "coop/props/prop_key_index.h"
 
 #include "ue_wrap/actors/ground_hose.h"
@@ -41,9 +43,48 @@ float DistSqTo(const ue_wrap::FVector& a, const std::array<float, 3>& b) {
     return dx * dx + dy * dy + dz * dz;
 }
 
+
+// The garden hose drill's red arm no_judge (never set): every check below passes, so what a client forges is laid.
+bool Unjudged() {
+    static const bool red = coop::config::ResolveEnum(coop::config_registry::rows::ground_hose_red) == "no_judge";
+    return red;
+}
+
+// The first check a route fails, or kCount. `faucet` and `sprinkler` are the ends of this world the record's keys name.
+Refusal Check(const SaveRecord& wire, const std::wstring& key, void* existing, const ue_wrap::FVector& by,
+              void* faucet, void* sprinkler) {
+    const auto& pts = wire.vectors[0];
+    if (DistSqTo(by, pts.back()) > kRouteReachCm * kRouteReachCm) return Refusal::Reach;
+    if (!faucet) return Refusal::NoFaucet;
+    if (H::FindFaucet(key)) return Refusal::KeyTaken;   // a key that is a faucet's is no hose's
+    if (existing) {
+        // The host's own player laying it again: that edit stands. A hose already there is re-laid by a sender who is by it.
+        if (H::IsLaying(existing)) return Refusal::LayingOnHost;
+        SaveRecord have;
+        if (!H::Capture(existing, have) || !InTakeReach(by, have)) return Refusal::Reach;
+    } else if (coop::prop_key_index::AnotherHolder(key, nullptr) != coop::prop_key_index::Read::Miss) {
+        // The game keeps one registry of keys: a new hose may not take another actor's, and an index that cannot say is a no.
+        return Refusal::KeyTaken;
+    }
+    void* held = H::FaucetHose(faucet);
+    if (held && held != existing) return Refusal::FaucetTaken;
+    if (sprinkler) {
+        if (!H::IsSprinkler(sprinkler)) return Refusal::NotSprinkler;
+        void* sheld = H::SprinklerHose(sprinkler);
+        if (sheld && sheld != existing) return Refusal::SprinklerTaken;
+    }
+    ue_wrap::FVector connector{};
+    if (!H::FaucetConnector(faucet, connector) || DistSqTo(connector, pts.front()) > kStartSlackCm * kStartSlackCm)
+        return Refusal::BadStart;
+    for (size_t i = 1; i < pts.size(); ++i)
+        if (DistSq3(pts[i - 1], pts[i]) > kStepMaxCm * kStepMaxCm) return Refusal::BadStep;
+    return Refusal::kCount;
+}
+
 }  // namespace
 
 bool InTakeReach(const ue_wrap::FVector& by, const SaveRecord& hoseRec) {
+    if (Unjudged()) return true;
     if (hoseRec.vectors.empty()) return false;
     for (const auto& p : hoseRec.vectors[0])
         if (DistSqTo(by, p) <= kTakeReachCm * kTakeReachCm) return true;
@@ -55,33 +96,10 @@ bool JudgeRoute(const SaveRecord& wire, const std::wstring& key, void* existing,
     const auto& pts = wire.vectors[0];
     std::wstring fk, sk;
     H::RecordKeys(wire, fk, sk);
-    if (DistSqTo(by, pts.back()) > kRouteReachCm * kRouteReachCm) return why = Refusal::Reach, false;
     void* faucet = ValidKey(fk) ? H::FindFaucet(fk) : nullptr;
-    if (!faucet) return why = Refusal::NoFaucet, false;
-    if (H::FindFaucet(key)) return why = Refusal::KeyTaken, false;   // a key that is a faucet's is no hose's
-    if (existing) {
-        // The host's own player laying it again: that edit stands. A hose already there is re-laid by a sender who is by it.
-        if (H::IsLaying(existing)) return why = Refusal::LayingOnHost, false;
-        SaveRecord have;
-        if (!H::Capture(existing, have) || !InTakeReach(by, have)) return why = Refusal::Reach, false;
-    } else {
-        // The game keeps one registry of keys: a new hose may not take another actor's, and an index that cannot say is a no.
-        if (coop::prop_key_index::AnotherHolder(key, nullptr) != coop::prop_key_index::Read::Miss)
-            return why = Refusal::KeyTaken, false;
-    }
-    void* held = H::FaucetHose(faucet);
-    if (held && held != existing) return why = Refusal::FaucetTaken, false;
     void* sprinkler = ValidKey(sk) ? coop::prop_key_index::Find(sk) : nullptr;
-    if (sprinkler) {
-        if (!H::IsSprinkler(sprinkler)) return why = Refusal::NotSprinkler, false;
-        void* sheld = H::SprinklerHose(sprinkler);
-        if (sheld && sheld != existing) return why = Refusal::SprinklerTaken, false;
-    }
-    ue_wrap::FVector connector{};
-    if (!H::FaucetConnector(faucet, connector) || DistSqTo(connector, pts.front()) > kStartSlackCm * kStartSlackCm)
-        return why = Refusal::BadStart, false;
-    for (size_t i = 1; i < pts.size(); ++i)
-        if (DistSq3(pts[i - 1], pts[i]) > kStepMaxCm * kStepMaxCm) return why = Refusal::BadStep, false;
+    const Refusal first = Check(wire, key, existing, by, faucet, sprinkler);
+    if (first != Refusal::kCount && !Unjudged()) return why = first, false;
 
     // What the host lays: its own class, the key, a transform from the first point at unit scale, the points and the two keys
     // (a sprinkler key no sprinkler here holds is no tie, so the record says None). No other group of the client's.

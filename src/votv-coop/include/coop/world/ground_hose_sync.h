@@ -12,6 +12,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net {
@@ -49,6 +50,27 @@ enum class Refusal : uint8_t {
     kCount,
 };
 const char* RefusalName(Refusal why);
+
+// What this peer sent, took and refused since the session began, read-only, for a drill and the session-end line. An
+// "attempted" count is every send the lane meant to make, including one a red arm withheld and a retry; "sent" is the ones
+// the transport took.
+struct Counters {
+    // HOST
+    uint32_t statesAttempted = 0;   // GroundHoseState sends: a changed hose, a gone, an answer, a joiner's hose
+    uint32_t statesSent = 0;
+    uint32_t joinsAttempted = 0;    // the hoses a joiner is owed when it connects
+    uint32_t joinsSent = 0;         // of them, the ones sent to it
+    uint32_t routesLaid = 0;        // a client's routes laid or re-laid on the host
+    uint32_t takesDone = 0;         // a client's removals done
+    uint32_t refused[static_cast<size_t>(Refusal::kCount)] = {};   // by Refusal
+    uint32_t answersSent = 0;       // the host's truth sent to a refused sender
+    uint32_t answersDropped = 0;    // an answer or a join not sent: past the per-slot cap, or never taken in its tries
+    // CLIENT
+    uint32_t intentsAttempted = 0;  // GroundHoseIntent sends: this player's routes and removals
+    uint32_t intentsSent = 0;
+    uint32_t statesApplied = 0;     // the host's hoses laid on this copy
+};
+const Counters& ReadCounters();
 
 // HOST: a hose that changed is sent as a state (GroundHoseState), a hose that went as a gone, and a joiner is sent the set
 // to itself alone. A client's finished hose (GroundHoseIntent, a route) is judged (ground_hose_judge): the host lays a

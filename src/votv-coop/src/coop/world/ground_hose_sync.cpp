@@ -29,6 +29,7 @@ namespace coop::ground_hose_sync {
 
 namespace detail {
 int g_applying = 0;
+Counters g_counters;
 std::vector<Dirty> g_dirty;
 std::vector<Death> g_deaths;
 }  // namespace detail
@@ -221,9 +222,12 @@ void OnPeerLeftSlot(int slot) {
     detail::host::OnPeerLeft(slot);
 }
 
+const Counters& ReadCounters() { return detail::g_counters; }
+
 void OnDisconnect() {
     detail::host::Summary();
     detail::client::Summary();
+    detail::g_counters = Counters{};
     Reset();
     g_asmState.Clear();
     g_asmIntent.Clear();
