@@ -1587,6 +1587,9 @@ msgstr "[[The host's game has no such event.]]"
 msgid "The host's world arrived damaged and could not be used."
 msgstr "[[The host's world arrived damaged and could not be used.]]"
 
+msgid "The host's world is too large to download."
+msgstr "[[The host's world is too large to download.]]"
+
 msgid "The host's world would not load on this machine."
 msgstr "[[The host's world would not load on this machine.]]"
 
@@ -1653,6 +1656,9 @@ msgstr "[[This machine asked the host for its world a second time in one visit, 
 
 msgid "This machine has no working connection to the signaling server, so the host could not be dialled."
 msgstr "[[This machine has no working connection to the signaling server, so the host could not be dialled.]]"
+
+msgid "This machine sent the host a malformed transfer."
+msgstr "[[This machine sent the host a malformed transfer.]]"
 
 msgid "This machine sent the host more than a player can. Wait ten minutes before joining again."
 msgstr "[[This machine sent the host more than a player can. Wait ten minutes before joining again.]]"

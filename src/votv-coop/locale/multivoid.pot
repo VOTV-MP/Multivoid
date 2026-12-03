@@ -1999,6 +1999,10 @@ msgid "The host's world arrived damaged and could not be used."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "The host's world is too large to download."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "The host's world would not load on this machine."
 msgstr ""
 
@@ -2084,6 +2088,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "This machine has no working connection to the signaling server, so the host could not be dialled."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
+msgid "This machine sent the host a malformed transfer."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

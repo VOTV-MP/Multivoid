@@ -48,6 +48,7 @@
 #include "coop/net/peer_identity.h"
 #include "coop/net/stream_slot.h"
 #include "coop/net/apply_pause.h"
+#include "coop/net/bulk/bulk_selftest.h"
 #include "coop/permissions/permission_host.h"
 #include "coop/permissions/permissions_selftest.h"
 #include "coop/player/hand_history.h"
@@ -285,6 +286,9 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     // And the set of lanes that pause the receive loop: no honest run raises a pause, so its raise and
     // lower counting once each, and its word edges, are proved here on pinned kinds.
     coop::net::apply_pause::RunSelftest();
+    // And the bulk transfer: its record machine, the id and chunk rules, deflate and the worker, driven on pinned
+    // streams with a sink that counts -- no honest run sends a stream an honest sender never would.
+    coop::net::bulk::RunSelftest();
     // And the chat line's one shaping, which decides what the whole lobby records: a line of only
     // separators, a space between two of them, a cap landing mid-character -- none of which a typed
     // drill line reaches.

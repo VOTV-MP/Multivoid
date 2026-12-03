@@ -735,6 +735,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/session_serial.cpp
     src/coop/net/session_status.cpp
     src/coop/net/session_teardown.cpp
+    src/coop/net/session_bulk.cpp
     src/coop/net/link_kind.cpp
     src/coop/net/session_relay.cpp
     src/coop/net/origin_context.cpp
@@ -763,6 +764,11 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/master_slots.cpp
     src/coop/net/blob_chunks.cpp
     src/coop/net/crc32.cpp
+    src/coop/net/bulk/bulk_types.cpp
+    src/coop/net/bulk/bulk_receive.cpp
+    src/coop/net/bulk/bulk_send.cpp
+    src/coop/net/bulk/bulk_worker.cpp
+    src/coop/net/bulk/bulk_selftest.cpp
     src/coop/net/session_voice.cpp
     src/coop/net/join_wire.cpp
     src/ue_wrap/core/log.cpp

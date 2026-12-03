@@ -601,6 +601,7 @@ void Session::HandleConnStatusChanged(void* info) {
             rateControl_.FreeSlot(slot);
             admission_.FreeSlot(slot);
             relayEligible_[slot].store(0, std::memory_order_release);
+            NoteBulkConnClosed_(hConn);  // its streams end on the next game tick
         }
         // A terminal state requires CloseConnection to release the handle (the GNS header).
         sockets->CloseConnection(hConn, 0, nullptr, false);

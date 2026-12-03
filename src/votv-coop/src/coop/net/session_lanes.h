@@ -51,6 +51,12 @@ inline bool IsAdmissionKind(ReliableKind k) {
            k == ReliableKind::AuthProof;
 }
 
+// The bulk transfer's three kinds: the receive path hands each to the bulk receiver on the net thread, before the
+// inbox, since a chunk is far larger than an inbox slot and the table's one mutex orders all three.
+inline bool IsBulkKind(ReliableKind k) {
+    return k == ReliableKind::BulkBegin || k == ReliableKind::BulkChunk || k == ReliableKind::BulkEnd;
+}
+
 // The reliable kinds exempt from the send buffer's headroom reserve. That reserve exists to keep
 // the unreliable pose and voice datagrams flowing while a bulk stream holds the buffer, and the
 // link probe is the measurement of the round trip those datagrams take: holding it back would
@@ -89,14 +95,15 @@ inline Lane LaneForKind(ReliableKind k) {
     case ReliableKind::RestoreVitals:  return Lane::High;
     // The save stream and the drill filler: the transfers that can exceed the blob ceiling. The filler's lane is
     // the drill knob's (LoadFillerOnDefault above), so a red arm can stand it on Default.
-    // The lane is built, MTA's latent shape is not: the save stream is paced by save_transfer's pump, and only
-    // the dev filler rides it beside. The first Transfer kind to take that shape owes five properties the lane
-    // does not enforce: dispatch on completion, dropped if its element is gone or not yet added
-    // (CLatentReceiver.cpp:160-186); an owner token cancelled when the peer leaves or the owner is destroyed
-    // (CLatentTransferManager.cpp:85-115,188-210); one transfer in flight per peer (CLatentReceiver.cpp:121-123);
-    // a size bound (:121-126); and its own rate cap (CLatentSendQueue.cpp:62-70).
+    // MTA's latent shape is the bulk transfer's (coop/net/bulk): it applies a stream on completion, ends the
+    // streams of a peer that leaves, keeps one stream per type in flight, bounds a stream's size and paces the
+    // chunks through its pump (CLatentReceiver.cpp:121-126,160-186; CLatentTransferManager.cpp:85-115,188-210;
+    // CLatentSendQueue.cpp:62-70). The save's own pump still paces the save kinds, and the dev filler rides beside.
     case ReliableKind::SaveTransferBegin: return Lane::Transfer;
     case ReliableKind::SaveTransferChunk: return Lane::Transfer;
+    case ReliableKind::BulkBegin:         return Lane::Transfer;
+    case ReliableKind::BulkChunk:         return Lane::Transfer;
+    case ReliableKind::BulkEnd:           return Lane::Transfer;
     case ReliableKind::DevLoadFiller:     return Lane::Transfer;
     // These four rode High and now name an element, so they ride Default behind its spawn: a player
     // (ItemActivate, TeleportClient), a creature's Npc eid (PlayerHit) and an ignoreId (ExplosionSpawn).
@@ -199,6 +206,10 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     case ReliableKind::SaveTransferRequest:
     case ReliableKind::SaveTransferBegin:
     case ReliableKind::SaveTransferChunk:
+    // The bulk transfer's three kinds: its receiver judges each type's own pre-world rule at the Begin.
+    case ReliableKind::BulkBegin:
+    case ReliableKind::BulkChunk:
+    case ReliableKind::BulkEnd:
     // The per-player inventory blob is pre-world by design: the joiner must hold it before the save
     // object is ready, the one window to substitute the inventory. The receiver only deserialises
     // and stores it.

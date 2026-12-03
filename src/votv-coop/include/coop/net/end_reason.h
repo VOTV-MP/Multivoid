@@ -115,6 +115,8 @@ enum class EndReason : uint8_t {
     RepeatedRequest,         // asked the host for its world save a second time in one visit (no join does)
     RepeatedWorldReady,      // said its world was ready more times than any join does (a flood past the burst)
     Cremated,                // the host's /cremate sent this player to the crematorium and the burn killed it
+    WorldTooLarge,           // the host's world is past the bulk transfer's bound for a save, so it never sent it
+    MalformedTransfer,       // sent the host a bulk transfer an honest sender never makes (an id, a length, a field)
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -128,7 +130,7 @@ enum class EndReason : uint8_t {
     kJoinerFirst = MasterUnreachable,
     kJoinerLast = ScriptHooksUnavailable,
     kHostFirst = WrongPassword,
-    kHostLast = Cremated,
+    kHostLast = MalformedTransfer,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

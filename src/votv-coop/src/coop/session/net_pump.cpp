@@ -412,6 +412,7 @@ void Tick(coop::net::Session& session) {
 
     // The host's pending save-transfer chunk sends; a no-op without an active stream.
     if (session.role() == coop::net::Role::Host) coop::save_transfer::TickHost();
+    session.TickBulk();  // the bulk transfer: closed connections, the receiver's streams, the sender's pump
     coop::net::fake_link_steps::Tick();  // the fake-link steps that came due
 
 

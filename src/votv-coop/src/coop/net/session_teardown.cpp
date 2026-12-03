@@ -28,6 +28,7 @@ bool Session::KickClaimed(int peerSlot, uint32_t hConn, EndReason code, const ch
     rateControl_.FreeSlot(peerSlot);
     admission_.FreeSlot(peerSlot);
     relayEligible_[peerSlot].store(0, std::memory_order_release);
+    NoteBulkConnClosed_(hConn);  // its streams end on the next game tick
 
     if (auto* sockets = SteamNetworkingSockets()) {
         // No linger: a kick drops the peer at once. The reason rides to the peer's status callback,

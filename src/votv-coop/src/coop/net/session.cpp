@@ -15,6 +15,7 @@
 #include "coop/net/peer_identity.h"    // GuidForPublicKey -- the proved storage name
 #include "ice_config.h"         // co-located: TickTurnCredential
 #include "session_lanes.h"      // co-located private header (src tree, not include/)
+#include "session_bulk.h"       // co-located: the complete BulkState for the constructor and destructor
 #include "signaling_client.h"   // co-located: complete type for the shared_ptr<SignalingClient> dtor + Poll()
 #include "ue_wrap/core/log.h"
 
@@ -41,6 +42,8 @@ static_assert(static_cast<int>(Lane::Count) == 3,
               "Lane::Count changed -- update kLaneCount in connection_tuning.cpp::TuneConnection");
 
 }  // namespace
+
+Session::Session() = default;
 
 Session::~Session() {
     // The listener's owner may be gone at process end, and the game's own quit runs no orderly
@@ -133,10 +136,10 @@ bool Session::SendReliableToSlot(int peerSlot, ReliableKind kind, const void* pa
 bool Session::TrySendReliableToSlot(int peerSlot, ReliableKind kind, const void* payload,
                                     int len, uint8_t senderSlot) {
     if (peerSlot < 0 || peerSlot >= kMaxPeers) return false;
-    // SaveTransferChunk is the one bulk kind: it bypasses the inbox on the receiver (the bulk
+    // SaveTransferChunk and BulkChunk are the bulk kinds: they bypass the inbox on the receiver (the bulk
     // sink), so its bound is ReliableHeader.payloadLen's uint16; everything else keeps the
     // event-datagram cap.
-    const int cap = (kind == ReliableKind::SaveTransferChunk) ? 65000 : kMaxReliablePayload;
+    const int cap = (kind == ReliableKind::SaveTransferChunk || kind == ReliableKind::BulkChunk) ? 65000 : kMaxReliablePayload;
     if (len < 0 || len > cap) {
         UE_LOGW("net: TrySendReliableToSlot rejected (slot=%d len=%d > %d)",
                 peerSlot, len, cap);

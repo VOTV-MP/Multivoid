@@ -158,6 +158,19 @@ for _k in ("AuthHello", "AuthChallenge", "AuthProof"):
                   "this kind's membership in IsAdmissionKind")],
     }
 
+# The three bulk kinds share ONE interception too: the receive divert that hands each to the bulk receiver on the net
+# thread, named by IsBulkKind, which each kind must still be a member of.
+for _k in ("BulkBegin", "BulkChunk", "BulkEnd"):
+    NET_THREAD_TERMINAL[_k] = {
+        "reason": "the bulk transfer: a chunk is larger than an inbox slot, and all three reach the receiver's table on "
+                  "the net thread in lane order. Losing this branch sends a chunk past the payload cap and out the "
+                  "bottom of the receive switch with no warning, and every stream dies unheard.",
+        "must": [(SESSION, r"IsBulkKind\(.*\)\s*\)\s*\{",
+                  "the net-thread branch that routes the bulk kinds to the receiver"),
+                 (LANES, r"IsBulkKind[\s\S]{0,400}?ReliableKind::" + _k + r"\b",
+                  "this kind's membership in IsBulkKind")],
+    }
+
 CASE = re.compile(r"case\s+(?:coop::)?(?:net::)?ReliableKind::(\w+)\s*:")
 ENUM_BLOCK = re.compile(r"enum class ReliableKind\s*:\s*uint(?:8|16)_t\s*\{(.*?)\n\};", re.S)
 # The value space the per-kind tables size for (protocol.h's kReliableKindSpace): every kind must lie below it.
@@ -615,6 +628,14 @@ def drill() -> int:
         "if (false) {", 1)
     controls.append(("the SaveTransferBegin divert deleted (mentions intact)", t,
                      "SaveTransferBegin is declared net-thread-terminal"))
+
+    # 2c. the same for the bulk divert: drop only the branch's opening.
+    t = dict(base)
+    t[SESSION] = t[SESSION].replace(
+        "if (IsBulkKind(static_cast<ReliableKind>(rh.kind))) {",
+        "if (false) {", 1)
+    controls.append(("the bulk divert deleted (mentions intact)", t,
+                     "BulkChunk is declared net-thread-terminal"))
 
     # 3. a family stops being chained: every case label survives, the call does not.
     t = dict(base)

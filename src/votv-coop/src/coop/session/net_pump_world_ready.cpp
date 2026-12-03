@@ -109,6 +109,7 @@ void MaybeRequestReAnnounce(coop::net::Session& session, void* reapWorld) {
         // destroy seam and the drop intent stay suppressed through the re-replay. InEpisode is not
         // raised: the lane parks' reload semantics are unmeasured.
         coop::world_load_episode::RaiseReconcileForReload();
+        session.NoteBulkWorldChange();  // a stream of a type that is not pre-world cannot outlive its world
         UE_LOGI("net_pump: world change -- re-announce owed (%p)", reapWorld);
     } else {
         UE_LOGI("net_pump: world change while the join waits on its replay -- the join covers it (%p)",

@@ -32,6 +32,9 @@ struct NetHooks {
     // `whyOut` rides the close. Null admits everyone (a client, the load peer). MTA: the serial and
     // IP checks in CGame::Packet_PlayerJoinData (CGame.cpp:1956, :1973). Net thread.
     bool (*banCheck)(const char* playerId, const char* address, char* whyOut, int whyLen) = nullptr;
+    // A client: has this machine announced its own world (ClientWorldReady), so a bulk type that is not pre-world may
+    // be received. Any thread. Null reads as no.
+    bool (*ownWorldReady)() = nullptr;
 };
 
 }  // namespace coop::net

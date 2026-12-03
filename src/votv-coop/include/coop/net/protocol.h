@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 335;
+inline constexpr uint16_t kProtocolVersion = 336;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1588,6 +1588,16 @@ enum class ReliableKind : uint16_t {
     PrinterJob = 290,
     PrintedState = 291,
     PrintedIntent = 292,
+
+    // One large reliable transfer, either direction, of any registered type (coop/net/bulk). All three ride the
+    // Transfer lane in order, are never relayed, and are pre-world. BulkBegin names the stream (id, type, sizes, CRC,
+    // 44 bytes of meta); BulkChunk carries a numbered piece of it; BulkEnd closes it, from the sender (an abort) or
+    // from the receiver (its one answer per stream: applied, or why not). The route is the session's net-thread
+    // divert: none of the three enters the reliable inbox. BulkBeginPayload, BulkChunkHeader, BulkEndPayload
+    // (bulk_wire.h).
+    BulkBegin = 293,
+    BulkChunk = 294,
+    BulkEnd = 295,
 
     // Client to host: one cheat a player asks for -- spawn items, add or remove points, fire a game event -- which the
     // host runs only while its setting net.allow_player_cheats is on and the sender holds the right

@@ -343,6 +343,14 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
             }
             return;
         }
+        // The bulk transfer's three kinds are net-thread-terminal beside the save chunk: a chunk is larger than an
+        // inbox slot, and all three reach the receiver's one table in lane order. Never inboxed, never relayed.
+        if (IsBulkKind(static_cast<ReliableKind>(rh.kind))) {
+            if (len < static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader)) + payloadLen) return;
+            RouteBulk_(peerSlot, hConn, static_cast<ReliableKind>(rh.kind),
+                       static_cast<const uint8_t*>(data) + sizeof(PacketHeader) + sizeof(ReliableHeader), payloadLen);
+            return;
+        }
         if (payloadLen > kMaxReliablePayload) return;
         if (len < static_cast<int>(sizeof(PacketHeader) + sizeof(ReliableHeader)) + payloadLen) return;
         // --- admission, client side ---

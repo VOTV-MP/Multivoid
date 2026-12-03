@@ -58,7 +58,7 @@ public:
         uint8_t payload[kMaxReliablePayload];
     };
 
-    Session() = default;
+    Session();  // out of line: the bulk state it owns is incomplete here
     ~Session();
     Session(const Session&) = delete;
     Session& operator=(const Session&) = delete;
@@ -253,6 +253,10 @@ public:
     // Game thread: pop one delivered reliable message (a FIFO of arrivals across peers).
     bool TryGetReliable(ReliableMessage& out);
 
+    // The bulk transfer (coop/net/bulk), built by Start and ended by Stop. Game thread: TickBulk each net_pump tick;
+    // NoteBulkWorldChange when this peer's own world changed (a stream of a type that is not pre-world ends).
+    void TickBulk();
+    void NoteBulkWorldChange();
     // Voice: one VoiceFrame datagram (kVoiceFrameHeadBytes + frame.opusLen) to every world-ready
     // peer (a client: to the host). Fire and forget; the jitter buffer and PLC cover a dropped
     // frame. Game thread.
@@ -720,6 +724,15 @@ private:
     std::atomic<BulkSinkFn> bulkSink_{nullptr};
     // The SaveTransferBegin sink (SetSaveBeginSink), the same lifetime.
     std::atomic<BulkSinkFn> saveBeginSink_{nullptr};
+
+    // The bulk transfer's worker, receiver and sender (session_bulk.h); null while the session is not running.
+    struct BulkState;
+    std::unique_ptr<BulkState> bulk_;
+    void StartBulk_();  // Start, before the net thread spawns
+    void StopBulk_();   // DoStop_, after the net thread has joined
+    void RouteBulk_(int peerSlot, uint32_t hConn, ReliableKind kind, const uint8_t* body, int len);  // net thread
+    void NoteBulkConnClosed_(uint32_t hConn);  // any thread; TickBulk tells both halves
+    void BulkViolation_(int slot, uint32_t hConn, bool flood, const char* what);  // ends a client by its handle
 
     // Per-slot world-ready flags (see MarkSlotWorldReady).
     std::array<std::atomic<bool>, kMaxPeers> slotWorldReady_{};

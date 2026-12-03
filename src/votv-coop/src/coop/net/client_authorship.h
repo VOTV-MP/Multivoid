@@ -68,6 +68,11 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::OrderRequest:
     case ReliableKind::FireflySpawn:
     case ReliableKind::SaveTransferRequest:
+    // The bulk transfer runs both ways: a client sends a stream (a picture) and the receiver's End for the host's.
+    // The host's receiver bounds what a client may send (types, direction, size, budget, flood buckets).
+    case ReliableKind::BulkBegin:
+    case ReliableKind::BulkChunk:
+    case ReliableKind::BulkEnd:
     case ReliableKind::ClientWorldReady:
     case ReliableKind::TrashPileState:
     case ReliableKind::InventoryPickup:
