@@ -343,6 +343,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
     // The butter churn: the client's crank, pour and take are asked of the host, which keeps the milk and the butter.
     SpawnIfEnum(coop::config_registry::rows::churn_drill, "churn drill", &ChurnDrillThread, role);
+    // The prop verb lane: a client's chest and hive verbs are asked of the host, which keeps the lid, the gold, the bees and the honey.
+    SpawnIfEnum(coop::config_registry::rows::prop_verb_drill, "prop verb drill", &PropVerbDrillThread, role);
 }
 
 }  // namespace harness::autotest

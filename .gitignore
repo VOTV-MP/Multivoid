@@ -280,6 +280,7 @@ docs/**
 !docs/radio-and-tv.md
 !docs/props-switches.md
 !docs/props-printer.md
+!docs/props-verbs.md
 !docs/send-path.md
 !docs/signals.md
 !docs/testing.md
