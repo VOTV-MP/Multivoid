@@ -3,7 +3,7 @@
 // NB rows, which stay the last ones, so each row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|coast|spawn_malformed|source_host|source_client"
+CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|coast|spawn_malformed|source_host|source_client|source_shots"
     "|request_rocket|request_sticky|request_detonate|request_detonate_switch|request_hand|request_hand_poop"
     "|request_hand_soap|request_pipe|request_self|request_thrown|request_switch|request_expiry|request_rocket_early"
     "|request_witch|request_rocket_rapid",
@@ -23,7 +23,11 @@ CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|c
     "then sticky_parent (a sticky bomb stuck to a physics prop that is "
     "moved, then destroyed) and selfpill (the acting player lit while gasoline-pilled); the other role only "
     "reads and reports; each leg prints one measurement line (a leg may add note lines) and the run ends on a source "
-    "DONE line. The request_ arms (HOST and CLIENT, a verdict): the client's game causes one explosion of its own "
+    "DONE line. source_shots (HOST and CLIENT, measure legs, a PASS once every leg measured, INVALID on a bound): "
+    "both roles hold the minigun and the pistol in turn and print how many shots the game's fire body ran and how "
+    "fast (the minigun held down for 60 calls, the pistol clicked on 40 ticks); then the host fires its rpg and the "
+    "client prints whether the rocket crossed as a prop and whether the blast reached it, the host whether its "
+    "spawn watcher expressed the rocket. The request_ arms (HOST and CLIENT, a verdict): the client's game causes one explosion of its own "
     "through the game's hand verbs (a rocket, a sticky bomb, twelve sticky bombs detonated by the launcher's "
     "RMB or by switching hands, a held grenade, poop or soap grenade or pipe bomb, the pilled player lit, a "
     "thrown grenade as a control, thirteen hand swaps then a rocket, a rocket that expires unrequested, and request_witch: the host spawns a "

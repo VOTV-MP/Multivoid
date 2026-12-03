@@ -293,6 +293,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/explosion_drill_source.cpp
     src/coop/dev/explosion_drill_source_verbs.cpp
     src/coop/dev/explosion_drill_source_measure.cpp
+    src/coop/dev/explosion_drill_source_shots.cpp
     src/coop/dev/fire_ignite_drill.cpp
     src/coop/dev/cord_drill.cpp
     src/coop/dev/cord_drill_cast.cpp

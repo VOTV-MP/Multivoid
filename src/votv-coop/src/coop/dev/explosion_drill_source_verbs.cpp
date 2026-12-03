@@ -50,13 +50,6 @@ float AngDiff(float a, float b) {
     return std::fabs(d);
 }
 
-bool ReadInt(void* obj, const wchar_t* name, int& out) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
-    if (off < 0) return false;
-    out = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + off);
-    return true;
-}
-
 // ---- what keeps the acting player and its guns whole ----
 //
 // Blueprint mainPlayer: Add Player Damage and kill() return while startInvinc holds (Add Player Damage also on
@@ -78,14 +71,22 @@ const char* GuardTag() {
     return tag;
 }
 
+}  // namespace
+
+// A reflected int field read in place.
+bool ReadInt(void* obj, const wchar_t* name, int& out) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    if (off < 0) return false;
+    out = *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + off);
+    return true;
+}
+
 // mainPlayer's own call of a held prop's hand verb: the Blueprint function of that name, with the player.
 bool CallHandVerb(void* held, void* player, const wchar_t* verb) {
     void* fn = held ? R::FindDispatchFunctionCached(R::ClassOf(held), verb) : nullptr;
     ue_wrap::ParamFrame f(fn);
     return fn && f.valid() && f.Set<void*>(L"player", player) && ue_wrap::Call(held, f);
 }
-
-}  // namespace
 
 // A reflected bool written in place.
 bool WriteBool(void* obj, const wchar_t* name, bool value) {

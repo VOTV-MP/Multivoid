@@ -1,9 +1,9 @@
 // coop/dev/explosion_drill_internal.h -- what the explosion drill's files share: the arm, the fixture and rest helpers
 // (coop/dev/explosion_drill_fixture.cpp), the host's half (coop/dev/explosion_drill_host.cpp) and the client's half
 // (coop/dev/explosion_drill_client.cpp), the source arms' legs both roles run (coop/dev/explosion_drill_source.cpp,
-// its measure legs in coop/dev/explosion_drill_source_measure.cpp), the request arms' two halves
-// (coop/dev/explosion_drill_request.cpp, coop/dev/explosion_drill_request_host.cpp) and the witch car arm
-// (coop/dev/explosion_drill_witch.cpp).
+// its measure legs in coop/dev/explosion_drill_source_measure.cpp, the shots arm's in
+// coop/dev/explosion_drill_source_shots.cpp), the request arms' two halves (coop/dev/explosion_drill_request.cpp,
+// coop/dev/explosion_drill_request_host.cpp) and the witch car arm (coop/dev/explosion_drill_witch.cpp).
 // Dev only; game thread.
 
 #pragma once
@@ -36,11 +36,11 @@ constexpr float kFlyDistance = 100.f;
 constexpr int kMinFlown = 2;
 constexpr int   kPapers = 4;
 
-enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient,
+enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient, SourceShots,
                            RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
                            RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid };
-inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient; }
+inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient || a == Arm::SourceShots; }
 inline bool IsRequest(Arm a) { return a >= Arm::RequestRocket; }
 
 // ---- the fixture and the rest helpers (explosion_drill_fixture.cpp) ----
