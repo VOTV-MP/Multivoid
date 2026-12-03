@@ -425,6 +425,16 @@ registry recycled that id. `[V]`
   body: no point on the wire, the host blasts at the sender's puppet with the pill level). A request has
   no identity of its own: a shot is the host's record until its blast consumes it, expires or the cap
   evicts it. `[V]`
+- **A shared prop's own blast.** A prop's own graph that explodes on a client (a bomb barrel's or a mine's break,
+  a lithium's, a flare grenade's or a dingus's blast) is no source kind of the request lane, so its blast was
+  dissolved and made nowhere. Its explosion is now held to its begin play, where the Blueprint's writes are done,
+  read as an `ExplosionSpawn` would be, cancelled, and sent as `PropExplosionRequest` with the prop's eid
+  (`coop/world/explosion_sync`). The host makes it natively if its own copy of the prop still stands within 6 m of
+  the place, the sender's body is within 80 m, and neither the prop (2 s) nor the sender asked a moment ago; the
+  blast spares that prop (its end is the sender's destroy, and a hit would set the host's copy off again), and the
+  capture above carries it to every peer. A prop the host's blast already ended refuses a client's second.
+  `[V]` (on the fork's build, a fork-only probe, three peers): slot 1's break of its copy of a bomb barrel made one
+  blast on the host, applied on both clients.
 - **An ATV a client syncs.** The ATV's own `explode` runs on its syncer's copy, which ejects the driver and
   spawns a blast that the client's birth seam dissolves; the client sends `AtvExplodeRequest` (the ATV's key and
   whether the story event's trap fell in that frame), and the host judges that the sender is the ATV's syncer
