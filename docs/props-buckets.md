@@ -75,3 +75,14 @@ host's copy has an element id `[?]`.
 - A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
 - A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
 - Every behaviour above is `[?]` until the lane's drill has run on the rig.
+
+## Open containers
+
+A bowl, a plate, a fridge shelf, a basket or a waste basket (`prop_openContainer_C` and its kinds) glues what lies in it
+to itself while it stands upright (its `itemsInside`, each attached and frozen) and lets go of one that wakes. On the host
+the glued props ride the container; a client's copies never glued, so a moved bowl left its contents behind there. The
+host sends each container's glued props by element id on a change, and every container that holds one to a joiner
+(`OpenContainerState`, `coop/props/open_container_sync`); a client attaches each named copy to its container's copy where
+it stands and detaches one the host let go. `[V]` (on the fork's build, a fork-only probe, three peers): a patty laid in a bowl
+was glued on every peer and rode the bowl when the host moved it and when a client's physgun moved it; the joiner was sent
+the save's fourteen glued containers.
