@@ -18,6 +18,7 @@
 
 #include "coop/element/element.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::element::death_seam {
@@ -65,11 +66,16 @@ bool SubscribeClass(const wchar_t* className, ClassHandler handler);
 bool Install();
 
 // Ends are recorded only while a holder has the seam, as the script gate is held: the session takes it
-// while it runs and gives it back when it stops -- and when a host's last peer leaves, taking it again
-// the next tick -- which drops what was recorded and not handed out, so a solo stretch between sessions
-// leaves nothing for the next one. Counted; game thread.
+// while it runs and gives it back when it stops, which drops what was recorded and not handed out, so a
+// solo stretch between sessions leaves nothing for the next one. A host whose last peer leaves keeps the
+// hold (its session lives on): the teardown hands out what was recorded first (Drain, so each lane sees every
+// death of its session before it resets) and then drops what its own destroys recorded (DropRecorded).
+// Counted; game thread.
 void Acquire(const char* who);
 void Release(const char* who);
+
+// Drop what was recorded and not handed out, and say how many. Game thread.
+size_t DropRecorded();
 
 // Hand the recorded ends to their handlers. The pump, game thread, outside any engine destroy. Both
 // queues are taken before any handler runs: an actor a handler ends is recorded for the next drain, and

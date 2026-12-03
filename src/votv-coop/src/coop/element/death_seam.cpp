@@ -149,11 +149,16 @@ void Acquire(const char* who) {
     if (g_holders++ == 0) UE_LOGI("death_seam: recording ends of play (held by %s)", who ? who : "?");
 }
 
+size_t DropRecorded() {
+    const size_t pending = g_queue.size() + g_classQueue.size();
+    ClearQueues();
+    return pending;
+}
+
 void Release(const char* who) {
     if (g_holders == 0) return;
     if (--g_holders > 0) return;
-    const size_t pending = g_queue.size() + g_classQueue.size();
-    ClearQueues();
+    const size_t pending = DropRecorded();
     UE_LOGI("death_seam: no longer recording (released by %s; %zu end(s) not handed out dropped)",
             who ? who : "?", pending);
 }

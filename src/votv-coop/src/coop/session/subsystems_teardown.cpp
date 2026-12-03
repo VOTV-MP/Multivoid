@@ -7,6 +7,8 @@
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "ue_wrap/core/gc_pin.h"
+#include "coop/element/death_seam.h"  // Drain and DropRecorded around a host's last-peer teardown
+#include "ue_wrap/core/log.h"
 
 #include "coop/props/trash_mirror.h"
 #include "coop/session/desk_subsystems.h"
@@ -161,6 +163,10 @@
 namespace coop::subsystems {
 
 DisconnectStats DisconnectAll(DisconnectEdge edge) {
+    // A host that lives on keeps the death seam's hold (below), so the ends already recorded are handed to their handlers
+    // now, while each lane's state is whole: a lane resets after it has seen every death of its session. The session end
+    // drops them with its release, as before.
+    if (edge == DisconnectEdge::LastPeerLeft) coop::element::death_seam::Drain();
     // First: the teardown's reveals (mirror_defer::Reset, below) then find no row to apply.
     coop::npc_ride::OnDisconnect();
     // The trash mirrors first, before ForceRelease, which can consume a carried one without
@@ -319,6 +325,12 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // departing world's Outer chain, the condition that makes the next map load in this process
     // adopt an uncollected corpse and die on its null WorldSettings.
     ue_wrap::GcPin::ReportWorldScopedPins("DisconnectAll");
+    // The teardown's own destroys were recorded by the kept seam, for lanes that have just reset: dropped, as the session
+    // end's release drops them, so no handler meets a stale element id after its lane's reset.
+    if (edge == DisconnectEdge::LastPeerLeft) {
+        const size_t dropped = coop::element::death_seam::DropRecorded();
+        if (dropped > 0) UE_LOGI("death_seam: %zu end(s) the teardown's own destroys recorded dropped", dropped);
+    }
     return stats;
 }
 
