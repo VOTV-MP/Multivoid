@@ -178,11 +178,16 @@ constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_
 constexpr const wchar_t* kBombBottleOutputs[] = {L"fire_C", nullptr};
 // An arir crate's first use mints an Ariral slapper (a client's is asked of the host, coop/props/prop_verb_sync).
 constexpr const wchar_t* kArirCrateOutputs[] = {L"arirSlapper_C", nullptr};
+// A mature puffball's break mints its burst, and the burst its spores (whose hit's planting is refused on a client).
+constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
+constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
     {L"prop_bombBottle_C",       kBombBottleOutputs}, // a bomb bottle's ground fires
     {L"prop_arirContainer_v2_C", kArirCrateOutputs},  // an arir crate's slapper
+    {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
+    {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain
     {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps

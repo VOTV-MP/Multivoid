@@ -52,15 +52,20 @@ UE_FACT_FN(kRowChestKey, "prop_verb_sync", L"prop_treasureChest_C",
 UE_FACT_FN(kRowHiveRoll, "prop_verb_sync", L"prop_beebox_C", L"pollinate", Declared);
 UE_FACT_FN(kRowHiveUse, "prop_verb_sync", L"prop_beebox_C", L"playerUsedOn", Declared);
 UE_FACT_FN(kRowCrateUse, "prop_verb_sync", L"prop_arirContainer_v2_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowLampUse, "prop_verb_sync", L"prop_arirLamp_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowRuneUse, "prop_verb_sync", L"prop_rune_C", L"actionOptionIndex", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
 constexpr const wchar_t* kHive = L"prop_beebox_C";
 constexpr const wchar_t* kNest = L"prop_waspnest_C";
 constexpr const wchar_t* kCrate = L"prop_arirContainer_v2_C";
-constexpr int kTagCrateUse = 0x50565305;
-constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5;
-constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4;
+constexpr int kTagCrateUse = 0x50565305, kTagLampUse = 0x50565306, kTagRuneUse = 0x50565307;
+constexpr const wchar_t* kLamp = L"prop_arirLamp_C";
+constexpr const wchar_t* kRune = L"prop_rune_C";
+constexpr const wchar_t* kDodec = L"prop_dodec_C";
+constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7;
+constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7;
 constexpr uint64_t kAlarmMs = 10000;   // an arir crate's alarm sounds this long
 constexpr int32_t kGoldPoints = 5000;
 constexpr float kReachCm = 400.f;
@@ -108,6 +113,15 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     } else if (IsClass(o, kCrate)) {
         p.kind = kKindCrate;
         p.flags = Get(o, L"alarm") ? 1 : 0;
+    } else if (IsClass(o, kLamp)) {
+        p.kind = kKindLamp;
+        p.flags = Get(o, L"opened") ? 1 : 0;
+    } else if (IsClass(o, kRune)) {
+        p.kind = kKindRune;
+        p.flags = Get(o, L"active") ? 1 : 0;
+    } else if (IsClass(o, kDodec)) {
+        p.kind = kKindDodec;
+        p.flags = Get(o, L"isactive") ? 1 : 0;
     } else {
         p.kind = kKindHive;
         p.flags = static_cast<uint8_t>((Get(o, L"hasBees") ? 1 : 0) | (Get(o, L"full") ? 2 : 0));
@@ -127,7 +141,8 @@ bool Ask(void* o, uint8_t op) {
     if (ok && ++g_asked <= 6)
         UE_LOGI("prop_verb_sync: CLIENT %s at eid %u -- told the host",
                 op == kOpOpen ? "a chest's open" : op == kOpGold ? "a chest's gold" : op == kOpBees ? "a hive's bees"
-                : op == kOpAlarm ? "an arir crate's alarm" : "a hive's honey",
+                : op == kOpAlarm ? "an arir crate's alarm" : op == kOpLamp ? "an arir lamp's switch"
+                : op == kOpRune ? "a rune's grab" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -178,6 +193,19 @@ void OnHiveUsePost(const sg::Call& c) {
     else if (g_hiveFull && !Get(c.object, L"full")) Ask(c.object, kOpHoney);
 }
 
+const char* KindName(uint8_t k) {
+    switch (k) {
+    case kKindChest: return "chest";
+    case kKindHive: return "hive";
+    case kKindNest: return "wasp nest";
+    case kKindCrate: return "arir crate";
+    case kKindLamp: return "arir lamp";
+    case kKindRune: return "rune";
+    case kKindDodec: return "dodecahedron";
+    default: return "prop";
+    }
+}
+
 // CLIENT: an arir crate's first use wakes its alarm, whose Ariral and sound are the host's: the copy is marked alarmed
 // so its own use runs only its sparks, its jerk of this player's view and its punch, and the alarm is asked of the host.
 sg::Verdict OnCrateUsePre(const sg::Call& c) {
@@ -185,6 +213,18 @@ sg::Verdict OnCrateUsePre(const sg::Call& c) {
     if (bool* const a = Bool(c.object, L"alarm")) *a = true;
     Ask(c.object, kOpAlarm);
     return sg::Verdict::Run;
+}
+
+// CLIENT: an arir lamp's switch and a rune's grab are the host's (the rune's grab is what its altar listens for).
+sg::Verdict OnLampUsePre(const sg::Call& c) {
+    if (c.tag != kTagLampUse || !Live() || !IsClass(c.object, kLamp) || !c.locals) return sg::Verdict::Run;
+    const int32_t oa = R::FindPropertyOffset(c.function, L"action");
+    if (oa < 0 || c.locals[oa] != 4) return sg::Verdict::Run;
+    return Ask(c.object, kOpLamp) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+sg::Verdict OnRuneUsePre(const sg::Call& c) {
+    if (c.tag != kTagRuneUse || !Live() || !IsClass(c.object, kRune)) return sg::Verdict::Run;
+    return Ask(c.object, kOpRune) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
 void Sound(void* o, const wchar_t* name, bool on) {
@@ -258,7 +298,7 @@ void HostSweep(uint64_t now) {
     }
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
-    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate}) {
+    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -279,7 +319,7 @@ void HostSweep(uint64_t now) {
             it->second = sig;
             if (g_session->SendReliable(N::ReliableKind::PropVerbState, &p, sizeof(p)) && ++g_states <= 6)
                 UE_LOGI("prop_verb_sync: HOST %s eid %u is %u -- named to every client",
-                        p.kind == kKindChest ? "chest" : p.kind == kKindNest ? "wasp nest" : p.kind == kKindCrate ? "arir crate" : "hive", id, p.flags);
+                        KindName(p.kind), id, p.flags);
         }
     }
 }
@@ -294,7 +334,9 @@ void Install(N::Session* session) {
         !sg::WatchName(kRowChestKey, kTagChestKey, &OnChestKeyPre, nullptr) ||
         !sg::WatchName(kRowHiveRoll, kTagHiveRoll, &OnHiveRollPre, nullptr) ||
         !sg::WatchName(kRowHiveUse, kTagHiveUse, &OnHiveUsePre, &OnHiveUsePost) ||
-        !sg::WatchName(kRowCrateUse, kTagCrateUse, &OnCrateUsePre, nullptr))
+        !sg::WatchName(kRowCrateUse, kTagCrateUse, &OnCrateUsePre, nullptr) ||
+        !sg::WatchName(kRowLampUse, kTagLampUse, &OnLampUsePre, nullptr) ||
+        !sg::WatchName(kRowRuneUse, kTagRuneUse, &OnRuneUsePre, nullptr))
         UE_LOGE("prop_verb_sync: a watch on the treasure chest or the bee box was refused");
 }
 
@@ -304,12 +346,14 @@ void Tick() {
         const bool settled = sg::NameWatchSettled(kRowChestAction, kTagChestAction) &&
                              sg::NameWatchSettled(kRowChestKey, kTagChestKey) &&
                              sg::NameWatchSettled(kRowHiveRoll, kTagHiveRoll) && sg::NameWatchSettled(kRowHiveUse, kTagHiveUse) &&
-                             sg::NameWatchSettled(kRowCrateUse, kTagCrateUse);
+                             sg::NameWatchSettled(kRowCrateUse, kTagCrateUse) && sg::NameWatchSettled(kRowLampUse, kTagLampUse) &&
+                             sg::NameWatchSettled(kRowRuneUse, kTagRuneUse);
         if (settled) {
             g_settled = true;
             if (sg::NameWatchLive(kRowChestAction, kTagChestAction) && sg::NameWatchLive(kRowChestKey, kTagChestKey) &&
                 sg::NameWatchLive(kRowHiveRoll, kTagHiveRoll) && sg::NameWatchLive(kRowHiveUse, kTagHiveUse) &&
-                sg::NameWatchLive(kRowCrateUse, kTagCrateUse))
+                sg::NameWatchLive(kRowCrateUse, kTagCrateUse) && sg::NameWatchLive(kRowLampUse, kTagLampUse) &&
+                sg::NameWatchLive(kRowRuneUse, kTagRuneUse))
                 UE_LOGI("prop_verb_sync: the watches on the treasure chest and the bee box are live");
             else
                 UE_LOGE("prop_verb_sync: a chest or hive watch is not live -- its state stays each machine's own");
@@ -328,12 +372,13 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
     ue_wrap::FVector at{}, by{};
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
-    const bool reach = (chest || hive || crate) && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
+    const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune);
+    const bool reach = (chest || hive || crate || lamp || rune) && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
                            kReachCm * kReachCm;
     const uint64_t now = ::GetTickCount64();
     const bool soon = g_lastAt[senderSlot] && now < g_lastAt[senderSlot] + kGapMs;
-    const char* why = !(chest || hive || crate)                                          ? "no chest, hive or crate"
+    const char* why = !(chest || hive || crate || lamp || rune)                          ? "no prop of this lane"
                       : !reach                                                           ? "not within reach"
                       : soon                                                             ? "too soon"
                       : p.op == kOpOpen && !(chest && Get(o, L"hasKey") && !Get(o, L"opened")) ? "no key, or open"
@@ -341,7 +386,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpBees && !(hive && !Get(o, L"hasBees"))                ? "bees already"
                       : p.op == kOpHoney && !(hive && Get(o, L"full"))                   ? "not full here"
                       : p.op == kOpAlarm && !(crate && !Get(o, L"alarm"))                ? "no crate, or alarmed"
-                      : p.op < kOpOpen || p.op > kOpAlarm                                ? "an unknown ask"
+                      : p.op == kOpLamp && !lamp                                         ? "no lamp"
+                      : p.op == kOpRune && !rune                                         ? "no rune"
+                      : p.op < kOpOpen || p.op > kOpRune                                 ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -357,6 +404,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         ue_wrap::economy::AddPoints(kGoldPoints);   // the shared balance: the host's
     } else if (p.op == kOpAlarm) {
         HostAlarm(o);
+    } else if (p.op == kOpLamp || p.op == kOpRune) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"actionOptionIndex"));
+        if (f.valid() && f.Set<void*>(L"player", body) && f.Set<uint8_t>(L"action", 4)) ue_wrap::Call(o, f);
     } else if (p.op == kOpBees) {
         *Bool(o, L"hasBees") = true;
         Upd(o);
@@ -385,6 +435,27 @@ void OnState(const N::PropVerbStatePayload& p) {
         if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
         if (int32_t* h = Int(o, L"honey")) *h = p.value;
         Upd(o);
+    } else if (p.kind == kKindLamp && IsClass(o, kLamp)) {
+        // The lamp slides open or shut (its own `open` plays its timeline toward `opened`).
+        const bool on = (p.flags & 1) != 0;
+        if (Get(o, L"opened") != on) {
+            *Bool(o, L"opened") = on;
+            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"open"));
+            if (f.valid()) ue_wrap::Call(o, f);
+        }
+    } else if (p.kind == kKindRune && IsClass(o, kRune)) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"SetActive"));
+        if (f.valid() && f.Set<bool>(L"active", (p.flags & 1) != 0)) ue_wrap::Call(o, f);
+    } else if (p.kind == kKindDodec && IsClass(o, kDodec)) {
+        // The host's woken dodecahedron's glow; its lift and its shots are the host's.
+        const bool on = (p.flags & 1) != 0;
+        if (bool* b = Bool(o, L"isactive")) *b = on;
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(o), L"eff_doohickey");
+        void* const c = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(o) + off) : nullptr;
+        if (c && R::IsLive(c)) {
+            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(c), L"SetActive"));
+            if (f.valid() && f.Set<bool>(L"bNewActive", on)) ue_wrap::Call(c, f);
+        }
     } else if (p.kind == kKindCrate && IsClass(o, kCrate)) {
         // The host's alarm: its sound while on, its end sound when it stops.
         const bool on = (p.flags & 1) != 0, was = Get(o, L"alarm");
@@ -408,7 +479,7 @@ void OnState(const N::PropVerbStatePayload& p) {
         return;
     }
     if (++g_applied <= 6) UE_LOGI("prop_verb_sync: CLIENT %s eid %u took the host's state %u",
-                                  p.kind == kKindChest ? "chest" : p.kind == kKindNest ? "wasp nest" : p.kind == kKindCrate ? "arir crate" : "hive", p.eid, p.flags);
+                                  KindName(p.kind), p.eid, p.flags);
 }
 
 void OnDisconnect() {
