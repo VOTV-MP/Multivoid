@@ -181,6 +181,12 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
     return true;
 }
 
+void Preload() {
+    Resolve(g_pulse, kPulsePath);
+    Resolve(g_beep, kBeepPath);
+    Resolve(g_attenuation, kAttenuationPath);
+}
+
 bool PlayBeep(void* worldContext, const FVector& at, float powr, bool found) {
     if (!worldContext || !Finite(at)) return false;
     void* const sound = Resolve(g_beep, kBeepPath);

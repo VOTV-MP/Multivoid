@@ -182,6 +182,7 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
+    MD::Preload();  // the first beep and pulse do not load an asset on the tick
     if (!sg::WatchName(kRowCheck, kTag, nullptr, &OnCheckPost))
         UE_LOGE("detector_sync: the watch on the metal detector's check was refused");
 }

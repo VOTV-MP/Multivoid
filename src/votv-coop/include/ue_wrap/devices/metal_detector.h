@@ -43,6 +43,10 @@ bool SetActive(void* comp, bool on);
 // in the log. Game thread.
 bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, float powr);
 
+// Loads the pulse effect, the beep sound and the attenuation now, so a first check or beep does not load them on the tick. A
+// path that does not load is said once, as when it is asked for later. Game thread.
+void Preload();
+
 // One beep of the detector's sound (detectBeep) at `at`, at the pitch the game gives that strength. False when the sound or
 // the call does not resolve. Game thread.
 bool PlayBeep(void* worldContext, const FVector& at, float powr, bool found);
