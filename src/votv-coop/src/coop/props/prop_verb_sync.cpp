@@ -64,6 +64,19 @@ UE_FACT_FN(kRowVaccineRmb, "prop_verb_sync", L"prop_vaccine_C", L"playerHandUse_
 UE_FACT_FN(kRowSkyUse, "prop_verb_sync", L"prop_skypiece_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowToyUse, "prop_verb_sync", L"prop_watoy_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowSauceTick, "prop_verb_sync", L"prop_sauce_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowDucGraph, "prop_verb_sync", L"prop_duc_C", L"ExecuteUbergraph_prop_duc", Declared);
+UE_FACT_FN(kRowDucTick, "prop_verb_sync", L"prop_duc_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowDucUse, "prop_verb_sync", L"prop_duc_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowLlamaCheck, "prop_verb_sync", L"prop_llama_C", L"checkJump", Declared);
+UE_FACT_FN(kRowDreamIn, "prop_verb_sync", L"prop_dreamplush_C",
+           L"BndEvt__prop_dreamplush_dreamrad_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowDreamOut, "prop_verb_sync", L"prop_dreamplush_C",
+           L"BndEvt__prop_dreamplush_dreamrad_K2Node_ComponentBoundEvent_1_ComponentEndOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowDreamFire, "prop_verb_sync", L"prop_dreamplush_C", L"fireDamage", Declared);
+UE_FACT_FN(kRowDreamWater, "prop_verb_sync", L"prop_dreamplush_C", L"enteredTheWater", Declared);
+UE_FACT_FN(kRowMotionSense, "prop_verb_sync", L"prop_motionLight_C", L"Overlap", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -81,12 +94,21 @@ constexpr const wchar_t* kVaccine = L"prop_vaccine_C";
 constexpr const wchar_t* kSky = L"prop_skypiece_C";
 constexpr const wchar_t* kToy = L"prop_watoy_C";
 constexpr const wchar_t* kSauce = L"prop_sauce_C";
+constexpr int kTagDucGraph = 0x5056530F, kTagDucTick = 0x50565310, kTagDucUse = 0x50565311, kTagLlamaCheck = 0x50565312,
+              kTagDreamIn = 0x50565313, kTagDreamOut = 0x50565314, kTagDreamFire = 0x50565315, kTagDreamWater = 0x50565316,
+              kTagMotionSense = 0x50565317;
+constexpr const wchar_t* kDuc = L"prop_duc_C";
+constexpr const wchar_t* kLlama = L"prop_llama_C";
+constexpr const wchar_t* kDream = L"prop_dreamplush_C";
+constexpr const wchar_t* kMotion = L"prop_motionLight_C";
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
-                  kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12;
+                  kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
+                  kKindLlama = 14, kKindDream = 15, kKindMotion = 16;
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
+constexpr int32_t kCatchUp = 1;   // a count kind's `value` on a joiner's catch-up: the count is taken, not played
 constexpr uint64_t kAlarmMs = 10000;   // an arir crate's alarm sounds this long
 constexpr int32_t kGoldPoints = 5000;
 constexpr float kReachCm = 400.f;
@@ -101,9 +123,10 @@ std::unordered_map<uint32_t, uint64_t> g_told;   // HOST: prop eid -> its state 
 bool g_hiveBees = false, g_hiveFull = false;      // CLIENT: the hive's state before its own use
 uint32_t g_asked = 0, g_taken = 0, g_refused = 0, g_states = 0, g_applied = 0, g_rollsRefused = 0, g_keysRefused = 0;
 std::unordered_set<uint32_t> g_loose;              // HOST: obelisks a hook freed
-std::unordered_map<uint32_t, uint8_t> g_shots;     // HOST: each sky piece's captures; CLIENT: the count it last showed
+std::unordered_map<uint32_t, uint8_t> g_shots;     // HOST: a sky piece's captures, a duck's quacks; CLIENT: as last shown
+std::unordered_map<uint32_t, bool> g_quacking;     // HOST: each duck's quack as the last sweep saw it
 std::unordered_set<uint32_t> g_pullAsked;          // CLIENT: obelisks whose pull it asked of the host
-uint32_t g_pours = 0, g_walksRefused = 0;
+uint32_t g_pours = 0, g_walksRefused = 0, g_hopsRefused = 0, g_dreamsRefused = 0;
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
@@ -135,6 +158,16 @@ bool CompActive(void* o, const wchar_t* name) {
     void* const c = Comp(o, name);
     ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"IsActive") : nullptr);
     return f.valid() && ue_wrap::Call(c, f) && f.Get<bool>(L"ReturnValue");
+}
+bool CompVisible(void* o, const wchar_t* name) {
+    void* const c = Comp(o, name);
+    ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"IsVisible") : nullptr);
+    return f.valid() && ue_wrap::Call(c, f) && f.Get<bool>(L"ReturnValue");
+}
+void SetVisible(void* o, const wchar_t* name, bool v) {
+    void* const c = Comp(o, name);
+    ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"SetVisibility") : nullptr);
+    if (f.valid() && f.Set<bool>(L"bNewVisibility", v) && f.Set<bool>(L"bPropagateToChildren", true)) ue_wrap::Call(c, f);
 }
 void Run0(void* o, const wchar_t* fn) {
     ue_wrap::ParamFrame f(o ? R::FindDispatchFunctionCached(R::ClassOf(o), fn) : nullptr);
@@ -179,6 +212,23 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     } else if (IsClass(o, kToy)) {
         p.kind = kKindToy;
         p.flags = Comp(o, L"a") ? 1 : 0;
+    } else if (IsClass(o, kDuc)) {
+        // Each quack the host's copy plays (its own, a use, a hop) is a count every peer follows.
+        p.kind = kKindDuc;
+        const bool on = CompActive(o, L"qwak");
+        bool& was = g_quacking[eid];
+        if (on && !was) ++g_shots[eid];
+        was = on;
+        p.flags = g_shots[eid];
+    } else if (IsClass(o, kLlama)) {
+        p.kind = kKindLlama;
+        p.flags = Get(o, L"h") ? 1 : 0;
+    } else if (IsClass(o, kDream)) {
+        p.kind = kKindDream;
+        p.flags = Get(o, L"isevil") ? 1 : 0;
+    } else if (IsClass(o, kMotion)) {
+        p.kind = kKindMotion;
+        p.flags = CompVisible(o, L"pointlight") ? 1 : 0;
     } else if (IsClass(o, kSauce)) {
         // Each drop is named as it goes: the count's low byte is the state, the count itself its value.
         p.kind = kKindSauce;
@@ -207,7 +257,7 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpAlarm ? "an arir crate's alarm" : op == kOpLamp ? "an arir lamp's switch"
                 : op == kOpRune ? "a rune's grab" : op == kOpWake ? "an obelisk's waking" : op == kOpPull ? "an obelisk's pull"
                 : op == kOpVaccine ? "a vaccine's use" : op == kOpSky ? "a sky piece's capture"
-                : op == kOpToy ? "a water toy's start" : "a hive's honey",
+                : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -272,6 +322,10 @@ const char* KindName(uint8_t k) {
     case kKindSky: return "sky piece";
     case kKindToy: return "water toy";
     case kKindSauce: return "sauce";
+    case kKindDuc: return "duck";
+    case kKindLlama: return "llama";
+    case kKindDream: return "dream plush";
+    case kKindMotion: return "motion light";
     default: return "prop";
     }
 }
@@ -365,6 +419,43 @@ sg::Verdict OnSauceTickPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+// CLIENT: a duck's hops are the host's. Its begin play's loop comes back from each delay with no Blueprint frame calling
+// (the latent resume), and its tick's fall-out teleport runs per frame: both refused, so only the host's copy hops (and
+// crosses as the prop's motion). A use's quack is asked of the host, whose quacks every peer plays.
+sg::Verdict OnDucGraphPre(const sg::Call& c) {
+    if (c.tag != kTagDucGraph || !Live() || c.callerObject) return sg::Verdict::Run;
+    ++g_hopsRefused;
+    return sg::Verdict::Cancel;
+}
+sg::Verdict OnDucTickPre(const sg::Call& c) {
+    if (c.tag != kTagDucTick || !Live()) return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+sg::Verdict OnDucUsePre(const sg::Call& c) {
+    if (c.tag != kTagDucUse || !Live() || !IsClass(c.object, kDuc) || ActionOf(c) != 4) return sg::Verdict::Run;
+    return Ask(c.object, kOpQuack) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// CLIENT: a llama's scare is the host's roll (its launch crosses as the prop's motion, its cry and light as its `h`);
+// a dream plush's evil, and a motion light's light, are the host's.
+sg::Verdict OnRefusePre(const sg::Call& c) {
+    if ((c.tag != kTagLlamaCheck && c.tag != kTagDreamFire && c.tag != kTagDreamWater && c.tag != kTagMotionSense) ||
+        !Live())
+        return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+
+// EVERY PEER: a dream plush's sphere sets this machine's dream odds for whoever enters it; only this machine's own
+// player's entry and leaving count (another player's body sets its own machine's).
+sg::Verdict OnDreamPre(const sg::Call& c) {
+    if ((c.tag != kTagDreamIn && c.tag != kTagDreamOut) || !g_session || !g_session->running()) return sg::Verdict::Run;
+    const int32_t oo = c.locals ? R::FindPropertyOffset(c.function, L"OtherActor") : -1;
+    void* const other = oo >= 0 ? *reinterpret_cast<void* const*>(c.locals + oo) : nullptr;
+    if (!other || other == coop::players::Registry::Get().Local()) return sg::Verdict::Run;
+    ++g_dreamsRefused;
+    return sg::Verdict::Cancel;
+}
+
 // HOST: an obelisk freed by a client's hook, as its own hookTension frees it.
 void HostLoosen(void* o, uint32_t eid) {
     g_loose.insert(eid);
@@ -448,7 +539,8 @@ void HostSweep(uint64_t now) {
     }
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
-    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce}) {
+    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
+                               kDream, kMotion}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -456,8 +548,10 @@ void HostSweep(uint64_t now) {
             if (eid == EL::kInvalidId) continue;
             const uint32_t id = static_cast<uint32_t>(eid);
             const N::PropVerbStatePayload p = StateOf(found[i], id);
+            N::PropVerbStatePayload q = p;
+            if (q.kind == kKindSky || q.kind == kKindDuc) q.value = kCatchUp;
             for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
-                if (joiner[slot]) g_session->SendReliableToSlot(slot, N::ReliableKind::PropVerbState, &p, sizeof(p));
+                if (joiner[slot]) g_session->SendReliableToSlot(slot, N::ReliableKind::PropVerbState, &q, sizeof(q));
             // The honey's count is sent only as it changes the hive's look: a roll each tick would be a message each tick.
             const uint64_t sig = (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32);
             auto it = g_told.find(id);
@@ -488,6 +582,11 @@ const Watch kWatches[] = {
     {&kRowObeliskHook, kTagObeliskHook, &OnObeliskHookPre, nullptr}, {&kRowVaccineUse, kTagVaccineUse, &OnVaccinePre, nullptr},
     {&kRowVaccineRmb, kTagVaccineRmb, &OnVaccinePre, nullptr},     {&kRowSkyUse, kTagSkyUse, &OnSkyPre, nullptr},
     {&kRowToyUse, kTagToyUse, &OnToyPre, nullptr},                 {&kRowSauceTick, kTagSauceTick, &OnSauceTickPre, nullptr},
+    {&kRowDucGraph, kTagDucGraph, &OnDucGraphPre, nullptr},        {&kRowDucTick, kTagDucTick, &OnDucTickPre, nullptr},
+    {&kRowDucUse, kTagDucUse, &OnDucUsePre, nullptr},              {&kRowLlamaCheck, kTagLlamaCheck, &OnRefusePre, nullptr},
+    {&kRowDreamIn, kTagDreamIn, &OnDreamPre, nullptr},             {&kRowDreamOut, kTagDreamOut, &OnDreamPre, nullptr},
+    {&kRowDreamFire, kTagDreamFire, &OnRefusePre, nullptr},        {&kRowDreamWater, kTagDreamWater, &OnRefusePre, nullptr},
+    {&kRowMotionSense, kTagMotionSense, &OnRefusePre, nullptr},
 };
 
 }  // namespace
@@ -531,8 +630,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     ue_wrap::FVector at{}, by{};
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
     const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune), obelisk = IsClass(o, kObelisk);
-    const bool vaccine = IsClass(o, kVaccine), sky = IsClass(o, kSky), toy = IsClass(o, kToy);
-    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy;
+    const bool vaccine = IsClass(o, kVaccine), sky = IsClass(o, kSky), toy = IsClass(o, kToy), duc = IsClass(o, kDuc);
+    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc;
     const float reachCm = obelisk ? kObeliskReachCm : kReachCm;
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
@@ -554,7 +653,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpVaccine && !(vaccine && !Get(o, L"used"))             ? "no vaccine, or used"
                       : p.op == kOpSky && !sky                                           ? "no sky piece"
                       : p.op == kOpToy && !(toy && !Comp(o, L"a"))                       ? "no toy, or flying"
-                      : p.op < kOpOpen || p.op > kOpToy                                  ? "an unknown ask"
+                      : p.op == kOpQuack && !duc                                         ? "no duck"
+                      : p.op < kOpOpen || p.op > kOpQuack                                ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -590,6 +690,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         ++g_shots[p.eid];
     } else if (p.op == kOpToy) {
         Run0(o, L"Activate");
+    } else if (p.op == kOpQuack) {
+        Sound(o, L"qwak", true);
     } else if (p.op == kOpBees) {
         *Bool(o, L"hasBees") = true;
         Upd(o);
@@ -667,9 +769,9 @@ void OnState(const N::PropVerbStatePayload& p) {
             Run0(o, L"Init");
         }
     } else if (p.kind == kKindSky && IsClass(o, kSky)) {
-        // A capture of the host's count: a copy first told a count of none has nothing to take again.
+        // A capture of the host's count; a joiner's catch-up (kCatchUp) only takes the count.
         const auto it = g_shots.find(p.eid);
-        const bool fresh = it == g_shots.end() ? p.flags != 0 : it->second != p.flags;
+        const bool fresh = p.value != kCatchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
         g_shots[p.eid] = p.flags;
         if (!fresh) return;
         Run0(o, L"Capture");
@@ -685,6 +787,29 @@ void OnState(const N::PropVerbStatePayload& p) {
                 ue_wrap::Call(a, f);
             }
         }
+    } else if (p.kind == kKindDuc && IsClass(o, kDuc)) {
+        const auto it = g_shots.find(p.eid);
+        const bool fresh = p.value != kCatchUp && (it == g_shots.end() ? p.flags != 0 : it->second != p.flags);
+        g_shots[p.eid] = p.flags;
+        if (!fresh) return;
+        Sound(o, L"qwak", true);
+    } else if (p.kind == kKindLlama && IsClass(o, kLlama)) {
+        // The host's scare: its cry and its light while `h`.
+        const bool on = (p.flags & 1) != 0;
+        if (Get(o, L"h") == on) return;
+        *Bool(o, L"h") = on;
+        if (on) Sound(o, L"audio", true);
+        SetVisible(o, L"pointlight", on);
+    } else if (p.kind == kKindDream && IsClass(o, kDream)) {
+        const bool on = (p.flags & 1) != 0;
+        if (Get(o, L"isevil") == on) return;
+        *Bool(o, L"isevil") = on;
+        Upd(o);
+    } else if (p.kind == kKindMotion && IsClass(o, kMotion)) {
+        // Its own timer clicks as the light it is shown turns.
+        const bool on = (p.flags & 1) != 0;
+        if (CompVisible(o, L"pointlight") == on) return;
+        SetVisible(o, L"pointlight", on);
     } else if (p.kind == kKindSauce && IsClass(o, kSauce)) {
         // The host's pour: its count, and its pour's sound for each drop gone.
         int32_t* const d = Int(o, L"drops");
@@ -729,9 +854,12 @@ void OnState(const N::PropVerbStatePayload& p) {
 void OnDisconnect() {
     if (g_asked || g_taken || g_refused || g_states || g_applied)
         UE_LOGI("prop_verb_sync: session end -- asks %u, taken %u, refused %u, states %u, applied %u; key touches refused "
-                "%u, hive rolls refused %u, obelisk walks refused %u, pours shown %u", g_asked, g_taken, g_refused, g_states,
-                g_applied, g_keysRefused, g_rollsRefused, g_walksRefused, g_pours);
+                "%u, hive rolls refused %u, obelisk walks refused %u, pours shown %u, duck hops refused %u, dream touches "
+                "refused %u", g_asked, g_taken, g_refused, g_states, g_applied, g_keysRefused, g_rollsRefused, g_walksRefused,
+                g_pours, g_hopsRefused, g_dreamsRefused);
     g_asked = g_taken = g_refused = g_states = g_applied = g_rollsRefused = g_keysRefused = g_walksRefused = g_pours = 0;
+    g_hopsRefused = g_dreamsRefused = 0;
+    g_quacking.clear();
     g_loose.clear();
     g_shots.clear();
     g_pullAsked.clear();
