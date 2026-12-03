@@ -6,6 +6,8 @@
 // host must refuse. Either way every real check must have been applied. The host says `rig: VERDICT detector PASS|FAIL|
 // INVALID`: FAIL when a count is short or long, INVALID when the detector never checked or no marker came in the bound.
 // Red arms: detector_pulse_off on the client (its lane sends nothing), detector_bound_off on the host (no bound).
+// Armed by an event: the host waits for its puppet body of the client (its beeps and its reach check need it), then sends the
+// client a marker, and the client starts its detector on that marker; a body that never appears is INVALID in the bound.
 // Not driven: a found item (none is buried in front of the player), so the real checks are empty ones.
 #pragma once
 

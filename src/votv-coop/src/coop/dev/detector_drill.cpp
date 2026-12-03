@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/detector_sync.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
@@ -43,6 +44,7 @@ constexpr auto kBound = std::chrono::seconds(240); // INVALID bound of a phase: 
 constexpr float kNearCm = 200.f;                   // the forged check's hit from the client's body: within the host's reach
 constexpr float kFarCm = 5000.f;                   // ... and beyond it
 constexpr uint32_t kCannotRun = 0x80000000u;       // the marker's token when the client's detector could not be run
+constexpr uint32_t kGo = 1;                        // the host's marker to the client: its body of the client is up
 
 enum class Arm : uint8_t { Off, Pulse, Forged };
 
@@ -104,9 +106,11 @@ bool SendForged(N::Session& s, float distCm) {
 void ClientTick(N::Session& s) {
     if (g_ended || !WorldUp()) return;
     if (!g_started) {
+        // The host's go: its body of this player is up (the host's own bound ends the run when it never comes).
+        if (DM::Count(DM::Tag::kDetector) == 0) return;
         g_started = true;
         g_since = Clock::now();
-        UE_LOGI("%sarmed on the client, arm %s", kHead, ArmName());
+        UE_LOGI("%sarmed on the client, arm %s: the host has this player's body", kHead, ArmName());
     }
     if (!g_watched) {
         g_watched = sg::WatchName(kRowCheck, kTag, nullptr, &OnCheckPost);
@@ -143,13 +147,31 @@ void ClientTick(N::Session& s) {
 
 // ---- the host -----------------------------------------------------------------------------------
 
+// Slot 1's body on this host: the puppet the host spawns for the client some seconds after the slot's world is ready. Its
+// checks' beeps need it, and a found check is refused by reach without it.
+bool ClientBodyUp() {
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+    void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
+    return body && R::IsLive(body);
+}
+
 void HostTick(N::Session& s) {
     if (g_ended) return;
     if (!g_started) {
-        if (!s.IsSlotWorldReady(1)) return;
+        if (g_since == Clock::time_point{}) g_since = Clock::now();
+        if (!ClientBodyUp()) {
+            if (Over()) {
+                g_ended = true;
+                RV::Say("detector", RV::Outcome::Invalid, "arm %s: the client's body did not appear on the host within %lld s",
+                        ArmName(), static_cast<long long>(kBound.count()));
+            }
+            return;
+        }
+        // The client runs its detector from this marker on, so every check it makes lands on a host that has its body.
+        if (!DM::SendToSlot(s, 1, DM::Tag::kDetector, kGo)) return;
         g_started = true;
         g_since = Clock::now();
-        UE_LOGI("%sarmed on the host, arm %s", kHead, ArmName());
+        UE_LOGI("%sarmed on the host, arm %s: the client's body is up", kHead, ArmName());
     }
     if (DM::Count(DM::Tag::kDetector) == 0) {
         if (Over()) {
