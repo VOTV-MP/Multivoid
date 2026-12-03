@@ -617,6 +617,12 @@ void ClientTick(coop::net::Session& s) {
 void ClearPeerState() {
     g_pourIntents.clear();
     g_foreign.clear();
+    // A decal pending from a departed holder's prop stays the host's own: the intent that was to make its spill will never
+    // come, so the tick must not remove the host's copy.
+    for (Landed& l : g_landed) {
+        l.foreignSlot = 0;
+        l.foreignCls.clear();
+    }
     g_intents.clear();
     g_copies.clear();
     ResetMatches();

@@ -50,17 +50,24 @@ void ForgetEndedLeaves() {
 }
 
 void SayEndedRows(coop::net::Session& s) {
+    // With no client connected in any state nobody holds the mark, and the next joiner's save already lacks the ended
+    // decal: its end is dropped unsaid, as a leaf's is. Said after that joiner's replay it would destroy a twin the replay
+    // just made. A client mid-join still counts: it has the save, so its end is said once it is world-ready.
+    bool anyone = false;
+    for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) anyone = anyone || s.HasPeerConn(slot);
     for (std::vector<Sent>* record : {&g_spills, &g_bloodSpills, &g_worldMarks})
         for (auto it = record->begin(); it != record->end();) {
             if (it->decal.Get()) {
                 ++it;
                 continue;
             }
-            Payload gone = it->p;
-            gone.process = kGone;
-            gone.splash = 0;
-            if (!s.SendReliable(coop::net::ReliableKind::SpillState, &gone, sizeof(gone))) break;
-            UE_LOGI("spill: a %ls was wiped away", coop::net::StringFromWireKey(gone.cls).c_str());
+            if (anyone) {
+                Payload gone = it->p;
+                gone.process = kGone;
+                gone.splash = 0;
+                if (!s.SendReliable(coop::net::ReliableKind::SpillState, &gone, sizeof(gone))) break;
+                UE_LOGI("spill: a %ls was wiped away", coop::net::StringFromWireKey(gone.cls).c_str());
+            }
             it = record->erase(it);
         }
 }
