@@ -10,8 +10,8 @@
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
 # own (sources_dev.cmake), as are the cheat tools (sources_cheats.cmake), the props lanes
-# (sources_props.cmake), the world lanes (sources_world.cmake) and the items lanes
-# (sources_items.cmake), appended at the end.
+# (sources_props.cmake), the world lanes (sources_world.cmake), the items lanes (sources_items.cmake) and the shot
+# mechanism (sources_shots.cmake), appended at the end.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ue_wrap.cmake)
@@ -620,6 +620,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_world.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_WORLD_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_items.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_ITEMS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SHOTS_SOURCES})
 
 # The net library's translation units (coop-net, CMakeLists.txt): the session and what its closure
 # stands on, which reaches no engine object -- the game-side calls of the session are NetHooks the

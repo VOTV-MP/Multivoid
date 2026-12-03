@@ -133,6 +133,7 @@
 #include "coop/items/order_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "coop/world/explosion_sync.h"
+#include "coop/shots/shot_fire_body.h"  // the guns' fire bodies: numbered, and their shot actors held
 #include "coop/world/explosion_parking.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/firefly_sync.h"
@@ -245,6 +246,7 @@ namespace coop::subsystems {
 void InstallLoadWatchers(coop::net::Session& session) {
     coop::comp_sync::Install(&session);  // the refiner's decode: the host's machine alone, a joiner's restore refused
     coop::player_hit::Install(&session);  // the session the host's hit deliveries send through
+    coop::shots::Install(&session);  // the guns' fire-body watches, both roles, from the load window on
     coop::explosion_sync::Install(&session);  // the birth seam on every Blueprint deferred spawn: a client's own explosions dissolve, from the load window on; also the request lane's session and client watches
     coop::explosion_parking::Install(&session);  // the explosion copy's parking watches: the four verbs, the rune check, the force narrowing (client session only)
     coop::world_load_episode::InstallReplayWatch(session);
@@ -506,6 +508,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost,
     // A cheap early return when nothing is pending.
     { PP::Scope _s{PP::Bucket::ItemConnect};   coop::item_activate::TickConnect(); }
     { PP::Scope _s{PP::Bucket::WeatherConnect}; coop::weather_sync::TickConnect(); }
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:shots"}; coop::shots::Tick(); }  // a fire body that lost its post is closed; before the blasts, so a shot is served first
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:explosion"}; coop::explosion_sync::Tick(); }  // the explosion classes: reset at a world change, resolved until all three are; the request lane's source classes (client) and its host queues
     // The ends of play the engine announced since the last tick, handed to the lanes that subscribed
     // before the hub's pass can complete: a pass prunes what has died from its consumers' indexes, and a

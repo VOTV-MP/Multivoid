@@ -9,6 +9,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/shots/shot_fire_body.h"
 #include "coop/world/explosion_parking.h"
 #include "coop/world/explosion_request.h"
 #include "coop/world/salt_rocket_flight.h"
@@ -150,10 +151,10 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
                   rel, scale.X, scale.Y, scale.Z, scaleFailed ? "?" : "");
 }
 
-// Every Blueprint deferred spawn passes here: a null test and one client-session test. A host or single player
-// stops there, or, when the host's birth line is on (one plain flag), tests the class (up to three pointer or name
-// tests and a two-step super walk) and logs a match. A client runs the projectile note's class compare, then the same
-// class test and super walk on a miss.
+// Every Blueprint deferred spawn passes here: a null test, the shot lane's birth note (two flag tests while no gun's
+// fire body runs) and one client-session test. A host or single player stops there, or, when the host's birth line is
+// on (one plain flag), tests the class (up to three pointer or name tests and a two-step super walk) and logs a match.
+// A client runs the projectile note's class compare, then the same class test and super walk on a miss.
 //
 // A match is dissolved: the Blueprint's result is nulled, so what it does with the spawn reads nothing, and the
 // unfinished actor is destroyed by a posted task, never inside the callback (the native call is still on the
@@ -164,6 +165,8 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
 // birth sends its request (coop/world/explosion_request_client.cpp) before the dissolve nulls the result.
 void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     if (!result) return;
+    // Both roles: a shot actor born inside this peer's own gun body is the shot's, on a host as on a client.
+    coop::shots::OnBirth(sourceObject, result);
     if (!coop::spawn_authority::IsActiveClientSession()) {
         if (g_birthLog) {
             bool hostByName = false;
@@ -310,6 +313,7 @@ void Tick() {
         X::Reset();
         ue_wrap::explosion_source::Reset();
         coop::explosion_request::OnWorldChange();
+        coop::shots::OnWorldChange();
         coop::salt_rocket_flight::OnWorldChange();
         coop::salt_rocket_ignite::OnWorldChange();
     }
@@ -321,6 +325,7 @@ void Tick() {
 
 void OnDisconnect() {
     coop::explosion_request::OnDisconnect();
+    coop::shots::OnDisconnect();
     coop::salt_rocket_flight::OnDisconnect();
     coop::salt_rocket_ignite::OnDisconnect();
     const Counters c = GetCounters();
