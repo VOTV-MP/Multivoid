@@ -22,6 +22,7 @@
 #include "ue_wrap/actors/ground_hose.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 
 #include <array>
 #include <cmath>
@@ -116,13 +117,13 @@ bool ForgeFixture(Fix& fx) {
     });
     if (fx.fk.empty() || fx.fk == L"None" || fx.fk2.empty() || fx.fk2 == L"None" || fx.fk == fx.fk2 || fx.box.empty())
         return Invalid("two faucets and a prop could not be made");
-    // The connector is read in a later task: the faucet is in the object index only once the drain after its birth ran.
-    bool read = false;
-    OnGameThread([&] {
+    // The faucet is in the object index only once the drain after its birth ran, which a later task does not promise: wait
+    // until the index's backlog is empty and the connector reads.
+    return UntilGame("the faucet's connector readable", kBoundSec, [&] {
+        if (!ue_wrap::object_index::IsSeeded() || ue_wrap::object_index::Backlog() != 0) return false;
         void* f = Faucet(fx.fk);
-        read = f && H::FaucetConnector(f, fx.connector);
+        return f && H::FaucetConnector(f, fx.connector);
     });
-    return read || Invalid("the faucet's connector could not be read");
 }
 
 bool ForgeCopyFaucet(const Fix& fx) {
