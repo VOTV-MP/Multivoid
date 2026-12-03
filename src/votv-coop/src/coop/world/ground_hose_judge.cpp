@@ -5,6 +5,7 @@
 // (Packet_CustomData, CGame.cpp:2715-2798). Here the datum is a hose, the request is the client's record of it, and what the
 // host lays is a record it builds itself from the checked fields -- the points, the faucet key and the sprinkler key -- with
 // its own class, key, transform and scale, never the client's.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #include "ground_hose_internal.h"
 

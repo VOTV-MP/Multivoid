@@ -1,4 +1,5 @@
 // ue_wrap/actors/ground_hose.cpp -- see ue_wrap/actors/ground_hose.h.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #include "ue_wrap/actors/ground_hose.h"
 

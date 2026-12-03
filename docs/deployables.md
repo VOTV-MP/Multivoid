@@ -66,24 +66,33 @@ a mirror and a save-loaded copy, and the host takes its hook while the client ho
 A garden hose (`coop/world/ground_hose_sync`) is laid on one peer: the coil used on a faucet spawns a
 `groundHose_C` there, and until the coil finishes it the hose's tick lays a point wherever that peer's own
 player walks. So only a finished hose crosses, as its own save record: its points and the keys of its
-faucet and sprinkler. The game announces what changes a finished hose, and the lane polls nothing: the hose's
+faucet and sprinkler. The game announces what changes a finished hose, and the lane polls none of it: the hose's
 `finish`, `detachSprinkler` and, from a faucet's pickup, `gen` are watched through the script gate, and its
-end is the engine's end of play `[?]` until the rig proof. The host sends each hose an announcement names and
+end is the engine's end of play `[?]` until the rig proof; the one poll is a client's state whose faucet or
+sprinkler is not bound there yet, since no seam names that moment (the object index's listeners tell a birth, not the
+key written after it; the prop key index holds props, not the faucet; the appliance channel's callback runs on every
+hub pass). The host sends each hose an announcement names and
 its key when it goes; a client lays the record on its copy, makes the copy when it has none, and ties it to its own
 faucet and sprinkler of those keys, so the faucet's water, which the appliance lane already shares, runs
 its sprinkler there too. A hose a client lays, re-lays, cuts from its sprinkler or takes up goes to the host
 as a route or a removal; the host judges it (`coop/world/ground_hose_judge`: the sender by the hose's end or, for a removal,
-within 8 m of it; a faucet of its world that holds no other hose, a free key, a first point at the faucet's connector,
-steps of at most 4 m, at most 16 hoses a sender and 64 in all) `[?]` and lays a record it builds from the checked points
-and keys, or takes up its own, and its state answers; a refusal is counted by reason and answered with the host's hose of
-that key. A joiner is sent the host's hoses alone. A client that changed a hose drops a host state older than its change until the
-answer comes. The hose's `getData` keeps the key of a sprinkler cut since, so the lane's record names an
-end that is not tied now as `None` `[?]`. The drill (`harness/autotest/autotest_ground_hose.cpp`) `[?]` until its rig
-proof decides each leg by the lane's own counts and never by a clock, in seven arms: green (a hose from each peer
-laid by its record, the host's faucets running the sprinkler on both, the client's cut, and its taking up of the
+within 8 m of it; a faucet of its world that holds no other hose, and the same one a re-lay already holds, a free
+key, a first point at the faucet's connector, a last point within 50 cm of the sprinkler it names, steps of at most
+4 m, at most 512 points a route (the game has no bound: ours), at most 16 hoses a sender and 64 in all, the
+hoses of a client that left staying in the 64) `[?]` and lays a record it builds from the checked points and keys, or
+takes up its own, and its state answers; a route that names no faucet is judged only for a hose the host holds, the
+faucet's pickup. A refusal is counted by reason and answered with the host's hose of that key as an answer, which the
+client lays whatever it sent since (or a gone), the answers charged to the sender's reply budget by their chunks. A
+joiner is sent the host's hoses alone. A client that changed a hose drops an ordinary host state older than its
+change until the host's answer comes. The hose's `getData` keeps the key of a sprinkler cut since, so the lane's record
+names an end that is not tied now as `None` `[?]`. The drill (`harness/autotest/autotest_ground_hose.cpp`) `[?]` until
+its rig proof decides each leg by the lane's own counts and never by a clock, in seven arms: green (a hose from each
+peer laid by its record, the host's faucets running the sprinkler on both, the client's cut, and its taking up of the
 host's hose, which the host must do and tell); red_state and red_intent (the lane sends no state, or no intent);
-forge (a client's three forged routes, each refused by its own reason and none laid) with red_judge (the host's judge
-off); join (a rejoined client is laid the host's hose) with red_join (the joiner is sent none).
+forge (the host's hose far from both players; a client's four forged routes, each refused by its own reason, answered
+and none laid, one of them a route past the cap; then the client's re-lay of its copy of the host's hose, refused and
+answered, its copy the host's again) with red_judge (the host's judge off); join (a rejoined client is laid the host's
+hose) with red_join (the joiner is sent none).
 
 ## Who owns what
 

@@ -1,5 +1,6 @@
 // coop/world/ground_hose_sync.cpp -- the lane's core: what it takes from the game, and the receivers. The host's half is
 // ground_hose_host.cpp, the client's ground_hose_client.cpp. See coop/world/ground_hose_sync.h.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #include "coop/world/ground_hose_sync.h"
 

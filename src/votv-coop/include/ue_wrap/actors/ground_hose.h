@@ -7,6 +7,7 @@
 // the plants round it while the hose's faucet runs; grabbing it, or its action, calls the hose's detachSprinkler.
 // A hose's save record (getData) is the actor_save_C base, `vectors[0]` = the points and `names[0]` = [faucet key,
 // sprinkler key]; loadData takes them back and processKeys ties the hose to the two keys' actors. Game thread.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #pragma once
 

@@ -1,5 +1,6 @@
 // coop/world/ground_hose_client.cpp -- the client's half of the garden hose lane: the host's hoses laid here, and this
 // player's hoses told to the host. See coop/world/ground_hose_sync.h.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #include "ground_hose_internal.h"
 

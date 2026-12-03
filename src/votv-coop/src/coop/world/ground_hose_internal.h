@@ -1,6 +1,7 @@
 // coop/world/ground_hose_internal.h -- the garden hose lane's parts and what they share: the wire's grammar
 // (ground_hose_wire.cpp), the host's judge of a client's route (ground_hose_judge.cpp), the host's half (ground_hose_host.cpp), the
 // client's half (ground_hose_client.cpp) and the lane's core, which watches the game (ground_hose_sync.cpp). Not for any other file.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #pragma once
 

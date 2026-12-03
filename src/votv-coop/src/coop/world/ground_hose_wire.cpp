@@ -1,5 +1,6 @@
 // coop/world/ground_hose_wire.cpp -- what a hose record on the wire may be: its key, its record, its blob. See
 // coop/world/ground_hose_sync.h.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #include "ground_hose_internal.h"
 

@@ -1,5 +1,6 @@
 // coop/world/ground_hose_host.cpp -- the host's half of the garden hose lane: what it tells the clients, what it takes of
 // them, and what it answers. See coop/world/ground_hose_sync.h.
+// Adapted from Watchers of the Void (ElvardFIC/WatchersOfTheVoid, MIT); see THIRD-PARTY-NOTICES.md.
 
 #include "coop/world/ground_hose_sync.h"
 
