@@ -180,6 +180,11 @@ UE_FACT_FN(kRowLambertHeal, "prop_verb_sync", L"prop_lambert_C", L"healing", Dec
 // copy; a client refuses both, so the host's blast or conversion is the one that crosses.
 UE_FACT_FN(kRowIgpMicrowave, "prop_verb_sync", L"prop_igp_C", L"microwave", Declared);
 UE_FACT_FN(kRowGravgunCharge, "prop_verb_sync", L"prop_gravgun_C", L"microwaveElec", Declared);
+// prop_physgun_soft_C: its tick counts its time and at the end turns it into a gravity gun; a microwave's charge does too. A
+// shared copy ran both on every machine (each made its own gravity gun); a client refuses them on its world copy (a copy in
+// its own hand is its holder's).
+UE_FACT_FN(kRowSoftTick, "prop_verb_sync", L"prop_physgun_soft_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowSoftCharge, "prop_verb_sync", L"prop_physgun_soft_C", L"microwaveElec", Declared);
 // prop_boarGray_C: its tick drives it at its machine's own camera and its sphere's touch punches any player; every copy ran
 // both. A client refuses them: the host's boar moves (its pose crosses) and hits.
 UE_FACT_FN(kRowBoarTick, "prop_verb_sync", L"prop_boarGray_C", L"ReceiveTick", Declared);
@@ -229,7 +234,8 @@ constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlo
 constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E, kTagBananaEaten = 0x5056532F, kTagFoodBoxEaten = 0x50565330, kTagCompostFreeze = 0x50565331,
               kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335, kTagJarWater = 0x50565336, kTagArg2Hit = 0x50565337, kTagSafeOpened = 0x50565338, kTagPopcorn = 0x50565339, kTagTimeclock = 0x5056533A,
               kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C, kTagLambertHeal = 0x5056533D, kTagIgpMicrowave = 0x5056533E,
-              kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342;
+              kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342,
+              kTagSoftTick = 0x50565343, kTagSoftCharge = 0x50565344;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -922,6 +928,14 @@ sg::Verdict OnGooseBrokenPre(const sg::Call& c) {
     return Ask(c.object, kOpGooseBreak) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+// CLIENT: a soft physgun in the world is the host's to tick and charge (a copy in this player's hand is its own).
+sg::Verdict OnSoftPhysgunPre(const sg::Call& c) {
+    if ((c.tag != kTagSoftTick && c.tag != kTagSoftCharge) || !Live() || !c.object) return sg::Verdict::Run;
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
+    const EL::Element* const el = eid != EL::kInvalidId ? EL::Registry::Get().Get(eid) : nullptr;
+    return el && el->IsMirror() ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
 // CLIENT: a spooky pumpkin's take is the host's count.
 sg::Verdict OnPumpkinTakePre(const sg::Call& c) {
     if (c.tag != kTagPumpkinTake || !Live() || !IsClass(c.object, kPumpkin) || ActionOf(c) != 4) return sg::Verdict::Run;
@@ -1316,6 +1330,8 @@ const Watch kWatches[] = {
     {&kRowBoarTick, kTagBoarTick, &OnRefusePre, nullptr},
     {&kRowBoarTouch, kTagBoarTouch, &OnRefusePre, nullptr},
     {&kRowPumpkinTake, kTagPumpkinTake, &OnPumpkinTakePre, nullptr},
+    {&kRowSoftTick, kTagSoftTick, &OnSoftPhysgunPre, nullptr},
+    {&kRowSoftCharge, kTagSoftCharge, &OnSoftPhysgunPre, nullptr},
 };
 
 }  // namespace

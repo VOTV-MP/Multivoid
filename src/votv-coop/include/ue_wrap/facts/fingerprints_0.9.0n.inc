@@ -92,6 +92,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_motionlight_c", L"overlap", L"prop_motionlight_c.overlap", 0x6a2d5d90ab51fa2dull, 0xc8cf554d85fe51acull},
     {L"prop_obelisk_c", L"bndevt__obelisk_walk_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_obelisk_c.bndevt__obelisk_walk_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x7abffdb69eef9152ull},
     {L"prop_obelisk_c", L"hooktension", L"prop_obelisk_c.hooktension", 0x9881b29bb68cb4abull, 0xc05ecc4ead1f35a1ull},
+    {L"prop_physgun_soft_c", L"microwaveelec", L"prop_physgun_soft_c.microwaveelec", 0x6a2d5d90ab51fa2dull, 0x3f6c3f84fb986ab6ull},
+    {L"prop_physgun_soft_c", L"receivetick", L"prop_physgun_soft_c.receivetick", 0x6082ffdfa2cda429ull, 0xd13122f5a04fa25bull},
     {L"prop_pizza_c", L"actionoptionindex", L"prop_pizza_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x9bfeca2b634b982dull},
     {L"prop_popcorn_c", L"microwave", L"prop_popcorn_c.microwave", 0xcfef0b5cd644a379ull, 0x5cc4b7bf42205cfaull},
     {L"prop_puffballmature_c", L"attemptexplode", L"prop_puffballmature_c.attemptexplode", 0x6a2d5d90ab51fa2dull, 0xd87c27e8c1ba1e67ull},
