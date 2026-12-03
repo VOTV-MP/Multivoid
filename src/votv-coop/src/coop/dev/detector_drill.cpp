@@ -87,19 +87,20 @@ void CannotRun(N::Session& s, const char* why) {
     DM::Send(s, DM::Tag::kDetector, kCannotRun);
 }
 
-// One found check, at `distCm` from this player's body along X: the lane's own sender never sends one the game did not write,
-// so the drill sends the bytes itself.
+// One found check, at `distCm` from this player's body along X: the lane's own sender sends only what the game wrote, and no
+// item is buried in front of the player, so the drill makes the check the game would have written and sends it through the
+// lane's own encoder.
 bool SendForged(N::Session& s, float distCm) {
     ue_wrap::FVector me{};
     void* const pawn = coop::players::Registry::Get().Local();
     if (!pawn || !ue_wrap::engine::TryGetActorLocation(pawn, me)) return false;
+    MD::Check check;
+    check.found = true;
+    check.hit = ue_wrap::FVector{me.X + distCm, me.Y, me.Z};
+    check.normal = ue_wrap::FVector{0.f, 0.f, 1.f};
+    check.powr = 200.f / 255.f;
     N::DetectorPulsePayload p{};
-    p.x = me.X + distCm;
-    p.y = me.Y;
-    p.z = me.Z;
-    p.nz = 127;
-    p.powr = 200;
-    p.flags = N::kDetectorFound;
+    coop::detector_sync::EncodeCheck(check, p);
     return s.SendReliable(N::ReliableKind::DetectorPulse, &p, sizeof(p));
 }
 
@@ -168,7 +169,14 @@ void HostTick(N::Session& s) {
             return;
         }
         // The client runs its detector from this marker on, so every check it makes lands on a host that has its body.
-        if (!DM::SendToSlot(s, 1, DM::Tag::kDetector, kGo)) return;
+        if (!DM::SendToSlot(s, 1, DM::Tag::kDetector, kGo)) {
+            if (Over()) {
+                g_ended = true;
+                RV::Say("detector", RV::Outcome::Invalid, "arm %s: the go marker could not be sent to the client within %lld s",
+                        ArmName(), static_cast<long long>(kBound.count()));
+            }
+            return;
+        }
         g_started = true;
         g_since = Clock::now();
         UE_LOGI("%sarmed on the host, arm %s: the client's body is up", kHead, ArmName());

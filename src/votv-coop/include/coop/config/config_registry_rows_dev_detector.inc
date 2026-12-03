@@ -13,7 +13,7 @@ CFG_ENUM(detector_drill, "detector_drill", "dev", "off", "off|pulse|forged", "VO
     "player's detector on through the game's own verb, waits for twelve of its checks, switches it off and sends a marker "
     "behind them. pulse -- it also sends one found check at its own body, which the host must play (its pulse effect "
     "spawned) with every real check applied. forged -- it sends one found check 50 m from its body instead, which the "
-    "host must refuse, with every real check applied. The host says 'rig: VERDICT detector-<arm> PASS|FAIL|INVALID'; the "
-    "client says its own lines. Red arms: detector_pulse_off on the client (pulse), detector_bound_off on the host "
-    "(forged). With no buried item in front of the player every real check is empty: the found path is the forged "
-    "check's.")
+    "host must refuse, with every real check applied. The host says 'rig: VERDICT detector PASS|FAIL|INVALID' (the arm is "
+    "in its reason); the client says its own lines. Red arms: detector_pulse_off on the client (pulse), "
+    "detector_bound_off on the host (forged). With no buried item in front of the player every real check is empty: "
+    "the found check is one the drill makes and sends through the lane's own encoder.")

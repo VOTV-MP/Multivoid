@@ -8,7 +8,8 @@
 // Red arms: detector_pulse_off on the client (its lane sends nothing), detector_bound_off on the host (no bound).
 // Armed by an event: the host waits for its puppet body of the client (its beeps and its reach check need it), then sends the
 // client a marker, and the client starts its detector on that marker; a body that never appears is INVALID in the bound.
-// Not driven: a found item (none is buried in front of the player), so the real checks are empty ones.
+// Not driven: a found item (none is buried in front of the player), so the real checks are empty ones; the found check is
+// one the drill makes and sends through the lane's own encoder (detector_sync::EncodeCheck).
 #pragma once
 
 namespace coop::net { class Session; }

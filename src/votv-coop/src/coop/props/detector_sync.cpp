@@ -132,17 +132,7 @@ void OnCheckPost(const sg::Call& c) {
     MD::Check chk;
     if (s_off || !MD::ReadCheck(c.object, chk)) return;
     N::DetectorPulsePayload p{};
-    if (chk.found) {
-        auto q = [](float v) { return static_cast<int8_t>(std::lround((v < -1.f ? -1.f : v > 1.f ? 1.f : v) * 127.f)); };
-        p.x = chk.hit.X;
-        p.y = chk.hit.Y;
-        p.z = chk.hit.Z;
-        p.nx = q(chk.normal.X);
-        p.ny = q(chk.normal.Y);
-        p.nz = q(chk.normal.Z);
-        p.powr = static_cast<uint8_t>(std::lround(chk.powr * 255.f));
-        p.flags = N::kDetectorFound;
-    }
+    EncodeCheck(chk, p);
     if (g_session->SendReliable(N::ReliableKind::DetectorPulse, &p, sizeof(p)) && ++g_counts.sent <= 3)
         UE_LOGI("detector_sync: %s its detector's check sent (found %d, strength %u)", IsHost() ? "HOST" : "CLIENT", chk.found ? 1 : 0,
                 p.powr);
@@ -165,6 +155,20 @@ void Refuse(Why why, int slot) {
 }
 
 }  // namespace
+
+void EncodeCheck(const MD::Check& check, N::DetectorPulsePayload& out) {
+    out = N::DetectorPulsePayload{};
+    if (!check.found) return;
+    auto q = [](float v) { return static_cast<int8_t>(std::lround((v < -1.f ? -1.f : v > 1.f ? 1.f : v) * 127.f)); };
+    out.x = check.hit.X;
+    out.y = check.hit.Y;
+    out.z = check.hit.Z;
+    out.nx = q(check.normal.X);
+    out.ny = q(check.normal.Y);
+    out.nz = q(check.normal.Z);
+    out.powr = static_cast<uint8_t>(std::lround(check.powr * 255.f));
+    out.flags = N::kDetectorFound;
+}
 
 void Install(N::Session* session) {
     g_session = session;

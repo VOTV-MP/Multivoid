@@ -19,7 +19,16 @@ class Session;
 struct DetectorPulsePayload;
 }  // namespace coop::net
 
+namespace ue_wrap::metal_detector {
+struct Check;
+}
+
 namespace coop::detector_sync {
+
+// The wire form of one check the game wrote: the one encoding of the lane, used for this peer's own detector's check and by
+// the detector drill for the check it makes. An empty check is all zero; a found one carries the hit, its normal (each
+// axis times 127) and the strength.
+void EncodeCheck(const ue_wrap::metal_detector::Check& check, coop::net::DetectorPulsePayload& out);
 
 void Install(coop::net::Session* session);
 void Tick();
