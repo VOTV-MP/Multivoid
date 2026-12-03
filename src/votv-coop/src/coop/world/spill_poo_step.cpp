@@ -27,7 +27,7 @@ UE_FACT_FN(kRowPooStep, "spill_sync", L"prop_poo_C", L"steppedOn", Declared);
 constexpr int kTagPooStep = 0x53504C31;   // 'SPL1'
 
 std::atomic<bool> g_host{false};
-bool g_pooWatched = false, g_pooSettled = false;
+bool g_pooWatched = false, g_pooSettled = false, g_noBitSaid = false, g_refusedSaid = false;
 ue_wrap::CachedObjRef g_pooStepFn;   // prop_poo_C.steppedOn's UFunction, as its pre last saw it
 uintptr_t g_ownStepBit = 0;          // the scope bit the pre puts on a step this client's own player makes (ScopeBitFor)
 
@@ -56,12 +56,18 @@ bool InOwnPooStep() {
 
 void TickPooStepWatch(bool host) {
     g_host.store(host, std::memory_order_relaxed);
+    // Registered once it is accepted: a refused watch is asked for again at the next tick, as the blood watch is.
     if (!g_pooWatched && !PooStepWatchOff()) {
-        g_pooWatched = true;
         g_ownStepBit = sg::ScopeBitFor(&g_ownStepBit);
-        if (!g_ownStepBit) UE_LOGE("spill: no scope bit for a poo's step -- a client's step on a poo leaves its splat there alone");
-        if (!sg::WatchName(kRowPooStep, kTagPooStep, &OnPooStepPre, nullptr))
-            UE_LOGE("spill: the watch on prop_poo_C.steppedOn was refused -- a client's step on a poo leaves its splat there alone");
+        if (!g_ownStepBit && !g_noBitSaid) {
+            g_noBitSaid = true;
+            UE_LOGE("spill: no scope bit for a poo's step -- a client's step on a poo leaves its splat there alone");
+        }
+        if (sg::WatchName(kRowPooStep, kTagPooStep, &OnPooStepPre, nullptr)) g_pooWatched = true;
+        else if (!g_refusedSaid) {
+            g_refusedSaid = true;
+            UE_LOGE("spill: the watch on prop_poo_C.steppedOn was refused -- asked for again at each tick");
+        }
     }
     if (g_pooWatched && !g_pooSettled) {
         sg::ResolvePendingNames();

@@ -3,6 +3,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/spill_decal_class.h"
 #include "coop/world/spill_dev_flags.h"
+#include "coop/world/spill_mark_bound.h"
 #include "coop/world/spill_poo_step.h"
 
 #include "coop/interactables/grime_judge.h"
@@ -34,6 +35,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <string>
 #include <utility>
 #include <vector>
@@ -60,7 +62,9 @@ constexpr size_t kCap = 64;
 constexpr size_t kMaxSpills = 512;       // the host's spills kept for a joiner
 constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken by a tick
 constexpr size_t kMaxLeaves = 512;       // the host's fallen leaves kept for a joiner
-constexpr size_t kMaxBlood = 512;        // the host's blood marks and poo splats kept for a joiner (the bleeding drops share it)
+constexpr size_t kMaxBlood = 512;        // the host's bleeding drops kept for a joiner
+constexpr size_t kMaxWorldMarks = 512;   // the host's world blood and poo splats kept for a joiner: the cap of every other record here, whose
+                                         // replay of 512 words of 92 bytes a joiner already takes
 const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
 // Every Blueprint that spawns grime_blood2_C (the whole pak: a spawn passes no owner, so only its class tells them apart):
 //   the host's, on every machine alone (kWorldBlood: each copy stains where its own copy struck, so the host's go out and a
@@ -131,7 +135,7 @@ float g_pourSize = -1.f;    // grimeProjectile_C's default size: a break leaves 
 struct Landed {
     ue_wrap::CachedObjRef decal;
     bool held = false;
-    bool blood = false;      // a mark (a bleeding body's blooder_C / bloodDecalMaster_C, or a poo's splat): no splash, the blood record
+    bool blood = false;      // a mark (a bleeding body's blooder_C / bloodDecalMaster_C, or a poo's splat): no splash, a mark record
     bool poo = false;        // a poo's splat (the mark above, counted apart)
     bool world = false;      // a monster's or a body's blood (kWorldBlood): the host's; a client's own copy goes
     int foreignSlot = 0;     // HOST: > 0 when the projectile was a foreign flight: the slot whose hold drove its prop
@@ -153,7 +157,8 @@ struct Sent {
 };
 std::vector<Sent> g_spills;
 std::vector<Sent> g_leafSpills;   // HOST: the fallen leaves it sent, for a joiner; a leaf's end goes by the grime lane
-std::vector<Sent> g_bloodSpills;  // HOST: the blood marks it sent, for a joiner: a bleeder never pushes a spill out of g_spills
+std::vector<Sent> g_bloodSpills;  // HOST: the bleeding drops it sent, for a joiner: a bleeder never pushes a spill out of g_spills
+std::vector<Sent> g_worldMarks;   // HOST: the world blood and poo splats it sent: a bleeder's drops never push them out
 std::vector<Sent> g_copies;
 struct Intent {
     int slot = 0;
@@ -168,6 +173,31 @@ std::atomic<uint32_t> g_splashes{0}, g_poursHeard{0}, g_poursSent{0};
 uint32_t g_leavesSent = 0;   // HOST: fallen leaves the lane has taken (Leaves)
 uint32_t g_bloodTaken = 0, g_bloodMade = 0;   // blood marks the lane took (host: sent; client: queued for the host), and made here from another peer's
 uint32_t g_pooTaken = 0, g_pooMade = 0;   // the same for a poo's splats
+uint32_t g_bloodRemoved = 0, g_pooRemoved = 0;   // the marks of this peer's own copies the lane removed, by kind
+uint32_t g_bloodRefused = 0, g_pooRefused = 0;   // the words of the host this client refused, by kind (g_refused counts every kind)
+uint32_t g_unrouted = 0, g_inboxDropped = 0;
+uint32_t g_met = 0;   // CLIENT: the host's words the tick has finished with (made, refused, or already here)
+coop::net::RefusalTally g_refusals{"spill"};        // a word of another peer this peer did not make, said once per window with its reason
+coop::net::RefusalTally g_unroutedTally{"spill"};   // a decal the lane's pending list had no room for
+coop::net::RefusalTally g_inboxTally{"spill"};      // a host word dropped at the door: the inbox was full
+
+enum class Kind { Other, Blood, Poo };
+// A blood drop or a poo's splat: a mark with no splash. The class name compares without case, as the table does.
+Kind KindOf(const std::wstring& cls) {
+    if (_wcsnicmp(cls.c_str(), L"grime_poo", 9) == 0) return Kind::Poo;
+    return _wcsnicmp(cls.c_str(), L"grime_blood", 11) == 0 ? Kind::Blood : Kind::Other;
+}
+
+// A word of another peer this peer did not make: counted, with its kind, and said once per window with its reason.
+void Refuse(const std::wstring& cls, int slot, const char* why) {
+    ++g_refused;
+    switch (KindOf(cls)) {
+        case Kind::Poo: ++g_pooRefused; break;
+        case Kind::Blood: ++g_bloodRefused; break;
+        default: break;
+    }
+    g_refusals.Note(static_cast<uint8_t>(slot), why, coop::net::RefusalTally::Clock::now());
+}
 
 // A host is live while its session runs, with or without a client: the spills it records are its world's, and a
 // client that joins later is sent them (measured: a spill made while the only client was away never reached it).
@@ -237,11 +267,14 @@ int RemoteHolderOf(void* source) {
     return 0;
 }
 
-// A poo of any kind: its class or an ancestor is prop_poo_C. Reads only.
-bool IsPoo(void* actor) {
-    for (void* c = actor ? R::ClassOf(actor) : nullptr; c; c = R::SuperStructOf(c))
-        if (R::NameEquals(R::NameOf(c), L"prop_poo_C")) return true;
-    return false;
+// A decal the hook saw, handed to the tick. A list at its cap takes no more: the decal is counted and said, never lost unseen.
+void Land(Landed&& l) {
+    if (g_landed.size() >= kCap) {
+        ++g_unrouted;
+        g_unroutedTally.Note(0, "a decal past the pending cap is taken by no lane", coop::net::RefusalTally::Clock::now());
+        return;
+    }
+    g_landed.push_back(std::move(l));
 }
 
 // Inside FinishSpawningActor: reads and stamps only, no engine call.
@@ -296,14 +329,14 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // A poo's splat (prop_poo_C and its kinds): an impact's is the host's, each machine's copy having struck where its own
     // copy fell, so a client's own copy's goes; a client's own step on one (its player slips) leaves it where it stepped,
     // and the host makes it. No splash: it is a mark, as blood is.
-    if (source && GS::IsDecal(spawned) && !PooLaneOff() && g_landed.size() < kCap && IsPoo(source)) {
+    if (source && GS::IsDecal(spawned) && !PooLaneOff() && IsPoo(source)) {
         Landed l;
         l.decal.Set(spawned);
         l.blood = true;
         l.poo = true;
         if (InOwnPooStep()) l.held = true;
         else l.world = true;
-        g_landed.push_back(l);
+        Land(std::move(l));
         return;
     }
     // Blood: the falling drops' marks (bloodDecalMaster_C, any bleeding body: on a client, its own player's bleeding) and
@@ -312,7 +345,7 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // A monster's or a body's blood (kWorldBlood) is the host's too: each machine's copy made its own where its own copy
     // struck or fell, so the host sends its marks and a client's own copy's go. Not here: a chip pile's and a locker
     // corpse's begin-play stains (the same place on every machine) and the Skerfuro's and the possessor's (one player's).
-    if (source && GS::IsDecal(spawned) && !BloodLaneOff() && g_landed.size() < kCap) {
+    if (source && GS::IsDecal(spawned) && !BloodLaneOff()) {
         const std::wstring src = R::ClassNameOf(source);
         bool world = false;
         for (const wchar_t* w : kWorldBlood) world = world || src == w;
@@ -321,7 +354,7 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
             l.decal.Set(spawned);
             l.blood = true;
             l.world = true;
-            g_landed.push_back(l);
+            Land(std::move(l));
             return;
         }
         const bool event = src == L"blooder_C", drops = src == L"bloodDecalMaster_C";
@@ -331,11 +364,11 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
             l.decal.Set(spawned);
             l.held = true;
             l.blood = true;
-            g_landed.push_back(l);
+            Land(std::move(l));
             return;
         }
     }
-    if (!source || !GS::IsProjectile(source) || !GS::IsDecal(spawned) || g_landed.size() >= kCap) return;
+    if (!source || !GS::IsProjectile(source) || !GS::IsDecal(spawned)) return;
     Landed l;
     l.decal.Set(spawned);
     for (const Flight& f : g_flights)
@@ -345,15 +378,18 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
             l.foreignSlot = f.slot;
             l.foreignCls = f.cls;
         }
-    g_landed.push_back(l);
+    Land(std::move(l));
 }
 
 // A decal that was never this world's own: gone, and its going is no wipe of this peer's.
 void RemoveOwn(void* decal) {
+    const Kind kind = KindOf(R::ClassNameOf(decal));
     coop::grime_sync::ForgetDecal(decal);
     const coop::grime_judge::AllowDestroy allow;   // the spill lane's own removal: the client's destroy hold lets it through
     E::DestroyActor(decal);
     ++g_removed;
+    if (kind == Kind::Poo) ++g_pooRemoved;
+    else if (kind == Kind::Blood) ++g_bloodRemoved;
 }
 
 void* Body(int slot) {
@@ -362,17 +398,15 @@ void* Body(int slot) {
     return body && R::IsLive(body) ? body : nullptr;
 }
 
-// A blood or poo decal: a mark with no splash, kept in the blood record so it never pushes a spill out of its own.
-bool IsMarkClass(const std::wstring& cls) { return cls.rfind(L"grime_blood", 0) == 0 || cls.rfind(L"grime_poo", 0) == 0; }
-
-enum class Rec { Spill, Leaf, Blood };
+// The records of what the host sent, for a joiner and for an end: a leaf, the bleeding drops and the world's own marks (world
+// blood and poo splats) each have one, so none pushes a spill, or another, out of it.
+enum class Rec { Spill, Leaf, Blood, World };
 
 void Broadcast(coop::net::Session& s, void* decal, const Payload& p, Rec which = Rec::Spill) {
     // The record first: it is the host's world, replayed to every joiner; the send is only its delivery to the
-    // clients connected now, and with none connected it fails. A leaf and a blood mark have a record of their own,
-    // so a wind burst or a bleeder never pushes a spill out of it.
-    std::vector<Sent>& record = which == Rec::Leaf ? g_leafSpills : which == Rec::Blood ? g_bloodSpills : g_spills;
-    const size_t cap = which == Rec::Leaf ? kMaxLeaves : which == Rec::Blood ? kMaxBlood : kMaxSpills;
+    // clients connected now, and with none connected it fails.
+    std::vector<Sent>& record = which == Rec::Leaf ? g_leafSpills : which == Rec::Blood ? g_bloodSpills : which == Rec::World ? g_worldMarks : g_spills;
+    const size_t cap = which == Rec::Leaf ? kMaxLeaves : which == Rec::Blood ? kMaxBlood : which == Rec::World ? kMaxWorldMarks : kMaxSpills;
     if (record.size() >= cap) record.erase(record.begin());
     Sent row;
     row.decal.Set(decal);
@@ -381,6 +415,17 @@ void Broadcast(coop::net::Session& s, void* decal, const Payload& p, Rec which =
     if (s.SendReliable(coop::net::ReliableKind::SpillState, &p, sizeof(p))) ++g_sent;
     UE_LOGI("spill: a %ls landed at (%.0f %.0f %.0f)", coop::net::StringFromWireKey(p.cls).c_str(), p.loc[0], p.loc[1],
             p.loc[2]);
+}
+
+// The live rows of the records a joiner is sent, in the order sent (the blood and world records not at all on the red arm
+// blood_replay_off); a row whose decal is gone is left out, the next tick says so to everyone (a leaf's end, the grime lane).
+template <class Fn>
+void ForEachReplayRow(Fn&& fn) {
+    for (const std::vector<Sent>* record : {&g_spills, &g_leafSpills, &g_bloodSpills, &g_worldMarks}) {
+        if ((record == &g_bloodSpills || record == &g_worldMarks) && BloodReplayOff()) continue;
+        for (const Sent& row : *record)
+            if (row.decal.Get()) fn(record, row);
+    }
 }
 
 // Where a pour was heard: its bottle, or the projectile it poured if the bottle has ended since.
@@ -433,7 +478,7 @@ void HostTick(coop::net::Session& s) {
             Payload p = ToWire(sp);
             p.splash = l.blood ? 0 : 1;
             p.origin = 0;   // the host's own flight: it heard its splash
-            Broadcast(s, d, p, l.blood ? Rec::Blood : Rec::Spill);
+            Broadcast(s, d, p, !l.blood ? Rec::Spill : l.world || l.poo ? Rec::World : Rec::Blood);
             if (l.blood) ++(l.poo ? g_pooTaken : g_bloodTaken);
         }
     }
@@ -454,36 +499,48 @@ void HostTick(coop::net::Session& s) {
     std::vector<Intent> intents;
     intents.swap(g_intents);
     for (const Intent& in : intents) {
+        const GS::Spill sp = FromWire(in.p);
         void* body = Body(in.slot);
         ue_wrap::FVector by{};
         if (!s.IsSlotWorldReady(in.slot) || !body || !E::TryGetActorLocation(body, by)) {
-            ++g_refused;   // a refused intent is counted and said, never dropped silently
-            UE_LOGW("spill: slot %d's %ls dropped (its world is not ready or its body is unread)", in.slot,
-                    coop::net::StringFromWireKey(in.p.cls).c_str());
+            Refuse(sp.className, in.slot, "an intent of a slot whose world is not ready or whose body is unread");
             continue;
         }
         const float dx = in.p.loc[0] - by.X, dy = in.p.loc[1] - by.Y, dz = in.p.loc[2] - by.Z;
-        const GS::Spill sp = FromWire(in.p);
+        const bool inReach = dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm;
+        if (!IsLaneClass(sp.className)) {   // the table is an allow-list for what a client names, a wipe too
+            Refuse(sp.className, in.slot, "an intent naming a decal class outside the lane's table");
+            continue;
+        }
         if (in.p.process == kGone) {   // the client wiped the host's spill away: the host's goes, and its end says so
-            void* d = GS::FindSpill(sp.className, sp.location, kSameSpotCm);
-            if (d && dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm) {
+            void* d = inReach ? GS::FindSpill(sp.className, sp.location, kSameSpotCm) : nullptr;
+            if (d) {
                 E::DestroyActor(d);
                 UE_LOGI("spill: slot %d wiped a %ls away -- gone on the host", in.slot, sp.className.c_str());
             }
             continue;
         }
+        const Kind kind = KindOf(sp.className);
+        const bool quiet = kind != Kind::Other;
+        if (quiet) {   // a client's marks come at the pace of a bleeding body's drops and a stride's steps, and a poo's splat needs a poo
+            const MarkVerdict v = inReach ? JudgeMark(in.slot, kind == Kind::Poo, {in.p.loc[0], in.p.loc[1], in.p.loc[2]}) : MarkVerdict::Ok;
+            if (v != MarkVerdict::Ok) {
+                Refuse(sp.className, in.slot, v == MarkVerdict::Rate ? "a mark intent past the slot's budget" : "a poo splat intent with no poo near it on the host");
+                continue;
+            }
+        }
         void* const cls = DecalClassOf(sp.className);
-        if (dx * dx + dy * dy + dz * dz > kReachCm * kReachCm || !GS::IsDecalClass(cls)) {
-            ++g_refused;
-            UE_LOGW("spill: slot %d's %ls refused (class or reach)", in.slot, sp.className.c_str());
+        if (!inReach || !GS::IsDecalClass(cls)) {
+            Refuse(sp.className, in.slot, !inReach ? "an intent out of the slot's reach" : "an intent whose decal class is not loaded here and its table row did not load it");
             continue;
         }
         void* d = GS::SpawnSpill(sp);
-        if (!d) continue;
+        if (!d) {
+            Refuse(sp.className, in.slot, "an intent whose decal did not spawn");
+            continue;
+        }
         ++g_made;
-        const bool poo = sp.className.rfind(L"grime_poo", 0) == 0;
-        const bool quiet = IsMarkClass(sp.className);
-        if (quiet) ++(poo ? g_pooMade : g_bloodMade);
+        if (quiet) ++(kind == Kind::Poo ? g_pooMade : g_bloodMade);
         UE_LOGI("spill: slot %d spilled a %ls -- made on the host", in.slot, sp.className.c_str());
         if (!quiet) {
             coop::prop_sound::PlaySpillSplashAt(d, sp.location);   // the client's flight splashed there alone
@@ -493,11 +550,11 @@ void HostTick(coop::net::Session& s) {
         Payload out = GS::ReadSpill(d, made) ? ToWire(made) : in.p;
         out.splash = quiet ? 0 : 1;
         out.origin = static_cast<uint8_t>(in.slot);
-        Broadcast(s, d, out, quiet ? Rec::Blood : Rec::Spill);
+        Broadcast(s, d, out, !quiet ? Rec::Spill : kind == Kind::Poo ? Rec::World : Rec::Blood);
     }
     g_flights.clear();   // the host flies its own: nothing to remember of them
     for (auto it = g_foreign.begin(); it != g_foreign.end();) it = it->projectile.Get() ? std::next(it) : g_foreign.erase(it);
-    for (std::vector<Sent>* record : {&g_spills, &g_bloodSpills})
+    for (std::vector<Sent>* record : {&g_spills, &g_bloodSpills, &g_worldMarks})
         for (auto it = record->begin(); it != record->end();) {
             if (it->decal.Get()) {
                 ++it;
@@ -573,9 +630,16 @@ void ClientTick(coop::net::Session& s) {
             }
             continue;
         }
-        if (here && !p.splash) continue;   // a replay of a spill the save already gave this world
-        DecalClassOf(sp.className);   // loads a class this process has not met from its table row
-        if (void* d = GS::SpawnSpill(sp)) {
+        if (here && !p.splash) {   // a replay of a spill the save already gave this world
+            ++g_met;
+            continue;
+        }
+        // The wire selects a row of the table, never a path: a name outside it is not resolved, and a class this process has not
+        // met is loaded from its row.
+        void* const cls = DecalClassOf(sp.className);
+        void* const d = cls ? GS::SpawnSpill(sp) : nullptr;
+        ++g_met;
+        if (d) {
             if (sp.className != kLeafClass) {   // a leaf's end is the grime lane's, so no wipe of it is asked of the host
                 Sent copy;
                 copy.decal.Set(d);
@@ -583,7 +647,8 @@ void ClientTick(coop::net::Session& s) {
                 g_copies.push_back(copy);
             }
             ++g_made;
-            if (IsMarkClass(sp.className)) ++(sp.className.rfind(L"grime_poo", 0) == 0 ? g_pooMade : g_bloodMade);
+            const Kind kind = KindOf(sp.className);
+            if (kind != Kind::Other) ++(kind == Kind::Poo ? g_pooMade : g_bloodMade);
             if (p.splash && p.origin != coop::players::Registry::Get().LocalPeerId()) {
                 coop::prop_sound::PlaySpillSplashAt(d, sp.location);
                 ++g_splashes;
@@ -591,9 +656,8 @@ void ClientTick(coop::net::Session& s) {
             UE_LOGI("spill: the host's %ls made here at (%.0f %.0f %.0f)", sp.className.c_str(), p.loc[0], p.loc[1],
                     p.loc[2]);
         } else {
-            ++g_refused;   // a class this process has not loaded is not made: counted and said, never dropped silently
-            UE_LOGW("spill: the host's %ls at (%.0f %.0f %.0f) was not made here (its class is not loaded here and its table row did not load it, or it is not a decal)",
-                    sp.className.c_str(), p.loc[0], p.loc[1], p.loc[2]);
+            Refuse(sp.className, 0, cls ? "a host word whose decal did not spawn here"
+                                        : "a host word whose decal class is outside the table, or not loaded here and not loaded from its row");
         }
     }
 }
@@ -608,6 +672,7 @@ void Reset() {
     g_spills.clear();
     g_leafSpills.clear();
     g_bloodSpills.clear();
+    g_worldMarks.clear();
     g_copies.clear();
     g_intents.clear();
     g_inbox.clear();
@@ -628,6 +693,9 @@ void Tick() {
     for (uint32_t n = g_bloodForeign.load(std::memory_order_relaxed); g_bloodForeignSaid < n; ++g_bloodForeignSaid)
         g_foreignBlood.Note(0, "a blood drop of another source is left to the host's mark", coop::net::RefusalTally::Clock::now());
     g_foreignBlood.Flush(coop::net::RefusalTally::Clock::now());
+    g_refusals.Flush(coop::net::RefusalTally::Clock::now());
+    g_unroutedTally.Flush(coop::net::RefusalTally::Clock::now());
+    g_inboxTally.Flush(coop::net::RefusalTally::Clock::now());
     if (!GS::EnsureResolved()) return;
     if (!g_hooked) {
         static uint32_t sTry = 0;
@@ -649,7 +717,13 @@ void Tick() {
 }
 
 void OnState(const coop::net::SpillPayload& p) {
-    if (Valid(p) && g_inbox.size() < kMaxSpills) g_inbox.push_back(p);
+    if (!Valid(p)) return;
+    if (g_inbox.size() >= kMaxSpills) {   // a burst past the inbox (a joiner's replay in one frame): counted, never dropped unseen
+        ++g_inboxDropped;
+        g_inboxTally.Note(0, "a host word past the inbox cap is dropped at the door", coop::net::RefusalTally::Clock::now());
+        return;
+    }
+    g_inbox.push_back(p);
 }
 
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p) {
@@ -661,32 +735,32 @@ void QueueConnectBroadcastForSlot(int slot) {
     coop::net::Session* s = Live();
     if (!s || s->role() != coop::net::Role::Host) return;
     size_t sent = 0, leaves = 0, blood = 0;
-    for (const std::vector<Sent>* record : {&g_spills, &g_leafSpills, &g_bloodSpills})
-        for (const Sent& row : *record) {
-            if (record == &g_bloodSpills && BloodReplayOff()) break;
-            if (!row.decal.Get()) continue;   // wiped away: the next tick says so to everyone (a leaf's, the grime lane)
-            Payload again = row.p;
-            again.splash = 0;   // a replay: it landed long ago
-            if (s->SendReliableToSlot(slot, coop::net::ReliableKind::SpillState, &again, sizeof(again)))
-                (record == &g_leafSpills ? leaves : record == &g_bloodSpills ? blood : sent)++;
-        }
+    ForEachReplayRow([&](const std::vector<Sent>* record, const Sent& row) {
+        Payload again = row.p;
+        again.splash = 0;   // a replay: it landed long ago
+        if (s->SendReliableToSlot(slot, coop::net::ReliableKind::SpillState, &again, sizeof(again)))
+            (record == &g_leafSpills ? leaves : record == &g_spills ? sent : blood)++;
+    });
     if (sent || leaves || blood)
-        UE_LOGI("spill: %zu spills, %zu fallen leaves and %zu blood marks again for slot %d", sent, leaves, blood, slot);
+        UE_LOGI("spill: %zu spills, %zu fallen leaves and %zu blood marks and poo splats again for slot %d", sent, leaves, blood, slot);
 }
 
 void OnDisconnect() {
     if (g_sent || g_made || g_refused || g_removed)
         UE_LOGI("spill: session end -- sent=%u made=%u refused=%u own removed=%u", g_sent, g_made, g_refused, g_removed);
     g_sent = g_made = g_refused = g_removed = 0;
+    ResetMarkBudgets();
     Reset();
     g_live.store(false);
     g_session.store(nullptr);
 }
 
 BloodTally Blood() {
-    uint32_t pending = 0;
+    uint32_t pending = 0, replayable = 0;
     for (const Landed& l : g_landed) pending += l.blood ? 1u : 0u;
-    return BloodTally{pending, g_bloodTaken, g_bloodMade, g_bloodForeign.load(), g_removed, g_made, g_refused, g_pooTaken, g_pooMade, ClassesLoaded()};
+    ForEachReplayRow([&](const std::vector<Sent>*, const Sent&) { ++replayable; });
+    return BloodTally{pending, g_bloodTaken, g_bloodMade, g_bloodForeign.load(), g_bloodRemoved, g_bloodRefused, g_pooTaken, g_pooMade,
+                      g_pooRemoved, g_pooRefused, g_refused, g_met, ClassesLoaded(), g_unrouted, g_inboxDropped, replayable};
 }
 
 LeafTally Leaves() {

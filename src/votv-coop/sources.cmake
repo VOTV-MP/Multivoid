@@ -296,6 +296,7 @@ set(VOTVCOOP_SOURCES
     src/coop/world/ground_hose_host.cpp
     src/coop/world/ground_hose_client.cpp
     src/coop/world/spill_decal_class.cpp
+    src/coop/world/spill_mark_bound.cpp
     src/coop/world/spill_poo_step.cpp
     src/coop/world/spill_sync.cpp
     src/coop/world/sus_hole_intent.cpp
