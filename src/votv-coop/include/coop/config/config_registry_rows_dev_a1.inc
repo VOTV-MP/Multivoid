@@ -20,8 +20,9 @@ CFG_FLAG(weather_fog_time_off, "weather_fog_time_off", "dev", false, "VOTVCOOP_W
     "are not written onto the client's rolling-fog actor, so it keeps the noise it rolled for itself and the drill must FAIL "
     "at the mirror's own roll.")
 CFG_FLAG(weather_fog_early_off, "weather_fog_early_off", "dev", false, "VOTVCOOP_WEATHER_FOG_EARLY_OFF",
-    "Developer red arm of the a1 drill (fog, fogjoin): never set; the HOST. The host announces its rolling fog the moment its "
-    "actor stands, before the actor's begin play has rolled its noise time, so the first state carries a time that does not "
+    "Developer red arm of the a1 drill (fog only: in fogjoin no client is connected at the start): never set; the HOST. The host "
+    "announces its rolling fog at the first detector pass after its "
+    "actor stands, with no throttle, before the actor's begin play has rolled its noise time, so the first state carries a time that does not "
     "stay and the client's fog runs from the wrong one: the drill must FAIL at the client's own mirror roll.")
 CFG_FLAG(skin_line_filter_off, "skin_line_filter_off", "dev", false, "VOTVCOOP_SKIN_LINE_FILTER_OFF",
     "Developer red arm of the a1 drill (skin): never set; the client. Neither the host's chat.skin_changes nor this player's "

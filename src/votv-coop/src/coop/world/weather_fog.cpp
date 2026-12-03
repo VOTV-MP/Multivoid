@@ -204,7 +204,8 @@ bool NoiseOff() {
     return off;
 }
 
-// weather_fog_early_off, the a1 drill's red arm (fog): never set; the host announces its fog before its time is rolled.
+// weather_fog_early_off, the a1 drill's red arm (fog): never set; the host announces its fog at the first detector pass after
+// the spawn, before its time is rolled. Without it that pass waits on the 3 Hz throttle, and the roll can come first.
 bool EarlyAnnounce() {
     static const bool on = ::coop::config::ResolveFlag(::coop::config_registry::rows::weather_fog_early_off);
     return on;
@@ -554,7 +555,7 @@ bool HostFogStateChanged(void* cycle) {
     const bool rolled = g_rollMoved;   // an event, taken at once as the black fog's is
     g_rollMoved = false;
     const long long now = NowMs();
-    if (!blackMoved && !rolled && now - g_lastDetectMs < 300) return false;
+    if (!blackMoved && !rolled && !EarlyAnnounce() && now - g_lastDetectMs < 300) return false;
     g_lastDetectMs = now;
 
     const uint8_t bits = ComputeHostFogBits(cycle);
