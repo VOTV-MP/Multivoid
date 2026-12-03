@@ -445,3 +445,15 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   scoop of a trash pile ran on its own copy, so the pile and what it gave stayed on that screen alone. Kept as written: the client
   asks the host, and the scoop is run there. On top: the host's judge rides the intent queue and checks the tool, that the pile is
   still there and that the player is in reach, the dig sound goes to the asker, and the pile drill forges asks, each with a red.
+- **A client's spawn-menu ATV is made by the host** ([#221](https://github.com/VOTV-MP/Multivoid/pull/221)): an ATV a client took
+  from the spawn menu stood on that client alone. Kept as written: the client asks the host with its place and yaw, and the host
+  makes the ATV for a sender whose world is ready, near its body, one ask in a while, and the ATV lane announces it to everyone;
+  renumbered from kind 300 to 305 and from build 316 to this tree's build. On top: the client's copy is cancelled at the menu's
+  spawn verb instead of removed a tick later, the host judges the ask like a cheat-menu spawn (a client whose host disallows
+  cheats is refused), a refused player is told why, and a drill presses the menu as a player does, with reds.
+- **Each SAT console its own terminal** ([#224](https://github.com/VOTV-MP/Multivoid/pull/224)): one claim held every SAT console,
+  and a client's line ran on a terminal kept per typist. Kept as written: a terminal per console on the host, every line typed
+  there run at that console's dish and server, each console's lines and busy flag on every peer and a joiner, a clashing long
+  calibration refused with the other console's name, and the claim per console; build 316 dropped. On top: a line runs only for
+  the player holding its console, a refused player leaves at the terminal's own enter instead of a few ticks late, the terminals
+  and the shown console have files of their own, and drills hold two consoles at once and clash two calibrations, with reds.
