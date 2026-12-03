@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 329;
+inline constexpr uint16_t kProtocolVersion = 330;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,30 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST: the camera this client's player watches (coop/interactables/camera_watch_sync): its laptop open on the
+    // cameras panel with a camera selected, or none. Never relayed; not pre-world. CameraWatchAskPayload.
+    CameraWatchAsk = 337,
+    // HOST->ALL: a camera watched by any player, or by none any more; to a joiner, every watched camera. Never relayed;
+    // not pre-world. CameraWatchStatePayload.
+    CameraWatchState = 338,
+    // CLIENT->HOST: a security camera this client's player turned, its aim targets after the turn
+    // (coop/interactables/camera_aim_sync). Never relayed; not pre-world. CameraAimPayload.
+    CameraAimAsk = 339,
+    // HOST->ALL: a camera's aim targets after a turn, the turning client's skipped; to a joiner, every camera turned.
+    // Never relayed; not pre-world. CameraAimPayload.
+    CameraAimState = 340,
+    // CLIENT->HOST: a security camera this client's player renamed at the laptop (coop/interactables/camera_screen_sync).
+    // Never relayed; not pre-world. CameraNamePayload.
+    CameraNameAsk = 341,
+    // HOST->ALL: a camera's name, the renaming client's skipped; to a joiner, every camera renamed. Never relayed; not
+    // pre-world. CameraNamePayload.
+    CameraNameState = 342,
+    // CLIENT->HOST: the camera a TV this client's player set shows, or none (camera_screen_sync). Never relayed; not
+    // pre-world. TvCameraPayload.
+    TvCameraAsk = 343,
+    // HOST->ALL: the camera a TV shows, or none, the setting client's skipped; to a joiner, every TV set. Never relayed;
+    // not pre-world. TvCameraPayload.
+    TvCameraState = 344,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2541,6 +2565,47 @@ struct PropSwitchPayload {
     uint8_t  pad;     // zero
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
+
+// The camera a client's player watches (CameraWatchAsk), by the camera lane's key; an empty key is none.
+struct CameraWatchAskPayload {
+    WireKey key;
+};
+static_assert(sizeof(CameraWatchAskPayload) == 32, "CameraWatchAskPayload must be 32 bytes");
+
+// A camera's watched bit (CameraWatchState): `spec`, which its light shows green.
+struct CameraWatchStatePayload {
+    WireKey key;
+    uint8_t watched;  // 1 some player watches it
+    uint8_t pad[3];   // zero
+};
+static_assert(sizeof(CameraWatchStatePayload) == 36, "CameraWatchStatePayload must be 36 bytes");
+
+// A security camera's aim (CameraAimAsk, CameraAimState), by the camera lane's key: its `rot_x`, `rot_y` and `zoom`.
+struct CameraAimPayload {
+    WireKey key;
+    float rotX;
+    float rotY;
+    float zoom;
+};
+static_assert(sizeof(CameraAimPayload) == 44, "CameraAimPayload must be 44 bytes");
+
+// A security camera's name (CameraNameAsk, CameraNameState), by the camera lane's key: its `cameraName`, UTF-16.
+inline constexpr uint16_t kCameraNameMax = 64;
+struct CameraNamePayload {
+    WireKey key;
+    uint16_t len;   // name units, at most kCameraNameMax
+    uint16_t pad;   // zero
+    uint16_t name[kCameraNameMax];
+};
+static_assert(sizeof(CameraNamePayload) == 164, "CameraNamePayload must be 164 bytes");
+
+// The camera a TV shows (TvCameraAsk, TvCameraState): the TV by host element id, the camera by the camera lane's key,
+// empty for none.
+struct TvCameraPayload {
+    uint32_t tvEid;
+    WireKey camKey;
+};
+static_assert(sizeof(TvCameraPayload) == 36, "TvCameraPayload must be 36 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

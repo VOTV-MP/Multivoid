@@ -44,6 +44,10 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
     case ReliableKind::PropSwitchIntent:
+    case ReliableKind::CameraWatchAsk:
+    case ReliableKind::CameraAimAsk:
+    case ReliableKind::CameraNameAsk:
+    case ReliableKind::TvCameraAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:
@@ -277,6 +281,10 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
     case ReliableKind::PropSwitchState:
+    case ReliableKind::CameraWatchState:
+    case ReliableKind::CameraAimState:
+    case ReliableKind::CameraNameState:
+    case ReliableKind::TvCameraState:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:
