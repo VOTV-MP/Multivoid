@@ -2634,7 +2634,8 @@ static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be
 
 // A chest's or hive's ask (PropVerbAsk): its element id and the op (1 open, 2 take the gold, 3 bees put in, 4 honey
 // taken, and the rest of coop/props/prop_verb_sync's). Op 21, a tripod's turn, carries its angles in `_pad`, little-endian:
-// x + 45 in 7 bits, y + 90 in 8, z in 9; every other op leaves `_pad` zero.
+// x + 45 in 7 bits, y + 90 in 8, z in 9. Op 22, an eaten food's leftover, carries its kind in `_pad[0]` (1 a banana, 2 a
+// food box) and `eid` 0 for a food eaten from the hand; every other op leaves `_pad` zero.
 struct PropVerbAskPayload {
     uint32_t eid;
     uint8_t op;

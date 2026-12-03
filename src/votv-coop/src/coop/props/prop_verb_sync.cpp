@@ -9,6 +9,8 @@
 // `full` and `honey` and spawns a wasp swarm. upd paints it full or not and ticks it while it has bees.
 
 #include "coop/props/prop_verb_sync.h"
+#include "ue_wrap/world/world_singleton.h"
+#include "coop/player/hand_item.h"
 
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -123,6 +125,10 @@ UE_FACT_FN(kRowSpatulaFlip, "prop_verb_sync", L"prop_spatula_C", L"playerHandUse
 UE_FACT_FN(kRowTripodAngle, "prop_verb_sync", L"prop_vidcamTripod_C", L"setAngle", Declared);
 // prop_toiletPaperRoll_C: a poo striking it (its own hit event) destroys both and spawns an explosion; each copy struck its own
 // poo, and a client's explosion is dissolved. Only the host's strike runs: its explosion and both ends reach every player.
+// A banana's `eaten` spawns its husk (prop_bananaHusk_C) where it was; a food box's spawns the empty box (prop_C, `g_foodbox`).
+// Neither calls its parent's. It runs on the eater's machine: a client's leftover is the host's to make.
+UE_FACT_FN(kRowBananaEaten, "prop_verb_sync", L"prop_food_banana_C", L"eaten", Declared);
+UE_FACT_FN(kRowFoodBoxEaten, "prop_verb_sync", L"prop_foodBox_C", L"eaten", Declared);
 UE_FACT_FN(kRowRollHit, "prop_verb_sync", L"prop_toiletPaperRoll_C",
            L"BndEvt__prop_poo_physicsImpact_K2Node_ComponentBoundEvent_1_hitEvent__DelegateSignature", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
@@ -157,7 +163,7 @@ constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
 constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlot1 = 0x50565320, kTagFurSlot2 = 0x50565321,
               kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
-constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E;
+constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E, kTagBananaEaten = 0x5056532F, kTagFoodBoxEaten = 0x50565330;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -175,7 +181,7 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
@@ -541,6 +547,20 @@ void OnTripodAnglePost(const sg::Call& c) {
     p._pad[2] = static_cast<uint8_t>((packed >> 16) & 0xFF);
     if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
         UE_LOGI("prop_verb_sync: CLIENT a tripod's turn at eid %u -- told the host", eid);
+}
+
+// CLIENT: a banana or food box eaten here leaves its leftover on the host, which spawns it where the food was (or at the eater,
+// for a food eaten from the hand: its hand item is no world prop); the ask goes ahead of the eat's commit on the one lane.
+sg::Verdict OnEatenPre(const sg::Call& c) {
+    if ((c.tag != kTagBananaEaten && c.tag != kTagFoodBoxEaten) || !Live()) return sg::Verdict::Run;
+    N::PropVerbAskPayload p{};
+    p.eid = EidOf(c.object);
+    p.op = kOpLeftover;
+    p._pad[0] = c.tag == kTagBananaEaten ? 1 : 2;
+    if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
+        UE_LOGI("prop_verb_sync: CLIENT a %s eaten (eid %u) -- its leftover asked of the host", p._pad[0] == 1 ? "banana" : "food box",
+                p.eid);
+    return sg::Verdict::Cancel;
 }
 
 const char* KindName(uint8_t k) {
@@ -971,6 +991,8 @@ const Watch kWatches[] = {
     {&kRowSpatulaFlip, kTagSpatulaFlip, &OnSpatulaFlipPre, nullptr},
     {&kRowTripodAngle, kTagTripodAngle, nullptr, &OnTripodAnglePost},
     {&kRowRollHit, kTagRollHit, &OnRefusePre, nullptr},
+    {&kRowBananaEaten, kTagBananaEaten, &OnEatenPre, nullptr},
+    {&kRowFoodBoxEaten, kTagFoodBoxEaten, &OnEatenPre, nullptr},
 };
 
 }  // namespace
@@ -1007,6 +1029,44 @@ void Tick() {
     }
 }
 
+// HOST: a client's eaten banana or food box: its leftover spawned where the food is (its world copy, still standing ahead of the
+// eat's commit) or, eaten from the hand, at the eater (its hand holding that food); one a second per slot.
+uint64_t g_leftoverAt[N::kMaxPeers] = {};
+void HostLeftover(int slot, const N::PropVerbAskPayload& p, void* food, void* body) {
+    const uint8_t kind = p._pad[0];
+    const wchar_t* const foodCls = kind == 1 ? L"prop_food_banana_C" : L"prop_foodBox_C";
+    const uint64_t now = ::GetTickCount64();
+    const bool world = p.eid != 0;
+    ue_wrap::FVector at{}, by{};
+    const char* why = (kind != 1 && kind != 2) || p._pad[1] || p._pad[2]       ? "an unknown leftover"
+                      : g_leftoverAt[slot] && now < g_leftoverAt[slot] + 1000u ? "too soon"
+                      : !body || !E::TryGetActorLocation(body, by)             ? "no body"
+                      : world && !IsKind(food, foodCls)                        ? "no such food"
+                      : !world && !coop::hand_item::HeldClassIsA(static_cast<uint8_t>(slot), foodCls) ? "not in its hand"
+                                                                                : nullptr;
+    if (!why && world) {
+        E::TryGetActorLocation(food, at);
+        if ((at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) > kReachCm * kReachCm)
+            why = "not within reach";
+    }
+    if (why) {
+        if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's leftover refused (%s)", slot, why);
+        return;
+    }
+    g_leftoverAt[slot] = now;
+    if (!world) at = by;
+    void* const gamemode = ue_wrap::world_singleton::Gamemode();
+    void* const fn = gamemode ? R::FindFunction(R::ClassOf(gamemode), L"spawnPropThroughGamemode") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    const R::FName row = ue_wrap::fname_utils::StringToFName(kind == 1 ? L"banana_p" : L"g_foodbox");
+    const ue_wrap::FTransform xform = ue_wrap::MakeTransform(at);
+    const bool made = f.valid() && f.SetRaw(L"prop", &row, sizeof(row)) && f.SetRaw(L"InputPin", &xform, sizeof(xform)) &&
+                      f.Set<int32_t>(L"Amount", 1) && ue_wrap::Call(gamemode, f);
+    if (++g_taken <= 6)
+        UE_LOGI("prop_verb_sync: HOST slot %d's eaten %s left its %s (ok=%d)", slot, kind == 1 ? "banana" : "food box",
+                kind == 1 ? "husk" : "empty box", made ? 1 : 0);
+}
+
 void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
     if (p.op == kOpAltar) {
@@ -1026,6 +1086,10 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     void* const o = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(senderSlot));
     void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
+    if (p.op == kOpLeftover) {
+        HostLeftover(senderSlot, p, o, body);
+        return;
+    }
     ue_wrap::FVector at{}, by{};
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
     const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune), obelisk = IsClass(o, kObelisk);
