@@ -8,6 +8,7 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
 #include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
@@ -145,8 +146,12 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.hasButter > 1 || p.granted > 2 || p.pad[0] != 0 || p.pad[1] != 0 || !std::isfinite(p.speed) ||
-            !std::isfinite(p.milk)) {
+        // Milk is a percent. `speed` gains 4 a press and decays, so an honest value is a few tens at the most: 1000 is
+        // far past anything played, and a state beyond it is a forged one.
+        constexpr float kMaxChurnSpeed = 1000.f;
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.hasButter > 1 || p.granted > 2 || p.pad[0] != 0 ||
+            p.pad[1] != 0 || !std::isfinite(p.speed) || !std::isfinite(p.milk) || p.milk < 0.f || p.milk > 100.f ||
+            p.speed < 0.f || p.speed > kMaxChurnSpeed) {
             UE_LOGW("event_feed: a butter churn state malformed -- dropping");
             break;
         }
@@ -162,7 +167,8 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0) {  // an op the lane does not know is its own refusal, answered
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
+            // (an op the lane does not know is its own refusal, answered)
             UE_LOGW("event_feed: a butter churn ask malformed -- dropping");
             break;
         }

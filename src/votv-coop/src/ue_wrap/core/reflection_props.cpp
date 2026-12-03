@@ -117,6 +117,26 @@ int32_t InstanceOffset::Of(void* obj) {
     return off_;
 }
 
+bool BoolOffset::Of(void* obj, int32_t& byteOffset, uint8_t& mask) {
+    void* const cls = obj ? ClassOf(obj) : nullptr;
+    if (!cls) return false;
+    if (cls != cls_ || !IsLiveByIndex(cls_, clsIdx_) || SlotSerial(clsIdx_) != clsSerial_) {
+        cls_ = cls;
+        clsIdx_ = InternalIndexOf(cls);
+        clsSerial_ = AllocateSlotSerial(clsIdx_);
+        off_ = -1;
+        mask_ = 0;
+        if (!FindBoolProperty(cls, prop_, off_, mask_) || off_ < 0) {
+            off_ = -1;
+            UE_LOGW("reflection: the loaded %ls declares no bool '%ls'", ClassNameOf(obj).c_str(), prop_);
+        }
+    }
+    if (off_ < 0) return false;
+    byteOffset = off_;
+    mask = mask_;
+    return true;
+}
+
 int32_t ParamOffset::Of(void* function) {
     if (!function) return -1;
     if (function != fn_ || !IsLiveByIndex(fn_, fnIdx_) || SlotSerial(fnIdx_) != fnSerial_) {

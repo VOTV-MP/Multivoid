@@ -43,6 +43,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cwchar>
+#include <iterator>
 #include <map>
 #include <string>
 #include <utility>
@@ -80,6 +81,7 @@ constexpr float kReachUU = 200.f;
 constexpr N::IntentBudget kBudget{8.0f, 8.0f};
 constexpr size_t   kMaxPending = 16;
 constexpr uint64_t kRefusalSayMs = 10000;
+constexpr uint64_t kBodyWaitMs = 10000;  // a head that waits longer for a body that has taken a pose is refused: it holds its queue
 constexpr size_t   kMaxHeld = 4096;  // the switch lane's bound: a joiner is sent one state per churn
 constexpr int      kCap = 256;
 
@@ -88,6 +90,7 @@ bool g_watched = false;
 bool g_settled = false;
 void* g_applying = nullptr;  // CLIENT: the churn whose own body runs for the host's state or grant: the gate lets it through
 Counts g_counts;
+bool g_liePoured = false;  // CLIENT, the drill's seam: a granted pour is answered "poured" whatever the copy's body did
 void* g_churns[kCap];
 bool g_snapshotFullSaid = false;
 bool g_unaskedSaid = false;
@@ -133,17 +136,19 @@ float* FloatAt(void* obj, R::InstanceOffset& field) {
 }
 R::InstanceOffset s_speed(L"speed"), s_milk(L"milkPercent");
 
+// The tick reads and writes it every frame it runs: the property's place is kept per class, never walked for.
+R::BoolOffset s_hasButter(L"hasButter");
 bool ReadButter(void* obj, bool& out) {
     int32_t off = -1;
     uint8_t mask = 0;
-    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), L"hasButter", off, mask) || off < 0) return false;
+    if (!s_hasButter.Of(obj, off, mask)) return false;
     out = (*(static_cast<uint8_t*>(obj) + off) & mask) != 0;
     return true;
 }
 void WriteButter(void* obj, bool on) {
     int32_t off = -1;
     uint8_t mask = 0;
-    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), L"hasButter", off, mask) || off < 0) return;
+    if (!s_hasButter.Of(obj, off, mask)) return;
     uint8_t& b = *(static_cast<uint8_t*>(obj) + off);
     b = on ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
 }
@@ -176,7 +181,9 @@ bool RunUsedOn(void* churn, void* player) {
     return ue_wrap::Call(churn, f);
 }
 
-bool SendState(void* churn, int slot, uint8_t granted) {
+// `quiet`: the state is a refusal's answer or a join's snapshot, which repeat with no change to say; a grant and a real change
+// of the churn are always said.
+bool SendState(void* churn, int slot, uint8_t granted, bool quiet = false) {
     if (!g_session || !g_session->connected()) return false;
     N::ButterChurnStatePayload p{};
     p.eid = EidOf(churn);
@@ -191,28 +198,41 @@ bool SendState(void* churn, int slot, uint8_t granted) {
     const bool ok = slot >= 0 ? g_session->SendReliableToSlot(static_cast<uint8_t>(slot), N::ReliableKind::ButterChurnState,
                                                               &p, sizeof(p))
                               : g_session->SendReliable(N::ReliableKind::ButterChurnState, &p, sizeof(p));
-    UE_LOGI("butter_churn: HOST churn eid %u: speed %.2f milk %.1f butter %u%hs -- sent to %hs (ok=%d)", p.eid, p.speed,
-            p.milk, p.hasButter, granted == kGrantTake ? ", the take granted" : granted == kGrantPour ? ", the pour granted" : "",
-            slot >= 0 ? "one slot" : "every client", ok ? 1 : 0);
+    if (!quiet || !ok)
+        UE_LOGI("butter_churn: HOST churn eid %u: speed %.2f milk %.1f butter %u%hs -- sent to %hs (ok=%d)", p.eid, p.speed,
+                p.milk, p.hasButter, granted == kGrantTake ? ", the take granted" : granted == kGrantPour ? ", the pour granted" : "",
+                slot >= 0 ? "one slot" : "every client", ok ? 1 : 0);
     return ok;
 }
 
-bool SendAsk(uint32_t eid, uint8_t op) {
+// `retry`: the answer's resend, which says nothing more than the first send did.
+bool SendAsk(uint32_t eid, uint8_t op, bool retry = false) {
     if (!eid || !g_session) return false;
     N::ButterChurnAskPayload p{};
     p.eid = eid;
     p.op = op;
     const bool ok = g_session->SendReliable(N::ReliableKind::ButterChurnAsk, &p, sizeof(p));
     if (ok && op < 8) ++g_counts.askedByOp[op];
-    UE_LOGI("butter_churn: CLIENT asked the host op %u (1 churn, 2 pour, 3 take, 4 taken, 5 returned, 6 poured, 7 not poured) "
-            "of churn eid %u (ok=%d)", op, eid, ok ? 1 : 0);
+    if (!retry || ok)
+        UE_LOGI("butter_churn: CLIENT asked the host op %u (1 churn, 2 pour, 3 take, 4 taken, 5 returned, 6 poured, 7 not poured) "
+                "of churn eid %u (ok=%d)", op, eid, ok ? 1 : 0);
     return ok;
+}
+
+// CLIENT: the answer to a grant ends the host's reservation and nothing else does (no expiry: the answer or the holder's
+// leaving), so one that could not be sent waits here, a slot per churn, and goes out at the next tick that can send it.
+std::map<uint32_t, uint8_t> g_pendingAnswer;
+
+void SendAnswer(uint32_t eid, uint8_t op) {
+    if (!SendAsk(eid, op)) g_pendingAnswer[eid] = op;
 }
 
 // ---- the host's reservations ------------------------------------------------------------------------------------------
 
 // A pour or a take is two-phase: the host reserves the churn for the asker and grants, and the asker's answer ends it. One
-// reservation a churn; it ends with the holder's answer or its leaving, as the snack's and the omega's do.
+// reservation a churn; it ends with the holder's answer or its leaving, as the snack's and the omega's do. The answer is
+// the client's word, as MTA's vehicle enter request and notify are (CGame.cpp:3079-3449); coop/player/hand_spend.h says
+// where the carton's spend departs from it.
 struct Res {
     uint8_t slot;
     uint8_t kind;  // kGrantTake or kGrantPour
@@ -247,6 +267,7 @@ struct Slot {
     N::IntentQueue<N::ButterChurnAskPayload> queue;
     uint64_t nextSayMs = 0;    // a refusal is said once per kRefusalSayMs
     bool     waitSaid = false;  // a wait for the body, said once a streak
+    uint64_t waitSinceMs = 0;   // when the head began to wait for the body; 0 when it does not
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
@@ -264,7 +285,7 @@ void Refuse(N::Session& s, uint8_t slot, uint32_t eid, Why why, void* churn) {
                 WhyText(why), g_counts.refused);
     }
     const bool answered = churn && why != Why::NotWorldReady && why != Why::QueueFull && why != Why::NoProp;
-    if (answered && SendState(churn, slot, 0)) ++g_counts.answered;
+    if (answered && SendState(churn, slot, 0, true)) ++g_counts.answered;
     const bool cue = why == Why::OutOfReach || why == Why::NoTarget || why == Why::NoCarton || why == Why::PourFull ||
                      why == Why::NoButter || why == Why::Reserved || why == Why::NotHolder;
     if (cue) {
@@ -305,7 +326,9 @@ bool JudgeTake(N::Session& s, uint8_t slot, uint32_t eid, void* churn) {
     return true;
 }
 
-// Ops 4..7: the holder's answer to its grant. A peer that holds no reservation of the kind is refused.
+// Ops 4..7: the holder's answer to its grant, taken at the receive edge and never queued: a queue behind a flood would hold the
+// reservation (MTA takes VEHICLE_NOTIFY_IN inline, CGame.cpp:3373-3448). A peer that holds no reservation of the kind is
+// refused.
 bool JudgeAnswer(N::Session& s, uint8_t slot, uint32_t eid, uint8_t op, void* churn) {
     const uint8_t kind = op == kOpTaken || op == kOpReturned ? kGrantTake : kGrantPour;
     const auto it = g_res.find(eid);
@@ -349,18 +372,9 @@ bool Execute(N::Session& s, uint8_t slot, const N::ButterChurnAskPayload& p) {
         Refuse(s, slot, p.eid, Why::NotWorldReady, nullptr);
         return true;
     }
-    if (p.op < kOpChurn || p.op > kOpNotPoured) {
+    if (p.op < kOpChurn || p.op > kOpTake) {
         Refuse(s, slot, p.eid, Why::BadOp, ChurnOfEid(p.eid));
         return true;
-    }
-    if (p.op >= kOpTaken) {
-        void* const churn = ChurnOfEid(p.eid);
-        if (!churn) {
-            g_res.erase(p.eid);  // an answer for a churn that is gone ends its reservation
-            Refuse(s, slot, p.eid, Why::NoProp, nullptr);
-            return true;
-        }
-        return JudgeAnswer(s, slot, p.eid, p.op, churn);
     }
     if (coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead) {
         Refuse(s, slot, p.eid, Why::Dead, ChurnOfEid(p.eid));
@@ -370,11 +384,16 @@ bool Execute(N::Session& s, uint8_t slot, const N::ButterChurnAskPayload& p) {
                                           .Resolve(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (subject.outcome == EL::IntentOutcome::NoBody) {
         Slot& sl = g_slots[slot];
+        const uint64_t now = N::NowMs();
         if (!sl.waitSaid) {
             sl.waitSaid = true;
+            sl.waitSinceMs = now;
             UE_LOGI("butter_churn: HOST slot %u's asks wait: the host has no body for it yet", static_cast<unsigned>(slot));
         }
-        return false;
+        if (now - sl.waitSinceMs < kBodyWaitMs) return false;
+        sl.waitSinceMs = 0;
+        Refuse(s, slot, p.eid, Why::NoTarget, ChurnOfEid(p.eid));  // answered and cued, as a reach that cannot be measured
+        return true;
     }
     void* const churn = IsChurn(subject.actor) ? subject.actor : nullptr;
     if (!churn || subject.outcome == EL::IntentOutcome::NoRow || subject.outcome == EL::IntentOutcome::StaleDead ||
@@ -416,16 +435,19 @@ sg::Verdict AskOrRun(void* churn, uint8_t op) {
             UE_LOGI("butter_churn: CLIENT churn_gate_off -- op %u runs on this copy (#1 this session)", op);
         return sg::Verdict::Run;
     }
-    if (SendAsk(EidOf(churn), op)) return sg::Verdict::Cancel;
+    const uint32_t eid = EidOf(churn);
+    if (SendAsk(eid, op)) return sg::Verdict::Cancel;
     if (!g_unaskedSaid) {
         g_unaskedSaid = true;
-        UE_LOGW("butter_churn: CLIENT the churn has no element id yet -- the press runs on this copy alone (said once)");
+        if (!eid) UE_LOGW("butter_churn: CLIENT the churn has no element id yet -- the press runs on this copy alone (said once)");
+        else UE_LOGW("butter_churn: CLIENT the ask for churn eid %u could not be sent -- the press runs on this copy alone (said once)", eid);
     }
     return sg::Verdict::Run;
 }
 
 // A churn or a take. CLIENT: the host's to judge; any other action, or the body run for the host's state, runs. HOST: the
-// host player's own take is refused while a take or a pour is reserved for a client, whose answer would duplicate it.
+// host player's own take is refused while a take or a pour is reserved for a client, whose answer would duplicate it (the
+// host's pour in OnUsedOnPre the same).
 sg::Verdict OnActionPre(const sg::Call& c) {
     if (!c.object) return sg::Verdict::Run;
     const uint8_t action = ActionOf(c);
@@ -448,6 +470,10 @@ void OnActionPost(const sg::Call& c) {
 
 // CLIENT: the player pours a carton: asked, so a copy with milk in is answered by the host and not by the game's hint.
 sg::Verdict OnUsedOnPre(const sg::Call& c) {
+    if (IsHost() && c.object && Reserved(EidOf(c.object))) {  // a reserved pour or take is the asker's: the host's own would duplicate it
+        LocalDeny();
+        return sg::Verdict::Cancel;
+    }
     if (!IsClient() || !c.object || !c.locals || c.object == g_applying) return sg::Verdict::Run;
     static R::ParamOffset s_player(L"player");
     const int32_t off = s_player.Of(c.function);
@@ -486,7 +512,7 @@ void OnTickPost(const sg::Call& c) {
     if (!c.object || c.object != g_tick.churn) return;
     const TickMemo before = g_tick;
     g_tick.churn = nullptr;
-    if (IsClient()) {
+    if (IsClient()) {  // as MTA rewrites a locked health each frame (CClientPed.cpp:2796 m_bHealthLocked)
         if (float* const milk = FloatAt(c.object, s_milk)) *milk = before.milk;
         WriteButter(c.object, before.butter);
         return;
@@ -534,10 +560,10 @@ void RunGrantedPour(void* churn, uint32_t eid) {
     g_applying = churn;
     const bool ran = player && RunUsedOn(churn, player);
     g_applying = nullptr;
-    const bool gone = ran && ref.Raw() && !ref.Alive();
+    const bool gone = g_liePoured || (ran && ref.Raw() && !ref.Alive());
     UE_LOGI("butter_churn: CLIENT the host granted the pour into churn eid %u -- the carton is %hs (ran=%d)", eid,
             gone ? "gone" : "still in the hand", ran ? 1 : 0);
-    SendAsk(eid, gone ? kOpPoured : kOpNotPoured);
+    SendAnswer(eid, gone ? kOpPoured : kOpNotPoured);
 }
 
 // A granted take: the copy's own action 7 runs under the bypass and the latch, its butter pocketed into this player's own
@@ -562,7 +588,7 @@ void RunGrantedTake(void* churn, uint32_t eid) {
     UE_LOGI("butter_churn: CLIENT the host granted churn eid %u's butter -- %hs (ran=%d)", eid,
             pocketed ? "pocketed" : "not pocketed, returned", ran ? 1 : 0);
     g_takeActor.Set(nullptr);
-    SendAsk(eid, pocketed ? kOpTaken : kOpReturned);
+    SendAnswer(eid, pocketed ? kOpTaken : kOpReturned);
 }
 
 // CLIENT: the host's state on its copy. A crank the host ran replays through the copy's own action 4, so its crank turns
@@ -644,6 +670,10 @@ void Tick() {
                          a ? 1 : 0, u ? 1 : 0, t ? 1 : 0, k ? 1 : 0);
         }
     }
+    if (IsClient() && !g_pendingAnswer.empty()) {
+        for (auto it = g_pendingAnswer.begin(); it != g_pendingAnswer.end();)
+            it = SendAsk(it->first, it->second, true) ? g_pendingAnswer.erase(it) : std::next(it);
+    }
     if (!IsHost()) return;
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];
@@ -664,12 +694,25 @@ void SendJoinSnapshotForSlot(int slot) {
     }
     int sent = 0;
     for (int i = 0; i < n; ++i)
-        if (IsChurn(g_churns[i]) && SendState(g_churns[i], slot, 0)) ++sent;
+        if (IsChurn(g_churns[i]) && SendState(g_churns[i], slot, 0, true)) ++sent;
     if (sent) UE_LOGI("butter_churn: HOST sent %d churns to joining slot %d", sent, slot);
 }
 
 void OnAsk(int senderSlot, const N::ButterChurnAskPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+    if (p.op >= kOpTaken && p.op <= kOpNotPoured) {
+        const uint8_t slot = static_cast<uint8_t>(senderSlot);
+        void* const churn = ChurnOfEid(p.eid);
+        if (!g_session->IsSlotWorldReady(slot)) {
+            Refuse(*g_session, slot, p.eid, Why::NotWorldReady, nullptr);
+        } else if (!churn) {
+            g_res.erase(p.eid);  // an answer for a churn that is gone ends its reservation
+            Refuse(*g_session, slot, p.eid, Why::NoProp, nullptr);
+        } else {
+            JudgeAnswer(*g_session, slot, p.eid, p.op, churn);
+        }
+        return;
+    }
     N::ButterChurnAskPayload copy = p;
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending))
         Refuse(*g_session, static_cast<uint8_t>(senderSlot), p.eid, Why::QueueFull, nullptr);
@@ -685,7 +728,7 @@ void OnState(const N::ButterChurnStatePayload& p) {
     }
     // A grant for a copy not bound or not live is answered at once with its release: the reservation holds the churn.
     if (p.granted) {
-        SendAsk(p.eid, p.granted == kGrantTake ? kOpReturned : kOpNotPoured);
+        SendAnswer(p.eid, p.granted == kGrantTake ? kOpReturned : kOpNotPoured);
         return;
     }
     Hold(p);
@@ -714,6 +757,7 @@ void OnPeerLeft(uint8_t slot) {
 
 void OnClientWorldReady() {
     g_held.clear();
+    g_pendingAnswer.clear();
     g_applying = nullptr;
     g_takeRunning = false;
     g_takeActor.Set(nullptr);
@@ -747,6 +791,8 @@ bool SendPing(uint32_t token) {
     p.eid = PingEid(token);
     return g_session->SendReliable(N::ReliableKind::ButterChurnState, &p, sizeof(p));
 }
+
+void LiePoured(bool on) { g_liePoured = on; }
 
 bool ForgeAsk(void* churn, uint8_t op) { return IsClient() && IsChurn(churn) && SendAsk(EidOf(churn), op); }
 

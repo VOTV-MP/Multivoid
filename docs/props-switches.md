@@ -103,7 +103,10 @@ every peer, and a forged ask to sound it is refused and answered `[?]`.
 
 ## Known limits
 
-The press's own sound plays on the presser's machine alone. The salt lamp's action is a lick, not a light; the UV light,
+The churn's take is confirmed by the taker's word: a forged "returned" keeps the host's butter while the taker pocketed one,
+and a forged "poured" fills the churn without the carton's own spend being the host's to see. A reservation has no expiry: the
+answer or the holder's leaving ends it. Both are retired when the host reads the taker's inventory and hand itself
+(HELD-ITEM-HOST-KEY) `[?]`. The press's own sound plays on the presser's machine alone. The salt lamp's action is a lick, not a light; the UV light,
 the neon sign and the motion light have no switch of their own and follow their cord.
 
 ## Code map

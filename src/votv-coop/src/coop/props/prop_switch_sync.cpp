@@ -27,6 +27,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/prop_record_claims.h"
+#include "coop/requester_feedback/requester_feedback.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -52,6 +53,7 @@ namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
+namespace RF = coop::requester_feedback;
 
 UE_FACT_FN(kRowDesk, "prop_switch_sync", L"prop_deskLamp_C", L"upd", Declared);
 UE_FACT_FN(kRowFloor, "prop_switch_sync", L"prop_floorlamp_C", L"upd", Declared);
@@ -429,7 +431,7 @@ sg::Verdict OnSmokeCheckPre(const sg::Call&) {
 sg::Verdict OnBeaconPre(const sg::Call& c) {
     if (!IsClient() || !c.object || c.object == g_applying) return sg::Verdict::Run;
     const int kind = KindOf(c.object);
-    const int32_t off = R::FindParamOffset(c.function, L"condition");
+    const int32_t off = kind >= 0 && kKinds[kind].setParam ? R::FindParamOffset(c.function, kKinds[kind].setParam) : -1;
     State cur;
     if (kind < 0 || off < 0 || !ReadState(c.object, kind, cur)) return sg::Verdict::Run;
     if (*reinterpret_cast<const bool*>(c.locals + off) == cur.on) return sg::Verdict::Run;  // restating what it holds
@@ -548,7 +550,9 @@ void Answer(void* obj, int kind, uint8_t slot) {
 }
 
 // A refusal: counted and said once per slot per kRefusalSayMs. The asker is answered with the host's state wherever the
-// prop resolves, for whatever the reason: its copy is the one thing the refusal leaves wrong.
+// prop resolves, for whatever the reason: its copy is the one thing the refusal leaves wrong. It also hears use_deny for
+// the reasons it could not foresee (OutOfReach, NoTarget, OffOnly, DevRefuse, NotRun) and for none of Dead, QueueFull,
+// NoProp and NotSwitched, which a flood, a death or a stale copy explain.
 void RefuseAsk(uint8_t slot, const N::PropSwitchPayload& p, Why why) {
     ++g_counts.refused;
     Slot& sl = g_slots[slot];
@@ -560,6 +564,8 @@ void RefuseAsk(uint8_t slot, const N::PropSwitchPayload& p, Why why) {
     }
     void* const obj = Resolve(p);
     Answer(obj, KindOf(obj), slot);
+    if (why == Why::OutOfReach || why == Why::NoTarget || why == Why::OffOnly || why == Why::DevRefuse || why == Why::NotRun)
+        RF::Deny(*g_session, slot);
 }
 
 // False keeps the ask at its sender's queue head: the host has no body for the sender yet (no puppet, or its first pose has
