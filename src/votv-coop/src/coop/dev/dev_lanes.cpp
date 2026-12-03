@@ -23,6 +23,7 @@
 #include "coop/dev/delivery_census_probe.h"  // COUNT the delivery-path actors
 #include "coop/dev/desk_diag.h"  // [dev] desk/console divergence census
 #include "coop/dev/door_drill.h"  // [dev] whether a remote player counts in a door's own sensor
+#include "coop/dev/door_drill_dent.h"  // [dev] the door drill's dent arms
 #include "coop/dev/drive_selftest.h"  // [dev] rack-lane e2e circles
 #include "coop/dev/rack_birth_drill.h"  // [dev] a rack born holding rows reaches the client, which sends no op
 #include "coop/dev/burn_revive_drill.h"  // [dev] a client who dies burning is revived with no fire
@@ -263,6 +264,7 @@ void EndSession() {
     coop::dev::kerfus_throw_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfur_serve_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::door_drill::OnDisconnect();  // [dev] the door list and readings belong to one world
+    coop::dev::door_drill_dent::OnDisconnect();  // [dev] the dent arms' door and judging belong to one world
     coop::dev::toggle_drill::OnDisconnect();  // [dev] the device and its phase belong to one world
     coop::dev::swinger_drill::OnDisconnect();  // [dev] the lids, the walk and the counters belong to one world
     coop::dev::blackout_drill::OnDisconnect();  // [dev] the panel and the phase belong to one world
@@ -421,6 +423,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::desk_dial_drill::Tick(&session);  // [dev] the desk's dial drill (a latched read when off)
     coop::dev::lookat_aim_drill::Tick(&session);  // [dev] walk to a prop and hold the aim (a single bool read when off)
     coop::dev::door_drill::Tick(&session);  // [dev] the door drill's sensor readings and walk (a single bool read when off)
+    coop::dev::door_drill_dent::Tick(&session);  // [dev] the door drill's dent arms (a latched enum read when off)
     coop::dev::event_drill::Tick(&session);  // [dev] the event drill's fires and count (a single bool read when off)
     coop::dev::settings_drill::Tick(&session);  // [dev] the settings drill's steps (a latched enum compare when off)
     coop::dev::mannequin_drill::Tick(&session);  // [dev] the mannequin drill's phases (a single enum read when off)

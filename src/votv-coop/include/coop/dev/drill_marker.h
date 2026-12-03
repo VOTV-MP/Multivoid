@@ -19,7 +19,9 @@ namespace coop::dev::drill_marker {
 enum class Tag : uint16_t {
     kChurn = 1,        // the butter churn drill
     kSwitchSmoke = 2,  // the switch drill's smoke arm
-    kCount = 3,
+    kDoorDent = 3,     // the door drill's dent arms: the host's leaves at the hit, in the token
+    kDoorDentJoin = 4, // the same drill's joiner leg: the host's leaves, sent after the joiner's snapshot
+    kCount = 5,
 };
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.

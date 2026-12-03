@@ -722,6 +722,8 @@ void OnDisconnect() {
 
 namespace detail {
 
+bool PeerIsReady(coop::net::Session& s) { return door_drill::RoleIsReady(s); }
+
 bool DoorLive(void* door) {
     for (const Door& d : g_doors)
         if (d.actor == door) return R::IsLiveByIndex(d.actor, d.idx);

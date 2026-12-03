@@ -590,7 +590,7 @@ CFG_STRING(toggle_drill, "toggle_drill", "dev", "", "VOTVCOOP_TOGGLE_DRILL", fal
 // The swinger drill's row: its own file, one concept, included as _dev_nb.inc is below.
 #include "coop/config/config_registry_rows_dev_swinger.inc"
 CFG_STRING(door_drill_door, "door_drill_door", "dev", "", "VOTVCOOP_DOOR_DRILL_DOOR", false,
-    "With door_drill: the object name of the one door the walker walks to (e.g. "
+    "With door_drill or door_drill_arm: the object name of the one door the walker walks to, or the dent arms hit (e.g. "
     "door_GEN_VARIABLE_door_C_CAT_45); empty walks the nearest one its navmesh reaches.")
 CFG_FLAG(lookat_aim_drill, "lookat_aim_drill", "dev", false, "VOTVCOOP_LOOKAT_AIM_DRILL",
     "Drill (BOTH peers): walk to the nearest prop with the bot director, turn the camera onto it, "
