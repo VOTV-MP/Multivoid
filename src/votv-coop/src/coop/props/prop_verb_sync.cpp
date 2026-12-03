@@ -99,6 +99,21 @@ UE_FACT_FN(kRowFurSlot2, "prop_verb_sync", L"prop_furfurPAltar_C",
            L"BndEvt__prop_furfurPaltar_2_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
 UE_FACT_FN(kRowFurTick, "prop_verb_sync", L"prop_furfurPAltar_C", L"ReceiveTick", Declared);
+// prop_pizza_C: actionOptionIndex action 10 or 11 flips `open` and plays its box's
+// lid (whose notify sets `opened`); action 4, while `opened`, feeds the player, takes one from `health` (its slices),
+// runs updSlices and, at none left, pizzaEaten. The save keeps `open` and `health`; loadData replays openAnim. A food's
+// `slice` (the kitchen knife's left use calls it through int_objects) spawns what it cuts into (a raw steak's patties, a
+// carrot's pieces) and destroys the food: declared by prop_cookingFood_C, the raw steak, the carrot, the fish, the cheese
+// wedge, both cooked potatoes and the blood gib.
+UE_FACT_FN(kRowPizzaAction, "prop_verb_sync", L"prop_pizza_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowSliceFood, "prop_verb_sync", L"prop_cookingFood_C", L"slice", Declared);
+UE_FACT_FN(kRowSliceSteak, "prop_verb_sync", L"prop_cookingFood_rawSteak_C", L"slice", Declared);
+UE_FACT_FN(kRowSliceCarrot, "prop_verb_sync", L"prop_carrot_C", L"slice", Declared);
+UE_FACT_FN(kRowSliceFish, "prop_verb_sync", L"prop_fish_C", L"slice", Declared);
+UE_FACT_FN(kRowSliceCheese, "prop_verb_sync", L"prop_food_cheese_c_C", L"slice", Declared);
+UE_FACT_FN(kRowSlicePotato, "prop_verb_sync", L"prop_food_potatoCooked_C", L"slice", Declared);
+UE_FACT_FN(kRowSlicePotatoH, "prop_verb_sync", L"prop_food_potatoCooked_h_C", L"slice", Declared);
+UE_FACT_FN(kRowSliceGib, "prop_verb_sync", L"prop_bloodGib_C", L"slice", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -129,18 +144,24 @@ constexpr const wchar_t* kArgm = L"prop_argm_C";
 constexpr const wchar_t* kRad = L"prop_radArgem_C";
 constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
 constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlot1 = 0x50565320, kTagFurSlot2 = 0x50565321,
-              kTagFurTick = 0x50565322;
+              kTagFurTick = 0x50565322, kTagPizzaAction = 0x50565323;
+// One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
+constexpr int kTagSlice = 0x50565324;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
+constexpr const wchar_t* kPizza = L"prop_pizza_C";
+// The classes that declare a `slice` of their own; a class beneath one runs its parent's.
+constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
+                                         L"prop_food_potatoCooked_C", L"prop_bloodGib_C"};
 constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -307,6 +328,13 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindPot;
         const uint8_t* const d = Byte(o, L"dirtlevel");
         p.flags = d ? *d : 0;
+    } else if (IsClass(o, kPizza)) {
+        // Its lid, as `open` names it, and its slices left.
+        p.kind = kKindPizza;
+        p.flags = Get(o, L"open") ? 1 : 0;
+        const int32_t* const h = Int(o, L"health");
+        p.value = h ? *h : 0;
+        p.flags = static_cast<uint8_t>(p.flags | ((p.value & 0x7F) << 1));
     } else if (IsClass(o, kSauce)) {
         // Each drop is named as it goes: the count's low byte is the state, the count itself its value.
         p.kind = kKindSauce;
@@ -337,7 +365,8 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpVaccine ? "a vaccine's use" : op == kOpSky ? "a sky piece's capture"
                 : op == kOpToy ? "a water toy's start" : op == kOpQuack ? "a duck's quack"
                 : op == kOpArgm ? "an argm's take" : op == kOpBloody ? "a ritual knife's blood"
-                : op == kOpAltar ? "a rune altar's check" : "a hive's honey",
+                : op == kOpAltar ? "a rune altar's check" : op == kOpLid ? "a pizza box's lid"
+                : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -388,6 +417,36 @@ void OnHiveUsePost(const sg::Call& c) {
     else if (g_hiveFull && !Get(c.object, L"full")) Ask(c.object, kOpHoney);
 }
 
+// CLIENT: its own lid and bite run here (the bite feeds its own player); what they changed is told to the host, which
+// does it on its copy and names the pizza to every player.
+void* g_pizza = nullptr;
+bool g_pizzaOpen = false;
+int32_t g_pizzaHealth = 0;
+sg::Verdict OnPizzaActionPre(const sg::Call& c) {
+    if (c.tag == kTagPizzaAction && Live() && IsClass(c.object, kPizza)) {
+        g_pizza = c.object;
+        g_pizzaOpen = Get(c.object, L"open");
+        const int32_t* const h = Int(c.object, L"health");
+        g_pizzaHealth = h ? *h : 0;
+    }
+    return sg::Verdict::Run;
+}
+void OnPizzaActionPost(const sg::Call& c) {
+    if (c.tag != kTagPizzaAction || !Live() || c.object != g_pizza || !IsClass(c.object, kPizza)) return;
+    g_pizza = nullptr;
+    if (Get(c.object, L"open") != g_pizzaOpen) Ask(c.object, kOpLid);
+    const int32_t* const h = Int(c.object, L"health");
+    if (h && *h < g_pizzaHealth) Ask(c.object, kOpBite);
+}
+
+// CLIENT: a food's slice is the host's: what it cuts into is born on the host and reaches every player, and the food's
+// end is the host's destroy. Cut here, the pieces stood on this client alone while the food went for everyone.
+sg::Verdict OnSlicePre(const sg::Call& c) {
+    if (c.tag < kTagSlice || c.tag > kTagSlice + 7 || !Live() || !c.object || EL::Registry::Get().EidForActor(c.object) == EL::kInvalidId)
+        return sg::Verdict::Run;
+    return Ask(c.object, kOpSlice) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
 const char* KindName(uint8_t k) {
     switch (k) {
     case kKindChest: return "chest";
@@ -402,6 +461,7 @@ const char* KindName(uint8_t k) {
     case kKindSky: return "sky piece";
     case kKindToy: return "water toy";
     case kKindSauce: return "sauce";
+    case kKindPizza: return "pizza";
     case kKindDuc: return "duck";
     case kKindLlama: return "llama";
     case kKindDream: return "dream plush";
@@ -747,7 +807,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur}) {
+                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -800,6 +860,11 @@ const Watch kWatches[] = {
     {&kRowPotFire, kTagPotFire, &OnHitPre, nullptr},               {&kRowKnifeUpd, kTagKnifeUpd, nullptr, &OnKnifeUpdPost},
     {&kRowAltarCheck, kTagAltarCheck, &OnAltarCheckPre, nullptr},  {&kRowFurSlot1, kTagFurSlot1, &OnFurPre, nullptr},
     {&kRowFurSlot2, kTagFurSlot2, &OnFurPre, nullptr},             {&kRowFurTick, kTagFurTick, &OnFurPre, nullptr},
+    {&kRowPizzaAction, kTagPizzaAction, &OnPizzaActionPre, &OnPizzaActionPost},
+    {&kRowSliceFood, kTagSlice, &OnSlicePre, nullptr},             {&kRowSliceSteak, kTagSlice + 1, &OnSlicePre, nullptr},
+    {&kRowSliceCarrot, kTagSlice + 2, &OnSlicePre, nullptr},       {&kRowSliceFish, kTagSlice + 3, &OnSlicePre, nullptr},
+    {&kRowSliceCheese, kTagSlice + 4, &OnSlicePre, nullptr},       {&kRowSlicePotato, kTagSlice + 5, &OnSlicePre, nullptr},
+    {&kRowSlicePotatoH, kTagSlice + 6, &OnSlicePre, nullptr},      {&kRowSliceGib, kTagSlice + 7, &OnSlicePre, nullptr},
 };
 
 }  // namespace
@@ -859,8 +924,11 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
     const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune), obelisk = IsClass(o, kObelisk);
     const bool vaccine = IsClass(o, kVaccine), sky = IsClass(o, kSky), toy = IsClass(o, kToy), duc = IsClass(o, kDuc);
-    const bool argm = IsClass(o, kArgm), knife = IsClass(o, kKnife);
-    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife;
+    const bool argm = IsClass(o, kArgm), knife = IsClass(o, kKnife), pizza = IsClass(o, kPizza);
+    bool sliceable = false;
+    for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
+    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+                      sliceable;
     const float reachCm = obelisk ? kObeliskReachCm : knife ? kKnifeReachCm : kReachCm;   // a held knife's copy lags its holder
     const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
@@ -885,7 +953,10 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpQuack && !duc                                         ? "no duck"
                       : p.op == kOpArgm && !(argm && !Get(o, L"taken"))                  ? "no argm, or taken"
                       : p.op == kOpBloody && !knife                                      ? "no knife"
-                      : p.op < kOpOpen || p.op > kOpBloody                               ? "an unknown ask"
+                      : p.op == kOpLid && !pizza                                         ? "no pizza"
+                      : p.op == kOpBite && !(pizza && Int(o, L"health") && *Int(o, L"health") > 0) ? "no pizza, or eaten"
+                      : p.op == kOpSlice && !sliceable                                   ? "nothing to slice"
+                      : p.op < kOpOpen || p.op > kOpSlice || p.op == kOpAltar            ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -928,6 +999,18 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpBloody) {
         *Bool(o, L"bloody") = true;
         Upd(o);
+    } else if (p.op == kOpSlice) {
+        Run0(o, L"slice");   // its pieces are host-born and its end the host's destroy, both of which reach every peer
+    } else if (p.op == kOpLid) {
+        // The box's own lid verb, as that player's press: `open` flips and the lid plays.
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"actionOptionIndex"));
+        if (f.valid() && f.Set<void*>(L"player", body) && f.Set<uint8_t>(L"action", 10)) ue_wrap::Call(o, f);
+    } else if (p.op == kOpBite) {
+        // The slice the client ate: its food was its own player's, the pizza is the host's.
+        int32_t* const h = Int(o, L"health");
+        *h -= 1;
+        Run0(o, L"updSlices");
+        if (*h <= 0) Run0(o, L"pizzaEaten");
     } else if (p.op == kOpBees) {
         *Bool(o, L"hasBees") = true;
         Upd(o);
@@ -956,6 +1039,16 @@ void OnState(const N::PropVerbStatePayload& p) {
         if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
         if (int32_t* h = Int(o, L"honey")) *h = p.value;
         Upd(o);
+    } else if (p.kind == kKindPizza && IsClass(o, kPizza)) {
+        const bool open = (p.flags & 1) != 0;
+        if (Get(o, L"open") != open) {
+            *Bool(o, L"open") = open;
+            Run0(o, L"openAnim");
+        }
+        if (int32_t* const h = Int(o, L"health"); h && *h != p.value) {
+            *h = p.value;
+            Run0(o, L"updSlices");
+        }
     } else if (p.kind == kKindLamp && IsClass(o, kLamp)) {
         // The lamp slides open or shut (its own `open` plays its timeline toward `opened`).
         const bool on = (p.flags & 1) != 0;
