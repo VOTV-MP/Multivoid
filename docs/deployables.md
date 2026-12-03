@@ -78,9 +78,12 @@ steps of at most 4 m, at most 16 hoses a sender and 64 in all) `[?]` and lays a 
 and keys, or takes up its own, and its state answers; a refusal is counted by reason and answered with the host's hose of
 that key. A joiner is sent the host's hoses alone. A client that changed a hose drops a host state older than its change until the
 answer comes. The hose's `getData` keeps the key of a sprinkler cut since, so the lane's record names an
-end that is not tied now as `None` `[V]` (`harness/autotest/autotest_ground_hose.cpp`, twice: a hose
-from each peer laid by its record, the host's faucet running the sprinkler on both, the client's cut and
-its taking up of the host's hose, each checked on the other).
+end that is not tied now as `None` `[?]`. The drill (`harness/autotest/autotest_ground_hose.cpp`) `[?]` until its rig
+proof decides each leg by the lane's own counts and never by a clock, in seven arms: green (a hose from each peer
+laid by its record, the host's faucets running the sprinkler on both, the client's cut, and its taking up of the
+host's hose, which the host must do and tell); red_state and red_intent (the lane sends no state, or no intent);
+forge (a client's three forged routes, each refused by its own reason and none laid) with red_judge (the host's judge
+off); join (a rejoined client is laid the host's hose) with red_join (the joiner is sent none).
 
 ## Who owns what
 
