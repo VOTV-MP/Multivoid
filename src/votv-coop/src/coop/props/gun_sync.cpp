@@ -54,6 +54,9 @@ UE_FACT_FN(kRowDoohickeyFire, "gun_sync", L"prop_funGun_doohickey_C", L"fireBull
 // The sonic gun's blast: it pushes and damages the physics props around its holder's camera. A client's ran on copies the
 // host's pose overwrote, so its eye and aim go to the host, which runs the same push and damage on its own.
 UE_FACT_FN(kRowSonicBlast, "gun_sync", L"prop_sonicGun_C", L"playerHandUse_LMB", Declared);
+// The star spawner's use: it sticks ceiling stars (ceilingstars_C, a save actor, not a prop) where its holder looks. A
+// client's are its alone, so they go as a shot does: removed when the use returns and asked of the host.
+UE_FACT_FN(kRowStarsUse, "gun_sync", L"prop_ceilingstarsspawn_C", L"playerHandUse_LMB", Declared);
 constexpr int kTagShotGunFire = 0x47554E37, kTagDoohickeyFire = 0x47554E38, kTagSonic = 0x47554E39;   // 'GUN7'..'GUN9'
 constexpr float kRangeCm = 10000.f;
 constexpr int kMaxPellets = 16;
@@ -218,7 +221,8 @@ void OnShotPost(const sg::Call& c) {
 // A kavotia's or Igetis gun's fire body running on this machine for its own player, the shot classes it fires and the
 // shots there before it.
 int g_inShotGunFire = 0;
-constexpr const wchar_t* kShotClasses[] = {L"kavotiaShot_C", L"tentacleBallShot_C", L"doohickeyLazer_C", L"prop_sonicGun_C"};
+constexpr const wchar_t* kShotClasses[] = {L"kavotiaShot_C", L"tentacleBallShot_C", L"doohickeyLazer_C", L"prop_sonicGun_C",
+                                           L"ceilingstars_C"};
 constexpr uint8_t kShotDoohickey = 2, kShotSonic = 3;   // the sonic gun's row is a blast, not a class the host spawns
 uint64_t g_shotAskAt[N::kMaxPeers] = {};
 uint32_t g_shotsAsked = 0, g_shotsFired = 0;
@@ -226,7 +230,7 @@ std::vector<void*> g_shotsBefore;
 void ListShots(std::vector<void*>& out) {
     out.clear();
     for (const wchar_t* cls : kShotClasses)
-        for (void* o : R::FindObjectsByClass(cls))
+        for (void* o : cls == kShotClasses[kShotSonic] ? std::vector<void*>{} : R::FindObjectsByClass(cls))
             if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__")) out.push_back(o);
 }
 // CLIENT: its own doohickey's fire is refused and its laser asked of the host, from where its player's eyes look.
@@ -418,7 +422,8 @@ void Install(N::Session* session) {
         !sg::WatchName(kRowKavotiaFire, kTagShotGunFire, &OnShotGunFirePre, &OnShotGunFirePost) ||
         !sg::WatchName(kRowIgetisFire, kTagShotGunFire, &OnShotGunFirePre, &OnShotGunFirePost) ||
         !sg::WatchName(kRowDoohickeyFire, kTagDoohickeyFire, &OnDoohickeyFirePre, nullptr) ||
-        !sg::WatchName(kRowSonicBlast, kTagSonic, nullptr, &OnSonicPost))
+        !sg::WatchName(kRowSonicBlast, kTagSonic, nullptr, &OnSonicPost) ||
+        !sg::WatchName(kRowStarsUse, kTagShotGunFire, &OnShotGunFirePre, &OnShotGunFirePost))
         UE_LOGE("gun_sync: a watch on the fun gun's shot or a shot gun's fire was refused");
 }
 

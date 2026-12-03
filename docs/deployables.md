@@ -160,3 +160,7 @@ A sonic gun's blast pushes and damages the physics props around its holder's cam
 host's pose overwrote. Its own knockback, sound and wave stay the shooter's, and its eye and aim go to the host
 (`GunShotAsk` shot 3), which pushes and damages its own props the same way, level geometry shielding as the blast's own
 trace does. `[V]` (on the fork's build, a fork-only probe, three peers): three boxes slot 1 blasted moved 3.6 m on the host and on slot 1's copy alike.
+
+A star spawner sticks ceiling stars (`ceilingstars_C`, a save actor, not a prop) where its holder looks. A client's own
+stars are removed when its use returns and asked of the host (`GunShotAsk`), which sticks them there as a world actor
+every peer mirrors. `[V]` (`stars`, three peers): slot 1's stars stood on the host and both clients.
