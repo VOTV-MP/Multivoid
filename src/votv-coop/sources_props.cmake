@@ -11,6 +11,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/wire_sync_judge.cpp
     src/coop/props/wire_sync_power.cpp
     src/coop/props/save_key.cpp
+    src/coop/props/joint_sync.cpp
     src/coop/props/actor_frame.cpp
     src/coop/props/prop_act_families.cpp
     src/coop/props/prop_act_lines.cpp
