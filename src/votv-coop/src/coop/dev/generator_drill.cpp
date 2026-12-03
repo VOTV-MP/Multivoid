@@ -11,6 +11,7 @@
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/interactables/generator_sync.h"
+#include "coop/items/item_contents.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
@@ -59,6 +60,7 @@ namespace GS = coop::generator_sync;
 constexpr const char* kTag = "generator";
 constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 constexpr const wchar_t* kBigCanClass = L"prop_gascan_big_full_C";
+constexpr const wchar_t* kStagedCanKey = L"drillcan_generator";   // the key the staged can carries, which the host counts
 constexpr int kJoinSec = 480;       // the other peer's arrival
 constexpr int kSignalSec = 240;     // a step of the other peer
 constexpr int kCopySec = 40;        // a state reaches a copy: the send, the round trip, the apply
@@ -532,6 +534,13 @@ void RunHost() {
         return;
     }
     UE_LOGI("generator: HOST spawned '%ls' at rest", key.c_str());
+    // The client stages its can by its own hold record, so the host saw no take of it: its count is made here, as the take's.
+    bool counted = false;
+    OnGT([&] { counted = coop::item_contents::dev::SeedStaged(1, kStagedCanKey, kCanClass, kCanFuel); });
+    if (!counted) {
+        End(RV::Outcome::Invalid, "the host could not count the can the client stages");
+        return;
+    }
     PS::Mark("gen_key", Narrow(key));
     if (!Next("can_in_hand", t)) return;
     if (!Until("the client's gas can in hand here", 30, [&] {
@@ -633,7 +642,7 @@ void RunClient() {
     if (!Next("gen_key", t)) return;
     const std::wstring key = Widen(t);
     if (!CopyResolves(key, L"prop_generatorP_C")) return;
-    OnGT([] { coop::dev::drill_hand::TakeIntoHandNow(L"gascan", kCanClass, &kCanFuel); });
+    OnGT([] { coop::dev::drill_hand::TakeIntoHandNow(L"gascan", kCanClass, &kCanFuel, kStagedCanKey); });
     if (!Until("the gas can in this hand", 20, [] { return CanInHand(); })) return;
     PS::Mark("can_in_hand");
 

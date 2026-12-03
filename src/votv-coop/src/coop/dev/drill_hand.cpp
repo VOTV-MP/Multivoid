@@ -11,9 +11,9 @@
 
 namespace coop::dev::drill_hand {
 
-bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel) {
+bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel, const wchar_t* key) {
     void* p = coop::players::Registry::Get().Local();
-    return p && ue_wrap::inventory::WriteHeldItem(item, cls, fuel) && ue_wrap::engine::CallMainPlayerUpdateHold(p);
+    return p && ue_wrap::inventory::WriteHeldItem(item, cls, fuel, key) && ue_wrap::engine::CallMainPlayerUpdateHold(p);
 }
 
 void SayListedOnHost(const wchar_t* cls) {

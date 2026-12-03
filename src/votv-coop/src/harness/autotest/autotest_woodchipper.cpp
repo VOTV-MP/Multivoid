@@ -16,6 +16,7 @@
 #include "coop/dev/drill_hand.h"
 #include "coop/interactables/woodchipper_gate.h"
 #include "coop/interactables/woodchipper_sync.h"
+#include "coop/items/item_contents.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
@@ -91,6 +92,7 @@ constexpr float kChipperRouteCm = 400.f;   // a world chipper this near the host
 constexpr float kChipperStandCm = 150.f;   // a route's end this near the chipper is a place its use reaches
 constexpr float kOverPourSpare = 20.f;     // g5 pours 80: a tank holding more than this has no room for all of it
 constexpr float kCanFuel = 100.f;          // the full tank the drill's can loads with; a hold record without it loads empty
+constexpr const wchar_t* kStagedCanKey = L"drillcan_chipper";   // the key the staged can carries, which the host counts
 
 template <class Fn>
 void OnGameThread(Fn&& fn) {
@@ -448,6 +450,13 @@ void RunHost() {
             return;
         }
     }
+    // The client stages its can by its own hold record, so the host saw no take of it: its count is made here, as the take's.
+    bool counted = false;
+    OnGameThread([&] { counted = coop::item_contents::dev::SeedStaged(1, kStagedCanKey, CanClass(), kCanFuel); });
+    if (!counted) {
+        RV::Say(MiniArm() ? kTagMini : feed ? kTagFeed : kTag, RV::Outcome::Invalid, "the host could not count the can the client stages");
+        return;
+    }
     PS::Mark("chipper_key", Narrow(key));
     if (!PS::Await("can_in_hand", kSignalSec)) return;
     if (!PS::WaitFor("the client's gas can in hand here", 30, [&] {
@@ -642,7 +651,7 @@ void RunClient() {
     if (!PS::AwaitText("chipper_key", keyText, kSignalSec)) return;
     const std::wstring key = Widen(keyText);
     if (!CopyResolves(key)) return;
-    OnGameThread([] { coop::dev::drill_hand::TakeIntoHandNow(L"gascan", CanClass(), &kCanFuel); });
+    OnGameThread([] { coop::dev::drill_hand::TakeIntoHandNow(L"gascan", CanClass(), &kCanFuel, kStagedCanKey); });
     if (!PS::WaitFor("the gas can in this hand", 20, [] { return CanInHand(); })) return;
     float canAmount = -1.f;
     OnGameThread([&] { canAmount = CanAmount(coop::hand_item::LocalHandActor()); });
