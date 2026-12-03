@@ -339,3 +339,13 @@ taken again. Now its `freezed` runs on the host alone (the eaten foods' ends cro
 to every player (each copy's own `upd` shows it), and a client's harvest joins the used-on family: the host empties its
 bucket and spawns the fertilizer at the asker. `[V]` (`coop/dev/entity_probe`, `compost`, three peers): the host's bucket at
 level 5 showed 5 on slot 1; slot 1's scrap paper took it to 0 on both, and the fertilizer stood by slot 1 on all three.
+
+## A varg plush and a Tio
+
+A varg plush, lit, plays its song and at the song's end names itself coal (its look follows its name); water names it a
+varg again. Each copy changed its own, and the host's change was never shown. Now a client refuses both, and
+`prop_verb_sync`'s sweep names coal or not to every player, whose copy takes the name and its look. A Tio (`prop_shitlog_C`)
+counts its hits and past 50 gives a gift, six a day. A client's own hit counted on its copy and gave its gift there alone;
+now the client plays its knock and asks the host, whose copy counts the hit and gives the gift, which crosses as a host
+birth. `[V]` (`coop/dev/entity_probe`, `groupc`, three peers): the host's varg turned coal and back on slot 1, and the
+second client, joining after, took its last state; slot 1's 51 hits counted on the host alone, whose gift reached slot 1.
