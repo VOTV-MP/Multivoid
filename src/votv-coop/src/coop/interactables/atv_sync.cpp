@@ -217,6 +217,7 @@ void Install(coop::net::Session* session) {
         ue_wrap::atv_condition::Resolve();
         coop::atv_hit_guard::InstallHitGuard();      // the seven ComponentHit interceptors -- Tick refuses to run without them
         SubscribeDepartures();  // a departed peer must not hold an ATV hostage
+        InstallEngineSound();   // the engine's sound on every peer's copy follows the seat table's announced changes
         g_installed = true;
     }
 }
@@ -540,7 +541,6 @@ void Tick() {
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
         if (!R::IsLiveByIndex(e.actor, e.idx)) continue;
-        SettleEngine(e, localSlot);
         if (!isHost) {
             TickClientBody(*s, e, kv.first, localPlayer, localSlot, gateOpen);
             A::ReadTrap(e.actor, e.copyTrapSeen);   // this copy's own trap, kept for the explosion request
