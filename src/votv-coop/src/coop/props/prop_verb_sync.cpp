@@ -185,6 +185,9 @@ UE_FACT_FN(kRowGravgunCharge, "prop_verb_sync", L"prop_gravgun_C", L"microwaveEl
 // its own hand is its holder's).
 UE_FACT_FN(kRowSoftTick, "prop_verb_sync", L"prop_physgun_soft_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowSoftCharge, "prop_verb_sync", L"prop_physgun_soft_C", L"microwaveElec", Declared);
+// prop_firetankGastank_C: a gas can held to it is filled from its `fuel`. A client's fill runs here (the can is its hand's)
+// and the fuel it took is asked of the host (op 29); the sweep names the tank's fuel.
+UE_FACT_FN(kRowGastankUse, "prop_verb_sync", L"prop_firetankGastank_C", L"playerUsedOn", Declared);
 // prop_boarGray_C: its tick drives it at its machine's own camera and its sphere's touch punches any player; every copy ran
 // both. A client refuses them: the host's boar moves (its pose crosses) and hits.
 UE_FACT_FN(kRowBoarTick, "prop_verb_sync", L"prop_boarGray_C", L"ReceiveTick", Declared);
@@ -235,7 +238,7 @@ constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAn
               kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335, kTagJarWater = 0x50565336, kTagArg2Hit = 0x50565337, kTagSafeOpened = 0x50565338, kTagPopcorn = 0x50565339, kTagTimeclock = 0x5056533A,
               kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C, kTagLambertHeal = 0x5056533D, kTagIgpMicrowave = 0x5056533E,
               kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342,
-              kTagSoftTick = 0x50565343, kTagSoftCharge = 0x50565344;
+              kTagSoftTick = 0x50565343, kTagSoftCharge = 0x50565344, kTagGastankUse = 0x50565345;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -255,6 +258,7 @@ constexpr const wchar_t* kArg2 = L"prop_arg2_C";
 constexpr const wchar_t* kSafe = L"prop_safe_C";
 constexpr const wchar_t* kSwitch = L"prop_wireComponent_switch_C";
 constexpr const wchar_t* kOilLamp = L"prop_lamp_C";
+constexpr const wchar_t* kGastank = L"prop_firetankGastank_C";
 constexpr const wchar_t* kClock = L"prop_tableclock_C";
 constexpr const wchar_t* kPumpkin = L"prop_spookyPumpkin_C";
 constexpr const wchar_t* kPie = L"prop_pumpkinpie_C";
@@ -271,11 +275,11 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30, kKindArg2 = 31, kKindSwitch = 32, kKindCount = 33, kKindLampFuel = 34, kKindClock = 35;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30, kKindArg2 = 31, kKindSwitch = 32, kKindCount = 33, kKindLampFuel = 34, kKindClock = 35, kKindTankFuel = 36;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -490,6 +494,13 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindClock;
         p.value = static_cast<int32_t>(PackClock(o));
         p.flags = static_cast<uint8_t>(((p.value >> 11) & 3) | ((p.value & 0x3F) << 2));
+    } else if (IsClass(o, kGastank)) {
+        // A gas tank's fuel, as an oil lamp's: its bits, and a coarse step of it as the change.
+        p.kind = kKindTankFuel;
+        const float* const f = Float(o, L"fuel");
+        const float v = f ? *f : 0.f;
+        std::memcpy(&p.value, &v, sizeof(v));
+        p.flags = static_cast<uint8_t>(v <= 0.f ? 0 : v >= 1270.f ? 255 : static_cast<int>(v / 5.f) + 1);
     } else if (IsClass(o, kOilLamp)) {
         // An oil lamp's fuel (its switch is prop_switch_sync's): a copy with none would refuse its user's light. Its bits,
         // and a coarse step of it as the change (its burn would make every frame one).
@@ -571,7 +582,7 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : op == kOpFlip ? "a spatula's flip"
                 : op == kOpGooseBreak ? "a goose's break" : op == kOpSafeOpen ? "a safe's opening"
                 : op == kOpCountDown ? "a take's count" : op == kOpClock ? "a table clock's alarm"
-                : op == kOpPumpkin ? "a spooky pumpkin's take" : "a hive's honey",
+                : op == kOpPumpkin ? "a spooky pumpkin's take" : op == kOpDrain ? "a gas tank's fill" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -776,6 +787,7 @@ const char* KindName(uint8_t k) {
     case kKindArg2: return "arg2";
     case kKindSwitch: return "wire switch";
     case kKindLampFuel: return "oil lamp's fuel";
+    case kKindTankFuel: return "gas tank's fuel";
     case kKindClock: return "table clock's alarm";
     case kKindCount: return "counted take";
     case kKindDuc: return "duck";
@@ -1016,6 +1028,35 @@ void OnCountTakePost(const sg::Call& c) {
     if (n && *n < g_countBefore) Ask(c.object, kOpCountDown);
 }
 
+// CLIENT: a gas tank's fill of the held can runs here; the fuel it took (hundredths, at most 100) is asked of the host.
+void* g_tank = nullptr;
+float g_tankBefore = 0.f;
+sg::Verdict OnGastankUsePre(const sg::Call& c) {
+    g_tank = nullptr;
+    if (c.tag != kTagGastankUse || !Live() || !IsClass(c.object, kGastank)) return sg::Verdict::Run;
+    const float* const f = Float(c.object, L"fuel");
+    g_tank = c.object;
+    g_tankBefore = f ? *f : 0.f;
+    return sg::Verdict::Run;
+}
+void OnGastankUsePost(const sg::Call& c) {
+    if (c.tag != kTagGastankUse || c.object != g_tank || !Live()) return;
+    g_tank = nullptr;
+    const float* const f = Float(c.object, L"fuel");
+    const float took = f ? g_tankBefore - *f : 0.f;
+    if (!(took > 0.f)) return;
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(c.object);
+    if (eid == EL::kInvalidId) return;
+    const uint32_t v = static_cast<uint32_t>(std::lround(std::fmin(took, 100.f) * 100.f));
+    N::PropVerbAskPayload p{};
+    p.eid = static_cast<uint32_t>(eid);
+    p.op = kOpDrain;
+    p._pad[0] = static_cast<uint8_t>(v & 0xFF);
+    p._pad[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+    if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
+        UE_LOGI("prop_verb_sync: CLIENT a gas tank's fill (%.2f fuel) at eid %u -- told the host", took, p.eid);
+}
+
 // CLIENT: a safe's opening is the host's: its copy unlocks and spawns the loot once.
 sg::Verdict OnSafeOpenedPre(const sg::Call& c) {
     if (c.tag != kTagSafeOpened || !Live() || !IsClass(c.object, kSafe)) return sg::Verdict::Run;
@@ -1238,7 +1279,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll,
-                               kCompost, kVarg, kWire, kArg2, kSwitch, kPie, kShrimp, kOilLamp, kClock}) {
+                               kCompost, kVarg, kWire, kArg2, kSwitch, kPie, kShrimp, kOilLamp, kClock, kGastank}) {
         // Each class's instances and its subclasses' (the pot's two smaller kinds among them), each prop once a pass.
         static std::vector<void*> found;
         static std::unordered_set<void*> seen;
@@ -1332,6 +1373,7 @@ const Watch kWatches[] = {
     {&kRowPumpkinTake, kTagPumpkinTake, &OnPumpkinTakePre, nullptr},
     {&kRowSoftTick, kTagSoftTick, &OnSoftPhysgunPre, nullptr},
     {&kRowSoftCharge, kTagSoftCharge, &OnSoftPhysgunPre, nullptr},
+    {&kRowGastankUse, kTagGastankUse, &OnGastankUsePre, &OnGastankUsePost},
 };
 
 }  // namespace
@@ -1440,7 +1482,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
     const bool flippable = p.op == kOpFlip && o && R::IsLive(o);   // any prop the lane keys: the flip reads only its body
     const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio), goose = IsClass(o, kGoose), safe = IsClass(o, kSafe), counted = CountField(o) != nullptr, clock = IsClass(o, kClock), pumpkin = IsClass(o, kPumpkin);
-    const bool ours = pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+    const bool tank = IsClass(o, kGastank);
+    const bool ours = tank || pumpkin || clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
                       sliceable || flippable || tripod;
     const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
                           (static_cast<uint32_t>(p._pad[2]) << 16);
@@ -1482,7 +1525,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpCountDown && !(counted && Int(o, CountField(o)) && *Int(o, CountField(o)) > 0) ? "nothing to count off"
                       : p.op == kOpClock && !clock                                         ? "no clock"
                       : p.op == kOpPumpkin && !pumpkin                                     ? "no pumpkin"
-                      : p.op < kOpOpen || p.op > kOpPumpkin || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : p.op == kOpDrain && !(tank && Float(o, L"fuel") && *Float(o, L"fuel") > 0.f) ? "no tank, or empty"
+                      : p.op < kOpOpen || p.op > kOpDrain || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1535,6 +1579,11 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpClock) {
         // The asker's alarm: the sweep names it to every player.
         WriteClock(o, static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8));
+    } else if (p.op == kOpDrain) {
+        // The fuel the asker's can took, off the host's tank.
+        const float took = static_cast<float>(static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8)) / 100.f;
+        float* const f = Float(o, L"fuel");
+        *f = std::fmax(0.f, *f - std::fmin(took, 100.f));
     } else if (p.op == kOpCountDown) {
         // One off the host's count: the slice or shrimp itself was the taker's (a hand's, or a birth the host made).
         --*Int(o, CountField(o));
@@ -1629,6 +1678,10 @@ void OnState(const N::PropVerbStatePayload& p) {
         const uint32_t v = static_cast<uint32_t>(p.value) & 0x1FFFu;
         if (PackClock(o) != v) WriteClock(o, v);
         g_clockKnown[o] = v;
+    } else if (p.kind == kKindTankFuel && IsClass(o, kGastank)) {
+        float v = 0.f;
+        std::memcpy(&v, &p.value, sizeof(v));
+        if (float* const f = Float(o, L"fuel"); f && std::isfinite(v) && v >= 0.f) *f = v;
     } else if (p.kind == kKindLampFuel && IsClass(o, kOilLamp)) {
         float v = 0.f;
         std::memcpy(&v, &p.value, sizeof(v));
