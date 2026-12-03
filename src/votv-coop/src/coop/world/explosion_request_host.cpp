@@ -7,6 +7,7 @@
 
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/net_clock.h"
+#include "coop/net/peer_lag.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_history.h"
 #include "coop/player/hand_item.h"
@@ -37,6 +38,7 @@ namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 using ue_wrap::FVector;
 using coop::net::Served;
+namespace PL = coop::net::peer_lag;
 
 // The launcher must have been in the slot's hand within this window of the shot: an honest switch-then-shoot is
 // judged against the hand lane's applied history, which trails the client's own hand by the lane's pace.
@@ -54,38 +56,16 @@ constexpr float kHandBlastCm  = 300.0f;
 constexpr float kRpgRocketSpeed  = 5000.0f;
 constexpr float kWitchRocketSpeed = 10000.0f;
 constexpr float kRocketReachSlackCm = 500.0f;
-// The slack on a rocket's flight time: the shot's and the blast's receive times can drift apart (a stalled drain,
-// the queue's pacing) though the lane delivers them in order.
-constexpr float kRetransmitSlackMs = 1000.0f;
 // A sticky bomb rides whatever it struck, so its point is unbounded but by the world.
 constexpr float kStickyReachCm = 20000.0f;
 
-// The round trip when the session has not measured one yet, and the most of it a bound is widened by. Source caps
-// one-way latency plus interpolation at sv_maxunlag, 1 s (reference/source-sdk-2013/src/game/server/
-// player_lagcompensation.cpp:34, :399); here the round trip is capped at the same second.
-constexpr float kUnmeasuredRttMs = 500.0f;
-constexpr float kMaxRttMs        = 1000.0f;
-
-// The fastest a player and the witch car move, cm/s: a bound is widened by this times the round trip, never by the
-// speed the host last read (a puppet's pose is set each frame and carries none). Source sizes its lag-compensation
-// radius the same way, a max speed times the 1 s lag cap (reference/source-sdk-2013/src/game/server/player.cpp:765).
-// The player's value is the engine's default terminal speed, so a falling shooter is covered, not a sprint times a
-// factor. Both values are provisional, for the drill to measure.
-constexpr float kMaxPlayerSpeedCmS = 4000.0f;
-constexpr float kMaxCarSpeedCmS    = 3000.0f;
-
 constexpr const wchar_t* kWitchCarClass = L"car1_witch_C";
-
-float Dist(const FVector& a, const float b[3]) {
-    const float dx = a.X - b[0], dy = a.Y - b[1], dz = a.Z - b[2];
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
-}
 
 float RttMs(uint8_t slot) {
     coop::net::Session* s = SessionPtr();
     const int rtt = s ? s->rttMsForSlot(slot) : -1;
-    const float ms = rtt < 0 ? kUnmeasuredRttMs : static_cast<float>(rtt);
-    return ms > kMaxRttMs ? kMaxRttMs : ms;
+    const float ms = rtt < 0 ? PL::kUnmeasuredRttMs : static_cast<float>(rtt);
+    return ms > PL::kMaxRttMs ? PL::kMaxRttMs : ms;
 }
 
 // The slot's puppet and its location, or null.
@@ -93,11 +73,6 @@ coop::RemotePlayer* PuppetOf(uint8_t slot, FVector& loc) {
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
     if (!rp || !rp->valid() || !rp->GetActor() || !rp->TryGetLocation(loc)) return nullptr;
     return rp;
-}
-
-// The reach a body may travel in one round trip from where the host last saw it: its base, widened by its top speed.
-float Slack(float maxSpeedCmS, uint8_t slot, float base) {
-    return base + maxSpeedCmS * RttMs(slot) / 1000.0f;
 }
 
 const char* ProjName(uint8_t projClass) {
@@ -226,8 +201,8 @@ Served JudgeShot(uint8_t slot, Slot& s, const FiredItem& it) {
         return Served::Done;
     }
     // Written so that a NaN fails.
-    const float anchorSpeed = car ? kMaxCarSpeedCmS : kMaxPlayerSpeedCmS;
-    if (!(Dist(anchor, p.origin) <= Slack(anchorSpeed, slot, kShotOriginCm))) {
+    const float anchorSpeed = car ? PL::kMaxCarSpeedCmS : PL::kMaxPlayerSpeedCmS;
+    if (!(PL::Dist(anchor, p.origin) <= PL::Slack(anchorSpeed, RttMs(slot), kShotOriginCm))) {
         Refuse(slot, Refusal::OriginBound);
         return Served::Done;
     }
@@ -279,10 +254,10 @@ Served JudgeShotBlast(uint8_t slot, Slot& s, const RequestItem& it) {
         const float speed = sh.launcher == static_cast<uint8_t>(RC::Launcher::WitchCar) ? kWitchRocketSpeed
                                                                                         : kRpgRocketSpeed;
         const float flightMs = it.recvMs > sh.recvMs ? static_cast<float>(it.recvMs - sh.recvMs) : 0.0f;
-        reach = speed * (flightMs + RttMs(slot) + kRetransmitSlackMs) / 1000.0f + kRocketReachSlackCm;
+        reach = speed * (flightMs + RttMs(slot) + PL::kRetransmitSlackMs) / 1000.0f + kRocketReachSlackCm;
     }
     FVector origin{sh.origin[0], sh.origin[1], sh.origin[2]};
-    if (!(Dist(origin, p.loc) <= reach)) {
+    if (!(PL::Dist(origin, p.loc) <= reach)) {
         Refuse(slot, Refusal::Reach);
         return Served::Done;
     }
@@ -310,7 +285,7 @@ Served JudgeBody(uint8_t slot, Slot&, const RequestItem& it) {
             Refuse(slot, Refusal::NoPuppet);
             return Served::Done;
         }
-        if (!(Dist(at, p.loc) <= Slack(kMaxPlayerSpeedCmS, slot, kHandBlastCm))) {
+        if (!(PL::Dist(at, p.loc) <= PL::Slack(PL::kMaxPlayerSpeedCmS, RttMs(slot), kHandBlastCm))) {
             Refuse(slot, Refusal::HandBound);
             return Served::Done;
         }
