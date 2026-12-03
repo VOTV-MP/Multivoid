@@ -288,8 +288,9 @@ Verdict SendHose(N::Session& s, void* hose, bool force) {
     SaveRecord rec;
     if (!H::Capture(hose, rec)) return Verdict::Done;   // getData keys a hose that had no key yet
     const std::wstring key = H::KeyOf(hose);
-    // A hose with neither end writes no record: groundHose_C's getData writes nothing then, so the record here has no key
-    // and single player does not keep such a hose either. The lane's other reads of a record skip it the same way.
+    // groundHose_C's getData always writes the record (a Sequence: each end's key is read only while that end is valid, then
+    // the record is built whatever the ends), so a hose with no faucet, no sprinkler or neither still crosses; Capture says
+    // None for a missing end. A record keyed to another actor than this hose is not this hose's and is skipped.
     if (!ValidKey(key) || rec.key != key) return Verdict::Done;
     const std::vector<uint8_t> blob = Blob(kOpState, key, &rec);
     const uint64_t print = Print(rec);
