@@ -410,7 +410,14 @@ bool Arrived(Arm arm) {
     case Arm::HostEvent: return s.x > 0.5f;
     case Arm::TowerShip: return (s.x > 0.5f) == (g_s.exp[0] > 0.5f);
     case Arm::Borg: return s.x > kBorgFromAlpha;
-    case Arm::SirenPost: return Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
+    case Arm::SirenPost:
+        // A joiner is sent the post where the host's is NOW: it walks on while the host waits alone, so the place the arm moved
+        // it to is not the place to look for. What a join must carry is a place that is not the world's own (the arm's move away).
+        if (g_s.join) {
+            const float native[3] = {g_s.exp[0] - kMoveCm, g_s.exp[1], g_s.exp[2]};
+            return Dist3(s.x, s.y, s.z, native) > kMoveCm * 0.5f;
+        }
+        return Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Wanderer: return g_s.join ? s.count >= WandererPresent() : Dist3(s.x, s.y, s.z, g_s.exp) < kAtCm;
     case Arm::Ghost: return static_cast<int>(s.x) == 2 && ((static_cast<int>(s.y) & 1) != 0) == (g_s.exp[0] > 0.5f);
     default: return true;   // the obelisk, the UFO's show, the saucer's deploy: the cue's arrival
@@ -481,7 +488,9 @@ bool Holds(Arm arm, std::string& why) {
         return n == 1 && mirror;
     }
     case Arm::SirenPost: case Arm::Wanderer: {
-        const float d = DistTo(FirstOf(MovedClass(arm)), g_s.exp);
+        const EC::CueSeen s = EC::SeenOf(CueOf(arm));
+        const float sent[3] = {s.x, s.y, s.z};   // a walking post: the place the host last told, not the one it was moved to
+        const float d = DistTo(FirstOf(MovedClass(arm)), arm == Arm::SirenPost && g_s.join ? sent : g_s.exp);
         std::snprintf(buf, sizeof(buf), "the copy is %.0f cm from the host's place", d);
         why = buf;
         return d < kAtCm;
