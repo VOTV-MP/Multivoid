@@ -72,6 +72,13 @@ void TwinCleanClient();
 bool HostPuppetUp();
 bool TwinStageHost();
 bool TwinStageClient();
+// The twin_layer arm (config spill_drill=twin_layer): the same stage, a second mark laid on the first, and the stroke that
+// ends the older. `TwinLayerBody` is the host's second falling body, begun where the first began, its marks taken by the lane and
+// recorded as the first's; false (the verdict said) when none spawned, ended, left a mark or was taken.
+bool TwinLayerArm();
+void TwinLayerHost();
+void TwinLayerClient();
+bool TwinLayerBody(std::vector<void*>& marks);
 
 // Step F, a bleeding body's blood (autotest_spill_blood.cpp). Each returns false when the run ends there: its verdict is said
 // and the other peer told.

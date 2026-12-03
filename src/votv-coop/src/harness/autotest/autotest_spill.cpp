@@ -777,10 +777,10 @@ void RunRejoin() {
 
 DWORD WINAPI SpillThread(LPVOID /*arg*/) {
     if (!harness::autotest::peer_signal::Begin("spill-drill")) return 0;
-    const bool twin = spill_drill::TwinCleanArm();
-    if (!IsClientRole()) twin ? spill_drill::TwinCleanHost() : spill_drill::RunHost();
+    const bool clean = spill_drill::TwinCleanArm(), layer = spill_drill::TwinLayerArm();
+    if (!IsClientRole()) clean ? spill_drill::TwinCleanHost() : layer ? spill_drill::TwinLayerHost() : spill_drill::RunHost();
     else if (coop::config::ReadEnv("VOTVCOOP_SPILL_REJOIN") == "1") spill_drill::RunRejoin();
-    else twin ? spill_drill::TwinCleanClient() : spill_drill::RunClient();
+    else clean ? spill_drill::TwinCleanClient() : layer ? spill_drill::TwinLayerClient() : spill_drill::RunClient();
     return 0;
 }
 

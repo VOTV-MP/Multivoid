@@ -64,12 +64,16 @@ CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WOR
     "the client. Says one 'spill-word #n:' line for every host word the spill lane matches to a decal already here or makes: the "
     "decal, how many decals of the class lie at the word's place and how many of them no word is matched to, and, as the drill "
     "counts, which matched decal has ended since. It changes nothing the lane does.")
-CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean", "VOTVCOOP_SPILL_DRILL",
+CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer", "VOTVCOOP_SPILL_DRILL",
     "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin). twin_clean -- a measure arm: "
     "the host's falling body leaves identical twin blood marks at one place, the host holds a sponge, aims at the place and cleans "
     "them with the sponge's own left click until they end, and each peer counts the ends of a decal both lanes carry (the grime "
     "lane's place key and the spill lane's class and spot): 'spill-drill: twin_clean host=<n> client=<m> grime_ends=<g> "
-    "spill_ends=<s>', FAIL when the client holds a different number of the marks than the host. It MUTATES the world.")
+    "spill_ends=<s>', FAIL when the client holds a different number of the marks than the host. twin_layer -- a measure arm: the "
+    "host sponges the falling body's marks down to about 40, a second body lays marks on them (100), and the sponge clicks until "
+    "the older end while the newer stand; both peers then read the count and the values at the place: 'spill-drill: twin_layer "
+    "host=<n> (<values>) client=<m> (<values>)', FAIL when the host's lane ended a mark the game's clean kept or the client "
+    "differs from the host. It MUTATES the world.")
 CFG_FLAG(grime_end_send_off, "grime_end_send_off", "dev", false, "VOTVCOOP_GRIME_END_SEND_OFF",
     "Developer red arm of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, spill_drill=twin_clean): never set; on the host. "
     "The grime lane sends no end of a decal that ended, so the client's copies of the cleaned marks stand where the host's are "

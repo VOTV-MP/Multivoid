@@ -318,13 +318,15 @@ bool HostPoo(float dx, float dy, const char* mark, std::vector<void*>& all) {
     return true;
 }
 
+constexpr float kHostBodyDx = 250.f, kHostBodyDy = -120.f;   // where the host's falling body begins, beside the host
+
 // The host's half of G.
 bool BloodHost() {
     const coop::spill_sync::BloodTally t0 = Lane();
     std::vector<void*> start;
     OnGameThread([&] { start = Decals(kBlood); });
     std::vector<void*> marks;
-    if (!BodyFalls(250.f, -120.f, marks)) {
+    if (!BodyFalls(kHostBodyDx, kHostBodyDy, marks)) {
         EndW(RV::Outcome::Invalid, "the host's falling body did not spawn or did not end");
         return false;
     }
@@ -683,6 +685,17 @@ bool WorldClientStep() { return BloodClient() && PooClient(); }
 bool TwinStageHost() { return BloodHost(); }
 
 bool TwinStageClient() { return BloodClient(); }
+
+bool TwinLayerBody(std::vector<void*>& marks) {
+    const coop::spill_sync::BloodTally t0 = Lane();
+    if (!BodyFalls(kHostBodyDx, kHostBodyDy, marks) || marks.empty()) {
+        EndW(RV::Outcome::Invalid, "the host's second falling body did not spawn, did not end or left no blood mark");
+        return false;
+    }
+    if (!HostLaneTook(t0, marks.size(), "second blood marks", false)) return false;
+    Record(marks);
+    return true;
+}
 
 bool HostMakesMarks(const char* when) {
     const coop::spill_sync::BloodTally t0 = Lane();

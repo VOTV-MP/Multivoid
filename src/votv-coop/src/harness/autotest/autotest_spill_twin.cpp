@@ -1,16 +1,16 @@
-// harness/autotest/autotest_spill_twin.cpp -- TEST-ONLY: the spill drill's twin_clean arm (config spill_drill=twin_clean), a
-// measure arm of the decals the grime lane keys by a 2 cm place and the spill lane by class and spot.
+// harness/autotest/autotest_spill_twin.cpp -- TEST-ONLY: the spill drill's twin arms (config spill_drill=twin_clean and
+// twin_layer), measure arms of the decals the grime lane keys by a 2 cm place and the spill lane by class and spot.
 //
-// It stages the falling body's twin marks as step G does (autotest_spill_world.cpp) and cleans them with the game's own verb:
+// Both stage the falling body's twin marks as step G does (autotest_spill_world.cpp) and clean them with the game's own verb:
 // the host holds a sponge, turns its view until the player's own trace lands on the place, and clicks the sponge's own
-// playerHandUse_LMB (the sponge wet, as a dip leaves it) until no mark stands there. Every area clean the game makes, the
-// sponge's 15 cm sphere included, lowers the decals of one place together.
+// playerHandUse_LMB (the sponge wet, as a dip leaves it) until the work is done. Every area clean the game makes, the sponge's
+// 15 cm sphere included, lowers the decals of one place together. Every wait ends on an event; a bound says INVALID.
 //
-// Before it cleans, the host asks each lane whether it holds the decal (the grime lane's key, the spill lane's record row):
-// those lanes, and only those, will send its ends, and the host waits for their sends and tells the client how many. The ends
-// are counted by class and place (decal_end_tally), so no other decal's end is read. The client's count at the spot must be the
-// host's, decided when it is or when each end the host sent has been applied; the line `spill-drill: twin_clean host=<n>
-// client=<m> grime_ends=<g> spill_ends=<s>` records it either way. Every wait ends on an event; a bound says INVALID.
+// twin_clean: the host cleans the marks away. Before it cleans, the host asks each lane whether it holds the decal (the grime
+// lane's key, the spill lane's record row): those lanes, and only those, will send its ends, and the host waits for their
+// sends and tells the client how many. The ends are counted by class and place (decal_end_tally), so no other decal's end is
+// read. The client's count at the spot must be the host's; the line `spill-drill: twin_clean host=<n> client=<m>
+// grime_ends=<g> spill_ends=<s>` records it either way.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
 
@@ -25,6 +25,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/spill_replay.h"
+#include "coop/world/spill_sync.h"
 #include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -33,14 +34,21 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/hit_result.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <functional>
+#include <initializer_list>
 #include <sstream>
 #include <string>
 #include <vector>
 
+// twin_layer: a mark laid later on an older one, the case a save cannot show. The host sponges the first body's marks down to
+// about 40, a second body lays marks at the same place (100), and the sponge clicks until the older ones end while the newer
+// live. Both peers then read the count and the values at the place once their lane has completed index passes after the
+// stroke; the line `spill-drill: twin_layer host=<n> (<values>) client=<m> (<values>)` records them either way. FAIL when the
+// host lost a mark the game's clean kept, or the client differs from the host.
 namespace harness::autotest::spill_drill {
 namespace {
 
@@ -66,6 +74,9 @@ constexpr int kStrokeBoundS = 3;    // a click's stroke lands 0.25 s after it
 constexpr int kDeadClicks = 6;      // clicks in a row that moved no mark end the arm INVALID
 constexpr int kMaxClicks = 400;
 constexpr float kMovedProcess = 0.001f;
+constexpr float kPartway = 40.f;    // twin_layer: the first marks are sponged down to this dirt, or the click that crosses it
+constexpr float kSameProcess = 0.5f;   // twin_layer: two values this near are one
+constexpr uint32_t kSettlePasses = 2;  // twin_layer: index passes of the peer's grime lane after the stroke, which end what the lane ends
 
 // The host's marks at `r`'s place, `r` among them.
 size_t Twins(const std::vector<Row>& rows, const Row& r) {
@@ -101,6 +112,35 @@ std::vector<void*> AtSpot(const Row& r) {
     return out;
 }
 
+// The dirt of each live decal at `r`'s place, the dirtiest first. Game thread.
+std::vector<float> ValuesAt(const Row& r) {
+    std::vector<float> v;
+    for (void* d : AtSpot(r)) {
+        float p = 0.f;
+        if (G::ReadProcess(d, p)) v.push_back(p);
+    }
+    std::sort(v.begin(), v.end(), std::greater<float>());
+    return v;
+}
+
+// The values as the drill's lines and signals write them: `100.0 100.0 40.0`.
+std::string Text(const std::vector<float>& v) {
+    std::string out;
+    char num[32];
+    for (const float f : v) {
+        std::snprintf(num, sizeof(num), "%.1f", static_cast<double>(f));
+        out += (out.empty() ? "" : " ") + std::string(num);
+    }
+    return out;
+}
+
+bool SameValues(const std::vector<float>& a, const std::vector<float>& b) {
+    if (a.size() != b.size()) return false;
+    for (size_t i = 0; i < a.size(); ++i)
+        if (std::fabs(a[i] - b[i]) > kSameProcess) return false;
+    return true;
+}
+
 // The ends `lane` noted of the decal at `r`.
 uint32_t EndsOf(T::Lane lane, const Row& r) { return T::CountAt(lane, r.cls, r.at, kSpotCm); }
 
@@ -108,6 +148,12 @@ void Abort(const std::string& why) {
     Mark("tc_arm", "ABORT");
     Mark("tc_cleaned", "ABORT");
     RV::Say("spill-drill", RV::Outcome::Invalid, "twin_clean: %s", why.c_str());
+}
+
+// The signals the peer waits on, ABORT, and the verdict said once.
+void AbortLayer(std::initializer_list<const char*> names, const std::string& why) {
+    for (const char* n : names) Mark(n, "ABORT");
+    RV::Say("spill-drill", RV::Outcome::Invalid, "twin_layer: %s", why.c_str());
 }
 
 // ---- the host's sponge ------------------------------------------------------------------------------------------------
@@ -235,10 +281,19 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
     return false;
 }
 
+// The twin arms' lines, said for the client's two numbers: how many of the grime lane's index passes this peer has completed.
+uint32_t Passes() { return coop::grime_sync::Tallies().passes; }
+
+bool Settled(uint32_t from) { return Passes() >= from + kSettlePasses; }
+
 }  // namespace
 
 bool TwinCleanArm() {
     return coop::config::ResolveEnum(::coop::config_registry::rows::spill_drill) == "twin_clean";
+}
+
+bool TwinLayerArm() {
+    return coop::config::ResolveEnum(::coop::config_registry::rows::spill_drill) == "twin_layer";
 }
 
 void TwinCleanHost() {
@@ -364,6 +419,179 @@ void TwinCleanClient() {
     const uint32_t grime = EndsOf(T::Lane::GrimeApplied, spot), spill = EndsOf(T::Lane::SpillApplied, spot);
     UE_LOGI("spill-drill: twin_clean client=%zu grime_ends=%u spill_ends=%u", m, grime, spill);
     Mark("tc_result", std::to_string(m) + " " + std::to_string(grime) + " " + std::to_string(spill) + (decided ? " -" : " bound"));
+    UE_LOGI("spill-drill: DONE on client fails=%d", g_fails);
+}
+
+void TwinLayerHost() {
+    if (!PS::Await("client_ready", 480)) return;
+    if (!TwinStageHost()) return;
+    const auto rows = ParseRows(HostMarkRows());
+    size_t twins = 0;
+    const Row* spot = PickSpot(rows, twins);
+    if (!spot) {
+        AbortLayer({"tl_arm", "tl_partway", "tl_second", "tl_struck"}, "the host's falling body left no mark");
+        return;
+    }
+    UE_LOGI("spill-drill: twin_layer: %zu mark(s) of %ls at (%.3f %.3f %.3f)", twins, spot->cls.c_str(), spot->at.X, spot->at.Y,
+            spot->at.Z);
+    char place[160];
+    std::snprintf(place, sizeof(place), "%ls %.3f %.3f %.3f", spot->cls.c_str(), spot->at.X, spot->at.Y, spot->at.Z);
+    Mark("tl_arm", place);
+    std::string armed;
+    if (!AwaitText("tl_armed", armed, 60) || armed == "ABORT") return;
+    std::string why;
+    if (!StageSponge(*spot, why)) {
+        AbortLayer({"tl_partway", "tl_second", "tl_struck"}, why);
+        return;
+    }
+    // The first marks, sponged from 100 down to about 40.
+    if (!StrokeUntil(*spot, [&] {
+            const auto v = ValuesAt(*spot);
+            return v.empty() || v.front() <= kPartway;
+        }, why)) {
+        AbortLayer({"tl_partway", "tl_second", "tl_struck"}, why);
+        return;
+    }
+    std::vector<float> older;
+    OnGameThread([&] { older = ValuesAt(*spot); });
+    if (older.empty()) {
+        AbortLayer({"tl_partway", "tl_second", "tl_struck"}, "the sponge ended the first marks before it took them to " + Text({kPartway}));
+        return;
+    }
+    UE_LOGI("spill-drill: twin_layer: the first %zu mark(s) are at %s", older.size(), Text(older).c_str());
+    Mark("tl_partway", Text({older.front()}));
+    std::string seen;
+    if (!AwaitText("tl_partway_seen", seen, 120) || seen == "ABORT") return;
+    // The second marks, laid by a second falling body begun where the first began.
+    std::vector<void*> second;
+    if (!TwinLayerBody(second)) {   // the verdict is said by the body's own step; the client's waits end
+        for (const char* name : {"tl_second", "tl_struck"}) Mark(name, "ABORT");
+        return;
+    }
+    size_t before = 0;
+    std::vector<float> both;
+    OnGameThread([&] {
+        before = AtSpot(*spot).size();
+        both = ValuesAt(*spot);
+    });
+    if (before <= older.size()) {
+        AbortLayer({"tl_second", "tl_struck"}, "the second falling body left no mark at the first marks' place (" + std::to_string(before) +
+                                                    " stand there, " + std::to_string(older.size()) + " were there)");
+        return;
+    }
+    UE_LOGI("spill-drill: twin_layer: %zu mark(s) at the place now: %s", before, Text(both).c_str());
+    Mark("tl_second", std::to_string(second.size()));
+    if (!AwaitText("tl_second_seen", seen, 120) || seen == "ABORT") return;
+    // Clicks until the older marks end while the newer stand: the count the game's clean leaves is read as it leaves it, and the
+    // host's lane then gets its index passes to end what it ends.
+    size_t gameLeft = 0;
+    uint32_t from = 0;
+    OnGameThread([&] { T::Clear(); });
+    if (!StrokeUntil(*spot, [&] {
+            const size_t n = AtSpot(*spot).size();
+            if (n >= before) return false;
+            gameLeft = n;
+            from = Passes();
+            return true;
+        }, why)) {
+        AbortLayer({"tl_struck"}, why);
+        return;
+    }
+    if (!WaitFor([&] { return Settled(from); }, kEndBoundS)) {
+        AbortLayer({"tl_struck"}, "the host's grime lane completed no index pass after the stroke");
+        return;
+    }
+    size_t n = 0;
+    std::vector<float> values;
+    uint32_t laneEnds = 0;
+    OnGameThread([&] {
+        n = AtSpot(*spot).size();
+        values = ValuesAt(*spot);
+        laneEnds = EndsOf(T::Lane::GrimeApplied, *spot) + EndsOf(T::Lane::SpillApplied, *spot);
+    });
+    UE_LOGI("spill-drill: twin_layer: the game's clean left %zu of %zu; after the lane's passes the host holds %zu, and its lanes ended %u",
+            gameLeft, before, n, laneEnds);
+    Mark("tl_struck", std::to_string(gameLeft));
+    std::string result;
+    if (!AwaitText("tl_result", result, 120) || result == "ABORT") return;
+    std::istringstream in(result);
+    size_t m = 0;
+    in >> m;
+    std::vector<float> clientValues;
+    for (float f = 0.f; in >> f;) clientValues.push_back(f);
+    UE_LOGI("spill-drill: twin_layer host=%zu (%s) client=%zu (%s)", n, Text(values).c_str(), m, Text(clientValues).c_str());
+    const bool hostLost = n < gameLeft || laneEnds > 0;
+    const bool differs = m != n || !SameValues(values, clientValues);
+    if (hostLost || differs) {
+        UE_LOGW("spill-drill: VERDICT FAIL twin_layer host=%zu client=%zu", n, m);
+        RV::Say("spill-drill", RV::Outcome::Fail, "twin_layer host=%zu (%s) client=%zu (%s): %s", n, Text(values).c_str(), m,
+                Text(clientValues).c_str(),
+                hostLost ? "the host's lane ended a mark the game's clean kept" : "the client's marks differ from the host's");
+    } else {
+        UE_LOGI("spill-drill: VERDICT PASS");
+        RV::Say("spill-drill", RV::Outcome::Pass, "twin_layer host=%zu (%s) client=%zu (%s)", n, Text(values).c_str(), m,
+                Text(clientValues).c_str());
+    }
+    UE_LOGI("spill-drill: DONE on host fails=%d", g_fails);
+}
+
+void TwinLayerClient() {
+    if (!HostPuppetUp()) return;
+    if (!meet::WalkToHost("spill-drill")) return;
+    Mark("client_ready");
+    if (!TwinStageClient()) return;
+    std::string arm;
+    if (!AwaitText("tl_arm", arm, 240) || arm == "ABORT") return;
+    const auto rows = ParseRows(arm);
+    if (rows.empty()) {
+        RV::Say("spill-drill", RV::Outcome::Invalid, "twin_layer: the place of the first marks could not be read");
+        return;
+    }
+    const Row& spot = rows.front();
+    OnGameThread([&] { T::Clear(); });
+    Mark("tl_armed");
+    // The host's sponged marks are as dirty here as there, so the second marks meet a lane that holds the lowered value.
+    std::string partway;
+    if (!AwaitText("tl_partway", partway, 240) || partway == "ABORT") return;
+    const float hostPart = std::stof(partway);
+    if (!WaitFor([&] {
+            const auto v = ValuesAt(spot);
+            return !v.empty() && v.front() <= hostPart + kSameProcess;
+        }, kEndBoundS)) {
+        AbortLayer({"tl_partway_seen", "tl_second_seen", "tl_result"}, "the host's sponged value " + partway + " never reached this copy");
+        return;
+    }
+    coop::spill_sync::BloodTally s0{};
+    OnGameThread([&] { s0 = coop::spill_sync::Blood(); });
+    Mark("tl_partway_seen");
+    // The lane has met each of the host's second marks: made here, or refused (a class this process has not loaded).
+    std::string count;
+    if (!AwaitText("tl_second", count, 240) || count == "ABORT") return;
+    const uint32_t second = static_cast<uint32_t>(std::stoul(count));
+    if (!WaitFor([&] {
+            const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
+            return (t.made - s0.made) + (t.refused - s0.refused) >= second;
+        }, 60)) {
+        AbortLayer({"tl_second_seen", "tl_result"}, "this client's lane never met the host's second marks");
+        return;
+    }
+    Mark("tl_second_seen");
+    std::string struck;
+    if (!AwaitText("tl_struck", struck, 240) || struck == "ABORT") return;
+    uint32_t from = 0;
+    OnGameThread([&] { from = Passes(); });
+    if (!WaitFor([&] { return Settled(from); }, kEndBoundS)) {
+        AbortLayer({"tl_result"}, "this client's grime lane completed no index pass after the host's stroke");
+        return;
+    }
+    std::vector<float> values;
+    size_t m = 0;
+    OnGameThread([&] {
+        m = AtSpot(spot).size();
+        values = ValuesAt(spot);
+    });
+    UE_LOGI("spill-drill: twin_layer client=%zu (%s)", m, Text(values).c_str());
+    Mark("tl_result", std::to_string(m) + " " + Text(values));
     UE_LOGI("spill-drill: DONE on client fails=%d", g_fails);
 }
 
