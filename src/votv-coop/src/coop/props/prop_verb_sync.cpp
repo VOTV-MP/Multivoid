@@ -32,7 +32,9 @@
 
 #include <cmath>
 #include <cstdint>
+#include <iterator>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 namespace coop::prop_verb_sync {
@@ -54,6 +56,14 @@ UE_FACT_FN(kRowHiveUse, "prop_verb_sync", L"prop_beebox_C", L"playerUsedOn", Dec
 UE_FACT_FN(kRowCrateUse, "prop_verb_sync", L"prop_arirContainer_v2_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowLampUse, "prop_verb_sync", L"prop_arirLamp_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowRuneUse, "prop_verb_sync", L"prop_rune_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowObeliskWalk, "prop_verb_sync", L"prop_obelisk_C",
+           L"BndEvt__obelisk_walk_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowObeliskHook, "prop_verb_sync", L"prop_obelisk_C", L"hookTension", Declared);
+UE_FACT_FN(kRowVaccineUse, "prop_verb_sync", L"prop_vaccine_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowVaccineRmb, "prop_verb_sync", L"prop_vaccine_C", L"playerHandUse_RMB", Declared);
+UE_FACT_FN(kRowSkyUse, "prop_verb_sync", L"prop_skypiece_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowToyUse, "prop_verb_sync", L"prop_watoy_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowSauceTick, "prop_verb_sync", L"prop_sauce_C", L"ReceiveTick", Declared);
 constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
               kTagHiveUse = 0x50565304;   // 'PVS'
 constexpr const wchar_t* kChest = L"prop_treasureChest_C";
@@ -64,8 +74,19 @@ constexpr int kTagCrateUse = 0x50565305, kTagLampUse = 0x50565306, kTagRuneUse =
 constexpr const wchar_t* kLamp = L"prop_arirLamp_C";
 constexpr const wchar_t* kRune = L"prop_rune_C";
 constexpr const wchar_t* kDodec = L"prop_dodec_C";
-constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7;
-constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7;
+constexpr int kTagObeliskWalk = 0x50565308, kTagObeliskHook = 0x50565309, kTagVaccineUse = 0x5056530A,
+              kTagVaccineRmb = 0x5056530B, kTagSkyUse = 0x5056530C, kTagToyUse = 0x5056530D, kTagSauceTick = 0x5056530E;
+constexpr const wchar_t* kObelisk = L"prop_obelisk_C";
+constexpr const wchar_t* kVaccine = L"prop_vaccine_C";
+constexpr const wchar_t* kSky = L"prop_skypiece_C";
+constexpr const wchar_t* kToy = L"prop_watoy_C";
+constexpr const wchar_t* kSauce = L"prop_sauce_C";
+constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12;
+constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
+                  kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12;
+constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
+constexpr float kObeliskReachCm = 1500.f;
 constexpr uint64_t kAlarmMs = 10000;   // an arir crate's alarm sounds this long
 constexpr int32_t kGoldPoints = 5000;
 constexpr float kReachCm = 400.f;
@@ -79,6 +100,10 @@ uint64_t g_nextSweep = 0;
 std::unordered_map<uint32_t, uint64_t> g_told;   // HOST: prop eid -> its state as the clients were last told
 bool g_hiveBees = false, g_hiveFull = false;      // CLIENT: the hive's state before its own use
 uint32_t g_asked = 0, g_taken = 0, g_refused = 0, g_states = 0, g_applied = 0, g_rollsRefused = 0, g_keysRefused = 0;
+std::unordered_set<uint32_t> g_loose;              // HOST: obelisks a hook freed
+std::unordered_map<uint32_t, uint8_t> g_shots;     // HOST: each sky piece's captures; CLIENT: the count it last showed
+std::unordered_set<uint32_t> g_pullAsked;          // CLIENT: obelisks whose pull it asked of the host
+uint32_t g_pours = 0, g_walksRefused = 0;
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
@@ -99,6 +124,25 @@ bool Get(void* o, const wchar_t* name) {
 void Upd(void* o) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"upd"));
     if (f.valid()) ue_wrap::Call(o, f);
+}
+
+void* Comp(void* o, const wchar_t* name) {
+    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
+    void* const c = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(o) + off) : nullptr;
+    return c && R::IsLive(c) ? c : nullptr;
+}
+bool CompActive(void* o, const wchar_t* name) {
+    void* const c = Comp(o, name);
+    ue_wrap::ParamFrame f(c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"IsActive") : nullptr);
+    return f.valid() && ue_wrap::Call(c, f) && f.Get<bool>(L"ReturnValue");
+}
+void Run0(void* o, const wchar_t* fn) {
+    ue_wrap::ParamFrame f(o ? R::FindDispatchFunctionCached(R::ClassOf(o), fn) : nullptr);
+    if (f.valid()) ue_wrap::Call(o, f);
+}
+uint32_t EidOf(void* o) {
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(o);
+    return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
 N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
@@ -122,6 +166,25 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
     } else if (IsClass(o, kDodec)) {
         p.kind = kKindDodec;
         p.flags = Get(o, L"isactive") ? 1 : 0;
+    } else if (IsClass(o, kObelisk)) {
+        p.kind = kKindObelisk;
+        p.flags = static_cast<uint8_t>((CompActive(o, L"obelisk_loop") ? 1 : 0) | (g_loose.count(eid) ? 2 : 0));
+    } else if (IsClass(o, kVaccine)) {
+        p.kind = kKindVaccine;
+        p.flags = Get(o, L"used") ? 1 : 0;
+    } else if (IsClass(o, kSky)) {
+        p.kind = kKindSky;
+        const auto it = g_shots.find(eid);
+        p.flags = it == g_shots.end() ? 0 : it->second;
+    } else if (IsClass(o, kToy)) {
+        p.kind = kKindToy;
+        p.flags = Comp(o, L"a") ? 1 : 0;
+    } else if (IsClass(o, kSauce)) {
+        // Each drop is named as it goes: the count's low byte is the state, the count itself its value.
+        p.kind = kKindSauce;
+        const int32_t* const d = Int(o, L"drops");
+        p.value = d ? *d : 0;
+        p.flags = static_cast<uint8_t>(p.value & 0xFF);
     } else {
         p.kind = kKindHive;
         p.flags = static_cast<uint8_t>((Get(o, L"hasBees") ? 1 : 0) | (Get(o, L"full") ? 2 : 0));
@@ -142,7 +205,9 @@ bool Ask(void* o, uint8_t op) {
         UE_LOGI("prop_verb_sync: CLIENT %s at eid %u -- told the host",
                 op == kOpOpen ? "a chest's open" : op == kOpGold ? "a chest's gold" : op == kOpBees ? "a hive's bees"
                 : op == kOpAlarm ? "an arir crate's alarm" : op == kOpLamp ? "an arir lamp's switch"
-                : op == kOpRune ? "a rune's grab" : "a hive's honey",
+                : op == kOpRune ? "a rune's grab" : op == kOpWake ? "an obelisk's waking" : op == kOpPull ? "an obelisk's pull"
+                : op == kOpVaccine ? "a vaccine's use" : op == kOpSky ? "a sky piece's capture"
+                : op == kOpToy ? "a water toy's start" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -202,6 +267,11 @@ const char* KindName(uint8_t k) {
     case kKindLamp: return "arir lamp";
     case kKindRune: return "rune";
     case kKindDodec: return "dodecahedron";
+    case kKindObelisk: return "obelisk";
+    case kKindVaccine: return "vaccine";
+    case kKindSky: return "sky piece";
+    case kKindToy: return "water toy";
+    case kKindSauce: return "sauce";
     default: return "prop";
     }
 }
@@ -225,6 +295,86 @@ sg::Verdict OnLampUsePre(const sg::Call& c) {
 sg::Verdict OnRuneUsePre(const sg::Call& c) {
     if (c.tag != kTagRuneUse || !Live() || !IsClass(c.object, kRune)) return sg::Verdict::Run;
     return Ask(c.object, kOpRune) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+void Sound(void* o, const wchar_t* name, bool on);
+uint8_t ActionOf(const sg::Call& c) {
+    const int32_t oa = c.locals ? R::FindPropertyOffset(c.function, L"action") : -1;
+    return oa >= 0 ? static_cast<uint8_t>(c.locals[oa]) : 0;
+}
+
+// CLIENT: an obelisk's waking and its freeing are the host's. Its own player's step into `walk` is told to the host,
+// whose copy wakes as that player's body; a hook's pull past 350 asks the host to free it, once.
+sg::Verdict OnObeliskWalkPre(const sg::Call& c) {
+    if (c.tag != kTagObeliskWalk || !Live() || !IsClass(c.object, kObelisk)) return sg::Verdict::Run;
+    ++g_walksRefused;
+    const int32_t oo = c.locals ? R::FindPropertyOffset(c.function, L"OtherActor") : -1;
+    void* const other = oo >= 0 ? *reinterpret_cast<void* const*>(c.locals + oo) : nullptr;
+    if (other && other == coop::players::Registry::Get().Local() && !CompActive(c.object, L"obelisk_loop"))
+        Ask(c.object, kOpWake);
+    return sg::Verdict::Cancel;
+}
+float TensionOf(const sg::Call& c) {
+    const int32_t oh = c.locals ? R::FindPropertyOffset(c.function, L"hook") : -1;
+    void* const hook = oh >= 0 ? *reinterpret_cast<void* const*>(c.locals + oh) : nullptr;
+    const int32_t ot = hook && R::IsLive(hook) ? R::FindPropertyOffset(R::ClassOf(hook), L"tensionLinear") : -1;
+    return ot >= 0 ? *reinterpret_cast<const float*>(static_cast<const char*>(hook) + ot) : 0.f;
+}
+sg::Verdict OnObeliskHookPre(const sg::Call& c) {
+    if (c.tag != kTagObeliskHook || !IsClass(c.object, kObelisk)) return sg::Verdict::Run;
+    const uint32_t eid = EidOf(c.object);
+    if (IsHost()) {
+        if (eid && TensionOf(c) > kPullTension) g_loose.insert(eid);
+        return sg::Verdict::Run;
+    }
+    if (!Live()) return sg::Verdict::Run;
+    if (eid && TensionOf(c) > kPullTension && g_pullAsked.insert(eid).second) Ask(c.object, kOpPull);
+    return sg::Verdict::Cancel;
+}
+
+// CLIENT: a vaccine's shot is its user's (the effect and the hurt run here); its being used up is told to the host.
+sg::Verdict OnVaccinePre(const sg::Call& c) {
+    if ((c.tag != kTagVaccineUse && c.tag != kTagVaccineRmb) || !Live() || !IsClass(c.object, kVaccine))
+        return sg::Verdict::Run;
+    if (c.tag == kTagVaccineUse && ActionOf(c) != 4) return sg::Verdict::Run;
+    if (!Get(c.object, L"used")) Ask(c.object, kOpVaccine);
+    return sg::Verdict::Run;
+}
+
+// A sky piece's capture: the host counts each of its own; a client's is an ask the host runs. Every peer captures its
+// copy when the count it was told moves.
+sg::Verdict OnSkyPre(const sg::Call& c) {
+    if (c.tag != kTagSkyUse || !IsClass(c.object, kSky) || ActionOf(c) != 4) return sg::Verdict::Run;
+    if (IsHost()) {
+        if (const uint32_t eid = EidOf(c.object)) ++g_shots[eid];
+        return sg::Verdict::Run;
+    }
+    if (!Live()) return sg::Verdict::Run;
+    return Ask(c.object, kOpSky) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// CLIENT: a water toy's start is the host's (its flight then crosses as the prop's motion).
+sg::Verdict OnToyPre(const sg::Call& c) {
+    if (c.tag != kTagToyUse || !Live() || !IsClass(c.object, kToy) || ActionOf(c) != 4) return sg::Verdict::Run;
+    return Ask(c.object, kOpToy) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// CLIENT: a sauce's pour is the host's (its drops, and the ignite under it); a client's copy pours none of its own.
+sg::Verdict OnSauceTickPre(const sg::Call& c) {
+    if (c.tag != kTagSauceTick || !Live()) return sg::Verdict::Run;
+    return sg::Verdict::Cancel;
+}
+
+// HOST: an obelisk freed by a client's hook, as its own hookTension frees it.
+void HostLoosen(void* o, uint32_t eid) {
+    g_loose.insert(eid);
+    Run0(o, L"setPropProps");
+    Sound(o, L"obelisk_loop", false);
+    Sound(o, L"obelisk_on", false);
+    if (void* const b = Comp(o, L"billboard")) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(b), L"SetVisibility"));
+        if (f.valid() && f.Set<bool>(L"bNewVisibility", false) && f.Set<bool>(L"bPropagateToChildren", true)) ue_wrap::Call(b, f);
+    }
 }
 
 void Sound(void* o, const wchar_t* name, bool on) {
@@ -298,7 +448,7 @@ void HostSweep(uint64_t now) {
     }
     if (!on || (now < g_nextSweep && !any)) return;
     g_nextSweep = now + kSweepMs;
-    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec}) {
+    for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -324,39 +474,47 @@ void HostSweep(uint64_t now) {
     }
 }
 
+struct Watch {
+    const ue_wrap::facts::Function* row;
+    int tag;
+    sg::PreFn pre;
+    sg::PostFn post;
+};
+const Watch kWatches[] = {
+    {&kRowChestAction, kTagChestAction, &OnChestActionPre, nullptr}, {&kRowChestKey, kTagChestKey, &OnChestKeyPre, nullptr},
+    {&kRowHiveRoll, kTagHiveRoll, &OnHiveRollPre, nullptr},        {&kRowHiveUse, kTagHiveUse, &OnHiveUsePre, &OnHiveUsePost},
+    {&kRowCrateUse, kTagCrateUse, &OnCrateUsePre, nullptr},        {&kRowLampUse, kTagLampUse, &OnLampUsePre, nullptr},
+    {&kRowRuneUse, kTagRuneUse, &OnRuneUsePre, nullptr},           {&kRowObeliskWalk, kTagObeliskWalk, &OnObeliskWalkPre, nullptr},
+    {&kRowObeliskHook, kTagObeliskHook, &OnObeliskHookPre, nullptr}, {&kRowVaccineUse, kTagVaccineUse, &OnVaccinePre, nullptr},
+    {&kRowVaccineRmb, kTagVaccineRmb, &OnVaccinePre, nullptr},     {&kRowSkyUse, kTagSkyUse, &OnSkyPre, nullptr},
+    {&kRowToyUse, kTagToyUse, &OnToyPre, nullptr},                 {&kRowSauceTick, kTagSauceTick, &OnSauceTickPre, nullptr},
+};
+
 }  // namespace
 
 void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
-    if (!sg::WatchName(kRowChestAction, kTagChestAction, &OnChestActionPre, nullptr) ||
-        !sg::WatchName(kRowChestKey, kTagChestKey, &OnChestKeyPre, nullptr) ||
-        !sg::WatchName(kRowHiveRoll, kTagHiveRoll, &OnHiveRollPre, nullptr) ||
-        !sg::WatchName(kRowHiveUse, kTagHiveUse, &OnHiveUsePre, &OnHiveUsePost) ||
-        !sg::WatchName(kRowCrateUse, kTagCrateUse, &OnCrateUsePre, nullptr) ||
-        !sg::WatchName(kRowLampUse, kTagLampUse, &OnLampUsePre, nullptr) ||
-        !sg::WatchName(kRowRuneUse, kTagRuneUse, &OnRuneUsePre, nullptr))
-        UE_LOGE("prop_verb_sync: a watch on the treasure chest or the bee box was refused");
+    for (const Watch& w : kWatches)
+        if (!sg::WatchName(*w.row, w.tag, w.pre, w.post))
+            UE_LOGE("prop_verb_sync: the watch on %ls.%ls was refused", w.row->Class(), w.row->Name());
 }
 
 void Tick() {
     if (g_watched && !g_settled) {
         sg::ResolvePendingNames();
-        const bool settled = sg::NameWatchSettled(kRowChestAction, kTagChestAction) &&
-                             sg::NameWatchSettled(kRowChestKey, kTagChestKey) &&
-                             sg::NameWatchSettled(kRowHiveRoll, kTagHiveRoll) && sg::NameWatchSettled(kRowHiveUse, kTagHiveUse) &&
-                             sg::NameWatchSettled(kRowCrateUse, kTagCrateUse) && sg::NameWatchSettled(kRowLampUse, kTagLampUse) &&
-                             sg::NameWatchSettled(kRowRuneUse, kTagRuneUse);
+        bool settled = true, live = true;
+        for (const Watch& w : kWatches) {
+            settled = settled && sg::NameWatchSettled(*w.row, w.tag);
+            live = live && sg::NameWatchLive(*w.row, w.tag);
+        }
         if (settled) {
             g_settled = true;
-            if (sg::NameWatchLive(kRowChestAction, kTagChestAction) && sg::NameWatchLive(kRowChestKey, kTagChestKey) &&
-                sg::NameWatchLive(kRowHiveRoll, kTagHiveRoll) && sg::NameWatchLive(kRowHiveUse, kTagHiveUse) &&
-                sg::NameWatchLive(kRowCrateUse, kTagCrateUse) && sg::NameWatchLive(kRowLampUse, kTagLampUse) &&
-                sg::NameWatchLive(kRowRuneUse, kTagRuneUse))
-                UE_LOGI("prop_verb_sync: the watches on the treasure chest and the bee box are live");
+            if (live)
+                UE_LOGI("prop_verb_sync: the watches on its %d rows are live", static_cast<int>(std::size(kWatches)));
             else
-                UE_LOGE("prop_verb_sync: a chest or hive watch is not live -- its state stays each machine's own");
+                UE_LOGE("prop_verb_sync: a prop verb watch is not live -- that prop's state stays each machine's own");
         }
     }
     if (IsHost()) {
@@ -372,13 +530,16 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
     ue_wrap::FVector at{}, by{};
     const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive), crate = IsClass(o, kCrate);
-    const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune);
-    const bool reach = (chest || hive || crate || lamp || rune) && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
+    const bool lamp = IsClass(o, kLamp), rune = IsClass(o, kRune), obelisk = IsClass(o, kObelisk);
+    const bool vaccine = IsClass(o, kVaccine), sky = IsClass(o, kSky), toy = IsClass(o, kToy);
+    const bool ours = chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy;
+    const float reachCm = obelisk ? kObeliskReachCm : kReachCm;
+    const bool reach = ours && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
                        (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
-                           kReachCm * kReachCm;
+                           reachCm * reachCm;
     const uint64_t now = ::GetTickCount64();
     const bool soon = g_lastAt[senderSlot] && now < g_lastAt[senderSlot] + kGapMs;
-    const char* why = !(chest || hive || crate || lamp || rune)                          ? "no prop of this lane"
+    const char* why = !ours                                                              ? "no prop of this lane"
                       : !reach                                                           ? "not within reach"
                       : soon                                                             ? "too soon"
                       : p.op == kOpOpen && !(chest && Get(o, L"hasKey") && !Get(o, L"opened")) ? "no key, or open"
@@ -388,7 +549,12 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpAlarm && !(crate && !Get(o, L"alarm"))                ? "no crate, or alarmed"
                       : p.op == kOpLamp && !lamp                                         ? "no lamp"
                       : p.op == kOpRune && !rune                                         ? "no rune"
-                      : p.op < kOpOpen || p.op > kOpRune                                 ? "an unknown ask"
+                      : p.op == kOpWake && !(obelisk && !CompActive(o, L"obelisk_loop"))   ? "no obelisk, or awake"
+                      : p.op == kOpPull && !(obelisk && !g_loose.count(p.eid))           ? "no obelisk, or loose"
+                      : p.op == kOpVaccine && !(vaccine && !Get(o, L"used"))             ? "no vaccine, or used"
+                      : p.op == kOpSky && !sky                                           ? "no sky piece"
+                      : p.op == kOpToy && !(toy && !Comp(o, L"a"))                       ? "no toy, or flying"
+                      : p.op < kOpOpen || p.op > kOpToy                                  ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -407,6 +573,23 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     } else if (p.op == kOpLamp || p.op == kOpRune) {
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"actionOptionIndex"));
         if (f.valid() && f.Set<void*>(L"player", body) && f.Set<uint8_t>(L"action", 4)) ue_wrap::Call(o, f);
+    } else if (p.op == kOpWake) {
+        // Its walk box's touch, as that player's body: the box shuts and the 10 s wake runs here.
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), kRowObeliskWalk.Name()));
+        if (f.valid()) {
+            f.Set<void*>(L"OtherActor", body);
+            ue_wrap::Call(o, f);
+        }
+    } else if (p.op == kOpPull) {
+        HostLoosen(o, p.eid);
+    } else if (p.op == kOpVaccine) {
+        *Bool(o, L"used") = true;
+        Run0(o, L"Init");
+    } else if (p.op == kOpSky) {
+        Run0(o, L"Capture");
+        ++g_shots[p.eid];
+    } else if (p.op == kOpToy) {
+        Run0(o, L"Activate");
     } else if (p.op == kOpBees) {
         *Bool(o, L"hasBees") = true;
         Upd(o);
@@ -456,6 +639,67 @@ void OnState(const N::PropVerbStatePayload& p) {
             ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(c), L"SetActive"));
             if (f.valid() && f.Set<bool>(L"bNewActive", on)) ue_wrap::Call(c, f);
         }
+    } else if (p.kind == kKindObelisk && IsClass(o, kObelisk)) {
+        // The host's waking (its hum, its glow, its walk box shut) and its freeing (a loose prop, put out).
+        void* const b = Comp(o, L"billboard");
+        auto show = [&](bool v) {
+            ue_wrap::ParamFrame f(b ? R::FindDispatchFunctionCached(R::ClassOf(b), L"SetVisibility") : nullptr);
+            if (f.valid() && f.Set<bool>(L"bNewVisibility", v) && f.Set<bool>(L"bPropagateToChildren", true)) ue_wrap::Call(b, f);
+        };
+        if ((p.flags & 2) && !g_loose.count(p.eid)) {
+            g_loose.insert(p.eid);
+            Run0(o, L"setPropProps");
+            Sound(o, L"obelisk_loop", false);
+            Sound(o, L"obelisk_on", false);
+            show(false);
+        } else if ((p.flags & 1) && !(p.flags & 2) && !CompActive(o, L"obelisk_loop")) {
+            if (void* const w = Comp(o, L"walk")) {
+                ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(w), L"SetCollisionEnabled"));
+                if (f.valid() && f.Set<uint8_t>(L"NewType", 0)) ue_wrap::Call(w, f);
+            }
+            Sound(o, L"obelisk_loop", true);
+            Sound(o, L"obelisk_on", true);
+            show(true);
+        }
+    } else if (p.kind == kKindVaccine && IsClass(o, kVaccine)) {
+        if ((p.flags & 1) && !Get(o, L"used")) {
+            *Bool(o, L"used") = true;
+            Run0(o, L"Init");
+        }
+    } else if (p.kind == kKindSky && IsClass(o, kSky)) {
+        // A capture of the host's count: a copy first told a count of none has nothing to take again.
+        const auto it = g_shots.find(p.eid);
+        const bool fresh = it == g_shots.end() ? p.flags != 0 : it->second != p.flags;
+        g_shots[p.eid] = p.flags;
+        if (!fresh) return;
+        Run0(o, L"Capture");
+    } else if (p.kind == kKindToy && IsClass(o, kToy)) {
+        // The host's toy flies: its whirr here (its flight is the prop's motion).
+        if (void* const a = Comp(o, L"audio")) {
+            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(a), (p.flags & 1) ? L"SetActive" : L"Deactivate"));
+            if (f.valid()) {
+                if (p.flags & 1) {
+                    f.Set<bool>(L"bNewActive", true);
+                    f.Set<bool>(L"bReset", true);
+                }
+                ue_wrap::Call(a, f);
+            }
+        }
+    } else if (p.kind == kKindSauce && IsClass(o, kSauce)) {
+        // The host's pour: its count, and its pour's sound for each drop gone.
+        int32_t* const d = Int(o, L"drops");
+        if (!d) return;
+        if (p.value > *d) return;   // drops only go: a count above this copy's is an older word
+        const bool poured = p.value < *d;
+        *d = p.value;
+        if (poured) {
+            ++g_pours;
+            if (void* const a = Comp(o, L"audio")) {
+                ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(a), L"Play"));
+                if (f.valid()) ue_wrap::Call(a, f);
+            }
+        }
+        if (!poured || g_pours > 3) return;   // a pour's drops are many: only its first few are logged
     } else if (p.kind == kKindCrate && IsClass(o, kCrate)) {
         // The host's alarm: its sound while on, its end sound when it stops.
         const bool on = (p.flags & 1) != 0, was = Get(o, L"alarm");
@@ -485,8 +729,12 @@ void OnState(const N::PropVerbStatePayload& p) {
 void OnDisconnect() {
     if (g_asked || g_taken || g_refused || g_states || g_applied)
         UE_LOGI("prop_verb_sync: session end -- asks %u, taken %u, refused %u, states %u, applied %u; key touches refused "
-                "%u, hive rolls refused %u", g_asked, g_taken, g_refused, g_states, g_applied, g_keysRefused, g_rollsRefused);
-    g_asked = g_taken = g_refused = g_states = g_applied = g_rollsRefused = g_keysRefused = 0;
+                "%u, hive rolls refused %u, obelisk walks refused %u, pours shown %u", g_asked, g_taken, g_refused, g_states,
+                g_applied, g_keysRefused, g_rollsRefused, g_walksRefused, g_pours);
+    g_asked = g_taken = g_refused = g_states = g_applied = g_rollsRefused = g_keysRefused = g_walksRefused = g_pours = 0;
+    g_loose.clear();
+    g_shots.clear();
+    g_pullAsked.clear();
     g_told.clear();
     g_alarms.clear();
     for (uint64_t& t : g_lastAt) t = 0;

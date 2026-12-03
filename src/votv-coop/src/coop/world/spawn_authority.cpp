@@ -118,6 +118,7 @@ UE_FACT_FN(kRowMicrowaveWendSkull, "spawn_authority", L"prop_wendSkull_C", L"mic
 UE_FACT_FN(kRowBrokenBombBottle, "spawn_authority", L"prop_bombBottle_C", L"broken", Declared);
 UE_FACT_FN(kRowAttemptExplodePuffball, "spawn_authority", L"prop_puffballMature_C", L"attemptExplode", Declared);
 UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowTimerJumpFossCrys, "spawn_authority", L"prop_fossCrys_C", L"timerJump", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -247,6 +248,9 @@ constexpr Row kRows[] = {
     // host's burst and spores cross on the world-actor lane, so a client's copy rolls and throws none.
     {&kRowAttemptExplodePuffball,         "puffballMature.attemptExplode"},
     {&kRowBeginPlayPuffBurst,             "puffballExplosion.ReceiveBeginPlay"},
+    // A fossil crystal's timer rolls its hop and its burial (a buried item born, the crystal gone); the host's hop
+    // crosses as the prop's motion, its buried item on the build lane and its going as a prop destroy.
+    {&kRowTimerJumpFossCrys,              "fossCrys.timerJump"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.

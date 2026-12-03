@@ -127,6 +127,32 @@ Each of these changed on the machine that worked it alone. Now:
 the rune, which the host took; the host's angered dodecahedron woke on both clients, and its puffball's burst and two
 spores reached both, whose own burst begin play was refused.
 
+## An obelisk, a vaccine, a sky piece, a water toy, a sauce and a fossil crystal
+
+Each of these ran on the machine that touched it, or rolled on every copy. Now:
+
+- **An obelisk** (`prop_obelisk_C`): a client refuses its walk box's touch and its `hookTension`. Its own player's step
+  into the box is told to the host, whose copy wakes as that player's body; a hook's pull past 350 asks the host to free
+  it. Its hum (`obelisk_loop`) and its freeing are named on the prop verb lane, and every client hums, glows and lets
+  it go with the host.
+- **A vaccine** (`prop_vaccine_C`): the shot is its user's (its effect and its hurt run on the user's machine), but its
+  `used` is told to the host and named to every client, so its copies are empty everywhere and cannot be shot again.
+- **A sky piece** (`prop_skypiece_C`): a client's capture is an ask the host runs; the host counts its captures and
+  every peer takes its picture again when the count moves.
+- **A water toy** (`prop_watoy_C`): a client's start is an ask the host runs, so its zero-g flight is the host's and
+  crosses as the prop's motion; its being in flight is named, and every client plays its whirr.
+- **A sauce** (`prop_sauce_C`): a client refuses its tick, so only the host's copy pours (and lights what is under
+  it); its `drops` are named as they go, and a client plays the pour's sound for each (not its pour effect). A count
+  above a copy's own is an older word and is dropped.
+- **A fossil crystal** (`prop_fossCrys_C`): a client refuses its `timerJump`, so its hop and its burial are the host's
+  rolls; the hop crosses as the prop's motion, the buried item on the build lane and its going as a prop destroy.
+
+`[V]` (`coop/dev/entity_probe`, `batch4`, three peers): slot 1's vaccine shot left the syringe used on all three, its
+sky piece's capture was the host's and both clients captured, its toy flew on the host with its whirr on both clients,
+and its step into the obelisk's box woke the host's, which hummed on all three until slot 1's hook freed it. The host's
+upside-down sauce poured 64 drops, which both clients counted down without pouring, and both clients refused the
+crystal's timer. Not seen: the crystal's burial (its roll did not come up).
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
