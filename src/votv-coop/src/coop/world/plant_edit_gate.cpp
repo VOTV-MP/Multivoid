@@ -381,7 +381,7 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
     }
     GP::Apply(plant, boundRow, v);
     // A client emptied a bush: the host hears its berries as the harvester did (a whole crop sounds by its own harvest).
-    if (!planting && had > 0 && v.amount == 0) GP::HarvestSound(plant);
+    if (!planting && had > 0 && v.amount == 0) coop::plant_sync::PlayHarvestSound(plant);
     changed.push_back(key);
     return true;
 }

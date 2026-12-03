@@ -76,8 +76,9 @@ bool HarvestTakesPlant(void* plant);
 // Game thread.
 bool RunHarvest(void* plant, void* player);
 
-// The plant's own `harvestSound`, played here: another player's harvest, which only the harvester's game sounds.
-void HarvestSound(void* plant);
+// The plant's own `harvestSound`, played here: another player's harvest, which only the harvester's game sounds. False when
+// the function did not resolve or the call failed. Game thread.
+bool HarvestSound(void* plant);
 
 // Writes the values and refreshes what the plant shows from them: its row's data when the row changed, its grown mesh, its
 // fruit mesh, its size.

@@ -213,7 +213,7 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
             const bool removedHere = g_gone.erase(key) != 0;
             g_copies.erase(key);
             if (it != index.end()) {
-                if (!removedHere && GP::HarvestTakesPlant(it->second)) GP::HarvestSound(it->second);
+                if (!removedHere && GP::HarvestTakesPlant(it->second)) PlayHarvestSound(it->second);
                 GP::Destroy(it->second);
             }
             index.erase(key);
@@ -236,7 +236,7 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
         GP::Values had;
         const bool picked = GP::Read(plant, had) && had.amount > 0 && p.amount == 0;
         GP::Apply(plant, row, ValuesOf(p));
-        if (picked) GP::HarvestSound(plant);
+        if (picked) PlayHarvestSound(plant);
         g_loaded.erase(plant);
         Copy& c = g_copies[key];
         c.actor = plant;
@@ -350,6 +350,7 @@ constexpr uint64_t kHarvestRepeatMs = 2000;
 bool g_watchRegistered = false, g_watchSettled = false;
 std::unordered_map<std::wstring, uint64_t> g_harvestAsked;   // a crop asked of the host, and when
 uint64_t g_harvestPresses = 0, g_harvestSent = 0;            // this player's ripe-crop presses the watch took, and asks sent
+uint64_t g_harvestSounds = 0;                                // another player's harvests heard here
 
 uint64_t NowMs() {
     return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(Clock::now().time_since_epoch()).count());
@@ -412,7 +413,12 @@ void SettleWatch() {
 
 void Install(coop::net::Session* session) { g_session.store(session); }
 
-HarvestCounts GetHarvestCounts() { return HarvestCounts{g_harvestPresses, g_harvestSent}; }
+HarvestCounts GetHarvestCounts() { return HarvestCounts{g_harvestPresses, g_harvestSent, g_harvestSounds}; }
+
+void PlayHarvestSound(void* plant) {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::plant_harvest_sound_off);
+    if (!s_off && GP::HarvestSound(plant)) ++g_harvestSounds;
+}
 
 void Tick() {
     coop::net::Session* s = g_session.load();

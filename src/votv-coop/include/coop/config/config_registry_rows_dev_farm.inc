@@ -16,3 +16,8 @@ CFG_FLAG(plant_harvest_refusal_off, "plant_harvest_refusal_off", "dev", false, "
     "Developer red arm of the plant-state drill's crafted harvest (VOTVCOOP_RUN_PLANT_STATE, with VOTVCOOP_CAN_DIR on both "
     "peers): never set; set on the HOST. A client's harvest edit for a plant the host does not hold is not refused, so it "
     "reads as a planting and plants the client's description; the drill's host judge says FAIL (f1=0).")
+CFG_FLAG(plant_harvest_sound_off, "plant_harvest_sound_off", "dev", false, "VOTVCOOP_PLANT_HARVEST_SOUND_OFF",
+    "Developer red arm of the farm harvest drill's sound checks (VOTVCOOP_RUN_FARM_HARVEST, with VOTVCOOP_CAN_DIR on both "
+    "peers): never set; set on the CLIENT (or the HOST for its bush check). The plant's own harvestSound is not played "
+    "for a harvest another player made, so the drill's first crop row says 'rig: VERDICT farm-harvest FAIL' at the "
+    "sound count.")
