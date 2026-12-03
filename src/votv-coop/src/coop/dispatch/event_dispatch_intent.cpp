@@ -36,6 +36,7 @@
 #include "coop/props/prop_tool_flags.h"  // CLIENT->HOST a press of the prop-properties tool; HOST->CLIENT its answer
 #include "coop/props/remover_request.h"  // CLIENT->HOST the tool gun's remover; HOST->CLIENT its answer
 #include "coop/items/broom_stroke.h"
+#include "coop/items/fishing_sync.h"
 #include "coop/world/explosion_request.h"  // CLIENT->HOST a shot and an explosion request, strictly checked and queued
 #include "coop/world/salt_rocket_ignite.h"  // CLIENT->HOST a light on a salt rocket, judged and performed on the host
 #include "coop/props/trash_channel.h"
@@ -52,6 +53,21 @@ namespace coop::event_feed {
 bool HandleIntentEvent(net::Session& session,
                        const net::Session::ReliableMessage& msg) {
     switch (msg.kind) {
+    case net::ReliableKind::FishingIntent: {
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 ||
+            msg.senderPeerSlot >= net::kMaxPeers || msg.payloadLen != sizeof(net::FishingIntentPayload)) break;
+        net::FishingIntentPayload payload{};
+        std::memcpy(&payload, msg.payload, sizeof(payload));
+        const float values[] = {payload.aimStart[0], payload.aimStart[1], payload.aimStart[2],
+                                payload.aimEnd[0], payload.aimEnd[1], payload.aimEnd[2],
+                                payload.fwd[0], payload.fwd[1], payload.fwd[2]};
+        bool valid = payload.op <= net::fishing_op::kMax && !payload._pad[0] &&
+                     !payload._pad[1] && !payload._pad[2];
+        for (float value : values)
+            valid = valid && std::isfinite(value) && std::fabs(value) <= net::kMaxCoord;
+        if (valid) coop::fishing_sync::OnIntent(session, payload, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
     case net::ReliableKind::DoorVerbIntent: {
         // CLIENT->HOST: a client pressed, hit or pried a base door, and the host runs the same entry
         // verb on its own copy. The door's resolve, the reach and the rate live in the module; the

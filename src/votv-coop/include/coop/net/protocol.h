@@ -1691,12 +1691,19 @@ enum class ReliableKind : uint16_t {
     // press, to the host, which judges it and runs it on its copy (GeneratorIntent). Not pre-world. GeneratorPayload.
     GeneratorState = 270,
     GeneratorIntent = 271,
-
     // Client to host: this client's shovel or rake scooped a trash pile, asked instead of run (its own turnIntoScrap
     // is cancelled). The host queues the ask per sender and judges it (a live asker holding a shovel or a rake, in
     // reach of a live pile) and runs the pile's turnIntoScrap on its copy; the scrap and the pile's end cross as props.
     // Never relayed; not pre-world. Late join: none, an ask is an act. ChipScrapAskPayload.
     ChipScrapAsk = 303,
+
+    // A client used its held fishing rod; the host runs the verb and owns the resulting cast.
+    FishingIntent = 310,
+    // The host's active fishing line, including the float and hook world poses.
+    FishingState = 311,
+    // The host ended an active cast.
+    FishingDestroy = 314,
+
     // HOST->ALL: a finished garden hose of the host's, as its own save record, when it is new or changed, or its key once
     // when it went. A client lays it on its copy, tied to its faucet and sprinkler. Not relayed, not pre-world. Late
     // join: every hose again at the ready edge. BlobChunkPayload: [u8 op 1 state | 2 gone | 3 answer][wstr key][record if
@@ -5707,6 +5714,50 @@ struct FireExtPayload {
 };
 static_assert(sizeof(FireExtPayload) == 12, "FireExtPayload must be 12 bytes");
 
+namespace fishing_op {
+inline constexpr uint8_t kLmb = 0;
+inline constexpr uint8_t kRmb = 1;
+inline constexpr uint8_t kScrollUp = 2;
+inline constexpr uint8_t kScrollDown = 3;
+inline constexpr uint8_t kMax = kScrollDown;
+}  // namespace fishing_op
+
+struct FishingIntentPayload {
+    uint8_t op;
+    uint8_t _pad[3];
+    float aimStart[3];
+    float aimEnd[3];
+    float fwd[3];
+};
+static_assert(sizeof(FishingIntentPayload) == 40, "FishingIntentPayload must be 40 bytes");
+static_assert(sizeof(FishingIntentPayload) <= 256 - 20 - 8,
+              "FishingIntentPayload must fit one datagram");
+
+inline constexpr uint8_t kFishingFlagHasBait = 0x01;
+inline constexpr uint8_t kFishingFlagHasCatch = 0x02;
+
+struct FishingStatePayload {
+    uint8_t ownerSlot;
+    uint8_t flags;
+    uint16_t seq;
+    float length;
+    float buoyLoc[3];
+    float buoyRot[3];
+    float hookLoc[3];
+    float hookRot[3];
+    uint32_t catchedEid;
+    WireKey bait;
+};
+static_assert(sizeof(FishingStatePayload) == 92, "FishingStatePayload must be 92 bytes");
+static_assert(sizeof(FishingStatePayload) <= 256 - 20 - 8,
+              "FishingStatePayload must fit one datagram");
+
+struct FishingDestroyPayload {
+    uint8_t ownerSlot;
+    uint8_t _pad;
+    uint16_t seq;
+};
+static_assert(sizeof(FishingDestroyPayload) == 4, "FishingDestroyPayload must be 4 bytes");
 // A base door's leaves (DoorDentState), by the door lane's key: door_r_root's and door_l_root's relative locations, cm.
 struct DoorDentStatePayload {
     WireKey key;

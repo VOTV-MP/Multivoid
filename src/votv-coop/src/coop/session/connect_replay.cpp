@@ -101,6 +101,7 @@
 #include "coop/creatures/roach_sync.h"  // host-authoritative roach-infestation mirror
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_retrieve.h"
+#include "coop/items/fishing_sync.h"
 #include "coop/props/dingus_sync.h"
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
@@ -231,6 +232,7 @@ void ConnectReplayForSlot(int slot) {
     coop::item_activate::ReplayPeerStatesToSlot(slot);
     // Existing peers' hand items to the joiner, as display mirrors.
     coop::hand_item::ReplayPeerStatesToSlot(slot);
+    coop::fishing_sync::ReplayToSlot(slot);
     // One EventSnapshot per in-flight registry entry; the joiner replays the replay-safe rows with
     // the active override.
     coop::event_active_sync::SendJoinSnapshotForSlot(slot);

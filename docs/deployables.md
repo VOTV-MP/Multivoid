@@ -4,8 +4,10 @@
 
 The tools that leave a persistent actor behind (the grappling hook and rope, the garden hose, the nail
 gun, the wall builder), timed explosives, the fishing rod and the physgun, each reverse-engineered with
-a design. The hook, the rope and the garden hose are built; the rest are not. A prop a hook drags is the props page's
-driven-prop channel ([props.md](props.md)).
+a design. The hook, the rope, the garden hose and the fishing rod are built; the nail gun, wall
+builder, timed explosives and physgun are not synced. The hook and rope hand off anchored hooks
+through the save; the host runs fishing actions and owns the canonical cast state. A prop a hook
+drags is the props page's driven-prop channel ([props.md](props.md)).
 
 ## How it works
 
@@ -14,6 +16,12 @@ intent to the host, either the spawn of a persistent actor the host replays thro
 entry point or an action on an existing host-owned prop; the host mirrors the actor down; a late
 joiner gets it from the save; a player-attached phase (climbing a hook, a cast) is an extension of
 the player's own stream.
+
+Fishing follows the same intent and mirror split: a client sends its aim segment and rod action to
+the host, which validates reach and rate, then runs the rod verb on that player's held-item mirror.
+The host simulates the line and catch decisions, and sends line length, float and hook poses, bait
+and catch identity. Other peers display a parked line mirror. The host replays active casts to a
+joining client after world-ready (`[RD]` from `prop_fishingRod_C` and `fishingRodString_C` reflection).
 
 Five rules govern a mirror of a deployable, and the first four are the ones a first attempt at
 the hook lane did not have in front of it:
@@ -107,6 +115,8 @@ and told the first gone) with red_join (the set is withheld).
 | an anchored hook taken back with the use key | the host | a client's pickup is asked of the host by the hook's save key; the taker's copy runs the game's pickup once the host has taken its hook away |
 | a garden hose being laid | the peer whose player lays it | not sent until it is finished |
 | a finished garden hose, its points and its two ends | the host | the hose's own save record; a client's change is a route the host checks |
+| fishing rod actions and active line simulation | the host | client actions are validated intents; the host runs the rod verb and replicates line and catch state |
+| a fishing line display mirror | each receiving peer | a parked line actor follows the host's float, hook, length and bait state |
 
 ## Wire messages
 
@@ -119,20 +129,31 @@ and told the first gone) with red_join (the set is withheld).
 | `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, and whose pickup it was |
 | `GroundHoseState` | the host to all | a finished hose's own record, or its key when it went; chunked |
 | `GroundHoseIntent` | a client to the host | a hose its player finished or changed, as its record, or took up; chunked |
+| `FishingIntent` | client to host | Rod action and bounded aim segment; never relayed |
+| `FishingState` | host to all | Owner slot, cast sequence, line length, float and hook poses, bait and caught-prop identity |
+| `FishingDestroy` | host to all | Owner slot and cast sequence to retire |
+
+The fishing messages use the reliable Default lane. Intent is client-authored; state and destroy
+are host-authored.
 
 ## Late join
 
 A hook its thrower still owns reaches a joiner on its keepalive. An anchored hook is a save actor
 of the host's and arrives with the save, and the game's own load re-resolves both of its attach
-keys in the joiner's world, and its pickup goes through the host like any other copy's. A garden hose arrives with the save and again from the host at the ready edge,
-which re-ties it in the joiner's world and carries what changed after the save was taken. The deployables that are not
-built reach a joiner only through the save.
+keys in the joiner's world, and its pickup goes through the host like any other copy's. A garden
+hose arrives with the save and again from the host at the ready edge, which re-ties it in the
+joiner's world and carries what changed after the save was taken. A joining client receives active
+fishing casts directly from the host at world-ready; casts that ended earlier have no replay entry.
+The deployables that are not built reach a joiner only through the save.
 
 ## Known limits
 
 | Limit | Evidence |
 |---|---|
-| The deployables other than the hook, the rope and the garden hose (nail gun, wall builder, explosives, fishing rod, physgun) are not synced; a nail or a wall placed by one peer reaches the others only through the save at their next join | `[V]` no lane under `coop/props` catches them |
+| The deployables other than the hook, the rope, the garden hose and the fishing rod (the nail gun, wall builder, timed explosives and physgun) are not synced; a nail or a wall placed by one peer reaches the others only through the save at their next join | `[V]` no lane under `coop/props` catches them |
+| Fishing reflection names and member layouts are resolved from the loaded game classes. A game update that changes them leaves fishing sync inactive until its profile is updated | `[RD]` `ue_wrap/actors/fishing_rod` |
+| A caught actor is visible only when its class is already covered by the existing host spawn watcher or another world-actor lane; event-only catch classes have no fishing-specific mirror | `[?]` `coop/items/fishing_sync` |
+| The scroll hook depends on the game's `playerHandMouseWheel` parameter name and rod `Up`/`Down` functions; the in-game input path still needs a two-peer confirmation | `[?]` `coop/items/fishing_sync` |
 | A hook whose save key the wire cannot carry (over 31 characters), or that has none, is not taken on a client: the press is refused there. The lane's hooks carry 23; the game's own keys and the level's hook were not measured | `[?]` `coop/items/hook_retrieve` |
 | A garden hose reaches the others only once it is finished: while one player lays it, the others see the faucet without it. A sprinkler a hose ties is made static by the coil on the laying peer only | `[V]` `coop/world/ground_hose_sync` sends no laying hose; `prop_sprinkler_C`'s `connectHose` calls `setPropProps`, which the lane does not replay |
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |
@@ -148,3 +169,6 @@ built reach a joiner only through the save.
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
+| fishing intents, host casts and client line mirrors | `coop/items/fishing_sync`, `ue_wrap/actors/fishing_rod` |
+| fishing wire declarations and event dispatch | `src/votv-coop/include/coop/net/protocol.h`, `src/votv-coop/src/coop/dispatch/event_dispatch_intent.cpp`, `src/votv-coop/src/coop/dispatch/event_dispatch_state.cpp` |
+| fishing session install and late-join replay | `src/votv-coop/src/coop/session/subsystems.cpp`, `src/votv-coop/src/coop/session/connect_replay.cpp` |
