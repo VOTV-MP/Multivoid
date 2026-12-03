@@ -714,7 +714,10 @@ void OnClientWorldReady() {
                 "the install pump retries them each second", g_pending.size(), before);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // A host whose last client left lives on and fires its own events: it keeps the session pointer HostFire stamps its
+    // submit with. The scheduler restore, the queue and the replayed set are a client's, and empty on a host.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
     // Restore the client's scheduler only if we zeroed this exact live save slot and nothing
     // repopulated it since (a boot rebuild leaves the count positive, and then the restore must
     // not run).

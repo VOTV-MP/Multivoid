@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include "coop/session/subsystems.h"  // DisconnectEdge
+
 #include <cstdint>
 #include <string>
 
@@ -67,8 +69,10 @@ void ReplayInFlightRow(const std::string& rowName);
 void OnClientWorldReady();
 
 // Teardown: restore the client's allEvents.Num (SP scheduler resumes), clear the pending queue +
-// replayed-set, drop the session pointer. Game thread.
-void OnDisconnect();
+// replayed-set, drop the session pointer. On LastPeerLeft (a host whose last client left) the host keeps its session
+// pointer: its own fires run whatever the peer count, and a fire submitted in the tick after the leaving must not meet a
+// session it no longer matches. The rest is a client's and empty on a host. Game thread.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // [dev] How many fires this client has replayed natively, for the event drill. Any thread.
 unsigned ReplayCount();
