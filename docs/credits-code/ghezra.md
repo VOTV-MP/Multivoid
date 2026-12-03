@@ -479,3 +479,9 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   points and ends (reach, the faucet's connector, the step, the sprinkler at the end, a length cap), with a budget and live
   caps, and answers every refusal with its own hose; a joiner is sent the host's hoses and the removals since its save was
   cut; and a drill lays, runs, cuts, forges and rejoins, each with a red.
+- **A metal detector on every peer** ([#292](https://github.com/VOTV-MP/Multivoid/pull/292), its detector half): a detector's check, its beep and its pulse showed on
+  its holder's screen alone. Kept as written: the check crosses as its own message (renumbered to kind 356 and this
+  tree's build), and every player sees and hears every detector. On top: the check is read from the game's own
+  checkRadius after it runs, not a poll; the host bounds a client's found check by its reach and a rate budget and
+  passes the rest on; a remote holder's beep is one kept sound restarted as the game's is; and a drill sends a near
+  and a forged far check, each with a red. The PR's dig, hole and spawner half waits for its own lane.
