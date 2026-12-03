@@ -157,12 +157,24 @@ CFG_ENUM(atv_part_red, "atv_part_red", "dev", "off", "off|cancel_off|tool_judge_
     "wrench's last step runs on the client's own copy and the part drill's first leg must FAIL (no ask was made). "
     "tool_judge_off (HOST): an unbolt is not judged against the tool the sender's hand holds, so the drill's "
     "empty-hand unbolt must FAIL (the host ran it).")
-CFG_ENUM(atv_engine_drill, "atv_engine_drill", "dev", "off", "off|on", "VOTVCOOP_ATV_ENGINE_DRILL",
-    "Drill (BOTH peers, the client in slot 1 drives): the client sits in the host's chosen ATV and holds the throttle, "
-    "and the host, which does not drive it, must show the ATV copy's engine loop (audio_car_drive_loop) active from the "
-    "seat's announced change to the dismount's, and off after it. Each step is decided on the seat table's own announced "
-    "changes (coop/interactables/atv_drill_events), never a clock; the run ends on rig: VERDICT atv-engine "
-    "PASS|FAIL|INVALID, said by the host. The red is the row atv_engine_sound_off. MUTATES the ATV.")
+CFG_ENUM(atv_engine_drill, "atv_engine_drill", "dev", "off", "off|on|host_drives|join", "VOTVCOOP_ATV_ENGINE_DRILL",
+    "Drill (set on BOTH peers). The peer that drives sits in the host's chosen ATV and holds the throttle; the other peer's "
+    "copy must sound it: the engine loop (audio_car_drive_loop) active from the seat's announced change, the drive sound "
+    "(audio_car_drive_start) active while the throttle is shown, and both off at the seat's change to empty. on: the client "
+    "in slot 1 drives and the host listens. host_drives: the host drives and the client listens. join: host_drives, and the "
+    "listening client leaves with the host still on the throttle and rejoins (mp.py --rejoin --rejoin-marker "
+    "'atv-engine: REJOIN' --rejoin-env VOTVCOOP_ATV_ENGINE_REJOIN=1); the rejoined copy must sound the engine, with no "
+    "start cue, from the snapshot's seat. Each step is decided on events the lane records (coop/interactables/"
+    "atv_drill_events), never a clock; the run ends on rig: VERDICT atv-engine PASS|FAIL|INVALID, said by the peer that "
+    "decided it. The reds are the rows atv_engine_sound_off, atv_engine_throttle_off and atv_engine_stop_off on the "
+    "listening peer. MUTATES the ATV.")
 CFG_FLAG(atv_engine_sound_off, "atv_engine_sound_off", "dev", false, "VOTVCOOP_ATV_ENGINE_SOUND_OFF",
-    "Developer red arm: never set (the NON-DRIVER peer, the host). 1 starts no engine sound on the copy of an ATV another "
-    "peer drives, so the ATV engine drill must FAIL at its first step (the loop is not active at the seat's change).")
+    "Developer red arm: never set (the LISTENING peer). 1 starts no engine sound on the copy of an ATV another peer drives, "
+    "so the ATV engine drill must FAIL at its first step (the loop is not active at the seat's change).")
+CFG_FLAG(atv_engine_throttle_off, "atv_engine_throttle_off", "dev", false, "VOTVCOOP_ATV_ENGINE_THROTTLE_OFF",
+    "Developer red arm: never set (the LISTENING peer). 1 never runs the drive sound of the driver's throttle on the copy, "
+    "so the ATV engine drill must FAIL at its second step (the drive-start component is not active with the throttle "
+    "shown).")
+CFG_FLAG(atv_engine_stop_off, "atv_engine_stop_off", "dev", false, "VOTVCOOP_ATV_ENGINE_STOP_OFF",
+    "Developer red arm: never set (the LISTENING peer). 1 never stops the engine of a copy whose seat emptied, so the ATV "
+    "engine drill must FAIL at its third step (the loop is still active at the seat's change to empty).")

@@ -59,6 +59,10 @@ int32_t g_inputAltOff = -1;
 uint8_t g_inputAltMask = 0;
 int32_t g_flyOff      = -1;
 uint8_t g_flyMask     = 0;
+int32_t g_forwardOff  = -1;       // input_forward, input_back: the driver's throttle keys, bool bits (the stream's driveBits)
+uint8_t g_forwardMask = 0;
+int32_t g_backOff     = -1;
+uint8_t g_backMask    = 0;
 int32_t g_modulesOff  = -1;       // Modules (TArray<byte>), upgradesNames (TArray<FName>)
 int32_t g_namesOff    = -1;
 
@@ -146,6 +150,12 @@ bool EnsureResolved() {
             *b.off = -1;
             UE_LOGW("atv: %ls offset not found -- the host's copy of it is not carried", b.name);
         }
+    // No fallback: a miss leaves the throttle unread, so a block carries none and a copy sounds none, said once.
+    if (!R::FindBoolProperty(cls, L"input_forward", g_forwardOff, g_forwardMask) || g_forwardOff < 0 || g_forwardMask == 0 ||
+        !R::FindBoolProperty(cls, L"input_back", g_backOff, g_backMask) || g_backOff < 0 || g_backMask == 0) {
+        g_forwardOff = g_backOff = -1;
+        UE_LOGW("atv: input_forward or input_back offset not found -- the driver's throttle is not carried");
+    }
     g_modulesOff = R::FindPropertyOffset(cls, L"modules");
     g_namesOff = R::FindPropertyOffset(cls, L"upgradesNames");
     if (g_modulesOff < 0 || g_namesOff < 0) UE_LOGW("atv: modules offsets not found -- an ATV's modules are not carried");
@@ -582,32 +592,18 @@ void* ReadObj(void* atv, int32_t off) {
     return o && R::IsLive(o) ? o : nullptr;
 }
 
-// The engine's sound and smoke components, which the game switches only in its own sit, dismount and key events.
-Field g_audioStart{L"audio_car_start_cue"}, g_audioLoop{L"audio_car_drive_loop"}, g_exhaust{L"eff_atvExhaust"},
-    g_audioDriveStart{L"audio_car_drive_start"}, g_audioBrake{L"audio_car_drive_brake"}, g_audioTurbo{L"audio_car_turbo"},
-    g_audioStop{L"audio_car_stop"};
+// The engine's sound and smoke components, which the game switches only in its own sit, dismount and key events; indexed by
+// EngineComponent. The turbo loop and the volume timeline are driven here but never read.
+Field g_engineParts[] = {{L"audio_car_start_Cue"}, {L"audio_car_drive_loop"}, {L"audio_car_drive_start"},
+                         {L"audio_car_drive_brake"}, {L"eff_atvExhaust"}, {L"audio_car_stop"}};
+Field g_audioTurbo{L"audio_car_turbo"}, g_driveVolumeTL{L"driveVolumeTL"};
 
-bool SetComponentActive(void* atv, Field& f, bool on) {
-    void* const c = ReadObj(atv, f.Get());
-    void* const fn = c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"SetActive") : nullptr;
-    ParamFrame p(fn);
-    return fn && p.valid() && p.Set<bool>(L"bNewActive", on) && p.Set<bool>(L"bReset", true) && Call(c, p);
+void* EnginePart(void* atv, EngineComponent c) {
+    return ReadObj(atv, g_engineParts[static_cast<size_t>(c)].Get());
 }
 
-bool WriteBool(void* atv, const wchar_t* name, bool v) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!atv || !R::FindBoolProperty(R::ClassOf(atv), name, off, mask) || off < 0) return false;
-    uint8_t& b = *(static_cast<uint8_t*>(atv) + off);
-    b = v ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
-    return true;
-}
-
-bool ReadBool(void* atv, const wchar_t* name) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!atv || !R::FindBoolProperty(R::ClassOf(atv), name, off, mask) || off < 0) return false;
-    return (*(static_cast<const uint8_t*>(atv) + off) & mask) != 0;
+bool SetPartActive(void* atv, EngineComponent c, bool on) {
+    return component_calls::SetActive(EnginePart(atv, c), on, true);
 }
 
 bool WriteKerfurList(void* atv, const std::vector<void*>& list) {
@@ -628,39 +624,62 @@ bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot) {
 }
 
 bool GetThrottle(void* atv) {
-    return atv && R::IsLive(atv) && (ReadBool(atv, L"input_forward") || ReadBool(atv, L"input_back"));
+    return atv && R::IsLive(atv) && g_forwardOff >= 0 &&
+           (ReadBit(atv, g_forwardOff, g_forwardMask) || ReadBit(atv, g_backOff, g_backMask));
 }
 
-bool ReplayThrottle(void* atv, bool on) {
-    if (!atv || !R::IsLive(atv) || !WriteBool(atv, L"input_forward", on) || !WriteBool(atv, L"input_back", false))
-        return false;
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(atv), L"sound_drive");
-    ParamFrame f(fn);
-    return fn && f.valid() && Call(atv, f);
-}
-
-bool EngineSound(void* atv, bool on) {
-    if (!atv || !R::IsLive(atv)) return false;
-    bool ok = SetComponentActive(atv, g_audioStart, on);
-    ok = SetComponentActive(atv, g_audioLoop, on) && ok;
-    ok = SetComponentActive(atv, g_exhaust, on) && ok;
-    if (!on) {
-        SetComponentActive(atv, g_audioDriveStart, false);
-        SetComponentActive(atv, g_audioBrake, false);
-        SetComponentActive(atv, g_audioTurbo, false);
-        WriteBool(atv, L"input_forward", false);
-        WriteBool(atv, L"input_back", false);
-        WriteBool(atv, L"isDrive", false);
-        ok = SetComponentActive(atv, g_audioStop, true) && ok;
-    }
-    return ok;
-}
-
-bool EngineLoopActive(void* atv) {
-    void* const c = atv && R::IsLive(atv) ? ReadObj(atv, g_audioLoop.Get()) : nullptr;
-    void* const fn = c ? R::FindDispatchFunctionCached(R::ClassOf(c), L"IsActive") : nullptr;
+bool ReadIsDown(void* atv, bool& down) {
+    void* const fn = atv && R::IsLive(atv) ? R::FindDispatchFunctionCached(R::ClassOf(atv), L"isDown") : nullptr;
     ParamFrame p(fn);
-    return fn && p.valid() && Call(c, p) && p.Get<bool>(L"ReturnValue");
+    if (!fn || !p.valid() || !Call(atv, p)) return false;
+    down = p.Get<bool>(L"ReturnValue");
+    return true;
+}
+
+// The game's sit starts the cue, the loop and the exhaust after its Delay(0), unless isDown() (ATV.cpp:542-558).
+bool EngineStart(void* atv, bool withCue) {
+    bool down = false;
+    if (!ReadIsDown(atv, down)) return false;
+    if (down) return true;
+    bool ok = !withCue || SetPartActive(atv, EngineComponent::StartCue, true);
+    ok = SetPartActive(atv, EngineComponent::DriveLoop, true) && ok;
+    return SetPartActive(atv, EngineComponent::Exhaust, true) && ok;
+}
+
+// The game's dismount (ATV.cpp:584-644), without its keys, which this copy never wrote.
+bool EngineStop(void* atv, bool wasDriving) {
+    if (!atv || !R::IsLive(atv)) return false;
+    bool ok = SetPartActive(atv, EngineComponent::StartCue, false);
+    ok = component_calls::SetActive(ReadObj(atv, g_audioTurbo.Get()), false, true) && ok;
+    ok = SetPartActive(atv, EngineComponent::Exhaust, false) && ok;
+    ok = SetPartActive(atv, EngineComponent::DriveStart, false) && ok;
+    ok = SetPartActive(atv, EngineComponent::DriveLoop, false) && ok;
+    ok = SetPartActive(atv, EngineComponent::DriveBrake, false) && ok;
+    if (wasDriving) ok = DriveSound(atv, false) && ok;
+    bool down = false;
+    if (!ReadIsDown(atv, down)) return false;
+    return (down || SetPartActive(atv, EngineComponent::Stop, true)) && ok;
+}
+
+// The sound branch of the game's sound_drive (ATV.cpp:4188-4215), after the isDrive it writes (4229-4274) and which a copy
+// never writes: the drive or the brake sound and the volume
+// timeline that eases the loop's volume and pitch (driveVolumeTL, ATV.cpp:3954-3974).
+bool DriveSound(void* atv, bool on) {
+    bool down = false;
+    if (!ReadIsDown(atv, down)) return false;
+    if (down) return true;
+    bool ok = SetPartActive(atv, EngineComponent::DriveStart, on);
+    ok = SetPartActive(atv, EngineComponent::DriveBrake, !on) && ok;
+    return component_calls::CallParamlessNamed(ReadObj(atv, g_driveVolumeTL.Get()), on ? L"Play" : L"Reverse") && ok;
+}
+
+bool ReadEngineComponentActive(void* atv, EngineComponent c, bool& active) {
+    void* const comp = atv && R::IsLive(atv) ? EnginePart(atv, c) : nullptr;
+    void* const fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive") : nullptr;
+    ParamFrame p(fn);
+    if (!fn || !p.valid() || !Call(comp, p)) return false;
+    active = p.Get<bool>(L"ReturnValue");
+    return true;
 }
 
 bool GetSitArrowLocation(void* atv, FVector& loc) {

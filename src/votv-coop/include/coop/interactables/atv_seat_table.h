@@ -30,6 +30,10 @@ struct Change {
 
 using Subscriber = void (*)(const Change&);
 
+// The cause a stamp names when it is a joiner's snapshot (the block's `adopt` bit): the seat it carries began before this peer
+// was here. A subscriber that must tell a snapshot's seat from a live one compares `Change::why` with it (atv_engine).
+inline constexpr const char* kWhyAdopt = "adopt";
+
 // Registers a subscriber, called in registration order on every change. Capacity 4; the same pointer twice is ignored
 // (true); a full list returns false and says so once.
 bool OnChange(Subscriber fn);

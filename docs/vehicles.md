@@ -205,11 +205,15 @@ with its collision off so it cannot push the ATV. When the seat ends, the body i
 
 The engine's sound is switched only in the game's own sit (the start cue, the drive loop and the exhaust), its dismount
 (all off, the stop cue) and the driver's keys (`sound_drive`: the drive or brake sound and the loop's volume and pitch),
-so only the driver heard it (Ghezra/Multivoid issue 46). Every other peer's copy now starts it while another peer holds the driver's seat
-and stops it, with the stop cue, when the seat empties (`OnSeatEngine`, a subscriber of the seat table's announced changes), and the driver's throttle rides each
-block (`AtvStatePayload::driveBits`, its forward or back key) into the copy's own `sound_drive` (`TakeThrottle`). `[?]`
-(the fork's measurement, on its build, a fork-only probe, three peers, not yet re-measured here): slot 1's seat started the engine on the host and on a slot that
-joined while it sat, its throttle down and up ran the host's copy's drive sound, and its getting off stopped both.
+so only the driver heard it (Ghezra/Multivoid issue 46). Every other peer's copy now starts it while another peer holds the
+driver's seat and stops it, with the stop cue, when the seat empties (`coop/interactables/atv_engine`: a subscriber of the
+seat table's announced changes). When this peer's own player is yielded out of a seat the host gave another peer, the game's
+dismount switches the engine off, so the watch on `ATV_C::dismount` settles it again once the dismount has run. The driver's
+throttle rides each block (`AtvStatePayload::driveBits`, bit 0 `kAtvThrottle`, the host re-sending a client syncer's) and
+steers only the drive sound of the copy (`audio_car_drive_start`, `audio_car_drive_brake` and the volume timeline), never
+the game's `isDrive`, which burns fuel, drains the battery and damps the wheels. `[?]` (the fork's measurement, on its
+build, a fork-only probe, three peers, not yet re-measured here): slot 1's seat started the engine on the host and on a slot
+that joined while it sat, its throttle down and up ran the host's copy's drive sound, and its getting off stopped both.
 
 The kerfur passenger is the host's. The ATV's own sit asks every kerfur to come (`tryToOccupyCar`) and its dismount
 sends the rider off, but on the host that runs only for the host's own player. When a client's seat begins, the host
@@ -268,7 +272,7 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `AtvState` | the syncer (a client's to the host alone), re-sent by the host; the host when idle | key, pose, rotation, velocities, the seat, the syncer and the riding kerfur the host stamps, the host copy's trap, the syncer's brake, lights, turbo and horn, the condition block with its vitals ack, an adopt flag |
+| `AtvState` | the syncer (a client's to the host alone), re-sent by the host; the host when idle | key, pose, rotation, velocities, the seat, the syncer and the riding kerfur the host stamps, the host copy's trap, the syncer's brake, lights, turbo and horn, the driver's throttle (`driveBits`), the condition block with its vitals ack, an adopt flag |
 | `AtvSeat`, `AtvTakeover` | a client to the host | a sit in or leave of the driver's seat; a grab of the ATV |
 | `AtvAnswer` | the host to the asking client | the verdict on one request, with the seat and the syncer the host holds |
 | `AtvExplodeRequest` | a client to the host | the ATV the client syncs that exploded, by key, and whether the story event's trap fell in that frame; the host blasts at the ATV's own `tp` |
@@ -295,6 +299,14 @@ joiner sends no request before its own world is ready: a sit or a grab it makes 
 not yielded, and goes out at that point. A rejoin into the same slot is a departure and an arrival,
 and the leaver's seat and syncerships were cleared at its departure. `[V]` the ATV spawn drill's
 run, join, park and divergence arms, each red arm failing as designed (`coop/dev/atv_spawn_drill`).
+
+The engine's sound at a join: the connect snapshot's stamp (`adopt` set) seats the driver through the seat table, whose change
+starts the engine on the joiner's copy, and the throttle that block carries (`driveBits`) starts the drive sound at once. The
+start has no cue: the engine began before the joiner was there, and its cue is the announcement of a start, so the snapshot's
+seat (`atv_seat_table::kWhyAdopt`) starts the loop and the exhaust alone. Its stop, when the seat empties, plays the stop cue,
+which is a stop the joiner does hear. `[?]` the engine drill's `join` arm: the host drives, the listening client leaves with
+the throttle down and rejoins, and the rejoined copy must sound the loop and the drive sound, with the start played without
+its cue (`coop/dev/atv_engine_drill`; not run yet).
 
 The wheel and spare lane (`AtvPartIntent`) holds no state of its own, so a joiner needs two things
 the other lanes already carry. Which tyres are on and whether the spare is on the ATV come in the
@@ -336,5 +348,6 @@ join window is not queued.
 | the seat | `coop/interactables/device_occupancy` |
 | fuel, health, modules | `coop/interactables/atv_host_sync` |
 | lights, brake, turbo, the horn (the block's bits taken and applied, the syncer's latch) | `coop/interactables/atv_stream_gates` (`TakeControls`) |
+| the engine's sound on a copy another peer drives (the seat's change, the game's own dismount, the throttle and the brake) | `coop/interactables/atv_engine`, `ue_wrap/devices/atv` |
 | the riders: the driver's body, the kerfur passenger | `coop/interactables/atv_riders`, `coop/player/puppet_seat`, `coop/interactables/atv_rider_watch`, `coop/interactables/atv_seat_table`, the mirror's ride in `coop/creatures/npc_ride` |
-| tests and probes | `coop/dev/atv_probe` (the drive arm), `coop/dev/atv_tire_probe`, `coop/dev/atv_eject_drill`; `coop/dev/atv_gate_drill` (the row `atv_gate_drill=green\|<red>`: each act a player does at an ATV, every outcome decided by an event of `coop/interactables/atv_drill_events`); `coop/dev/atv_riders_drill` (the row `atv_riders_drill=on\|drive_control\|<red>`: three peers and a rejoin, the driver's body and the host's kerfur shown on every peer, a red for each owner and each seam of the riders); `coop/dev/atv_engine_drill` (the row `atv_engine_drill=on`, red row `atv_engine_sound_off`: two peers, the host's copy of an ATV the client drives sounds its engine from the seat to the dismount, decided on the seat table's announced changes); the smoke run with the ATV scenario enabled |
+| tests and probes | `coop/dev/atv_probe` (the drive arm), `coop/dev/atv_tire_probe`, `coop/dev/atv_eject_drill`; `coop/dev/atv_gate_drill` (the row `atv_gate_drill=green\|<red>`: each act a player does at an ATV, every outcome decided by an event of `coop/interactables/atv_drill_events`); `coop/dev/atv_riders_drill` (the row `atv_riders_drill=on\|drive_control\|<red>`: three peers and a rejoin, the driver's body and the host's kerfur shown on every peer, a red for each owner and each seam of the riders); `coop/dev/atv_engine_drill` (the row `atv_engine_drill=on|host_drives|join`, red rows `atv_engine_sound_off`, `atv_engine_throttle_off` and `atv_engine_stop_off` on the listening peer: two peers, the listener's copy of an ATV the other drives sounds its engine loop from the seat to the dismount and its drive sound with the throttle, a rejoined listener included, decided on the lane's recorded events); the smoke run with the ATV scenario enabled |

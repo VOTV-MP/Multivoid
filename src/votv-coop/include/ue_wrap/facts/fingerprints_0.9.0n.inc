@@ -125,6 +125,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"atv_c", L"bndevt__car1_frontwheel_r_k2node_componentboundevent_4_componenthitsignature__delegatesignature", L"atv_c.bndevt__car1_frontwheel_r_k2node_componentboundevent_4_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0x489ba8a1e067dd02ull},
     {L"atv_c", L"bndevt__car1_frontwheelroot_k2node_componentboundevent_3_componenthitsignature__delegatesignature", L"atv_c.bndevt__car1_frontwheelroot_k2node_componentboundevent_3_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0x4222d4280eb00f74ull},
     {L"atv_c", L"bndevt__mesh_k2node_componentboundevent_1_componenthitsignature__delegatesignature", L"atv_c.bndevt__mesh_k2node_componentboundevent_1_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0xc90367aa15405569ull},
+    {L"atv_c", L"dismount", L"atv_c.dismount", 0x6a2d5d90ab51fa2dull, 0xa60e7d7d1f727b34ull},
     {L"atv_c", L"explode", L"atv_c.explode", 0x4caf1e4dbd1accc5ull, 0x83c2b6ad2b3c2becull},
     {L"atv_c", L"exploded", L"atv_c.exploded", 0x027c01f752ba15adull, 0x8809a2ec788d4908ull},
     {L"atv_c", L"fuelup", L"atv_c.fuelup", 0x80bd89e099c4c09aull, 0x40dfe0273939020full},

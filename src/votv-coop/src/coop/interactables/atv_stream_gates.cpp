@@ -11,14 +11,10 @@
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_drill_events.h"
 #include "coop/interactables/atv_host_sync.h"
-#include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/atv_sync.h"
 
 #include "coop/net/protocol.h"
-#include "coop/player/players_registry.h"
 
-#include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"          // GetActorRootPhysicsVelocity
 #include "ue_wrap/core/types.h"           // FVector, FRotator, NormalizeAxis
@@ -98,6 +94,7 @@ void TakeControls(AtvEntry& e, uint8_t stateBits) {
     if ((changed & coop::net::kAtvBrake) && brake != A::GetBrake(e.actor)) {
         A::SetBrake(e.actor, brake);
         written |= coop::net::kAtvBrake;
+        SteerDriveSound(e);   // the brake key re-runs sound_drive (ATV.cpp:888-895); the copy's SetBrake does not
     }
     if ((changed & coop::net::kAtvTurbo) && turbo != A::GetTurbo(e.actor)) {
         A::SetTurbo(e.actor, turbo);
@@ -117,48 +114,6 @@ void TakeControls(AtvEntry& e, uint8_t stateBits) {
         if (turbo == A::GetTurbo(e.actor)) equal |= coop::net::kAtvTurbo;
         coop::atv_drill_events::Note(coop::atv_drill_events::kControls, changed, changed & equal, written | hornSounded, bits);
     }
-}
-
-// The engine's sound follows the seat. The seat table announces every change of the driver (atv_seat_table.h), so this runs
-// on that event and nothing polls the seat. The one input no seam announces is `localSeated` (the game's own sit, read in
-// atv_body.cpp); it is read as the change arrives. The seat names this peer for a moment after its own dismount, and the
-// game's own sit and dismount run this peer's own sound, so a seat that is this peer's is never started here. A stop plays
-// the stop cue only on a copy whose start this peer ran (engineShown), so a joiner or a peer that never heard the start
-// plays none.
-namespace {
-void OnSeatEngine(const coop::atv_seat_table::Change& c) {
-    if (c.occupantBefore == c.occupantAfter) return;   // a syncer or rider change
-    AtvEntry* const e = FindEntryMutable(*c.key);
-    if (!e) return;
-    const uint8_t localSlot = coop::players::Registry::Get().LocalPeerId();
-    const bool want = c.occupantAfter != 0xFF && c.occupantAfter != localSlot && !e->localSeated;
-    if (want == e->engineShown) return;
-    // The ATV engine drill's red: this peer starts no engine sound for a seat that is another's.
-    static const bool s_redEngine = coop::config::ResolveFlag(coop::config_registry::rows::atv_engine_sound_off);
-    if (want && s_redEngine) return;
-    e->engineShown = want;
-    if (!want) e->throttle = false;   // the copy's keys are cleared with the sound; the next driver's block says its own
-    if (!ue_wrap::reflection::IsLiveByIndex(c.actor, c.actorIdx)) return;   // an entry ending with its actor
-    coop::atv_host_sync::ApplyScope applying;   // our own replay is no key press
-    const bool ok = A::EngineSound(c.actor, want);
-    if (want && e->throttle) A::ReplayThrottle(c.actor, true);
-    UE_LOGI("atv_sync: the engine of an ATV driven by slot %u %s on this peer's copy (ok=%d)",
-            static_cast<unsigned>(c.occupantAfter), want ? "started" : "stopped", ok ? 1 : 0);
-}
-
-}  // namespace
-
-void InstallEngineSound() { coop::atv_seat_table::OnChange(&OnSeatEngine); }
-
-void TakeThrottle(AtvEntry& e, uint8_t driveBits) {
-    const bool throttle = (driveBits & coop::net::kAtvThrottle) != 0;
-    if (throttle == e.throttle) return;
-    e.throttle = throttle;
-    if (!e.engineShown || e.localSeated) return;
-    coop::atv_host_sync::ApplyScope applying;
-    const bool ran = A::ReplayThrottle(e.actor, throttle);
-    UE_LOGI("atv_sync: the driver's throttle %s on this peer's copy (sound_drive ran=%d)", throttle ? "down" : "up",
-            ran ? 1 : 0);
 }
 
 // The control bits a block built from `e`'s copy carries. The copy's own brake, lights and turbo; the horn is the key's

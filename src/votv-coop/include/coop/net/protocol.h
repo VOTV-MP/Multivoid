@@ -4117,7 +4117,6 @@ static_assert(sizeof(FuseTowerPayload) <= 256 - 20 - 8, "FuseTowerPayload must f
 // physics running and is corrected: the velocity is written from the wire every packet, the
 // position error is closed by a bounded corrective velocity, and past a speed-scaled threshold the
 // game's own teleportVehicle re-places the whole rig.
-inline constexpr uint8_t kAtvThrottle = 1;  // AtvStatePayload::driveBits
 struct AtvStatePayload {
     WireKey  key;          // 32 -- the ATV's Key (FName string)
     float    x, y, z;      // 12 -- root body world location (cm; the root Mesh == the actor)
@@ -4192,6 +4191,11 @@ constexpr uint8_t kAtvLights = 0x20;
 constexpr uint8_t kAtvTurbo = 0x40;
 constexpr uint8_t kAtvHorn = 0x80;
 constexpr uint8_t kAtvControlBits = kAtvBrake | kAtvLights | kAtvTurbo | kAtvHorn;
+
+// driveBits bit 0: the driver's forward or back key is down on the sender's copy. The host re-sends a client syncer's block
+// with this bit alone (the rest of the byte and the pad zeroed); a receiver's copy runs the drive sound of it
+// (atv_engine.cpp), never the game's own drive state.
+constexpr uint8_t kAtvThrottle = 0x01;
 
 // An ATV (AtvSpawn): the host ATV's own game Key and its class, so the receiver spawns the exact skin
 // under that Key. The Key is at most 31 chars (an ATV's is 22, or "ATV"); a receiver drops a longer one.

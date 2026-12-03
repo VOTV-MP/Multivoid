@@ -3,7 +3,7 @@
 // Each ATV mechanism that a drill judges says, at the point where its outcome is decided, one record: a request opened or
 // not, an answer arriving, a state applied, a block admitted, a request judged or refused, a module refunded, a battery spawned, a seat or a rider changed,
 // a body seated, a kerfur riding. The drill reads the records and decides on them, never on a clock; a time bound in the
-// drill can only call a run INVALID. The records are kept only while the `atv_gate_drill` or the `atv_riders_drill` row is on
+// drill can only call a run INVALID. The records are kept only while the `atv_gate_drill`, `atv_riders_drill` or `atv_engine_drill` row is on
 // (a static compare at each emit point), 256 per event, newest over oldest.
 // Written on the game thread, read from the drill's thread under one lock.
 //
@@ -49,6 +49,8 @@ enum Event : int {
     kRefused,      // HOST: a request answered with a refusal. i0 op, i1 reason, i2 slot
     kBatteryBound, // a prop_atvcarbattery_C mirror bound by the prop lane (a client's arrival of a host-spawned battery). i0 the actor's object slot
     kBatteryCharged, // a save record applied onto a prop_atvcarbattery_C (a client's mirror takes the charge only from it). i0 the actor's object slot, f0 its charge after
+    kThrottle,     // a block's throttle edge was taken by this copy (atv_engine). i0 1 down / 0 up, i1 1 when this copy shows the engine (the drive sound is steered), i3 KeyTag
+    kEngine,       // a copy's engine sound was started or stopped for a seat change (atv_engine), after its calls ran. i0 0 start / 1 stop, i1 1 when every call ran, i2 1 when a start played the start cue, i3 KeyTag
     kEventCount
 };
 
