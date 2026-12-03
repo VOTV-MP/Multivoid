@@ -7,6 +7,7 @@
 #include "coop/world/spill_intent_judge.h"
 #include "coop/world/spill_mark_bound.h"
 #include "coop/world/spill_poo_step.h"
+#include "coop/world/spill_replay.h"
 #include "coop/world/spill_word_match.h"
 
 #include "coop/interactables/grime_judge.h"
@@ -58,12 +59,7 @@ UE_FACT_FN(kRowFinishSpawningActor, "spill_sync", L"GameplayStatics", L"FinishSp
 UE_FACT_FN(kRowAddParticle, "spill_sync", L"bloodDecalMaster_C", L"addParticle", Declared);
 constexpr int kBloodTag = 0x424C4431;   // 'BLD1'
 constexpr size_t kCap = 64;
-constexpr size_t kMaxSpills = 512;       // the host's spills kept for a joiner
 constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken by a tick
-constexpr size_t kMaxLeaves = 512;       // the host's fallen leaves kept for a joiner
-constexpr size_t kMaxBlood = 512;        // the host's bleeding drops kept for a joiner
-constexpr size_t kMaxWorldMarks = 512;   // the host's world blood and poo splats kept for a joiner: the cap of every other record here, whose
-                                         // replay of 512 words of 92 bytes a joiner already takes
 // The words of a joiner's whole replay (the four records, each at its cap). The reliable drain hands every word that arrived
 // to OnState in one pass (event_feed.cpp's TryGetReliable loop) and the client's tick takes the inbox once a frame, and not at
 // all until its world is announced, so the inbox holds the replay whole: a smaller one dropped the marks, which go last.
@@ -152,15 +148,7 @@ size_t g_leafPeak = 0;                              // the most leaves pending a
 uint32_t g_leavesDropped = 0;                       // leaves past kMaxLeafPending, which no lane takes
 coop::net::RefusalTally g_leafOverflow{"spill"};    // said once per window, with the count
 
-// HOST: every spill it sent, for its end and a joiner. CLIENT: every host spill made here, for this player's wipe.
-struct Sent {
-    ue_wrap::CachedObjRef decal;
-    Payload p{};
-};
-std::vector<Sent> g_spills;
-std::vector<Sent> g_leafSpills;   // HOST: the fallen leaves it sent, for a joiner; a leaf's end goes by the grime lane
-std::vector<Sent> g_bloodSpills;  // HOST: the bleeding drops it sent, for a joiner: a bleeder never pushes a spill out of g_spills
-std::vector<Sent> g_worldMarks;   // HOST: the world blood and poo splats it sent: a bleeder's drops never push them out
+// CLIENT: every host spill made here, for this player's wipe (the host's records are spill_replay.h's).
 std::vector<Sent> g_copies;
 struct Intent {
     int slot = 0;
@@ -393,34 +381,13 @@ void* Body(int slot) {
     return body && R::IsLive(body) ? body : nullptr;
 }
 
-// The records of what the host sent, for a joiner and for an end: a leaf, the bleeding drops and the world's own marks (world
-// blood and poo splats) each have one, so none pushes a spill, or another, out of it.
-enum class Rec { Spill, Leaf, Blood, World };
-
 void Broadcast(coop::net::Session& s, void* decal, const Payload& p, Rec which = Rec::Spill) {
     // The record first: it is the host's world, replayed to every joiner; the send is only its delivery to the
     // clients connected now, and with none connected it fails.
-    std::vector<Sent>& record = which == Rec::Leaf ? g_leafSpills : which == Rec::Blood ? g_bloodSpills : which == Rec::World ? g_worldMarks : g_spills;
-    const size_t cap = which == Rec::Leaf ? kMaxLeaves : which == Rec::Blood ? kMaxBlood : which == Rec::World ? kMaxWorldMarks : kMaxSpills;
-    if (record.size() >= cap) record.erase(record.begin());
-    Sent row;
-    row.decal.Set(decal);
-    row.p = p;
-    record.push_back(row);
+    Keep(decal, p, which);
     if (s.SendReliable(coop::net::ReliableKind::SpillState, &p, sizeof(p))) ++g_sent;
     UE_LOGI("spill: a %ls landed at (%.0f %.0f %.0f)", coop::net::StringFromWireKey(p.cls).c_str(), p.loc[0], p.loc[1],
             p.loc[2]);
-}
-
-// The live rows of the records a joiner is sent, in the order sent (the blood and world records not at all on the red arm
-// blood_replay_off); a row whose decal is gone is left out, the next tick says so to everyone (a leaf's end, the grime lane).
-template <class Fn>
-void ForEachReplayRow(Fn&& fn) {
-    for (const std::vector<Sent>* record : {&g_spills, &g_leafSpills, &g_bloodSpills, &g_worldMarks}) {
-        if ((record == &g_bloodSpills || record == &g_worldMarks) && BloodReplayOff()) continue;
-        for (const Sent& row : *record)
-            if (row.decal.Get()) fn(record, row);
-    }
 }
 
 // Where a pour was heard: its bottle, or the projectile it poured if the bottle has ended since.
@@ -490,7 +457,7 @@ void HostTick(coop::net::Session& s) {
         }
     }
     // A leaf's end is the grime lane's (every peer destroys its own on the ended mark), so it leaves the record unsaid.
-    for (auto it = g_leafSpills.begin(); it != g_leafSpills.end();) it = it->decal.Get() ? std::next(it) : g_leafSpills.erase(it);
+    ForgetEndedLeaves();
     std::vector<Intent> intents;
     intents.swap(g_intents);
     for (const Intent& in : intents) {
@@ -536,19 +503,7 @@ void HostTick(coop::net::Session& s) {
     }
     g_flights.clear();   // the host flies its own: nothing to remember of them
     for (auto it = g_foreign.begin(); it != g_foreign.end();) it = it->projectile.Get() ? std::next(it) : g_foreign.erase(it);
-    for (std::vector<Sent>* record : {&g_spills, &g_bloodSpills, &g_worldMarks})
-        for (auto it = record->begin(); it != record->end();) {
-            if (it->decal.Get()) {
-                ++it;
-                continue;
-            }
-            Payload gone = it->p;
-            gone.process = kGone;
-            gone.splash = 0;
-            if (!s.SendReliable(coop::net::ReliableKind::SpillState, &gone, sizeof(gone))) break;
-            UE_LOGI("spill: a %ls was wiped away", coop::net::StringFromWireKey(gone.cls).c_str());
-            it = record->erase(it);
-        }
+    SayEndedRows(s);
 }
 
 // CLIENT: an intent for the host. An outbox at its cap loses it, counted and said.
@@ -665,10 +620,7 @@ void Reset() {
     g_foreign.clear();
     g_landed.clear();
     g_leafLanded.clear();
-    g_spills.clear();
-    g_leafSpills.clear();
-    g_bloodSpills.clear();
-    g_worldMarks.clear();
+    ClearRecords();
     g_copies.clear();
     ResetMatches();
     g_intents.clear();
@@ -733,15 +685,7 @@ void OnIntent(int senderSlot, const coop::net::SpillPayload& p) {
 void QueueConnectBroadcastForSlot(int slot) {
     coop::net::Session* s = Live();
     if (!s || s->role() != coop::net::Role::Host) return;
-    size_t sent = 0, leaves = 0, blood = 0;
-    ForEachReplayRow([&](const std::vector<Sent>* record, const Sent& row) {
-        Payload again = row.p;
-        again.splash = 0;   // a replay: it landed long ago
-        if (s->SendReliableToSlot(slot, coop::net::ReliableKind::SpillState, &again, sizeof(again)))
-            (record == &g_leafSpills ? leaves : record == &g_spills ? sent : blood)++;
-    });
-    if (sent || leaves || blood)
-        UE_LOGI("spill: %zu spills, %zu fallen leaves and %zu blood marks and poo splats again for slot %d", sent, leaves, blood, slot);
+    ReplayTo(*s, slot);
 }
 
 void OnPeerLeft(int slot) { ResetIntentBudgetOf(slot); }
@@ -757,9 +701,9 @@ void OnDisconnect() {
 }
 
 BloodTally Blood() {
-    uint32_t pending = 0, replayable = 0;
+    uint32_t pending = 0;
     for (const Landed& l : g_landed) pending += l.blood ? 1u : 0u;
-    ForEachReplayRow([&](const std::vector<Sent>*, const Sent&) { ++replayable; });
+    const uint32_t replayable = static_cast<uint32_t>(ReplayableRows());
     return BloodTally{pending, g_bloodTaken, g_bloodMade, g_bloodForeign.load(), g_bloodRemoved, g_bloodRefused, g_pooTaken, g_pooMade,
                       g_pooRemoved, g_pooRefused, g_refused, g_met, ClassesLoaded(), g_unrouted, g_inboxDropped, replayable, IntentsDropped()};
 }
