@@ -75,6 +75,7 @@ struct AtvEntry {
     // blocks carry on).
     bool     engineShown  = false;
     bool     driveSounding = false;
+    bool     driveSaid    = false;   // its drive sound has been logged once (never reset: a line per ATV)
     bool     throttle     = false;
     bool     hornHeld     = false;
     bool     hornLatch    = false;

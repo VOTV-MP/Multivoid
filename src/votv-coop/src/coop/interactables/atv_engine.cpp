@@ -10,7 +10,6 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_drill_events.h"
-#include "coop/interactables/atv_index_internal.h"
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
@@ -66,6 +65,8 @@ bool RedStopOff() {
 // dismount of this peer's player (OnDismountPost, `gameSwitchedOff`: the game has just stopped every sound this copy made, ours
 // included, so what this peer shows is nothing, whatever the entry last held). `withCue` is false for a start of an engine
 // that was already running (a seat adopted from a snapshot, the seat restored after the game's dismount): a cue announces a start.
+// A seat change and the game's dismount are two events: a sit, its yield and the leave inside one frame lets the sit's delayed
+// start (:761) run after the dismount's POST, so the loop may sound with nothing shown until the table's next change (accepted).
 void SettleEngine(AtvEntry& e, bool withCue, bool gameSwitchedOff) {
     if (!R::IsLiveByIndex(e.actor, e.idx)) return;   // an entry ending with its actor
     if (gameSwitchedOff) {
@@ -77,9 +78,12 @@ void SettleEngine(AtvEntry& e, bool withCue, bool gameSwitchedOff) {
     if (want == e.engineShown) return;
     if (want) {
         if (RedSoundOff()) return;
-        const bool ok = A::EngineStart(e.actor, withCue);
-        if (ok) e.engineShown = true;
+        bool anyOn = false;
+        const bool ok = A::EngineStart(e.actor, withCue, anyOn);
+        if (ok || anyOn) e.engineShown = true;   // a start that failed part way left a component on: its stop must run
         if (ok) SteerDriveSound(e);   // a throttle already taken (the joiner's adopt block, a late seat) sounds at once
+        // The game's dismount ended with its stop cue (ATV.cpp:637-643), which a copy whose engine goes on must not blip.
+        if (gameSwitchedOff) A::EngineStopCueOff(e.actor);
         if (DE::On()) DE::Note(DE::kEngine, 0, ok ? 1 : 0, withCue ? 1 : 0, 0.f, 0.f, 0.f, DE::KeyTag(e.key));
         UE_LOGI("atv_engine: the engine of the ATV driven by slot %u started on this peer's copy (cue=%d, ok=%d)",
                 static_cast<unsigned>(e.seatOccupant), withCue ? 1 : 0, ok ? 1 : 0);
@@ -144,9 +148,11 @@ void SteerDriveSound(AtvEntry& e) {
     if (drive == e.driveSounding) return;
     if (drive && RedThrottleOff()) return;
     if (A::DriveSound(e.actor, drive)) e.driveSounding = drive;
-    if (detail::FirstSaying(L"engine drive sound", e.key))
+    if (!e.driveSaid) {
+        e.driveSaid = true;
         UE_LOGI("atv_engine: the drive sound of '%ls' is %s on this peer's copy (said once per ATV)", e.key.c_str(),
                 e.driveSounding ? "on" : "off");
+    }
 }
 
 void TakeThrottle(AtvEntry& e, uint8_t driveBits) {

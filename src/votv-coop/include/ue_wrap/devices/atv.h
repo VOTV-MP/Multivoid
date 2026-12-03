@@ -202,15 +202,18 @@ enum class EngineComponent : uint8_t { StartCue, DriveLoop, DriveStart, DriveBra
 // GetThrottle: the driver's forward or back key is down on this copy (false when the fields did not resolve).
 // ReadIsDown: the game's own isDown() (fuel, battery or health at 0, underwater, zapped), a pure function; false when the
 // call did not run. EngineStart: the sit's tail, the loop and the exhaust on and the start cue too when `withCue`; the game
-// starts nothing on a down ATV, and neither does this (true). EngineStop: the dismount's, every sound off, the drive sound
-// eased back when `wasDriving`, the stop cue unless down. DriveSound: the sound branch of sound_drive, the drive sound and
-// the volume timeline's Play on, or the brake sound and its Reverse off; nothing on a down ATV (true). Each returns false on
-// null, an unresolved field or a failed call. ReadEngineComponentActive: UActorComponent::IsActive of one component; false
-// when it could not be read, `active` then untouched. Game thread.
+// starts nothing on a down ATV, and neither does this (true). `anyOn` is true once a component switched on, so a start that
+// failed part way is still something to stop. EngineStop: the dismount's, every sound off, the drive sound
+// eased back when `wasDriving`, the stop cue unless down. EngineStopCueOff: the stop cue alone off, for a copy the game's own
+// dismount just played it on while another peer's engine runs on. DriveSound: the sound branch of sound_drive, the drive
+// sound and the volume timeline's Play on, or the brake sound and its Reverse off; nothing on a down ATV (true). Each
+// returns false on null, an unresolved field or a failed call. ReadEngineComponentActive: UActorComponent::IsActive of one
+// component; false when it could not be read, `active` then untouched. Game thread.
 bool GetThrottle(void* atv);
 bool ReadIsDown(void* atv, bool& down);
-bool EngineStart(void* atv, bool withCue);
+bool EngineStart(void* atv, bool withCue, bool& anyOn);
 bool EngineStop(void* atv, bool wasDriving);
+bool EngineStopCueOff(void* atv);
 bool DriveSound(void* atv, bool on);
 bool ReadEngineComponentActive(void* atv, EngineComponent c, bool& active);
 

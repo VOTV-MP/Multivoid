@@ -10,6 +10,7 @@
 #include "ue_wrap/core/reflection.h"
 
 #include <cstddef>
+#include <initializer_list>
 
 namespace ue_wrap::atv {
 namespace {
@@ -35,13 +36,24 @@ bool SetPartActive(void* atv, EngineComponent c, bool on) {
 }  // namespace
 
 // The game's sit starts the cue, the loop and the exhaust after its Delay(0), unless isDown() (ATV.cpp:542-558).
-bool EngineStart(void* atv, bool withCue) {
+bool EngineStart(void* atv, bool withCue, bool& anyOn) {
+    anyOn = false;
     bool down = false;
     if (!ReadIsDown(atv, down)) return false;
     if (down) return true;
-    bool ok = !withCue || SetPartActive(atv, EngineComponent::StartCue, true);
-    ok = SetPartActive(atv, EngineComponent::DriveLoop, true) && ok;
-    return SetPartActive(atv, EngineComponent::Exhaust, true) && ok;
+    bool ok = true;
+    for (const EngineComponent c : {EngineComponent::StartCue, EngineComponent::DriveLoop, EngineComponent::Exhaust}) {
+        if (c == EngineComponent::StartCue && !withCue) continue;
+        const bool on = SetPartActive(atv, c, true);
+        anyOn = anyOn || on;
+        ok = on && ok;
+    }
+    return ok;
+}
+
+// The stop cue the game's own dismount plays at its end (ATV.cpp:637-643), switched off again.
+bool EngineStopCueOff(void* atv) {
+    return atv && R::IsLive(atv) && SetPartActive(atv, EngineComponent::Stop, false);
 }
 
 // The game's dismount (ATV.cpp:584-644), without its keys, which this copy never wrote.
