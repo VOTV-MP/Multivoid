@@ -22,6 +22,7 @@
 #include "coop/dev/director/input_stub.h"
 #include "coop/dev/director/leg_blocker.h"
 #include "coop/dev/director/routes.h"
+#include "coop/dev/director/stuck_watch.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -282,7 +283,8 @@ class GotoProcess : public IProcess {
 public:
     // `onLevel`: the goal is arrived at on its own level (a walk-to, a carry-to), so a walker the route
     // left under or over it keeps going -- stuck there, it re-paths from where it stands.
-    GotoProcess(DirectorGoal& goal, bool onLevel) : goal_(goal), onLevel_(onLevel) {}
+    // `carry`: the walker holds a prop, which the game's teleport would drop (stuck_watch.h).
+    GotoProcess(DirectorGoal& goal, bool onLevel, bool carry = false) : goal_(goal), onLevel_(onLevel), carry_(carry) {}
     const char* Name() const override { return "Goto"; }
     int Priority() const override { return 50; }
     bool IsActive(const PlayerContext& ctx) const override {
@@ -295,6 +297,7 @@ public:
             if (isRagdoll) {   // down: no steering, no stuck count, no run key until it is up
                 fell_ = true;
                 sinceProgress_ = 0;
+                watch_.Pause();
                 LetRunGo();
                 return ProcStatus::Working;
             }
@@ -307,6 +310,7 @@ public:
             }
         }
         if (detour_.Active()) {   // looking for a way round a slope the body cannot climb: stand while it does
+            watch_.Pause();
             std::vector<ue_wrap::FVector> route;
             const detour::Search::Step step = detour_.Advance(ctx.player, &route);
             if (step == detour::Search::Step::Working) return ProcStatus::Working;
@@ -394,6 +398,18 @@ public:
             UE_LOGI("director/Goto: leg %d reached (toPile=%.0f) -- the route was partial, re-path from here", legs_, toPile);
             pathed_ = false; waypoints_.clear(); wp_ = 0; lastWp_ = 0; bestWp_ = 1e9f; bestPile_ = 1e9f;
             return ProcStatus::Working;
+        }
+        if (const float stuckS = watch_.Tick([&] { return RouteLeftCm(ctx.pos, waypoints_, wp_, goal_.targetPos); });
+            stuckS > 0.f) {
+            const StuckAnswer answer = HopPastStuck(goal_, ctx.player, ctx.pos, legs_ + 1, ++stuckHits_, carry_, stuckS,
+                                                    waypoints_, wp_);
+            if (answer == StuckAnswer::Ended) return ProcStatus::Failed;
+            if (answer == StuckAnswer::Hopped) {   // the route is asked again from the stand
+                pathed_ = false; waypoints_.clear(); wp_ = 0; lastWp_ = 0; bestWp_ = 1e9f; bestPile_ = 1e9f;
+                sinceProgress_ = 0;
+                detour_.Cancel();
+                return ProcStatus::Working;
+            }
         }
         // Progress = advanced a waypoint OR closer to the current waypoint OR closer to the pile.
         bool progressed = false;
@@ -553,6 +569,9 @@ private:
 
     DirectorGoal& goal_;
     const bool onLevel_;
+    const bool carry_;
+    StuckWatch watch_;
+    int    stuckHits_ = 0;     // STUCK said on this walk
     bool   pathed_ = false;
     bool   partial_ = false;   // the current route stops short of the goal: its end is a leg boundary
     int    legs_ = 0;
@@ -751,7 +770,7 @@ void AddCarryToProcesses(ControlManager& mgr, DirectorGoal& goal) {
     // it, move the pawn and re-grab the prop with a null component: a release/re-grab pair and a prop jump in
     // the very stream the drill judges. The walker grabbed near the base, so there is little to save either.
     goal.walkFromHere = true;
-    mgr.Add(std::make_unique<GotoProcess>(goal, /*onLevel*/ true));
+    mgr.Add(std::make_unique<GotoProcess>(goal, /*onLevel*/ true, /*carry*/ true));
     mgr.Add(std::make_unique<ReachProcess>(goal));
 }
 
