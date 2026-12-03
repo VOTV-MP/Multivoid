@@ -75,3 +75,53 @@ host's copy has an element id `[?]`.
 - A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
 - A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
 - Every behaviour above is `[?]` until the lane's drill has run on the rig.
+
+## Buried loot, digging and the metal detector
+
+The underground spawner (`undergroundGarbageSpawner_C::Timer`) buries a random item (a `dirthole_item_C`, ten minutes'
+life) near the gamemode's `mainPlayer`, so each machine buried its own loot around its own player. A shovel's dig
+(`mainPlayer_C`'s `dig` notify) spawns a `dirthole_C`. Its begin play is the reveal: the buried item within 40 cm gives
+up its item, and the buried item goes. A hole has no save. Before, the host's buried coal never reached slot 1, and slot
+1's dig revealed its own copy of an item on slot 1 alone `[V]`. Now:
+
+- **Spawner** (`coop/world/dig_sync`). A client's timer is refused. After its own run, the host runs it once for each
+  client's body, so loot still turns up around every player. Buried items cross on the building lane
+  (`coop/building`): `dirthole_item_C` and its two variants are three more classes of its family. Their copies don't
+  tick (so they never run out their own life), and get their key from the record, because the item's own `loadData`
+  doesn't set it.
+- **Dig**. A hole's reveal is refused on a client. A hole the client's own player dug goes to the host (`DigAsk`: place,
+  rotation, ground) and is taken away. The host checks it (the sender within 5 m, three a second) and digs the same
+  hole, whose reveal runs there and whose item crosses on the prop lanes.
+- **Holes**. The host names each of its holes to every client (`DigHole`, and to a joiner when its world is ready), and
+  names its going. A client shows a copy. A dirt ball touching a copy is refused, since the host's ball fills the
+  host's hole. If a client's player fills a copy by hand, the fill goes to the host, which fills its own hole when that
+  player is within 10 m. Otherwise the copy comes back.
+- **Detector** (`coop/props/detector_sync`). `comp_metalDetector_C::checkRadius` runs every 0.25 s while the detector is
+  on. It traces 5 m along the detector's own forward vector, finds the closest buried item within 25 m of the hit that
+  lies ahead of the hit along that vector, and sets the strength (`powr`) and the beep interval (`maxt`). It then shows
+  a pulse at the hit and beeps (`detectbeep`). After each of its own checks, the holder sends the hit, normal, strength
+  and found flag (`DetectorPulse`). The host plays a client's pulse, if its hit is within 10 m of the client's body, and
+  passes it on. The other players show the pulse and beep at the holder's body, with the game's own interval and pitch.
+
+On the fork's build, a fork-only probe (three players) `[V]`:
+- The host's buried coal reached both clients.
+- Slot 1's dig reached the host: the host dug, revealed the coal, and its hole and coal showed on all three.
+- Slot 1's detector found the coal (strength 210), and the host and slot 2 showed its pulses and played the faster beep.
+
+Not checked on the rig: the real shovel montage (the drill's `useShovel` plays no notify there), a fill, or a bury.
+
+## A dropped item
+
+A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
+drop does not await, and one with a number past its class's range (the water above `maxHeight`, soap above 10000, concrete
+above 20 units or above the units the bucket had when its sender took it, a bag above its cap, a trowel above 5). A refusal
+is final for the record: the element's rows are not held back, and the host's row of the element goes to the sender, when the
+host's copy has an element id `[?]`.
+
+## Open
+
+- The pour props a dip or a tip births (`prop_sponge_bucketpour_C`) come from every peer's own tick, the client's matched to
+  the host's births `[?]`.
+- A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
+- A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
+- Every behaviour above is `[?]` until the lane's drill has run on the rig.

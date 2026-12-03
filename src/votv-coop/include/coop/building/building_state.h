@@ -72,11 +72,12 @@ struct Decoded {
     NailMark                        nailMark;         // nailmark
 };
 
-// Whether `name` is one of the fourteen wall, poster and nail classes: customWall_C, customWall_unfinished_C,
-// customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, nail_C, nail_ax_C,
-// nail_ax_super_C, nail_ball_C, nail_long_C, nail_super_C, nail_pin_C.
+// Whether `name` is one of the seventeen wall, poster, buried item and nail classes: customWall_C, customWall_unfinished_C,
+// customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, dirthole_item_C,
+// dirthole_item_3am_C, dirthole_item_goreSlither_C, nail_C, nail_ax_C, nail_ax_super_C, nail_ball_C, nail_long_C,
+// nail_super_C, nail_pin_C. A buried item is loot under the ground (coop/world/dig_sync).
 bool IsFamilyName(const std::wstring& name);
-inline constexpr size_t kFamilyCount = 14;
+inline constexpr size_t kFamilyCount = 17;
 const wchar_t* FamilyName(size_t index);  // the names above, in order; null past kFamilyCount
 
 // The seven nail classes of the family (the last seven names): a record of one carries the nail's suffix.
@@ -93,6 +94,9 @@ bool NailBroken(const ue_wrap::save_record::SaveRecord& rec);
 // The wall classes that carry health (a negative one is refused).
 bool IsHealthWallName(const std::wstring& name);
 
+// The buried item classes: a client's copy runs no tick, so it never runs out its own life (the host's ends it).
+bool IsBuriedName(const std::wstring& name);
+
 // ---- the host's encoders ----
 // False when the op cannot be written: a key or class a wire field cannot hold, a class outside the family, or a suffix
 // that does not match the class (a nail takes one, nothing else does).
@@ -106,7 +110,7 @@ bool EncodeMark(uint32_t eid, const Mark& mark, std::vector<uint8_t>& out);
 bool EncodeNailMark(const NailMark& mark, std::vector<uint8_t>& out);
 
 // The receive edge's judge on a whole op, before any field is used: the op is one of the five, the eid is in the host's
-// element range, a class is exactly one of the fourteen, a key is one a piece can carry, a birth's header key and class
+// element range, a class is exactly one of the seventeen, a key is one a piece can carry, a birth's header key and class
 // equal its record's, the record's transform is finite with its location within kMaxCoord and its scale components in
 // (0, 100] (a sanity bound: the measured walls are 2/0.2/1, the posters and the nails 1), every float of the record is
 // finite and a wall's health is not negative, the record has no signal rows, and no byte is left over. A nail's record

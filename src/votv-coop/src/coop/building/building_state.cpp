@@ -24,12 +24,14 @@ namespace W  = coop::save_record_wire;
 namespace SR = ue_wrap::save_record;
 namespace N  = coop::net;
 
-// The walls and posters, then the nails: the last kNailCount names are the nail classes.
-constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
-                                      L"customWall_rad_C", L"poster_C",                L"poster_c_C",
-                                      L"poster_treehouse_C", L"nail_C",                L"nail_ax_C",
-                                      L"nail_ax_super_C",  L"nail_ball_C",             L"nail_long_C",
-                                      L"nail_super_C",     L"nail_pin_C"};
+// The walls, posters and buried items, then the nails: the last kNailCount names are the nail classes.
+constexpr const wchar_t* kFamily[] = {L"customWall_C",        L"customWall_unfinished_C", L"customWall_wetConcrete_C",
+                                      L"customWall_rad_C",    L"poster_C",                L"poster_c_C",
+                                      L"poster_treehouse_C",  L"dirthole_item_C",         L"dirthole_item_3am_C",
+                                      L"dirthole_item_goreSlither_C",
+                                      L"nail_C",              L"nail_ax_C",               L"nail_ax_super_C",
+                                      L"nail_ball_C",         L"nail_long_C",             L"nail_super_C",
+                                      L"nail_pin_C"};
 static_assert(sizeof(kFamily) / sizeof(kFamily[0]) == kFamilyCount, "kFamilyCount names the family's classes");
 constexpr size_t kNailCount = 7;
 constexpr float kMaxScale = 100.f;  // a sanity bound on a record's scale components, no measurement behind it
@@ -208,6 +210,10 @@ bool NailBroken(const SR::SaveRecord& rec) { return !rec.bools.empty() && !rec.b
 
 bool IsHealthWallName(const std::wstring& name) {
     return name == L"customWall_C" || name == L"customWall_wetConcrete_C" || name == L"customWall_rad_C";
+}
+
+bool IsBuriedName(const std::wstring& name) {
+    return name == L"dirthole_item_C" || name == L"dirthole_item_3am_C" || name == L"dirthole_item_goreSlither_C";
 }
 
 bool EncodeBirth(uint32_t eid, bool damaged, const std::wstring& key, const std::wstring& cls, const SR::SaveRecord& rec,

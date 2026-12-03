@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 329;
+inline constexpr uint16_t kProtocolVersion = 330;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1530,6 +1530,20 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // CLIENT->HOST: a dirt hole this client's player dug with a shovel, its own reveal refused and the hole taken away
+    // (coop/world/dig_sync); the host judges it and digs the same hole, whose reveal and hole the prop lanes carry. Never
+    // relayed; not pre-world. DigAskPayload.
+    DigAsk = 355,
+
+    // CLIENT->HOST a check of this client's player's metal detector, HOST->ALL its own or a client's it passed on
+    // (coop/props/detector_sync): the hit, its normal, the strength and whether anything was found. Not pre-world.
+    // DetectorPulsePayload.
+    DetectorPulse = 356,
+
+    // HOST->ALL a dirt hole the host's world has (op 0, its place and ground) or no longer has (op 1); CLIENT->HOST a
+    // hole's copy this client's player filled (op 1). coop/world/dig_sync. Not pre-world. DigHolePayload.
+    DigHole = 357,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2541,6 +2555,39 @@ struct PropSwitchPayload {
     uint8_t  pad;     // zero
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
+
+// A dirt hole a client's player dug (DigAsk): its place and rotation as the shovel's notify spawned it, and its ground
+// (`mattype`: 0 dirt or grass, 1 gravel, 2 sand).
+struct DigAskPayload {
+    float x, y, z;
+    float pitch, yaw, roll;
+    int32_t ground;
+};
+static_assert(sizeof(DigAskPayload) == 28, "DigAskPayload must be 28 bytes");
+
+// A metal detector's check (DetectorPulse): the trace's hit, its normal (each axis times 127), the strength (0 to 255),
+// flags (1 the trace hit, 2 something was found) and, from the host, the slot of the player whose detector it is.
+struct DetectorPulsePayload {
+    float x, y, z;
+    int8_t nx, ny, nz;
+    uint8_t powr;
+    uint8_t flags;
+    uint8_t slot;
+    uint8_t _pad[2];
+};
+static_assert(sizeof(DetectorPulsePayload) == 20, "DetectorPulsePayload must be 20 bytes");
+
+// A dirt hole (DigHole): the host's id for it, the op (0 there, 1 gone), its ground (`mattype`) and, for op 0, its
+// place and rotation.
+struct DigHolePayload {
+    uint32_t id;
+    uint8_t op;
+    uint8_t ground;
+    uint8_t _pad[2];
+    float x, y, z;
+    float pitch, yaw, roll;
+};
+static_assert(sizeof(DigHolePayload) == 32, "DigHolePayload must be 32 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
