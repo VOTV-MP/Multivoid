@@ -94,6 +94,11 @@ std::atomic<unsigned long long> g_cancelled{0};
 // Rate latch for the sub-level lines: a trigger volume can fire its travel more than once.
 unsigned long long g_subLevelLogged = 0;
 
+// The player's line about a closed way has its own pace, apart from the log's: each trip into a closed way is answered,
+// and a burst of them from one trigger volume is one line. Game thread.
+constexpr unsigned long long kToldAgainMs = 5000;
+unsigned long long g_toldAtMs = 0;
+
 // insomniac_C and skullzone_C blank the game instance's slot name just before their travel, and the
 // value is gone by the time the travel is seen, so the last one read is kept to put back. Read on the
 // game thread; a session's start clears it before its first tick.
@@ -164,12 +169,15 @@ void RefuseSubLevelTravel(const R::FName& level, void* author) {
     coop::death_revive::NoteSubLevelTravelRefused();
     const unsigned long long n = ++g_subLevelLogged;
     const bool say = n <= 8 || (n % 50) == 0;
+    const unsigned long long nowMs = ::GetTickCount64();
+    const bool tell = g_toldAtMs == 0 || nowMs - g_toldAtMs >= kToldAgainMs;
+    if (tell) g_toldAtMs = nowMs;
     if (say)
         UE_LOGW("run_end_travel: REFUSED lib_C::loadLevel(\"%ls\") authored by %ls (#%llu) -- a session holds "
                 "one world, so the player stays in it", R::ToString(level).c_str(), R::ClassNameOf(author).c_str(), n);
     void* const trip = IsTripAuthor(author) ? author : nullptr;
     const int32_t tripIdx = trip ? R::InternalIndexOf(trip) : -1;
-    ue_wrap::game_thread::Post([say, trip, tripIdx] {
+    ue_wrap::game_thread::Post([tell, trip, tripIdx] {
         if (trip && R::IsLiveByIndex(trip, tripIdx) && IsTripAuthor(trip)) {
             const bool ended = ue_wrap::component_calls::CallParamlessNamed(trip, L"K2_DestroyActor");
             UE_LOGI("run_end_travel: the %ls that came for the player ended with its trip ok=%d", R::ClassNameOf(trip).c_str(),
@@ -181,7 +189,7 @@ void RefuseSubLevelTravel(const R::FName& level, void* author) {
             const bool ok = ue_wrap::field_io::WriteFStringField(gi, off, g_slotName);
             UE_LOGI("run_end_travel: the slot name the refused travel blanked is back ok=%d", ok ? 1 : 0);
         }
-        if (!say) return;
+        if (!tell) return;
         const char* text = l10n::T("That way is closed while playing together.");
         coop::chat_feed::Push(coop::text::FromUtf8Lossy(text, std::strlen(text)),
                               coop::chat_feed::Keep::Transient);
@@ -362,6 +370,7 @@ void Tick() {
 void OnSessionStart() {
     g_slotName.clear();
     g_slotNameNextMs = 0;
+    g_toldAtMs = 0;
     // Nothing world-scoped is carried across sessions, and this lane now holds nothing that is:
     // both authors are judged by name against the object in hand. What is reset is the counters
     // and the one-shot warnings. The watch itself is process-wide and outlives a session.
