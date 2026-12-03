@@ -1585,6 +1585,10 @@ enum class ReliableKind : uint16_t {
     // every one. Not pre-world. GlueBornPayload.
     GlueBorn = 377,
 
+    // CLIENT->HOST a glue point its player's glue bottle left on a prop (coop/props/joint_sync): the host makes it on its
+    // copy of that prop and sends it to all as GlueBorn. Never relayed; not pre-world. GlueBornPayload.
+    GlueAsk = 378,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender

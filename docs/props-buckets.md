@@ -109,14 +109,21 @@ there alone. Now (`coop/props/joint_sync`) they are the host's:
   makes; the strut crosses as the host's prop, and its ends go to all (`GstTie`), a joiner every strut, so each copy
   is tied as the host's. A client's own `attach` is refused.
 - **Glue:** a glue bottle's tick leaves a `gluePoint_C` where its nozzle touches, and two that meet tie their props. A
-  client refuses the bottle's own tick; the host's points on a prop go to all (`GlueBorn`), a joiner every one. A
-  point on the level stays the host's alone.
+  client refuses the tick of every copy but the bottle in its own player's hand, which glues as the game does: a point
+  it leaves on a prop is taken away there and asked of the host (`GlueAsk`: the prop and the point's place in its frame),
+  which makes it on its copy when the sender's body is within 4 m, two a second at most. Every point the host makes on a
+  prop goes to all (`GlueBorn`), a joiner every one. A point on the level stays its maker's alone.
 
 `[V]` (on the fork's build, a fork-only probe, three peers): slot 1 welded one pair of props, the host welded another and
 made a strut between a third. Both welds held on all three (slot 1's weld its own weld actor, keyed as the host's),
 the strut was tied on both clients, and slot 2, joining after, was sent both welds and the strut's tie. Each client
 refused its copies' glue bottle ticks; the host's one glue point landed on the level, so a point on a prop and a
 client's strut maker were not run.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): slot 1, a glue bottle in its hand, pressed its nozzle to a crate;
+each point its bottle left was asked of the host, which made it on its copy, and the host and slot 1 each held 16 points
+on that crate at the end, slot 2 (joining after) made the host's. Asks closer than half a second apart were refused, as
+the pacing holds them. Not run: the host's own bottle on a prop (its nozzle in the test met nothing).
 
 ## A dropped item
 

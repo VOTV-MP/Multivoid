@@ -6,7 +6,8 @@
 // `fix a`) and shows its ghost; its release spawns a prop_gst_C at the ghost with actor_a, actor_b (the aim's),
 // loc_b, fix_a and fix_b set and calls its `attach`, which ties its two constraints. prop_glue_C's tick sphere-traces
 // from its nozzle and, on a new hit (`glued`), spawns a gluePoint_C there with `glueda` the hit actor, attached to it;
-// two glue points that overlap tie their actors with a constraint.
+// two glue points that overlap tie their actors with a constraint. A client's own bottle in its hand glues as the game
+// does; the point it left on a prop is taken away there and asked of the host, whose point goes to all.
 
 #include "coop/props/joint_sync.h"
 
@@ -16,6 +17,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/actor_frame.h"
 #include "coop/props/save_key.h"
 #include "ue_wrap/core/call.h"
@@ -26,6 +28,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -301,21 +304,51 @@ std::unordered_map<void*, bool> g_wasGlued;   // HOST: each bottle's `glued` bef
 struct ParkedGlue { N::GlueBornPayload p; uint64_t at; };
 std::vector<ParkedGlue> g_parkedGlue;   // CLIENT
 
+// CLIENT: a bottle in this player's own hand glues as the game does (its point is asked of the host below); every other
+// copy's tick is refused, the host's bottles being the host's.
+bool MineInHand(void* bottle) { return bottle && bottle == coop::hand_item::LocalHandActor(); }
+uint64_t g_glueAskAt[N::kMaxPeers] = {};   // HOST: each slot's last glue ask taken
+uint32_t g_glueAsked = 0;                  // CLIENT
 sg::Verdict OnGluePre(const sg::Call& c) {
-    if (IsClient()) {
+    if (IsClient() && !MineInHand(c.object)) {
         ++g_refused;
         return sg::Verdict::Cancel;
     }
-    if (IsHost()) {
+    if (IsHost() || IsClient()) {
         const bool* g = Field<bool>(c.object, L"glued");
         g_wasGlued[c.object] = g && *g;
     }
     return sg::Verdict::Run;
 }
+// CLIENT: the point this player's bottle just left on a prop is the host's: it goes, and its place is asked.
+void ClientGlued() {
+    for (void* o : R::FindObjectsByClass(L"gluePoint_C")) {
+        if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
+        bool known = false;
+        for (const Point& q : g_points) known = known || q.actor == o;
+        if (known) continue;
+        void** on = Field<void*>(o, L"glueda");
+        const uint32_t eid = on ? PropEid(*on) : 0;
+        FVector at{};
+        N::GlueBornPayload p{};
+        if (!eid || !E::TryGetActorLocation(o, at) || !AF::ToLocal(*on, at, p.rel)) {
+            g_points.push_back({o, {}});   // on the level or a creature: this player's alone, as before
+            continue;
+        }
+        p.eid = eid;
+        E::DestroyActor(o);
+        if (g_session->SendReliable(N::ReliableKind::GlueAsk, &p, sizeof(p)) && ++g_glueAsked <= 8)
+            UE_LOGI("joint_sync: CLIENT this player's glue on eid %u -- asked of the host", eid);
+    }
+}
 void OnGluePost(const sg::Call& c) {
-    if (!IsHost()) return;
+    if (!IsHost() && !IsClient()) return;
     const bool* g = Field<bool>(c.object, L"glued");
     if (!g || !*g || g_wasGlued[c.object]) return;
+    if (IsClient()) {
+        ClientGlued();
+        return;
+    }
     for (void* o : R::FindObjectsByClass(L"gluePoint_C")) {
         if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
         bool known = false;
@@ -345,13 +378,46 @@ bool GlueHere(const N::GlueBornPayload& p) {
     if (!pt) return true;
     if (void** g = Field<void*>(pt, L"glueda")) *g = on;
     if (E::FinishDeferredSpawn(pt, at, ue_wrap::FRotator{})) E::AttachActorToActorKeepWorld(pt, on, false);
+    g_points.push_back({pt, p});   // the host's: this player's next glue does not take it for its own
     if (++g_glues <= 8) UE_LOGI("joint_sync: CLIENT glue point on eid %u made, as the host's", p.eid);
     return true;
 }
 
 bool g_ready[N::kMaxPeers] = {};   // HOST
 
+// HOST: a client's glue point, within reach of its player's body (its bottle is in its hand), two a second at most.
+constexpr float kGlueReachCm = 400.f;
+constexpr uint64_t kGlueGapMs = 500;
+
 }  // namespace
+
+void OnGlueAsk(int senderSlot, const N::GlueBornPayload& p) {
+    if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+    void* const on = Prop(p.eid);
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(senderSlot));
+    void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
+    FVector at{}, by{};
+    const uint64_t now = ::GetTickCount64();
+    const char* why = !on                                                             ? "no such prop here"
+                      : !body || !AF::ToWorld(on, p.rel, at) || !E::TryGetActorLocation(body, by) ? "its body or the prop did not read"
+                      : (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) >
+                                kGlueReachCm * kGlueReachCm                            ? "out of its reach"
+                      : g_glueAskAt[senderSlot] && now < g_glueAskAt[senderSlot] + kGlueGapMs ? "too soon"
+                                                                                       : nullptr;
+    if (why) {
+        if (++g_refused <= 8) UE_LOGW("joint_sync: HOST slot %d's glue on eid %u refused (%s)", senderSlot, p.eid, why);
+        return;
+    }
+    g_glueAskAt[senderSlot] = now;
+    void* const cls = ClassOf(L"gluePoint_C");
+    void* const pt = cls ? E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{}) : nullptr;
+    if (!pt) return;
+    if (void** g = Field<void*>(pt, L"glueda")) *g = on;
+    if (E::FinishDeferredSpawn(pt, at, ue_wrap::FRotator{})) E::AttachActorToActorKeepWorld(pt, on, false);
+    g_points.push_back({pt, p});
+    g_session->SendReliable(N::ReliableKind::GlueBorn, &p, sizeof(p));
+    if (++g_glues <= 8) UE_LOGI("joint_sync: HOST slot %d's glue point on eid %u made -- sent", senderSlot, p.eid);
+}
 
 void Install(N::Session* session) {
     g_session = session;

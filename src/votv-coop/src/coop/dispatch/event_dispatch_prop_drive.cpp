@@ -415,6 +415,16 @@ bool HandlePropDriveEvent(net::Session& session,
         ::coop::joint_sync::OnGstTie(p);
         break;
     }
+    case net::ReliableKind::GlueAsk: {
+        // CLIENT->HOST a glue point its player's bottle left on a prop (coop/props/joint_sync).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::GlueBornPayload)) break;
+        net::GlueBornPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (std::isfinite(p.rel[0]) && std::isfinite(p.rel[1]) && std::isfinite(p.rel[2]) && std::fabs(p.rel[0]) <= 10000.f &&
+            std::fabs(p.rel[1]) <= 10000.f && std::fabs(p.rel[2]) <= 10000.f)
+            ::coop::joint_sync::OnGlueAsk(msg.senderPeerSlot, p);
+        break;
+    }
     case net::ReliableKind::GlueBorn: {
         // HOST->ALL a glue point on a prop (coop/props/joint_sync).
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::GlueBornPayload)) break;

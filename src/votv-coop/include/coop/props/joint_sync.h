@@ -30,6 +30,7 @@ void Tick();
 void OnWeldAsk(int senderSlot, const coop::net::WeldAskPayload& p);
 void OnWeldBorn(const coop::net::WeldBornPayload& p);
 void OnGstAsk(int senderSlot, const coop::net::GstAskPayload& p);
+void OnGlueAsk(int senderSlot, const coop::net::GlueBornPayload& p);   // HOST
 void OnGstTie(const coop::net::GstTiePayload& p);
 void OnGlueBorn(const coop::net::GlueBornPayload& p);
 

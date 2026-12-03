@@ -50,6 +50,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::WirePulse:
     case ReliableKind::WeldAsk:
     case ReliableKind::GstAsk:
+    case ReliableKind::GlueAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:
