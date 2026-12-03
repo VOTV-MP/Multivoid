@@ -210,21 +210,26 @@ bool HostRejoin(const Fix& fx) {
             return !session.IsSlotConnected(1) || session.peerGenerationForSlot(1) != life1Gen;
         }))
         return false;
-    const Counters left = D::Snap();
+    // The only client gone, the lane closes its session (OnDisconnect on the last-peer-left edge) and zeroes its counts; a
+    // snapshot taken before that reset would be subtracted from the next session's counts. Wait for the reset, then every
+    // count below is this rejoined session's own.
+    if (!D::UntilGame("this host's lane to close the left session", D::kBoundSec,
+                      [] { return coop::ground_hose_sync::ReadCounters().statesSent == 0; }))
+        return false;
     std::string word;
     if (!D::AwaitMark("rejoin_ready", word, 400)) return false;
     // The keys again: a mark written before the rejoined life began would not count for it.
     PS::Mark("e_ends", D::EndsLine(fx));
     // The lane owes the joiner its set at the joiner's ready edge, and the words it owes are sent or dropped one by one: the
-    // count of states it sent since the first life left is what the joiner must have handled.
+    // count of states it sent in this session is what the joiner must have handled.
     if (!D::UntilGame("this host's lane to owe the rejoined life its hoses", 120,
-                      [&] { return coop::ground_hose_sync::ReadCounters().joinsAttempted > left.joinsAttempted; }))
+                      [] { return coop::ground_hose_sync::ReadCounters().joinsAttempted > 0; }))
         return false;
     if (!D::UntilGame("this host's lane to send or drop what it owes", D::kBoundSec,
-                      [&] { return coop::ground_hose_sync::ReadCounters().owedPending == 0; }))
+                      [] { return coop::ground_hose_sync::ReadCounters().owedPending == 0; }))
         return false;
     const Counters now = D::Snap();
-    PS::Mark("sent_join", std::to_string(now.statesSent - left.statesSent));
+    PS::Mark("sent_join", std::to_string(now.statesSent));
     return D::AwaitMark("ok_join", word, D::kBoundSec);
 }
 
