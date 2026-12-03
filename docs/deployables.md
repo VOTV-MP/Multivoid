@@ -72,9 +72,11 @@ end is the engine's end of play `[?]` until the rig proof. The host sends each h
 its key when it goes; a client lays the record on its copy, makes the copy when it has none, and ties it to its own
 faucet and sprinkler of those keys, so the faucet's water, which the appliance lane already shares, runs
 its sprinkler there too. A hose a client lays, re-lays, cuts from its sprinkler or takes up goes to the host
-as a route or a removal; the host checks it (a faucet of its world, the points in the world and no more
-than 512, the sender by the hose's end or, for a removal, within 8 m of it) and lays or takes up its own,
-and its state answers. A client that changed a hose drops a host state older than its change until the
+as a route or a removal; the host judges it (`coop/world/ground_hose_judge`: the sender by the hose's end or, for a removal,
+within 8 m of it; a faucet of its world that holds no other hose, a free key, a first point at the faucet's connector,
+steps of at most 4 m, at most 16 hoses a sender and 64 in all) `[?]` and lays a record it builds from the checked points
+and keys, or takes up its own, and its state answers; a refusal is counted by reason and answered with the host's hose of
+that key. A joiner is sent the host's hoses alone. A client that changed a hose drops a host state older than its change until the
 answer comes. The hose's `getData` keeps the key of a sprinkler cut since, so the lane's record names an
 end that is not tied now as `None` `[V]` (`harness/autotest/autotest_ground_hose.cpp`, twice: a hose
 from each peer laid by its record, the host's faucet running the sprinkler on both, the client's cut and
