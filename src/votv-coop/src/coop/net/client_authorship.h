@@ -44,6 +44,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
     case ReliableKind::PropSwitchIntent:
+    case ReliableKind::DigAsk:
+    case ReliableKind::DigHole:  // a hole's copy this client filled; the host's are its own
+    case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:

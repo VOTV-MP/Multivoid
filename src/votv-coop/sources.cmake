@@ -46,6 +46,7 @@ set(VOTVCOOP_SOURCES
     src/coop/world/arir_tower_ship_sync.cpp
     src/coop/world/balance_sync.cpp
     src/coop/world/daily_task_sync.cpp
+    src/coop/world/dig_sync.cpp
     src/coop/save/save_block.cpp
     src/coop/save/save_button_disable.cpp
     src/coop/save/save_notice.cpp

@@ -94,10 +94,11 @@ std::string Narrow(const std::wstring& w) {
 
 bool AcceptsClass(void* cls) { return coop::building_birth::IsFamilyPiece(cls); }
 
-// What a client loads for a wire class name: the fourteen wall, poster and nail classes, judged before a load from the
+// What a client loads for a wire class name: the seventeen wall, poster, buried item and nail classes, judged before a load from the
 // registry's own parent tags and again on the class the load yields.
 const CR::Family& BuildingFamily() {
-    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"nail_C"};
+    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"dirthole_item_C",
+                                                L"nail_C"};
     static const CR::Family family{L"a building piece", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
     return family;
 }
@@ -118,6 +119,8 @@ bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec
         UE_LOGW("building_apply: loadData did not run on the copy of '%ls' key='%ls'", cls.c_str(), rec.key.c_str());
         return false;
     }
+    // A buried item's copy runs no tick: its life is the host's, whose end reaches it as a destroy.
+    if (BS::IsBuriedName(cls)) ue_wrap::engine::SetActorTickEnabled(actor, false);
     if (damaged && BS::IsHealthWallName(cls)) {
         if (BSD::CurrentArm() == BSD::Arm::CrackOff) {
             static bool sSaid = false;
