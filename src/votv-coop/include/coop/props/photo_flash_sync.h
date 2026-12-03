@@ -31,4 +31,13 @@ bool OnCue(const coop::net::EventCuePayload& p);                       // CLIENT
 
 void OnDisconnect();
 
+// What this peer has played of other players' photos, for the [dev] event cue drill: the shutters whose play call was made
+// (the sound asset found) and the flashes whose actor was spawned. A read. Game thread.
+struct Counts {
+    uint32_t shutters = 0;
+    uint32_t flashes = 0;
+    uint32_t asked = 0;    // CLIENT: the asks sent for this peer's own photos
+};
+Counts Read();
+
 }  // namespace coop::photo_flash_sync

@@ -5,19 +5,19 @@
 
 #include "coop/props/photo_flash_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/cached_obj_ref.h"
+#include "coop/props/prop_sound.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
@@ -42,7 +42,7 @@ constexpr uint64_t kAskGapMs = 500;
 N::Session* g_session = nullptr;
 bool g_watched = false, g_settled = false;
 uint64_t g_lastAsk[N::kMaxPeers] = {};
-uint32_t g_sent = 0, g_shown = 0, g_refused = 0;
+uint32_t g_sent = 0, g_shown = 0, g_refused = 0, g_shutters = 0, g_flashes = 0, g_asked = 0;
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
@@ -50,23 +50,11 @@ bool IsClient() { return g_session && g_session->running() && g_session->role() 
 void Show(const float at[3], bool flash) {
     void* const me = coop::players::Registry::Get().Local();
     if (!me) return;
-    static ue_wrap::CachedObjRef s_sound, s_att;
-    void* sound = s_sound.Get();
-    if (!sound) {
-        for (const wchar_t* cls : {L"SoundCue", L"SoundWave"})
-            for (void* o : R::FindObjectsByClass(cls))
-                if (o && R::NameEquals(R::NameOf(o), L"digcam")) sound = o;
-        s_sound.Set(sound);
-    }
-    void* att = s_att.Get();
-    if (!att) {
-        att = ue_wrap::asset_load::LoadObjectByPath(L"/Game/audio/misc/att_default.att_default");
-        s_att.Set(att);
-    }
     const ue_wrap::FVector loc{at[0], at[1], at[2]};
-    if (sound) E::PlaySoundAtLocation(me, sound, loc, att, 1.f, 1.f);
+    if (coop::prop_sound::PlayShutterAt(me, loc)) ++g_shutters;
     if (flash)
-        if (void* const cls = ue_wrap::object_index::ClassByName(L"cameraFlash_C")) E::SpawnActor(cls, loc);
+        if (void* const cls = ue_wrap::object_index::ClassByName(L"cameraFlash_C"))
+            if (E::SpawnActor(cls, loc)) ++g_flashes;
     ++g_shown;
 }
 
@@ -92,10 +80,15 @@ void OnPhotoPost(const sg::Call& call) {
         SendCue(at, flash, -1);
         return;
     }
+    static const bool s_askOff = coop::config::ResolveFlag(coop::config_registry::rows::photo_flash_ask_off);
+    if (s_askOff) return;   // the event cue drill's red: the client's photo is told to nobody
     N::PhotoFlashAskPayload p{};
     std::memcpy(p.loc, at, sizeof(at));
     p.flash = flash ? 1 : 0;
-    if (g_session->SendReliable(N::ReliableKind::PhotoFlashAsk, &p, sizeof(p))) ++g_sent;
+    if (g_session->SendReliable(N::ReliableKind::PhotoFlashAsk, &p, sizeof(p))) {
+        ++g_sent;
+        ++g_asked;
+    }
 }
 
 }  // namespace
@@ -149,10 +142,12 @@ bool OnCue(const N::EventCuePayload& p) {
     return true;
 }
 
+Counts Read() { return Counts{g_shutters, g_flashes, g_asked}; }
+
 void OnDisconnect() {
     if (g_sent || g_shown || g_refused)
         UE_LOGI("photo_flash_sync: session end -- sent %u, shown %u, refused %u", g_sent, g_shown, g_refused);
-    g_sent = g_shown = g_refused = 0;
+    g_sent = g_shown = g_refused = g_shutters = g_flashes = g_asked = 0;
     for (uint64_t& t : g_lastAsk) t = 0;
 }
 
