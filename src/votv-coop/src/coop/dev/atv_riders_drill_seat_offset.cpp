@@ -20,8 +20,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 
-#include "harness/screenshot.h"
-
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/actors/puppet.h"
@@ -137,6 +135,7 @@ constexpr int kPelvis = 0, kThighL = 1, kKneeL = 3;   // a right leg is the left
 struct SeatBody {
     bool pelvisRead = false, legsRead = false;
     FVector pelvisRoot{};     // the pelvis in the root's axes
+    FVector pelvisWorld{};    // the same, in the world (where the picture's camera aims)
     std::string pelvis;       // the same, for the verdict's text
     float thighDeg[2] = {};   // the left and the right thigh, degrees from horizontal
 };
@@ -178,6 +177,7 @@ SeatBody SayBody(const char* role, const char* body, void* actor, void* mesh, bo
         FVector w{};
         boneRead[i] = meshRead && BoneWorld(mesh, kBoneName[i], meshWorld, w);
         if (boneRead[i]) bone[i] = InRootFrame(w, root, rot);
+        if (boneRead[i] && i == kPelvis) b.pelvisWorld = w;
     }
     if (boneRead[kPelvis]) {
         b.pelvisRoot = bone[kPelvis];
@@ -298,22 +298,26 @@ std::string Describe(const char* name, const SeatBody& b) {
            Num("%.0f", b.thighDeg[1]) + " degrees from horizontal";
 }
 
-// A dev aid, never a part of the verdict: this peer's camera turned at the ATV's sitarrow, one poll step for the frame, then the
-// window's picture. The label names the judge's role (`rejoined` in the rejoined life) and the verdict. A player with no
-// controller (a seated one) keeps its camera.
-void PictureOfSeat(bool seated) {
-    OnGt([] {
+// A dev aid, never a part of the verdict and never waited on: this peer's camera turned at the judged pelvis, then one line
+// `rig: SHOT <label>` that the rig's watcher answers with a picture of this peer's window (the game's own in-process capture
+// is black for 3D gameplay). The label is `atv-seat-<role|rejoined>-step<N>-<pass|fail>`, one per call site. A player with no
+// controller (a seated one), no camera or no ATV keeps its camera, and says so once.
+void PictureOfSeat(int step, bool seated, const FVector& aim) {
+    const char* skipped = nullptr;
+    OnGt([&] {
         void* const me = AD::Me();
         void* const ctrl = me ? E::GetController(me) : nullptr;
-        void* const atv = AD::Atv(g_key);
-        FVector sit{};
-        if (ctrl && atv && ue_wrap::atv::GetSitArrowLocation(atv, sit))
-            E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), sit));
+        const FVector eye = E::GetCameraLocation();
+        if (!ctrl)
+            skipped = "this player has no controller";
+        else if (eye.X == 0.f && eye.Y == 0.f && eye.Z == 0.f)
+            skipped = "the camera's place does not read";
+        else
+            E::SetControlRotation(ctrl, coop::director::LookAt(eye, aim));
     });
-    PS::detail::SleepStep();
     const std::string who = coop::dev::atv_riders_join_hold::RejoinedLife() ? "rejoined" : RoleName(MyRole());
-    const std::string name = "atv-seat-" + who + (seated ? "-pass" : "-fail");
-    harness::screenshot::Capture(std::wstring(name.begin(), name.end()).c_str());   // the label is ASCII
+    if (skipped) UE_LOGI("atv-seat: the camera was not turned at the pelvis (%s)", skipped);
+    UE_LOGI("rig: SHOT atv-seat-%s-step%d-%s", who.c_str(), step, seated ? "pass" : "fail");
 }
 
 }  // namespace
@@ -384,13 +388,14 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
         return false;
     }
     const bool seated = Seated(m.bodies[0]) && Seated(m.bodies[1]);
-    PictureOfSeat(seated);
+    PictureOfSeat(step, seated, m.bodies[0].pelvisWorld);
     if (seated) return true;
     Fail(step, "remote_seat_off",
-         "the remote driver is not at the driver's place of the ATV (sitarrow " + m.sit + "; the game's seated kerfur's pelvis is (" +
-             Num("%.0f", kKerfurPelvisX) + ",0," + Num("%.0f", kKerfurPelvisZ) + "): the driver's within " + Num("%.0f", kHeightTolCm) +
-             " cm of its height, " + Num("%.0f", kAheadMinCm) + ".." + Num("%.0f", kAheadMaxCm) + " cm ahead of it, at most " +
-             Num("%.0f", kSideCm) + " aside; thighs at most " + Num("%.0f", kThighMaxDeg) + " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " + Describe("mesh_playerVisible", m.bodies[1]));
+         "the remote driver is not at the driver's place of the ATV (sitarrow " + m.sit +
+             "; the game's seated kerfur's pelvis is (" + Num("%.0f", kKerfurPelvisX) + ",0," + Num("%.0f", kKerfurPelvisZ) +
+             "): the driver's within " + Num("%.0f", kHeightTolCm) + " cm of its height, " + Num("%.0f", kAheadMinCm) + ".." +
+             Num("%.0f", kAheadMaxCm) + " cm ahead of it, at most " + Num("%.0f", kSideCm) + " aside; thighs at most " +
+             Num("%.0f", kThighMaxDeg) + " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " + Describe("mesh_playerVisible", m.bodies[1]));
     return false;
 }
 
