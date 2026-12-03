@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 331;
+inline constexpr uint16_t kProtocolVersion = 332;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1544,6 +1544,9 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+    // HOST->ALL an open container's glued props (coop/props/open_container_sync), on a change; to a joiner, every container
+    // that holds one. Never relayed; not pre-world. OpenContainerStatePayload.
+    OpenContainerState = 370,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -5311,6 +5314,17 @@ struct ExplosionSpawnPayload {
     uint32_t ignoreId;                   // per ignoreKind; 0 when none
 };
 static_assert(sizeof(ExplosionSpawnPayload) == 72, "ExplosionSpawnPayload must be 72 bytes");
+// An open container's glued props (OpenContainerState): the container's and each prop's element id, sorted.
+inline constexpr uint16_t kOpenContainerItems = 48;
+struct OpenContainerStatePayload {
+    uint32_t containerEid;
+    uint16_t count;
+    uint16_t _pad;
+    uint32_t items[kOpenContainerItems];
+};
+static_assert(sizeof(OpenContainerStatePayload) == 200, "OpenContainerStatePayload must be 200 bytes");
+static_assert(sizeof(OpenContainerStatePayload) <= 256 - 20 - 8, "OpenContainerStatePayload must fit in one reliable datagram");
+
 static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
               "ExplosionSpawnPayload must fit in one reliable datagram");
 
