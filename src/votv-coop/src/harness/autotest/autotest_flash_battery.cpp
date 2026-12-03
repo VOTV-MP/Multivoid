@@ -19,8 +19,7 @@
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 
 #include <windows.h>
@@ -32,7 +31,6 @@ namespace harness::autotest {
 namespace {
 
 namespace E = ue_wrap::engine;
-namespace R = ue_wrap::reflection;
 namespace PS = harness::autotest::peer_signal;
 using PS::Await;
 using PS::Mark;
@@ -41,14 +39,6 @@ using PS::WaitFor;
 template <class Fn>
 void OnGameThread(Fn&& fn) {
     ue_wrap::game_thread::RunAndWait([&fn](std::atomic<int>& d) { fn(); d.store(1); });
-}
-
-// The light's bVisible by its reflected name, the flag the game's SetVisibility writes.
-bool Visible(void* light) {
-    int32_t byte = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(light), L"bVisible", byte, mask) || byte < 0) return false;
-    return (static_cast<const uint8_t*>(light)[byte] & mask) != 0;
 }
 
 // The owner's half: on, seen on, drained by the game's tick.
@@ -87,8 +77,10 @@ void RunOwner(const std::string& who) {
         E::MainPlayerFlashlightState fl{};
         const bool read = E::ReadMainPlayerFlashlightState(local, fl);
         void* const light = E::GetMainPlayerLightR(local);
+        bool lightVisible = false;
+        if (light) E::ReadComponentVisible(light, lightVisible);
         UE_LOGI("flash-battery: %hs after the drain: flashlight=%d lightVisible=%d", who.c_str(),
-                read && fl.flashlight ? 1 : 0, light && Visible(light) ? 1 : 0);
+                read && fl.flashlight ? 1 : 0, lightVisible ? 1 : 0);
     });
     Mark((who + "_drained").c_str());
 }
@@ -102,7 +94,8 @@ bool PuppetLit(uint8_t ownerSlot) {
         void* const light = actor ? E::GetMainPlayerLightR(actor) : nullptr;
         E::FlashlightSnapshot snap{};
         if (!light || !E::ReadFlashlightSnapshot(light, snap)) return;
-        const bool visible = Visible(light);
+        bool visible = false;
+        E::ReadComponentVisible(light, visible);
         lit = visible && snap.intensity > 0.f;
         static int lastVisible = -1;
         static int lastPositive = -1;
@@ -111,8 +104,7 @@ bool PuppetLit(uint8_t ownerSlot) {
         if (vis != lastVisible || pos != lastPositive) {
             lastVisible = vis;
             lastPositive = pos;
-            UE_LOGI("flash-battery: puppet light bVisible=%d intensity=%.2f (offset read %d)", vis, snap.intensity,
-                    snap.visible ? 1 : 0);
+            UE_LOGI("flash-battery: puppet light bVisible=%d intensity=%.2f", vis, snap.intensity);
         }
     });
     return lit;

@@ -505,9 +505,7 @@ bool ReadFlashlightSnapshot(void* light, FlashlightSnapshot& out) {
     out.intensity       = *reinterpret_cast<float*>(base + P::off::ULightComponentBase_Intensity);
     out.outerConeAngle  = *reinterpret_cast<float*>(base + P::off::USpotLightComponent_OuterConeAngle);
     out.innerConeAngle  = *reinterpret_cast<float*>(base + P::off::USpotLightComponent_InnerConeAngle);
-    out.visible = false;
-    ReadComponentVisible(light, out.visible);   // by reflection: a fixed bit read 0 on the lit light
-    return true;
+    return ReadComponentVisible(light, out.visible);
 }
 
 bool ReadMainPlayerFlashlightState(void* mainPlayer, MainPlayerFlashlightState& out) {

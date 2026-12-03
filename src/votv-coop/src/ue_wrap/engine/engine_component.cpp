@@ -230,23 +230,21 @@ bool IsComponentVisible(void* component) {
 }
 
 namespace {
-// One flag's resolved storage, per class: the byte offset and bit mask FindBoolProperty reports.
+// One flag's storage on USceneComponent, which every scene component shares: the byte offset and bit mask
+// FindBoolProperty reports, latched at the first read that finds them.
 struct FlagSlot {
-    void* cls = nullptr;
+    bool resolved = false;
     int32_t off = -1;
     uint8_t mask = 0;
 };
 
 bool ReadSceneFlag(FlagSlot& slot, const wchar_t* name, void* component, bool& out) {
     if (!component || !R::IsLive(component)) return false;
-    void* cls = R::ClassOf(component);
-    if (cls != slot.cls) {
-        slot.cls = cls;
-        slot.off = -1;
-        slot.mask = 0;
-        if (!R::FindBoolProperty(cls, name, slot.off, slot.mask)) slot.off = -1;
+    if (!slot.resolved) {
+        void* sceneClass = R::FindClass(L"SceneComponent");
+        if (!sceneClass || !R::FindBoolProperty(sceneClass, name, slot.off, slot.mask) || slot.off < 0) return false;
+        slot.resolved = true;
     }
-    if (slot.off < 0) return false;
     out = (static_cast<const uint8_t*>(component)[slot.off] & slot.mask) != 0;
     return true;
 }

@@ -318,7 +318,7 @@ static void* SpawnPuppetMainPlayer(const FVector& loc,
             return;
         }
         void* attachParent = ReadPtr(comp, P::off::USceneComponent_AttachParent);
-        // Both flags by reflection (-1 = unread): the bit of a fixed-mask read was wrong for bVisible.
+        // Both flags by reflection (-1 = unread).
         bool flag = false;
         const int bVisible = engine::ReadComponentVisible(comp, flag) ? (flag ? 1 : 0) : -1;
         const int bHiddenInGame = engine::ReadComponentHiddenInGame(comp, flag) ? (flag ? 1 : 0) : -1;

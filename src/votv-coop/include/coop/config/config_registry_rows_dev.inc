@@ -408,8 +408,10 @@ CFG_ENUM(rig_flashlight, "rig_flashlight", "dev", "off", "off|on", "VOTVCOOP_RIG
     "Dev (rig runs): with on, the local player holds a charged flashlight and its light is switched on through "
     "the game's own toggle at each world-up milestone (hosting, world-ready, joined, solo-world), and the charge "
     "is topped up every 20 s while it is lit, so a watcher sees what the peers walk through at night. The rig's "
-    "launcher sets it on for every run but the hands-on session; a run that tests the flashlight or darkness "
-    "sets it off. Logs 'flashlight_setup: rig light (<milestone>): ... -> ON'.")
+    "launcher sets it on for every run except the hands-on session and a run whose environment sets one of "
+    "VOTVCOOP_RUN_FLASHLIGHT_TEST, VOTVCOOP_RUN_FLASH_BATTERY, VOTVCOOP_RUN_BEAM_LOOK, VOTVCOOP_EQUIP_DRILL, "
+    "VOTVCOOP_BLACKOUT_DRILL, VOTVCOOP_LIGHT_DRILL, VOTVCOOP_BADSUN_DRILL or VOTVCOOP_MIDNIGHT_DRILL; a value the "
+    "caller sets wins. Logs 'flashlight_setup: rig light (<milestone>): ... -> ON'.")
 CFG_ENUM(kerfur_serve_disc, "kerfur_serve_disc", "dev", "off", "off|on|swap|wh|busy", "VOTVCOOP_KERFUR_SERVE_DISC",
     "Measurement (BOTH peers, with kerfur_serve_drill=1): replaces the drill's legs A to C. The client walks to the "
     "host, takes a red disc in hand, aims at the host's Omega and presses get_reports through the player's own "

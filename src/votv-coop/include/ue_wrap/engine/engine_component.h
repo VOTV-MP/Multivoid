@@ -62,9 +62,9 @@ bool SetComponentVisible(void* component, bool visible = true, bool propagate = 
 // component and on a function that does not resolve (the three are not told apart). Game thread.
 bool IsComponentVisible(void* component);
 
-// A USceneComponent's own bVisible / bHiddenInGame flag, read by reflection: the byte and bit come from the property
-// (a fixed bit read 0 on a visible component), resolved once per class and flag. False, with `out` untouched, on a
-// null or dead component or a property that does not resolve. Game thread.
+// A USceneComponent's own bVisible / bHiddenInGame flag. The byte and bit come from the property, resolved once on
+// the USceneComponent class (every subclass shares the layout). False, with `out` untouched, on a null or dead
+// component or a property that does not resolve. Game thread.
 bool ReadComponentVisible(void* component, bool& out);
 bool ReadComponentHiddenInGame(void* component, bool& out);
 

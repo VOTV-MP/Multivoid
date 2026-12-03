@@ -5,6 +5,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/player/item_activate.h"
 #include "coop/player/players_registry.h"
 #include "ue_wrap/actors/begin_equipment.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -27,11 +28,6 @@ namespace {
 namespace P = ue_wrap::profile;
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
-
-// The game's own F press (its release) writes `flashlight` and calls `Flashlight Update`, which shows or hides the
-// light, clicks and tells the delegate. `updateFlashlight` recomputes `hasFlashlight` from the worn equipment.
-UE_FACT_FN(kRowFlashlightUpdate, "flashlight_setup", L"mainPlayer_C", L"Flashlight Update", Declared);
-UE_FACT_FN(kRowUpdateFlashlight, "flashlight_setup", L"mainPlayer_C", L"updateFlashlight", Declared);
 
 // Cached reflection state (resolved on first call, then constant).
 struct Cache {
@@ -138,13 +134,13 @@ void ApplyLightOn(const char* why) {
     void* mp = coop::players::Registry::Get().Local();
     E::MainPlayerFlashlightState fl{};
     if (!mp || !E::ReadMainPlayerFlashlightState(mp, fl)) {
-        UE_LOGW("flashlight_setup: rig light (%s): no local player yet", why);
+        UE_LOGI("flashlight_setup: rig light (%s): no local player yet", why);
         return;
     }
     if (!fl.hasFlashlight) {
         GiveFlashlight(mp);
         if (E::ReadMainPlayerFlashlightState(mp, fl) && !fl.hasFlashlight) {
-            CallPlayerFn(mp, kRowUpdateFlashlight);
+            CallPlayerFn(mp, coop::item_activate::UpdateFlashlightRow());
             E::ReadMainPlayerFlashlightState(mp, fl);
         }
         if (!fl.hasFlashlight) {
@@ -155,7 +151,7 @@ void ApplyLightOn(const char* why) {
     if (!SetBatteryFull(mp)) return;
     if (!fl.flashlight) {
         E::WriteMainPlayerFlashlight(mp, true);
-        CallPlayerFn(mp, kRowFlashlightUpdate);
+        CallPlayerFn(mp, coop::item_activate::FlashlightUpdateRow());
     }
     E::MainPlayerFlashlightState now{};
     E::FlashlightSnapshot snap{};
