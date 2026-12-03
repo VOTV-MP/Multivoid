@@ -5,12 +5,14 @@
 //    copy fall: its marks must be removed, and no mark of it may reach the host. Red arm: world_blood_off.
 // H. The host drops a poo (prop_poo_C) beside it: its splat (grime_poo_C) must lie on the client at its place. The client
 //    drops its own: its splat must be removed. The host then makes the game's own poo (its poo effect ends) and the client
-//    walks to it with the director and onto it: the splat of its own step stays where it stepped and the host must hold it
-//    once; the host drops a second poo, whose splat, sent after the step's echo on the same ordered lane, must lie on the
-//    client with the step's, each once. Reds: poo_lane_off (the impact's splat), poo_step_watch_off (the step's).
-// The rejoin step carries these marks and the ones the host makes while the client is away and in its join window
-// (HostMakesMarks, HostMarkRows). Red arm: blood_replay_off. Every step ends on an event and says FAIL the moment it is
-// known, and then no later leg runs; a bound only says INVALID.
+//    walks to it with the director and dispatches the poo's own steppedOn with its player: the splat of its own step stays
+//    where it stepped and the host must hold it once; the host drops a second poo, whose splat, sent after the step's echo on
+//    the same ordered lane, must lie on the client with the step's, each once. Reds: poo_lane_off (the impact's splat),
+//    poo_step_watch_off (the step's).
+// The rejoin step carries these marks, the client's step splat, and the ones the host makes while the client is away and in its
+// join window (HostMakesMarks, HostMarkRows); the host's poo props are destroyed after each, so the joiner meets none. Red arm:
+// blood_replay_off. Every step ends on an event and says FAIL the moment it is known, and then no later leg runs; a bound only
+// says INVALID.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
 
@@ -20,8 +22,10 @@
 #include "coop/session/rig_verdict.h"
 #include "coop/world/spill_sync.h"
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/actors/effects.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -36,6 +40,7 @@ namespace harness::autotest::spill_drill {
 namespace {
 
 namespace E = ue_wrap::engine;
+namespace R = ue_wrap::reflection;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 using PS::AwaitText;
@@ -64,7 +69,7 @@ bool LaneDrained() {
 // Says the verdict and tells every wait of the other peer to stop.
 void EndW(RV::Outcome o, const std::string& why) {
     RV::Say("spill-drill", o, "world marks step: %s", why.c_str());
-    for (const char* name : {"g_rows", "g_done", "h_rows", "h_own", "h_poo", "h_step", "h_rows2", "h_done"}) Mark(name, "ABORT");
+    for (const char* name : {"g_rows", "g_done", "h_rows", "h_own", "h_poo", "h_step", "h_rows2", "h_done", "e_rows"}) Mark(name, "ABORT");
 }
 
 // The live decals of `cls` that `before` did not hold.
@@ -204,16 +209,25 @@ bool HostLaneTook(const coop::spill_sync::BloodTally& t0, size_t marks, const ch
     return true;
 }
 
-// The client's lane has met `count` words of the host's since `s0`: each was made here or refused (a class this process has not
-// loaded), and the lane says which. The event the splats are read at; a bound only says INVALID.
-bool Arrived(const coop::spill_sync::BloodTally& s0, size_t count, const char* what) {
-    if (WaitFor([&] {
+// The client's lane has met `count` words of the host's of one kind (a poo's splats, or blood) since `s0`: each was made here or
+// refused (a class this process has not loaded), and the lane says which. The event the splats are read at; a bound only says
+// INVALID.
+bool Arrived(const coop::spill_sync::BloodTally& s0, size_t count, const char* what, bool poo) {
+    if (!WaitFor([&] {
             const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
-            return (t.made_all - s0.made_all) + (t.refused - s0.refused) >= count;
-        }, 60))
-        return true;
-    EndW(RV::Outcome::Invalid, std::string("the client's lane never met ") + what);
-    return false;
+            return poo ? (t.poo_made - s0.poo_made) + (t.poo_refused - s0.poo_refused) >= count
+                       : (t.made - s0.made) + (t.refused - s0.refused) >= count;
+        }, 60)) {
+        EndW(RV::Outcome::Invalid, std::string("the client's lane never met ") + what);
+        return false;
+    }
+    const coop::spill_sync::BloodTally t = Lane();
+    const uint32_t refused = poo ? t.poo_refused - s0.poo_refused : t.refused - s0.refused;
+    if (refused > 0) {   // a refusal is the lane's own verdict on the word: said at once
+        EndW(RV::Outcome::Fail, std::string("the client's lane refused ") + std::to_string(refused) + " of " + what);
+        return false;
+    }
+    return true;
 }
 
 // A host impact: a poo dropped, its splats recorded and told to the client as `mark`. Appends to `all`.
@@ -280,7 +294,7 @@ bool BloodClient() {
     std::string text;
     if (!AwaitText("g_rows", text, 120) || text == "ABORT") return false;
     const auto rows = ParseRows(text);
-    if (!Arrived(t0, rows.size(), "the host's blood marks")) return false;
+    if (!Arrived(t0, rows.size(), "the host's blood marks", false)) return false;
     bool here = false;
     OnGameThread([&] { here = AllHere(rows); LogOff("the client", rows); });
     if (!here) {
@@ -323,7 +337,23 @@ bool BloodClient() {
     return true;
 }
 
-// The client's step on its own poo: the walk, then the event, the lane's taking (told to the host) or its removal (not told).
+// The poo's own steppedOn, dispatched with this player as the slip drill dispatches a peel's (autotest_slip.cpp, the faithful
+// trigger): the game's own function runs, which the lane's watch sees. A footstep reaches it only once a stride (the footstep
+// accumulator, one per 150 cm), which an arrival does not wait for.
+bool DispatchSteppedOn(const ue_wrap::CachedObjRef& poo) {
+    bool sent = false;
+    OnGameThread([&] {
+        void* p = poo.Get();
+        void* me = Me();
+        void* const fn = p && me && R::IsLive(p) && R::IsLive(me) ? R::FindDispatchFunctionCached(R::ClassOf(p), L"steppedOn") : nullptr;
+        ue_wrap::ParamFrame f(fn);
+        if (fn && f.valid() && f.SetRaw(L"player", &me, sizeof(me))) sent = ue_wrap::Call(p, f);
+    });
+    return sent;
+}
+
+// The client's step on its own poo: the walk, then the poo's own steppedOn, then the event, the lane's taking (told to the host)
+// or its removal (not told).
 bool Step(const ue_wrap::CachedObjRef& poo, std::vector<void*>& stepRows) {
     ue_wrap::FVector at{};
     bool read = false;
@@ -337,18 +367,28 @@ bool Step(const ue_wrap::CachedObjRef& poo, std::vector<void*>& stepRows) {
     }
     std::vector<void*> before;
     OnGameThread([&] { before = Decals(kPoo); });
-    const coop::spill_sync::BloodTally t0 = Lane();
     if (!meet::WalkToPoint("spill-drill", at, 25.f, "the client's poo")) {
         EndW(RV::Outcome::Invalid, "the client could not walk onto its own poo");
+        return false;
+    }
+    // A footstep on the way may have stepped already: those splats are told too, and stand in the rows below; the step this
+    // drill makes is counted from here.
+    if (!WaitFor(LaneDrained, 30)) {
+        EndW(RV::Outcome::Invalid, "the client's lane never drained before the step");
+        return false;
+    }
+    const coop::spill_sync::BloodTally t0 = Lane();
+    if (!DispatchSteppedOn(poo)) {
+        EndW(RV::Outcome::Invalid, "the poo's steppedOn could not be dispatched with the client's player");
         return false;
     }
     // The step's splat is spawned inside the poo's steppedOn: the lane either tells it to the host (taken) or removes it as a
     // copy's (removed), and one of the two happens in the frame it is seen.
     if (!WaitFor([&] {
             const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
-            return t.poo_taken > t0.poo_taken || t.removed > t0.removed;
+            return t.poo_taken > t0.poo_taken || t.poo_removed > t0.poo_removed;
         }, 60)) {
-        EndW(RV::Outcome::Invalid, "no step of the client's player on its poo reached the lane");
+        EndW(RV::Outcome::Invalid, "the poo's own steppedOn left no splat for the lane to take or remove");
         return false;
     }
     const coop::spill_sync::BloodTally t = Lane();
@@ -360,9 +400,23 @@ bool Step(const ue_wrap::CachedObjRef& poo, std::vector<void*>& stepRows) {
     return true;
 }
 
+// The host's poo props, gone (the effect's and the impacts'): their splats stay, and a client that joins after this meets no poo,
+// so the class a replayed splat names is one its process has not loaded and the lane's table must load it.
+void DestroyPooProps() {
+    size_t n = 0;
+    OnGameThread([&] {
+        for (void* p : PooProps({})) {
+            E::DestroyActor(p);
+            ++n;
+        }
+    });
+    UE_LOGI("spill-drill: the host's %zu poo prop(s) destroyed", n);
+}
+
 // The host's half of H.
 bool PooHost() {
-    std::vector<void*> all, start;
+    std::vector<void*> all, start, hostDecals;
+    coop::spill_sync::BloodTally h0{};
     OnGameThread([&] { start = Decals(kPoo); });
     if (!HostPoo(250.f, 120.f, "h_rows", all)) return false;
     // The client's own poo falls next; then the game's own poo, which the client walks to and steps on.
@@ -381,7 +435,11 @@ bool PooHost() {
         }
         // The poo's own place goes first, as a row of a class no decal has, then the splats it left.
         std::string rows;
-        OnGameThread([&] { rows = Rows(splats); });
+        OnGameThread([&] {
+            rows = Rows(splats);
+            hostDecals = Decals(kPoo);   // what the client's step adds to the host is read against this
+        });
+        h0 = Lane();
         char head[96];
         std::snprintf(head, sizeof(head), "prop_poo %.3f %.3f %.3f", at.X, at.Y, at.Z);
         UE_LOGI("spill-drill: the game's poo lies at (%.0f %.0f %.0f), with %zu splat(s)", at.X, at.Y, at.Z, splats.size());
@@ -390,10 +448,30 @@ bool PooHost() {
     std::string stepText;
     if (!AwaitText("h_step", stepText, 240) || stepText == "ABORT") return false;
     const auto stepRows = ParseRows(stepText);
-    if (!WaitFor([&] { return AllHere(stepRows); }, 60)) {
+    // The host's lane met the client's step when it made the splat from the intent or refused it; a bound only says INVALID.
+    if (!WaitFor([&] {
+            const coop::spill_sync::BloodTally t = coop::spill_sync::Blood();
+            return t.poo_made - h0.poo_made >= stepRows.size() || t.refused_all > h0.refused_all;
+        }, 60)) {
+        EndW(RV::Outcome::Invalid, "the host's lane met no intent for the client's step");
+        return false;
+    }
+    const coop::spill_sync::BloodTally h1 = Lane();
+    if (h1.refused_all > h0.refused_all) {
+        EndW(RV::Outcome::Fail, "the host's lane refused the intent of the client's step (class, reach, budget or no poo near)");
+        return false;
+    }
+    bool heldOnce = false;
+    std::vector<void*> stepMarks;
+    OnGameThread([&] {
+        heldOnce = AllHere(stepRows);
+        stepMarks = NewSince(kPoo, hostDecals);
+    });
+    if (!heldOnce) {
         EndW(RV::Outcome::Fail, "the host does not hold the splat of the client's step at its place once");
         return false;
     }
+    Record(stepMarks);   // the rejoin step carries the client's step too: it is in the host's record, not the host's own
     if (!HostPoo(350.f, -60.f, "h_rows2", all)) return false;
     std::string done;
     if (!AwaitText("h_done", done, 120) || done == "ABORT") return false;
@@ -407,6 +485,7 @@ bool PooHost() {
                                     " make " + std::to_string(all.size() + stepRows.size()));
         return false;
     }
+    DestroyPooProps();
     return true;
 }
 
@@ -418,7 +497,7 @@ bool PooClient() {
     std::string text;
     if (!AwaitText("h_rows", text, 240) || text == "ABORT") return false;
     const auto rows = ParseRows(text);
-    if (!Arrived(s0, rows.size(), "the host's poo splats")) return false;
+    if (!Arrived(s0, rows.size(), "the host's poo splats", true)) return false;
     bool landed = false;
     OnGameThread([&] { landed = AllHere(rows); LogOff("the client", rows); });
     if (!landed) {
@@ -443,7 +522,7 @@ bool PooClient() {
         EndW(RV::Outcome::Fail, std::to_string(extra.size()) + " splat(s) of the client's own poo stand on it");
         return false;
     }
-    if (Lane().removed == t0.removed) {
+    if (Lane().poo_removed == t0.poo_removed) {
         EndW(RV::Outcome::Invalid, "the client's own poo left no splat for the lane to remove");
         return false;
     }
@@ -461,7 +540,7 @@ bool PooClient() {
     const ue_wrap::FVector pooAt = pooRows.front().at;
     pooRows.erase(pooRows.begin());
     if (!pooRows.empty()) {
-        if (!Arrived(s0, rows.size() + pooRows.size(), "the splats of the host's own poo")) return false;
+        if (!Arrived(s0, rows.size() + pooRows.size(), "the splats of the host's own poo", true)) return false;
         bool splatted = false;
         OnGameThread([&] { splatted = AllHere(pooRows); LogOff("the client", pooRows); });
         if (!splatted) {
@@ -501,7 +580,7 @@ bool PooClient() {
     std::string text2;
     if (!AwaitText("h_rows2", text2, 240) || text2 == "ABORT") return false;
     const auto rows2 = ParseRows(text2);
-    if (!Arrived(s0, rows.size() + pooRows.size() + rows2.size(), "the host's second poo splats")) return false;
+    if (!Arrived(s0, rows.size() + pooRows.size() + rows2.size(), "the host's second poo splats", true)) return false;
     bool landed2 = false;
     OnGameThread([&] { landed2 = AllHere(rows2); LogOff("the client", rows2); });
     if (!landed2) {
@@ -546,6 +625,7 @@ bool HostMakesMarks(const char* when) {
     Record(marks);
     if (!HostPoo(-350.f, 200.f, nullptr, all)) return false;
     UE_LOGI("spill-drill: the host made %zu blood mark(s) and %zu poo splat(s) %hs", marks.size(), all.size(), when);
+    DestroyPooProps();   // the splats stay for the rejoin; a poo prop left lying would reach the joiner and load the class itself
     return true;
 }
 

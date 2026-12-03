@@ -10,7 +10,8 @@
 //    its own copy's are removed; a client's step on a poo is told to the host (autotest_spill_world.cpp; red arms:
 //    world_blood_off, poo_lane_off, poo_step_watch_off). E. The client is killed; the host spills and lets a body and a
 //    poo fall while it is away and in its join window; the rejoined client must have every live host spill and mark at
-//    its place, once (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red arms: blood_replay_off, and spill_class_load_off for the poo class that life has not met). Gated by
+//    its place, once; the rejoined client reports and the host alone judges (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red
+//    arms: blood_replay_off, and spill_class_load_off for the poo class that life has not met). Gated by
 //    VOTVCOOP_RUN_SPILL; the folder is VOTVCOOP_CAN_DIR.
 
 #include "autotest_spill_detail.h"   // co-located private header (src tree, not include/)
@@ -419,22 +420,44 @@ void RunHost() {
             return s.IsSlotConnected(1) && s.peerGenerationForSlot(1) != life1Gen;
         }))
         return;
-    const bool inWindow = !harness::session_runtime::Session().IsSlotWorldReady(1);
-    if (!HostMakesMarks(inWindow ? "inside the client's join window" : "after the client's world was ready (a weaker run)")) return;
+    // The marks of the join window are made while the slot's world is not ready, and stand before it is: a mark made after it is
+    // not that mark, and the run is INVALID.
+    const auto inWindow = [] { return !harness::session_runtime::Session().IsSlotWorldReady(1); };
+    bool late = !inWindow();
+    if (!late) {
+        if (!HostMakesMarks("inside the client's join window")) return;
+        late = !inWindow();
+    }
+    if (late) {
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Invalid,
+                               "the client's world was ready before the join-window marks stood: no mark was made inside the window");
+        Mark("e_rows", "ABORT");
+        return;
+    }
     // The rejoined life's drill begins when its process boots: it leaves rejoin_ready once its world is up, and only
     // then are the rows written, so it reads them as written since its own start.
     if (!Await("rejoin_ready", 400)) return;
     std::string live;
     OnGameThread([&] { live = Rows(AllDecals()); });
-    const std::string marks = HostMarkRows();   // the blood marks and poo splats of G, H and the two above
+    const std::string marks = HostMarkRows();   // the blood marks and poo splats of G, H and the two above, and the client's step's
     if (!marks.empty()) live += (live.empty() ? "" : " ") + marks;
+    uint32_t words = 0;
+    OnGameThread([&] { words = coop::spill_sync::Blood().replayable; });
+    Mark("e_words", std::to_string(words));   // the words the lane holds for a joiner: the event the rejoined client reads at
     Mark("e_rows", live);
-    UE_LOGI("spill-drill: %zu spills live for the rejoin", ParseRows(live).size());
+    UE_LOGI("spill-drill: %zu spills live for the rejoin, %u words held for a joiner", ParseRows(live).size(), words);
+    // The rejoined client reports and the host alone judges: its failure count, or INVALID with the reason. A bound says INVALID itself.
     std::string rejoinText;
-    const int rejoinFails = AwaitText("rejoin_done", rejoinText, 400) ? ParseFails(rejoinText) : 1;   // no word is no pass
+    const bool rejoinHeard = AwaitText("rejoin_done", rejoinText, 400);
     OnGameThread([&] {
         for (void* d : AllDecals()) Clean(d, 100000.f);
     });
+    if (!rejoinHeard) return;
+    if (rejoinText.rfind("INVALID", 0) == 0) {
+        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Invalid, "the rejoined client: %s", rejoinText.c_str());
+        return;
+    }
+    const int rejoinFails = ParseFails(rejoinText);
     if (g_fails == 0 && clientFails == 0 && rejoinFails == 0) {
         UE_LOGI("spill-drill: VERDICT PASS");
         coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Pass, "every step held, and the rejoined client holds every live mark once");
@@ -652,30 +675,48 @@ void RunClient() {
     UE_LOGI("spill-drill: DONE on client fails=%d", g_fails);
 }
 
+// The rejoined client's word to the host, which alone judges: its failure count, or `INVALID <why>`.
+void RejoinSays(const std::string& word) {
+    Mark("rejoin_done", word);
+    UE_LOGI("spill-drill: REJOIN DONE %s", word.c_str());
+}
+
 void RunRejoin() {
     if (!HostPuppetUp()) return;
     if (!meet::WalkToHost("spill-drill")) return;
     Mark("rejoin_ready");
-    std::string e;
-    if (!AwaitText("e_rows", e, 120)) return;
+    std::string e, w;
+    if (!AwaitText("e_rows", e, 120) || e == "ABORT" || !AwaitText("e_words", w, 10)) return;
     const auto rows = ParseRows(e);
-    // A dwell, not a readiness wait: a spill this life would make twice lands within seconds, and the check below must
-    // not pass before it can; nothing signals that a copy will not come.
-    ::Sleep(5000);
-    Check(WaitFor([&] { return AllHere(rows); }, 20), "every live host spill lies here after the rejoin, none twice");
-    // The joiner is sent a poo splat whose poo it does not have: this life's process has met no poo, so the lane loaded the
-    // class from its table, and a word it refused (the red arm: spill_class_load_off) is named as such.
+    const uint32_t words = static_cast<uint32_t>(std::strtoul(w.c_str(), nullptr, 10));
+    // The join's replay is over when the lane has finished with every word the host holds for a joiner (made, refused, or already
+    // here); a bound only says INVALID.
+    if (!WaitFor([&] { return coop::spill_sync::Blood().met >= words; }, 60)) {
+        coop::spill_sync::BloodTally lane{};
+        OnGameThread([&] { lane = coop::spill_sync::Blood(); });
+        RejoinSays("INVALID the lane met " + std::to_string(lane.met) + " of the host's " + std::to_string(words) + " words (" +
+                   std::to_string(lane.inbox_dropped) + " dropped at the door)");
+        return;
+    }
+    // The joiner is sent a poo splat whose poo it does not have: this life's process has met no poo, so the lane loads the
+    // class from its table. A word it refused (the red arm: spill_class_load_off) is the lane's own verdict, said first.
     coop::spill_sync::BloodTally lane{};
     bool pooLoaded = false;
     OnGameThread([&] {
         lane = coop::spill_sync::Blood();
         pooLoaded = coop::spill_sync::LoadedFromTable(L"grime_poo_C");
     });
-    Check(lane.refused == 0, "the rejoined client's lane refused no word of the host (a decal class it had not met)");
-    if (lane.refused == 0 && !pooLoaded)
-        coop::rig_verdict::Say("spill-drill", coop::rig_verdict::Outcome::Invalid,
-                               "the rejoined client already held the poo class: the host's poo splat did not need the lane's load");
+    if (lane.refused_all != 0) {
+        Check(false, "the rejoined client's lane refused no word of the host (a decal class it had not met)");
+        RejoinSays(std::to_string(g_fails));
+        return;
+    }
+    // A dwell, not a readiness wait: a spill this life would make twice lands within seconds, and the check below must not
+    // pass before it can; nothing signals that a copy will not come.
+    ::Sleep(5000);
+    bool here = false;
     OnGameThread([&] {
+        here = AllHere(rows);
         size_t missing = 0, doubled = 0;
         for (const Row& r : rows) {
             const size_t n = Near(r.cls.c_str(), r.at, kExact), want = Expected(rows, r);
@@ -685,8 +726,12 @@ void RunRejoin() {
         UE_LOGI("spill-drill: rejoin checked %zu spills: %zu missing, %zu doubled", rows.size(), missing, doubled);
         LogOff("rejoin", rows);
     });
-    Mark("rejoin_done", std::to_string(g_fails));
-    UE_LOGI("spill-drill: REJOIN DONE fails=%d", g_fails);
+    Check(here, "every live host spill lies here after the rejoin, none twice");
+    if (here && !pooLoaded) {
+        RejoinSays("INVALID the rejoined client already held the poo class: the host's poo splat did not need the lane's load");
+        return;
+    }
+    RejoinSays(std::to_string(g_fails));
 }
 
 }  // namespace spill_drill
