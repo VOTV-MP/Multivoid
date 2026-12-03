@@ -2,13 +2,13 @@
 // verdict: the peer's camera is turned at the judged pelvis and one line, `rig: SHOT <label>`, tells the rig's watcher to take
 // a picture of this peer's window (the game's own in-process capture is black for 3D gameplay).
 
-// A seat is only seen from near it. The observer stands where it joined (the KPP gate, about 780 m from the ATV: the log of
+// A seat is only seen from near it. The watcher stands where it joined (the KPP gate, about 780 m from the ATV: the log of
 // its own teleport and the ATV's place), so before its picture it is put on foot beside the ATV: a NavMesh point on the ATV's
 // left or right, at least the ATV's half-width plus kClearCm from the centre of its bounds and kBodyClearCm from every other
 // player's body and the drill's kerfur, with a route to the ATV and a clear line of sight from its eye to the pelvis (both
 // sides are tried). The move is the game's own teleport (teleport_client::ApplyLocally, as the cheat tools and the director's
 // stage do), never a raw TeleportTo onto a computed offset. The ATV's front and rear are never stands: they lie on the axis of
-// the drill's drives. The observer stays at its stand: nothing its later steps read depends on where it stands (they read
+// the drill's drives. The watcher stays at its stand: nothing its later steps read depends on where it stands (they read
 // events). A seated peer has no controller and so no camera to turn: it takes no picture and says so. The host sets the
 // clock to noon at the drill's start (HostSetsNoon), so the pictures are taken in daylight.
 
@@ -52,11 +52,11 @@ constexpr float kBodyClearCm = 100.f;  // and at least this far (horizontally) f
 constexpr float kEyeCm = 160.f;        // the stand's eye above the NavMesh floor, for the sight trace
 constexpr float kSlipCm = 50.f;        // the NavMesh point may lie this far (horizontally) from the wanted stand
 constexpr float kRouteEndCm = 150.f;   // a route to the ATV counts when it ends this near the ATV's own NavMesh point
-constexpr float kLandedCm = 40.f;      // the observer has landed when it stands this near its stand
+constexpr float kLandedCm = 40.f;      // the watcher has landed when it stands this near its stand
 constexpr float kTurnedDeg = 3.f;      // the camera has turned when its view is this near the wanted one
 constexpr int kWaitSteps = 50;         // 100 ms each: a picture that cannot be staged is given up, never held
 
-std::atomic<bool> g_staged{false};     // this life's observer already stands at its stand
+std::atomic<bool> g_staged{false};     // this life's watcher already stands at its stand
 std::set<std::string> g_said;          // the reasons already said (the drill's own thread only)
 
 float Between(const FVector& a, const FVector& b) {
@@ -197,8 +197,8 @@ bool LandBesideAtv(const FVector& aim, uint32_t kerfurEid, FVector& centre, cons
     return true;
 }
 
-// The observer put on foot beside the ATV, once per life. False (said) when it could not be, or did not land.
-bool StageObserver(const FVector& aim) {
+// The watcher put on foot beside the ATV, once per life. False (said) when it could not be, or did not land.
+bool StageWatcher(const FVector& aim) {
     if (g_staged.load()) return true;
     FVector centre{};
     const char* why = nullptr;
@@ -221,14 +221,14 @@ bool StageObserver(const FVector& aim) {
             read = me && E::TryGetActorLocation(me, at);
         });
         if (read && Between(at, centre) <= kLandedCm) {
-            UE_LOGI("atv-seat: the observer stands beside the ATV at (%.0f,%.0f,%.0f) for the picture", centre.X, centre.Y,
+            UE_LOGI("atv-seat: the watcher stands beside the ATV at (%.0f,%.0f,%.0f) for the picture", centre.X, centre.Y,
                     centre.Z);
             g_staged.store(true);
             return true;
         }
         PS::detail::SleepStep();
     }
-    NoShot("the observer did not land at its stand");
+    NoShot("the watcher did not land at its stand");
     return false;
 }
 
@@ -236,7 +236,7 @@ bool StageObserver(const FVector& aim) {
 
 void PictureOfSeat(int step, const FVector& aim) {
     if (Aborted()) return;
-    if (MyRole() == kObserver && !StageObserver(aim)) return;
+    if (MyRole() == kWatcher && !StageWatcher(aim)) return;
     FRotator want{};
     const char* why = nullptr;
     OnGt([&] {

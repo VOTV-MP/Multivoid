@@ -1,7 +1,7 @@
 // coop/dev/atv_riders_join_hold.h -- the three holds of the ATV riders drill (coop/dev/atv_riders_drill).
 //
-// The rejoined observer's two: in the life the rig restarts (VOTVCOOP_ATV_RIDERS_REJOIN=1, row on) the driver's puppet is not
-// born and the adopted NPC twins are not bound until the drill releases them, on the observer's first applied ATV stamp: so the
+// The rejoined watcher's two: in the life the rig restarts (VOTVCOOP_ATV_RIDERS_REJOIN=1, row on) the driver's puppet is not
+// born and the adopted NPC twins are not bound until the drill releases them, on the watcher's first applied ATV stamp: so the
 // stamp always comes first and the owners' own ready edges (the birth, the bind) are what apply it. Off in every other run, and
 // once released for the life. The adoption scan (coop/creatures/npc_adoption asks BindHeld) waits; a fresh-spawn mirror is never
 // held: it binds inside the join's snapshot, hidden by coop/element/mirror_defer, and its ride starts at the reveal. Read by

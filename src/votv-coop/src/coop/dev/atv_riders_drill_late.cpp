@@ -65,18 +65,18 @@ bool LeaveHost(const Cur& cur) {
     });
 }
 
-// On a client: the kerfur's ride ends and, on the observer, the driver's body is released; on the driver also its own dismount
+// On a client: the kerfur's ride ends and, on the watcher, the driver's body is released; on the driver also its own dismount
 // ran the game's getOffCar on the riding mirror and the gate cancelled it. The release is judged on the state the rider
 // subscriber left when the stamp's apply cleared the rider (DE::kRideCleared), read at that event and never later: the eid has
 // no ride row, its pose is not held by the ride owner, and the mirror is attached to nothing.
 bool LeaveWatch(Role me, const Cur& cur) {
     const int32_t tag = Tag();
     const uint32_t eid = g_eid;
-    bool off = false, body = me != kObserver, released = false;
+    bool off = false, body = me != kWatcher, released = false;
     return PollFn("the driver's leaving on a client", kEventS, [&]() -> int {
         const auto seats = Recs(cur, DE::kSeatChange);
         if (SeatSilent(seats)) return -1;
-        if (me == kObserver && !body &&
+        if (me == kWatcher && !body &&
             Find(seats, [&](const DE::Rec& r) { return r.i3 == tag && OccBefore(r) == kSlotC && OccAfter(r) != kSlotC; }) &&
             ReadBody(kSlotC).parentIsAtv) {
             Fail(6, "release_seat_off", "the driver's seat ended and its body is still attached to the ATV");
@@ -138,7 +138,7 @@ bool LeaveWatch(Role me, const Cur& cur) {
 
 // ---- step 8: the driver ragdolls while seated ----
 
-// The driver sits again; once the host and the observer show the body seated it ragdolls, and it gets up when both have shown
+// The driver sits again; once the host and the watcher show the body seated it ragdolls, and it gets up when both have shown
 // the flop.
 bool DriverRagdoll() {
     std::string t;
@@ -159,7 +159,7 @@ bool DriverRagdoll() {
     return true;
 }
 
-// The host and the observer: the re-sat body, then the flop and its stop. At the stop the body must be released, by the seat's
+// The host and the watcher: the re-sat body, then the flop and its stop. At the stop the body must be released, by the seat's
 // end when it came before the flop or by the stop's restore when it came during it; the order is logged.
 bool RagdollWatch(Role me, const Cur& cur) {
     const int32_t tag = Tag();

@@ -27,7 +27,7 @@ using AD::DriveBack;      // the host's drive leg: the reverse key down
 using AD::DriveBackOff;   // and up
 
 inline constexpr const char* kTag = "atv-riders";
-inline constexpr uint8_t kSlotH = 0, kSlotO = 1, kSlotC = 2;   // the host, the observer that rejoins, the driver
+inline constexpr uint8_t kSlotH = 0, kSlotO = 1, kSlotC = 2;   // the host, the watcher that rejoins, the driver
 inline constexpr float kRigidCm = 5.f;                         // a body's or a kerfur's drift from its seat, at most
 inline constexpr float kDriveCm = 600.f;                       // the host's ATV has moved this far from where the drive began
 
@@ -36,14 +36,14 @@ inline constexpr int kSignalS = 240;   // a step of another peer
 inline constexpr int kWalkS = 420;     // another peer's director walk
 inline constexpr int kRideS = 240;     // the host's kerfur walks to the ATV and sits
 inline constexpr int kDriveS = 180;    // the ATV's drive to its 600 cm
-inline constexpr int kRejoinS = 480;   // the observer's restart, boot and join
+inline constexpr int kRejoinS = 480;   // the watcher's restart, boot and join
 inline constexpr int kEventS = 60;     // a decision event of one step
 inline constexpr int kPoseS = 30;      // a remote body's sit pose applies (the AnimBP's machine blends in under a second)
 // A barrier between peers that are up and past the step before it. The skew at a barrier is the gap between the peers' previous
 // steps, not measured: a peer later than this ends the run INVALID, never with a wrong verdict.
 inline constexpr int kBarrierS = 60;
 
-enum Role : int { kHost = 0, kObserver = 1, kDriver = 2, kRoles = 3 };
+enum Role : int { kHost = 0, kWatcher = 1, kDriver = 2, kRoles = 3 };
 const char* RoleName(Role r);
 Role MyRole();   // the role this peer plays
 
@@ -137,7 +137,7 @@ void SayLocalSeatOffset();
 void SayRemoteSeatOffset(uint8_t slot);
 bool SayKerfurSeat(uint32_t eid);
 bool JudgeRemoteSeat(uint8_t slot, int step);
-// The picture of a judged seat, from the drill's own thread (atv_riders_drill_seat_shot.cpp): the observer is first put on foot
+// The picture of a judged seat, from the drill's own thread (atv_riders_drill_seat_shot.cpp): the watcher is first put on foot
 // beside the ATV (once per life, by the game's own teleport onto a free NavMesh point at its left or right with a route to it),
 // this peer's camera is turned at `aim` (the judged pelvis, in the world) and, once the view has turned, `rig: SHOT
 // atv-seat-<role|rejoined>-step<N>-pass` is logged for the rig's watcher. A seated peer has no controller: it logs the reason
@@ -162,7 +162,7 @@ bool DriverFirstJoin();
 bool HostFixture();    // the kerfur beside the ATV (step 0's when that ran); posts `kerfur-eid`
 bool HostRide(const Cur& cur);       // steps 1, 2 and 4 on the host
 bool HostDrive();                    // step 3 on the host
-bool HostRejoin();                   // waits the observer's leaving and return; names the key and the rider again
+bool HostRejoin();                   // waits the watcher's leaving and return; names the key and the rider again
 bool LeaveHost(const Cur& cur);      // step 6
 bool HostSits(const Cur& cur);       // step 7: the host sits (its kerfur came off a client's ride first), then the two reads
 bool HostDriveSeated();              // step 7's second leg on the host: its own 600 cm drive in reverse, then the read at its end
@@ -177,16 +177,16 @@ bool HostKerfurIdle();               // the control's act: the host's kerfur tak
 bool JudgeKerfurSeat(char leg, const char* when);
 bool HostDestroys();                 // step 9
 
-// Observer and driver
-bool ObserverSeat(const Cur& cur);                       // step 1 on the observer
-bool ClientRide(Role me, const Cur& cur);                // step 2 on a client (and 4 on the observer)
-bool WatchDrive();                                       // step 3 on the observer
-bool RejoinedObserver();                                 // step 5, the observer's second life
+// Watcher and driver
+bool WatcherSeat(const Cur& cur);                       // step 1 on the watcher
+bool ClientRide(Role me, const Cur& cur);                // step 2 on a client (and 4 on the watcher)
+bool WatchDrive();                                       // step 3 on the watcher
+bool RejoinedWatcher();                                 // step 5, the watcher's second life
 bool LeaveWatch(Role me, const Cur& cur);                // step 6 on a client
 bool WatchHostSeat(Role me, const Cur& cur);             // step 7 on a client
 bool WatchExit(Role me, const Cur& cur);                 // step 9 on a client
 
-// Both host and observer, for the driver's ragdoll
+// Both host and watcher, for the driver's ragdoll
 bool RagdollWatch(Role me, const Cur& cur);              // step 8
 
 // Driver
