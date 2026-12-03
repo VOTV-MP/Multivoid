@@ -15,6 +15,7 @@
 #include "coop/dev/prop_syncer_drill.h"    // the drill's filler receiver
 #include "coop/dev/pile_defer_report.h"    // the pile deferral drill's report receiver
 #include "coop/element/registry.h"
+#include "coop/props/arir_gun_sync.h"  // an arir gun's beam, every player's
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/world/flood_sync.h"
@@ -333,6 +334,14 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::ArirGun: {
+        // CLIENT->HOST its arir gun, HOST->ALL a player's (coop/props/arir_gun_sync).
+        if (msg.payloadLen != sizeof(net::ArirGunPayload)) break;
+        net::ArirGunPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::arir_gun_sync::OnState(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:
