@@ -1,0 +1,415 @@
+// harness/autotest/autotest_switch.cpp -- TEST-ONLY: a light's and the hot plate's switch are the host's
+// (coop/props/prop_switch_sync). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
+// switch_drill on both peers (VOTVCOOP_CAN_DIR); the host drops a desk lamp, a floor lamp, a wall light, a spotlight head,
+// a hot plate, a beacon and a spotlight tripod by the game's own spawn, in a row in front of itself.
+//   press   The client walks to each prop with the director and presses its switch by the prop's own verb, the one the use
+//         key ends in (the plate's switch, then its heat level; the tripod head's "use" by name). The lane refuses the
+//         press on the client's copy and asks the host: the copy must not change and the press must be asked once (FAIL
+//         where it changed, INVALID, naming the class, where the verb neither asks nor changes anything). The client's
+//         fence is the host's answer; the host then judges: its own copy holds the asked state (FAIL where it does not:
+//         the host refused), landed exactly one change for the press, and the client's copy reads the host's state.
+//         `rig: VERDICT switch PASS|FAIL|INVALID`. Red: prop_switch_host_refuse.
+//   refuse, record, join   autotest_switch_join.cpp.
+
+#include "harness/autotest.h"
+#include "disc_drills.h"      // co-located private headers (src tree, not include/)
+#include "gt_wait.h"
+#include "autotest_switch_detail.h"
+#include "harness/autotest/meet.h"
+#include "harness/autotest/peer_signal.h"
+#include "harness/session_runtime.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_props.h"
+#include "coop/element/registry.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/prop_switch_sync.h"
+#include "ue_wrap/actors/item_spawn.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+namespace harness::autotest::switch_drill {
+
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace EL = coop::element;
+namespace PS = harness::autotest::peer_signal;
+namespace RV = coop::rig_verdict;
+namespace SW = coop::prop_switch_sync;
+using disc_drill::OnGameThread;
+
+// ---- the cast ----
+
+void* PropOf(uint32_t eid) { return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop); }
+
+void* SwitchedOf(uint32_t eid, size_t cast) {
+    void* const actor = PropOf(eid);
+    if (!actor || !kCast[cast].tripod) return actor;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(actor), L"lighhead");
+    void* const head = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(actor) + off) : nullptr;
+    return head && R::IsLive(head) ? head : nullptr;
+}
+
+Sw ReadSw(void* obj, size_t cast) {
+    Sw s;
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), kCast[cast].field, off, mask) || off < 0) return s;
+    s.on = (*(static_cast<uint8_t*>(obj) + off) & mask) != 0;
+    if (kCast[cast].level) {
+        const int32_t lo = R::FindPropertyOffset(R::ClassOf(obj), L"power");
+        if (lo < 0) return s;
+        s.level = *reinterpret_cast<const int32_t*>(static_cast<const char*>(obj) + lo);
+    }
+    s.ok = true;
+    return s;
+}
+
+// The prop's own verb, the function the use key ends in. The player is none: none of these bodies reads it. The tripod
+// head's menu verb is its `actionName` with the text "use".
+bool PressAction(void* obj, const Press& press) {
+    if (press.use) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(obj), L"actionName"));
+        if (!f.valid()) return false;
+        static const wchar_t kUse[] = L"use";
+        struct { const wchar_t* data; int32_t n; int32_t m; } fs{kUse, 4, 4};
+        f.SetRaw(L"Name", &fs, sizeof(fs));
+        return ue_wrap::Call(obj, f);
+    }
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(obj), L"actionOptionIndex"));
+    if (!f.valid()) return false;
+    f.Set<uint8_t>(L"action", press.action);
+    return ue_wrap::Call(obj, f);
+}
+
+bool ForceSw(void* obj, size_t cast, bool on) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), kCast[cast].field, off, mask) || off < 0) return false;
+    uint8_t& b = *(static_cast<uint8_t*>(obj) + off);
+    b = on ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
+    void* const upd = R::FindDispatchFunctionCached(R::ClassOf(obj), L"upd");
+    return upd && R::CallFunction(obj, upd, nullptr);
+}
+
+std::string SwText(const Sw& s) { return std::to_string(s.on ? 1 : 0) + " " + std::to_string(s.level); }
+
+bool ParseSw(const std::string& t, Sw& out) {
+    int on = 0, level = 0;
+    if (sscanf_s(t.c_str(), "%d %d", &on, &level) != 2) return false;
+    out.ok = true;
+    out.on = on != 0;
+    out.level = level;
+    return true;
+}
+
+std::vector<std::string> Words(const std::string& text) {
+    std::vector<std::string> out;
+    for (size_t from = 0; from < text.size();) {
+        const size_t sp = text.find(' ', from);
+        out.push_back(text.substr(from, sp == std::string::npos ? std::string::npos : sp - from));
+        from = sp == std::string::npos ? text.size() : sp + 1;
+    }
+    return out;
+}
+
+std::string Sig(const char* base, size_t k) { return std::string(base) + std::to_string(k); }
+
+std::string EidsText(const uint32_t (&eids)[kCastCount]) {
+    std::string t;
+    for (const uint32_t e : eids) t += (t.empty() ? "" : " ") + std::to_string(e);
+    return t;
+}
+
+// ---- the peers ----
+
+void Decide(const char* tag, RV::Outcome o, const char* fmt, ...) {
+    char text[352] = {};
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    PS::Mark("end", std::string(1, o == RV::Outcome::Pass ? 'P' : o == RV::Outcome::Fail ? 'F' : 'I') + " " + text);
+    RV::Say(tag, o, "%s", text);
+}
+
+// The other peer's signal `name`, unless the run ended first (the other peer said its verdict, which is also this peer's
+// end). False then, and on a bound, which says INVALID for both peers.
+bool Await(const char* tag, const char* name, int seconds, std::string& text) {
+    bool have = false, ended = false;
+    std::string end;
+    PS::WaitFor(name, seconds, [&] {
+        have = PS::Peek(name, text);
+        ended = !have && PS::Peek("end", end);
+        return have || ended;
+    });
+    if (!have && !ended) PS::Mark("end", std::string("I no '") + name + "' from the other peer (" + tag + ")");
+    return have;
+}
+
+// The client's puppet stands on the host, so a press is judged from a body it has.
+bool ClientPuppetUp() {
+    return WaitGT("the client's puppet on the host", 120, [] {
+        coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(1);
+        ue_wrap::FVector eye{};
+        return rp && rp->valid() && rp->TryGetEyePosition(eye);
+    });
+}
+
+// HOST: a prop of the cast's class `i`, dropped on the floor `ahead` cm in front of the host and `side` cm to its right,
+// and its element id once the lane has enrolled it.
+bool DropAt(size_t i, float ahead, float side, uint32_t& eid) {
+    void* actor = nullptr;
+    bool spawned = false;
+    OnGameThread([&] {
+        void* const me = coop::players::Registry::Get().Local();
+        void* const cls = ue_wrap::item_spawn::LoadedClass(kCast[i].cls);
+        ue_wrap::FVector at{};
+        if (!me || !cls || !E::TryGetActorLocation(me, at)) return;
+        const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
+        const auto d = coop::dev::drill_props::DropOnFloor(me, cls, nullptr, at.X + fwd.X * ahead - fwd.Y * side,
+                                                           at.Y + fwd.Y * ahead + fwd.X * side, at.Z, 400.f, 50.f, 20.f,
+                                                           &actor);
+        spawned = d == coop::dev::drill_props::Drop::Spawned && actor;
+    });
+    if (!spawned) return false;
+    // Enrolled: the drain that mints the element id has run (the host's lane has announced it).
+    return WaitGT("the dropped prop enrolled", 30, [&] {
+        const EL::ElementId e = actor && R::IsLive(actor) ? EL::Registry::Get().EidForActor(actor) : EL::kInvalidId;
+        if (e != EL::kInvalidId) eid = static_cast<uint32_t>(e);
+        return e != EL::kInvalidId;
+    });
+}
+
+bool DropAll(uint32_t (&eids)[kCastCount]) {
+    for (size_t i = 0; i < kCastCount; ++i) {
+        const float side = (static_cast<float>(i) - 3.f) * kApartCm;
+        if (!DropAt(i, kAheadCm, side, eids[i])) {
+            Decide(kTag, RV::Outcome::Invalid, "the %s could not be dropped on the floor", kCast[i].name);
+            return false;
+        }
+    }
+    return true;
+}
+
+bool CopiesUp(const uint32_t (&eids)[kCastCount]) {
+    return WaitGT("the copies of the cast", 60, [&] {
+        for (size_t i = 0; i < kCastCount; ++i)
+            if (!SwitchedOf(eids[i], i)) return false;
+        return true;
+    });
+}
+
+// ---- press ----
+
+void RunHost() {
+    if (!disc_drill::HostWorldUp()) return;
+    if (!PS::Await("client_ready", 480)) return;
+    if (!WaitGT("the client's slot world-ready", 120, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
+    if (!PS::Await("client_near", kStepSec)) return;
+    if (!ClientPuppetUp()) return;
+    uint32_t eids[kCastCount] = {};
+    if (!DropAll(eids)) return;
+    UE_LOGI("switch-drill: HOST dropped the cast, eids %s", EidsText(eids).c_str());
+    PS::Mark("placed", EidsText(eids));
+    std::string text;
+    if (!Await(kTag, "copies", kStepSec, text)) return;
+
+    for (size_t k = 0; k < kPressCount; ++k) {
+        const Press& pr = kPresses[k];
+        const Cast& c = kCast[pr.prop];
+        if (!Await(kTag, Sig("ready", k).c_str(), kWalkSec, text)) return;
+        // Before the go, so the client's press cannot land first: the host's copy as it stands and the lane's count.
+        Sw was;
+        uint32_t landed0 = 0;
+        OnGameThread([&] {
+            was = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop);
+            landed0 = SW::Read().landed;
+        });
+        PS::Mark(Sig("go", k).c_str());
+        std::string said;
+        if (!Await(kTag, Sig("pressed", k).c_str(), kStepSec, said)) return;
+        // The client's fence is the host's answer, so the host's copy and its lane's count are settled here.
+        Sw host;
+        SW::Counts c1;
+        OnGameThread([&] {
+            host = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop);
+            c1 = SW::Read();
+        });
+        Sw client;
+        if (!host.ok || !ParseSw(said, client)) {
+            Decide(kTag, RV::Outcome::Invalid, "the %s's switch could not be read on the host or from the client's word '%s'",
+                   c.name, said.c_str());
+            return;
+        }
+        // A press toggles the switch, and the plate's level press steps its level modulo 5.
+        Sw want = was;
+        if (c.level && pr.action == kStepAction) want.level = (was.level + 1) % 5;
+        else want.on = !was.on;
+        if (!was.ok || !(host == want)) {
+            Decide(kTag, RV::Outcome::Fail,
+                   "the client's press of %s did not switch the host's copy: it read on=%d level=%d, then on=%d level=%d, wanted on=%d "
+                   "level=%d (asks taken=%u refused=%u unlanded=%u)",
+                   pr.what, was.on ? 1 : 0, was.level, host.on ? 1 : 0, host.level, want.on ? 1 : 0, want.level, c1.taken,
+                   c1.refused, c1.unlanded);
+            return;
+        }
+        if (c1.landed - landed0 != 1) {
+            Decide(kTag, RV::Outcome::Fail, "the host's copy landed %u changes for the client's one press of %s",
+                   c1.landed - landed0, pr.what);
+            return;
+        }
+        if (!(client == host)) {
+            Decide(kTag, RV::Outcome::Fail,
+                   "after the client's press of %s the host's copy reads on=%d level=%d and the client's copy reads on=%d level=%d",
+                   pr.what, host.on ? 1 : 0, host.level, client.on ? 1 : 0, client.level);
+            return;
+        }
+        UE_LOGI("switch-drill: HOST press %zu (%s) held: on=%d level=%d, one change landed", k, pr.what, host.on ? 1 : 0, host.level);
+        PS::Mark(Sig("ok", k).c_str());
+    }
+    SW::Counts c;
+    OnGameThread([&] { c = SW::Read(); });
+    Decide(kTag, RV::Outcome::Pass,
+           "the client's %zu presses were each refused on its copy and asked, switched the host's copy once, and the client's copy "
+           "read the host's state (%u asks taken)",
+           kPressCount, c.taken);
+    UE_LOGI("switch-drill: DONE on host");
+}
+
+void RunClient() {
+    if (!disc_drill::HostPuppetUp() || !disc_drill::ClientJoined()) return;
+    PS::Mark("client_ready");
+    if (!meet::WalkToHost(kTag, 300.f)) return;
+    PS::Mark("client_near");
+    std::string text;
+    if (!Await(kTag, "placed", kStepSec, text)) return;
+    uint32_t eids[kCastCount] = {};
+    const std::vector<std::string> words = Words(text);
+    bool parsed = words.size() == kCastCount;
+    for (size_t i = 0; parsed && i < kCastCount; ++i) eids[i] = static_cast<uint32_t>(std::strtoul(words[i].c_str(), nullptr, 10));
+    if (!parsed) {
+        Decide(kTag, RV::Outcome::Invalid, "the host's placed text '%s' does not parse", text.c_str());
+        return;
+    }
+    if (!CopiesUp(eids)) {
+        PS::Mark("end", "I the copies of the cast did not come");
+        return;
+    }
+    PS::Mark("copies");
+
+    size_t walked = kCastCount;   // the prop this client has walked to last
+    for (size_t k = 0; k < kPressCount; ++k) {
+        const Press& pr = kPresses[k];
+        const Cast& c = kCast[pr.prop];
+        if (walked != pr.prop) {
+            ue_wrap::FVector at{};
+            bool read = false;
+            OnGameThread([&] {
+                void* const p = PropOf(eids[pr.prop]);
+                read = p && E::TryGetActorLocation(p, at);
+            });
+            if (!read) {
+                Decide(kTag, RV::Outcome::Invalid, "the %s's copy could not be placed for the walk", c.name);
+                return;
+            }
+            if (!meet::WalkToPoint(kTag, at, kReachCm, c.name)) {
+                PS::Mark("end", std::string("I the walk to the ") + c.name + " did not arrive");
+                return;
+            }
+            walked = pr.prop;
+        }
+        PS::Mark(Sig("ready", k).c_str());
+        if (!Await(kTag, Sig("go", k).c_str(), kStepSec, text)) return;
+
+        // The press, as the use key ends it, on the client's copy: the lane refuses it and asks the host, so the copy
+        // stays as it was until the host's state comes back.
+        Sw before, after;
+        SW::Counts c0, c1;
+        bool ran = false;
+        OnGameThread([&] {
+            void* const prop = PropOf(eids[pr.prop]);
+            void* const sw = SwitchedOf(eids[pr.prop], pr.prop);
+            before = ReadSw(sw, pr.prop);
+            c0 = SW::Read();
+            ran = prop && sw && PressAction(c.tripod ? sw : prop, pr);
+            after = ReadSw(sw, pr.prop);
+            c1 = SW::Read();
+        });
+        const uint32_t asked = c1.asked - c0.asked;
+        if (!ran || !before.ok || !after.ok) {
+            Decide(kTag, RV::Outcome::Invalid, "the %s's verb could not be run on its copy (%s, ran=%d)", c.name, pr.what, ran ? 1 : 0);
+            return;
+        }
+        if (!(before == after)) {
+            Decide(kTag, RV::Outcome::Fail,
+                   "the press of %s ran on the client's copy (on=%d level=%d -> on=%d level=%d, asked=%u): it is refused here and asked",
+                   pr.what, before.on ? 1 : 0, before.level, after.on ? 1 : 0, after.level, asked);
+            return;
+        }
+        if (asked != 1) {
+            // Nothing changed and nothing was asked: the verb does not reach the switch, or the lane's gate missed it. The
+            // run cannot tell which, so it is not a verdict on the lane.
+            Decide(kTag, RV::Outcome::Invalid,
+                   "the %s's own verb (%s) asked the host %u times and changed nothing: it does not reach this switch, or the lane's "
+                   "press watch missed it",
+                   c.name, pr.what, asked);
+            return;
+        }
+        // The fence: the host's answer to the ask, its state for this prop, whether it switched or refused.
+        if (!WaitGT("the host's state for the pressed prop", kStepSec,
+                    [&] { return SW::Read().received > c0.received && SW::Read().lastEid == eids[pr.prop]; })) {
+            PS::Mark("end", std::string("I the host answered nothing for ") + pr.what);
+            return;
+        }
+        Sw now;
+        OnGameThread([&] { now = ReadSw(SwitchedOf(eids[pr.prop], pr.prop), pr.prop); });
+        PS::Mark(Sig("pressed", k).c_str(), SwText(now));
+        if (!Await(kTag, Sig("ok", k).c_str(), kStepSec, text)) return;
+    }
+    UE_LOGI("switch-drill: DONE on client");
+}
+
+}  // namespace harness::autotest::switch_drill
+
+namespace harness::autotest {
+
+DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
+    namespace D = switch_drill;
+    const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::switch_drill);
+    const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record";
+    if (!peer_signal::Begin(join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : D::kTag)) return 0;
+    if (!IsClientRole()) {
+        if (join) D::RunJoinHost();
+        else if (refuse) D::RunRefuseHost();
+        else if (record) D::RunRecordHost();
+        else D::RunHost();
+    } else if (join) {
+        if (coop::config::ReadEnv("VOTVCOOP_SWITCH_DRILL_REJOIN") == "1") D::RunRejoin();
+        else D::RunJoinClient();
+    } else if (refuse) {
+        D::RunRefuseClient();
+    } else if (record) {
+        D::RunRecordClient();
+    } else {
+        D::RunClient();
+    }
+    return 0;
+}
+
+}  // namespace harness::autotest

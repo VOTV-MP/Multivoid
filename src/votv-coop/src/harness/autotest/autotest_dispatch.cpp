@@ -328,6 +328,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The ATV's riders: the driver's body and the host's kerfur on every peer, green and fifteen reds, three peers and a rejoin.
     SpawnIfEnum(coop::config_registry::rows::atv_riders_drill, "ATV riders drill", &coop::dev::atv_riders_drill::Thread, role);
     SpawnIfEnum(coop::config_registry::rows::media_device_drill, "media device drill", &MediaDeviceDrillThread, role);
+    // A light's and the hot plate's switch: the client's press is asked of the host, a joiner is sent every switch.
+    SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
 }
 
 }  // namespace harness::autotest

@@ -1,0 +1,453 @@
+// harness/autotest/autotest_switch_join.cpp -- TEST-ONLY: the switch drill's refuse, record and join arms (see autotest_switch.cpp).
+//   refuse  The host drops a lamp beside itself and the client walks away from it with the director, past what the judge
+//         allows; there it sets its own copy on and forges the ask: the host must refuse it (out of reach), keep its lamp off,
+//         answer, and the client's copy must read off again. Red: prop_switch_reach_off.
+//   record  A client writes its lamp's switch on and publishes the copy's save record: at the record's land the host's lamp
+//         must still be off and no state sent, the bit being the lane's. Red: fieldmask_off, the record lane's keep.
+//   join    With the rig's --rejoin. The host cuts the returning client a world and only then switches the cast on, so the
+//         snapshot alone carries it; FAIL at the ready edge where it sent fewer states than the cast, else each copy must
+//         read the host's (VOTVCOOP_SWITCH_DRILL_REJOIN=1 for the second life). Red: prop_switch_snapshot_off.
+//   Verdicts: `rig: VERDICT switch-refuse|switch-record|switch-join PASS|FAIL|INVALID`.
+
+#include "harness/autotest.h"
+#include "disc_drills.h"      // co-located private headers (src tree, not include/)
+#include "gt_wait.h"
+#include "autotest_switch_detail.h"
+#include "rejoin_steps.h"
+#include "harness/autotest/meet.h"
+#include "harness/autotest/peer_signal.h"
+#include "harness/session_runtime.h"
+
+#include "coop/net/protocol.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/prop_save_data.h"
+#include "coop/props/prop_switch_sync.h"
+#include "coop/save/save_transfer.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_nav.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <string>
+#include <vector>
+
+namespace harness::autotest::switch_drill {
+
+namespace PS = harness::autotest::peer_signal;
+namespace RV = coop::rig_verdict;
+namespace E  = ue_wrap::engine;
+namespace SW = coop::prop_switch_sync;
+using disc_drill::OnGameThread;
+
+// ---- refuse ----
+
+namespace {
+
+float Dist3(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+}  // namespace
+
+void RunRefuseHost() {
+    if (!disc_drill::HostWorldUp()) return;
+    if (!PS::Await("client_ready", 480)) return;
+    if (!WaitGT("the client's slot world-ready", 120, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
+    if (!ClientPuppetUp()) return;
+    // The lamp stands on the floor the host stands on; the client walks away from it, not the lamp from the client.
+    uint32_t eid = 0;
+    if (!DropAt(0, kAheadCm, 0.f, eid)) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the desk lamp could not be dropped on the floor");
+        return;
+    }
+    ue_wrap::FVector lamp{};
+    bool placed = false;
+    SW::Counts c0;
+    OnGameThread([&] {
+        void* const p = PropOf(eid);
+        placed = p && E::TryGetActorLocation(p, lamp);
+        c0 = SW::Read();
+    });
+    if (!placed) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the dropped lamp could not be placed");
+        return;
+    }
+    UE_LOGI("switch-drill: HOST dropped the lamp eid %u beside itself", eid);
+    PS::Mark("placed", std::to_string(eid));
+    std::string walked;
+    if (!Await(kTagRefuse, "away", kWalkSec, walked)) return;
+    // The judge measures from the client's puppet here: the ask is forged once that body stands past what it allows.
+    float puppetCm = 0.f;
+    if (!WaitGT("the client's puppet far from the lamp", kStepSec, [&] {
+            coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+            ue_wrap::FVector at{};
+            if (!rp || !rp->valid() || !rp->GetActor() || !E::TryGetActorLocation(rp->GetActor(), at)) return false;
+            puppetCm = Dist3(at, lamp);
+            return puppetCm >= kMinAwayCm;
+        })) {
+        PS::Mark("end", "I the client's puppet did not reach the far place on the host");
+        return;
+    }
+    UE_LOGI("switch-drill: HOST sees the client's puppet %.0f cm from the lamp (client measured %s cm)", puppetCm, walked.c_str());
+    PS::Mark("far");
+    std::string said;
+    if (!Await(kTagRefuse, "answered", kStepSec, said)) return;
+    Sw host, client;
+    SW::Counts c1;
+    OnGameThread([&] {
+        host = ReadSw(SwitchedOf(eid, 0), 0);
+        c1 = SW::Read();
+    });
+    if (!host.ok || !ParseSw(said, client)) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the lamp's switch could not be read on the host or from the client's word '%s'", said.c_str());
+        return;
+    }
+    if (host.on) {
+        Decide(kTagRefuse, RV::Outcome::Fail,
+               "the forged ask from %.0f cm away switched the host's lamp on (asks taken=%u)", puppetCm, c1.taken - c0.taken);
+        return;
+    }
+    if (c1.refused - c0.refused != 1 || c1.answered - c0.answered != 1) {
+        Decide(kTagRefuse, RV::Outcome::Fail, "the forged ask was refused %u times and answered %u times (wanted once each)",
+               c1.refused - c0.refused, c1.answered - c0.answered);
+        return;
+    }
+    if (client.on) {
+        Decide(kTagRefuse, RV::Outcome::Fail, "the host refused and answered, and the client's copy still reads on");
+        return;
+    }
+    Decide(kTagRefuse, RV::Outcome::Pass,
+           "the forged ask from %.0f cm away was refused once and answered, the host's lamp stayed off and the client's copy read off again",
+           puppetCm);
+    UE_LOGI("switch-drill: REFUSE DONE on host");
+}
+
+void RunRefuseClient() {
+    if (!disc_drill::HostPuppetUp() || !disc_drill::ClientJoined()) return;
+    PS::Mark("client_ready");
+    std::string text;
+    if (!Await(kTagRefuse, "placed", kStepSec, text)) return;
+    const uint32_t eid = static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 10));
+    if (!WaitGT("the copy of the lamp", 60, [&] { return SwitchedOf(eid, 0) != nullptr; })) {
+        PS::Mark("end", "I the copy of the lamp did not come");
+        return;
+    }
+    // The walk away, by the director to a navmesh point past what the judge allows from the lamp.
+    ue_wrap::FVector lamp{};
+    ue_wrap::FVector goal{};
+    bool read = false;
+    bool found = false;
+    OnGameThread([&] {
+        void* const p = PropOf(eid);
+        void* const me = coop::players::Registry::Get().Local();
+        read = p && me && E::TryGetActorLocation(p, lamp);
+        const float dir[4][2] = {{1.f, 0.f}, {-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f}};
+        for (const auto& d : dir) {
+            ue_wrap::FVector at{};
+            // A goal counts when the walk's stop short of it (kReachCm and the director's own slack) still ends past kMinAwayCm.
+            if (read && !found &&
+                E::ProjectToNav(me, {lamp.X + d[0] * kAwayCm, lamp.Y + d[1] * kAwayCm, lamp.Z}, {1000.f, 1000.f, 20000.f}, &at) &&
+                Dist3(at, lamp) >= kMinAwayCm + kStopSlackCm) {
+                goal = at;
+                found = true;
+            }
+        }
+    });
+    if (!read) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the lamp's copy could not be placed for the walk away");
+        return;
+    }
+    if (!found) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "no navmesh point at least %.0f cm from the lamp to walk this client to",
+               kMinAwayCm + kStopSlackCm);
+        return;
+    }
+    const bool arrived = meet::WalkToPoint(kTagRefuse, goal, kReachCm, "away from the lamp");
+    float awayCm = 0.f;
+    OnGameThread([&] {
+        ue_wrap::FVector at{};
+        void* const me = coop::players::Registry::Get().Local();
+        if (me && E::TryGetActorLocation(me, at)) awayCm = Dist3(at, lamp);
+    });
+    if (!arrived) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the walk away from the lamp did not arrive: it stopped %.0f cm from the lamp", awayCm);
+        return;
+    }
+    if (awayCm < kMinAwayCm) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the walk ended %.0f cm from the lamp, short of the %.0f cm that is past the judge's reach",
+               awayCm, kMinAwayCm);
+        return;
+    }
+    char away[32];
+    std::snprintf(away, sizeof(away), "%.0f", awayCm);
+    UE_LOGI("switch-drill: CLIENT stands %s cm from the lamp", away);
+    PS::Mark("away", away);
+    if (!Await(kTagRefuse, "far", kStepSec, text)) return;
+    // The copy's own switch written, so it differs from the host's: what the refusal's answer must put right.
+    bool forced = false;
+    uint32_t received0 = 0;
+    OnGameThread([&] {
+        void* const copy = SwitchedOf(eid, 0);
+        forced = ForceSw(copy, 0, true) && ReadSw(copy, 0).on;
+        received0 = SW::Read().received;
+    });
+    if (!forced) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the client's copy of the lamp could not be switched on to differ from the host's");
+        return;
+    }
+    coop::net::PropSwitchPayload p{};
+    p.eid = eid;
+    p.on = 1;
+    const bool sent = harness::session_runtime::Session().SendReliable(coop::net::ReliableKind::PropSwitchIntent, &p, sizeof(p));
+    if (!sent) {
+        Decide(kTagRefuse, RV::Outcome::Invalid, "the forged PropSwitchIntent could not be sent");
+        return;
+    }
+    UE_LOGI("switch-drill: CLIENT forged a PropSwitchIntent on for eid %u", eid);
+    if (!WaitGT("the host's answer to the forged ask", kStepSec,
+                [&] { return SW::Read().received > received0 && SW::Read().lastEid == eid; })) {
+        PS::Mark("end", "I the host answered nothing for the forged ask");
+        return;
+    }
+    Sw now;
+    OnGameThread([&] { now = ReadSw(SwitchedOf(eid, 0), 0); });
+    PS::Mark("answered", SwText(now));
+    UE_LOGI("switch-drill: REFUSE DONE on client");
+}
+
+// ---- record ----
+
+namespace {
+
+// The host's read at the land of a client's record on the lamp, inside the record lane's apply: the one moment the record's
+// own write and the host's keep of the lane's bit have both happened and nothing else has run.
+std::wstring g_recordKey;
+bool g_recordLanded = false;
+Sw g_recordAtLand;
+
+void OnRecordLand(void* actor, const std::wstring& key) {
+    if (g_recordLanded || key != g_recordKey) return;
+    g_recordAtLand = ReadSw(actor, 0);
+    g_recordLanded = true;
+}
+
+}  // namespace
+
+// Clears the land observer on every way out of RunRecordHost.
+struct LandObserverScope {
+    ~LandObserverScope() {
+        OnGameThread([] { coop::prop_save_data::dev::SetLandObserver(nullptr); });
+    }
+};
+
+void RunRecordHost() {
+    if (!disc_drill::HostWorldUp()) return;
+    if (!PS::Await("client_ready", 480)) return;
+    if (!WaitGT("the client's slot world-ready", 120, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
+    uint32_t eid = 0;
+    if (!DropAt(0, kAheadCm, 0.f, eid)) {
+        Decide(kTagRecord, RV::Outcome::Invalid, "the desk lamp could not be dropped on the floor");
+        return;
+    }
+    Sw was;
+    SW::Counts c0;
+    const LandObserverScope observer;
+    OnGameThread([&] {
+        void* const lamp = SwitchedOf(eid, 0);
+        was = ReadSw(lamp, 0);
+        c0 = SW::Read();
+        g_recordKey = ue_wrap::prop::GetKeyString(lamp);
+        g_recordLanded = false;
+        coop::prop_save_data::dev::SetLandObserver(&OnRecordLand);
+    });
+    if (!was.ok || was.on || g_recordKey.empty()) {
+        Decide(kTagRecord, RV::Outcome::Invalid, "the dropped lamp reads on=%d (wanted off) or holds no key", was.on ? 1 : 0);
+        return;
+    }
+    UE_LOGI("switch-drill: HOST dropped the desk lamp eid %u key '%ls'", eid, g_recordKey.c_str());
+    PS::Mark("placed", std::to_string(eid));
+    std::string text;
+    if (!Await(kTagRecord, "published", kStepSec, text)) return;
+    // The land of the client's record is the event; the verdict is what the host's lamp read inside it.
+    if (!WaitGT("the client's record landing on the host", kStepSec, [] { return g_recordLanded; })) {
+        PS::Mark("end", "I the client's record never landed on the host");
+        return;
+    }
+    SW::Counts c1;
+    OnGameThread([&] { c1 = SW::Read(); });
+    if (g_recordAtLand.on) {
+        Decide(kTagRecord, RV::Outcome::Fail, "the client's record switched the host's lamp on: the record lane wrote the lane's own bit");
+        return;
+    }
+    if (c1.landed != c0.landed) {
+        Decide(kTagRecord, RV::Outcome::Fail, "the host's lamp changed %u time(s) with the client's record, though it reads off", c1.landed - c0.landed);
+        return;
+    }
+    Decide(kTagRecord, RV::Outcome::Pass, "the client's record, which carried its lamp switched on, left the host's lamp off and sent no state");
+    UE_LOGI("switch-drill: RECORD DONE on host");
+}
+
+void RunRecordClient() {
+    if (!disc_drill::HostPuppetUp() || !disc_drill::ClientJoined()) return;
+    PS::Mark("client_ready");
+    std::string text;
+    if (!Await(kTagRecord, "placed", kStepSec, text)) return;
+    const uint32_t eid = static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 10));
+    if (!WaitGT("the copy of the lamp", 60, [&] { return SwitchedOf(eid, 0) != nullptr; })) {
+        PS::Mark("end", "I the copy of the lamp did not come");
+        return;
+    }
+    // The copy's own switch written, and its record sent as a drop or a pickup sends it.
+    bool forced = false, published = false;
+    OnGameThread([&] {
+        void* const lamp = SwitchedOf(eid, 0);
+        const std::wstring key = ue_wrap::prop::GetKeyString(lamp);
+        forced = ForceSw(lamp, 0, true) && ReadSw(lamp, 0).on;
+        published = forced && !key.empty() && coop::prop_save_data::Publish(&harness::session_runtime::Session(), lamp, key);
+    });
+    if (!forced || !published) {
+        Decide(kTagRecord, RV::Outcome::Invalid, "the client's copy could not be switched on and its record published (forced=%d, published=%d)",
+               forced ? 1 : 0, published ? 1 : 0);
+        return;
+    }
+    UE_LOGI("switch-drill: CLIENT published the record of its lamp, switched on, eid %u", eid);
+    PS::Mark("published");
+    UE_LOGI("switch-drill: RECORD DONE on client");
+}
+
+// ---- join ----
+
+void RunJoinHost() {
+    if (!disc_drill::HostWorldUp()) return;
+    if (!PS::Await("client_ready", 480)) return;
+    uint32_t eids[kCastCount] = {};
+    if (!DropAll(eids)) return;
+    PS::Mark("dropped", EidsText(eids));
+    if (!PS::Await("client_done", kStepSec)) return;
+    const uint32_t gen = rejoin::FirstLifeGen();
+    uint32_t captures0 = 0, snap0 = 0;
+    OnGameThread([&] {
+        captures0 = coop::save_transfer::WorldCapturesFor(1);
+        snap0 = SW::Read().snapshot;
+    });
+    PS::Mark("host_ack");
+    // The returning client's world is cut before the cast is switched on, so no save carries the change: it reaches the
+    // joiner through the lane alone.
+    if (!PS::WaitFor("the client's first life gone from slot 1", 300, [gen] {
+            auto& s = harness::session_runtime::Session();
+            return !s.IsSlotConnected(1) || s.peerGenerationForSlot(1) != gen;
+        }))
+        return;
+    if (!WaitGT("the host cuts the returning client's world", 300, [&] {
+            return coop::save_transfer::WorldTakenFor(1) && coop::save_transfer::WorldCapturesFor(1) > captures0;
+        }))
+        return;
+    // The host's own presses, on its own copies, by the verb: each lands and goes to every client there is. A switch a prop
+    // already holds on is not pressed again, and the plate's level is stepped once.
+    bool pressed = true;
+    std::string states;
+    OnGameThread([&] {
+        for (size_t k = 0; k < kPressCount; ++k) {
+            const Press& pr = kPresses[k];
+            const Cast& c = kCast[pr.prop];
+            void* const prop = PropOf(eids[pr.prop]);
+            void* const sw = SwitchedOf(eids[pr.prop], pr.prop);
+            const bool step = c.level && pr.action == kStepAction;
+            if (!prop || !sw || (!step && ReadSw(sw, pr.prop).on)) continue;
+            pressed = pressed && PressAction(c.tripod ? sw : prop, pr);
+        }
+        for (size_t i = 0; i < kCastCount; ++i) {
+            const Sw s = ReadSw(SwitchedOf(eids[i], i), i);
+            pressed = pressed && s.ok && s.on;
+            states += (states.empty() ? "" : " ") + std::to_string(eids[i]) + ":" + std::to_string(s.on ? 1 : 0) + ":" +
+                      std::to_string(s.level);
+        }
+    });
+    if (!pressed) {
+        Decide(kTagJoin, RV::Outcome::Invalid, "the host's cast could not be switched on after the cut");
+        return;
+    }
+    UE_LOGI("switch-drill: HOST switched the cast on after the cut of the returning client's world: %s", states.c_str());
+    uint32_t atEdge = 0;
+    if (!rejoin::AwaitNextLifeReady(gen, [&] { atEdge = SW::Read().snapshot - snap0; })) return;
+    UE_LOGI("switch-drill: HOST the rejoined client's world is up; %u switch state(s) sent at its edge", atEdge);
+    // Decided at the edge: the cast on at the ready edge and fewer than its size told to the joiner cannot change later.
+    if (atEdge < kCastCount) {
+        Decide(kTagJoin, RV::Outcome::Fail, "the host's cast was on at the client's ready edge and the host sent the joiner %u switch states", atEdge);
+        return;
+    }
+    PS::Mark("edge", std::to_string(atEdge) + " " + states);
+    std::string done;
+    if (!Await(kTagJoin, "rejoin_done", kStepSec, done)) return;
+    if (done[0] == 'P')
+        Decide(kTagJoin, RV::Outcome::Pass, "the rejoined client's copies read the host's state of the cast switched on after the cut of its world (%u states sent at its edge)", atEdge);
+    UE_LOGI("switch-drill: JOIN DONE on host");
+}
+
+void RunJoinClient() {
+    if (!disc_drill::HostPuppetUp() || !disc_drill::ClientJoined()) return;
+    PS::Mark("client_ready");
+    std::string text;
+    if (!Await(kTagJoin, "dropped", kStepSec, text)) return;
+    PS::Mark("client_done");
+    PS::Await("host_ack", 60);
+    rejoin::LeaveForRejoin("switch drill: life 1 leaves for the rejoin");
+    UE_LOGI("switch-drill: DONE on client");
+}
+
+void RunRejoin() {
+    if (!disc_drill::HostPuppetUp()) return;
+    std::string text;
+    if (!Await(kTagJoin, "edge", kStepSec, text)) return;
+    // The edge text: the count of states the host sent, then each prop as eid:on:level.
+    const std::vector<std::string> words = Words(text);
+    unsigned sent = 0;
+    uint32_t eids[kCastCount] = {};
+    Sw want[kCastCount];
+    bool parsed = words.size() == kCastCount + 1 && sscanf_s(words[0].c_str(), "%u", &sent) == 1;
+    for (size_t i = 0; parsed && i < kCastCount; ++i) {
+        unsigned e = 0;
+        int on = 0, level = 0;
+        parsed = sscanf_s(words[i + 1].c_str(), "%u:%d:%d", &e, &on, &level) == 3;
+        eids[i] = e;
+        want[i].ok = true;
+        want[i].on = on != 0;
+        want[i].level = level;
+    }
+    if (!parsed) {
+        Decide(kTagJoin, RV::Outcome::Invalid, "the host's edge text '%s' does not parse", text.c_str());
+        return;
+    }
+    // The ordered channel brought the snapshot: every state the host sent at the edge has arrived and none waits for a copy.
+    if (!WaitGT("the host's snapshot received and none held", kStepSec, [&] {
+            const SW::Counts c = SW::Read();
+            return c.received >= sent && c.held == 0;
+        }) ||
+        !CopiesUp(eids)) {
+        PS::Mark("end", "I the snapshot or the copies did not come");
+        return;
+    }
+    for (size_t i = 0; i < kCastCount; ++i) {
+        Sw got;
+        OnGameThread([&] { got = ReadSw(SwitchedOf(eids[i], i), i); });
+        UE_LOGI("switch-drill: REJOIN the %s's copy reads on=%d level=%d (the host's: on=%d level=%d)", kCast[i].name,
+                got.on ? 1 : 0, got.level, want[i].on ? 1 : 0, want[i].level);
+        if (!(got == want[i])) {
+            Decide(kTagJoin, RV::Outcome::Fail,
+                   "the host's %s was on=%d level=%d at the client's ready edge and the joiner's copy reads on=%d level=%d",
+                   kCast[i].name, want[i].on ? 1 : 0, want[i].level, got.on ? 1 : 0, got.level);
+            PS::Mark("rejoin_done", "F");
+            return;
+        }
+    }
+    PS::Mark("rejoin_done", "P");
+    UE_LOGI("switch-drill: REJOIN DONE");
+}
+
+}  // namespace harness::autotest::switch_drill
