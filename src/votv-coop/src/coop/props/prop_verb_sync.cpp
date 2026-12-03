@@ -1,0 +1,312 @@
+// coop/props/prop_verb_sync.cpp -- see coop/props/prop_verb_sync.h.
+//
+// 0.9.0n prop_treasureChest_C: its sphere's begin overlap with a prop_treasureKey_C destroys the key, sets `hasKey` and
+// runs upd; actionOptionIndex action 4 opens it (`opened`, its sound and lid timeline) when it has the key and is shut,
+// action 7 clears `hasGold`, runs upd and adds 5000 points with a hint. upd shows the gold and the key. The save keeps
+// the three. prop_beebox_C: its tick, while it has bees, runs pollinate, which may fertilise a growing plant near it and
+// half the time adds one to `honey`; past 100 `full` is set. playerUsedOn with bees in the hand (no bees yet) sets
+// `hasBees`; with the empty jar and `full`, it destroys the jar, puts a honey jar in the player's inventory, empties
+// `full` and `honey` and spawns a wasp swarm. upd paints it full or not and ticks it while it has bees.
+
+#include "coop/props/prop_verb_sync.h"
+
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/economy.h"
+#include "ue_wrap/world/votv_lib.h"
+#include "ue_wrap/world/world_instances.h"
+
+#include <windows.h>
+
+#include <cstdint>
+#include <unordered_map>
+
+namespace coop::prop_verb_sync {
+namespace {
+
+namespace N  = coop::net;
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace sg = ue_wrap::script_gate;
+namespace EL = coop::element;
+
+UE_FACT_FN(kRowChestAction, "prop_verb_sync", L"prop_treasureChest_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowChestKey, "prop_verb_sync", L"prop_treasureChest_C",
+           L"BndEvt__prop_treasureChest_Sphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowHiveRoll, "prop_verb_sync", L"prop_beebox_C", L"pollinate", Declared);
+UE_FACT_FN(kRowHiveUse, "prop_verb_sync", L"prop_beebox_C", L"playerUsedOn", Declared);
+constexpr int kTagChestAction = 0x50565301, kTagChestKey = 0x50565302, kTagHiveRoll = 0x50565303,
+              kTagHiveUse = 0x50565304;   // 'PVS'
+constexpr const wchar_t* kChest = L"prop_treasureChest_C";
+constexpr const wchar_t* kHive = L"prop_beebox_C";
+constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4;
+constexpr uint8_t kKindChest = 1, kKindHive = 2;
+constexpr int32_t kGoldPoints = 5000;
+constexpr float kReachCm = 400.f;
+constexpr uint64_t kGapMs = 300, kSweepMs = 250;
+
+N::Session* g_session = nullptr;
+bool g_watched = false, g_settled = false;
+uint64_t g_lastAt[N::kMaxPeers] = {};
+bool g_ready[N::kMaxPeers] = {};
+uint64_t g_nextSweep = 0;
+std::unordered_map<uint32_t, uint64_t> g_told;   // HOST: prop eid -> its state as the clients were last told
+bool g_hiveBees = false, g_hiveFull = false;      // CLIENT: the hive's state before its own use
+uint32_t g_asked = 0, g_taken = 0, g_refused = 0, g_states = 0, g_applied = 0, g_rollsRefused = 0, g_keysRefused = 0;
+
+bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
+bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
+bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
+
+bool* Bool(void* o, const wchar_t* name) {
+    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
+    return off >= 0 ? reinterpret_cast<bool*>(static_cast<char*>(o) + off) : nullptr;
+}
+int32_t* Int(void* o, const wchar_t* name) {
+    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
+    return off >= 0 ? reinterpret_cast<int32_t*>(static_cast<char*>(o) + off) : nullptr;
+}
+bool Get(void* o, const wchar_t* name) {
+    const bool* const b = Bool(o, name);
+    return b && *b;
+}
+void Upd(void* o) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"upd"));
+    if (f.valid()) ue_wrap::Call(o, f);
+}
+
+N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
+    N::PropVerbStatePayload p{};
+    p.eid = eid;
+    if (IsClass(o, kChest)) {
+        p.kind = kKindChest;
+        p.flags = static_cast<uint8_t>((Get(o, L"hasKey") ? 1 : 0) | (Get(o, L"opened") ? 2 : 0) | (Get(o, L"hasGold") ? 4 : 0));
+    } else {
+        p.kind = kKindHive;
+        p.flags = static_cast<uint8_t>((Get(o, L"hasBees") ? 1 : 0) | (Get(o, L"full") ? 2 : 0));
+        const int32_t* const h = Int(o, L"honey");
+        p.value = h ? *h : 0;
+    }
+    return p;
+}
+
+bool Ask(void* o, uint8_t op) {
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(o);
+    if (eid == EL::kInvalidId) return false;
+    N::PropVerbAskPayload p{};
+    p.eid = static_cast<uint32_t>(eid);
+    p.op = op;
+    const bool ok = g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p));
+    if (ok && ++g_asked <= 6)
+        UE_LOGI("prop_verb_sync: CLIENT %s at eid %u -- told the host",
+                op == kOpOpen ? "a chest's open" : op == kOpGold ? "a chest's gold" : op == kOpBees ? "a hive's bees"
+                                                                                                     : "a hive's honey",
+                p.eid);
+    return ok;
+}
+
+bool Live() { return IsClient() && g_session->connected(); }
+
+// CLIENT: a chest's open and gold are the host's; a shut chest without its key, or one without its gold, runs here.
+sg::Verdict OnChestActionPre(const sg::Call& c) {
+    if (c.tag != kTagChestAction || !Live() || !IsClass(c.object, kChest) || !c.locals) return sg::Verdict::Run;
+    const int32_t oa = R::FindPropertyOffset(c.function, L"action");
+    if (oa < 0) return sg::Verdict::Run;
+    const uint8_t action = c.locals[oa];
+    if (action == 4 && Get(c.object, L"hasKey") && !Get(c.object, L"opened"))
+        return Ask(c.object, kOpOpen) ? sg::Verdict::Cancel : sg::Verdict::Run;
+    if (action == 7 && Get(c.object, L"hasGold")) {
+        if (!Ask(c.object, kOpGold)) return sg::Verdict::Run;
+        ue_wrap::votv_lib::AddHint(L"+5000 points", 0, c.object);
+        return sg::Verdict::Cancel;
+    }
+    return sg::Verdict::Run;
+}
+
+// CLIENT: the key's touch is the host's.
+sg::Verdict OnChestKeyPre(const sg::Call& c) {
+    if (c.tag != kTagChestKey || !Live()) return sg::Verdict::Run;
+    ++g_keysRefused;
+    return sg::Verdict::Cancel;
+}
+
+// CLIENT: the hive's honey rolls are the host's.
+sg::Verdict OnHiveRollPre(const sg::Call& c) {
+    if (c.tag != kTagHiveRoll || !Live()) return sg::Verdict::Run;
+    ++g_rollsRefused;
+    return sg::Verdict::Cancel;
+}
+
+// CLIENT: its own use of the hive runs here; a change it made is told to the host.
+sg::Verdict OnHiveUsePre(const sg::Call& c) {
+    if (c.tag == kTagHiveUse && Live() && IsClass(c.object, kHive)) {
+        g_hiveBees = Get(c.object, L"hasBees");
+        g_hiveFull = Get(c.object, L"full");
+    }
+    return sg::Verdict::Run;
+}
+void OnHiveUsePost(const sg::Call& c) {
+    if (c.tag != kTagHiveUse || !Live() || !IsClass(c.object, kHive)) return;
+    if (!g_hiveBees && Get(c.object, L"hasBees")) Ask(c.object, kOpBees);
+    else if (g_hiveFull && !Get(c.object, L"full")) Ask(c.object, kOpHoney);
+}
+
+// HOST: each chest's and hive's state, named to every client when it changes and to a joiner.
+void HostSweep(uint64_t now) {
+    const bool on = g_session->connected();
+    bool joiner[N::kMaxPeers] = {};
+    bool any = false;
+    for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) {
+        const bool ready = on && g_session->IsSlotWorldReady(slot);
+        if (ready && !g_ready[slot]) any = joiner[slot] = true;
+        g_ready[slot] = ready;
+    }
+    if (!on || (now < g_nextSweep && !any)) return;
+    g_nextSweep = now + kSweepMs;
+    for (const wchar_t* cls : {kChest, kHive}) {
+        static void* found[128];
+        const int n = ue_wrap::world_instances::Find(cls, found, 128);
+        for (int i = 0; i < n; ++i) {
+            const EL::ElementId eid = EL::Registry::Get().EidForActor(found[i]);
+            if (eid == EL::kInvalidId) continue;
+            const uint32_t id = static_cast<uint32_t>(eid);
+            const N::PropVerbStatePayload p = StateOf(found[i], id);
+            for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
+                if (joiner[slot]) g_session->SendReliableToSlot(slot, N::ReliableKind::PropVerbState, &p, sizeof(p));
+            // The honey's count is sent only as it changes the hive's look: a roll each tick would be a message each tick.
+            const uint64_t sig = (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32);
+            auto it = g_told.find(id);
+            if (it == g_told.end()) {
+                g_told[id] = sig;
+                continue;
+            }
+            if (it->second == sig) continue;
+            it->second = sig;
+            if (g_session->SendReliable(N::ReliableKind::PropVerbState, &p, sizeof(p)) && ++g_states <= 6)
+                UE_LOGI("prop_verb_sync: HOST %s eid %u is %u -- named to every client",
+                        p.kind == kKindChest ? "chest" : "hive", id, p.flags);
+        }
+    }
+}
+
+}  // namespace
+
+void Install(N::Session* session) {
+    g_session = session;
+    if (g_watched) return;
+    g_watched = true;
+    if (!sg::WatchName(kRowChestAction, kTagChestAction, &OnChestActionPre, nullptr) ||
+        !sg::WatchName(kRowChestKey, kTagChestKey, &OnChestKeyPre, nullptr) ||
+        !sg::WatchName(kRowHiveRoll, kTagHiveRoll, &OnHiveRollPre, nullptr) ||
+        !sg::WatchName(kRowHiveUse, kTagHiveUse, &OnHiveUsePre, &OnHiveUsePost))
+        UE_LOGE("prop_verb_sync: a watch on the treasure chest or the bee box was refused");
+}
+
+void Tick() {
+    if (g_watched && !g_settled) {
+        sg::ResolvePendingNames();
+        const bool settled = sg::NameWatchSettled(kRowChestAction, kTagChestAction) &&
+                             sg::NameWatchSettled(kRowChestKey, kTagChestKey) &&
+                             sg::NameWatchSettled(kRowHiveRoll, kTagHiveRoll) && sg::NameWatchSettled(kRowHiveUse, kTagHiveUse);
+        if (settled) {
+            g_settled = true;
+            if (sg::NameWatchLive(kRowChestAction, kTagChestAction) && sg::NameWatchLive(kRowChestKey, kTagChestKey) &&
+                sg::NameWatchLive(kRowHiveRoll, kTagHiveRoll) && sg::NameWatchLive(kRowHiveUse, kTagHiveUse))
+                UE_LOGI("prop_verb_sync: the watches on the treasure chest and the bee box are live");
+            else
+                UE_LOGE("prop_verb_sync: a chest or hive watch is not live -- its state stays each machine's own");
+        }
+    }
+    if (IsHost()) HostSweep(::GetTickCount64());
+}
+
+void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
+    if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+    void* const o = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(senderSlot));
+    void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
+    ue_wrap::FVector at{}, by{};
+    const bool chest = IsClass(o, kChest), hive = IsClass(o, kHive);
+    const bool reach = (chest || hive) && body && E::TryGetActorLocation(o, at) && E::TryGetActorLocation(body, by) &&
+                       (at.X - by.X) * (at.X - by.X) + (at.Y - by.Y) * (at.Y - by.Y) + (at.Z - by.Z) * (at.Z - by.Z) <=
+                           kReachCm * kReachCm;
+    const uint64_t now = ::GetTickCount64();
+    const bool soon = g_lastAt[senderSlot] && now < g_lastAt[senderSlot] + kGapMs;
+    const char* why = !(chest || hive)                                                   ? "no chest or hive"
+                      : !reach                                                           ? "not within reach"
+                      : soon                                                             ? "too soon"
+                      : p.op == kOpOpen && !(chest && Get(o, L"hasKey") && !Get(o, L"opened")) ? "no key, or open"
+                      : p.op == kOpGold && !(chest && Get(o, L"hasGold"))                ? "no gold"
+                      : p.op == kOpBees && !(hive && !Get(o, L"hasBees"))                ? "bees already"
+                      : p.op == kOpHoney && !(hive && Get(o, L"full"))                   ? "not full here"
+                      : p.op < kOpOpen || p.op > kOpHoney                                ? "an unknown ask"
+                                                                                         : nullptr;
+    if (why) {
+        if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
+        return;
+    }
+    g_lastAt[senderSlot] = now;
+    if (p.op == kOpOpen) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"actionOptionIndex"));
+        if (f.valid() && f.Set<void*>(L"player", body) && f.Set<uint8_t>(L"action", 4)) ue_wrap::Call(o, f);
+    } else if (p.op == kOpGold) {
+        *Bool(o, L"hasGold") = false;
+        Upd(o);
+        ue_wrap::economy::AddPoints(kGoldPoints);   // the shared balance: the host's
+    } else if (p.op == kOpBees) {
+        *Bool(o, L"hasBees") = true;
+        Upd(o);
+    } else {
+        *Bool(o, L"full") = false;
+        if (int32_t* const h = Int(o, L"honey")) *h = 0;
+        Upd(o);
+    }
+    if (++g_taken <= 6) UE_LOGI("prop_verb_sync: HOST took slot %d's ask %u at eid %u", senderSlot, p.op, p.eid);
+}
+
+void OnState(const N::PropVerbStatePayload& p) {
+    if (!IsClient()) return;
+    void* const o = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
+    if (p.kind == kKindChest && IsClass(o, kChest)) {
+        const bool wasOpen = Get(o, L"opened");
+        if (bool* b = Bool(o, L"hasKey")) *b = (p.flags & 1) != 0;
+        if (bool* b = Bool(o, L"hasGold")) *b = (p.flags & 4) != 0;
+        if ((p.flags & 2) && !wasOpen) {
+            ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"Open"));
+            if (f.valid()) ue_wrap::Call(o, f);
+        }
+        Upd(o);
+    } else if (p.kind == kKindHive && IsClass(o, kHive)) {
+        if (bool* b = Bool(o, L"hasBees")) *b = (p.flags & 1) != 0;
+        if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
+        if (int32_t* h = Int(o, L"honey")) *h = p.value;
+        Upd(o);
+    } else {
+        return;
+    }
+    if (++g_applied <= 6) UE_LOGI("prop_verb_sync: CLIENT %s eid %u took the host's state %u",
+                                  p.kind == kKindChest ? "chest" : "hive", p.eid, p.flags);
+}
+
+void OnDisconnect() {
+    if (g_asked || g_taken || g_refused || g_states || g_applied)
+        UE_LOGI("prop_verb_sync: session end -- asks %u, taken %u, refused %u, states %u, applied %u; key touches refused "
+                "%u, hive rolls refused %u", g_asked, g_taken, g_refused, g_states, g_applied, g_keysRefused, g_rollsRefused);
+    g_asked = g_taken = g_refused = g_states = g_applied = g_rollsRefused = g_keysRefused = 0;
+    g_told.clear();
+    for (uint64_t& t : g_lastAt) t = 0;
+    for (bool& r : g_ready) r = false;
+}
+
+}  // namespace coop::prop_verb_sync

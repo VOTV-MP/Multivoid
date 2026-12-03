@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 334;
+inline constexpr uint16_t kProtocolVersion = 335;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1552,6 +1552,14 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/props/photo_flash_sync); the
     // host shows it and sends it on as EventCue 139 or 140. Never relayed; not pre-world. PhotoFlashAskPayload.
     PhotoFlashAsk = 347,
+    // CLIENT->HOST a treasure chest's open or gold, or a bee box's bees or honey (coop/props/prop_verb_sync): the host
+    // judges it and does it on its own copy. Never relayed; not pre-world. PropVerbAskPayload.
+    PropVerbAsk = 379,
+
+    // HOST->ALL a treasure chest's or bee box's state (coop/props/prop_verb_sync), when it changes and to a joiner. Not
+    // pre-world. PropVerbStatePayload.
+    PropVerbState = 380,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2623,6 +2631,26 @@ struct ButterChurnAskPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
+
+// A chest's or hive's ask (PropVerbAsk): its element id and the op (1 open, 2 take the gold, 3 bees put in, 4 honey
+// taken).
+struct PropVerbAskPayload {
+    uint32_t eid;
+    uint8_t op;
+    uint8_t _pad[3];
+};
+static_assert(sizeof(PropVerbAskPayload) == 8, "PropVerbAskPayload must be 8 bytes");
+
+// A chest's or hive's state (PropVerbState): its element id, its kind (1 chest, 2 hive), its flags (a chest's 1 key, 2
+// open, 4 gold; a hive's 1 bees, 2 full) and a hive's honey.
+struct PropVerbStatePayload {
+    uint32_t eid;
+    uint8_t kind;
+    uint8_t flags;
+    uint8_t _pad[2];
+    int32_t value;
+};
+static_assert(sizeof(PropVerbStatePayload) == 12, "PropVerbStatePayload must be 12 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

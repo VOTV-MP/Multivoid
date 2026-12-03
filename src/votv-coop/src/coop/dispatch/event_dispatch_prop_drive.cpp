@@ -32,6 +32,7 @@
 #include "coop/props/container_break.h"
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
+#include "coop/props/prop_verb_sync.h"
 #include "coop/props/chip_scrap_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "ue_wrap/core/log.h"
@@ -255,6 +256,22 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (edit) ::coop::plant_edit_gate::OnEdit(static_cast<uint8_t>(msg.senderPeerSlot), p);
         else ::coop::plant_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PropVerbAsk: {
+        // CLIENT->HOST a chest's or hive's verb (coop/props/prop_verb_sync).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::PropVerbAskPayload)) break;
+        net::PropVerbAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::prop_verb_sync::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::PropVerbState: {
+        // HOST->ALL a chest's or hive's state (coop/props/prop_verb_sync).
+        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::PropVerbStatePayload)) break;
+        net::PropVerbStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::prop_verb_sync::OnState(p);
         break;
     }
     case net::ReliableKind::PhotoFlashAsk: {

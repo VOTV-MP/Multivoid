@@ -60,6 +60,26 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## A treasure chest and a bee box
+
+A treasure chest (`prop_treasureChest_C`) takes its key when the key touches it, opens on action 4 once it has it, and
+gives 5000 points on action 7 while it holds its gold. A bee box (`prop_beebox_C`) takes bees from a held `bhive`,
+fills with honey by its own random rolls each tick while it has bees, and gives a jar of honey for an empty jar when
+full. Each ran on the machine that did it, so every player's chest and hive stood apart, and a client's gold gave it no
+points, since the host's balance is the shared one. Now (`coop/props/prop_verb_sync`):
+
+- **Client:** its chest's open and gold go to the host (`PropVerbAsk`), and it shows the gold's hint itself. The key's
+  touch and the hive's honey rolls are refused. Its own bees and honey run on its copy (the jar or bees leave its hand,
+  the honey jar goes to its inventory) and are told to the host.
+- **Host:** checks each ask (the prop, the sender within 4 m, three a second, the prop's own state) and opens its chest
+  or takes its gold (adding the points to the shared balance), or puts bees in or empties its hive. It sends each one's
+  state (`PropVerbState`) when it changes and to a joiner, and a client writes it, redraws and plays the lid's opening.
+
+`[V]` (`coop/dev/entity_probe`, `chive`, three peers, the drill giving the host's chest its key and gold and filling
+its hive): slot 1 opened the chest and took its gold, and the host's chest opened and the points went from 5200 to
+10200 on the host and slot 1. Slot 1's bees and its honey reached the host's hive, and the host's filled hive showed on
+slot 1. The client that joined later found the chest open without its gold and the hive emptied.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
