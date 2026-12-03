@@ -1,8 +1,8 @@
 // coop/dev/atv_riders_drill_seat_offset.cpp -- the ATV riders drill's measurement of where each peer puts the driver: one line
 // per seating, every point in the ATV root's own axes (the offset from the root, rotated by the root's rotation undone), so the
 // lines of different peers compare. The local driver's line is a measurement only; each of a remote driver's two bodies (its pelvis
-// bone against the game's own seat point, the ATV's `sitarrow`, and both thighs against the horizontal) is also judged once the
-// sit pose has applied (JudgeRemoteSeat).
+// bone against the pelvis of the game's own seated kerfur, and both thighs against the horizontal) is also judged once the
+// sit pose has applied (JudgeRemoteSeat), and the judge takes a picture of the seat.
 //
 // The MEASURE line (`atv-seat MEASURE role=<driver|puppet>`) is the measurement the placement of a remote driver's body waits
 // on: where the body's actor stands against `playerHit` and `sitarrow`, with its capsule half-height, its visible mesh's relative
@@ -15,8 +15,12 @@
 
 #include "atv_riders_drill_detail.h"
 
+#include "coop/dev/atv_riders_join_hold.h"
+#include "coop/dev/director/director.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+
+#include "harness/screenshot.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -25,6 +29,7 @@
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_bones.h"
+#include "ue_wrap/engine/engine_pawn.h"
 
 #include <cmath>
 #include <cstdio>
@@ -127,13 +132,12 @@ constexpr int kBones = 6;
 constexpr const wchar_t* kBoneName[kBones] = {L"pelvis", L"thigh_L", L"thigh_R", L"lowerLeg_L", L"lowerLeg_R", L"head"};
 constexpr int kPelvis = 0, kThighL = 1, kKneeL = 3;   // a right leg is the left's index + 1
 
-// One rendered body as a seated peer shows it: where its pelvis stands against the ATV's `sitarrow` (the game's own seat point,
-// where its kerfur sits), and how far each thigh (the thigh bone to the knee bone) lies from horizontal, all in the ATV root's
-// axes. `pelvisRead` / `legsRead` are false when those bones did not read.
+// One rendered body as a seated peer shows it: where its pelvis stands, and how far each thigh (the thigh bone to the knee bone)
+// lies from horizontal, all in the ATV root's axes. `pelvisRead` / `legsRead` are false when those bones did not read.
 struct SeatBody {
     bool pelvisRead = false, legsRead = false;
-    FVector fromSeat{};       // the pelvis minus the sitarrow: x ahead, y to the side, z above
-    std::string pelvis;       // the pelvis in the root's axes, for the verdict's text
+    FVector pelvisRoot{};     // the pelvis in the root's axes
+    std::string pelvis;       // the same, for the verdict's text
     float thighDeg[2] = {};   // the left and the right thigh, degrees from horizontal
 };
 
@@ -175,9 +179,8 @@ SeatBody SayBody(const char* role, const char* body, void* actor, void* mesh, bo
         boneRead[i] = meshRead && BoneWorld(mesh, kBoneName[i], meshWorld, w);
         if (boneRead[i]) bone[i] = InRootFrame(w, root, rot);
     }
-    if (boneRead[kPelvis] && sitRead) {
-        const FVector s = InRootFrame(sit, root, rot);
-        b.fromSeat = {bone[kPelvis].X - s.X, bone[kPelvis].Y - s.Y, bone[kPelvis].Z - s.Z};
+    if (boneRead[kPelvis]) {
+        b.pelvisRoot = bone[kPelvis];
         b.pelvis = Triple(bone[kPelvis]);
         b.pelvisRead = true;
     }
@@ -269,29 +272,48 @@ void ReadPoses(uint8_t slot, ue_wrap::puppet::SeatPoseState (&pose)[2], bool (&r
 // transitions (a seat point `isOnAtv` asks for is not the pose: the machine takes it at its next update and blends into it).
 bool PoseApplied(const ue_wrap::puppet::SeatPoseState& p) { return p.inAtvState && p.inStateSec > 0.f && p.inStateSec >= p.crossfadeSec; }
 
-// The band of the visible pelvis from the sitarrow (root axes, cm): MEASURED in run c1 p3 on the green's settled seated body,
-// pelvis 50..52 above, 43..54 ahead, 0..7 aside. The same run's standing pose (read before the pose applied) was 123..132
-// above, and the red's body at playerHit 161 above, 53 behind and 28 aside: the vertical band keeps 30+ cm of margin to the
-// seated and the standing read, and the red fails on the vertical and the ahead axes.
-constexpr float kUpMinCm = 20.f, kUpMaxCm = 90.f, kAheadMinCm = 20.f, kAheadMaxCm = 100.f, kSideCm = 25.f;
+// The game's own seated kerfur is the reference: its pelvis in the ATV root's axes, read in run c1 p6 (the `atv-seat BODY
+// role=kerfur` row, seated by occupyCar, machine in atvState 0.60 s) at (-99, 0, 80), thighs 19 degrees from horizontal. A driver
+// sits at the kerfur's height within 15 cm and at the driver's place, 40..120 cm ahead of the kerfur's pelvis: the same run's
+// puppet bodies read (-20, 0, 79), 79 ahead, and its red, a body at `playerHit`, read pelvis (-119, 0, 194).
+constexpr float kKerfurPelvisX = -99.f, kKerfurPelvisZ = 80.f;
+constexpr float kHeightTolCm = 15.f, kAheadMinCm = 40.f, kAheadMaxCm = 120.f, kSideCm = 25.f;
 
 // A seated body's thigh (thigh bone to knee bone) lies within this many degrees of horizontal in the ATV's axes, both legs: a
 // standing body's thigh is near vertical.
 constexpr float kThighMaxDeg = 35.f;
 
-// A body is seated when its pelvis stands in the band from the sitarrow and both its thighs are near horizontal.
+// A body is seated when its pelvis stands at the seated kerfur's height at the driver's place and both its thighs are near
+// horizontal.
 bool Seated(const SeatBody& b) {
-    const FVector& d = b.fromSeat;
-    return d.Z >= kUpMinCm && d.Z <= kUpMaxCm && d.X >= kAheadMinCm && d.X <= kAheadMaxCm && std::fabs(d.Y) <= kSideCm &&
-           b.thighDeg[0] <= kThighMaxDeg && b.thighDeg[1] <= kThighMaxDeg;
+    const FVector& p = b.pelvisRoot;
+    const float ahead = p.X - kKerfurPelvisX;
+    return std::fabs(p.Z - kKerfurPelvisZ) <= kHeightTolCm && ahead >= kAheadMinCm && ahead <= kAheadMaxCm &&
+           std::fabs(p.Y) <= kSideCm && b.thighDeg[0] <= kThighMaxDeg && b.thighDeg[1] <= kThighMaxDeg;
 }
 
 // One body's numbers for the verdict's text.
 std::string Describe(const char* name, const SeatBody& b) {
-    const FVector& d = b.fromSeat;
-    return std::string(name) + ": pelvis " + b.pelvis + " is " + Num("%.0f", d.Z) + " cm above the sitarrow, " + Num("%.0f", d.X) +
-           " ahead of it, " + Num("%.0f", d.Y) + " aside; thighs " + Num("%.0f", b.thighDeg[0]) + " and " +
+    return std::string(name) + ": pelvis " + b.pelvis + " in the ATV's axes; thighs " + Num("%.0f", b.thighDeg[0]) + " and " +
            Num("%.0f", b.thighDeg[1]) + " degrees from horizontal";
+}
+
+// A dev aid, never a part of the verdict: this peer's camera turned at the ATV's sitarrow, one poll step for the frame, then the
+// window's picture. The label names the judge's role (`rejoined` in the rejoined life) and the verdict. A player with no
+// controller (a seated one) keeps its camera.
+void PictureOfSeat(bool seated) {
+    OnGt([] {
+        void* const me = AD::Me();
+        void* const ctrl = me ? E::GetController(me) : nullptr;
+        void* const atv = AD::Atv(g_key);
+        FVector sit{};
+        if (ctrl && atv && ue_wrap::atv::GetSitArrowLocation(atv, sit))
+            E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), sit));
+    });
+    PS::detail::SleepStep();
+    const std::string who = coop::dev::atv_riders_join_hold::RejoinedLife() ? "rejoined" : RoleName(MyRole());
+    const std::string name = "atv-seat-" + who + (seated ? "-pass" : "-fail");
+    harness::screenshot::Capture(std::wstring(name.begin(), name.end()).c_str());   // the label is ASCII
 }
 
 }  // namespace
@@ -361,12 +383,14 @@ bool JudgeRemoteSeat(uint8_t slot, int step) {
                 std::to_string(slot) + ")");
         return false;
     }
-    if (Seated(m.bodies[0]) && Seated(m.bodies[1])) return true;
+    const bool seated = Seated(m.bodies[0]) && Seated(m.bodies[1]);
+    PictureOfSeat(seated);
+    if (seated) return true;
     Fail(step, "remote_seat_off",
-         "the remote driver is not seated on the ATV's sitarrow " + m.sit + " (the band: " + Num("%.0f", kUpMinCm) + ".." +
-             Num("%.0f", kUpMaxCm) + " cm above it, " + Num("%.0f", kAheadMinCm) + ".." + Num("%.0f", kAheadMaxCm) +
-             " ahead, at most " + Num("%.0f", kSideCm) + " aside; thighs at most " + Num("%.0f", kThighMaxDeg) +
-             " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " + Describe("mesh_playerVisible", m.bodies[1]));
+         "the remote driver is not at the driver's place of the ATV (sitarrow " + m.sit + "; the game's seated kerfur's pelvis is (" +
+             Num("%.0f", kKerfurPelvisX) + ",0," + Num("%.0f", kKerfurPelvisZ) + "): the driver's within " + Num("%.0f", kHeightTolCm) +
+             " cm of its height, " + Num("%.0f", kAheadMinCm) + ".." + Num("%.0f", kAheadMaxCm) + " cm ahead of it, at most " +
+             Num("%.0f", kSideCm) + " aside; thighs at most " + Num("%.0f", kThighMaxDeg) + " degrees from horizontal): " + Describe("Mesh", m.bodies[0]) + "; " + Describe("mesh_playerVisible", m.bodies[1]));
     return false;
 }
 
