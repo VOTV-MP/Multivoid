@@ -97,6 +97,12 @@ answered, its copy the host's again) with red_judge (the host's judge off); join
 its ready edge, takes up the hose the save carries and lays a new one; the rejoined client must be laid the new hose, tied,
 and told the first gone) with red_join (the set is withheld).
 
+Two births are the host's: a medium TV's spawner (`prop_tvSpawner_C`) makes its TV at random in its
+begin play and ends itself, which a client refuses, so the host's TV is the one; and a pencil's use on a torn sheet
+(`prop_pencil_C`) makes a drawable paper (`prop_paper_drawable_C`) where the sheet was, which goes to the host as a torn
+sheet does. `[V]` (`coop/dev/entity_probe`, `groupa`, three peers): the host's spawner left one TV on every peer; slot 1's
+drawable paper was made by the host and reached the second client.
+
 ## Who owns what
 
 | State | Owner | Shape |

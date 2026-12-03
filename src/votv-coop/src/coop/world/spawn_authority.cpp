@@ -113,6 +113,9 @@ UE_FACT_FN(kRowUfoMidasGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_mid
 UE_FACT_FN(kRowTickerBodyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerBody", Declared);
 UE_FACT_FN(kRowTickerFunguyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerFunguy", Declared);
 UE_FACT_FN(kRowGenImpostorPropsMaster, "spawn_authority", L"impostorPropsMaster_C", L"gen", Declared);
+// The medium TV's spawner prop spawns its TV (one of two, at random) in its begin play and destroys itself: a client's copy made a
+// second TV of its own beside the host's. The host's TV and the spawner's end both cross.
+UE_FACT_FN(kRowBeginPlayTvSpawner, "spawn_authority", L"prop_tvSpawner_C", L"ReceiveBeginPlay", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -231,6 +234,7 @@ constexpr Row kRows[] = {
     // The Mimic: the level's impostor master mints a prop_impostor_C at a random map point on its looping timer's
     // handler. The host's crosses as a prop.
     {&kRowGenImpostorPropsMaster,         "impostorPropsMaster.gen"},
+    {&kRowBeginPlayTvSpawner,             "tvSpawner.ReceiveBeginPlay"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.
