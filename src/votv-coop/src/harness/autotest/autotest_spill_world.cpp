@@ -668,6 +668,10 @@ bool WorldHostStep() { return BloodHost() && PooHost(); }
 
 bool WorldClientStep() { return BloodClient() && PooClient(); }
 
+bool TwinStageHost() { return BloodHost(); }
+
+bool TwinStageClient() { return BloodClient(); }
+
 bool HostMakesMarks(const char* when) {
     const coop::spill_sync::BloodTally t0 = Lane();
     std::vector<void*> marks, all;

@@ -58,6 +58,16 @@ void ClassLoadPrepare();
 bool ClassLoadClient();
 bool ClassLoadHost();
 
+// The twin_clean arm (autotest_spill_twin.cpp, config spill_drill=twin_clean): whether it is set, and its halves, which run the
+// whole drill of the arm on each peer. `HostPuppetUp` is the client's start (the world is up and the host's puppet exists), and
+// TwinStageHost/TwinStageClient are step G's blood half (autotest_spill_world.cpp): the host's falling body and its marks on both.
+bool TwinCleanArm();
+void TwinCleanHost();
+void TwinCleanClient();
+bool HostPuppetUp();
+bool TwinStageHost();
+bool TwinStageClient();
+
 // Step F, a bleeding body's blood (autotest_spill_blood.cpp). Each returns false when the run ends there: its verdict is said
 // and the other peer told.
 bool BloodHostStep();

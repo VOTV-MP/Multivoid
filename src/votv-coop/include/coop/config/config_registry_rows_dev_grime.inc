@@ -64,6 +64,12 @@ CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WOR
     "the client. Says one 'spill-word #n:' line for every host word the spill lane matches to a decal already here or makes: the "
     "decal, how many decals of the class lie at the word's place and how many of them no word is matched to, and, as the drill "
     "counts, which matched decal has ended since. It changes nothing the lane does.")
+CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean", "VOTVCOOP_SPILL_DRILL",
+    "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin). twin_clean -- a measure arm: "
+    "the host's falling body leaves identical twin blood marks at one place, the host cleans ONE of them through the decal's own "
+    "clean, and each peer counts the ends of a decal both lanes carry (the grime lane's place key and the spill lane's class and "
+    "spot): 'spill-drill: twin_clean host=<n> client=<m> grime_ends=<g> spill_ends=<s>', FAIL when the client holds a different "
+    "number of the marks than the host. It MUTATES the world.")
 CFG_FLAG(grime_judge_off,"grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
     "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
     "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "
