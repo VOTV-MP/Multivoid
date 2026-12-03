@@ -154,6 +154,9 @@ constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
+// A scuba mask's tank: `fuel` 0 or more while it holds one, -1 without; init shows the mask with or without it. A tank used
+// on it (coop/props/prop_act_usedon) or taken off fills or empties it on the host, and the sweep names it.
+constexpr const wchar_t* kScuba = L"prop_equipment_scuba_C";
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
                                          L"prop_food_potatoCooked_C", L"prop_bloodGib_C"};
@@ -165,7 +168,7 @@ constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm 
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -332,6 +335,13 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindPot;
         const uint8_t* const d = Byte(o, L"dirtlevel");
         p.flags = d ? *d : 0;
+    } else if (IsClass(o, kScuba)) {
+        // Whether it holds a tank, and the tank's fuel in hundredths.
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(o), L"fuel");
+        const float fuel = off >= 0 ? *reinterpret_cast<float*>(static_cast<char*>(o) + off) : -1.f;
+        p.kind = kKindScuba;
+        p.flags = fuel >= 0.f ? 1 : 0;
+        p.value = fuel >= 0.f ? static_cast<int32_t>(fuel * 100.f) : -1;
     } else if (IsClass(o, kPizza)) {
         // Its lid, as `open` names it, and its slices left.
         p.kind = kKindPizza;
@@ -479,6 +489,7 @@ const char* KindName(uint8_t k) {
     case kKindToy: return "water toy";
     case kKindSauce: return "sauce";
     case kKindPizza: return "pizza";
+    case kKindScuba: return "scuba mask";
     case kKindDuc: return "duck";
     case kKindLlama: return "llama";
     case kKindDream: return "dream plush";
@@ -824,7 +835,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, L"prop_emptyFillablePot_small_C",
-                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza}) {
+                               L"prop_emptyFillablePot_small_holyfuck_C", kKnife, kFur, kPizza, kScuba}) {
         static void* found[128];
         const int n = ue_wrap::world_instances::Find(cls, found, 128);
         for (int i = 0; i < n; ++i) {
@@ -1071,6 +1082,13 @@ void OnState(const N::PropVerbStatePayload& p) {
         if (bool* b = Bool(o, L"full")) *b = (p.flags & 2) != 0;
         if (int32_t* h = Int(o, L"honey")) *h = p.value;
         Upd(o);
+    } else if (p.kind == kKindScuba && IsClass(o, kScuba)) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(o), L"fuel");
+        const float fuel = (p.flags & 1) != 0 ? static_cast<float>(p.value) / 100.f : -1.f;
+        if (off >= 0 && *reinterpret_cast<float*>(static_cast<char*>(o) + off) != fuel) {
+            *reinterpret_cast<float*>(static_cast<char*>(o) + off) = fuel;
+            Run0(o, L"init");
+        }
     } else if (p.kind == kKindPizza && IsClass(o, kPizza)) {
         const bool open = (p.flags & 1) != 0;
         if (Get(o, L"open") != open) {
