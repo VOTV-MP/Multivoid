@@ -32,8 +32,9 @@ bool StandAhead(void* walker, const ue_wrap::FVector& pos, const std::vector<ue_
                 const ue_wrap::FVector& goal, float reachCm, ue_wrap::FVector* out, std::string* tried);
 
 // What a STUCK came to: the walker was put on a stand further along (the caller asks its route again from there), the
-// walk was ended (`goal.failed` and `failReason` set), or it is a carry, which keeps its prop and grinds on.
-enum class StuckAnswer { Hopped, Ended, Carry };
+// walk was ended (`goal.failed` and `failReason` set), it is a carry, which keeps its prop and grinds on, or the first
+// hop was switched off by dev.director_stuck_hop_off (the walk goes on, and a second STUCK ends it).
+enum class StuckAnswer { Hopped, Ended, Carry, Skipped };
 
 // The answer to a STUCK of `seconds` on leg `leg` of the walk `goal`: says it once (`director: STUCK <s> s at (x,y,z) on
 // leg <n> for <why>`), then hops the walker, by the game's own teleport, onto the checked stand StandAhead finds along

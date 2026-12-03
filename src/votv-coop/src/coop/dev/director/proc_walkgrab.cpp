@@ -14,6 +14,8 @@
 // Every action is at the human-INPUT seam. All OnTick runs on the game thread
 // (inside the ControlManager's per-tick closure), so engine calls are direct.
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/director/blocker_delete.h"
 #include "coop/dev/director/body_floor.h"
 #include "coop/dev/director/clear_hand.h"
@@ -292,6 +294,10 @@ public:
     }
     ProcStatus OnTick(const PlayerContext& ctx) override {
         ++tick_;
+        if (!injectRead_) {
+            injectRead_ = true;
+            inject_ = coop::config::ResolveFlag(coop::config_registry::rows::director_stuck_inject);
+        }
         bool isRagdoll = false, dead = false;
         if (E::ReadMainPlayerRagdollState(ctx.player, isRagdoll, dead) && !dead) {
             if (isRagdoll) {   // down: no steering, no stuck count, no run key until it is up
@@ -405,12 +411,16 @@ public:
                                                     waypoints_, wp_);
             if (answer == StuckAnswer::Ended) return ProcStatus::Failed;
             if (answer == StuckAnswer::Hopped) {   // the route is asked again from the stand
+                inject_ = false;                   // the drill's stand-still (director_stuck_inject) is spent
                 pathed_ = false; waypoints_.clear(); wp_ = 0; lastWp_ = 0; bestWp_ = 1e9f; bestPile_ = 1e9f;
                 sinceProgress_ = 0;
                 detour_.Cancel();
                 return ProcStatus::Working;
             }
         }
+        // The drill knob director_stuck_inject: the walker is given no input until the watchdog has hopped it. Nothing of
+        // the walk's own stuck handling runs either, so the watchdog is the one thing that moves it.
+        if (inject_) return ProcStatus::Working;
         // Progress = advanced a waypoint OR closer to the current waypoint OR closer to the pile.
         bool progressed = false;
         if (wp_ > lastWp_) { progressed = true; lastWp_ = wp_; bestWp_ = 1e9f; }
@@ -570,6 +580,7 @@ private:
     DirectorGoal& goal_;
     const bool onLevel_;
     const bool carry_;
+    bool   inject_ = false, injectRead_ = false;   // director_stuck_inject, read on the walk's first tick
     StuckWatch watch_;
     int    stuckHits_ = 0;     // STUCK said on this walk
     bool   pathed_ = false;

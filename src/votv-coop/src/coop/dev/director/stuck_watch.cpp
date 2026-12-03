@@ -2,6 +2,8 @@
 
 #include "coop/dev/director/stuck_watch.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/director/goal_stand.h"
 #include "coop/dev/director/stand_check.h"
 #include "coop/session/teleport_client.h"
@@ -92,6 +94,10 @@ StuckAnswer HopPastStuck(DirectorGoal& goal, void* walker, const ue_wrap::FVecto
         return StuckAnswer::Ended;
     };
     if (hits > 1) return end("stuck", "the walk was stuck again after the hop");
+    if (coop::config::ResolveFlag(coop::config_registry::rows::director_stuck_hop_off)) {
+        UE_LOGW("director: STUCK -- the hop is switched off (dev.director_stuck_hop_off): the walker stays");
+        return StuckAnswer::Skipped;
+    }
     ue_wrap::FVector at{}, now{};
     std::string tried;
     if (!StandAhead(walker, pos, waypoints, wp, goal.targetPos, goal.reachCm, &at, &tried))
