@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 333;
+inline constexpr uint16_t kProtocolVersion = 334;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2594,6 +2594,13 @@ struct PropSwitchPayload {
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
 
+// A photo a client's player took (PhotoFlashAsk): the camera's place, and whether its flash fired.
+struct PhotoFlashAskPayload {
+    float loc[3];
+    uint8_t flash;   // 1 the flash fired
+    uint8_t pad[3];  // zero
+};
+static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A butter churn's state (ButterChurnState): its element id, its `speed`, its `milkPercent`, and whether it holds butter;
 // `granted` is set on the one copy of a take or a pour the host granted, sent to its asker alone. A receiver drops a
