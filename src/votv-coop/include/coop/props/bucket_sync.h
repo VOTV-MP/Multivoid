@@ -58,6 +58,20 @@ void OnDisconnect();
 // element id yet (its own tick tells it) or is not the host's to send.
 uint32_t MarkDirty(void* actor);
 
+// CLIENT (coop/props/bucket_pin): `copy` took water on its own -- the game's own fill, which the host's row would overwrite
+// at the copy's next tick. The rise is asked of the host, and the caller keeps the copy's own water (the pin skips its
+// write) until the host's answer, its row, comes: that row ends the ask, whether the host took the fill or refused it. Only a
+// further rise is asked again; a refused element waits 1 s before its next ask (doubling to 8 s on each refusal in a row),
+// and an ask with no answer in 3 s is given up and the host's row kept. False when the copy is not a rising water bucket,
+// it is waiting, or the ask could not go.
+bool NoteLocalFill(void* copy);
+
+// HOST: a client's BucketFillAsk (coop/dispatch/event_dispatch_prop_drive): water the sender's carried bucket took on its own.
+// The host judges the level by the game's own fill rule on its own copy: upright, in a water volume, up to that water's
+// surface less its bottom point, inside its maxHeight; and the sender's body within reach. A fill is written on the host's
+// bucket, repainted and marked for a row; a refusal sends the host's row back to the sender, which ends its ask.
+void OnFillAsk(int senderSlot, uint32_t eid, float level);
+
 // HOST: `actor`'s row now, to slot `slot` alone, so a copy a refused verb or record left ahead of the host is put back. False
 // when the actor has no element id or the send was refused. A row refused for want of an id is owed to the slot by the record gate,
 // and goes at the mint of the id; an element no row was numbered for takes its first number here.
@@ -66,7 +80,8 @@ bool SendRowTo(int slot, void* actor);
 // What the lane counts this session; the drills read them, nothing branches on them.
 enum class Count : uint8_t {
     RowsSent, JoinRows, RowsApplied, RowsRefused, PinWrites, PlainTicksRefused, ConcreteTicksRefused, ConcreteTicksRan,
-    DeleteAlcRefused, RecordsNotAwaited, RecordsOutOfRange, FamilyApplies, FamilyApplyFailures, WireRefused, kCount
+    DeleteAlcRefused, RecordsNotAwaited, RecordsOutOfRange, FamilyApplies, FamilyApplyFailures, WireRefused,
+    FillAsked, FillApplied, FillRefused, kCount
 };
 void Note(Count c);
 uint64_t CountOf(Count c);
