@@ -60,6 +60,41 @@ follows it); the mix and transfer judges refuse what the count cannot pay, and a
 count `[?]`. A trowel's take is the game's own rule. The host's own player's verb on a target a client has reserved is
 cancelled for that round trip.
 
+## Wires and their circuits
+
+A wire (`wire_C`, an actor_save keyed actor) is drawn with the wire tool between two props, a building piece or another
+wire's end, and its circuit is a pulse a frame: a battery, a button, a sensor or a spark calls the wire's `pass`, which
+calls `wirePass` on the part at its far end and `pass` on the wire it feeds. A wire existed only on the machine that drew
+it, and every machine ran its own circuits. Now (`coop/props/wire_sync`) the host makes every wire: a client's drawing
+is an ask (`WireAsk`) the host makes on its own copies, and the host's own and every asked wire go to all as `WireBorn`
+with the save key it gives the wire (the game's `GetKey` hands one back without keeping it). A cut is an ask too
+(`WireCut`). A joiner is told every wire made and cut this session. Only the host's circuits run: a client refuses
+every wire's `pass` and every part's `wirePass`, and its spark (one, or held) and its wire button presses go to the host
+(`WirePulse`). The host sends the parts its circuits turn on and off (`WirePower`), and a client shows a bulb, pixel,
+polarized pane, buzzer, laser, laser sensor or teleport beam by running its `wirePass` while it is on (the beam's
+teleport is refused on a client), and a jet's or turbine's flame and sound. Still the host's alone: a piston's slide,
+a motor's turn, a magnet's pull and a gripper's grab move only the host's copies, and the wire gun's shots and a
+teleport beam's teleport of a client's player are not carried. A wire saved before this build may have no key a client
+shares, so a client's spark or cut of one does nothing.
+
+`[V]` (on the fork's build, a fork-only probe, three peers): the host laid a battery, a button and two bulbs and drew a wire
+from the battery to the second bulb, which lit on all three. Slot 1 drew a wire from the button to the first bulb (its
+copy took the host's key), pressed the button twice (the host ran each press, and the first bulb lit on slot 1 and
+slot 2) and cut the host's wire, which went from all three and put the second bulb out. Slot 2, joining after both
+wires, found the first in its save and was sent the second.
+
+A part is on for the clients while the host's circuit passed it within 300 ms or within its last four frames: a steady
+circuit's passes came 110-220 ms apart on the rig (the 150 ms it had first blinked a jet's flame and a laser's beam off and
+on for a client, 9 samples in 100). `[V]` (on the fork's build, a fork-only probe, host and slot 1): a battery's jet and laser
+showed on, on slot 1, in all 99 half-second samples after they lit; a lit hydrogen balloon's burst, an explosive vehicle's
+blast on impact and a wire dynamite's blast were three explosions on the host and three on slot 1.
+
+`[V]` (on the fork's build, a fork-only probe, host and slot 1): a host battery fed each of the seventeen logic parts, each
+lighting a bulb of its own, and six display parts; slot 1 showed the same parts on as the host at every sample for a minute
+(the flipflop's, both gates', the route's, the sequence's and the laser receiver's bulbs, and the pixel, both polarized
+panes, the buzzer and the laser sensor). The parts dark on both stay dark under a steady battery with nothing set (a not,
+a switch, a reader with no disc). Not seen: the laser itself, which did not stand where it was laid.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
