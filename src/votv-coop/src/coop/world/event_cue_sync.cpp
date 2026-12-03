@@ -15,6 +15,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_tower_ship_sync.h"
@@ -295,6 +296,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
     if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
     if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
+    if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);

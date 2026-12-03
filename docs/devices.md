@@ -456,7 +456,7 @@ now the machine (`coop/interactables/woodchipper_sync`, `coop/interactables/wood
 - A client's copy is refused its tick and its intake at the script gate, as the foods' and the plants' ticks are; the
   host's copy eats, destroys the prop through the prop destroy path and drops the clump `[?]`. A client's held or thrown
   prop is a host copy its drive keeps unsimulated, which `canChip` refuses; at the overlap's resume the host sets it
-  simulating while the chipper is on, idle and fuelled, and the chipper takes it `[V]`; a refused copy is set back `[?]`.
+  simulating while the chipper is on, idle and fuelled, and the chipper takes it `[V]`; a refused copy is set back `[?]`. The chip's loop sound and blade animation, which the host's intake starts and stops through `chippingSnd`, reach every client as EventCue 137 and 138 and run on the copy at that place (`coop/interactables/woodchipper_chip_sync`).
 - Every change of the host's chipper is announced by the game's own `checkActive`, and by the button's body for a press
   at fuel 0, so a watch on each sends the chipper's fuel and on/off at once, one message per changed chipper per tick. The
   burn is the one thing nothing announces: while a chipper's fuel moves it is read and sent once a second. A client
