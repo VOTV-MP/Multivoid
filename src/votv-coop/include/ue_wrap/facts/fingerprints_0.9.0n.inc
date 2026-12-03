@@ -692,6 +692,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"wallunit_tapes_c", L"bndevt__wallunit_tapes_reelbox_small_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"wallunit_tapes_c.bndevt__wallunit_tapes_reelbox_small_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x43babc769256e6efull},
     {L"watervolume_basementflooder_c", L"addwater", L"watervolume_basementflooder_c.addwater", 0x60c21f3efc372c33ull, 0x3ea9d3124bdedd86ull},
     {L"watervolume_basementflooder_c", L"setlevel", L"watervolume_basementflooder_c.setlevel", 0x5df987b17176717eull, 0xac34865f8bff93abull},
+    {L"weatherfogcontroller_c", L"executeubergraph_weatherfogcontroller", L"weatherfogcontroller_c.executeubergraph_weatherfogcontroller", 0xd3c93c9d2749b427ull, 0x6a75f2e2cbb94012ull},
     {L"welltp_c", L"bndevt__welltp_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"welltp_c.bndevt__welltp_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x74e8e35f3c73acb2ull},
     {L"welltp_c", L"bndevt__welltp_sphere_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", L"welltp_c.bndevt__welltp_sphere_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", 0x164c4786b720ded5ull, 0xecc59812d9e3f13aull},
     {L"widget", L"forcelayoutprepass", L"widget.forcelayoutprepass", 0x6a2d5d90ab51fa2dull, 0xcbf29ce484222325ull},
