@@ -37,7 +37,7 @@ std::atomic<bool> g_open{false};
 
 std::vector<sb::SaveInfo> g_saves;
 int  g_selected = -1;
-int  g_selectedBackup = -1;  // -1 = Main save, >=0 = g_saves[g_selected].backups[g_selectedBackup]
+int  g_selectedBackup = -1;
 int  g_newMode = 0;
 char g_newName[64] = "";
 std::wstring g_conflictSlot;
@@ -237,10 +237,12 @@ void Render() {
                 const bool nameEnter = ImGui::InputTextWithHint(
                     "##newname", "save name", g_newName, sizeof(g_newName),
                     ImGuiInputTextFlags_EnterReturnsTrue);
-                for (int m = 0; m < 6; ++m) {
+                constexpr int kPickerModes[] = {0, 1, 4, 6, 5, 7};
+                for (int i = 0; i < 6; ++i) {
+                    const int m = kPickerModes[i];
                     const wchar_t* lbl = ue_wrap::game_mode::Name(m);
                     if (!lbl || !lbl[0]) continue;
-                    if (m > 0) ImGui::SameLine();
+                    if (i > 0 && (i % 3) != 0) ImGui::SameLine();
                     if (ImGui::RadioButton(W2U(lbl).c_str(), g_newMode == m)) g_newMode = m;
                 }
                 ImGui::Spacing();

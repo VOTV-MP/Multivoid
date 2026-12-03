@@ -1,3 +1,4 @@
+
 #include "ue_wrap/engine/save_browser.h"
 
 #include "ue_wrap/core/call.h"
@@ -6,7 +7,9 @@
 #include "ue_wrap/engine/gvas_meta.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/world/game_mode.h"
+#include "ue_wrap/world/game_rules.h"
 
 #include <algorithm>
 #include <atomic>
@@ -28,6 +31,7 @@ namespace {
 
 namespace R = reflection;
 namespace GT = game_thread;
+namespace P = profile;
 
 std::wstring FStrToW(const R::FString& s) {
     if (s.Data && s.Num > 1) return std::wstring(s.Data, s.Data + (s.Num - 1));
@@ -45,6 +49,7 @@ R::FString MakeFStr(std::wstring& buf) {
 void* g_gsCdo        = nullptr;
 void* g_createFn     = nullptr;
 void* g_saveToSlotFn = nullptr;
+void* g_loadSlotFn   = nullptr;
 void* g_doesExistFn  = nullptr;
 
 bool ResolveGs() {
@@ -53,9 +58,22 @@ bool ResolveGs() {
         void* c = R::ClassOf(g_gsCdo);
         if (c && !g_createFn)     g_createFn     = R::FindFunction(c, L"CreateSaveGameObject");
         if (c && !g_saveToSlotFn) g_saveToSlotFn = R::FindFunction(c, L"SaveGameToSlot");
+        if (c && !g_loadSlotFn)   g_loadSlotFn   = R::FindFunction(c, P::name::LoadGameFromSlotFn);
         if (c && !g_doesExistFn)  g_doesExistFn  = R::FindFunction(c, L"DoesSaveGameExist");
     }
     return g_gsCdo && g_createFn && g_saveToSlotFn && g_doesExistFn;
+}
+
+void WriteRuleOverrides(void* save, const std::vector<std::pair<std::string, std::string>>& rules) {
+    if (!save || rules.empty()) return;
+    namespace GR = ue_wrap::game_rules;
+    int written = 0;
+    for (const auto& kv : rules) {
+        if (GR::WriteSavedRule(save, kv.first, kv.second) == GR::WriteResult::Written)
+            ++written;
+    }
+    UE_LOGI("save_browser: applied %d/%zu world rule(s) to saveSlot_C %p",
+            written, rules.size(), save);
 }
 
 struct SlotOffsets {
@@ -157,8 +175,6 @@ std::wstring ResolveSaveGamesDir() {
     return s_dir;
 }
 
-// VOTV's own subsave classifier (lib_C::processSaveNameIntoSubsave).
-// Returns true for backup/subsave slots and fills `outMainSlot` with the parent slot name.
 bool ClassifySubsave(const std::wstring& slot, std::wstring& outMainSlot) {
     outMainSlot.clear();
     static void* s_lib = nullptr;
@@ -247,7 +263,6 @@ bool BuildScanList(std::vector<ScanItem>& items, SlotCdoDefaults& def) {
 
         if (isSub) {
             if (!mainName.empty()) {
-                // Ensure parentSlot includes the mode prefix when comparing against main saves
                 if (!prefix.empty() && mainName.rfind(prefix, 0) != 0)
                     item.base.parentSlot = prefix + mainName;
                 else
@@ -330,7 +345,6 @@ void ParseScanList(const std::vector<ScanItem>& items, const SlotCdoDefaults& de
         else               mains.push_back(std::move(info));
     }
 
-    // Index main saves by slot name so backups attach in O(1).
     std::unordered_map<std::wstring, size_t> bySlot;
     bySlot.reserve(mains.size());
     for (size_t i = 0; i < mains.size(); ++i)
@@ -341,8 +355,6 @@ void ParseScanList(const std::vector<ScanItem>& items, const SlotCdoDefaults& de
         if (it != bySlot.end()) {
             mains[it->second].backups.push_back(std::move(b));
         } else {
-            // Orphaned backup (main save deleted): surface as a standalone selectable entry
-            // so it can still be hosted directly.
             b.displayName = b.displayName + L" [" + b.backupLabel + L"]";
             mains.push_back(std::move(b));
         }
@@ -387,7 +399,8 @@ bool SlotExists(const std::wstring& slot) {
     return f.Get<bool>(L"ReturnValue");
 }
 
-bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot) {
+bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSlot,
+                     const std::vector<std::pair<std::string, std::string>>& rules) {
     outSlot.clear();
     if (name.empty()) { UE_LOGW("save_browser: CreateNamedSave -- empty name"); return false; }
     if (!ResolveGs()) { UE_LOGW("save_browser: CreateNamedSave -- GameplayStatics not resolved"); return false; }
@@ -420,6 +433,8 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
         std::memcpy(reinterpret_cast<uint8_t*>(save) + g_off.version, &ver, sizeof(ver));
     }
 
+    WriteRuleOverrides(save, rules);
+
     std::wstring buf = slot;
     R::FString fs = MakeFStr(buf);
     bool ok = false;
@@ -438,7 +453,8 @@ bool CreateNamedSave(const std::wstring& name, uint8_t mode, std::wstring& outSl
     return true;
 }
 
-bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot) {
+bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstring& outSlot,
+                           const std::vector<std::pair<std::string, std::string>>& rules) {
     outSlot.clear();
     if (baseName.empty()) return false;
     std::wstring prefix;
@@ -448,9 +464,89 @@ bool CreateNamedSaveUnique(const std::wstring& baseName, uint8_t mode, std::wstr
         std::wstring name = baseName;
         if (n > 1) name += L" " + std::to_wstring(n);
         if (SlotExists(prefix + name)) continue;
-        return CreateNamedSave(name, mode, outSlot);
+        return CreateNamedSave(name, mode, outSlot, rules);
     }
     return false;
+}
+
+bool ApplyRulesToSlot(const std::wstring& slot,
+                      const std::vector<std::pair<std::string, std::string>>& rules) {
+    if (rules.empty()) return true;
+    if (slot.empty() || !ResolveGs() || !g_loadSlotFn) return false;
+
+    std::wstring buf = slot;
+    R::FString fs = MakeFStr(buf);
+    void* save = nullptr;
+    {
+        ParamFrame f(g_loadSlotFn);
+        f.SetRaw(L"SlotName", &fs, sizeof(fs));
+        f.Set<int32_t>(L"UserIndex", 0);
+        if (!Call(g_gsCdo, f)) return false;
+        save = f.Get<void*>(L"ReturnValue");
+    }
+    if (!save || !R::IsLive(save)) return false;
+
+    WriteRuleOverrides(save, rules);
+
+    ParamFrame sf(g_saveToSlotFn);
+    sf.Set<void*>(L"SaveGameObject", save);
+    sf.SetRaw(L"SlotName", &fs, sizeof(fs));
+    sf.Set<int32_t>(L"UserIndex", 0);
+    if (!Call(g_gsCdo, sf)) return false;
+    return sf.Get<bool>(L"ReturnValue");
+}
+
+bool ReadSlotRules(const std::wstring& slot, std::vector<ue_wrap::game_rules::RuleField>& out) {
+    out.clear();
+    if (slot.empty() || !ResolveGs() || !g_loadSlotFn) return false;
+
+    std::wstring buf = slot;
+    R::FString fs = MakeFStr(buf);
+    ParamFrame f(g_loadSlotFn);
+    f.SetRaw(L"SlotName", &fs, sizeof(fs));
+    f.Set<int32_t>(L"UserIndex", 0);
+    if (!Call(g_gsCdo, f)) return false;
+    void* save = f.Get<void*>(L"ReturnValue");
+    if (!save || !R::IsLive(save)) return false;
+    return ue_wrap::game_rules::ReadFromSaveObject(save, out);
+}
+
+bool ReadSlotPreview(const std::wstring& slot, std::vector<uint8_t>& outBytes) {
+    outBytes.clear();
+    if (slot.empty()) return false;
+    const std::wstring dir = ResolveSaveGamesDir();
+    if (dir.empty()) return false;
+    const std::wstring path = dir + slot + L".sav";
+    const bool ok = gvas_meta::ReadSlotPreview(path, outBytes);
+    if (!ok || outBytes.empty()) {
+        // Fallback: if GVAS skipped/missed preview, inspect the loaded saveSlot_C's preview TArray.
+        if (ResolveGs() && g_loadSlotFn) {
+            std::wstring buf = slot;
+            R::FString fs = MakeFStr(buf);
+            ParamFrame f(g_loadSlotFn);
+            f.SetRaw(L"SlotName", &fs, sizeof(fs));
+            f.Set<int32_t>(L"UserIndex", 0);
+            if (Call(g_gsCdo, f)) {
+                void* save = f.Get<void*>(L"ReturnValue");
+                if (save && R::IsLive(save)) {
+                    const int32_t off = R::FindPropertyOffset(R::ClassOf(save), L"preview");
+                    if (off >= 0) {
+                        struct RawBytes { const uint8_t* Data; int32_t Num; int32_t Max; };
+                        const auto* arr = reinterpret_cast<const RawBytes*>(
+                            reinterpret_cast<const uint8_t*>(save) + off);
+                        if (arr->Data && arr->Num > 0 && arr->Num <= 16 * 1024 * 1024) {
+                            outBytes.assign(arr->Data, arr->Data + arr->Num);
+                            return true;
+                        }
+                    }
+                }
+            }
+        }
+        UE_LOGI("save_browser: preview empty for '%ls' (gvasOk=%d)", slot.c_str(), ok ? 1 : 0);
+        return false;
+    }
+    UE_LOGI("save_browser: preview read %zu bytes for '%ls'", outBytes.size(), slot.c_str());
+    return true;
 }
 
 void RefreshAsync() {
