@@ -173,6 +173,9 @@ UE_FACT_FN(kRowTimeclock, "prop_verb_sync", L"prop_timeclock_C", L"playerHandUse
 // `shrimps`). A client's take runs here and its count's fall is asked of the host (op 26); the sweep names the count.
 UE_FACT_FN(kRowPieTake, "prop_verb_sync", L"prop_pumpkinpie_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowShrimpTake, "prop_verb_sync", L"prop_food_shrimp_C", L"actionOptionIndex", Declared);
+// prop_lambert_C: its `healing` heals this machine's own player whenever any pawn stands within 250 cm, a puppet too, so a
+// player anywhere healed while another stood at it. Every machine runs it only while its own player is there.
+UE_FACT_FN(kRowLambertHeal, "prop_verb_sync", L"prop_lambert_C", L"healing", Declared);
 UE_FACT_FN(kRowArg2Hit, "prop_verb_sync", L"prop_arg2_C",
            L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowBananaEaten, "prop_verb_sync", L"prop_food_banana_C", L"eaten", Declared);
@@ -213,7 +216,7 @@ constexpr int kTagKnifeUpd = 0x5056531E, kTagAltarCheck = 0x5056531F, kTagFurSlo
 // One tag per class whose `slice` is watched, kTagSlice up to kTagSlice + 7.
 constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAngle = 0x5056532D, kTagRollHit = 0x5056532E, kTagBananaEaten = 0x5056532F, kTagFoodBoxEaten = 0x50565330, kTagCompostFreeze = 0x50565331,
               kTagVargCoal = 0x50565332, kTagVargWater = 0x50565333, kTagTioHit = 0x50565334, kTagGooseBroken = 0x50565335, kTagJarWater = 0x50565336, kTagArg2Hit = 0x50565337, kTagSafeOpened = 0x50565338, kTagPopcorn = 0x50565339, kTagTimeclock = 0x5056533A,
-              kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C;
+              kTagPieTake = 0x5056533B, kTagShrimpTake = 0x5056533C, kTagLambertHeal = 0x5056533D;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -233,10 +236,14 @@ constexpr const wchar_t* kArg2 = L"prop_arg2_C";
 constexpr const wchar_t* kSafe = L"prop_safe_C";
 constexpr const wchar_t* kSwitch = L"prop_wireComponent_switch_C";
 constexpr const wchar_t* kOilLamp = L"prop_lamp_C";
+constexpr const wchar_t* kClock = L"prop_tableclock_C";
 constexpr const wchar_t* kPie = L"prop_pumpkinpie_C";
 constexpr const wchar_t* kShrimp = L"prop_food_shrimp_C";
 // The count a counted prop keeps.
 const wchar_t* CountField(void* o);
+// A table clock's alarm, packed as the wire carries it, and written back.
+uint32_t PackClock(void* o);
+void WriteClock(void* o, uint32_t v);
 // The classes that declare a `slice` of their own; a class beneath one runs its parent's.
 constexpr const wchar_t* kSliceable[] = {L"prop_cookingFood_C", L"prop_carrot_C", L"prop_fish_C", L"prop_food_cheese_c_C",
                                          L"prop_food_potatoCooked_C", L"prop_bloodGib_C"};
@@ -244,11 +251,11 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
-                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30, kKindArg2 = 31, kKindSwitch = 32, kKindCount = 33, kKindLampFuel = 34;
+                  kKindPot = 20, kKindKnife = 21, kKindFur = 22, kKindPizza = 23, kKindScuba = 24, kKindTripod = 25, kKindStack = 26, kKindRoll = 27, kKindCompost = 28, kKindVarg = 29, kKindWire = 30, kKindArg2 = 31, kKindSwitch = 32, kKindCount = 33, kKindLampFuel = 34, kKindClock = 35;
 constexpr float kSlapCm = 200.f;   // an unwise arir's slap reaches a body this near
 constexpr float kPullTension = 350.f;   // a hook's pull past this frees an obelisk
 constexpr float kObeliskReachCm = 1500.f;
@@ -459,6 +466,10 @@ N::PropVerbStatePayload StateOf(void* o, uint32_t eid) {
         p.kind = kKindCompost;
         p.flags = static_cast<uint8_t>(lv ? *lv : 0);
         p.value = ao >= 0 ? static_cast<int32_t>(*reinterpret_cast<float*>(static_cast<char*>(o) + ao) * 1000.f) : 0;
+    } else if (IsClass(o, kClock)) {
+        p.kind = kKindClock;
+        p.value = static_cast<int32_t>(PackClock(o));
+        p.flags = static_cast<uint8_t>(((p.value >> 11) & 3) | ((p.value & 0x3F) << 2));
     } else if (IsClass(o, kOilLamp)) {
         // An oil lamp's fuel (its switch is prop_switch_sync's): a copy with none would refuse its user's light. Its bits,
         // and a coarse step of it as the change (its burn would make every frame one).
@@ -539,7 +550,7 @@ bool Ask(void* o, uint8_t op) {
                 : op == kOpAltar ? "a rune altar's check" : op == kOpLid ? "a pizza box's lid"
                 : op == kOpBite ? "a pizza's bite" : op == kOpSlice ? "a food's slice" : op == kOpFlip ? "a spatula's flip"
                 : op == kOpGooseBreak ? "a goose's break" : op == kOpSafeOpen ? "a safe's opening"
-                : op == kOpCountDown ? "a take's count" : "a hive's honey",
+                : op == kOpCountDown ? "a take's count" : op == kOpClock ? "a table clock's alarm" : "a hive's honey",
                 p.eid);
     return ok;
 }
@@ -744,6 +755,7 @@ const char* KindName(uint8_t k) {
     case kKindArg2: return "arg2";
     case kKindSwitch: return "wire switch";
     case kKindLampFuel: return "oil lamp's fuel";
+    case kKindClock: return "table clock's alarm";
     case kKindCount: return "counted take";
     case kKindDuc: return "duck";
     case kKindLlama: return "llama";
@@ -892,6 +904,60 @@ sg::Verdict OnTioHitPre(const sg::Call& c) {
 sg::Verdict OnGooseBrokenPre(const sg::Call& c) {
     if (c.tag != kTagGooseBroken || !Live() || !IsClass(c.object, kGoose)) return sg::Verdict::Run;
     return Ask(c.object, kOpGooseBreak) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// EVERY PEER: a Lambert heals this machine's own player only while that player stands at it.
+sg::Verdict OnLambertHealPre(const sg::Call& c) {
+    if (c.tag != kTagLambertHeal || !g_session || !g_session->running() || !c.object) return sg::Verdict::Run;
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector a{}, b{};
+    if (!me || !E::TryGetActorLocation(me, a) || !E::TryGetActorLocation(c.object, b)) return sg::Verdict::Cancel;
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return dx * dx + dy * dy + dz * dz <= 290.f * 290.f ? sg::Verdict::Run : sg::Verdict::Cancel;   // its 250, and a body's half
+}
+
+// A table clock's alarm as the wire packs it: the hour (5 bits), the minute (6), the alarm set (1) and its ringing (1).
+uint32_t PackClock(void* o) {
+    const int32_t* const h = Int(o, L"alarmHour");
+    const int32_t* const m = Int(o, L"alarmMin");
+    return static_cast<uint32_t>((h ? *h : 0) & 31) | (static_cast<uint32_t>((m ? *m : 0) & 63) << 5) |
+           (Get(o, L"alarm") ? 1u << 11 : 0u) | (Get(o, L"ringing") ? 1u << 12 : 0u);
+}
+void WriteClock(void* o, uint32_t v) {
+    if (int32_t* const h = Int(o, L"alarmHour")) *h = static_cast<int32_t>(v & 31);
+    if (int32_t* const m = Int(o, L"alarmMin")) *m = static_cast<int32_t>((v >> 5) & 63);
+    if (bool* const a = Bool(o, L"alarm")) *a = ((v >> 11) & 1) != 0;
+    if (bool* const r = Bool(o, L"ringing")) *r = ((v >> 12) & 1) != 0;
+    Run0(o, L"setAlarmed");
+}
+// CLIENT: each table clock's alarm as the host last named it; a change here (its menu, its switch, a stop) is asked.
+std::unordered_map<void*, uint32_t> g_clockKnown;
+bool AskClock(void* o, uint32_t v) {
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(o);
+    if (eid == EL::kInvalidId) return false;
+    N::PropVerbAskPayload p{};
+    p.eid = static_cast<uint32_t>(eid);
+    p.op = kOpClock;
+    p._pad[0] = static_cast<uint8_t>(v & 0xFF);
+    p._pad[1] = static_cast<uint8_t>((v >> 8) & 0xFF);
+    return g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p));
+}
+void ClientClocks(uint64_t now) {
+    static uint64_t s_next = 0;
+    if (now < s_next) return;
+    s_next = now + 500;
+    for (void* o : R::FindObjectsByClass(kClock)) {
+        if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
+        const uint32_t v = PackClock(o);
+        const auto it = g_clockKnown.find(o);
+        if (it == g_clockKnown.end()) {
+            g_clockKnown[o] = v;
+            continue;
+        }
+        // The ringing starts on every copy by itself, at the same world time: only its stop is a change to tell.
+        const uint32_t mask = (it->second & (1u << 12)) && !(v & (1u << 12)) ? 0x1FFFu : 0xFFFu;
+        if ((v & mask) != (it->second & mask) && AskClock(o, v)) it->second = v;
+    }
 }
 
 // CLIENT: a counted take (a pie's slice, a shrimp) runs here; a fall of its count is asked of the host.
@@ -1136,7 +1202,7 @@ void HostSweep(uint64_t now) {
     g_nextSweep = now + kSweepMs;
     for (const wchar_t* cls : {kChest, kHive, kNest, kCrate, kLamp, kRune, kDodec, kObelisk, kVaccine, kSky, kToy, kSauce, kDuc, kLlama,
                                kDream, kMotion, kArgm, kRad, kUnwise, kPot, kKnife, kFur, kPizza, kScuba, kTripod, kStack, kRoll,
-                               kCompost, kVarg, kWire, kArg2, kSwitch, kPie, kShrimp, kOilLamp}) {
+                               kCompost, kVarg, kWire, kArg2, kSwitch, kPie, kShrimp, kOilLamp, kClock}) {
         // Each class's instances and its subclasses' (the pot's two smaller kinds among them), each prop once a pass.
         static std::vector<void*> found;
         static std::unordered_set<void*> seen;
@@ -1222,6 +1288,7 @@ const Watch kWatches[] = {
     {&kRowTimeclock, kTagTimeclock, &OnRefusePre, nullptr},
     {&kRowPieTake, kTagPieTake, &OnCountTakePre, &OnCountTakePost},
     {&kRowShrimpTake, kTagShrimpTake, &OnCountTakePre, &OnCountTakePost},
+    {&kRowLambertHeal, kTagLambertHeal, &OnLambertHealPre, nullptr},
 };
 
 }  // namespace
@@ -1252,6 +1319,7 @@ void Tick() {
         }
     }
     if (IsClient()) ClientFlashes(::GetTickCount64());
+    if (IsClient() && g_session->connected()) ClientClocks(::GetTickCount64());
     if (g_session && g_session->running()) TieBalloons(::GetTickCount64());
     if (IsHost()) {
         HostAlarms(::GetTickCount64());
@@ -1328,8 +1396,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     bool sliceable = false;
     for (const wchar_t* cls : kSliceable) sliceable = sliceable || IsKind(o, cls);
     const bool flippable = p.op == kOpFlip && o && R::IsLive(o);   // any prop the lane keys: the flip reads only its body
-    const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio), goose = IsClass(o, kGoose), safe = IsClass(o, kSafe), counted = CountField(o) != nullptr;
-    const bool ours = counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
+    const bool tripod = IsClass(o, kTripod), tio = IsClass(o, kTio), goose = IsClass(o, kGoose), safe = IsClass(o, kSafe), counted = CountField(o) != nullptr, clock = IsClass(o, kClock);
+    const bool ours = clock || counted || safe || goose || tio || chest || hive || crate || lamp || rune || obelisk || vaccine || sky || toy || duc || argm || knife || pizza ||
                       sliceable || flippable || tripod;
     const uint32_t turn = static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8) |
                           (static_cast<uint32_t>(p._pad[2]) << 16);
@@ -1369,7 +1437,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : p.op == kOpGooseBreak && !(goose && !g_doneOnce.count(p.eid)) ? "no goose, or broken"
                       : p.op == kOpSafeOpen && !(safe && !g_doneOnce.count(p.eid))    ? "no safe, or opened"
                       : p.op == kOpCountDown && !(counted && Int(o, CountField(o)) && *Int(o, CountField(o)) > 0) ? "nothing to count off"
-                      : p.op < kOpOpen || p.op > kOpCountDown || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : p.op == kOpClock && !clock                                         ? "no clock"
+                      : p.op < kOpOpen || p.op > kOpClock || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);
@@ -1416,6 +1485,9 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         // Its own hit, as that player's swing: its count, and past 50 its gift (a host birth, which crosses).
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"addDamage"));
         if (f.valid() && f.Set<void*>(L"actor", body) && f.Set<float>(L"damage", 1.f)) ue_wrap::Call(o, f);
+    } else if (p.op == kOpClock) {
+        // The asker's alarm: the sweep names it to every player.
+        WriteClock(o, static_cast<uint32_t>(p._pad[0]) | (static_cast<uint32_t>(p._pad[1]) << 8));
     } else if (p.op == kOpCountDown) {
         // One off the host's count: the slice or shrimp itself was the taker's (a hand's, or a birth the host made).
         --*Int(o, CountField(o));
@@ -1506,6 +1578,10 @@ void OnState(const N::PropVerbStatePayload& p) {
     } else if ((p.kind == kKindStack && IsClass(o, kStack)) || (p.kind == kKindRoll && IsClass(o, kRoll)) ||
                (p.kind == kKindWire && IsClass(o, kWire))) {
         if (int32_t* const n = Int(o, p.kind == kKindStack ? L"bricks" : p.kind == kKindRoll ? L"sheets" : L"uses")) *n = p.value;
+    } else if (p.kind == kKindClock && IsClass(o, kClock)) {
+        const uint32_t v = static_cast<uint32_t>(p.value) & 0x1FFFu;
+        if (PackClock(o) != v) WriteClock(o, v);
+        g_clockKnown[o] = v;
     } else if (p.kind == kKindLampFuel && IsClass(o, kOilLamp)) {
         float v = 0.f;
         std::memcpy(&v, &p.value, sizeof(v));
