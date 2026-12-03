@@ -12,11 +12,17 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 
+#include <cstddef>
+#include <cstdint>
+#include <cwchar>
+
 namespace coop::spill_sync {
 namespace {
 
 // The decal classes the lane receives, each with the /Game path of its Blueprint (the game's own package of the class:
-// /Game/objects/<class>.<class>_C).
+// /Game/objects/<class>.<class>_C). Every decal class a sender of the lane carries is a row: the four liquids a grime
+// projectile leaves (grime_coffee_C, grime_beer_C, grime_wine_C, grime_gasoline_C), the wind's fallen leaves, the blood the
+// blood master and the monsters' and bodies' own graphs leave (grime_blood2_C and its drip) and a poo's splat.
 struct DecalRow {
     const wchar_t* name;
     const wchar_t* path;
@@ -33,7 +39,9 @@ constexpr DecalRow kDecalClasses[] = {
 };
 constexpr int kDecalClassCount = static_cast<int>(sizeof(kDecalClasses) / sizeof(kDecalClasses[0]));
 ue_wrap::GcPin g_decalPins[kDecalClassCount];
-bool g_decalLoadTried[kDecalClassCount] = {};
+bool g_decalLoadFailed[kDecalClassCount] = {};   // a load that found nothing, or a class it could not pin: not tried again
+bool g_decalCounted[kDecalClassCount] = {};      // the class stood after a load of the table's: counted once
+bool g_decalHiddenSaid[kDecalClassCount] = {};
 uint32_t g_classesLoaded = 0;
 
 // The spill drill's class-load red arm: a decal class this process has not met is not loaded from the lane's table.
@@ -42,31 +50,60 @@ bool ClassLoadOff() {
     return off;
 }
 
+// Names compare without case, as the object index compares a class name.
+int RowOf(const std::wstring& name) {
+    for (int i = 0; i < kDecalClassCount; ++i)
+        if (_wcsicmp(name.c_str(), kDecalClasses[i].name) == 0) return i;
+    return -1;
+}
+
 }  // namespace
 
+bool IsLaneClass(const std::wstring& name) { return RowOf(name) >= 0; }
+
 void* DecalClassOf(const std::wstring& name) {
-    if (void* cls = ue_wrap::object_index::ClassByName(name.c_str())) return cls;
-    for (int i = 0; i < kDecalClassCount; ++i) {
-        if (name != kDecalClasses[i].name) continue;
-        if (ClassLoadOff() || g_decalLoadTried[i]) return nullptr;
-        g_decalLoadTried[i] = true;
-        void* loaded = ue_wrap::asset_load::LoadObjectByPath(kDecalClasses[i].path);
-        if (loaded) g_decalPins[i].Pin(loaded);
-        UE_LOGI("spill: the %ls class was not loaded here; loading %ls by its table path %s", kDecalClasses[i].name,
-                kDecalClasses[i].path, loaded ? "found it" : "did not find it");
-        if (!loaded) return nullptr;
-        ++g_classesLoaded;
-        return ue_wrap::object_index::ClassByName(name.c_str());
+    const int row = RowOf(name);
+    if (row < 0) return nullptr;   // an allow-list: a name outside the table is never resolved, loaded or not
+    namespace OI = ue_wrap::object_index;
+    const DecalRow& r = kDecalClasses[row];
+    if (void* cls = OI::ClassByName(r.name)) return cls;
+    // The index answers null until it has applied the engine's announcements, so a class the game has loaded but the index
+    // has not heard of yet is asked for after a drain, before anything is loaded.
+    if (OI::DrainAll() != SIZE_MAX)
+        if (void* cls = OI::ClassByName(r.name)) return cls;
+    if (ClassLoadOff() || g_decalLoadFailed[row]) return nullptr;
+    void* loaded = ue_wrap::asset_load::LoadObjectByPath(r.path);
+    UE_LOGI("spill: the %ls class was not loaded here; loading %ls by its table path %s", r.name, r.path,
+            loaded ? "found it" : "did not find it");
+    if (!loaded || !g_decalPins[row].Pin(loaded)) {
+        if (loaded) UE_LOGE("spill: the %ls class loaded but could not be pinned -- not used", r.name);
+        g_decalLoadFailed[row] = true;
+        return nullptr;
     }
-    return nullptr;
+    // The load announced the class; it stands in the index after a drain. A drain that could not run leaves the latch
+    // unburnt: the class is asked for again at the next word.
+    const bool drained = OI::DrainAll() != SIZE_MAX;
+    void* cls = OI::ClassByName(r.name);
+    if (!cls) {
+        if (!g_decalHiddenSaid[row]) {
+            g_decalHiddenSaid[row] = true;
+            UE_LOGW("spill: the %ls class is loaded and pinned but not visible in the object index yet (drain %s)", r.name,
+                    drained ? "ran" : "could not run");
+        }
+        return nullptr;
+    }
+    if (!g_decalCounted[row]) {
+        g_decalCounted[row] = true;
+        ++g_classesLoaded;
+    }
+    return cls;
 }
 
 uint32_t ClassesLoaded() { return g_classesLoaded; }
 
 bool LoadedFromTable(const wchar_t* className) {
-    for (int i = 0; i < kDecalClassCount; ++i)
-        if (className && std::wstring(className) == kDecalClasses[i].name) return g_decalPins[i].Held();
-    return false;
+    const int row = className ? RowOf(className) : -1;
+    return row >= 0 && g_decalPins[row].Held();
 }
 
 }  // namespace coop::spill_sync
