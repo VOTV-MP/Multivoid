@@ -9,6 +9,7 @@
 // fixture: two warp arrows, the first ended; the second keeps a number a count begun again could not give it, and the
 // rejoiner's connect snapshot must send it under that number.
 // event_elapsed: the game's alien sounds fired; the rejoiner's join snapshot must carry the time since they began.
+// event_alone: the same, fired after the client left, with the host alone. Its red is event_begin_needs_peer=1 (host).
 
 #pragma once
 
@@ -37,7 +38,8 @@ void NoteCensusEnd(int slot);
 // CLIENT, ambient_fixture_sync: a copy of the host's fixture `id` was made.
 void NoteFixtureCopy(uint32_t id, uint8_t family);
 
-// HOST, event_active_sync: an event of list_events row `row` (null when it maps to none) began and its begin time is held.
+// HOST, event_active_sync: the game's setEvent began an event of list_events row `row` (null when it maps to none), with
+// or without a peer; the lane records its begin time right after.
 void NoteEventBegan(const char* row);
 
 // HOST, event_active_sync: the join snapshot of the event row `row` was sent; `known` says it carried a begin time, and

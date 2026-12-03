@@ -47,12 +47,13 @@ constexpr auto kBound = std::chrono::seconds(240);
 constexpr const char* kHostSaidSignal = "host-keep-host-said";
 constexpr const char* kKeptIdSignal = "host-keep-kept-id";
 constexpr const char* kEventBeganSignal = "host-keep-event-began";
+constexpr const char* kJoinedSignal = "host-keep-joined";
 constexpr auto kPeekEvery = std::chrono::milliseconds(250);
 // The event arm's event: the game's alien sounds, whose noisers each register at setEvent (event_active_sync's row).
 constexpr const char* kEventRow = "alienSounds";
 
-enum class Arm : uint8_t { Off, Fixture, EventElapsed };
-enum class HostPhase : uint8_t { WaitJoin, Spawned, Fired, Alone, Awaiting, Done };
+enum class Arm : uint8_t { Off, Fixture, EventElapsed, EventAlone };
+enum class HostPhase : uint8_t { WaitJoin, Joined, Firing, Spawned, Fired, Alone, Awaiting, Done };
 
 HostPhase g_host = HostPhase::WaitJoin;
 bool      g_armSaid = false;
@@ -73,16 +74,23 @@ Arm CurrentArm() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::host_keep_drill);
         if (v == "fixture") return Arm::Fixture;
         if (v == "event_elapsed") return Arm::EventElapsed;
+        if (v == "event_alone") return Arm::EventAlone;
         return Arm::Off;
     }();
     return arm;
 }
 
-// The dispatcher's host_alone_wipe is every host-keeps row's red, and the lines say so.
+bool IsEventArm() { return CurrentArm() == Arm::EventElapsed || CurrentArm() == Arm::EventAlone; }
+
+// The dispatcher's host_alone_wipe is every host-keeps row's red but event_alone's (event_begin_needs_peer), and the lines
+// say which is set.
 std::string ArmName() {
     static const bool wipe = coop::config::ResolveFlag(::coop::config_registry::rows::host_alone_wipe);
-    const std::string arm = CurrentArm() == Arm::EventElapsed ? "event_elapsed" : "fixture";
-    return wipe ? arm + "+host_alone_wipe" : arm;
+    static const bool needsPeer = coop::config::ResolveFlag(::coop::config_registry::rows::event_begin_needs_peer);
+    std::string arm = CurrentArm() == Arm::EventElapsed ? "event_elapsed" : CurrentArm() == Arm::EventAlone ? "event_alone" : "fixture";
+    if (wipe) arm += "+host_alone_wipe";
+    if (needsPeer) arm += "+event_begin_needs_peer";
+    return arm;
 }
 
 // The rejoined client is a second process of the run: the rig sets the rejoin variable for it alone.
@@ -123,17 +131,31 @@ void SpawnArrows(int slot) {
     g_since = std::chrono::steady_clock::now();
 }
 
-// The first client's join is over: the host runs the game's alien sounds, whose noisers each register their begin time at
-// setEvent; the watch emits the event to the client as any host fire.
-void FireEvent(int slot) {
+// The host runs the game's alien sounds, whose noisers each register at setEvent; the watch emits the event to a client, if
+// one is there, as any host fire.
+bool FireAlienSounds() {
     if (!coop::event_fire_sync::HostFire(coop::event_fire_sync::FireKind::SpecialEvent, L"alienSounds", L"None")) {
         HostSays(Outcome::Invalid, "the host's alien sounds were refused");
-        return;
+        return false;
     }
-    UE_LOGI("host-keep: [H] arm %s -- slot %d's join is over; the alien sounds are fired, their begin is awaited", ArmName().c_str(),
-            slot);
     g_host = HostPhase::Spawned;
     g_since = std::chrono::steady_clock::now();
+    return true;
+}
+
+// The first client's join is over. event_elapsed fires the event now, with the client there; event_alone says so and waits
+// for the client to leave, then fires it with the host alone.
+void JoinOver(int slot) {
+    if (CurrentArm() == Arm::EventAlone) {
+        PS::Mark(kJoinedSignal, "joined");
+        UE_LOGI("host-keep: [H] arm %s -- slot %d's join is over; the alien sounds wait for the host to be alone",
+                ArmName().c_str(), slot);
+        g_host = HostPhase::Joined;
+        return;
+    }
+    if (FireAlienSounds())
+        UE_LOGI("host-keep: [H] arm %s -- slot %d's join is over; the alien sounds are fired, their begin is awaited",
+                ArmName().c_str(), slot);
 }
 
 void TickHost(coop::net::Session& s) {
@@ -141,6 +163,11 @@ void TickHost(coop::net::Session& s) {
     if (bounded && std::chrono::steady_clock::now() - g_since > kBound) {
         HostSays(Outcome::Invalid, "no event came %lld s after the %s phase began", SecondsSince(g_since),
                  g_host == HostPhase::Alone ? "alone" : "spawned");
+        return;
+    }
+    if (g_host == HostPhase::Firing) {
+        if (FireAlienSounds()) UE_LOGI("host-keep: [H] arm %s -- the host is alone; the alien sounds are fired, their begin is awaited",
+                                       ArmName().c_str());
         return;
     }
     if (g_host == HostPhase::Spawned && CurrentArm() == Arm::Fixture && g_idA && g_idB) {
@@ -156,7 +183,7 @@ void TickHost(coop::net::Session& s) {
     for (int i = 1; i < static_cast<int>(coop::players::kMaxPeers); ++i)
         if (s.IsSlotWorldReady(i) && coop::prop_snapshot::IsBracketClosed(i)) {
             if (CurrentArm() == Arm::Fixture) SpawnArrows(i);
-            else FireEvent(i);
+            else JoinOver(i);
             return;
         }
 }
@@ -179,13 +206,14 @@ void ClientFixtureStep() {
                            ArmName().c_str(), has ? "has" : "lacks", id);
 }
 
-// The event arm's client: life 1 ends on the host's word that the event began (it is the rig's cue to kill it); life 2
-// is judged where the host's snapshot arrives (NoteEventSnapshot).
+// The event arms' client: life 1 ends on the host's word (event_elapsed: the event began; event_alone: this join is over),
+// which is the rig's cue to kill it; life 2 is judged where the host's snapshot arrives (NoteEventSnapshot).
 void ClientEventStep() {
-    std::string began;
-    if (LifeOf() != 1 || !PS::Peek(kEventBeganSignal, began)) return;
+    std::string word;
+    const char* signal = CurrentArm() == Arm::EventAlone ? kJoinedSignal : kEventBeganSignal;
+    if (LifeOf() != 1 || !PS::Peek(signal, word)) return;
     g_clientDone = true;
-    UE_LOGI("host-keep: LIFE1 DONE -- the host's %s began; the rig kills this client", began.c_str());
+    UE_LOGI("host-keep: LIFE1 DONE -- the host said '%s'; the rig kills this client", word.c_str());
 }
 
 void TickClient() {
@@ -230,7 +258,7 @@ void Tick(coop::net::Session& session) {
         const bool fixture = CurrentArm() == Arm::Fixture;
         UE_LOGI("host-keep: [%c] armed, arm %s, life %d -- %s", host ? 'H' : 'C', ArmName().c_str(), LifeOf(),
                 host ? (fixture ? "making two warp arrows once a client's join is over, then judging the next connect snapshot"
-                                : "firing the alien sounds once a client's join is over, then judging the next join snapshot")
+                                : "firing the alien sounds (with the client there, or once the host is alone), then judging the next join snapshot")
                      : (fixture ? "waiting for the host's warp arrows to arrive as copies"
                                 : "waiting for the host's alien sounds and its join snapshot"));
     }
@@ -238,7 +266,12 @@ void Tick(coop::net::Session& session) {
 }
 
 void NoteHostAlone() {
-    if (CurrentArm() == Arm::Off || g_host != HostPhase::Fired) return;
+    if (CurrentArm() == Arm::EventAlone && g_host == HostPhase::Joined) {
+        g_host = HostPhase::Firing;  // the next tick fires the event, with no peer
+        UE_LOGI("host-keep: [H] the last client left; the alien sounds are fired with the host alone");
+        return;
+    }
+    if (CurrentArm() == Arm::Off || CurrentArm() == Arm::EventAlone || g_host != HostPhase::Fired) return;
     g_host = HostPhase::Alone;
     g_since = std::chrono::steady_clock::now();
     UE_LOGI("host-keep: [H] the last client left; the next connect snapshot is judged");
@@ -279,7 +312,15 @@ void NoteFixtureCopy(uint32_t id, uint8_t family) {
 }
 
 void NoteEventBegan(const char* row) {
-    if (CurrentArm() != Arm::EventElapsed || g_host != HostPhase::Spawned || !row || std::strcmp(row, kEventRow) != 0) return;
+    if (!IsEventArm() || g_host != HostPhase::Spawned || !row || std::strcmp(row, kEventRow) != 0) return;
+    if (CurrentArm() == Arm::EventAlone) {
+        // It began with no peer: the next client's join snapshot is the next event.
+        UE_LOGI("host-keep: [H] arm %s: the host's %s began while alone; the next join snapshot is judged", ArmName().c_str(),
+                kEventRow);
+        g_host = HostPhase::Alone;
+        g_since = std::chrono::steady_clock::now();
+        return;
+    }
     PS::Mark(kEventBeganSignal, kEventRow);
     UE_LOGI("host-keep: [H] arm %s: the host's %s began and its begin time is held; the last client's leaving is awaited",
             ArmName().c_str(), kEventRow);
@@ -287,7 +328,7 @@ void NoteEventBegan(const char* row) {
 }
 
 void NoteEventSnapshotSent(const char* row, bool known, long long elapsedSec) {
-    if (CurrentArm() != Arm::EventElapsed || g_host != HostPhase::Alone || !row || std::strcmp(row, kEventRow) != 0) return;
+    if (!IsEventArm() || g_host != HostPhase::Alone || !row || std::strcmp(row, kEventRow) != 0) return;
     if (!known) {
         HostSays(Outcome::Fail, "arm %s: the join snapshot of the host's %s carried no begin time (elapsed unknown) although "
                  "it began while the host watched", ArmName().c_str(), kEventRow);
@@ -299,13 +340,13 @@ void NoteEventSnapshotSent(const char* row, bool known, long long elapsedSec) {
 }
 
 void NoteJoinSnapshotEnd(int slot) {
-    if (CurrentArm() != Arm::EventElapsed || g_host != HostPhase::Alone) return;
+    if (!IsEventArm() || g_host != HostPhase::Alone) return;
     HostSays(Outcome::Invalid, "the host's %s was not in flight at slot %d's join snapshot, so it has no begin time to carry",
              kEventRow, slot);
 }
 
 void NoteEventSnapshot(const char* row, unsigned elapsedSec) {
-    if (CurrentArm() != Arm::EventElapsed || LifeOf() != 2 || g_clientDone || !row || std::strcmp(row, kEventRow) != 0) return;
+    if (!IsEventArm() || LifeOf() != 2 || g_clientDone || !row || std::strcmp(row, kEventRow) != 0) return;
     g_clientDone = true;
     coop::rig_verdict::Say(kTag, elapsedSec >= 1 ? Outcome::Pass : Outcome::Fail,
                            "arm %s: the lone rejoiner's join snapshot of the host's %s carries elapsed %us%s", ArmName().c_str(),

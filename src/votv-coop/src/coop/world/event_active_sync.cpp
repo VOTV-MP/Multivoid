@@ -144,6 +144,13 @@ bool AlienJoinOff() {
     return off;
 }
 
+// The drill's red (event_alone): the watch records no begin or end while the host has no peer, as it once did, so an event
+// that begins while the host is alone has no begin time at the next join.
+bool BeginNeedsPeer() {
+    static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::event_begin_needs_peer);
+    return on;
+}
+
 // Does the registry name `actor` an Npc element: a creature, whose count rides coop/world/creature_event_relay?
 bool IsCreature(void* actor) {
     const coop::element::Registry& reg = coop::element::Registry::Get();
@@ -198,20 +205,19 @@ void ForgetOtherWorlds() {
 // print is the one it left.
 void OnSetEventPost(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
+    if (!s || s->role() != coop::net::Role::Host) return;  // the begin time is the host's own, whatever the peer count
     if (!ResolveSetEvent() || call.function != g_setEventFn) return;
     void* sender = *reinterpret_cast<void* const*>(call.locals + g_offContext);
     if (!sender || !R::IsLive(sender)) return;
     const bool active = call.locals[g_offActive] != 0;
-    coop::host_event_presence::OnHostEdge(sender, active);   // a host-only event's count on every client
+    coop::host_event_presence::OnHostEdge(sender, active);   // a host-only event's count on every client (it sends to a connected peer only)
+    if (active) coop::dev::host_keep_drill::NoteEventBegan(RowForClass(Narrow(R::ClassNameOf(sender))));  // [dev] the game's setEvent ran
+    if (BeginNeedsPeer() && !s->connected()) return;
     ForgetOtherWorlds();
     const long long now = NowMs();
     if (active) {
         const auto [it, fresh] = g_began.emplace(sender, Began{R::InternalIndexOf(sender), Narrow(R::ClassNameOf(sender)), now});
-        if (fresh) {
-            UE_LOGI("event_active: BEGIN class=%s n=%d", it->second.className.c_str(), ReadRefcount());
-            coop::dev::host_keep_drill::NoteEventBegan(RowForClass(it->second.className));
-        }
+        if (fresh) UE_LOGI("event_active: BEGIN class=%s n=%d", it->second.className.c_str(), ReadRefcount());
         return;
     }
     const auto it = g_began.find(sender);
