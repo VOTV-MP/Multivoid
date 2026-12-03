@@ -553,6 +553,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_notebook_c", L"playerusedon", L"prop_notebook_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x3ef6e3b793e10020ull},
     {L"prop_opencontainer_c", L"checkpickup", L"prop_opencontainer_c.checkpickup", 0x6a2d5d90ab51fa2dull, 0x34075bd10415c633ull},
     {L"prop_pointsack_c", L"actionoptionindex", L"prop_pointsack_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x9f8cc0fce60d17feull},
+    {L"prop_poo_c", L"steppedon", L"prop_poo_c.steppedon", 0xe87a23146f2bd561ull, 0x355a931dbc9ea14aull},
     {L"prop_portablepc_c", L"open", L"prop_portablepc_c.open", 0x258b03e1afed7d13ull, 0x852448993c80bccbull},
     {L"prop_poster_c", L"put", L"prop_poster_c.put", 0x6a2d5d90ab51fa2dull, 0xbfc35c1fe2cc2cc4ull},
     {L"prop_reelbox_c", L"bndevt__prop_reelbox_trigger_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_reelbox_c.bndevt__prop_reelbox_trigger_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x91ad63ff8b38cd9bull},
