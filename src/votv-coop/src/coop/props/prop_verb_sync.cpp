@@ -213,6 +213,10 @@ UE_FACT_FN(kRowDisintShot, "prop_verb_sync", L"prop_arirDisint_C", L"shoot", Dec
 // run on its copy and are asked of the host (ops 36, 37); the sweep names the list (kind 39).
 UE_FACT_FN(kRowDiscTake, "prop_verb_sync", L"prop_discBox_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowDiscPut, "prop_verb_sync", L"prop_discBox_C", L"playerUsedOn", Declared);
+// prop_easteregg_bunnyOwn_C: its last bite (`eaten`) starts the easter bunny's anger, a bunnySpawner_C, if none runs. A
+// client's last bite is the eater's own, so its `eaten` is refused there and asked of the host (op 38), whose spawner mints
+// the angry bunny every peer mirrors.
+UE_FACT_FN(kRowBunnyEggEaten, "prop_verb_sync", L"prop_easteregg_bunnyOwn_C", L"eaten", Declared);
 // prop_boarGray_C: its tick drives it at its machine's own camera and its sphere's touch punches any player; every copy ran
 // both. A client refuses them: the host's boar moves (its pose crosses) and hits.
 UE_FACT_FN(kRowBoarTick, "prop_verb_sync", L"prop_boarGray_C", L"ReceiveTick", Declared);
@@ -265,7 +269,8 @@ constexpr int kTagSlice = 0x50565324, kTagSpatulaFlip = 0x5056532C, kTagTripodAn
               kTagGravgunCharge = 0x5056533F, kTagBoarTick = 0x50565340, kTagBoarTouch = 0x50565341, kTagPumpkinTake = 0x50565342,
               kTagSoftTick = 0x50565343, kTagSoftCharge = 0x50565344, kTagGastankUse = 0x50565345, kTagCookinator = 0x50565346, kTagYogurtEat = 0x50565347,
               kTagLibrarianIgnite = 0x50565348, kTagCarAlarm = 0x50565349, kTagZerogun = 0x5056534A,
-              kTagDisint = 0x5056534B, kTagDiscTake = 0x5056534C, kTagDiscPut = 0x5056534D;
+              kTagDisint = 0x5056534B, kTagDiscTake = 0x5056534C, kTagDiscPut = 0x5056534D,
+              kTagBunnyEgg = 0x5056534E;
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kFur = L"prop_furfurPAltar_C";
 constexpr const wchar_t* kPizza = L"prop_pizza_C";
@@ -339,7 +344,7 @@ constexpr float kKnifeReachCm = 1000.f;
 constexpr float kAltarReachCm = 3000.f;   // a rune altar a client's knife checks lies this near its player
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";   // and its two smaller kinds, which add no script of theirs
 constexpr uint8_t kOpOpen = 1, kOpGold = 2, kOpBees = 3, kOpHoney = 4, kOpAlarm = 5, kOpLamp = 6, kOpRune = 7,
-                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29, kOpCook = 30, kOpLibrarian = 31, kOpCarAlarm = 32, kOpYogurtOpen = 33, kOpZeroG = 34, kOpDisint = 35, kOpDiscTake = 36, kOpDiscPut = 37;
+                  kOpWake = 8, kOpPull = 9, kOpVaccine = 10, kOpSky = 11, kOpToy = 12, kOpQuack = 13, kOpArgm = 14, kOpBloody = 15, kOpAltar = 16, kOpLid = 17, kOpBite = 18, kOpSlice = 19, kOpFlip = 20, kOpTurn = 21, kOpLeftover = 22, kOpTioHit = 23, kOpGooseBreak = 24, kOpSafeOpen = 25, kOpCountDown = 26, kOpClock = 27, kOpPumpkin = 28, kOpDrain = 29, kOpCook = 30, kOpLibrarian = 31, kOpCarAlarm = 32, kOpYogurtOpen = 33, kOpZeroG = 34, kOpDisint = 35, kOpDiscTake = 36, kOpDiscPut = 37, kOpBunnyEgg = 38;
 constexpr uint8_t kKindChest = 1, kKindHive = 2, kKindNest = 3, kKindCrate = 4, kKindLamp = 5, kKindRune = 6, kKindDodec = 7,
                   kKindObelisk = 8, kKindVaccine = 9, kKindSky = 10, kKindToy = 11, kKindSauce = 12, kKindDuc = 13,
                   kKindLlama = 14, kKindDream = 15, kKindMotion = 16, kKindArgm = 17, kKindRad = 18, kKindUnwise = 19,
@@ -1284,6 +1289,16 @@ void OnGunCompPost(const sg::Call& c) {
     g_compsBefore.clear();
 }
 
+// CLIENT: a bunny egg's last bite starts the bunny's anger on the host, not here.
+sg::Verdict OnBunnyEggPre(const sg::Call& c) {
+    if (c.tag != kTagBunnyEgg || !Live()) return sg::Verdict::Run;
+    N::PropVerbAskPayload p{};
+    p.op = kOpBunnyEgg;
+    if (g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p)) && ++g_asked <= 6)
+        UE_LOGI("prop_verb_sync: CLIENT a bunny egg eaten -- told the host");
+    return sg::Verdict::Cancel;
+}
+
 // CLIENT: a disc box's take or put runs on its copy; the list's change is asked of the host.
 int32_t g_discsBefore = -1;
 sg::Verdict OnDiscPre(const sg::Call& c) {
@@ -1634,6 +1649,7 @@ const Watch kWatches[] = {
     {&kRowDisintShot, kTagDisint, &OnGunCompPre, &OnGunCompPost},
     {&kRowDiscTake, kTagDiscTake, &OnDiscPre, &OnDiscPost},
     {&kRowDiscPut, kTagDiscPut, &OnDiscPre, &OnDiscPost},
+    {&kRowBunnyEggEaten, kTagBunnyEgg, &OnBunnyEggPre, nullptr},
 };
 
 }  // namespace
@@ -1724,6 +1740,20 @@ void HostLeftover(int slot, const N::PropVerbAskPayload& p, void* food, void* bo
 
 void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+    if (p.op == kOpBunnyEgg) {
+        // The egg's own check: a spawner starts only when none runs. The eaten egg itself is gone with its last bite.
+        static uint64_t s_at = 0;
+        const uint64_t at = ::GetTickCount64();
+        bool running = false;
+        for (void* o : R::FindObjectsByClass(L"bunnySpawner_C"))
+            running = running || (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__"));
+        void* const cls = running || (s_at && at < s_at + 2000) ? nullptr : ue_wrap::object_index::ClassByName(L"bunnySpawner_C");
+        if (cls && E::SpawnActor(cls, ue_wrap::FVector{})) {
+            s_at = at;
+            if (++g_taken <= 6) UE_LOGI("prop_verb_sync: HOST slot %d's bunny egg eaten -- the bunny spawner started", senderSlot);
+        }
+        return;
+    }
     if (p.op == kOpCarAlarm) {
         // The keys work from anywhere: only the rate is judged. The asker's own car beeped already.
         static uint64_t s_at[N::kMaxPeers] = {};
@@ -1825,7 +1855,7 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
                       : shot && !E::IsActorRootSimulatingPhysics(o)                      ? "not a physics prop here"
                       : p.op == kOpDiscTake && !(discBox && Discs(o) && Discs(o)->num > 0) ? "no disc box, or empty"
                       : p.op == kOpDiscPut && !(discBox && Discs(o) && Discs(o)->num < kMaxDiscs && p._pad[0] <= 2) ? "no disc box, or full"
-                      : p.op < kOpOpen || p.op > kOpDiscPut || p.op == kOpCarAlarm || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
+                      : p.op < kOpOpen || p.op > kOpDiscPut || p.op == kOpCarAlarm || p.op == kOpBunnyEgg || p.op == kOpLeftover || p.op == kOpAltar ? "an unknown ask"
                                                                                          : nullptr;
     if (why) {
         if (++g_refused <= 6) UE_LOGW("prop_verb_sync: HOST slot %d's ask %u at eid %u refused (%s)", senderSlot, p.op, p.eid, why);

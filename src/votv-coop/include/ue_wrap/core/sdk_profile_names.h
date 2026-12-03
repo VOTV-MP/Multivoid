@@ -186,6 +186,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"fire_C",                     // a ground fire: the bomb bottle's break mints two (prop_bombBottle_C)
     L"puffballExplosion_C",        // a mature puffball's burst, minted by its break (prop_puffballMature_C)
     L"mushroomSpore_C",            // and the spores the burst throws
+    L"superHolyShitAngryBunny_C",  // the angry bunny an eaten bunny egg's spawner mints (bunnySpawner_C, the host's eat)
+    L"doohickeyLazer_red_C",       // and its lasers
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

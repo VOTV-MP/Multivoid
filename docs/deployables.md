@@ -225,3 +225,7 @@ A disc box's sticks (`discs`, a list of their kinds, at most 20) are the host's.
 its copy, the taken stick crossing as its birth, and the list's change is asked of the host (ops 36, 37), whose sweep
 names the whole list (kind 39). `[V]` (`discs`, three peers): slot 1's put and take changed the host's list, and the
 second client took it.
+A bunny egg's last bite (`eaten`) starts the easter bunny's anger (a `bunnySpawner_C`, if none runs). A client's is refused
+on its machine and asked of the host (op 38), whose spawner mints the angry bunny and the bunny its lasers, world actors
+every peer mirrors (both in `kExSpawnSources`); the bunny hunts the host's player. `[V]` (`bunny`, three peers): slot 1's
+four bites started the host's spawner, and the bunny and its lasers stood on both clients.

@@ -72,6 +72,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_duc_c", L"actionoptionindex", L"prop_duc_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xace844039a09f782ull},
     {L"prop_duc_c", L"executeubergraph_prop_duc", L"prop_duc_c.executeubergraph_prop_duc", 0xd3c93c9d2749b427ull, 0x0e3706d131e74f04ull},
     {L"prop_duc_c", L"receivetick", L"prop_duc_c.receivetick", 0x6082ffdfa2cda429ull, 0x591aca85298274dbull},
+    {L"prop_easteregg_bunnyown_c", L"eaten", L"prop_easteregg_bunnyown_c.eaten", 0x5de5f12d89a97b5eull, 0xb6a0cc3947c1b1b7ull},
     {L"prop_emptyfillablepot_c", L"bndevt__prop_emptyfillablepot_dirtcollide_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_emptyfillablepot_c.bndevt__prop_emptyfillablepot_dirtcollide_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x6178e6b7d1da0a07ull},
     {L"prop_emptyfillablepot_c", L"broken", L"prop_emptyfillablepot_c.broken", 0x6a2d5d90ab51fa2dull, 0x0957952f085653f7ull},
     {L"prop_emptyfillablepot_c", L"broken_fire", L"prop_emptyfillablepot_c.broken_fire", 0x6a2d5d90ab51fa2dull, 0x0957952f085653f7ull},

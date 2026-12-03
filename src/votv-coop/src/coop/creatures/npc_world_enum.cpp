@@ -183,6 +183,10 @@ constexpr const wchar_t* kArirCrateOutputs[] = {L"arirSlapper_C", nullptr};
 // A mature puffball's break mints its burst, and the burst its spores (whose hit's planting is refused on a client).
 constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
 constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
+// An eaten bunny egg's spawner mints the angry bunny, and the bunny its lasers (the egg's eat is the host's,
+// coop/props/prop_act_request).
+constexpr const wchar_t* kBunnySpawnerOutputs[] = {L"superHolyShitAngryBunny_C", nullptr};
+constexpr const wchar_t* kAngryBunnyOutputs[] = {L"doohickeyLazer_red_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
     {L"prop_waspnest_bee_C",     kWaspNestOutputs},   // and the bee nest's, a wasp nest of its own kind
@@ -192,6 +196,8 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_arirContainer_v2_C", kArirCrateOutputs},  // an arir crate's slapper
     {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
     {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores
+    {L"bunnySpawner_C",          kBunnySpawnerOutputs}, // an eaten bunny egg's angry bunny
+    {L"superHolyShitAngryBunny_C", kAngryBunnyOutputs}, // the angry bunny's lasers
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain
     {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps
