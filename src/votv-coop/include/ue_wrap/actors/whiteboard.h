@@ -1,0 +1,74 @@
+// ue_wrap/actors/whiteboard.h -- the whiteboard's drawing surface: the members its stroke math reads, the game's own
+// makeTris and initDraw, and the canvas calls a stroke is drawn with.
+//
+// prop_whiteboard_C (a wall-attachable prop) carries a child actor of the Blueprint class whiteboard_C in its
+// `whiteboardobj`. whiteboard_C owns a render target (`rt`), the stroke state (`lastPos`, `pointLoc`, `vec1`, `vec2`, in
+// board pixels) and three functions: initDraw(active, pen) opens and closes the canvas of `rt`, makeTris(size) turns the
+// state into the two triangles of one segment, and the tick draws them with the pen's material. Reading and writing that
+// state and calling makeTris, BeginDrawCanvasToRenderTarget, K2_DrawMaterialTriangle and EndDrawCanvasToRenderTarget by
+// reflection is all this layer does. The shapes are the game's own whiteboard Blueprint's.
+//
+// Engine-wrapper layer (principle 7): no network, no coop state. Game thread only.
+
+#pragma once
+
+#include "ue_wrap/core/field_io.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace ue_wrap::whiteboard_draw {
+
+// The four FVector2D members a segment is made of, as the board holds them.
+struct StrokeState {
+    float lastPos[2];
+    float pointLoc[2];
+    float vec1[2];
+    float vec2[2];
+};
+
+// An open canvas: the UCanvas and the engine's draw context, an opaque struct kept as the bytes the engine wrote.
+struct Canvas {
+    void* canvas = nullptr;
+    std::vector<uint8_t> context;
+};
+
+// A render target read back: with `raw` the FColor pixels (four bytes each, `bytes` holds them all), else the game's
+// LowEntry encoding of the target (a compressed file), which is comparable for equality only.
+struct Image {
+    bool raw = false;
+    std::vector<uint8_t> bytes;
+};
+
+// The pen's `mat` and a board's members. Null / false while the board's class is not resolved or the object is dead.
+void* SurfaceOf(void* prop);   // prop_whiteboard_C.whiteboardobj
+void* RtOf(void* surface);
+void* PlaneOf(void* surface);
+void* PenMaterialOf(void* pen);
+bool ResolutionOf(void* surface, int32_t& x, int32_t& y);
+bool ReadState(void* surface, StrokeState& out);
+bool WriteState(void* surface, const StrokeState& in);
+
+// The game's own functions, called on the board. initDraw(active, pen); lineTrace reports whether the local camera's ray
+// meets the board's plane.
+bool InitDraw(void* surface, bool active, void* pen);
+bool LineTrace(void* surface, bool& hit);
+
+// makeTris(size) with the board's current state; `out` is the engine-allocated triangle array, to be given to FreeTris.
+bool MakeTris(void* surface, float size, ue_wrap::field_io::TArrayView& out);
+void FreeTris(ue_wrap::field_io::TArrayView& tris);
+
+// A canvas of the board's render target: Begin, draw triangles with the pen's material, End. The draw is batched by the
+// engine and lands in the target when End runs.
+bool BeginCanvas(void* surface, Canvas& out);
+bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris);
+bool EndCanvas(void* surface, const Canvas& canvas);
+
+// The target's pixels. False when no readback resolves; `Image::raw` says which one answered.
+bool ReadImage(void* surface, Image& out);
+
+// How many pixels differ: for raw images the count, for encoded ones 0 or 1 (the files are equal or not). -1 when the two
+// are not comparable.
+int64_t Diff(const Image& a, const Image& b);
+
+}  // namespace ue_wrap::whiteboard_draw

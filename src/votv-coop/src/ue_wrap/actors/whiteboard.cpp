@@ -1,0 +1,268 @@
+// ue_wrap/actors/whiteboard.cpp -- see ue_wrap/actors/whiteboard.h.
+//
+// Every game function is found on the class that declares it and called through ProcessEvent with the parameters
+// placed by their reflected order (a parameter's name is an FName whose casing varies; its position does not). The
+// static library calls run on their class default objects, as the tree's other static calls do (GameplayStatics in
+// coop/dev/inventory_pickup_drill.cpp).
+
+#include "ue_wrap/actors/whiteboard.h"
+
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+
+#include <cstring>
+
+namespace ue_wrap::whiteboard_draw {
+namespace {
+
+namespace OI = ue_wrap::object_index;
+namespace R  = ue_wrap::reflection;
+using Params = std::vector<R::ParamInfo>;
+
+struct Table {
+    void* wbCls = nullptr;
+    void* propCls = nullptr;
+    void* penCls = nullptr;
+    int32_t offSurface = -1, offRt = -1, offPlane = -1, offRes = -1;
+    int32_t offLast = -1, offPoint = -1, offVec1 = -1, offVec2 = -1, offMat = -1;
+    void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr;
+    void *begin = nullptr, *end = nullptr, *draw = nullptr, *readRaw = nullptr, *toBytes = nullptr;
+    void *krlCdo = nullptr, *leCdo = nullptr;
+    Params pInit, pMake, pTrace, pBegin, pEnd, pDraw, pRaw, pBytes;
+    bool failed = false;
+};
+Table g;
+
+bool Enough(const Params& p, size_t n) { return p.size() >= n; }
+
+// Resolve everything the surface needs; the readbacks are optional (ReadImage says which one answered).
+bool Resolve1() {
+    void* const wb = OI::ClassByName(L"whiteboard_C");
+    void* const prop = OI::ClassByName(L"prop_whiteboard_C");
+    void* const pen = OI::ClassByName(L"prop_wbPen_R_C");
+    if (!wb || !prop || !pen) return false;   // the world has not loaded them yet
+    if (wb == g.wbCls && prop == g.propCls && pen == g.penCls) return !g.failed;
+    g = Table{};
+    g.wbCls = wb;
+    g.propCls = prop;
+    g.penCls = pen;
+    g.offSurface = R::FindPropertyOffset(prop, L"whiteboardobj");
+    g.offRt = R::FindPropertyOffset(wb, L"rt");
+    g.offPlane = R::FindPropertyOffset(wb, L"Plane");
+    g.offRes = R::FindPropertyOffset(wb, L"resolution");
+    g.offLast = R::FindPropertyOffset(wb, L"lastPos");
+    g.offPoint = R::FindPropertyOffset(wb, L"pointLoc");
+    g.offVec1 = R::FindPropertyOffset(wb, L"vec1");
+    g.offVec2 = R::FindPropertyOffset(wb, L"vec2");
+    g.offMat = R::FindPropertyOffset(pen, L"mat");
+    g.initDraw = R::FindFunction(wb, L"initDraw");
+    g.makeTris = R::FindFunction(wb, L"makeTris");
+    g.lineTrace = R::FindFunction(wb, L"lineTrace");
+    void* const krl = R::FindClass(L"KismetRenderingLibrary");
+    void* const canvas = R::FindClass(L"Canvas");
+    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+    g.krlCdo = R::FindClassDefaultObject(L"KismetRenderingLibrary");
+    g.leCdo = le ? R::FindClassDefaultObject(L"LowEntryExtendedStandardLibrary") : nullptr;
+    if (krl) {
+        g.begin = R::FindFunction(krl, L"BeginDrawCanvasToRenderTarget");
+        g.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
+        g.readRaw = R::FindFunction(krl, L"ReadRenderTargetRaw");
+    }
+    if (canvas) g.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
+    if (le) g.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
+    if (g.initDraw) g.pInit = R::FunctionParams(g.initDraw);
+    if (g.makeTris) g.pMake = R::FunctionParams(g.makeTris);
+    if (g.lineTrace) g.pTrace = R::FunctionParams(g.lineTrace);
+    if (g.begin) g.pBegin = R::FunctionParams(g.begin);
+    if (g.end) g.pEnd = R::FunctionParams(g.end);
+    if (g.draw) g.pDraw = R::FunctionParams(g.draw);
+    if (g.readRaw) g.pRaw = R::FunctionParams(g.readRaw);
+    if (g.toBytes) g.pBytes = R::FunctionParams(g.toBytes);
+    const bool ok = g.offSurface >= 0 && g.offRt >= 0 && g.offPlane >= 0 && g.offRes >= 0 && g.offLast >= 0 &&
+                    g.offPoint >= 0 && g.offVec1 >= 0 && g.offVec2 >= 0 && g.offMat >= 0 && g.krlCdo && g.initDraw &&
+                    g.makeTris && g.lineTrace && g.begin && g.end && g.draw && Enough(g.pInit, 2) && Enough(g.pMake, 2) &&
+                    Enough(g.pBegin, 5) && Enough(g.pEnd, 2) && Enough(g.pDraw, 2);
+    if (!ok) {
+        g.failed = true;
+        UE_LOGW("whiteboard_draw: resolution INCOMPLETE (surface=0x%X rt=0x%X plane=0x%X res=0x%X last=0x%X point=0x%X "
+                "vec1=0x%X vec2=0x%X mat=0x%X krl=%d initDraw=%d makeTris=%d lineTrace=%d begin=%d end=%d draw=%d)",
+                g.offSurface, g.offRt, g.offPlane, g.offRes, g.offLast, g.offPoint, g.offVec1, g.offVec2, g.offMat,
+                g.krlCdo ? 1 : 0, g.initDraw ? 1 : 0, g.makeTris ? 1 : 0, g.lineTrace ? 1 : 0, g.begin ? 1 : 0,
+                g.end ? 1 : 0, g.draw ? 1 : 0);
+        return false;
+    }
+    UE_LOGI("whiteboard_draw: resolved (readRaw=%s toBytes=%s)", g.readRaw ? "yes" : "no", g.toBytes ? "yes" : "no");
+    return true;
+}
+
+uint8_t* Bytes(ParamFrame& f) { return static_cast<uint8_t*>(f.data()); }
+
+bool Put(ParamFrame& f, const Params& ps, size_t i, const void* src, size_t n) {
+    if (i >= ps.size() || !f.data()) return false;
+    const R::ParamInfo& p = ps[i];
+    if (p.offset < 0 || p.offset + static_cast<int32_t>(n) > f.FrameSize() || static_cast<int32_t>(n) > p.size) return false;
+    std::memcpy(Bytes(f) + p.offset, src, n);
+    return true;
+}
+
+bool Take(ParamFrame& f, const Params& ps, size_t i, void* dst, size_t n) {
+    if (i >= ps.size() || !f.data()) return false;
+    const R::ParamInfo& p = ps[i];
+    if (p.offset < 0 || p.offset + static_cast<int32_t>(n) > f.FrameSize()) return false;
+    std::memcpy(dst, Bytes(f) + p.offset, n);
+    return true;
+}
+
+template <class T>
+bool ReadField(void* obj, int32_t off, T& out) {
+    if (!obj || off < 0 || !R::IsLive(obj)) return false;
+    std::memcpy(&out, static_cast<const uint8_t*>(obj) + off, sizeof(T));
+    return true;
+}
+
+}  // namespace
+
+void* SurfaceOf(void* prop) {
+    void* surface = nullptr;
+    if (!Resolve1() || !ReadField(prop, g.offSurface, surface)) return nullptr;
+    return surface && R::IsLive(surface) ? surface : nullptr;
+}
+
+void* RtOf(void* surface) {
+    void* rt = nullptr;
+    return Resolve1() && ReadField(surface, g.offRt, rt) ? rt : nullptr;
+}
+
+void* PlaneOf(void* surface) {
+    void* plane = nullptr;
+    return Resolve1() && ReadField(surface, g.offPlane, plane) ? plane : nullptr;
+}
+
+void* PenMaterialOf(void* pen) {
+    void* mat = nullptr;
+    return Resolve1() && ReadField(pen, g.offMat, mat) ? mat : nullptr;
+}
+
+bool ResolutionOf(void* surface, int32_t& x, int32_t& y) {
+    int32_t xy[2] = {0, 0};
+    if (!Resolve1() || !ReadField(surface, g.offRes, xy)) return false;
+    x = xy[0];
+    y = xy[1];
+    return true;
+}
+
+bool ReadState(void* surface, StrokeState& out) {
+    return Resolve1() && ReadField(surface, g.offLast, out.lastPos) && ReadField(surface, g.offPoint, out.pointLoc) &&
+           ReadField(surface, g.offVec1, out.vec1) && ReadField(surface, g.offVec2, out.vec2);
+}
+
+bool WriteState(void* surface, const StrokeState& in) {
+    if (!Resolve1() || !surface || !R::IsLive(surface)) return false;
+    uint8_t* const base = static_cast<uint8_t*>(surface);
+    std::memcpy(base + g.offLast, in.lastPos, sizeof(in.lastPos));
+    std::memcpy(base + g.offPoint, in.pointLoc, sizeof(in.pointLoc));
+    std::memcpy(base + g.offVec1, in.vec1, sizeof(in.vec1));
+    std::memcpy(base + g.offVec2, in.vec2, sizeof(in.vec2));
+    return true;
+}
+
+bool InitDraw(void* surface, bool active, void* pen) {
+    if (!Resolve1() || !surface || !R::IsLive(surface)) return false;
+    ParamFrame f(g.initDraw);
+    const uint8_t flag = active ? 1 : 0;
+    return f.valid() && Put(f, g.pInit, 0, &flag, 1) && Put(f, g.pInit, 1, &pen, sizeof(pen)) && Call(surface, f);
+}
+
+bool LineTrace(void* surface, bool& hit) {
+    if (!Resolve1() || !surface || !R::IsLive(surface)) return false;
+    ParamFrame f(g.lineTrace);
+    if (!f.valid() || !Call(surface, f)) return false;
+    hit = f.Get<uint8_t>(L"ReturnValue") != 0;
+    return true;
+}
+
+bool MakeTris(void* surface, float size, ue_wrap::field_io::TArrayView& out) {
+    out = {};
+    if (!Resolve1() || !surface || !R::IsLive(surface)) return false;
+    ParamFrame f(g.makeTris);
+    if (!f.valid() || !Put(f, g.pMake, 0, &size, sizeof(size)) || !Call(surface, f)) return false;
+    return Take(f, g.pMake, 1, &out, sizeof(out));
+}
+
+void FreeTris(ue_wrap::field_io::TArrayView& tris) {
+    if (tris.data) R::EngineFree(tris.data);
+    tris = {};
+}
+
+bool BeginCanvas(void* surface, Canvas& out) {
+    out = Canvas{};
+    void* const rt = RtOf(surface);
+    if (!rt) return false;
+    ParamFrame f(g.begin);
+    if (!f.valid() || !Put(f, g.pBegin, 0, &surface, sizeof(surface)) || !Put(f, g.pBegin, 1, &rt, sizeof(rt)) ||
+        !Call(g.krlCdo, f))
+        return false;
+    if (!Take(f, g.pBegin, 2, &out.canvas, sizeof(out.canvas)) || !out.canvas) return false;
+    out.context.assign(Bytes(f) + g.pBegin[4].offset, Bytes(f) + g.pBegin[4].offset + g.pBegin[4].size);
+    return true;
+}
+
+bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris) {
+    if (!canvas.canvas || !R::IsLive(canvas.canvas)) return false;
+    ParamFrame f(g.draw);
+    return f.valid() && Put(f, g.pDraw, 0, &material, sizeof(material)) && Put(f, g.pDraw, 1, &tris, sizeof(tris)) &&
+           Call(canvas.canvas, f);
+}
+
+bool EndCanvas(void* surface, const Canvas& canvas) {
+    ParamFrame f(g.end);
+    return f.valid() && Put(f, g.pEnd, 0, &surface, sizeof(surface)) &&
+           Put(f, g.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(g.krlCdo, f);
+}
+
+bool ReadImage(void* surface, Image& out) {
+    out = Image{};
+    void* const rt = RtOf(surface);
+    if (!rt) return false;
+    if (g.readRaw && Enough(g.pRaw, 3)) {
+        ParamFrame f(g.readRaw);
+        ue_wrap::field_io::TArrayView samples{};
+        if (f.valid() && Put(f, g.pRaw, 0, &surface, sizeof(surface)) && Put(f, g.pRaw, 1, &rt, sizeof(rt)) &&
+            Call(g.krlCdo, f) && Take(f, g.pRaw, 2, &samples, sizeof(samples)) && samples.num >= 0) {
+            out.raw = true;
+            if (samples.data) out.bytes.assign(samples.data, samples.data + static_cast<size_t>(samples.num) * 4u);
+            if (samples.data) R::EngineFree(samples.data);
+            return true;
+        }
+    }
+    if (g.toBytes && g.leCdo && Enough(g.pBytes, 4)) {
+        // The game's own encoding of a board (whiteboard_C.TextureToString): format 1, quality 1.
+        ParamFrame f(g.toBytes);
+        ue_wrap::field_io::TArrayView bytes{};
+        const uint8_t format = 1;
+        const int32_t quality = 1;
+        if (f.valid() && Put(f, g.pBytes, 0, &rt, sizeof(rt)) && Put(f, g.pBytes, 1, &format, 1) &&
+            Put(f, g.pBytes, 3, &quality, sizeof(quality)) && Call(g.leCdo, f) &&
+            Take(f, g.pBytes, 2, &bytes, sizeof(bytes)) && bytes.num >= 0) {
+            if (bytes.data) out.bytes.assign(bytes.data, bytes.data + static_cast<size_t>(bytes.num));
+            if (bytes.data) R::EngineFree(bytes.data);
+            return true;
+        }
+    }
+    return false;
+}
+
+int64_t Diff(const Image& a, const Image& b) {
+    if (a.raw != b.raw) return -1;
+    if (!a.raw) return a.bytes == b.bytes ? 0 : 1;
+    if (a.bytes.size() != b.bytes.size()) return -1;
+    int64_t n = 0;
+    for (size_t i = 0; i + 4 <= a.bytes.size(); i += 4)
+        if (std::memcmp(&a.bytes[i], &b.bytes[i], 4) != 0) ++n;
+    return n;
+}
+
+}  // namespace ue_wrap::whiteboard_draw

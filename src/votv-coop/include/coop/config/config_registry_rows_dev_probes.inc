@@ -187,3 +187,11 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
+CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure", "VOTVCOOP_CONTENT_DRILL",
+    "Drill (the HOST alone, a fresh world; a client does nothing): measure. The host spawns whiteboards and a pen around its "
+    "camera, strokes some by the game's own path (initDraw, the camera swept over the board so the board's tick draws), "
+    "replays the recorded segments on others through its own canvas, and prints one MEASURE <fact> = <value> line per finding: "
+    "whether the script gate sees whiteboard_C::makeTris and a reflected call of it, whether a replay from the full float "
+    "record, from the points alone and from points rounded to u16 gives the same pixels, whether a canvas opened and closed "
+    "on another board inside a stroke harms it, what a render-target read mid-stroke holds, and what a segment costs. It "
+    "judges nothing: it ends on rig: VERDICT measure DONE, or INVALID when a board's render target never exists.")
