@@ -180,6 +180,10 @@ are peer-gated. `[V]`
   corrections, and the quiescence-gated divergence sweep bounded by a per-class completeness floor
   and a half-of-the-world valve, then the pile bind ([join.md](join.md)). The join barrier means
   no wire expression lands while the loader's churn runs. `[V]`
+- **A workbench** (`prop_workbench_C`, a `prop_container_C` subclass; [props-buckets.md](props-buckets.md)). Its
+  identity is a keyed prop's. A client's craft is asked of the host (`CraftAsk`), whose own `craftItem` destroys the
+  ingredients and births the results through these prop lanes; the learned recipe goes to each client's save
+  (`CraftRecipe`), and a joiner's book is its save's plus the host's whole list again at its world-ready. `[?]`
 
 ## Trash piles and clumps
 

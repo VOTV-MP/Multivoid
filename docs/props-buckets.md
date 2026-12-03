@@ -87,23 +87,41 @@ the host), so the results were lost to the world `[V]` (before: slot 1's coalToS
 and the host none, and the host's coal gone). Now (`coop/props/craft_sync`) a client's `craftItem` is refused and asked of
 the host (`CraftAsk`: the bench's element id and the pick). The host judges it (a workbench, the sender's body within 4 m
 of it, two a second, a pick of letters, digits and underscores) and runs the bench's own `craftItem` on its copy, whose
-destroys and spawns the prop lanes carry to every player. A refused craft, or one whose ingredients are not on the host's
-bench, does nothing, without a word to the asker.
+destroys and spawns the prop lanes carry to every player. The host runs it inside the asker's requester-feedback scope
+(`coop/requester_feedback`), so the game's own words for the craft are the asker's, never the host's: "Cannot craft" for a
+pick the bench's box cannot make (`craftItem` reads the box itself, so the host needs no check of its own) and "New craft
+recipe added". A craft the host refuses (out of reach, too fast, a malformed pick) plays the game's refusal sound for the
+asker alone, and a craft that arrives while those seams are not up yet is refused, counted and said once. A client whose
+link is down refuses its craft, which would run on its copy alone.
 
 The learned recipes are the host's save's `crafts`, which `saveSlot_C::addRecipe` appends to (with its "New craft recipe
 added" hint and the crafting book's refresh); the workbench's craft is its only caller. Each recipe the host's save
-learns goes to every client (`CraftRecipe`), whose own save slot's `addRecipe` takes it, so every player's crafting book
-shows it; a joiner gets the host's whole list at its world-ready, and `addRecipe` does nothing for a name already known.
-The name is read from the list `addRecipe` appended to, as its parameter is a reference its frame does not hold.
+learns goes to every client (`CraftRecipe`) at that moment, whose own save slot's `addRecipe` takes it, so every player's
+crafting book shows it, and `addRecipe` does nothing for a name already known. A joiner's save carries what the host
+knew at the join's capture (the host's live save slot, taken through the game's own save path, `crafts` included); the
+session's pre-world gate drops a live `CraftRecipe` to a slot before its world-ready, so the host sends the whole list
+again at the joiner's world-ready, which covers a recipe learned since the capture and costs nothing for one the save
+already carried. The name is read from the list `addRecipe` appended to, as its parameter is a reference its frame does
+not hold. A client learns each received recipe quietly: its `addRecipe` runs with `addHint` refused for the span of that call
+(a script-gate watch that cancels only while the flag is set), so a joiner with N recipes gets no burst of N hints. One
+rule: the "new recipe" hint belongs to the player who crafted, the host's own craft showing it on the host and a client's
+reaching that client through the scope. Accepted: a host's cheat-menu write to `crafts` reaches clients at their next join
+only, and a recipe that is new to the asker's book but already known to the host's gives the asker no hint. A recipe sent
+to a peer whose save is not loaded yet is dropped there and covered by the send at its world-ready; the craft itself is
+instantaneous, and its destroys and births reach a joiner through the prop lanes' snapshot.
 
 The craft sound was the game's 2D `craftsound`, played on the machine that ran the craft. A pre-hook on
-`GameplayStatics::PlaySound2D` refuses it on every peer when a workbench plays it; the host plays it at the bench instead,
-with the game's default attenuation, and sends the bench's place (`EventCue` 142), where every client plays it too, so
-every player near the bench hears every craft and no one far off does.
+`GameplayStatics::PlaySound2D` tells the craft sound by its `Sound` parameter (a pointer compare against the held sound,
+else a compare of its name index against the name interned once at install; the sound is held once seen) and its
+source's class, and refuses it on every peer while a session runs; the host plays it at the bench instead, with
+the game's default attenuation, and sends the bench's place (`EventCue` 142) at once, where every client plays it too, so
+every player near the bench hears every craft and no one far off does. The hook is installed once the requester
+feedback's seams stand, so it is the outer of the two PlaySound2D hooks (the last installed runs first): the craft sound
+of a craft run for a client is refused here before the feedback's hook, which would send it to the asker alone, sees it.
+The asker's scope, the quiet books and the hook's order are `[?]` until the craft drill (`craft_drill`) has run on the rig.
 
-`[V]` (on the fork's build, a fork-only probe, three peers): before, slot 1's coalToSmall left its own copy four coal
-pieces and the host none, and the host's coal gone. After, slot 1's craft ran on the host, which lost its coal and gained
-four pieces, as slot 1 did; the host's save learned coalToSmall and slot 1's took it; the host's own coalToBig then made
-one coal of the four on every peer and every save learned it; slot 2, joining between the two crafts, got the host's
-learned list at its world-ready and coalToBig live, and found the same two coals. Each craft played its sound once at the
-bench on all three peers, the host's 2D play refused each time.
+`[V]` (three peers, before the lane): slot 1's coalToSmall left its own copy four coal pieces and the host none, and the
+host's coal gone. `[?]` after: slot 1's craft runs on the host, which loses its coal and gains four pieces, as slot 1
+does; the host's save learns coalToSmall and slot 1's takes it; a joiner's save holds the host's book, a recipe learned
+between the capture and its world-ready included, and finds the same coals; each craft plays its sound once at the bench on every peer, the host's 2D play refused. The craft drill's craft
+and join arms prove the craft, the book and the joiner's save on the rig.

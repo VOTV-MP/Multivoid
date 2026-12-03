@@ -1550,8 +1550,8 @@ enum class ReliableKind : uint16_t {
     CraftAsk = 319,
 
     // HOST->ALL: a recipe the host's save learned (saveSlot_C::addRecipe), which each client's own save slot takes, as its
-    // crafting book shows it; to a joiner, every learned recipe at its world-ready (coop/props/craft_sync). Never
-    // relayed; not pre-world. CraftRecipePayload.
+    // crafting book shows it; to a joiner, every learned recipe at its world-ready, on top of the save it was admitted with
+    // (coop/props/craft_sync). Never relayed; not pre-world. CraftRecipePayload.
     CraftRecipe = 320,
 
 

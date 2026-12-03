@@ -223,3 +223,26 @@ CFG_ENUM(bucket_red, "bucket_red", "dev", "off", "off|apply|pin|tick|ctick|gate|
     "record for a bucket is taken without the gate (arm drop). snapshot: the host sends a joiner no bucket row (arm join). exact: "
     "the host sends rows for the plain bucket class alone, not the mop bucket under it (arm mop). alc: a client copy's deleteAlc "
     "is not refused (arm alc). judge: a family's own check on the host is skipped (the hostile arm bucket_ask).")
+CFG_FLAG(craft_ask_off, "craft_ask_off", "dev", false, "VOTVCOOP_CRAFT_ASK_OFF",
+    "Developer red arm of the craft drill (the CLIENT): never set. A client's craft at a workbench is not cancelled and "
+    "not asked of the host, so it runs on the client's copy alone and the host runs no craft for it: the drill must say FAIL "
+    "(the host ran no craft for the client).")
+CFG_FLAG(craft_recipe_live_off, "craft_recipe_live_off", "dev", false, "VOTVCOOP_CRAFT_RECIPE_LIVE_OFF",
+    "Developer red arm of the craft drill (the HOST): never set. A recipe the host's save learns is sent to no client at "
+    "that moment, so the asker's save lacks it and the drill must say FAIL (the save lacks the recipe).")
+CFG_FLAG(craft_recipe_join_off, "craft_recipe_join_off", "dev", false, "VOTVCOOP_CRAFT_RECIPE_JOIN_OFF",
+    "Developer red arm of the craft drill (the HOST): never set. The host's world-ready replay leaves out every learned "
+    "recipe, so a recipe the host learned while a joiner loaded never reaches it and the drill's join mode must say FAIL "
+    "(the save lacks the recipe).")
+CFG_ENUM(craft_drill, "craft_drill", "dev", "off", "off|craft|join", "VOTVCOOP_CRAFT_DRILL",
+    "Drill (BOTH peers, the same value; one client, a fresh host world): a client's craft at a workbench is the host's. The "
+    "host stands a workbench with an iron ingot in its box and waits for the client's puppet beside it (the client's director "
+    "walks it); the client picks ironIngotScrap at its mirror of the bench. craft: the host says rig: VERDICT craft FAIL (the "
+    "host ran no craft for the client) or INVALID (the host refused the ask, or a wait ended on no event); the client says PASS "
+    "(the craft ran on the host and reached this client) when its mirrors settled and its save holds the recipe, FAIL (the save "
+    "lacks the recipe) when it does not. Reds: craft_ask_off (client) and craft_recipe_live_off (host). join (run it with the "
+    "rig's rejoin): the client of life 1 judges only the craft's mirrors and logs [CRAFT-DRILL] client join life 1 DONE; in "
+    "life 2 the host crafts cementToPaper while the new client is connected and not yet world-ready, and the joiner says "
+    "INVALID (the save carried the recipe: the craft came before the capture) when its loaded save already holds it, else, "
+    "once the host says its world is whole, PASS (the world-ready replay taught the joiner the host's recipe) or FAIL (the "
+    "save lacks the recipe). Its red is craft_recipe_join_off (host).")
