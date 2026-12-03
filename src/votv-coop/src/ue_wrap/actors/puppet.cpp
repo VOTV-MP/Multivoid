@@ -41,9 +41,10 @@ namespace {
 
 // The puppet's animation is driven by writing Velocity + MovementMode on its OWN
 // CharacterMovement each tick; the CMC tick is parked, so those fields are ours to own. The
-// AnimBP's BlueprintUpdateAnimation reads them through Pawn -> Pawn.CMC on its own, exactly as
-// it does for the possessed local player, so speed and the IK gate behave the same with no
-// AnimInstance pointer plumbing.
+// AnimBP's BlueprintUpdateAnimation reads Velocity through Pawn -> Pawn.CMC on its own, exactly
+// as it does for the possessed local player, so the speed behaves the same with no AnimInstance
+// pointer plumbing. It does not read MovementMode: the leg IK and the `center` ModifyBone live
+// only in normalState's cached pose, and atvState plays the sit animation directly.
 
 // ---- kerfur head-look --------------------------------------------------------
 // Guard for every lookAt / customLookAt access: is this AnimInstance a kerfur-family AnimBP?

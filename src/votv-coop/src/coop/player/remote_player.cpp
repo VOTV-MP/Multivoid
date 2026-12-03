@@ -203,8 +203,7 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     // The anim drive: the puppet is a mainPlayer_C, so its AnimBP's update reads the puppet's own
     // CharacterMovement velocity and mode; that component's tick is parked at spawn, so nothing
     // else writes them, and ApplyToEngine writes them each tick from the streamed pose. The
-    // locomotion blend, the leg IK and the airborne gate then work natively, as on the local
-    // player.
+    // locomotion blend then works natively, as on the local player.
 
     // Face the puppet toward the local player (the yaw from puppet to player, in the source actor's
     // convention).
@@ -610,11 +609,11 @@ void RemotePlayer::ApplyToEngine() {
         }
     }
 
-    // Drive the puppet's own CharacterMovement so the AnimBP's update reads the velocity and mode
-    // it reads on the local player (spd and the leg-IK gates); its tick is parked, so these fields
+    // Drive the puppet's own CharacterMovement so the AnimBP's update reads the velocity
+    // it reads on the local player (spd); its tick is parked, so these fields
     // are ours. The source streams its actor yaw and a speed magnitude, so the planar velocity is
     // rebuilt along the body forward; the mode mirrors the in-air bit (MOVE_Falling or
-    // MOVE_Walking), which the AnimBP reads for the foot-IK alpha. Through ue_wrap::puppet, so the
+    // MOVE_Walking), which the AnimBP does not read. Through ue_wrap::puppet, so the
     // CMC offsets stay in the wrapper. Not while seated: the attach is the pose.
     if (!seated) {
         const float yawRad = curYaw_ * 0.01745329252f;  // PI/180
