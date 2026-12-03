@@ -455,7 +455,7 @@ set(VOTVCOOP_SOURCES
     src/ui/voice_icons.cpp
     src/ui/voice_panel.cpp
     src/ui/voice_panel_players.cpp
-  src/coop/dev/floppy_selftest.cpp
+    src/coop/dev/floppy_selftest.cpp
     src/coop/input/game_window_proc.cpp
     src/coop/input/input_owner.cpp
     src/coop/session/teleport_client.cpp
@@ -488,6 +488,7 @@ set(VOTVCOOP_SOURCES
     src/ui/host_session_choices.cpp
     src/ui/host_session_settings.cpp
     src/ui/browser_input_screens.cpp
+    src/ui/browser_settings_drawer.cpp
     src/ui/server_browser_actions.cpp
     src/ui/server_browser_native.cpp
     src/ui/server_browser_panels.cpp

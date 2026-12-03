@@ -352,9 +352,11 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     if (void* s = U::AddChild(ovl, winBox))
         U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kCenter, kCenter);
 
+    void* titleRowPtr = nullptr;
     if (title) {
         if (void* titleBox = AddFramedBox(col, Black(), kBorderPx)) {
             if (void* titleRow = Spawn(L"HorizontalBox", titleBox)) {
+                titleRowPtr = titleRow;
                 AddText(titleRow, title, 22, Accent(), kJustCenter, 1.f);
                 if (void* s = U::AddChild(titleBox, titleRow)) {
                     U::SetSlotAlign(s, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, kFill, kCenter);
@@ -366,10 +368,12 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
         }
     }
 
-    out.box    = winBox;
-    out.root   = root;
-    out.scrim  = scrim;
-    out.column = col;
+    out.box      = winBox;
+    out.root     = root;
+    out.scrim    = scrim;
+    out.column   = col;
+    out.overlay  = winOvl;
+    out.titleRow = titleRowPtr;
     return true;
 }
 

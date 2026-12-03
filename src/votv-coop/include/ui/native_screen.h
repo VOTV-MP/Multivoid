@@ -72,10 +72,12 @@ inline constexpr int32_t kBtnFontPx = 20;
 void* BuildButton(void* parent, void* donorBtn, const wchar_t* label, int32_t fontSize);
 
 struct WindowShell {
-    void* root   = nullptr;
-    void* scrim  = nullptr;
-    void* column = nullptr;
-    void* box    = nullptr;
+    void* root     = nullptr;
+    void* scrim    = nullptr;
+    void* column   = nullptr;
+    void* box      = nullptr;
+    void* overlay  = nullptr;
+    void* titleRow = nullptr;
 };
 
 bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar_t* title,

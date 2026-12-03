@@ -4,6 +4,8 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/lobby_client.h"
 #include "coop/game_build/game_build.h"
 #include "coop/net/master_slots.h"      // the list the alarm names, and whether another exists
@@ -255,11 +257,15 @@ void Sync(bool force) {
         g_dConn.Set("");
         g_dSeen.Set("");
     } else {
+        const bool censorNames =
+            coop::config::ResolveFlag(::coop::config_registry::rows::browser_censor_server_names);
         g_dName.SetColor(kText);
-        g_dName.Set(r.name);
+        g_dName.Set(censorNames ? std::string("[Hidden]") : r.name);
         char world[256];
-        l10n::Fmt(world, sizeof(world), l10n::T("World: %s"),
-                  r.world.empty() ? l10n::T("(unnamed)") : r.world.c_str());
+        const char* worldStr = censorNames
+                                   ? "[Hidden]"
+                                   : (r.world.empty() ? l10n::T("(unnamed)") : r.world.c_str());
+        l10n::Fmt(world, sizeof(world), l10n::T("World: %s"), worldStr);
         g_dWorld.Set(world);
 
         // The version line says which side must update, because a bare mismatch leaves the player
