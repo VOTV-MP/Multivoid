@@ -27,13 +27,15 @@ namespace coop::butter_churn_sync {
 // Keep the session and register the watches on the churn's actions, pour and tick and on the pocket. Idempotent.
 void Install(coop::net::Session* session);
 
-// Settles the watches; on the host serves each sender's queued asks. Per frame.
+// Settles the watches; on the host serves each sender's queued asks; on a client sends an answer whose first send
+// failed. Per frame.
 void Tick();
 
 // HOST, at a joiner's world-ready edge: every churn's state, to that slot.
 void SendJoinSnapshotForSlot(int slot);
 
-// HOST: a client's ask, its length checked by the dispatcher. Queued; Tick judges it.
+// HOST: a client's ask, its length checked by the dispatcher. A churn, pour or take is queued and Tick judges it; a
+// holder's answer (taken, returned, poured, not poured) is judged here at once.
 void OnAsk(int senderSlot, const coop::net::ButterChurnAskPayload& p);
 
 // CLIENT: the host's state, its length checked by the dispatcher.
@@ -85,8 +87,9 @@ struct Counts {
 Counts Read();
 
 // The rig's seams (the [dev] churn drill). SeedMilk: the host writes a churn's milk and sends the state through the lane's
-// own send, as a pour's confirmation does; false for no churn, or off the host. ForgeAsk: the client sends `op` for `churn` as no press of the game would. LiePoured: the client answers a granted pour
-// "poured" whatever its copy's body did, the forged answer a host that trusts it would pour on.
+// own send, as a pour's confirmation does; false for no churn, or off the host. ForgeAsk: the client sends `op` for
+// `churn` as no press of the game would. LiePoured: the client answers a granted pour "poured" whatever its copy's body
+// did, the forged answer a host that trusts it would pour on.
 namespace dev {
 bool SeedMilk(void* churn, float milk);
 void LiePoured(bool on);

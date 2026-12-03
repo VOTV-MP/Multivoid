@@ -14,6 +14,7 @@ constexpr size_t kTags = static_cast<size_t>(Tag::kCount);
 
 std::atomic<bool> g_enabled{false};
 std::atomic<bool> g_offSaid{false};
+std::atomic<bool> g_badTagSaid{false};
 std::atomic<uint32_t> g_last[kTags];
 std::atomic<uint32_t> g_count[kTags];
 
@@ -46,8 +47,9 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p) {
         return;
     }
     if (p.tag == 0 || p.tag >= kTags) {
-        UE_LOGW("drill_marker: a marker from slot %d names tag %u, which no drill owns -- dropped", senderSlot,
-                static_cast<unsigned>(p.tag));
+        if (!g_badTagSaid.exchange(true))
+            UE_LOGW("drill_marker: a marker from slot %d names tag %u, which no drill owns -- dropped (said once)",
+                    senderSlot, static_cast<unsigned>(p.tag));
         return;
     }
     g_last[p.tag].store(p.token, std::memory_order_release);

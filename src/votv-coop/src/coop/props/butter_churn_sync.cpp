@@ -191,7 +191,9 @@ bool SendState(void* churn, int slot, uint8_t granted, bool quiet = false) {
     const float* const milk = FloatAt(churn, s_milk);
     bool butter = false;
     if (!p.eid || !speed || !milk || !ReadButter(churn, butter)) return false;
-    p.speed = *speed;
+    // A churn left to spin down rests just under 0: its tick takes dt/20, divides by 1.05 and stops at speed <= 0 (the
+    // bytecode's tick), keeping the residue. Rest is sent as 0, so a receiver's bound can be exact.
+    p.speed = *speed > 0.f ? *speed : 0.f;
     p.milk = *milk;
     p.hasButter = butter ? 1 : 0;
     p.granted = granted;
@@ -469,6 +471,7 @@ void OnActionPost(const sg::Call& c) {
 }
 
 // CLIENT: the player pours a carton: asked, so a copy with milk in is answered by the host and not by the game's hint.
+// HOST: its own pour on a churn whose pour or take is reserved is refused with the deny cue.
 sg::Verdict OnUsedOnPre(const sg::Call& c) {
     if (IsHost() && c.object && Reserved(EidOf(c.object))) {  // a reserved pour or take is the asker's: the host's own would duplicate it
         LocalDeny();

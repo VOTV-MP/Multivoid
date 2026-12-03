@@ -146,6 +146,7 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
+        // Milk is a percent; the host sends a churn at rest as speed 0 (its residue under 0 is clamped at the send).
         // Milk is a percent. `speed` gains 4 a press and decays, so an honest value is a few tens at the most: 1000 is
         // far past anything played, and a state beyond it is a forged one.
         constexpr float kMaxChurnSpeed = 1000.f;
