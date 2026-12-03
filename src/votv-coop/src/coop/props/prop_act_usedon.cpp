@@ -11,8 +11,8 @@
 // row name or the library's replace, so the result and the old prop's end reach every player. Flour's left click on a water
 // bucket of 30 or more (its water to 5, a dough ball 25 cm above) and a scuba tank's on a mask with no tank (the fuel into the
 // mask, its init) act on what the player looks at; the host writes the bucket (bucket_sync) or the mask (prop_verb_sync). A
-// torch on a torch holder and a camcorder on its tripod are put in place by the host's putTorch and putCamOn, on its mirror of
-// the asker's hand (the item's record), or on a new item when the mirror is gone. Game thread.
+// torch in a holder and a camcorder on its tripod are mounted by the host's putTorch and putCamOn on its mirror of the asker's
+// hand (a new item when it is gone); scrap paper on a compost bucket at level 5 empties it and gives fertilizer, at the asker.
 
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -21,6 +21,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
 
@@ -66,15 +67,17 @@ UE_FACT_FN(kRowFlour, "prop_act_usedon", L"prop_flour_C", L"playerHandUse_LMB", 
 UE_FACT_FN(kRowTank, "prop_act_usedon", L"prop_scubaTank_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowTorchHolder, "prop_act_usedon", L"prop_torchHolder_C", L"playerUsedOn", Declared);
 UE_FACT_FN(kRowTripod, "prop_act_usedon", L"prop_vidcamTripod_C", L"playerUsedOn", Declared);
+UE_FACT_FN(kRowCompost, "prop_act_usedon", L"prop_compostBucket_C", L"playerUsedOn", Declared);
 constexpr int kTagTray = 0x50555330, kTagMold = 0x50555331, kTagMeatball = 0x50555332, kTagFlour = 0x50555333,
-              kTagTank = 0x50555334, kTagTorchHolder = 0x50555335, kTagTripod = 0x50555336;   // "PUS0".."PUS6"
+              kTagTank = 0x50555334, kTagTorchHolder = 0x50555335, kTagTripod = 0x50555336,
+              kTagCompost = 0x50555337;   // "PUS0".."PUS7"
 constexpr const char* kDead =
     "a client's held item used on a tray, a mold, a meatball, a bucket or a scuba mask makes its result on that client alone";
 constexpr float kFlourWater = 30.f, kFlourLeaves = 5.f, kFlourInterp = 10.f, kDoughLift = 25.f;
 constexpr float kTankFuelMax = 100000.f;   // a bound on the fuel a client says its tank holds
 
 // The conversions, by the verb's kind byte: the target's class, the held item's name the game asks for, and what the host makes.
-enum Kind : uint8_t { kTray = 1, kMold = 2, kMeatball = 3, kFlour = 4, kTank = 5, kTorch = 6, kCam = 7 };
+enum Kind : uint8_t { kTray = 1, kMold = 2, kMeatball = 3, kFlour = 4, kTank = 5, kTorch = 6, kCam = 7, kCompost = 8 };
 struct Conversion {
     const wchar_t* targetClass;
     const wchar_t* heldName;
@@ -89,6 +92,7 @@ const Conversion kConversions[] = {
     {L"prop_equipment_scuba_C", nullptr, "a scuba mask filled from a tank"},
     {L"prop_torchHolder_C", nullptr, "a torch put in a torch holder"},
     {L"prop_vidcamTripod_C", nullptr, "a camcorder put on its tripod"},
+    {L"prop_compostBucket_C", L"scrap_paper", "a compost bucket's fertilizer"},
 };
 // The held item of a kind that acts on what the player looks at, by class.
 const wchar_t* HeldClassOf(uint8_t kind) {
@@ -111,7 +115,7 @@ bool SameName(const std::wstring& a, const wchar_t* b) { return ::_wcsicmp(a.c_s
 bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
 bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
 uint8_t KindOf(void* target) {
-    for (uint8_t k = kTray; k <= kCam; ++k)
+    for (uint8_t k = kTray; k <= kCompost; ++k)
         if (IsClass(target, kConversions[k].targetClass)) return k;
     return 0;
 }
@@ -127,7 +131,7 @@ bool KindByte(const PF::Verb& v, uint8_t& out, float* fuel = nullptr) {
         if (!(f >= 0.f && f <= kTankFuelMax)) return false;
         if (fuel) *fuel = f;
     }
-    return out >= kTray && out <= kCam;
+    return out >= kTray && out <= kCompost;
 }
 float FloatField(void* o, const wchar_t* name, float fallback) {
     const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
@@ -145,6 +149,10 @@ bool Takes(uint8_t kind, void* target) {
                p.height >= kFlourWater;
     }
     if (kind == kTank) return IsClass(target, L"prop_equipment_scuba_C") && FloatField(target, L"fuel", 0.f) < 0.f;
+    if (kind == kCompost) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(target), L"level");
+        return off >= 0 && *reinterpret_cast<int32_t*>(static_cast<char*>(target) + off) >= 5;
+    }
     return true;
 }
 
@@ -326,6 +334,18 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
         if (f.valid() && f.Set<void*>(j.kind == kTorch ? L"InputPin" : L"cam", item) && ue_wrap::Call(target, f)) made = target;
         break;
     }
+    case kCompost: {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(target), L"level");
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
+        ue_wrap::FVector by = at;
+        if (rp && rp->valid()) E::TryGetActorLocation(rp->GetActor(), by);
+        if (off < 0) break;
+        *reinterpret_cast<int32_t*>(static_cast<char*>(target) + off) = 0;
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(target), L"upd"));
+        if (f.valid()) ue_wrap::Call(target, f);
+        made = SpawnRow(L"fertilizer", by);   // at the asker: the host cannot put it in a client's inventory
+        break;
+    }
     case kTank: {
         SetFloatField(target, L"fuel", j.fuel);
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(target), L"init"));
@@ -361,9 +381,10 @@ const PF::WatchDef kWatches[] = {{kRowTray, kTagTray, &PreUsedOn, "dough on a ba
                                  {kRowFlour, kTagFlour, &PreHandLmb, "flour on a water bucket", kDead},
                                  {kRowTank, kTagTank, &PreHandLmb, "a tank on a scuba mask", kDead},
                                  {kRowTorchHolder, kTagTorchHolder, &PreUsedOn, "a torch in a torch holder", kDead},
-                                 {kRowTripod, kTagTripod, &PreUsedOn, "a camcorder on its tripod", kDead}};
+                                 {kRowTripod, kTagTripod, &PreUsedOn, "a camcorder on its tripod", kDead},
+                                 {kRowCompost, kTagCompost, &PreUsedOn, "scrap paper on a compost bucket", kDead}};
 const PF::Family kUsedOn = {
-    static_cast<uint8_t>(N::PropActFamily::UsedOn), "used on", EL::ElementType::Prop, PF::Apply::AtCommit, kWatches, 7,
+    static_cast<uint8_t>(N::PropActFamily::UsedOn), "used on", EL::ElementType::Prop, PF::Apply::AtCommit, kWatches, 8,
     &RunUsedOn, &SpentCommit, &Judge, nullptr, &Apply, &NoteAborted, &OnRelease, &OnPeerGone, &OnDisconnect};
 const PF::Registrar kRegister(kUsedOn);
 
