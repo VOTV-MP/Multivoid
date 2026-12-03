@@ -2,8 +2,9 @@
 
 #include "coop/world/spill_sync.h"
 #include "coop/world/spill_decal_class.h"
+#include "coop/world/spill_dev_flags.h"
+#include "coop/world/spill_poo_step.h"
 
-#include "coop/config/config.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
@@ -51,8 +52,6 @@ UE_FACT_FN(kRowFinishSpawningActor, "spill_sync", L"GameplayStatics", L"FinishSp
 // decal that lands later names the master as its source), so a client's own player is told here (effect_bloodLoss_C).
 UE_FACT_FN(kRowAddParticle, "spill_sync", L"bloodDecalMaster_C", L"addParticle", Declared);
 constexpr int kBloodTag = 0x424C4431;   // 'BLD1'
-// prop_poo_C: its physicsImpact hit over 25 and its steppedOn (the stepping player slips) each leave a grime_poo_C.
-UE_FACT_FN(kRowPooStep, "spill_sync", L"prop_poo_C", L"steppedOn", Declared);
 
 constexpr float kReachCm = 1500.f;       // a client's spill from its body: a cup tipped or thrown near it
 constexpr float kSameSpotCm = 0.001f;    // a decal of the class this near is the one a state names: a copy, and the save's
@@ -72,7 +71,6 @@ const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
 //   the lane's own: bloodDecalMaster_C (the drops of a bleeding body) and blooder_C (the blood event), taken below.
 // grime_blood2_drip_C is a grime_blood2_C and rides the bloodDecalMaster_C's drops. A sixth spawner joins the table by its class.
 constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C", L"npc_angryErieFlesh_C"};
-constexpr int kTagPooStep = 0x53504C31;   // 'SPL1'
 constexpr float kGone = -1.f;            // a payload's process: the spill was wiped away (state) or taken (intent)
 
 // CLIENT: the blood drops of another source (an NPC or a fish bleeding in this world) the lane refused to let fall here, and
@@ -87,9 +85,6 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 std::atomic<bool> g_live{false}, g_host{false};
 ue_wrap::facts::Resolved g_finish;
 bool g_hooked = false;
-bool g_pooWatched = false, g_pooSettled = false;
-ue_wrap::CachedObjRef g_pooStepFn;   // prop_poo_C.steppedOn's UFunction, as its pre last saw it
-uintptr_t g_ownStepBit = 0;          // the scope bit the pre puts on a step this client's own player makes (ScopeBitFor)
 uint32_t g_world = 0;
 
 // PRE of the blood master's addParticle. HOST: every drop is the world's. CLIENT: a drop stands when this player's own bleeding
@@ -174,40 +169,6 @@ uint32_t g_leavesSent = 0;   // HOST: fallen leaves the lane has taken (Leaves)
 uint32_t g_bloodTaken = 0, g_bloodMade = 0;   // blood marks the lane took (host: sent; client: queued for the host), and made here from another peer's
 uint32_t g_pooTaken = 0, g_pooMade = 0;   // the same for a poo's splats
 
-// The clean drill's red arm: the lane does not take fallen leaves, so each peer keeps the ones its own spawner made.
-bool LeavesLaneOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::leaves_lane_off);
-    return off;
-}
-
-// The spill drill's blood step red arm: the lane does not take a bleeding body's marks, so each peer keeps its own.
-bool BloodLaneOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::blood_lane_off);
-    return off;
-}
-
-// The spill drill's world blood step red arm: a monster's or a body's blood is left to each peer's own copy.
-bool WorldBloodOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::world_blood_off);
-    return off;
-}
-
-// The spill drill's poo steps' red arms: the impact's splat is left to each peer's own copy, and the watch on a step is not made.
-bool PooLaneOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::poo_lane_off);
-    return off;
-}
-bool PooStepWatchOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::poo_step_watch_off);
-    return off;
-}
-
-// The spill drill's rejoin red arm: a joiner is not sent the host's recorded blood and poo marks.
-bool BloodReplayOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::blood_replay_off);
-    return off;
-}
-
 // A host is live while its session runs, with or without a client: the spills it records are its world's, and a
 // client that joins later is sent them (measured: a spill made while the only client was away never reached it).
 coop::net::Session* Live() {
@@ -281,28 +242,6 @@ bool IsPoo(void* actor) {
     for (void* c = actor ? R::ClassOf(actor) : nullptr; c; c = R::SuperStructOf(c))
         if (R::NameEquals(R::NameOf(c), L"prop_poo_C")) return true;
     return false;
-}
-
-// PRE of prop_poo_C.steppedOn. CLIENT: a step this client's own player makes is marked on the body's scope, which the
-// gate unwinds on every path out of the body (a cancel, a fault the firewall absorbs), so the mark cannot outlive the
-// step; a poo another player's body steps on is that player's to tell.
-ue_wrap::script_gate::Verdict OnPooStepPre(const ue_wrap::script_gate::Call& c) {
-    if (c.tag != kTagPooStep) return sg::Verdict::Run;
-    if (!g_pooStepFn.Is(c.function)) g_pooStepFn.Set(c.function);
-    static R::ParamOffset sPlayer(L"player");
-    const int32_t off = c.function ? sPlayer.Of(c.function) : -1;
-    void* stepper = nullptr;
-    if (off >= 0 && c.locals) std::memcpy(&stepper, c.locals + off, sizeof(stepper));
-    if (g_ownStepBit && !g_host.load(std::memory_order_relaxed) && stepper &&
-        stepper == coop::players::Registry::Get().Local())
-        sg::MarkScope(c, g_ownStepBit);
-    return sg::Verdict::Run;
-}
-
-// Whether this client's own player's step on a poo is running now.
-bool InOwnPooStep() {
-    void* const fn = g_pooStepFn.Get();
-    return fn && g_ownStepBit && (sg::ScopeBits(fn) & g_ownStepBit) != 0;
 }
 
 // Inside FinishSpawningActor: reads and stamps only, no engine call.
@@ -699,21 +638,7 @@ void Tick() {
         g_pourSize = GS::DefaultProjectileSize();
         UE_LOGI("spill: watching FinishSpawningActor for spilled decals (projectile default size %.2f)", g_pourSize);
     }
-    if (!g_pooWatched && !PooStepWatchOff()) {
-        g_pooWatched = true;
-        g_ownStepBit = sg::ScopeBitFor(&g_ownStepBit);
-        if (!g_ownStepBit) UE_LOGE("spill: no scope bit for a poo's step -- a client's step on a poo leaves its splat there alone");
-        if (!sg::WatchName(kRowPooStep, kTagPooStep, &OnPooStepPre, nullptr))
-            UE_LOGE("spill: the watch on prop_poo_C.steppedOn was refused -- a client's step on a poo leaves its splat there alone");
-    }
-    if (g_pooWatched && !g_pooSettled) {
-        ue_wrap::script_gate::ResolvePendingNames();
-        if (ue_wrap::script_gate::NameWatchSettled(kRowPooStep, kTagPooStep)) {
-            g_pooSettled = true;
-            if (!ue_wrap::script_gate::NameWatchLive(kRowPooStep, kTagPooStep))
-                UE_LOGE("spill: the watch on prop_poo_C.steppedOn is not live -- a client's step on a poo leaves its splat there alone");
-        }
-    }
+    TickPooStepWatch(g_host.load(std::memory_order_relaxed));
     const uint32_t world = ue_wrap::world_identity::Generation();
     if (world != g_world) {
         g_world = world;
