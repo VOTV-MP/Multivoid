@@ -39,7 +39,8 @@ void* PlayerComponent(void* player);
 bool SetActive(void* comp, bool on);
 
 // The check's pulse: eff_metalDetectorPulse spawned at `at`, turned to `normal`, its `opacity` the game's lerp of `powr`.
-// False when the effect asset or the spawn call does not resolve. Game thread.
+// False when a step does not run (the asset, the spawn, the component it returns, the parameter's call); each step says so once
+// in the log. Game thread.
 bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, float powr);
 
 // One beep of the detector's sound (detectBeep) at `at`, at the pitch the game gives that strength. False when the sound or

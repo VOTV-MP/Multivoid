@@ -71,6 +71,20 @@ void* Resolve(Asset& a, const wchar_t* path) {
 
 Asset g_pulse, g_beep, g_attenuation;
 
+// The step a pulse stopped at, said once per step: a step that fails fails every check, four times a second.
+enum PulseStep : uint8_t {
+    kNoContext, kNotFinite, kNoAsset, kNoSpawnFn, kNoSetFloatFn, kNoOpacityName, kSpawnCallFailed, kNoReturnProp, kSpawnedNothing,
+    kSetFloatFrame, kSetFloatCallFailed, kPulseStepCount
+};
+
+bool PulseStopped(PulseStep step, const char* why) {
+    static bool s_said[kPulseStepCount] = {};
+    if (s_said[step]) return false;
+    s_said[step] = true;
+    UE_LOGW("metal_detector: ShowPulse stopped -- %s (said once for this step)", why);
+    return false;
+}
+
 float Square(float v) { return v * v; }
 float Clamp01(float v) { return v < 0.f ? 0.f : v > 1.f ? 1.f : v; }
 
@@ -124,18 +138,24 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
     static void* s_spawn = nullptr;
     static void* s_setFloat = nullptr;
     static R::FName s_opacity{0, 0};
-    if (!worldContext || !Finite(at) || !Finite(normal)) return false;
+    if (!worldContext) return PulseStopped(kNoContext, "the world context is null");
+    if (!Finite(at) || !Finite(normal)) return PulseStopped(kNotFinite, "the hit or its normal is not finite");
     void* const tmpl = Resolve(g_pulse, kPulsePath);
-    if (!tmpl) return false;
+    if (!tmpl) return PulseStopped(kNoAsset, "eff_metalDetectorPulse is not loaded");
     if (!s_spawn) {
         s_gameplayStatics = R::FindClassDefaultObject(P::name::GameplayStaticsClass);
         if (void* const cls = s_gameplayStatics ? R::ClassOf(s_gameplayStatics) : nullptr)
             s_spawn = R::FindFunction(cls, L"SpawnEmitterAtLocation");
-        if (void* const psc = R::FindClass(L"ParticleSystemComponent")) s_setFloat = R::FindFunction(psc, L"SetFloatParameter");
     }
-    if (!s_spawn || !s_setFloat) return false;
+    // SetFloatParameter is declared on UFXSystemComponent, the parent of UParticleSystemComponent, and FindFunction does not climb
+    // the super chain (drone.cpp resolves it the same way).
+    if (!s_setFloat) {
+        if (void* const fx = R::FindClass(L"FXSystemComponent")) s_setFloat = R::FindFunction(fx, L"SetFloatParameter");
+    }
+    if (!s_spawn) return PulseStopped(kNoSpawnFn, "GameplayStatics::SpawnEmitterAtLocation does not resolve");
+    if (!s_setFloat) return PulseStopped(kNoSetFloatFn, "FXSystemComponent::SetFloatParameter does not resolve");
     if (s_opacity.ComparisonIndex == 0) s_opacity = fname_utils::StringToFName(L"opacity");
-    if (s_opacity.ComparisonIndex == 0) return false;
+    if (s_opacity.ComparisonIndex == 0) return PulseStopped(kNoOpacityName, "the FName 'opacity' does not resolve");
     // Conv_VectorToRotator: the yaw of the normal's plane projection, the pitch of its rise over that.
     const FRotator rot{std::atan2(normal.Z, std::hypot(normal.X, normal.Y)) * 57.29578f, std::atan2(normal.Y, normal.X) * 57.29578f,
                        0.f};
@@ -149,12 +169,16 @@ bool ShowPulse(void* worldContext, const FVector& at, const FVector& normal, flo
     f.Set<bool>(L"bAutoDestroy", true);
     f.Set<uint8_t>(L"PoolingMethod", 0);
     f.Set<bool>(L"bAutoActivateSystem", true);
-    if (!Call(s_gameplayStatics, f)) return false;
+    if (!Call(s_gameplayStatics, f)) return PulseStopped(kSpawnCallFailed, "the SpawnEmitterAtLocation call did not run");
+    // ParamFrame reads the return value at the offset the reflected function's own ReturnValue property gives.
+    if (f.ParamOffset(L"ReturnValue") < 0) return PulseStopped(kNoReturnProp, "SpawnEmitterAtLocation has no ReturnValue property");
     void* const psc = f.Get<void*>(L"ReturnValue");
-    if (!psc) return false;
+    if (!psc) return PulseStopped(kSpawnedNothing, "SpawnEmitterAtLocation returned no component");
     ParamFrame o(s_setFloat);
-    return o.valid() && o.Set<R::FName>(L"ParameterName", s_opacity) &&
-           o.Set<float>(L"Param", 0.1f + 0.9f * Clamp01(powr)) && Call(psc, o);
+    if (!o.valid() || !o.Set<R::FName>(L"ParameterName", s_opacity) || !o.Set<float>(L"Param", 0.1f + 0.9f * Clamp01(powr)))
+        return PulseStopped(kSetFloatFrame, "the SetFloatParameter frame does not take ParameterName and Param");
+    if (!Call(psc, o)) return PulseStopped(kSetFloatCallFailed, "the SetFloatParameter call did not run");
+    return true;
 }
 
 bool PlayBeep(void* worldContext, const FVector& at, float powr, bool found) {
