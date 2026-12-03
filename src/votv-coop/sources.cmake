@@ -762,6 +762,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp
     src/coop/net/blob_chunks.cpp
+    src/coop/net/crc32.cpp
     src/coop/net/session_voice.cpp
     src/coop/net/join_wire.cpp
     src/ue_wrap/core/log.cpp

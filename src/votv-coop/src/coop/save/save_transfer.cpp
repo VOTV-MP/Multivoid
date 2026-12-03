@@ -18,6 +18,7 @@
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
 #include "coop/world/email_sync.h"           // the seed snapshot capture and cancel
+#include "coop/net/crc32.h"  // the stream's CRC
 #include "coop/net/fake_link_steps.h"  // the `begin` origin of net.fakelink_steps
 #include "coop/net/session.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState: g_asked, the once-per-occupancy request latch
@@ -30,7 +31,7 @@
 #include "coop/save/join_capture.h"  // everything the join's reconcile records at the cut
 #include "coop/save/save_guard.h"
 #include "coop/save/save_indicator_suppress.h"  // detect the SAVED HUD across the join scratch save
-#include "coop/save/slot_file_read.h"  // the torn-read guard and the stream's CRC
+#include "coop/save/slot_file_read.h"  // the torn-read guard
 #include "ue_wrap/engine/engine.h"      // the host's current prop position
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/prop.h"        // IsChipPile: a grabbed clump belongs to the convert stream
@@ -214,7 +215,7 @@ void MaybeFinishLocked_() {
         g_cliState = ClientState::Failed;
         return;
     }
-    const uint32_t crc = coop::slot_file_read::Crc32(g_cliBuf.data(), g_cliBuf.size());  // over the WHOLE framed stream (sidecar+blob)
+    const uint32_t crc = coop::net::Crc32(g_cliBuf.data(), g_cliBuf.size());  // over the WHOLE framed stream (sidecar+blob)
     if (crc != g_cliCrc) {
         UE_LOGE("save_transfer: blob CRC mismatch (got 0x%08X want 0x%08X) -- failing",
                 crc, g_cliCrc);
@@ -424,7 +425,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
                 framed.insert(framed.end(), bytes.begin(), bytes.end());
                 bytes.swap(framed);  // bytes := [sidecar][.sav blob]
             }
-            const uint32_t crc = coop::slot_file_read::Crc32(bytes.data(), bytes.size());  // CRC over the FRAMED stream
+            const uint32_t crc = coop::net::Crc32(bytes.data(), bytes.size());  // CRC over the FRAMED stream
             BeginStreamFromBlob_(peerSlot, hs, std::move(bytes), crc, sidecarBytes);
             UE_LOGI("save_transfer: slot %d streaming LIVE host world (%u bytes, %u chunks, "
                     "crc=0x%08X, sidecar=%u B)",

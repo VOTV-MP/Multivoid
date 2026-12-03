@@ -2,11 +2,11 @@
 
 #include "coop/save/slot_file_read.h"
 
+#include "coop/net/crc32.h"
 #include "ue_wrap/core/log.h"
 
 #include <windows.h>
 
-#include <atomic>
 #include <fstream>
 
 namespace coop::slot_file_read {
@@ -15,22 +15,6 @@ namespace {
 constexpr uint64_t kStablePollMs = 300;
 
 }  // namespace
-
-uint32_t Crc32(const uint8_t* data, size_t len) {
-    static uint32_t table[256];
-    static std::atomic<bool> init{false};
-    if (!init.load(std::memory_order_acquire)) {
-        for (uint32_t i = 0; i < 256; ++i) {
-            uint32_t c = i;
-            for (int k = 0; k < 8; ++k) c = (c & 1) ? (0xEDB88320u ^ (c >> 1)) : (c >> 1);
-            table[i] = c;
-        }
-        init.store(true, std::memory_order_release);
-    }
-    uint32_t crc = 0xFFFFFFFFu;
-    for (size_t i = 0; i < len; ++i) crc = table[(crc ^ data[i]) & 0xFF] ^ (crc >> 8);
-    return crc ^ 0xFFFFFFFFu;
-}
 
 bool ReadWholeFile(const std::filesystem::path& p, std::vector<uint8_t>& out) {
     std::ifstream f(p, std::ios::binary);
@@ -69,7 +53,7 @@ Poll PollStable(StableRead& st, const std::filesystem::path& file, int slot, std
     if (++st.stableCount < 3) return Poll::Waiting;  // need 2 stable gaps (3 identical probes)
 
     if (!ReadWholeFile(file, out) || out.empty()) return ++st.readAttempts >= 4 ? Poll::Unreadable : Poll::Waiting;
-    crc = Crc32(out.data(), out.size());
+    crc = coop::net::Crc32(out.data(), out.size());
     if (!st.haveFirstRead) {
         // The first full read keeps its CRC and the next read must match: the double read closes
         // the in-place-write window.
