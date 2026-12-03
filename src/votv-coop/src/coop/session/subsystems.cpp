@@ -133,6 +133,7 @@
 #include "coop/world/sus_hole_intent.h"
 #include "coop/world/explosion_sync.h"
 #include "coop/world/explosion_parking.h"
+#include "coop/world/spill_sync.h"
 #include "coop/world/firefly_sync.h"
 #include "coop/items/inventory_pickup_sync.h"
 #include "coop/comms/chat_sync.h"
@@ -479,6 +480,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::served_player::OnPeerLeft(static_cast<uint8_t>(slot));  // robots serving the leaver read the host
     coop::walker_lanes::OnPeerLeft(static_cast<uint8_t>(slot));  // a walker that hunted the leaver chooses again, and the level the leaver sent is dropped
     coop::subsystems::power::OnPeerLeft(static_cast<uint8_t>(slot));  // and its panel presses, generator ops and tower ops
+    coop::spill_sync::OnPeerLeft(slot);  // and its spill, mark and wipe budgets
     coop::voice_chat::OnDisconnectSlot(slot);  // drop the leaver's voice channel + icon state
     coop::puppet_hide::Forget(static_cast<uint8_t>(slot));  // the reasons its copy was hidden for end with it
     coop::puppet_seat::Forget(static_cast<uint8_t>(slot));  // and the seat its body was held on

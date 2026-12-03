@@ -41,6 +41,9 @@ void QueueConnectBroadcastForSlot(int slot);
 
 void OnDisconnect();
 
+// HOST: a slot left; its next occupant starts with full budgets (what its leaver spent is not charged to it).
+void OnPeerLeft(int slot);
+
 // A client's receiver of a pour the host heard or relays.
 void OnPour(const coop::net::SpillPourPayload& p);
 
@@ -75,7 +78,7 @@ LeafTally Leaves();
 // any kind (a class, a reach, a budget); `met` the host's words a client's tick has finished with (made, refused, or already
 // here); `classes_loaded` the decal classes this process had not met and the lane loaded from its table; `unrouted` the
 // decals the hook saw past the pending list's cap, which no lane took; `inbox_dropped` the host's words dropped at the door
-// past the inbox's cap; `replayable` the words a joiner is sent now. Counts only ever rise (all but `pending`, `replayable`). Game thread.
+// past the inbox's cap; `replayable` the words a joiner is sent now; `intents_dropped` the intents lost at a queue's cap before they were judged or sent. Counts only ever rise (all but `pending`, `replayable`). Game thread.
 struct BloodTally {
     uint32_t pending;
     uint32_t taken;
@@ -93,6 +96,7 @@ struct BloodTally {
     uint32_t unrouted;
     uint32_t inbox_dropped;
     uint32_t replayable;   // HOST: the live rows a joiner would be sent now (the blood_replay_off arm sends no mark)
+    uint32_t intents_dropped;   // HOST: a client's intents past the queue cap; CLIENT: this player's past the outbox cap
 };
 BloodTally Blood();
 

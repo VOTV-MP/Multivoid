@@ -3,6 +3,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/spill_decal_class.h"
 #include "coop/world/spill_dev_flags.h"
+#include "coop/world/spill_intent_drops.h"
 #include "coop/world/spill_intent_judge.h"
 #include "coop/world/spill_mark_bound.h"
 #include "coop/world/spill_poo_step.h"
@@ -65,6 +66,10 @@ constexpr size_t kMaxLeaves = 512;       // the host's fallen leaves kept for a 
 constexpr size_t kMaxBlood = 512;        // the host's bleeding drops kept for a joiner
 constexpr size_t kMaxWorldMarks = 512;   // the host's world blood and poo splats kept for a joiner: the cap of every other record here, whose
                                          // replay of 512 words of 92 bytes a joiner already takes
+// The words of a joiner's whole replay (the four records, each at its cap). The reliable drain hands every word that arrived
+// to OnState in one pass (event_feed.cpp's TryGetReliable loop) and the client's tick takes the inbox once a frame, and not at
+// all until its world is announced, so the inbox holds the replay whole: a smaller one dropped the marks, which go last.
+constexpr size_t kInboxCap = kMaxSpills + kMaxLeaves + kMaxBlood + kMaxWorldMarks;
 const wchar_t* const kLeafClass = L"grime_fallenLeaves_C";
 // Every Blueprint that spawns grime_blood2_C (the whole pak: a spawn passes no owner, so only its class tells them apart):
 //   the host's, on every machine alone (kWorldBlood: each copy stains where its own copy struck, so the host's go out and a
@@ -548,6 +553,14 @@ void HostTick(coop::net::Session& s) {
         }
 }
 
+// CLIENT: an intent for the host. An outbox at its cap loses it, counted and said.
+bool ToOutbox(const Payload& p) {
+    const bool room = g_outbox.size() < kCap;
+    if (room) g_outbox.push_back(p);
+    else NoteIntentDropped(0, "a spill or wipe intent past the client's outbox cap is lost");
+    return room;
+}
+
 void ClientTick(coop::net::Session& s) {
     std::vector<Landed> landed;
     landed.swap(g_landed);
@@ -555,8 +568,7 @@ void ClientTick(coop::net::Session& s) {
         void* d = l.decal.Get();
         if (!d) continue;
         GS::Spill sp;
-        if (l.held && GS::ReadSpill(d, sp) && g_outbox.size() < kCap) {
-            g_outbox.push_back(ToWire(sp));
+        if (l.held && GS::ReadSpill(d, sp) && ToOutbox(ToWire(sp))) {
             if (l.blood) ++(l.poo ? g_pooTaken : g_bloodTaken);
             UE_LOGI("spill: this player %s a %ls -- the host makes it", l.poo ? "stepped on" : l.blood ? "bled" : "spilled", sp.className.c_str());
         }
@@ -578,7 +590,7 @@ void ClientTick(coop::net::Session& s) {
         Payload wiped = it->p;   // this player wiped the host's spill away here
         wiped.process = kGone;
         wiped.splash = 0;
-        if (g_outbox.size() < kCap) g_outbox.push_back(wiped);
+        ToOutbox(wiped);
         UE_LOGI("spill: this player wiped a %ls away -- the host wipes its own", coop::net::StringFromWireKey(wiped.cls).c_str());
         it = g_copies.erase(it);
     }
@@ -680,6 +692,7 @@ void Tick() {
     g_refusals.Flush(coop::net::RefusalTally::Clock::now());
     g_unroutedTally.Flush(coop::net::RefusalTally::Clock::now());
     g_inboxTally.Flush(coop::net::RefusalTally::Clock::now());
+    FlushIntentDrops();
     if (!GS::EnsureResolved()) return;
     if (!g_hooked) {
         static uint32_t sTry = 0;
@@ -702,7 +715,7 @@ void Tick() {
 
 void OnState(const coop::net::SpillPayload& p) {
     if (!Valid(p)) return;
-    if (g_inbox.size() >= kMaxSpills) {   // a burst past the inbox (a joiner's replay in one frame): counted, never dropped unseen
+    if (g_inbox.size() >= kInboxCap) {   // a burst past the inbox, the replay and more: counted, never dropped unseen
         ++g_inboxDropped;
         g_inboxTally.Note(0, "a host word past the inbox cap is dropped at the door", coop::net::RefusalTally::Clock::now());
         return;
@@ -711,7 +724,8 @@ void OnState(const coop::net::SpillPayload& p) {
 }
 
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p) {
-    if (senderSlot <= 0 || senderSlot >= static_cast<int>(coop::net::kMaxPeers) || !Valid(p) || g_intents.size() >= kCap) return;
+    if (senderSlot <= 0 || senderSlot >= static_cast<int>(coop::net::kMaxPeers) || !Valid(p)) return;
+    if (g_intents.size() >= kCap) return NoteIntentDropped(senderSlot, "a client intent past the host's queue cap is dropped at the door");
     g_intents.push_back({senderSlot, p});
 }
 
@@ -729,6 +743,8 @@ void QueueConnectBroadcastForSlot(int slot) {
         UE_LOGI("spill: %zu spills, %zu fallen leaves and %zu blood marks and poo splats again for slot %d", sent, leaves, blood, slot);
 }
 
+void OnPeerLeft(int slot) { ResetIntentBudgetOf(slot); }
+
 void OnDisconnect() {
     if (g_sent || g_made || g_refused || g_removed)
         UE_LOGI("spill: session end -- sent=%u made=%u refused=%u own removed=%u", g_sent, g_made, g_refused, g_removed);
@@ -744,7 +760,7 @@ BloodTally Blood() {
     for (const Landed& l : g_landed) pending += l.blood ? 1u : 0u;
     ForEachReplayRow([&](const std::vector<Sent>*, const Sent&) { ++replayable; });
     return BloodTally{pending, g_bloodTaken, g_bloodMade, g_bloodForeign.load(), g_bloodRemoved, g_bloodRefused, g_pooTaken, g_pooMade,
-                      g_pooRemoved, g_pooRefused, g_refused, g_met, ClassesLoaded(), g_unrouted, g_inboxDropped, replayable};
+                      g_pooRemoved, g_pooRefused, g_refused, g_met, ClassesLoaded(), g_unrouted, g_inboxDropped, replayable, IntentsDropped()};
 }
 
 LeafTally Leaves() {
