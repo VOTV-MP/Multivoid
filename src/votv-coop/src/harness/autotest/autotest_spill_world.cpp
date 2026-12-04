@@ -73,11 +73,14 @@ void EndW(RV::Outcome o, const std::string& why) {
     for (const char* name : {"g_rows", "g_done", "h_rows", "h_own", "h_poo", "h_step", "h_rows2", "h_done", "e_rows"}) Mark(name, "ABORT");
 }
 
-// The live decals of `cls` that `before` did not hold.
-std::vector<void*> NewSince(const wchar_t* cls, const std::vector<void*>& before) {
+// The live decals of `cls` that `before` did not hold; with `near`, only those within `cm` of it on the ground plane.
+std::vector<void*> NewSince(const wchar_t* cls, const std::vector<void*>& before, const ue_wrap::FVector* near = nullptr, float cm = 0.f) {
     std::vector<void*> out;
-    for (void* d : Decals(cls))
-        if (std::find(before.begin(), before.end(), d) == before.end()) out.push_back(d);
+    for (void* d : Decals(cls)) {
+        ue_wrap::FVector at{};
+        if (std::find(before.begin(), before.end(), d) != before.end()) continue;
+        if (!near || (E::TryGetActorLocation(d, at) && std::hypot(at.X - near->X, at.Y - near->Y) <= cm)) out.push_back(d);
+    }
     return out;
 }
 
@@ -99,22 +102,26 @@ void Record(const std::vector<void*>& marks) {
     });
 }
 
-// A falling body begun beside this player, to its end: the marks it left that stand now (a client's own copy's may be gone
-// already, which the lane's `removed` tally says). False when no body spawned or none ended.
+// The reach of a falling body's own marks around its spot. A chip pile's mark at world load (17 km off) falls in the same window
+// when a peer stages alone. Measured on the host logs of rig runs gt6 and gt7: 0 cm for the host's bodies, at most 39 cm for the
+// ones begun beside it (the host's place read a poll stale); twice that is under the 500 cm floor.
+constexpr float kBodyMarkCm = 500.f;
+
+// A falling body begun beside this player, to its end: the marks within kBodyMarkCm of its spot that stand now (a client's own
+// copy's may be gone already, which the lane's `removed` tally says). False when no body spawned or none ended.
 bool BodyFalls(float dx, float dy, std::vector<void*>& marks) {
     std::vector<void*> before;
     ue_wrap::CachedObjRef body;
-    bool spawned = false;
+    ue_wrap::FVector spot{};
     OnGameThread([&] {
         before = Decals(kBlood);
         if (void* b = SpawnBeside(kBodyPath, dx, dy)) {
             body.Set(b);
-            spawned = true;
+            E::TryGetActorLocation(b, spot);
         }
     });
-    if (!spawned) return false;
-    if (!WaitFor([&] { return body.Get() == nullptr; }, 30)) return false;   // the body ends on its strike
-    OnGameThread([&] { marks = NewSince(kBlood, before); });
+    if (!body.Raw() || !WaitFor([&] { return body.Get() == nullptr; }, 30)) return false;   // the body ends on its strike
+    OnGameThread([&] { marks = NewSince(kBlood, before, &spot, kBodyMarkCm); });
     return true;
 }
 
@@ -259,8 +266,8 @@ bool HostLaneTook(const coop::spill_sync::BloodTally& t0, size_t marks, const ch
     const coop::spill_sync::BloodTally t = Lane();
     const uint32_t taken = poo ? t.poo_taken - t0.poo_taken : t.taken - t0.taken;
     if (taken < marks) {
-        EndW(RV::Outcome::Fail, std::string("the host's lane took ") + std::to_string(taken) + " of its " + std::to_string(marks) +
-                                    " " + what);
+        EndW(RV::Outcome::Fail, "the host's lane took " + std::to_string(taken) + " of its " + std::to_string(marks) + " " + what +
+                                    (poo ? "" : " within " + std::to_string(int(kBodyMarkCm)) + " cm of its body"));
         return false;
     }
     return true;
