@@ -27,19 +27,20 @@ int32_t ModeOffset(void* gameInstance) {
     return s_mode.Of(gameInstance);
 }
 
-// A bool member of the gamemode, read as the byte a Blueprint bool is.
-bool GamemodeBool(void* gm, R::InstanceOffset& member, bool& out) {
-    const int32_t off = member.Of(gm);
-    if (off < 0) return false;
-    out = *(static_cast<const uint8_t*>(gm) + off) != 0;
+// A bool member of the gamemode, read as the bit a Blueprint bool is: several share a byte, so a whole-byte read answers for its neighbours.
+bool GamemodeBool(void* gm, R::BoolOffset& member, bool& out) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!member.Of(gm, off, mask)) return false;
+    out = (*(static_cast<const uint8_t*>(gm) + off) & mask) != 0;
     return true;
 }
 
 }  // namespace
 
 bool CheatsAllowed(bool& allowed) {
-    static R::InstanceOffset s_hasWeapon{L"hasWeapon"};
-    static R::InstanceOffset s_isFlying{L"isFlying"};
+    static R::BoolOffset s_hasWeapon{L"hasWeapon"};
+    static R::BoolOffset s_isFlying{L"isFlying"};
     void* gm = world_singleton::Gamemode();
     bool flying = false, weapon = false;
     if (!gm || !GamemodeBool(gm, s_isFlying, flying) || flying || !GamemodeBool(gm, s_hasWeapon, weapon)) return false;
@@ -48,9 +49,9 @@ bool CheatsAllowed(bool& allowed) {
 }
 
 bool FungunHoldAllowed() {
-    static R::InstanceOffset s_christmas{L"isChristmas"};
-    static R::InstanceOffset s_halloween{L"isHalloween"};
-    static R::InstanceOffset s_unlock{L"unlockFungunsInStory"};
+    static R::BoolOffset s_christmas{L"isChristmas"};
+    static R::BoolOffset s_halloween{L"isHalloween"};
+    static R::BoolOffset s_unlock{L"unlockFungunsInStory"};
     const int mode = ReadLocal();
     if (IsValid(mode) && mode != kStory && mode != kInfinite) return true;
     void* gm = world_singleton::Gamemode();
