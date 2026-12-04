@@ -148,3 +148,25 @@ built reach a joiner only through the save.
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
+
+## What a client's verb on a shared prop makes
+
+A prop's Blueprint verbs spawn what they make where they run: a log's break its halves, a bait box's open its baits, a
+cookie tray's take its cookies and empty tray, a vein's mining its ore, a mushroom's cut its slices, an empty bottle's fill
+from a gas can its gas bottle, a burger's grab its food. Run on a client, the prop's own end crossed (the destroy seam) but
+what it made stood on that client alone. Now, while a client's own call of one of these verbs on a shared prop runs
+(`broken`, `damageByPlayer`, `actionOptionIndex`, `playerUsedOn`, `slice`, `gascanFuel`, `playerGrabbed`; a scope mark on
+the body, `coop/props/verb_birth`), a prop born in it goes to the host with its record as a torn sheet does, and the host
+makes it for everyone. A granted act's replay is not one of them: its result is the act lane's. A dirty jar's wash in water
+runs on every copy, so a client refuses it and the host's clean jar crosses. `[V]` (`coop/dev/entity_probe`, `groupv`, three
+peers): slot 1's break of a log left its two halves, its open of a bait box four baits, and its take of a cookie tray fifteen
+cookies and the empty tray, each made by the host and seen by the second client.
+
+## Subclasses the lanes take as their parents
+
+Several lanes named their classes exactly and missed the store's and the world's data-only kinds of them. Now they take a
+class and its descendants: the prop verb lane (`coop/props/prop_verb_sync`: the store pizzas and the boxless ones, the runes,
+the Arir and argem kinds, the bee nest; its host sweep walks the kinds, and a hidden argem's reveal is part of its state), the
+used-on family (the mop bucket is a water bucket), the EX spawn catch (the bee nest's swarms) and the explosion source (the
+sticky pipe bomb is a pipe bomb). `[V]` (`groupk`, three peers): slot 1's lid of a store pizza, grab of a rune kind and flour
+on a mop bucket were the host's; a hidden argem's reveal showed on slot 1.

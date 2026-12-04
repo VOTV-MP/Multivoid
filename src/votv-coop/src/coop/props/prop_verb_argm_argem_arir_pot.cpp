@@ -58,6 +58,7 @@ constexpr const wchar_t* kUnwise = L"prop_unwiseArir_C";
 constexpr const wchar_t* kPot = L"prop_emptyFillablePot_C";  // and its two smaller kinds, which add no script of theirs
 constexpr const wchar_t* kClasses[] = {kArgm, kRad, kUnwise, kPot, nullptr};
 constexpr uint8_t kKindArgm = 17, kKindRad = 18, kKindUnwise = 19, kKindPot = 20;
+constexpr int32_t kRadShown = 1 << 30;  // a hidden argem's reveal, in the radiant argem's value
 constexpr uint8_t kOpArgm = 18;
 constexpr uint8_t kPotFull = 5;     // the dirt level at which a pot turns into its full kind
 constexpr float kSlapCm = 200.f;    // an unwise arir's slap reaches a body this near
@@ -105,8 +106,11 @@ bool Read(void* prop, N::PropVerbStatePayload& p) {
         return true;
     case kKindRad: {
         const int32_t* const i = IntAt(prop, L"i");
-        p.value = i ? *i : 0;
-        p.flags = static_cast<uint8_t>(p.value & 0xFF);
+        // A hidden argem (prop_radArgem_3_C) shows once a hit reveals it (`b`, its `set`): bit 30 of the value, and the
+        // top bit of the flags so the reveal is a change.
+        const bool revealed = GetBool(prop, L"b");
+        p.value = (i ? *i : 0) | (revealed ? kRadShown : 0);
+        p.flags = static_cast<uint8_t>(((i ? *i : 0) & 0x7F) | (revealed ? 0x80 : 0));
         return true;
     }
     case kKindUnwise: {
@@ -134,13 +138,20 @@ void Write(void* prop, const N::PropVerbStatePayload& p, bool join) {
     if (p.kind == kKindArgm) {
         if (bool* const b = BoolAt(prop, L"taken")) *b = (p.flags & 1) != 0;
     } else if (p.kind == kKindRad) {
+        // A hidden argem the host's hit revealed shows here by its own `set`.
+        if (p.value & kRadShown)
+            if (bool* const shown = BoolAt(prop, L"b"); shown && !*shown) {
+                *shown = true;
+                Run0(prop, L"set");
+            }
+        const int32_t count = p.value & ~kRadShown;
         // The host's feed: its count, a pulse of its light and its eat (once, where the host's plays ten).
         int32_t* const i = IntAt(prop, L"i");
-        if (!i || p.value <= *i) {
-            if (i) *i = p.value;
+        if (!i || count <= *i) {
+            if (i) *i = count;
             return;
         }
-        *i = p.value;
+        *i = count;
         if (join) return;
         if (void* const a = Comp(prop, L"a")) Run0(a, L"PlayFromStart");
         PlayAt(prop, L"eat");
@@ -173,7 +184,8 @@ bool Valid(const N::PropVerbStatePayload& p) {
     if (p.granted != 0) return false;
     switch (p.kind) {
     case kKindArgm:   return p.flags <= 1 && p.value == 0;
-    case kKindRad:    return p.value >= 0 && p.flags == static_cast<uint8_t>(p.value & 0xFF);
+    case kKindRad:
+        return p.value >= 0 && p.flags == static_cast<uint8_t>((p.value & 0x7F) | ((p.value & kRadShown) ? 0x80 : 0));
     case kKindUnwise: return p.value >= 0;
     case kKindPot:    return p.flags <= kPotFull && p.value == 0;
     default:          return false;

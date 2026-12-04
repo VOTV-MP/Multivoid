@@ -113,7 +113,13 @@ bool IsKindOf(void* o, const wchar_t* base) {
 
 bool SameName(const std::wstring& a, const wchar_t* b) { return ::_wcsicmp(a.c_str(), b) == 0; }
 bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
-bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
+// A target class or one of its kinds (the mop bucket is a water bucket, as the flour's own cast takes it).
+bool IsClass(void* o, const wchar_t* cls) {
+    if (!o || !R::IsLive(o)) return false;
+    for (void* c = R::ClassOf(o); c; c = R::SuperStructOf(c))
+        if (R::NameEquals(R::NameOf(c), cls)) return true;
+    return false;
+}
 uint8_t KindOf(void* target) {
     for (uint8_t k = kTray; k <= kCompost; ++k)
         if (IsClass(target, kConversions[k].targetClass)) return k;

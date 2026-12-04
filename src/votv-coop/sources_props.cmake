@@ -13,6 +13,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_omega.cpp
     src/coop/props/prop_act_usedon.cpp
     src/coop/props/prop_act_hostact.cpp
+    src/coop/props/verb_birth.cpp
     src/coop/props/prop_act_request.cpp
     src/coop/props/prop_act_selftest.cpp
     src/coop/props/snack_act.cpp
@@ -50,6 +51,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_varg_tio.cpp
     src/coop/props/prop_verb_copper_wire.cpp
     src/coop/props/prop_verb_balloon_goose.cpp
+    src/coop/props/prop_verb_dirty_jar.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp
