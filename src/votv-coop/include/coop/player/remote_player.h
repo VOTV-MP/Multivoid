@@ -83,6 +83,14 @@ public:
     // The engine-reported location; false when the puppet is not valid or the read failed.
     bool TryGetLocation(ue_wrap::FVector& out) const;
 
+    // Where the pose stream has put the puppet (the interpolated pose, a base's offset resolved), read from this object and
+    // not asked of the engine: no dispatch. False before the first pose, when it stands at its spawn placeholder. For a test
+    // that only needs the place to within the interpolation's trail (a near list). Game thread.
+    bool TryGetStreamedLocation(ue_wrap::FVector& out) const {
+        out = hasPose_ ? WorldPos() : ue_wrap::FVector{};
+        return hasPose_;
+    }
+
     // The world point the nameplate and the voice speaker anchor to: the head bone of the mesh the
     // peer is rendered by (the ragdoll body while ragdolled, the skin mesh otherwise), lifted above
     // the skull, its height low-pass filtered (about 70 ms; teleports snap). False when the puppet is

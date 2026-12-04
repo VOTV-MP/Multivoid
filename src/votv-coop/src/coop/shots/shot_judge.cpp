@@ -180,6 +180,8 @@ float Dot3(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1
 float Length3(const float v[3]) { return std::sqrt(Dot3(v, v)); }
 
 // Whether the vector `to` (from the shot's origin) lies within the row's cone of the shot's aim `dir`. A NaN fails.
+// MTA CBulletsyncPacket.cpp:48-66 refuses a trajectory shorter than its minimum. A trace this short has no direction to hold
+// against the aim (kMinConeCm), and a creature struck at the muzzle makes one, so it passes here instead.
 bool WithinCone(const Row& row, const float dir[3], const float to[3]) {
     const float len = Length3(to);
     if (len <= kMinConeCm) return true;
@@ -207,6 +209,9 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
                         void*& car) {
     const char* why = nullptr;
     if (!coop::hit_judge::SlotAlive(slot, why)) return why;
+    // MTA CBulletsyncPacket.cpp:193-201 refuses a shot whose weapon the server's copy of the player lacks or has no ammo
+    // for. No client's magazine is held here and a gun's ammo is the shooter's own game, so the holder and the row's rate
+    // bucket stand in for it.
     if (!HolderOff()) {
         if (row.seat) {
             // The witch car has no hand: the slot must sit in a car of exactly the row's class.
@@ -224,6 +229,13 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
     if (row.fungunRule && !ue_wrap::game_mode::FungunHoldAllowed()) return "fungun rule";
     if (st.ring.Find(it.seq)) return "duplicate shot";
 
+    // A shot that lives until its blast (the sticky bomb) is kept open until the blast spends it, so the open ones are bounded.
+    if (row.entryLifeMs == kUntilBlast && st.ring.OpenUntilBlast() >= ring::kUntilBlastLiveCap) return "sticky cap";
+
+    // The token comes before any check that asks the engine (the origin's place, the sight), so a flood of reports costs the
+    // host one O(1) refusal each once the bucket is empty. A report that waits for the hand returned before this.
+    if (!st.buckets[RowIndex(row)].Take(BudgetOf(row), now)) return "rate";
+
     // The origin lies within the row's reach of the shooter, or of its car, widened by the speed it moves in a round trip.
     FVector anchor{};
     if (car ? !E::TryGetActorLocation(car, anchor) : !PuppetLocation(slot, anchor)) return "no puppet";
@@ -232,6 +244,8 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
 
     // A launcher's end is a direction hint, its flight the blast's to judge; a trace's and a bolt's end lies within the
     // row's range, a direction of the legal length being as long as the boundary lets one be.
+    // MTA CGame.cpp:2550-2556 allows a shot 10% past its weapon's range; ours allows the 2% of the direction's legal length
+    // (kDirMaxLen), the row's range being the gun Blueprint's own number and not a stat that varies with a skill.
     if (row.kind != Kind::Launcher) {
         const float to[3] = {it.end[0] - it.origin[0], it.end[1] - it.origin[1], it.end[2] - it.origin[2]};
         if (!(Length3(to) <= row.rangeCm * kDirMaxLen)) return "end out of range";
@@ -242,11 +256,6 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         if (!it.look.have) return "no eye";
         if (!Facing(it.look, it.end)) return "not facing";
     }
-
-    // A shot that lives until its blast (the sticky bomb) is kept open until the blast spends it, so the open ones are bounded.
-    if (row.entryLifeMs == kUntilBlast && st.ring.OpenUntilBlast() >= ring::kUntilBlastLiveCap) return "sticky cap";
-
-    if (!st.buckets[RowIndex(row)].Take(BudgetOf(row), now)) return "rate";
     return nullptr;
 }
 
@@ -265,6 +274,9 @@ const char* CheckEntry(uint8_t slot, const Row& row, const ring::Entry& sh, cons
     if (!target) target = coop::hit_target_prop::HostTarget(e.targetEid);
     if (!target) return "not a hit target";
 
+    // The host judges each hit, where MTA's server (CBulletsyncPacket.cpp:156-210) bounds the shooter and judges no damage:
+    // creatures and props are host-owned elements a client cannot write. The target's place is read as it is now, with no
+    // lag compensation and a radius for the body; Source rewinds players only (player_lagcompensation.cpp:345).
     const FVector hitLoc{e.hitLoc[0], e.hitLoc[1], e.hitLoc[2]};
     const char*   why = nullptr;
     if (!coop::hit_judge::TargetNear(slot, target, hitLoc,
@@ -400,6 +412,8 @@ ring::Entry& AddToRing(SlotState& st, const ring::Entry& e, uint64_t now) {
     return st.ring.Add(e, now);
 }
 
+// MTA has a bullet packet and a projectile packet (CGame.cpp:2953-3016); one report serves every gun kind here, since the
+// holder, the rate and the reach judge is the same for both.
 Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     const Row* row = FindRow(it.row);
     if (!row) return Served::Done;   // the receive boundary passed only rows of the table
@@ -444,7 +458,9 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
         UE_LOGI("shots: judged slot=%u seq=%u row=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq),
                 static_cast<unsigned>(it.row));
     ApplyEntries(slot, st, *row, sh, it.hits, it.nHits, it.recvMs, it.look);
-    // The watchers see the shot the host judged, after its hits are applied; the ring keeps who was told.
+    // The watchers see the shot the host judged, after its hits are applied; the ring keeps who was told. The cue goes
+    // although entries were refused: MTA drops a packet whose damage data is malformed (CBulletsyncPacket.cpp:104-154),
+    // but the shot itself passed the report's checks, and each hit has its own verdict.
     sh.cueMask = coop::shots::cue::SendJudged(slot, *row, it.seq, false, it.origin, it.dir, it.end);
     return Served::Done;
 }
@@ -624,7 +640,8 @@ void Tick() {
     for (int slot = 1; slot < coop::roster_ledger::kMaxSlots; ++slot) {
         SlotState& st = g_slots[slot];
         for (int n = 0; n < kServePerTick && !st.queue.empty(); ++n) {
-            const Item it = st.queue.front();
+            // Served in place: a push behind it leaves the front where it is, and only this loop pops.
+            const Item& it = st.queue.front();
             const auto id = static_cast<uint8_t>(slot);
             const Served r = it.isReport ? ServeReport(id, st, it) : it.retire ? ServeRetire(id, st, it) : ServeHit(id, st, it);
             if (r == Served::Wait) break;

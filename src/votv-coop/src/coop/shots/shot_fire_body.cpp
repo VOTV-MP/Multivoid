@@ -145,6 +145,12 @@ bool Running() {
     return s && s->running();
 }
 
+// Whether any peer is world-ready to be told of a shot: a client's host is, from its connect; a lone host has none.
+bool AnyPeerReady() {
+    const coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    return s && s->AnyWorldReadyPeer();
+}
+
 bool IsClient() {
     const coop::net::Session* s = g_session.load(std::memory_order_acquire);
     return s && s->role() == coop::net::Role::Client;
@@ -333,7 +339,8 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.nBorn     = 0;
     b.altBorn   = false;
     b.first.Reset();
-    b.viewRead  = ReadView(call.object, b.origin, b.dir);
+    // A shot is told to a peer or to the host; with none world-ready it is told to no one, so its view is not read.
+    b.viewRead  = AnyPeerReady() && ReadView(call.object, b.origin, b.dir);
     if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
     return SG::Verdict::Run;
 }

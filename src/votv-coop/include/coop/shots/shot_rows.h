@@ -6,8 +6,6 @@
 
 #pragma once
 
-#include "ue_wrap/core/reflection.h"
-
 #include <cstddef>
 #include <cstdint>
 #include <cwchar>
@@ -70,6 +68,8 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 1, .damageCap = 15.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
+    // MTA CClientPlayer.cpp:285-289: a receiver takes at most 7 damage events of a shotgun packet. Ours is the 24 pellets the
+    // gun's own Blueprint counts, since the host applies the damage the shooter's body counted and no receiver re-fires.
     {.id = 2, .heldClass = L"prop_funGun_shotgun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
      .bulletReload = 0.5f, .burst = 2, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 12.f,
      .hitsPerShot = 24, .damageCap = 7.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
@@ -114,30 +114,20 @@ inline const Row* FindRow(uint8_t id) {
 // The row's place in kRows, for a table kept per row.
 inline size_t RowIndex(const Row& row) { return static_cast<size_t>(&row - kRows); }
 
-// Whether `cls` is the exact class a shot of `row` is made of. A name compare against a class object's own name,
-// never a class-or-below test: prop_moabRocket_C derives from prop_rocket_C and belongs to the radar lane.
-inline bool ShotClassMatches(const Row& row, void* cls) {
-    if (!cls || !row.shotClass) return false;
-    const ue_wrap::reflection::FName& name = ue_wrap::reflection::NameOf(cls);
-    if (ue_wrap::reflection::NameEquals(name, row.shotClass)) return true;
-    return row.shotClassAlt && ue_wrap::reflection::NameEquals(name, row.shotClassAlt);
-}
+// The three predicates below are a pointer compare against the class each row's name resolved to, once per index listing
+// (shot_classes.cpp), as ue_wrap/world/explosion's ClassIdOf compares its resolved classes. None renders a name.
+//
+// Whether `cls` is the exact class a shot of `row` is made of, never a class-or-below test: prop_moabRocket_C derives
+// from prop_rocket_C and belongs to the radar lane.
+bool ShotClassMatches(const Row& row, void* cls);
 
-// Whether `cls` is the exact class of the row's second shot class (the crossbow's zeus bolt), by name.
-inline bool ShotClassIsAlt(const Row& row, void* cls) {
-    if (!cls || !row.shotClassAlt) return false;
-    return ue_wrap::reflection::NameEquals(ue_wrap::reflection::NameOf(cls), row.shotClassAlt);
-}
+// Whether `cls` is the exact class of the row's second shot class (the crossbow's zeus bolt).
+bool ShotClassIsAlt(const Row& row, void* cls);
 
-// Whether `cls` is the exact class of any row's shot actor: the rocket, the sticky bomb, the bolt and the zeus bolt.
-// Every Blueprint deferred spawn of a session asks it, so it is one name render per distinct shot class and nothing
-// else; a class that is not a shot's is the common answer.
-inline bool IsShotActorClass(void* cls) {
-    if (!cls) return false;
-    for (const Row& row : kRows)
-        if (ShotClassMatches(row, cls)) return true;
-    return false;
-}
+// Whether `cls` is the exact class of any row's shot actor: the rocket, the sticky bomb, the bolt and the zeus bolt. Every
+// Blueprint deferred spawn of a session asks it, so it costs a few pointer compares; a class that is not a shot's is the
+// common answer.
+bool IsShotActorClass(void* cls);
 
 // The classes a watcher shows a shot with: the rocket, the bolt and the zeus bolt. The sticky bomb has none in W0, as on
 // main: it is invisible to a watcher in flight and once planted. Exact names, never a class-or-below test, since
@@ -146,13 +136,7 @@ inline constexpr const wchar_t* kShowCopyClasses[] = {L"prop_rocket_C", L"crossb
 
 // Whether `cls` is the exact class of a shot that a watcher shows by a copy of it. The host's own real rocket is one: it
 // reaches a client by its cue, never as a world prop (coop/props/host_spawn_watcher).
-inline bool HasShowCopy(void* cls) {
-    if (!cls) return false;
-    const ue_wrap::reflection::FName& name = ue_wrap::reflection::NameOf(cls);
-    for (const wchar_t* shown : kShowCopyClasses)
-        if (ue_wrap::reflection::NameEquals(name, shown)) return true;
-    return false;
-}
+bool HasShowCopy(void* cls);
 
 // Whether a shot of `row` is shown by a copy of its actor: the rocket rows and the crossbow, not the sticky launcher.
 inline bool RowHasShowCopy(const Row& row) {

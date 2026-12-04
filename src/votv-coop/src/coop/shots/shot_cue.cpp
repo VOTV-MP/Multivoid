@@ -72,9 +72,11 @@ coop::net::Session* HostSession() {
     return s && s->running() && s->role() == coop::net::Role::Host ? s : nullptr;
 }
 
+// The slot's puppet's place as its pose stream put it, with no engine call: the near list is a bound of 400 m, so the
+// interpolation's trail does not matter to it.
 bool PuppetLocation(uint8_t slot, FVector& loc) {
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
-    return rp && rp->valid() && rp->GetActor() && rp->TryGetLocation(loc);
+    return rp && rp->valid() && rp->TryGetStreamedLocation(loc);
 }
 
 bool HostPlayerLocation(FVector& loc) {
@@ -121,10 +123,14 @@ SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, bool alt, con
     SlotMask mask;
     coop::net::Session* s = HostSession();
     if (!s || CueOff()) return mask;
+    // MTA CGame.cpp:2577 relays the shooter's own packet as it came. The host writes a new cue instead, naming the shooter
+    // itself and the row's class by the row: a report carries the shooter's hit entries, which a watcher never sees.
     const coop::net::ShotCuePayload p =
         MakeCue(shooter, row, seq, alt ? coop::net::kShotCueAlt : uint8_t{0}, origin, dir, end);
     LaneCounters& lane  = detail::MutCounters();
     uint32_t      peers = 0;
+    // MTA CGame.cpp:2577 (RelayNearbyPacket) picks the near list by each receiver's camera. We have no remote camera: the
+    // receiver's puppet within kCueRangeCm of the origin, from its streamed pose, and the host's own player the same way.
     for (int to = 1; to < coop::net::kMaxPeers; ++to) {
         if (to == shooter || !s->IsSlotWorldReady(to)) continue;
         FVector at{};

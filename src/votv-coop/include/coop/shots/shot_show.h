@@ -6,8 +6,9 @@
 //   - A shot actor row with a show copy (the rocket, the crossbow's bolt, or its zeus bolt by the cue's alt bit): a copy at
 //     the origin facing the aim, a mirror spawn marked before it finishes, so no prop lane takes it for a world prop. Its
 //     tick, physics and collision go off right after, removing every world write its Blueprint makes; one that does not
-//     turn off is destroyed at once. The lane moves it each tick (the rocket along the aim, the bolt ballistically), each
-//     move traced for world blockers: a rocket ends at what it strikes, a bolt stays 2 s and ends. It also ends on SPENT,
+//     turn off is destroyed at once. The lane moves it each tick (the rocket along the aim, the bolt ballistically), and
+//     traces the way it went for world blockers up to 15 times a second: a rocket ends at what it strikes, a bolt stays 2 s
+//     and ends. It also ends on SPENT,
 //     at its row's life, when evicted (64 copies, the oldest first) or when gone. The sticky launcher's shot has no copy.
 // The copies are held as CachedObjRef, by (shooter slot, shot number). A cue is never replayed to a joiner: a copy lives
 // seconds. The kinematic red (shots_show_kinematic_off) leaves a copy's own Blueprint running and watches it tick.

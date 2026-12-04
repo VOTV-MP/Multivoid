@@ -1742,7 +1742,9 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: a shot this client's gun fired (coop/shots): the gun's row, the shot's number, the origin, direction and
     // end the gun read for itself, and the hits its own body counted, one entry per target (at most 5 here; the rest follow
     // as ShotHit). The host judges the shot, then sends ShotCue. Client-authored: taken on the host only. Never relayed; not
-    // pre-world. Late join: none, a shot is an act. ShotReportPayload.
+    // pre-world. Late join: none, a shot is an act. ShotReportPayload. MTA's bullet packet is reliable at medium priority
+    // (CBulletsyncPacket.h:35) and its projectile packet reliable, high and sequenced (CProjectileSyncPacket.h:23); the
+    // shot kinds ride the default reliable lane, with no lane row, for both.
     ShotReport = 359,
     // CLIENT->HOST: more hits of a shot already reported, or hits a shot actor counted after its body ended, by the shot's
     // number (at most 6 per message), or the RETIRE of a sticky bomb that died without its blast (flag bit 0, no entries).
