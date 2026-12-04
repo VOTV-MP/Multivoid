@@ -4,7 +4,9 @@
 // the host must take that shot from the client's seat. The host spawns the car and says where, the client walks to
 // its mirror with the director, takes the seat through the game's own verb and says where its rocket would fly; the
 // host puts a crate on that line, out of the blast's reach of the car, and says so; the client then presses the car's
-// left mouse once. Each half judges its own lane counters as deltas against a baseline taken before the first send.
+// left mouse once. Each half judges its own lane counters as deltas against a baseline taken before the first send; the
+// client's explosion counters are read from the press of the left mouse, so a blast of the world before it is not the
+// rocket's, and its verdict is decided at the first blast applied after it (a later one is not read).
 // The host reports its shot half (judged under the witch car's row, nothing refused) apart from its blast
 // half (the request accepted, the blast captured): a rocket that meets nothing expires, which leaves the blast half
 // INCONCLUSIVE. The car destroys itself at begin-play in the story mode or outside Halloween, each peer on its own
@@ -13,7 +15,7 @@
 
 #include "coop/dev/explosion_drill_internal.h"
 
-#include "explosion_drill_source.h"          // Guard, ReadBool, WriteBool, Count (co-located private header)
+#include "explosion_drill_source.h"          // Guard, ReadBool, WriteBool (co-located private header)
 #include "atv_seat.h"                        // TrySit (co-located private header)
 #include "hostile_drill_explosion_detail.h"  // Say, PollDue (co-located private header)
 
@@ -355,7 +357,7 @@ struct Client {
     CP                    phase = CP::Wait;
     Clock::time_point     at{}, dissAt{}, appliedAt{}, firedAt{};
     Env                   env;
-    ES::Counters          sync0{};
+    ES::Counters          sync0{};  // at the press of the left mouse: the rocket's blast is the first applied after it
     ER::Counters          req0{};
     SH::LaneCounters      shots0{};
     ue_wrap::CachedObjRef car;
@@ -406,10 +408,8 @@ void ClientWait() {
         return;
     }
     if (!ResolveClass(kCarCls, kCarPath)) return ClientAbandon("car1_witch_C is neither loaded nor loadable by path");
-    g_c.sync0 = ES::GetCounters();
     g_c.req0 = ER::GetCounters();
     g_c.shots0 = SH::GetCounters();
-    SnapshotPre();  // the arm's rocket is the one born after this
     g_c.mark = FeedMark();  // the host's lines are the rows after the chat as it stands now
     HD::Say(kReadyLine);
     Info("client witch state in force, the host told");
@@ -543,45 +543,49 @@ void ClientTarget() {
              fwd.Y, fwd.Z);
     void* fn = R::FindFunction(R::ClassOf(car), kFireFn);
     ue_wrap::ParamFrame f(fn);
+    g_c.sync0 = ES::GetCounters();  // before the press: the host applies no blast of it until its ask has left
     if (!fn || !f.valid() || !ue_wrap::Call(car, f)) return ClientAbandon("the car's left-mouse event did not run");
     g_c.firedAt = Clock::now();
     Info("client witch fired");
     ClientEnter(CP::Judge);
 }
 
+// Decided at the first blast the host applies after the press, the rocket's: every counter it reads is final by then
+// (the report, the ask and the dissolved copy all precede the host's answer), so a shortfall at that event is a FAIL
+// like an excess. Before the apply only an excess fails and the bound says INVALID; a later explosion of the world is
+// never read.
 void ClientJudge() {
     Client&            c = g_c;
     const ER::Counters rc = ER::GetCounters();
     const ES::Counters sc = ES::GetCounters();
-    uint64_t           sent = 0, applied = 0;
+    uint64_t           sent = 0;
     Miss               m;
     for (int k = 0; k < 3; ++k) {
         const uint64_t out = rc.requestsSent[k] - c.req0.requestsSent[k];
         sent += out;
-        applied += sc.applied[k] - c.sync0.applied[k];
         Compare(m, k == 0 ? "requestsSent[projectile]" : "requestsSent[hand or self]", out, k == 0 ? 1 : 0);
     }
+    const uint64_t rocketBlasts = sc.applied[0] - c.sync0.applied[0];  // explosion_C, the class the rocket's blast has
+    const uint64_t otherBlasts = (sc.applied[1] - c.sync0.applied[1]) + (sc.applied[2] - c.sync0.applied[2]);
+    const uint64_t applied = rocketBlasts + otherBlasts;
     const uint64_t dissolved = sc.dissolved - c.sync0.dissolved;
     if (dissolved >= 1) Edge(c.dissAt);
     if (applied >= 1) Edge(c.appliedAt);
     const SH::LaneCounters sh = SH::GetCounters();
     Compare(m, "shotsSent", sh.reportsSent - c.shots0.reportsSent, 1);
     Compare(m, "dissolved", dissolved, 1);  // the client's own rocket is dissolved once
-    Compare(m, "applied", applied, 1);      // and the host's blast copy is applied once
+    Compare(m, "applied", rocketBlasts, 1);  // and the host's blast copy is applied once, in the rocket's class
+    Compare(m, "appliedOtherClass", otherBlasts, 0);
     // The counters the arm does not use stay at 0.
     Compare(m, "bodiesOrphaned", sh.orphaned - c.shots0.orphaned, 0);
     Compare(m, "outboxDropped", sh.dropped - c.shots0.dropped, 0);
     Compare(m, "clientDropped", rc.clientDropped - c.req0.clientDropped, 0);
     Compare(m, "unmappedProjectile", rc.unmappedProjectile - c.req0.unmappedProjectile, 0);
-    if (!m.name) {  // equal counters are not the end: the rocket must be gone too, so a second blast is read
-        const int standing = Count(kRocketCls, true);
-        if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
+    if (m.over || (m.name && applied >= 1)) {
+        Warn("FAIL client arm=%s %s got=%llu want=%llu", kName, m.name, U(m.got), U(m.want));
+        return ClientEnd();
     }
-    if (m.name) {
-        if (m.over) {
-            Warn("FAIL client arm=%s %s got=%llu want=%llu", kName, m.name, U(m.got), U(m.want));
-            return ClientEnd();
-        }
+    if (applied == 0) {  // the blast copy has not come: only the bound speaks
         if (!Past(c.at, kJudgeBound)) return;
         Warn("ABANDONED INVALID client arm=%s %s got=%llu want=%llu within the bound", kName, m.name, U(m.got), U(m.want));
         return ClientEnd();
