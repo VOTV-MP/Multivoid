@@ -135,16 +135,20 @@ const char* ComputeAim(const Spec& sp, void* player, Vec& out) {
         out = {eye.X + ux * kLevelAheadCm, eye.Y + uy * kLevelAheadCm, eye.Z};
         return nullptr;
     }
-    const float x = eye.X + ux * kGroundAheadCm, y = eye.Y + uy * kGroundAheadCm;
+    const float ahead = sp.groundCm > 0.f ? sp.groundCm : kGroundAheadCm;
+    const float x = eye.X + ux * ahead, y = eye.Y + uy * ahead;
     ue_wrap::trace::Hit ground;
     if (!ue_wrap::trace::LineHitStatDyn(player, {x, y, eye.Z + kTraceUpCm}, {x, y, eye.Z - kTraceDownCm}, &ground))
         return "the ground trace did not resolve";
-    if (!ground.blocked) return "no ground stands 20 m ahead";
+    if (!ground.blocked) return "no ground stands ahead";
     out = ground.point;
     ue_wrap::trace::Hit line;
     if (!ue_wrap::trace::LineHitStatDyn(player, eye, out, &line)) return "the aim line's trace did not resolve";
-    if (line.blocked && Dist(eye, line.point) < Dist(eye, out) - kLineSlackCm)
-        return "the rocket's line to the ground is blocked short of it";
+    if (line.blocked && Dist(eye, line.point) < Dist(eye, out) - kLineSlackCm) {
+        // A near arm aims where its look lands: what blocks the line is the surface its item's use reaches.
+        if (sp.groundCm <= 0.f) return "the rocket's line to the ground is blocked short of it";
+        out = line.point;
+    }
     return nullptr;
 }
 

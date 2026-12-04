@@ -55,7 +55,7 @@ enum class Use : uint8_t { Gun, Hand, Hit };
 // as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
 // The hosted arms from kavotia on are shots_drill_hosted.cpp's.
 enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare,
-                           Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged };
+                           Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged, Stars, StarsJoin };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -77,6 +77,7 @@ struct Spec {
     const char*    entryReason = nullptr;  // a hit arm: the reason the host must refuse the forged entry(ies) with, else null
     Use            use = Use::Gun;         // how the shooter uses its item
     bool           hosted = false;         // the row is a hosted one: the host must make what it judged
+    float          groundCm = 0.f;         // a ground arm's distance ahead, when not the rpg's 20 m
 };
 
 // ---- the hosted arms (shots_drill_hosted.cpp) ----
