@@ -55,6 +55,9 @@ constexpr uint32_t kReplayWindowPasses = 3;
 // The pass: the decals the hub matched, each as a slot-and-serial reference, handed to the role at the pass's end.
 std::vector<ue_wrap::CachedObjRef> g_found;
 size_t g_total = 0;   // the decals the last full pass found, and the tail passes' newcomers since
+// The begin sequence number counts the passes begun; a pass that ends records its own as completed, so a reader can ask whether a
+// pass that began after some moment has finished (the host's drain waits on one).
+uint32_t g_beginSeq = 0, g_activeBegin = 0, g_completedBegin = 0;
 // Bumped as a save replay begins (OnLoadObjects): a pass begun before it found the decals the replay deletes.
 uint32_t g_replayEpoch = 0;
 uint32_t g_passEpoch = 0;
@@ -80,6 +83,7 @@ void Census(uint32_t worldGen) {
 }
 
 void HubPassBegin(void*, bool) {
+    g_activeBegin = ++g_beginSeq;
     g_found.clear();
     g_passEpoch = g_replayEpoch;
 }
@@ -106,6 +110,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     if (isFull) g_total = g_found.size();
     else g_total += g_found.size();
     if (IsHost()) coop::grime_decal_host::OnPass(g_found, isFull);
+    g_completedBegin = g_activeBegin;
     if (ProbeLog())
         UE_LOGI("grime: %s pass found %zu decal(s) (%zu known)", isFull ? "full" : "tail", g_found.size(), g_total);
     // The replay's window closes with its kReplayWindowPasses-th pass.
@@ -213,6 +218,9 @@ void Tick() {
 }
 
 void IndexNow(void* decal) { coop::grime_decal_host::MintQuiet(decal); }
+
+uint32_t PassBeginSeq() { return g_beginSeq; }
+uint32_t CompletedPassBegin() { return g_completedBegin; }
 
 void CountEnd(bool streamedOut) {
     if (streamedOut) g_streamedEnds.fetch_add(1, std::memory_order_relaxed);

@@ -210,6 +210,7 @@ void Tick() {
     if (!g_session || g_session->role() != N::Role::Host) return;
     if (!g_endSubscribed && DS::Install()) g_endSubscribed = DS::Subscribe(ElementType::Decal, &OnDecalEnd);
     SyncWorld();
+    coop::grime_decal_drain::Tick();
 }
 
 void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull) {
@@ -331,5 +332,14 @@ bool FillBind(ElementId eid, N::DecalBindPayload& out) {
     return true;
 }
 
+
+void AnnouncedIds(std::vector<uint16_t>& out) {
+    out.clear();
+    for (const auto& kv : g_elems)
+        if (kv.second->announced) out.push_back(static_cast<uint16_t>(kv.first));
+    std::sort(out.begin(), out.end());
+}
+
+size_t Unminted() { return g_unminted; }
 
 }  // namespace coop::grime_decal_host

@@ -3,8 +3,12 @@
 // A client may hear no change for a decal before it holds that decal's bind (MTA's create before any sync for the element,
 // reference/mtasa-blue/Server/mods/deathmatch/logic/CPerPlayerEntity.cpp). The host keeps, per slot, a bitset over the host
 // range: a bit is set when a DecalBind for the eid was sent to the slot, cleared when a kEnd for it was sent there or the
-// element is freed. A fall, an end and an answer go to the slots whose bit is set, and to no other. A slot is OFF until it is
-// world-ready; a slot that is OFF holds no bits and is sent nothing. Gameplay layer (principle 7); game thread.
+// element is freed. A fall, an end and an answer go to the slots whose bit is set, and to no other.
+// A slot is OFF until its reset edge (its world-ready edge, again at a re-announce). From the edge it is DRAINING: every
+// announced element is queued as a row, 100 a tick; an element minted meanwhile is appended, and a draining slot gets no live
+// bind. When the queue is empty and a scan pass that began after the edge has completed, the slot is sent DecalDrainDone and is
+// LIVE: every later mint is a bind to it at once. A slot that leaves, or whose send is refused, is OFF again and holds nothing.
+// Gameplay layer (principle 7); game thread.
 
 #pragma once
 
@@ -21,10 +25,19 @@ namespace coop::grime_decal_drain {
 // Stores the session pointer. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
+// The slot's reset edge: its bits and queue are cleared and it starts to drain. Called by the connect replay.
+void OnResetEdge(int slot);
+
+// The slot left: it holds nothing.
+void OnPeerLeft(int slot);
+
 // The host's world changed: every slot goes OFF and holds nothing.
 void OnWorldChange();
 
-// An element was announced: a DecalBind goes to every LIVE slot, and the bit is set. A slot the send is refused to is dropped.
+// One tick of every draining slot's rows and its drain-done.
+void Tick();
+
+// An element was announced: a DecalBind goes to every LIVE slot and sets its bit; a DRAINING slot has the id queued.
 void OnMint(uint16_t eid);
 
 // An element was freed: no slot holds its bit any more.

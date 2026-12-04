@@ -124,6 +124,7 @@
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
 #include "coop/save/save_transfer.h"
 #include "coop/session/join_beacon.h"
+#include "coop/interactables/grime_decal_drain.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/atv_part_intent.h"  // a client's work on an ATV's wheels and spare
@@ -492,6 +493,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::walker_lanes::OnPeerLeft(static_cast<uint8_t>(slot));  // a walker that hunted the leaver chooses again, and the level the leaver sent is dropped
     coop::subsystems::power::OnPeerLeft(static_cast<uint8_t>(slot));  // and its panel presses, generator ops and tower ops
     coop::spill_sync::OnPeerLeft(slot);  // and its spill, mark and wipe budgets
+    coop::grime_decal_drain::OnPeerLeft(slot);  // and the decal binds it held
     coop::voice_chat::OnDisconnectSlot(slot);  // drop the leaver's voice channel + icon state
     coop::puppet_hide::Forget(static_cast<uint8_t>(slot));  // the reasons its copy was hidden for end with it
     coop::puppet_seat::Forget(static_cast<uint8_t>(slot));  // and the seat its body was held on

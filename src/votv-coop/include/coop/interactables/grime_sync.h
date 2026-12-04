@@ -38,6 +38,11 @@ void IndexNow(void* decal);
 // (from its begin to three passes after it) each end is also counted as lowered. Game thread.
 void CountEnd(bool streamedOut);
 
+// The scan passes begun so far, and the number of the latest pass that ended (a pass that began after a moment has finished when
+// the second is above the first read at that moment). Game thread.
+uint32_t PassBeginSeq();
+uint32_t CompletedPassBegin();
+
 // DEV-DRILL ONLY: what the lane has done in this process, read by the drills that judge it. `replays` counts the save
 // replays it saw begin (the gamemode's loadObjects, which it sees only while something holds the script gate), `passes`
 // the passes completed in the world generation `passGen` since its first or the last replay, `lowered` the ends counted

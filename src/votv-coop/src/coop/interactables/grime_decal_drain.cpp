@@ -4,22 +4,37 @@
 
 #include "coop/element/element.h"
 #include "coop/interactables/grime_decal_host.h"
+#include "coop/interactables/grime_sync.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <bitset>
+#include <vector>
 
 namespace coop::grime_decal_drain {
 namespace {
 
 namespace N = coop::net;
 
-enum class State : uint8_t { Off, Live };
+// Rows per net-pump tick: prop_snapshot's pace (coop/props/prop_snapshot), so a join's grime never costs a frame its stall.
+constexpr size_t kRowsPerTick = 100;
+// How long a drain waits for a scan pass before it says so (it keeps waiting).
+constexpr uint64_t kPassWaitMs = 10000;
+
+enum class State : uint8_t { Off, Draining, Live };
 
 struct Slot {
     State state = State::Off;
     std::bitset<coop::element::kHostRangeSize> bound;   // 4 KiB: one bit per host-range element id
+    std::vector<uint16_t> queue;                        // the element ids still to send as rows
+    size_t   head = 0;
+    uint32_t stamp = 0;     // the scan pass sequence number at the reset edge: a pass that began after it must complete
+    uint32_t rows = 0;      // the rows sent in this drain
+    uint64_t edgeMs = 0;
+    bool     waitSaid = false;
 };
 
 coop::net::Session* g_session = nullptr;
@@ -42,9 +57,62 @@ bool SendBind(int slot, uint16_t eid) {
     return true;
 }
 
+// One slot's drain: up to kRowsPerTick rows, and when the queue is empty and a scan pass that began after the reset edge has
+// completed, the drain-done and LIVE. The rows go outside SnapshotSendScope, so the join gate keeps them in FIFO order behind the
+// replayed and live spill words already queued for the slot.
+void DrainSlot(int slot) {
+    Slot& sl = g_slots[slot];
+    if (!g_session->IsSlotWorldReady(slot)) return Drop(slot, "it is not world-ready");
+    size_t n = 0;
+    while (n < kRowsPerTick && sl.head < sl.queue.size()) {
+        const uint16_t eid = sl.queue[sl.head++];
+        if (sl.bound.test(eid)) continue;
+        N::DecalBindPayload bind{};
+        if (!coop::grime_decal_host::FillBind(eid, bind)) continue;
+        if (!g_session->SendReliableToSlot(slot, N::ReliableKind::DecalBind, &bind, sizeof(bind)))
+            return Drop(slot, "a row was refused");
+        sl.bound.set(eid);
+        ++sl.rows;
+        ++n;
+    }
+    if (sl.head < sl.queue.size()) return;
+    sl.queue.clear();
+    sl.head = 0;
+    if (coop::grime_sync::CompletedPassBegin() <= sl.stamp) {
+        if (!sl.waitSaid && N::NowMs() - sl.edgeMs > kPassWaitMs) {
+            sl.waitSaid = true;
+            UE_LOGW("grime: slot %d's drain waits on a scan pass that began after its reset edge; none completed in %llu ms",
+                    slot, static_cast<unsigned long long>(kPassWaitMs));
+        }
+        return;
+    }
+    const size_t unminted = coop::grime_decal_host::Unminted();
+    N::DecalDrainDonePayload done{static_cast<uint16_t>(std::min<uint32_t>(sl.rows, 0xFFFF)),
+                                  static_cast<uint16_t>(std::min<size_t>(unminted, 0xFFFF))};
+    if (!g_session->SendReliableToSlot(slot, N::ReliableKind::DecalDrainDone, &done, sizeof(done)))
+        return Drop(slot, "the drain-done was refused");
+    UE_LOGI("grime: drain-done slot=%d rows=%u unminted=%u", slot, static_cast<unsigned>(done.rows), static_cast<unsigned>(done.unminted));
+    sl.state = State::Live;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) { g_session = session; }
+
+void OnResetEdge(int slot) {
+    if (!g_session || !SlotOk(slot)) return;
+    Slot& sl = g_slots[slot];
+    sl = Slot{};
+    sl.state = State::Draining;
+    sl.stamp = coop::grime_sync::PassBeginSeq();
+    sl.edgeMs = N::NowMs();
+    coop::grime_decal_host::AnnouncedIds(sl.queue);
+    UE_LOGI("grime: slot %d reset edge -- %zu decal element(s) queued for its drain", slot, sl.queue.size());
+}
+
+void OnPeerLeft(int slot) {
+    if (SlotOk(slot)) g_slots[slot] = Slot{};
+}
 
 void OnWorldChange() {
     for (Slot& sl : g_slots) sl = Slot{};
@@ -53,8 +121,10 @@ void OnWorldChange() {
 void OnMint(uint16_t eid) {
     if (!g_session || !EidOk(eid)) return;
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) {
-        if (g_slots[slot].state != State::Live) continue;
+        Slot& sl = g_slots[slot];
+        if (sl.state == State::Off) continue;
         if (!g_session->IsSlotWorldReady(slot)) Drop(slot, "it is not world-ready");
+        else if (sl.state == State::Draining) sl.queue.push_back(eid);   // a draining slot never gets a live bind
         else if (!SendBind(slot, eid)) Drop(slot, "a bind was refused");
     }
 }
@@ -84,5 +154,11 @@ void SendTo(int slot, const N::GrimeChange& change) {
 }
 
 bool Holds(int slot, uint16_t eid) { return g_session && SlotOk(slot) && EidOk(eid) && g_slots[slot].bound.test(eid); }
+
+void Tick() {
+    if (!g_session) return;
+    for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
+        if (g_slots[slot].state == State::Draining) DrainSlot(slot);
+}
 
 }  // namespace coop::grime_decal_drain

@@ -32,7 +32,7 @@ using coop::element::ElementId;
 // Stores the session pointer. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// Every net-pump tick: subscribes the end funnel until it takes, and forgets the elements of another world.
+// Every net-pump tick: subscribes the end funnel until it takes, forgets the elements of another world, and runs the drain.
 // HOST only. Game thread.
 void Tick();
 
@@ -73,5 +73,9 @@ void AnswerAsker(int slot, ElementId eid, float hostValue);
 // The drain's read: the bind row of an element, its value read now (`sent` when the actor does not read) and recorded as
 // `sent`; false when the element is gone or not announced yet. Game thread.
 bool FillBind(ElementId eid, coop::net::DecalBindPayload& out);
+
+// The ids of every announced element, ascending (a joiner's queue), and the decals the last passes could not give an element.
+void AnnouncedIds(std::vector<uint16_t>& out);
+size_t Unminted();
 
 }  // namespace coop::grime_decal_host
