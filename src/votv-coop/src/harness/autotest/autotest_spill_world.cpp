@@ -339,8 +339,8 @@ bool HostBody(std::vector<void*>& marks) {
     return true;
 }
 
-// The host's half of G.
-bool BloodHost() {
+// The host's half of G; `await` waits for the client's word: AwaitText for the spill drills, the grime arms' stop-aware one.
+bool BloodHost(StageAwait await) {
     std::vector<void*> start;
     OnGameThread([&] { start = Decals(kBlood); });
     std::vector<void*> marks;
@@ -349,7 +349,7 @@ bool BloodHost() {
     OnGameThread([&] { rows = Rows(marks); });
     Mark("g_rows", rows);
     std::string done;
-    if (!AwaitText("g_done", done, 120) || done == "ABORT") return false;
+    if (!await("g_done", done, 120) || done == "ABORT") return false;
     // The client's own copy's marks were never sent: the host holds its own and nothing else.
     size_t news = 0;
     OnGameThread([&] { news = NewSince(kBlood, start).size(); });
@@ -361,13 +361,13 @@ bool BloodHost() {
     return true;
 }
 
-// The client's half of G: the host's marks, then its own copy's, which go.
-bool BloodClient() {
+// The client's half of G: the host's marks, then its own copy's, which go. `await` as in BloodHost.
+bool BloodClient(StageAwait await) {
     std::vector<void*> before;
     OnGameThread([&] { before = Decals(kBlood); });
     const coop::spill_sync::BloodTally t0 = Lane();
     std::string text;
-    if (!AwaitText("g_rows", text, 120) || text == "ABORT") return false;
+    if (!await("g_rows", text, 120) || text == "ABORT") return false;
     const auto rows = ParseRows(text);
     if (!Arrived(t0, rows.size(), "the host's blood marks", false)) return false;
     bool here = false;
@@ -686,13 +686,13 @@ bool PooClient() {
 
 }  // namespace
 
-bool WorldHostStep() { return BloodHost() && PooHost(); }
+bool WorldHostStep() { return BloodHost(AwaitText) && PooHost(); }
 
-bool WorldClientStep() { return BloodClient() && PooClient(); }
+bool WorldClientStep() { return BloodClient(AwaitText) && PooClient(); }
 
-bool TwinStageHost() { return BloodHost(); }
+bool TwinStageHost(StageAwait await) { return BloodHost(await); }
 
-bool TwinStageClient() { return BloodClient(); }
+bool TwinStageClient(StageAwait await) { return BloodClient(await); }
 
 bool TwinStageSolo() {
     std::vector<void*> marks;

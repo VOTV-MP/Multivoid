@@ -76,8 +76,11 @@ void GrimeTwinClient();
 // away from `clear`, its marks taken by the lane and left out of the rejoin step's record; `marks` is how many, and false with
 // `why` (no verdict said) when none spawned, ended, was taken, or left a mark within 1.5 m of `clear`.
 bool HostPuppetUp();
-bool TwinStageHost();
-bool TwinStageClient();
+// The stage waits for the other peer's word (g_rows, g_done) through `await`: the grime arms pass their stop-aware wait, so the other
+// peer's stop ends the step with nothing said.
+using StageAwait = bool (*)(const char* name, std::string& out, int seconds);
+bool TwinStageHost(StageAwait await);
+bool TwinStageClient(StageAwait await);
 // `TwinStageSolo` is the host's falling body and its marks with no client (the join arms stage before the client launches): taken by
 // its lane and kept for the rejoin step's record, the verdict said when it fails.
 bool TwinStageSolo();
