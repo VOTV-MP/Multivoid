@@ -52,6 +52,9 @@ void MintQuiet(void* decal);
 // the id queued for every draining one). Game thread.
 void OnBirthWordSent(void* decal);
 
+// The decal elements the host holds now. Game thread.
+size_t Held();
+
 // The save replay begins: every element is retired without an end (the replay's destroys are no wipe). The count retired.
 size_t OnReplayBegin();
 

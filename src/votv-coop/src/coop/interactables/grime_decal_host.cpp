@@ -249,6 +249,8 @@ void OnBirthWordSent(void* decal) {
     else Announce(*el);
 }
 
+size_t Held() { return g_elems.size(); }
+
 size_t OnReplayBegin() {
     if (!g_session || g_session->role() != N::Role::Host) return 0;
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers) && !g_replayPeersSaid; ++slot)

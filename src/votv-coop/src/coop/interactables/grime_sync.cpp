@@ -64,8 +64,10 @@ uint32_t BitsOf(float f) {
 std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_streamedEnds{0}, g_passGen{0};
 // A save replay's window: open from its begin until kReplayWindowPasses index passes have completed after it. The ends the
 // host's funnel counts inside it are the ones the replay's deletes can have caused (Tallies counts only those as lowered).
+// `g_loweredAtOpen` is what had been counted when it opened, for the line that says what it counted.
 std::atomic<bool> g_replayWindow{false};
 constexpr uint32_t kReplayWindowPasses = 3;
+uint32_t g_loweredAtOpen = 0;
 
 // The pass: the decals the hub matched, each as a slot-and-serial reference with its place when the role had not met it, handed to
 // the role at the pass's end.
@@ -143,8 +145,9 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     if (ProbeLog())
         UE_LOGI("grime: %s pass found %zu decal(s) (%zu known)", isFull ? "full" : "tail", g_found.size(), g_total);
     // The replay's window closes with its kReplayWindowPasses-th pass.
-    if (g_passes.load(std::memory_order_relaxed) >= kReplayWindowPasses)
-        g_replayWindow.store(false, std::memory_order_relaxed);
+    if (g_passes.load(std::memory_order_relaxed) >= kReplayWindowPasses && g_replayWindow.exchange(false, std::memory_order_relaxed))
+        UE_LOGI("grime: the save replay's window closes after %u passes -- %u end(s) counted in it", kReplayWindowPasses,
+                g_lowered.load(std::memory_order_relaxed) - g_loweredAtOpen);
     g_found.clear();
     return g_total;
 }
@@ -182,13 +185,16 @@ bool ReplayWatchOff() {
 sg::Verdict OnLoadObjectsPre(const sg::Call&) {
     g_replays.fetch_add(1, std::memory_order_relaxed);
     g_replayWindow.store(true, std::memory_order_relaxed);
+    g_loweredAtOpen = g_lowered.load(std::memory_order_relaxed);
     g_passes.store(0, std::memory_order_relaxed);
+    UE_LOGI("grime: the save replay begins -- %zu decal element(s) held, the replay watch is %s, the window is open",
+            coop::grime_decal_host::Held(), ReplayWatchOff() ? "OFF" : "on");
     if (ReplayWatchOff()) return sg::Verdict::Run;
     ++g_replayEpoch;
     g_found.clear();
     g_total = 0;
     const size_t retired = coop::grime_decal_host::OnReplayBegin();
-    UE_LOGI("grime: the save replay begins -- %zu decal element(s) retired; its deletes are no wipe", retired);
+    UE_LOGI("grime: %zu decal element(s) retired; the replay's deletes are no wipe", retired);
     return sg::Verdict::Run;
 }
 
