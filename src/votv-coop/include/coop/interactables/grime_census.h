@@ -1,8 +1,9 @@
 // coop/interactables/grime_census.h -- the grime lane's place census, said once per world as its first full pass ends. Decals
-// stand twelve to a place on the rig's save; a decal's identity is its element (coop/interactables/grime_decal_host), and this
-// census only counts, for its own report, the places that hold more than one decal and says what values their decals hold: a
-// stroke lowers every cleanable decal in its sphere, each by its own class's strength, so decals at one place differ. DEV reads
-// only; game thread. Below it, the measure of the bind key (class and the location's float bits, the grime_key_measure row).
+// stand up to six to a place on the rig's save (the measured peak, client_sponge); a decal's identity is its element
+// (coop/interactables/grime_decal_host), and this census only counts, for its own report, the places that hold more than one
+// decal and says what values their decals hold: a stroke lowers every cleanable decal in its sphere, each by its own class's
+// strength, so decals at one place differ. DEV reads only; game
+// thread. Below it, the measure of the bind key (class and the location's float bits, the grime_key_measure row).
 
 #pragma once
 

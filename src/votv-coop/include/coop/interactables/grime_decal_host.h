@@ -1,7 +1,7 @@
 // coop/interactables/grime_decal_host.h -- every grime decal of the host's world is an element of its own (ElementType::Decal).
 //
-// Decals stand up to six to a place on the rig's save (the measured peak, client_sponge) at different values (a sponge lowers every decal in its sphere, each by its
-// own class's strength), so neither a place nor a value tells one from another. The host gives each decal a host-range element
+// Decals stand up to six to a place on the rig's save (the measured peak, client_sponge) at different values (a sponge lowers
+// every decal in its sphere, each by its own class's strength), so neither a place nor a value tells one from another. The host gives each decal a host-range element
 // id when it first indexes it, and every change on the wire names that id (grime_decal_wire, GrimeChange): MTA's server hands
 // every element an id as it is made (reference/mtasa-blue/Server/mods/deathmatch/logic/CElementIDs.cpp:23), and its client learns
 // it from the create (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723, Packet_EntityAdd).

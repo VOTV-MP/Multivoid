@@ -403,7 +403,7 @@ void FreeElem(uint16_t eid, bool offer) {
     if (!ours || !offer) return;
     const auto k = g_known.find(decal);
     if (k == g_known.end() || !k->second.ref.Is(decal)) return;
-    if (!TakePending(decal, k->second)) g_unbound[key].push_back(decal);
+    if (!TakePending(decal, k->second)) g_unbound[k->second.key].push_back(decal);
 }
 
 // A bound decal's end of play that this lane did not cause: its level streamed out, or the world tore down.
