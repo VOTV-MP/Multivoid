@@ -119,6 +119,9 @@ UE_FACT_FN(kRowBrokenBombBottle, "spawn_authority", L"prop_bombBottle_C", L"brok
 UE_FACT_FN(kRowAttemptExplodePuffball, "spawn_authority", L"prop_puffballMature_C", L"attemptExplode", Declared);
 UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowTimerJumpFossCrys, "spawn_authority", L"prop_fossCrys_C", L"timerJump", Declared);
+// A goose's Rufus (an NPC mirror on a client) dies of a hard landing in its ImpactDamage: a mirror's own landing ended it on that
+// client alone while the host's stood. Its death is the host's, and crosses as the NPC's destroy.
+UE_FACT_FN(kRowImpactRufus, "spawn_authority", L"rufus_C", L"ImpactDamage", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -248,6 +251,7 @@ constexpr Row kRows[] = {
     // host's burst and spores cross on the world-actor lane, so a client's copy rolls and throws none.
     {&kRowAttemptExplodePuffball,         "puffballMature.attemptExplode"},
     {&kRowBeginPlayPuffBurst,             "puffballExplosion.ReceiveBeginPlay"},
+    {&kRowImpactRufus,                    "rufus.ImpactDamage"},
     // A fossil crystal's timer rolls its hop and its burial (a buried item born, the crystal gone); the host's hop
     // crosses as the prop's motion, its buried item on the build lane and its going as a prop destroy.
     {&kRowTimerJumpFossCrys,              "fossCrys.timerJump"},
