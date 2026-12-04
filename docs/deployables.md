@@ -134,6 +134,7 @@ built reach a joiner only through the save.
 |---|---|
 | The deployables other than the hook, the rope and the garden hose (nail gun, wall builder, explosives, fishing rod, physgun) are not synced; a nail or a wall placed by one peer reaches the others only through the save at their next join | `[V]` no lane under `coop/props` catches them |
 | A hook whose save key the wire cannot carry (over 31 characters), or that has none, is not taken on a client: the press is refused there. The lane's hooks carry 23; the game's own keys and the level's hook were not measured | `[?]` `coop/items/hook_retrieve` |
+| The timed explosives and the fishing rod are not synced | `[V]` no lane carries them |
 | A garden hose reaches the others only once it is finished: while one player lays it, the others see the faucet without it. A sprinkler a hose ties is made static by the coil on the laying peer only | `[V]` `coop/world/ground_hose_sync` sends no laying hose; `prop_sprinkler_C`'s `connectHose` calls `setPropProps`, which the lane does not replay |
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |
 | A client's hook into the ATV ties the host's ATV against the client's puppet; whether the ATV lane's corrector carries that pull back to the client's copy is not measured | `[?]` `coop/items/hook_constraint` ties any keyed actor the bite resolves; `coop/interactables/atv_sync` corrects rather than parks |
@@ -194,3 +195,6 @@ An IGP and a gravity gun in a running microwave (a blast, a charge into a soft p
 ran on every copy; a client refuses each, and the host's blast, conversion, pose and hits cross. A spooky pumpkin's take is
 asked of the host (op 28), whose copy counts it on the Halloween master. `[V]` (`groupj`, three peers): the boar stood at the
 host's place on slot 1; slot 1's pumpkin take ran on the host.
+A soft physgun in the world is the host's to tick and charge; one in a player's hand turns into a gravity gun there, and
+that gun is the player's birth (the hand-tool frame of `coop/props/prop_spawn_authoring`). `[V]` (`physgun`, three peers):
+slot 1's charge of a world soft physgun was refused; its soft physgun in hand became one gravity gun on every peer.
