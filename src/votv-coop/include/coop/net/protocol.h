@@ -1745,7 +1745,8 @@ enum class ReliableKind : uint16_t {
     // pre-world. Late join: none, a shot is an act. ShotReportPayload.
     ShotReport = 359,
     // CLIENT->HOST: more hits of a shot already reported, or hits a shot actor counted after its body ended, by the shot's
-    // number (at most 6 per message). Same direction, relay and late-join answer as ShotReport. ShotHitPayload.
+    // number (at most 6 per message), or the RETIRE of a sticky bomb that died without its blast (flag bit 0, no entries).
+    // Same direction, relay and late-join answer as ShotReport. ShotHitPayload.
     ShotHit = 373,
     // HOST->CLIENTS: a judged shot as the host accepted it, so each peer shows it: the shooter's slot, its row and number,
     // and the origin, direction and end; flag bit 0 SPENT says the shot's blast happened and its show copy ends. Host
@@ -5817,6 +5818,7 @@ static_assert(sizeof(ShotHitEntry) == 36, "ShotHitEntry must be 36 bytes");
 inline constexpr uint8_t kShotReportMaxHits = 5;
 inline constexpr uint8_t kShotHitMaxHits    = 6;
 inline constexpr uint8_t kShotCueSpent      = 1;  // ShotCue.flags bit 0: the blast happened, the show copy ends
+inline constexpr uint8_t kShotHitRetire     = 1;  // ShotHit.flags bit 0: the shot's actor died without its blast; no entries
 
 // A shot a client's gun fired (ShotReport). The wire carries the 40 bytes before `hits` and `nHits` entries after them.
 struct ShotReportPayload {
@@ -5832,8 +5834,9 @@ static_assert(offsetof(ShotReportPayload, hits) == 40, "ShotReportPayload's fixe
 static_assert(sizeof(ShotReportPayload) == 220, "ShotReportPayload must be 220 bytes at its most");
 static_assert(sizeof(ShotReportPayload) <= 256 - 20 - 8, "ShotReportPayload must fit in one reliable datagram");
 
-// More hits of a reported shot (ShotHit). The wire carries the 4 bytes before `hits` and `nHits` entries after them; flags is
-// reserved and must be 0.
+// More hits of a reported shot (ShotHit). The wire carries the 4 bytes before `hits` and `nHits` entries after them. flags is
+// 0, or kShotHitRetire with exactly 0 entries: the shot's actor died with no blast, so the host stops counting it open. Every
+// other flag bit is reserved and refused.
 struct ShotHitPayload {
     uint16_t     shotSeq;
     uint8_t      nHits;

@@ -208,9 +208,10 @@ void TickClient() {
         }
         // The tool's announce sends it. A look at the hand since the click that left the tool unannounced means it
         // never will be: dropped. No look yet -- the hand lane may not have started -- the light waits. The tool's
-        // announce and the use travel separately, the shape EX-2 inherited (explosion_request_client.cpp). Source
-        // sends them in one command (reference/source-sdk-2013/src/game/client/in_main.cpp:1176); VOTV's hand lane
-        // is a separate stream, so the client waits.
+        // announce and the use travel separately, the shape the shots outbox holds a report in
+        // (coop/shots/shot_outbox.cpp). Source sends them in one command
+        // (reference/source-sdk-2013/src/game/client/in_main.cpp:1176); VOTV's hand lane is a separate stream, so the
+        // client waits.
         if (!coop::hand_item::OwnAnnounced(ToolClass(h.tool))) {
             if (coop::hand_item::OwnHandLookSeq() == h.lookSeq) return;
             ++g_counters.notAnnounced;

@@ -53,14 +53,20 @@ UE_FACT_FN(kRowFireWitch,    "shots", L"car1_witch_C", L"InpActEvt_LeftMouseButt
 constexpr int kTagFire = 0x53484652;  // 'SHFR'
 
 constexpr int kBodies = 5;
-const ue_wrap::facts::Function* const kFireRows[kBodies] = {&kRowFireGun, &kRowFireCrossbow, &kRowFireRpg,
-                                                            &kRowFireSticky, &kRowFireWitch};
-const wchar_t* const                  kBodyNames[kBodies] = {L"prop_funGun_C", L"prop_funGun_crossbow_C",
-                                                             L"prop_funGun_rpg_C", L"prop_funGun_stickyLauncher_C",
-                                                             L"car1_witch_C"};
-// The row each body fires for, by id, or 0 where the gun's class names it (the base body is the pistol's, the shotgun's
-// and the minigun's). A launcher's body is one row's: a rapid rpg runs the rpg's body.
-constexpr uint8_t kBodyRowId[kBodies] = {0, 0, 5, 6, 7};
+
+// One watched body, every per-body fact in one place (kDefs, below): its function row, the class name the log says, the row
+// it fires for by id (0 where the gun's class names it: the base body is the pistol's, the shotgun's and the minigun's; a
+// launcher's body is one row's, and a rapid rpg runs the rpg's body), and the pre and post of its instantiation.
+struct BodyDef {
+    const ue_wrap::facts::Function* row;
+    const wchar_t*                  name;
+    uint8_t                         rowId;
+    SG::PreFn                       pre;
+    SG::PostFn                      post;
+};
+
+// The row id of body `b`, defined with the table.
+uint8_t RowIdOf(int b);
 
 // The install runs off the pump every tick, so a watch that is refused is retried on a one-second throttle, at most 30
 // tries, then said once; never a per-tick retry.
@@ -93,6 +99,7 @@ constexpr size_t kMaxEntries = MaxEntries();
 struct Body {
     ue_wrap::CachedObjRef fn;
     ue_wrap::CachedObjRef gun;
+    ue_wrap::CachedObjRef first;   // the first shot actor this body spawned: a launcher's origin is where it was made
     const Row*            row = nullptr;
     bool                  open = false;
     uint16_t              seq  = 0;
@@ -125,6 +132,10 @@ bool g_lostLogged = false;
 constexpr uint32_t kSaidCap = 20;
 uint32_t           g_bodiesSaid = 0;
 uint32_t           g_bornSaid   = 0;
+
+// The registry's sticky bombs are looked at on every kRetireEveryTicks-th tick of a client.
+constexpr uint32_t kRetireEveryTicks = 30;
+uint32_t           g_retireTick      = 0;
 
 bool Running() {
     const coop::net::Session* s = g_session.load(std::memory_order_acquire);
@@ -208,6 +219,24 @@ bool ReadView(void* gun, FVector& origin, FVector& dir) {
     return MuzzleView(gun, loc, rot) && TakeView(loc, rot, origin, dir);
 }
 
+// A launcher's shot starts where its first projectile was made, not where its aim is read from: the witch car has no gun to
+// read the view of, and the character's eye view point is not where its rocket leaves. Read when the body ends, with its
+// spawn finished (the unfinished actor has no root yet). False when the actor is gone or its place does not read.
+bool TakeBornOrigin(Body& b) {
+    void*   actor = b.first.Get();
+    FVector loc{};
+    if (!actor || !ue_wrap::engine::TryGetActorLocation(actor, loc)) return false;
+    if (!std::isfinite(loc.X) || !std::isfinite(loc.Y) || !std::isfinite(loc.Z)) return false;
+    b.origin = loc;
+    return true;
+}
+
+// The body ends: a launcher's origin is its first projectile's place (a body that made none reports nothing, so its view
+// stays), and a body that read no aim, or whose projectile's place did not read, has no origin to report.
+void SettleOrigin(Body& b) {
+    if (b.row->kind == Kind::Launcher && b.nBorn > 0 && b.viewRead) b.viewRead = TakeBornOrigin(b);
+}
+
 // A shot's end as the body knows it when it ends. A hitscan shot's is its first hit's point, else its trace's length from
 // the origin; a spawn row's is a direction hint, the point 0.1 s of its speed along the aim.
 FVector EndOf(const Body& b) {
@@ -254,7 +283,11 @@ void SendShot(Body& b, const FVector& end) {
 void CloseOrphan(Body& b) {
     b.open = false;
     ++coop::shots::detail::MutCounters().orphaned;
-    if (IsClient() && b.row) SendShot(b, b.viewRead ? EndOf(b) : FVector{});
+    if (IsClient() && b.row) {
+        SettleOrigin(b);
+        SendShot(b, b.viewRead ? EndOf(b) : FVector{});
+        coop::shots::outbox::BodyClosed(b.seq);
+    }
     b.nEntries = 0;
     if (g_orphanLogged) return;
     g_orphanLogged = true;
@@ -264,13 +297,14 @@ void CloseOrphan(Body& b) {
 
 template <int B>
 SG::Verdict OnFirePre(const SG::Call& call) {
+    static_assert(B >= 0 && B < kBodies, "a body's instantiation is a place of the per-body arrays");
     Body& b = g_body[B];
     if (!b.fn.Is(call.function)) b.fn.Set(call.function);
     if (!Running() || !call.object) return SG::Verdict::Run;
     if (b.open) CloseOrphan(b);
     if (!b.gun.Is(call.object)) {
         b.gun.Set(call.object);
-        b.row = kBodyRowId[B] != 0 ? FindRow(kBodyRowId[B]) : RowOfGunClass(R::ClassNameOf(call.object));
+        b.row = RowIdOf(B) != 0 ? FindRow(RowIdOf(B)) : RowOfGunClass(R::ClassNameOf(call.object));
     }
     if (!b.row) {
         ++g_counters.unrowed;
@@ -284,23 +318,30 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.open      = true;
     b.nEntries  = 0;
     b.nBorn     = 0;
+    b.first.Reset();
     b.viewRead  = ReadView(call.object, b.origin, b.dir);
+    if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
     return SG::Verdict::Run;
 }
 
 template <int B>
 void OnFirePost(const SG::Call&) {
+    static_assert(B >= 0 && B < kBodies, "a body's instantiation is a place of the per-body arrays");
     Body& b = g_body[B];
     if (!b.open) return;
     b.open = false;
     ++g_counters.bodies;
     const bool say = g_bodiesSaid < kSaidCap;
     if (say) ++g_bodiesSaid;
+    SettleOrigin(b);
     if (!b.viewRead) {
         if (say)
             UE_LOGI("shots: body seq=%u row=%u role=%s origin=unread end=unread hits=%u", static_cast<unsigned>(b.seq),
                     static_cast<unsigned>(b.row->id), RoleName(), static_cast<unsigned>(b.nEntries));
-        if (IsClient()) SendShot(b, FVector{});
+        if (IsClient()) {
+            SendShot(b, FVector{});
+            coop::shots::outbox::BodyClosed(b.seq);
+        }
         return;
     }
     const FVector end = EndOf(b);
@@ -308,7 +349,10 @@ void OnFirePost(const SG::Call&) {
         UE_LOGI("shots: body seq=%u row=%u role=%s origin=(%.0f,%.0f,%.0f) end=(%.0f,%.0f,%.0f) hits=%u",
                 static_cast<unsigned>(b.seq), static_cast<unsigned>(b.row->id), RoleName(), b.origin.X, b.origin.Y,
                 b.origin.Z, end.X, end.Y, end.Z, static_cast<unsigned>(b.nEntries));
-    if (IsClient()) SendShot(b, end);
+    if (IsClient()) {
+        SendShot(b, end);
+        coop::shots::outbox::BodyClosed(b.seq);
+    }
 }
 
 // ---- the claim -------------------------------------------------------------------------------------------------------
@@ -395,8 +439,18 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
     return true;
 }
 
-constexpr SG::PreFn  kFirePre[kBodies]  = {&OnFirePre<0>, &OnFirePre<1>};
-constexpr SG::PostFn kFirePost[kBodies] = {&OnFirePost<0>, &OnFirePost<1>};
+// The five bodies, one row each: the count is asserted against kBodies, which sizes every per-body array, so a body added
+// here and not there (or the reverse) does not build.
+constexpr BodyDef kDefs[] = {
+    {&kRowFireGun,      L"prop_funGun_C",                0, &OnFirePre<0>, &OnFirePost<0>},
+    {&kRowFireCrossbow, L"prop_funGun_crossbow_C",       0, &OnFirePre<1>, &OnFirePost<1>},
+    {&kRowFireRpg,      L"prop_funGun_rpg_C",            5, &OnFirePre<2>, &OnFirePost<2>},
+    {&kRowFireSticky,   L"prop_funGun_stickyLauncher_C", 6, &OnFirePre<3>, &OnFirePost<3>},
+    {&kRowFireWitch,    L"car1_witch_C",                 7, &OnFirePre<4>, &OnFirePost<4>},
+};
+static_assert(sizeof(kDefs) / sizeof(kDefs[0]) == kBodies, "every watched body has one row of kDefs");
+
+uint8_t RowIdOf(int b) { return kDefs[b].rowId; }
 
 bool AllSettled() {
     for (const Watch& w : g_watch)
@@ -415,8 +469,21 @@ void ForgetBodies() {
         b.open     = false;
         b.nEntries = 0;
         b.gun.Reset();
+        b.first.Reset();
         b.row = nullptr;
     }
+}
+
+// A sticky bomb whose actor died with no blast ask is told to the host, which stops counting its shot among the open ones.
+// The registry is read on every thirtieth tick, and only while it holds a sticky bomb or one's death waits: nothing is
+// done when none was ever fired, and on a host, whose bombs the host judges itself, nothing is sent.
+void SendRetired() {
+    if (!IsClient() || !registry::WatchingStickies()) return;
+    if (++g_retireTick < kRetireEveryTicks) return;
+    g_retireTick = 0;
+    uint16_t seqs[registry::kCap];
+    const size_t n = registry::TakeRetired(seqs, registry::kCap);
+    for (size_t i = 0; i < n; ++i) outbox::QueueRetire(seqs[i]);
 }
 
 }  // namespace
@@ -435,11 +502,11 @@ void Install(coop::net::Session* s) {
         Watch& w = g_watch[i];
         if (w.live || w.gaveUp) continue;
         if (!w.registered) {
-            if (SG::WatchName(*kFireRows[i], kTagFire, kFirePre[i], kFirePost[i])) {
+            if (SG::WatchName(*kDefs[i].row, kTagFire, kDefs[i].pre, kDefs[i].post)) {
                 w.registered = true;
             } else if (++w.tries >= kMaxResolveTries) {
                 w.gaveUp = true;
-                UE_LOGE("shots: fire watch %ls gave up: the script gate refused it %d times", kBodyNames[i],
+                UE_LOGE("shots: fire watch %ls gave up: the script gate refused it %d times", kDefs[i].name,
                         kMaxResolveTries);
             }
         }
@@ -451,12 +518,12 @@ void Install(coop::net::Session* s) {
     for (int i = 0; i < kBodies; ++i) {
         Watch& w = g_watch[i];
         if (!w.registered || w.live || w.gaveUp) continue;
-        if (SG::NameWatchLive(*kFireRows[i], kTagFire)) {
+        if (SG::NameWatchLive(*kDefs[i].row, kTagFire)) {
             w.live = true;
-            UE_LOGI("shots: fire watch %ls live", kBodyNames[i]);
-        } else if (SG::NameWatchSettled(*kFireRows[i], kTagFire)) {
+            UE_LOGI("shots: fire watch %ls live", kDefs[i].name);
+        } else if (SG::NameWatchSettled(*kDefs[i].row, kTagFire)) {
             w.gaveUp = true;
-            UE_LOGE("shots: fire watch %ls gave up: it settled dead in the script gate", kBodyNames[i]);
+            UE_LOGE("shots: fire watch %ls gave up: it settled dead in the script gate", kDefs[i].name);
         }
     }
 }
@@ -472,6 +539,7 @@ void Tick() {
             if (!fn || !SG::IsBodyActive(fn)) CloseOrphan(b);
         }
     }
+    SendRetired();
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
@@ -488,6 +556,7 @@ void OnBirth(void* sourceObject, void* born) {
         const uint8_t slot = coop::players::Registry::Get().LocalPeerId();
         registry::Add(born, registry::Info{slot, b.seq, b.row->id});
         ++g_counters.born;
+        if (b.nBorn == 0) b.first.Set(born);
         if (b.nBorn < UINT8_MAX) ++b.nBorn;
         if (g_bornSaid < kSaidCap) {
             ++g_bornSaid;
@@ -533,6 +602,7 @@ void OnDisconnect() {
     g_unrowedLogged = false;
     g_lostLogged    = false;
     g_bodiesSaid    = 0;
+    g_retireTick    = 0;
 }
 
 }  // namespace coop::shots

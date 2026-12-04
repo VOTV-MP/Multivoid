@@ -20,8 +20,9 @@ constexpr uint8_t kSlot = 1;                             // the one slot the fam
 
 // What the client holds in its hand for the arm.
 enum class Hand : uint8_t { Empty, Rpg, Sticky, Grenade };
-// Plain: one run of messages. The others carry a mechanism of their own.
-enum class Mode : uint8_t { Plain, Story, NotReady, Flood, Evicted, Rejoin };
+// Plain: one run of messages. The others carry a mechanism of their own; Paced sends its reports at the row's own refill, so
+// the rate bucket refuses none.
+enum class Mode : uint8_t { Plain, Story, NotReady, Flood, Evicted, Rejoin, Paced };
 
 // A refusal reason of the shots lane (coop/shots/shot_counters.h, matched by its text) and how many are wanted.
 struct ShotWant {

@@ -125,6 +125,8 @@ Served JudgeShotBlast(uint8_t slot, Slot&, const RequestItem& it) {
         Refuse(slot, Refusal::UnknownShot);
         return Served::Done;
     }
+    // The shot's one blast is spent on any decided ask, accepted or not; a wait (above) spends nothing.
+    SJ::SpendBlast(slot, seq);
     // The shot's row says which blast it may ask for: a rocket's row asks for srcClass 1, a sticky bomb's for 2.
     if (shot.row->blastSrc != p.srcClass) {
         Refuse(slot, Refusal::Malformed);
@@ -155,10 +157,7 @@ Served JudgeShotBlast(uint8_t slot, Slot&, const RequestItem& it) {
         Refuse(slot, Refusal::Reach);
         return Served::Done;
     }
-    if (HostSpawn(slot, src, p.loc, 0.0f)) {
-        SJ::SpendBlast(slot, seq);
-        NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
-    }
+    if (HostSpawn(slot, src, p.loc, 0.0f)) NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
     return Served::Done;
 }
 

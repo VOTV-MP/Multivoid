@@ -5,14 +5,14 @@
 //     gun; a new shot number; the origin within the row's reach, widened by the round trip; the end within range and,
 //     for a trace, its cone and in front of the puppet's aim (as of arrival); for a shot that lives until its blast, fewer
 //     than 16 open; a token in the row's bucket. It is kept in the slot's ring (shot_ring.h), judged or refused.
-//   - A ShotHit is refused whole when the slot is not world-ready or alive, its shot is unknown, or its row has no token.
-//   - Each entry spends one of the shot's attempts (twice its row's hits), applied or refused, and is judged against its shot: judged, alive, hits left; a
-//     creature or prop the host owns, with the hit on it; the hit where the row's shot reaches (a trace: range, cone, in
-//     front of the aim, sight; a flight: speed times time, within the range). It is applied through the hit lane's own
-//     appliers, its damage cut to the row's cap per hit. A refused entry that struck a prop converges the host's copy.
+//   - A ShotHit is refused whole when the slot is not world-ready or alive or its shot is unknown. A RETIRE (a ShotHit
+//     with the retire flag and no entries: its sticky bomb died without a blast) spends the shot's blast.
+//   - Each entry spends one of the shot's attempts (twice its row's hits) and is judged against its shot: judged, alive,
+//     hits left; a creature or prop the host owns, with the hit on it; the hit where the row's shot reaches (a trace:
+//     range, cone, in front of the aim, sight; a flight: speed times time, within the range). It is applied through the
+//     hit lane's own appliers, its damage cut to the row's cap per hit; a refused one that struck a prop converges it.
 // A slot's queue, ring and buckets clear with its occupant and at a world change; every refusal is counted and the first
-// 20 of each kind are said. MTA bounds a bullet by the shooter's place and the weapon's range (CBulletsyncPacket.cpp:
-// 156-210); here the hit's damage is the host's too, since a creature or prop is its element.
+// 20 of each kind are said. MTA bounds a bullet by the shooter's place and range (CBulletsyncPacket.cpp:156-210).
 
 #pragma once
 
@@ -47,7 +47,7 @@ struct JudgedShot {
 // HOST: the state of the slot's shot `seq` as of `nowMs` (the blast's arrival).
 Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out);
 
-// HOST: the shot's blast happened; a second blast that names it is refused as Spent.
+// HOST: the shot's one blast is decided, accepted or refused; a second blast that names it is refused as Spent.
 void SpendBlast(uint8_t slot, uint16_t seq);
 
 // Store the session; called every load tick.

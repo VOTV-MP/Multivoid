@@ -8,7 +8,8 @@
 //     ends it at once (NoteUnsent), so the prop reads as not authored and the next swing mints again.
 //   - The blast ask of a launcher's shot (an ExplosionRequest the explosion lane makes at the rocket's or the bomb's blast)
 //     rides the same queue: it waits behind the shot's report while that is queued, so the host has the shot first, and
-//     leaves with it when the report is dropped. The explosion lane counts what became of its asks through OutboxHooks;
+//     leaves with it when the report is dropped; an ask made while the shot's own fire body still runs is held until the body
+//     ends and its report is queued. A RETIRE (a sticky bomb that died without a blast) is ordered the same way. The explosion lane counts what became of its asks through OutboxHooks;
 //     this module never includes it.
 // Every drop is counted and said once. Game thread.
 
@@ -50,6 +51,15 @@ void SetHooks(const OutboxHooks& hooks);
 // The blast ask of shot `p.shotId` (the report's number): it goes now when its report has gone, waits behind the report when
 // that is still queued, and is dropped, counted through the hooks, when the report was dropped.
 void QueueBlastAsk(const coop::net::ExplosionRequestPayload& p);
+
+// A sticky bomb's death with no blast: the RETIRE of shot `seq`, ordered behind the shot's report like a blast ask. It is
+// dropped silently when the report was dropped, since the host has no shot to retire.
+void QueueRetire(uint16_t seq);
+
+// A launcher's fire body of shot `seq` began, and ended with its report queued (or none to queue). A blast ask of the shot
+// that is made between the two is held, and leaves behind the report when the body ends.
+void BodyOpened(uint16_t seq);
+void BodyClosed(uint16_t seq);
 
 // The report of a shot of `row`: it goes now, or waits for the hand announce behind the messages queued before it.
 void QueueReport(const Row& row, const coop::net::ShotReportPayload& p);

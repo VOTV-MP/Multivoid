@@ -96,13 +96,18 @@ const char* ReadHit(const net::Session::ReliableMessage& msg, net::ShotHitPayloa
     constexpr size_t kHead = offsetof(net::ShotHitPayload, hits);
     if (msg.payloadLen < kHead) return "ShotHit shorter than its fixed part";
     std::memcpy(&p, msg.payload, kHead);
+    if (p.shotSeq == 0) return "ShotHit seq of 0";
+    // A RETIRE names its shot and nothing else: no entries, and no other flag.
+    if (p.flags == net::kShotHitRetire) {
+        if (p.nHits != 0 || msg.payloadLen != kHead) return "ShotHit retire carries entries";
+        return nullptr;
+    }
+    if (p.flags != 0) return "ShotHit reserved flags set";
     if (p.nHits == 0) return "ShotHit carries no entry";
     if (p.nHits > net::kShotHitMaxHits) return "ShotHit hit count over its cap";
     if (msg.payloadLen != kHead + sizeof(net::ShotHitEntry) * p.nHits)
         return "ShotHit length does not match its hit count";
     std::memcpy(p.hits, msg.payload + kHead, sizeof(net::ShotHitEntry) * p.nHits);
-    if (p.shotSeq == 0) return "ShotHit seq of 0";
-    if (p.flags != 0) return "ShotHit reserved flags set";
     return EntriesRefusal(p.hits, p.nHits, nullptr);
 }
 

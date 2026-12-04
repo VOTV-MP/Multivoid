@@ -3,8 +3,9 @@
 // of the shot (its place, aim and end), when the host received it, how many hits it may still take, how many entries the
 // judge may still look at and whether its blast has happened. A shot the judge refused is kept too, marked refused, so a hit
 // that names it is refused for that reason and not as an unknown shot. When the ring is full the entry that goes is the
-// first expired one, else the oldest of a hitscan row, else the oldest. A row whose shot lives until its blast holds at most
-// kUntilBlastLiveCap live entries (a judged shot whose blast has not happened); the judge refuses the next. Game thread.
+// first one that is over (its life has passed, or it lives until its blast and has none to wait for: refused, or spent), else
+// the oldest of a hitscan row, else the oldest. A row whose shot lives until its blast holds at most kUntilBlastLiveCap live
+// entries (a judged shot whose blast has not happened); the judge refuses the next. Game thread.
 
 #pragma once
 
@@ -22,6 +23,7 @@ struct Entry {
     uint8_t  hitsLeft   = 0;  // how many more hits the shot may count, from the row's total
     uint8_t  attemptsLeft = 0; // entries the judge may still look at, applied or refused: twice the row's hits
     bool     blastSpent = false;
+    bool     expiryNoted = false;  // its life has passed and the ring has counted that
     float    origin[3]  = {};
     float    dir[3]     = {};
     float    end[3]     = {};
@@ -34,7 +36,7 @@ inline constexpr size_t kCap = 128;
 inline constexpr size_t kUntilBlastLiveCap = 16;
 
 // Whether `e` can no longer be named at `nowMs`: its row's entry life and the retransmit slack have passed. A row whose
-// shot lives until its blast never expires.
+// shot lives until its blast never expires by time.
 bool Expired(const Entry& e, uint64_t nowMs);
 
 class Ring {
@@ -49,6 +51,10 @@ public:
     // The judged shots of a row that lives until its blast whose blast has not happened.
     size_t OpenUntilBlast() const;
 
+    // The entries whose life has passed since the last call, each counted once (the ones Add let go included). The entry
+    // stays in the ring: a hit or a blast that names it is still answered as an expired shot.
+    size_t TakeExpired(uint64_t nowMs);
+
     // Whether the next Add pushes an entry out.
     bool Full() const { return n_ == kCap; }
 
@@ -56,9 +62,11 @@ public:
 
 private:
     void Erase(size_t i);
+    void NoteExpired(uint64_t nowMs);
 
     Entry  e_[kCap];
-    size_t n_ = 0;
+    size_t n_       = 0;
+    size_t expired_ = 0;   // counted, not yet taken
 };
 
 }  // namespace coop::shots::ring

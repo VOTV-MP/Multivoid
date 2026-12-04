@@ -26,8 +26,8 @@ using Clock = std::chrono::steady_clock;
 using Vec = ue_wrap::FVector;
 
 constexpr auto kBound = std::chrono::seconds(60);  // a step's bound, never a wait; what it says is each arm's own (the request arms: INVALID)
-// The request arms' judging window, each half: the client's legs come first, and request_expiry's host half waits the shot
-// table's life of a shot (30 s) and its slack (2 s) on top of them. One bound for both halves. A count still short at it
+// The request arms' judging window, each half: the client's legs come first, and request_expiry's host half waits the ring's
+// life of a rocket's shot (32 s) and its slack (1 s) on top of them. One bound for both halves. A count still short at it
 // says INVALID (a count past its want is the FAIL, at once), the witch arm's two halves included.
 constexpr auto kJudgeBound = std::chrono::seconds(120);
 constexpr float kFlyDistance = 100.f;
@@ -114,6 +114,7 @@ struct RequestWant {
     uint32_t blasts;
     int      born;
     uint32_t waitedMin;
+    uint32_t expired = 0;  // host: ring entries whose life passed (request_expiry's one shot, which no blast names)
 };
 const RequestWant& RequestWantOf(Arm a);
 

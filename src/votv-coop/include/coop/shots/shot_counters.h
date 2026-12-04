@@ -13,7 +13,8 @@ namespace coop::shots {
 // A row's wire id indexes judgedBy; the ids of the table stay below this.
 inline constexpr size_t kRowIdSpace = 16;
 
-// The distinct refusal reasons kept; a reason past them is counted under "other".
+// The table's size: kReasonCap - 1 distinct refusal reasons, each in its slot for the session, and the last slot is "other",
+// where every reason past them is counted.
 inline constexpr size_t kReasonCap = 40;
 
 struct ReasonCount {
@@ -24,18 +25,26 @@ struct ReasonCount {
 struct LaneCounters {
     // HOST: reports the judge passed (in all, and by the row each named), ShotReport and ShotHit messages refused at the
     // receive boundary or by the judge (each counted once, under its reason), the times a head waited for a hand state the
-    // hand lane still owed (a head that waits again counts again), and ring entries pushed out by the cap.
+    // hand lane still owed (a head that waits again counts again), the times a blast ask waited behind its shot's report
+    // still queued (counted again each time it waits), ring entries pushed out by the cap, ring entries that reached the
+    // end of their life (each counted once), and the RETIRE messages of sticky bombs that died without a blast: taken, and
+    // those that named an unknown or already spent shot.
     uint64_t    judged = 0;
     uint64_t    judgedBy[kRowIdSpace] = {};
     uint64_t    refused = 0;
     ReasonCount reasons[kReasonCap] = {};
     size_t      nReasons = 0;
     uint64_t    waited = 0;
+    uint64_t    waitedOnShot = 0;
     uint64_t    ringEvicted = 0;
-    // CLIENT: reports and hit messages sent, messages dropped unsent (a report the hand never announced, a full queue, a
-    // send the session refused), and fire bodies that began and never ended.
+    uint64_t    ringExpired = 0;
+    uint64_t    retired = 0;
+    uint64_t    retireNoop = 0;
+    // CLIENT: reports, hit messages and RETIRE messages sent, messages dropped unsent (a report the hand never announced,
+    // a full queue, a send the session refused), and fire bodies that began and never ended.
     uint64_t    reportsSent = 0;
     uint64_t    hitMsgsSent = 0;
+    uint64_t    retiresSent = 0;
     uint64_t    dropped = 0;
     uint64_t    orphaned = 0;
 };

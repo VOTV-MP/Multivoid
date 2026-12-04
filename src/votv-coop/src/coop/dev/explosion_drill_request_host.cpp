@@ -80,6 +80,7 @@ bool RequestHostTick(Arm arm) {
     const uint64_t captured = s.captured - h.sync0.captured;
     Compare(m, "captured", captured, w.blasts);
     Compare(m, "ringEvicted", sh.ringEvicted - h.shots0.ringEvicted, 0);
+    Compare(m, "ringExpired", sh.ringExpired - h.shots0.ringExpired, w.expired);
     Compare(m, "shotsRefused", sh.refused - h.shots0.refused, 0);
     for (int r = 0; r < static_cast<int>(ER::Refusal::Count); ++r)
         Compare(m, ER::RefusalName(static_cast<ER::Refusal>(r)), c.refused[r] - h.req0.refused[r], 0);

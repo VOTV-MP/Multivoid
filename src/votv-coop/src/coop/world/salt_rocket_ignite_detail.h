@@ -30,8 +30,8 @@ inline constexpr size_t kMaxPending = 8;
 // coop/element/intent_authority pads with the rocket's bounds and the puppet's lag.
 inline constexpr float kReachUU = 400.0f;
 
-// The window the sender's hand must have held the tool in, measured against the intent's receive time: EX-2's flat
-// window, which covers the hand lane's pacing.
+// The window the sender's hand must have held the tool in, measured against the intent's receive time: the shot judge's flat
+// window (kHolderWindowMs, coop/shots/shot_judge.cpp), which covers the hand lane's pacing.
 inline constexpr uint64_t kToolWindowMs = 2000;
 
 // A refusal after the first is said at most this often per sender.

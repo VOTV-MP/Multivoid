@@ -11,6 +11,9 @@ LaneCounters g_counters;
 
 constexpr const char* kOther = "other";
 
+// The reasons that get a slot of their own: the last slot of the table is "other"'s, so no reason is ever relabelled.
+constexpr size_t kOwnSlots = kReasonCap - 1;
+
 }  // namespace
 
 LaneCounters GetCounters() { return g_counters; }
@@ -32,14 +35,15 @@ void NoteRefusal(const char* why) {
         ++g_counters.reasons[i].n;
         return;
     }
-    if (g_counters.nReasons == kReasonCap) {
-        // The table is full: the reason lands in the last slot, which reads "other" from then on.
-        ReasonCount& last = g_counters.reasons[kReasonCap - 1];
-        last.why = kOther;
-        ++last.n;
+    if (g_counters.nReasons < kOwnSlots) {
+        g_counters.reasons[g_counters.nReasons++] = ReasonCount{why, 1};
         return;
     }
-    g_counters.reasons[g_counters.nReasons++] = ReasonCount{why, 1};
+    // Every own slot is taken: a new reason lands in the last slot, which has held nothing else.
+    ReasonCount& other = g_counters.reasons[kOwnSlots];
+    other.why          = kOther;
+    ++other.n;
+    g_counters.nReasons = kReasonCap;
 }
 
 void ResetCounters() { g_counters = LaneCounters{}; }

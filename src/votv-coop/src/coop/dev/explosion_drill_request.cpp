@@ -68,8 +68,9 @@ constexpr Spec kSpecs[] = {
     {"request_thrown", Arm::RequestThrown, Flow::Thrown, {0, {0, 0, 0}, 1, -1, 0}},
     // The shot waits on the hand state the hand lane still owes (waited >= 1; none = INCONCLUSIVE).
     {"request_switch", Arm::RequestSwitch, Flow::Switch, {1, {1, 0, 0}, 1, 1, 1}},
-    // No birth: the rocket ends by its own life; the shot is judged and no blast is asked.
-    {"request_expiry", Arm::RequestExpiry, Flow::Expiry, {1, {0, 0, 0}, 0, 0, 0}},
+    // No birth: the rocket ends by its own life; the shot is judged, no blast is asked, and the host's ring counts the
+    // shot's entry as expired (expired = 1).
+    {"request_expiry", Arm::RequestExpiry, Flow::Expiry, {1, {0, 0, 0}, 0, 0, 0, 1}},
     // Fired before the client's streams start: the shot waits in the outbox for the hand announce, so no timing bound.
     {"request_rocket_early", Arm::RequestRocketEarly, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0}, true},
     // The rapid launcher is a subclass of the plain one: the host's judge must take its shot as the plain one's.

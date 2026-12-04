@@ -27,7 +27,7 @@ constexpr Refusal kNone = Refusal::Count;
 // The arms: the messages each sends, then the host's expected deltas (reports judged, requests by kind, the shots lane's
 // refusals by reason, the explosion lane's one reason and its count). The reasons are the shots judge's own texts.
 const Spec kSpecs[] = {
-    {"explosion_malformed",        Arm::Malformed,      Hand::Empty,   Mode::Plain,    4,   0, {0, 0, 0}, {{"ShotReport seq of 0", 1}, {"ShotReport row not in the table", 1}, {"ShotReport point out of range", 1}}, Refusal::Malformed, 1, false},
+    {"explosion_malformed",        Arm::Malformed,      Hand::Empty,   Mode::Plain,    5,   0, {0, 0, 0}, {{"ShotReport seq of 0", 1}, {"ShotReport row not in the table", 1}, {"ShotReport point out of range", 1}}, Refusal::Malformed, 2, false},
     {"explosion_duplicate",        Arm::Duplicate,      Hand::Rpg,     Mode::Plain,    2,   1, {0, 0, 0}, {{"duplicate shot", 1}},       kNone,                0, false},
     {"explosion_unknown_shot",     Arm::UnknownShot,    Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
     {"explosion_consumed",         Arm::Consumed,       Hand::Rpg,     Mode::Plain,    3,   1, {1, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
@@ -44,6 +44,7 @@ const Spec kSpecs[] = {
     {"explosion_flood",            Arm::Flood,          Hand::Rpg,     Mode::Flood,    200, 0, {0, 0, 0}, {},                            kNone,                0, false},
     {"explosion_rejoin",           Arm::Rejoin,         Hand::Sticky,  Mode::Rejoin,   2,   1, {0, 0, 0}, {},                            Refusal::UnknownShot, 1, false},
     {"explosion_self_clamp",       Arm::SelfClamp,      Hand::Empty,   Mode::Plain,    1,   0, {0, 0, 1}, {},                            kNone,                0, true},
+    {"explosion_sticky_cap",       Arm::StickyCap,      Hand::Sticky,  Mode::Paced,    17,  16, {0, 0, 0}, {{"sticky cap", 1}},          kNone,                0, false},
 };
 
 bool g_holdSet = false;

@@ -241,7 +241,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sleepingbag_sync::OnDisconnect();
     coop::item_activate::OnDisconnect();
     coop::weather_sync::OnDisconnect();
-    coop::explosion_sync::OnDisconnect();  // the class table and the counters, and the request lane's queues, shot tables and client state
+    coop::explosion_sync::OnDisconnect();  // the class table, the counters, the request lane's queues, the shots lane's tables
     coop::explosion_parking::OnDisconnect();  // the counters, after a summary
     coop::interactable_sync::OnDisconnect();
     coop::keypad_sync::OnDisconnect();

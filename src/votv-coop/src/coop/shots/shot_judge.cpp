@@ -51,6 +51,10 @@ using ue_wrap::FVector;
 constexpr size_t kQueueCap     = 64;
 constexpr int    kServePerTick = 8;
 
+// The rings are read for expired entries on every thirtieth tick of the host.
+constexpr uint32_t kExpiryEveryTicks = 30;
+uint32_t           g_expiryTick      = 0;
+
 // A gun held this long before its report counts as in the hand: the hand lane's applied history trails the client's own
 // hand by the lane's pace, so an honest switch-then-shoot is judged against it.
 constexpr uint64_t kHolderWindowMs = 2000;
@@ -69,7 +73,7 @@ constexpr float kMinConeCm = 1.0f;
 constexpr float kDegToRad = 3.14159265358979f / 180.0f;
 
 // What the log says of a slot and a world: the first kSaidCap lines of each kind, then the totals at the world's end.
-enum Log : int { kJudged, kRefused, kApplied, kEntryRefused, kLogKinds };
+enum Log : int { kJudged, kRefused, kApplied, kEntryRefused, kRetired, kLogKinds };
 constexpr uint32_t kSaidCap = 20;
 
 static_assert(coop::net::kShotHitMaxHits >= coop::net::kShotReportMaxHits, "an Item holds either message's entries");
@@ -82,9 +86,11 @@ struct Look {
     FVector aim{};
 };
 
-// One queued message: a report (its place, aim and end, and its first entries) or a ShotHit (its entries alone).
+// One queued message: a report (its place, aim and end, and its first entries), a ShotHit (its entries alone) or a RETIRE
+// (a ShotHit with the retire flag and no entries).
 struct Item {
     bool                       isReport = false;
+    bool                       retire   = false;
     uint16_t                   seq      = 0;
     uint8_t                    row      = 0;
     uint8_t                    nHits    = 0;
@@ -464,6 +470,25 @@ Served ServeHit(uint8_t slot, SlotState& st, const Item& it) {
     return Served::Done;
 }
 
+// A RETIRE: the shot's sticky bomb died without a blast, so the shot no longer counts toward the slot's open ones. A shot
+// the ring does not hold, or whose blast already happened, has nothing to retire: counted and said, no more.
+Served ServeRetire(uint8_t slot, SlotState& st, const Item& it) {
+    LaneCounters& lane = coop::shots::detail::MutCounters();
+    ring::Entry*  sh   = st.ring.Find(it.seq);
+    if (!sh || sh->blastSpent) {
+        ++lane.retireNoop;
+        if (Allow(st, kRetired))
+            UE_LOGI("shots: retire of no open shot slot=%u seq=%u", static_cast<unsigned>(slot),
+                    static_cast<unsigned>(it.seq));
+        return Served::Done;
+    }
+    sh->blastSpent = true;
+    ++lane.retired;
+    if (Allow(st, kRetired))
+        UE_LOGI("shots: retired slot=%u seq=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq));
+    return Served::Done;
+}
+
 // A message reaches the queue only from a client slot that is world-ready, and only while the queue has room. The
 // puppet's eye and aim are read when it does, after the queue's room is known, so a flood pays no read.
 bool Enqueue(int slotIn, Item&& it) {
@@ -524,8 +549,9 @@ void OnReport(int slot, const coop::net::ShotReportPayload& p) {
 
 void OnHit(int slot, const coop::net::ShotHitPayload& p) {
     Item it;
-    it.seq   = p.shotSeq;
-    it.nHits = p.nHits;
+    it.seq    = p.shotSeq;
+    it.retire = (p.flags & coop::net::kShotHitRetire) != 0;
+    it.nHits  = p.nHits;
     for (uint8_t i = 0; i < p.nHits; ++i) it.hits[i] = p.hits[i];
     Enqueue(slot, std::move(it));
 }
@@ -535,7 +561,10 @@ Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out) {
     SlotState& st = g_slots[slot];
     // A report with the number still queued is not judged yet: the blast that names it waits (at most the 64 queued).
     for (const Item& it : st.queue)
-        if (it.isReport && it.seq == seq) return Found::Pending;
+        if (it.isReport && it.seq == seq) {
+            ++coop::shots::detail::MutCounters().waitedOnShot;
+            return Found::Pending;
+        }
     const ring::Entry* e = st.ring.Find(seq);
     if (!e || ring::Expired(*e, nowMs)) return Found::Absent;
     if (e->status == ring::Status::Refused) return Found::Refused;
@@ -559,10 +588,19 @@ void Tick() {
         for (int n = 0; n < kServePerTick && !st.queue.empty(); ++n) {
             const Item it = st.queue.front();
             const auto id = static_cast<uint8_t>(slot);
-            const Served r = it.isReport ? ServeReport(id, st, it) : ServeHit(id, st, it);
+            const Served r = it.isReport ? ServeReport(id, st, it) : it.retire ? ServeRetire(id, st, it) : ServeHit(id, st, it);
             if (r == Served::Wait) break;
             st.queue.pop_front();
         }
+    }
+    // The rings count the entries whose life has passed on a thirtieth tick: a count nothing waits on.
+    if (++g_expiryTick < kExpiryEveryTicks) return;
+    g_expiryTick = 0;
+    const uint64_t now = coop::net::NowMs();
+    for (int slot = 1; slot < coop::roster_ledger::kMaxSlots; ++slot) {
+        SlotState& st = g_slots[slot];
+        if (st.ring.Size() == 0) continue;
+        coop::shots::detail::MutCounters().ringExpired += st.ring.TakeExpired(now);
     }
 }
 

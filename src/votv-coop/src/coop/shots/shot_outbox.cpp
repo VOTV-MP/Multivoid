@@ -9,6 +9,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/props/hit_target_prop.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_registry.h"
 #include "coop/shots/shot_rows.h"
 
 #include "ue_wrap/core/log.h"
@@ -45,6 +46,7 @@ static_assert(coop::net::kShotHitMaxHits >= coop::net::kShotReportMaxHits, "an I
 struct Item {
     bool        isReport = false;
     bool        isAsk    = false;   // a blast ask: `ask` holds it, `seq` is its shot's number
+    bool        isRetire = false;   // a RETIRE: `seq` is its shot's number, no entries
     uint8_t     row      = 0;
     uint16_t    seq      = 0;
     uint8_t     n        = 0;
@@ -63,6 +65,17 @@ OutboxHooks                      g_hooks;
 uint16_t g_dead[kDeadCap] = {};
 size_t   g_deadCount      = 0;
 
+// The launcher bodies that are running now: a body's report is queued at its end, so a blast ask of its shot that is made
+// while it runs is held until then. At most one body of each of the five watched functions runs at a time.
+constexpr size_t kOpenCap = 8;
+uint16_t         g_open[kOpenCap] = {};
+size_t           g_openCount      = 0;
+
+// The asks held for an open body, each with the number of the shot it names (its own `seq`).
+constexpr size_t kHeldCap = 8;
+Item             g_held[kHeldCap];
+size_t           g_heldCount = 0;
+
 enum class Drop : uint8_t { NotAnnounced, QueueFull, NotSent, NoAim, ShotDropped, kCount };
 const char* const kDropName[] = {"the hand lane looked after the shot and did not announce its gun",
                                  "the queue was full", "the session took no reliable message",
@@ -78,6 +91,7 @@ Counters g_counters;
 uint32_t g_reportsSaid = 0;
 uint32_t g_hitsSaid    = 0;
 uint32_t g_asksSaid    = 0;
+uint32_t g_retiresSaid = 0;
 bool     g_dropSaid[static_cast<size_t>(Drop::kCount)] = {};
 
 coop::net::Session* SessionPtr() { return g_session.load(std::memory_order_acquire); }
@@ -172,7 +186,7 @@ bool Send(coop::net::Session& s, const Item& it) {
     coop::net::ShotHitPayload p{};
     p.shotSeq = it.seq;
     p.nHits   = it.n;
-    p.flags   = 0;
+    p.flags   = it.isRetire ? coop::net::kShotHitRetire : uint8_t{0};
     for (uint8_t i = 0; i < it.n; ++i) p.hits[i] = it.hits[i];
     const int len = static_cast<int>(offsetof(coop::net::ShotHitPayload, hits) + sizeof(ShotHitEntry) * it.n);
     return s.SendReliableToSlot(0, coop::net::ReliableKind::ShotHit, &p, len);
@@ -191,6 +205,12 @@ void NoteSent(const Item& it) {
         if (g_asksSaid++ < kSaidCap)
             UE_LOGI("shots: blast ask sent seq=%u src=%u", static_cast<unsigned>(it.seq),
                     static_cast<unsigned>(it.ask.srcClass));
+        return;
+    }
+    if (it.isRetire) {
+        ++lane.retiresSent;
+        if (g_retiresSaid++ < kSaidCap)
+            UE_LOGI("shots: retire sent seq=%u (its sticky bomb died without a blast)", static_cast<unsigned>(it.seq));
         return;
     }
     if (it.isReport) {
@@ -244,10 +264,59 @@ void MakeRoom() {
         DropFront(Drop::QueueFull);
 }
 
+bool IsBodyOpen(uint16_t seq) {
+    for (size_t i = 0; i < g_openCount; ++i)
+        if (g_open[i] == seq) return true;
+    return false;
+}
+
+// The shot's report is queued when its body ends: an ask or a RETIRE made while the body runs waits for that, so it leaves
+// behind the report. True when it was taken (held, or dropped for want of a place, counted).
+bool HoldForBody(const Item& it) {
+    if (!IsBodyOpen(it.seq)) return false;
+    if (g_heldCount < kHeldCap) {
+        g_held[g_heldCount++] = it;
+        return true;
+    }
+    NoteAskDropped(it, Drop::QueueFull);
+    NoteDropped(Drop::QueueFull, 1);
+    return true;
+}
+
+// A blast ask or a RETIRE of a shot, which the host must hear after the shot's report: it goes now when the report has gone,
+// waits behind it in the queue while that is queued, and is dropped, counted, when the session took no message for it.
+void PlaceBehindReport(const Item& it) {
+    // The report went and was dropped (a body's report is queued before its held asks are placed): the host has no shot.
+    if (IsDead(it.seq)) {
+        if (!it.isAsk) return;
+        NoteAskDropped(it, Drop::ShotDropped);
+        NoteDropped(Drop::ShotDropped, 1);
+        return;
+    }
+    bool behind = false;
+    for (const Item& q : g_queue)
+        if (q.isReport && q.seq == it.seq) {
+            behind = true;
+            break;
+        }
+    if (!behind) {
+        coop::net::Session* s = SessionPtr();
+        if (s && Send(*s, it)) return NoteSent(it);
+        NoteAskDropped(it, Drop::NotSent);
+        NoteDropped(Drop::NotSent, 1);
+        return;
+    }
+    MakeRoom();
+    g_queue.push_back(it);
+    Drain();
+}
+
 void Clear() {
     for (const Item& it : g_queue) EndSwings(it.hits, it.n);
     g_queue.clear();
-    g_deadCount = 0;
+    g_deadCount  = 0;
+    g_openCount  = 0;
+    g_heldCount  = 0;
 }
 
 }  // namespace
@@ -297,27 +366,36 @@ void QueueBlastAsk(const coop::net::ExplosionRequestPayload& p) {
     it.isAsk = true;
     it.seq   = static_cast<uint16_t>(p.shotId);
     it.ask   = p;
-    if (IsDead(it.seq)) {
-        NoteAskDropped(it, Drop::ShotDropped);
-        NoteDropped(Drop::ShotDropped, 1);
-        return;
+    coop::shots::registry::MarkAsked(it.seq);
+    if (!HoldForBody(it)) PlaceBehindReport(it);
+}
+
+void QueueRetire(uint16_t seq) {
+    Item it;
+    it.isRetire = true;
+    it.seq      = seq;
+    if (!HoldForBody(it)) PlaceBehindReport(it);
+}
+
+void BodyOpened(uint16_t seq) {
+    if (g_openCount < kOpenCap) g_open[g_openCount++] = seq;
+}
+
+void BodyClosed(uint16_t seq) {
+    for (size_t i = 0; i < g_openCount; ++i) {
+        if (g_open[i] != seq) continue;
+        g_open[i] = g_open[--g_openCount];
+        break;
     }
-    bool behind = false;
-    for (const Item& q : g_queue)
-        if (q.isReport && q.seq == it.seq) {
-            behind = true;
-            break;
+    for (size_t i = 0; i < g_heldCount;) {
+        if (g_held[i].seq != seq) {
+            ++i;
+            continue;
         }
-    if (!behind) {
-        coop::net::Session* s = SessionPtr();
-        if (s && Send(*s, it)) return NoteSent(it);
-        NoteAskDropped(it, Drop::NotSent);
-        NoteDropped(Drop::NotSent, 1);
-        return;
+        const Item it = g_held[i];
+        g_held[i]     = g_held[--g_heldCount];
+        PlaceBehindReport(it);
     }
-    MakeRoom();
-    g_queue.push_back(it);
-    Drain();
 }
 
 void Abandon(uint16_t seq, const ShotHitEntry* hits, size_t n) {
@@ -347,6 +425,7 @@ void OnDisconnect() {
     g_reportsSaid = 0;
     g_hitsSaid    = 0;
     g_asksSaid    = 0;
+    g_retiresSaid = 0;
     for (bool& b : g_dropSaid) b = false;
 }
 

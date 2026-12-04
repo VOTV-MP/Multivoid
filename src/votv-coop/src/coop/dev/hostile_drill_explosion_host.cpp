@@ -176,7 +176,7 @@ constexpr size_t kWants = 3;   // Spec::shotWants
 // What the two lanes counted since the baseline: the shots judge's reports judged and refused (each reason by text, the
 // ones the arm names, the rate bucket's and the queue's apart), its ring's evictions, and the explosion lane's.
 struct Delta {
-    uint64_t    judged = 0, shotRefused = 0, ringEvicted = 0, wanted[kWants] = {}, rate = 0, queueFull = 0;
+    uint64_t    judged = 0, shotRefused = 0, ringEvicted = 0, wanted[kWants] = {}, rate = 0, queueFull = 0, waitedOnShot = 0;
     uint64_t    req[3] = {}, refused[kReasons] = {}, sum = 0;
     std::string shotReasons;   // every shots-lane reason that moved, for the verdict line
 };
@@ -186,7 +186,8 @@ Delta Diff(const Spec& sp, const ER::Counters& now, const SH::LaneCounters& shot
     d.judged      = shots.judged - g_shotsBase.judged;
     d.shotRefused = shots.refused - g_shotsBase.refused;
     d.ringEvicted = shots.ringEvicted - g_shotsBase.ringEvicted;
-    d.sum         = d.judged + d.shotRefused;
+    d.waitedOnShot = shots.waitedOnShot - g_shotsBase.waitedOnShot;
+    d.sum        = d.judged + d.shotRefused;
     for (size_t i = 0; i < kWants && sp.shotWants[i].why; ++i)
         d.wanted[i] = SH::RefusedFor(shots, sp.shotWants[i].why) - SH::RefusedFor(g_shotsBase, sp.shotWants[i].why);
     d.rate      = SH::RefusedFor(shots, kRateWhy) - SH::RefusedFor(g_shotsBase, kRateWhy);
@@ -247,6 +248,9 @@ std::string Mismatch(const Spec& sp, const Delta& d) {
         }
         if (d.shotRefused != named) bad += " shot refusals " + std::to_string(d.shotRefused) + " (wanted " + std::to_string(named) + ");";
         if (d.ringEvicted != 0) bad += " ring evicted " + std::to_string(d.ringEvicted) + " (wanted 0);";
+        // The blast that names the sixteenth report, sent behind it, must have waited for it: a pass without the wait proves
+        // nothing of the queue's order.
+        if (sp.arm == Arm::WaitBehindShot && d.waitedOnShot < 1) bad += " the blast never waited behind its report (waitedOnShot 0);";
         return bad;
     }
     if (d.judged < 1) bad += " no report was judged;";

@@ -13,6 +13,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
+#include "coop/shots/shot_rows.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
@@ -37,6 +38,8 @@ constexpr uint8_t kProjectile = 1, kHandKind = 2, kSelfKind = 3;
 constexpr uint8_t kSrcRocket = 1, kSrcSticky = 2, kSrcGrenade = 3, kSrcPlayer = 5;
 constexpr uint32_t kIdBase = 1000;          // forged shot numbers run from here, one per message
 constexpr uint32_t kRejoinShotId = 777;     // the rejoin arm's fixed number, the same in both lives
+constexpr uint32_t kPastU16 = 0x10000;      // a shot number the u16 of a report cannot carry (the malformed arm's)
+constexpr auto kStickyPace = std::chrono::milliseconds(500);   // after the row's burst: under its bucket's refill of 3 a second
 constexpr uint32_t kEvictReports = 130;     // the evicted arm's reports: two past the judge's ring of 128
 constexpr uint32_t kFloodReports = 200;     // the flood arm's reports, in one tick
 constexpr uint32_t kWaitReports = 16;       // the wait arm's reports: a rocket row's whole burst
@@ -52,6 +55,7 @@ bool     g_taken = false;   // the host's live shot-taken line has been seen
 Clock::time_point g_readyAt{};   // when the live ready line was first seen
 FVector  g_B{};
 uint32_t g_streamed = 0;
+Clock::time_point g_nextSendAt{};   // the paced arm's next report
 Clock::time_point g_since{};
 const char* g_waiting = "the client's own join";
 
@@ -120,6 +124,7 @@ void SendArm(Out& o, Arm a, const FVector& p, const FVector& b) {
         o.Report(kRowNone, id, p);                                              // a row the table does not have
         o.Report(kRowRpg, id + 1, FVector{nan, p.Y, p.Z});                      // a non-finite coordinate
         o.Request(kHandKind, kSrcGrenade, 0, 5.f, p);                           // a pill level on a hand request
+        o.Request(kProjectile, kSrcRocket, kPastU16, 0.f, p);                   // a shot number past the report's u16
         break;
     case Arm::Duplicate:
         o.Report(kRowRpg, id, p);
@@ -341,6 +346,24 @@ void ClientTick(coop::net::Session* s, const Spec& sp) {
         }
         return;
     }
+    // sticky_cap: the row's bucket takes twelve reports at once and refills three a second, so sixteen judged ones need the
+    // last four paced; the seventeenth is refused by the cap before the bucket is asked. The pace is the sender's, never a
+    // wait for the verdict: that is the host's, when its seventeenth outcome is counted.
+    if (sp.mode == Mode::Paced) {
+        const uint32_t burst = coop::shots::FindRow(kRowSticky)->burst;   // the reports its bucket takes at once
+        Out o{s};
+        while (g_streamed < sp.sent && o.ok) {
+            if (g_streamed >= burst && Clock::now() < g_nextSendAt) return;
+            o.Report(kRowSticky, kIdBase + g_streamed, here);
+            ++g_streamed;
+            if (g_streamed >= burst) g_nextSendAt = Clock::now() + kStickyPace;
+        }
+        g_step = CStep::Done;
+        if (!o.ok) return Verdict(sp.arm, "FAIL", "client: a forged message was not sent");
+        UE_LOGI("[HOSTILE-DRILL] %s sent %u reports, the first %u at once and the rest paced", sp.name,
+                static_cast<unsigned>(g_streamed), static_cast<unsigned>(burst));
+        return;
+    }
     Out o{s};
     SendArm(o, sp.arm, here, g_B);
     const bool rejoin = sp.mode == Mode::Rejoin;
@@ -361,6 +384,7 @@ void ClientReset() {
     g_readyAt = {};
     g_B = FVector{};
     g_streamed = 0;
+    g_nextSendAt = {};
     g_since = {};
     g_waiting = "the client's own join";
 }
