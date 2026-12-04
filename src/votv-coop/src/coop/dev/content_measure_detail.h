@@ -16,6 +16,12 @@ namespace WB = ue_wrap::whiteboard_draw;
 
 inline constexpr const char* kTag = "measure";
 
+inline constexpr uint64_t kWaitMs = 30000;   // a spawned object must appear within this
+// Game frames a board is given after its last draw before it is read. A canvas's draws are commands on the render thread,
+// which runs frames behind the game thread; a readback taken in the frame that ended the drawing can see the board before
+// the last triangles landed. The count is of the drill's own ticks, one per game frame, and is said in a MEASURE line.
+inline constexpr int kSettleFrames = 5;
+
 // `MEASURE <fact> = <value>`: the one line shape the drill's findings are read from.
 void Fact(const char* fact, const char* fmt, ...);
 // A progress line; not a finding.
@@ -117,5 +123,15 @@ int Sight(Board& b, const char* when, int k, Sights& s);
 bool CanvasOpen(Board& b);
 void Destroy(Board& b);
 void* Surface(Board& b);
+
+// ---- the readiness arms (content_measure_ready.cpp) ----
+
+// One board's render target read back through the drill's own readback (content_measure.cpp: it finds the PNG format byte).
+bool ReadBoard(Board& b, WB::Image& into);
+// The fresh-board arms, one drill tick per call: 0 while they run, 1 when every arm has reported, -1 when the drill cannot go
+// on, with `why` set. No arm reads a board before its draw; each is read once, after the settle, against a blank reference.
+int StepReady(void* pen, const char*& why);
+// Frames after a board's render target appeared that board A's game stroke waits, from the arms' first inking offset.
+int ReadyGate();
 
 }  // namespace coop::dev::content_measure::detail

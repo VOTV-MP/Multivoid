@@ -420,6 +420,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/content_measure.cpp
     src/coop/dev/content_measure_boards.cpp
     src/coop/dev/content_measure_pixels.cpp
+    src/coop/dev/content_measure_ready.cpp
     src/coop/dev/content_measure_replay.cpp
     src/coop/dev/content_measure_watch.cpp
     src/coop/dev/client_model_probe.cpp

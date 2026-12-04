@@ -9,6 +9,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/caller_locals.cpp
     src/ue_wrap/core/scan_ledger.cpp
     src/ue_wrap/core/sig_scan.cpp
+    src/ue_wrap/core/safe_read.cpp
     src/ue_wrap/core/gc_pin.cpp
     src/ue_wrap/core/reflection.cpp
     src/ue_wrap/core/reflection_call.cpp
