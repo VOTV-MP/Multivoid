@@ -260,9 +260,12 @@ void BindTo(uint16_t eid, void* decal) {
     }
     e.actor.Set(decal);
     g_byActor[decal] = eid;
+    // The index holds a decal under the decal's own place: with grime_bind_class_off the element's key is another class's.
     const auto k = g_known.find(decal);
-    if (k != g_known.end()) k->second.bound = true;
-    Unindex(decal, e.key);
+    if (k != g_known.end()) {
+        k->second.bound = true;
+        Unindex(decal, k->second.key);
+    }
     ApplyValue(decal, e.value);
 }
 
