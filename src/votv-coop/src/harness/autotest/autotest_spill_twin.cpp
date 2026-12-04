@@ -37,7 +37,6 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <cstring>
 #include <functional>
 #include <initializer_list>
 #include <sstream>
@@ -225,19 +224,27 @@ bool StageSponge(const Row& spot, std::string& why) {
     return true;
 }
 
-// One left click of the held sponge, its own verb, the sponge wet first: a sponge strokes only while `power` is above zero, which
-// a dip in water or a bucket sets and each stroke wears down.
+// The sponge wet, by its own enterWater(water): the BP sets `power` to 1 and never reads `water` (prop_sponge.cpp:503-509 enters
+// the ubergraph at 4082, which falls to Label_4058, `power = 1`; enteredTheWater at :669 is an empty event and sets nothing). A
+// sponge strokes only while `power` is above zero, which a dip sets and each stroke wears down.
+bool Wet() {
+    bool ran = false;
+    OnGameThread([&] {
+        void* const hand = HB::LocalHandActor();
+        void* const fn = hand && R::ClassNameOf(hand) == kSpongeCls ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"enterWater") : nullptr;
+        ue_wrap::ParamFrame f(fn);
+        ran = fn && f.valid() && f.Set<void*>(L"water", nullptr) && ue_wrap::Call(hand, f);
+    });
+    return ran;
+}
+
+// One left click of the held sponge, its own verb.
 bool Click() {
     bool ran = false;
     OnGameThread([&] {
         void* const hand = HB::LocalHandActor();
         void* const me = Me();
-        static R::InstanceOffset sPower{L"power"};
-        const int32_t off = hand && R::ClassNameOf(hand) == kSpongeCls ? sPower.Of(hand) : -1;
-        if (!me || off < 0) return;
-        const float wet = 1.f;
-        std::memcpy(static_cast<char*>(hand) + off, &wet, sizeof(wet));
-        ran = B::CallHandUseLmb(hand, me);
+        ran = hand && me && R::ClassNameOf(hand) == kSpongeCls && B::CallHandUseLmb(hand, me);
     });
     return ran;
 }
@@ -253,9 +260,14 @@ void Release() {
     });
 }
 
-// Clicks, each waited out until its stroke moves a mark at `spot`, until `done` (a game-thread predicate) holds. False with the
-// reason when the verb does not run, a run of clicks moves nothing, or the bound is spent.
+// Clicks, each waited out until its stroke moves a mark at `spot`, until `done` (a game-thread predicate) holds. The sponge is
+// wet once before the series, and again after a click whose stroke moved nothing (its power ran out). False with the reason
+// when a verb does not run, a run of clicks moves nothing, or the bound is spent.
 bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string& why) {
+    if (!Wet()) {
+        why = "the sponge's enterWater did not run";
+        return false;
+    }
     int dead = 0;
     for (int click = 0; click < kMaxClicks; ++click) {
         bool finished = false;
@@ -276,12 +288,16 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
             OnGameThread([&] { why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + TraceText(spot); });
             return false;
         }
+        if (!moved && !Wet()) {
+            why = "the sponge's enterWater did not run";
+            return false;
+        }
     }
     why = "the sponge's clicks did not finish within " + std::to_string(kMaxClicks);
     return false;
 }
 
-// The twin arms' lines, said for the client's two numbers: how many of the grime lane's index passes this peer has completed.
+// How many of the grime lane's index passes this peer has completed.
 uint32_t Passes() { return coop::grime_sync::Tallies().passes; }
 
 bool Settled(uint32_t from) { return Passes() >= from + kSettlePasses; }
