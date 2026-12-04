@@ -217,3 +217,7 @@ afloat; `comp_disintegrate_C`, a dissolve along the shooter's forward and the pr
 shared prop is removed when its shot returns and asked of the host (ops 34, 35), which adds the gun's component to its copy
 within 50 m, so the float and the end cross as the host's pose and destroy. `[V]` (`guns`, three peers): the box slot 1
 shot rose on the host and on slot 1's copy; the box it disintegrated ended on every peer.
+A TV remote presses the prop it is linked to from anywhere: its right use runs that prop's own action, which goes to the
+host through the prop's lane. The switch and verb lanes judge such an ask without their reach when the sender holds a
+remote (the hand lane's word). `[V]` (`remote`, three peers): slot 1's remote switched a desk lamp on from 10 m, past the
+switch lane's 6 m, on every peer.

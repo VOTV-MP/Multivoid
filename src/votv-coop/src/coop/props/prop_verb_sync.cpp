@@ -50,6 +50,8 @@ using internal::Family;
 // The use trace's length (mainPlayer's armLength, 200 by default); the authority adds the prop's bounds and its allowance
 // for a puppet's pose lagging its sender.
 constexpr float kReachUU = 200.f;
+// A TV remote's press: the whole map.
+constexpr float kRemoteReachUU = 1.0e7f;
 // A verb is a press, not a held key: four a second at most, and a few more queued.
 constexpr N::IntentBudget kBudget{4.0f, 4.0f};
 constexpr size_t   kMaxPending = 8;
@@ -194,7 +196,9 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropVerbAskPayload& p) {
         return true;
     }
     if (fam->targetless && fam->targetless(p.op)) return !fam->judge || fam->judge(s, slot, nullptr, p);
-    const float reach = fam->reachOf && fam->reachOf(p.op) > 0.f ? fam->reachOf(p.op) : kReachUU;
+    // A TV remote in the sender's hand presses its linked prop from anywhere (its right use runs the prop's own action).
+    const bool remote = coop::hand_item::HeldClassIs(slot, L"prop_tvremote_C");
+    const float reach = remote ? kRemoteReachUU : fam->reachOf && fam->reachOf(p.op) > 0.f ? fam->reachOf(p.op) : kReachUU;
     const EL::IntentSubject subject = EL::IntentTarget::ForClientIntent(s, slot, reach)
                                           .Resolve(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (subject.outcome == EL::IntentOutcome::NoBody) {
