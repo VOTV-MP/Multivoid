@@ -88,8 +88,7 @@ bool HostStage(const char* arm, size_t minTwins, Stage& st) {
     char place[160];
     std::snprintf(place, sizeof(place), "%ls %.3f %.3f %.3f", spot->cls.c_str(), spot->at.X, spot->at.Y, spot->at.Z);
     Mark("gt_arm", place);
-    std::string armed;
-    return AwaitCarrier("gt_armed", armed, 60);
+    return HostAwaitArmed();
 }
 
 // CLIENT: the host's falling body's marks here, the place the host names, and the count of the host's words begun.
@@ -103,8 +102,7 @@ bool ClientStage(const char* arm, Row& spot) {
         return false;
     }
     spot = rows.front();
-    ClientBegin();
-    Mark("gt_armed");
+    ClientArmed();
     return true;
 }
 

@@ -256,6 +256,16 @@ void ClientBegin() {
     g_metWant = met;
 }
 
+void ClientArmed() {
+    ClientBegin();
+    Mark("gt_armed");
+}
+
+bool HostAwaitArmed() {
+    std::string armed;
+    return AwaitCarrier("gt_armed", armed, kAckBoundS);
+}
+
 bool ClientLoop(const char* arm, bool orient, const Row* spot, int firstFence, int lastFence) {
     for (int k = firstFence; lastFence == 0 || k <= lastFence; ++k) {
         char name[24], ack[24];

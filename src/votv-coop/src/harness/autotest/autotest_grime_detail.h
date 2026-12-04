@@ -60,6 +60,10 @@ bool HostFence(const char* arm, int k, size_t extraWords, const ue_wrap::FVector
 void HostEnd(const char* arm, const std::string& text);
 // CLIENT: this peer's count of the host's words begins here. Not on the game thread.
 void ClientBegin();
+// CLIENT: its count begun, then the host told (the carrier gt_armed). HOST: waits for that word; its fences begin after it, so no
+// marker word of the host's precedes the client's baseline. False: the arm ended, the verdict said.
+void ClientArmed();
+bool HostAwaitArmed();
 // A carrier wait that also ends on the other peer's stop: false when stopped or at the bound (INVALID said).
 bool AwaitCarrier(const char* name, std::string& out, int seconds);
 // CLIENT: fences `firstFence` on, until the host's end (or after `lastFence` when it is not 0), each judged: the host's decals each

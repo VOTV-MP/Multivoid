@@ -160,6 +160,7 @@ void MixedClassHost() {
             Invalid(arm, why);
             return;
         }
+    if (!HostAwaitArmed()) return;
     if (!HostFence(arm, 1, 0, spot.at, PlaceDecals(spot.at))) return;
     HostEnd(arm, "every decal within 2 cm of the place, of both classes, bound on the client of its class and value");
     UE_LOGI("spill-drill: DONE on host fails=%d", g_fails);
@@ -168,7 +169,7 @@ void MixedClassHost() {
 void MixedClassClient() {
     const char* const arm = "mixed_class";
     if (!ClientReady(arm)) return;
-    ClientBegin();
+    ClientArmed();
     if (ClientLoop(arm, false, nullptr)) UE_LOGI("spill-drill: DONE on client fails=%d", g_fails);
 }
 
@@ -181,6 +182,7 @@ void CrackTwinsHost() {
         Invalid(arm, "the save holds " + std::to_string(cracks) + " grime_crack_C at the known twin place, not 2");
         return;
     }
+    if (!HostAwaitArmed()) return;
     if (!HostFence(arm, 1, 0, CrackPlace(), [] { return TwinCracks(); })) return;
     HostEnd(arm, "both cracks of the twin place bound on the client, each of its class, value and orientation");
     UE_LOGI("spill-drill: DONE on host fails=%d", g_fails);
@@ -197,7 +199,7 @@ void CrackTwinsClient() {
         Invalid(arm, "this client's scan hub completed no pass that began after the host's drain was applied");
         return;
     }
-    ClientBegin();
+    ClientArmed();   // the host's fence begins after this word, so no marker word precedes the baseline
     if (ClientLoop(arm, true, nullptr)) UE_LOGI("spill-drill: DONE on client fails=%d", g_fails);
 }
 
