@@ -36,6 +36,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_lamp_rune.cpp
     src/coop/props/prop_verb_obelisk.cpp
     src/coop/props/prop_verb_duck_llama.cpp
+    src/coop/props/prop_verb_argm_argem_arir_pot.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp
