@@ -23,6 +23,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -200,12 +201,27 @@ bool BloodHost(StageAwait await) {
     Mark("g_rows", rows);
     std::string done;
     if (!await("g_done", done, 120) || done == "ABORT") return false;
-    // The client's own copy's marks were never sent: the host holds its own and nothing else, counted by the rule the marks were.
-    size_t news = 0;
-    OnGameThread([&] { news = NewSince(kBlood, start, &spot, kBodyMarkCm).size(); });
+    // The client's own copy's marks were never sent: the host holds its own and nothing else, counted by the rule the marks were,
+    // round its body and round the client's (the client's word carries that spot).
+    ue_wrap::FVector clientSpot{};
+    if (std::sscanf(done.c_str(), "%f %f %f", &clientSpot.X, &clientSpot.Y, &clientSpot.Z) != 3) {
+        EndW(RV::Outcome::Invalid, "the client's word did not carry the spot of its own falling body: " + done);
+        return false;
+    }
+    size_t news = 0, leaked = 0;
+    OnGameThread([&] {
+        news = NewSince(kBlood, start, &spot, kBodyMarkCm).size();
+        for (void* d : NewSince(kBlood, start, &clientSpot, kBodyMarkCm))   // the host's own marks are not a leak where the two reaches meet
+            if (std::find(marks.begin(), marks.end(), d) == marks.end()) ++leaked;
+    });
     if (news != marks.size()) {
         EndW(RV::Outcome::Fail, "the host holds " + std::to_string(news) + " new blood marks within " +
                                     std::to_string(int(kBodyMarkCm)) + " cm of its body where it made " + std::to_string(marks.size()));
+        return false;
+    }
+    if (leaked > 0) {
+        EndW(RV::Outcome::Fail, "the host holds " + std::to_string(leaked) + " new blood mark(s) within " +
+                                    std::to_string(int(kBodyMarkCm)) + " cm of the client's own falling body, whose marks were never sent");
         return false;
     }
     return true;
@@ -231,7 +247,8 @@ bool BloodClient(StageAwait await) {
     std::vector<void*> own, held;
     OnGameThread([&] { held = Decals(kBlood); });
     std::string why;
-    if (!BodyFalls(-250.f, 120.f, own, why)) {
+    ue_wrap::FVector ownSpot{};
+    if (!BodyFalls(-250.f, 120.f, own, why, &ownSpot)) {
         EndW(RV::Outcome::Invalid, "the client's own falling body " + why);
         return false;
     }
@@ -270,7 +287,10 @@ bool BloodClient(StageAwait await) {
     }
     UE_LOGI("spill-drill: PASS the client holds the host's %zu blood mark(s) once each and its own copy's %u were removed",
             rows.size(), removed);
-    Mark("g_done");
+    char ownText[96];
+    std::snprintf(ownText, sizeof(ownText), "%.1f %.1f %.1f", static_cast<double>(ownSpot.X), static_cast<double>(ownSpot.Y),
+                  static_cast<double>(ownSpot.Z));
+    Mark("g_done", ownText);   // the host counts what leaked round this spot
     return true;
 }
 
