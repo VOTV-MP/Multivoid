@@ -86,13 +86,20 @@ constexpr float kReachSlackCm = 100.0f;
 // A fall that lands within this of the host's value minus the step is no cut: float arithmetic on both sides.
 constexpr float kStepEps = 0.01f;
 
-// A sender's asks run from one ordered queue at a bounded rate. The measure run read about 3.3 asks a second per decal (the
-// drill's own 300 ms stroke; the game's sponge loop is 4 a second, prop_sponge dump line 87) and one decal under a sponge's
-// overlap, so 16 a second with a burst of 16 holds several decals at once; a human's sponge over a cluster of decals is the
-// reading still to take.
-constexpr coop::net::IntentBudget kBudget{16.0f, 16.0f};
-// The keys one sender may have queued; an ask of a key already queued is folded into it.
-constexpr size_t kMaxPending = 64;
+// A sender's asks run from one ordered queue at a bounded rate, sized per DECAL: a sponge stroke lowers every cleanable decal in
+// its sphere, and each is an element of its own with an ask of its own. The drill's census holds at most 6 decals at one spot.
+// The game's sponge loop strikes 4 a second (prop_sponge dump line 87; the measure run read 3.3 a second per decal), so a
+// player stroking such a spot asks 4 x 6 = 24 a second. The budget is twice that, 48 a second with a burst of 48 (eight strokes
+// of 6 at once), so a layered spot is served as fast as it is stroked and no copy is snapped back mid-stroke. A human's sponge
+// over a wider cluster is the reading still to take: the line `grime-judge: queue peak=` says what a drill's strokes needed.
+constexpr size_t kStrokeDecals = 6;
+constexpr float kStrokesPerSecond = 4.0f;
+constexpr float kAsksPerSecond = 2.0f * kStrokesPerSecond * static_cast<float>(kStrokeDecals);
+constexpr coop::net::IntentBudget kBudget{kAsksPerSecond, kAsksPerSecond};
+// The decals one sender may have queued; an ask of a decal already queued is folded into it. A second of strokes names at most 4
+// strokes x 6 decals at each of 5 places (a sweep of the sponge along a wall) = 120, so 128: a client's frame hitch that delivers
+// that second at once is queued whole, and only a rain pass's hundreds (answered with the host's value) pass it.
+constexpr size_t kMaxPending = 128;
 // How long a head waits for its sender's first pose before it is refused.
 constexpr uint64_t kNoBodyBoundMs = 10000;
 
@@ -134,6 +141,7 @@ struct Slot {
     uint32_t windowAsks = 0;
     size_t   windowPeak = 0;
     size_t   windowOwed = 0;
+    size_t   strokePeak = 0;  // the most decals queued at once since the last drill fence: the bound is sized from it
     uint32_t fenceOwed = 0;   // drill markers of this sender's strokes that wait for its queue to empty
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
@@ -572,9 +580,9 @@ void AnswerOwed(uint8_t slot, Slot& sl) {
     }
 }
 
-// What one sender asked in a window of the rain's own period: how many asks, and the most keys its queue held at once. A
-// rain pass washes a random share of every decal near the client's camera in one tick, so this is the number the queue's cap
-// and the budget are sized on.
+// What one sender asked in a window of the rain's own period: how many asks, and the most decals its queue held at once. A
+// rain pass washes a random share of every decal near the client's camera in one tick, so a window may pass the queue's cap, and
+// the asks past it are counted as answered unqueued.
 constexpr uint64_t kWindowMs = kRainPeriodMs;
 
 void SayWindow(uint8_t slot, Slot& sl, uint64_t now) {
@@ -582,7 +590,7 @@ void SayWindow(uint8_t slot, Slot& sl, uint64_t now) {
     sl.windowPeak = std::max(sl.windowPeak, sl.asked.size());
     if (now - sl.windowStartMs < kWindowMs) return;
     if (sl.windowAsks >= 4)
-        UE_LOGI("grime_judge: slot %u asked %u time(s) in the last %llu ms; its queue held at most %zu key(s) (cap %zu), %zu "
+        UE_LOGI("grime_judge: slot %u asked %u time(s) in the last %llu ms; its queue held at most %zu decal(s) (cap %zu), %zu "
                 "answered unqueued", static_cast<unsigned>(slot), sl.windowAsks, static_cast<unsigned long long>(now - sl.windowStartMs),
                 sl.windowPeak, kMaxPending, sl.windowOwed);
     sl.windowStartMs = now;
@@ -595,6 +603,8 @@ void SayWindow(uint8_t slot, Slot& sl, uint64_t now) {
 bool Drained(const Slot& sl) { return sl.queue.empty() && sl.asked.empty() && sl.owed.empty(); }
 
 void SayFences(uint8_t slot, Slot& sl) {
+    UE_LOGI("grime-judge: queue peak=%zu slot=%u (cap %zu)", sl.strokePeak, static_cast<unsigned>(slot), kMaxPending);
+    sl.strokePeak = 0;
     for (; sl.fenceOwed > 0; --sl.fenceOwed) {
         ++g_stats.fences;
         UE_LOGI("grime-judge: fence slot=%u", static_cast<unsigned>(slot));
@@ -667,6 +677,7 @@ void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, ui
         return;
     }
     sl.asked.emplace(change.eid, Ask{change.value, change.gen});
+    sl.strokePeak = std::max(sl.strokePeak, sl.asked.size());
 }
 
 void OnStrokesMarker(uint8_t senderSlot) {
