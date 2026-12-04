@@ -256,7 +256,10 @@ destroys and spawns the prop lanes carry to every player. The host runs it insid
 pick the bench's box cannot make (`craftItem` reads the box itself, so the host needs no check of its own) and "New craft
 recipe added". A craft the host refuses (out of reach, too fast, a malformed pick) plays the game's refusal sound for the
 asker alone, and a craft that arrives while those seams are not up yet is refused, counted and said once. A client whose
-link is down refuses its craft, which would run on its copy alone.
+link is down refuses its craft, which would run on its copy alone. A workbench is `prop_workbench_C` or one of its kinds,
+the portable bench and the cutting board, which declare no `craftItem` of their own and craft through the workbench's;
+the lane resolves the workbench's class once and compares pointers up the bench's class chain, so a kind is judged,
+asked and heard as the workbench is. The craft drill's `kind` arm crafts at a portable bench (red: `craft_bench_kinds_off`).
 
 The learned recipes are the host's save's `crafts`, which `saveSlot_C::addRecipe` appends to (with its "New craft recipe
 added" hint and the crafting book's refresh); the workbench's craft is its only caller. Each recipe the host's save

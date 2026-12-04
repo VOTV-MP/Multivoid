@@ -29,6 +29,7 @@
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -52,6 +53,7 @@ namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace H  = ue_wrap::ufunction_hook;
+namespace OI = ue_wrap::object_index;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
 namespace RF = coop::requester_feedback;
@@ -105,10 +107,27 @@ bool RecipeJoinOff() {
     return s;
 }
 
+bool BenchKindsOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::craft_bench_kinds_off);
+    return s;
+}
+
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client; }
 
-bool IsBench(void* obj) { return obj && R::IsLive(obj) && R::NameEquals(R::NameOf(R::ClassOf(obj)), kBenchClass); }
+// The workbench's class, found again when a world reload has re-created it.
+ue_wrap::CachedObjRef g_benchClass;
+
+// A workbench or one of its kinds: the portable bench and the cutting board are prop_workbench_C's children, declare no
+// craftItem of their own and craft through its. The class is resolved once and compared by pointer up the chain.
+bool IsBench(void* obj) {
+    if (!obj || !R::IsLive(obj)) return false;
+    if (!g_benchClass.Alive()) g_benchClass.Set(OI::ClassByName(kBenchClass));
+    void* const base = g_benchClass.Get();
+    void* const cls = R::ClassOf(obj);
+    if (!base || !cls) return false;
+    return BenchKindsOff() ? cls == base : R::IsDescendantOfAny(cls, &base, 1);
+}
 
 // A recipe pick as the menu writes it (a list_craftrecipes row name and a 0 or 1), or a row name: letters, digits and
 // underscores.

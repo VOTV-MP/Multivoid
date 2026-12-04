@@ -21,6 +21,10 @@ inline constexpr const wchar_t* kPick = L"ironIngotScrap0";
 inline constexpr const wchar_t* kIngot = L"ironingot";
 inline constexpr const wchar_t* kScrap = L"scrap_metal";
 
+// The bench the host stands: the workbench, or in the kind arm the portable bench, a prop_workbench_C child.
+inline constexpr const wchar_t* kBenchClass = L"prop_workbench_C";
+inline constexpr const wchar_t* kKindClass = L"prop_workbench_portable_C";
+
 // The join arm's recipe: the host crafts it while a joiner is connected but not yet world-ready (one ingredient, not reversed).
 inline constexpr const wchar_t* kJoinRecipe = L"cementToPaper";
 inline constexpr const wchar_t* kJoinPick = L"cementToPaper0";
@@ -50,6 +54,7 @@ struct Tally {
 
 bool On();
 bool JoinMode();   // craft_drill=join: the host crafts again while a joiner loads, and the joiner of life 2 judges its save
+bool KindMode();   // craft_drill=kind: the bench is a portable bench, a kind of the workbench
 bool IsHostRole();   // this peer's role as the last tick saw it
 void Fact(const char* fmt, ...);
 // The verdicts: said once, the other peer told (`kEnded`), nothing after them runs.

@@ -234,7 +234,11 @@ CFG_FLAG(craft_recipe_join_off, "craft_recipe_join_off", "dev", false, "VOTVCOOP
     "Developer red arm of the craft drill (the HOST): never set. The host's world-ready replay leaves out every learned "
     "recipe, so a recipe the host learned while a joiner loaded never reaches it and the drill's join mode must say FAIL "
     "(the save lacks the recipe).")
-CFG_ENUM(craft_drill, "craft_drill", "dev", "off", "off|craft|join", "VOTVCOOP_CRAFT_DRILL",
+CFG_FLAG(craft_bench_kinds_off, "craft_bench_kinds_off", "dev", false, "VOTVCOOP_CRAFT_BENCH_KINDS_OFF",
+    "Developer red arm of the craft drill's kind mode (BOTH peers): never set. Only prop_workbench_C itself is a bench, not "
+    "its kinds (the portable bench, the cutting board), so a client's craft at a portable bench cannot be named to the host "
+    "and the drill must say FAIL (the host ran no craft for the client).")
+CFG_ENUM(craft_drill, "craft_drill", "dev", "off", "off|craft|join|kind", "VOTVCOOP_CRAFT_DRILL",
     "Drill (BOTH peers, the same value; one client, a fresh host world): a client's craft at a workbench is the host's. The "
     "host stands a workbench with an iron ingot in its box and waits for the client's puppet beside it (the client's director "
     "walks it); the client picks ironIngotScrap at its mirror of the bench. craft: the host says rig: VERDICT craft FAIL (the "
@@ -245,4 +249,5 @@ CFG_ENUM(craft_drill, "craft_drill", "dev", "off", "off|craft|join", "VOTVCOOP_C
     "life 2 the host crafts cementToPaper while the new client is connected and not yet world-ready, and the joiner says "
     "INVALID (the save carried the recipe: the craft came before the capture) when its loaded save already holds it, else, "
     "once the host says its world is whole, PASS (the world-ready replay taught the joiner the host's recipe) or FAIL (the "
-    "save lacks the recipe). Its red is craft_recipe_join_off (host).")
+    "save lacks the recipe). Its red is craft_recipe_join_off (host). kind: craft's arm at a portable bench "
+    "(prop_workbench_portable_C, a prop_workbench_C kind), with craft's verdicts; its red is craft_bench_kinds_off.")

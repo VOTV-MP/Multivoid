@@ -70,8 +70,9 @@ const std::string& Mode() {
 }
 }  // namespace
 
-bool On() { return Mode() == "craft" || Mode() == "join"; }
+bool On() { return Mode() == "craft" || Mode() == "join" || Mode() == "kind"; }
 bool JoinMode() { return Mode() == "join"; }
+bool KindMode() { return Mode() == "kind"; }
 
 void Fact(const char* fmt, ...) {
     va_list ap;
