@@ -105,6 +105,23 @@ private:
     int32_t off_ = -1;
 };
 
+// Any named property of a function's frame, a local variable included (ParamOffset finds only parameters), by the same
+// per-function cache: EnumerateStructFields(function) matched case-insensitively. A POST watch reads a body's local from
+// Stack.Locals, which stay valid at the POST (script_gate.cpp, LoopDetour). -1 when the function has no such member.
+// Game thread.
+class LocalOffset {
+public:
+    explicit constexpr LocalOffset(const wchar_t* name) : name_(name) {}
+    int32_t Of(void* function);
+
+private:
+    const wchar_t* name_;
+    void* fn_ = nullptr;
+    int32_t fnIdx_ = -1;
+    int32_t fnSerial_ = 0;
+    int32_t off_ = -1;
+};
+
 // The prefix-matched variant for GUID-mangled BP struct members: a UserDefinedStruct member
 // renders as "decoded_5_A9CAC26F480C342A406FFFB77DD0AB68", where the human prefix is stable
 // across recooks and the GUID suffix is not. Takes a UScriptStruct* (see PropertyInnerStruct) or

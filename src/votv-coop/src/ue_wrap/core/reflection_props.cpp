@@ -148,6 +148,23 @@ int32_t ParamOffset::Of(void* function) {
     return off_;
 }
 
+int32_t LocalOffset::Of(void* function) {
+    if (!function) return -1;
+    if (function != fn_ || !IsLiveByIndex(fn_, fnIdx_) || SlotSerial(fnIdx_) != fnSerial_) {
+        fn_ = function;
+        fnIdx_ = InternalIndexOf(function);
+        fnSerial_ = AllocateSlotSerial(fnIdx_);
+        off_ = -1;
+        for (const StructFieldInfo& f : EnumerateStructFields(function)) {
+            if (::_wcsicmp(f.name.c_str(), name_) == 0) {
+                off_ = f.offset;
+                break;
+            }
+        }
+    }
+    return off_;
+}
+
 int32_t FindParamOffset(void* function, const wchar_t* paramName) {
     if (!function || !paramName) return -1;
     for (const ParamInfo& p : FunctionParams(function)) {
