@@ -83,6 +83,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_furfurpaltar_c", L"bndevt__prop_furfurpaltar_2_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"prop_furfurpaltar_c.bndevt__prop_furfurpaltar_2_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xc9cce8bf04417120ull},
     {L"prop_furfurpaltar_c", L"receivetick", L"prop_furfurpaltar_c.receivetick", 0x6082ffdfa2cda429ull, 0x94a4c15658f07aa0ull},
     {L"prop_goose_c", L"broken", L"prop_goose_c.broken", 0x6a2d5d90ab51fa2dull, 0x8061c6e5e318a866ull},
+    {L"prop_lambert_c", L"healing", L"prop_lambert_c.healing", 0x6a2d5d90ab51fa2dull, 0xc027dcda34054ddbull},
     {L"prop_lamp_c", L"upd", L"prop_lamp_c.upd", 0x6a2d5d90ab51fa2dull, 0xe86984b41fb898cbull},
     {L"prop_llama_c", L"checkjump", L"prop_llama_c.checkjump", 0x6a2d5d90ab51fa2dull, 0x47c6f4b53af5e818ull},
     {L"prop_meatball_c", L"playerusedon", L"prop_meatball_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xf39a23822b450febull},
