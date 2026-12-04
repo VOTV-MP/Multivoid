@@ -9,8 +9,8 @@
 //   - The blast ask of a launcher's shot (an ExplosionRequest the explosion lane makes at the rocket's or the bomb's blast)
 //     rides the same queue: it waits behind the shot's report while that is queued, so the host has the shot first, and
 //     leaves with it when the report is dropped; an ask made while the shot's own fire body still runs is held until the body
-//     ends and its report is queued. A RETIRE (a sticky bomb that died without a blast) is ordered the same way. The explosion lane counts what became of its asks through OutboxHooks;
-//     this module never includes it.
+//     ends and its report is queued. A RETIRE (a sticky bomb that died without a blast) is ordered the same way. The
+//     explosion lane counts what became of its asks through OutboxHooks; this module never includes it.
 // Every drop is counted and said once. Game thread.
 
 #pragma once
@@ -73,6 +73,10 @@ void Abandon(uint16_t seq, const coop::net::ShotHitEntry* hits, size_t n);
 
 // Send what the hand announce lets go, drop what it can no longer. Every tick; cheap when the queue is empty.
 void Tick();
+
+// Whether nothing waits: no message queued and no blast ask or RETIRE held for a body still running. For a drill that says
+// its last shot is sent only once the queue holds none of it.
+bool Drained();
 
 // A new world: what waits goes, ending the swings it held. The shot numbering belongs to the fire body.
 void OnWorldChange();

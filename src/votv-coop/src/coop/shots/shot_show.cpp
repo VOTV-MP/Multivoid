@@ -56,11 +56,10 @@ uint32_t           g_endSaid   = 0;
 uint32_t           g_cosSaid   = 0;
 uint32_t           g_tickSaid  = 0;
 uint32_t           g_noSndSaid = 0;
-uint32_t           g_unsafeSaid = 0;
-uint32_t           g_noClassSaid = 0;
+uint32_t           g_failSaid  = 0;
 bool               g_audiosetSaid = false;
 
-// Per row and its class's alt bit: this world has no such class to show a shot with (said at most kSaidCap times).
+// Per row and its class's alt bit: this world has no such class to show a shot with (looked for once).
 bool g_noClass[kRowCount][2] = {};
 
 // The audio set's header is read off the mirror raw, so it is trusted only within this: the game's own sets hold a handful.
@@ -69,8 +68,14 @@ constexpr int32_t kAudioSetMax = 64;
 // A bolt that struck geometry stays where it struck this long, then ends.
 constexpr uint64_t kBoltStickMs = 2000;
 
-// A copy's world trace is made at most this far apart: 15 a second a copy, 67 ms. Its move is made every tick.
+// A copy's world trace reaches this far ahead of its age, and is made again once the copy's age reaches the end of the last
+// one: 15 a second a copy, 67 ms. Its move is made every tick.
 constexpr uint64_t kTraceEveryMs = 67;
+
+// The copies that ended last, for a SPENT that comes after its copy ended on its own: a SPENT counts as late only for a
+// copy that ended this long ago or less.
+constexpr size_t   kEndedCap    = 16;
+constexpr uint64_t kLateSpentMs = 10000;
 
 // What stops a copy's move: {WorldStatic, WorldDynamic} as EObjectTypeQuery values, the set the tree's line of sight uses
 // (ue_wrap/core/trace.h). Pawns are not in it, so a creature or a player does not stop a copy.
@@ -96,13 +101,38 @@ struct Copy {
     uint64_t              bornMs   = 0;
     float                 origin[3] = {};
     float                 dir[3]    = {};
-    float                 traced[3] = {};     // where the last trace ended: the start of the next one
-    uint64_t              tracedMs  = 0;      // when it was made
+    float                 traced[3] = {};     // where the path is verified to: the start of the next trace
+    uint64_t              verifiedMs = 0;     // the age the path is verified to
+    bool                  hit       = false;  // a blocker was found ahead: struck when the copy's age reaches hitMs
+    uint64_t              hitMs     = 0;
+    float                 hitAt[3]  = {};
     bool                  stuck     = false;  // a bolt that struck geometry and waits to end
     uint64_t              stuckMs   = 0;
 };
 Copy   g_copies[kCopyCap];
 size_t g_n = 0;
+
+struct Ended {
+    bool     used = false;
+    uint8_t  slot = 0;
+    uint16_t seq  = 0;
+    uint64_t atMs = 0;
+};
+Ended  g_ended[kEndedCap];
+size_t g_endedNext = 0;
+
+void NoteEndedCopy(const Copy& c) {
+    g_ended[g_endedNext] = Ended{true, c.slot, c.seq, coop::net::NowMs()};
+    g_endedNext          = (g_endedNext + 1) % kEndedCap;
+}
+
+// Whether the slot's shot `seq` had a copy that ended within kLateSpentMs.
+bool EndedRecently(uint8_t slot, uint16_t seq) {
+    const uint64_t now = coop::net::NowMs();
+    for (const Ended& e : g_ended)
+        if (e.used && e.slot == slot && e.seq == seq && now - e.atMs <= kLateSpentMs) return true;
+    return false;
+}
 
 // The newest spawning cue of each slot, by serial arithmetic (RFC 1982): the first of a slot always passes.
 struct LastCue {
@@ -137,6 +167,7 @@ void End(size_t i, const char* why) {
         E::DestroyActor(actor);
     }
     NoteEnded(c, why);
+    NoteEndedCopy(c);
     for (size_t j = i + 1; j < g_n; ++j) g_copies[j - 1] = g_copies[j];
     g_copies[--g_n] = Copy{};
 }
@@ -169,20 +200,27 @@ const char* TurnOff(void* actor) {
     return nullptr;
 }
 
+// A copy that was not made: counted every time, said for the first kSaidCap with the step that failed. Returns false.
+bool Failed(const coop::net::ShotCuePayload& p, const wchar_t* name, const char* step) {
+    ++detail::MutCounters().showFailed;
+    if (g_failSaid < kSaidCap) {
+        ++g_failSaid;
+        UE_LOGW("shots: show copy not made shooter=%u seq=%u row=%u class=%ls step=%s", static_cast<unsigned>(p.slot),
+                static_cast<unsigned>(p.shotSeq), static_cast<unsigned>(p.row), name ? name : L"(none)", step);
+    }
+    return false;
+}
+
 bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     const bool     alt  = (p.flags & coop::net::kShotCueAlt) != 0;
     const wchar_t* name = alt ? row.shotClassAlt : row.shotClass;
-    // A class this world has no place for is looked for once: every later cue of the row is refused at the latch.
+    // A class this world has no place for is looked for once: every later cue of the row is counted at the latch.
     bool& noClass = g_noClass[RowIndex(row)][alt ? 1 : 0];
-    if (noClass) return false;
+    if (noClass) return Failed(p, name, "no class here");
     void* cls = ClassOfRow(name);
     if (!cls) {
         noClass = true;
-        if (g_noClassSaid < kSaidCap) {
-            ++g_noClassSaid;
-            UE_LOGW("shots: show of row %u has no class %ls here", static_cast<unsigned>(row.id), name ? name : L"(none)");
-        }
-        return false;
+        return Failed(p, name, "no class here");
     }
     const FVector  loc{p.origin[0], p.origin[1], p.origin[2]};
     const FRotator rot = FacingOf(p.dir);
@@ -193,27 +231,22 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
         coop::prop_echo_suppress::ScopedMirrorSpawn scope;
         actor = E::BeginDeferredSpawn(cls, loc, rot);
     }
-    if (!actor) return false;
+    if (!actor) return Failed(p, name, "begin spawn returned no actor");
     // Never a world element: marked before the finish, so the init seam and the censuses leave it alone.
     coop::prop_echo_suppress::MarkMirrorSpawn(actor);
     if (!E::FinishDeferredSpawn(actor, loc, rot)) {
         coop::prop_echo_suppress::MarkIncomingDestroy(actor);
         E::DestroyActor(actor);
-        return false;
+        return Failed(p, name, "finish spawn failed");
     }
     // Their Blueprints write the world in their tick and their physics body, so a copy that is not turned off is destroyed
     // at once, never shown: tick, physics and collision off, then the lane moves it.
     if (!KinematicOff()) {
         if (const char* step = TurnOff(actor)) {
             ++detail::MutCounters().showUnsafe;
-            if (g_unsafeSaid < kSaidCap) {
-                ++g_unsafeSaid;
-                UE_LOGW("shots: show copy unsafe, destroyed seq=%u class=%ls step=%s", static_cast<unsigned>(p.shotSeq),
-                        name, step);
-            }
             coop::prop_echo_suppress::MarkIncomingDestroy(actor);
             E::DestroyActor(actor);
-            return false;
+            return Failed(p, name, step);
         }
     }
     if (g_n == kCopyCap) End(0, kWhyEvicted);
@@ -226,7 +259,7 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     std::memcpy(c.origin, p.origin, sizeof(c.origin));
     std::memcpy(c.dir, p.dir, sizeof(c.dir));
     std::memcpy(c.traced, p.origin, sizeof(c.traced));
-    c.tracedMs = c.bornMs;
+    c.verifiedMs = 0;
     detail::MutCounters().lastShowClass = name;
     ++detail::MutCounters().showsSpawned;
     if (g_spawnSaid < kSaidCap) {
@@ -271,39 +304,61 @@ bool MoveBolt(void* actor, const FVector& at, const FRotator& facing) {
     return ue_wrap::Call(actor, f);
 }
 
-// One tick of a copy's flight. The copy is moved every tick, one call (a rocket sets its location, a bolt its location and
-// facing). The world is traced at most kTraceEveryMs apart, the segment from where the last trace ended to where the age
-// puts the copy now, so no geometry between two traces is skipped; the game's own projectiles stop at what they strike, and
-// the copy may fly on past it for the one interval before the trace that finds it. Null when the copy goes on; else why it
-// ends. A bolt that strikes is placed at the strike and waits there (Tick ends it); a rocket ends at once, its blast being
-// the SPENT.
-const char* Advance(Copy& c, void* actor, uint64_t age, uint64_t now) {
-    const float   t    = static_cast<float>(age) / 1000.0f;
-    const FVector at   = PositionAt(c, t);
-    const bool    bolt = IsBolt(c);
-    if (now - c.tracedMs >= kTraceEveryMs) {
-        c.tracedMs = now;
-        const FVector from{c.traced[0], c.traced[1], c.traced[2]};
-        // The copy itself is ignored, and the shooter's hand mirror, which the shot leaves from.
-        void*   ignore[2] = {actor, nullptr};
-        int32_t nIgnore   = 1;
-        if (void* gun = coop::hand_item::MirrorActorForSlot(c.slot)) ignore[nIgnore++] = gun;
-        ue_wrap::trace::Hit hit;
-        if (!ue_wrap::trace::LineHitForObjects(actor, from, at, kBlockTypes, 2, ignore, nIgnore, &hit)) return kWhyTrace;
-        if (hit.blocked) {
-            if (!bolt) return kWhyImpact;
-            MoveBolt(actor, hit.point, BoltFacingAt(c, t));
-            c.traced[0] = hit.point.X;
-            c.traced[1] = hit.point.Y;
-            c.traced[2] = hit.point.Z;
-            c.stuck     = true;
-            c.stuckMs   = now;
-            return nullptr;
-        }
-        c.traced[0] = at.X;
-        c.traced[1] = at.Y;
-        c.traced[2] = at.Z;
+float Dist3(const FVector& a, const FVector& b) {
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// The world ahead of the copy: the segment from where the path is verified to, to where the copy will be one trace step
+// after its age now. A blocker found in it is struck when the copy's own age reaches it (c.hitMs, placed along the segment
+// by the share of its length the hit lies at). False when the trace could not be made.
+bool VerifyAhead(Copy& c, void* actor, uint64_t age) {
+    const uint64_t to = age + kTraceEveryMs;
+    const FVector  from{c.traced[0], c.traced[1], c.traced[2]};
+    const FVector  ahead = PositionAt(c, static_cast<float>(to) / 1000.0f);
+    // The copy itself is ignored, and the shooter's hand mirror, which the shot leaves from.
+    void*   ignore[2] = {actor, nullptr};
+    int32_t nIgnore   = 1;
+    if (void* gun = coop::hand_item::MirrorActorForSlot(c.slot)) ignore[nIgnore++] = gun;
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::LineHitForObjects(actor, from, ahead, kBlockTypes, 2, ignore, nIgnore, &hit)) return false;
+    if (!hit.blocked) {
+        c.traced[0]  = ahead.X;
+        c.traced[1]  = ahead.Y;
+        c.traced[2]  = ahead.Z;
+        c.verifiedMs = to;
+        return true;
     }
+    const float whole = Dist3(from, ahead);
+    float       share = whole > 0.f ? Dist3(from, hit.point) / whole : 0.f;
+    if (share > 1.f) share = 1.f;
+    c.hit    = true;
+    c.hitMs  = c.verifiedMs + static_cast<uint64_t>(share * static_cast<float>(to - c.verifiedMs));
+    c.hitAt[0] = hit.point.X;
+    c.hitAt[1] = hit.point.Y;
+    c.hitAt[2] = hit.point.Z;
+    return true;
+}
+
+// One tick of a copy's flight. The copy is moved every tick, one call (a rocket sets its location, a bolt its location and
+// facing). The world is traced one step ahead of the copy (kTraceEveryMs), again once its age reaches the end of the last
+// trace and before it moves, so the copy never moves through space no trace covered. A blocker found ahead is struck when
+// the copy's own position reaches it, as the game's projectiles stop at what they strike. Null when the copy goes on; else
+// why it ends. A bolt that strikes is placed at the strike and waits there (Tick ends it); a rocket ends at once, its blast
+// being the SPENT.
+const char* Advance(Copy& c, void* actor, uint64_t age, uint64_t now) {
+    const bool bolt = IsBolt(c);
+    if (!c.hit && age >= c.verifiedMs && !VerifyAhead(c, actor, age)) return kWhyTrace;
+    if (c.hit && age >= c.hitMs) {
+        if (!bolt) return kWhyImpact;
+        const FVector at{c.hitAt[0], c.hitAt[1], c.hitAt[2]};
+        MoveBolt(actor, at, BoltFacingAt(c, static_cast<float>(c.hitMs) / 1000.0f));
+        c.stuck   = true;
+        c.stuckMs = now;
+        return nullptr;
+    }
+    const float   t  = static_cast<float>(age) / 1000.0f;
+    const FVector at = PositionAt(c, t);
     if (bolt)
         MoveBolt(actor, at, BoltFacingAt(c, t));
     else
@@ -524,9 +579,15 @@ bool Play(const coop::net::ShotCuePayload& p) {
 
 const char* OnCue(const coop::net::ShotCuePayload& p) {
     if (p.slot == coop::players::Registry::Get().LocalPeerId()) return "ShotCue names this peer's own slot";
-    // A SPENT that finds no copy came after the copy ended on its own (impact, life, evicted): the end it asks for happened.
+    // A SPENT that finds no copy is no refusal. It is late when its shot's copy ended on its own (impact, life, evicted) in the
+    // last kLateSpentMs, the end it asks for having happened; else the shot had no copy to end (a sticky bomb's).
     if (p.flags & coop::net::kShotCueSpent) {
-        if (!Play(p)) ++detail::MutCounters().spentLate;
+        if (!Play(p)) {
+            if (EndedRecently(p.slot, p.shotSeq))
+                ++detail::MutCounters().spentLate;
+            else
+                ++detail::MutCounters().spentNoCopy;
+        }
         return nullptr;
     }
     LastCue& last = g_last[p.slot];
@@ -583,15 +644,19 @@ void OnWorldChange() {
     g_n = 0;
     for (int slot = 0; slot < g_last.size(); ++slot) g_last[slot] = LastCue{};
     std::memset(g_noClass, 0, sizeof(g_noClass));
+    for (Ended& e : g_ended) e = Ended{};
 }
 
 void OnDisconnect() {
     const LaneCounters& lane = GetCounters();
-    if (lane.showsSpawned || lane.showNoMirror || lane.showNoSound || lane.showUnsafe)
-        UE_LOGI("shots: show end spawned=%llu ended=%llu ticked=%llu no_mirror=%llu no_sound=%llu unsafe=%llu",
+    if (lane.showsSpawned || lane.showNoMirror || lane.showNoSound || lane.showUnsafe || lane.showFailed)
+        UE_LOGI("shots: show end spawned=%llu ended=%llu ticked=%llu no_mirror=%llu no_sound=%llu unsafe=%llu failed=%llu "
+                "spent_late=%llu spent_no_copy=%llu",
                 static_cast<unsigned long long>(lane.showsSpawned), static_cast<unsigned long long>(lane.showsEnded),
                 static_cast<unsigned long long>(lane.showTicked), static_cast<unsigned long long>(lane.showNoMirror),
-                static_cast<unsigned long long>(lane.showNoSound), static_cast<unsigned long long>(lane.showUnsafe));
+                static_cast<unsigned long long>(lane.showNoSound), static_cast<unsigned long long>(lane.showUnsafe),
+                static_cast<unsigned long long>(lane.showFailed), static_cast<unsigned long long>(lane.spentLate),
+                static_cast<unsigned long long>(lane.spentNoCopy));
     while (g_n > 0) End(g_n - 1, kWhyEnd);
     for (int slot = 0; slot < g_last.size(); ++slot) g_last[slot] = LastCue{};
     g_spawnSaid    = 0;
@@ -599,9 +664,10 @@ void OnDisconnect() {
     g_cosSaid      = 0;
     g_tickSaid     = 0;
     g_noSndSaid    = 0;
-    g_unsafeSaid   = 0;
-    g_noClassSaid  = 0;
+    g_failSaid     = 0;
     std::memset(g_noClass, 0, sizeof(g_noClass));
+    for (Ended& e : g_ended) e = Ended{};
+    g_endedNext    = 0;
     g_audiosetSaid = false;
 }
 

@@ -61,16 +61,20 @@ struct LaneCounters {
     // EVERY PEER THAT SHOWS A SHOT (a client for a cue it received, the host for a client's shot it plays itself): show
     // copies spawned, show copies that ended (SPENT, life, evicted or gone), show copies whose own Blueprint ticked (the
     // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
-    // the sounds the mirror's own audio set could not play, and show copies destroyed at once because their tick, physics or
-    // collision would not turn off, and SPENT cues that reached a watcher after their copy ended on its own (impact, life,
-    // evicted): not a refusal, only counted.
+    // the sounds the mirror's own audio set could not play, show copies destroyed at once because their tick, physics or
+    // collision would not turn off, show copies that could not be made at all (no class here, a spawn that returned nothing,
+    // a spawn that did not finish, or one that would not turn off: each of them counted once), SPENT cues that reached a
+    // watcher after their copy ended on its own within the last 10 s (impact, life, evicted: not a refusal, only counted),
+    // and SPENT cues of a shot that never had a copy (the sticky bomb's): counted, no refusal either.
     uint64_t    showsSpawned = 0;
     uint64_t    showsEnded = 0;
     uint64_t    showTicked = 0;
     uint64_t    showNoMirror = 0;
     uint64_t    showNoSound = 0;
     uint64_t    showUnsafe = 0;
+    uint64_t    showFailed = 0;
     uint64_t    spentLate = 0;
+    uint64_t    spentNoCopy = 0;
     // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
     // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
     // drill to read.

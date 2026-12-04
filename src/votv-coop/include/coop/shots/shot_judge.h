@@ -1,18 +1,18 @@
 // coop/shots/shot_judge.h -- the host's judge of a client's shots. A ShotReport and a ShotHit that passed the receive
 // boundary (coop/dispatch/event_dispatch_shots) wait in the sender's own queue, in arrival order (64 at most; a full queue
 // refuses the newest), and the tick serves up to 8 heads of each slot, stopping at one that must wait.
-//   - A report: the puppet alive; the gun held within 2 s (a seat row: the slot in the car); the game mode allowing a
-//     gun; a new shot number; the origin within the row's reach, widened by the round trip; the end within range and,
-//     for a trace, its cone and in front of the puppet's aim (as of arrival); for a shot that lives until its blast, fewer
-//     than 16 open; a token in the row's bucket. Kept in the ring (shot_ring.h), judged or refused; judged, it is cued.
-//   - A ShotHit is refused whole when the slot is not world-ready or alive or its shot is unknown. A RETIRE (a ShotHit
-//     with the retire flag and no entries: its sticky bomb died without a blast) spends the shot's blast.
+//   - A report, in the order of its cost: a new shot number; fewer than 16 open of a shot that lives until its blast; a
+//     token in the row's bucket (a report that waits for the hand gives it back); then the puppet alive; the gun held
+//     within 2 s (a seat row: the slot in the car); the game mode allowing a gun; the origin within the row's reach,
+//     widened by the round trip; the end within range and, for a trace, its cone and in front of the puppet's aim (as of
+//     arrival). Kept in the ring (shot_ring.h), judged or refused; judged, it is cued.
+//   - A ShotHit is refused whole when the slot is not world-ready or alive or its shot is unknown; a RETIRE spends the blast.
 //   - Each entry spends one of the shot's attempts (twice its row's hits) and is judged against its shot: judged, alive,
 //     hits left; a creature or prop the host owns, with the hit on it; the hit where the row's shot reaches (a trace:
 //     range, cone, in front of the aim, sight; a flight: speed times time, within the range). It is applied through the
 //     hit lane's own appliers, its damage cut to the row's cap per hit; a refused one that struck a prop converges it.
-// A slot's queue, ring and buckets clear with its occupant and at a world change; every refusal is counted and the first
-// 20 of each kind are said. MTA bounds a bullet by the shooter's place and range (CBulletsyncPacket.cpp:156-210).
+// A slot's queue, ring and buckets clear with its occupant and at a world change; every refusal is counted, the first 20 of
+// each kind said. MTA bounds a bullet by the shooter's place and range (CBulletsyncPacket.cpp:156-210).
 
 #pragma once
 

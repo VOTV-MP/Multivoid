@@ -32,8 +32,9 @@ constexpr auto kRejoinBound = std::chrono::seconds(300);
 // How far from a shot's origin a puppet is told of it (the cue's near list, coop/shots/shot_cue.cpp).
 constexpr float kCueRangeCm = 40000.f;
 
-// What the shot's show looks like on a watcher.
-enum class Show : uint8_t { Trace, Copy, Planted };
+// What the shot's show looks like on a watcher: a muzzle flash, a copy of the shot actor, nothing (the sticky bomb), or the
+// prop the gun fired (the flare), which crosses as a prop and is no shot.
+enum class Show : uint8_t { Trace, Copy, Planted, Prop };
 
 // The first five are the honest arms. not_holder and impact_over are the judge's reds: the shooter FORGES a report the host
 // must refuse (no gun in the hand; an entry whose impulse is 1e9), and the host decides on the refusal. join is the crossbow
@@ -43,7 +44,10 @@ enum class Show : uint8_t { Trace, Copy, Planted };
 // aims at it and forges what the judge's entry rules refuse. forged_key reports a pistol shot it holds no gun for and then
 // names that shot in a ShotHit: the entry is refused as the refused shot's. extra_hits holds the pistol and reports one shot
 // with one entry more than the row counts: the first is applied and the others are refused as over the shot.
-enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits };
+//
+// flare is the flare gun, which the shot table has no row for: its flare is a prop a player's own spawn made, so it crosses
+// as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
+enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -68,6 +72,10 @@ struct Spec {
 // Whether the arm strikes a real target the host spawned (the forged entries name its element).
 inline bool HitsTarget(const Spec& sp) { return sp.entryReason != nullptr; }
 
+// Whether the arm fires a real gun that the lane's fire body reports (the table's rows): the shooter then says when its last
+// report is sent, and the host decides at that line. A forged arm sends its own message; the flare is no row's shot.
+inline bool FiresRows(const Spec& sp) { return sp.cls && sp.rowId != 0 && !sp.refuses && !HitsTarget(sp); }
+
 // The armed row's spec, or null while the drill is off. Latched on first use.
 const Spec* Active();
 
@@ -85,7 +93,8 @@ bool Past(Clock::time_point t, std::chrono::seconds bound);
 // ---- the lobby-chat lines ----
 
 // The watcher says it is ready (its guard held, its counters taken); the host says it is, once both clients are in and stand
-// within the cue's range; the host says it is done, the rest of its line `cue=on|off judged=<n>`.
+// within the cue's range; the shooter says its last shot is sent; the host says it is done, once that line is in and the
+// judge has every shot, the rest of its line `cue=on|off judged=<n>`.
 //
 // The join arm has two lives. Its watcher says its ready line with a tail of its own (a clock reading), so the host tells a
 // new occupant's line from the first one's; the host's ready and done lines name their life (1, then 2) for the shooter, who
@@ -98,6 +107,10 @@ std::string HostDonePrefix(const Spec& sp);
 std::string HostDoneLife(const Spec& sp, int life);
 // What the host's DONE line says after its prefix before the verdict's own words: the life, for the join arm.
 std::string HostDoneHead(const Spec& sp, int life);
+// The shooter says its last shot is sent (FiresRows arms): the prefix, for the host to read, and the whole line, which tells
+// how many shots the arm fires and how many reports the lane sent. The join arm's names its life.
+std::string ShooterDonePrefix(const Spec& sp, int life);
+std::string ShooterDoneLine(const Spec& sp, int life, uint64_t sent);
 
 // The first refusal reason of this peer's lane that rose since `base`, for a line.
 const char* RisenReason(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base);

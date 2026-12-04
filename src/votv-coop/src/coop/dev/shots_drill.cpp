@@ -26,8 +26,8 @@ namespace {
 // The forged arms' reasons are the lane's own texts, written here as the drill's literals: the boundary's for an entry whose
 // impulse is past its bound (coop/dispatch/event_dispatch_shots.cpp), the judge's for a report with no gun in the hand.
 constexpr Spec kSpecs[] = {
-    {"pistol", Arm::Pistol, 1, L"fungun_pistol", L"prop_funGun_pistol_C", L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C",
-     3, Show::Trace, nullptr, false, false, nullptr, false},
+    {"pistol", Arm::Pistol, 1, L"fungun_pistol", L"prop_funGun_pistol_C",
+     L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C", 3, Show::Trace, nullptr, false, false, nullptr, false},
     {"crossbow", Arm::Crossbow, 4, L"fungun_crossbow", L"prop_funGun_crossbow_C",
      L"/Game/objects/prop_funGun_crossbow.prop_funGun_crossbow_C", 1, Show::Copy, L"crossbowBolt_C", false, false, nullptr,
      false},
@@ -56,6 +56,10 @@ constexpr Spec kSpecs[] = {
     {"extra_hits", Arm::ExtraHits, 1, L"fungun_pistol", L"prop_funGun_pistol_C",
      L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C", 1, Show::Trace, nullptr, false, false, nullptr, false,
      "hits over the shot"},
+    // The flare gun, which no row of the shot table names: its flare is a prop, born by the gun's own bullet function, so it
+    // crosses as a player's birth. No judged shot, no cue; the host counts the birth it accepts and the watcher the prop.
+    {"flare", Arm::Flare, 0, L"fungun_flaregun", L"prop_funGun_flaregun_C",
+     L"/Game/objects/prop_funGun_flaregun.prop_funGun_flaregun_C", 1, Show::Prop, nullptr, false, false, nullptr, false},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {
@@ -132,6 +136,14 @@ std::string HostDoneLife(const Spec& sp, int life) {
 }
 
 std::string HostDoneHead(const Spec& sp, int life) { return sp.join ? "life=" + std::to_string(life) + " " : std::string(); }
+
+std::string ShooterDonePrefix(const Spec& sp, int life) {
+    return std::string("shots-drill shooter-done ") + sp.name + " " + (sp.join ? "life=" + std::to_string(life) + " " : "");
+}
+
+std::string ShooterDoneLine(const Spec& sp, int life, uint64_t sent) {
+    return ShooterDonePrefix(sp, life) + "shots=" + std::to_string(sp.shots) + " sent=" + std::to_string(sent);
+}
 
 const char* RisenReason(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base) {
     for (size_t i = 0; i < now.nReasons; ++i)

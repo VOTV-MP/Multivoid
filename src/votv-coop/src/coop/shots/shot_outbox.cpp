@@ -408,6 +408,8 @@ void Tick() {
     if (!g_queue.empty()) Drain();
 }
 
+bool Drained() { return g_queue.empty() && g_heldCount == 0; }
+
 void OnWorldChange() { Clear(); }
 
 void OnDisconnect() {

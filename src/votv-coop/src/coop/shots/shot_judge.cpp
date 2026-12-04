@@ -205,8 +205,19 @@ coop::net::IntentBudget BudgetOf(const Row& row) {
 
 // The reason a report is refused, or null when it passes. `wait` is set, with null returned, when the gun the hand lane
 // still owes is the only thing missing. `car` is the row's car when the slot sits in it.
+// The order is the cost's: the two checks that read the slot's own ring (a duplicate, the sticky cap), then the rate token,
+// then every check that asks the hand history or the engine. Once the bucket is empty a flood of reports costs the host one
+// O(1) refusal each. A report that waits for the hand gives its token back: it ran nothing and is served again.
 const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item& it, uint64_t now, bool& wait,
                         void*& car) {
+    if (st.ring.Find(it.seq)) return "duplicate shot";
+
+    // A shot that lives until its blast (the sticky bomb) is kept open until the blast spends it, so the open ones are bounded.
+    if (row.entryLifeMs == kUntilBlast && st.ring.OpenUntilBlast() >= ring::kUntilBlastLiveCap) return "sticky cap";
+
+    coop::net::IntentBucket& bucket = st.buckets[RowIndex(row)];
+    if (!bucket.Take(BudgetOf(row), now)) return "rate";
+
     const char* why = nullptr;
     if (!coop::hit_judge::SlotAlive(slot, why)) return why;
     // MTA CBulletsyncPacket.cpp:193-201 refuses a shot whose weapon the server's copy of the player lacks or has no ammo
@@ -220,6 +231,7 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         } else if (!GunHeld(slot, row, it.recvMs)) {
             if (coop::hand_item::HandStateOwed(slot)) {
                 wait = true;
+                bucket.Refund(BudgetOf(row));
                 ++coop::shots::detail::MutCounters().waited;
                 return nullptr;
             }
@@ -227,14 +239,6 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         }
     }
     if (row.fungunRule && !ue_wrap::game_mode::FungunHoldAllowed()) return "fungun rule";
-    if (st.ring.Find(it.seq)) return "duplicate shot";
-
-    // A shot that lives until its blast (the sticky bomb) is kept open until the blast spends it, so the open ones are bounded.
-    if (row.entryLifeMs == kUntilBlast && st.ring.OpenUntilBlast() >= ring::kUntilBlastLiveCap) return "sticky cap";
-
-    // The token comes before any check that asks the engine (the origin's place, the sight), so a flood of reports costs the
-    // host one O(1) refusal each once the bucket is empty. A report that waits for the hand returned before this.
-    if (!st.buckets[RowIndex(row)].Take(BudgetOf(row), now)) return "rate";
 
     // The origin lies within the row's reach of the shooter, or of its car, widened by the speed it moves in a round trip.
     FVector anchor{};
@@ -244,8 +248,9 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
 
     // A launcher's end is a direction hint, its flight the blast's to judge; a trace's and a bolt's end lies within the
     // row's range, a direction of the legal length being as long as the boundary lets one be.
-    // MTA CGame.cpp:2550-2556 allows a shot 10% past its weapon's range; ours allows the 2% of the direction's legal length
-    // (kDirMaxLen), the row's range being the gun Blueprint's own number and not a stat that varies with a skill.
+    // MTA CGame.cpp:2550-2556 compares rangeSq*1.1 (about 5% of the range, for float tolerance); ours allows the 2% of the
+    // direction's legal length (kDirMaxLen), the row's range being the gun Blueprint's own number and not a stat that varies
+    // with a skill.
     if (row.kind != Kind::Launcher) {
         const float to[3] = {it.end[0] - it.origin[0], it.end[1] - it.origin[1], it.end[2] - it.origin[2]};
         if (!(Length3(to) <= row.rangeCm * kDirMaxLen)) return "end out of range";

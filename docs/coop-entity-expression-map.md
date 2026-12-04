@@ -128,6 +128,15 @@ are peer-gated. `[V]`
   own spawns and so names itself in the native seam's caller frame. The mark rides the pending
   entry to the drain and crosses as an ordinary drop intent -- not a fresh birth, which would
   sleep the host's copy, while a menu prop must fall on the host as it falls here. `[V]`
+- **A fun gun's fired prop.** A third kind of verb is the fun gun's own bullet function
+  (`fireBulletPrimary` or `fireBulletSecondary` of `prop_funGun_C` and the guns that override
+  them): the prop it spawns (the flare gun's flare, the nerf dart, the prop gun's prop) is a
+  player's birth and crosses as the same drop intent, so the host's copy flies on every peer.
+  A shot actor of the shots lane (the rocket, the sticky bomb, the crossbow's bolt) is excluded:
+  its flight stays the shooter's, watchers see a show copy, and its blast is the host's on
+  request. Its mid-join answer is that a fired prop is a prop element like any other, so the
+  join snapshot carries it; a shot actor is a seconds-long show copy that is never replayed.
+  `[?]`
 - **The prop's own save record, beside its birth.** A class that keeps save state of its own --
   a reel's progress, a disc's files -- has that state serialized by the game's own `getData` and
   carried on its own message, addressed by Key and sent behind the spawn row on the same lane, so
