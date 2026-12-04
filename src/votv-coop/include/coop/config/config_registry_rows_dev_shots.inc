@@ -1,5 +1,5 @@
-// coop/config/config_registry_rows_dev_shots.inc -- the [dev] rows of the shot mechanism (coop/shots): the red arms of the
-// host's judge and of the receive boundary. Included by config_registry_rows_dev_siblings.inc after its other rows, so each
+// coop/config/config_registry_rows_dev_shots.inc -- the [dev] rows of the shot mechanism (coop/shots): the shots drill's row and
+// the red arms of the host's judge, the cue, the show and the receive boundary. Included by config_registry_rows_dev_siblings.inc after its other rows, so each
 // row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(shots_refused_key_off, "shots_refused_key_off", "dev", false, "VOTVCOOP_SHOTS_REFUSED_KEY_OFF",
@@ -30,3 +30,13 @@ CFG_FLAG(shots_show_kinematic_off, "shots_show_kinematic_off", "dev", false, "VO
     "Developer red arm of the shots drill: set on the peer that SHOWS the shot, never in play. A show copy of a rocket or a "
     "bolt keeps its tick, its physics and its collision, and is not moved by the lane, so its own Blueprint runs on it "
     "and the drill's kinematic arm must say FAIL at the show copy ticked line.")
+CFG_ENUM(shots_drill, "shots_drill", "dev", "off", "off|pistol|crossbow|rpg|shotgun|sticky", "VOTVCOOP_SHOTS_DRILL",
+    "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
+    "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
+    "says it is ready in the lobby chat; the shooter holds its own and fires its gun once the host has (the pistol three "
+    "times, one a press) at a spot about 15 m ahead (the rpg at the ground 20 m ahead). The host says DONE PASS once the "
+    "shot was judged with no refusal and its cue sent (the rpg: and its blast accepted and SPENT sent; the sticky: judged "
+    "once); the watcher says DONE PASS once the cue was shown (a trace row: the muzzle flash on the shooter's mirror; the "
+    "crossbow and the rpg: a copy of the right class, then its end by spent, impact or life; the sticky: no copy). Lines "
+    "are tagged [SHOTS-DRILL]; a FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. The reds are "
+    "the shots_* rows of this file.")

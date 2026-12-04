@@ -591,6 +591,8 @@ void OnBirth(void* sourceObject, void* born) {
     }
 }
 
+uint16_t LastSeq() { return g_lastSeq; }
+
 uint16_t SeqOf(void* actor) {
     registry::Info info{};
     return registry::Find(actor, info) ? info.seq : uint16_t{0};

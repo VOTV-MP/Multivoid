@@ -8,7 +8,8 @@
 // back when it abandons.
 // Private to coop/dev: those seven files, the witch car arm (explosion_drill_witch.cpp: the guard, the crate) and the
 // hostile drill's explosion family (its client and host halves hold the same guard and take the same items) include
-// it, as does the fire ignite drill (the hand's item and the reflected reads and writes). Dev only; game thread.
+// it, as does the fire ignite drill (the hand's item and the reflected reads and writes) and the shots drill (the guard, the
+// hand verbs and the reflected reads and writes). Dev only; game thread.
 
 #pragma once
 

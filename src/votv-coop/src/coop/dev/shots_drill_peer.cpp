@@ -1,0 +1,418 @@
+// coop/dev/shots_drill_peer.cpp -- see coop/dev/shots_drill.h. The two clients' halves.
+//   shooter: holds its guard, waits for the host's ready line, takes the arm's gun, aims and fires it through the game's own
+//     hand verbs (the pistol three times, a press each, and a press waits for its reload), says which shot numbers the
+//     presses made, and watches its own lane for a message dropped or a fire body that lost its end, until the host's DONE.
+//   watcher: holds its guard, takes its counters, says it is ready, and decides at its own show: a trace row's muzzle flash
+//     on the shooter's mirror, a copy's class and its end, the sticky's no copy. A FAIL is said at once; a PASS is said once
+//     the host's DONE line has been read too, so the watcher's line is the run's last.
+
+#include "shots_drill_detail.h"  // co-located private header (src tree, not include/)
+
+#include "explosion_drill_source.h"  // Guard, HeldOf, CallHandVerb, ReadInt, WriteInt (co-located private header)
+
+#include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_hand.h"
+#include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/join_membership_sweep.h"
+#include "coop/session/net_pump.h"
+#include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_fire_body.h"
+
+#include "ue_wrap/core/trace.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+
+#include <chrono>
+#include <cmath>
+#include <cstdarg>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <cwchar>
+#include <string>
+
+namespace coop::dev::shots_drill::detail {
+
+namespace XD = coop::dev::explosion_drill::detail;
+namespace SH = coop::shots;
+namespace DC = coop::dev::drill_chat;
+namespace E  = ue_wrap::engine;
+using Vec = ue_wrap::FVector;
+
+namespace {
+
+constexpr float kAimTolDeg = 5.f;
+constexpr float kLevelAheadCm = 1500.f;   // the level arms' spot, ahead of the camera at its height
+constexpr float kGroundAheadCm = 2000.f;  // the rpg's: the ground this far ahead
+constexpr float kTraceUpCm = 500.f;       // the ground trace starts this far above the camera and ends this far below
+constexpr float kTraceDownCm = 3000.f;
+constexpr float kLineSlackCm = 150.f;     // a blocker this far short of the aim spot still means the line is not clear
+
+void Edge(Clock::time_point& t) {
+    if (t == Clock::time_point{}) t = Clock::now();
+}
+
+unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
+
+float AngDiff(float a, float b) {
+    float d = std::fmod(a - b, 360.f);
+    if (d > 180.f) d -= 360.f;
+    if (d < -180.f) d += 360.f;
+    return std::fabs(d);
+}
+
+float Dist(const Vec& a, const Vec& b) {
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// The first refusal reason of this peer's lane that rose since `base`, for a line.
+const char* RisenReason(const SH::LaneCounters& now, const SH::LaneCounters& base) {
+    for (size_t i = 0; i < now.nReasons; ++i)
+        if (now.reasons[i].why && now.reasons[i].n > SH::RefusedFor(base, now.reasons[i].why)) return now.reasons[i].why;
+    return "?";
+}
+
+// ---- the shooter ----
+
+enum class SP : uint8_t { Setup, WaitHost, Take, Held, Aim, Fire, Watch, Done };
+
+struct Shooter {
+    SP                phase = SP::Setup;
+    Clock::time_point startAt{}, stepAt{};
+    Vec               aim{};
+    bool              armed = false;  // the first press has set the ammo and taken the baseline
+    uint16_t          seq0 = 0;
+    int               presses = 0;
+    SH::LaneCounters  sh0{};
+    std::string       hostReady, hostDone;
+};
+Shooter g_s;
+
+void Enter(SP p) {
+    g_s.phase = p;
+    g_s.stepAt = Clock::now();
+}
+
+void ShooterEnd() {
+    XD::Unguard();
+    g_s.phase = SP::Done;
+}
+
+void ShooterInvalid(const Spec& sp, const char* fmt, ...) {
+    char    why[200];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(why, sizeof(why), fmt, ap);
+    va_end(ap);
+    Invalid("shooter", sp, "%s", why);
+    ShooterEnd();
+}
+
+// Where the shot is aimed: level 15 m ahead of the camera, or for the rpg the ground 20 m ahead, which the rocket's line must
+// reach. The reason a spot cannot be had, else null.
+const char* ComputeAim(const Spec& sp, void* player, Vec& out) {
+    const Vec eye = E::GetCameraLocation();
+    const Vec f = E::GetActorForwardVector(player);
+    const float flat = std::sqrt(f.X * f.X + f.Y * f.Y);
+    if (flat < 0.001f) return "the player's forward is unreadable";
+    const float ux = f.X / flat, uy = f.Y / flat;
+    if (!sp.ground) {
+        out = {eye.X + ux * kLevelAheadCm, eye.Y + uy * kLevelAheadCm, eye.Z};
+        return nullptr;
+    }
+    const float x = eye.X + ux * kGroundAheadCm, y = eye.Y + uy * kGroundAheadCm;
+    ue_wrap::trace::Hit ground;
+    if (!ue_wrap::trace::LineHitStatDyn(player, {x, y, eye.Z + kTraceUpCm}, {x, y, eye.Z - kTraceDownCm}, &ground))
+        return "the ground trace did not resolve";
+    if (!ground.blocked) return "no ground stands 20 m ahead";
+    out = ground.point;
+    ue_wrap::trace::Hit line;
+    if (!ue_wrap::trace::LineHitStatDyn(player, eye, out, &line)) return "the aim line's trace did not resolve";
+    if (line.blocked && Dist(eye, line.point) < Dist(eye, out) - kLineSlackCm)
+        return "the rocket's line to the ground is blocked short of it";
+    return nullptr;
+}
+
+// The camera turned toward `at`: the control rotation set, true once the camera has followed within the tolerance.
+bool AimAt(void* player, const Vec& at) {
+    const ue_wrap::FRotator want = coop::director::LookAt(E::GetCameraLocation(), at);
+    E::SetControlRotation(E::GetController(player), want);
+    const ue_wrap::FRotator got = E::GetCameraRotation();
+    return AngDiff(got.Yaw, want.Yaw) < kAimTolDeg && AngDiff(got.Pitch, want.Pitch) < kAimTolDeg;
+}
+
+// The shooter's own lane after its first press: a message dropped unsent or a fire body that never ended is the lane's fault.
+bool LaneBroken(const Spec& sp) {
+    const SH::LaneCounters c = SH::GetCounters();
+    if (c.dropped > g_s.sh0.dropped) {
+        Fail("shooter", sp, "the outbox dropped %llu message(s) unsent", U(c.dropped - g_s.sh0.dropped));
+        ShooterEnd();
+        return true;
+    }
+    if (c.orphaned > g_s.sh0.orphaned) {
+        Fail("shooter", sp, "%llu fire body(ies) began and never ended", U(c.orphaned - g_s.sh0.orphaned));
+        ShooterEnd();
+        return true;
+    }
+    return false;
+}
+
+// One press (and its release) when the gun is ready for it, the first one setting the gun's ammo as the game's reload does.
+void Fire(const Spec& sp, void* player) {
+    Shooter& s = g_s;
+    void* held = XD::HeldOf(player, sp.cls);
+    if (!held) return ShooterInvalid(sp, "the held gun is gone before its verb");
+    if (!AimAt(player, s.aim)) {
+        if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the camera never reached the aim");
+        return;
+    }
+    if (!s.armed) {
+        if (XD::Guard(false)) return ShooterInvalid(sp, "the guard could not be re-asserted at the first verb");
+        int mag = -1;
+        if (!XD::ReadInt(held, L"maxMagazine_primary", mag) || mag <= 0)
+            return ShooterInvalid(sp, "maxMagazine_primary is unreadable or not above 0");
+        if (!XD::WriteInt(held, L"ammo_primary", mag)) return ShooterInvalid(sp, "ammo_primary could not be written");
+        s.armed = true;
+        s.seq0 = SH::LastSeq();
+        s.sh0 = SH::GetCounters();
+        Info("shooter arm=%s ammo set to %d (the reload's value)", sp.name, mag);
+    }
+    float reload = 0.f;
+    if (XD::ReadFloat(held, L"reload_primary", reload) && reload > 0.f) {
+        // A press while the reload runs only clicks: the next one waits.
+        if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "reload_primary never fell to 0 (%.2f)", reload);
+        return;
+    }
+    if (!XD::CallHandVerb(held, player, L"playerHandUse_LMB") || !XD::CallHandVerb(held, player, L"playerHandRelease_LMB"))
+        return ShooterInvalid(sp, "a hand verb did not run");
+    ++s.presses;
+    const int bodies = static_cast<uint16_t>(SH::LastSeq() - s.seq0);
+    if (bodies >= sp.shots) {
+        const uint16_t first = static_cast<uint16_t>(s.seq0 + 1 == 0 ? 1 : s.seq0 + 1);
+        Info("shooter fired arm=%s seq=%u..%u presses=%d", sp.name, static_cast<unsigned>(first),
+             static_cast<unsigned>(SH::LastSeq()), s.presses);
+        return Enter(SP::Watch);
+    }
+    if (Past(s.stepAt, kStepBound))
+        ShooterInvalid(sp, "%d press(es) made %d of %d fire bodies within the bound", s.presses, bodies, sp.shots);
+}
+
+}  // namespace
+
+void ShooterTick(const Spec& sp) {
+    Shooter& s = g_s;
+    if (s.phase == SP::Done) return;
+    Edge(s.startAt);
+    if (s.hostReady.empty()) {
+        s.hostReady = HostReadyLine(sp);
+        s.hostDone = HostDonePrefix(sp);
+        DC::SeenHas(s.hostReady);  // arms the chat history before the host speaks
+    }
+    void* player = coop::players::Registry::Get().Local();
+    switch (s.phase) {
+    case SP::Setup: {
+        if (!(coop::net_pump::IsWorldSettled() && coop::join_membership_sweep::HasLoadTailQuiesced()) || XD::Guard(false) ||
+            !player) {
+            if (Past(s.startAt, kBound)) ShooterInvalid(sp, "the shooter never settled with its guard held");
+            return;
+        }
+        if (!XD::ResolveClass(sp.cls, sp.path)) return ShooterInvalid(sp, "the gun's class is neither loaded nor loadable");
+        return Enter(SP::WaitHost);
+    }
+    case SP::WaitHost:
+        if (DC::SeenHas(s.hostReady)) return Enter(SP::Take);
+        if (Past(s.stepAt, kBound)) ShooterInvalid(sp, "the host never said it was ready");
+        return;
+    case SP::Take:
+        if (!coop::dev::drill_hand::TakeIntoHandNow(sp.handRow, sp.cls)) return ShooterInvalid(sp, "the hand could not take the gun");
+        return Enter(SP::Held);
+    case SP::Held:
+        if (XD::HeldOf(player, sp.cls) && coop::hand_item::HeldClassIs(coop::players::Registry::Get().LocalPeerId(), sp.cls)) {
+            if (const char* why = ComputeAim(sp, player, s.aim)) return ShooterInvalid(sp, "%s", why);
+            Info("shooter arm=%s aims at (%.0f,%.0f,%.0f)", sp.name, s.aim.X, s.aim.Y, s.aim.Z);
+            return Enter(SP::Aim);
+        }
+        if (Past(s.stepAt, kStepBound))
+            ShooterInvalid(sp, "the hand never held the gun: holding_actor is %s", XD::HeldClassName(player).c_str());
+        return;
+    case SP::Aim:
+        if (AimAt(player, s.aim)) return Enter(SP::Fire);
+        if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the camera never reached the aim");
+        return;
+    case SP::Fire:
+        if (!player) return;
+        Fire(sp, player);
+        if (s.armed && (s.phase == SP::Fire || s.phase == SP::Watch)) LaneBroken(sp);
+        return;
+    case SP::Watch:
+        if (LaneBroken(sp)) return;
+        if (DC::SeenHas(s.hostDone)) {
+            const SH::LaneCounters c = SH::GetCounters();
+            Info("shooter finished arm=%s reports=%llu hits=%llu", sp.name, U(c.reportsSent - s.sh0.reportsSent),
+                 U(c.hitMsgsSent - s.sh0.hitMsgsSent));
+            return ShooterEnd();
+        }
+        if (Past(s.stepAt, kBound)) ShooterInvalid(sp, "the host never said it was done");
+        return;
+    case SP::Done: return;
+    }
+}
+
+void ShooterReset() {
+    if (g_s.phase != SP::Done) XD::Unguard();
+    g_s = Shooter{};
+}
+
+// ---- the watcher ----
+
+namespace {
+
+enum class WP : uint8_t { Setup, Watch, Done };
+
+struct Watcher {
+    WP                phase = WP::Setup;
+    Clock::time_point startAt{}, watchAt{};
+    SH::LaneCounters  base{};
+    bool              classChecked = false, hostSeen = false;
+    bool              pending = false;  // the show's verdict is PASS and waits for the host's DONE
+    char              passText[160] = "";
+    std::string       hostReady, hostDone;
+};
+Watcher g_w;
+
+void WatcherEnd() {
+    XD::Unguard();
+    g_w.phase = WP::Done;
+}
+
+void WatcherFail(const Spec& sp, const char* fmt, ...) {
+    char    why[200];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(why, sizeof(why), fmt, ap);
+    va_end(ap);
+    Fail("watcher", sp, "%s", why);
+    WatcherEnd();
+}
+
+void WatcherInvalid(const Spec& sp, const char* fmt, ...) {
+    char    why[200];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(why, sizeof(why), fmt, ap);
+    va_end(ap);
+    Invalid("watcher", sp, "%s", why);
+    WatcherEnd();
+}
+
+// The show's verdict is PASS: said once the host's DONE has been read, so this line is the run's last.
+void Pending(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(g_w.passText, sizeof(g_w.passText), fmt, ap);
+    va_end(ap);
+    g_w.pending = true;
+}
+
+bool EndedWell(const char* why) {
+    return why && (!std::strcmp(why, "spent") || !std::strcmp(why, "impact") || !std::strcmp(why, "life"));
+}
+
+// What this peer's show made of the cues since its baseline: a FAIL said at once, a PASS held for the host's DONE.
+void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff) {
+    Watcher& w = g_w;
+    const SH::LaneCounters& b = w.base;
+    if (w.pending) return;
+    if (sp.show == Show::Trace) {
+        if (c.showNoMirror > b.showNoMirror)
+            return WatcherFail(sp, "the cue came with no hand mirror of the shooter to play it on (no_mirror=%llu)",
+                               U(c.showNoMirror - b.showNoMirror));
+        if (c.showCosmetic > b.showCosmetic) {
+            if (c.showMuzzle <= b.showMuzzle) return WatcherFail(sp, "the cue played on the mirror with muzzle=0");
+            return Pending("cosmetic=%llu muzzle=%llu", U(c.showCosmetic - b.showCosmetic), U(c.showMuzzle - b.showMuzzle));
+        }
+    } else {
+        const uint64_t spawned = c.showsSpawned - b.showsSpawned;
+        if (sp.show == Show::Planted && spawned)
+            return WatcherFail(sp, "a show copy spawned for the sticky bomb, which W0 shows none of (spawned=%llu)", U(spawned));
+        if (spawned && !w.classChecked) {
+            w.classChecked = true;
+            if (!c.lastShowClass || std::wcscmp(c.lastShowClass, sp.copyClass) != 0)
+                return WatcherFail(sp, "a show copy of class %ls spawned, wanted %ls", c.lastShowClass ? c.lastShowClass : L"?",
+                                   sp.copyClass);
+            Info("watcher arm=%s show copy spawned class=%ls", sp.name, c.lastShowClass);
+        }
+        if (spawned && c.showsEnded > b.showsEnded) {
+            if (!EndedWell(c.lastEndWhy)) return WatcherFail(sp, "the show copy ended by %s", c.lastEndWhy ? c.lastEndWhy : "?");
+            return Pending("spawned=%llu ended=%s", U(spawned), c.lastEndWhy);
+        }
+        // The sticky has no show: its cue came and nothing was made of it, which only the host's DONE says it did.
+        if (sp.show == Show::Planted && hostDone && !cueOff) return Pending("spawned=0 ended=none");
+    }
+}
+
+}  // namespace
+
+void WatcherTick(const Spec& sp) {
+    Watcher& w = g_w;
+    if (w.phase == WP::Done) return;
+    Edge(w.startAt);
+    if (w.hostReady.empty()) {
+        w.hostReady = HostReadyLine(sp);
+        w.hostDone = HostDonePrefix(sp);
+        DC::SeenHas(w.hostReady);  // arms the chat history before the host speaks
+    }
+    if (w.phase == WP::Setup) {
+        if (!(coop::net_pump::IsWorldSettled() && coop::join_membership_sweep::HasLoadTailQuiesced()) || XD::Guard(false)) {
+            if (Past(w.startAt, kBound)) WatcherInvalid(sp, "the watcher never settled with its guard held");
+            return;
+        }
+        w.base = SH::GetCounters();
+        DC::Say(WatcherReadyLine(sp));
+        w.phase = WP::Watch;
+        w.watchAt = Clock::now();
+        Info("watcher ready arm=%s (guard held, baseline taken)", sp.name);
+        return;
+    }
+    const SH::LaneCounters c = SH::GetCounters();
+    if (!w.hostSeen && DC::SeenHas(w.hostReady)) {
+        w.hostSeen = true;
+        w.watchAt = Clock::now();
+    }
+    if (c.refused > w.base.refused)
+        return WatcherFail(sp, "a shot message was refused (%s), %llu in all", RisenReason(c, w.base),
+                           U(c.refused - w.base.refused));
+    if (c.showTicked > w.base.showTicked)
+        return WatcherFail(sp, "a show copy's own Blueprint ticked (%llu): the copy was not made inert",
+                           U(c.showTicked - w.base.showTicked));
+    if (c.showUnsafe > w.base.showUnsafe)
+        return WatcherFail(sp, "%llu show copy(ies) would not turn off", U(c.showUnsafe - w.base.showUnsafe));
+    std::string rest;
+    const bool  hostDone = DC::SeenRestOf(w.hostDone, &rest);
+    const bool  cueOff = hostDone && rest.find("cue=off") != std::string::npos;
+    Judge(sp, c, hostDone, cueOff);
+    if (w.phase == WP::Done) return;
+    if (w.pending) {
+        if (cueOff) return WatcherFail(sp, "the cue was shown although the host says cue=off");
+        if (!hostDone) {
+            if (Past(w.watchAt, kBound)) WatcherInvalid(sp, "the host never said it was done");
+            return;
+        }
+        Info("watcher DONE PASS arm=%s %s", sp.name, w.passText);
+        return WatcherEnd();
+    }
+    // The host says no cue was sent and nothing was shown: the cue is what is missing.
+    if (cueOff) return WatcherFail(sp, "cue NOT played: the host says cue=off (no ShotCue was sent), nothing was shown");
+    if (Past(w.watchAt, kBound)) WatcherInvalid(sp, "no cue was shown within the bound");
+}
+
+void WatcherReset() {
+    if (g_w.phase != WP::Done) XD::Unguard();
+    g_w = Watcher{};
+}
+
+}  // namespace coop::dev::shots_drill::detail

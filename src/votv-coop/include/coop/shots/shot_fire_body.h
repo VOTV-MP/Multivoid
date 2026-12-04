@@ -41,6 +41,10 @@ void OnBirth(void* sourceObject, void* born);
 // host's copy, a world's). The explosion lane names a blast by it.
 uint16_t SeqOf(void* actor);
 
+// The number of the latest shot this peer's own gun body opened, 0 before the first of the session: a drill reads it before
+// and after a press to learn which numbers the press made.
+uint16_t LastSeq();
+
 // A new world: the held shot actors and the open bodies belong to the world that ended.
 void OnWorldChange();
 

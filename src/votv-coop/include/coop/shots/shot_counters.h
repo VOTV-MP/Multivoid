@@ -65,6 +65,13 @@ struct LaneCounters {
     uint64_t    showNoSound = 0;
     uint64_t    showUnsafe = 0;
     uint64_t    spentLate = 0;
+    // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
+    // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
+    // drill to read.
+    uint64_t       showCosmetic = 0;
+    uint64_t       showMuzzle = 0;
+    const wchar_t* lastShowClass = nullptr;
+    const char*    lastEndWhy = nullptr;
 };
 
 LaneCounters GetCounters();

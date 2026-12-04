@@ -113,6 +113,7 @@ const char* const kWhyImpact  = "impact";
 const char* const kWhyTrace   = "trace unreadable";
 
 void NoteEnded(const Copy& c, const char* why) {
+    detail::MutCounters().lastEndWhy = why;
     ++detail::MutCounters().showsEnded;
     if (g_endSaid >= kSaidCap) return;
     ++g_endSaid;
@@ -209,6 +210,7 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     std::memcpy(c.origin, p.origin, sizeof(c.origin));
     std::memcpy(c.dir, p.dir, sizeof(c.dir));
     std::memcpy(c.last, p.origin, sizeof(c.last));
+    detail::MutCounters().lastShowClass = name;
     ++detail::MutCounters().showsSpawned;
     if (g_spawnSaid < kSaidCap) {
         ++g_spawnSaid;
@@ -405,6 +407,8 @@ void PlayHitscan(const coop::net::ShotCuePayload& p) {
     }
     const bool muzzle = PlayMuzzle(mirror);
     const bool sound  = PlaySound(mirror);
+    ++detail::MutCounters().showCosmetic;
+    if (muzzle) ++detail::MutCounters().showMuzzle;
     if (g_cosSaid < kSaidCap) {
         ++g_cosSaid;
         UE_LOGI("shots: show cosmetic shooter=%u seq=%u row=%u mirror=1 muzzle=%d sound=%d", static_cast<unsigned>(p.slot),
