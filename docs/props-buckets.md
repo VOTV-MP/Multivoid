@@ -381,3 +381,13 @@ of the host (`PropVerbAsk` op 22), which spawns the leftover where the world foo
 one lane, or at the eater for a food eaten from the hand; the host's own eats leave theirs as before. `[V]`
 (`coop/dev/entity_probe`, `leftover`, three peers): slot 1's world banana and food box and a banana from its hand left two
 husks and an empty box on the host and slot 1.
+
+## A compost bucket
+
+A compost bucket (an open container) eats the foods put in it on each tick of its own (`freezed`, by their volume) and
+builds a level from 0 to 5, and scrap paper used on it at 5 empties it and gives fertilizer. Each copy ate its own foods and
+built its own level, and a client's harvest emptied its copy alone, so the host's stayed full and the fertilizer could be
+taken again. Now its `freezed` runs on the host alone (the eaten foods' ends cross), `prop_verb_sync`'s sweep names its level
+to every player (each copy's own `upd` shows it), and a client's harvest joins the used-on family: the host empties its
+bucket and spawns the fertilizer at the asker. `[V]` (`coop/dev/entity_probe`, `compost`, three peers): the host's bucket at
+level 5 showed 5 on slot 1; slot 1's scrap paper took it to 0 on both, and the fertilizer stood by slot 1 on all three.
