@@ -70,7 +70,7 @@ can held; a mix or a transfer spends the held bag's entry whole or not at all. A
 the count for five seconds, one per player; past it the pour is refused and given back to the can in the hand.
 
 A drop writes the entry into the host's copy of the prop, and the entry ends at the drop record's answer (or the drop lane's own
-deadline), and its number stays as a tombstone, so a claim of that key that follows is counted from it; a take the host observes always overrides a tombstone or a claimed entry. A record whose number is past the entry, or past the host's copy of a prop the sender carries, is refused whole and the
+deadline), and its number stays as a tombstone, so a claim of that key that follows is counted from it; a take the host observes always overrides a tombstone or a claimed entry. The content of a counted prop is the host's by two paths. In every record a client sends the content field is the host's (a field claim, descendants of the class included): the host keeps its own number, applies the rest of the record and sends the sender its own row. The record the host awaits from a dropper is the dropped prop's whole state and is exempt from that keep, so the drop gate refuses it whole when its number differs from the ledger's entry (the class maximum is a ceiling when there is no entry), and the
 sender's copy is set right by the host's row. A drop of a key another player owns is refused. The holder is told the host's number when a
 spend paid less than it reported, when a seed bounded a claim, at a take the host observed, and again at its world-ready edge (`ItemContentState`). The stored
 profile is rewritten to the host's numbers where its bytes leave the store, in the file cut with the world save and in what a

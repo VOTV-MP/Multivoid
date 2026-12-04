@@ -58,6 +58,9 @@ inline constexpr size_t kMaxEntriesPerGuid = 256;
 bool Peek(const std::string& guid, const std::wstring& key, float& value);
 // An existing entry set to `value`, held to the class maximum. False when there is none.
 bool Set(const std::string& guid, const std::wstring& key, float value);
+// A live entry of `key` (any GUID) takes `value`, and so does a tombstone of it; nothing when there is neither. A host-side writer of a counted prop's content
+// (the cremator's fill) calls it so a pending drop's record is judged against the new number. Game thread.
+void NoteHostWrite(const std::wstring& key, float value);
 // `need` taken from the entry whole, or none of it: false when the entry holds less.
 bool SpendAll(const std::string& guid, const std::wstring& key, float need);
 // Up to `want` taken from the entry: what was paid (zero when there is no entry).
@@ -120,6 +123,12 @@ void SeedFromStoredProfile(uint8_t slot, const std::string& guid, const std::vec
 
 // Subscribe the host's seams (judged destroy, accepted birth, received profile), the profile store's amender and its world
 // change, and the drop gate. Every Subscribe's refusal is logged.
+// Two paths hold a counted prop's content to the host's number. In every record a client sends the content field is the host's (a field
+// claim: the host keeps its own number, applies the rest and sends the sender its row), descendants of the class included. The
+// record the host awaits from a dropper is the whole state of the dropped prop and is exempt from that keep, so the drop gate
+// refuses it whole when its number differs from the entry's (a lower one too: a drop that crossed a host fill never lowers it).
+// Residual, said: a client's local spend into a target with no host lane (a lamp, a torch) is given back to its can at the
+// drop (tracked: the lamp's fuel lane).
 void Install(coop::net::Session* session);
 // The world-ready edge of `slot`: the keys the host corrected for it, again.
 void SendJoinSnapshotForSlot(int slot);

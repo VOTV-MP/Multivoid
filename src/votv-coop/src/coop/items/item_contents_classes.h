@@ -1,12 +1,11 @@
 // coop/items/item_contents_classes.h -- the classes whose contents the host counts, and where each keeps its number.
 //
 // Co-located private header of coop/items/item_contents: not an API. One row per class, by the class's exact name (a subclass
-// with its own contents, the funny gas can whose tank is zero, is out of the table and so out of the count). A record's gate
-// is REFUSE-WHOLE for every row below: each class's record carries, beside the base prop fields its spawn row owns, its one
-// counted number and nothing else the client owns (gas can: floats[1][0], getData/loadData prop_gascan.cpp; cement bag and
-// concrete bucket: ints[0][0]), so a record whose number the host does not accept is refused whole, and the sender is sent the
-// host's row. A class that carried another client-owned field would be KEEP-FIELD (the record-field-mask keep shape,
-// prop_record_claims) and its row would say so.
+// with its own contents, the funny gas can whose tank is zero, is out of the table and so out of the count, but a claim on a row's
+// field covers its descendants). Each class's record carries, beside the base prop fields its spawn row owns, its one counted
+// number and nothing else the client owns (gas can: floats[1][0], getData/loadData prop_gascan.cpp; cement bag and concrete
+// bucket: ints[0][0]), so that number is the host's in every record (a KEEP-FIELD claim, prop_record_claims, declared by
+// item_contents_seams InstallSeams), and the one record that field-keep does not cover, the dropper's, is judged by the record gate.
 
 #pragma once
 

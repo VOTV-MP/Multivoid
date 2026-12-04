@@ -15,6 +15,8 @@
 #include "coop/player/player_profile_store.h"
 #include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/props/prop_record_awaits.h"
+#include "coop/props/prop_record_claims.h"
 #include "coop/props/prop_record_gates.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/remote_prop.h"
@@ -38,9 +40,6 @@ namespace PS = coop::player_profile_store;
 
 constexpr float kSlack = 0.01f;   // float noise on a comparison of two numbers
 bool g_registered = false;
-
-// The base a carried item of this row is asked under: a gas can's is the plain can's class, and every can below it counts.
-const wchar_t* CarriedBase(const ClassRow& row) { return row.kind == Kind::GasCan ? L"prop_gascan_C" : row.cls; }
 
 // ---- 3a: a take the host judged ----
 
@@ -225,39 +224,50 @@ bool SendRow(int slot, void* actor) {
     return SessionNow() && !key.empty() && coop::prop_save_data::PublishToSlot(SessionNow(), slot, actor, key);
 }
 
-// A dropped, released or carried record whose number is past what the host counts is refused whole, and the sender is sent the
-// host's row. What it is held to: the entry of its key, else, when the sender carries the prop, the host's own copy of it, else
-// the class (a prop the host has nothing to say of is held to what its class can hold, never to an unbounded number).
+// Two paths hold a counted prop's content to the host's number, one sentence each. A record of any kind (a carried can's, a
+// release's, any other a client sends) never writes the content: its field is declared the host's (InstallSeams, which covers a
+// class's descendants too, the funny can among them), so the host keeps its own number, applies the rest and sends the sender
+// its own row (prop_save_data::RepublishLanded). The one record that field-keep cannot hold is the one the host awaits from a
+// dropper, which is the dropped prop's whole state and is exempt from it (prop_save_data::TryApply): THIS gate refuses that
+// record whole when its number contradicts the ledger's entry of the key (a forged or a stale one: a drop that crossed a host
+// fill must not lower it), and the sender is sent the host's row. With no entry there is nothing to contradict, and the class
+// maximum is a ceiling (a number above what its class can hold is refused). Every record is refused whole when its number is
+// unreadable or not a number. Residuals: a GUID the ledger never seeded drops a can no entry counts; and a client's local spend
+// into a target that has no host lane (a lamp, a torch) is given back to its can at the drop (tracked: the lamp's fuel lane).
 bool Judge(void* actor, uint8_t slot, const SR::SaveRecord& rec) {
     const ClassRow* const row = RowOfActor(actor);
     if (!row) return true;
     const std::wstring key = ue_wrap::prop::GetKeyString(actor);
     const std::string* owner = nullptr;
     Entry* const e = LookupAny(key, &owner);
-    float bound = 0.f;
-    bool classOnly = false;
-    if (e) {
-        bound = e->value;
-    } else if (!Red("carried_off") && actor == coop::remote_prop::CarriedActorOfClassA(slot, CarriedBase(*row))) {
-        if (!ReadActor(actor, *row, bound)) return true;
-    } else {
-        bound = row->max;
-        classOnly = true;
-    }
     float claimed = 0.f;
-    if (!ReadRecord(rec, *row, claimed) || !Plausible(claimed) || claimed > bound + kSlack || (classOnly && claimed < 0.f)) {
+    const bool unreadable = !ReadRecord(rec, *row, claimed) || !Plausible(claimed);
+    const bool dropper = !unreadable && coop::prop_record_awaits::AwaitsRecordFrom(key, slot);
+    // [dev] the pin_off red: the dropper's record is held to a ceiling as before (the entry's number, refuse only above).
+    const bool exact = e && !Red("pin_off");
+    const float bound = e ? e->value : row->max;
+    const bool contradicts = dropper && (e ? (exact ? std::fabs(claimed - bound) > kSlack : claimed > bound + kSlack)
+                                           : claimed > bound + kSlack || claimed < 0.f);
+    if (unreadable || contradicts) {
         ++MutableCounts().gateRefused;
-        UE_LOGW("item_contents: slot %u's record of '%ls' (%ls) says %.1f; the host %s %.1f -- refused whole",
-                static_cast<unsigned>(slot), key.c_str(), row->cls, static_cast<double>(claimed),
-                classOnly ? "allows at most" : "counts", static_cast<double>(bound));
-        if (e && e->dropped && owner) EndDrop(std::string(*owner), key);   // answered: the entry ends with it, its number kept
+        if (unreadable)
+            UE_LOGW("item_contents: slot %u's record of '%ls' (%ls) holds no readable number -- refused whole",
+                    static_cast<unsigned>(slot), key.c_str(), row->cls);
+        else if (exact)
+            UE_LOGW("item_contents: slot %u's drop record of '%ls' (%ls) says %.1f, which differs from the host's %.1f -- refused whole",
+                    static_cast<unsigned>(slot), key.c_str(), row->cls, static_cast<double>(claimed), static_cast<double>(bound));
+        else
+            UE_LOGW("item_contents: slot %u's drop record of '%ls' (%ls) says %.1f; the host %s %.1f -- refused whole",
+                    static_cast<unsigned>(slot), key.c_str(), row->cls, static_cast<double>(claimed), e ? "counts" : "allows at most",
+                    static_cast<double>(bound));
+        if (dropper && e && e->dropped && owner) EndDrop(std::string(*owner), key);   // answered: the entry ends with it, its number kept
         if (!coop::prop_record_gates::RefuseAndAnswer(actor, slot, key, &SendRow) && FirstRowRefusal(slot))
             UE_LOGW("item_contents: the host's row for '%ls' was not sent back to slot %u (said once per sender)", key.c_str(),
                     static_cast<unsigned>(slot));
         return false;
     }
     ++MutableCounts().gateAllowed;
-    if (e && e->dropped && owner) EndDrop(std::string(*owner), key);   // the record is answered: the entry ends, its number kept
+    if (dropper && e && e->dropped && owner) EndDrop(std::string(*owner), key);   // the record is answered: the entry ends, its number kept
     return true;
 }
 
@@ -301,8 +311,15 @@ void InstallSeams(N::Session*) {
     if (!PS::SetAmender(&Amend)) UE_LOGE("item_contents: the profile store refused the amender -- its blobs keep the client's numbers");
     if (!PS::SubscribeWorldChanged(&OnWorldChanged))
         UE_LOGE("item_contents: the store's world-change table is full -- entries outlive the world they belong to");
-    for (const wchar_t* cls : {L"prop_gascan_C", L"prop_cementBag_C", L"prop_concreteBucket_C"})
+    for (const wchar_t* cls : {L"prop_gascan_C", L"prop_cementBag_C", L"prop_concreteBucket_C"}) {
         coop::prop_record_gates::RegisterIntentRecordGate(cls, &Judge);
+        // The content field of each counted class is the host's in every record a client sends: the host keeps its own number
+        // there and applies the rest. A claim covers the class's descendants too, so the funny can's record keeps the host's
+        // number at the same address. [dev] the field_keep_off red leaves the field to the client's record.
+        const ClassRow* const row = RowOfClass(cls);
+        if (row && !Red("field_keep_off"))
+            coop::prop_record_claims::DeclareFieldsOwnedElsewhere(cls, {SR::RecordField{row->group, row->outer, row->first, 1}});
+    }
 }
 
 void OnWorldChanged(uint32_t) {

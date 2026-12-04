@@ -345,6 +345,19 @@ bool Set(const std::string& guid, const std::wstring& key, float value) {
     return true;
 }
 
+void NoteHostWrite(const std::wstring& key, float value) {
+    if (!Plausible(value)) return;
+    if (Entry* const e = LookupAny(key)) {
+        e->value = Bound(*e->row, value);
+        return;
+    }
+    // A key that left its holder's profile is a tombstone: a claim of it is counted from the number it left with, which the
+    // host's write is the newer of.
+    // (its class's maximum bounds it again when the claim takes it, Insert).
+    const auto t = g_tombs.find(key);
+    if (t != g_tombs.end()) t->second.value = value > 0.f ? value : 0.f;
+}
+
 bool SpendAll(const std::string& guid, const std::wstring& key, float need) {
     Entry* const e = Lookup(guid, key);
     if (!e || !Plausible(need) || need < 0.f || e->value + kSlack < need) return false;
