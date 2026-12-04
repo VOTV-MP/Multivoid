@@ -124,7 +124,7 @@ void ReleaseRecord(coop::net::Session* s, const std::wstring& key) {
         if (s->role() == coop::net::Role::Host) {
             claim_table::End(s, key, claim_table::EndWhy::Release);
         } else if (s->connected()) {
-            SendClaim(s, key, LocalSlot(), false);
+            SendClaim(s, key, LocalSlot(), coop::net::claim_op::kRelease, 0);
         }
     }
     FireClaimEnded(key);
@@ -176,7 +176,7 @@ void CloseAll(coop::net::Session* s, bool sendReleases) {
             if (s->role() == coop::net::Role::Host) {
                 claim_table::End(s, r.key, claim_table::EndWhy::WorldDown);
             } else if (s->connected()) {
-                SendClaim(s, r.key, LocalSlot(), false);
+                SendClaim(s, r.key, LocalSlot(), coop::net::claim_op::kRelease, 0);
             }
         }
         TellLanes(r.drivers, r.key, EndCause::Closed);
@@ -321,7 +321,7 @@ ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut) {
             return ClaimResult::Busy;
         }
         if (mySlot != 0xFF && s->connected()) {
-            SendClaim(s, key, mySlot, true);  // optimistic: stay in, host arbitrates
+            SendClaim(s, key, mySlot, coop::net::claim_op::kClaim, 0);  // optimistic: stay in, host arbitrates
             UE_LOGI("device_occupancy: CLIENT claim '%ls' requested (slot %u, optimistic)",
                     key.c_str(), static_cast<unsigned>(mySlot));
         } else {
@@ -376,6 +376,33 @@ void EndLocal(const std::wstring& keyIn) {
     TellLanes(r->drivers, key, EndCause::Requested);
 }
 
+void NoteGrant(const std::wstring& key, uint8_t gen) {
+    if (Record* r = FindRecord(key)) r->gen = gen;
+}
+
+bool GenIs(const std::wstring& key, uint8_t gen) {
+    const Record* r = FindRecord(key);
+    return r && gen != 0 && r->gen == gen;
+}
+
+void Refused(const std::wstring& key, uint8_t reason) {
+    // A refusal answers a claim the host did not grant; a record that already carries a generation is a granted
+    // claim, and the refusal is of an older one.
+    const Record* r = FindRecord(key);
+    if (!r || r->gen != 0) return;
+    const char* why = "refused";
+    switch (reason) {
+    case coop::net::claim_refusal::kClassCap: why = "the class's cap"; break;
+    case coop::net::claim_refusal::kRowCap: why = "the peer's row cap"; break;
+    case coop::net::claim_refusal::kCooldown: why = "cooldown"; break;
+    case coop::net::claim_refusal::kUnknownClass: why = "no class for the key"; break;
+    case coop::net::claim_refusal::kRate: why = "rate"; break;
+    default: break;
+    }
+    UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), why);
+    Lose(key, LoseWhy::Refused, 0xFF);
+}
+
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     claim_deny_gate::InstallObservers();
@@ -388,6 +415,7 @@ void Tick() {
     if (!s || !s->running()) return;
     // The lanes' keep bounds first, so no early return below can skip them.
     ScanLanes();
+    claim_table::FlushTally();
     // The desk FSM-hold reconciler runs regardless of the widget layer (a remote ping needs no
     // local screen resolved).
     desk_fsm_hold::ReconcileDeskFsmHold(s);
@@ -426,7 +454,7 @@ void Tick() {
     if (mySlot != 0xFF && s->connected()) {
         for (Record& r : g_records) {
             if (!r.sendPending) continue;
-            SendClaim(s, r.key, mySlot, true);
+            SendClaim(s, r.key, mySlot, coop::net::claim_op::kClaim, 0);
             r.sendPending = false;
             UE_LOGI("device_occupancy: pending claim '%ls' sent (slot %u)",
                     r.key.c_str(), static_cast<unsigned>(mySlot));

@@ -372,7 +372,7 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `DeviceClaim` | a client to the host; the host to all | a claim, a release, the busy table |
+| `DeviceClaim` | a client to the host; the host to all, or to one peer | a claim, a release, the busy table; the host's end request, its ended verdict and its refusal |
 | `DeskInput`, `DeskScanEvent`, `DeskState`, `DeskLogLine` | the presser, relayed | a field delta (a dial's stopped offset among them); a quick-scan; the desk scalars; a one-shot log line |
 | `DeskSimPose` (stream), `DeskCursorPose` (stream) | the host to all; the mover to all | the simulation outputs; the cursor |
 | `DeskSndFx` | the presser, relayed | an audio effect event |

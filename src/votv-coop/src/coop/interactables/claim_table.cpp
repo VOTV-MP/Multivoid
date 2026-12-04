@@ -5,6 +5,7 @@
 
 #include "device_occupancy_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
 
@@ -32,6 +33,10 @@ std::mutex g_mutex;
 std::unordered_map<std::wstring, Row> g_rows;
 // HOST: the last generation each key was granted at, kept when its row goes, so a key's generations rise across grants.
 std::unordered_map<std::wstring, uint8_t> g_lastGen;
+
+// HOST: what a client sent that no client may send (an op only the host sends, or none at all). Counted, said once
+// per window, never answered.
+coop::net::RefusalTally g_malformed{"device_claim"};
 
 // A grant's generation: rising per key, wrapping 255 to 1 (0 is "none").
 uint8_t NextGen(const std::wstring& key) {
@@ -64,11 +69,12 @@ bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder) {
     return it->second.slot != mySlot;
 }
 
-void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, bool busy) {
+void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen) {
     coop::net::DeviceClaimPayload p{};
     WireKeyFromString(key, p.key);
     p.slot = slot;
-    p.busy = busy ? 1 : 0;
+    p.op = op;
+    p.gen = gen;
     if (s->role() == coop::net::Role::Host) {
         s->SendReliable(coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));  // broadcast
     } else {
@@ -78,24 +84,27 @@ void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, boo
 
 GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause) {
     GrantResult r;
+    uint8_t gen = 0;
     {
         std::lock_guard<std::mutex> lk(g_mutex);
         auto it = g_rows.find(key);
         if (it != g_rows.end() && it->second.slot != slot) {
             r.holder = it->second.slot;
+            r.holderGen = it->second.gen;
             return r;
         }
         if (it == g_rows.end()) {
             Row row;
             row.slot = slot;
             row.gen = NextGen(key);
-            g_rows[key] = row;
+            it = g_rows.emplace(key, row).first;
         }
+        gen = it->second.gen;  // a re-grant to the holder keeps the row and its generation
     }
     r.granted = true;
     // A physical grant of the desk supersedes an FSM-hold entry (the pinger sat back down): the entry is theirs now.
     if (cause == GrantCause::Claim && key == kDeskClaim) desk_fsm_hold::Clear();
-    if (s && s->connected()) SendClaim(s, key, slot, true);
+    if (s && s->connected()) SendClaim(s, key, slot, coop::net::claim_op::kClaim, gen);
     return r;
 }
 
@@ -108,7 +117,7 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy) {
         slot = it->second.slot;
         g_rows.erase(it);
     }
-    if (s && s->connected()) SendClaim(s, key, slot, false);
+    if (s && s->connected()) SendClaim(s, key, slot, coop::net::claim_op::kRelease, 0);
     return true;
 }
 
@@ -127,15 +136,16 @@ void MirrorFree(const std::wstring& key, uint8_t slot) {
     if (it != g_rows.end() && it->second.slot == slot) g_rows.erase(it);
 }
 
+void FlushTally() { g_malformed.Flush(coop::net::RefusalTally::Clock::now()); }
+
 void Clear() {
     std::lock_guard<std::mutex> lk(g_mutex);
     g_rows.clear();
     g_lastGen.clear();
+    g_malformed.Clear();
 }
 
 }  // namespace claim_table
-
-using claim_table::SendClaim;
 
 namespace {
 
@@ -149,7 +159,7 @@ void OnHostClaim(coop::net::Session* s, const coop::net::DeviceClaimPayload& p, 
                 static_cast<unsigned>(senderSlot));
         return;
     }
-    if (p.busy) {
+    if (p.op == coop::net::claim_op::kClaim) {
         const claim_table::GrantResult g =
             claim_table::Grant(s, key, senderSlot, claim_table::GrantCause::Claim);  // broadcasts the verdict (acks the winner)
         if (g.granted) {
@@ -164,7 +174,8 @@ void OnHostClaim(coop::net::Session* s, const coop::net::DeviceClaimPayload& p, 
             coop::net::DeviceClaimPayload reply{};
             WireKeyFromString(key, reply.key);
             reply.slot = g.holder;
-            reply.busy = 1;
+            reply.op = coop::net::claim_op::kClaim;
+            reply.gen = g.holderGen;
             s->SendReliableToSlot(senderSlot, coop::net::ReliableKind::DeviceClaim,
                                   &reply, sizeof(reply));
         }
@@ -184,12 +195,36 @@ void OnClientVerdict(const coop::net::DeviceClaimPayload& p, const std::wstring&
                 static_cast<unsigned>(senderSlot));
         return;
     }
-    if (p.busy) {
-        claim_table::MirrorSet(key, p.slot, 0);
-        // The verdict names another slot while this peer holds the key: it lost the race.
-        if (p.slot != LocalSlot()) Lose(key, LoseWhy::Race, p.slot);
-    } else {
+    const uint8_t mySlot = LocalSlot();
+    switch (p.op) {
+    case coop::net::claim_op::kClaim:
+        claim_table::MirrorSet(key, p.slot, p.gen);
+        if (p.slot == mySlot) {
+            NoteGrant(key, p.gen);  // the echo of this peer's own claim: the grant's generation
+        } else {
+            // The verdict names another slot while this peer holds the key: it lost the race.
+            Lose(key, LoseWhy::Race, p.slot);
+        }
+        break;
+    case coop::net::claim_op::kRelease:
         claim_table::MirrorFree(key, p.slot);
+        break;
+    case coop::net::claim_op::kEndRequest:
+        // The host asks the holder to end the claim of that generation; a claim of another generation is not the
+        // one the host means.
+        if (GenIs(key, p.gen)) EndLocal(key);
+        else UE_LOGI("device_occupancy: end request for '%ls' gen %u ignored -- not this peer's claim",
+                     key.c_str(), static_cast<unsigned>(p.gen));
+        break;
+    case coop::net::claim_op::kEnded:
+        claim_table::MirrorFree(key, p.slot);
+        if (p.slot == mySlot && GenIs(key, p.gen)) Lose(key, LoseWhy::EndedByHost, 0xFF);
+        break;
+    case coop::net::claim_op::kRefused:
+        Refused(key, p.reason);
+        break;
+    default:
+        break;
     }
 }
 
@@ -200,12 +235,18 @@ void OnReliable(const coop::net::DeviceClaimPayload& p, uint8_t senderSlot) {
     if (!s) return;
     const std::wstring key = StringFromWireKey(p.key);
     if (key.empty()) return;
-    if (p.busy != 0 && p.busy != 1) return;
-
     if (s->role() == coop::net::Role::Host) {
+        // A client may send a claim or a release; the other ops are the host's.
+        if (p.op != coop::net::claim_op::kClaim && p.op != coop::net::claim_op::kRelease) {
+            g_malformed.Note(senderSlot, p.op <= coop::net::claim_op::kRefused ? "an op only the host sends"
+                                                                                : "an op that does not exist",
+                             coop::net::RefusalTally::Clock::now());
+            return;
+        }
         OnHostClaim(s, p, key, senderSlot);
         return;
     }
+    if (p.op > coop::net::claim_op::kRefused) return;
 
     OnClientVerdict(p, key, senderSlot);
 }
@@ -215,17 +256,23 @@ uint8_t HolderOf(const wchar_t* key) { return claim_table::Holder(key); }
 void QueueConnectBroadcastForSlot(int peerSlot) {
     auto* s = ActiveSession();
     if (!s || s->role() != coop::net::Role::Host) return;
-    std::vector<std::pair<std::wstring, uint8_t>> items;
+    struct Item {
+        std::wstring key;
+        uint8_t slot;
+        uint8_t gen;
+    };
+    std::vector<Item> items;
     {
         std::lock_guard<std::mutex> lk(g_mutex);
         items.reserve(g_rows.size());
-        for (auto& kv : g_rows) items.emplace_back(kv.first, kv.second.slot);
+        for (auto& kv : g_rows) items.push_back({kv.first, kv.second.slot, kv.second.gen});
     }
     for (auto& it : items) {
         coop::net::DeviceClaimPayload p{};
-        WireKeyFromString(it.first, p.key);
-        p.slot = it.second;
-        p.busy = 1;
+        WireKeyFromString(it.key, p.key);
+        p.slot = it.slot;
+        p.op = coop::net::claim_op::kClaim;
+        p.gen = it.gen;
         s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
     }
     if (!items.empty())

@@ -379,8 +379,9 @@ bool HandleStateEvent(net::Session& session,
     case net::ReliableKind::DeviceClaim: {
         // The enterable-device occupancy claim and release, both directions on one kind: a
         // client-to-host request (arbitrated against the host claim table, trusting the transport
-        // sender slot) and a host-to-all verdict (clients trust-gate to slot 0 inside). Not
-        // client-relayed.
+        // sender slot) and a host-to-all verdict (clients trust-gate to slot 0 inside); the host's end
+        // request, ended verdict and refusal ride the same kind, and a client's copy of one is counted as
+        // malformed inside. Not client-relayed.
         if (msg.payloadLen < sizeof(net::DeviceClaimPayload)) {
             UE_LOGW("event_feed: DeviceClaim payload too short (%zu < %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::DeviceClaimPayload));

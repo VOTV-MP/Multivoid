@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 343;
+inline constexpr uint16_t kProtocolVersion = 344;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -347,7 +347,8 @@ enum class ReliableKind : uint16_t {
 
     // Client to host as a claim or release; host to all with the arbitration result. One peer may
     // be inside an enterable screen device at a time; a losing claimant is told the winner's slot and
-    // exits. Keyed by the shared-widget identity. DeviceClaimPayload.
+    // exits. Keyed by the shared-widget identity. The host also asks a holder to end its claim, tells all that
+    // it ended one, and refuses a claim to its asker, on the same kind (the ops). DeviceClaimPayload.
     DeviceClaim = 51,
 
     // Host to all: the set of sky signals, in parts of up to three rows with a generation byte. A
@@ -3333,13 +3334,38 @@ static_assert(sizeof(KeypadIntentPayload) == 36, "KeypadIntentPayload must be 36
 static_assert(sizeof(KeypadIntentPayload) <= 256 - 20 - 8,
               "KeypadIntentPayload must fit one datagram");
 
-// A device claim or release (DeviceClaim): the claim key, the holding slot (on a host reply the
-// winner) and busy. A losing claimant sees busy = 1 with another slot while still inside.
+// A device claim, a release, and the host's end of a claim (DeviceClaim): the claim key, the slot it concerns, the
+// operation, the host's grant generation of the key and, for a refusal, why. The ops:
+//   0 release  client to host: this peer lets the key go; host to all: the key is free (`slot` held it)
+//   1 claim    client to host: this peer takes the key; host to all: `slot` holds it (on a grant); host to the
+//              asker alone on a lost race: `slot` is the holder, and the asker, still inside, leaves
+//   2 end      host to the holder: end the claim `gen` (the holder answers with a release, or the host ends it)
+//   3 ended    host to all: the claim `gen` of `slot` was ended by the host; its holder loses it
+//   4 refused  host to the asker alone, never a row of a table: the claim was refused for `reason`
+// A client may send ops 0 and 1 only. `gen` rises per key on every grant of the host, wrapping 255 to 1 (0 = none);
+// a holder obeys an op 2 or 3 only for the generation of its own claim.
+namespace claim_op {
+inline constexpr uint8_t kRelease = 0;
+inline constexpr uint8_t kClaim = 1;
+inline constexpr uint8_t kEndRequest = 2;
+inline constexpr uint8_t kEnded = 3;
+inline constexpr uint8_t kRefused = 4;
+}  // namespace claim_op
+// DeviceClaimPayload.reason of an op 4.
+namespace claim_refusal {
+inline constexpr uint8_t kNone = 0;
+inline constexpr uint8_t kClassCap = 1;      // the key's class lets a peer hold this many
+inline constexpr uint8_t kRowCap = 2;        // the peer holds as many keys as a slot may
+inline constexpr uint8_t kCooldown = 3;      // the host ended this peer's claim of the key a moment ago
+inline constexpr uint8_t kUnknownClass = 4;  // no class registered for the key
+inline constexpr uint8_t kRate = 5;          // the peer claims faster than its budget
+}  // namespace claim_refusal
 struct DeviceClaimPayload {
     WireKey  key;        // 32 -- the device claim key
-    uint8_t  slot;       // 1  -- holding peer slot
-    uint8_t  busy;       // 1  -- 1 = claimed, 0 = released
-    uint8_t  _pad[2];    // 2  -- alignment / reserved
+    uint8_t  slot;       // 1  -- the slot the op concerns (the holder; the holder of a lost race)
+    uint8_t  op;         // 1  -- claim_op::k*
+    uint8_t  gen;        // 1  -- the host's grant generation of the key (ops 1, 2, 3); zero otherwise
+    uint8_t  reason;     // 1  -- claim_refusal::k* (op 4 only); zero otherwise
 };
 static_assert(sizeof(DeviceClaimPayload) == 36, "DeviceClaimPayload must be 36 bytes");
 static_assert(sizeof(DeviceClaimPayload) <= 256 - 20 - 8,

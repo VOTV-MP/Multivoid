@@ -37,6 +37,12 @@ void Lose(const std::wstring& key, LoseWhy why, uint8_t holder);
 // notebook's open text is committed first), the lanes are told Requested, and the interface's own falling edge
 // Drops it. No record for `key`: nothing happens.
 void EndLocal(const std::wstring& key);
+// The host's verdicts as this peer's record of `key` hears them: the generation the host granted it (a claim sent
+// before its verdict has none), whether the record is of that generation, and a refusal (op 4), which ends a claim
+// the host has not granted.
+void NoteGrant(const std::wstring& key, uint8_t gen);
+bool GenIs(const std::wstring& key, uint8_t gen);
+void Refused(const std::wstring& key, uint8_t reason);
 
 // The claim table (claim_table.cpp): the host's arbitration table and the client's mirror of it.
 namespace claim_table {
@@ -45,6 +51,7 @@ enum class EndWhy : uint8_t { Release, Leaver, WorldDown, FsmEnd };
 struct GrantResult {
     bool granted = false;
     uint8_t holder = 0xFF;   // the other slot that holds the key when not granted
+    uint8_t holderGen = 0;   // the generation of its grant
 };
 // HOST: write the row of `key` for `slot` (a re-grant to the holder keeps the row) and, connected, broadcast it.
 GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause);
@@ -58,7 +65,9 @@ bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder);
 // CLIENT: the host's verdict names `slot` the holder of `key` (with the grant's `gen`), or frees it.
 void MirrorSet(const std::wstring& key, uint8_t slot, uint8_t gen);
 void MirrorFree(const std::wstring& key, uint8_t slot);
-void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, bool busy);
+void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen);
+// Close the window of the refusals of what a client sent that no client may send (call it from the tick).
+void FlushTally();
 void Clear();
 }  // namespace claim_table
 
