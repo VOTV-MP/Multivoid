@@ -19,6 +19,7 @@
 #include "coop/props/prop_save_data.h"
 #include "coop/props/verb_birth.h"
 #include "coop/props/prop_spawn_authoring.h" // BirthIsPlayerAuthored (the spawn menu, the toolgun, the hacksaw, the pry)
+#include "coop/props/prop_synth_key.h"
 #include "coop/props/prop_drive_rules.h"    // kRestVelCmS: the floor under which a spawn is written no velocity
 #include "coop/props/prop_throw.h"          // ThrowSeqFor: the throw that launched a drained place
 #include "coop/props/prop_wire_parity.h"    // PhysFlagsOf, the one builder of a live prop's flags
@@ -466,6 +467,10 @@ void Tick(coop::net::Session* session) {
             continue;
         }
         std::wstring key = ue_wrap::prop::GetInteractableKeyString(e.actor);
+        // A custom plank never mints a Key of its own (coop/props/prop_synth_key): a player's plank (the saw's halves) takes
+        // a synthetic one here, so its birth crosses keyed.
+        if ((key.empty() || key == L"None") && (e.playerSpawn || e.verbBirth) && coop::prop_synth_key::IsUnmintedPlank(e.actor))
+            key = coop::prop_synth_key::EnsureKeyForBroadcast(e.actor, key, true);
         if (key.empty() || key == L"None") {
             // The key is not restored yet (the load runs after the finish). Re-defer a few ticks.
             if (++e.tries <= kMaxKeyTries) keep.push_back(e);

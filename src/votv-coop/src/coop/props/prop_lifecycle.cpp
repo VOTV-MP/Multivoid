@@ -160,7 +160,10 @@ void GrabObserver_Aprop_Init_POST_Body(void* self) {
     // A non-Aprop_C interactable whose BP mints no Key gets a synthetic one before the None guard
     // (clump.GetKey returns NAME_None on a fresh spawn, and the guard would drop every chipPile
     // morph).
-    keyStr = coop::prop_synth_key::EnsureKeyForBroadcast(self, keyStr);
+    // A custom plank (customPlank_C) is an Aprop_C whose construction never mints a Key: every plank, the saw's halves
+    // included, stood on the machine that made it alone. It takes a synthetic Key as a clump does, so it crosses keyed, its
+    // scale (its length) with it.
+    keyStr = coop::prop_synth_key::EnsureKeyForBroadcast(self, keyStr, coop::prop_synth_key::IsUnmintedPlank(self));
     // FName(NAME_None) stringifies to "None": unkeyed. An Aprop_C mints on a later Init pass after
     // loadData or setKey; a non-Aprop_C was just minted, so None here means setKey failed.
     if (keyStr.empty() || keyStr == L"None") {

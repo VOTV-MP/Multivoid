@@ -47,6 +47,10 @@ std::wstring EnsureKeyForBroadcast(void* self, const std::wstring& currentKey,
 // only.
 std::wstring MintFreshKeyForDuplicate(void* self);
 
+// True for a custom plank (customPlank_C or a subclass), an Aprop_C whose construction never mints a Key, so a caller
+// asks EnsureKeyForBroadcast to mint one for it. Game thread.
+bool IsUnmintedPlank(void* self);
+
 // The setKey UFunction that `cls` reaches: the nearest ancestor that declares it, since FindFunction matches the
 // exact owner and a subclass of actor_save (the trash pile, a building piece) takes actor_save's. Cached per
 // starting class, a null included. A caller that writes a key on a class of that lineage calls it. Game thread.
