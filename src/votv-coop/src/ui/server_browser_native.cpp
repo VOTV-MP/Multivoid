@@ -333,6 +333,7 @@ void Show() {
 void Hide(const char* why) {
     if (!g_shown) return;
     g_shown = false;
+    ui::browser_settings_drawer::Close();
     // Restored only if the index is still ours: the game's own sibling screens write this field to
     // navigate, and stomping a navigation the player just made would be worse than leaving it.
     const int32_t now = U::SwitcherIndex(g_switcher);
@@ -471,11 +472,12 @@ void OnMenuTick(void* menu, void* switcher) {
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
     // were closed, whoever did it; and if it comes back to ours we are on screen again, which is
     // how the input screens hand the browser back.
-    const bool indexIsOurs = g_root && g_ourIndex >= 0 &&
-                             NS::ActiveIndex() == g_ourIndex;
-    if (g_shown && !indexIsOurs) {
+    const int32_t liveIdx = NS::ActiveIndex();
+    const bool indexIsOurs = g_root && g_ourIndex >= 0 && liveIdx == g_ourIndex;
+    if (g_shown && liveIdx >= 0 && !indexIsOurs) {
         g_shown = false;
-        UE_LOGI("server_browser_native: the switcher moved off our index -- treating as closed");
+        UE_LOGI("server_browser_native: the switcher moved off our index (%d != %d) -- treating as closed",
+                liveIdx, g_ourIndex);
         return;
     }
     if (!g_shown) {
@@ -484,7 +486,6 @@ void OnMenuTick(void* menu, void* switcher) {
         g_escPrimed = false;   // the screen just became live -- see either hosting window's
         g_lmbPrimed = false;   // BecameLive for why a revive owes these two
         rows::OnShown();
-        ui::browser_settings_drawer::OnBrowserShown();
         ui::server_browser_tabs::Sync();
         g_fit.Rearm();
         UE_LOGI("server_browser_native: live again (the switcher index returned to ours)");

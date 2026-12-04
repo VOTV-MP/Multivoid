@@ -217,8 +217,8 @@ CFG_FLAG(ui_chat_peer_actions, "ui.chat.peer_actions", "ui", true, nullptr,
 CFG_FLAG(ui_chat_skin_changes, "ui.chat.skin_changes", "ui", true, nullptr,
     "Show a chat line when another player changes their skin. This player's own view; the host's "
     "chat.skin_changes turns the lines off for everyone.")
-CFG_FLAG(browser_censor_server_names, "browser.censor_server_names", "ui", false, nullptr,
-    "Censor public server and world names in the server browser.")
+CFG_ENUM(browser_censor_server_names, "browser.censor_server_names", "ui", "off", "off|mask", nullptr,
+    "Censor public server and world names in the server browser: off = disabled, mask = replace slurs/swears with asterisks.")
 CFG_STRING(ui_language, "ui.language", "ui", "auto", "VOTVCOOP_UI_LANGUAGE", false,
     "The language of the mod's own interface: auto follows the Windows display language, or name "
     "a locale such as zh_CN. A language without a catalogue shows English. Takes effect at the "

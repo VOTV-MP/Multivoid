@@ -100,55 +100,55 @@ constexpr SettingItem MakeEnum(int tab, const wchar_t* label, const cr::EnumRow&
 
 const SettingItem kItems[] = {
     // 0: UI
-    MakeFloat(0, L"UI scale",               cr::rows::ui_scale,             0.05f),
-    MakeFlag (0, L"Net stats overlay",      cr::rows::ui_netstats),
-    MakeFlag (0, L"Player nameplates",      cr::rows::nameplate),
-    MakeFlag (0, L"Chat: peer actions",     cr::rows::ui_chat_peer_actions),
-    MakeFlag (0, L"Chat: skin changes",     cr::rows::ui_chat_skin_changes),
-    MakeEnum (0, L"Font: menus",            cr::rows::ui_font_menu),
-    MakeEnum (0, L"Font: chat",             cr::rows::ui_font_chat),
-    MakeEnum (0, L"Font: net stats",        cr::rows::ui_font_net),
-    MakeEnum (0, L"Font: nameplates",       cr::rows::ui_font_nameplate),
-    MakeEnum (0, L"Font: toasts",           cr::rows::ui_font_toast),
+    MakeFloat(0, L"UI scale",                 cr::rows::ui_scale,             0.05f),
+    MakeFlag (0, L"Net stats overlay",        cr::rows::ui_netstats),
+    MakeFlag (0, L"Player nameplates",        cr::rows::nameplate),
+    MakeFlag (0, L"Chat: peer actions",       cr::rows::ui_chat_peer_actions),
+    MakeFlag (0, L"Chat: skin changes",       cr::rows::ui_chat_skin_changes),
+    MakeEnum (0, L"Font: menus",              cr::rows::ui_font_menu),
+    MakeEnum (0, L"Font: chat",               cr::rows::ui_font_chat),
+    MakeEnum (0, L"Font: net stats",          cr::rows::ui_font_net),
+    MakeEnum (0, L"Font: nameplates",         cr::rows::ui_font_nameplate),
+    MakeEnum (0, L"Font: toasts",             cr::rows::ui_font_toast),
     MakeFlag (0, L"Native browser (restart)", cr::rows::browser_native),
 
     // 1: Browser
-    MakeFlag (1, L"Censor server names",    cr::rows::browser_censor_server_names),
+    MakeEnum (1, L"Censor server names",      cr::rows::browser_censor_server_names),
 
     // 2: Voice
-    MakeFlag (2, L"Voice chat (restart)",   cr::rows::voice_enabled),
-    MakeEnum (2, L"Transmit mode",          cr::rows::voice_mode),
-    MakeFlag (2, L"3D audio through game",  cr::rows::voice_through_game),
-    MakeFloat(2, L"Playback volume",        cr::rows::voice_volume,         0.1f),
-    MakeFloat(2, L"Mic gain (dB)",          cr::rows::voice_mic_gain_db,    2.0f),
-    MakeFloat(2, L"Activation thresh (dB)", cr::rows::voice_threshold_db,   2.0f),
-    MakeFloat(2, L"Voice range (cm)",       cr::rows::voice_distance_cm,    400.f),
+    MakeFlag (2, L"Voice chat (restart)",     cr::rows::voice_enabled),
+    MakeEnum (2, L"Transmit mode",            cr::rows::voice_mode),
+    MakeFlag (2, L"3D audio through game",    cr::rows::voice_through_game),
+    MakeFloat(2, L"Playback volume",          cr::rows::voice_volume,         0.1f),
+    MakeFloat(2, L"Mic gain (dB)",            cr::rows::voice_mic_gain_db,    2.0f),
+    MakeFloat(2, L"Activation thresh (dB)",   cr::rows::voice_threshold_db,   2.0f),
+    MakeFloat(2, L"Voice range (cm)",         cr::rows::voice_distance_cm,    400.f),
 
     // 3: Game / Host
-    MakeEnum (3, L"Topology",               cr::rows::net_topology),
-    MakeInt  (3, L"Direct UDP port",        cr::rows::net_port,             1.f),
-    MakeEnum (3, L"Max players",            cr::rows::net_max_players),
-    MakeFlag (3, L"Allow other builds",     cr::rows::net_allow_other_builds),
-    MakeFlag (3, L"Allow player cheats",    cr::rows::net_allow_player_cheats),
-    MakeFlag (3, L"Shared group hunger",    cr::rows::net_hunger_shared),
-    MakeFlag (3, L"Allow backrooms",        cr::rows::world_backrooms),
-    MakeEnum (3, L"Sleep speedup",          cr::rows::world_sleep_speedup),
+    MakeEnum (3, L"Topology",                 cr::rows::net_topology),
+    MakeInt  (3, L"Direct UDP port",          cr::rows::net_port,             1.f),
+    MakeEnum (3, L"Max players",              cr::rows::net_max_players),
+    MakeFlag (3, L"Allow other builds",       cr::rows::net_allow_other_builds),
+    MakeFlag (3, L"Allow player cheats",      cr::rows::net_allow_player_cheats),
+    MakeFlag (3, L"Shared group hunger",      cr::rows::net_hunger_shared),
+    MakeFlag (3, L"Allow backrooms",          cr::rows::world_backrooms),
+    MakeEnum (3, L"Sleep speedup",            cr::rows::world_sleep_speedup),
 
     // 4: Dev
-    MakeFlag (4, L"Dev master switch",      cr::rows::enabled),
-    MakeFlag (4, L"Developer hotkeys",      cr::rows::devkeys),
-    MakeFlag (4, L"Freecam toggle",         cr::rows::freecam),
-    MakeFlag (4, L"Unlock spawn menu",      cr::rows::spawn_menu_unlock),
-    MakeFlag (4, L"Static 2nd player",      cr::rows::static_2nd_player),
-    MakeFlag (4, L"Auto-fill food & sleep", cr::rows::fill_needs),
-    MakeFlag (4, L"Object overlay",         cr::rows::object_overlay),
-    MakeFlag (4, L"Ragdoll bone overlay",   cr::rows::ragdoll_bone_overlay),
-    MakeFlag (4, L"Voice: test tone",       cr::rows::voice_test_tone),
-    MakeFlag (4, L"Voice: loopback",        cr::rows::voice_loopback),
-    MakeFlag (4, L"Net: auto rate control", cr::rows::net_ratecontrol),
-    MakeInt  (4, L"Net: fake lag (ms)",     cr::rows::net_fakelag_ms,       25.f),
-    MakeInt  (4, L"Net: send loss (%)",     cr::rows::net_fakeloss_send_pct, 5.f),
-    MakeInt  (4, L"Net: recv loss (%)",     cr::rows::net_fakeloss_recv_pct, 5.f),
+    MakeFlag (4, L"Dev master switch",        cr::rows::enabled),
+    MakeFlag (4, L"Developer hotkeys",        cr::rows::devkeys),
+    MakeFlag (4, L"Freecam toggle",           cr::rows::freecam),
+    MakeFlag (4, L"Unlock spawn menu",        cr::rows::spawn_menu_unlock),
+    MakeFlag (4, L"Static 2nd player",        cr::rows::static_2nd_player),
+    MakeFlag (4, L"Auto-fill food & sleep",   cr::rows::fill_needs),
+    MakeFlag (4, L"Object overlay",           cr::rows::object_overlay),
+    MakeFlag (4, L"Ragdoll bone overlay",     cr::rows::ragdoll_bone_overlay),
+    MakeFlag (4, L"Voice: test tone",         cr::rows::voice_test_tone),
+    MakeFlag (4, L"Voice: loopback",          cr::rows::voice_loopback),
+    MakeFlag (4, L"Net: auto rate control",   cr::rows::net_ratecontrol),
+    MakeInt  (4, L"Net: fake lag (ms)",       cr::rows::net_fakelag_ms,       25.f),
+    MakeInt  (4, L"Net: send loss (%)",       cr::rows::net_fakeloss_send_pct, 5.f),
+    MakeInt  (4, L"Net: recv loss (%)",       cr::rows::net_fakeloss_recv_pct, 5.f),
     MakeFlag (4, L"Auto-open browser (boot)", cr::rows::browser_autoopen),
     MakeFlag (4, L"Auto-open host (boot)",    cr::rows::host_window_autoopen),
 };
@@ -193,7 +193,6 @@ float    g_animT      = 0.f;
 uint64_t g_lastTickMs = 0;
 
 NS::HoverTracker g_listHover;
-
 void WriteBE32(std::vector<uint8_t>& out, uint32_t v) {
     out.push_back(static_cast<uint8_t>((v >> 24) & 0xFFu));
     out.push_back(static_cast<uint8_t>((v >> 16) & 0xFFu));
@@ -339,7 +338,7 @@ std::wstring FormatItemValue(const SettingItem& it, bool& outHighlight) {
         }
         case ItemKind::Enum: {
             const std::string v = coop::config::ResolveEnum(*it.enumRow);
-            outHighlight = true;
+            outHighlight = (v != "off");
             return coop::text::FromUtf8Lossy(v.data(), v.size());
         }
     }
@@ -365,7 +364,7 @@ void ResetTabDefaults(int tab) {
     for (const SettingItem& it : kItems) {
         if (it.tab != tab) continue;
         ResetSingleItem(it);
-        if (it.flagRow == &cr::rows::browser_censor_server_names)
+        if (it.RawRow() == cr::rows::browser_censor_server_names.row)
             touchedCensor = true;
     }
     if (touchedCensor) RefreshBrowserOnCensorChange();
@@ -442,7 +441,7 @@ void ApplyItemClick(const SettingItem& it, int rowIdx, long hx) {
         }
     }
 
-    if (it.flagRow == &cr::rows::browser_censor_server_names) {
+    if (it.RawRow() == cr::rows::browser_censor_server_names.row) {
         RefreshBrowserOnCensorChange();
     }
 }
@@ -565,7 +564,9 @@ void PaintDrawer() {
             const FLinearColor col =
                 (it.kind == ItemKind::Flag)
                     ? (highlight ? NS::Own() : NS::Dim())
-                    : (hov ? NS::Hover() : NS::Amber());
+                    : ((it.kind == ItemKind::Enum && !highlight)
+                           ? NS::Dim()
+                           : (hov ? NS::Hover() : NS::Amber()));
             E::SetTextBlockColorDispatch(g_rows[i].b, col);
         }
     }
@@ -619,9 +620,10 @@ void ApplyAnimationPose() {
     }
 }
 
-void SetOpen(bool open) {
+void SetOpen(bool open, const char* why) {
     if (g_open == open) return;
     g_open = open;
+    UE_LOGW("browser_settings_drawer: %s (%s)", g_open ? "OPEN" : "CLOSE", why ? why : "unknown");
     g_resetAllArmed = false;
     g_lastTickMs = ::GetTickCount64();
     if (g_open) {
@@ -780,6 +782,7 @@ bool Build(const NS::WindowShell& shell, void* backDonor) {
 }
 
 void Forget() {
+    if (g_open) UE_LOGW("browser_settings_drawer: CLOSE (Forget)");
     g_gearBox = g_gearEdge = g_gearFace = g_gearImg = g_gearTex = nullptr;
     g_dimScrim = g_drawerBox = g_scroll = g_emptyNote = g_descText = nullptr;
     g_resetTabBtn = g_resetAllBtn = g_closeBtn = nullptr;
@@ -798,6 +801,7 @@ void Forget() {
 }
 
 void OnBrowserShown() {
+    if (g_open) UE_LOGW("browser_settings_drawer: CLOSE (OnBrowserShown)");
     g_open = false;
     g_animT = 0.f;
     g_hoverGear = false;
@@ -813,7 +817,7 @@ void OnBrowserShown() {
 
 bool IsOpen() { return g_open; }
 
-void Close() { SetOpen(false); }
+void Close() { SetOpen(false, "Close"); }
 
 void Tick() {
     const uint64_t now = ::GetTickCount64();
@@ -864,13 +868,13 @@ void Tick() {
 
 bool OnReleaseEdge() {
     if (g_gearBox && NS::CursorOverWidget(g_gearBox)) {
-        SetOpen(!g_open);
+        SetOpen(!g_open, "gear");
         return true;
     }
     if (!g_open) return false;
 
     if (g_closeBtn && E::WidgetIsHovered(g_closeBtn)) {
-        SetOpen(false);
+        SetOpen(false, "close_btn");
         return true;
     }
     if (g_resetTabBtn && E::WidgetIsHovered(g_resetTabBtn)) {
@@ -918,8 +922,12 @@ bool OnReleaseEdge() {
         return true;
     }
 
-    if (g_drawerBox && !NS::WidgetContains(g_drawerBox, hx, hy)) {
-        SetOpen(false);
+    ue_wrap::FVector2D drawerTl{}, drawerSz{};
+    if (g_drawerBox && U::WidgetScreenRect(g_drawerBox, drawerTl, drawerSz) &&
+        drawerSz.X > 1.f && drawerSz.Y > 1.f &&
+        !NS::WidgetContains(g_drawerBox, hx, hy)) {
+        UE_LOGW("browser_settings_drawer: outside click at (%ld,%ld) -> closing", hx, hy);
+        SetOpen(false, "outside_click");
     } else {
         UpdateDescriptionLine();
     }

@@ -1,3 +1,4 @@
+
 # votv-coop/sources.cmake -- the DLL's translation units, one per line, and at the end the net
 # library's (VOTVCOOP_NET_SOURCES).
 #
@@ -774,6 +775,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/text/case_fold.cpp
     src/coop/text/repertoire.cpp
     src/coop/text/name_filter.cpp
+    src/coop/text/profanity_filter.cpp
     src/coop/config/config.cpp
     src/coop/config/config_census.cpp
     src/coop/config/config_ini_read.cpp
