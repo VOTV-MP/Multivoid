@@ -41,6 +41,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_knife_altars.cpp
     src/coop/props/prop_verb_pizza_slice.cpp
     src/coop/props/prop_verb_spatula.cpp
+    src/coop/props/prop_verb_scuba_mask.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

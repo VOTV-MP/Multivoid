@@ -94,6 +94,7 @@ extern const Family kArgmArgemArirPot;  // prop_verb_argm_argem_arir_pot.cpp
 extern const Family kKnifeAltars;  // prop_verb_knife_altars.cpp
 extern const Family kPizzaSlice;  // prop_verb_pizza_slice.cpp
 extern const Family kSpatula;  // prop_verb_spatula.cpp
+extern const Family kScubaMask;  // prop_verb_scuba_mask.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----
