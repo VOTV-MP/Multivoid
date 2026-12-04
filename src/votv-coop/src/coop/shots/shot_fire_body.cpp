@@ -11,6 +11,7 @@
 #include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/hit_target_prop.h"
+#include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_judge.h"
 #include "coop/shots/shot_outbox.h"
 #include "coop/shots/shot_registry.h"
@@ -40,15 +41,26 @@ namespace SG = ue_wrap::script_gate;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-// The two bodies: the base class's, which the pistol, the shotgun and the minigun run, and the crossbow's own.
+// The five bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, and the three
+// launchers'. The rpg and the sticky launcher each override the base's fire function without calling it; the witch car has
+// no gun, its left mouse button spawns the rocket inline in its input event.
 UE_FACT_FN(kRowFireGun,      "shots", L"prop_funGun_C",          L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireCrossbow, "shots", L"prop_funGun_crossbow_C", L"fireBulletPrimary", Declared);
+UE_FACT_FN(kRowFireRpg,      "shots", L"prop_funGun_rpg_C",      L"fireBulletPrimary", Declared);
+UE_FACT_FN(kRowFireSticky,   "shots", L"prop_funGun_stickyLauncher_C", L"fireBulletPrimary", Declared);
+UE_FACT_FN(kRowFireWitch,    "shots", L"car1_witch_C", L"InpActEvt_LeftMouseButton_K2Node_InputKeyEvent_0", Declared);
 
 constexpr int kTagFire = 0x53484652;  // 'SHFR'
 
-constexpr int kBodies = 2;
-const ue_wrap::facts::Function* const kFireRows[kBodies] = {&kRowFireGun, &kRowFireCrossbow};
-const wchar_t* const                  kBodyNames[kBodies] = {L"prop_funGun_C", L"prop_funGun_crossbow_C"};
+constexpr int kBodies = 5;
+const ue_wrap::facts::Function* const kFireRows[kBodies] = {&kRowFireGun, &kRowFireCrossbow, &kRowFireRpg,
+                                                            &kRowFireSticky, &kRowFireWitch};
+const wchar_t* const                  kBodyNames[kBodies] = {L"prop_funGun_C", L"prop_funGun_crossbow_C",
+                                                             L"prop_funGun_rpg_C", L"prop_funGun_stickyLauncher_C",
+                                                             L"car1_witch_C"};
+// The row each body fires for, by id, or 0 where the gun's class names it (the base body is the pistol's, the shotgun's
+// and the minigun's). A launcher's body is one row's: a rapid rpg runs the rpg's body.
+constexpr uint8_t kBodyRowId[kBodies] = {0, 0, 5, 6, 7};
 
 // The install runs off the pump every tick, so a watch that is refused is retried on a one-second throttle, at most 30
 // tries, then said once; never a per-tick retry.
@@ -89,6 +101,7 @@ struct Body {
     FVector               dir{};
     coop::net::ShotHitEntry entries[kMaxEntries] = {};
     uint8_t               nEntries = 0;
+    uint8_t               nBorn    = 0;   // the shot actors this body spawned
 };
 Body g_body[kBodies];
 
@@ -96,8 +109,9 @@ Body g_body[kBodies];
 // wire keeps for "no shot".
 uint16_t g_lastSeq = 0;
 
+// The bodies that began and never ended are the lane's shared count (shot_counters.h), the rest this module's own.
 struct Counters {
-    uint64_t bodies = 0, orphaned = 0, born = 0, unrowed = 0, claimed = 0, lost = 0;
+    uint64_t bodies = 0, born = 0, unrowed = 0, claimed = 0, lost = 0;
 };
 Counters g_counters;
 
@@ -106,10 +120,11 @@ bool g_orphanLogged = false;
 bool g_unrowedLogged = false;
 bool g_lostLogged = false;
 
-// A session's first kSaidCap body lines are said, as the rest of the lane says its first lines; every body is counted
-// (g_counters.bodies) for the totals line at the disconnect.
+// A session's first kSaidCap body lines and born lines are said, as the rest of the lane says its first lines; every one
+// is counted (g_counters) for the totals line at the disconnect.
 constexpr uint32_t kSaidCap = 20;
 uint32_t           g_bodiesSaid = 0;
+uint32_t           g_bornSaid   = 0;
 
 bool Running() {
     const coop::net::Session* s = g_session.load(std::memory_order_acquire);
@@ -205,10 +220,12 @@ FVector EndOf(const Body& b) {
 
 // The shot of a client's body that ended: its report, with the first entries the wire's report carries and the rest as
 // ShotHits behind it. A body that read no aim has no origin to report: its hits end unsent, and so does every later hit
-// of its shot number.
+// of its shot number. A launcher's damage is its blast, which its shot actor makes: a body that spawned none (a press the
+// game refused) fired nothing, and reports nothing.
 void SendShot(Body& b, const FVector& end) {
     const size_t n = b.nEntries;
     b.nEntries     = 0;
+    if (b.row->kind == Kind::Launcher && b.nBorn == 0) return;
     if (!b.viewRead) {
         coop::shots::outbox::Abandon(b.seq, b.entries, n);
         return;
@@ -236,7 +253,7 @@ void SendShot(Body& b, const FVector& end) {
 // were claimed and the creature's copy of them cancelled.
 void CloseOrphan(Body& b) {
     b.open = false;
-    ++g_counters.orphaned;
+    ++coop::shots::detail::MutCounters().orphaned;
     if (IsClient() && b.row) SendShot(b, b.viewRead ? EndOf(b) : FVector{});
     b.nEntries = 0;
     if (g_orphanLogged) return;
@@ -253,7 +270,7 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     if (b.open) CloseOrphan(b);
     if (!b.gun.Is(call.object)) {
         b.gun.Set(call.object);
-        b.row = RowOfGunClass(R::ClassNameOf(call.object));
+        b.row = kBodyRowId[B] != 0 ? FindRow(kBodyRowId[B]) : RowOfGunClass(R::ClassNameOf(call.object));
     }
     if (!b.row) {
         ++g_counters.unrowed;
@@ -266,6 +283,7 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.seq       = NextSeq();
     b.open      = true;
     b.nEntries  = 0;
+    b.nBorn     = 0;
     b.viewRead  = ReadView(call.object, b.origin, b.dir);
     return SG::Verdict::Run;
 }
@@ -470,11 +488,20 @@ void OnBirth(void* sourceObject, void* born) {
         const uint8_t slot = coop::players::Registry::Get().LocalPeerId();
         registry::Add(born, registry::Info{slot, b.seq, b.row->id});
         ++g_counters.born;
-        UE_LOGI("shots: born class=%ls seq=%u row=%u slot=%u src=%ls held=%zu", R::ClassNameOf(born).c_str(),
-                static_cast<unsigned>(b.seq), static_cast<unsigned>(b.row->id), static_cast<unsigned>(slot),
-                sourceObject ? R::ClassNameOf(sourceObject).c_str() : L"?", registry::Size());
+        if (b.nBorn < UINT8_MAX) ++b.nBorn;
+        if (g_bornSaid < kSaidCap) {
+            ++g_bornSaid;
+            UE_LOGI("shots: born class=%ls seq=%u row=%u slot=%u src=%ls held=%zu", R::ClassNameOf(born).c_str(),
+                    static_cast<unsigned>(b.seq), static_cast<unsigned>(b.row->id), static_cast<unsigned>(slot),
+                    sourceObject ? R::ClassNameOf(sourceObject).c_str() : L"?", registry::Size());
+        }
         return;
     }
+}
+
+uint16_t SeqOf(void* actor) {
+    registry::Info info{};
+    return registry::Find(actor, info) ? info.seq : uint16_t{0};
 }
 
 void OnWorldChange() {
@@ -485,11 +512,10 @@ void OnWorldChange() {
 }
 
 void OnDisconnect() {
-    if (g_counters.bodies || g_counters.orphaned || g_counters.born || g_counters.unrowed || g_counters.claimed ||
-        g_counters.lost)
+    const uint64_t orphaned = coop::shots::detail::MutCounters().orphaned;
+    if (g_counters.bodies || orphaned || g_counters.born || g_counters.unrowed || g_counters.claimed || g_counters.lost)
         UE_LOGI("shots: session end bodies=%llu orphaned=%llu born=%llu unrowed=%llu claimed=%llu lost=%llu",
-                static_cast<unsigned long long>(g_counters.bodies),
-                static_cast<unsigned long long>(g_counters.orphaned),
+                static_cast<unsigned long long>(g_counters.bodies), static_cast<unsigned long long>(orphaned),
                 static_cast<unsigned long long>(g_counters.born),
                 static_cast<unsigned long long>(g_counters.unrowed),
                 static_cast<unsigned long long>(g_counters.claimed),
@@ -499,8 +525,10 @@ void OnDisconnect() {
     outbox::OnDisconnect();
     judge::OnDisconnect();
     ResetWire();
+    coop::shots::detail::ResetCounters();
     g_counters      = Counters{};
     g_lastSeq       = 0;
+    g_bornSaid      = 0;
     g_orphanLogged  = false;
     g_unrowedLogged = false;
     g_lostLogged    = false;

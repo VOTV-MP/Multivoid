@@ -21,22 +21,29 @@ constexpr uint8_t kSlot = 1;                             // the one slot the fam
 // What the client holds in its hand for the arm.
 enum class Hand : uint8_t { Empty, Rpg, Sticky, Grenade };
 // Plain: one run of messages. The others carry a mechanism of their own.
-enum class Mode : uint8_t { Plain, Story, NotReady, Flood, Rejoin };
+enum class Mode : uint8_t { Plain, Story, NotReady, Flood, Evicted, Rejoin };
 
-// One arm: the messages the client sends (`sent`, the accounting total), and the host's expected deltas. Every counter
-// not named here must stay at 0. Flood expects its own shape (accepted + queue_full == sent, queue_full >= 1).
+// A refusal reason of the shots lane (coop/shots/shot_counters.h, matched by its text) and how many are wanted.
+struct ShotWant {
+    const char* why;
+    uint32_t    n;
+};
+
+// One arm: the messages the client sends (`sent`, the accounting total: a ShotReport or an ExplosionRequest each), and
+// the host's expected deltas. Every counter not named here must stay at 0. Flood and Evicted expect their own shapes:
+// the rows' rate bucket refuses the reports past its burst, so how many are judged is not fixed (see Mismatch).
 struct Spec {
     const char*                       name;
     Arm                               arm;
     Hand                              hand;
     Mode                              mode;
     uint32_t                          sent;
-    uint32_t                          shots;        // shots accepted
-    uint32_t                          requests[3];  // requests accepted: projectile, hand, self
-    coop::explosion_request::Refusal  refusal;      // the one reason expected, Count for none
+    uint32_t                          judged;        // reports the shots judge passed
+    uint32_t                          requests[3];   // requests accepted: projectile, hand, self
+    ShotWant                          shotWants[3];  // the shots lane's refusals, by reason; a null `why` ends the list
+    coop::explosion_request::Refusal  refusal;       // the one explosion-lane reason expected, Count for none
     uint32_t                          refused;
-    uint32_t                          evicted;
-    bool                              hostPlayer;   // the host's own player is guarded too (a blast lands at its puppet)
+    bool                              hostPlayer;    // the host's own player is guarded too (a blast lands at its puppet)
 };
 const Spec* SpecOf(Arm a);
 

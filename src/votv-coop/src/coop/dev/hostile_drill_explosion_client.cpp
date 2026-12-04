@@ -1,6 +1,6 @@
 // coop/dev/hostile_drill_explosion_client.cpp -- the explosion family's sender: see coop/dev/hostile_drill_explosion.h.
 // The client takes what the arm needs into its hand, waits for the host to say it holds the matching state, then sends
-// raw ProjectileFired / ExplosionRequest payloads through the session's own send, bypassing its request lane.
+// raw ShotReport / ExplosionRequest payloads through the session's own send, bypassing its request lane.
 
 #include "hostile_drill_explosion_detail.h"  // co-located private header (src tree, not include/)
 
@@ -18,6 +18,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <chrono>
+#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <string>
@@ -31,12 +32,14 @@ using Kind = coop::net::ReliableKind;
 using ue_wrap::FVector;
 
 // The wire's own values, written as literals from the protocol's field comments.
-constexpr uint8_t kRocket = 1, kStickyBomb = 2;
-constexpr uint8_t kRpg = 1, kStickyLauncher = 2, kWitchCar = 3;
+constexpr uint8_t kRowRpg = 5, kRowSticky = 6, kRowWitch = 7, kRowNone = 99;   // coop/shots/shot_rows.h's ids; 99 is none
 constexpr uint8_t kProjectile = 1, kHandKind = 2, kSelfKind = 3;
 constexpr uint8_t kSrcRocket = 1, kSrcSticky = 2, kSrcGrenade = 3, kSrcPlayer = 5;
-constexpr uint32_t kIdBase = 1000;          // forged shot ids run from here, one per message
-constexpr uint32_t kRejoinShotId = 777;     // the rejoin arm's fixed id, the same in both lives
+constexpr uint32_t kIdBase = 1000;          // forged shot numbers run from here, one per message
+constexpr uint32_t kRejoinShotId = 777;     // the rejoin arm's fixed number, the same in both lives
+constexpr uint32_t kEvictReports = 130;     // the evicted arm's reports: two past the judge's ring of 128
+constexpr uint32_t kFloodReports = 200;     // the flood arm's reports, in one tick
+constexpr uint32_t kWaitReports = 16;       // the wait arm's reports: a rocket row's whole burst
 constexpr float kFarCm = 10000.f;           // 100 m, past any origin bound the host allows
 constexpr float kHandFarCm = 5000.f;        // 50 m, past any hand bound
 constexpr float kReachCm = 500000.f;        // 5 km, past any rocket reach
@@ -67,13 +70,16 @@ bool OwnJoinOver() {
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
-bool SendFired(coop::net::Session* s, uint8_t proj, uint8_t launcher, uint32_t id, const FVector& at) {
-    coop::net::ProjectileFiredPayload p{};
-    p.projClass = proj;
-    p.launcher = launcher;
-    p.shotId = id;
+// A launcher's report: no hits, a unit aim, its end where it began (a launcher's end is a direction hint the judge does
+// not read). The wire carries the 40 bytes before `hits`.
+bool SendReport(coop::net::Session* s, uint8_t row, uint32_t seq, const FVector& at) {
+    coop::net::ShotReportPayload p{};
+    p.row = row;
+    p.shotSeq = static_cast<uint16_t>(seq);
     p.origin[0] = at.X; p.origin[1] = at.Y; p.origin[2] = at.Z;
-    return s->SendReliable(Kind::ProjectileFired, &p, sizeof(p));
+    p.dir[2] = 1.f;
+    p.end[0] = at.X; p.end[1] = at.Y; p.end[2] = at.Z;
+    return s->SendReliable(Kind::ShotReport, &p, offsetof(coop::net::ShotReportPayload, hits));
 }
 
 bool SendRequest(coop::net::Session* s, uint8_t kind, uint8_t src, uint32_t id, float pill, const FVector& at) {
@@ -91,8 +97,8 @@ struct Out {
     coop::net::Session* s;
     uint32_t            n = 0;
     bool                ok = true;
-    void Fired(uint8_t proj, uint8_t launcher, uint32_t id, const FVector& at) {
-        ok = ok && SendFired(s, proj, launcher, id, at);
+    void Report(uint8_t row, uint32_t seq, const FVector& at) {
+        ok = ok && SendReport(s, row, seq, at);
         ++n;
     }
     void Request(uint8_t kind, uint8_t src, uint32_t id, float pill, const FVector& at) {
@@ -110,35 +116,35 @@ void SendArm(Out& o, Arm a, const FVector& p, const FVector& b) {
     const uint32_t id = kIdBase;
     switch (a) {
     case Arm::Malformed:
-        o.Fired(kStickyBomb, kRpg, id, p);                                      // a pair no launcher fires
-        o.Fired(kRocket, kRpg, id + 1, FVector{nan, p.Y, p.Z});                 // a non-finite coordinate
-        o.Fired(kRocket, kRpg, 0, p);                                           // shot id 0
+        o.Report(kRowRpg, 0, p);                                                // the wire's "no shot" number
+        o.Report(kRowNone, id, p);                                              // a row the table does not have
+        o.Report(kRowRpg, id + 1, FVector{nan, p.Y, p.Z});                      // a non-finite coordinate
         o.Request(kHandKind, kSrcGrenade, 0, 5.f, p);                           // a pill level on a hand request
         break;
     case Arm::Duplicate:
-        o.Fired(kRocket, kRpg, id, p);
-        o.Fired(kRocket, kRpg, id, p);
+        o.Report(kRowRpg, id, p);
+        o.Report(kRowRpg, id, p);
         break;
     case Arm::UnknownShot:
         o.Request(kProjectile, kSrcRocket, id, 0.f, p);
         break;
     case Arm::Consumed:
-        o.Fired(kRocket, kRpg, id, p);
+        o.Report(kRowRpg, id, p);
         o.Request(kProjectile, kSrcRocket, id, 0.f, b);
         o.Request(kProjectile, kSrcRocket, id, 0.f, b);
         break;
     case Arm::NoLauncher:
-        o.Fired(kRocket, kRpg, id, p);
+        o.Report(kRowRpg, id, p);
         break;
     case Arm::Origin:
-        o.Fired(kRocket, kRpg, id, FVector{p.X + kFarCm, p.Y, p.Z});
+        o.Report(kRowRpg, id, FVector{p.X + kFarCm, p.Y, p.Z});
         break;
     case Arm::Reach:
-        o.Fired(kRocket, kRpg, id, p);
+        o.Report(kRowRpg, id, p);
         o.Request(kProjectile, kSrcRocket, id, 0.f, FVector{p.X + kReachCm, p.Y, p.Z});
         break;
     case Arm::NotSeated:
-        o.Fired(kRocket, kWitchCar, id, p);
+        o.Report(kRowWitch, id, p);
         break;
     case Arm::NoExplosive:
         o.Request(kHandKind, kSrcGrenade, 0, 0.f, p);
@@ -147,17 +153,17 @@ void SendArm(Out& o, Arm a, const FVector& p, const FVector& b) {
         o.Request(kHandKind, kSrcGrenade, 0, 0.f, FVector{p.X + kHandFarCm, p.Y, p.Z});
         break;
     case Arm::Story:
-        o.Fired(kRocket, kRpg, id, p);
+        o.Report(kRowRpg, id, p);
         break;
     case Arm::WaitBehindShot:
-        for (uint32_t i = 0; i < 40; ++i) o.Fired(kRocket, kRpg, id + i, p);
-        o.Request(kProjectile, kSrcRocket, id + 39, 0.f, b);                    // the last shot may still be queued
+        for (uint32_t i = 0; i < kWaitReports; ++i) o.Report(kRowRpg, id + i, p);
+        o.Request(kProjectile, kSrcRocket, id + kWaitReports - 1, 0.f, b);     // the last report may still be queued
         break;
     case Arm::Flood:
-        for (uint32_t i = 0; i < 100; ++i) o.Fired(kRocket, kRpg, id + i, p);
+        for (uint32_t i = 0; i < kFloodReports; ++i) o.Report(kRowRpg, id + i, p);
         break;
     case Arm::Rejoin:
-        o.Fired(kStickyBomb, kStickyLauncher, kRejoinShotId, p);
+        o.Report(kRowSticky, kRejoinShotId, p);
         break;
     case Arm::SelfClamp:
         o.Request(kSelfKind, kSrcPlayer, 0, 1e9f, FVector{});
@@ -201,7 +207,7 @@ void TickNotReady(coop::net::Session* s, const Spec& sp) {
         giveUp("the local player's location did not resolve before the shot could be sent");
         return;
     }
-    const bool ok = SendFired(s, kRocket, kRpg, kIdBase, at);
+    const bool ok = SendReport(s, kRowRpg, kIdBase, at);
     coop::dev::announce_hold::Set(false);
     g_step = CStep::Done;
     if (!ok) {
@@ -318,17 +324,20 @@ void ClientTick(coop::net::Session* s, const Spec& sp) {
         return;
     }
     if (g_life2) return SendLife2(s, sp, here);
-    // evicted: one sticky shot per tick, so the host's queue never holds the whole run.
+    // evicted: one report per tick, so the host's queue never holds the whole run and only its ring's cap pushes a shot
+    // out; then a blast request naming the first, which the ring no longer holds.
     if (sp.arm == Arm::Evicted) {
         Out o{s};
-        o.Fired(kStickyBomb, kStickyLauncher, kIdBase + g_streamed, here);
+        if (g_streamed < kEvictReports) o.Report(kRowRpg, kIdBase + g_streamed, here);
+        else o.Request(kProjectile, kSrcRocket, kIdBase, 0.f, here);
         if (!o.ok) {
             g_step = CStep::Done;
-            return Verdict(sp.arm, "FAIL", "client: a forged shot was not sent");
+            return Verdict(sp.arm, "FAIL", "client: a forged message was not sent");
         }
         if (++g_streamed == sp.sent) {
             g_step = CStep::Done;
-            UE_LOGI("[HOSTILE-DRILL] %s sent %u sticky shots, one per tick", sp.name, static_cast<unsigned>(sp.sent));
+            UE_LOGI("[HOSTILE-DRILL] %s sent %u reports, one per tick, and a request for the first", sp.name,
+                    static_cast<unsigned>(kEvictReports));
         }
         return;
     }

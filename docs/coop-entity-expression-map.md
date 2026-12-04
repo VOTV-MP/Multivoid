@@ -424,12 +424,12 @@ registry recycled that id. `[V]`
   its dissolved birth sends `ExplosionRequest`, and the host judges it and spawns the blast with its own
   parameters for the source (`coop/world/explosion_request`, `explosion_recipe`); the capture above then
   carries it to every peer, the requester included. Three kinds, told apart at the dissolved birth by
-  its source: PROJECTILE (a rocket or sticky bomb the client fired, named by the `ProjectileFired` its
+  its source: PROJECTILE (a rocket or sticky bomb the client fired, named by the `ShotReport` its
   launcher's fire body sent, the point read from the projectile), HAND (an armed grenade or pipe bomb that
   is the client's hand view, the point read from the hand item) and SELF (the client's gasoline-pilled
   body: no point on the wire, the host blasts at the sender's puppet with the pill level). A request has
-  no identity of its own: a shot is the host's record until its blast consumes it, expires or the cap
-  evicts it. `[V]`
+  no identity of its own: a shot is the shots judge's record (its ring of 128) until its blast spends it,
+  its life ends or the ring's cap evicts it. `[V]`
 - **An ATV a client syncs.** The ATV's own `explode` runs on its syncer's copy, which ejects the driver and
   spawns a blast that the client's birth seam dissolves; the client sends `AtvExplodeRequest` (the ATV's key and
   whether the story event's trap fell in that frame), and the host judges that the sender is the ATV's syncer

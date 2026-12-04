@@ -137,7 +137,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 71 and 138 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 71, 138 and 188 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -1169,11 +1169,9 @@ enum class ReliableKind : uint16_t {
     // relayed. Late join: none -- a one-shot cue. Trust: host-authored only (a client's copy is refused at the
     // host's receive edge); the receiver drops a malformed one and counts it. ExplosionSpawnPayload.
     ExplosionSpawn = 177,
-    // CLIENT->HOST: this client's own launcher fired. Never relayed; not pre-world; the host judges the shot
-    // and keeps it until its blast's request consumes it.
-    ProjectileFired = 188,
     // CLIENT->HOST: an explosion this client's own player caused was dissolved here; the host performs it
-    // natively and ExplosionSpawn carries it to every peer. Never relayed; not pre-world.
+    // natively and ExplosionSpawn carries it to every peer. Never relayed; not pre-world. A projectile's request
+    // names its shot, a ShotReport's number, in shotId.
     ExplosionRequest = 189,
 
     // Client to host: unfold a packed sleepingbag, take a mattress off a bunk bed, or fold a
@@ -5576,20 +5574,11 @@ static_assert(sizeof(ExplosionSpawnPayload) == 72, "ExplosionSpawnPayload must b
 static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
               "ExplosionSpawnPayload must fit in one reliable datagram");
 
-// A client's own launcher fired (ProjectileFired); the host keeps the shot for the blast that names it.
-struct ProjectileFiredPayload {
-    uint8_t  projClass;   // 1 rocket, 2 sticky bomb
-    uint8_t  launcher;    // 1 prop_funGun_rpg_C, 2 prop_funGun_stickyLauncher_C, 3 car1_witch_C
-    uint32_t shotId;      // nonzero, unique per slot per session
-    float    origin[3];
-};
-static_assert(sizeof(ProjectileFiredPayload) == 18, "ProjectileFiredPayload must be 18 bytes");
-static_assert(sizeof(ProjectileFiredPayload) <= 256 - 20 - 8, "ProjectileFiredPayload must fit in one reliable datagram");
 // An explosion a client's own player caused (ExplosionRequest), which the host performs.
 struct ExplosionRequestPayload {
     uint8_t  kind;        // 1 projectile, 2 hand, 3 self
     uint8_t  srcClass;    // 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade
-    uint32_t shotId;      // projectile; 0 otherwise
+    uint32_t shotId;      // projectile: the ShotReport's number, 1..0xFFFF; 0 otherwise
     float    pillLevel;   // self; 0 otherwise
     float    loc[3];      // projectile, hand; 0 for self
 };

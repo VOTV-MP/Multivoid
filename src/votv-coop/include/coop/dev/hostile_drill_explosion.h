@@ -2,9 +2,10 @@
 // blast requests may not do, and counts each refusal under its own reason. Defensive testing of OUR OWN mod, per
 // coop/dev/hostile_drill.h; nothing here ships enabled.
 //
-// A joined client forges ProjectileFired and ExplosionRequest messages through the session's own send, bypassing its
-// own request lane, and the HOST judges by accounting: every message is exactly one accept or one refusal, so the sum
-// of its counter deltas since its baseline equals the messages sent, and each reason's delta matches the arm's table.
+// A joined client forges ShotReport and ExplosionRequest messages through the session's own send, bypassing its own
+// gun bodies and request lane, and the HOST judges by accounting: every message is exactly one accept or one refusal, so
+// the sum of its counter deltas since its baseline (the shots lane's and the explosion lane's) equals the messages sent,
+// and each reason's delta matches the arm's table.
 //   explosion_malformed  explosion_duplicate    explosion_unknown_shot  explosion_consumed
 //   explosion_no_launcher  explosion_origin      explosion_reach         explosion_not_seated
 //   explosion_no_explosive explosion_hand_bound explosion_story         explosion_wait_behind_shot

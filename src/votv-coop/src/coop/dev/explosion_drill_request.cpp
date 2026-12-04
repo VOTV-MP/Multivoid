@@ -32,6 +32,7 @@ namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace ES = coop::explosion_sync;
 namespace ER = coop::explosion_request;
+namespace SH = coop::shots;
 
 namespace {
 
@@ -48,31 +49,31 @@ struct Spec {
     const char* name;
     Arm         arm;
     Flow        flow;
-    RequestWant want;  // {shots, {projectile, hand, self}, blasts, born, expired, waitedMin}
+    RequestWant want;  // {shots, {projectile, hand, self}, blasts, born, waitedMin}
     bool        early = false;  // acts at the world-ready edge, before the client's streams start
 };
 
 constexpr Spec kSpecs[] = {
-    {"request_rocket", Arm::RequestRocket, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}},
-    {"request_sticky", Arm::RequestSticky, Flow::Sticky, {1, {1, 0, 0}, 1, 1, 0, 0}},
-    {"request_detonate", Arm::RequestDetonate, Flow::Stickies, {kFires, {kFires, 0, 0}, kFires, kFires, 0, 0}},
+    {"request_rocket", Arm::RequestRocket, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0}},
+    {"request_sticky", Arm::RequestSticky, Flow::Sticky, {1, {1, 0, 0}, 1, 1, 0}},
+    {"request_detonate", Arm::RequestDetonate, Flow::Stickies, {kFires, {kFires, 0, 0}, kFires, kFires, 0}},
     {"request_detonate_switch", Arm::RequestDetonateSwitch, Flow::StickiesSwitch,
-     {kFires, {kFires, 0, 0}, kFires, kFires, 0, 0}},
-    {"request_hand", Arm::RequestHand, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0, 0}},
-    {"request_hand_poop", Arm::RequestHandPoop, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0, 0}},
-    {"request_hand_soap", Arm::RequestHandSoap, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0, 0}},
-    {"request_pipe", Arm::RequestPipe, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0, 0}},
-    {"request_self", Arm::RequestSelf, Flow::Self, {0, {0, 0, 1}, 1, 1, 0, 0}},
+     {kFires, {kFires, 0, 0}, kFires, kFires, 0}},
+    {"request_hand", Arm::RequestHand, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
+    {"request_hand_poop", Arm::RequestHandPoop, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
+    {"request_hand_soap", Arm::RequestHandSoap, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
+    {"request_pipe", Arm::RequestPipe, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
+    {"request_self", Arm::RequestSelf, Flow::Self, {0, {0, 0, 1}, 1, 1, 0}},
     // The control: a thrown grenade is the host's own prop, so the request lane changes nothing on that path.
-    {"request_thrown", Arm::RequestThrown, Flow::Thrown, {0, {0, 0, 0}, 1, -1, 0, 0}},
+    {"request_thrown", Arm::RequestThrown, Flow::Thrown, {0, {0, 0, 0}, 1, -1, 0}},
     // The shot waits on the hand state the hand lane still owes (waited >= 1; none = INCONCLUSIVE).
-    {"request_switch", Arm::RequestSwitch, Flow::Switch, {1, {1, 0, 0}, 1, 1, 0, 1}},
-    // No birth: the rocket ends by its own life and the host's table lets the shot go.
-    {"request_expiry", Arm::RequestExpiry, Flow::Expiry, {1, {0, 0, 0}, 0, 0, 1, 0}},
+    {"request_switch", Arm::RequestSwitch, Flow::Switch, {1, {1, 0, 0}, 1, 1, 1}},
+    // No birth: the rocket ends by its own life; the shot is judged and no blast is asked.
+    {"request_expiry", Arm::RequestExpiry, Flow::Expiry, {1, {0, 0, 0}, 0, 0, 0}},
     // Fired before the client's streams start: the shot waits in the outbox for the hand announce, so no timing bound.
-    {"request_rocket_early", Arm::RequestRocketEarly, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}, true},
+    {"request_rocket_early", Arm::RequestRocketEarly, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0}, true},
     // The rapid launcher is a subclass of the plain one: the host's judge must take its shot as the plain one's.
-    {"request_rocket_rapid", Arm::RequestRocketRapid, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}},
+    {"request_rocket_rapid", Arm::RequestRocketRapid, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0}},
 };
 
 const Spec* SpecOf(Arm arm) {
@@ -332,11 +333,12 @@ bool Setup(const Spec& sp) {
 
 // ---- the judge ----
 
-bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0) {
+bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0, const SH::LaneCounters& h0) {
     Req&                q = g_req;
     const RequestWant&  w = sp.want;
     const ES::Counters  s = ES::GetCounters();
     const ER::Counters  c = ER::GetCounters();
+    const SH::LaneCounters h = SH::GetCounters();
     uint64_t sent = 0, applied = 0;
     Miss     m;
     for (int k = 0; k < 3; ++k) {
@@ -349,16 +351,15 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0) {
     const Clock::time_point now = Clock::now();
     if (w.born > 0 && dissolved >= static_cast<uint64_t>(w.born)) Edge(q.dissAt);
     if (w.blasts > 0 && applied >= w.blasts) Edge(q.appliedAt);
-    Compare(m, "shotsSent", c.shotsSent - q0.shotsSent, w.shots);
+    Compare(m, "shotsSent", h.reportsSent - h0.reportsSent, w.shots);
     Compare(m, "dissolved", dissolved, w.born < 0 ? dissolved : static_cast<uint64_t>(w.born));
     Compare(m, "applied", applied, w.blasts);
-    // The counters the arm does not use stay at 0.
-    Compare(m, "pendingDropped", c.pendingDropped - q0.pendingDropped, 0);
-    Compare(m, "pendingDead", c.pendingDead - q0.pendingDead, 0);
-    Compare(m, "pendingOrphaned", c.pendingOrphaned - q0.pendingOrphaned, 0);
+    // The counters the arm does not use stay at 0: a fire body that lost its post, a message the outbox dropped (a shot the
+    // hand never announced among them), a request that could not leave, a projectile that blasted with no shot.
+    Compare(m, "bodiesOrphaned", h.orphaned - h0.orphaned, 0);
+    Compare(m, "outboxDropped", h.dropped - h0.dropped, 0);
     Compare(m, "clientDropped", c.clientDropped - q0.clientDropped, 0);
     Compare(m, "unmappedProjectile", c.unmappedProjectile - q0.unmappedProjectile, 0);
-    Compare(m, "shotNotAnnounced", c.shotNotAnnounced - q0.shotNotAnnounced, 0);
     if (m.over) return Fail(sp, m);
     // request_expiry ends on the rocket's own end, the client's readiness edge.
     const bool ended = sp.flow != Flow::Expiry || (g_src.r.track.Raw() && !g_src.r.track.Alive());
@@ -392,7 +393,7 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0) {
 
 }  // namespace
 
-bool RequestClientTick(Arm arm, const ES::Counters& sync0, const ER::Counters& req0) {
+bool RequestClientTick(Arm arm, const ES::Counters& sync0, const ER::Counters& req0, const SH::LaneCounters& shots0) {
     Req& q = g_req;
     const Spec* sp = SpecOf(arm);
     if (!sp) return true;
@@ -417,7 +418,7 @@ bool RequestClientTick(Arm arm, const ES::Counters& sync0, const ER::Counters& r
     }
     LegTick(*sp);
     if (q.phase == RP::Done) return true;
-    return Judge(*sp, sync0, req0);
+    return Judge(*sp, sync0, req0, shots0);
 }
 
 void RequestClientReset() {

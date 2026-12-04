@@ -8,6 +8,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/world/explosion_parking.h"
+#include "coop/shots/shot_counters.h"
 #include "coop/world/explosion_request.h"
 #include "coop/props/prop_drive_stream.h"  // IsParked: a copy the host's coast stream still drives
 #include "coop/world/explosion_sync.h"
@@ -42,6 +43,7 @@ struct Client {
     ES::Counters      sync{};
     coop::explosion_parking::Counters park{};
     coop::explosion_request::Counters req{};
+    coop::shots::LaneCounters shots{};
     Rest              pawn;
     Vec               B{};
     ue_wrap::CachedObjRef copy[kPapers];
@@ -280,6 +282,7 @@ void ClientTick(Arm arm) {
         c.sync = ES::GetCounters();  // before the host's fixture can blast
         c.park = coop::explosion_parking::GetCounters();
         c.req = coop::explosion_request::GetCounters();
+        c.shots = coop::shots::GetCounters();
         PaperActors(c.prePapers);
         c.edgeAt = Clock::now();
         ClientEnter(CPhase::Join);
@@ -314,7 +317,7 @@ void ClientTick(Arm arm) {
     case CPhase::Malformed: return ClientMalformed();
     case CPhase::Source: return SourceTick(arm, false);
     case CPhase::Request:
-        if (RequestClientTick(arm, c.sync, c.req)) c.phase = CPhase::Done;
+        if (RequestClientTick(arm, c.sync, c.req, c.shots)) c.phase = CPhase::Done;
         return;
     case CPhase::Find:
     case CPhase::Settle:

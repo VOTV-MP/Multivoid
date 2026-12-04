@@ -6,6 +6,10 @@
 //     hits queued behind it and the hits of its shot that come later. A hit of a shot whose report went is sent at once.
 //   - A message the session took ends the swing of each prop entry (hit_target_prop::NoteSent); one that did not leave
 //     ends it at once (NoteUnsent), so the prop reads as not authored and the next swing mints again.
+//   - The blast ask of a launcher's shot (an ExplosionRequest the explosion lane makes at the rocket's or the bomb's blast)
+//     rides the same queue: it waits behind the shot's report while that is queued, so the host has the shot first, and
+//     leaves with it when the report is dropped. The explosion lane counts what became of its asks through OutboxHooks;
+//     this module never includes it.
 // Every drop is counted and said once. Game thread.
 
 #pragma once
@@ -17,6 +21,7 @@ namespace coop::net {
 class Session;
 struct ShotReportPayload;
 struct ShotHitEntry;
+struct ExplosionRequestPayload;
 }  // namespace coop::net
 
 namespace coop::shots {
@@ -25,8 +30,26 @@ struct Row;
 
 namespace coop::shots::outbox {
 
+// Why a blast ask never left: its shot's report was dropped because the hand lane looked after the shot and did not
+// announce the gun; the queue shed it or its shot's report (full, or the shot was dropped some other way); the session
+// took no reliable message for it.
+enum class AskDrop : uint8_t { NotAnnounced, Queued, NotSent };
+
+// What the explosion lane hears of its asks: one was sent (its request kind), or one was dropped unsent and why.
+struct OutboxHooks {
+    void (*onSent)(uint8_t requestKind)                      = nullptr;
+    void (*onDropped)(uint8_t requestKind, AskDrop reason)   = nullptr;
+};
+
 // Store the session; called every load tick.
 void Install(coop::net::Session* s);
+
+// Take the explosion lane's hooks; idempotent.
+void SetHooks(const OutboxHooks& hooks);
+
+// The blast ask of shot `p.shotId` (the report's number): it goes now when its report has gone, waits behind the report when
+// that is still queued, and is dropped, counted through the hooks, when the report was dropped.
+void QueueBlastAsk(const coop::net::ExplosionRequestPayload& p);
 
 // The report of a shot of `row`: it goes now, or waits for the hand announce behind the messages queued before it.
 void QueueReport(const Row& row, const coop::net::ShotReportPayload& p);

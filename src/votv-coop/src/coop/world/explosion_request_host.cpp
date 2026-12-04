@@ -1,32 +1,27 @@
-// coop/world/explosion_request_host.cpp -- the host's judgement of a client's shot and blast, and the spawn of the
+// coop/world/explosion_request_host.cpp -- the host's judgement of a client's blast, and the spawn of the
 // blast: see coop/world/explosion_request.h. Each judge answers Done for an accepted or a refused message and Wait
-// only where an honest sender's message is early (the hand lane still owes the slot's state, or the shot a blast
-// belongs to is still in the slot's own Fired queue). Game thread.
+// only where an honest sender's message is early (the hand lane still owes the slot's state, or the shot a projectile's
+// blast names is still queued in the shots lane). Game thread.
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
-#include "coop/interactables/atv_sync.h"
-#include "coop/net/net_clock.h"
 #include "coop/net/peer_lag.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_history.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/shots/shot_judge.h"
+#include "coop/shots/shot_rows.h"
 #include "coop/world/explosion_recipe.h"
 #include "coop/world/explosion_sync.h"
 
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
-#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/explosion.h"
 #include "ue_wrap/world/explosion_source.h"
-#include "ue_wrap/world/game_mode.h"
 
-#include <cmath>
 #include <cstdint>
-#include <cwchar>
 
 namespace coop::explosion_request::detail {
 namespace {
@@ -34,32 +29,22 @@ namespace {
 namespace RC = coop::explosion_recipe;
 namespace XS = ue_wrap::explosion_source;
 namespace X  = ue_wrap::explosion;
-namespace E  = ue_wrap::engine;
-namespace R  = ue_wrap::reflection;
 using ue_wrap::FVector;
 using coop::net::Served;
 namespace PL = coop::net::peer_lag;
 
-// The launcher must have been in the slot's hand within this window of the shot: an honest switch-then-shoot is
-// judged against the hand lane's applied history, which trails the client's own hand by the lane's pace.
-constexpr uint64_t kLauncherWindowMs = 2000;
 // A grenade or pipe bomb is held to its fuse; this much more is allowed on top.
 constexpr uint64_t kFuseSlackMs = 2000;
 constexpr uint64_t kGrenadeFuseMs  = 3000;
 constexpr uint64_t kPipebombFuseMs = 6000;
 
-// How far from the shooter a shot's origin or a hand blast may be, before the speed travelled in one round trip.
-constexpr float kShotOriginCm = 400.0f;
+// How far from the shooter a hand blast may be, before the speed travelled in one round trip.
 constexpr float kHandBlastCm  = 300.0f;
 
-// A rocket's speed from each launcher that fires one, cm/s, and the slack on its reach.
-constexpr float kRpgRocketSpeed  = 5000.0f;
-constexpr float kWitchRocketSpeed = 10000.0f;
+// The slack on a rocket's reach (its speed is its shot row's). A sticky bomb rides whatever it struck, so its point is
+// unbounded but by the world.
 constexpr float kRocketReachSlackCm = 500.0f;
-// A sticky bomb rides whatever it struck, so its point is unbounded but by the world.
 constexpr float kStickyReachCm = 20000.0f;
-
-constexpr const wchar_t* kWitchCarClass = L"car1_witch_C";
 
 float RttMs(uint8_t slot) {
     coop::net::Session* s = SessionPtr();
@@ -73,23 +58,6 @@ coop::RemotePlayer* PuppetOf(uint8_t slot, FVector& loc) {
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
     if (!rp || !rp->valid() || !rp->GetActor() || !rp->TryGetLocation(loc)) return nullptr;
     return rp;
-}
-
-const char* ProjName(uint8_t projClass) {
-    return projClass == static_cast<uint8_t>(RC::ProjClass::Rocket) ? "rocket" : "sticky";
-}
-
-// Remove the entry at `i`, keeping the arrival order of the rest.
-void EraseShot(Slot& s, size_t i) {
-    for (size_t j = i + 1; j < s.count; ++j) s.shots[j - 1] = s.shots[j];
-    --s.count;
-}
-
-// The oldest sticky entry, else the oldest.
-size_t EvictionVictim(const Slot& s) {
-    for (size_t i = 0; i < s.count; ++i)
-        if (s.shots[i].projClass == static_cast<uint8_t>(RC::ProjClass::Sticky)) return i;
-    return 0;
 }
 
 const char* KindName(RC::RequestKind kind) {
@@ -142,104 +110,24 @@ bool HostSpawn(uint8_t slot, XS::Kind src, const float loc[3], float level) {
     return true;
 }
 
-Served JudgeShot(uint8_t slot, Slot& s, const FiredItem& it) {
-    const coop::net::ProjectileFiredPayload& p = it.p;
-    for (size_t i = 0; i < s.count; ++i)
-        if (s.shots[i].shotId == p.shotId) {
-            Refuse(slot, Refusal::DuplicateShot);
-            return Served::Done;
-        }
-
-    // Not built: MTA relays the projectile to the other players whose camera is in range
-    // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2953-3016). This lane does not relay: a relay
-    // needs the projectile's velocity, rotation and target on the wire, and the shot carries the origin only, so the
-    // other peers see only the blast.
-    // MTA checks no weapon on its server (CGame.cpp:2831-2932); here the launcher must be in the shooter's hand or seat.
-    void* car = nullptr;
-    if (p.launcher == static_cast<uint8_t>(RC::Launcher::WitchCar)) {
-        car = coop::atv_sync::ActorSeatedBy(slot);
-        if (!car || ::_wcsicmp(R::ClassNameOf(car).c_str(), kWitchCarClass) != 0) {
-            Refuse(slot, Refusal::NotSeated);
-            return Served::Done;
-        }
-    } else {
-        // A launcher's subclass is the launcher (the rapid RPG); the drill's red (held_class_exact) asks the exact class.
-        // Item classes are hard imports of the game's list_props datatable (no soft paths), loaded
-        // at boot on every peer, so the host lists a held launcher kind.
-        const wchar_t* const want = RC::LauncherClassName(p.launcher);
-        const bool held = coop::hand_item::HeldClassExactForDrill()
-                              ? coop::hand_history::HeldWithin(slot, want, kLauncherWindowMs, it.recvMs)
-                              : coop::hand_history::HeldWithinMatching(slot, &coop::hand_item::ClassNameIsA, want,
-                                                                       kLauncherWindowMs, it.recvMs);
-        if (!held) {
-            if (coop::hand_item::HandStateOwed(slot)) return Wait();
-            static bool s_said = false;   // the first refusal names what the host knew of the hand
-            if (!s_said) {
-                s_said = true;
-                UE_LOGW("[EXPLOSION] no_launcher slot=%u recv=%llu now=%llu held=%d history=%s", slot,
-                        static_cast<unsigned long long>(it.recvMs), static_cast<unsigned long long>(coop::net::NowMs()),
-                        coop::hand_item::HoldsItem(slot) ? 1 : 0, coop::hand_history::Describe(slot).c_str());
-            }
-            Refuse(slot, Refusal::NoLauncher);
-            return Served::Done;
-        }
-        if (!ue_wrap::game_mode::FungunHoldAllowed()) {
-            Refuse(slot, Refusal::FungunRule);
-            return Served::Done;
-        }
-    }
-
-    // The origin: a launcher fires from the player's hand or the car's mount.
-    FVector anchor{};
-    if (car) {
-        if (!E::TryGetActorLocation(car, anchor)) {  // the anchor has no place to measure from
-            Refuse(slot, Refusal::NoPuppet);
-            return Served::Done;
-        }
-    } else if (!PuppetOf(slot, anchor)) {
-        Refuse(slot, Refusal::NoPuppet);
-        return Served::Done;
-    }
-    // Written so that a NaN fails.
-    const float anchorSpeed = car ? PL::kMaxCarSpeedCmS : PL::kMaxPlayerSpeedCmS;
-    if (!(PL::Dist(anchor, p.origin) <= PL::Slack(anchorSpeed, RttMs(slot), kShotOriginCm))) {
-        Refuse(slot, Refusal::OriginBound);
-        return Served::Done;
-    }
-
-    if (s.count == kShotsMax) {
-        EraseShot(s, EvictionVictim(s));
-        ++MutCounters().evicted;
-    }
-    Shot& sh = s.shots[s.count++];
-    sh.shotId    = p.shotId;
-    sh.projClass = p.projClass;
-    sh.launcher  = p.launcher;
-    sh.origin[0] = p.origin[0];
-    sh.origin[1] = p.origin[1];
-    sh.origin[2] = p.origin[2];
-    sh.recvMs    = it.recvMs;
-    ++MutCounters().shotsAccepted;
-    if (p.launcher < RC::kLauncherSlots) ++MutCounters().shotsAcceptedBy[p.launcher];  // LegalPair passed 1..3 only
-    UE_LOGI("[EXPLOSION] shot accepted slot=%u id=%u class=%s launcher=%u", static_cast<unsigned>(slot),
-            static_cast<unsigned>(p.shotId), ProjName(p.projClass), static_cast<unsigned>(p.launcher));
-    return Served::Done;
-}
-
-Served JudgeShotBlast(uint8_t slot, Slot& s, const RequestItem& it) {
+// A rocket's or sticky bomb's blast, bounded by the judged shot it names (coop/shots/shot_judge.h: the shot's report was
+// judged there, its place, row and age are the ring's). A report still queued makes the blast wait, uncounted; one that was
+// never made, was refused, is past its life or evicted, or has blasted already refuses it.
+Served JudgeShotBlast(uint8_t slot, Slot&, const RequestItem& it) {
+    namespace SJ = coop::shots::judge;
     const coop::net::ExplosionRequestPayload& p = it.p;
     const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
-    const uint8_t wanted = static_cast<uint8_t>(src == XS::Kind::Rocket ? RC::ProjClass::Rocket : RC::ProjClass::Sticky);
-    size_t at = s.count;
-    for (size_t i = 0; i < s.count; ++i)
-        if (s.shots[i].shotId == p.shotId && s.shots[i].projClass == wanted) {
-            at = i;
-            break;
-        }
-    if (at == s.count) {
-        // Its shot may still be queued behind the shots paced before it, but only while the slot's Fired queue holds any.
-        if (!s.fired.empty()) return Served::Wait;
+    const auto     seq = static_cast<uint16_t>(p.shotId);   // the receive edge passed only 1..0xFFFF
+    SJ::JudgedShot shot;
+    const SJ::Found found = SJ::FindJudged(slot, seq, it.recvMs, shot);
+    if (found == SJ::Found::Pending) return Served::Wait;
+    if (found != SJ::Found::Judged) {
         Refuse(slot, Refusal::UnknownShot);
+        return Served::Done;
+    }
+    // The shot's row says which blast it may ask for: a rocket's row asks for srcClass 1, a sticky bomb's for 2.
+    if (shot.row->blastSrc != p.srcClass) {
+        Refuse(slot, Refusal::Malformed);
         return Served::Done;
     }
 
@@ -247,21 +135,30 @@ Served JudgeShotBlast(uint8_t slot, Slot& s, const RequestItem& it) {
     // server position, which compensates lag. This lane compensates nothing: the point is absolute, and the host
     // bounds it by the shot's origin. reference/mtasa-blue/Client/mods/deathmatch/logic/CClientExplosionManager.cpp:159-185
     // (the origin choice), reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2843-2867 (the re-base).
-    const Shot sh = s.shots[at];
-    EraseShot(s, at);  // the shot's one blast is spent, accepted or not
-    float reach = kStickyReachCm;
-    if (wanted == static_cast<uint8_t>(RC::ProjClass::Rocket)) {
-        const float speed = sh.launcher == static_cast<uint8_t>(RC::Launcher::WitchCar) ? kWitchRocketSpeed
-                                                                                        : kRpgRocketSpeed;
-        const float flightMs = it.recvMs > sh.recvMs ? static_cast<float>(it.recvMs - sh.recvMs) : 0.0f;
-        reach = speed * (flightMs + RttMs(slot) + PL::kRetransmitSlackMs) / 1000.0f + kRocketReachSlackCm;
+    float reach = 0.0f;
+    switch (shot.row->blastModel) {
+        case coop::shots::BlastModel::Fixed:
+            reach = kStickyReachCm;
+            break;
+        case coop::shots::BlastModel::Flight: {
+            const float flightMs = it.recvMs > shot.judgedAtMs ? static_cast<float>(it.recvMs - shot.judgedAtMs) : 0.0f;
+            reach = shot.row->speedCmS * (flightMs + RttMs(slot) + PL::kRetransmitSlackMs) / 1000.0f +
+                    kRocketReachSlackCm;
+            break;
+        }
+        case coop::shots::BlastModel::None:
+            Refuse(slot, Refusal::Malformed);   // a row with no blast cannot have passed the srcClass compare above
+            return Served::Done;
     }
-    FVector origin{sh.origin[0], sh.origin[1], sh.origin[2]};
+    const FVector origin{shot.origin[0], shot.origin[1], shot.origin[2]};
     if (!(PL::Dist(origin, p.loc) <= reach)) {
         Refuse(slot, Refusal::Reach);
         return Served::Done;
     }
-    if (HostSpawn(slot, src, p.loc, 0.0f)) NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
+    if (HostSpawn(slot, src, p.loc, 0.0f)) {
+        SJ::SpendBlast(slot, seq);
+        NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
+    }
     return Served::Done;
 }
 

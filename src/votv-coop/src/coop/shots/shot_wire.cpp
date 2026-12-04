@@ -4,6 +4,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
+#include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_judge.h"
 
 #include "ue_wrap/core/log.h"
@@ -41,6 +42,7 @@ void OnCue(const coop::net::ShotCuePayload& p) {
 
 void NoteRefused(uint8_t slot, const char* why) {
     ++g_counters.refused;
+    detail::NoteRefusal(why);
     g_refusals.Note(slot, why, coop::net::RefusalTally::Clock::now());
 }
 

@@ -18,3 +18,7 @@ CFG_FLAG(shots_impact_bound_off, "shots_impact_bound_off", "dev", false, "VOTVCO
     "Developer red arm of the shots drill: set on the HOST, never in play. The receive boundary does not bound a hit "
     "entry's impulse by 1e7 (a part that is not a number is still refused), so an entry of 1e9 reaches the judge and the "
     "drill's impact arm must say FAIL at the entry applied.")
+CFG_FLAG(shots_blast_spent_off, "shots_blast_spent_off", "dev", false, "VOTVCOOP_SHOTS_BLAST_SPENT_OFF",
+    "Developer red arm of the shots drill: set on the HOST, never in play. A shot whose blast already happened is not "
+    "marked spent, so a second blast request that names the same rocket is performed again and the drill's blast-spent "
+    "arm must say FAIL at the second blast accepted.")

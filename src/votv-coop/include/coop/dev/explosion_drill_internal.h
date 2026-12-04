@@ -8,6 +8,7 @@
 
 #pragma once
 
+#include "coop/shots/shot_counters.h"
 #include "coop/world/explosion_request.h"
 #include "coop/world/explosion_sync.h"
 
@@ -104,15 +105,14 @@ void SourceReset();
 // its PASS only once its counters equal their wants and the arm's own rockets and sticky bombs are gone, so a second
 // blast after the first is read; a counter past its want fails at once, one short of it at the bound says INVALID.
 
-// What an arm's half must count. Client: shots and requests SENT, blasts APPLIED, own births dissolved (-1 = not
-// asserted). Host: shots and requests ACCEPTED, blasts CAPTURED, shots expired unrequested, and the least ticks a
+// What an arm's half must count. Client: shots (ShotReports) and requests SENT, blasts APPLIED, own births dissolved (-1 = not
+// asserted). Host: shots JUDGED and requests ACCEPTED, blasts CAPTURED, and the least ticks a
 // judge waited on a hand state it was owed (0 = no floor).
 struct RequestWant {
     uint32_t shots;
     uint32_t kind[3];  // by the request's kind less one: projectile, hand, self
     uint32_t blasts;
     int      born;
-    uint32_t expired;
     uint32_t waitedMin;
 };
 const RequestWant& RequestWantOf(Arm a);
@@ -134,10 +134,10 @@ inline void Compare(Miss& first, const char* name, uint64_t got, uint64_t want) 
     else if (got < want && !first.name) first = Miss{name, got, want, false};
 }
 
-// The client's half: one Tick, true once it has printed its final line. `sync0` and `req0` are the counters at the
+// The client's half: one Tick, true once it has printed its final line. `sync0`, `req0` and `shots0` are the counters at the
 // world-ready edge. Back to the start puts back what the arm changed (the guard, the hand, the pill).
 bool RequestClientTick(Arm arm, const coop::explosion_sync::Counters& sync0,
-                       const coop::explosion_request::Counters& req0);
+                       const coop::explosion_request::Counters& req0, const coop::shots::LaneCounters& shots0);
 void RequestClientReset();
 
 // The host's half. Begin takes the baseline once and holds the gamemode's fungun rule (the client's launcher runs

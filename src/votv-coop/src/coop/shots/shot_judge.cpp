@@ -20,6 +20,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/hit_target_prop.h"
+#include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
@@ -123,6 +124,10 @@ bool HitsLeftOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_hitsleft_off);
     return s;
 }
+bool BlastSpentOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_blast_spent_off);
+    return s;
+}
 
 // ---- the log -----------------------------------------------------------------------------------------------------
 
@@ -135,6 +140,7 @@ bool Allow(SlotState& st, Log kind) {
 }
 
 void SayRefused(uint8_t slot, SlotState& st, uint16_t seq, const char* why) {
+    coop::shots::detail::NoteRefusal(why);
     if (Allow(st, kRefused))
         UE_LOGI("shots: refused slot=%u seq=%u reason=%s", static_cast<unsigned>(slot), static_cast<unsigned>(seq), why);
 }
@@ -202,6 +208,7 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         } else if (!GunHeld(slot, row, it.recvMs)) {
             if (coop::hand_item::HandStateOwed(slot)) {
                 wait = true;
+                ++coop::shots::detail::MutCounters().waited;
                 return nullptr;
             }
             return "gun not held";
@@ -228,6 +235,9 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         if (!it.look.have) return "no eye";
         if (!Facing(it.look, it.end)) return "not facing";
     }
+
+    // A shot that lives until its blast (the sticky bomb) is kept open until the blast spends it, so the open ones are bounded.
+    if (row.entryLifeMs == kUntilBlast && st.ring.OpenUntilBlast() >= ring::kUntilBlastLiveCap) return "sticky cap";
 
     if (!st.buckets[RowIndex(row)].Take(BudgetOf(row), now)) return "rate";
     return nullptr;
@@ -377,6 +387,12 @@ void ApplyEntries(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, 
 
 // ---- the queue ---------------------------------------------------------------------------------------------------
 
+// The shot into the slot's ring, counting the entry the cap pushed out.
+ring::Entry& AddToRing(SlotState& st, const ring::Entry& e, uint64_t now) {
+    if (st.ring.Full()) ++coop::shots::detail::MutCounters().ringEvicted;
+    return st.ring.Add(e, now);
+}
+
 Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     const Row* row = FindRow(it.row);
     if (!row) return Served::Done;   // the receive boundary passed only rows of the table
@@ -407,13 +423,16 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
         // overwritten. The report's entries are not judged, but a prop they strike is converged to the host's own pose.
         if (!st.ring.Find(it.seq)) {
             e.status = ring::Status::Refused;
-            st.ring.Add(e, now);
+            AddToRing(st, e, now);
         }
         SayRefused(slot, st, it.seq, why);
         for (uint8_t i = 0; i < it.nHits; ++i) ConvergeProp(slot, it.hits[i]);
         return Served::Done;
     }
-    ring::Entry& sh = st.ring.Add(e, now);
+    ring::Entry& sh = AddToRing(st, e, now);
+    LaneCounters& lane = coop::shots::detail::MutCounters();
+    ++lane.judged;
+    if (it.row < kRowIdSpace) ++lane.judgedBy[it.row];
     if (Allow(st, kJudged))
         UE_LOGI("shots: judged slot=%u seq=%u row=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq),
                 static_cast<unsigned>(it.row));
@@ -509,6 +528,27 @@ void OnHit(int slot, const coop::net::ShotHitPayload& p) {
     it.nHits = p.nHits;
     for (uint8_t i = 0; i < p.nHits; ++i) it.hits[i] = p.hits[i];
     Enqueue(slot, std::move(it));
+}
+
+Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out) {
+    if (slot < 1 || slot >= coop::roster_ledger::kMaxSlots) return Found::Absent;
+    SlotState& st = g_slots[slot];
+    // A report with the number still queued is not judged yet: the blast that names it waits (at most the 64 queued).
+    for (const Item& it : st.queue)
+        if (it.isReport && it.seq == seq) return Found::Pending;
+    const ring::Entry* e = st.ring.Find(seq);
+    if (!e || ring::Expired(*e, nowMs)) return Found::Absent;
+    if (e->status == ring::Status::Refused) return Found::Refused;
+    if (e->blastSpent && !BlastSpentOff()) return Found::Spent;
+    out.row        = FindRow(e->row);
+    out.judgedAtMs = e->judgedAtMs;
+    for (int i = 0; i < 3; ++i) out.origin[i] = e->origin[i];
+    return out.row ? Found::Judged : Found::Absent;
+}
+
+void SpendBlast(uint8_t slot, uint16_t seq) {
+    if (slot < 1 || slot >= coop::roster_ledger::kMaxSlots) return;
+    if (ring::Entry* e = g_slots[slot].ring.Find(seq)) e->blastSpent = true;
 }
 
 void Tick() {

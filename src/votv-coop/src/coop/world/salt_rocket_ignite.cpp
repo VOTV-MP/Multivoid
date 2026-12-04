@@ -56,7 +56,8 @@ constexpr const wchar_t* ToolClass(uint8_t tool) { return tool == kLighter ? L"p
 constexpr int kPendingCap = 16;
 // How long a light waits for the host's spawn of a rocket this client has just placed. The wait has no edge of its
 // own: the drop lane refuses a place silently (coop/props/prop_drop_intent.cpp), so the bound is a protocol deadline,
-// the shape of EX-2's kRocketLifeMs, and 2000 ms is EX-2's flat window for the hand lane's round trip. MTA answers a
+// the shape of a rocket row's entryLifeMs in coop/shots/shot_rows.h, and 2000 ms is the shots judge's flat window for the
+// hand lane's round trip (kHolderWindowMs). MTA answers a
 // failed request at once (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3038-3044), but our drop lane
 // refuses a place silently, so the wait is bounded instead; the orphan is tracked off-arc in
 // TRACKER_OCTOBER_3D_2026.

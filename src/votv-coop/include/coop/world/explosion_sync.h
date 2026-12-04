@@ -24,8 +24,8 @@ namespace coop::explosion_sync {
 void Install(coop::net::Session* s);
 
 // Game thread, from TickGameplay: when the current world differs from the one last seen, the class tables (the
-// explosion classes and the source classes) are reset, the request lane forgets its shots and queues and the shot
-// lane its held actors; then the classes are resolved while any is unresolved (a lookup per unresolved class), and the
+// explosion classes and the source classes) are reset, the request lane forgets its queues and the shot lane its held
+// actors, outbox and judged shots; then the classes are resolved while any is unresolved (a lookup per unresolved class), and the
 // request lane ticks.
 void Tick();
 

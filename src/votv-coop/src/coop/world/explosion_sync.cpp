@@ -154,15 +154,16 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
 // Every Blueprint deferred spawn passes here: a null test, the shot lane's birth note (two flag tests while no gun's
 // fire body runs) and one client-session test. A host or single player stops there, or, when the host's birth line is
 // on (one plain flag), tests the class (up to three pointer or name tests and a two-step super walk) and logs a match.
-// A client runs the projectile note's class compare, then the same class test and super walk on a miss.
+// A client runs the class test and super walk.
 //
 // A match is dissolved: the Blueprint's result is nulled, so what it does with the spawn reads nothing, and the
 // unfinished actor is destroyed by a posted task, never inside the callback (the native call is still on the
 // stack). The task validates by the slot, since an unfinished deferred actor can fail a serial test.
 //
 // MTA cancels the same way and then requests the explosion its own player owns (CClientExplosionManager.cpp:148,188):
-// here a rocket or sticky bomb born inside its launcher's fire body is noted before the filter, and an explosion's
-// birth sends its request (coop/world/explosion_request_client.cpp) before the dissolve nulls the result.
+// here a rocket or sticky bomb born inside its launcher's fire body is noted before the filter (the shot lane's birth
+// note), and an explosion's birth sends its request (coop/world/explosion_request_client.cpp) before the dissolve nulls
+// the result.
 void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     if (!result) return;
     // Both roles: a shot actor born inside this peer's own gun body is the shot's, on a host as on a client.
@@ -177,7 +178,6 @@ void OnBirth(void* /*context*/, void* sourceObject, void* result) {
         }
         return;
     }
-    coop::explosion_request::OnClientProjectileBirth(result);
     bool byName = false;
     const int classId = X::ClassIdOf(R::ClassOf(result), byName);
     if (classId < 0) return;

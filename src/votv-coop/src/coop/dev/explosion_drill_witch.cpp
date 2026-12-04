@@ -5,7 +5,7 @@
 // its mirror with the director, takes the seat through the game's own verb and says where its rocket would fly; the
 // host puts a crate on that line, out of the blast's reach of the car, and says so; the client then presses the car's
 // left mouse once. Each half judges its own lane counters as deltas against a baseline taken before the first send.
-// The host reports its shot half (accepted under the witch car's launcher, nothing refused) apart from its blast
+// The host reports its shot half (judged under the witch car's row, nothing refused) apart from its blast
 // half (the request accepted, the blast captured): a rocket that meets nothing expires, which leaves the blast half
 // INCONCLUSIVE. The car destroys itself at begin-play in the story mode or outside Halloween, each peer on its own
 // state, so both halves put the sandbox mode and isHalloween in force before the car exists on them and back at the
@@ -25,7 +25,7 @@
 #include "coop/props/join_membership_sweep.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
-#include "coop/world/explosion_recipe.h"
+#include "coop/shots/shot_counters.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/call.h"
@@ -55,7 +55,10 @@ namespace ES = coop::explosion_sync;
 namespace ER = coop::explosion_request;
 namespace GM = ue_wrap::game_mode;
 namespace HD = coop::dev::hostile_drill::explosion::detail;
-namespace RC = coop::explosion_recipe;
+namespace SH = coop::shots;
+
+// The witch car's row in the shot table (coop/shots/shot_rows.h): the judge counts each judged shot under its row id.
+constexpr size_t kWitchRowId = 7;
 
 namespace {
 
@@ -182,6 +185,7 @@ struct Host {
     Env                   env;
     ES::Counters          sync0{};
     ER::Counters          req0{};
+    SH::LaneCounters      shots0{};
     ue_wrap::CachedObjRef car, crate;
     Rest                  rest;
     bool                  shotSaid = false;
@@ -297,22 +301,23 @@ void HostAim() {
 void HostJudge() {
     Host&              h = g_h;
     const ER::Counters c = ER::GetCounters();
-    const uint64_t     shots = c.shotsAccepted - h.req0.shotsAccepted;
-    // The lane counts each accepted shot under its launcher (explosion_request_host.cpp, JudgeShot), so the shot is the
-    // witch car's when its counter is the one that moved.
-    constexpr size_t   kWitch = static_cast<size_t>(RC::Launcher::WitchCar);
-    const uint64_t     witchShots = c.shotsAcceptedBy[kWitch] - h.req0.shotsAcceptedBy[kWitch];
+    const SH::LaneCounters sh = SH::GetCounters();
+    const uint64_t     shots = sh.judged - h.shots0.judged;
+    // The shots judge counts each judged shot under its row id (coop/shots/shot_counters.h), so the shot is the witch
+    // car's when its row's counter is the one that moved.
+    const uint64_t     witchShots = sh.judgedBy[kWitchRowId] - h.shots0.judgedBy[kWitchRowId];
     const uint64_t     captured = ES::GetCounters().captured - h.sync0.captured;
     if (shots >= 1 && witchShots != 1) {
-        Warn("FAIL host arm=%s launcher got=%llu want=1 (shots accepted from the witch car's launcher, %u)", kName,
-             U(witchShots), static_cast<unsigned>(RC::Launcher::WitchCar));
+        Warn("FAIL host arm=%s row got=%llu want=1 (shots judged from the witch car's row, %zu)", kName,
+             U(witchShots), kWitchRowId);
         return HostEnd();
     }
     uint64_t refused = 0, accepted = 0;
     Miss     m;
-    Compare(m, "shotsAccepted", shots, 1);
+    Compare(m, "shotsJudged", shots, 1);
     Compare(m, "captured", captured, 1);
-    Compare(m, "evicted", c.evicted - h.req0.evicted, 0);
+    Compare(m, "ringEvicted", sh.ringEvicted - h.shots0.ringEvicted, 0);
+    Compare(m, "shotsRefused", sh.refused - h.shots0.refused, 0);
     for (int r = 0; r < static_cast<int>(ER::Refusal::Count); ++r) {
         const uint64_t d = c.refused[r] - h.req0.refused[r];
         refused += d;
@@ -325,12 +330,7 @@ void HostJudge() {
     }
     if (!h.shotSaid && shots == 1 && witchShots == 1 && refused == 0) {
         h.shotSaid = true;
-        Info("host shot half PASS arm=%s shotsAccepted=1 launcher=%u not_seated=0", kName,
-             static_cast<unsigned>(RC::Launcher::WitchCar));
-    }
-    if (!m.over && c.expired - h.req0.expired > 0) {
-        Warn("ABANDONED INCONCLUSIVE arm=%s the rocket expired: its blast half is not shown", kName);
-        return HostEnd();
+        Info("host shot half PASS arm=%s shotsJudged=1 row=%zu refused=0", kName, kWitchRowId);
     }
     if (!m.name) {
         Info("host DONE PASS arm=%s accepted=%llu captured=%llu", kName, U(accepted), U(captured));
@@ -357,6 +357,7 @@ struct Client {
     Env                   env;
     ES::Counters          sync0{};
     ER::Counters          req0{};
+    SH::LaneCounters      shots0{};
     ue_wrap::CachedObjRef car;
     std::shared_ptr<coop::director::BackgroundWalk> walk;
     atv_seat::SitTry      sit;
@@ -407,6 +408,7 @@ void ClientWait() {
     if (!ResolveClass(kCarCls, kCarPath)) return ClientAbandon("car1_witch_C is neither loaded nor loadable by path");
     g_c.sync0 = ES::GetCounters();
     g_c.req0 = ER::GetCounters();
+    g_c.shots0 = SH::GetCounters();
     SnapshotPre();  // the arm's rocket is the one born after this
     g_c.mark = FeedMark();  // the host's lines are the rows after the chat as it stands now
     HD::Say(kReadyLine);
@@ -562,16 +564,15 @@ void ClientJudge() {
     const uint64_t dissolved = sc.dissolved - c.sync0.dissolved;
     if (dissolved >= 1) Edge(c.dissAt);
     if (applied >= 1) Edge(c.appliedAt);
-    Compare(m, "shotsSent", rc.shotsSent - c.req0.shotsSent, 1);
+    const SH::LaneCounters sh = SH::GetCounters();
+    Compare(m, "shotsSent", sh.reportsSent - c.shots0.reportsSent, 1);
     Compare(m, "dissolved", dissolved, 1);  // the client's own rocket is dissolved once
     Compare(m, "applied", applied, 1);      // and the host's blast copy is applied once
     // The counters the arm does not use stay at 0.
-    Compare(m, "pendingDropped", rc.pendingDropped - c.req0.pendingDropped, 0);
-    Compare(m, "pendingDead", rc.pendingDead - c.req0.pendingDead, 0);
-    Compare(m, "pendingOrphaned", rc.pendingOrphaned - c.req0.pendingOrphaned, 0);
+    Compare(m, "bodiesOrphaned", sh.orphaned - c.shots0.orphaned, 0);
+    Compare(m, "outboxDropped", sh.dropped - c.shots0.dropped, 0);
     Compare(m, "clientDropped", rc.clientDropped - c.req0.clientDropped, 0);
     Compare(m, "unmappedProjectile", rc.unmappedProjectile - c.req0.unmappedProjectile, 0);
-    Compare(m, "shotNotAnnounced", rc.shotNotAnnounced - c.req0.shotNotAnnounced, 0);
     if (!m.name) {  // equal counters are not the end: the rocket must be gone too, so a second blast is read
         const int standing = Count(kRocketCls, true);
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
@@ -601,6 +602,7 @@ void WitchHostTick() {
         if (h.at == Clock::time_point{}) {
             h.sync0 = ES::GetCounters();
             h.req0 = ER::GetCounters();
+            h.shots0 = SH::GetCounters();
             h.mark = FeedMark();
             h.at = Clock::now();
         }

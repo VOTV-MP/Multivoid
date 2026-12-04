@@ -39,4 +39,14 @@ Entry& Ring::Add(const Entry& e, uint64_t nowMs) {
     return e_[n_++];
 }
 
+size_t Ring::OpenUntilBlast() const {
+    size_t open = 0;
+    for (size_t i = 0; i < n_; ++i) {
+        if (e_[i].status != Status::Judged || e_[i].blastSpent) continue;
+        const Row* row = FindRow(e_[i].row);
+        if (row && row->entryLifeMs == kUntilBlast) ++open;
+    }
+    return open;
+}
+
 }  // namespace coop::shots::ring
