@@ -6,6 +6,7 @@
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/creatures/kerfur_entity.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_props.h"
@@ -39,6 +40,7 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace coop::dev::prop_act_drill {
 using namespace detail;
@@ -60,7 +62,6 @@ const std::string& PhaseName() { return g_phase; }
 // The lines the two peers say to each other in the lobby chat.
 std::string ReadyHead(const Row& r) { return std::string(kTag) + " host " + r.name + " ready eid="; }
 std::string DoneHead(const Row& r, int slot) { return std::string(kTag) + " c" + std::to_string(slot) + " " + r.name + " done "; }
-std::string UprightHead(const Row& r) { return std::string(kTag) + " c" + std::to_string(kClientSlot) + " " + r.name + " upright"; }
 std::string DragHead(const Row& r, bool fromHost) {
     return std::string(kTag) + (fromHost ? " host " : " c" + std::to_string(kClientSlot) + " ") + r.name + " dragged: ";
 }
@@ -162,6 +163,11 @@ void HostInvalid(const Row* row, const std::string& why) {
 }
 
 // What the client said when its step ended other than ok: its FAIL stays a FAIL, its INVALID stays INVALID.
+// What the host says of a client's failed step: the reason itself is in the client's own log, beside its rig verdict.
+std::string ReportOf(WordStatus st) {
+    return std::string(st == WordStatus::Invalid ? "invalid " : "fail ") + "(its reason is in the client's log)";
+}
+
 void HostReported(const Row* row, const std::string& said) {
     if (said.compare(0, 8, "invalid ") == 0) HostInvalid(row, "the client reported: " + said.substr(8));
     else HostFail(row, "the client reported: " + said);
@@ -329,7 +335,7 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
     case HStep::Spawn: {
         // A row's target is placed by slot 1's puppet, so the next row waits for the line that says the client stands (a
         // ragdolled puppet lies at floor level): an event, with a bound that only says INVALID. The first row has none.
-        if (g_hrow > 0 && !ClientSaid(kClientSlot, UprightHead(ph.rows[g_hrow - 1]), nullptr)) {
+        if (g_hrow > 0 && !WordSaid(Word::Upright, g_hrow - 1, nullptr)) {
             if (HExpired(kDoneBoundMs)) HostInvalid(&row, "the client never said its player stood after the step before");
             return;
         }
@@ -398,10 +404,10 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         return;
     }
     case HStep::AwaitGrab:
-        if (!ClientSaid(kClientSlot, DragHead(row, false) + "grabbed", nullptr)) {
-            std::string failed;
-            if (ClientSaid(kClientSlot, DoneHead(row), &failed)) {
-                HostReported(&row, failed);
+        if (!WordSaid(Word::Grabbed, g_hrow, nullptr)) {
+            WordStatus said = WordStatus::Ok;
+            if (WordSaid(Word::Done, g_hrow, &said)) {
+                HostReported(&row, ReportOf(said));
                 return;
             }
             if (HExpired(kDoneBoundMs)) HostInvalid(&row, "the client never grabbed the prop");
@@ -441,13 +447,13 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
                 return;
             }
         }
-        std::string rest;
-        if (!ClientSaid(kClientSlot, DoneHead(row), &rest)) {
+        WordStatus said = WordStatus::Ok;
+        if (!WordSaid(Word::Done, g_hrow, &said)) {
             if (HExpired(kDoneBoundMs)) HostInvalid(&row, "the client never said it was done");
             return;
         }
-        if (rest != "ok") {
-            HostReported(&row, rest);
+        if (said != WordStatus::Ok) {
+            HostReported(&row, ReportOf(said));
             return;
         }
         HEnter(HStep::Judge);
@@ -464,6 +470,11 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
             return;
         case Judged::Pass:
             UE_LOGI("%s host %s step %s PASS -- %s", kTag, ph.name, row.name, why.c_str());
+            // A refused row leaves its target standing on the host, where it can stand in the next row's trace (a bin on the bearing of the
+            // next row's prop took the client's aim): the host destroys what it spawned.
+            if (row.ends == Ends::Refused && row.target == Target::Host) {
+                if (void* const left = g_target.Get()) E::DestroyActor(left);
+            }
             ResetStep();
             if (++g_hrow < ph.count) {
                 HEnter(HStep::Spawn);
@@ -501,6 +512,40 @@ bool ClientSaid(int slot, const std::string& head, std::string* rest) {
         if (rest) *rest = r.text.substr(head.size());
     });
     return found;
+}
+
+namespace {
+coop::net::Session* g_wordSession = nullptr;   // the session the words ride
+std::vector<uint32_t> g_words;                 // HOST: the client's words, in the order they came
+uint32_t g_wordBase = 0, g_wordsRead = 0;      // the marker count when the session began, and how many of its words are in g_words
+
+uint32_t WordToken(Word w, size_t row, WordStatus st) {
+    return (static_cast<uint32_t>(w) << 24) | (static_cast<uint32_t>(row & 0xFFFFu) << 8) | static_cast<uint32_t>(st);
+}
+
+// The marker keeps its last eight tokens only, so the host reads each tick and keeps what it read.
+void PollWords() {
+    const uint32_t n = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kPropActDrill) - g_wordBase;
+    for (; g_wordsRead < n; ++g_wordsRead)
+        g_words.push_back(coop::dev::drill_marker::TokenAt(coop::dev::drill_marker::Tag::kPropActDrill, g_wordBase + g_wordsRead));
+}
+}  // namespace
+
+bool SayWord(Word word, const Row& row, WordStatus status) {
+    const Phase* const ph = ActivePhase();
+    if (!g_wordSession || !ph) return false;
+    return coop::dev::drill_marker::Send(*g_wordSession, coop::dev::drill_marker::Tag::kPropActDrill,
+                                         WordToken(word, static_cast<size_t>(&row - ph->rows), status));
+}
+
+bool WordSaid(Word word, size_t rowIndex, WordStatus* status) {
+    PollWords();
+    for (const uint32_t t : g_words) {
+        if ((t >> 24) != static_cast<uint32_t>(word) || ((t >> 8) & 0xFFFFu) != rowIndex) continue;
+        if (status) *status = static_cast<WordStatus>(t & 0xFFu);
+        return true;
+    }
+    return false;
 }
 
 // True once slot 1's puppet is live and has a pose, the place and facing SpawnTarget reads. The HOST arm gates wait on it.
@@ -591,6 +636,10 @@ void Install(coop::net::Session* s) {
     // The session start calls this every pump tick, so the answer is latched whatever it is, off included (a resolve
     // reads the environment and scans the ini): the config is read once per session, OnDisconnect clears the latch.
     g_installed = true;
+    coop::dev::drill_marker::Enable();
+    g_wordBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kPropActDrill);
+    g_wordsRead = 0;
+    g_words.clear();
     // The seams drill's own switch names its phase; the act drill's row names every other. Read here, after the config
     // is loaded, and nowhere earlier.
     const bool seamsSwitch = coop::config::ResolveFlag(::coop::config_registry::rows::seams_drill);
@@ -623,6 +672,7 @@ void Install(coop::net::Session* s) {
 
 void Tick(coop::net::Session* s) {
     if (!g_armed) return;   // off, unresolved or a phase with no steps: the one check of the off path
+    g_wordSession = s;
     // The host's machine runs on across the rejoin; only the rejoined client's life is routed away.
     if (SeamsRejoined()) {
         if (s && s->role() != coop::net::Role::Host && s->connected()) SeamsRejoinedTick(s);
@@ -657,6 +707,9 @@ void OnDisconnect() {
     // seams and convert phases) keeps its host machine, which outlives that departure. Only a session that has stopped ends it.
     if (g_hstep == HStep::Finale && g_hostSession && g_hostSession->running()) return;
     g_hostSession = nullptr;
+    g_wordSession = nullptr;
+    g_words.clear();
+    g_wordsRead = 0;
     g_installed = false;
     g_armed = false;
     g_phase.clear();

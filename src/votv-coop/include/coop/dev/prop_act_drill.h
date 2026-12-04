@@ -273,12 +273,20 @@ uint64_t NowMs();
 const std::string& PhaseName();
 std::string ReadyHead(const Row& r);
 std::string DoneHead(const Row& r, int slot = kClientSlot);
-// The client's line that its player stands after a step (not ragdolled), said once its verdict is out and another row follows:
-// the host places the next row's target only after it.
-std::string UprightHead(const Row& r);
 // The head of a grab row's two mid-step lines: the client's "grabbed" and the host's "driven" follow it.
 std::string DragHead(const Row& r, bool fromHost);
 void Say(const std::string& line);
+
+// The client's step words to the host ride the reliable DevDrillMarker, not the chat: the host refuses a client's chat past its
+// bucket and the line is lost, where a marker word is never refused. A word is its kind, the row's place in the phase's table and,
+// for Done, the verdict of the step; the reason of a failed step is in the client's own log. Upright: the client's player stands after
+// a step and another row follows, so the host places the next row's target; Grabbed: a grab row's grab took; Done: the step's verdict.
+enum class Word : uint8_t { Upright = 1, Grabbed = 2, Done = 3 };
+enum class WordStatus : uint8_t { Ok = 0, Fail = 1, Invalid = 2 };
+// CLIENT: sends the word; false when the session refused it (the caller tries again next tick).
+bool SayWord(Word word, const Row& row, WordStatus status = WordStatus::Ok);
+// HOST: whether the client said the word for the row at `rowIndex`, and its status.
+bool WordSaid(Word word, size_t rowIndex, WordStatus* status);
 
 // The verdict a rig stops on (coop/session/rig_verdict.h), tagged act-<phase>, beside the drill's own lines. HostEnds is
 // the host's end of the phase: the verdict, and for a FAIL or an INVALID the line a client stops on (EndedHead; HostEnded

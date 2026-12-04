@@ -24,7 +24,6 @@ constexpr uint64_t kStandBoundMs = 60000;  // a step's end to the player standin
 
 extern CStep g_cstep;                                   // the machine's step
 extern uint64_t g_cNextMs;                              // the next poll of the step that waits
-extern uint64_t g_nextSayMs;                            // the next chat line this client may say
 extern size_t g_crow;                                   // the row the machine is on
 extern coop::element::ElementId g_ceid;                 // the step's target's eid
 extern ue_wrap::CachedObjRef g_mirror;                  // the step's target
@@ -52,6 +51,6 @@ void BlastBaseline();
 void StepAwaitBlast(const detail::Row& row, void* player, uint64_t now);
 // After a step's verdict went out and another row follows: waits for mainPlayer.isRagdoll to clear, then says the line the host
 // waits on before it places the next row, and moves to it.
-void StepAwaitUpright(const detail::Row& row, void* player, uint64_t now);
+void StepAwaitUpright(const detail::Row& row, void* player);
 
 }  // namespace coop::dev::prop_act_drill

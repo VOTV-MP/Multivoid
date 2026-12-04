@@ -5,7 +5,6 @@
 #include "coop/dev/prop_act_drill.h"
 #include "prop_act_drill_client_steps.h"
 
-#include "coop/dev/drill_chat_pace.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_drop_intent.h"
@@ -227,7 +226,7 @@ void StepAwaitDrop(const Row& row, void* player, uint64_t now) {
     ClientPass(row, "the game's drop ran, the hand is empty and the drop's intent is on the wire");
 }
 
-void StepAwaitUpright(const Row& row, void* player, uint64_t now) {
+void StepAwaitUpright(const Row& row, void* player) {
     // The next row's target is placed by this player's puppet, so the host waits for this line before it spawns it: a
     // player lying in a ragdoll (mainPlayer.isRagdoll) has not finished, and the line waits for the flag to clear. The
     // wait ends on that event; only a bound that runs out first says INVALID. The verdict of the step is already said.
@@ -255,10 +254,8 @@ void StepAwaitUpright(const Row& row, void* player, uint64_t now) {
     }
     if (!read) UE_LOGW("%s c%d %s: the player's ragdoll state could not be read; it is taken as standing", kTag, kClientSlot,
                        PhaseName().c_str());
-    if (now < g_nextSayMs) return;   // a client's chat passes the host's rate limit only at the drills' spacing
+    if (!SayWord(Word::Upright, row)) return;
     sSaid = false;
-    Say(UprightHead(row));
-    g_nextSayMs = now + coop::dev::kTalkEveryMs;
     ++g_crow;
     CEnter(CStep::AwaitReady);
 }

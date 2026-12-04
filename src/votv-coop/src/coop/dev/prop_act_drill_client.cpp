@@ -9,7 +9,6 @@
 #include "bucket_drill_detail.h"   // co-located private header: DropHeld, the game's own drop
 #include "coop/dev/director/clear_hand.h"
 #include "coop/dev/director/director.h"
-#include "coop/dev/drill_chat_pace.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -61,7 +60,7 @@ constexpr int kFillMax = 400;            // CLIENT: own spawns pocketed before t
 
 std::string g_readyRest;                   // the text after the host's ready line's eid: a snack arm's uses and open
 CStep g_cstep = CStep::Arm;
-uint64_t g_cStepMs = 0, g_cNextMs = 0, g_nextSayMs = 0;
+uint64_t g_cStepMs = 0, g_cNextMs = 0;
 size_t g_crow = 0;
 EL::ElementId g_ceid = EL::kInvalidId, g_ceid2 = EL::kInvalidId;
 ue_wrap::CachedObjRef g_mirror, g_mirror2;   // the step's target (a client-made one too), and a pair's second
@@ -76,7 +75,7 @@ bool g_grabbed = false;
 uint32_t g_refusedBefore = 0;
 bool g_handHeldBefore = false;
 ue_wrap::CachedObjRef g_handBefore;
-std::string g_sayLine;
+WordStatus g_sayStatus = WordStatus::Ok;   // the verdict word the Say step sends
 bool g_sayFailed = false;
 // An unpacked row: the prop mirrors this client held before the act. The contents are the host's births (an MRE's are its
 // prop_food_C ones), so they reach this client as mirrors of their eids; the step passes when the listed ones have arrived.
@@ -96,7 +95,7 @@ bool CExpired(uint64_t bound) { return NowMs() - g_cStepMs > bound; }
 void ClientFail(const Row& row, const std::string& why) {
     UE_LOGW("%s c%d %s FAIL -- %s: %s", kTag, kClientSlot, PhaseName().c_str(), row.name, why.c_str());
     RigSay(End::Fail, std::string(row.name) + ": " + why);
-    g_sayLine = DoneHead(row) + "fail " + why.substr(0, 120);
+    g_sayStatus = WordStatus::Fail;
     g_sayFailed = true;
     CEnter(CStep::Say);
 }
@@ -105,14 +104,14 @@ void ClientFail(const Row& row, const std::string& why) {
 void ClientInvalid(const Row& row, const std::string& why) {
     UE_LOGW("%s c%d %s INVALID -- %s: %s", kTag, kClientSlot, PhaseName().c_str(), row.name, why.c_str());
     RigSay(End::Invalid, std::string(row.name) + ": " + why);
-    g_sayLine = DoneHead(row) + "invalid " + why.substr(0, 120);
+    g_sayStatus = WordStatus::Invalid;
     g_sayFailed = true;
     CEnter(CStep::Say);
 }
 
 void ClientPass(const Row& row, const char* what) {
     UE_LOGI("%s c%d %s step %s PASS -- %s", kTag, kClientSlot, PhaseName().c_str(), row.name, what);
-    g_sayLine = DoneHead(row) + "ok";
+    g_sayStatus = WordStatus::Ok;
     g_sayFailed = false;
     CEnter(CStep::Say);
 }
@@ -645,9 +644,7 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
             UE_LOGI("%s c%d %s %s: grabbed after %d aim pose(s)", kTag, kClientSlot, PhaseName().c_str(), row.name,
                     g_grab->AimPoses());
         }
-        if (now < g_nextSayMs) return;
-        Say(DragHead(row, false) + "grabbed");
-        g_nextSayMs = now + coop::dev::kTalkEveryMs;
+        if (!SayWord(Word::Grabbed, row)) return;   // a reliable marker word, never refused by the chat bucket
         CEnter(CStep::AwaitDriven);
         return;
     }
@@ -680,14 +677,11 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
         StepAwaitCopy(row, player, now);
         return;
     case CStep::AwaitUpright:
-        StepAwaitUpright(row, player, now);
+        StepAwaitUpright(row, player);
         return;
     case CStep::Say: {
-        // A client's chat passes the host's rate limit only at the drills' spacing; a refused line is lost for good.
-        if (now < g_nextSayMs) return;
         // The verdict of the step goes out at once: a decided PASS is never delayed, or turned INVALID, by a ragdoll.
-        Say(g_sayLine);
-        g_nextSayMs = now + coop::dev::kTalkEveryMs;
+        if (!SayWord(Word::Done, row, g_sayStatus)) return;
         g_mirror.Reset();
         g_mirror2.Reset();
         g_clear.reset();
@@ -725,7 +719,7 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
 
 void ClientReset() {
     g_cstep = CStep::Arm;
-    g_cStepMs = g_cNextMs = g_nextSayMs = 0;
+    g_cStepMs = g_cNextMs = 0;
     g_crow = 0;
     g_ceid = g_ceid2 = EL::kInvalidId;
     g_mirror.Reset();
@@ -741,7 +735,7 @@ void ClientReset() {
     g_refusedBefore = 0;
     g_handHeldBefore = false;
     g_handBefore.Reset();
-    g_sayLine.clear();
+    g_sayStatus = WordStatus::Ok;
     g_sayFailed = false;
     g_mirrorsBefore.clear();
     g_freshContents = 0;
