@@ -1,0 +1,220 @@
+// coop/dev/picture_drill.cpp -- see coop/dev/picture_drill.h. The arm, the log, the verdict, the words, the piece reads and the
+// tick; the halves are picture_drill_host.cpp and picture_drill_client.cpp.
+//
+// Every verdict is decided by an event: a word the other peer sent behind the lane's own message (one ordered stream), or the
+// lane's own count at the moment an ask is served. A bound only says INVALID, and a verdict is said where it is decided with
+// nothing after it.
+
+#include "coop/dev/picture_drill.h"
+
+#include "picture_drill_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
+#include "coop/net/session.h"
+#include "coop/player/roster.h"
+#include "coop/session/rig_verdict.h"
+
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+
+namespace coop::dev::picture_drill::detail {
+
+namespace RV = coop::rig_verdict;
+namespace DM = coop::dev::drill_marker;
+namespace R  = ue_wrap::reflection;
+namespace EL = coop::element;
+
+namespace {
+
+coop::net::Session* g_session = nullptr;
+bool g_ended = false, g_started = false, g_isHost = false;
+uint32_t g_markBase = 0;
+
+char Who() { return coop::roster::LocalIsHost() ? 'H' : 'C'; }
+
+std::string Format(const char* fmt, va_list ap) {
+    char buf[500];
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    return buf;
+}
+
+void End(RV::Outcome outcome, const std::string& text) {
+    RV::Say(kTag, outcome, "%s", text.c_str());
+    if (g_session) DM::Send(*g_session, DM::Tag::kPicture, kEnded);
+    g_ended = true;
+}
+
+const PieceKind kFrame{L"prop_picture_h_C", L"mvdrill_frame", L"mvdrill_host_frame"};
+const PieceKind kPoster{L"prop_poster_C_C", L"mvdrill_poster", L"mvdrill_host_poster"};
+const PieceKind kRug{L"prop_rug_c_C", L"mvdrill_rug", L"mvdrill_host_rug"};
+const PieceKind kFlag{L"prop_flag_C", L"mvdrill_flag", L"mvdrill_host_flag"};
+
+}  // namespace
+
+const PieceKind& KindOf(Arm arm) {
+    switch (arm) {
+    case Arm::Poster: return kPoster;
+    case Arm::Rug: return kRug;
+    case Arm::Flag: return kFlag;
+    default: return kFrame;
+    }
+}
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::picture_drill);
+        return v == "frame"    ? Arm::Frame
+               : v == "poster" ? Arm::Poster
+               : v == "rug"    ? Arm::Rug
+               : v == "flag"   ? Arm::Flag
+               : v == "join"   ? Arm::Join
+               : v == "forged" ? Arm::Forged
+               : v == "record" ? Arm::Record
+                               : Arm::Off;
+    }();
+    return arm;
+}
+
+bool On() { return CurrentArm() != Arm::Off; }
+bool IsHostRole() { return g_isHost; }
+
+void Fact(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const std::string text = Format(fmt, ap);
+    va_end(ap);
+    UE_LOGI("[PICTURE-DRILL] [%c] %s", Who(), text.c_str());
+}
+
+void Invalid(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const std::string text = Format(fmt, ap);
+    va_end(ap);
+    End(RV::Outcome::Invalid, text);
+}
+
+void Fail(const char* fmt, ...) {
+    va_list ap;
+    va_start(ap, fmt);
+    const std::string text = Format(fmt, ap);
+    va_end(ap);
+    End(RV::Outcome::Fail, text);
+}
+
+void Pass(const char* why) { End(RV::Outcome::Pass, why); }
+
+bool Ended() { return g_ended; }
+
+void MarkBase() { g_markBase = DM::Count(DM::Tag::kPicture); }
+uint32_t MarkersSince() { return DM::Count(DM::Tag::kPicture) - g_markBase; }
+uint32_t MarkerToken(uint32_t k) { return k < MarkersSince() ? DM::TokenAt(DM::Tag::kPicture, g_markBase + k) : 0u; }
+bool PeerSaid(uint32_t word) {
+    for (uint32_t k = 0; k < MarkersSince(); ++k)
+        if (MarkerToken(k) == word) return true;
+    return false;
+}
+
+uint32_t DataCount() {
+    uint32_t n = 0;
+    for (uint32_t k = 0; k < MarkersSince(); ++k)
+        if (MarkerToken(k) & kData) ++n;
+    return n;
+}
+
+uint32_t DataWordAt(uint32_t n) {
+    for (uint32_t k = 0; k < MarkersSince(); ++k) {
+        const uint32_t t = MarkerToken(k);
+        if ((t & kData) && n-- == 0) return t;
+    }
+    return 0;
+}
+
+uint64_t Now() { return ::GetTickCount64(); }
+
+uint32_t NameHash(const std::wstring& name) {
+    if (name.empty()) return 0;
+    uint32_t h = 2166136261u;  // FNV-1a over the name's UTF-16 units
+    for (const wchar_t ch : name) {
+        h ^= static_cast<uint32_t>(ch);
+        h *= 16777619u;
+    }
+    h &= 0x7FFFu;
+    return h ? h : 1u;
+}
+
+uint32_t PieceWord(uint32_t eid, const std::wstring& name) { return kData | (NameHash(name) << 16) | (eid & 0xFFFFu); }
+uint32_t EidOfWord(uint32_t word) { return word & 0xFFFFu; }
+uint32_t HashOfWord(uint32_t word) { return (word >> 16) & 0x7FFFu; }
+
+bool ReadName(void* piece, std::wstring& out) {
+    static R::InstanceOffset s_filename(L"filename");
+    const int32_t off = piece ? s_filename.Of(piece) : -1;
+    if (off < 0) return false;
+    out = R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(piece) + off));
+    if (out == L"None") out.clear();
+    return true;
+}
+
+void* PieceOf(uint32_t eid) {
+    return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+}
+
+uint32_t EidOf(void* piece) {
+    const EL::ElementId eid = piece ? EL::Registry::Get().EidForActor(piece) : EL::kInvalidId;
+    return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+}
+
+bool CallPick(void* piece, const std::wstring& name) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(piece), L"intComs_texturePickerApply"));
+    if (!f.valid()) return false;
+    f.Set<int32_t>(L"index", 0);
+    f.Set<R::FName>(L"pickedfilename", ue_wrap::fname_utils::StringToFName(name));
+    return ue_wrap::Call(piece, f);
+}
+
+void Tick(coop::net::Session* session) {
+    if (!session || !On()) return;
+    g_session = session;
+    g_isHost = coop::roster::LocalIsHost();
+    if (!g_started) {
+        g_started = true;
+        DM::Enable();
+        MarkBase();
+    }
+    if (g_ended) return;
+    if (PeerSaid(kEnded)) {
+        Fact("the other peer said its verdict -- this one stops");
+        g_ended = true;
+        return;
+    }
+    if (g_isHost) HostTick(*session);
+    else ClientTick(*session);
+}
+
+}  // namespace coop::dev::picture_drill::detail
+
+namespace coop::dev::picture_drill {
+
+void Tick(coop::net::Session* session) { detail::Tick(session); }
+
+void OnDisconnect() {
+    if (!detail::On()) return;
+    if (detail::IsHostRole()) detail::HostOnDisconnect();
+    else detail::ClientOnDisconnect();
+}
+
+}  // namespace coop::dev::picture_drill

@@ -1789,6 +1789,14 @@ enum class ReliableKind : uint16_t {
     // shooter, whose own add was refused. Never relayed; not pre-world. Late join: none, the look is transient and the prop's
     // state arrives by its own lanes. ShotEffectPayload.
     ShotEffect = 385,
+    // HOST->ALL: a picture frame's, held poster's, held custom rug's or flag's custom picture, by its file name
+    // (coop/props/custom_picture_sync), when the host's own pick or a client's asked one landed; to a joiner, every named
+    // piece at its ready edge; to one asker, the host's name after a refusal. Never relayed; not pre-world.
+    // CustomPicturePayload.
+    PictureState = 440,
+    // CLIENT->HOST: this client's pick on such a piece, cancelled on its copy and asked of the host, which
+    // judges the sender's reach and writes its own piece, whose state answers every peer. Never relayed. CustomPicturePayload.
+    PictureAsk = 441,
 };
 
 #pragma pack(push, 1)
@@ -6169,6 +6177,17 @@ struct ShotEffectPayload {
 };
 static_assert(sizeof(ShotEffectPayload) == 8, "ShotEffectPayload must be 8 bytes");
 static_assert(sizeof(ShotEffectPayload) <= 256 - 20 - 8, "ShotEffectPayload must fit in one reliable datagram");
+// A custom picture's file name (PictureState, PictureAsk) on a frame, a held poster, a held custom rug or a flag, by its prop
+// element id. The name is UTF-16, `len` units of printable ASCII (a file name off the player's own custom folder), never the
+// picture itself; 0 names none.
+inline constexpr uint8_t kPictureNameMax = 60;
+struct CustomPicturePayload {
+    uint32_t eid;       // the piece's prop element id, non-zero
+    uint8_t  len;       // 0..kPictureNameMax
+    uint8_t  pad[3];    // zero
+    uint16_t name[kPictureNameMax];
+};
+static_assert(sizeof(CustomPicturePayload) == 128, "CustomPicturePayload must be 128 bytes");
 
 #pragma pack(pop)
 
