@@ -46,7 +46,8 @@ how its state reads and writes and what a well-formed state of its kinds is, how
 answers, and its watches; the core holds the queue and the judge, the reservations, the sends and the joiner's snapshot.
 A family whose state moves on the host by itself (a nest woken by a hit, a count its own tick runs down) is swept: the
 host reads its props four times a second from the object index and sends a change, a prop's first reading only noted.
-An op may name no prop (its family judges the rest), take up to three argument bytes, reach further than the use trace,
+A sender holding a TV remote reaches any prop (the remote's right use runs the linked prop's own action). An op may
+name no prop (its family judges the rest), take up to three argument bytes, reach further than the use trace,
 or be judged at the receive edge when it is a stream the queue's budget would refuse.
 
 | Family | Its props | Its state on the wire |

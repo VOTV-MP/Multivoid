@@ -14,6 +14,7 @@
 // prop lane's own pace.
 
 #include "coop/props/prop_switch_sync.h"
+#include "coop/player/hand_item.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // the drill's three red arms
@@ -626,7 +627,9 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropSwitchPayload& p) {
         RefuseAsk(slot, p, Why::NotSwitched);
         return true;
     }
-    if (!subject && !(ReachOff() && subject.outcome == EL::IntentOutcome::OutOfReach)) {
+    // A TV remote in the sender's hand presses its linked prop from anywhere (its RMB runs the prop's own action).
+    const bool remote = coop::hand_item::HeldClassIs(slot, L"prop_tvremote_C");
+    if (!subject && !((ReachOff() || remote) && subject.outcome == EL::IntentOutcome::OutOfReach)) {
         RefuseAsk(slot, p, subject.outcome == EL::IntentOutcome::NoTarget ? Why::NoTarget : Why::OutOfReach);
         return true;
     }
