@@ -28,6 +28,7 @@ inline constexpr int kEventSec = 60;       // a host event the client's act shou
 inline constexpr int kStillSec = 30;       // a spawned prop comes to rest
 inline constexpr float kCanFuel = 10.f;    // what the host's can holds, and what the host's count must read after the take
 inline constexpr float kForged = 100.f;    // what the client forges its copy to
+inline constexpr float kStale = 2.f;       // what the dropstale arm forges its can to: below the number the host counts
 inline constexpr float kTol = 1.0f;
 inline constexpr float kGenAheadCm = 150.f;
 inline constexpr float kCanAheadCm = 70.f;
@@ -38,7 +39,7 @@ inline constexpr uint64_t kHoldRetryMs = 10000;   // the Hold Object ask is repe
 inline constexpr uint8_t kClientSlot = 1;
 
 // The arm: held, amend and join run in item_contents_drill.cpp, each running the legs before it; the others are one scenario each.
-enum class Arm : uint8_t { Held, Amend, Join, Carried, ForgeKey, Handover, DropForge, Squat, FirstJoin, Refile, FirstPour };
+enum class Arm : uint8_t { Held, Amend, Join, Carried, ForgeKey, Handover, DropForge, DropStale, Squat, FirstJoin, Refile, FirstPour };
 Arm ArmNow();
 
 template <class Fn>
@@ -134,7 +135,7 @@ bool PutAwayHeld();
 void HostCarried();   void ClientCarried();       // item_contents_drill_carried.cpp
 void HostForgeKey();  void ClientForgeKey();      // item_contents_drill_hand.cpp
 void HostHandover();  void ClientHandover();
-void HostDropForge(); void ClientDropForge();
+void HostDropForge(bool stale); void ClientDropForge(bool stale);   // dropforge (a number above) and dropstale (below)
 void HostSquat();     void ClientSquat();         // item_contents_drill_claims.cpp
 void HostFirstJoin(); void ClientFirstJoin();
 void HostRefile();    void ClientRefile();        // item_contents_drill_refile.cpp

@@ -25,7 +25,8 @@ enum class Tag : uint16_t {
     kCraft = 6,        // the craft drill: the workbench's bench, ask, done and ended words
     kDetector = 7,     // the metal detector drill: the client's counts, behind its checks
     kVending = 8,      // the vending drill: the machine and coin the host names, the reds it says, the client's legs
-    kCount = 9,
+    kCrematorFuel = 9, // the cremator fuel drill: the machine or can the host names, what it holds, the client's press and forged records
+    kCount = 10,
 };
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.

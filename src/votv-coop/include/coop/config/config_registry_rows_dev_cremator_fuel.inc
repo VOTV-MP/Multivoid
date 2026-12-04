@@ -27,7 +27,7 @@ CFG_ENUM(cremator_fuel_drill, "cremator_fuel_drill", "dev", "off", "off|valve|fi
     "spawns an empty gas can in the machine's trigger, opens the valve and shuts it once the can holds 3; the client says PASS "
     "when its copy of the can holds the host's number, FAIL (the client's can kept its old fuel) when it does not. burn: the host puts "
     "coal in the chamber at its rest height, shuts the door and pulls the lever, and logs the burn once a second; the burn ends when "
-    "the machine's windup is back to 0 with it inactive, and the host's fuel is then told by the lane's end-of-burn mark: the client says PASS "
+    "the chamber's burning list, which held the coals, is empty again, and the host's fuel is then told by the lane's mark on the list shrinking: the client says PASS "
     "when its copy holds the host's fuel, FAIL (the client's fuel did not rise with the host's burn) when it does not; INVALID, with "
     "the last sample, when the burn gave under 0.2 or did not end in 300 s (a coal's give is not known without a run). join (run it with the rig's rejoin; "
     "life 1 logs [CREMFUEL-DRILL] client join life 1 DONE): the host keeps the valve open with no fuel and no can, so nothing "

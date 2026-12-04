@@ -64,6 +64,7 @@ Arm ArmNow() {
     if (arm == "forgekey") return Arm::ForgeKey;
     if (arm == "handover") return Arm::Handover;
     if (arm == "dropforge") return Arm::DropForge;
+    if (arm == "dropstale") return Arm::DropStale;
     if (arm == "squat") return Arm::Squat;
     if (arm == "firstjoin") return Arm::FirstJoin;
     if (arm == "refile") return Arm::Refile;

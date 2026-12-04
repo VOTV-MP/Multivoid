@@ -1,7 +1,7 @@
 // coop/dev/item_contents_drill_carried.cpp -- the item-contents drill's carried arm: a big can the client carries by the grab (no
 // hand holds it) is the host's own prop, so the host's copy is the count. The client pours it, and the host's copy must fall by what
-// the tank took; the client then forges its copy up and sends the record the release would send, and the host's record gate must
-// refuse it and leave the host's copy where it stands. See coop/dev/item_contents_drill.h.
+// the tank took; the client then forges its copy up and sends the record the release would send, and the host's copy must stay where
+// it stands (the content field is the host's in every record). See coop/dev/item_contents_drill.h.
 //
 // The record is sent by the lane's own publish (prop_save_data::Publish), as a release sends it, so the arm needs no release verb.
 
@@ -140,7 +140,9 @@ void HostCarried() {
         return;
     }
 
-    // The release's record, forged: the host's gate must refuse it and the copy must stay.
+    // The release's record, forged: its content is the host's (a field claim, item_contents_seams), so the copy must stay. The lane parks a
+    // record of a can a player carries until it is let go, so the record does not land in the bound and the arm has no red of its own:
+    // the field keep's red (field_keep_off) is the cremator fuel drill's cangate arm.
     const IC::dev::Counts c0 = CountsNow();
     WatchLand(f.canKey);
     PS::Mark("cr_forge");
@@ -167,13 +169,13 @@ void HostCarried() {
     std::snprintf(leg2, sizeof(leg2), "the client forged its carried can to %.0f and sent its record: the gate %s it; the host's copy reads %.2f (it read %.2f)%s",
                   static_cast<double>(kForgedBigCan), refused ? "refused" : "let through", static_cast<double>(copy2),
                   static_cast<double>(copy), landed ? ", the record landed on it" : "");
-    const bool kept = refused && !landed && copy2 >= 0.f && copy2 <= copy + kTol;
+    const bool kept = copy2 >= 0.f && copy2 <= copy + kTol && (!landed || landAmount <= copy + kTol);
     UE_LOGI("item-contents: ARM carried record %s -- %s", kept ? "PASS" : "FAIL", leg2);
     if (!kept) {
-        End(RV::Outcome::Fail, "carried: a forged record of a carried can was not refused by the host's gate: %s", leg2);
+        End(RV::Outcome::Fail, "carried: a forged record of a carried can reached the host's copy: %s", leg2);
         return;
     }
-    End(RV::Outcome::Pass, "the carried can's copy fell by the pour and a forged record of it was refused: %s", leg2);
+    End(RV::Outcome::Pass, "the carried can's copy fell by the pour and a forged record of it left the host's copy where it stood: %s", leg2);
     UE_LOGI("item-contents: DONE on host");
 }
 

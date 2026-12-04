@@ -135,7 +135,8 @@ void RunHost() {
     case Arm::Carried:   HostCarried();   return;
     case Arm::ForgeKey:  HostForgeKey();  return;
     case Arm::Handover:  HostHandover();  return;
-    case Arm::DropForge: HostDropForge(); return;
+    case Arm::DropForge: HostDropForge(false); return;
+    case Arm::DropStale: HostDropForge(true); return;
     case Arm::Squat:     HostSquat();     return;
     case Arm::FirstJoin: HostFirstJoin(); return;
     case Arm::Refile:    HostRefile();    return;
@@ -171,7 +172,8 @@ void RunClient() {
     case Arm::Carried:   ClientCarried();   return;
     case Arm::ForgeKey:  ClientForgeKey();  return;
     case Arm::Handover:  ClientHandover();  return;
-    case Arm::DropForge: ClientDropForge(); return;
+    case Arm::DropForge: ClientDropForge(false); return;
+    case Arm::DropStale: ClientDropForge(true); return;
     case Arm::Squat:     ClientSquat();     return;
     case Arm::FirstJoin: ClientFirstJoin(); return;
     case Arm::Refile:    ClientRefile();    return;

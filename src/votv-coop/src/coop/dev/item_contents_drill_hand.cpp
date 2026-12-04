@@ -226,10 +226,12 @@ void ClientHandover() {
 
 // ---- dropforge ----
 
-void HostDropForge() {
+void HostDropForge(bool stale) {
+    const char* const arm = stale ? "dropstale" : "dropforge";
+    const float forged = stale ? kStale : kForged;
     Fixture f;
     const float fuel = kCanFuel;
-    if (!HostFixture(f, kCanClass, &fuel) || !HostAwaitTake(f, "dropforge", "can_in_hand")) return;
+    if (!HostFixture(f, kCanClass, &fuel) || !HostAwaitTake(f, arm, "can_in_hand")) return;
     std::string t;
     const IC::dev::Counts c0 = CountsNow();
     WatchLand(f.canKey);
@@ -250,29 +252,30 @@ void HostDropForge() {
     AmountOf(f.canKey, hostCopy);
     char what[240];
     std::snprintf(what, sizeof(what), "the client forged its can to %.0f and dropped it: the gate %s the record; the host's copy of the can reads %.2f%s",
-                  static_cast<double>(kForged), refused ? "refused" : "let through", static_cast<double>(hostCopy),
+                  static_cast<double>(forged), refused ? "refused" : "let through", static_cast<double>(hostCopy),
                   landed ? " (the record landed on it)" : "");
-    const bool kept = refused && !landed && hostCopy >= 0.f && hostCopy <= kCanFuel + kTol;
-    UE_LOGI("item-contents: ARM dropforge %s -- %s", kept ? "PASS" : "FAIL", what);
+    const bool kept = refused && !landed && hostCopy >= 0.f && std::fabs(hostCopy - kCanFuel) <= kTol;
+    UE_LOGI("item-contents: ARM %s %s -- %s", arm, kept ? "PASS" : "FAIL", what);
     if (!kept) {
-        End(RV::Outcome::Fail, "dropforge: the forged number of a dropped can reached the host's copy: %s", what);
+        End(RV::Outcome::Fail, "%s: the forged number of a dropped can reached the host's copy: %s", arm, what);
         return;
     }
     End(RV::Outcome::Pass, "a forged can dropped left the host's copy at its own number: %s", what);
     UE_LOGI("item-contents: DONE on host");
 }
 
-void ClientDropForge() {
+void ClientDropForge(bool stale) {
+    const float forged = stale ? kStale : kForged;
     Fixture f;
     if (!ClientFixture(f, kCanClass) || !ClientHold(f, "can_in_hand")) return;
     std::string t;
     if (!Next("df_go", t)) return;
-    if (!Forge(kForged) || !DropHeld()) {
+    if (!Forge(forged) || !DropHeld()) {
         End(RV::Outcome::Invalid, "the client could not forge its can and drop it");
         return;
     }
     if (!Until("this hand empty", 20, [] { return HeldCan() == nullptr; })) return;
-    UE_LOGI("item-contents: CLIENT forged the can to %.0f and dropped it", static_cast<double>(kForged));
+    UE_LOGI("item-contents: CLIENT forged the can to %.0f and dropped it", static_cast<double>(forged));
     PS::Mark("df_dropped");
     UE_LOGI("item-contents: DONE on client");
 }
