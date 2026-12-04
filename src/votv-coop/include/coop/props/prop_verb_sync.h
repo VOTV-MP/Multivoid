@@ -17,6 +17,7 @@ namespace coop::net {
 class Session;
 struct PropVerbStatePayload;
 struct PropVerbAskPayload;
+struct EventCuePayload;
 }  // namespace coop::net
 
 namespace coop::prop_verb_sync {
@@ -43,6 +44,9 @@ void OnState(const coop::net::PropVerbStatePayload& p);
 
 // CLIENT (coop/props/remote_prop): a prop copy was bound to element id `eid`; a state held for it is applied.
 void OnBound(uint32_t eid, void* actor);
+
+// CLIENT: an event cue of a family's (the car keys' alarm), as the host sent it; true when it was one.
+bool OnCue(const coop::net::EventCuePayload& p);
 
 // HOST: a peer left: what it held reserved is released.
 void OnPeerLeft(uint8_t slot);

@@ -58,6 +58,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_soft_physgun.cpp
     src/coop/props/prop_verb_gas_tank.cpp
     src/coop/props/prop_verb_cookinator.cpp
+    src/coop/props/prop_verb_yogurt_keys.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

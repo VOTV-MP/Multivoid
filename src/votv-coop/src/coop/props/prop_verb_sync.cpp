@@ -349,7 +349,7 @@ void Sweep() {
 namespace internal {
 
 const Family* const* Families() {
-    static const Family* const kAll[] = {&kChestHive, &kWaspNest, &kArirCrate, &kLampRune, &kObelisk, &kDuckLlama, &kArgmArgemArirPot, &kKnifeAltars, &kPizzaSlice, &kSpatula, &kScubaMask, &kVidcamTripod, &kBrickStackRoll, &kBananaFoodBox, &kCompostBucket, &kVargTio, &kCopperWire, &kBalloonGoose, &kDirtyJar, &kSafeArg2Takes, &kLambertClock, &kIgpBoar, &kSoftPhysgun, &kGasTank, &kCookinator, nullptr};
+    static const Family* const kAll[] = {&kChestHive, &kWaspNest, &kArirCrate, &kLampRune, &kObelisk, &kDuckLlama, &kArgmArgemArirPot, &kKnifeAltars, &kPizzaSlice, &kSpatula, &kScubaMask, &kVidcamTripod, &kBrickStackRoll, &kBananaFoodBox, &kCompostBucket, &kVargTio, &kCopperWire, &kBalloonGoose, &kDirtyJar, &kSafeArg2Takes, &kLambertClock, &kIgpBoar, &kSoftPhysgun, &kGasTank, &kCookinator, &kYogurtKeys, nullptr};
     return kAll;
 }
 
@@ -471,6 +471,8 @@ void LocalDeny() {
 Counts& CountsRef() { return g_counts; }
 
 bool Live() { return IsClient() && g_session->connected(); }
+
+N::Session* LaneSession() { return g_session; }
 
 bool Ask(void* prop, uint8_t op, uint8_t a0, uint8_t a1, uint8_t a2) {
     const uint32_t eid = prop ? EidOf(prop) : 0u;
@@ -611,6 +613,12 @@ void OnBound(uint32_t eid, void* actor) {
     const N::PropVerbStatePayload h = it->second;
     g_held.erase(it);
     TakeState(h);
+}
+
+bool OnCue(const N::EventCuePayload& p) {
+    for (const Family* const* f = internal::Families(); *f; ++f)
+        if ((*f)->cue && (*f)->cue(p)) return true;
+    return false;
 }
 
 void OnPeerLeft(uint8_t slot) {

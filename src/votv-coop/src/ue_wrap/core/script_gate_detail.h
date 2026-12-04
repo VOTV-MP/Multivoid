@@ -23,10 +23,10 @@ namespace R = ue_wrap::reflection;
 // unresolved placeholder holds a second slot). What fills a table is its KEYED slots, retired
 // ones included, so the cap counts those: at most 3/8 of a table, the load at which a miss
 // probes under two slots. A name watch, class-scoped or not, holds two keyed slots, so the name table
-// takes 768 name watches. A two-peer smoke on 0.9.0n held 163-166 per peer (the measurement the
-// 11-bit table was sized on) and the 0.10.0 port's held 374-378; 12 bits leave room for both and
-// for the watches each polled state moved onto a watch adds.
-constexpr int kSlotBits = 12;
+// takes 1536 name watches. A two-peer smoke on 0.9.0n held 163-166 per peer (the measurement the
+// 11-bit table was sized on) and the 0.10.0 port's held 374-378; the prop lanes' declared rows filled a
+// client's 12-bit name table on 0.9.0n (a beehive branch's watches went dead), so 13 bits.
+constexpr int kSlotBits = 13;
 constexpr int kSlots = 1 << kSlotBits;
 constexpr int kMaxKeyed = kSlots * 3 / 8;
 
