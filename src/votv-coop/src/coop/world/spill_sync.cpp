@@ -1,6 +1,7 @@
 // coop/world/spill_sync.cpp -- see coop/world/spill_sync.h.
 
 #include "coop/world/spill_sync.h"
+#include "coop/world/decal_inbox.h"
 #include "coop/world/spill_decal_class.h"
 #include "coop/world/spill_dev_flags.h"
 #include "coop/world/spill_intent_drops.h"
@@ -63,12 +64,6 @@ UE_FACT_FN(kRowAddParticle, "spill_sync", L"bloodDecalMaster_C", L"addParticle",
 constexpr int kBloodTag = 0x424C4431;   // 'BLD1'
 constexpr size_t kCap = 64;
 constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken by a tick
-// The words of a joiner's whole replay (the four records, each at its cap). The reliable drain hands every word that arrived
-// to OnState in one pass (event_feed.cpp's TryGetReliable loop) and the client's tick takes the inbox once a frame, and not at
-// all until its world is announced, so the inbox holds the replay whole: a smaller one dropped the marks, which go last.
-constexpr size_t kInboxCap = kMaxSpills + kMaxLeaves + kMaxBlood + kMaxWorldMarks;
-// The grime messages one tick may hold: a joiner's whole drain (1000 rows and more) and a client frame hitch.
-constexpr size_t kGrimeInboxCap = 4096;
 // Every Blueprint that spawns grime_blood2_C (the whole pak: a spawn passes no owner, so only its class tells them apart):
 //   the host's, on every machine alone (kWorldBlood: each copy stains where its own copy struck, so the host's go out and a
 //   client's own go): birch_C (killer birch at its victim), fallingBody_C (impact, 3 marks), meatEater_C, murderKerfur_C
@@ -157,18 +152,7 @@ struct Intent {
     Payload p{};
 };
 std::vector<Intent> g_intents;
-// CLIENT: the decal inbox, one ordered vector: the host's spill words waiting to be made and every grime message (a decal's bind and
-// its changes) behind the word it belongs to, in arrival order; and our own spills waiting to be sent.
-struct InboxEntry {
-    enum class Kind : uint8_t { Word, Change, Bind, Done } kind = Kind::Word;
-    Payload word{};
-    coop::net::GrimeChange change{};
-    coop::net::DecalBindPayload bind{};
-    coop::net::DecalDrainDonePayload done{};
-};
-std::vector<InboxEntry> g_inbox;
-size_t g_inboxWords = 0, g_inboxGrime = 0;   // the two counts the caps bound
-std::vector<Payload> g_outbox;
+std::vector<Payload> g_outbox;   // CLIENT: our own spills waiting to be sent (the host's words wait in coop/world/decal_inbox)
 
 uint32_t g_sent = 0, g_made = 0, g_refused = 0, g_removed = 0;
 std::atomic<uint32_t> g_splashes{0}, g_poursHeard{0}, g_poursSent{0};
@@ -177,11 +161,10 @@ uint32_t g_bloodTaken = 0, g_bloodMade = 0;   // blood marks the lane took (host
 uint32_t g_pooTaken = 0, g_pooMade = 0;   // the same for a poo's splats
 uint32_t g_bloodRemoved = 0, g_pooRemoved = 0;   // the marks of this peer's own copies the lane removed, by kind
 uint32_t g_bloodRefused = 0, g_pooRefused = 0;   // the words of the host this client refused, by kind (g_refused counts every kind)
-uint32_t g_unrouted = 0, g_inboxDropped = 0;
+uint32_t g_unrouted = 0;
 uint32_t g_met = 0;   // CLIENT: the host's words the tick has finished with (made, refused, or already here)
 coop::net::RefusalTally g_refusals{"spill"};        // a word of another peer this peer did not make, said once per window with its reason
 coop::net::RefusalTally g_unroutedTally{"spill"};   // a decal the lane's pending list had no room for
-coop::net::RefusalTally g_inboxTally{"spill"};      // a host word dropped at the door: the inbox was full
 
 // A word of another peer this peer did not make: counted, with its kind, and said once per window with its reason.
 void Refuse(const std::wstring& cls, int slot, const char* why) {
@@ -586,15 +569,13 @@ void ClientTick(coop::net::Session& s) {
         if (!s.SendReliable(coop::net::ReliableKind::SpillIntent, &*it, sizeof(*it))) break;
         it = g_outbox.erase(it);
     }
-    std::vector<InboxEntry> inbox;
-    inbox.swap(g_inbox);
-    g_inboxWords = g_inboxGrime = 0;
-    for (const InboxEntry& e : inbox) {
+    using coop::decal_inbox::Entry;
+    for (const Entry& e : coop::decal_inbox::Take()) {   // in the order the host sent them: a word, then its bind, then its changes
         switch (e.kind) {
-        case InboxEntry::Kind::Word: ApplyWord(e.word); break;
-        case InboxEntry::Kind::Change: coop::grime_decal_client::ApplyChange(e.change); break;
-        case InboxEntry::Kind::Bind: coop::grime_decal_client::ApplyBind(e.bind); break;
-        case InboxEntry::Kind::Done: coop::grime_decal_client::ApplyDrainDone(e.done); break;
+        case Entry::Kind::Word: ApplyWord(e.word); break;
+        case Entry::Kind::Change: coop::grime_decal_client::ApplyChange(e.change); break;
+        case Entry::Kind::Bind: coop::grime_decal_client::ApplyBind(e.bind); break;
+        case Entry::Kind::Done: coop::grime_decal_client::ApplyDrainDone(e.done); break;
         }
     }
 }
@@ -618,8 +599,7 @@ void ClearPeerState() {
     ReleaseHeldBy(kEveryHolder);
     g_intents.clear();
     ResetMatches();
-    g_inbox.clear();
-    g_inboxWords = g_inboxGrime = 0;
+    coop::decal_inbox::Clear();
     g_outbox.clear();
 }
 
@@ -648,7 +628,7 @@ void Tick() {
     g_foreignBlood.Flush(coop::net::RefusalTally::Clock::now());
     g_refusals.Flush(coop::net::RefusalTally::Clock::now());
     g_unroutedTally.Flush(coop::net::RefusalTally::Clock::now());
-    g_inboxTally.Flush(coop::net::RefusalTally::Clock::now());
+    coop::decal_inbox::Flush();
     FlushIntentDrops();
     if (!GS::EnsureResolved()) return;
     if (!g_hooked) {
@@ -671,52 +651,9 @@ void Tick() {
 }
 
 void OnState(const coop::net::SpillPayload& p) {
-    if (!Valid(p)) return;
-    if (g_inboxWords >= kInboxCap) {   // a burst past the inbox, the replay and more: counted, never dropped unseen
-        ++g_inboxDropped;
-        g_inboxTally.Note(0, "a host word past the inbox cap is dropped at the door", coop::net::RefusalTally::Clock::now());
-        return;
-    }
-    InboxEntry e;
-    e.kind = InboxEntry::Kind::Word;
-    e.word = p;
-    g_inbox.push_back(e);
-    ++g_inboxWords;
+    if (Valid(p)) coop::decal_inbox::PushWord(p);   // past its cap the module drops it, counted and said
 }
 
-// The grime lane's three client messages join the words in arrival order: the host sends a decal's word, then its bind, then its
-// changes, and the tick applies them in that order (coop/interactables/grime_decal_client).
-static void OnGrimeEntry(const InboxEntry& e) {
-    if (g_inboxGrime >= kGrimeInboxCap) {
-        ++g_inboxDropped;
-        g_inboxTally.Note(0, "a grime message past the inbox cap is dropped at the door", coop::net::RefusalTally::Clock::now());
-        coop::grime_decal_client::OnInboxDrop();
-        return;
-    }
-    g_inbox.push_back(e);
-    ++g_inboxGrime;
-}
-
-void OnGrimeChange(const coop::net::GrimeChange& c) {
-    InboxEntry e;
-    e.kind = InboxEntry::Kind::Change;
-    e.change = c;
-    OnGrimeEntry(e);
-}
-
-void OnDecalBind(const coop::net::DecalBindPayload& b) {
-    InboxEntry e;
-    e.kind = InboxEntry::Kind::Bind;
-    e.bind = b;
-    OnGrimeEntry(e);
-}
-
-void OnDecalDrainDone(const coop::net::DecalDrainDonePayload& d) {
-    InboxEntry e;
-    e.kind = InboxEntry::Kind::Done;
-    e.done = d;
-    OnGrimeEntry(e);
-}
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p) {
     if (senderSlot <= 0 || senderSlot >= static_cast<int>(coop::net::kMaxPeers) || !Valid(p)) return;
     if (g_intents.size() >= kCap) return NoteIntentDropped(senderSlot, "a client intent past the host's queue cap is dropped at the door");
@@ -758,7 +695,7 @@ BloodTally Blood() {
     for (const Landed& l : g_landed) pending += l.blood ? 1u : 0u;
     const uint32_t replayable = static_cast<uint32_t>(ReplayableRows());
     return BloodTally{pending, g_bloodTaken, g_bloodMade, g_bloodForeign.load(), g_bloodRemoved, g_bloodRefused, g_pooTaken, g_pooMade,
-                      g_pooRemoved, g_pooRefused, g_refused, g_met, ClassesLoaded(), g_unrouted, g_inboxDropped, replayable, IntentsDropped()};
+                      g_pooRemoved, g_pooRefused, g_refused, g_met, ClassesLoaded(), g_unrouted, coop::decal_inbox::Dropped(), replayable, IntentsDropped()};
 }
 
 LeafTally Leaves() {

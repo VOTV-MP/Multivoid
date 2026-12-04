@@ -23,9 +23,6 @@ namespace coop::net {
 class Session;
 struct SpillPayload;
 struct SpillPourPayload;
-struct GrimeChange;
-struct DecalBindPayload;
-struct DecalDrainDonePayload;
 }  // namespace coop::net
 
 namespace coop::spill_sync {
@@ -35,15 +32,9 @@ void Install(coop::net::Session* session);
 // The hook's install, the decals the hook saw, the inboxes.
 void Tick();
 
-// A client's receiver of the host's decal.
+// A client's receiver of the host's decal: the word joins the decal inbox (coop/world/decal_inbox), which the tick applies in
+// the order it arrived.
 void OnState(const coop::net::SpillPayload& p);
-
-// A client's receivers of the grime lane's three host messages (coop/interactables/grime_decal_client): each joins the decal
-// inbox behind the words before it, and the tick applies the inbox in the order it arrived, so a decal's bind is applied after its
-// own word is made or claimed, and a change after its bind. Past the inbox's grime cap a message is dropped, counted and said.
-void OnGrimeChange(const coop::net::GrimeChange& change);
-void OnDecalBind(const coop::net::DecalBindPayload& bind);
-void OnDecalDrainDone(const coop::net::DecalDrainDonePayload& done);
 
 // The host's receiver of a client's spill.
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p);

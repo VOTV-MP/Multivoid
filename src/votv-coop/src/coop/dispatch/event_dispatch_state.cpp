@@ -11,7 +11,7 @@
 #include "coop/player/sleep_sync.h"
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
-#include "coop/world/spill_sync.h"
+#include "coop/world/decal_inbox.h"
 #include "coop/items/player_inventory_sync.h"  // the inventory blob receiver
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
@@ -327,15 +327,15 @@ bool HandleStateEvent(net::Session& session,
             if (!coop::grime_decal_wire::AdmitChange(change, senderSlot, hostRole)) break;
             // A client's ask goes to the host's judge; the host's changes join the client's decal inbox.
             if (hostRole) coop::grime_judge::OnAsk(session, change, senderSlot);
-            else coop::spill_sync::OnGrimeChange(change);
+            else coop::decal_inbox::PushChange(change);
         } else if (msg.kind == net::ReliableKind::DecalBind) {
             net::DecalBindPayload bind{};
             std::memcpy(&bind, msg.payload, sizeof(bind));
-            if (coop::grime_decal_wire::AdmitBind(bind, senderSlot, hostRole)) coop::spill_sync::OnDecalBind(bind);
+            if (coop::grime_decal_wire::AdmitBind(bind, senderSlot, hostRole)) coop::decal_inbox::PushBind(bind);
         } else if (coop::grime_decal_wire::AdmitDrainDone(senderSlot, hostRole)) {
             net::DecalDrainDonePayload done{};
             std::memcpy(&done, msg.payload, sizeof(done));
-            coop::spill_sync::OnDecalDrainDone(done);
+            coop::decal_inbox::PushDone(done);
         }
         break;
     }
