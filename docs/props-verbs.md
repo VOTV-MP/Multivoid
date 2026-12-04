@@ -72,6 +72,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_dirty_jar` | the dirty jar | its water refused on a client: the host's clean jar and the dirty one's end cross |
 | `prop_verb_safe_arg2_takes` | the arg2 (31), the wire switch (32), the counted takes (33), the oil lamp (34), swept; the safe | an arg2's size, a switch's flip, a pie's or a shrimp plate's count (op 30), a lamp's fuel; a safe opened once (op 29) |
 | `prop_verb_lambert_clock` | the table clock (35), swept, its value a change; the Lambert | a clock's alarm, asked as a client sets it (op 31); a Lambert heals each machine's own player beside it |
+| `prop_verb_igp_boar` | the spooky pumpkin; the IGP, the gravity gun, the boar | a pumpkin's take (op 32); the others' microwave, tick and touch refused on a client |
 
 ## Who owns what
 
