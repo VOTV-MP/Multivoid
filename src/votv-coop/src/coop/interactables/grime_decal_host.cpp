@@ -12,7 +12,6 @@
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/session.h"
-#include "coop/player/item_activate.h"  // HashClassName
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -132,29 +131,25 @@ void NoteUnminted(size_t n) {
             "a joiner's drain says how many it left", g_unminted);
 }
 
-void QuantizeTurn(void* actor, int16_t (&q)[4]) {
-    ue_wrap::FRotator r{};
-    E::TryGetActorRotation(actor, r);   // an unread rotation is the zero rotator, the identity
-    float c[4] = {};
-    E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, c[0], c[1], c[2], c[3]);
-    coop::grime_decal_wire::PackQuat(c, q);
-}
-
-// The element of a decal: its place and class named, its turn quantized, its id drawn. Null when its location does not
-// read or the host range is spent.
-DecalElement* Mint(void* decal) {
-    ue_wrap::FVector at{};
-    if (!E::TryGetActorLocation(decal, at)) return nullptr;
+// The element of a decal: its place and class named, its turn quantized, its id drawn. The place is the hub slice's (`found`)
+// when it read it, else read now (a decal spawned between passes). Null when its location does not read or the host range is
+// spent.
+DecalElement* Mint(void* decal, const coop::grime_sync::FoundDecal* found = nullptr) {
+    coop::grime_sync::FoundDecal here;
+    if (!found || !found->named) {
+        if (!coop::grime_sync::NamePlace(decal, here)) return nullptr;
+        found = &here;
+    }
     auto el = std::make_unique<DecalElement>();
     const ElementId eid = Registry::Get().AllocHostId(el.get());
     if (eid == kInvalidId) return nullptr;
     el->ref.Set(decal);
     el->SetActor(decal, R::InternalIndexOf(decal));
-    el->cls = coop::item_activate::HashClassName(R::ClassNameOf(decal).c_str());
-    std::memcpy(&el->bits[0], &at.X, sizeof(uint32_t));
-    std::memcpy(&el->bits[1], &at.Y, sizeof(uint32_t));
-    std::memcpy(&el->bits[2], &at.Z, sizeof(uint32_t));
-    QuantizeTurn(decal, el->q);
+    el->cls = found->key.cls;
+    el->bits[0] = found->key.x;
+    el->bits[1] = found->key.y;
+    el->bits[2] = found->key.z;
+    coop::grime_decal_wire::PackQuat(found->q, el->q);
     float process = 0.f;
     if (G::ReadProcess(decal, process)) el->sent = process;
     ++g_gen[eid];
@@ -209,15 +204,15 @@ void Tick() {
     coop::grime_decal_drain::Tick();
 }
 
-void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull) {
+void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull) {
     if (!g_session || g_session->role() != N::Role::Host) return;
     SyncWorld();
     size_t failed = 0;
     std::vector<DecalElement*> fresh;
-    for (const ue_wrap::CachedObjRef& ref : found) {
-        void* const decal = ref.Get();
+    for (const coop::grime_sync::FoundDecal& f : found) {
+        void* const decal = f.ref.Get();
         if (!decal || EidOf(decal) != kInvalidId) continue;
-        DecalElement* el = Mint(decal);
+        DecalElement* el = Mint(decal, &f);
         if (el) fresh.push_back(el);
         else ++failed;
     }

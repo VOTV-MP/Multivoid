@@ -11,7 +11,6 @@
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/session.h"
-#include "coop/player/item_activate.h"  // HashClassName
 #include "coop/session/net_pump.h"
 
 #include "ue_wrap/core/log.h"
@@ -79,7 +78,7 @@ std::unordered_map<W::PlaceKey, Debt, W::PlaceKeyHash> g_debts;
 size_t   g_pending = 0, g_debtTotal = 0;
 uint64_t g_seq = 0;
 uint32_t g_world = 0, g_announcedWorld = 0;
-uint32_t g_binds = 0, g_dropped = 0, g_overBound = 0, g_ownEnds = 0;
+uint32_t g_binds = 0, g_dropped = 0, g_overBound = 0, g_ownEnds = 0, g_debtsPaid = 0;   // g_debtsPaid: per pass
 bool g_divergedSaid = false, g_ownEndSaid = false, g_endSubscribed = false;
 bool g_drainDone = false;      // the host's DecalDrainDone has been applied in this world
 uint32_t g_drainDoneSeq = 0;   // the scan passes begun when it was: a pass that began after it has a larger number
@@ -108,16 +107,12 @@ uint32_t BitsOf(float f) {
     return b;
 }
 
-// A decal's place and orientation. False when its location does not read.
-bool Name(void* decal, Known& out) {
-    ue_wrap::FVector at{};
-    if (!E::TryGetActorLocation(decal, at)) return false;
-    out.key = W::PlaceKey{coop::item_activate::HashClassName(R::ClassNameOf(decal).c_str()), BitsOf(at.X), BitsOf(at.Y), BitsOf(at.Z)};
-    ue_wrap::FRotator r{};
-    E::TryGetActorRotation(decal, r);
-    E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, out.q[0], out.q[1], out.q[2], out.q[3]);
-    W::NormalizeQuat(out.q);
-    return true;
+// The decal's dirt is set to the host's value unless it already reads it: the repaint is a reflected call, and a join on one save
+// finds nearly every decal already holding the host's value.
+void ApplyValue(void* decal, float value) {
+    float cur = 0.f;
+    if (G::ReadProcess(decal, cur) && std::fabs(value - cur) < coop::grime_sync::kProcessEps) return;
+    G::WriteProcessAndApply(decal, value);
 }
 
 void SyncWorld() {
@@ -228,8 +223,11 @@ void BindTo(uint16_t eid, void* decal) {
     const auto k = g_known.find(decal);
     if (k != g_known.end()) k->second.bound = true;
     const auto u = g_unbound.find(e.key);
-    if (u != g_unbound.end()) u->second.erase(std::remove(u->second.begin(), u->second.end(), decal), u->second.end());
-    G::WriteProcessAndApply(decal, e.value);
+    if (u != g_unbound.end()) {
+        u->second.erase(std::remove(u->second.begin(), u->second.end(), decal), u->second.end());
+        if (u->second.empty()) g_unbound.erase(u);   // a place with no unbound decal left holds no entry
+    }
+    ApplyValue(decal, e.value);
 }
 
 void MakePending(uint16_t eid) {
@@ -304,12 +302,20 @@ void AddDebt(const W::PlaceKey& key) {
 }
 
 // A decal enters the lane's index: a waiting element at its place takes it, else a debt at its place is paid by it (a decal the
-// hub adds that no word's make or claim added, and no element holds), else it waits unbound.
-void Admit(void* decal, bool fromHub) {
+// hub adds that no word's make or claim added, and no element holds), else it waits unbound. `found` carries the place the hub's
+// slice read; a decal the lane meets any other way (a word's) is read now.
+void Admit(void* decal, bool fromHub, const coop::grime_sync::FoundDecal* found) {
     const auto known = g_known.find(decal);
     if (known != g_known.end() && known->second.ref.Is(decal)) return;   // already met: not new
+    coop::grime_sync::FoundDecal here;
+    if (!found || !found->named) {
+        if (!coop::grime_sync::NamePlace(decal, here)) return;
+        found = &here;
+    }
     Known k;
-    if (!Name(decal, k)) return;
+    k.key = found->key;
+    std::memcpy(k.q, found->q, sizeof(k.q));
+    W::NormalizeQuat(k.q);
     k.ref.Set(decal);
     g_known.insert_or_assign(decal, k);
     if (TakePending(decal, k)) return;
@@ -321,7 +327,7 @@ void Admit(void* decal, bool fromHub) {
             g_known.erase(decal);
             const coop::grime_judge::AllowDestroy allow;   // this lane's own destroy of the decal the host ended
             E::DestroyActor(decal);
-            UE_LOGI("grime: a decal the host ended is destroyed here when the pass first met it");
+            ++g_debtsPaid;
             return;
         }
     }
@@ -352,7 +358,17 @@ void FreeElem(uint16_t eid, bool offer) {
 
 // A bound decal's end of play that this lane did not cause: its level streamed out, or the world tore down.
 void OnDecalEnd(const DS::ActorEnd& end) {
-    g_known.erase(end.actor);
+    const auto known = g_known.find(end.actor);
+    if (known != g_known.end()) {
+        if (!known->second.bound) {   // an unbound decal that ended leaves the index at once, and its place's entry when it empties
+            const auto u = g_unbound.find(known->second.key);
+            if (u != g_unbound.end()) {
+                u->second.erase(std::remove(u->second.begin(), u->second.end(), end.actor), u->second.end());
+                if (u->second.empty()) g_unbound.erase(u);
+            }
+        }
+        g_known.erase(known);
+    }
     const auto b = g_byActor.find(end.actor);
     if (b == g_byActor.end()) return;
     NoteOwnEnd();
@@ -375,12 +391,16 @@ void Tick() {
     }
 }
 
-void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull) {
+void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull) {
     if (!g_session || g_session->role() != N::Role::Client) return;
     SyncWorld();
     if (IndexLate() && !g_drainDone) return;   // the staging row: the hub adds nothing until the drain is applied
-    for (const ue_wrap::CachedObjRef& ref : found)
-        if (void* const decal = ref.Get()) Admit(decal, /*fromHub=*/true);
+    g_debtsPaid = 0;
+    for (const coop::grime_sync::FoundDecal& f : found)
+        if (void* const decal = f.ref.Get()) Admit(decal, /*fromHub=*/true, &f);
+    // One line for the pass, not one per decal: a stale-fallback join can owe hundreds.
+    if (g_debtsPaid > 0)
+        UE_LOGI("grime: %u decal(s) the host ended were destroyed here as the pass first met them", g_debtsPaid);
     if (!isFull) return;
     for (auto it = g_known.begin(); it != g_known.end();) it = it->second.ref.Alive() ? std::next(it) : g_known.erase(it);
 }
@@ -388,7 +408,13 @@ void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull) {
 void OnWordDecal(void* decal) {
     if (!g_session || g_session->role() != N::Role::Client || !decal || !G::IsGrime(decal)) return;
     SyncWorld();
-    Admit(decal, /*fromHub=*/false);
+    Admit(decal, /*fromHub=*/false, nullptr);
+}
+
+bool Knows(void* decal) {
+    SyncWorld();
+    const auto k = g_known.find(decal);
+    return k != g_known.end() && k->second.ref.Is(decal);
 }
 
 bool IsBound(void* actor) {
@@ -415,7 +441,7 @@ void ApplyBind(const N::DecalBindPayload& b) {
             e.value = b.value;
             if (!e.Bound()) return;
             if (void* const decal = e.actor.Get()) {
-                G::WriteProcessAndApply(decal, e.value);
+                ApplyValue(decal, e.value);
                 return;
             }
             NoteOwnEnd();   // its decal is gone and no end was seen: the element is freed, and made again from this row
@@ -465,7 +491,7 @@ void ApplyChange(const N::GrimeChange& c) {
     e.value = c.value;   // kFall and kAnswer: the host's value; a waiting element holds it for its bind
     if (!e.Bound()) return;
     if (void* const decal = e.actor.Get()) {
-        G::WriteProcessAndApply(decal, e.value);
+        ApplyValue(decal, e.value);
         return;
     }
     NoteOwnEnd();   // the decal is gone and no end was seen: the element is freed, with no debt (the host did not end it)

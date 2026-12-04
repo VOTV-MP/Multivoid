@@ -11,6 +11,9 @@
 
 #pragma once
 
+#include "coop/interactables/grime_decal_wire.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+
 #include <cstdint>
 
 namespace coop::net {
@@ -18,6 +21,20 @@ class Session;
 }  // namespace coop::net
 
 namespace coop::grime_sync {
+
+// A decal a scan-hub pass found. The hub slices the pass, so the engine reads of a decal the role has not met (its place, its
+// class and its turn: three reflected calls) are made as it is matched, a slice at a time, and the pass's end only uses them. A
+// decal's place never changes, so a decal the role already holds is not read again (`named` false).
+struct FoundDecal {
+    ue_wrap::CachedObjRef ref;
+    coop::grime_decal_wire::PlaceKey key{};
+    float q[4] = {0.f, 0.f, 0.f, 1.f};   // the actor's rotation as RotatorToQuat gave it, not yet normalized
+    bool named = false;
+};
+
+// Reads `decal`'s place (class hash and location bits) and turn into `out` and sets `out.named`; false when its location does not
+// read. An unread rotation is the zero rotator, the identity. Game thread.
+bool NamePlace(void* decal, FoundDecal& out);
 
 // A fall smaller than this is not a fall: the process changes in wipe steps, and a step can be smaller than the epsilon, so
 // falls are measured against the last value told and small ones add up.

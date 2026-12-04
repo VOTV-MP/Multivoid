@@ -12,8 +12,8 @@
 
 #pragma once
 
+#include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
-#include "ue_wrap/core/cached_obj_ref.h"
 
 #include <cstdint>
 #include <vector>
@@ -31,8 +31,12 @@ void Install(coop::net::Session* session);
 // pass as this world is announced.
 void Tick();
 
-// A scan-hub pass completed (CLIENT): every decal it found enters the index; a full pass also drops the ended.
-void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull);
+// A scan-hub pass completed (CLIENT): every decal it found enters the index, by the place the hub's slice read; a full pass also
+// drops the ended.
+void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull);
+
+// Whether the index already holds `decal`: the hub's slice reads the place of a decal this says no to alone. Game thread.
+bool Knows(void* decal);
 
 // The spill lane made a decal for a host word, or found one already here for it: it enters the index.
 void OnWordDecal(void* decal);

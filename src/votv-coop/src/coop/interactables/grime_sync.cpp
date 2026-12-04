@@ -16,6 +16,7 @@
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/net/session.h"
+#include "coop/player/item_activate.h"  // HashClassName
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -29,6 +30,8 @@
 
 #include <atomic>
 #include <cstdint>
+#include <cstring>
+#include <utility>
 #include <vector>
 
 namespace coop::grime_sync {
@@ -46,6 +49,17 @@ bool IsHost() {
     return s && s->role() == coop::net::Role::Host;
 }
 
+bool IsClient() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    return s && s->role() == coop::net::Role::Client;
+}
+
+uint32_t BitsOf(float f) {
+    uint32_t b;
+    std::memcpy(&b, &f, sizeof(b));
+    return b;
+}
+
 // What the lane has done, for Tallies. Written on the game thread, read on any.
 std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_streamedEnds{0}, g_passGen{0};
 // A save replay's window: open from its begin until kReplayWindowPasses index passes have completed after it. The ends the
@@ -53,8 +67,9 @@ std::atomic<uint32_t> g_replays{0}, g_passes{0}, g_lowered{0}, g_endsSent{0}, g_
 std::atomic<bool> g_replayWindow{false};
 constexpr uint32_t kReplayWindowPasses = 3;
 
-// The pass: the decals the hub matched, each as a slot-and-serial reference, handed to the role at the pass's end.
-std::vector<ue_wrap::CachedObjRef> g_found;
+// The pass: the decals the hub matched, each as a slot-and-serial reference with its place when the role had not met it, handed to
+// the role at the pass's end.
+std::vector<FoundDecal> g_found;
 size_t g_total = 0;   // the decals the last full pass found, and the tail passes' newcomers since
 // The begin sequence number counts the passes begun; a pass that ends records its own as completed, so a reader can ask whether a
 // pass that began after some moment has finished (the host's drain waits on one).
@@ -77,8 +92,8 @@ void Census(uint32_t worldGen) {
     s_gen = worldGen;
     std::vector<void*> decals;
     decals.reserve(g_found.size());
-    for (const ue_wrap::CachedObjRef& ref : g_found)
-        if (void* const actor = ref.Get()) decals.push_back(actor);
+    for (const FoundDecal& f : g_found)
+        if (void* const actor = f.ref.Get()) decals.push_back(actor);
     if (first) coop::grime_census::Report(decals);
     coop::grime_census::MeasurePass(decals, first);
 }
@@ -89,12 +104,22 @@ void HubPassBegin(void*, bool) {
     g_passEpoch = g_replayEpoch;
 }
 
+// Whether this peer's role holds no element or index entry for `decal` yet, so its place must be read. A peer with no session
+// indexes nothing.
+bool NeedsPlace(void* decal) {
+    if (IsHost()) return coop::grime_decal_host::EidOf(decal) == coop::element::kInvalidId;
+    return IsClient() && !coop::grime_decal_client::Knows(decal);
+}
+
+// The hub slices the pass at about a millisecond a frame, and this runs per matched decal: the place reads of a new decal are
+// spent here, never in the pass's end (a first full pass finds a thousand).
 void HubMatch(void*, void* obj) {
     if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;  // skip the CDO (alloc-free)
     if (!R::IsLive(obj)) return;
-    ue_wrap::CachedObjRef ref;
-    ref.Set(obj);
-    g_found.push_back(ref);
+    FoundDecal f;
+    f.ref.Set(obj);
+    if (NeedsPlace(obj)) NamePlace(obj, f);
+    g_found.push_back(std::move(f));
 }
 
 size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
@@ -205,6 +230,18 @@ void OnLowerPost(const sg::Call& call) {
 }
 
 }  // namespace
+
+bool NamePlace(void* decal, FoundDecal& out) {
+    ue_wrap::FVector at{};
+    if (!E::TryGetActorLocation(decal, at)) return false;
+    out.key = coop::grime_decal_wire::PlaceKey{coop::item_activate::HashClassName(R::ClassNameOf(decal).c_str()), BitsOf(at.X),
+                                               BitsOf(at.Y), BitsOf(at.Z)};
+    ue_wrap::FRotator r{};
+    E::TryGetActorRotation(decal, r);   // an unread rotation is the zero rotator, the identity
+    E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, out.q[0], out.q[1], out.q[2], out.q[3]);
+    out.named = true;
+    return true;
+}
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);

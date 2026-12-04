@@ -14,8 +14,8 @@
 #pragma once
 
 #include "coop/element/element.h"
+#include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
-#include "ue_wrap/core/cached_obj_ref.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -36,9 +36,9 @@ void Install(coop::net::Session* session);
 // HOST only. Game thread.
 void Tick();
 
-// A scan-hub pass completed (HOST, after the save-replay guard): every decal it found that has no element is minted and its
-// bind goes out. Game thread.
-void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull);
+// A scan-hub pass completed (HOST, after the save-replay guard): every decal it found that has no element is minted, from the
+// place the hub's slice read, and its bind goes out. Game thread.
+void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull);
 
 // A decal spawned: its element is made now, so its end is told however soon it comes, and announced when its word is sent
 // (OnBirthWordSent). Game thread.
