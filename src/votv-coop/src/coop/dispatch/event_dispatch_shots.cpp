@@ -62,6 +62,7 @@ const char* EntryRefusal(const net::ShotHitEntry& e, const shots::Row* row) {
     if (!ImpactPartOk(e.impact[0]) || !ImpactPartOk(e.impact[1]) || !ImpactPartOk(e.impact[2]))
         return "hit entry impact out of range";
     if (!PointOk(e.hitLoc)) return "hit entry point out of range";
+    if (e.pad != 0) return "hit entry padding set";
     if (e.count == 0) return "hit entry count of 0";
     if (row && e.count > row->hitsPerShot) return "hit entry count over the row's shot";
     return nullptr;
@@ -82,6 +83,7 @@ const char* ReadReport(const net::Session::ReliableMessage& msg, net::ShotReport
     if (msg.payloadLen != kHead + sizeof(net::ShotHitEntry) * p.nHits)
         return "ShotReport length does not match its hit count";
     std::memcpy(p.hits, msg.payload + kHead, sizeof(net::ShotHitEntry) * p.nHits);
+    if (p.shotSeq == 0) return "ShotReport seq of 0";   // 0 is the wire's "no shot"
     const shots::Row* row = shots::FindRow(p.row);
     if (!row) return "ShotReport row not in the table";
     if (!PointOk(p.origin) || !PointOk(p.end)) return "ShotReport point out of range";
@@ -99,6 +101,7 @@ const char* ReadHit(const net::Session::ReliableMessage& msg, net::ShotHitPayloa
     if (msg.payloadLen != kHead + sizeof(net::ShotHitEntry) * p.nHits)
         return "ShotHit length does not match its hit count";
     std::memcpy(p.hits, msg.payload + kHead, sizeof(net::ShotHitEntry) * p.nHits);
+    if (p.shotSeq == 0) return "ShotHit seq of 0";
     if (p.flags != 0) return "ShotHit reserved flags set";
     return EntriesRefusal(p.hits, p.nHits, nullptr);
 }
@@ -108,6 +111,7 @@ const char* ReadCue(const net::Session::ReliableMessage& msg, net::ShotCuePayloa
     if (msg.payloadLen != sizeof(p)) return "ShotCue length is not its size";
     std::memcpy(&p, msg.payload, sizeof(p));
     if ((p.flags & ~net::kShotCueSpent) != 0) return "ShotCue reserved flags set";
+    if (p.shotSeq == 0) return "ShotCue seq of 0";
     if (!shots::FindRow(p.row)) return "ShotCue row not in the table";
     if (p.slot >= net::kMaxPeers) return "ShotCue shooter slot out of range";
     if (!PointOk(p.origin) || !PointOk(p.end)) return "ShotCue point out of range";

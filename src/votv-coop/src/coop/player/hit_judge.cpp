@@ -54,7 +54,13 @@ bool SlotAlive(int slot, const char*& why) {
 bool LineOfSight(int slot, const FVector& from, const FVector& to, void* target, const char*& why) {
     // Players are Pawns and so stand outside the {WorldStatic, WorldDynamic} set: a body between the eye and the point
     // is not cover. The puppet is the trace's world context and is ignored as its own actor.
-    void* puppet = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot))->GetActor();
+    // A slot with no puppet, or a puppet with no body, has no actor to trace for or to ignore: its sight is unreadable.
+    const coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+    void* puppet = rp ? rp->GetActor() : nullptr;
+    if (!puppet) {
+        why = "sight unreadable";
+        return false;
+    }
     const uint8_t types[2] = {0, 1};   // WorldStatic, WorldDynamic
     ue_wrap::trace::Hit blocker;
     if (!ue_wrap::trace::LineHitForObjects(puppet, from, to, types, 2, nullptr, 0, &blocker)) {

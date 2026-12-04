@@ -34,8 +34,9 @@ void QueueReport(const Row& row, const coop::net::ShotReportPayload& p);
 // `n` more entries of shot `seq`, in messages of at most six, behind whatever of that shot is queued.
 void QueueHits(uint16_t seq, const coop::net::ShotHitEntry* hits, size_t n);
 
-// Entries that will not be sent (a body that read no aim, so has no origin to report): the swing each prop entry minted ends.
-void Abandon(const coop::net::ShotHitEntry* hits, size_t n);
+// A shot that will not be sent (a body that read no aim, so has no origin to report): the swing each of its `n` prop
+// entries minted ends, and its number is marked, so a hit of it that comes later (a bolt's) is not sent either.
+void Abandon(uint16_t seq, const coop::net::ShotHitEntry* hits, size_t n);
 
 // Send what the hand announce lets go, drop what it can no longer. Every tick; cheap when the queue is empty.
 void Tick();

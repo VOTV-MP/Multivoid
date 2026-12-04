@@ -40,6 +40,7 @@ struct Row {
     float          speedCmS;     // spawn and launcher: the firing Blueprint's speed, never the shot class's own
     uint32_t       entryLifeMs;  // how long a judged shot may be named by a hit or a blast
     uint32_t       maxLifeMs;    // how long a show copy lives
+    uint32_t       maxFlightMs;  // spawn: how long the shot actor flies and may still hit; 0 where no flight is judged
     const wchar_t* shotClass;    // the exact class the gun's body spawns, or null
     const wchar_t* shotClassAlt; // the same gun's second class (the crossbow's zeus bolt), or null
     uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 0 none
@@ -58,37 +59,46 @@ struct Row {
 // A cone is the gun's own spread over its 10000 cm trace, as an angle, plus 5 degrees: the pistol's 250 and the
 // minigun's 1000 are atan(250 / 10000) = 1.4 and 5.7 degrees, the shotgun's 2000 is 11.3, so 2, 6 and 12.
 //
-// The crossbow's range is its bolt's speed times its 4 s of life, 15000 * 4 = 60000 cm; the bolt's damage is
+// The crossbow's range is its bolt's speed times its 4 s of life, 15000 * 4 = 60000 cm, and its flight is those 4 s; the
+// show copy lives as long (maxLifeMs), a separate number since a copy's life and a hit's window are two rules. The bolt's
+// damage is
 // |velocity| / 10000 * 50 * lerp(1, 5, temp), whose most is 375 at the top speed and the full charge.
 inline constexpr Row kRows[] = {
     {.id = 1, .heldClass = L"prop_funGun_pistol_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
      .bulletReload = 0.05f, .burst = 16, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 2.f,
      .hitsPerShot = 1, .damageCap = 15.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
     {.id = 2, .heldClass = L"prop_funGun_shotgun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
      .bulletReload = 0.5f, .burst = 2, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 12.f,
      .hitsPerShot = 24, .damageCap = 7.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
     {.id = 3, .heldClass = L"prop_funGun_minigun_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true,
      .bulletReload = 0.0333f, .burst = 30, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 6.f,
      .hitsPerShot = 1, .damageCap = 10.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
     {.id = 4, .heldClass = L"prop_funGun_crossbow_C", .seat = false, .kind = Kind::Spawn, .fungunRule = true,
      .bulletReload = 1.0f, .burst = 4, .reachCm = 400.f, .rangeCm = 60000.f, .coneDeg = 0.f,
      .hitsPerShot = 1, .damageCap = 375.f, .speedCmS = 15000.f, .entryLifeMs = 4000, .maxLifeMs = 4000,
+     .maxFlightMs = 4000,
      .shotClass = L"crossbowBolt_C", .shotClassAlt = L"crossbowBolt_zeus_C", .blastSrc = 0,
      .blastModel = BlastModel::None},
     {.id = 5, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
      .bulletReload = 0.5f, .burst = 16, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 5000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
+     .maxFlightMs = 0,
      .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
     {.id = 6, .heldClass = L"prop_funGun_stickyLauncher_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
      .bulletReload = 0.5f, .burst = 12, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = kUntilBlast, .maxLifeMs = 0,
+     .maxFlightMs = 0,
      .shotClass = L"prop_stickybomb_C", .shotClassAlt = nullptr, .blastSrc = 2, .blastModel = BlastModel::Fixed},
     {.id = 7, .heldClass = L"car1_witch_C", .seat = true, .kind = Kind::Launcher, .fungunRule = false,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 10000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
+     .maxFlightMs = 0,
      .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);

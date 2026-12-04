@@ -16,6 +16,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/hit_judge.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/hit_target_prop.h"
@@ -53,10 +54,15 @@ constexpr int    kServePerTick = 8;
 // hand by the lane's pace, so an honest switch-then-shoot is judged against it.
 constexpr uint64_t kHolderWindowMs = 2000;
 
-// How far past a flying shot's speed times its time a hit may lie, on top of the round trip (the rocket judge's slack).
+// How far past a flying shot's speed times its time a hit may lie, on top of the round trip: the sum of a creature's body
+// radius (300 cm, hit_judge::kTargetRadiusCm: the struck point is on the body, the reach is measured to the shot's own
+// line) and one tick's travel of the fastest rocket (10000 cm/s over 1/60 s, 167 cm), 467 cm rounded up to 500. It is the
+// number the explosion request judge allows a rocket (explosion_request_host.cpp, kRocketReachSlackCm), so the two judges
+// of a flying shot agree. The shot's own travel is the reach's time terms (the round trip and the retransmit slack).
 constexpr float kFlightReachSlackCm = 500.0f;
 
-// A trace this short has no direction to hold against the aim.
+// A trace this short has no direction to hold against the aim: 1 cm, the floor hit_judge keeps for the same test
+// (kFacingMinCm). Under a centimetre a vector is the rounding of the coordinates the wire carries, not a direction.
 constexpr float kMinConeCm = 1.0f;
 
 constexpr float kDegToRad = 3.14159265358979f / 180.0f;
@@ -66,6 +72,14 @@ enum Log : int { kJudged, kRefused, kApplied, kEntryRefused, kLogKinds };
 constexpr uint32_t kSaidCap = 20;
 
 static_assert(coop::net::kShotHitMaxHits >= coop::net::kShotReportMaxHits, "an Item holds either message's entries");
+
+// The puppet's eye and its newest streamed aim as the host held them when the message arrived: a hitscan shot is judged
+// against the pose it was made at, not the pose of the tick that serves it (hit_intent's Queued holds the same pair).
+struct Look {
+    bool    have = false;
+    FVector eye{};
+    FVector aim{};
+};
 
 // One queued message: a report (its place, aim and end, and its first entries) or a ShotHit (its entries alone).
 struct Item {
@@ -78,6 +92,7 @@ struct Item {
     float                      end[3]    = {};
     coop::net::ShotHitEntry    hits[coop::net::kShotHitMaxHits] = {};
     uint64_t                   recvMs   = 0;
+    Look                       look;
 };
 
 struct SlotState {
@@ -159,6 +174,18 @@ bool WithinCone(const Row& row, const float dir[3], const float to[3]) {
     return Dot3(dir, to) / (Length3(dir) * len) >= cosCone;
 }
 
+// Whether the point `p` lies in front of the puppet's aim from its eye, by the melee judge's own bound and test
+// (hit_judge::kFacingCosine, FacingCosine). Written so that a NaN fails.
+bool Facing(const Look& look, const float p[3]) {
+    const FVector at{p[0], p[1], p[2]};
+    return coop::hit_judge::FacingCosine(look.aim, look.eye, at) >= coop::hit_judge::kFacingCosine;
+}
+
+// A bucket of the row's burst, refilled at its pace: a report spends one token of it, and so does each ShotHit.
+coop::net::IntentBudget BudgetOf(const Row& row) {
+    return coop::net::IntentBudget{static_cast<float>(row.burst), row.RefillPerS()};
+}
+
 // ---- a report ----------------------------------------------------------------------------------------------------
 
 // The reason a report is refused, or null when it passes. `wait` is set, with null returned, when the gun the hand lane
@@ -196,9 +223,13 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
         if (!(Length3(to) <= row.rangeCm * kDirMaxLen)) return "end out of range";
         if (row.kind == Kind::Hitscan && !WithinCone(row, it.dir, to)) return "end off the aim";
     }
+    // A trace is made along the aim the shooter's puppet streamed: its end must lie in front of that aim from its eye.
+    if (row.kind == Kind::Hitscan) {
+        if (!it.look.have) return "no eye";
+        if (!Facing(it.look, it.end)) return "not facing";
+    }
 
-    const coop::net::IntentBudget budget{static_cast<float>(row.burst), row.RefillPerS()};
-    if (!st.buckets[RowIndex(row)].Take(budget, now)) return "rate";
+    if (!st.buckets[RowIndex(row)].Take(BudgetOf(row), now)) return "rate";
     return nullptr;
 }
 
@@ -206,7 +237,7 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
 
 // The reason entry `e` of the shot `sh` is refused, or null when it passes, with the target it names.
 const char* CheckEntry(uint8_t slot, const Row& row, const ring::Entry& sh, const coop::net::ShotHitEntry& e,
-                       uint64_t recvMs, void*& target, bool& isCreature) {
+                       uint64_t recvMs, const Look& look, void*& target, bool& isCreature) {
     if (sh.status == ring::Status::Refused && !RefusedKeyOff()) return "shot refused";
     if (ring::Expired(sh, recvMs)) return "shot expired";
     if (row.kind == Kind::Launcher) return "row carries no hits";
@@ -229,27 +260,60 @@ const char* CheckEntry(uint8_t slot, const Row& row, const ring::Entry& sh, cons
     if (row.kind == Kind::Hitscan) {
         if (!(Length3(to) <= row.rangeCm * kDirMaxLen)) return "hit out of range";
         if (!WithinCone(row, sh.dir, to)) return "hit off the aim";
+        if (!look.have) return "no eye";
+        if (!Facing(look, e.hitLoc)) return "hit not facing";
         const FVector origin{sh.origin[0], sh.origin[1], sh.origin[2]};
         if (!coop::hit_judge::LineOfSight(slot, origin, hitLoc, target, why)) return why;
         return nullptr;
     }
     // A shot actor: the hit lies within what its speed covered since the report, capped at the row's flight, plus a round
-    // trip and the retransmit slack, as the rocket judge's reach is. A bolt arcs, so there is no sight to hold it to.
+    // trip and the retransmit slack, as the rocket judge's reach is, and never beyond the row's whole range. A bolt arcs,
+    // so there is no sight to hold it to, and it ricochets off a surface (the crossbowBolt's ricochet path), so its hit
+    // may lie off the aim: no cone is held either.
     uint64_t elapsedMs = recvMs > sh.judgedAtMs ? recvMs - sh.judgedAtMs : 0;
-    if (elapsedMs > row.maxLifeMs) elapsedMs = row.maxLifeMs;
-    const float reach = PL::Slack(row.speedCmS, RttMs(slot), kFlightReachSlackCm) +
-                        row.speedCmS * (static_cast<float>(elapsedMs) + PL::kRetransmitSlackMs) / 1000.0f;
+    if (elapsedMs > row.maxFlightMs) elapsedMs = row.maxFlightMs;
+    float reach = PL::Slack(row.speedCmS, RttMs(slot), kFlightReachSlackCm) +
+                  row.speedCmS * (static_cast<float>(elapsedMs) + PL::kRetransmitSlackMs) / 1000.0f;
+    const float most = row.rangeCm * kDirMaxLen + kFlightReachSlackCm;
+    if (reach > most) reach = most;
     if (!(Length3(to) <= reach)) return "hit out of flight reach";
     return nullptr;
 }
 
+// Whether the entry strikes a prop: its target resolves to a prop (a creature is not one) and its struck point lies
+// within a prop's radius of it. The one test every convergence of a prop passes, so a claim naming an element it did not
+// strike cannot make the host drive that element.
+bool PropStruck(uint8_t slot, const coop::net::ShotHitEntry& e) {
+    if (coop::hit_target_creature::HostTarget(e.targetEid)) return false;
+    void* prop = coop::hit_target_prop::HostTarget(e.targetEid);
+    if (!prop) return false;
+    const FVector hitLoc{e.hitLoc[0], e.hitLoc[1], e.hitLoc[2]};
+    const char*   why = nullptr;
+    return coop::hit_judge::TargetNear(slot, prop, hitLoc, coop::hit_target_prop::kPropTargetRadiusCm, why);
+}
+
+// A hit at a prop ran on the shooter's copy (it carries the swing it minted): the host's own pose converges it. Asked of
+// an entry whose shot is in the ring only.
+void ConvergeProp(uint8_t slot, const coop::net::ShotHitEntry& e) {
+    if (PropStruck(slot, e)) coop::hit_target_prop::OnRefused(e.targetEid);
+}
+
+// `shotKnown`: the entry's shot is in the ring, so a prop it struck is converged.
 void RefuseEntry(uint8_t slot, SlotState& st, uint16_t seq, const coop::net::ShotHitEntry& e, const char* why,
-                 bool prop = false) {
-    // A hit at a prop ran on the shooter's copy (it carries the swing it minted): the host's own pose converges it.
-    if (prop || e.propSeq != 0) coop::hit_target_prop::OnRefused(e.targetEid);
+                 bool shotKnown) {
+    if (shotKnown) ConvergeProp(slot, e);
     if (Allow(st, kEntryRefused))
         UE_LOGI("shots: entry refused slot=%u seq=%u reason=%s", static_cast<unsigned>(slot),
                 static_cast<unsigned>(seq), why);
+}
+
+// Every entry of a message refused for one reason; each takes one of the shot's attempts, as a judged entry does.
+void RefuseHits(uint8_t slot, SlotState& st, ring::Entry* sh, uint16_t seq, const coop::net::ShotHitEntry* hits,
+                uint8_t n, const char* why) {
+    for (uint8_t i = 0; i < n; ++i) {
+        if (sh && sh->attemptsLeft > 0) --sh->attemptsLeft;
+        RefuseEntry(slot, st, seq, hits[i], why, sh != nullptr);
+    }
 }
 
 // An entry that passed: the hit lane's own applier, with the damage per hit the row's cap cuts. A creature takes one
@@ -280,12 +344,11 @@ void ApplyEntry(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, co
             ++done;
             if (!coop::hit_target_creature::HostTarget(e.targetEid)) break;   // it died: no more calls
         }
-        if (done == 0) return RefuseEntry(slot, st, sh.seq, e, "addDamage did not run");
+        if (done == 0) return RefuseEntry(slot, st, sh.seq, e, "addDamage did not run", true);
     } else {
-        p.damage = perHit * count;
         const char* why = nullptr;
         if (!coop::hit_target_prop::HostApply(e.targetEid, slot, p, why))
-            return RefuseEntry(slot, st, sh.seq, e, why, /*prop=*/true);
+            return RefuseEntry(slot, st, sh.seq, e, why, true);
         done = e.count;
     }
     if (Allow(st, kApplied))
@@ -294,13 +357,19 @@ void ApplyEntry(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, co
                 static_cast<double>(perHit * static_cast<float>(done)));
 }
 
+// Each entry takes one of the shot's attempts, whatever its verdict: a shot that has spent them judges no more.
 void ApplyEntries(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, const coop::net::ShotHitEntry* hits,
-                  uint8_t n, uint64_t recvMs) {
+                  uint8_t n, uint64_t recvMs, const Look& look) {
     for (uint8_t i = 0; i < n; ++i) {
+        if (sh.attemptsLeft == 0) {
+            RefuseEntry(slot, st, sh.seq, hits[i], "attempts spent", true);
+            continue;
+        }
+        --sh.attemptsLeft;
         void* target     = nullptr;
         bool  isCreature = false;
-        if (const char* why = CheckEntry(slot, row, sh, hits[i], recvMs, target, isCreature))
-            RefuseEntry(slot, st, sh.seq, hits[i], why);
+        if (const char* why = CheckEntry(slot, row, sh, hits[i], recvMs, look, target, isCreature))
+            RefuseEntry(slot, st, sh.seq, hits[i], why, true);
         else
             ApplyEntry(slot, st, row, sh, hits[i], isCreature);
     }
@@ -323,10 +392,11 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     if (wait) return Served::Wait;
 
     ring::Entry e;
-    e.seq        = it.seq;
-    e.row        = it.row;
-    e.hitsLeft   = row->hitsPerShot;
-    e.judgedAtMs = it.recvMs;
+    e.seq          = it.seq;
+    e.row          = it.row;
+    e.hitsLeft     = row->hitsPerShot;
+    e.attemptsLeft = static_cast<uint8_t>(2 * row->hitsPerShot);   // twice the hits a shot may count, for the retried
+    e.judgedAtMs   = it.recvMs;
     for (int i = 0; i < 3; ++i) {
         e.origin[i] = it.origin[i];
         e.dir[i]    = it.dir[i];
@@ -334,37 +404,47 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     }
     if (why) {
         // A refused shot is kept, so a hit that names it is refused as that shot's; a seq already in the ring is not
-        // overwritten.
+        // overwritten. The report's entries are not judged, but a prop they strike is converged to the host's own pose.
         if (!st.ring.Find(it.seq)) {
             e.status = ring::Status::Refused;
             st.ring.Add(e, now);
         }
         SayRefused(slot, st, it.seq, why);
-        for (uint8_t i = 0; i < it.nHits; ++i)
-            if (it.hits[i].propSeq != 0) coop::hit_target_prop::OnRefused(it.hits[i].targetEid);
+        for (uint8_t i = 0; i < it.nHits; ++i) ConvergeProp(slot, it.hits[i]);
         return Served::Done;
     }
     ring::Entry& sh = st.ring.Add(e, now);
     if (Allow(st, kJudged))
         UE_LOGI("shots: judged slot=%u seq=%u row=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq),
                 static_cast<unsigned>(it.row));
-    ApplyEntries(slot, st, *row, sh, it.hits, it.nHits, it.recvMs);
+    ApplyEntries(slot, st, *row, sh, it.hits, it.nHits, it.recvMs, it.look);
     return Served::Done;
 }
 
+// A ShotHit: the slot is still a live, world-ready client's; the shot is in the ring; the shot's row has a token for the
+// message. Any of these failing refuses every entry of it.
 Served ServeHit(uint8_t slot, SlotState& st, const Item& it) {
-    ring::Entry* sh = st.ring.Find(it.seq);
+    ring::Entry* sh  = st.ring.Find(it.seq);
     const Row*   row = sh ? FindRow(sh->row) : nullptr;
-    if (!sh || !row) {
-        // Evicted, or never reported: nothing to judge the hits against.
-        for (uint8_t i = 0; i < it.nHits; ++i) RefuseEntry(slot, st, it.seq, it.hits[i], "unknown shot");
+    const char*  why = nullptr;
+    coop::net::Session* s = SessionPtr();
+    if (!s || !s->IsSlotWorldReady(slot))
+        why = "slot not world-ready";
+    else
+        coop::hit_judge::SlotAlive(slot, why);   // null when the puppet lives, else the judge's reason
+    // Evicted, or never reported: nothing to judge the hits against.
+    if (!why && (!sh || !row)) why = "unknown shot";
+    if (!why && !st.buckets[RowIndex(*row)].Take(BudgetOf(*row), coop::net::NowMs())) why = "rate";
+    if (why) {
+        RefuseHits(slot, st, row ? sh : nullptr, it.seq, it.hits, it.nHits, why);
         return Served::Done;
     }
-    ApplyEntries(slot, st, *row, *sh, it.hits, it.nHits, it.recvMs);
+    ApplyEntries(slot, st, *row, *sh, it.hits, it.nHits, it.recvMs, it.look);
     return Served::Done;
 }
 
-// A message reaches the queue only from a client slot that is world-ready, and only while the queue has room.
+// A message reaches the queue only from a client slot that is world-ready, and only while the queue has room. The
+// puppet's eye and aim are read when it does, after the queue's room is known, so a flood pays no read.
 bool Enqueue(int slotIn, Item&& it) {
     if (slotIn < 1 || slotIn >= coop::roster_ledger::kMaxSlots) return false;
     const auto  slot = static_cast<uint8_t>(slotIn);
@@ -378,6 +458,11 @@ bool Enqueue(int slotIn, Item&& it) {
         SayRefused(slot, st, it.seq, "queue full");
         return false;
     }
+    // Only a puppet that has had its first pose has an eye: before it, it stands at its spawn point. The aim is the newest
+    // the stream carried, not the interpolated one, which trails it.
+    coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slotIn);
+    it.look.have = rp.valid() && rp.HasPose() && rp.TryGetEyePosition(it.look.eye);
+    if (it.look.have) it.look.aim = rp.GetLatestAimDirection();
     it.recvMs = coop::net::NowMs();
     st.queue.push_back(std::move(it));
     return true;

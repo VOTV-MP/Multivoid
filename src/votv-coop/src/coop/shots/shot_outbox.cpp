@@ -23,11 +23,17 @@ namespace {
 namespace EL = coop::element;
 using coop::net::ShotHitEntry;
 
-// The queue holds this many messages; past it the oldest shot goes with its hits.
+// The queue holds this many messages; past it the oldest shot goes with its hits. 32 is about a second of the fastest
+// gun's reports (the minigun fires 30 a second, shot_rows.h) and two over. A report waits only for the hand announce of
+// its gun, and a queue that has outlasted a second of the fastest gun is a client whose announce is not coming, so
+// shedding its oldest shot is the right loss. The fullest shot, a shotgun's 24 targets, is five messages (a report of
+// five entries and four ShotHits of six at most), well inside it.
 constexpr size_t kCap = 32;
 
 // The numbers of the shots whose report was dropped, newest last: a later hit of one (a bolt's) is not sent, since the
-// host has no shot to judge it against.
+// host has no shot to judge it against. 16 covers the shots a bolt's life can span: the crossbow's bucket holds 4 shots
+// and refills 1.5 a second, so its 4 s of flight sees at most 4 + 6 = 10 shots fired, and 16 leaves room for the drops
+// of other rows among them.
 constexpr size_t kDeadCap = 16;
 
 // A session's first lines of each send, the rest only counted.
@@ -251,8 +257,9 @@ void QueueHits(uint16_t seq, const ShotHitEntry* hits, size_t n) {
     Drain();
 }
 
-void Abandon(const ShotHitEntry* hits, size_t n) {
+void Abandon(uint16_t seq, const ShotHitEntry* hits, size_t n) {
     EndSwings(hits, n);
+    MarkDead(seq);
     NoteDropped(Drop::NoAim, 1);
 }
 

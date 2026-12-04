@@ -61,7 +61,8 @@ bool SlotAlive(int slot, const char*& why);
 
 // No static world geometry stands between `from` and `to` (a block within kBlockedSlackCm of `to` is not cover, and
 // `target` blocking is not a block): one line trace for {WorldStatic, WorldDynamic}, with the slot's puppet as the
-// trace's world context and ignored as its own actor. False with `why` "sight unreadable" or "no sight". A NaN blocks.
+// trace's world context and ignored as its own actor. False with `why` "sight unreadable" (the trace failed, or the slot
+// has no puppet body) or "no sight". A NaN blocks.
 // Game thread.
 bool LineOfSight(int slot, const ue_wrap::FVector& from, const ue_wrap::FVector& to, void* target, const char*& why);
 

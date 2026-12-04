@@ -1,9 +1,9 @@
 // coop/shots/shot_ring.h -- the host's ring of the shots one client's reports named, kept so a later hit or blast can be
 // judged against the shot it belongs to. One ring per slot, 128 entries, oldest first. An entry holds what the report said
-// of the shot (its place, aim and end), when the host received it, how many hits it may still take and whether its blast
-// has happened. A shot the judge refused is kept too, marked refused, so a hit that names it is refused for that reason and
-// not as an unknown shot. When the ring is full the entry that goes is the first expired one, else the oldest of a
-// hitscan row, else the oldest. Game thread.
+// of the shot (its place, aim and end), when the host received it, how many hits it may still take, how many entries the
+// judge may still look at and whether its blast has happened. A shot the judge refused is kept too, marked refused, so a hit
+// that names it is refused for that reason and not as an unknown shot. When the ring is full the entry that goes is the
+// first expired one, else the oldest of a hitscan row, else the oldest. Game thread.
 
 #pragma once
 
@@ -19,6 +19,7 @@ struct Entry {
     uint8_t  row        = 0;  // its row's id
     Status   status     = Status::Judged;
     uint8_t  hitsLeft   = 0;  // how many more hits the shot may count, from the row's total
+    uint8_t  attemptsLeft = 0; // entries the judge may still look at, applied or refused: twice the row's hits
     bool     blastSpent = false;
     float    origin[3]  = {};
     float    dir[3]     = {};

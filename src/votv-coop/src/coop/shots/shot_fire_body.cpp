@@ -21,8 +21,10 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -104,6 +106,11 @@ bool g_orphanLogged = false;
 bool g_unrowedLogged = false;
 bool g_lostLogged = false;
 
+// A session's first kSaidCap body lines are said, as the rest of the lane says its first lines; every body is counted
+// (g_counters.bodies) for the totals line at the disconnect.
+constexpr uint32_t kSaidCap = 20;
+uint32_t           g_bodiesSaid = 0;
+
 bool Running() {
     const coop::net::Session* s = g_session.load(std::memory_order_acquire);
     return s && s->running();
@@ -132,23 +139,58 @@ const Row* RowOfGunClass(const std::wstring& className) {
     return nullptr;
 }
 
-// Where the gun aims, as the gun itself reads it: its own getView, a pure Blueprint function that returns the camera of
-// the player holding it (the camera manager's transform), else the character's eye point, else the muzzle. The
-// rotation's forward is (cos pitch cos yaw, cos pitch sin yaw, sin pitch), the angles in degrees.
-bool ReadView(void* gun, FVector& origin, FVector& dir) {
-    void* fn = R::FindDispatchFunctionCached(R::ClassOf(gun), L"getView");
-    if (!fn) return false;
-    ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || f.ParamOffset(L"OutLocation") < 0 || f.ParamOffset(L"OutRotation") < 0) return false;
-    if (!ue_wrap::Call(gun, f)) return false;
-    origin = f.Get<FVector>(L"OutLocation");
-    const FRotator rot = f.Get<FRotator>(L"OutRotation");
+// The unit forward of a rotation in degrees: (cos pitch cos yaw, cos pitch sin yaw, sin pitch).
+FVector ForwardOf(const FRotator& rot) {
     constexpr float kDegToRad = 3.14159265358979f / 180.0f;
     const float p = rot.Pitch * kDegToRad;
     const float y = rot.Yaw * kDegToRad;
-    dir = FVector{std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p)};
-    return std::isfinite(origin.X) && std::isfinite(origin.Y) && std::isfinite(origin.Z) && std::isfinite(dir.X) &&
-           std::isfinite(dir.Y) && std::isfinite(dir.Z);
+    return FVector{std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p)};
+}
+
+// A place and a rotation become the shot's origin and aim; false when any part is not a number.
+bool TakeView(const FVector& loc, const FRotator& rot, FVector& origin, FVector& dir) {
+    const FVector fwd = ForwardOf(rot);
+    if (!std::isfinite(loc.X) || !std::isfinite(loc.Y) || !std::isfinite(loc.Z) || !std::isfinite(fwd.X) ||
+        !std::isfinite(fwd.Y) || !std::isfinite(fwd.Z))
+        return false;
+    origin = loc;
+    dir    = fwd;
+    return true;
+}
+
+// A reflected function of `obj` that answers (OutLocation, OutRotation): the gun's getView, the character's
+// GetActorEyesViewPoint.
+bool CallView(void* obj, const wchar_t* fnName, FVector& loc, FRotator& rot) {
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(obj), fnName);
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid() || f.ParamOffset(L"OutLocation") < 0 || f.ParamOffset(L"OutRotation") < 0) return false;
+    if (!ue_wrap::Call(obj, f)) return false;
+    loc = f.Get<FVector>(L"OutLocation");
+    rot = f.Get<FRotator>(L"OutRotation");
+    return true;
+}
+
+// The gun's muzzle: the scene component its Blueprint spawns the flash at, in the world.
+R::InstanceOffset g_muzzleOff{L"muzzle"};
+bool MuzzleView(void* gun, FVector& loc, FRotator& rot) {
+    const int32_t off = g_muzzleOff.Of(gun);
+    if (off < 0) return false;
+    void* comp = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(gun) + off);
+    return comp && R::IsLive(comp) && ue_wrap::engine::TryGetComponentLocation(comp, loc) &&
+           ue_wrap::engine::TryGetComponentWorldRotation(comp, rot);
+}
+
+// Where the gun aims, as the gun itself reads it: its own getView, a pure Blueprint function that returns the camera of
+// the player holding it (the camera manager's transform). When that does not answer, the local character's eye view
+// point, and then the gun's muzzle; a shot of a body that reads none of the three has no origin to report.
+bool ReadView(void* gun, FVector& origin, FVector& dir) {
+    FVector  loc{};
+    FRotator rot{};
+    if (CallView(gun, L"getView", loc, rot) && TakeView(loc, rot, origin, dir)) return true;
+    void* me = coop::players::Registry::Get().Local();
+    if (me && CallView(me, L"GetActorEyesViewPoint", loc, rot) && TakeView(loc, rot, origin, dir)) return true;
+    return MuzzleView(gun, loc, rot) && TakeView(loc, rot, origin, dir);
 }
 
 // A shot's end as the body knows it when it ends. A hitscan shot's is its first hit's point, else its trace's length from
@@ -162,12 +204,13 @@ FVector EndOf(const Body& b) {
 }
 
 // The shot of a client's body that ended: its report, with the first entries the wire's report carries and the rest as
-// ShotHits behind it. A body that read no aim has no origin to report, so its hits end unsent.
+// ShotHits behind it. A body that read no aim has no origin to report: its hits end unsent, and so does every later hit
+// of its shot number.
 void SendShot(Body& b, const FVector& end) {
     const size_t n = b.nEntries;
     b.nEntries     = 0;
     if (!b.viewRead) {
-        if (n > 0) coop::shots::outbox::Abandon(b.entries, n);
+        coop::shots::outbox::Abandon(b.seq, b.entries, n);
         return;
     }
     coop::net::ShotReportPayload p{};
@@ -233,16 +276,20 @@ void OnFirePost(const SG::Call&) {
     if (!b.open) return;
     b.open = false;
     ++g_counters.bodies;
+    const bool say = g_bodiesSaid < kSaidCap;
+    if (say) ++g_bodiesSaid;
     if (!b.viewRead) {
-        UE_LOGI("shots: body seq=%u row=%u role=%s origin=unread end=unread hits=%u", static_cast<unsigned>(b.seq),
-                static_cast<unsigned>(b.row->id), RoleName(), static_cast<unsigned>(b.nEntries));
+        if (say)
+            UE_LOGI("shots: body seq=%u row=%u role=%s origin=unread end=unread hits=%u", static_cast<unsigned>(b.seq),
+                    static_cast<unsigned>(b.row->id), RoleName(), static_cast<unsigned>(b.nEntries));
         if (IsClient()) SendShot(b, FVector{});
         return;
     }
     const FVector end = EndOf(b);
-    UE_LOGI("shots: body seq=%u row=%u role=%s origin=(%.0f,%.0f,%.0f) end=(%.0f,%.0f,%.0f) hits=%u",
-            static_cast<unsigned>(b.seq), static_cast<unsigned>(b.row->id), RoleName(), b.origin.X, b.origin.Y,
-            b.origin.Z, end.X, end.Y, end.Z, static_cast<unsigned>(b.nEntries));
+    if (say)
+        UE_LOGI("shots: body seq=%u row=%u role=%s origin=(%.0f,%.0f,%.0f) end=(%.0f,%.0f,%.0f) hits=%u",
+                static_cast<unsigned>(b.seq), static_cast<unsigned>(b.row->id), RoleName(), b.origin.X, b.origin.Y,
+                b.origin.Z, end.X, end.Y, end.Z, static_cast<unsigned>(b.nEntries));
     if (IsClient()) SendShot(b, end);
 }
 
@@ -457,6 +504,7 @@ void OnDisconnect() {
     g_orphanLogged  = false;
     g_unrowedLogged = false;
     g_lostLogged    = false;
+    g_bodiesSaid    = 0;
 }
 
 }  // namespace coop::shots

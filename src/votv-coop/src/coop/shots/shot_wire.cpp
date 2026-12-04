@@ -44,7 +44,11 @@ void NoteRefused(uint8_t slot, const char* why) {
     g_refusals.Note(slot, why, coop::net::RefusalTally::Clock::now());
 }
 
-void FlushRefusals() { g_refusals.Flush(coop::net::RefusalTally::Clock::now()); }
+void FlushRefusals() {
+    // The clock is read only while a window is open: this runs every tick.
+    if (!g_refusals.Open()) return;
+    g_refusals.Flush(coop::net::RefusalTally::Clock::now());
+}
 
 void ResetWire() {
     if (g_counters.reports || g_counters.hitMsgs || g_counters.cues || g_counters.refused)
