@@ -308,6 +308,9 @@ ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut) {
         // The host arbitrates its own claim directly.
         const claim_table::GrantResult g = claim_table::Grant(s, key, mySlot, claim_table::GrantCause::Claim);
         if (!g.granted) {
+            // The host's own claim is held to the same classes as a client's: a refusal is seen here at once.
+            if (g.refusal != coop::net::claim_refusal::kNone)
+                UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(g.refusal));
             if (holderOut) *holderOut = g.holder;
             return ClaimResult::Busy;
         }
@@ -390,20 +393,12 @@ void Refused(const std::wstring& key, uint8_t reason) {
     // claim, and the refusal is of an older one.
     const Record* r = FindRecord(key);
     if (!r || r->gen != 0) return;
-    const char* why = "refused";
-    switch (reason) {
-    case coop::net::claim_refusal::kClassCap: why = "the class's cap"; break;
-    case coop::net::claim_refusal::kRowCap: why = "the peer's row cap"; break;
-    case coop::net::claim_refusal::kCooldown: why = "cooldown"; break;
-    case coop::net::claim_refusal::kUnknownClass: why = "no class for the key"; break;
-    case coop::net::claim_refusal::kRate: why = "rate"; break;
-    default: break;
-    }
-    UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), why);
+    UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(reason));
     Lose(key, LoseWhy::Refused, 0xFF);
 }
 
 void Install(coop::net::Session* session) {
+    device_classes::Register();
     g_session.store(session, std::memory_order_release);
     claim_deny_gate::InstallObservers();
     WatchConsoleEnter();
@@ -416,6 +411,7 @@ void Tick() {
     // The lanes' keep bounds first, so no early return below can skip them.
     ScanLanes();
     claim_table::FlushTally();
+    claim_table::HostTick(s);
     // The desk FSM-hold reconciler runs regardless of the widget layer (a remote ping needs no
     // local screen resolved).
     desk_fsm_hold::ReconcileDeskFsmHold(s);

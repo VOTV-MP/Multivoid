@@ -285,6 +285,8 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/claim_table.cpp
     src/coop/interactables/desk_fsm_hold.cpp
     src/coop/interactables/claim_deny_gate.cpp
+    src/coop/interactables/claim_classes.cpp
+    src/coop/interactables/device_classes.cpp
     src/coop/interactables/notebook_sync.cpp
     src/coop/interactables/console_state_sync.cpp
     src/coop/interactables/desk_cursor_sync.cpp

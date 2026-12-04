@@ -2,6 +2,7 @@
 
 #include "coop/dev/sat_console_drill_holds.h"
 
+#include "coop/interactables/claim_classes.h"
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -223,6 +224,10 @@ void ClientTick() {
 
 void Tick(coop::net::Session* s) {
     if (!s || g_step == Step::Done) return;
+    // The red arm (sat_console_one_key) makes every console claim the one key "sat", which is no device class; the
+    // drill gives it one, so the host grants it as before.
+    coop::claim_classes::Register({L"sat", coop::claim_classes::Match::Exact, 0, 0,
+                                   coop::claim_classes::kDefaultEndBoundSec, 0});
     if (s->role() == coop::net::Role::Host) HostTick(s);
     else ClientTick();
 }

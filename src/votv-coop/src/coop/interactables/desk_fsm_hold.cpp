@@ -90,11 +90,19 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
     if (pinger != 0xFF) {
         // Held by someone else (or already by the pinger): a physical holder won a race window; leave it (never
         // force-exit a sitting player from here).
-        if (claim_table::Holder(kDeskClaim) == 0xFF &&
-            claim_table::Grant(s, kDeskClaim, pinger, claim_table::GrantCause::FsmHold).granted) {
-            g_deskFsmHold = true;
-            UE_LOGI("device_occupancy: desk FSM-hold asserted for pinging slot %u",
-                    static_cast<unsigned>(pinger));
+        if (claim_table::Holder(kDeskClaim) == 0xFF) {
+            const claim_table::GrantResult g =
+                claim_table::Grant(s, kDeskClaim, pinger, claim_table::GrantCause::FsmHold);
+            if (g.granted) {
+                g_deskFsmHold = true;
+                UE_LOGI("device_occupancy: desk FSM-hold asserted for pinging slot %u",
+                        static_cast<unsigned>(pinger));
+            } else if (g.refusal == coop::net::claim_refusal::kCooldown &&
+                       claim_table::TakeCooldownNotice(s, kDeskClaim, pinger)) {
+                // The host ended this pinger's desk a moment ago; the reconcile asks again when the cooldown is over.
+                UE_LOGI("device_occupancy: desk FSM-hold for pinging slot %u skipped -- the host ended its claim "
+                        "a moment ago", static_cast<unsigned>(pinger));
+            }
         }
     } else if (g_deskFsmHold) {
         // The ping ended (or its setter left) while our machine entry stands: release it. A

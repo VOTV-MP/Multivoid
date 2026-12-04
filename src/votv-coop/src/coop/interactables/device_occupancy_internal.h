@@ -47,16 +47,29 @@ void Refused(const std::wstring& key, uint8_t reason);
 // The claim table (claim_table.cpp): the host's arbitration table and the client's mirror of it.
 namespace claim_table {
 enum class GrantCause : uint8_t { Claim, FsmHold };
-enum class EndWhy : uint8_t { Release, Leaver, WorldDown, FsmEnd };
+enum class EndWhy : uint8_t { Release, Leaver, WorldDown, FsmEnd, Bound };
 struct GrantResult {
     bool granted = false;
     uint8_t holder = 0xFF;   // the other slot that holds the key when not granted
     uint8_t holderGen = 0;   // the generation of its grant
+    uint8_t refusal = 0;     // claim_refusal::k* when the host refused the claim (no holder then)
 };
-// HOST: write the row of `key` for `slot` (a re-grant to the holder keeps the row) and, connected, broadcast it.
+// HOST: write the row of `key` for `slot` (a re-grant to the holder keeps the row) and, connected, broadcast it. A
+// new row is held to the key's class (claim_classes): refused for a key of no class, within the cooldown after the
+// host ended this peer's claim of it, past the class's cap, past the peer's 16 rows.
 GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause);
-// HOST: erase the row of `key` and, connected, broadcast the release. False: no row.
+// HOST: erase the row of `key` and, connected, broadcast the release (the bound's end: the ended verdict, op 3,
+// and a cooldown marker for the class). False: no row.
 bool End(coop::net::Session* s, const std::wstring& key, EndWhy why);
+// HOST, each tick: ask the holder of a row older than its class's age cap to end it; end a client's row whose end
+// request has stood past the class's bound.
+void HostTick(coop::net::Session* s);
+// HOST: the first time it is asked for the cooldown marker of (key, slot) it answers true, then false.
+bool TakeCooldownNotice(coop::net::Session* s, const std::wstring& key, uint8_t slot);
+// HOST: a slot's budgets and markers start afresh (it left).
+void ForgetSlot(uint8_t slot);
+// The words of a refusal reason (claim_refusal::k*).
+const char* RefusalName(uint8_t reason);
 // HOST: the generation of the row's last grant; 0 when the key was never granted.
 uint8_t GenOf(const std::wstring& key);
 // The holder of `key` in this peer's table, 0xFF when free.
@@ -70,6 +83,11 @@ void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uin
 void FlushTally();
 void Clear();
 }  // namespace claim_table
+
+// The claim classes of the enterable devices (device_classes.cpp), registered from Install.
+namespace device_classes {
+void Register();
+}  // namespace device_classes
 
 // The desk FSM-hold and the dead clients (desk_fsm_hold.cpp).
 namespace desk_fsm_hold {
