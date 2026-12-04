@@ -36,6 +36,10 @@ void Tick();
 // the order it arrived.
 void OnState(const coop::net::SpillPayload& p);
 
+// HOST: whether the lane holds `decal` for a later Broadcast: it has landed, and its word is not sent yet. The grime lane mints
+// such a decal's element quietly (a bind goes out behind the word, at the Broadcast), whoever indexes it first.
+bool HoldsForBroadcast(void* decal);
+
 // The host's receiver of a client's spill.
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p);
 

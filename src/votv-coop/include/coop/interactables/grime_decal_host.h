@@ -37,7 +37,8 @@ void Install(coop::net::Session* session);
 void Tick();
 
 // A scan-hub pass completed (HOST, after the save-replay guard): every decal it found that has no element is minted, from the
-// place the hub's slice read, and its bind goes out. Game thread.
+// place the hub's slice read, and its bind goes out; a decal the spill lane holds for its Broadcast is minted quietly, as a leaf
+// is, and its bind goes behind its word. Game thread.
 void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull);
 
 // A decal spawned: its element is made now, so its end is told however soon it comes, and announced when its word is sent

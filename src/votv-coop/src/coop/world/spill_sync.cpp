@@ -654,6 +654,14 @@ void OnState(const coop::net::SpillPayload& p) {
     if (Valid(p)) coop::decal_inbox::PushWord(p);   // past its cap the module drops it, counted and said
 }
 
+bool HoldsForBroadcast(void* decal) {
+    for (const Landed& l : g_landed)
+        if (l.decal.Is(decal)) return true;
+    for (const ue_wrap::CachedObjRef& leaf : g_leafLanded)
+        if (leaf.Is(decal)) return true;
+    return false;
+}
+
 void OnIntent(int senderSlot, const coop::net::SpillPayload& p) {
     if (senderSlot <= 0 || senderSlot >= static_cast<int>(coop::net::kMaxPeers) || !Valid(p)) return;
     if (g_intents.size() >= kCap) return NoteIntentDropped(senderSlot, "a client intent past the host's queue cap is dropped at the door");

@@ -12,6 +12,7 @@
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/session.h"
+#include "coop/world/spill_sync.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -213,8 +214,8 @@ void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull)
         void* const decal = f.ref.Get();
         if (!decal || EidOf(decal) != kInvalidId) continue;
         DecalElement* el = Mint(decal, &f);
-        if (el) fresh.push_back(el);
-        else ++failed;
+        if (!el) ++failed;
+        else if (!coop::spill_sync::HoldsForBroadcast(decal)) fresh.push_back(el);   // a spill's decal waits for its word
     }
     // Every twin of a pass is minted before any is announced, so each bind says how many of its place the host holds.
     for (DecalElement* el : fresh) Announce(*el);
