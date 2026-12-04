@@ -24,6 +24,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -204,7 +205,8 @@ bool BloodHost(StageAwait await) {
     // The client's own copy's marks were never sent: the host holds its own and nothing else, counted by the rule the marks were,
     // round its body and round the client's (the client's word carries that spot).
     ue_wrap::FVector clientSpot{};
-    if (std::sscanf(done.c_str(), "%f %f %f", &clientSpot.X, &clientSpot.Y, &clientSpot.Z) != 3) {
+    std::istringstream word(done);
+    if (!(word >> clientSpot.X >> clientSpot.Y >> clientSpot.Z)) {
         EndW(RV::Outcome::Invalid, "the client's word did not carry the spot of its own falling body: " + done);
         return false;
     }
