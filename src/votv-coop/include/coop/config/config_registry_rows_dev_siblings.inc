@@ -101,3 +101,5 @@
 #include "coop/config/config_registry_rows_dev_director.inc"
 // The bulk transfer's drill, its misbehaving sender and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_bulk.inc"
+// The vending machine lane's drill red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_vending.inc"
