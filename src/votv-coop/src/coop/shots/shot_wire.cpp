@@ -39,7 +39,7 @@ void OnHit(int slot, const coop::net::ShotHitPayload& p) {
 void OnCue(const coop::net::ShotCuePayload& p) {
     ++g_counters.cues;
     if (p.flags & coop::net::kShotCueSpent) ++g_counters.spent;
-    // The receiver's own tests: a cue of its own slot, one not newer than its slot's last, a SPENT with no copy to end.
+    // The receiver's own tests: a cue of its own slot, one not newer than its slot's last.
     if (const char* why = show::OnCue(p)) NoteRefused(0, why);   // the host's connection is slot 0
 }
 

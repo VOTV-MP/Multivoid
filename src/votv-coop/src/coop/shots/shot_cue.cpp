@@ -50,9 +50,9 @@ bool g_ownSourceSaid = false;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// The host's own rockets that were cued and not yet spent, by shot number: the blast's birth seam closes one, and the
-// fallback tick closes one whose registry entry went dead. A place for 16; a seventeenth drops the oldest, whose copy then
-// ends at its life.
+// The host's own rockets and sticky bombs that were cued and not yet spent, by shot number: the blast's birth seam closes
+// one, and the fallback tick closes one whose registry entry went dead. A place for 16; a seventeenth drops the oldest,
+// whose copy then ends at its life.
 constexpr size_t kOpenCap = 16;
 uint16_t         g_open[kOpenCap] = {};
 size_t           g_nOpen          = 0;
@@ -156,11 +156,14 @@ void SendOwn(const Row& row, uint16_t seq, bool alt, const float origin[3], cons
     if (mask.None()) return;
     // Only a shot with a copy to end or a blast to wait for keeps a ring entry: a trace row's would only push the others out.
     if (RowHasShowCopy(row) || row.kind == Kind::Launcher) judge::NoteOwnCue(row, seq, origin, dir, end, mask);
-    if (RowHasShowCopy(row) && row.kind == Kind::Launcher) OpenRocket(seq);
+    if (row.kind == Kind::Launcher) OpenRocket(seq);
 }
 
 void SendSpent(uint8_t slot, uint16_t seq) {
-    if (slot == kHostSlot) CloseRocket(seq);
+    if (slot == kHostSlot) {
+        CloseRocket(seq);
+        judge::SpendBlast(kHostSlot, seq);
+    }
     coop::net::Session* s = HostSession();
     if (!s) return;
     judge::CueRecord rec;

@@ -56,13 +56,15 @@ struct LaneCounters {
     // copies spawned, show copies that ended (SPENT, life, evicted or gone), show copies whose own Blueprint ticked (the
     // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
     // the sounds the mirror's own audio set could not play, and show copies destroyed at once because their tick, physics or
-    // collision would not turn off.
+    // collision would not turn off, and SPENT cues that reached a watcher after their copy ended on its own (impact, life,
+    // evicted): not a refusal, only counted.
     uint64_t    showsSpawned = 0;
     uint64_t    showsEnded = 0;
     uint64_t    showTicked = 0;
     uint64_t    showNoMirror = 0;
     uint64_t    showNoSound = 0;
     uint64_t    showUnsafe = 0;
+    uint64_t    spentLate = 0;
 };
 
 LaneCounters GetCounters();

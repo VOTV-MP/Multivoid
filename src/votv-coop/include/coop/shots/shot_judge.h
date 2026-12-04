@@ -49,7 +49,8 @@ struct JudgedShot {
 // HOST: the state of the slot's shot `seq` as of `nowMs` (the blast's arrival).
 Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out);
 
-// HOST: the shot's one blast is decided, accepted or refused; a second blast that names it is refused as Spent.
+// HOST: the shot's one blast is decided, accepted or refused; a second blast that names it is refused as Spent. Slot 0 is
+// the host's own ring (NoteOwnCue): its entry is spent when its blast is born.
 void SpendBlast(uint8_t slot, uint16_t seq);
 
 // The cue a shot was sent with, as the ring kept it, for its SPENT.

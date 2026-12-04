@@ -24,8 +24,8 @@ struct ShotCuePayload;
 namespace coop::shots::show {
 
 // CLIENT: a cue that passed the receive boundary. The refusal (a static string), or null when it was played: a cue of this
-// peer's own slot, a spawning cue not newer than the last of its slot (serial arithmetic), a SPENT cue that names no show
-// copy.
+// peer's own slot, a spawning cue not newer than the last of its slot (serial arithmetic). A SPENT cue that names no show
+// copy is no refusal: its copy ended on its own first, and the lane counts it as spentLate.
 const char* OnCue(const coop::net::ShotCuePayload& p);
 
 // Play a cue with no receive test: the host's own show of a client's shot, and its SPENT. For a SPENT cue, whether a copy

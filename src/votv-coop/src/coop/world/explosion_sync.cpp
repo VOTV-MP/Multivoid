@@ -171,8 +171,8 @@ void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     // Both roles: a shot actor born inside this peer's own gun body is the shot's, on a host as on a client.
     coop::shots::OnBirth(sourceObject, result);
     if (!coop::spawn_authority::IsActiveClientSession()) {
-        // A blast born of a rocket this host's own gun body fired ends that rocket's show copies. The class test is paid
-        // only while such a rocket is cued and unspent.
+        // A blast born of a rocket or sticky bomb this host's own gun body fired ends that rocket's show copies and spends
+        // the shot's entry. The class test is paid only while such a shot is cued and unspent.
         if (coop::shots::cue::WatchingOwnBlasts()) {
             bool hostByName = false;
             if (X::ClassIdOf(R::ClassOf(result), hostByName) == static_cast<int>(X::Cls::Explosion))

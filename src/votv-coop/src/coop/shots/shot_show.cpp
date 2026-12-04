@@ -495,7 +495,11 @@ bool Play(const coop::net::ShotCuePayload& p) {
 
 const char* OnCue(const coop::net::ShotCuePayload& p) {
     if (p.slot == coop::players::Registry::Get().LocalPeerId()) return "ShotCue names this peer's own slot";
-    if (p.flags & coop::net::kShotCueSpent) return Play(p) ? nullptr : "ShotCue SPENT names no show copy";
+    // A SPENT that finds no copy came after the copy ended on its own (impact, life, evicted): the end it asks for happened.
+    if (p.flags & coop::net::kShotCueSpent) {
+        if (!Play(p)) ++detail::MutCounters().spentLate;
+        return nullptr;
+    }
     LastCue& last = g_last[p.slot];
     if (last.have && static_cast<int16_t>(static_cast<uint16_t>(p.shotSeq - last.seq)) <= 0)
         return "ShotCue seq not newer than the slot's last";

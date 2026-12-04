@@ -579,7 +579,7 @@ Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out) {
 }
 
 void SpendBlast(uint8_t slot, uint16_t seq) {
-    if (slot < 1 || slot >= coop::roster_ledger::kMaxSlots) return;
+    if (slot >= coop::roster_ledger::kMaxSlots) return;
     if (ring::Entry* e = g_slots[slot].ring.Find(seq)) e->blastSpent = true;
 }
 

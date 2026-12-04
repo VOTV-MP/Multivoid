@@ -7,7 +7,8 @@
 //     (explosion_request_host).
 //   - The host's own rocket: SPENT is sent from the explosion birth seam (explosion_sync), by the shot number the rocket was
 //     recorded under as the explosion's source; where that source does not resolve, the rocket's registry entry going dead
-//     is the event. Both find the same one-shot recipients, so the second is nothing.
+//     is the event. Both find the same one-shot recipients, so the second is nothing. The host's own sticky bomb is
+//     followed the same way (it has no copy to end): its blast, or its death, spends its entry in slot 0's ring.
 // MTA relays a bullet packet it accepted to the shooter's near list, not to everyone (CGame.cpp Packet_Bulletsync, :2577
 // RelayNearbyPacket); the near list here is the 40000 cm of the shot's origin. Game thread.
 
@@ -43,8 +44,8 @@ void SendOwn(const Row& row, uint16_t seq, bool alt, const float origin[3], cons
 // copy to end.
 void SendSpent(uint8_t slot, uint16_t seq);
 
-// Whether a rocket of the host's own is cued and not yet spent: the one test an explosion's birth pays for the host's own
-// blasts, so a host with no such rocket pays nothing.
+// Whether a rocket or sticky bomb of the host's own is cued and not yet spent: the one test an explosion's birth pays for
+// the host's own blasts, so a host with none pays nothing.
 bool WatchingOwnBlasts();
 
 // HOST: an explosion was born from `sourceObject`: when it is a rocket the host's own body recorded, its SPENT. The first
