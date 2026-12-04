@@ -8,10 +8,11 @@
 // and the mold's destroy crossed: everyone else lost the item. Now a client's use is cancelled and asked of the host
 // (coop/props/prop_act_families); granted, the client's replay destroys its own held item, as the game's verb does, and commits;
 // at the commit the host spends the hold (coop/player/hand_spend) and makes the result on its copy, the gamemode's own spawn by
-// row name or the library's replace, so the result and the end of the old prop reach every player. Two held items act on what
-// the player looks at the same way: flour's left click on a water bucket of 30 or more (the bucket's water to 5, a dough ball
-// 25 cm above it), and a scuba tank's on a scuba mask with no tank (the tank's fuel into the mask, its init). The host writes
-// the bucket (bucket_sync tells every player) or the mask (prop_verb_sync names its fuel). Game thread.
+// row name or the library's replace, so the result and the old prop's end reach every player. Flour's left click on a water
+// bucket of 30 or more (its water to 5, a dough ball 25 cm above) and a scuba tank's on a mask with no tank (the fuel into the
+// mask, its init) act on what the player looks at; the host writes the bucket (bucket_sync) or the mask (prop_verb_sync). A
+// torch on a torch holder and a camcorder on its tripod are put in place by the host's putTorch and putCamOn, on its mirror of
+// the asker's hand (the item's record), or on a new item when the mirror is gone. Game thread.
 
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -32,6 +33,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -62,15 +64,17 @@ UE_FACT_FN(kRowMold, "prop_act_usedon", L"prop_breadmold_C", L"playerUsedOn", De
 UE_FACT_FN(kRowMeatball, "prop_act_usedon", L"prop_meatball_C", L"playerUsedOn", Declared);
 UE_FACT_FN(kRowFlour, "prop_act_usedon", L"prop_flour_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowTank, "prop_act_usedon", L"prop_scubaTank_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowTorchHolder, "prop_act_usedon", L"prop_torchHolder_C", L"playerUsedOn", Declared);
+UE_FACT_FN(kRowTripod, "prop_act_usedon", L"prop_vidcamTripod_C", L"playerUsedOn", Declared);
 constexpr int kTagTray = 0x50555330, kTagMold = 0x50555331, kTagMeatball = 0x50555332, kTagFlour = 0x50555333,
-              kTagTank = 0x50555334;   // "PUS0".."PUS4"
+              kTagTank = 0x50555334, kTagTorchHolder = 0x50555335, kTagTripod = 0x50555336;   // "PUS0".."PUS6"
 constexpr const char* kDead =
     "a client's held item used on a tray, a mold, a meatball, a bucket or a scuba mask makes its result on that client alone";
 constexpr float kFlourWater = 30.f, kFlourLeaves = 5.f, kFlourInterp = 10.f, kDoughLift = 25.f;
 constexpr float kTankFuelMax = 100000.f;   // a bound on the fuel a client says its tank holds
 
 // The conversions, by the verb's kind byte: the target's class, the held item's name the game asks for, and what the host makes.
-enum Kind : uint8_t { kTray = 1, kMold = 2, kMeatball = 3, kFlour = 4, kTank = 5 };
+enum Kind : uint8_t { kTray = 1, kMold = 2, kMeatball = 3, kFlour = 4, kTank = 5, kTorch = 6, kCam = 7 };
 struct Conversion {
     const wchar_t* targetClass;
     const wchar_t* heldName;
@@ -83,15 +87,31 @@ const Conversion kConversions[] = {
     {L"prop_meatball_C", L"french_sl", "a meatball with fries"},
     {L"prop_bucket_C", nullptr, "a dough ball from flour and a water bucket"},
     {L"prop_equipment_scuba_C", nullptr, "a scuba mask filled from a tank"},
+    {L"prop_torchHolder_C", nullptr, "a torch put in a torch holder"},
+    {L"prop_vidcamTripod_C", nullptr, "a camcorder put on its tripod"},
 };
 // The held item of a kind that acts on what the player looks at, by class.
-const wchar_t* HeldClassOf(uint8_t kind) { return kind == kFlour ? L"prop_flour_C" : kind == kTank ? L"prop_scubaTank_C" : nullptr; }
+const wchar_t* HeldClassOf(uint8_t kind) {
+    switch (kind) {
+    case kFlour: return L"prop_flour_C";
+    case kTank: return L"prop_scubaTank_C";
+    case kTorch: return L"prop_torch_C";
+    case kCam: return L"prop_vidcam_C";
+    default: return nullptr;
+    }
+}
+bool IsKindOf(void* o, const wchar_t* base) {
+    if (!o || !R::IsLive(o)) return false;
+    for (void* c = R::ClassOf(o); c; c = R::SuperStructOf(c))
+        if (R::NameEquals(R::NameOf(c), base)) return true;
+    return false;
+}
 
 bool SameName(const std::wstring& a, const wchar_t* b) { return ::_wcsicmp(a.c_str(), b) == 0; }
 bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
 bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
 uint8_t KindOf(void* target) {
-    for (uint8_t k = kTray; k <= kTank; ++k)
+    for (uint8_t k = kTray; k <= kCam; ++k)
         if (IsClass(target, kConversions[k].targetClass)) return k;
     return 0;
 }
@@ -107,7 +127,7 @@ bool KindByte(const PF::Verb& v, uint8_t& out, float* fuel = nullptr) {
         if (!(f >= 0.f && f <= kTankFuelMax)) return false;
         if (fuel) *fuel = f;
     }
-    return out >= kTray && out <= kTank;
+    return out >= kTray && out <= kCam;
 }
 float FloatField(void* o, const wchar_t* name, float fallback) {
     const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
@@ -156,7 +176,8 @@ sg::Verdict PreUsedOn(const sg::Call& c) {
     void* held = nullptr;
     if (!local || !ue_wrap::miner::ReadHold(local, name, held)) return RunUnasked(0);
     // Another held item does nothing in the game's verb: it runs as it would (nothing happens).
-    if (!held || !SameName(name, kConversions[kind].heldName)) return sg::Verdict::Run;
+    if (!held || (HeldClassOf(kind) ? !IsKindOf(held, HeldClassOf(kind)) : !SameName(name, kConversions[kind].heldName)))
+        return sg::Verdict::Run;
     if (!coop::hand_item::IsLocalHandViewActor(held)) return RunUnasked(1);
     RQ::Pending p;
     p.eid = eid;
@@ -215,7 +236,7 @@ bool RunUsedOn(void* target, void* local, const PF::Verb& verb) {
     void* held = nullptr;
     if (!KindByte(verb, kind) || KindOf(target) != kind || !ue_wrap::miner::ReadHold(local, name, held) || !held)
         return false;
-    if (HeldClassOf(kind) ? !IsClass(held, HeldClassOf(kind)) : !SameName(name, kConversions[kind].heldName)) return false;
+    if (HeldClassOf(kind) ? !IsKindOf(held, HeldClassOf(kind)) : !SameName(name, kConversions[kind].heldName)) return false;
     g_replayHeld.Set(held);
     return E::DestroyActor(held);
 }
@@ -242,7 +263,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     coop::hand_item::ApplyOwedNow(session, slot);
     const std::wstring item = coop::hand_item::HeldItem(slot);
     const std::wstring cls = coop::hand_item::HeldClass(slot);
-    const bool holds = HeldClassOf(kind) ? coop::hand_item::HeldClassIs(slot, HeldClassOf(kind))
+    const bool holds = HeldClassOf(kind) ? coop::hand_item::HeldClassIsA(slot, HeldClassOf(kind))
                                          : SameName(item, kConversions[kind].heldName);
     if (cls.empty() || !holds) return Tally::FitFamilyHand;
     g_judged[slot] = Judged{true, kind, fuel, cls};
@@ -292,6 +313,19 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
         made = SpawnRow(L"doughball", ue_wrap::FVector{at.X, at.Y, at.Z + kDoughLift});
         break;
     }
+    case kTorch:
+    case kCam: {
+        // The host's mirror of the asker's hand carries the item's record; when it is gone already, a new item of the class.
+        void* item = coop::hand_item::MirrorActorForSlot(slot);
+        if (!IsKindOf(item, HeldClassOf(j.kind))) {
+            void* const cls = ue_wrap::object_index::ClassByName(HeldClassOf(j.kind));
+            item = cls ? E::SpawnActor(cls, at) : nullptr;
+        }
+        ue_wrap::ParamFrame f(item ? R::FindDispatchFunctionCached(R::ClassOf(target), j.kind == kTorch ? L"putTorch" : L"putCamOn")
+                                   : nullptr);
+        if (f.valid() && f.Set<void*>(j.kind == kTorch ? L"InputPin" : L"cam", item) && ue_wrap::Call(target, f)) made = target;
+        break;
+    }
     case kTank: {
         SetFloatField(target, L"fuel", j.fuel);
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(target), L"init"));
@@ -325,9 +359,11 @@ const PF::WatchDef kWatches[] = {{kRowTray, kTagTray, &PreUsedOn, "dough on a ba
                                  {kRowMold, kTagMold, &PreUsedOn, "dough on a bread mold", kDead},
                                  {kRowMeatball, kTagMeatball, &PreUsedOn, "fries on a meatball", kDead},
                                  {kRowFlour, kTagFlour, &PreHandLmb, "flour on a water bucket", kDead},
-                                 {kRowTank, kTagTank, &PreHandLmb, "a tank on a scuba mask", kDead}};
+                                 {kRowTank, kTagTank, &PreHandLmb, "a tank on a scuba mask", kDead},
+                                 {kRowTorchHolder, kTagTorchHolder, &PreUsedOn, "a torch in a torch holder", kDead},
+                                 {kRowTripod, kTagTripod, &PreUsedOn, "a camcorder on its tripod", kDead}};
 const PF::Family kUsedOn = {
-    static_cast<uint8_t>(N::PropActFamily::UsedOn), "used on", EL::ElementType::Prop, PF::Apply::AtCommit, kWatches, 5,
+    static_cast<uint8_t>(N::PropActFamily::UsedOn), "used on", EL::ElementType::Prop, PF::Apply::AtCommit, kWatches, 7,
     &RunUsedOn, &SpentCommit, &Judge, nullptr, &Apply, &NoteAborted, &OnRelease, &OnPeerGone, &OnDisconnect};
 const PF::Registrar kRegister(kUsedOn);
 
