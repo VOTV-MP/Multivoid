@@ -22,6 +22,7 @@ constexpr size_t kReserve = 256;
 std::vector<Entry> g_inbox;    // filling
 std::vector<Entry> g_taken;    // what the last Take handed out
 size_t g_words = 0, g_grime = 0;   // the two counts the caps bound
+bool g_doneIn = false;             // a drain-done sits in the filling buffer: a message dropped now came after it
 uint32_t g_dropped = 0;
 coop::net::RefusalTally g_tally{"spill"};   // a host message dropped at the door: the inbox was full
 
@@ -35,7 +36,7 @@ bool Push(const Entry& e, bool word) {
         ++g_dropped;
         g_tally.Note(0, word ? "a host word past the inbox cap is dropped at the door" : "a grime message past the inbox cap is dropped at the door",
                      coop::net::RefusalTally::Clock::now());
-        if (!word) coop::grime_decal_client::OnInboxDrop();
+        if (!word) coop::grime_decal_client::OnInboxDrop(g_doneIn);
         return false;
     }
     Reserve();
@@ -71,13 +72,16 @@ bool PushDone(const coop::net::DecalDrainDonePayload& done) {
     Entry e;
     e.kind = Entry::Kind::Done;
     e.done = done;
-    return Push(e, /*word=*/false);
+    const bool pushed = Push(e, /*word=*/false);
+    if (pushed) g_doneIn = true;
+    return pushed;
 }
 
 const std::vector<Entry>& Take() {
     g_taken.clear();
     g_taken.swap(g_inbox);   // the filling buffer becomes the applied one, and the applied one's storage fills next
     g_words = g_grime = 0;
+    g_doneIn = false;
     Reserve();
     return g_taken;
 }
@@ -89,6 +93,7 @@ void Flush() { g_tally.Flush(coop::net::RefusalTally::Clock::now()); }
 void Clear() {
     g_inbox.clear();
     g_words = g_grime = 0;
+    g_doneIn = false;
 }
 
 }  // namespace coop::decal_inbox

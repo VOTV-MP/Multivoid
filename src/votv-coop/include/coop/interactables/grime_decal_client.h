@@ -91,7 +91,8 @@ bool DrainDoneApplied(uint32_t& passBeginSeq);
 // no element holds is lowered here and asked of no one.
 void OnLocalFall(void* decal, float process);
 
-// A grime message was dropped at the door (the decal inbox was full): the lane says it has diverged, once per world.
-void OnInboxDrop();
+// A grime message was dropped at the door (the decal inbox was full): the lane says it has diverged, once per world. `afterDrainDone`:
+// the inbox already held the drain-done when it came, so it is a live message and the drain is not damaged by it.
+void OnInboxDrop(bool afterDrainDone);
 
 }  // namespace coop::grime_decal_client

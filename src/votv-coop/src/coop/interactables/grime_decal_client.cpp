@@ -91,7 +91,8 @@ uint32_t g_doneRows = 0, g_doneUnminted = 0, g_rowsApplied = 0;   // the drain-d
 bool g_armed = false;          // `grime: sweep armed` is said in this world
 bool g_premise = false;        // a full pass that began after the sweep's floor has completed
 bool g_doneBoundDrop = false;  // a waiting element or debt was dropped past the bound before the drain-done was applied
-bool g_drainDamaged = false;   // a grime message was dropped at the door before the drain-done was applied
+bool g_drainDamaged = false;   // a grime message that came ahead of the drain-done was dropped at the door
+uint64_t g_seqAtDone = 0;      // g_seq when the drain-done was applied: an element made at or before it is a row of the drain
 bool g_swept = false;
 uint32_t g_sweepCandidates = 0, g_sweepDestroyed = 0;   // what the sweep's line said (the drills read them)
 
@@ -154,7 +155,7 @@ void SyncWorld() {
     g_divergedSaid = g_ownEndSaid = false;
     g_drainDone = false;
     g_drainDoneSeq = 0;
-    g_entry = g_doneEntry = 0;
+    g_entry = g_doneEntry = g_seqAtDone = 0;
     g_announceSeq = g_doneRows = g_doneUnminted = g_rowsApplied = 0;
     g_armed = g_premise = g_doneBoundDrop = g_drainDamaged = g_swept = false;
     g_sweepCandidates = g_sweepDestroyed = 0;
@@ -557,6 +558,7 @@ void ApplyDrainDone(const N::DecalDrainDonePayload& d) {
     g_drainDone = true;
     g_drainDoneSeq = coop::grime_sync::PassBeginSeq();
     g_doneEntry = g_entry;
+    g_seqAtDone = g_seq;
     g_doneRows = d.rows;
     g_doneUnminted = d.unminted;
     g_doneBoundDrop = g_overBound > 0;
@@ -599,11 +601,16 @@ size_t DestroyCandidates(const std::vector<void*>& list) {
 }  // namespace
 
 void SweepTick() {
-    if (g_swept || !g_drainDone || !g_premise || !g_session || g_session->role() != N::Role::Client) return;
-    SyncWorld();
+    if (!g_session || g_session->role() != N::Role::Client) return;
+    SyncWorld();   // first: a world change clears the flags below, and a stale world's pass must not latch the new one's sweep
+    if (g_swept || !g_drainDone || !g_premise) return;
     g_swept = true;
     std::vector<void*> list;
     Candidates(list);
+    // The valve counts the drain's own rows still waiting: an element a live bind made after the drain-done is not one.
+    size_t pending = 0;
+    for (const auto& kv : g_elems)
+        if (!kv.second.Bound() && kv.second.seq <= g_seqAtDone) ++pending;
     const char* incomplete = nullptr;
     if (g_doneUnminted > 0) incomplete = "the host could not give every decal an element";
     else if (g_drainDamaged) incomplete = "a grime message of the drain was dropped at the door";
@@ -612,14 +619,14 @@ void SweepTick() {
     size_t destroyed = 0;
     if (incomplete) {
         UE_LOGW("grime: no sweep -- the drain is incomplete: %s", incomplete);
-    } else if (g_pending * 2 > g_doneRows) {
+    } else if (pending * 2 > g_doneRows) {
         // A defect detector: when most of the drain's rows found no decal, the bind key is broken and a sweep would destroy the
         // world. A stale-fallback join has many candidates and few pending rows, so it sweeps.
-        UE_LOGW("grime: bind key mismatch, %zu of %u rows pending", g_pending, static_cast<unsigned>(g_doneRows));
+        UE_LOGW("grime: bind key mismatch, %zu of %u rows pending", pending, static_cast<unsigned>(g_doneRows));
     } else if (!SweepOff()) {
         destroyed = DestroyCandidates(list);
     }
-    UE_LOGI("grime: sweep drain=%u pending=%zu candidates=%zu destroyed=%zu%s", static_cast<unsigned>(g_doneRows), g_pending, list.size(),
+    UE_LOGI("grime: sweep drain=%u pending=%zu candidates=%zu destroyed=%zu%s", static_cast<unsigned>(g_doneRows), pending, list.size(),
             destroyed, SweepOff() ? " (off)" : "");
     g_sweepCandidates = static_cast<uint32_t>(list.size());
     g_sweepDestroyed = static_cast<uint32_t>(destroyed);
@@ -640,10 +647,12 @@ bool DrainDoneApplied(uint32_t& passBeginSeq) {
     return true;
 }
 
-void OnInboxDrop() {
+void OnInboxDrop(bool afterDrainDone) {
     SyncWorld();
     ++g_dropped;
-    if (!g_drainDone) g_drainDamaged = true;   // a row or a change of the drain may be the one lost: the sweep would destroy what it names
+    // A row or a change of the drain may be the one lost, when the message came ahead of the drain-done: the sweep would destroy what
+    // it names. One that came after the drain-done's own entry is a live message, not the drain's.
+    if (!afterDrainDone && !g_drainDone) g_drainDamaged = true;
     Diverged("a grime message was dropped at the door: the decal inbox was full");
 }
 
