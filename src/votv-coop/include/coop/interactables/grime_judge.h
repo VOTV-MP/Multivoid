@@ -52,6 +52,7 @@ struct Stats {
     uint64_t refusedPose = 0;             // HOST: a sponge or fixer in hand, the sender's pose did not read at the reach check
     uint64_t refusedUnbound = 0;          // HOST: an ask for a decal the sender holds no bind of
     uint64_t refusedGen = 0;              // HOST: an ask naming another generation of the element's id
+    uint64_t fences = 0;            // HOST: drill markers (kGrimeStrokes) answered with the fence line, once each
     uint64_t held = 0;              // CLIENT: destroys cancelled at the source
     uint64_t heldOff = 0;           // CLIENT: destroys left to run (the red arm's)
 };
@@ -62,6 +63,11 @@ void Tick(coop::net::Session& session);
 
 // HOST: a GrimeChange ask from a client, the dispatcher's case, after the receive boundary (coop/interactables/grime_decal_wire).
 void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, uint8_t senderSlot);
+
+// HOST, DEV-DRILL ONLY: a client's drill marker of its strokes (coop/dev/drill_marker, kGrimeStrokes) arrived. It is behind every ask
+// the client sent, on the same ordered stream, so once the slot's queue is empty (at once when no ask is queued) the host says
+// `grime-judge: fence slot=<n>` and counts it in Stats::fences: everything the client asked has been judged and sent. Game thread.
+void OnStrokesMarker(uint8_t senderSlot);
 
 // CLIENT. The destroy of a grime decal is held (the seam above) unless a lane of ours destroys it: a scope of this type
 // lets the destroys inside it through (the lane's apply of the host's end, a spill the spill lane removes). Game thread.

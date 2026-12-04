@@ -489,7 +489,7 @@ void TwinCleanHost() {
         held = here.size();
         if (here.empty()) return;
         grimeLane = coop::grime_decal_host::EidOf(here.front()) != coop::element::kInvalidId &&
-                    !coop::config::ResolveFlag(::coop::config_registry::rows::grime_end_send_off);
+                    !coop::config::ResolveFlag(::coop::config_registry::rows::grime_end_off);
     });
     if (held != twins) {
         Abort(held == 0 ? "the host holds no mark at the place it staged"

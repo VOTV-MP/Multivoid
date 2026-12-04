@@ -130,8 +130,9 @@ are the client's own rebuild churn, and broadcasting them would destroy the host
 (a bare client join would strip the host of most of its keyed props), so the destroy seam runs
 inside a world-load episode that suppresses the broadcast
 (`coop/session/world_load_episode`). The loader's last step is the gamemode's `loadObjects`, the
-world's save replay. It deletes the map's own grime decals and spawns the save's at the same keys; those deletes are
-no wipe, so the grime lane's index forgets everything as the replay begins (`coop/interactables/grime_sync`). A rehost
+world's save replay. It deletes the map's own grime decals and spawns the save's at the same places; those deletes are
+no end, so the host retires every grime element without an end as the replay begins and mints the save's decals anew
+(`coop/interactables/grime_decal_host`). A rehost
 in one game process had read them as wipes to zero and lowered 889 of the save's decals with them
 (Ghezra/Multivoid#36) `[V]` (the reload-churn autotest's host arm, `VOTVCOOP_RUN_RELOAD_CHURN=1 VOTVCOOP_RELOAD_HOST=1`,
 build 4be79d00: a rehost whose replay ran with the session live lowered none, and with the lane's watch of the replay off
@@ -495,8 +496,8 @@ has nothing to send when someone joins. Two residuals are accepted by design: on
 not raise the game's own active-event counter, whose save and pause blocks the mod holds anyway.
 
 The fallen leaves of an autumn are a **replay**: the host keeps them in a record of their own, apart from the spills, and
-sends it again with the spills to a joiner, who makes each at the host's place; a leaf's end reaches a joiner by the grime
-lane's snapshot of ended keys, and no other message. The `leaves_join` arm of the clean drill proves it (a client rejoins
+sends it again with the spills to a joiner, who makes each at the host's place; a leaf's end reaches a joiner that holds
+its bind as the host's `kEnd` of the leaf's grime element, and no other message. The `leaves_join` arm of the clean drill proves it (a client rejoins
 after the leaves fell and must hold the host's at the host's places) `[?]`: built, not yet run.
 
 ## Known limits

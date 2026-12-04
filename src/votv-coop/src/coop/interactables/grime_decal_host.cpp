@@ -69,8 +69,8 @@ bool     g_unmintedSaid = false;
 bool     g_streamSaid = false;
 bool     g_endSubscribed = false;
 
-bool EndSendOff() {
-    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_end_send_off);
+bool EndOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_end_off);
     return off;
 }
 
@@ -174,7 +174,7 @@ void OnDecalEnd(const DS::Death& d) {
         }
         coop::grime_census::MeasureStreamOut(held ? d.actor : nullptr, el->bits[0], el->bits[1], el->bits[2]);
     }
-    if (el->announced && !EndSendOff()) {
+    if (el->announced && !EndOff()) {
         coop::grime_decal_drain::SendChange(N::GrimeChange{static_cast<uint16_t>(d.eid), N::grime_op::kEnd, g_gen[d.eid], 0.f});
         if (!d.streamedOut && coop::decal_end_tally::Armed())
             coop::decal_end_tally::Note(coop::decal_end_tally::Lane::GrimeSent, held ? R::ClassNameOf(d.actor) : std::wstring(),

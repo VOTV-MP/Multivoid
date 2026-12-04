@@ -2,6 +2,7 @@
 
 #include "coop/dev/drill_marker.h"
 
+#include "coop/interactables/grime_judge.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
 
@@ -58,6 +59,9 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p) {
     g_ring[p.tag][index % kRing].store(p.token, std::memory_order_release);
     g_last[p.tag].store(p.token, std::memory_order_release);
     g_count[p.tag].fetch_add(1, std::memory_order_acq_rel);
+    // The one marker a lane acts on: the grime judge's fence (the marker is behind the asks, so it fences them).
+    if (p.tag == static_cast<uint16_t>(Tag::kGrime) && p.token == kGrimeStrokes && senderSlot > 0)
+        coop::grime_judge::OnStrokesMarker(static_cast<uint8_t>(senderSlot));
 }
 
 uint32_t Last(Tag tag) {

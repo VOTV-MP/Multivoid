@@ -26,7 +26,7 @@ CFG_ENUM(clean_drill, "clean_drill", "dev", "off", "off|clean|leaves|leaves_join
     "PASS|FAIL|INVALID'. leaves_join -- the late-join answer, TWO peers (the host and the first client, mp.py --clients 1 "
     "--rejoin): the host grows its fallen leaves, the client holds them, then leaves and joins again (its second life run "
     "with leaves_rejoin), and must hold the host's leaves at the host's places: 'rig: VERDICT grime-leaves-join "
-    "PASS|FAIL|INVALID' said by the host. Red arms: grime_end_send_off (clean) and leaves_lane_off (leaves, leaves_join). "
+    "PASS|FAIL|INVALID' said by the host. Red arms: grime_end_off (clean) and leaves_lane_off (leaves, leaves_join). "
     "It MUTATES the world.")
 CFG_FLAG(leaves_rejoin, "leaves_rejoin", "dev", false, "VOTVCOOP_LEAVES_REJOIN",
     "Drill (leaves_join), the REJOINED client's second life only (mp.py --rejoin-env): it needs no barrier with the other "
@@ -78,11 +78,10 @@ CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer|ke
     "host's: 'spill-drill: twin_layer host=<n> (<values>) client=<m> (<values>)'. key_walk -- a measure arm (with grime_key_measure): the "
     "host walks with the director from where it stands to the KPP gate and back to the base's bed spot, so the grime decals "
     "stream out and in: 'spill-drill: key_walk streamedOut=<k> restream=<m> equal=<e>', PASS when both legs arrived. It MUTATES the world.")
-CFG_FLAG(grime_end_send_off, "grime_end_send_off", "dev", false, "VOTVCOOP_GRIME_END_SEND_OFF",
-    "Developer red arm of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, spill_drill=twin_clean): never set; on the host. "
-    "The grime lane sends no end of a decal that ended. Measured: the spill lane's own end of each mark covers it (it ended all "
-    "three on the client), so the arm still reads PASS (host=0, client=0) until the two lanes' double ownership of an end is "
-    "folded; it must say 'rig: VERDICT spill-drill FAIL' once one lane owns the end.")
+CFG_FLAG(grime_end_off, "grime_end_off", "dev", false, "VOTVCOOP_GRIME_END_OFF",
+    "Developer red arm of the clean drill (clean_drill=clean) and of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, "
+    "spill_drill=twin_clean): never set; on the host. The grime lane sends no end of a decal that ended, so the clients keep "
+    "every decal the host lost and each drill must say 'rig: VERDICT ... FAIL' naming the decals that stood.")
 CFG_FLAG(grime_rain_open, "grime_rain_open", "dev", false, "VOTVCOOP_GRIME_RAIN_OPEN",
     "Developer red arm of the grime judge's drill (grime_dry): never set; on the host. The rain route of the judge skips its "
     "checks (the host's own rain, the decal's rain test, the roof and the radius), so an empty hand's fall on a dry host is "

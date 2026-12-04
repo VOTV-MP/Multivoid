@@ -134,6 +134,7 @@ struct Slot {
     uint32_t windowAsks = 0;
     size_t   windowPeak = 0;
     size_t   windowOwed = 0;
+    uint32_t fenceOwed = 0;   // drill markers of this sender's strokes that wait for its queue to empty
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
@@ -572,6 +573,16 @@ void SayWindow(uint8_t slot, Slot& sl, uint64_t now) {
     sl.windowOwed = 0;
 }
 
+// A sender's asks are all judged: nothing queued, nothing coalesced into a queued ask, no answer owed.
+bool Drained(const Slot& sl) { return sl.queue.empty() && sl.asked.empty() && sl.owed.empty(); }
+
+void SayFences(uint8_t slot, Slot& sl) {
+    for (; sl.fenceOwed > 0; --sl.fenceOwed) {
+        ++g_stats.fences;
+        UE_LOGI("grime-judge: fence slot=%u", static_cast<unsigned>(slot));
+    }
+}
+
 void Tick(coop::net::Session& session) {
     SettleSeam();
     ArmSeam(session);
@@ -584,6 +595,7 @@ void Tick(coop::net::Session& session) {
             return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
         });
         if (!sl.owed.empty()) AnswerOwed(slot, sl);
+        if (sl.fenceOwed > 0 && Drained(sl)) SayFences(slot, sl);
         SayWindow(slot, sl, now);
     }
 }
@@ -639,6 +651,13 @@ void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, ui
     sl.asked.emplace(change.eid, Ask{change.value, change.gen});
 }
 
+void OnStrokesMarker(uint8_t senderSlot) {
+    if (senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
+    Slot& sl = g_slots[senderSlot];
+    ++sl.fenceOwed;
+    if (Drained(sl)) SayFences(senderSlot, sl);   // no ask came, or every one is judged: the fence stands at once
+}
+
 void OnDisconnect() {
     const Stats& t = g_stats;
     if (t.asked || t.held || t.heldOff)
@@ -661,6 +680,7 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(t.held),
                 static_cast<unsigned long long>(t.heldOff));
     g_stats = Stats{};
+    for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) g_slots[slot].fenceOwed = 0;
     g_rainLast.clear();
     g_refusals.Clear();
     coop::grime_decal_wire::Clear();
