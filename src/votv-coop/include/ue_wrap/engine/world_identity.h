@@ -36,6 +36,12 @@ void* CurrentWorld();
 // dereferences it.
 void* WorldOf(void* obj);
 
+// Whether `obj` belongs to a gameplay world (the untitled map, WorldKind::Gameplay) rather than the menu, the preload or
+// a tutorial map, by the world its own outer chain names, not the current world's refreshed answer: a watch inside a level
+// load asks it of the object being loaded. False when `obj` is not world-scoped or its world is not live. `obj` must be live
+// at the call. Game thread.
+bool IsGameplayWorldOf(void* obj);
+
 // Which of the game's worlds is current, the question every world gate actually asks,
 // answered by the one reader a dying world cannot hold alive. Computed inside the refresh, at
 // the instant the pointer comes out of the engine's own field, because the identity above

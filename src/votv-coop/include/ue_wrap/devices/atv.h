@@ -86,6 +86,11 @@ bool  GetBroken(void* atv);
 bool  SetBroken(void* atv, bool v);
 bool  CallUpdHealth(void* atv);
 
+// The ATV's own april1st: its begin play writes it from the machine's date (ATV.cpp:2795-2808), and the gamemode keeps one
+// of its own. False, `out` unchanged or nothing written, on null or a class without the property. Game thread.
+bool  GetApril1st(void* atv, bool& out);
+bool  SetApril1st(void* atv, bool v);
+
 // The battery: `battery`, a float charge, kNoBattery when none is fitted (the game's unscrewPanel writes -1, and a
 // fit takes the held battery's charge). `CallUpdBattery` is the game's repaint of it (the back lights, the lights).
 // GetBattery reads kNoBattery on null or an unresolved field; BatteryResolved says which. Game thread.

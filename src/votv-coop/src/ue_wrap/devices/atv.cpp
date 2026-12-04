@@ -324,6 +324,24 @@ bool SetBroken(void* atv, bool v) {
 
 bool CallUpdHealth(void* atv) { return atv && component_calls::CallParamlessNamed(atv, L"updHealth"); }
 
+bool GetApril1st(void* atv, bool& out) {
+    static R::BoolOffset s_april{L"april1st"};
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!atv || !s_april.Of(atv, off, mask)) return false;
+    out = ReadBit(atv, off, mask);
+    return true;
+}
+
+bool SetApril1st(void* atv, bool v) {
+    static R::BoolOffset s_april{L"april1st"};
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!atv || !s_april.Of(atv, off, mask)) return false;
+    WriteBit(atv, off, mask, v);
+    return true;
+}
+
 bool BatteryResolved() { return g_batteryOff >= 0; }
 
 float GetBattery(void* atv) {

@@ -158,6 +158,10 @@ bool SessionLayerPut(const Row* row, const std::string& text) {
     return true;
 }
 
+bool SessionLayerValue(const config_registry::StringRow& row, std::string& out) {
+    return internal::SessionLayerGet(row.row, out);
+}
+
 void SessionLayerEnd() {
     std::vector<const Row*> held;
     bool had = false;

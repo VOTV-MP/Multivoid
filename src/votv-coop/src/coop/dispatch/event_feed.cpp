@@ -42,6 +42,7 @@
 #include "coop/session/world_ready_answer.h"  // the host's answer to ClientWorldReady
 #include "coop/session/grants_sync.h"  // HostTick: the local dev grants to a proved slot
 #include "coop/session/server_settings_sync.h"  // HostTick: the snapshot to a ready slot
+#include "coop/world/holiday_sync.h"  // HostTick: world.holidays resolved before the first snapshot
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
@@ -165,6 +166,8 @@ void Update(net::Session& session, void* localPlayer) {
                 session, slot, joinPayload, joinPayloadBuilt);
         }
     }
+    // The host's holidays settle into their row first, so no snapshot below carries `auto`.
+    coop::holiday_sync::HostTick(session);
     // The host's server-scope settings follow the Join: the snapshot to each slot that is ready.
     coop::server_settings_sync::HostTick(session);
     // The local dev grants follow: each proved client's own bits, and the host's own.

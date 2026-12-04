@@ -150,6 +150,7 @@
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/props/printer_sync.h"            // a 3D print and its printed object
+#include "coop/world/holiday_sync.h"   // the world's holidays are the host's: a client's setJolly and its ATVs
 #include "coop/props/glowstick_sync.h"   // a glowstick stuck to a surface, on every peer
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -258,6 +259,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::atv_gate::Install(&session);  // an ATV's acts at their own functions, from the load window on
     coop::kerfur_dress_sync::Install(&session);  // an Omega's outfit: the watch on its updateDrip, from the load window on
     coop::printer_sync::Install(&session);  // a 3D print: a client's press, its parked printer and the host's job, watched from the load window on
+    coop::holiday_sync::Install(&session);  // a client's setJolly takes the host's holidays, and its ATV's april1st: watched from the load window on
 }
 
 void Install(coop::net::Session& session) {

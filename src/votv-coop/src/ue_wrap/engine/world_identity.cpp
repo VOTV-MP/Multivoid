@@ -248,6 +248,11 @@ void* WorldOf(void* obj) {
     return nullptr;
 }
 
+bool IsGameplayWorldOf(void* obj) {
+    void* const world = WorldOf(obj);
+    return world && R::IsLive(world) && R::NameContains(R::NameOf(world), kGameplayWorldSubstr);
+}
+
 void* CurrentWorld() {
     // Only the game thread may walk engine memory; everyone else reads the publish.
     if (ue_wrap::game_thread::IsGameThread()) RefreshOnGameThread_();

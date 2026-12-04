@@ -298,6 +298,13 @@ CFG_FLAG(world_backrooms, "world.backrooms", "world", true, nullptr,
     "their visit ends."))
 CFG_ROWFLAGS(world_backrooms, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_backrooms, L10N_MARK("Allow the backrooms"))
+CFG_STRING(world_holidays, "world.holidays", "world", "auto", "VOTVCOOP_HOLIDAYS", false,
+    "The holidays this server's world is in, for every player: auto (the host's own date decides, as in single player), none, "
+    "or a comma-separated set of halloween, christmas, easter and april1st. A player who joins takes the host's set for "
+    "the world's holiday decorations, the witch broom, the winter and the ATV's April Fools look, whatever the date on their own "
+    "machine. Things the host's world decided when it loaded keep the date-based holidays; everything after the session "
+    "starts, and every joiner, holds this set. Not a pane row.")
+CFG_ROWFLAGS(world_holidays, kRowServer | kRowReplicated | kRowLive)
 CFG_FLAG(net_hunger_shared, "net.hunger_shared", "net", false, "VOTVCOOP_NET_HUNGER_SHARED",
     L10N_MARK("Each player gets hungry slower the more players are in the game (about three quarters of the normal "
     "rate for two players, just over half for four), so a larger group does not need a "

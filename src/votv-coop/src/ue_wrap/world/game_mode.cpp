@@ -2,6 +2,7 @@
 
 #include "ue_wrap/world/game_mode.h"
 
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -59,6 +60,46 @@ bool FungunHoldAllowed() {
     if (GamemodeBool(gm, s_halloween, v) && v) return true;
     return GamemodeBool(gm, s_unlock, v) && v;
 }
+
+namespace {
+
+// The four holiday members of the gamemode as bits: the byte and the mask the class declares each with, found by name per
+// class object (isHalloween, isChristmas, isEaster, april1st, in that order).
+bool HolidayPlaces(void* gm, uint8_t* (&b)[4], uint8_t (&m)[4]) {
+    static R::BoolOffset s_member[4] = {R::BoolOffset{L"isHalloween"}, R::BoolOffset{L"isChristmas"},
+                                        R::BoolOffset{L"isEaster"}, R::BoolOffset{L"april1st"}};
+    if (!gm) return false;
+    for (int i = 0; i < 4; ++i) {
+        int32_t off = -1;
+        if (!s_member[i].Of(gm, off, m[i])) return false;
+        b[i] = static_cast<uint8_t*>(gm) + off;
+    }
+    return true;
+}
+
+}  // namespace
+
+bool ReadHolidays(void* gamemode, Holidays& out) {
+    uint8_t* b[4];
+    uint8_t m[4];
+    if (!HolidayPlaces(gamemode, b, m)) return false;
+    out.halloween = (*b[0] & m[0]) != 0;
+    out.christmas = (*b[1] & m[1]) != 0;
+    out.easter = (*b[2] & m[2]) != 0;
+    out.april1st = (*b[3] & m[3]) != 0;
+    return true;
+}
+
+bool WriteHolidays(void* gamemode, const Holidays& h) {
+    uint8_t* b[4];
+    uint8_t m[4];
+    if (!HolidayPlaces(gamemode, b, m)) return false;
+    const bool v[4] = {h.halloween, h.christmas, h.easter, h.april1st};
+    for (int i = 0; i < 4; ++i) *b[i] = v[i] ? static_cast<uint8_t>(*b[i] | m[i]) : static_cast<uint8_t>(*b[i] & ~m[i]);
+    return true;
+}
+
+bool CallSetJolly(void* gamemode) { return gamemode && component_calls::CallParamlessNamed(gamemode, L"setJolly"); }
 
 const wchar_t* Name(int ord) { return IsValid(ord) ? kNames[ord] : nullptr; }
 
