@@ -11,18 +11,41 @@ LaneCounters g_counters;
 
 constexpr const char* kOther = "other";
 
-// The reasons that get a slot of their own: the last slot of the table is "other"'s, so no reason is ever relabelled.
+// The reasons that get a slot of their own: the last slot of a table is "other"'s, so no reason is ever relabelled.
 constexpr size_t kOwnSlots = kReasonCap - 1;
+
+// How many of `why` the table of `n` reasons holds, compared by text.
+uint64_t CountOf(const ReasonCount (&table)[kReasonCap], size_t n, const char* why) {
+    for (size_t i = 0; i < n; ++i)
+        if (std::strcmp(table[i].why, why) == 0) return table[i].n;
+    return 0;
+}
+
+// One more of `why` in the table of `n` reasons.
+void Bump(ReasonCount (&table)[kReasonCap], size_t& n, const char* why) {
+    for (size_t i = 0; i < n; ++i) {
+        if (std::strcmp(table[i].why, why) != 0) continue;
+        ++table[i].n;
+        return;
+    }
+    if (n < kOwnSlots) {
+        table[n++] = ReasonCount{why, 1};
+        return;
+    }
+    // Every own slot is taken: a new reason lands in the last slot, which has held nothing else.
+    ReasonCount& other = table[kOwnSlots];
+    other.why          = kOther;
+    ++other.n;
+    n = kReasonCap;
+}
 
 }  // namespace
 
 LaneCounters GetCounters() { return g_counters; }
 
-uint64_t RefusedFor(const LaneCounters& c, const char* why) {
-    for (size_t i = 0; i < c.nReasons; ++i)
-        if (std::strcmp(c.reasons[i].why, why) == 0) return c.reasons[i].n;
-    return 0;
-}
+uint64_t RefusedFor(const LaneCounters& c, const char* why) { return CountOf(c.reasons, c.nReasons, why); }
+
+uint64_t EntryRefusedFor(const LaneCounters& c, const char* why) { return CountOf(c.entryReasons, c.nEntryReasons, why); }
 
 namespace detail {
 
@@ -30,20 +53,12 @@ LaneCounters& MutCounters() { return g_counters; }
 
 void NoteRefusal(const char* why) {
     ++g_counters.refused;
-    for (size_t i = 0; i < g_counters.nReasons; ++i) {
-        if (std::strcmp(g_counters.reasons[i].why, why) != 0) continue;
-        ++g_counters.reasons[i].n;
-        return;
-    }
-    if (g_counters.nReasons < kOwnSlots) {
-        g_counters.reasons[g_counters.nReasons++] = ReasonCount{why, 1};
-        return;
-    }
-    // Every own slot is taken: a new reason lands in the last slot, which has held nothing else.
-    ReasonCount& other = g_counters.reasons[kOwnSlots];
-    other.why          = kOther;
-    ++other.n;
-    g_counters.nReasons = kReasonCap;
+    Bump(g_counters.reasons, g_counters.nReasons, why);
+}
+
+void NoteEntryRefusal(const char* why) {
+    ++g_counters.entriesRefused;
+    Bump(g_counters.entryReasons, g_counters.nEntryReasons, why);
 }
 
 void ResetCounters() { g_counters = LaneCounters{}; }

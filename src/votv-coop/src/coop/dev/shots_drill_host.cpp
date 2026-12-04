@@ -5,6 +5,7 @@
 // The cue is the one thing the host may be told not to do (shots_cue_off): its DONE line then says cue=off, which the
 // watcher's half takes as its own FAIL. The host's own check of that knob is that it took effect, no cue sent.
 // A forged arm (not_holder, impact_over) is decided at the refusal instead: refused for the arm's reason is PASS, judged is FAIL.
+// A hit arm (forged_key, extra_hits) spawns a creature before its ready line and is decided at the judge's entry counters.
 // The join arm runs the stage and the judge twice: the second round begins on a ready line of a new watcher.
 
 #include "shots_drill_detail.h"  // co-located private header (src tree, not include/)
@@ -14,13 +15,19 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/spawn_npc.h"
+#include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/world/explosion_request.h"
 
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
 #include <chrono>
@@ -28,6 +35,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -47,6 +55,7 @@ struct Host {
     Clock::time_point        stageAt{}, judgeAt{};
     SH::LaneCounters         sh0{};
     ER::Counters             er0{};
+    bool                     targetMade = false;  // a hit arm's creature is spawned
     bool                     armed = false;  // the chat history is being recorded
     int                      life = 1;       // the join arm's second life is the second watcher's
     std::vector<std::string> sawTails;       // the watcher ready lines' tails the stage has taken (the join arm)
@@ -98,6 +107,41 @@ bool Staged(const Spec& sp) {
     return true;
 }
 
+// How far ahead of the shooter's puppet a hit arm's creature is spawned: close enough that the line of sight to it is clear,
+// as creature_hit_drill spawns its own ahead of the puppet.
+constexpr float kTargetAheadCm = 500.f;
+constexpr const wchar_t* kTargetPath = L"/Game/objects/npc/npc_zombie.npc_zombie_C";
+
+// A hit arm's target: a zombie spawned ahead of the shooter's puppet through the host's own NPC lane, so the shooter finds
+// its mirror and names its element. False, with the arm said INVALID, when it was not made.
+bool SpawnTarget(const Spec& sp) {
+    namespace P = ue_wrap::profile;
+    coop::RemotePlayer* rp     = coop::players::Registry::Get().Puppet(kShooterSlot);
+    void*               puppet = rp ? rp->GetActor() : nullptr;
+    ue_wrap::FVector    at{};
+    ue_wrap::FRotator   facing{};
+    void* cls = ue_wrap::object_index::ClassByName(P::name::NpcClass_Zombie);
+    if (!cls) cls = ue_wrap::asset_load::LoadObjectByPath(kTargetPath);
+    if (!cls || !puppet || !ue_wrap::engine::TryGetActorLocation(puppet, at) ||
+        !ue_wrap::engine::TryGetActorRotation(puppet, facing)) {
+        Invalid("host", sp, "the target's class or the shooter's puppet pose could not be read (class=%d puppet=%d)", cls ? 1 : 0,
+                puppet ? 1 : 0);
+        return false;
+    }
+    const float yaw = facing.Yaw * 0.01745329252f;
+    at.X += std::cos(yaw) * kTargetAheadCm;
+    at.Y += std::sin(yaw) * kTargetAheadCm;
+    void* creature = coop::dev::spawn_npc::SpawnAt(P::name::NpcClass_Zombie, at);
+    const coop::element::ElementId eid =
+        creature ? coop::element::Registry::Get().EidForActor(creature) : coop::element::kInvalidId;
+    if (eid == coop::element::kInvalidId) {
+        Invalid("host", sp, "the target was not made or not enrolled as an Npc element (spawned=%d)", creature ? 1 : 0);
+        return false;
+    }
+    Info("host spawned the hit target eid=%u", static_cast<unsigned>(eid));
+    return true;
+}
+
 // Whether the watcher said it is ready. The join arm's second life is a new process whose line has a tail the first one's did
 // not: a ready line the stage has not taken yet.
 bool WatcherSaid(const Spec& sp) {
@@ -125,6 +169,11 @@ void Stage(coop::net::Session& s, const Spec& sp) {
             Finish();
         }
         return;
+    }
+    // A hit arm's creature exists before the line that sends the shooter to find it.
+    if (HitsTarget(sp) && !h.targetMade) {
+        if (!SpawnTarget(sp)) return Finish();
+        h.targetMade = true;
     }
     // The shooter fires on this line, so every baseline is taken before it is said.
     h.sh0 = SH::GetCounters();
@@ -157,10 +206,59 @@ void JudgeForged(const Spec& sp) {
     Finish();
 }
 
+// The verdict of a hit arm's forged entries, decided at the host's counted outcome for them: every entry has its verdict, and
+// the arm's refusal holds (PASS), or an entry was applied that must not be, or another reason refused one (FAIL). Null while
+// the count is short; else the failure's text, or "" for the pass.
+const char* EntriesVerdict(const Spec& sp, const SH::LaneCounters& now, char* text, size_t n) {
+    switch (EntriesOutcome(sp, now, g_h.sh0, text, n)) {
+    case Entries::Waiting: return nullptr;
+    case Entries::Held: return "";
+    case Entries::Applied:
+    case Entries::WrongReason: return text;
+    }
+    return nullptr;
+}
+
+// forged_key: the report is refused for its own reason first (the shot is a refused one), then the ShotHit's entry decides.
+void JudgeKey(const Spec& sp) {
+    Host& h = g_h;
+    Edge(h.judgeAt);
+    const SH::LaneCounters now = SH::GetCounters();
+    char text[240] = "";
+    switch (ForgedOutcome(sp, now, h.sh0, text, sizeof(text))) {
+    case Forged::Waiting:
+        if (Past(h.judgeAt, kBound)) {
+            Invalid("host", sp, "the forged report was neither refused nor judged within the bound");
+            Finish();
+        }
+        return;
+    case Forged::Judged:
+    case Forged::WrongReason: return HostFail(sp, "%s", text);
+    case Forged::Refused: break;
+    }
+    // A message the receive boundary refused is no entry the judge will count: the verdict is known.
+    for (size_t i = 0; i < now.nReasons; ++i)
+        if (now.reasons[i].why && std::strcmp(now.reasons[i].why, sp.refuses) != 0 &&
+            now.reasons[i].n > SH::RefusedFor(h.sh0, now.reasons[i].why))
+            return HostFail(sp, "a message of the forged shot was refused (%s)", now.reasons[i].why);
+    const char* verdict = EntriesVerdict(sp, now, text, sizeof(text));
+    if (!verdict) {
+        if (Past(h.judgeAt, kBound)) {
+            Invalid("host", sp, "the forged entry was neither applied nor refused within the bound");
+            Finish();
+        }
+        return;
+    }
+    if (*verdict) return HostFail(sp, "%s", verdict);
+    Info("host DONE PASS arm=%s refused='%s' entry_refused='%s' entries_applied=0", sp.name, sp.refuses, sp.entryReason);
+    DC::Say(HostDonePrefix(sp) + "refused judged=0");
+    Finish();
+}
+
 // The event is a counter's rise: a refusal fails at once, and the verdict is said at the judged report.
 void Judge(const Spec& sp) {
     Host& h = g_h;
-    if (sp.refuses) return JudgeForged(sp);
+    if (sp.refuses) return sp.entryReason ? JudgeKey(sp) : JudgeForged(sp);
     Edge(h.judgeAt);
     const SH::LaneCounters sh = SH::GetCounters();
     const ER::Counters     er = ER::GetCounters();
@@ -186,6 +284,19 @@ void Judge(const Spec& sp) {
     const uint64_t cues = sh.cuesSent - h.sh0.cuesSent;
     if (knob && cues != 0) return HostFail(sp, "shots_cue_off is on and %llu cue(s) were sent", U(cues));
     if (!knob && cues == 0) return HostFail(sp, "the shot was judged and no cue was sent (no client within range took it)");
+    // extra_hits: the shot is judged and its entries counted in the one call, so they are read now; a surplus applied is a FAIL.
+    if (sp.entryReason) {
+        char        text[240] = "";
+        const char* verdict   = EntriesVerdict(sp, sh, text, sizeof(text));
+        if (!verdict) {
+            if (Past(h.judgeAt, kBound)) {
+                Invalid("host", sp, "the forged entries were not all counted within the bound");
+                Finish();
+            }
+            return;
+        }
+        if (*verdict) return HostFail(sp, "%s", verdict);
+    }
     uint64_t accepted = 0, spent = 0;
     if (sp.blast && !knob) {
         accepted = er.requestsAccepted[0] - h.er0.requestsAccepted[0];

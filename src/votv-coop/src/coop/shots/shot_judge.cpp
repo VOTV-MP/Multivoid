@@ -331,6 +331,7 @@ void ConvergeProp(uint8_t slot, const coop::net::ShotHitEntry& e) {
 void RefuseEntry(uint8_t slot, SlotState& st, uint16_t seq, const coop::net::ShotHitEntry& e, const char* why,
                  bool shotKnown) {
     if (shotKnown) ConvergeProp(slot, e);
+    coop::shots::detail::NoteEntryRefusal(why);
     if (Allow(st, kEntryRefused))
         UE_LOGI("shots: entry refused slot=%u seq=%u reason=%s", static_cast<unsigned>(slot),
                 static_cast<unsigned>(seq), why);
@@ -380,6 +381,7 @@ void ApplyEntry(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, co
             return RefuseEntry(slot, st, sh.seq, e, why, true);
         done = e.count;
     }
+    ++coop::shots::detail::MutCounters().entriesApplied;
     if (Allow(st, kApplied))
         UE_LOGI("shots: entry applied slot=%u seq=%u target=%u count=%u damage=%.1f", static_cast<unsigned>(slot),
                 static_cast<unsigned>(sh.seq), static_cast<unsigned>(e.targetEid), static_cast<unsigned>(done),

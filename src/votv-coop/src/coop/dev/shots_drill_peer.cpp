@@ -16,6 +16,7 @@
 #include "coop/dev/director/director.h"  // LookAt
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/element/mirror_managers.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -25,6 +26,8 @@
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_fire_body.h"
 
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/sdk_profile_names.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -38,6 +41,7 @@
 #include <cstring>
 #include <cwchar>
 #include <string>
+#include <vector>
 
 namespace coop::dev::shots_drill::detail {
 
@@ -76,12 +80,13 @@ float Dist(const Vec& a, const Vec& b) {
 
 // ---- the shooter ----
 
-enum class SP : uint8_t { Setup, WaitHost, Take, Held, Aim, Fire, Forge, Watch, Done };
+enum class SP : uint8_t { Setup, WaitHost, Take, Held, Target, Aim, Fire, Forge, Watch, Done };
 
 struct Shooter {
     SP                phase = SP::Setup;
     Clock::time_point startAt{}, stepAt{};
     Vec               aim{};
+    uint32_t          targetEid = 0;  // a hit arm: the host's creature, by its mirror's element id
     bool              armed = false;  // the first press has set the ammo and taken the baseline
     uint16_t          seq0 = 0;
     int               presses = 0;
@@ -142,6 +147,24 @@ bool AimAt(void* player, const Vec& at) {
     E::SetControlRotation(E::GetController(player), want);
     const ue_wrap::FRotator got = E::GetCameraRotation();
     return AngDiff(got.Yaw, want.Yaw) < kAimTolDeg && AngDiff(got.Pitch, want.Pitch) < kAimTolDeg;
+}
+
+// A hit arm's target: the mirror of the zombie the host spawned (the only one the drill makes), found by a bounded scan of the
+// NPC mirrors while the step waits. Its element id and its place become the arm's, true once both are read.
+bool FindTarget(Shooter& s) {
+    static std::vector<coop::element::Npc*> scratch;
+    coop::element::NpcMirrors().Snapshot(scratch);
+    for (coop::element::Npc* n : scratch) {
+        void* actor = n ? n->LiveActor() : nullptr;
+        Vec   at{};
+        if (!actor || ue_wrap::reflection::ClassNameOf(actor) != ue_wrap::profile::name::NpcClass_Zombie ||
+            !E::TryGetActorLocation(actor, at))
+            continue;
+        s.targetEid = static_cast<uint32_t>(n->GetId());
+        s.aim       = at;
+        return true;
+    }
+    return false;
 }
 
 // The shooter's own lane after its first press: a message dropped unsent or a fire body that never ended is the lane's fault.
@@ -205,7 +228,7 @@ void Fire(const Spec& sp, void* player) {
 void Forge(coop::net::Session& net, const Spec& sp, void* player) {
     Shooter& s = g_s;
     Vec origin{}, end{};
-    if (sp.cls) {
+    if (sp.cls || HitsTarget(sp)) {
         origin = E::GetCameraLocation();
         end = s.aim;
     } else if (!E::TryGetActorLocation(player, origin)) {
@@ -214,11 +237,12 @@ void Forge(coop::net::Session& net, const Spec& sp, void* player) {
         end = origin;
     }
     s.sh0 = SH::GetCounters();
-    if (!SendForged(net, sp, origin, end)) {
+    if (!SendForged(net, sp, origin, end, s.targetEid)) {
         Fail("shooter", sp, "the forged report was not sent");
         return ShooterEnd();
     }
-    Info("shooter forged arm=%s a report of row %u (refusal wanted: '%s')", sp.name, static_cast<unsigned>(sp.rowId), sp.refuses);
+    Info("shooter forged arm=%s a report of row %u (refusal wanted: '%s', entry refusal wanted: '%s')", sp.name,
+         static_cast<unsigned>(sp.rowId), sp.refuses ? sp.refuses : "none", sp.entryReason ? sp.entryReason : "none");
     Enter(SP::Watch);
 }
 
@@ -246,7 +270,8 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
     }
     case SP::WaitHost:
         // The second life's ready line comes after a relaunched watcher has booted and joined: its own, longer bound.
-        if (DC::SeenHas(s.hostReady)) return Enter(s.life == 2 ? SP::Aim : sp.cls ? SP::Take : SP::Forge);
+        if (DC::SeenHas(s.hostReady))
+            return Enter(s.life == 2 ? SP::Aim : sp.cls ? SP::Take : HitsTarget(sp) ? SP::Target : SP::Forge);
         if (Past(s.stepAt, s.life == 2 ? kRejoinBound : kBound)) ShooterInvalid(sp, "the host never said it was ready");
         return;
     case SP::Take:
@@ -254,6 +279,7 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
         return Enter(SP::Held);
     case SP::Held:
         if (XD::HeldOf(player, sp.cls) && coop::hand_item::HeldClassIs(coop::players::Registry::Get().LocalPeerId(), sp.cls)) {
+            if (HitsTarget(sp)) return Enter(SP::Target);
             if (const char* why = ComputeAim(sp, player, s.aim)) return ShooterInvalid(sp, "%s", why);
             Info("shooter arm=%s aims at (%.0f,%.0f,%.0f)", sp.name, s.aim.X, s.aim.Y, s.aim.Z);
             return Enter(SP::Aim);
@@ -261,8 +287,17 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
         if (Past(s.stepAt, kStepBound))
             ShooterInvalid(sp, "the hand never held the gun: holding_actor is %s", XD::HeldClassName(player).c_str());
         return;
+    case SP::Target:
+        // The host spawned the creature before its ready line; its mirror reaches this peer a few ticks later.
+        if (FindTarget(s)) {
+            Info("shooter arm=%s aims at the target eid=%u at (%.0f,%.0f,%.0f)", sp.name, static_cast<unsigned>(s.targetEid), s.aim.X,
+                 s.aim.Y, s.aim.Z);
+            return Enter(SP::Aim);
+        }
+        if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the host's creature never appeared as a mirror here");
+        return;
     case SP::Aim:
-        if (AimAt(player, s.aim)) return Enter(sp.refuses ? SP::Forge : SP::Fire);
+        if (AimAt(player, s.aim)) return Enter(sp.refuses || HitsTarget(sp) ? SP::Forge : SP::Fire);
         if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the camera never reached the aim");
         return;
     case SP::Fire:

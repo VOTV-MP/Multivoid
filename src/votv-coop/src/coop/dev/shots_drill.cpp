@@ -47,6 +47,15 @@ constexpr Spec kSpecs[] = {
     // The crossbow, shot once with the first watcher and once after a new one has joined.
     {"join", Arm::Join, 4, L"fungun_crossbow", L"prop_funGun_crossbow_C",
      L"/Game/objects/prop_funGun_crossbow.prop_funGun_crossbow_C", 1, Show::Copy, L"crossbowBolt_C", false, false, nullptr, true},
+    // The shooter holds nothing, reports a pistol shot at the host's creature (refused: no gun held) and names that shot in
+    // a ShotHit with one real entry: the entry is refused as the refused shot's.
+    {"forged_key", Arm::ForgedKey, 1, nullptr, nullptr, nullptr, 0, Show::Trace, nullptr, false, false, "gun not held", false,
+     "shot refused"},
+    // The shooter holds the pistol and reports one shot with two real entries against the creature: the pistol counts one hit
+    // a shot, so the second is refused as over the shot. The shot is judged and cued like the pistol arm's.
+    {"extra_hits", Arm::ExtraHits, 1, L"fungun_pistol", L"prop_funGun_pistol_C",
+     L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C", 1, Show::Trace, nullptr, false, false, nullptr, false,
+     "hits over the shot"},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {

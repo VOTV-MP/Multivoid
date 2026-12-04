@@ -38,7 +38,12 @@ enum class Show : uint8_t { Trace, Copy, Planted };
 // The first five are the honest arms. not_holder and impact_over are the judge's reds: the shooter FORGES a report the host
 // must refuse (no gun in the hand; an entry whose impulse is 1e9), and the host decides on the refusal. join is the crossbow
 // twice, the watcher leaving and a new one joining between the two shots.
-enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join };
+//
+// forged_key and extra_hits are the judge's reds on a REAL target: the host spawns a creature, the shooter finds its mirror,
+// aims at it and forges what the judge's entry rules refuse. forged_key reports a pistol shot it holds no gun for and then
+// names that shot in a ShotHit: the entry is refused as the refused shot's. extra_hits holds the pistol and reports one shot
+// with one entry more than the row counts: the first is applied and the others are refused as over the shot.
+enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -57,7 +62,11 @@ struct Spec {
     bool           ground;     // aimed at the ground 20 m ahead rather than level 15 m ahead
     const char*    refuses;    // a forged arm: the reason the host must refuse the forged report with, else null
     bool           join;       // two lives of the watcher: it leaves after the first shot and a new one joins for the second
+    const char*    entryReason = nullptr;  // a hit arm: the reason the host must refuse the forged entry(ies) with, else null
 };
+
+// Whether the arm strikes a real target the host spawned (the forged entries name its element).
+inline bool HitsTarget(const Spec& sp) { return sp.entryReason != nullptr; }
 
 // The armed row's spec, or null while the drill is off. Latched on first use.
 const Spec* Active();
@@ -107,13 +116,22 @@ void WatcherReset();
 // ---- the forged arms (shots_drill_reds.cpp) ----
 
 // SHOOTER: the arm's forged ShotReport, sent on the session's own send (the lane's outbox would never make one). `origin` and
-// `end` are where the shot begins and ends. False when the session took no message.
-bool SendForged(coop::net::Session& s, const Spec& sp, const ue_wrap::FVector& origin, const ue_wrap::FVector& end);
+// `end` are where the shot begins and ends; a hit arm's entries name element `targetEid` at `end`, and forged_key's follow in
+// a ShotHit of the reported shot. False when the session took no message.
+bool SendForged(coop::net::Session& s, const Spec& sp, const ue_wrap::FVector& origin, const ue_wrap::FVector& end,
+                uint32_t targetEid);
 
 // What the host's counters say of the forged report since `base`: still nothing, refused for the arm's reason, refused for
 // another, or judged. `text` (of `n` bytes) says why for the last two.
 enum class Forged : uint8_t { Waiting, Refused, WrongReason, Judged };
 Forged ForgedOutcome(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
                      size_t n);
+
+// What the host's entry counters say of a hit arm's forged entries since `base`: not all counted yet, refused for the arm's
+// reason as the arm wants (forged_key: one refused and none applied; extra_hits: exactly one applied and the others refused),
+// applied beyond what the arm allows, or refused for another reason. `text` says why for the last two.
+enum class Entries : uint8_t { Waiting, Held, Applied, WrongReason };
+Entries EntriesOutcome(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+                       size_t n);
 
 }  // namespace coop::dev::shots_drill::detail

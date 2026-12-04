@@ -40,6 +40,12 @@ struct LaneCounters {
     uint64_t    ringExpired = 0;
     uint64_t    retired = 0;
     uint64_t    retireNoop = 0;
+    // HOST: hit entries the judge applied, and those it refused (each counted once, under its reason, in a table of its
+    // own: an entry is judged against a shot the report's checks already passed or refused).
+    uint64_t    entriesApplied = 0;
+    uint64_t    entriesRefused = 0;
+    ReasonCount entryReasons[kReasonCap] = {};
+    size_t      nEntryReasons = 0;
     // CLIENT: reports, hit messages and RETIRE messages sent, messages dropped unsent (a report the hand never announced,
     // a full queue, a send the session refused), and fire bodies that began and never ended.
     uint64_t    reportsSent = 0;
@@ -79,6 +85,9 @@ LaneCounters GetCounters();
 // How many messages were refused for `why`, compared by text; 0 for a reason never seen.
 uint64_t RefusedFor(const LaneCounters& c, const char* why);
 
+// How many hit entries were refused for `why`, compared by text; 0 for a reason never seen.
+uint64_t EntryRefusedFor(const LaneCounters& c, const char* why);
+
 namespace detail {
 
 // The writable counters, for the lane's own files.
@@ -86,6 +95,9 @@ LaneCounters& MutCounters();
 
 // One message refused for `why`.
 void NoteRefusal(const char* why);
+
+// One hit entry refused for `why`.
+void NoteEntryRefusal(const char* why);
 
 // Forget everything, at the session's end.
 void ResetCounters();
