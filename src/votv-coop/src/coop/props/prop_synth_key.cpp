@@ -6,6 +6,7 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 
@@ -151,6 +152,14 @@ std::wstring MintFreshKeyForDuplicate(void* self) {
     // Confirm by re-read: return the actual live key (L"" if the write did not take).
     const std::wstring got = ue_wrap::prop::GetInteractableKeyString(self);
     return (got == buf) ? got : L"";
+}
+
+bool IsUnmintedPlank(void* self) {
+    static void* s_plank = nullptr;
+    if (!s_plank) s_plank = ue_wrap::object_index::ClassByName(L"customPlank_C");
+    for (void* c = self && s_plank ? R::ClassOf(self) : nullptr; c; c = R::SuperStructOf(c))
+        if (c == s_plank) return true;
+    return false;
 }
 
 }  // namespace coop::prop_synth_key

@@ -229,3 +229,7 @@ A bunny egg's last bite (`eaten`) starts the easter bunny's anger (a `bunnySpawn
 on its machine and asked of the host (op 38), whose spawner mints the angry bunny and the bunny its lasers, world actors
 every peer mirrors (both in `kExSpawnSources`); the bunny hunts the host's player. `[V]` (`bunny`, three peers): slot 1's
 four bites started the host's spawner, and the bunny and its lasers stood on both clients.
+A custom plank (`customPlank_C`) is an Aprop_C whose construction never mints a Key, so no plank crossed, the saw's halves
+included. It now takes a synthetic Key at its birth (`coop/props/prop_synth_key`), on the host and for a client's own cut,
+so a plank crosses keyed with its scale, and a saw's cut ends the plank and leaves its halves on every peer. `[V]`
+(`plank`, three peers): slot 1's cut of the host's plank left two half-length planks on the host and both clients.
