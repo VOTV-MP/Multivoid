@@ -176,6 +176,27 @@ the host's fire made the plush evil on both, and slot 1's plush touched by the h
 alone. Slot 1 sent beside the motion light lit it on the host and both clients, and it went out on all three when slot
 1 left. Not seen: the duck's 60-300 s hidden hop (its delay is longer than the run).
 
+## An argm, a radiant argem, an unwise arir and a fillable pot
+
+- **An argm** (`prop_argm_C`): a client's use is an ask; the host sets its saved `taken`, which is named.
+- **A radiant argem** (`prop_radArgem_C`): a client refuses its hit; only the host's copy eats a shrimp (the shrimp's
+  going crosses as a prop destroy), and its `i` is named, every client pulsing its light and playing its eat once.
+- **An unwise arir** (`prop_unwiseArir_C`): a client refuses its hit; the host counts each shrimp it eats and each slap
+  (its `i` back to none) and names them with its `i`, every client playing its eat, and on a slap its sound and a
+  punch of its own player when within 2 m, as the host's copy punches the host's. A varg's hit still ends the host's
+  game, and with it the session.
+- **A fillable pot** (`prop_emptyFillablePot_C` and its two smaller kinds): a client refuses its dirt touch and its
+  breaks; the host's `dirtlevel` is named, every client running `updateDirt`, and its turn into a full pot crosses on the
+  prop lanes.
+
+A state the host names to a joiner as it comes ready carries `catchUp`, so a count kind (a sky piece, a duck, the
+arir) takes its count without playing it.
+
+`[V]` (`coop/dev/entity_probe`, `batch6`, three peers): slot 1's use of the argm was the host's, on all three; the
+host's argem's shrimp and the arir's five showed on both clients (its `i` 5 on all three); the host's first dirt clump
+filled the pot to 3 on all three and its second turned it on all three, a late joiner included. Not seen: a slap (its
+odds did not come up in five shrimps).
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
