@@ -307,17 +307,17 @@ Step StrokeFromStand(const Row& spot, const ue_wrap::FVector& stand, const Stand
     return AimAt(spot.at, true) ? Step::Ready : Step::Blocked;
 }
 
-// Six clicks moved no mark. When the player's trace names a prop, a player steps aside: the director walks this peer to the next
-// stand round the place and the view is aimed again, stand after stand until one has a line to the place past the prop. False with the
-// arm's INVALID text when the trace names no prop, a walk or the hold fails, a prop a trace named is gone after a walk, or every
-// stand tried is blocked.
-bool StepAside(const Row& spot, Stands& s, std::string& why) {
+// `cause` (six clicks moved no mark, or the first aim never landed) and the player's trace names a prop: a player steps aside. The
+// director walks this peer to the next stand round the place and the view is aimed again, stand after stand until one has a line to
+// the place past the prop. False with the arm's INVALID text, led by `cause`, when the trace names no prop, a walk or the hold fails,
+// a prop a trace named is gone after a walk, or every stand tried is blocked.
+bool StepAside(const Row& spot, Stands& s, const std::string& cause, std::string& why) {
     bool prop = false;
     OnGameThread([&] {
         prop = NamesProp();
         NoteProp(s);
         if (prop && s.first.empty()) s.first = TraceText(spot);
-        if (!prop) why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + TraceText(spot);
+        if (!prop) why = cause + ": " + TraceText(spot);
     });
     if (!prop) return false;
     for (;;) {
@@ -326,14 +326,17 @@ bool StepAside(const Row& spot, Stands& s, std::string& why) {
         std::string none;
         OnGameThread([&] { found = NextStand(spot, s, stand, none); });
         if (!found) {
-            why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + s.first + "; " +
+            why = cause + ": " + s.first + "; " +
                   std::to_string(s.tried.empty() ? 0 : s.tried.size() - 1) + " other stand(s) round the place were tried, none with a line to it past a prop" +
                   (s.last.empty() ? "" : " (the last trace: " + s.last + ")") + " -- " + none;
             return false;
         }
         const Step r = StrokeFromStand(spot, stand, s, why);
         if (r == Step::Ready) return true;
-        if (r == Step::Failed) return false;
+        if (r == Step::Failed) {
+            why = cause + "; stepping aside, " + why;
+            return false;
+        }
         OnGameThread([&] {
             s.last = TraceText(spot);
             NoteProp(s);
@@ -385,13 +388,13 @@ std::string Text(const std::vector<float>& v, const char* sep) {
     return out;
 }
 
+// The sponge held and aimed at the place. A prop lying on the marks (a gib of the falling body) can block the first aim as it
+// blocks a stroke, so the player steps aside the same way (gt8 red_mid_join_born: a prop_bloodGib_C 19 cm from the place).
 bool StageSponge(const Row& spot, std::string& why) {
     if (!WalkTo(spot.at, kStandCm, why) || !HoldInHand(why)) return false;
-    if (!AimAt(spot.at, false)) {
-        OnGameThread([&] { why = "the view never turned until the player's trace landed on the place: " + TraceText(spot); });
-        return false;
-    }
-    return true;
+    if (AimAt(spot.at, false)) return true;
+    Stands stands;
+    return StepAside(spot, stands, "the view never turned until the player's trace landed on the place", why);
 }
 
 bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string& why, const std::function<void()>& onStroke) {
@@ -421,7 +424,7 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
         Release();
         dead = moved ? 0 : dead + 1;
         if (dead >= kDeadClicks) {
-            if (!StepAside(spot, stands, why)) return false;
+            if (!StepAside(spot, stands, std::to_string(kDeadClicks) + " clicks of the sponge moved no mark", why)) return false;
             dead = 0;
         }
         if (!moved && !Wet()) {

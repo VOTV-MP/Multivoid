@@ -27,7 +27,8 @@ std::vector<void*> AtSpot(const Row& r);
 std::vector<float> ValuesAt(const Row& r);
 std::string Text(const std::vector<float>& v, const char* sep = " ");
 // This peer walked by the director to a stand beside `spot`, a sponge in its hand as a pickup puts it, and the view turned until the
-// player's own trace lands on the place. False with the reason.
+// player's own trace lands on the place; when a prop on the marks blocks that first aim, the player steps aside to another stand
+// round the place, as a blocked stroke does. False with the reason.
 bool StageSponge(const Row& spot, std::string& why);
 // Clicks of the sponge, each waited out until its stroke moves a mark at `spot`: until `done` (a game-thread predicate) holds, or for
 // one stroke. `onStroke`, when given, runs on the game thread at each stroke's applied event. False with the reason when a verb does
