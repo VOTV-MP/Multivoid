@@ -2,7 +2,8 @@
 // tick; the watch, the replay and the boards are content_measure_{watch,replay,boards}.cpp.
 //
 // Pacing: a leg waits on what it needs to be true (a board's render target exists, a stroke's ticks have run, the watch has
-// settled), never on a clock. The one clock is a bound on each wait for a spawned object to appear: it polls once per drill
+// settled), never on a clock. The fresh-render-target arms and board A's age count drill ticks, one per game frame, from the
+// tick that first saw a board's render target non-null. The one clock is a bound on each wait for a spawned object to appear: it polls once per drill
 // tick, and past kWaitMs it says INVALID, since nothing else ends a wait on an object that never comes.
 
 #include "coop/dev/content_measure.h"
@@ -80,7 +81,7 @@ constexpr float kPitchSweep = 3.f;
 constexpr int kSettleFrames = 5;
 
 enum class St : uint8_t {
-    WaitWorld, Spawn, WaitReady, Watch, WaitWatch,
+    WaitWorld, Spawn, WaitReady, FreshSpawn, FreshWait, FreshAge, FreshRead, Watch, WaitWatch,
     L1Pre, L1Stroke, L1Read, L1Report,
     DetRep, DetRead, DetDestroy, DetSpawn, DetWait, L2Rep, L2Read,
     L3Destroy, L3Spawn, L3Wait, L3Pre, L3Rep, L3Read, L3Report,
@@ -104,6 +105,10 @@ bool g_nestedFailed = false;  // a nested-canvas replay's engine calls did not a
 double g_replayMs = -1.0;     // the game-thread cost of one segment of the exact replay
 std::vector<D::Seg> g_segs;  // board A's recorded game calls, kept for the legs that run after A is destroyed
 bool g_aInked = false;       // board A's game stroke changed its render target
+uint64_t g_ticks = 0;        // drill ticks run, one per game frame
+bool g_aReadySeen = false;   // board A's render target was seen non-null
+uint64_t g_aReadyAt = 0;     // g_ticks at that tick
+int g_aGate = 0;             // ticks board A's render target must have existed before its game stroke starts
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -266,6 +271,95 @@ int StepJob() {
         return 1;
     }
     return 0;
+}
+
+// ---- the fresh render target ------------------------------------------------------------------------------------------
+
+// A board's render target is made by its own makeRT, and a draw into a target whose render resource is not yet initialised
+// on the render thread may be dropped. Each arm spawns a board, waits for its render target to be non-null, lets kFreshOffsets
+// ticks pass, then draws ONE fixed segment through our routine and reads the board after the settle against its own read
+// taken just before the draw. The first offset that inked is the fact; board A's game stroke waits that long plus kAfterInking.
+constexpr int kFreshOffsets[] = {0, 1, 2, 5, 10, 30, 60};
+constexpr int kFreshArms = static_cast<int>(sizeof(kFreshOffsets) / sizeof(kFreshOffsets[0]));
+constexpr int kFreshSlot = 2;            // the ring slot a fresh board stands at
+constexpr float kFreshSize = 2.f;        // the segment's size parameter
+constexpr int kAfterInking = 30;         // ticks past the first inking offset that board A is given
+// UTexture's resource pointer is not a reflected member and no dump or header in the tree gives its offset, so it is not read.
+constexpr const char* kResourceUnread = "UNMEASURABLE";
+
+Board g_fresh;
+int g_freshArm = 0;
+int g_freshAge = 0;
+int g_freshFirst = -1;                   // the first offset whose draw inked, -1 while none has
+int g_freshUnmeasured = 0;               // arms whose draw or read could not be made
+const char* g_freshWhy = "";             // why the current arm could not be measured, empty when it could
+bool g_freshDrew = false;
+
+void FreshDraw() {
+    Board& f = g_fresh;
+    void* const surface = D::Surface(f);
+    g_freshDrew = false;
+    g_freshWhy = "";
+    int32_t rx = 0, ry = 0;
+    if (!WB::ResolutionOf(surface, rx, ry)) {
+        g_freshWhy = "the board's resolution did not read";
+    } else if (!Read(f, f.pre)) {
+        g_freshWhy = "the read before the draw did not resolve";
+    } else {
+        // A segment across the middle: the state members are those the game's stroke writes for a horizontal move.
+        D::Seg seg{};
+        seg.board = surface;
+        seg.ours = true;
+        seg.size = kFreshSize;
+        const float mid = static_cast<float>(ry) * 0.5f;
+        seg.st = WB::StrokeState{{static_cast<float>(rx) * 0.25f, mid}, {static_cast<float>(rx) * 0.75f, mid}, {0.f, 1.f}, {0.f, 1.f}};
+        g_freshDrew = D::DrawOne(surface, g_pen.Get(), seg);
+        if (!g_freshDrew) g_freshWhy = "the draw's engine calls did not all run";
+    }
+    Go(St::FreshRead);
+}
+
+void FreshReport() {
+    if (g_freshFirst >= 0) D::Fact("wb.fresh_rt_first_inking_frame", "%d", g_freshFirst);
+    else if (g_freshUnmeasured > 0)
+        D::Fact("wb.fresh_rt_first_inking_frame", "UNMEASURABLE (%d of %d offsets could not be drawn or read: %s)", g_freshUnmeasured,
+                kFreshArms, g_freshWhy);
+    else D::Fact("wb.fresh_rt_first_inking_frame", "none (no offset from 0 to %d frames inked)", kFreshOffsets[kFreshArms - 1]);
+    D::Fact("wb.resource_predicts_ink",
+            "UNMEASURABLE (UTexture's render resource pointer is not a reflected member: the SDK dump names UTexture's members "
+            "to 0x98 and the next class's at 0x178, and no dump, profile or header in the tree gives the offset between)");
+    g_aGate = (g_freshFirst >= 0 ? g_freshFirst : kFreshOffsets[kFreshArms - 1]) + kAfterInking;
+    D::Note("board A's game stroke starts %d frames after its render target appeared", g_aGate);
+}
+
+// The arm's read, after the settle: the board against its own read before the draw.
+void FreshRead() {
+    Board& f = g_fresh;
+    const int offset = kFreshOffsets[g_freshArm];
+    char inked[160];
+    if (g_freshDrew && Read(f, f.post)) {
+        const D::PixelDiff d = D::Compare(f.pre, f.post);
+        if (d.ok) {
+            std::snprintf(inked, sizeof(inked), "%lld px", static_cast<long long>(d.px));
+            if (d.px > 0 && g_freshFirst < 0) g_freshFirst = offset;
+        } else {
+            g_freshWhy = d.why;
+            std::snprintf(inked, sizeof(inked), "UNMEASURABLE (%s)", d.why);
+            ++g_freshUnmeasured;
+        }
+    } else {
+        if (!*g_freshWhy) g_freshWhy = "the read after the draw did not resolve";
+        std::snprintf(inked, sizeof(inked), "UNMEASURABLE (%s)", g_freshWhy);
+        ++g_freshUnmeasured;
+    }
+    D::Note("fresh rt offset %d: resource at draw=%s, at read=%s, inked %s", offset, kResourceUnread, kResourceUnread, inked);
+    D::Destroy(f);
+    if (++g_freshArm < kFreshArms) {
+        Go(St::FreshSpawn);
+    } else {
+        FreshReport();
+        Go(St::Watch);
+    }
 }
 
 // ---- legs -----------------------------------------------------------------------------------------------------------
@@ -485,8 +579,28 @@ void Step() {
         Go(St::WaitReady);
         return;
     case St::WaitReady:
-        if (AllReady(4) && g_pen.Get()) Go(St::Watch);
+        if (!g_aReadySeen && D::Ready(g_b[0])) {
+            g_aReadySeen = true;
+            g_aReadyAt = g_ticks;
+        }
+        if (AllReady(4) && g_pen.Get()) Go(St::FreshSpawn);
         else Late("a board's render target");
+        return;
+    case St::FreshSpawn:
+        if (!D::SpawnBoard(g_fresh, kFreshSlot)) { Stop("a whiteboard did not spawn"); return; }
+        Go(St::FreshWait);
+        return;
+    case St::FreshWait:
+        if (!D::Ready(g_fresh)) { Late("a fresh board's render target"); return; }
+        g_freshAge = 0;
+        if (kFreshOffsets[g_freshArm] == 0) FreshDraw();
+        else Go(St::FreshAge);
+        return;
+    case St::FreshAge:
+        if (++g_freshAge >= kFreshOffsets[g_freshArm]) FreshDraw();
+        return;
+    case St::FreshRead:
+        if (Settled()) FreshRead();
         return;
     case St::Watch:
         if (!D::InstallWatch()) D::Note("the gate refused the makeTris watch; its facts will say so");
@@ -499,6 +613,8 @@ void Step() {
         } else Late("the makeTris watch");
         return;
     case St::L1Pre:
+        // Board A's game stroke starts only once its render target has existed for the fresh-target fact's offset plus a margin.
+        if (g_ticks - g_aReadyAt < static_cast<uint64_t>(g_aGate)) return;
         if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
         g_b[0].rtPre = WB::RtOf(D::Surface(g_b[0]));
@@ -622,6 +738,7 @@ void Tick(coop::net::Session* session) {
         g_off = true;
         return;
     }
+    ++g_ticks;
     D::FoldFrame();
     Step();
 }

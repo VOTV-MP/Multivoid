@@ -1,7 +1,8 @@
 // coop/dev/content_measure.h -- [dev] the whiteboard measure drill (`[dev] content_drill=measure`; VOTVCOOP_CONTENT_DRILL).
 //
 // The host spawns whiteboards and a pen, strokes some of them by the game's own path (initDraw, then the camera swept over
-// the board so the board's tick draws), replays the recorded segments on others through our own canvas, and prints one
+// the board so the board's tick draws), first draws one segment on fresh boards a few frames after their render target
+// appears to find when a new board can be drawn on, replays the recorded segments on others through our own canvas, and prints one
 // `MEASURE <fact> = <value>` line per finding: whether the script gate sees makeTris and our own call of it, whether two
 // replays of the same record read back the same (the control: a pixel fact after a differing pair says "readback noisy"),
 // whether a replay from the full float record, from the points alone and from points rounded to u16 gives the same pixels,
