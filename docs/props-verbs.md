@@ -77,6 +77,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_gas_tank` | the gas tank (36), swept | its fuel; a client's fill of its can, the fuel taken (op 33) |
 | `prop_verb_cookinator` | a shared cooking food | a cookinator's shot at it, cooked on the host (op 34) |
 | `prop_verb_yogurt_keys` | the gamer yogurt (38), the librarian (37), swept; the car keys | a yogurt's open (op 37) and eat (op 43), a librarian's light (op 35); the car's alarm (op 36, no prop), its cue to every client |
+| `prop_verb_zerog_disint` | a shared physics prop | a zero-g gun's and a disintegrator's shot on it, added on the host (ops 38, 39) |
 
 ## Who owns what
 

@@ -212,3 +212,8 @@ whose sweep names its open, cap and uses (kind 38). A librarian candle's light i
 names whether it burns and its seconds (kind 37). The car keys' alarm sounds the ATV on the presser's machine and is asked
 of the host (op 32), which sounds its own and has every other peer sound theirs (EventCue 144). A gas bottle's spill is
 the spill lane's (`coop/world/spill_sync`). `[V]` (`misc`, three peers): each crossed to every peer.
+A zero-g gun's and a disintegrator's shot add a component to the physics prop they hit (`comp_zerog_C`, ten seconds
+afloat; `comp_disintegrate_C`, a dissolve along the shooter's forward and the prop's end). A client's own component on a
+shared prop is removed when its shot returns and asked of the host (ops 34, 35), which adds the gun's component to its copy
+within 50 m, so the float and the end cross as the host's pose and destroy. `[V]` (`guns`, three peers): the box slot 1
+shot rose on the host and on slot 1's copy; the box it disintegrated ended on every peer.
