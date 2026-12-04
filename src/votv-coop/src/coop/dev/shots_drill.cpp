@@ -60,6 +60,10 @@ constexpr Spec kSpecs[] = {
     // crosses as a player's birth. No judged shot, no cue; the host counts the birth it accepts and the watcher the prop.
     {"flare", Arm::Flare, 0, L"fungun_flaregun", L"prop_funGun_flaregun_C",
      L"/Game/objects/prop_funGun_flaregun.prop_funGun_flaregun_C", 1, Show::Prop, nullptr, false, false, nullptr, false},
+    // The fireball gun level 15 m ahead: its fireball is the shooter's, no copy is shown, its blast where it strikes the host's.
+    {"fireball", Arm::Fireball, 8, L"fungun_fireballgun", L"prop_funGun_fireballgun_C",
+     L"/Game/objects/prop_funGun_fireballgun.prop_funGun_fireballgun_C", 1, Show::Planted, nullptr, true, false, nullptr, false,
+     nullptr, L"fireball_C"},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {

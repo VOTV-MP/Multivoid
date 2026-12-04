@@ -76,7 +76,6 @@ Host g_h;
 uint64_t g_flareBorn = 0;
 
 constexpr const wchar_t* kFlareCls  = L"prop_flare_C";
-constexpr const wchar_t* kRocketCls = L"prop_rocket_C";
 
 unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 
@@ -91,13 +90,14 @@ bool PuppetAt(uint8_t slot, ue_wrap::FVector& at) {
     return rp && rp->valid() && rp->GetActor() && rp->TryGetStreamedLocation(at);
 }
 
-// The host's live prop_rocket_C that are not this lane's show copies: a client's rocket the host flew itself would be one.
-int HostRockets() {
+// The host's live projectiles of the arm's class (the rpg's prop_rocket_C, the fireball gun's fireball_C) that are not this
+// lane's show copies: a client's projectile the host flew itself would be one.
+int HostRockets(const Spec& sp) {
     namespace R  = ue_wrap::reflection;
     namespace OI = ue_wrap::object_index;
     int n = 0;
     OI::DrainAll();
-    if (void* cls = OI::ClassByName(kRocketCls))
+    if (void* cls = OI::ClassByName(sp.blastCls))
         OI::ForEachInstance(
             cls,
             [](void* ctx, void* obj, int32_t) {
@@ -197,7 +197,9 @@ bool WatcherSaid(const Spec& sp) {
 void Stage(coop::net::Session& s, const Spec& sp) {
     Host& h = g_h;
     Edge(h.stageAt);
-    const auto bound = h.life == 1 ? kBound : kRejoinBound;
+    // The watcher joins once the shooter's join window has closed, after its own boot and load: either life's stage waits
+    // on a joiner, so both take the rejoin's bound.
+    const auto bound = kRejoinBound;
     if (!s.IsSlotWorldReady(kShooterSlot) || !s.IsSlotWorldReady(kWatcherSlot) || !WatcherSaid(sp)) {
         if (Past(h.stageAt, bound)) {
             Invalid("host", sp, "the two clients and the watcher's ready line never came (shooter ready %d, watcher ready %d)",
@@ -222,7 +224,7 @@ void Stage(coop::net::Session& s, const Spec& sp) {
     h.sh0 = SH::GetCounters();
     h.er0 = ER::GetCounters();
     h.flares0 = g_flareBorn;
-    if (sp.blast) h.rockets0 = HostRockets();
+    if (sp.blast) h.rockets0 = HostRockets(sp);
     if (sp.join) h.sawTails = WatcherReadyTails(sp);
     DC::Say(HostReadyLine(sp, h.life));
     h.phase = HP::Judge;
@@ -323,10 +325,10 @@ void JudgeFlare(const Spec& sp) {
 
 // A blast arm: no live rocket of the host's own may stand beside the client's shot (a client's rocket the host flew itself
 // would blast a second time), judged at the report and again after the blast. Null when none, else the FAIL's text.
-const char* HostRocketFault(char* text, size_t n, int& now) {
-    now = HostRockets();
+const char* HostRocketFault(const Spec& sp, char* text, size_t n, int& now) {
+    now = HostRockets(sp);
     if (now == g_h.rockets0) return nullptr;
-    std::snprintf(text, n, "the host holds %d live prop_rocket_C of its own where it held %d before the client's shot", now,
+    std::snprintf(text, n, "the host holds %d live %ls of its own where it held %d before the client's shot", now, sp.blastCls,
                   g_h.rockets0);
     return text;
 }
@@ -377,7 +379,7 @@ void Judge(const Spec& sp) {
     }
     int  rockets = 0;
     char fault[240] = "";
-    if (sp.blast && HostRocketFault(fault, sizeof(fault), rockets)) return HostFail(sp, "%s", fault);
+    if (sp.blast && HostRocketFault(sp, fault, sizeof(fault), rockets)) return HostFail(sp, "%s", fault);
     // Decided at the last shot: each judged shot was cued (judged and cued are one call of the judge).
     if (!knob && cues < judged)
         return HostFail(sp, "%llu shots were judged and %llu cued (no client within range took the rest)", U(judged), U(cues));
@@ -396,10 +398,11 @@ void Judge(const Spec& sp) {
     }
     uint64_t spent = 0;
     if (sp.blast && !knob) {
+        // A SPENT ends a show copy: a shot with none (the fireball) is spent with no message.
         spent = sh.spentMsgs - h.sh0.spentMsgs;
-        if (accepted == 0 || spent == 0) {
+        if (accepted == 0 || (sp.copyClass && spent == 0)) {
             if (Past(h.judgeAt, kBound)) {
-                Invalid("host", sp, "the rocket's blast was not accepted and spent within the bound (accepted %llu, spent %llu)",
+                Invalid("host", sp, "the shot's blast was not accepted and spent within the bound (accepted %llu, spent %llu)",
                         U(accepted), U(spent));
                 Finish();
             }
@@ -407,7 +410,7 @@ void Judge(const Spec& sp) {
         }
     }
     // After the blast too: the host's own rocket count is what it was before the client's shot.
-    if (sp.blast && HostRocketFault(fault, sizeof(fault), rockets)) return HostFail(sp, "%s", fault);
+    if (sp.blast && HostRocketFault(sp, fault, sizeof(fault), rockets)) return HostFail(sp, "%s", fault);
     Info("host DONE PASS arm=%s judged=%llu cue=%s cues=%llu accepted=%llu spent=%llu host_rockets=%d life=%d", sp.name,
          U(judged), knob ? "off" : "on", U(cues), U(sp.blast ? accepted : 0), U(spent), rockets, h.life);
     DC::Say(HostDonePrefix(sp) + HostDoneHead(sp, h.life) + (knob ? "cue=off" : "cue=on") + " judged=" + std::to_string(judged));
