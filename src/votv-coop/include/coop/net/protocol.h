@@ -3470,6 +3470,7 @@ static_assert(sizeof(ServerStatePayload) == 100, "ServerStatePayload must be 100
 // the fix. A sender without the reward fields leaves the bytes zero and kRepairSettles clear: fix only.
 inline constexpr uint8_t kRepairSettles = 0x01;  // flags: the reward fields are filled
 inline constexpr uint8_t kRepairLol     = 0x02;  // flags: the widget ran in lol mode (the larger rewards)
+inline constexpr uint8_t kRepairBreak   = 0x04;  // flags: not a repair but a server breaker's break (no reward fields)
 struct ServerRepairPayload {
     uint8_t  box;     // 1 -- servers[] index
     uint8_t  flags;   // 1 -- kRepair* bits
