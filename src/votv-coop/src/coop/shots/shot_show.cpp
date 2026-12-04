@@ -570,7 +570,13 @@ bool Play(const coop::net::ShotCuePayload& p) {
     const Row* row = FindRow(p.row);
     if (!row) return false;
     if (p.flags & coop::net::kShotCueSpent) return EndBySpent(p.slot, p.shotSeq);
-    if (row->kind == Kind::Hitscan) {
+    // A hosted shot's actor is the host's, mirrored where it is a world actor: its cue is the shooter's flash and sound, and
+    // an item that is no gun (the sonic gun, the Erie hold) has neither, so its cue is counted and nothing is played.
+    if (row->kind == Kind::Hosted && !row->fungunRule) {
+        ++detail::MutCounters().showCosmetic;
+        return true;
+    }
+    if (row->kind == Kind::Hitscan || row->kind == Kind::Hosted) {
         PlayHitscan(p);
         return true;
     }

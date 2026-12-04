@@ -20,8 +20,10 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/hit_target_prop.h"
+#include "coop/requester_feedback/requester_feedback.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
+#include "coop/shots/shot_hosted.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
@@ -251,13 +253,15 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
     // MTA CGame.cpp:2550-2556 compares rangeSq*1.1 (about 5% of the range, for float tolerance); ours allows the 2% of the
     // direction's legal length (kDirMaxLen), the row's range being the gun Blueprint's own number and not a stat that varies
     // with a skill.
-    if (row.kind != Kind::Launcher) {
+    // A hosted row's end is a direction hint along its aim: the host makes the shot from the origin and the aim.
+    if (row.kind != Kind::Launcher && row.kind != Kind::Hosted) {
         const float to[3] = {it.end[0] - it.origin[0], it.end[1] - it.origin[1], it.end[2] - it.origin[2]};
         if (!(Length3(to) <= row.rangeCm * kDirMaxLen)) return "end out of range";
         if (row.kind == Kind::Hitscan && !WithinCone(row, it.dir, to)) return "end off the aim";
     }
-    // A trace is made along the aim the shooter's puppet streamed: its end must lie in front of that aim from its eye.
-    if (row.kind == Kind::Hitscan) {
+    // A trace is made along the aim the shooter's puppet streamed: its end must lie in front of that aim from its eye. So is
+    // an aimed hosted shot, which the host makes along it; the Erie hold's drag-off leaves where the hold stands instead.
+    if (row.kind == Kind::Hitscan || (row.kind == Kind::Hosted && row.hosted != HostedMode::Dissolve)) {
         if (!it.look.have) return "no eye";
         if (!Facing(it.look, it.end)) return "not facing";
     }
@@ -446,7 +450,15 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
         e.dir[i]    = it.dir[i];
         e.end[i]    = it.end[i];
     }
+    // A hosted shot passed the report's checks: the host makes it now, inside the asker's feedback scope, and a shot it
+    // could not make is refused for that reason.
+    if (!why && row->kind == Kind::Hosted) {
+        coop::requester_feedback::Scope scope(slot, it.seq);
+        why = hosted::Make(slot, *row, it.origin, it.dir);
+    }
     if (why) {
+        // A hosted shot's asker could not foresee the refusal: the game's deny sound plays for it alone.
+        if (row->kind == Kind::Hosted && s) coop::requester_feedback::Deny(*s, slot);
         // A refused shot is kept, so a hit that names it is refused as that shot's; a seq already in the ring is not
         // overwritten. The report's entries are not judged, but a prop they strike is converged to the host's own pose.
         if (!st.ring.Find(it.seq)) {

@@ -152,6 +152,16 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
                   rel, scale.X, scale.Y, scale.Z, scaleFailed ? "?" : "");
 }
 
+// A client's own shot of a hosted row (the Erie hold's drag-off) is dissolved as a client's explosion is: the result
+// nulled, the unfinished actor destroyed by a posted task. Its report asks the host, which makes it (coop/shots).
+void DissolveShot(void* result) {
+    const int32_t index = R::InternalIndexOf(result);
+    if (void** r = static_cast<void**>(UH::CurrentResult())) *r = nullptr;
+    GT::Post([result, index] {
+        if (R::IsLiveByIndex(result, index)) E::DestroyActor(result);
+    });
+}
+
 // Every Blueprint deferred spawn passes here: a null test, the shot lane's birth note (two flag tests while no gun's
 // fire body runs) and one client-session test. A host or single player stops there, or, while a rocket of its own gun is
 // cued and unspent, or when the host's birth line is on (one plain flag), tests the class (up to three pointer or name
@@ -169,7 +179,7 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
 void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     if (!result) return;
     // Both roles: a shot actor born inside this peer's own gun body is the shot's, on a host as on a client.
-    coop::shots::OnBirth(sourceObject, result);
+    if (coop::shots::OnBirth(sourceObject, result)) return DissolveShot(result);
     if (!coop::spawn_authority::IsActiveClientSession()) {
         // A blast born of a rocket or sticky bomb this host's own gun body fired ends that rocket's show copies and spends
         // the shot's entry. The class test is paid only while such a shot is cued and unspent.

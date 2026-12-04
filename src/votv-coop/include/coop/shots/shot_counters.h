@@ -75,6 +75,18 @@ struct LaneCounters {
     uint64_t    showFailed = 0;
     uint64_t    spentLate = 0;
     uint64_t    spentNoCopy = 0;
+    // HOSTED ROWS (shot_hosted.h). HOST: the shots the host made from a judged report, and the props its sonic blasts
+    // pushed. CLIENT: bodies cancelled at their PRE, shot actors dissolved at their birth, the overlaps a reach body's blast
+    // had refused, and what the reds let through: a cancel body run here, a hosted shot actor made here, a reach body's
+    // overlap run here.
+    uint64_t    hostedMade = 0;
+    uint64_t    hostedPushed = 0;
+    uint64_t    hostedCancelled = 0;
+    uint64_t    hostedDissolved = 0;
+    uint64_t    hostedReachCut = 0;
+    uint64_t    hostedOwnRan = 0;
+    uint64_t    hostedOwnMade = 0;
+    uint64_t    hostedReachRan = 0;
     // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
     // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
     // drill to read.

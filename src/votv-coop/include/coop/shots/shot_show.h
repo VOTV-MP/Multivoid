@@ -1,6 +1,6 @@
 // coop/shots/shot_show.h -- a watcher's show of a shot the host cued (a ShotCue): a peer plays the shot for show, and the
 // show changes nothing in the world.
-//   - A trace row (the pistol, the shotgun, the minigun): the muzzle flash and the shot's sound, played on the shooter's
+//   - A trace row (the pistol, the shotgun, the minigun) and a hosted row (shot_hosted.h): the muzzle flash and the shot's sound, played on the shooter's
 //     hand mirror, and nothing when that slot has no mirror here. The sound is the mirror's own audio set, played through
 //     its own Blueprint function with the mirror's own array and counter; an empty set is said, not worked around.
 //   - A shot actor row with a show copy (the rocket, the crossbow's bolt, or its zeus bolt by the cue's alt bit): a copy at

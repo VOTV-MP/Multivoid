@@ -24,7 +24,7 @@ namespace OI = ue_wrap::object_index;
 namespace R  = ue_wrap::reflection;
 
 // One class name the rows name, in the order first met. The table holds every distinct shotClass and shotClassAlt of kRows.
-constexpr size_t kMaxClasses = 8;
+constexpr size_t kMaxClasses = 16;
 
 // An unresolved class is looked up again after this long.
 constexpr uint64_t kRetryMs = 1000;
