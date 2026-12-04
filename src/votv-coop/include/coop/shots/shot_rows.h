@@ -13,8 +13,15 @@
 namespace coop::shots {
 
 // hitscan: the gun's own trace is the shot. spawn: a shot actor the gun spawns, whose hits are its own. launcher: a shot
-// actor whose damage is its blast, which the explosion request lane carries.
-enum class Kind : uint8_t { Hitscan, Spawn, Launcher };
+// actor whose damage is its blast, which the explosion request lane carries. hosted: a shot only the host makes, from the
+// origin and aim the report carries, once judged (coop/shots/shot_hosted.h): its actor's own begin play is its damage.
+enum class Kind : uint8_t { Hitscan, Spawn, Launcher, Hosted };
+
+// How a client's own hosted shot is kept from being made on its machine: cancel (its body is cancelled at the gate and
+// the report is sent from its PRE), dissolve (its body runs and the shot actor born in it is dissolved at its birth; a
+// body that made none reports nothing), reach (its body runs with its world reach cut: the sonic gun's overlap finds
+// nothing, and the host runs the push). None for every other kind.
+enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach };
 
 // How the host bounds a blast's place by the shot: none (no blast), flight (the rocket's speed times its flight time),
 // fixed (a sticky bomb rides what it struck, so only the world bounds it).
@@ -44,6 +51,9 @@ struct Row {
     const wchar_t* shotClassAlt; // the same gun's second class (the crossbow's zeus bolt), or null
     uint8_t        blastSrc;     // the explosion request's srcClass: 1 rocket, 2 sticky bomb, 0 none
     BlastModel     blastModel;
+    HostedMode     hosted;       // a hosted row's: how the client's own is kept from being made
+    const wchar_t* hostFlag;     // a hosted shot actor's bool its item's own spawn sets true before the finish, or null
+    const wchar_t* hostVelocity; // a hosted shot actor's velocity field its item's spawn writes (the aim times speedCmS)
 
     // A bucket of `burst` shots refills 1.5 shots a reload: a gun fires 1 / reload shots a second, and the bucket
     // grants 1.5 times that, so a steady shooter never starves and an autoclicker still meets the class's pace.
@@ -109,6 +119,37 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 32000, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = L"fireball_C", .shotClassAlt = nullptr, .blastSrc = 8, .blastModel = BlastModel::Flight},
+    // The hosted rows. The kavotia gun's and the Igetis gun's shots trace 50000 cm from their actor and blast at what they
+    // strike; the doohickey's laser shoots in its begin play. Each gun's body is its own override of the base's fire. Their
+    // bulletReload is 0 (a shot a press, magazines of 100, 100 and 13): 0.5 s is a press floor, as the crossbow's is.
+    {.id = 9, .heldClass = L"prop_funGun_kavotia_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = L"kavotiaShot_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Cancel},
+    {.id = 10, .heldClass = L"prop_funGun_igetis_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = L"tentacleBallShot_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Cancel},
+    {.id = 11, .heldClass = L"prop_funGun_doohickey_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = L"doohickeyLazer_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Cancel},
+    // The sonic gun is no fun gun: its left use pushes and damages the physics props around its holder's camera. Its
+    // holder's own wave, sound and knockback stay the holder's; the push is the host's. One blast a second at most.
+    {.id = 12, .heldClass = L"prop_sonicGun_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false,
+     .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Reach},
+    // The evil Erie hold's 100th hit drags it off: an erieDrag_C, a world actor, at the hold's place, and the hold is gone.
+    {.id = 13, .heldClass = L"prop_erieHold_evil_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false,
+     .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = L"erieDrag_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Dissolve, .hostFlag = L"followVelocity"},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 

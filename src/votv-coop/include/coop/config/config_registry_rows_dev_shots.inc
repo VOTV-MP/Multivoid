@@ -43,8 +43,25 @@ CFG_FLAG(shots_fireball_blast_off, "shots_fireball_blast_off", "dev", false, "VO
     "fireball (srcClass 8) as a projectile's blast, as before the fireball gun had a row, so the shooter's blast ask is "
     "refused as malformed and the drill's fireball arm must say '[SHOTS-DRILL] FAIL host arm=fireball the explosion "
     "lane refused a request (malformed)'.")
+CFG_FLAG(shots_hosted_cancel_off, "shots_hosted_cancel_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_CANCEL_OFF",
+    "Developer red arm of the shots drill: set on the SHOOTER, never in play. A client's fire body of a cancel row (the "
+    "kavotia, Igetis and doohickey guns) is not cancelled, so its shot actor is made on the client too, and the drill's "
+    "kavotia arm must say '[SHOTS-DRILL] FAIL shooter arm=kavotia a hosted shot was made on this client (1)'.")
+CFG_FLAG(shots_hosted_dissolve_off, "shots_hosted_dissolve_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_DISSOLVE_OFF",
+    "Developer red arm of the shots drill: set on the SHOOTER, never in play. The Erie hold's drag-off born in a client's "
+    "own hit is kept, so it stands on the client beside the host's, and the drill's erie arm must say '[SHOTS-DRILL] FAIL "
+    "shooter arm=erie a hosted shot was made on this client (1)'.")
+CFG_FLAG(shots_hosted_reach_off, "shots_hosted_reach_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_REACH_OFF",
+    "Developer red arm of the shots drill: set on the SHOOTER, never in play. The sonic gun's overlap runs on a client, so "
+    "its blast pushes the client's copies of the host's props, and the drill's sonic arm must say '[SHOTS-DRILL] FAIL "
+    "shooter arm=sonic the blast's overlap ran on this client (1)'.")
+CFG_FLAG(shots_hosted_make_off, "shots_hosted_make_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_MAKE_OFF",
+    "Developer red arm of the shots drill: set on the HOST, never in play. A judged hosted shot is cued and not made, so "
+    "the drill's kavotia, igetis, doohickey, sonic and erie arms must say '[SHOTS-DRILL] FAIL host arm=<arm> judged 1 "
+    "hosted shot(s) and made 0'.")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
-    "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball",
+    "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball|kavotia|igetis|doohickey"
+    "|sonic|erie|hosted_forged",
     "VOTVCOOP_SHOTS_DRILL",
     "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
     "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
@@ -62,7 +79,14 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "decision with no show copy: its fireball is judged under row 8 and its blast accepted once by the fireball's own "
     "numbers, with no fireball of the host's own; the watcher must show nothing. The shooter also measures its fireball's "
     "own flight to its end and says '[SHOTS-DRILL] flight fireball DONE ended=gone samples=<n> life_ms=<t> path_cm=<l> "
-    "dev_ray_cm=<d> ... straight=YES|NO' (a measure, no verdict; none seen or one past its bound says INVALID). The "
+    "dev_ray_cm=<d> ... straight=YES|NO' (a measure, no verdict; none seen or one past its bound says INVALID). The hosted arms are the shots only the host makes "
+    "(coop/shots/shot_hosted.h): kavotia, igetis and doohickey (the gun's own fire is cancelled on the shooter), sonic (the "
+    "host stages a box 2 m ahead of the shooter, whose blast the host makes and which must push it) and erie (the evil "
+    "Erie hold set one hit short of its drag-off, then hit at its holder: the drag-off born on the shooter is dissolved). "
+    "The host says DONE PASS once each shot is judged, cued and made by the host; the shooter FAILs at once on a hosted "
+    "shot made on its own machine; the watcher passes at the host's DONE on one cue a shot (erie: on the drag-off's mirror "
+    "having stood here; it flies until it lands, then is the game's own plush). hosted_forged reports the hold's drag-off from an empty hand: refused 'gun not held', nothing made. "
+    "The "
     "judge's reds forge a report the host must refuse: not_holder (the shooter holds nothing and reports a sticky launcher's "
     "shot: refused as 'gun not held') and impact_over (the shooter holds the pistol and reports a shot of it whose entry "
     "carries an impulse of 1e9: refused by the receive boundary); the host says DONE PASS on that refusal and FAIL when "
