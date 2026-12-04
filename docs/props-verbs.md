@@ -55,6 +55,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_wasp_nest` | the wasp nest (kind 3), swept | 1 `active`: a client's copy turns its swarm cloud and buzz with it |
 | `prop_verb_arir_crate` | the arir crate (kind 4), swept | 1 `alarm`: a client's copy sounds its alarm, and its end sound when it stops |
 | `prop_verb_lamp_rune` | the arir lamp (5), the rune (6), the dodecahedron (7), swept | 1 `opened`, `active`, `isactive`: the lamp slides, the rune and the dodecahedron glow; a lamp's switch and a rune's grab are asked (ops 10, 11) |
+| `prop_verb_obelisk` | the obelisk (8), the vaccine (9), the sky piece (10), the water toy (11), the sauce (12), swept | an obelisk awake and loose, a vaccine used, a sky piece's captures, a toy's flight, a sauce's drops; ops 12 to 16 |
 
 ## Who owns what
 
