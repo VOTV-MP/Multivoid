@@ -33,8 +33,14 @@ constexpr auto kRejoinBound = std::chrono::seconds(300);
 constexpr float kCueRangeCm = 40000.f;
 
 // What the shot's show looks like on a watcher: a muzzle flash, a copy of the shot actor, nothing (the sticky bomb), or the
-// prop the gun fired (the flare), which crosses as a prop and is no shot.
-enum class Show : uint8_t { Trace, Copy, Planted, Prop };
+// prop the gun fired (the flare), which crosses as a prop and is no shot. A hosted row's shot is the host's: cue is its flash
+// played on the shooter's mirror where the item has one (counted, a flash not required), made is what the host's shot leaves
+// standing here (the Erie hold's drag-off, a world actor of the host's), of the arm's copyClass.
+enum class Show : uint8_t { Trace, Copy, Planted, Prop, Cue, Made };
+
+// How the shooter uses its item: a fun gun's press (its ammo set first), a plain left use (the sonic gun), or a hit with the
+// held item at its own player (the evil Erie hold, its count set one short of its drag-off).
+enum class Use : uint8_t { Gun, Hand, Hit };
 
 // The first five are the honest arms. not_holder and impact_over are the judge's reds: the shooter FORGES a report the host
 // must refuse (no gun in the hand; an entry whose impulse is 1e9), and the host decides on the refusal. join is the crossbow
@@ -47,7 +53,9 @@ enum class Show : uint8_t { Trace, Copy, Planted, Prop };
 //
 // flare is the flare gun, which the shot table has no row for: its flare is a prop a player's own spawn made, so it crosses
 // as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
-enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare };
+// The hosted arms from kavotia on are shots_drill_hosted.cpp's.
+enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare,
+                           Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -61,13 +69,38 @@ struct Spec {
     const wchar_t* path;
     int            shots;
     Show           show;
-    const wchar_t* copyClass;  // the show copy's exact class (Copy), else null
+    const wchar_t* copyClass;  // the show copy's exact class (Copy), or what the host's shot leaves standing (Made)
     bool           blast;      // the shot's blast is asked of the host (the rpg)
     bool           ground;     // aimed at the ground 20 m ahead rather than level 15 m ahead
     const char*    refuses;    // a forged arm: the reason the host must refuse the forged report with, else null
     bool           join;       // two lives of the watcher: it leaves after the first shot and a new one joins for the second
     const char*    entryReason = nullptr;  // a hit arm: the reason the host must refuse the forged entry(ies) with, else null
+    Use            use = Use::Gun;         // how the shooter uses its item
+    bool           hosted = false;         // the row is a hosted one: the host must make what it judged
 };
+
+// ---- the hosted arms (shots_drill_hosted.cpp) ----
+
+// The item's hand row: the arm's own, or its class default's `name` (the game's list_props row). Null when unreadable.
+const wchar_t* HandRowOf(const Spec& sp);
+
+// SHOOTER: one use of a Hand or Hit arm's item, aimed. False when the verb did not run.
+bool UseItem(const Spec& sp, void* player, void* held);
+
+// SHOOTER: what a hosted red let through on this client since `base`, as the FAIL's text, or null.
+const char* HostedShooterFault(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
+                               size_t n);
+
+// HOST: the sonic arm's box, staged ahead of the shooter's puppet before the ready line. False (said INVALID) when not made.
+bool StageBox(const Spec& sp);
+
+// HOST: what the host made of the hosted shots it judged since `base`, as the FAIL's text, or null when it made each one
+// (the sonic arm: and its blast pushed a prop).
+const char* HostedHostFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base,
+                            uint64_t judged, char* text, size_t n);
+
+// The live actors of the arm's copyClass in this world (Made).
+int MadeHere(const Spec& sp);
 
 // Whether the arm strikes a real target the host spawned (the forged entries name its element).
 inline bool HitsTarget(const Spec& sp) { return sp.entryReason != nullptr; }

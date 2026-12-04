@@ -65,6 +65,7 @@ struct Host {
     uint64_t                 flares0 = 0;    // the flare arm: the flare births accepted before the baseline
     int                      rockets0 = 0;   // a blast arm: the host's own live rockets before the shooter fired
     bool                     targetMade = false;  // a hit arm's creature is spawned
+    bool                     boxMade = false;     // the sonic arm's box is staged
     bool                     armed = false;  // the chat history is being recorded
     bool                     subscribed = false;  // the flare arm's birth subscriber is in
     int                      life = 1;       // the join arm's second life is the second watcher's
@@ -197,7 +198,9 @@ bool WatcherSaid(const Spec& sp) {
 void Stage(coop::net::Session& s, const Spec& sp) {
     Host& h = g_h;
     Edge(h.stageAt);
-    const auto bound = h.life == 1 ? kBound : kRejoinBound;
+    // The watcher joins once the shooter's join window has closed, after its own boot and load: either life's stage waits
+    // on a joiner, so both take the rejoin's bound.
+    const auto bound = kRejoinBound;
     if (!s.IsSlotWorldReady(kShooterSlot) || !s.IsSlotWorldReady(kWatcherSlot) || !WatcherSaid(sp)) {
         if (Past(h.stageAt, bound)) {
             Invalid("host", sp, "the two clients and the watcher's ready line never came (shooter ready %d, watcher ready %d)",
@@ -218,13 +221,18 @@ void Stage(coop::net::Session& s, const Spec& sp) {
         if (!SpawnTarget(sp)) return Finish();
         h.targetMade = true;
     }
+    if (sp.arm == Arm::Sonic && !h.boxMade) {
+        if (!StageBox(sp)) return Finish();
+        h.boxMade = true;
+    }
     // The shooter fires on this line, so every baseline is taken before it is said.
     h.sh0 = SH::GetCounters();
     h.er0 = ER::GetCounters();
     h.flares0 = g_flareBorn;
     if (sp.blast) h.rockets0 = HostRockets();
     if (sp.join) h.sawTails = WatcherReadyTails(sp);
-    DC::Say(HostReadyLine(sp, h.life));
+    // A made arm's line says how many of its class the host's world holds: a joiner must find as many.
+    DC::Say(HostReadyLine(sp, h.life) + (sp.show == Show::Made ? " made=" + std::to_string(MadeHere(sp)) : std::string()));
     h.phase = HP::Judge;
     Info("host ready arm=%s life=%d (gamemode guard held, baseline taken)", sp.name, h.life);
 }
@@ -405,6 +413,11 @@ void Judge(const Spec& sp) {
             }
             return;
         }
+    }
+    // A hosted arm: the host made each shot it judged (the sonic arm: and its blast pushed the box).
+    if (sp.hosted) {
+        char text[200];
+        if (const char* fault = HostedHostFault(sp, sh, h.sh0, judged, text, sizeof(text))) return HostFail(sp, "%s", fault);
     }
     // After the blast too: the host's own rocket count is what it was before the client's shot.
     if (sp.blast && HostRocketFault(fault, sizeof(fault), rockets)) return HostFail(sp, "%s", fault);
