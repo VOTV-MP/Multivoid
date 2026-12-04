@@ -119,8 +119,33 @@ struct LaneStats {
     uint32_t releasedByAck = 0;    // drops the lane made itself
     uint32_t droppedByBound = 0;   // drops at keepMaxMs
 };
+// HOST: ask the holder of `key` to end its claim: an end request (op 2) for the row's generation. The holder answers by
+// releasing, or the host ends the row after its class's bound; the host's own claim ends at once. Asked once per row; no
+// row, nothing. A lane on the host that needs the key, the class age cap and a developer's trigger call it. Game thread.
+void RequestEnd(const wchar_t* key);
+
 namespace dev {
 LaneStats LaneStatsOf(const char* lane);
+
+// The drivers of this peer's record of `key`: bit 0 the open interface, bit 1 + id a lane; 0 with no record.
+uint16_t DriversOf(const wchar_t* key);
+
+// What a drill reads of the claim table, as each change happens (the observer is called on the game thread, inside the
+// change: it queues, never acts). HOST: Granted (a new row), Freed (a row released, its holder left or the world went
+// down), EndAsked (an end request sent), EndedByBound (a row ended after its bound), BoundFired (a bound's scheduled end
+// ran: the row is gone, unless a red arm skipped it), Refused (a claim refused, counted before the reply cap). CLIENT:
+// Echoed (the host granted this peer's claim), RefusedHere (a refusal applied to a claim not yet granted), EndedHere (the
+// host's end of this peer's claim applied), FreedHere (a release broadcast arrived).
+enum class Seen : uint8_t { Granted, Freed, EndAsked, EndedByBound, BoundFired, Refused, Echoed, RefusedHere, EndedHere, FreedHere };
+struct Event {
+    Seen what;
+    std::wstring key;
+    uint8_t slot = 0xFF;
+    uint8_t gen = 0;
+    uint8_t reason = 0;   // claim_refusal::k* for Refused and RefusedHere
+};
+using ObserverFn = void (*)(const Event&);
+void SetObserver(ObserverFn fn);
 }  // namespace dev
 
 // A lane that keeps state per claim registers here to be told when the LOCAL claim `key` is over, however it

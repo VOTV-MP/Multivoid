@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include "coop/interactables/device_occupancy.h"
 #include "coop/net/protocol.h"
 
 #include <cstdint>
@@ -61,9 +62,14 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
 // HOST: erase the row of `key` and, connected, broadcast the release (the bound's end: the ended verdict, op 3,
 // and a cooldown marker for the class). False: no row.
 bool End(coop::net::Session* s, const std::wstring& key, EndWhy why);
+// HOST: ask the holder of `key` to end its claim (op 2 for the row's generation); the host's own claim ends on the spot.
+void RequestEnd(coop::net::Session* s, const std::wstring& key);
 // HOST, each tick: ask the holder of a row older than its class's age cap to end it; end a client's row whose end
 // request has stood past the class's bound.
 void HostTick(coop::net::Session* s);
+// The change `what` of the table to the drill's observer (device_occupancy.h, dev::SetObserver); a call with none set is
+// a pointer test.
+void Note(dev::Seen what, const std::wstring& key, uint8_t slot, uint8_t gen, uint8_t reason);
 // HOST: the first time it is asked for the cooldown marker of (key, slot) it answers true, then false.
 bool TakeCooldownNotice(coop::net::Session* s, const std::wstring& key, uint8_t slot);
 // HOST: a slot's budgets and markers start afresh (it left).

@@ -148,7 +148,9 @@ void DropDriver(const std::wstring& key, Driver d, bool byBound) {
     r->drivers = static_cast<uint16_t>(r->drivers & ~Mask(d));
     if (IsLane(d) && !byBound) ++g_lanes[LaneOf(d)].stats.releasedByAck;
     if (!IsLane(d) && g_ifaceKey == key) g_ifaceKey.clear();
-    if (r->drivers) return;
+    // The drill's red arm (never set in play): only the open interface holds the claim, a lane's driver does not.
+    static const bool laneOff = coop::config::ResolveFlag(coop::config_registry::rows::claims_lane_off);
+    if (laneOff ? (r->drivers & Mask(kInterface)) != 0 : r->drivers != 0) return;
     ReleaseRecord(ActiveSession(), key);
 }
 
@@ -419,6 +421,7 @@ void Refused(const std::wstring& key, uint8_t reason) {
     const Record* r = FindRecord(key);
     if (!r || r->gen != 0) return;
     UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(reason));
+    claim_table::Note(dev::Seen::RefusedHere, key, 0xFF, 0, reason);
     Lose(key, LoseWhy::Refused, 0xFF);
 }
 
@@ -530,6 +533,11 @@ LaneStats LaneStatsOf(const char* lane) {
     for (const Lane& l : g_lanes)
         if (lane && l.name == lane) return l.stats;
     return LaneStats{};
+}
+
+uint16_t DriversOf(const wchar_t* key) {
+    const Record* r = key ? FindRecord(key) : nullptr;
+    return r ? r->drivers : uint16_t{0};
 }
 
 }  // namespace dev

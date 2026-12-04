@@ -107,3 +107,5 @@
 #include "coop/config/config_registry_rows_dev_vending.inc"
 // The shot mechanism's red arms (the host's judge and the receive boundary): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_shots.inc"
+// The claims base's drill, its end trigger and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_claims.inc"
