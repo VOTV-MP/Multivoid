@@ -6,8 +6,8 @@
 // PRE (coop/props/prop_spawn_authoring, which knows the menu's own spawn is the caller) hands the call here: for a row
 // whose class is an ATV, the CLIENT cancels the body -- no ATV is ever made on this machine -- and asks the host
 // (AtvSpawnAsk) with the transform's place and yaw. The HOST judges the asker (world ready, one ask per 3 s, the host's
-// cheat setting and the asker's right to cheat, the place finite and within 20 m of the asker's body) and spawns an ATV_C
-// there, which the ATV lane's own AtvSpawn brings to every peer, the asker's included. A refusal is told to the asker as
+// cheat setting and the asker's right to cheat, the place finite and within 20 m of the asker's body, a known kind, zero
+// padding) and spawns an ATV_C (or the witch broom, by the ask's kind) there, which the ATV lane's own AtvSpawn brings to every peer, the asker's included. A refusal is told to the asker as
 // the game's hint, through the requester-feedback path. Game thread.
 
 #pragma once

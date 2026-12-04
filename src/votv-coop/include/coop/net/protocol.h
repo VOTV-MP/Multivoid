@@ -2777,7 +2777,7 @@ struct AtvSpawnAskPayload {
     float x, y, z;     // 12
     float yaw;         // 4
     uint8_t kind;      // 1
-    uint8_t _pad[3];   // 3
+    uint8_t _pad[3];   // 3 -- zero; the host refuses an ask whose padding is not
 };
 static_assert(sizeof(AtvSpawnAskPayload) == 20, "AtvSpawnAskPayload must be 20 bytes");
 // KerfurDressState (272): an Omega's outfit, by its NPC element id. `names` holds `count` rows of list_kerfurDrip, each

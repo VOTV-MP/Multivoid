@@ -224,7 +224,11 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     } else if (std::hypot(p.x - at.X, p.y - at.Y, p.z - at.Z) > kReachCm) {
         why = "the place is out of its reach";
         hint = l10n::T("Too far away to place this.");
-    } else if (p.kind != kAtv && p.kind != kWitch) why = "no such kind";
+    } else if (p.kind != kAtv && p.kind != kWitch) {
+        why = "no such kind";
+    } else if ((p._pad[0] | p._pad[1] | p._pad[2]) != 0) {
+        why = "its padding is not zero";   // a payload no build of ours sends: refused like a forged kind
+    }
     void* atv = nullptr;
     if (!why) {
         const wchar_t* const name = p.kind == kWitch ? L"car1_witch_C" : L"ATV_C";
