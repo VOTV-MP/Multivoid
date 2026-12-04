@@ -114,11 +114,6 @@ bool RunUsedOn(void* o, void* player) {
     return ue_wrap::Call(o, f);
 }
 
-uint8_t ActionOf(const sg::Call& c) {
-    static R::ParamOffset s_action(L"action");
-    const int32_t off = c.function && c.locals ? s_action.Of(c.function) : -1;
-    return off >= 0 ? c.locals[off] : 0xFF;
-}
 void* PlayerOf(const sg::Call& c) {
     static R::ParamOffset s_player(L"player");
     const int32_t off = c.function && c.locals ? s_player.Of(c.function) : -1;
@@ -160,14 +155,23 @@ void Write(void* prop, const N::PropVerbStatePayload& p, bool /*join: the lid's 
     }
 }
 
+bool OwnsKind(uint8_t kind) { return kind == kKindChest || kind == kKindHive; }
+// A chest's three flags and no value; a hive's two flags, a grant of its two, and its honey (a roll past 100 stops at it).
+bool Valid(const N::PropVerbStatePayload& p) {
+    if (p.kind == kKindChest) return p.flags <= 7 && p.granted == 0 && p.value == 0;
+    return p.flags <= 3 && p.granted <= kGrantHoney && p.value >= 0 && p.value <= 1000;
+}
+
 bool OwnsVerb(uint8_t op) { return op >= kOpOpen && op <= kOpHoney; }
 bool OwnsAnswer(uint8_t op) { return op >= kOpBeesIn && op <= kOpHoneyReturned; }
 uint8_t AnswerDone(uint8_t grant) { return grant == kGrantBees ? kOpBeesIn : grant == kGrantHoney ? kOpHoneyTaken : 0; }
 uint8_t AnswerNot(uint8_t grant) { return grant == kGrantBees ? kOpBeesNot : grant == kGrantHoney ? kOpHoneyReturned : 0; }
 
-// HOST: an ask of the chest or the hive, its sender in reach of it.
-bool Judge(N::Session& s, uint8_t slot, void* prop, uint8_t op) {
+// HOST: an ask of the chest or the hive, its sender in reach of it. Its verbs take no argument.
+bool Judge(N::Session& s, uint8_t slot, void* prop, const N::PropVerbAskPayload& p) {
     const uint32_t eid = EidOf(prop);
+    const uint8_t op = p.op;
+    if (p.arg[0] || p.arg[1] || p.arg[2]) { Refuse(s, slot, eid, Why::BadOp, prop); return true; }
     const bool chest = IsClass(prop, kChest);
     if (op == kOpOpen || op == kOpGold) {
         if (!chest) { Refuse(s, slot, eid, Why::BadOp, prop); return true; }
@@ -344,7 +348,22 @@ void DeclareFields() {
 
 }  // namespace
 
-const Family kChestHive{L"the treasure chest and the bee box", kClasses, &KindOf, &Read, &Write, &Judge, &Answer, &RunGrant,
-                        &AnswerDone, &AnswerNot, &OwnsVerb, &OwnsAnswer, &Install, &Settle, &DeclareFields};
+const Family kChestHive{.name = L"the treasure chest and the bee box",
+                        .classes = kClasses,
+                        .kindOf = &KindOf,
+                        .ownsKind = &OwnsKind,
+                        .read = &Read,
+                        .write = &Write,
+                        .valid = &Valid,
+                        .judge = &Judge,
+                        .answer = &Answer,
+                        .runGrant = &RunGrant,
+                        .answerDone = &AnswerDone,
+                        .answerNot = &AnswerNot,
+                        .ownsVerb = &OwnsVerb,
+                        .ownsAnswer = &OwnsAnswer,
+                        .install = &Install,
+                        .settle = &Settle,
+                        .declareFields = &DeclareFields};
 
 }  // namespace coop::prop_verb_sync::internal

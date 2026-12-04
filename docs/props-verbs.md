@@ -41,9 +41,18 @@ every client when it differs from what they were last told (`PropVerbState`), an
 own presentation (the chest's `Open`, `upd`). A refusal the asker could not foresee (out of reach, the prop's state, the
 item, a reservation) is answered with the host's state, to the asker, and plays the game's `use_deny` there.
 
-The lane is a core and its families (`coop/props/prop_verb_sync`, `prop_verb_chest_hive`): a family is a table of its
-classes, how its state reads and writes, how the host judges each of its verbs and answers, and its watches; the core
-holds the queue and the judge, the reservations, the sends and the joiner's snapshot.
+The lane is a core and its families (`coop/props/prop_verb_sync`, `prop_verb_*`): a family is a table of its classes,
+how its state reads and writes and what a well-formed state of its kinds is, how the host judges each of its verbs and
+answers, and its watches; the core holds the queue and the judge, the reservations, the sends and the joiner's snapshot.
+A family whose state moves on the host by itself (a nest woken by a hit, a count its own tick runs down) is swept: the
+host reads its props four times a second from the object index and sends a change, a prop's first reading only noted.
+An op may name no prop (its family judges the rest), take up to three argument bytes, reach further than the use trace,
+or be judged at the receive edge when it is a stream the queue's budget would refuse.
+
+| Family | Its props | Its state on the wire |
+|---|---|---|
+| `prop_verb_chest_hive` | the treasure chest, the bee box | above |
+| `prop_verb_wasp_nest` | the wasp nest (kind 3), swept | 1 `active`: a client's copy turns its swarm cloud and buzz with it |
 
 ## Who owns what
 
@@ -87,4 +96,6 @@ state for a copy not bound yet is held, the newest per prop, and taken at its bi
 |---|---|
 | the core: queue, judge, reservations, states, joiner | `coop/props/prop_verb_sync` |
 | the chest and hive family | `coop/props/prop_verb_chest_hive.cpp` (`prop_verb_internal.h`) |
+| the families' shared reflection helpers | `coop/props/prop_verb_helpers.cpp` |
+| each later family | `coop/props/prop_verb_<family>.cpp`, as the table above |
 | the drill | `harness/autotest/autotest_prop_verb.cpp`, `prop_verb_drill` and its reds |

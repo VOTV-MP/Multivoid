@@ -9,50 +9,83 @@
 
 #include "coop/net/protocol.h"
 #include "coop/props/prop_verb_sync.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/facts/function_row.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::net {
 class Session;
 }
 
+
 namespace coop::prop_verb_sync::internal {
 
 struct Family {
-    const wchar_t* name;            // for the log: "the treasure chest and the bee box"
-    const wchar_t* const* classes;  // the prop classes (exact names), null-terminated
+    const wchar_t* name = nullptr;            // for the log: "the treasure chest and the bee box"
+    const wchar_t* const* classes = nullptr;  // the prop classes, null-terminated; a family's kindOf says whether a subclass is its
     // The prop's kind on the wire (PropVerbState.kind), from its class; 0 for a class of no kind of this family.
-    uint8_t (*kindOf)(void* prop);
+    uint8_t (*kindOf)(void* prop) = nullptr;
+    // Whether `kind` is one of this family's (a client's check of a state before any copy is looked up).
+    bool (*ownsKind)(uint8_t kind) = nullptr;
     // HOST: the prop's state into `p` (flags, value); false when it does not read.
-    bool (*read)(void* prop, coop::net::PropVerbStatePayload& p);
+    bool (*read)(void* prop, coop::net::PropVerbStatePayload& p) = nullptr;
     // CLIENT: the host's state onto this copy, its own presentation run (a lid opened, a hive repainted). `join`: the
     // joiner's snapshot, which plays no transition.
-    void (*write)(void* prop, const coop::net::PropVerbStatePayload& p, bool join);
-    // HOST: an ask of one of this family's verbs, the sender's world, life, prop and reach already judged. Runs the verb,
-    // grants it (Grant) or refuses it (Refuse). False keeps the ask at its sender's queue head (a seam not standing yet).
-    bool (*judge)(coop::net::Session& s, uint8_t slot, void* prop, uint8_t op);
+    void (*write)(void* prop, const coop::net::PropVerbStatePayload& p, bool join) = nullptr;
+    // CLIENT: whether a state of one of this family's kinds is well formed (its flags, grant and value in range).
+    bool (*valid)(const coop::net::PropVerbStatePayload& p) = nullptr;
+    // HOST: the family's props are read every sweep (a quarter second) and a change is sent: the state its own ticks and
+    // touches move on the host, which no verb of the lane runs. `flagsOnly`: a change is a change of the flags alone, the
+    // value riding along (a fuel or a count that moves too often to send each move).
+    bool swept = false;
+    bool flagsOnly = false;
+    // HOST: an ask of one of this family's verbs, the sender's world, life, prop and reach already judged (`prop` null for
+    // an op of no prop). Runs the verb, grants it (Grant) or refuses it (Refuse). False keeps the ask at its sender's queue
+    // head (a seam not standing yet).
+    bool (*judge)(coop::net::Session& s, uint8_t slot, void* prop, const coop::net::PropVerbAskPayload& p) = nullptr;
     // HOST: a holder's answer to a grant, at the receive edge; the holder already checked and its reservation ended.
-    void (*answer)(coop::net::Session& s, uint8_t slot, void* prop, uint8_t op, const std::wstring& heldClass);
+    void (*answer)(coop::net::Session& s, uint8_t slot, void* prop, uint8_t op, const std::wstring& heldClass) = nullptr;
     // CLIENT: a grant on this copy: its own body run, the answer op returned.
-    uint8_t (*runGrant)(void* prop, uint8_t grant);
+    uint8_t (*runGrant)(void* prop, uint8_t grant) = nullptr;
     // The op a grant's answers come back as, both ways: answerDone(grant) is "done", answerNot(grant) "not done"; 0 for a
     // grant this family does not make.
-    uint8_t (*answerDone)(uint8_t grant);
-    uint8_t (*answerNot)(uint8_t grant);
+    uint8_t (*answerDone)(uint8_t grant) = nullptr;
+    uint8_t (*answerNot)(uint8_t grant) = nullptr;
     // Whether `op` is one of this family's verbs (an ask the queue takes).
-    bool (*ownsVerb)(uint8_t op);
+    bool (*ownsVerb)(uint8_t op) = nullptr;
     // Whether `op` is one of this family's answers (taken at the receive edge).
-    bool (*ownsAnswer)(uint8_t op);
+    bool (*ownsAnswer)(uint8_t op) = nullptr;
+    // Whether `op` names no prop (its eid 0: a car's alarm, a rune altar near the sender): the judge has no prop to resolve
+    // or reach, and the family judges the rest.
+    bool (*targetless)(uint8_t op) = nullptr;
+    // Whether `op` may name `prop`, a prop of no family (a food a knife slices, a prop a spatula flips): the core resolves
+    // and reaches it as its own, and the family judges the rest.
+    bool (*targets)(void* prop, uint8_t op) = nullptr;
+    // The reach of `op` in cm, when it is not the use trace's (a knife's held copy, a gun's shot); 0 for the default.
+    float (*reachOf)(uint8_t op) = nullptr;
+    // Whether `op` is judged at the receive edge, not queued: a stream of the sender's own (a tripod's turns, each sent as
+    // its angles move) that the queue's budget would refuse.
+    bool (*immediate)(uint8_t op) = nullptr;
     // The watches: registered once, settled once (each family says its own live or dead line).
-    void (*install)();
-    bool (*settle)();
+    void (*install)() = nullptr;
+    bool (*settle)() = nullptr;
     // The save-record fields the family owns, declared at Install (prop_record_claims).
-    void (*declareFields)();
+    void (*declareFields)() = nullptr;
+    // Per frame on every peer while the session runs (a host's timed alarm, a client's flash), and at the session's end
+    // or a client's new world (its own memory cleared).
+    void (*tick)(uint64_t nowMs) = nullptr;
+    void (*reset)() = nullptr;
+    // CLIENT: an event cue of the family's (a host's car alarm), true when it is one.
+    bool (*cue)(const coop::net::EventCuePayload& p) = nullptr;
 };
 
 // The families, each defined in its own file, and their list (in the core), null-terminated.
 extern const Family kChestHive;  // prop_verb_chest_hive.cpp
+extern const Family kWaspNest;   // prop_verb_wasp_nest.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----
@@ -102,5 +135,47 @@ void LocalDeny();
 
 // The counters the families add to.
 Counts& CountsRef();
+
+// ---- the families' reflection and send helpers (prop_verb_helpers.cpp) ----
+
+// A client whose session is connected: the watches' refusals and asks run there.
+bool Live();
+// `o` is of class `cls` or of one of its subclasses (a data-only child, whose verbs are its parent's).
+bool IsKind(void* o, const wchar_t* cls);
+// A property of `o` by name, as a pointer into it; null when the class has none.
+bool* BoolAt(void* o, const wchar_t* name);
+int32_t* IntAt(void* o, const wchar_t* name);
+float* FloatAt(void* o, const wchar_t* name);
+uint8_t* ByteAt(void* o, const wchar_t* name);
+bool GetBool(void* o, const wchar_t* name);
+// The prop's row name (prop_C::name) is `want`.
+bool PropNameIs(void* o, const wchar_t* want);
+// `o`'s function `fn` with no parameters (upd, init, set).
+void Run0(void* o, const wchar_t* fn);
+// A component property of `o`, live, or null; whether it is active or visible; its visibility set.
+void* Comp(void* o, const wchar_t* name);
+bool CompActive(void* o, const wchar_t* name);
+bool CompVisible(void* o, const wchar_t* name);
+void SetVisible(void* o, const wchar_t* name, bool v);
+// A sound or particle component of `o` activated (from its start) or deactivated.
+void Sound(void* o, const wchar_t* name, bool on);
+// A sound asset by name, played at `o`.
+void PlayAt(void* o, const wchar_t* sound);
+// A watched call's parameter: its `action` byte (0 when it has none), an object parameter by name.
+uint8_t ActionOf(const ue_wrap::script_gate::Call& c);
+void* ObjectParam(const ue_wrap::script_gate::Call& c, const wchar_t* name);
+// A family's watches, registered at its install and settled at its settle (said live, or dead, by the family's name).
+struct Watch {
+    const ue_wrap::facts::Function* row;
+    int tag;
+    ue_wrap::script_gate::PreFn pre;
+    ue_wrap::script_gate::PostFn post;
+};
+void InstallWatches(const Watch* w, size_t n, const wchar_t* family);
+bool SettleWatches(const Watch* w, size_t n, const wchar_t* family);
+// The live instances of `cls` (exactly, or `kind`: with its subclasses), from the object index, into `out`.
+std::vector<void*>& InstancesOf(const wchar_t* cls, bool kind, std::vector<void*>& out);
+// CLIENT: `op` of `prop` (or of no prop, `prop` null) asked of the host, with its argument bytes; false when unsent.
+bool Ask(void* prop, uint8_t op, uint8_t a0 = 0, uint8_t a1 = 0, uint8_t a2 = 0);
 
 }  // namespace coop::prop_verb_sync::internal

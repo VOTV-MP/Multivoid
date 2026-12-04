@@ -198,8 +198,8 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
-            // (an op the lane does not know is its own refusal, answered)
+        if (p.eid == ::coop::element::kInvalidId) {
+            // (an op the lane does not know, an eid of no prop, or arguments its family refuses, is the lane's own refusal)
             UE_LOGW("event_feed: a butter churn ask malformed -- dropping");
             break;
         }
@@ -207,7 +207,8 @@ bool HandlePropDeviceEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PropVerbState: {
-        // HOST->ALL (coop/props/prop_verb_sync). Exact length; a kind, flag or grant past the families' is dropped.
+        // HOST->ALL (coop/props/prop_verb_sync). Exact length; a kind no family owns, or a state its family's check refuses
+        // (a flag, grant or value out of range), is dropped.
         net::PropVerbStatePayload p{};
         if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
             UE_LOGW("event_feed: a prop verb state the wrong way or of %zu bytes from slot %d -- dropping",
@@ -215,8 +216,7 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.kind < 1 || p.kind > 2 || p.flags > 7 || p.granted > 2 ||
-            p.join > 1 || p.value < 0 || p.value > 1000) {
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.join > 1 || !::coop::prop_verb_sync::WellFormed(p)) {
             UE_LOGW("event_feed: a prop verb state malformed -- dropping");
             break;
         }
@@ -232,8 +232,8 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
-            // (an op the lane does not know is its own refusal, answered)
+        if (p.eid == ::coop::element::kInvalidId) {
+            // (an op the lane does not know, an eid of no prop, or arguments its family refuses, is the lane's own refusal)
             UE_LOGW("event_feed: a prop verb ask malformed -- dropping");
             break;
         }

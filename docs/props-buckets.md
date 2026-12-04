@@ -81,6 +81,22 @@ joiner is replayed nothing: the checks of a detector already on reach it once it
 restarts that holder's one beep on the others' machines, as the game's does on the holder's, besides the tick's. The drill
 is `detector_drill` (`pulse`, `forged`).
 
+## What a wasp nest, the wend skull and a bomb bottle mint
+
+A wasp nest's `hitted` wakes it (its swarm cloud and buzz) and loops minting `waspSwarm_C` swarms while player 0 is
+near; the wend skull's `ignite` (and a 10% roll in the microwave) mints a `wendigoDreamer_C` and ten `wendussy_C`;
+a bomb bottle's `broken` mints two ground fires (`fire_C`). Each was minted on the machine that did it. Now the host's
+are the only ones: a client refuses the nest's `hitted`, the skull's `microwave` and the bottle's `broken`
+(`coop/world/spawn_authority`; the skull's `ignite` is already the fire lane's), the three classes are sources of the
+EX spawn catch narrowed to these outputs, so the host's cross as world-actor mirrors, and a woken nest is named to
+every client on the prop verb lane (`coop/props/prop_verb_sync`), which shows its cloud and buzz. Not yet carried: a
+nest still mints only while the host's player is near, and the swarms and the wendigo chase the host's player (left
+for the Entity sync audit); a mirrored ground fire has its default size.
+
+`[V]` (`coop/dev/entity_probe`, `spawns`, three peers): the host woke a nest, lit the skull and broke the bottle. Both
+clients showed the nest woken and its swarms, the wendigo and its ten, and the four ground fires, which went out with
+the host's; slot 1's own `hitted` on its copy was refused.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
