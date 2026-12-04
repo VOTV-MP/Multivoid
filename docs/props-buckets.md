@@ -409,3 +409,15 @@ count; the sweep now names them. A cig pack's last cig leaves its empty pack (th
 client's pack left on that client alone; it now goes to the host as a torn sheet does. `[V]` (`groupe`, three peers): the
 host's wire at 2 uses read 2 on slot 1; slot 1's last cig left one empty pack, made by the host and seen by the second
 client.
+
+## A baguette's plush and a tied balloon
+
+A baguette (`prop_cookingFood_french_C`) eaten while seated with a cigarette lit turns the nearest other baguette into a
+Monique plush (`prop_moniquePlush_C`): its `eaten` spawns the plush where that baguette stood and destroys it. On a client
+the destroy crossed and the plush stood on that client alone; the plush now goes to the host as a torn sheet does. A
+balloon pack's left use on a nail (`prop_balloonPack_C`) spawns a balloon tied to it (`setNail`, which writes `nailKey`):
+a client's tied balloon goes to the host the same way, its record carrying the key, and on every peer a balloon with a key
+and no nail is tied to the nail of that key by its own `setNail` (`coop/props/prop_verb_sync`; a client's copy of the
+host's nail is not in its gamemode's key map, where the game's own `processKeys` looks). `[V]` (`groupg`, three peers): the
+host's and slot 1's balloons stood tied to the host's nail on all three peers; slot 1's eaten baguette left one plush, made
+by the host and seen by the second client, and the other baguette gone.

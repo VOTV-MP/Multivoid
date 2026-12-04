@@ -104,6 +104,9 @@ inline constexpr const wchar_t* NpcClass_GeomOcta     = L"geomOcta_C";
 // the spawn_authority rows refuse a client's tickers (coop/world/spawn_authority).
 inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
+// rufus_C (Arufus_C : ACharacter): a broken goose plush's hundred (prop_goose_C.broken). Host-minted; a client's break is
+// asked of the host (coop/props/prop_verb_sync).
+inline constexpr const wchar_t* NpcClass_Rufus        = L"rufus_C";
 
 // The allowlist array: resolved once at install through R::FindClass and cached. The classes load
 // on the first gameplay-level transition, not at the menu, so the install retries until every
@@ -137,6 +140,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_GeomOcta,          // the Geom Octahedron; host-authored ACharacter, pose rides EntityPose
     NpcClass_Deer,
     NpcClass_WalkingTree,
+    NpcClass_Rufus,
 };
 inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcAllowlist[0]);
 
