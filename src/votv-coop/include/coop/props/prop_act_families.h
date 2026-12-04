@@ -104,6 +104,9 @@ struct Family {
     // HOST, HostRun or AtGrant only: the request is judged and run beside whatever the slot or another slot has reserved, and
     // reserves nothing (a churn's crank never touches a pour's fields).
     bool ignoresReservation = false;
+    // HOST, HostRun or AtGrant only: the request is judged beside whatever holds the target in the world (the host carrying it, a
+    // hook pulling it, another slot driving it): a switch's toggle does not move its prop.
+    bool ignoresHold = false;
     // CLIENT, HostRun only: the host's answer to this client's ask of the family, on the target `eid` and the verb the ask carried:
     // granted (the host ran the verb) or refused (a reason, a bad reply). The client's PRE cancelled the use and may have kept
     // something the answer settles (a coin in the hand, destroyed when granted and kept when refused). Not called for an ask whose
@@ -134,7 +137,7 @@ struct Family {
 // applyHostRun for HostRun; stateClasses, read, write and valid for a state family) is refused and said. So is a state family that
 // names a class an earlier LEVEL family names (the same exact name; event families stand beside a level one): a class has one level
 // family and any number of event families, and the descendants
-// of the names it resolves to are its own too. `wanted` and `onReply` are HostRun's alone and `ignoresReservation` HostRun's or AtGrant's.
+// of the names it resolves to are its own too. `wanted` and `onReply` are HostRun's alone and `ignoresReservation` and `ignoresHold` HostRun's or AtGrant's.
 class Registrar {
 public:
     explicit Registrar(const Family& family);

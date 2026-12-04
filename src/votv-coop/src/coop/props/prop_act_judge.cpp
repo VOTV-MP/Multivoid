@@ -45,8 +45,14 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
     if (!in.live) return false;
     in.classOk = !fam || PF::InStateClasses(*fam, actor);
     if (!in.classOk) return false;
-    // A family that ignores reservations (a crank beside a pour) is judged beside whatever another slot holds.
-    in.heldByOther = !GrantTwice() && !(fam && fam->ignoresReservation) && coop::prop_hold::HeldByOther(actor, slot);
+    // A family that ignores reservations (a crank beside a pour) is judged beside another slot's reservation, and one that ignores
+    // holds (a switch's toggle) beside a drive, a hook or the host's own grab.
+    if (!GrantTwice()) {
+        const coop::prop_hold::Holder who = coop::prop_hold::WhoHolds(actor, slot);
+        const bool ignored = who == coop::prop_hold::Holder::None ||
+                             (who == coop::prop_hold::Holder::Reservation ? fam && fam->ignoresReservation : fam && fam->ignoresHold);
+        in.heldByOther = !ignored;
+    }
     if (in.heldByOther) return false;
     const EL::IntentSubject sub = tok.Authorize(actor);
     in.reach = sub.outcome;

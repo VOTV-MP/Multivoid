@@ -9,7 +9,7 @@
 // and no butter yet takes `dt * speed_lerp * 0.4` off `milkPercent`, the butter made when it runs out; at a `speed` of 0 it
 // turns its tick and sound off. Nothing but the player's own `holding_*` and inventory is read of the player.
 //
-// The judge is the project's own, as coop/props/prop_switch_sync and coop/props/chip_scrap_sync: a per-sender IntentQueue,
+// The judge is the project's own, as coop/props/chip_scrap_sync: a per-sender IntentQueue,
 // IntentTarget for the reach, a hold on the sender's body, and the use_deny cue for a refusal it could not foresee.
 
 #include "coop/props/butter_churn_sync.h"

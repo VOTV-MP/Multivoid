@@ -2,12 +2,12 @@
 // The smoke detector sounds on the host's own fire check; a client may only ask it silenced. The host drops a detector
 // and the client walks to it with the director. Legs in order, each ended by an event, a bound passing being INVALID:
 //   1 sound   The host sounds its detector through its own `alarm(true)`; the client's copy must read it on.
-//   2 check   The client's own once-a-second `check` is cancelled on its copy: the lane's count must rise (the first is said).
+//   2 check   The client's own once-a-second `check` is cancelled on its copy: the family's count must rise (the first is said).
 //   3 silence The client presses silence through the prop's own verb (action 5): asked, the host turns its detector off
 //           and the client's copy follows, judged when the host's marker behind its state lands.
-//   4 forged  A PropSwitchIntent that sounds it, forged by the client: refused as off-only and answered with the host's
-//           state, the host's detector staying off. Red: switch_offonly_off (the host sounds it): FAIL there.
-//   5 quiet   A silence press on the quiet detector: answered, no refusal counted. PASS when this answer lands.
+//   4 forged  A raw PropActRequest that sounds it, forged by the client: refused as off-only and the client told, the host's
+//           detector staying off. Red: switch_offonly_off (the host sounds it): FAIL there.
+//   5 quiet   A silence press on the quiet detector: granted and answered with the host's state, no refusal counted. PASS when this answer lands.
 //   Verdict: `rig: VERDICT switch-smoke PASS|FAIL|INVALID`.
 
 #include "harness/autotest.h"
@@ -21,7 +21,8 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/prop_switch_sync.h"
+#include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_switch.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -38,7 +39,8 @@ namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
-namespace SW = coop::prop_switch_sync;
+namespace SW = coop::prop_act_switch;
+namespace RQ = coop::prop_act_request;
 namespace DM = coop::dev::drill_marker;
 using disc_drill::OnGameThread;
 
@@ -107,19 +109,23 @@ void RunSmokeHost() {
     PS::Mark("sounding");
     // 3 silence: the client's press, asked and taken; the count is read before the client may press
     if (!Await(kTagSmoke, "ready-silence", kStepSec, text)) return;
-    SW::Counts c0;
-    OnGameThread([&] { c0 = SW::Read(); });
+    HostCount c0;
+    OnGameThread([&] { c0 = ReadHost(); });
     PS::Mark("silence-go");
-    if (!WaitGT("the host's judgement of the silence press", kStepSec, [&] { return SW::Read().taken > c0.taken || SW::Read().refused > c0.refused; })) return;
+    if (!WaitGT("the host's judgement of the silence press", kStepSec, [&] {
+            const HostCount h = ReadHost();
+            return h.granted + h.refused > c0.granted + c0.refused;
+        }))
+        return;
     Siren host;
-    SW::Counts c1;
+    HostCount c1;
     OnGameThread([&] {
         host = ReadSiren(PropOf(eid));
-        c1 = SW::Read();
+        c1 = ReadHost();
     });
-    if (!host.ok || host.on || c1.taken - c0.taken != 1) {
-        Decide(kTagSmoke, RV::Outcome::Fail, "the client's silence press left the host's detector %s (taken %u, refused %u; wanted off, 1, 0)",
-               host.ok ? (host.on ? "sounding" : "quiet") : "unread", c1.taken - c0.taken, c1.refused - c0.refused);
+    if (!host.ok || host.on || c1.granted - c0.granted != 1) {
+        Decide(kTagSmoke, RV::Outcome::Fail, "the client's silence press left the host's detector %s (granted %u, refused %u; wanted off, 1, 0)",
+               host.ok ? (host.on ? "sounding" : "quiet") : "unread", c1.granted - c0.granted, c1.refused - c0.refused);
         return;
     }
     UE_LOGI("switch-drill: HOST its detector was silenced by the client's press");
@@ -133,35 +139,38 @@ void RunSmokeHost() {
     PS::Mark("silenced");
     // 4 forged: the ask to sound it
     if (!Await(kTagSmoke, "forged", kStepSec, text)) return;
-    if (!WaitGT("the host's judgement of the forged ask", kStepSec, [&] { return SW::Read().refused > c1.refused || SW::Read().taken > c1.taken; })) return;
-    SW::Counts c2;
+    if (!WaitGT("the host's judgement of the forged ask", kStepSec, [&] {
+            const HostCount h = ReadHost();
+            return h.granted + h.refused > c1.granted + c1.refused;
+        }))
+        return;
+    HostCount c2;
     OnGameThread([&] {
         host = ReadSiren(PropOf(eid));
-        c2 = SW::Read();
+        c2 = ReadHost();
     });
-    if (host.on || c2.taken > c1.taken) {
-        Decide(kTagSmoke, RV::Outcome::Fail, "a client's forged ask sounded the host's detector (sounding=%d, taken %u)", host.on ? 1 : 0, c2.taken - c1.taken);
+    if (host.on || c2.granted > c1.granted) {
+        Decide(kTagSmoke, RV::Outcome::Fail, "a client's forged ask sounded the host's detector (sounding=%d, granted %u)", host.on ? 1 : 0, c2.granted - c1.granted);
         return;
     }
-    if (c2.refused - c1.refused != 1 || c2.answered - c1.answered != 1) {
-        Decide(kTagSmoke, RV::Outcome::Fail, "the forged ask was refused %u times and answered %u times (wanted once each)", c2.refused - c1.refused,
-               c2.answered - c1.answered);
+    if (c2.refused - c1.refused != 1) {
+        Decide(kTagSmoke, RV::Outcome::Fail, "the forged ask was refused %u times (wanted once)", c2.refused - c1.refused);
         return;
     }
     PS::Mark("forgedOk");
-    // 5 quiet: a silence on the quiet detector is answered, and not refused
+    // 5 quiet: a silence on the quiet detector is granted and answered with the host's state, and not refused
     if (!Await(kTagSmoke, "quiet", kStepSec, text)) return;
-    SW::Counts c3;
+    HostCount c3;
     OnGameThread([&] {
         host = ReadSiren(PropOf(eid));
-        c3 = SW::Read();
+        c3 = ReadHost();
     });
-    if (host.on || c3.refused != c2.refused || c3.answered - c2.answered != 1) {
-        Decide(kTagSmoke, RV::Outcome::Fail, "the silence on a quiet detector was refused %u times and answered %u times, the host reads %s (wanted 0, 1, quiet)",
-               c3.refused - c2.refused, c3.answered - c2.answered, host.on ? "sounding" : "quiet");
+    if (host.on || c3.refused != c2.refused || c3.granted - c2.granted != 1 || c3.resent - c2.resent != 1) {
+        Decide(kTagSmoke, RV::Outcome::Fail, "the silence on a quiet detector was refused %u times, granted %u times and answered with the host's state %u times, the host reads %s (wanted 0, 1, 1, quiet)",
+               c3.refused - c2.refused, c3.granted - c2.granted, c3.resent - c2.resent, host.on ? "sounding" : "quiet");
         return;
     }
-    Decide(kTagSmoke, RV::Outcome::Pass, "the detector sounded for the client, its own check was cancelled, its silence turned it off on every peer, a forged sounding was refused and answered, and a silence on the quiet detector was answered and not refused");
+    Decide(kTagSmoke, RV::Outcome::Pass, "the detector sounded for the client, its own check was cancelled, its silence turned it off on every peer, a forged sounding was refused, and a silence on the quiet detector was granted, answered with the host's state and not refused");
     UE_LOGI("switch-drill: SMOKE DONE on host");
 }
 
@@ -231,21 +240,21 @@ void RunSmokeClient() {
         return;
     }
     UE_LOGI("switch-drill: CLIENT its copy follows the host's silence");
-    // 4 forged: an ask that sounds the detector
-    uint32_t received0 = 0;
+    // 4 forged: a raw ask that sounds the detector, whose reply no press waits for
+    uint32_t stale0 = 0;
     bool sent = false;
     OnGameThread([&] {
-        received0 = SW::Read().received;
-        coop::net::PropSwitchPayload p{};
-        p.eid = eid;
-        p.on = 1;
-        sent = harness::session_runtime::Session().SendReliable(coop::net::ReliableKind::PropSwitchIntent, &p, sizeof(p));
+        stale0 = RQ::dev::LastStaleReply().count;
+        sent = ForgeAsk(eid, true, kForgedId);
     });
     if (!sent) {
-        Decide(kTagSmoke, RV::Outcome::Invalid, "the forged PropSwitchIntent could not be sent");
+        Decide(kTagSmoke, RV::Outcome::Invalid, "the forged PropActRequest could not be sent");
         return;
     }
-    if (!WaitGT("the host's answer to the forged ask", kStepSec, [&] { return SW::Read().received > received0; })) {
+    if (!WaitGT("the host's answer to the forged ask", kStepSec, [&] {
+            const RQ::dev::LastReply r = RQ::dev::LastStaleReply();
+            return r.count > stale0 && r.id == kForgedId;
+        })) {
         PS::Mark("end", "I the host answered nothing for the forged ask");
         return;
     }
@@ -253,15 +262,16 @@ void RunSmokeClient() {
     if (!Await(kTagSmoke, "forgedOk", kStepSec, text)) return;
     // 5 quiet: the silence on the quiet detector
     bool quiet = false;
+    uint32_t replies0 = 0;
     OnGameThread([&] {
-        received0 = SW::Read().received;
+        replies0 = SW::Read().replies;
         quiet = PressSilence(PropOf(eid));
     });
     if (!quiet) {
         Decide(kTagSmoke, RV::Outcome::Invalid, "the silence press on the quiet detector could not run");
         return;
     }
-    if (!WaitGT("the host's answer to the silence on the quiet detector", kStepSec, [&] { return SW::Read().received > received0; })) {
+    if (!WaitGT("the host's answer to the silence on the quiet detector", kStepSec, [&] { return SW::Read().replies > replies0; })) {
         PS::Mark("end", "I the host answered nothing for the silence on the quiet detector");
         return;
     }

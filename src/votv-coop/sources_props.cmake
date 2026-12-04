@@ -16,6 +16,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_state.cpp
     src/coop/props/prop_act_chest.cpp
     src/coop/props/prop_act_hive.cpp
+    src/coop/props/prop_act_switch.cpp
     src/coop/props/prop_act_lines.cpp
     src/coop/props/prop_act_omega.cpp
     src/coop/props/prop_act_ask.cpp
@@ -34,7 +35,6 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/remote_prop_convert.cpp
     src/coop/props/remote_prop_destroy.cpp
     src/coop/props/roomba_sync.cpp
-    src/coop/props/prop_switch_sync.cpp
     src/coop/props/butter_churn_sync.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp

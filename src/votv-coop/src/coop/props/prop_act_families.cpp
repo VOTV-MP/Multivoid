@@ -101,6 +101,7 @@ bool Complete(const Family& f) {
     if (NameCount(NamesOf(f)) > kMaxStateClasses) return false;
     if (f.wanted && f.apply != Apply::HostRun) return false;   // a wanted state is told by the host's own run of the verb
     if (f.ignoresReservation && f.apply == Apply::AtCommit) return false;   // a commit needs the reservation it ends
+    if (f.ignoresHold && f.apply == Apply::AtCommit) return false;   // a commit is a hold of its own
     if (f.onReply && f.apply != Apply::HostRun) return false;   // the other modes answer through their own replay or commit
     if (f.apply == Apply::AtGrant) return f.applyAtGrant != nullptr;
     if (f.apply == Apply::HostRun) return f.applyHostRun != nullptr;

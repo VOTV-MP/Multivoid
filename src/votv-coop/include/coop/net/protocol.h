@@ -137,7 +137,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 71, 138 and 188 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 71, 138, 188, 306 and 307 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -1502,14 +1502,6 @@ enum class ReliableKind : uint16_t {
     // The host judges the sender's reach and presses its own cleaner, whose RoombaState answers. Never relayed.
     // RoombaPayload.
     RoombaIntent = 246,
-    // HOST->ALL: a light's or the hot plate's switch (a lamp, a wall light, a spotlight's head, the beacon, the hot
-    // plate) landed on the host's copy (coop/props/prop_switch_sync); to a joiner, every one at its ready edge. Never
-    // relayed; not pre-world. PropSwitchPayload.
-    PropSwitchState = 306,
-    // CLIENT->HOST: this client's press of such a switch, refused on its copy and asked of the host, which judges the
-    // sender's reach and switches its own copy, whose PropSwitchState answers; a refusal is answered with the host's
-    // state, to the asker. Never relayed. PropSwitchPayload.
-    PropSwitchIntent = 307,
     // HOST->ALL: a butter churn's milk, churning speed and butter (coop/props/butter_churn_sync), when a churn, a pour, a
     // take or its own tick changed them; to a joiner, every churn at its ready edge; to one asker, a refusal's state, or
     // the grant of a pour or a take (`granted`), which its copy runs on its own side. Never relayed; not pre-world.
@@ -1519,9 +1511,9 @@ enum class ReliableKind : uint16_t {
     // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
     // reserved for one asker. Never relayed. ButterChurnAskPayload.
     ButterChurnAsk = 309,
-    // HOST->ALL: a state family's prop (coop/props/prop_act_state: the treasure chest, the bee box) whose state a verb or its
+    // HOST->ALL: a state family's prop (coop/props/prop_act_state: the treasure chest, the bee box, the switches) whose state a verb or its
     // own tick changed, or that the host expressed with a state past its class's default; to a joiner, every live prop of
-    // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted. A client writes it
+    // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted or of a press that changed nothing. A client writes it
     // through its family's own `write` and holds one for a copy not bound yet. Never relayed; not pre-world. The receiver
     // refuses a kind no family owns, bytes the family's `valid` refuses (its exact length among them), a join snapshot of an event, and a
     // non-zero pad. A state is keyed by its kind: a class has one level kind and any number of event kinds. The wire is 8 bytes and `len`
@@ -2669,16 +2661,6 @@ struct RoombaPayload {
 };
 static_assert(sizeof(RoombaPayload) == 8, "RoombaPayload must be 8 bytes");
 
-// A light's or the hot plate's switch (PropSwitchState, PropSwitchIntent): the prop's element id, or with `head` set
-// the spotlight tripod's, whose child actor is the head.
-struct PropSwitchPayload {
-    uint32_t eid;     // the prop's element id (the tripod's, for its head)
-    uint8_t  on;      // 1 on, 0 off: the state (a state) or the one asked for (an intent)
-    uint8_t  head;    // 1: the switch is the head of the spotlight `eid` names
-    uint8_t  level;   // the hot plate's heat level (its `power`, 0..4); 0 for the others
-    uint8_t  pad;     // zero
-};
-static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
 // A craft a client's player picked (CraftAsk): the workbench by host element id, and the crafting menu's pick, a
 // list_craftrecipes row name and a 0 or 1, in ASCII, zero-terminated.
 struct CraftAskPayload {
@@ -2723,8 +2705,9 @@ struct ButterChurnAskPayload {
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
 
-// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box) and the
-// family's own bytes of state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey). The wire carries
+// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch) and the
+// family's own bytes of state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and
+// its level byte). The wire carries
 // the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's snapshot, which plays
 // no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid` demands its exact length.
 inline constexpr uint8_t kPropActStateMaxBytes = 200;
@@ -3727,10 +3710,13 @@ static_assert(sizeof(BucketStatePayload) <= 256 - 20 - 8,
 inline constexpr uint8_t kPropActVerbBytes = 28;
 // The Chest family (a treasure chest's open and its gold, which the host runs on its own copy) and the Hive family (bees put into
 // a bee box, honey taken from one: the asker's copy replays the verb, the host spends the held item at the commit) name the prop
-// by its element id and carry the op in the first byte of `verb`: Chest 1 open, 2 gold; Hive 3 bees, 4 honey. Dead is the answer
-// to an asker the host holds as dead, for every verb.
+// by its element id and carry the op in the first byte of `verb`: Chest 1 open, 2 gold; Hive 3 bees, 4 honey. The Switch family (a
+// light's, the hot plate's, the beacon's or the smoke detector's switch, which the host runs on its own copy) carries the WANTED
+// state in `verb`: byte 0 on (0 or 1), byte 1 the hot plate's heat level (0..4), the rest zero; the spotlight's head names its
+// tripod's element id. Dead is the answer to an asker the host holds as dead, for every verb.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
-                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13 };
+                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13,
+                                     Switch = 14 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

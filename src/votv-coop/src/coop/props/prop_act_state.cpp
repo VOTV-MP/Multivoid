@@ -17,10 +17,12 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <mutex>
 #include <string>
@@ -34,12 +36,15 @@ namespace PF = coop::prop_act_families;
 namespace EL = coop::element;
 namespace R  = ue_wrap::reflection;
 
-constexpr size_t   kMaxHeld = 4096;        // the held states: the switch lane's bound
+constexpr size_t   kMaxHeld = 4096;        // the bound of the states held for copies not bound yet
 constexpr size_t   kBornCap = 1024;        // the births the game thread has not drained
 
 N::Session* g_session = nullptr;
 Counts g_counts;
 dev::OnWriteFn g_onWrite = nullptr;
+// The snapshot states by kind: sent to joiners (HOST) and taken as a joiner's (CLIENT), so a drill counts its own family's alone.
+uint32_t g_sentByKind[256] = {};
+uint32_t g_joinedByKind[256] = {};
 
 // The red of the census arm and the join arm (config_registry_rows_dev_prop_act_verb.inc), each read once: the host tells no change,
 // and the host sends no snapshot.
@@ -49,6 +54,11 @@ bool StateOff() {
 }
 bool SnapshotOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_snapshot_off);
+    return s;
+}
+// The bind drill's red: a state held for a copy not bound is written at the bind as the live state it arrived as.
+bool BindLive() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_bind_live);
     return s;
 }
 
@@ -238,15 +248,18 @@ bool Write(const PF::Family& fam, void* prop, const N::PropActStatePayload& p) {
 }
 
 // The states held for `eid`, written onto `actor` now: one goes only once it landed. A write can reach into the game and move the
-// held map, so each state is copied out, written, and erased by its key: no iterator or reference is kept across the write.
-void TryHeld(uint32_t eid, void* actor) {
+// held map, so each state is copied out, written, and erased by its key: no iterator or reference is kept across the write. At the
+// bind (`atBind`) the change happened before this copy existed, so the state is written as a snapshot (join set: no transition, no
+// click) whatever flag it came with; a family's own retry keeps the flag the state arrived with.
+void TryHeld(uint32_t eid, void* actor, bool atBind) {
     uint64_t at = Key(eid, 0);
     for (;;) {
         const auto it = g_held.lower_bound(at);
         if (it == g_held.end() || it->first > Key(eid, 0xFF)) return;
         const uint64_t key = it->first;
-        const N::PropActStatePayload held = it->second;
+        N::PropActStatePayload held = it->second;
         at = key + 1;
+        if (atBind && !BindLive()) held.join = 1;
         const PF::Family* const fam = PF::FindState(held.kind);
         if (!fam || Write(*fam, actor, held)) g_held.erase(key);
     }
@@ -314,7 +327,10 @@ void SnapshotVisit(void* ctx, void* prop) {
     const PF::Family* const fam = FamilyFor(prop, 0);   // the level kind of the class
     N::PropActStatePayload p{};
     if (!Build(prop, fam, p, true)) return;
-    if (Send(*fam, p, s.slot)) ++s.sent;
+    if (Send(*fam, p, s.slot)) {
+        ++s.sent;
+        ++g_sentByKind[p.kind];
+    }
     else ++s.failed;
 }
 
@@ -357,6 +373,7 @@ void OnState(const N::PropActStatePayload& p) {
         }
         return;
     }
+    if (p.join != 0) ++g_joinedByKind[p.kind];
     void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (Write(*fam, prop, p)) {
         if (!fam->event) g_held.erase(Key(p.eid, p.kind));   // a level written is newer than any held of its kind; an event touches none
@@ -367,8 +384,26 @@ void OnState(const N::PropActStatePayload& p) {
 
 void Retry(void* prop, uint32_t eid) {
     if (!IsClient() || !prop || g_held.empty()) return;
-    if (eid == 0) eid = EidOf(prop);   // a bind knows its eid; a family's own event knows the prop only
-    if (eid != 0) TryHeld(eid, prop);
+    const bool atBind = eid != 0;      // a bind knows its eid; a family's own event knows the prop only
+    if (eid == 0) eid = EidOf(prop);
+    if (eid != 0) TryHeld(eid, prop, atBind);
+}
+
+Counts Read() {
+    Counts c = g_counts;
+    c.held = static_cast<uint32_t>(g_held.size());
+    return c;
+}
+
+uint32_t SnapshotSentOf(uint8_t kind) { return g_sentByKind[kind]; }
+
+uint32_t SnapshotTakenOf(uint8_t kind) { return g_joinedByKind[kind]; }
+
+uint32_t HeldOf(uint8_t kind) {
+    uint32_t n = 0;
+    for (const auto& held : g_held)
+        if (held.second.kind == kind) ++n;
+    return n;
 }
 
 void OnClientWorldReady() {
@@ -383,6 +418,8 @@ void OnDisconnect() {
     OnClientWorldReady();
     g_told.clear();
     g_counts = Counts{};
+    std::fill(std::begin(g_sentByKind), std::end(g_sentByKind), 0u);
+    std::fill(std::begin(g_joinedByKind), std::end(g_joinedByKind), 0u);
     g_accepting.store(false, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lk(g_bornMutex);
@@ -404,6 +441,18 @@ bool Seed(void* prop, const uint8_t* bytes, uint8_t len) {
     const PF::Family* const fam = IsHost() && prop && R::IsLive(prop) ? PF::StateFamilyOf(prop) : nullptr;
     if (!fam || !bytes || !fam->write(prop, bytes, len, false)) return false;
     Changed(prop, 0);
+    return true;
+}
+
+bool HoldLive(uint32_t eid, uint8_t kind, const uint8_t* bytes, uint8_t len) {
+    const PF::Family* const fam = IsClient() ? PF::FindState(kind) : nullptr;
+    if (!fam || !bytes || eid == 0 || !fam->valid(bytes, len)) return false;
+    N::PropActStatePayload p{};
+    p.eid = eid;
+    p.kind = kind;
+    p.len = len;
+    std::memcpy(p.bytes, bytes, len);
+    Hold(p);
     return true;
 }
 

@@ -34,7 +34,8 @@ void Tick();
 // events, each state keyed by its element id and kind).
 void Changed(void* prop, uint8_t kind = 0);
 
-// HOST: the prop's state to one slot, as a repeat of what the host holds (an aborted commit's copy is put back).
+// HOST: the prop's state to one slot, as a repeat of what the host holds: an aborted commit's copy is put back, and the asker of a
+// refused ask is answered with it (prop_act_host sends it for every state family), so a copy that was wrong is put right.
 bool SendStateTo(uint8_t slot, void* prop);
 
 // HOST, at a joiner's world-ready edge: every live prop of every state family, to that slot, as a snapshot.
@@ -47,8 +48,9 @@ void OnState(const coop::net::PropActStatePayload& p);
 // CLIENT: a state held for `prop` is written again, and goes once it landed. Held are the states of a copy not bound yet, and the
 // ones its family's write could not land (a part of the copy not made yet). Called at the bind (coop/props/remote_prop) and from a
 // family's own event that marks its copy ready, such as the POST of a watch on the function that finishes the copy's making; never
-// from a timer. `eid` is the prop's element id where the caller knows it (the bind), else 0. A prop with nothing held costs one
-// lookup.
+// from a timer. `eid` is the prop's element id where the caller knows it (the bind), else 0. At the bind the held state is written
+// as a snapshot (join set), whatever it arrived as: the change happened before this copy existed, so no transition plays; a family's own
+// retry (eid 0) keeps the flag the state arrived with. A prop with nothing held costs one lookup.
 void Retry(void* prop, uint32_t eid = 0);
 
 // CLIENT: the world changed under the session: the states held go.
@@ -73,6 +75,13 @@ struct Counts {
     uint32_t heldDropped = 0;  // states past the bound of the held, dropped (said)
     uint32_t rejected = 0;     // a kind no family owns, or a state its family refuses
 };
+Counts Read();   // a copy of this session's counts, `held` being the states held now
+// The snapshot states of one family's kind: sent to joiners (HOST), taken as a joiner's (CLIENT), and held now (CLIENT), so a drill
+// counts its own family alone.
+uint32_t SnapshotSentOf(uint8_t kind);
+uint32_t SnapshotTakenOf(uint8_t kind);
+uint32_t HeldOf(uint8_t kind);
+
 
 namespace dev {   // called only from src/coop/dev/ (the drills); compiled always, inert unless called
 // CLIENT: called after each state the engine wrote onto a copy, held or live; null by default.
@@ -81,6 +90,8 @@ void SetOnWrite(OnWriteFn fn);
 // HOST: the prop's family writes the state onto the host's copy as a client's copy takes it, then tells every client. False for a
 // prop of no family, off the host, or a write that did not land.
 bool Seed(void* prop, const uint8_t* bytes, uint8_t len);
+// CLIENT: a live state (join clear) of `kind` for element `eid` is held as one for a copy not bound is; the bind's Retry writes it.
+bool HoldLive(uint32_t eid, uint8_t kind, const uint8_t* bytes, uint8_t len);
 }  // namespace dev
 
 }  // namespace coop::prop_act_state

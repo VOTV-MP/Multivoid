@@ -4,8 +4,9 @@ A verb a client does to a prop whose state lives in the prop itself (a flag, a c
 family: the host judges the client's ask, runs the verb or has the asker's copy replay it, and tells every client the
 prop's state. The first two families are the treasure chest and the bee box. They are two entries of prop_act's family
 registry (`coop/props/prop_act_families`), the front end every client-asked verb on a prop shares. The identity, birth and
-drop of the props themselves are on [props.md](props.md); a light's switch and the butter churn, which carry one prop's
-state each in a lane of their own, are on [props-switches.md](props-switches.md).
+drop of the props themselves are on [props.md](props.md); the light, hot plate, beacon and smoke detector switches, a third
+entry of the registry that runs on the host the same way the chest does, and the butter churn, which has a lane of its own, are
+on [props-switches.md](props-switches.md).
 
 ## What the game does
 

@@ -39,7 +39,6 @@
 #include "coop/props/remover_request.h"
 #include "coop/props/butter_churn_sync.h"
 #include "coop/props/prop_act_state.h"
-#include "coop/props/prop_switch_sync.h"
 #include "coop/props/roomba_sync.h"
 #include "coop/props/snack_act.h"
 #include "coop/props/trash_channel.h"
@@ -86,7 +85,6 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_host::OnDisconnect());  // the host's pry counters (a sender's queue goes with its slot)
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_state::OnDisconnect());  // the states held, the told states and the tallies
     COOP_CLEANUP_STEP("disconnect", coop::butter_churn_sync::OnDisconnect());  // the churn states held, the asks timed
-    COOP_CLEANUP_STEP("disconnect", coop::prop_switch_sync::OnDisconnect());  // the light switches held and seen
     COOP_CLEANUP_STEP("disconnect", coop::roomba_sync::OnDisconnect());  // the cleaners known, the presses and states queued
     COOP_CLEANUP_STEP("disconnect", coop::fireext_thrust_sync::OnDisconnect());  // the thrusting extinguishers it held
     COOP_CLEANUP_STEP("disconnect", coop::dingus_sync::OnDisconnect());  // the found set, the births queued, the judge's budgets and tallies

@@ -18,6 +18,9 @@ inline constexpr const char* kTagRefuse = "switch-refuse";
 inline constexpr const char* kTagRecord = "switch-record";
 inline constexpr const char* kTagJoin = "switch-join";
 inline constexpr const char* kTagSmoke = "switch-smoke";
+inline constexpr const char* kTagToggle = "switch-toggle";
+inline constexpr const char* kTagLevel = "switch-level";
+inline constexpr const char* kTagBind = "switch-bindquiet";
 inline constexpr int kStepSec = 120;
 inline constexpr int kWalkSec = 300;       // the director's own deadline bounds a walk; the wait for its end is longer
 inline constexpr float kReachCm = 150.f;   // the client's walk ends this near a prop
@@ -77,6 +80,19 @@ struct Sw {
     bool operator==(const Sw& o) const { return ok == o.ok && on == o.on && level == o.level; }
 };
 
+// The host's counts of the asker's slot (1), the events the host's verdicts read: asks the host granted (its body ran and told the
+// state, or it answered the asker with the state it holds), asks it refused (any reason), states it told every client or one asker, the clicks
+// played here and the asks whose body ran and landed. Game thread.
+struct HostCount {
+    uint32_t granted = 0, refused = 0, changes = 0, resent = 0, clicks = 0, ran = 0, unlanded = 0;
+};
+HostCount ReadHost();
+
+// CLIENT: a raw PropActRequest of the Switch family for element `eid`, asking it `on` and `level`, as no press made it (a forged ask); `id` is a
+// request id no real ask holds, so the host's reply is the stale-reply seam's. False when the session refused it.
+inline constexpr uint16_t kForgedId = 0x7F01, kForgedId2 = 0x7F02;
+bool ForgeAsk(uint32_t eid, bool on, uint16_t id, uint8_t level = 0);
+
 void* PropOf(uint32_t eid);                          // the live prop an element id names (the tripod, for the tripod's)
 void* SwitchedOf(uint32_t eid, size_t cast);         // the prop whose switch it is (the tripod's head), or null
 Sw ReadSw(void* obj, size_t cast);
@@ -114,5 +130,11 @@ void RunJoinClient();
 void RunRejoin();
 void RunSmokeHost();     // smoke
 void RunSmokeClient();
+void RunToggleHost();    // toggle, level and bindquiet: autotest_switch_arms.cpp
+void RunToggleClient();
+void RunLevelHost();
+void RunLevelClient();
+void RunBindHost();
+void RunBindClient();
 
 }  // namespace harness::autotest::switch_drill

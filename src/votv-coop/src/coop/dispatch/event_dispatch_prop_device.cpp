@@ -1,8 +1,8 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
-// (WoodchipperState, WoodchipperIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent), a butter
-// churn (ButterChurnState, ButterChurnAsk), a state family's prop (PropActState: the chest, the bee box), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// (WoodchipperState, WoodchipperIntent), a butter
+// churn (ButterChurnState, ButterChurnAsk), a state family's prop (PropActState: the chest, the bee box, the switches), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -10,7 +10,6 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
-#include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
 #include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
@@ -146,25 +145,6 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::miner_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::miner_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::PropSwitchState:
-    case net::ReliableKind::PropSwitchIntent: {
-        // PropSwitchState HOST->ALL, PropSwitchIntent CLIENT->HOST (coop/props/prop_switch_sync). Exact length.
-        const bool intent = msg.kind == net::ReliableKind::PropSwitchIntent;
-        net::PropSwitchPayload p{};
-        if (intent != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a light switch message the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.on > 1 || p.head > 1 || p.level > 4 || p.pad != 0 || p.eid == 0) {
-            UE_LOGW("event_feed: a light switch message malformed -- dropping");
-            break;
-        }
-        if (intent) ::coop::prop_switch_sync::OnIntent(msg.senderPeerSlot, p);
-        else ::coop::prop_switch_sync::OnState(p);
         break;
     }
     case net::ReliableKind::ButterChurnState: {

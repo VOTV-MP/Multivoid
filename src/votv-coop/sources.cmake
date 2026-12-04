@@ -598,6 +598,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_container_gaps_bin.cpp
     src/harness/autotest/autotest_media.cpp
     src/harness/autotest/autotest_switch.cpp
+    src/harness/autotest/autotest_switch_arms.cpp
     src/harness/autotest/autotest_switch_join.cpp
     src/harness/autotest/autotest_switch_smoke.cpp
     src/harness/autotest/autotest_churn.cpp

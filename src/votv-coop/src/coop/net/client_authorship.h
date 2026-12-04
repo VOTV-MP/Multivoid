@@ -43,7 +43,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlantEdit:
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
-    case ReliableKind::PropSwitchIntent:
     case ReliableKind::ButterChurnAsk:
     case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CraftAsk:
@@ -293,7 +292,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodState:
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
-    case ReliableKind::PropSwitchState:
     case ReliableKind::ButterChurnState:
     case ReliableKind::PropActState:
     case ReliableKind::CraftRecipe:

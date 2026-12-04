@@ -30,7 +30,7 @@ void PlayUseClick(void* propActor);
 bool PlayFaucetClick(void* faucet);
 
 // A light switch's click (lightswitch, vol 0.25 / pitch 1.0, att_default -- the lamps' and the spotlight's own action plays
-// it at the prop), at a prop another player's press switched (coop/props/prop_switch_sync). The asset is found once a
+// it at the prop), at a prop another player's press switched (coop/props/prop_act_switch). The asset is found once a
 // world; a miss is said once and not asked again until the world changes. True when the play call was made.
 bool PlaySwitchClick(void* prop);
 
