@@ -90,6 +90,19 @@ bool Replay(void* board, void* pen, const std::vector<Seg>& segs, Mode mode, dou
     return ok;
 }
 
+bool ReplayNested(void* board, void* pen, const std::vector<Seg>& segs, void* other) {
+    void* const material = WB::PenMaterialOf(pen);
+    WB::Canvas canvas;
+    if (segs.size() < 2 || !material || !WB::BeginCanvas(board, canvas)) return false;
+    const size_t half = segs.size() / 2;
+    bool ok = true;
+    for (size_t i = 0; i < segs.size(); ++i) {
+        if (other && i == half) ok = DrawOne(other, pen, segs[0]) && ok;
+        ok = DrawSeg(board, canvas, material, segs[i].st, segs[i].size) && ok;
+    }
+    return WB::EndCanvas(board, canvas) && ok;
+}
+
 bool DrawOne(void* board, void* pen, const Seg& seg) {
     void* const material = WB::PenMaterialOf(pen);
     WB::Canvas canvas;

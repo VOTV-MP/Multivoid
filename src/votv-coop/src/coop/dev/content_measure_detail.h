@@ -57,6 +57,10 @@ enum class Mode : uint8_t { F32, Points, U16 };
 bool Replay(void* board, void* pen, const std::vector<Seg>& segs, Mode mode, double& msPerSeg);
 // One segment drawn into the board's own canvas, opened and closed here.
 bool DrawOne(void* board, void* pen, const Seg& seg);
+// `segs` replayed exactly (F32) through ONE canvas on `board`, standing in for a local writer's open canvas. When `other` is
+// set, halfway through, while that canvas is still open, the first recorded segment is drawn on `other` by its own canvas,
+// opened and closed there.
+bool ReplayNested(void* board, void* pen, const std::vector<Seg>& segs, void* other);
 
 // ---- the pixels (content_measure_pixels.cpp) ----
 
@@ -84,6 +88,7 @@ struct Board {
     ue_wrap::CachedObjRef prop;
     ue_wrap::CachedObjRef surface;
     int slot = 0;
+    void* rtPre = nullptr;   // the render target at the board's read before its stroke, to tell a re-made one
     WB::Image pre, post;
 };
 

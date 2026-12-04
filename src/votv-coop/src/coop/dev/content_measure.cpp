@@ -71,7 +71,7 @@ using D::Board;
 constexpr uint64_t kWaitMs = 30000;      // a spawned object must appear within this
 constexpr int kAimTicks = 3;             // ticks the camera is given to settle on a board before a trace
 constexpr int kStrokeTicks = 40;         // ticks of a game stroke, the sheet's count
-constexpr int kMidTick = 20;             // the tick an interference or a mid-stroke read happens at
+constexpr int kMidTick = 20;             // the tick a mid-stroke read happens at
 constexpr float kYawSweep = 6.f;         // the camera's sweep over a board, degrees: about 16 uu at 150 uu
 constexpr float kPitchSweep = 3.f;
 // Game frames a board is given after its last draw before it is read. A canvas's draws are commands on the render thread,
@@ -83,7 +83,7 @@ enum class St : uint8_t {
     WaitWorld, Spawn, WaitReady, Watch, WaitWatch,
     L1Pre, L1Stroke, L1Read, L1Report,
     DetRep, DetRead, DetDestroy, DetSpawn, DetWait, L2Rep, L2Read,
-    L3Destroy, L3Spawn, L3Wait, L3Pre, L3Stroke, L3Read, L3Report,
+    L3Destroy, L3Spawn, L3Wait, L3Pre, L3Rep, L3Read, L3Report,
     L4Destroy, L4Spawn, L4Wait, L4Pre, L4Stroke, L4Read, L4Report,
     Done
 };
@@ -100,10 +100,10 @@ Board g_b[4];                // the ring's four slots
 ue_wrap::CachedObjRef g_pen;
 bool g_noRead = false;       // no render-target readback resolved
 bool g_replayFailed[4] = {};  // a replay's engine calls did not all run, by board
+bool g_nestedFailed = false;  // a nested-canvas replay's engine calls did not all run
 double g_replayMs = -1.0;     // the game-thread cost of one segment of the exact replay
-int g_j = 0;                 // the stroke index inside leg 3
-D::Seg g_ref{};              // a recorded segment of board A, for the nested-canvas leg
-bool g_haveRef = false;
+std::vector<D::Seg> g_segs;  // board A's recorded game calls, kept for the legs that run after A is destroyed
+bool g_aInked = false;       // board A's game stroke changed its render target
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -197,7 +197,6 @@ std::string Noisy(const std::string& v) { return g_noisy ? "(readback noisy) " +
 struct Job {
     enum class S : uint8_t { Aim, Trace, Open, Run, Close } s = S::Aim;
     Board* b = nullptr;
-    Board* interfereOn = nullptr;   // a board to draw one segment on at kMidTick, inside this stroke
     bool midRead = false;           // read this board's render target at kMidTick
     WB::Image mid;
     int k = 0, aim = 0;
@@ -207,10 +206,9 @@ struct Job {
 };
 Job g_job;
 
-void StartJob(Board& b, Board* interfereOn, bool midRead) {
+void StartJob(Board& b, bool midRead) {
     g_job = Job{};
     g_job.b = &b;
-    g_job.interfereOn = interfereOn;
     g_job.midRead = midRead;
 }
 
@@ -256,11 +254,7 @@ int StepJob() {
             return 0;
         }
         if (D::Sight(*j.b, "stroke tick", j.k, j.sights) < 0) return Fail("the board's lineTrace did not run");
-        if (j.k == kMidTick) {
-            if (j.midRead) Read(*j.b, j.mid);
-            if (j.interfereOn && g_haveRef && !D::DrawOne(D::Surface(*j.interfereOn), g_pen.Get(), g_ref))
-                return Fail("the interfering canvas did not draw");
-        }
+        if (j.k == kMidTick && j.midRead) Read(*j.b, j.mid);
         if (++j.k >= kStrokeTicks) j.s = Job::S::Close;
         return 0;
     }
@@ -318,6 +312,20 @@ void Leg1Report() {
     const std::vector<D::Seg> segs = D::SegsOf(D::Surface(a), false);
     const std::string inked = Cmp(a.pre, a.post);
     const bool drew = inked.rfind("differs", 0) == 0;
+    g_aInked = drew;
+    {
+        // A's read after its stroke closed and settled against A's own read before the stroke, and whether the render
+        // target is the same object at both reads (a re-made one reads blank however the stroke went).
+        const D::PixelDiff d = D::Compare(a.pre, a.post);
+        void* const rtNow = WB::RtOf(D::Surface(a));
+        if (d.ok)
+            D::Note("slot 0: the game stroke inked %lld px against the board's own read before it (render target 0x%llX before, "
+                    "0x%llX after: %s)",
+                    static_cast<long long>(d.px), static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(a.rtPre)),
+                    static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(rtNow)), a.rtPre == rtNow ? "the same" : "RE-MADE");
+        else
+            D::Note("slot 0: the board's two reads could not be compared (%s)", d.why);
+    }
     if (!D::WatchLive()) D::Fact("wb.makeTris_seen", "UNMEASURABLE (the gate's name watch on makeTris is not live)");
     else if (!segs.empty()) D::Fact("wb.makeTris_seen", "%zu calls", segs.size());
     else if (drew) D::Fact("wb.makeTris_seen", "0 (the watch cannot see it: the stroke inked the board)");
@@ -327,10 +335,7 @@ void Leg1Report() {
     int32_t rx = 0, ry = 0;
     if (WB::ResolutionOf(D::Surface(a), rx, ry)) D::Fact("wb.resolution", "%dx%d", rx, ry);
     else D::Fact("wb.resolution", "UNMEASURABLE (the member did not read)");
-    if (!segs.empty()) {
-        g_ref = segs[0];
-        g_haveRef = true;
-    }
+    g_segs = segs;
     // The echo: our own reflected call of makeTris on board B, and whether the watch fired for it.
     ue_wrap::field_io::TArrayView tris{};
     const uint64_t before = D::OursCount();
@@ -394,6 +399,8 @@ void Leg2Report() {
         Board& b = g_b[arm.board];
         if (segs.empty()) {
             D::Fact(arm.fact, "UNMEASURABLE (no game call was recorded on board A)");
+        } else if (!g_aInked) {
+            D::Fact(arm.fact, "UNMEASURABLE (board A's game stroke inked nothing, so there is no inked board to compare with)");
         } else if (g_replayFailed[arm.board]) {
             D::Fact(arm.fact, "UNMEASURABLE (the replay's engine calls did not all run)");
         } else {
@@ -405,10 +412,25 @@ void Leg2Report() {
     else D::Fact("wb.draw_ms_per_segment", "UNMEASURABLE (no replay ran)");
 }
 
+// The nested-canvas replays: board A's recorded calls through our canvas on board E, whose one canvas stays open across the
+// whole replay (a local writer's open canvas); halfway, F's own canvas is opened, drawn into and closed. E' is the same
+// replay with no F, and E'' is E' again: the control, deterministic, so it must read equal to E'.
+void Leg3Replays() {
+    Board &e = g_b[0], &f = g_b[1], &e1 = g_b[2], &e2 = g_b[3];
+    void* const pen = g_pen.Get();
+    g_nestedFailed = !D::ReplayNested(D::Surface(e), pen, g_segs, D::Surface(f)) ||
+                     !D::ReplayNested(D::Surface(e1), pen, g_segs, nullptr) ||
+                     !D::ReplayNested(D::Surface(e2), pen, g_segs, nullptr);
+}
+
 void Leg3Report() {
     Board &e = g_b[0], &e1 = g_b[2], &e2 = g_b[3];
-    if (!g_haveRef) {
-        D::Fact("wb.nested_canvas", "UNMEASURABLE (no segment was recorded to draw inside the stroke)");
+    if (g_segs.size() < 2) {
+        D::Fact("wb.nested_canvas", "UNMEASURABLE (fewer than two recorded calls to replay)");
+        return;
+    }
+    if (g_nestedFailed) {
+        D::Fact("wb.nested_canvas", "UNMEASURABLE (the replay's engine calls did not all run)");
         return;
     }
     D::Fact("wb.nested_canvas", "%s", Noisy(Cmp(e.post, e1.post)).c_str());
@@ -479,7 +501,8 @@ void Step() {
     case St::L1Pre:
         if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
-        StartJob(g_b[0], nullptr, false);
+        g_b[0].rtPre = WB::RtOf(D::Surface(g_b[0]));
+        StartJob(g_b[0], false);
         Go(St::L1Stroke);
         return;
     case St::L1Stroke: {
@@ -540,24 +563,17 @@ void Step() {
         return;
     case St::L3Pre:
         if (!Settled()) return;
-        for (int i : {0, 2, 3}) Read(g_b[i], g_b[i].pre);
-        g_j = 0;
-        StartJob(g_b[0], &g_b[1], false);
-        Go(St::L3Stroke);
+        Go(St::L3Rep);
         return;
-    case St::L3Stroke:
-        if (StepJob() > 0) Go(St::L3Read);
+    case St::L3Rep:
+        Leg3Replays();
+        Go(St::L3Read);
         return;
-    case St::L3Read: {
+    case St::L3Read:
         if (!Settled()) return;
-        const int idx = g_j == 0 ? 0 : g_j == 1 ? 2 : 3;
-        Read(g_b[idx], g_b[idx].post);
-        if (++g_j < 3) {
-            StartJob(g_b[g_j == 1 ? 2 : 3], nullptr, false);
-            Go(St::L3Stroke);
-        } else Go(St::L3Report);
+        for (int i : {0, 2, 3}) Read(g_b[i], g_b[i].post);
+        Go(St::L3Report);
         return;
-    }
     case St::L3Report:
         Leg3Report();
         Go(St::L4Destroy);
@@ -577,7 +593,7 @@ void Step() {
     case St::L4Pre:
         if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
-        StartJob(g_b[0], nullptr, true);
+        StartJob(g_b[0], true);
         Go(St::L4Stroke);
         return;
     case St::L4Stroke:
