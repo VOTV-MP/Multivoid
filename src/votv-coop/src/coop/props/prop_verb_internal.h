@@ -109,12 +109,15 @@ extern const Family kIgpBoar;  // prop_verb_igp_boar.cpp
 extern const Family kSoftPhysgun;  // prop_verb_soft_physgun.cpp
 extern const Family kGasTank;  // prop_verb_gas_tank.cpp
 extern const Family kCookinator;  // prop_verb_cookinator.cpp
+extern const Family kYogurtKeys;  // prop_verb_yogurt_keys.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----
 
 bool IsHost();
 bool IsClient();
+// The lane's session (null before Install): a family's own send outside a judge (a host's own press).
+coop::net::Session* LaneSession();
 
 // CLIENT: the prop whose body runs for the host's state or grant: the family's watches let it through.
 void* Applying();

@@ -206,3 +206,9 @@ A cookinator's shot at a shared cooking food is asked of the host (op 30), whose
 host's birth. A server breaker's break of a server box is asked of the host on the server lane (a `ServerRepair` with its
 break flag), which breaks its box within reach. `[V]` (`tools2`, three peers): the patty cooked and box 23 broke on every
 peer.
+
+An Ariral gamer yogurt's open (its first action 4, which rolls its cap) and its eats are asked of the host (ops 33 and 26),
+whose sweep names its open, cap and uses (kind 38). A librarian candle's light is asked of the host (op 31), whose sweep
+names whether it burns and its seconds (kind 37). The car keys' alarm sounds the ATV on the presser's machine and is asked
+of the host (op 32), which sounds its own and has every other peer sound theirs (EventCue 144). A gas bottle's spill is
+the spill lane's (`coop/world/spill_sync`). `[V]` (`misc`, three peers): each crossed to every peer.
