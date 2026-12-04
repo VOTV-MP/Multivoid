@@ -69,8 +69,9 @@ CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WOR
 CFG_ENUM(spill_drill, "spill_drill", "dev", "off",
     "off|twin_clean|twin_layer|key_walk|client_sponge|client_refused|mixed_class|crack_twins|layer_join_a|layer_join_b|mid_join_end|mid_join_born",
     "VOTVCOOP_SPILL_DRILL",
-    "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin; each peer waits for the host's "
-    "drain of its decals first). Each arm judges the client's decals against the host's by element: the host sends, per decal, its "
+    "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin). In every arm "
+    "but the four JOIN arms each peer waits for the host's drain of its decals first; in a JOIN arm the host stages alone, the client "
+    "joins after that, and the host's drain is held until the drill releases it (the join arms' order is told below). Each arm judges the client's decals against the host's by element: the host sends, per decal, its "
     "id, class hash, value, place bits and orientation (one carrier line), and the client must hold a decal bound to each id, of "
     "its class, at its value (the host's marks, crack_twins also turned the same way: |dot| of 0.9999). The compare runs at a fence: the "
     "host lays a marker mark with the game's own falling body, 1.5 m or more from every stroke, and the client compares at the spill "
@@ -93,7 +94,9 @@ CFG_ENUM(spill_drill, "spill_drill", "dev", "off",
     "as a, then the host strokes on, a fence after each stroke; red: grime_bit_off. mid_join_end -- a mark stands before the join "
     "and the host ends it under the hold; the joiner's sweep destroys it; red: grime_sweep_off. mid_join_born -- with the client row "
     "grime_client_birth_index_hold, the host lays a mark under the hold after the client says it is armed and ends it; the joiner's "
-    "sweep destroys it; red: grime_make_index_off. It MUTATES the world.")
+    "sweep destroys it; red: grime_make_index_off. A client says INVALID, not FAIL, when its sweep was refused because the drain could "
+    "not be measured (a decal the host could not mint, a grime message dropped, a bound passed), and mid_join_born says INVALID "
+    "without the client row. It MUTATES the world.")
 CFG_FLAG(grime_end_off, "grime_end_off", "dev", false, "VOTVCOOP_GRIME_END_OFF",
     "Developer red arm of the clean drill (clean_drill=clean) and of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, "
     "spill_drill=twin_clean): never set; on the host. The grime lane sends no end of a decal that ended, so the clients keep "

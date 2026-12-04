@@ -20,6 +20,7 @@
 #include "coop/session/host_world_settle.h"
 #include "ue_wrap/core/log.h"
 
+#include <atomic>
 #include <functional>
 #include <string>
 
@@ -105,33 +106,40 @@ void HostEndAfterAck(const char* arm, const std::string& text) {
     UE_LOGI("spill-drill: DONE on host fails=%d", g_fails);
 }
 
-// CLIENT: the drill marker door open and the world up; the host told.
-bool ClientUp(const char* arm) {
+std::atomic<bool> g_armedRefused{false};   // the session refused the armed marker (set on the game thread, read on the drill's)
+
+// The lane's hook, called where it says `grime: sweep armed`: the drill marker behind everything sent so far.
+void SendArmed() {
+    if (!DM::Send(harness::session_runtime::Session(), DM::Tag::kGrime, DM::kGrimeArmed)) g_armedRefused = true;
+}
+
+// CLIENT: the drill marker door open and the world up; the host told. `birthIndexHold`: the arm proves nothing without the client
+// row grime_client_birth_index_hold (the hub then adds nothing from the arming on), so its absence is said as INVALID at once.
+bool ClientUp(const char* arm, bool birthIndexHold = false) {
     DM::Enable();
+    OnGameThread([] { GC::SetArmedHook(&SendArmed); });   // says it is armed at the arming, or at once when that has passed
     if (!HostPuppetUp()) return false;
     Mark("client_up");
     UE_LOGI("spill-drill: %s: this client is up", arm);
+    if (birthIndexHold && !coop::config::ResolveFlag(::coop::config_registry::rows::grime_client_birth_index_hold)) {
+        Invalid(arm,
+                "the client row grime_client_birth_index_hold is not set: the hub would index the host's mark, and the arm would prove nothing");
+        return false;
+    }
     return true;
 }
 
-// CLIENT: says it is armed once its world is announced (`grime: sweep armed`): the drill marker behind everything sent so far.
-bool ClientSendArmed(const char* arm) {
-    if (!WaitFor([] { return GC::SweepArmed(); }, kSweepBoundS)) {
-        Invalid(arm, "this client's world was never armed for the sweep");
-        return false;
-    }
-    bool sent = false;
-    OnGameThread([&] { sent = DM::Send(harness::session_runtime::Session(), DM::Tag::kGrime, DM::kGrimeArmed); });
-    if (!sent) Invalid(arm, "the drill marker that says this client is armed was refused by the session");
-    return sent;
-}
-
-// CLIENT: the host's drain of its decals applied here (the drain-done).
+// CLIENT: the host's drain of its decals applied here (the drain-done); ends on the host's verdict.
 bool ClientAwaitDrainDone(const char* arm) {
     uint32_t seq = 0;
-    if (WaitFor([&] { return GC::DrainDoneApplied(seq); }, kDrainBoundS)) return true;
-    Invalid(arm, "the host's drain of its decals was never applied here (no DecalDrainDone)");
-    return false;
+    if (!AwaitState("the host's drain of its decals to be applied here (DecalDrainDone)", kDrainBoundS,
+                    [&] { return GC::DrainDoneApplied(seq) || g_armedRefused.load(); }))
+        return false;
+    if (g_armedRefused) {
+        Invalid(arm, "the drill marker that says this client is armed was refused by the session");
+        return false;
+    }
+    return true;
 }
 
 // CLIENT: the arm's place, as the host names it.
@@ -193,7 +201,7 @@ void LayerJoinHost(const char* arm, bool strokeOn) {
 void LayerJoinClient(const char* arm) {
     if (!ClientUp(arm)) return;
     Row spot;
-    if (!ClientPlace(arm, spot) || !ClientSendArmed(arm) || !ClientAwaitDrainDone(arm)) return;
+    if (!ClientPlace(arm, spot) || !ClientAwaitDrainDone(arm)) return;
     ClientArmed();   // the baseline of the host's words, taken after the drain-done: the host's fence begins after this word
     if (ClientLoop(arm, false, &spot)) UE_LOGI("spill-drill: DONE on client fails=%d", g_fails);
 }
@@ -235,14 +243,24 @@ void MidJoinBornRun() {
 }
 
 // CLIENT of both: after the sweep, the host's ended mark must not stand here.
-void MidJoinClient(const char* arm) {
-    if (!ClientUp(arm)) return;
-    if (!ClientSendArmed(arm)) return;
+void MidJoinClient(const char* arm, bool birthIndexHold) {
+    if (!ClientUp(arm, birthIndexHold)) return;
     Row spot;
     if (!ClientPlace(arm, spot) || !ClientAwaitDrainDone(arm)) return;
     uint32_t candidates = 0, destroyed = 0;
-    if (!WaitFor([&] { return GC::SweepDone(candidates, destroyed); }, kSweepBoundS)) {
-        Invalid(arm, "this client's sweep never ran (no full scan pass that began after its announce completed)");
+    GC::SweepEnd end = GC::SweepEnd::Swept;
+    if (!AwaitState("this client's sweep (a full scan pass that began after its announce)", kSweepBoundS,
+                    [&] { return GC::SweepDone(candidates, destroyed, end); }))
+        return;
+    // A refused sweep: a drain that could not be measured cannot judge the feature (INVALID); one whose rows do not fit this copy is
+    // the lane's own defect (FAIL).
+    if (end == GC::SweepEnd::Unmeasured) {
+        Invalid(arm, "the sweep was refused because the host's drain could not be measured (see this client's 'grime: no sweep' line)");
+        return;
+    }
+    if (end == GC::SweepEnd::Mismatch) {
+        Fail(arm, "the sweep was refused because the drain's rows do not fit this copy (see this client's 'grime: no sweep' or 'bind key "
+                  "mismatch' line)");
         return;
     }
     size_t standing = 0;
@@ -267,8 +285,8 @@ void LayerJoinAHost() { LayerJoinHost("layer_join_a", /*strokeOn=*/false); }
 void LayerJoinAClient() { LayerJoinClient("layer_join_a"); }
 void LayerJoinBHost() { LayerJoinHost("layer_join_b", /*strokeOn=*/true); }
 void LayerJoinBClient() { LayerJoinClient("layer_join_b"); }
-void MidJoinEndClient() { MidJoinClient("mid_join_end"); }
-void MidJoinBornClient() { MidJoinClient("mid_join_born"); }
+void MidJoinEndClient() { MidJoinClient("mid_join_end", /*birthIndexHold=*/false); }
+void MidJoinBornClient() { MidJoinClient("mid_join_born", /*birthIndexHold=*/true); }
 void MidJoinEndHost() { MidJoinEndRun(); }
 void MidJoinBornHost() { MidJoinBornRun(); }
 

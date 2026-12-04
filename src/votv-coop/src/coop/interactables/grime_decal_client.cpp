@@ -95,6 +95,8 @@ bool g_drainDamaged = false;   // a grime message that came ahead of the drain-d
 uint64_t g_seqAtDone = 0;      // g_seq when the drain-done was applied: an element made at or before it is a row of the drain
 bool g_swept = false;
 uint32_t g_sweepCandidates = 0, g_sweepDestroyed = 0;   // what the sweep's line said (the drills read them)
+SweepEnd g_sweepEnd = SweepEnd::Swept;                  // why it destroyed what it did
+ArmedHook g_armedHook = nullptr;                        // a drill's: said once per world, where `grime: sweep armed` is
 
 // The dev rows of the grime twin drill, each a one-condition mutation at its seam, resolved once.
 bool AskOff() {
@@ -159,6 +161,7 @@ void SyncWorld() {
     g_announceSeq = g_doneRows = g_doneUnminted = g_rowsApplied = 0;
     g_armed = g_premise = g_doneBoundDrop = g_drainDamaged = g_swept = false;
     g_sweepCandidates = g_sweepDestroyed = 0;
+    g_sweepEnd = SweepEnd::Swept;
 }
 
 void Diverged(const char* why) {
@@ -430,6 +433,7 @@ void Tick() {
         g_armed = true;
         coop::element::scan_hub::RequestFullPass();
         UE_LOGI("grime: sweep armed");
+        if (g_armedHook) g_armedHook();
     }
 }
 
@@ -611,19 +615,29 @@ void SweepTick() {
     size_t pending = 0;
     for (const auto& kv : g_elems)
         if (!kv.second.Bound() && kv.second.seq <= g_seqAtDone) ++pending;
+    // Unmeasured: the drain could not be counted whole (the host or the link lost something). Mismatch: it arrived and its rows do not
+    // fit this copy (a row refused here, or most rows found no decal): the drills FAIL on it.
     const char* incomplete = nullptr;
+    g_sweepEnd = SweepEnd::Unmeasured;
     if (g_doneUnminted > 0) incomplete = "the host could not give every decal an element";
     else if (g_drainDamaged) incomplete = "a grime message of the drain was dropped at the door";
-    else if (g_rowsApplied != g_doneRows) incomplete = "the rows applied here are not the rows the host sent";
     else if (g_doneBoundDrop) incomplete = "a waiting element or debt was dropped past its bound during the drain";
+    else if (g_rowsApplied != g_doneRows) {
+        incomplete = "the rows applied here are not the rows the host sent";
+        g_sweepEnd = SweepEnd::Mismatch;
+    }
     size_t destroyed = 0;
     if (incomplete) {
         UE_LOGW("grime: no sweep -- the drain is incomplete: %s", incomplete);
     } else if (pending * 2 > g_doneRows) {
         // A defect detector: when most of the drain's rows found no decal, the bind key is broken and a sweep would destroy the
         // world. A stale-fallback join has many candidates and few pending rows, so it sweeps.
+        g_sweepEnd = SweepEnd::Mismatch;
         UE_LOGW("grime: bind key mismatch, %zu of %u rows pending", pending, static_cast<unsigned>(g_doneRows));
-    } else if (!SweepOff()) {
+    } else if (SweepOff()) {
+        g_sweepEnd = SweepEnd::Off;
+    } else {
+        g_sweepEnd = SweepEnd::Swept;
         destroyed = DestroyCandidates(list);
     }
     UE_LOGI("grime: sweep drain=%u pending=%zu candidates=%zu destroyed=%zu%s", static_cast<unsigned>(g_doneRows), pending, list.size(),
@@ -632,13 +646,18 @@ void SweepTick() {
     g_sweepDestroyed = static_cast<uint32_t>(destroyed);
 }
 
-bool SweepArmed() { return g_armed; }
-
-bool SweepDone(uint32_t& candidates, uint32_t& destroyed) {
+bool SweepDone(uint32_t& candidates, uint32_t& destroyed, SweepEnd& end) {
     if (!g_swept) return false;
     candidates = g_sweepCandidates;
     destroyed = g_sweepDestroyed;
+    end = g_sweepEnd;
     return true;
+}
+
+void SetArmedHook(ArmedHook hook) {
+    g_armedHook = hook;
+    SyncWorld();
+    if (hook && g_armed) hook();   // armed before the drill registered: told at once
 }
 
 bool DrainDoneApplied(uint32_t& passBeginSeq) {

@@ -81,10 +81,20 @@ void BeginEntry();
 // data. This destroy is one-shot and has no restore: the no-sweep conditions and the valve are its only guard.
 void SweepTick();
 
-// DEV-DRILL ONLY (the join arms): whether this world's sweep is armed (its announce is made), and whether it has run, with the
-// candidates and the destroys its line said. Game thread.
-bool SweepArmed();
-bool SweepDone(uint32_t& candidates, uint32_t& destroyed);
+// DEV-DRILL ONLY (the join arms): how the sweep ended. Swept: it ran its destroy. Off: the row grime_sweep_off held it. Unmeasured:
+// the drain could not be counted whole (decals the host could not mint, a grime message dropped, a bound passed): nothing says what
+// the host holds. Mismatch: the drain arrived and does not fit this copy (rows applied are not the rows sent, or most rows found no
+// decal).
+enum class SweepEnd : uint8_t { Swept, Off, Unmeasured, Mismatch };
+
+// DEV-DRILL ONLY (the join arms): whether the sweep has run in this world, with the candidates and the destroys its line said and
+// how it ended. Game thread.
+bool SweepDone(uint32_t& candidates, uint32_t& destroyed, SweepEnd& end);
+
+// DEV-DRILL ONLY: a hook called where `grime: sweep armed` is said (the world is announced and the sweep's premise pass asked),
+// once per world, on the game thread; registered after the arming it is called at once. A drill sends its marker from it.
+using ArmedHook = void (*)();
+void SetArmedHook(ArmedHook hook);
 
 // DEV-DRILL ONLY: whether the host's DecalDrainDone has been applied in this world, and the scan passes begun when it was: a pass
 // that began after it has a larger number (grime_sync::CompletedPassBegin). Game thread.
