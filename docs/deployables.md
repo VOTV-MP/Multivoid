@@ -190,3 +190,7 @@ A Lambert heals the player of each machine whose own body stands at it, not ever
 `healing` read any pawn, a puppet too). A table clock's alarm (its hour, minute and switch, and a stop of its ringing) set on
 a client goes to the host (op 27), whose sweep names it to every player; its ringing starts on every copy at the shared
 time. `[V]` (`groupz`, three peers): slot 1's alarm at 7:30 reached the host and the second client.
+An IGP and a gravity gun in a running microwave (a blast, a charge into a soft physgun) and a gray boar's drive and punch
+ran on every copy; a client refuses each, and the host's blast, conversion, pose and hits cross. A spooky pumpkin's take is
+asked of the host (op 28), whose copy counts it on the Halloween master. `[V]` (`groupj`, three peers): the boar stood at the
+host's place on slot 1; slot 1's pumpkin take ran on the host.
