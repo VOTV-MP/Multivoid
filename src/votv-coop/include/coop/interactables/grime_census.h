@@ -12,9 +12,10 @@
 
 namespace coop::grime_census {
 
-// Says `grime: key census -- ...`, then the summary `grime: <t> multi-decal keys, <d> of them with differing values (> 0.5
-// apart)` and, under the grime_log row, one `grime: key <k> holds <n>: <class>=<value>, ...` line for each place that holds more
-// than one decal. `decals` are the live decals of a full pass; a place is a class and its location's float bits. Game thread.
+// Says `grime: key census -- ...`, then one line for each place that holds more than one decal (its key, and each decal's class
+// and value), then a summary of how many such places there are and how many of them hold values more than 0.5 apart.
+// `decals` are the live decals of a full pass; a place is a class and its location's float bits. It reads every decal's place by
+// a reflected call, so the lane calls it only under the grime_log row. Game thread.
 void Report(const std::vector<void*>& decals);
 
 // ---- the bind key's measure: the grime_key_measure row, every `grime-key:` line. DEV, game thread; each call below does nothing

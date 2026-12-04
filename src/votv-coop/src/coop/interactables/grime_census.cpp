@@ -219,7 +219,6 @@ std::wstring PlaceOf(void* actor) {
 }  // namespace
 
 void Report(const std::vector<void*>& decals) {
-    static const bool s_perKey = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_log);
     std::unordered_map<std::wstring, std::vector<void*>> byKey;
     for (void* d : decals) {
         const std::wstring place = PlaceOf(d);
@@ -253,7 +252,7 @@ void Report(const std::vector<void*>& decals) {
         }
         const bool differs = any && hi - lo > kDifferingProcess;
         if (differs) ++differing;
-        if (s_perKey) UE_LOGI("grime: key %ls holds %zu: %ls", key->c_str(), group.size(), line.c_str());
+        UE_LOGI("grime: key %ls holds %zu: %ls", key->c_str(), group.size(), line.c_str());
     }
     UE_LOGI("grime: %zu multi-decal keys, %zu of them with differing values (> 0.5 apart)", multi.size(), differing);
 }

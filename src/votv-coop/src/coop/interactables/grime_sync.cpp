@@ -84,17 +84,19 @@ bool ProbeLog() {
 }
 
 // What the full pass found, once per world, handed to the census (coop/interactables/grime_census), which says the places
-// that more than one decal holds and the values their decals hold; with grime_key_measure, every full pass is measured too.
+// that more than one decal holds and the values their decals hold; with grime_key_measure, every full pass is measured too. The
+// census reads every decal's place again (a reflected call each) for one log line, so it runs under the grime_log row alone.
 void Census(uint32_t worldGen) {
     static uint32_t s_gen = 0;
     const bool first = s_gen != worldGen;
-    if ((!first && !coop::grime_census::Measuring()) || g_found.empty()) return;
+    const bool report = first && ProbeLog();
+    if ((!report && !coop::grime_census::Measuring()) || g_found.empty()) return;
     s_gen = worldGen;
     std::vector<void*> decals;
     decals.reserve(g_found.size());
     for (const FoundDecal& f : g_found)
         if (void* const actor = f.ref.Get()) decals.push_back(actor);
-    if (first) coop::grime_census::Report(decals);
+    if (report) coop::grime_census::Report(decals);
     coop::grime_census::MeasurePass(decals, first);
 }
 
