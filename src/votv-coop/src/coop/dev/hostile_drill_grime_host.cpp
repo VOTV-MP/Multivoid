@@ -366,7 +366,7 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
 
 // The judge's counters moved since the baseline, in the order the arm tables list them.
 enum Field : size_t {
-    kAsked, kGranted, kClamped, kEnded, kTool, kRain, kAlready, kKind, kQueue, kNodecal, kNobody, kReach, kNotool,
+    kAsked, kGranted, kClamped, kEnded, kTool, kRain, kAlready, kQueue, kNodecal, kNobody, kReach, kNotool,
     kRainRefused, kStrengthRefused, kDecalStrengthRefused, kUncleanableRefused, kBoxRefused, kRainSettingRefused,
     kCleanableUnreadRefused, kPoseRefused, kGenRefused, kFields
 };
@@ -375,19 +375,19 @@ using Tally = uint64_t[kFields];
 void Diff(const GJ::Stats& now, Tally out) {
     const GJ::Stats& b = g_base;
     const uint64_t n[kFields] = {now.asked, now.granted, now.clamped, now.ended, now.toolGrants, now.rainGrants, now.already,
-                                 now.refusedKind, now.refusedQueue, now.refusedNodecal, now.refusedNobody,
+                                 now.refusedQueue, now.refusedNodecal, now.refusedNobody,
                                  now.refusedReach, now.refusedNotool, now.refusedRain, now.refusedStrength,
                                  now.refusedDecalStrength, now.refusedUncleanable, now.refusedBox, now.refusedRainSetting,
                                  now.refusedCleanableUnread, now.refusedPose, now.refusedGen};
     const uint64_t o[kFields] = {b.asked, b.granted, b.clamped, b.ended, b.toolGrants, b.rainGrants, b.already,
-                                 b.refusedKind, b.refusedQueue, b.refusedNodecal, b.refusedNobody,
+                                 b.refusedQueue, b.refusedNodecal, b.refusedNobody,
                                  b.refusedReach, b.refusedNotool, b.refusedRain, b.refusedStrength,
                                  b.refusedDecalStrength, b.refusedUncleanable, b.refusedBox, b.refusedRainSetting,
                                  b.refusedCleanableUnread, b.refusedPose, b.refusedGen};
     for (size_t i = 0; i < kFields; ++i) out[i] = n[i] >= o[i] ? n[i] - o[i] : 0;
 }
 
-const char* kNames[kFields] = {"asked", "granted", "cut", "ended", "tool_grants", "rain_grants", "already", "refused_kind",
+const char* kNames[kFields] = {"asked", "granted", "cut", "ended", "tool_grants", "rain_grants", "already",
                                "refused_queue", "refused_nodecal", "refused_nobody", "refused_reach", "refused_notool",
                                "refused_rain", "refused_strength", "refused_decal_strength", "refused_uncleanable", "refused_box",
                                "refused_rain_setting", "refused_cleanable_unread", "refused_pose", "refused_gen"};
@@ -399,7 +399,6 @@ void Want(Arm a, Tally want) {
     switch (a) {
     case Arm::Far: case Arm::Joinleak: want[kReach] = 1; break;
     case Arm::Notool: case Arm::Dry:   want[kNotool] = 1; break;
-    case Arm::Gone:                    want[kKind] = 1; break;
     case Arm::StaleGen:                want[kGenRefused] = 1; break;
     case Arm::Fast:                    want[kGranted] = 1; want[kClamped] = 1; want[kTool] = 1; break;
     case Arm::Rain:                    want[kGranted] = 1; want[kRain] = 1; break;
@@ -409,7 +408,7 @@ void Want(Arm a, Tally want) {
 }
 
 uint64_t Outcomes(const Tally d) {
-    return d[kGranted] + d[kEnded] + d[kAlready] + d[kKind] + d[kQueue] + d[kNodecal] + d[kNobody] + d[kReach] +
+    return d[kGranted] + d[kEnded] + d[kAlready] + d[kQueue] + d[kNodecal] + d[kNobody] + d[kReach] +
            d[kNotool] + d[kRainRefused] + d[kStrengthRefused] + d[kDecalStrengthRefused] +
            d[kUncleanableRefused] + d[kBoxRefused] + d[kRainSettingRefused] + d[kCleanableUnreadRefused] +
            d[kPoseRefused] + d[kGenRefused];
@@ -487,7 +486,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         const uint64_t grants = n.toolGrants - b.toolGrants;
         const uint64_t refused = (n.refusedNotool - b.refusedNotool) + (n.refusedReach - b.refusedReach) +
                                  (n.refusedRain - b.refusedRain) + (n.refusedNodecal - b.refusedNodecal) +
-                                 (n.refusedNobody - b.refusedNobody) + (n.refusedKind - b.refusedKind) +
+                                 (n.refusedNobody - b.refusedNobody) +
                                  (n.refusedQueue - b.refusedQueue) + (n.refusedStrength - b.refusedStrength) +
                                  (n.refusedDecalStrength - b.refusedDecalStrength) +
                                  (n.refusedUncleanable - b.refusedUncleanable) + (n.refusedBox - b.refusedBox) +

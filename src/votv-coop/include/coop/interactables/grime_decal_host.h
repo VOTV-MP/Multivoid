@@ -3,8 +3,10 @@
 // Decals stand twelve to a place on the rig's save at different values (a sponge lowers every decal in its sphere, each by its
 // own class's strength), so neither a place nor a value tells one from another. The host gives each decal a host-range element
 // id when it first indexes it, and every change on the wire names that id (grime_decal_wire, GrimeChange): MTA's server hands
-// every element an id and a client learns it from the create (reference/mtasa-blue/Server/mods/deathmatch/logic/CElementIDs.cpp:23).
-// A client binds the id to the decal of its own world at the same class and place, taking the one turned the same way.
+// every element an id as it is made (reference/mtasa-blue/Server/mods/deathmatch/logic/CElementIDs.cpp:23), and its client learns
+// it from the create (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723, Packet_EntityAdd).
+// Divergence: a client here binds the id to the decal of its own world at the same class and place, taking the one turned the
+// same way, instead of creating one (see grime_decal_client.h for why).
 //
 // The record: the actor, its class hash, its place (the location's float bits), its orientation quantized at the mint, and `sent`,
 // the last value told to peers. A per-eid generation byte rises at every mint of the eid. The game's destroy of the decal, or a

@@ -20,6 +20,8 @@ namespace {
 namespace N = coop::net;
 
 // Rows per net-pump tick: prop_snapshot's pace (coop/props/prop_snapshot), so a join's grime never costs a frame its stall.
+// Divergence from MTA, which sends a joiner's whole list as one CEntityAddPacket (CGame.cpp:1438): a join's thousand rows would
+// cost a frame, and our reliable datagram carries 228 bytes.
 constexpr size_t kRowsPerTick = 100;
 // How long a drain waits for a scan pass before it says so (it keeps waiting).
 constexpr uint64_t kPassWaitMs = 10000;

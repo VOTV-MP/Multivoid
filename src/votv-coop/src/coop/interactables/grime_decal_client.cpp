@@ -293,6 +293,10 @@ void EnforceBound() {
     while (g_pending + g_debtTotal > kBound) DropOldest();
 }
 
+// The host ended an element that had no decal here yet: the decal this copy holds for it may still enter the index, so a debt at
+// its place waits for it. Divergence from MTA, whose client drops a remove for an id it does not hold, silently (CPacketHandler.cpp:
+// 4298 Packet_EntityRemove, GetElement null): there the client holds nothing the server did not send, and here it holds a copy of
+// the save's decal that the hub has not indexed yet.
 void AddDebt(const W::PlaceKey& key) {
     Debt& d = g_debts[key];
     ++d.count;
@@ -528,7 +532,11 @@ void OnLocalFall(void* decal, float process) {
     if (process >= e.value - coop::grime_sync::kProcessEps) return;
     e.value = process;
     const N::GrimeChange ask{b->second, N::grime_op::kAsk, e.gen, process};
-    if (!AskOff()) g_session->SendReliable(N::ReliableKind::GrimeState, &ask, sizeof(ask));
+    // A refused send (the link is down or its backlog full) leaves this copy lowered and the host unasked: counted and said once.
+    if (!AskOff() && !g_session->SendReliable(N::ReliableKind::GrimeState, &ask, sizeof(ask))) {
+        ++g_dropped;
+        Diverged("a client's ask was refused by the link, so the host never hears that fall");
+    }
 }
 
 }  // namespace coop::grime_decal_client

@@ -5814,7 +5814,7 @@ struct SpillPayload {
     float   rot[3];        // 12 -- its rotation: pitch, yaw, roll
     float   scale[3];      // 12 -- its scale
     float   decalRot[3];   // 12 -- its decal component's world rotation (begin play turns it at random)
-    float   process;       // 4 -- its dirt; -1: wiped away
+    float   process;       // 4 -- its dirt, 0 or more (a wipe is the decal's element ending, not a word)
     int32_t type;          // 4 -- its grime Type
     uint8_t splash;        // 1 -- it just landed: a peer that did not hear it plays the splash
     uint8_t origin;        // 1 -- the slot whose own flight landed it, which heard it; 0xFF none

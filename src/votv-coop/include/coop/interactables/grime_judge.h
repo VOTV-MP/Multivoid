@@ -8,9 +8,10 @@
 // precedent; CUnoccupiedVehicleSync is the live syncer), so a lane with none judges
 // every ask: the sender's hand holds the tool the verb needs and the decal is within its reach, or the host is itself
 // raining on a decal the rain would wash and the sender's body is within the rain's radius. A grant is cut to one call of
-// the game's own fall, so no ask removes a decal in one message. The host lowers its own copy and floor only after the
-// grant, then sends the fall to every client but the asker; a cut ask raises the asker's copy back to the host's value, a
-// refused one on a known decal likewise, and one naming no decal gets no answer.
+// the game's own fall, so no ask removes a decal in one message. An ask names a decal's element (coop/interactables/
+// grime_decal_host). The host lowers its own copy only after the grant, then sends the fall to every slot that holds the
+// element's bind, the asker included; a cut ask raises the asker's copy back to the host's value, a refused one on a known
+// decal likewise, and one naming no decal, or a decal the sender holds no bind of, gets no answer.
 // A client holds every destroy of its grime decals (the seam in grime_judge.cpp). docs/devices.md carries the lane and its trust line.
 
 #pragma once
@@ -35,7 +36,6 @@ struct Stats {
     uint64_t toolGrants = 0;        // HOST: grants by the tool route (a sponge or a wall fixer in hand, within reach)
     uint64_t rainGrants = 0;        // HOST: grants by the rain route alone
     uint64_t already = 0;           // HOST: asks not below what the host holds
-    uint64_t refusedKind = 0;       // HOST: (unused by the element wire: the receive boundary refuses a client's kind)
     uint64_t refusedQueue = 0;      // HOST: the sender had kMaxPending decals queued
     uint64_t refusedNodecal = 0;    // HOST: an element id the host does not hold
     uint64_t refusedNobody = 0;     // HOST: the sender took no pose within the wait

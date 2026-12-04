@@ -452,7 +452,7 @@ void HostTick(coop::net::Session& s) {
             ++g_leavesSent;
         }
     }
-    // A leaf's end is the grime lane's (every peer destroys its own on the ended mark), so it leaves the record unsaid.
+    // A leaf's end is the grime lane's (its element's kEnd goes to every slot that holds the bind), so it leaves the record unsaid.
     ForgetEndedLeaves();
     std::vector<Intent> intents;
     intents.swap(g_intents);

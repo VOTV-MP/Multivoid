@@ -469,7 +469,7 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
 // a session and holds the destroy of any grime decal in an announced world, except the lane's own (the host's end applied
 // here, a spill the lane removes: AllowDestroy). A destroy inside a clean or a wallFixer_fix is a player's or the
 // rain's fall, which the host judges: the lane's POST asks zero for it. Any other is no ask, and the host's world decides:
-// its own end of the decal reaches this peer as kGrimeGone. The verb's frame is read from the scope the lane marks on the
+// its own end of the decal reaches this peer as the kEnd of its element. The verb's frame is read from the scope the lane marks on the
 // body (the script gate's RAII mark), never from a counter a fault could leave raised.
 UE_FACT_FN(kRowK2Destroy, "grime_judge", L"Actor", L"K2_DestroyActor", Declared);
 
@@ -691,14 +691,14 @@ void OnDisconnect() {
     const Stats& t = g_stats;
     if (t.asked || t.held || t.heldOff)
         UE_LOGI("grime_judge: session end -- asked=%llu coalesced=%llu granted=%llu cut=%llu ended=%llu (tool=%llu rain=%llu) "
-                "already=%llu refused: kind=%llu queue=%llu nodecal=%llu nobody=%llu reach=%llu notool=%llu rain=%llu; "
+                "already=%llu refused: queue=%llu nodecal=%llu nobody=%llu reach=%llu notool=%llu rain=%llu; "
                 "dead=%llu strength=%llu decalstrength=%llu uncleanable=%llu box=%llu rainsetting=%llu cleanableunread=%llu pose=%llu; "
                 "client destroys held=%llu left to run=%llu",
                 static_cast<unsigned long long>(t.asked), static_cast<unsigned long long>(t.coalesced),
                 static_cast<unsigned long long>(t.granted), static_cast<unsigned long long>(t.clamped),
                 static_cast<unsigned long long>(t.ended), static_cast<unsigned long long>(t.toolGrants),
                 static_cast<unsigned long long>(t.rainGrants), static_cast<unsigned long long>(t.already),
-                static_cast<unsigned long long>(t.refusedKind), static_cast<unsigned long long>(t.refusedQueue),
+                static_cast<unsigned long long>(t.refusedQueue),
                 static_cast<unsigned long long>(t.refusedNodecal), static_cast<unsigned long long>(t.refusedNobody),
                 static_cast<unsigned long long>(t.refusedReach), static_cast<unsigned long long>(t.refusedNotool),
                 static_cast<unsigned long long>(t.refusedRain), static_cast<unsigned long long>(t.refusedDead),

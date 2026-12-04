@@ -47,7 +47,15 @@ bool IsBound(void* actor);
 // The live decal bound to element `eid`, or null (unknown, PENDING, or ended).
 void* ActorOf(uint16_t eid);
 
-// The inbox's entries, in the order they arrived (coop/world/spill_sync applies them): a bind, a change, the drain-done.
+// Divergence from MTA: its client CREATES the element from the add packet the server builds for a joiner
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723 Packet_EntityAdd, built at
+// reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1438). Here the client already holds its own copy of each save decal,
+// so a create would double every one. MTA names the world content a client loaded from its own game data by model and place, not
+// by id (the building removals of reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2662-2673, made at
+// reference/mtasa-blue/Server/mods/deathmatch/logic/CBuildingRemovalManager.cpp:28); a bind names it by class, place bits and turn.
+//
+// The inbox's entries, in the order they arrived (coop/world/decal_inbox, applied by coop/world/spill_sync): a bind, a change, the
+// drain-done.
 void ApplyBind(const coop::net::DecalBindPayload& bind);
 void ApplyChange(const coop::net::GrimeChange& change);
 void ApplyDrainDone(const coop::net::DecalDrainDonePayload& done);

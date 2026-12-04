@@ -62,11 +62,15 @@ std::unordered_map<ElementId, std::unique_ptr<DecalElement>> g_elems;
 std::unordered_map<Key, uint16_t, KeyHash> g_perKey;
 // The generation of each host-range id: bumped at every mint of the id, cleared at the host's world change. The registry
 // reissues a freed id last, after the unissued pool (about 29,000 ids) is spent, so a reissue is the rare case this guards.
+// Divergence from MTA, whose pool reissues a freed id at once (CElementIDs.cpp:36 PushUniqueID, a stack) and leans on its ordered
+// stream, the remove before the add (CElementIDs.cpp:23 PopUniqueID hands the id out): here a client's ask can cross a reissue,
+// so an id carries a generation that the host checks against the ask's.
 uint8_t  g_gen[coop::element::kHostRangeSize] = {};
 uint32_t g_world = 0;
 size_t   g_unminted = 0;
 bool     g_unmintedSaid = false;
 bool     g_streamSaid = false;
+bool     g_replayPeersSaid = false;   // the save replay found a peer in, said once per world
 bool     g_endSubscribed = false;
 
 bool EndOff() {
@@ -121,6 +125,7 @@ void SyncWorld() {
     g_unminted = 0;
     g_unmintedSaid = false;
     g_streamSaid = false;
+    g_replayPeersSaid = false;
     coop::grime_decal_drain::OnWorldChange();
 }
 
@@ -246,10 +251,10 @@ void OnBirthWordSent(void* decal) {
 
 size_t OnReplayBegin() {
     if (!g_session || g_session->role() != N::Role::Host) return 0;
-    for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
+    for (int slot = 1; slot < static_cast<int>(N::kMaxPeers) && !g_replayPeersSaid; ++slot)
         if (g_session->IsSlotWorldReady(slot)) {
+            g_replayPeersSaid = true;
             UE_LOGW("grime: save replay with peers -- the session layer is what prevents it");
-            break;
         }
     return RetireAll();
 }

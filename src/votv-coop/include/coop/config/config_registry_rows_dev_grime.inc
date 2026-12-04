@@ -4,7 +4,8 @@
 // expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(grime_log, "grime_log", "dev", false, "VOTVCOOP_GRIME_LOG",
-    "Diagnostic logging for grime/cleaning sync: each fall sent, each value applied, and every decal an index pass finds, one line each.")
+    "Diagnostic logging for grime/cleaning sync: each fall sent, each value applied, and every decal an index pass finds, one line each; "
+    "and the place census of a world's first full pass, which reads every decal's place again and so runs under this row alone.")
 CFG_FLAG(grime_key_measure, "grime_key_measure", "dev", false, "VOTVCOOP_GRIME_KEY_MEASURE",
     "Developer measure of the grime decals' bind key, set on every peer (it changes nothing the lane does): says 'grime-key:' lines, "
     "the digest of the decals each full pass finds, the spill births' class "
