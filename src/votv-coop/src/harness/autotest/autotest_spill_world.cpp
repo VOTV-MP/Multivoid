@@ -260,7 +260,7 @@ bool HostLaneTook(const coop::spill_sync::BloodTally& t0, size_t marks, const ch
     const uint32_t taken = poo ? t.poo_taken - t0.poo_taken : t.taken - t0.taken;
     if (taken < marks) {
         EndW(RV::Outcome::Fail, std::string("the host's lane took ") + std::to_string(taken) + " of its " + std::to_string(marks) +
-                                    " " + what + ": the others are the host's and no peer holds them");
+                                    " " + what);
         return false;
     }
     return true;

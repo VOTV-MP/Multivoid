@@ -255,6 +255,35 @@ void Land(Landed&& l) {
     g_landed.push_back(std::move(l));
 }
 
+// Diagnostic: a grime_blood2_C born where no rule below lands it, named by the Blueprint that spawned it. The hook only stamps
+// it (no engine call inside a spawn); the tick reads its place and says it. Past kCap the line is not made.
+struct UnroutedBlood {
+    ue_wrap::CachedObjRef decal;
+    std::wstring from;
+};
+std::vector<UnroutedBlood> g_unroutedBlood;
+
+// `spawned` is already known to be a decal.
+void NoteUnroutedBlood(void* source, void* spawned) {
+    if (g_unroutedBlood.size() >= kCap || R::ClassNameOf(spawned) != L"grime_blood2_C") return;
+    UnroutedBlood u;
+    u.decal.Set(spawned);
+    u.from = source ? R::ClassNameOf(source) : std::wstring(L"no source");
+    g_unroutedBlood.push_back(std::move(u));
+}
+
+void FlushUnroutedBlood() {
+    for (const UnroutedBlood& u : g_unroutedBlood) {
+        ue_wrap::FVector at{};
+        void* d = u.decal.Get();
+        if (d && E::TryGetActorLocation(d, at))
+            UE_LOGI("spill: a grime_blood2_C from %ls at (%.0f %.0f %.0f) is routed to no lane", u.from.c_str(), at.X, at.Y, at.Z);
+        else
+            UE_LOGI("spill: a grime_blood2_C from %ls (gone before its place was read) is routed to no lane", u.from.c_str());
+    }
+    g_unroutedBlood.clear();
+}
+
 // Inside FinishSpawningActor: reads and stamps only, no engine call.
 void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     if (!g_live.load(std::memory_order_relaxed) || !spawned) return;
@@ -288,10 +317,11 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
         g_flights.push_back(f);
         return;
     }
+    const bool decal = GS::IsDecal(spawned);
     // Fallen leaves: the wind's timer (directionalWind_C::timer_spawnLeaves) has every autumnLeafSpawner_C trace a random
     // spot and spawn a grime_fallenLeaves_C there, on each machine, so each peer grew its own leaves. The host's go out as
     // its spills do; a client's own are removed and the host's made here.
-    if (source && GS::IsDecal(spawned) && !LeavesLaneOff() && R::ClassNameOf(source) == L"autumnLeafSpawner_C") {
+    if (source && decal && !LeavesLaneOff() && R::ClassNameOf(source) == L"autumnLeafSpawner_C") {
         if (g_leafLanded.size() >= kMaxLeafPending) {   // never dropped silently: counted, and said once a window
             ++g_leavesDropped;
             g_leafOverflow.Note(0, "a fallen leaf past the pending cap is taken by no lane", coop::net::RefusalTally::Clock::now());
@@ -307,7 +337,7 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // A poo's splat (prop_poo_C and its kinds): an impact's is the host's, each machine's copy having struck where its own
     // copy fell, so a client's own copy's goes; a client's own step on one (its player slips) leaves it where it stepped,
     // and the host makes it. No splash: it is a mark, as blood is.
-    if (source && GS::IsDecal(spawned) && !PooLaneOff() && IsPoo(source)) {
+    if (source && decal && !PooLaneOff() && IsPoo(source)) {
         Landed l;
         l.decal.Set(spawned);
         l.blood = true;
@@ -323,7 +353,7 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // A monster's or a body's blood (kWorldBlood) is the host's too: each machine's copy made its own where its own copy
     // struck or fell, so the host sends its marks and a client's own copy's go. Not here: a chip pile's and a locker
     // corpse's begin-play stains (the same place on every machine) and the Skerfuro's and the possessor's (one player's).
-    if (source && GS::IsDecal(spawned) && !BloodLaneOff()) {
+    if (source && decal && !BloodLaneOff()) {
         const std::wstring src = R::ClassNameOf(source);
         bool world = false;
         for (const wchar_t* w : kWorldBlood) world = world || src == w;
@@ -337,7 +367,10 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
         }
         const bool event = src == L"blooder_C", drops = src == L"bloodDecalMaster_C";
         if (event || drops) {
-            if (event && !g_host.load(std::memory_order_relaxed)) return;
+            if (event && !g_host.load(std::memory_order_relaxed)) {
+                NoteUnroutedBlood(source, spawned);
+                return;
+            }
             Landed l;
             l.decal.Set(spawned);
             l.held = true;
@@ -346,7 +379,10 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
             return;
         }
     }
-    if (!source || !GS::IsProjectile(source) || !GS::IsDecal(spawned)) return;
+    if (!source || !GS::IsProjectile(source) || !decal) {
+        if (decal) NoteUnroutedBlood(source, spawned);
+        return;
+    }
     Landed l;
     l.decal.Set(spawned);
     for (const Flight& f : g_flights)
@@ -609,6 +645,7 @@ void Reset() {
     g_pours.clear();
     g_flights.clear();
     g_landed.clear();
+    g_unroutedBlood.clear();
     g_leafLanded.clear();
     ClearRecords();
     ClearPeerState();
@@ -630,6 +667,7 @@ void Tick() {
     g_foreignBlood.Flush(coop::net::RefusalTally::Clock::now());
     g_refusals.Flush(coop::net::RefusalTally::Clock::now());
     g_unroutedTally.Flush(coop::net::RefusalTally::Clock::now());
+    FlushUnroutedBlood();
     coop::decal_inbox::Flush();
     FlushIntentDrops();
     if (!GS::EnsureResolved()) return;
