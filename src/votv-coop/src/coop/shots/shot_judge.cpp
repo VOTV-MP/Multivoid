@@ -434,7 +434,9 @@ Served ServeHit(uint8_t slot, SlotState& st, const Item& it) {
         coop::hit_judge::SlotAlive(slot, why);   // null when the puppet lives, else the judge's reason
     // Evicted, or never reported: nothing to judge the hits against.
     if (!why && (!sh || !row)) why = "unknown shot";
-    if (!why && !st.buckets[RowIndex(*row)].Take(BudgetOf(*row), coop::net::NowMs())) why = "rate";
+    // No bucket token here: the report already paid one for the shot, and its attemptsLeft (2 x hitsPerShot)
+    // bounds every follow-up entry, so the shot's messages are bounded with it. A token per ShotHit starved an
+    // honest crossbow (its hit always arrives as a ShotHit) after about eight hitting shots.
     if (why) {
         RefuseHits(slot, st, row ? sh : nullptr, it.seq, it.hits, it.nHits, why);
         return Served::Done;
