@@ -71,6 +71,16 @@ bool FunctionIs(void* fn, const R::FName& name, const wchar_t* className) {
     return owner && R::NameEquals(R::NameOf(owner), className);
 }
 
+// A held tool that fires props of its own (not a fun gun): the Erie gun's plushes, the fish gun's fish, the comet rifle's
+// comet. Any function of its class is a frame of its holder's use, and only the player holding it runs one.
+bool HandToolFrame(void* fn) {
+    static const wchar_t* const kTools[] = {L"prop_erieGun_C", L"prop_fishGun_C", L"prop_rifleComet_C"};
+    for (void* c = fn ? R::OuterOf(fn) : nullptr; c; c = R::SuperStructOf(c))
+        for (const wchar_t* t : kTools)
+            if (R::NameEquals(R::NameOf(c), t)) return true;
+    return false;
+}
+
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
 // bracket, and `BirthIsPlayerAuthored` reads it. This callback only resolves the menu's spawn()
 // pointer the first time the menu is the caller -- the widget class is loaded by definition there,
@@ -177,6 +187,15 @@ bool BirthIsPlayerAuthored(void* born) {
         return false;
     }
     if (caller == g_toolUberFn) return true;
+    if (HandToolFrame(const_cast<void*>(caller))) {
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGI("prop_spawn_authoring: a held tool's own function is the calling frame -- what it fires is a "
+                    "player's");
+        }
+        return true;
+    }
     // A class a world reloaded is a new function, so a miss of the latch is asked by name again.
     if (FunctionIs(const_cast<void*>(caller), g_toolUberName, L"tool_spawn_C")) {
         g_toolUberFn = const_cast<void*>(caller);

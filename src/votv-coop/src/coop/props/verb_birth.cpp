@@ -26,13 +26,17 @@ UE_FACT_FN(kRowBroken, "verb_birth", nullptr, L"broken", AnyClass);
 UE_FACT_FN(kRowMinedCoal, "verb_birth", L"prop_coalVein_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowMinedRad, "verb_birth", L"prop_radCrystal_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowMinedQuartz, "verb_birth", L"prop_radCrystal_quartz_C", L"damageByPlayer", Declared);
+// A dough ball shaped by a hit: its products.
+UE_FACT_FN(kRowShapedDough, "verb_birth", L"prop_doughball_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowAction, "verb_birth", nullptr, L"actionOptionIndex", AnyClass);
 UE_FACT_FN(kRowUsedOn, "verb_birth", nullptr, L"playerUsedOn", AnyClass);
 UE_FACT_FN(kRowSlice, "verb_birth", nullptr, L"slice", AnyClass);
 UE_FACT_FN(kRowFuel, "verb_birth", nullptr, L"gascanFuel", AnyClass);
 UE_FACT_FN(kRowGrab, "verb_birth", nullptr, L"playerGrabbed", AnyClass);
+// A plank's cut by a held saw: its two halves.
+UE_FACT_FN(kRowPlankCut, "verb_birth", L"customPlank_C", L"Cut", Declared);
 constexpr int kTag = 0x56424930;   // 'VBI0'
-const ue_wrap::facts::Function* const kRows[] = {&kRowBroken, &kRowMinedCoal, &kRowMinedRad, &kRowMinedQuartz, &kRowAction, &kRowUsedOn, &kRowSlice, &kRowFuel, &kRowGrab};
+const ue_wrap::facts::Function* const kRows[] = {&kRowBroken, &kRowMinedCoal, &kRowMinedRad, &kRowMinedQuartz, &kRowShapedDough, &kRowAction, &kRowUsedOn, &kRowSlice, &kRowFuel, &kRowGrab, &kRowPlankCut};
 
 coop::net::Session* g_session = nullptr;
 bool g_watched = false;
@@ -73,6 +77,11 @@ void Install(coop::net::Session* session) {
 }
 
 bool InVerb() {
+    // A honey jar's granted eat, replayed here: the clean jar it leaves (replaceProp) is no hand's, and the host's jar only
+    // ends at the commit.
+    if (void* const t = coop::prop_act_request::internal::ReplayTarget();
+        t && R::IsLive(t) && R::NameEquals(R::NameOf(R::ClassOf(t)), L"prop_jar_honey_C"))
+        return true;
     if (!g_bit) return false;
     for (void* fn : g_marked)
         if (sg::ScopeBits(fn) & g_bit) return true;
