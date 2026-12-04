@@ -35,6 +35,10 @@ bool g_deskFsmHold = false;
 uint8_t g_pingerDownSlot = 0xFF;  // the pinger latched down for the current ping run; cleared when no ping runs or another slot pings
 std::chrono::steady_clock::time_point g_nextFsmHoldPoll{};
 uint32_t g_reconcilePasses = 0;  // passes the host's reconcile has run (a drill's no-change point)
+// The refusal of the hold the log has been told of in this ping run (cooldown has its marker's own notice): said once,
+// not at every 250 ms pass. Cleared when no ping holds the desk.
+uint8_t g_saidRefusalSlot = 0xFF;
+uint8_t g_saidRefusal = 0;
 
 // The clients that lie dead, recorded by the pose stream's death edge (puppet_events: a listener only records). The
 // ragdoll bit leaves a death out (`isRagdoll && !dead`), so a client dying mid-ping is read from here. Cleared when
@@ -87,6 +91,7 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
                 static_cast<unsigned>(pinger));
     }
     if (g_pingerDownSlot != 0xFF) pinger = 0xFF;  // the branch below frees a machine-held entry
+    if (pinger == 0xFF) g_saidRefusalSlot = 0xFF;
     if (pinger != 0xFF) {
         // Held by someone else (or already by the pinger): a physical holder won a race window; leave it (never
         // force-exit a sitting player from here).
@@ -102,6 +107,12 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
                 // The host ended this pinger's desk a moment ago; the reconcile asks again when the cooldown is over.
                 UE_LOGI("device_occupancy: desk FSM-hold for pinging slot %u skipped -- the host ended its claim "
                         "a moment ago", static_cast<unsigned>(pinger));
+            } else if (g.refusal != coop::net::claim_refusal::kNone && g.refusal != coop::net::claim_refusal::kCooldown &&
+                       (g_saidRefusalSlot != pinger || g_saidRefusal != g.refusal)) {
+                g_saidRefusalSlot = pinger;
+                g_saidRefusal = g.refusal;
+                UE_LOGI("device_occupancy: desk FSM-hold for pinging slot %u refused -- %s (said once for this ping)",
+                        static_cast<unsigned>(pinger), claim_table::RefusalName(g.refusal));
             }
         }
     } else if (g_deskFsmHold) {
@@ -132,6 +143,7 @@ void ForgetAllDead() {
 
 void ResetOnDisconnect() {
     g_deskFsmHold = false;
+    g_saidRefusalSlot = 0xFF;
     g_nextFsmHoldPoll = {};
 }
 

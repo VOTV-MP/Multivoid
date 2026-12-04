@@ -38,9 +38,9 @@ constexpr coop::net::IntentBudget kReplyBudget{4.0f, 4.0f};
 
 // One key's row: the holding peer slot, and the generation of the grant that wrote it. On the host this is the
 // authoritative arbitration table; on a client it is the host-broadcast mirror the deny gate reads. All access is
-// game-thread serial (the pump tick, the feed drain, the observers); the mutex is defensive. The rest is the host's:
-// the peer's session generation and the grant's age (the timers are keyed to them), the class the row was granted
-// under, and the end request in flight.
+// game-thread serial (the pump tick, the feed drain, the observers); one mutex is the table's guard for its rows,
+// markers and generations alike. The rest is the host's: the peer's session generation and the grant's age (the
+// timers are keyed to them), the class the row was granted under, and the end request in flight.
 struct Row {
     uint8_t slot = 0xFF;
     uint8_t gen = 0;
@@ -53,11 +53,10 @@ struct Row {
 };
 std::mutex g_mutex;
 std::unordered_map<std::wstring, Row> g_rows;
-// HOST: the last generation each key was granted at, kept when its row goes, so a key's generations rise across grants.
-std::unordered_map<std::wstring, uint8_t> g_lastGen;
 
 // HOST: the host ended the row of `key` held by `slot` (session generation `peerGen`); until `until` the peer is
-// refused the key. `said`: the reconciler told the log of it once.
+// refused the key. `said`: the reconciler told the log of it once. Guarded by g_mutex like the rows: a grant reads
+// it inside the row lock.
 struct Marker {
     std::wstring key;
     uint8_t slot = 0xFF;
@@ -67,9 +66,24 @@ struct Marker {
 };
 std::vector<Marker> g_markers;
 
-// HOST: each peer's budget of claims and of answers to them (a slot's next occupant starts full).
+// HOST: the last generation each key was granted at, and when its row last ended, kept past the row so a key's
+// generations rise across grants. A client picks the keys of a prefix class, so the map is bounded: past
+// kMaxGenEntries the oldest entry that can no longer matter is dropped -- no row (so no pending end), no marker, and
+// its row ended more than kGenKeep ago, when every ordered message about it is long delivered. While no entry is that
+// old the map passes the cap by what the claim budget admits in kGenKeep.
+struct GenEntry {
+    uint8_t gen = 0;
+    Clock::time_point endedAt{};   // the epoch while a row stands
+};
+constexpr size_t kMaxGenEntries = 4096;
+constexpr std::chrono::seconds kGenKeep{60};
+std::unordered_map<std::wstring, GenEntry> g_lastGen;
+
+// HOST: each peer's budget of claims and of answers to them, valid for the session generation of the slot's occupant
+// (the slot's next occupant starts full).
 coop::net::IntentBucket g_claimBucket[coop::net::kMaxPeers];
 coop::net::IntentBucket g_replyBucket[coop::net::kMaxPeers];
+uint32_t g_bucketPeerGen[coop::net::kMaxPeers] = {};
 
 // HOST: what a client sent that no client may send (an op only the host sends, or none at all), the claims the host
 // refused, and the refusals it did not answer for the reply cap. Each is counted and said once per window.
@@ -77,14 +91,40 @@ coop::net::RefusalTally g_malformed{"device_claim"};
 coop::net::RefusalTally g_refused{"device_claim"};
 coop::net::RefusalTally g_replyDropped{"device_claim"};
 
-// A grant's generation: rising per key, wrapping 255 to 1 (0 is "none").
-uint8_t NextGen(const std::wstring& key) {
-    uint8_t& g = g_lastGen[key];
-    g = g == 255 ? uint8_t{1} : static_cast<uint8_t>(g + 1);
-    return g;
+// A marker of `key` that still refuses, whoever it is of. Call under g_mutex.
+bool HasMarker(const std::wstring& key, Clock::time_point now) {
+    for (const Marker& m : g_markers)
+        if (m.key == key && m.until > now) return true;
+    return false;
 }
 
-// The marker of (key, slot, peerGen) that still refuses, or null. Expired markers go.
+// Drop the oldest entry of g_lastGen that can no longer matter, if there is one. Call under g_mutex.
+void EvictOneGen(Clock::time_point now) {
+    auto oldest = g_lastGen.end();
+    for (auto it = g_lastGen.begin(); it != g_lastGen.end(); ++it) {
+        const Clock::time_point ended = it->second.endedAt;
+        if (ended == Clock::time_point{} || now - ended <= kGenKeep) continue;
+        if (oldest != g_lastGen.end() && ended >= oldest->second.endedAt) continue;
+        if (g_rows.count(it->first) != 0 || HasMarker(it->first, now)) continue;
+        oldest = it;
+    }
+    if (oldest != g_lastGen.end()) g_lastGen.erase(oldest);
+}
+
+// A grant's generation: rising per key, wrapping 255 to 1 (0 is "none"). Call under g_mutex.
+uint8_t NextGen(const std::wstring& key, Clock::time_point now) {
+    auto it = g_lastGen.find(key);
+    if (it == g_lastGen.end()) {
+        if (g_lastGen.size() >= kMaxGenEntries) EvictOneGen(now);
+        it = g_lastGen.emplace(key, GenEntry{}).first;
+    }
+    GenEntry& e = it->second;
+    e.gen = e.gen == 255 ? uint8_t{1} : static_cast<uint8_t>(e.gen + 1);
+    e.endedAt = Clock::time_point{};
+    return e.gen;
+}
+
+// The marker of (key, slot, peerGen) that still refuses, or null. Expired markers go. Call under g_mutex.
 Marker* ActiveMarker(const std::wstring& key, uint8_t slot, uint32_t peerGen, Clock::time_point now) {
     for (size_t i = 0; i < g_markers.size();) {
         if (g_markers[i].until <= now) {
@@ -95,6 +135,15 @@ Marker* ActiveMarker(const std::wstring& key, uint8_t slot, uint32_t peerGen, Cl
         ++i;
     }
     return nullptr;
+}
+
+// HOST: the budgets of `slot` are its current occupant's: a new session generation starts them afresh.
+void FollowOccupant(coop::net::Session* s, uint8_t slot) {
+    const uint32_t gen = s->peerGenerationForSlot(slot);
+    if (g_bucketPeerGen[slot] == gen) return;
+    g_bucketPeerGen[slot] = gen;
+    g_claimBucket[slot].Reset();
+    g_replyBucket[slot].Reset();
 }
 
 // A message of the table to one peer.
@@ -111,6 +160,10 @@ void SendTo(coop::net::Session* s, int toSlot, const std::wstring& key, uint8_t 
 
 // HOST: ask the holder of `key` to end its claim. A client has the class's bound to answer; the host's own claim is
 // ended on the spot (it is the host's own record, and the bound applies to clients only).
+// Divergence from MTA (CUnoccupiedVehicleSync.cpp:59-81, OverrideSyncer): MTA revokes the
+// syncer at once; we ask, then end after a bound, because a claim guards an open screen or a write in flight.
+// A row the host holds for a pinging peer (the desk FSM-hold) has no record here to end and no age cap to reach this:
+// the desk's class has none, so an age-cap request cannot name it.
 void RequestEnd(coop::net::Session* s, const std::wstring& key) {
     uint8_t slot = 0xFF;
     uint8_t gen = 0;
@@ -136,7 +189,9 @@ void RequestEnd(coop::net::Session* s, const std::wstring& key) {
 void Refuse(coop::net::Session* s, uint8_t senderSlot, const std::wstring& key, uint8_t reason) {
     const auto now = coop::net::RefusalTally::Clock::now();
     g_refused.Note(senderSlot, claim_table::RefusalName(reason), now);
-    if (!g_replyBucket[senderSlot].Take(kReplyBudget, coop::net::NowMs())) {
+    // Only the rate refusal is unbounded (a client past its claim budget keeps claiming): it is answered within the
+    // reply cap. Every other refusal follows a claim the budget admitted, so each is answered.
+    if (reason == coop::net::claim_refusal::kRate && !g_replyBucket[senderSlot].Take(kReplyBudget, coop::net::NowMs())) {
         g_replyDropped.Note(senderSlot, "an op 4 reply over the reply cap", now);
         return;
     }
@@ -167,7 +222,7 @@ uint8_t Holder(const std::wstring& key) {
 uint8_t GenOf(const std::wstring& key) {
     std::lock_guard<std::mutex> lk(g_mutex);
     auto it = g_lastGen.find(key);
-    return it == g_lastGen.end() ? uint8_t{0} : it->second;
+    return it == g_lastGen.end() ? uint8_t{0} : it->second.gen;
 }
 
 bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder) {
@@ -204,7 +259,10 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
                 r.holderGen = it->second.gen;
                 return r;
             }
-            gen = it->second.gen;  // a re-grant to the holder keeps the row, its generation and its age
+            // A second claim of the key by its holder (a retried send, a double edge) is no new grant: the row keeps
+            // its generation, which names a grant, and its age, which the age cap counts. Only a new row, which
+            // follows an End, takes the next generation.
+            gen = it->second.gen;
         } else {
             // A new row: the refusals, in this order -- a key of no class, the cooldown after the host ended this
             // peer's claim of it, the class's cap, the peer's cap of rows.
@@ -235,7 +293,7 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
             }
             Row row;
             row.slot = slot;
-            row.gen = NextGen(key);
+            row.gen = NextGen(key, now);
             row.peerGen = peerGen;
             row.grantedAt = now;
             row.hasClass = true;
@@ -262,22 +320,27 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
         if (it == g_rows.end()) return false;
         row = it->second;
         g_rows.erase(it);
-    }
-    UE_LOGI("claims: %ls -> free", key.c_str());
-    if (why == EndWhy::Bound) {
-        // The holder did not answer its end request: the host ends the claim, tells everyone, and refuses the peer
-        // the key for the class's cooldown.
-        UE_LOGI("claims: ended '%ls' gen %u for slot %u -- no release %u s after the end request", key.c_str(),
-                static_cast<unsigned>(row.gen), static_cast<unsigned>(row.slot),
-                static_cast<unsigned>(row.cls.endBoundSec));
-        if (row.cls.cooldownSec != 0) {
+        const auto now = Clock::now();
+        auto gen = g_lastGen.find(key);
+        if (gen != g_lastGen.end()) gen->second.endedAt = now;
+        if (why == EndWhy::Bound && row.cls.cooldownSec != 0) {
+            // The peer is refused the key for the class's cooldown.
             Marker m;
             m.key = key;
             m.slot = row.slot;
             m.peerGen = row.peerGen;
-            m.until = Clock::now() + std::chrono::seconds(row.cls.cooldownSec);
+            m.until = now + std::chrono::seconds(row.cls.cooldownSec);
             g_markers.push_back(std::move(m));
         }
+    }
+    UE_LOGI("claims: %ls -> free", key.c_str());
+    if (why == EndWhy::Bound) {
+        // The holder did not answer its end request: the host ends the claim and tells everyone. Divergence from MTA
+        // (CUnoccupiedVehicleSync.cpp:59-81, StopSync): MTA revokes at once; the holder
+        // was asked first and had endBoundSec, because a claim guards an open screen or a write in flight.
+        UE_LOGI("claims: ended '%ls' gen %u for slot %u -- no release %u s after the end request", key.c_str(),
+                static_cast<unsigned>(row.gen), static_cast<unsigned>(row.slot),
+                static_cast<unsigned>(row.cls.endBoundSec));
         if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kEnded, row.gen);
         return true;
     }
@@ -286,6 +349,7 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
 }
 
 bool TakeCooldownNotice(coop::net::Session* s, const std::wstring& key, uint8_t slot) {
+    std::lock_guard<std::mutex> lk(g_mutex);
     Marker* m = ActiveMarker(key, slot, s ? s->peerGenerationForSlot(slot) : 0, Clock::now());
     if (!m || m->said) return false;
     m->said = true;
@@ -339,10 +403,8 @@ void MirrorFree(const std::wstring& key, uint8_t slot) {
 }
 
 void ForgetSlot(uint8_t slot) {
-    if (slot < coop::net::kMaxPeers) {
-        g_claimBucket[slot].Reset();
-        g_replyBucket[slot].Reset();
-    }
+    // The slot's budgets follow its occupant's session generation (FollowOccupant), so they need no reset here.
+    std::lock_guard<std::mutex> lk(g_mutex);
     for (size_t i = 0; i < g_markers.size();) {
         if (g_markers[i].slot == slot) g_markers.erase(g_markers.begin() + static_cast<std::ptrdiff_t>(i));
         else ++i;
@@ -361,10 +423,11 @@ void Clear() {
         std::lock_guard<std::mutex> lk(g_mutex);
         g_rows.clear();
         g_lastGen.clear();
+        g_markers.clear();
     }
-    g_markers.clear();
     for (auto& b : g_claimBucket) b.Reset();
     for (auto& b : g_replyBucket) b.Reset();
+    for (uint32_t& g : g_bucketPeerGen) g = 0;
     g_malformed.Clear();
     g_refused.Clear();
     g_replyDropped.Clear();
@@ -384,6 +447,7 @@ void OnHostClaim(coop::net::Session* s, const coop::net::DeviceClaimPayload& p, 
                 static_cast<unsigned>(senderSlot));
         return;
     }
+    FollowOccupant(s, senderSlot);
     if (p.op == coop::net::claim_op::kClaim) {
         // A peer past its budget of claims is refused before the table is read; its releases are never dropped.
         if (!g_claimBucket[senderSlot].Take(kClaimBudget, coop::net::NowMs())) {

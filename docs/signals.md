@@ -52,7 +52,9 @@ The eight enterable devices admit one peer at a time. Entering dispatches inside
 so each peer polls the player's active-interface field for the edge; the host arbitrates a
 first-wins claim table, a client claims optimistically and force-exits if the host answers that
 another slot holds the device, and a second peer's press is denied with the game's own denied
-sound (`coop/interactables/device_occupancy`). The claim engages only on the screen edge; the
+sound (`coop/interactables/device_occupancy`). The open screen claims on its edge, and a lane (a feature
+that must keep a claim after the screen closes, as a notebook does until the host has its text) may hold it too, and
+the host may end a claim whose holder does not answer its request; the
 desk's physical buttons never set it, which is why the input lane below is claim-free. Nor are they denied: the
 desk is one actor for every console on it, and only its coordinates button enters the screen, so a press is refused
 only on that button, and the import and export, processing and analyzer buttons work while another player is in the

@@ -55,9 +55,12 @@ std::vector<Lane> g_lanes;
 // The local claim of one key (game thread only): which drivers hold it, and the host's grant it carries. A peer may
 // hold several keys. The record exists while a driver holds it; the last Drop removes it. `sendPending` holds a
 // claim that could not ship yet (slot unassigned, send refused), retried each tick and gone with the record, so a
-// stale claim never ships after exit. `endPending`: the host asked this peer to end the claim.
+// stale claim never ships after exit. `endPending`: the host asked this peer to end the claim; the interface does not
+// re-enter it meanwhile (Claim answers Busy), a lane may still join it. `name`: the device's display name, from the
+// aim memo of the press that entered it, for the lines said when the host ends the claim.
 struct Record {
     std::wstring key;
+    std::wstring name;
     uint8_t gen = 0;
     uint16_t drivers = 0;   // bit 0 the interface, bit 1 + id a lane
     bool endPending = false;
@@ -103,6 +106,13 @@ uint16_t TakeRecord(const std::wstring& key) {
     return 0;
 }
 
+// The display name the aim memo holds for `key` while it is fresh (the press that enters a device writes it), else none.
+std::wstring FreshMemoName(const std::wstring& key) {
+    const bool fresh = !claim_deny_gate::MemoKey().empty() && claim_deny_gate::MemoKey() == key &&
+                       coop::net_pump::TickSerial() <= claim_deny_gate::MemoLastTick();
+    return fresh ? claim_deny_gate::MemoName() : std::wstring();
+}
+
 void AddDriver(Record& r, Driver d) {
     const uint16_t m = Mask(d);
     if (r.drivers & m) return;
@@ -112,6 +122,7 @@ void AddDriver(Record& r, Driver d) {
         ++g_lanes[LaneOf(d)].stats.claimedOnClose;
     } else {
         g_ifaceKey = r.key;
+        if (r.name.empty()) r.name = FreshMemoName(r.key);
     }
 }
 
@@ -184,9 +195,12 @@ void CloseAll(coop::net::Session* s, bool sendReleases) {
     }
 }
 
-// Force the local player out of its current interface, with the deny click and the chat line of `why`. The record
-// is gone already, so the resulting falling edge (next tick) sees no interface claim and sends no release.
-void ForceExitLocal(void* local, const std::wstring& key, uint8_t holder, LoseWhy why) {
+// Force the local player out of its current interface, with the deny click and the chat line of `why` (`quiet`: with
+// neither). The record is gone already (a quiet exit is the exception: the record still stands and its falling edge
+// drops the interface driver), so the resulting falling edge (next tick) sees no interface claim and sends no release.
+// `name` is the device's display name, the record's when it had one.
+void ForceExitLocal(void* local, const std::wstring& key, uint8_t holder, LoseWhy why, const std::wstring& name,
+                    bool quiet) {
     if (DS::ForceExitInterface(local)) {
         UE_LOGI("device_occupancy: FORCE-EXIT local from '%ls' (held by slot %u)",
                 key.c_str(), static_cast<unsigned>(holder));
@@ -195,13 +209,12 @@ void ForceExitLocal(void* local, const std::wstring& key, uint8_t holder, LoseWh
                 "the screen until its own exit (claim stays with slot %u)",
                 key.c_str(), static_cast<unsigned>(holder));
     }
+    if (quiet) return;
     coop::prop_sound::PlayDenyClick(local);
     // The notice for every force-exit surface (the rising-edge immediate deny, the lost-race verdict, the host's end
-    // and its refusal). The unit name comes from the aim memo: the loser's own press wrote it moments ago; a miss
-    // degrades to the claim-key text.
-    const bool fresh = !claim_deny_gate::MemoKey().empty() && claim_deny_gate::MemoKey() == key &&
-                       coop::net_pump::TickSerial() <= claim_deny_gate::MemoLastTick();
-    claim_deny_gate::PushLoseLine(why, key, fresh ? claim_deny_gate::MemoName() : std::wstring(), holder);
+    // and its refusal). The unit name is the record's, or the aim memo's while the loser's own press wrote it moments
+    // ago; with neither the line names no device.
+    claim_deny_gate::PushLoseLine(why, key, name.empty() ? FreshMemoName(key) : name, holder);
 }
 
 // A SAT console's refusal waits for the panel's own enter before it exits the player: the panel's use enters the
@@ -231,11 +244,16 @@ struct LaterExit {
     void* widget = nullptr;     // the interface the refusal is of
     uint32_t edgeSerial = 0;    // the enter count when that interface was entered
     LoseWhy why = LoseWhy::Race;
+    std::wstring name;
+    bool quiet = false;
 };
 LaterExit g_laterExit;
 
 // Exit the local player from `key`, which `holder` holds: now, or a SAT console's once its panel's enter has run.
-void DenyExit(void* local, const std::wstring& key, uint8_t holder, LoseWhy why) {
+// `quiet` is the host's end request: the exit has no click and no line, and g_localWidget is left as it is, so the
+// falling edge of the interface drops its driver from the record that still stands.
+void DenyExit(void* local, const std::wstring& key, uint8_t holder, LoseWhy why, const std::wstring& name,
+              bool quiet) {
     if (key.rfind(L"sat_", 0) == 0) {
         // A watch that is not live would never see the enter: the player is exited now, as at any other device.
         if (!sg::NameWatchLive(kRowConsoleEnter, kTagConsoleEnter)) {
@@ -244,16 +262,16 @@ void DenyExit(void* local, const std::wstring& key, uint8_t holder, LoseWhy why)
                 said = true;
                 UE_LOGW("device_occupancy: the SAT terminal's Enter watch is not live -- a refused console exits at once");
             }
-            ForceExitLocal(local, key, holder, why);
-            g_localWidget = DS::ReadActiveInterface(local);
+            ForceExitLocal(local, key, holder, why, name, quiet);
+            if (!quiet) g_localWidget = DS::ReadActiveInterface(local);
             return;
         }
         if (void* const widget = DS::ReadActiveInterface(local))
-            g_laterExit = LaterExit{key, holder, widget, g_edgeSerial, why};
+            g_laterExit = LaterExit{key, holder, widget, g_edgeSerial, why, name, quiet};
         return;
     }
-    ForceExitLocal(local, key, holder, why);
-    g_localWidget = DS::ReadActiveInterface(local);
+    ForceExitLocal(local, key, holder, why, name, quiet);
+    if (!quiet) g_localWidget = DS::ReadActiveInterface(local);
 }
 
 }  // namespace
@@ -295,9 +313,11 @@ ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut) {
     auto* s = ActiveSession();
     if (!s || key.empty() || d.bit > kMaxLanes || (IsLane(d) && LaneOf(d) >= g_lanes.size()))
         return ClaimResult::Busy;
-    // A key this peer already holds: the driver joins the record (also while the host's end is pending, which is how
-    // a notebook's close flushes its text first).
+    // A key this peer already holds: the driver joins the record. While the host's end of it is pending a lane may
+    // still join, which is how a notebook's close flushes its text first; the interface may not enter a device that is
+    // being ended.
     if (Record* r = FindRecord(key)) {
+        if (r->endPending && !IsLane(d) && !(r->drivers & Mask(d))) return ClaimResult::Busy;
         AddDriver(*r, d);
         return ClaimResult::Granted;
     }
@@ -342,7 +362,9 @@ void Drop(const wchar_t* key, Driver d) {
 
 void Lose(const std::wstring& keyIn, LoseWhy why, uint8_t holder) {
     const std::wstring key = keyIn;  // the caller's may be the record's own
-    if (!FindRecord(key)) return;
+    const Record* found = FindRecord(key);
+    if (!found) return;
+    const std::wstring name = found->name;
     const uint16_t drivers = TakeRecord(key);
     const bool onInterface = (drivers & Mask(kInterface)) != 0;
     if (g_ifaceKey == key) g_ifaceKey.clear();
@@ -354,7 +376,7 @@ void Lose(const std::wstring& keyIn, LoseWhy why, uint8_t holder) {
     UE_LOGI("device_occupancy: lost '%ls' (%s, slot %u) -- force-exiting", key.c_str(),
             why == LoseWhy::Race ? "another holds it" : why == LoseWhy::EndedByHost ? "the host ended it" : "refused",
             static_cast<unsigned>(holder));
-    DenyExit(local, key, holder, why);
+    DenyExit(local, key, holder, why, name, false);
 }
 
 void EndLocal(const std::wstring& keyIn) {
@@ -365,10 +387,13 @@ void EndLocal(const std::wstring& keyIn) {
         if (void* local = coop::players::Registry::Get().Local()) {
             // The interface is closed by the game's own forced exit: no click, and ClaimEnded is not told here (the
             // falling edge Drops the driver, g_localWidget being left as it is). An open notebook editor runs its
-            // own quit first, so the text typed since its last commit reaches the record.
+            // own quit first, so the text typed since its last commit reaches the record. A SAT console's exit waits
+            // for its panel's own enter, as a refusal's does (DenyExit), and is as quiet.
             void* const widget = DS::ReadActiveInterface(local);
             if (widget && N::IsEditorWidget(widget)) N::CallQuit(widget, false);
-            if (!DS::ForceExitInterface(local))
+            if (key.rfind(L"sat_", 0) == 0)
+                DenyExit(local, key, 0xFF, LoseWhy::EndedByHost, std::wstring(), true);
+            else if (!DS::ForceExitInterface(local))
                 UE_LOGW("device_occupancy: the interface of '%ls' did not close at the host's end request", key.c_str());
         }
     }
@@ -438,8 +463,8 @@ void Tick() {
         const LaterExit e = std::move(g_laterExit);
         g_laterExit = LaterExit{};
         if (same) {
-            ForceExitLocal(local, e.key, e.holder, e.why);
-            g_localWidget = DS::ReadActiveInterface(local);
+            ForceExitLocal(local, e.key, e.holder, e.why, e.name, e.quiet);
+            if (!e.quiet) g_localWidget = DS::ReadActiveInterface(local);
             return;
         }
     }
@@ -475,7 +500,7 @@ void Tick() {
                 if (holder != 0xFF)
                     UE_LOGI("device_occupancy: entered '%ls' but slot %u holds it -- immediate deny",
                             key.c_str(), static_cast<unsigned>(holder));
-                DenyExit(local, key, holder, holder != 0xFF ? LoseWhy::Race : LoseWhy::Refused);
+                DenyExit(local, key, holder, holder != 0xFF ? LoseWhy::Race : LoseWhy::Refused, std::wstring(), false);
                 if (!g_laterExit.key.empty()) g_localWidget = w;  // the exit comes later; this is no new edge
                 return;
             }

@@ -3028,6 +3028,10 @@ msgstr ""
 msgid "thick rolling fog NOW (weatherFogController_C, 5-20 min)"
 msgstr ""
 
+#: src/coop/interactables/claim_deny_gate.cpp
+msgid "this device"
+msgstr ""
+
 #: src/ui/admin_panel.cpp
 msgid "this player"
 msgstr ""

@@ -32,7 +32,10 @@ struct Rule {
     Match match = Match::Exact;
     uint16_t maxPerSlot = 0;       // rows of this class one peer may hold; 0 = no cap
     uint32_t ageCapSec = 0;        // the host asks the holder to end a row older than this; 0 = never
-    uint32_t endBoundSec = kDefaultEndBoundSec;  // the host ends a row this long after its end request, unanswered
+    // The host ends a row this long after its end request, unanswered. Divergence from MTA
+    // (CUnoccupiedVehicleSync.cpp:59-81): MTA revokes at once; a claim
+    // here guards an open screen or a write in flight, so the holder is asked first and has this long to end it.
+    uint32_t endBoundSec = kDefaultEndBoundSec;
     uint32_t cooldownSec = 0;      // the host refuses the peer the key this long after it ended its row; 0 = no refusal
 };
 

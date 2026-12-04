@@ -164,7 +164,7 @@ bool g_observersInstalled = false;
 // Push the local-only deny notice. A lost race says "<nick> is using <device>", through the feed's direct
 // announce, ungated by the cosmetic peer-actions chat toggle: deny feedback is functional, since without it the
 // deny is a bare click. The host's end and its refusal name no peer, so they are this peer's own transient notice.
-// An empty device name falls back to the claim key.
+// An empty device name falls back to the claim key in a lost race, and to "this device" in the other two.
 void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& deviceName, uint8_t holder) {
     const auto now = std::chrono::steady_clock::now();
     if (key == g_lastLineKey && now - g_lastLineTime < kLineCooldown) return;
@@ -177,11 +177,13 @@ void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& devi
         coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, name);
         return;
     }
-    const std::string utf8 = coop::chat_feed::ToUtf8(name);
+    const std::string utf8 = deviceName.empty() ? std::string(l10n::T("this device")) : coop::chat_feed::ToUtf8(deviceName);
     char line[256];
     const char* const fmt = why == LoseWhy::EndedByHost ? l10n::T("The host ended your use of %s.")
                                                         : l10n::T("%s can't be used now.");
     if (l10n::Fmt(line, sizeof(line), fmt, utf8.c_str()) < 0) return;
+    // "this device can't be used now." opens the sentence.
+    if (why == LoseWhy::Refused && deviceName.empty() && line[0] >= 'a' && line[0] <= 'z') line[0] = static_cast<char>(line[0] - 'a' + 'A');
     coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
 }
 

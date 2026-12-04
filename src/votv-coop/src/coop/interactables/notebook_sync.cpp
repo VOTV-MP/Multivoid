@@ -236,25 +236,18 @@ void OnUsedPost(const sg::Call&) {
 }
 
 // device_occupancy tells the lane when its driver's claim ends or is asked to end. The state of the claim is not
-// reset here on a Lost or Closed: ClaimEnded is told when the claim is over, by whatever route.
+// reset here on a Lost or Closed: ClaimEnded is told when the claim is over, by whatever route, and resets it.
 void NotebookEnd(const wchar_t* key, coop::device_occupancy::EndCause cause) {
     using coop::device_occupancy::EndCause;
-    switch (cause) {
-    case EndCause::Requested:
+    if (cause == EndCause::Requested) {
         // The editor's text went with the quit that ran before this. The claim stays until the host has answered
         // the publish, or the keep bound; with no answer owed it goes at once.
         if (g_flight.claim != key || g_flight.unacked == 0)
             coop::device_occupancy::Drop(key, coop::device_occupancy::LaneDriver(g_lane));
-        break;
-    case EndCause::Lost:
-    case EndCause::Closed:
-        if (g_flight.claim == key) g_flight = Flight{};
-        break;
-    case EndCause::Expired:
-        if (g_flight.unacked > 0 && g_flight.claim == key)
-            UE_LOGW("notebook_sync: the host did not answer the close of '%ls' in %u s -- releasing its claim anyway",
-                    key, kAckBoundMs / 1000);
-        break;
+    } else if (cause == EndCause::Expired && g_flight.closing && g_flight.unacked > 0 && g_flight.claim == key) {
+        // Only the lane's hold ends here: a reopened editor's own driver may still hold the claim.
+        UE_LOGW("notebook_sync: the host did not answer the close of '%ls' in %u s -- the lane lets go of the claim",
+                key, kAckBoundMs / 1000);
     }
 }
 
