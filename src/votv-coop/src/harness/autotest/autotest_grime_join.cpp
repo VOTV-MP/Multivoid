@@ -5,7 +5,7 @@
 // The host stages alone and says it is staged; the rig then launches the client (mp.py --client-after on that line). The client
 // joins, and the host's drain of its decals is HELD (the host row grime_drain_hold) from the client's reset edge until the drill
 // releases it, so the host's work during the hold is exactly what the drain must carry. A FAIL is said by the peer that read it, at
-// once, and no later leg runs; a bound only says INVALID.
+// once, and no later leg runs; a bound only says INVALID. Every INVALID and FAIL leaves the stop carrier that ends the other peer's waits.
 
 #include "autotest_grime_detail.h"   // co-located private header (src tree, not include/)
 
@@ -51,19 +51,6 @@ constexpr int kDrainBoundS = 240;   // the host's drain-done, and its applicatio
 constexpr int kSweepBoundS = 120;   // the sweep waits on a full scan pass that begins after the client's announce
 constexpr int kHoldStrokes = 2;     // the host's strokes under the hold
 constexpr int kMaxStrokes = 80;     // a bound that only says INVALID
-
-// Polls `pred` on the game thread until it holds or the other peer says stop; false when stopped or at the bound (INVALID said).
-bool AwaitState(const char* what, int seconds, const std::function<bool()>& pred) {
-    bool stopped = false;
-    const bool got = PS::WaitFor(what, seconds, [&] {
-        std::string s;
-        if (PS::Peek("gt_stop", s)) return stopped = true;
-        bool held = false;
-        OnGameThread([&] { held = pred(); });
-        return held;
-    });
-    return got && !stopped;
-}
 
 void SayStaged(const char* arm) { UE_LOGI("spill-drill: %s: the host is staged, the client may join", arm); }
 
@@ -119,7 +106,7 @@ void SendArmed() {
 bool ClientUp(const char* arm, bool birthIndexHold = false) {
     DM::Enable();
     OnGameThread([] { GC::SetArmedHook(&SendArmed); });   // says it is armed at the arming, or at once when that has passed
-    if (!HostPuppetUp()) return false;
+    if (!ClientHostPuppetUp()) return false;
     Mark("client_up");
     UE_LOGI("spill-drill: %s: this client is up", arm);
     if (birthIndexHold && !coop::config::ResolveFlag(::coop::config_registry::rows::grime_client_birth_index_hold)) {

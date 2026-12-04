@@ -37,13 +37,14 @@ bool StrokeOnce(const Row& spot, std::string& why);
 
 // ---- the verdict and the fences (autotest_grime_fence.cpp) ----------------------------------------------------------------------
 // Each arm's verdict, said once, in the family's form `rig: VERDICT spill-drill <word> -- <arm>: <text>`; a FAIL or an INVALID also
-// ends the other peer's waits (Stop). Pass says no Stop: the host's last word to the client is the end carrier.
+// ends the other peer's waits (Stop), as does every bound and refused walk of the grime arms. Pass says no Stop: the host's last word
+// to the client is the end carrier.
 void Stop(const std::string& why);   // the other peer's waits end, whatever they wait for
 void Pass(const char* arm, const std::string& text);
 void Fail(const char* arm, const std::string& text);
 void Invalid(const char* arm, const std::string& text);
 // Both peers: the drill marker door opened and the peers ready. The host waits for the client; the client has walked to the host
-// and heard the host's drain of its decals applied (DecalDrainDone), then says it is ready.
+// and heard the host's drain of its decals applied (DecalDrainDone), then says it is ready. Both waits end on the other peer's stop.
 bool HostReady();
 bool ClientReady(const char* arm);
 
@@ -64,8 +65,14 @@ void ClientBegin();
 // marker word of the host's precedes the client's baseline. False: the arm ended, the verdict said.
 void ClientArmed();
 bool HostAwaitArmed();
-// A carrier wait that also ends on the other peer's stop: false when stopped or at the bound (INVALID said).
+// A carrier wait that also ends on the other peer's stop: false when stopped (nothing said) or at the bound (INVALID said, stop left).
 bool AwaitCarrier(const char* name, std::string& out, int seconds);
+// Polls `pred` on the game thread until it holds or the other peer says stop. False when stopped (nothing said) or at the bound: then
+// `*bound` is set and the INVALID is the caller's to say (Invalid leaves the stop), and without `bound` it is said here and the stop left.
+bool AwaitState(const char* what, int seconds, const std::function<bool()>& pred, bool* bound = nullptr);
+// CLIENT: the world is up and the host's puppet exists here. False: the other peer stopped, or the puppet never came (INVALID said,
+// stop left).
+bool ClientHostPuppetUp();
 // CLIENT: fences `firstFence` on, until the host's end (or after `lastFence` when it is not 0), each judged: the host's decals each
 // bound here, of the host's class and value, with `orient` the orientation too, and with `spot` the count of decals at the place
 // the host's. False: the verdict said (a FAIL here), or the arm stopped.

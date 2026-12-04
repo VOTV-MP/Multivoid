@@ -77,7 +77,10 @@ bool HostMarks(const char* arm, size_t minTwins, Stage& st, bool solo) {
         Invalid(arm, "the host's own place is unread");
         return false;
     }
-    if (!(solo ? TwinStageSolo() : TwinStageHost())) return false;   // the step said its verdict and ended the client's waits
+    if (!(solo ? TwinStageSolo() : TwinStageHost())) {   // the step said its verdict; its marks reach the step's waits only
+        Stop("the host's falling body step said its verdict");
+        return false;
+    }
     st.rows = ParseRows(HostMarkRows());
     const Row* spot = PickSpot(st.rows, st.twins);
     if (!spot || st.twins < minTwins) {
@@ -103,7 +106,10 @@ bool HostStage(const char* arm, size_t minTwins, Stage& st) {
 
 // CLIENT: the host's falling body's marks here, the place the host names, and the count of the host's words begun.
 bool ClientStage(const char* arm, Row& spot) {
-    if (!TwinStageClient()) return false;
+    if (!TwinStageClient()) {   // the step said its verdict; its marks reach the step's waits only
+        Stop("the client's falling body step said its verdict");
+        return false;
+    }
     std::string place;
     if (!AwaitCarrier("gt_arm", place, 240)) return false;
     const auto rows = ParseRows(place);

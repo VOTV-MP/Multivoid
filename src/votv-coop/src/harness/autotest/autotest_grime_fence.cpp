@@ -10,8 +10,9 @@
 //                 tick that has met the marker's word, since the lane applies its inbox in arrival order (spill_sync).
 //   client-origin the client sends a drill marker (kGrimeStrokes) behind its asks; the host's judge says `grime-judge: fence` once its
 //                 queue for the slot is empty, and the host then lays the marker mark.
-// A FAIL is said at the first fence that differs, by the peer that read it, and no later leg runs: its `gt_stop` carrier ends the
-// other peer's waits. A bound only says INVALID.
+// A FAIL is said at the first fence that differs, by the peer that read it, and no later leg runs. Every INVALID and FAIL of the
+// grime arms, a bound or a refused walk included, leaves the `gt_stop` carrier, and every wait of both peers ends on it without a
+// second verdict. A bound only says INVALID.
 
 #include "autotest_grime_detail.h"   // co-located private header (src tree, not include/)
 
@@ -56,6 +57,7 @@ constexpr float kTurnDot = 0.9999f;    // |dot| of two unit quaternions: one ori
 constexpr int kDrainBoundS = 120;      // the host's drain of its decals reaches a joined client within a hub pass or two
 constexpr int kFenceBoundS = 240;      // a peer's work between two fences: a walk, a stroke, a falling body
 constexpr int kMetBoundS = 60;         // the marker's word reaches the client behind what the host sent before it
+constexpr int kReadyBoundS = 480;      // a client process boots, loads, joins and walks to the host
 constexpr int kAckBoundS = 120;
 constexpr int kJudgeBoundS = 60;
 
@@ -139,6 +141,12 @@ std::string Compare(const std::string& lines, size_t count, bool orient, const R
     return std::string();
 }
 
+// Stop, unless the other peer's stop already stands: a wait that ended on that one has no reason of its own to leave.
+void StopUnlessStopped(const std::string& why) {
+    std::string seen;
+    if (!PS::Peek("gt_stop", seen)) Stop(why);
+}
+
 }  // namespace
 
 void Stop(const std::string& why) { Mark("gt_stop", why.substr(0, why.find('\n'))); }
@@ -165,21 +173,50 @@ bool AwaitCarrier(const char* name, std::string& out, int seconds) {
         }
         return PS::Peek(name, out);
     });
+    if (!got) Stop(std::string(name) + " not within " + std::to_string(seconds) + "s");   // the wait said the INVALID
     return got && !stopped;
+}
+
+bool AwaitState(const char* what, int seconds, const std::function<bool()>& pred, bool* bound) {
+    bool stopped = false;
+    const bool got = PS::WaitFor(what, seconds, [&] {
+        std::string s;
+        if (PS::Peek("gt_stop", s)) return stopped = true;
+        bool held = false;
+        OnGameThread([&] { held = pred(); });
+        return held;
+    }, bound == nullptr);
+    if (!got) {
+        if (bound) *bound = true;
+        else Stop(std::string(what) + " not within " + std::to_string(seconds) + "s");   // the wait said the INVALID
+    }
+    return got && !stopped;
+}
+
+bool ClientHostPuppetUp() {
+    if (HostPuppetUp()) return true;
+    StopUnlessStopped("the host's puppet did not come up on this client");
+    return false;
 }
 
 bool HostReady() {
     coop::dev::drill_marker::Enable();
-    return PS::Await("client_ready", 480);
+    std::string ready;
+    return AwaitCarrier("client_ready", ready, kReadyBoundS);
 }
 
 bool ClientReady(const char* arm) {
     coop::dev::drill_marker::Enable();
-    if (!HostPuppetUp()) return false;
-    if (!meet::WalkToHost("spill-drill")) return false;
+    if (!ClientHostPuppetUp()) return false;
+    if (!meet::WalkToHost("spill-drill")) {   // the walk logs its own ABORT; the host's waits end on the stop
+        StopUnlessStopped("this client could not walk to the host");
+        return false;
+    }
     uint32_t seq = 0;
-    if (!WaitFor([&] { return GC::DrainDoneApplied(seq); }, kDrainBoundS)) {
-        Invalid(arm, "the host's drain of its decals was never applied here (no DecalDrainDone)");
+    bool bound = false;
+    if (!AwaitState("the host's drain of its decals to be applied here (DecalDrainDone)", kDrainBoundS,
+                    [&] { return GC::DrainDoneApplied(seq); }, &bound)) {
+        if (bound) Invalid(arm, "the host's drain of its decals was never applied here (no DecalDrainDone)");
         return false;
     }
     Mark("client_ready");
@@ -273,13 +310,14 @@ bool ClientLoop(const char* arm, bool orient, const Row* spot, int firstFence, i
         std::snprintf(ack, sizeof(ack), "gt%d_ok", k);
         std::string text;
         bool stopped = false, ended = false;
-        if (!PS::WaitFor(name, kFenceBoundS, [&] {
-                std::string s;
-                if (PS::Peek("gt_stop", s)) return stopped = true;
-                if (PS::Peek(name, text)) return true;
-                return ended = PS::Peek("gt_end", s);
-            }) || stopped)
-            return false;
+        const bool arrived = PS::WaitFor(name, kFenceBoundS, [&] {
+            std::string s;
+            if (PS::Peek("gt_stop", s)) return stopped = true;
+            if (PS::Peek(name, text)) return true;
+            return ended = PS::Peek("gt_end", s);
+        });
+        if (!arrived) Stop(std::string(name) + " not within " + std::to_string(kFenceBoundS) + "s");   // the wait said the INVALID
+        if (!arrived || stopped) return false;
         if (ended) return true;
         std::istringstream in(text);
         size_t words = 0, count = 0;
@@ -333,6 +371,7 @@ bool HostAwaitJudgeFence(const char* arm, uint64_t base) {
         OnGameThread([&] { fences = coop::grime_judge::GetStats().fences; });
         return fences > base;
     });
+    if (!got) Stop("the judge's fence on the client's strokes not within " + std::to_string(kJudgeBoundS) + "s");   // the wait said the INVALID
     if (!got || stopped) return false;
     UE_LOGI("spill-drill: %s: the host's judge fenced the client's strokes", arm);
     return true;

@@ -195,8 +195,10 @@ void CrackTwinsClient() {
     // staging row asks for has (and the announce's, with no row), so the cracks are in the index by then.
     uint32_t seq = 0;
     OnGameThread([&] { GC::DrainDoneApplied(seq); });
-    if (!WaitFor([&] { return coop::grime_sync::CompletedPassBegin() > seq; }, kPassBoundS)) {
-        Invalid(arm, "this client's scan hub completed no pass that began after the host's drain was applied");
+    bool bound = false;
+    if (!AwaitState("this client's scan hub to complete a pass that began after the host's drain was applied", kPassBoundS,
+                    [&] { return coop::grime_sync::CompletedPassBegin() > seq; }, &bound)) {
+        if (bound) Invalid(arm, "this client's scan hub completed no pass that began after the host's drain was applied");
         return;
     }
     ClientArmed();   // the host's fence begins after this word, so no marker word precedes the baseline
