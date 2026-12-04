@@ -16,6 +16,10 @@ namespace coop::grime_decal_wire {
 // kAsk only to the host and from a client; its eid is a host-range id; its value is a finite dirt from 0 to kGrimeDirtMax.
 bool AdmitChange(const coop::net::GrimeChange& change, uint8_t senderSlot, bool hostRole);
 
+// DEV-DRILL ONLY: the changes of op `op` AdmitChange has refused since the process began because their sender's role does not send
+// that op (a client's kEnd, which only the host sends). The hostile drill's grime_gone arm reads it. Game thread.
+uint32_t RoleRefusals(uint8_t op);
+
 // A DecalBind: from the host alone, to a client; a host-range eid; twins of 1 or more; a finite location within the world
 // bound; a finite value from 0 to kGrimeDirtMax; an orientation whose squared norm is within 0.9 to 1.1 of 32767 squared.
 bool AdmitBind(const coop::net::DecalBindPayload& bind, uint8_t senderSlot, bool hostRole);

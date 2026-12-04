@@ -18,10 +18,16 @@ constexpr float kNormLo = 0.9f * kQuantOne * kQuantOne;
 constexpr float kNormHi = 1.1f * kQuantOne * kQuantOne;
 
 N::RefusalTally g_refusals{"grime_wire"};
+uint32_t g_roleRefusals[N::grime_op::kAsk + 1] = {};   // per op: a change sent by a role that does not send it
 
 bool Refuse(uint8_t slot, const char* why) {
     g_refusals.Note(slot, why, N::RefusalTally::Clock::now());
     return false;
+}
+
+bool RefuseRole(uint8_t op, uint8_t slot, const char* why) {
+    ++g_roleRefusals[op];
+    return Refuse(slot, why);
 }
 
 bool ValueOk(float v) { return std::isfinite(v) && v >= 0.f && v <= N::kGrimeDirtMax; }
@@ -31,9 +37,9 @@ bool ValueOk(float v) { return std::isfinite(v) && v >= 0.f && v <= N::kGrimeDir
 bool AdmitChange(const N::GrimeChange& c, uint8_t slot, bool hostRole) {
     if (c.op < N::grime_op::kFall || c.op > N::grime_op::kAsk) return Refuse(slot, "a grime change of an op nobody knows");
     if (c.op == N::grime_op::kAsk) {
-        if (!hostRole || slot == 0) return Refuse(slot, "a grime ask that is not a client's to the host");
+        if (!hostRole || slot == 0) return RefuseRole(c.op, slot, "a grime ask that is not a client's to the host");
     } else if (hostRole || slot != 0) {
-        return Refuse(slot, "a grime fall, end or answer that is not the host's to a client");
+        return RefuseRole(c.op, slot, "a grime fall, end or answer that is not the host's to a client");
     }
     if (!coop::element::Registry::IsAllowedHostAllocatedEid(c.eid)) return Refuse(slot, "a grime change naming an id outside the host range");
     if (!ValueOk(c.value)) return Refuse(slot, "a grime change whose value is not a dirt the game can hold");
@@ -97,6 +103,8 @@ size_t PlaceKeyHash::operator()(const PlaceKey& k) const {
     h ^= h >> 33;
     return static_cast<size_t>(h);
 }
+
+uint32_t RoleRefusals(uint8_t op) { return op < sizeof(g_roleRefusals) / sizeof(g_roleRefusals[0]) ? g_roleRefusals[op] : 0u; }
 
 void Flush() { g_refusals.Flush(N::RefusalTally::Clock::now()); }
 

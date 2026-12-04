@@ -116,7 +116,7 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "host judges by the coffee lane's counters, every message one outcome. "
     "grime_*: the host's judge of a client's grime fall (coop/interactables/grime_judge), each arm one message on a decal the host picks "
     "from the client's puppet: grime_far (a fall from a decal 3000 cm away, a sponge in hand), grime_notool (an empty hand), "
-    "grime_gone (an ended mark, which only the host sends), grime_fast (a fall to zero from a full decal: granted cut to one "
+    "grime_gone (an end of a decal's element, which only the host sends: the receive boundary refuses and counts it, the judge sees none, the decal stands), grime_fast (a fall to zero from a full decal: granted cut to one "
     "step, the asker told the host's value), grime_rain (the host raining, an empty hand: the rain route grants one rain step), "
     "grime_dry (the host dry, an empty hand, a decal in the rain's radius) and grime_joinleak (grime_far, then the client leaves and rejoins: "
     "mp.py --rejoin --rejoin-marker \"[HOSTILE-DRILL] grime_joinleak CLIENT LIFE DONE\" --rejoin-env VOTVCOOP_GRIME_DRILL_REJOIN=1; its decal at world-ready must read the host's unchanged value); grime_last (the client's real stroke to the end of a decal: held at zero until the host's "

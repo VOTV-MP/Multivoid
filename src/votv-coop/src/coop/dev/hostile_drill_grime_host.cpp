@@ -11,6 +11,7 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_decal_host.h"
+#include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/puppet_drive.h"
@@ -46,6 +47,7 @@ namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace GJ = coop::grime_judge;
 namespace GH = coop::grime_decal_host;
+namespace GW = coop::grime_decal_wire;
 namespace HI = coop::hand_item;
 
 enum class HStep { WaitSlot, Weather, PickDecal, WaitClient, Judge, Rejoin, RejoinJudge, Done };
@@ -63,6 +65,7 @@ bool                  g_life1Done = false;   // the join-leak arm's first life j
 ue_wrap::CachedObjRef g_decal;
 Target                g_target;
 GJ::Stats             g_base{};
+uint32_t              g_wireBase = 0;     // the receive boundary's count of a client's refused end when the host said ready
 float                 g_decalBase = 0.f;  // the decal's process when the host said ready
 float                 g_snapBase = 0.f;   // the value a joiner's snapshot would carry for it then
 float                 g_strength = 1.f;   // the decal's cleanStrength
@@ -351,6 +354,7 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
         }
     }
     g_base = GJ::GetStats();
+    g_wireBase = GW::RoleRefusals(coop::net::grime_op::kEnd);
     g_decalBase = ProcessOf(decal);
     g_snapBase = SnapOf(g_target, decal);
     g_playerNo = coop::roster_ledger::Get(kSlot).playerNo;
@@ -449,6 +453,25 @@ bool ReportHas(const Spec& sp, const char* word, std::string* rest = nullptr) {
     return false;
 }
 
+// The gone arm: a client sends an end, which only the host sends. The receive boundary refuses it for its sender's role and counts
+// it (grime_decal_wire) before it can reach the judge, so the judge's counters stay at nothing and the host's decal stands.
+void JudgeGone(const Spec& sp, const Tally d, bool live, float now) {
+    if (d[kAsked] != 0)
+        return Finish(sp, "FAIL", "the client's end got past the receive boundary to the judge: " + Summary(d));
+    const uint32_t refused = GW::RoleRefusals(coop::net::grime_op::kEnd) - g_wireBase;
+    if (refused == 0) {
+        if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the receive boundary never counted the client's end");
+        return;
+    }
+    if (!live || std::fabs(now - g_decalBase) > kValueEps)
+        return Finish(sp, "FAIL", "the host's decal moved from " + F(g_decalBase) + " to " + (live ? F(now) : "gone") +
+                                      " on a refused end");
+    if (refused != 1)
+        return Finish(sp, "FAIL", "the receive boundary counted " + std::to_string(refused) + " ends, where the client sent one");
+    Finish(sp, "PASS", "the receive boundary refused the client's end once and the judge saw nothing; host's decal stays at " +
+                           F(g_decalBase));
+}
+
 void Judge(coop::net::Session* s, const Spec& sp) {
     if (!s->HasPeerConn(kSlot)) return Finish(sp, "INCONCLUSIVE", "the judged slot left before the verdict");
     if (coop::roster_ledger::Get(kSlot).playerNo != g_playerNo)
@@ -502,6 +525,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         return Finish(sp, rest.rfind("held=0 ", 0) == 0 || rest.find("fixheld=0") != std::string::npos ? "FAIL" : "PASS",
                       "client's measures: " + rest + "; the fixer's ask granted; host " + Summary(d));
     }
+    if (sp.arm == Arm::Gone) return JudgeGone(sp, d, live, now);
     if (d[kAsked] == 0) {
         if (Clock::now() - g_judgeAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the client's message never arrived");
         return;
@@ -509,8 +533,8 @@ void Judge(coop::net::Session* s, const Spec& sp) {
 
     // A value that left where the arm leaves it is a verdict at once: nothing later can undo what a refusal let through.
     const bool destroys = EndsTheDecal(sp.arm);
-    const bool refusal = sp.arm == Arm::Far || sp.arm == Arm::Notool || sp.arm == Arm::Dry || sp.arm == Arm::Gone ||
-                         sp.arm == Arm::Joinleak || sp.arm == Arm::StaleGen;
+    const bool refusal = sp.arm == Arm::Far || sp.arm == Arm::Notool || sp.arm == Arm::Dry || sp.arm == Arm::Joinleak ||
+                         sp.arm == Arm::StaleGen;
     if (refusal) {
         const float have = sp.arm == Arm::Joinleak ? snap : now;
         const float want = sp.arm == Arm::Joinleak ? g_snapBase : g_decalBase;
@@ -689,6 +713,7 @@ void HostReset() {
     g_decal.Reset();
     g_target = Target{};
     g_base = GJ::Stats{};
+    g_wireBase = 0;
     g_decalBase = g_snapBase = 0.f;
     g_strength = 1.f;
 }
