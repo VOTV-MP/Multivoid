@@ -331,8 +331,9 @@ void* WorldPtrGT() { return ue_wrap::world_identity::CurrentWorld(); }
 // The host arm (VOTVCOOP_RELOAD_HOST=1 with VOTVCOOP_SAVE: the save hosted again each cycle, as the Host button does it)
 // measures the grime lane. After each rehost's world has been indexed, the decals the lane lowered are counted for the
 // cycles whose save replay ran with the session live (the lane saw it): `rig: VERDICT reload-churn PASS` when none of
-// those lowered one, FAIL with the count when one did, INVALID when a step never came or no cycle was counted. It waits
-// on the lane's own tally, not on a dwell.
+// those lowered one, FAIL with the count when one did, INVALID when a step never came, when no cycle was counted, or, with
+// grime_replay_watch_off (the red), when the counted live replays lowered nothing (the instrument heard no end, so nothing was
+// measured). It waits on the lane's own tally, not on a dwell.
 constexpr const char* kVerdictTag = "reload-churn";
 // Index passes in a world: the first can run before the end events of its replay are drained, and the one after lowers what
 // they floored, so a third is the margin.
