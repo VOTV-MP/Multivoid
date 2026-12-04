@@ -51,15 +51,17 @@ struct Known {
 };
 
 // An element the host told of: its generation, its place, the orientation and twin count the bind named, the value the host
-// last gave (or this copy's last ask), and the decal it is bound to, if any (PENDING: none).
+// last gave (or this copy's last ask), and the decal it is bound to, if any (PENDING: none). The decal is held by a slot-and-serial
+// reference and written through Get() alone: a decal that ended here with no end seen (a record the seam dropped) reads null.
 struct Elem {
     uint8_t gen = 0;
     W::PlaceKey key;
     float q[4] = {};
     uint8_t twins = 1;
     float value = 0.f;
-    void* actor = nullptr;
+    ue_wrap::CachedObjRef actor;
     uint64_t seq = 0;   // when it began waiting
+    bool Bound() const { return actor.Raw() != nullptr; }
 };
 
 struct Debt {
@@ -69,7 +71,7 @@ struct Debt {
 
 coop::net::Session* g_session = nullptr;
 std::unordered_map<uint16_t, Elem> g_elems;
-std::unordered_map<void*, uint16_t> g_byActor;                       // bound decals
+std::unordered_map<void*, uint16_t> g_byActor;                       // bound decals by address (an identity, never dereferenced)
 std::unordered_map<void*, Known> g_known;                            // every decal of this world the lane has met
 std::unordered_map<W::PlaceKey, std::vector<void*>, W::PlaceKeyHash> g_unbound;
 std::unordered_map<W::PlaceKey, std::vector<uint16_t>, W::PlaceKeyHash> g_pendingAt;
@@ -141,11 +143,20 @@ void Diverged(const char* why) {
     UE_LOGW("grime: diverged -- %s", why);
 }
 
-// The unbound decal at `key` whose orientation lies nearest `q` (the largest |dot|); with `twins` above one, only one turned the
-// same way (|dot| of kSameTurn or more). Entries that ended or were taken are dropped as they are met.
+// A bound element's decal ended here and nothing of this lane ended it: its level streamed out, the world tore down, or the game
+// destroyed it (the death seam's end, or a reference found null as the element is next written). Counted and said once.
+void NoteOwnEnd() {
+    ++g_ownEnds;
+    if (g_ownEndSaid) return;
+    g_ownEndSaid = true;
+    UE_LOGI("grime: a bound decal ended here without the host's word -- its element is freed, no debt");
+}
+
 // Whether a decal turned `dot` from the host's beats the best so far: the nearest turn, or with grime_orient_off the farthest.
 bool Closer(float dot, float best) { return OrientOff() ? (best < 0.f || dot < best) : dot > best; }
 
+// The unbound decal at `key` whose orientation lies nearest `q` (the largest |dot|); with `twins` above one, only one turned the
+// same way (|dot| of kSameTurn or more). Entries that ended or were taken are dropped as they are met.
 void* NearestUnbound(const W::PlaceKey& key, const float q[4], uint8_t twins) {
     const auto it = g_unbound.find(key);
     if (it == g_unbound.end()) return nullptr;
@@ -208,11 +219,11 @@ void ForgetPending(uint16_t eid, const W::PlaceKey& key) {
 // The element takes `decal`: the host's value is written, and the decal leaves the unbound index.
 void BindTo(uint16_t eid, void* decal) {
     Elem& e = g_elems[eid];
-    if (!e.actor) {
+    if (!e.Bound()) {
         ForgetPending(eid, e.key);
         --g_pending;
     }
-    e.actor = decal;
+    e.actor.Set(decal);
     g_byActor[decal] = eid;
     const auto k = g_known.find(decal);
     if (k != g_known.end()) k->second.bound = true;
@@ -223,7 +234,7 @@ void BindTo(uint16_t eid, void* decal) {
 
 void MakePending(uint16_t eid) {
     Elem& e = g_elems[eid];
-    e.actor = nullptr;
+    e.actor.Reset();
     e.seq = ++g_seq;
     g_pendingAt[e.key].push_back(eid);
     ++g_pending;
@@ -255,7 +266,7 @@ void DropOldest() {
     uint16_t pendingEid = 0;
     bool havePending = false;
     for (const auto& kv : g_elems)
-        if (!kv.second.actor && kv.second.seq < oldest) {
+        if (!kv.second.Bound() && kv.second.seq < oldest) {
             oldest = kv.second.seq;
             pendingEid = kv.first;
             havePending = true;
@@ -322,7 +333,7 @@ void Admit(void* decal, bool fromHub) {
 void FreeElem(uint16_t eid, bool offer) {
     const auto it = g_elems.find(eid);
     if (it == g_elems.end()) return;
-    void* const decal = it->second.actor;
+    void* const decal = it->second.actor.Raw();   // the maps' identity; the offer below is written through g_known's ref, after Is
     const W::PlaceKey key = it->second.key;
     if (decal) {
         g_byActor.erase(decal);
@@ -344,11 +355,7 @@ void OnDecalEnd(const DS::ActorEnd& end) {
     g_known.erase(end.actor);
     const auto b = g_byActor.find(end.actor);
     if (b == g_byActor.end()) return;
-    ++g_ownEnds;
-    if (!g_ownEndSaid) {
-        g_ownEndSaid = true;
-        UE_LOGI("grime: a bound decal ended here without the host's word -- its element is freed, no debt");
-    }
+    NoteOwnEnd();
     FreeElem(b->second, false);
 }
 
@@ -384,13 +391,16 @@ void OnWordDecal(void* decal) {
     Admit(decal, /*fromHub=*/false);
 }
 
-bool IsBound(void* actor) { return actor && g_byActor.count(actor) != 0; }
+bool IsBound(void* actor) {
+    const auto b = actor ? g_byActor.find(actor) : g_byActor.end();
+    if (b == g_byActor.end()) return false;
+    const auto e = g_elems.find(b->second);
+    return e != g_elems.end() && e->second.actor.Is(actor);   // an address a dead bound decal left is no bind of a new decal
+}
 
 void* ActorOf(uint16_t eid) {
     const auto it = g_elems.find(eid);
-    if (it == g_elems.end() || !it->second.actor) return nullptr;
-    const auto k = g_known.find(it->second.actor);
-    return k != g_known.end() ? k->second.ref.Get() : nullptr;
+    return it == g_elems.end() ? nullptr : it->second.actor.Get();
 }
 
 void ApplyBind(const N::DecalBindPayload& b) {
@@ -403,10 +413,16 @@ void ApplyBind(const N::DecalBindPayload& b) {
         Elem& e = held->second;
         if (e.gen == b.gen && e.key == key) {   // the same element told again: its value, written
             e.value = b.value;
-            if (e.actor) G::WriteProcessAndApply(e.actor, e.value);
-            return;
+            if (!e.Bound()) return;
+            if (void* const decal = e.actor.Get()) {
+                G::WriteProcessAndApply(decal, e.value);
+                return;
+            }
+            NoteOwnEnd();   // its decal is gone and no end was seen: the element is freed, and made again from this row
+            FreeElem(b.eid, /*offer=*/false);
+        } else {
+            FreeElem(b.eid, /*offer=*/true);   // a reissue: the id names another decal now
         }
-        FreeElem(b.eid, /*offer=*/true);   // a reissue: the id names another decal now
     }
     Elem e;
     e.gen = b.gen;
@@ -430,9 +446,9 @@ void ApplyChange(const N::GrimeChange& c) {
     }
     Elem& e = it->second;
     if (c.op == N::grime_op::kEnd) {
-        void* const decal = e.actor ? ActorOf(c.eid) : nullptr;
+        void* const decal = e.actor.Get();
         const W::PlaceKey key = e.key;
-        const bool pending = !e.actor;
+        const bool pending = !e.Bound();
         FreeElem(c.eid, false);
         if (pending) AddDebt(key);
         if (!decal) return;
@@ -447,7 +463,13 @@ void ApplyChange(const N::GrimeChange& c) {
         return;
     }
     e.value = c.value;   // kFall and kAnswer: the host's value; a waiting element holds it for its bind
-    if (e.actor) G::WriteProcessAndApply(e.actor, e.value);
+    if (!e.Bound()) return;
+    if (void* const decal = e.actor.Get()) {
+        G::WriteProcessAndApply(decal, e.value);
+        return;
+    }
+    NoteOwnEnd();   // the decal is gone and no end was seen: the element is freed, with no debt (the host did not end it)
+    FreeElem(c.eid, /*offer=*/false);
 }
 
 void ApplyDrainDone(const N::DecalDrainDonePayload& d) {
@@ -474,7 +496,9 @@ void OnInboxDrop() {
 void OnLocalFall(void* decal, float process) {
     const auto b = g_byActor.find(decal);
     if (b == g_byActor.end() || !g_session) return;
-    Elem& e = g_elems[b->second];
+    const auto held = g_elems.find(b->second);
+    if (held == g_elems.end() || !held->second.actor.Is(decal)) return;
+    Elem& e = held->second;
     if (process >= e.value - coop::grime_sync::kProcessEps) return;
     e.value = process;
     const N::GrimeChange ask{b->second, N::grime_op::kAsk, e.gen, process};
