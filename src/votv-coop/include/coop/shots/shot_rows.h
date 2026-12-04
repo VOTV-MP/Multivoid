@@ -123,6 +123,12 @@ inline bool ShotClassMatches(const Row& row, void* cls) {
     return row.shotClassAlt && ue_wrap::reflection::NameEquals(name, row.shotClassAlt);
 }
 
+// Whether `cls` is the exact class of the row's second shot class (the crossbow's zeus bolt), by name.
+inline bool ShotClassIsAlt(const Row& row, void* cls) {
+    if (!cls || !row.shotClassAlt) return false;
+    return ue_wrap::reflection::NameEquals(ue_wrap::reflection::NameOf(cls), row.shotClassAlt);
+}
+
 // Whether `cls` is the exact class of any row's shot actor: the rocket, the sticky bomb, the bolt and the zeus bolt.
 // Every Blueprint deferred spawn of a session asks it, so it is one name render per distinct shot class and nothing
 // else; a class that is not a shot's is the common answer.

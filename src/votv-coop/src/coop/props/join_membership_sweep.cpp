@@ -22,7 +22,6 @@
 #include "coop/player/hand_item.h"  // CollectHandAxisActors / IsHandAxisActor: what the sweep spares
 #include "coop/player/players_registry.h"  // Registry::Local: the player whose grab the sweep releases
 #include "coop/props/pile_spawn_bind.h"
-#include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn: Spared
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_lifecycle.h"
 #include "coop/props/remote_prop.h"
@@ -30,6 +29,7 @@
 #include "coop/props/snapshot_census.h"
 #include "coop/props/trash_native_hold.h"  // IsHeld: a body the join's load froze and no row bound
 #include "coop/props/trash_pile_sync.h"
+#include "coop/shots/shot_show.h"  // IsCopy: what the sweep spares
 #include "coop/element/mirror_defer.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/hot_path_guard.h"
@@ -89,8 +89,8 @@ void RecordClaim(void* actor) {
 // expression no snapshot names: a hand item taken before the load tail settled was destroyed here.
 bool Spared(void* actor, const std::wstring& cls, bool onHandAxis) {
     if (onHandAxis) return true;
-    // A mirror spawn (a shot's show copy, coop/shots/shot_show) is display no snapshot names, and is never divergence.
-    if (coop::prop_echo_suppress::IsMirrorSpawn(actor)) return true;
+    // A shot's show copy (coop/shots/shot_show) is display no snapshot names, and is never divergence.
+    if (coop::shots::show::IsCopy(actor)) return true;
     const auto it = g_selfAuthored.find(actor);
     if (it != g_selfAuthored.end() && R::SlotSerial(R::InternalIndexOf(actor)) == it->second) return true;
     return coop::prop_lifecycle::IsPerPlayerPropClass(cls);

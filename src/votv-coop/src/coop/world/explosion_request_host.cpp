@@ -128,6 +128,9 @@ Served JudgeShotBlast(uint8_t slot, Slot&, const RequestItem& it) {
     }
     // The shot's one blast is spent on any decided ask, accepted or not; a wait (above) spends nothing.
     SJ::SpendBlast(slot, seq);
+    // The shot's show copies end with its one blast's decision, the refused ask included: the shooter's rocket is gone
+    // either way, and a refused one has no blast to wait for.
+    coop::shots::cue::SendSpent(slot, seq);
     // The shot's row says which blast it may ask for: a rocket's row asks for srcClass 1, a sticky bomb's for 2.
     if (shot.row->blastSrc != p.srcClass) {
         Refuse(slot, Refusal::Malformed);
@@ -158,11 +161,7 @@ Served JudgeShotBlast(uint8_t slot, Slot&, const RequestItem& it) {
         Refuse(slot, Refusal::Reach);
         return Served::Done;
     }
-    if (HostSpawn(slot, src, p.loc, 0.0f)) {
-        NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
-        // The shot's show copies end where the blast happened, on every peer its cue reached.
-        coop::shots::cue::SendSpent(slot, seq);
-    }
+    if (HostSpawn(slot, src, p.loc, 0.0f)) NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
     return Served::Done;
 }
 

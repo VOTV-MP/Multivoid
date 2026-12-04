@@ -445,7 +445,7 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
                 static_cast<unsigned>(it.row));
     ApplyEntries(slot, st, *row, sh, it.hits, it.nHits, it.recvMs, it.look);
     // The watchers see the shot the host judged, after its hits are applied; the ring keeps who was told.
-    sh.cueMask = coop::shots::cue::SendJudged(slot, *row, it.seq, it.origin, it.dir, it.end);
+    sh.cueMask = coop::shots::cue::SendJudged(slot, *row, it.seq, false, it.origin, it.dir, it.end);
     return Served::Done;
 }
 

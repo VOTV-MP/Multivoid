@@ -5818,6 +5818,7 @@ static_assert(sizeof(ShotHitEntry) == 36, "ShotHitEntry must be 36 bytes");
 inline constexpr uint8_t kShotReportMaxHits = 5;
 inline constexpr uint8_t kShotHitMaxHits    = 6;
 inline constexpr uint8_t kShotCueSpent      = 1;  // ShotCue.flags bit 0: the blast happened, the show copy ends
+inline constexpr uint8_t kShotCueAlt        = 2;  // ShotCue.flags bit 1: the shot's projectile is the row's shotClassAlt (the zeus bolt)
 inline constexpr uint8_t kShotHitRetire     = 1;  // ShotHit.flags bit 0: the shot's actor died without its blast; no entries
 
 // A shot a client's gun fired (ShotReport). The wire carries the 40 bytes before `hits` and `nHits` entries after them.

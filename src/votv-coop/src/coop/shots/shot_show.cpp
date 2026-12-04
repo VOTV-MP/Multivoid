@@ -21,6 +21,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile_names.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
@@ -55,7 +56,18 @@ uint32_t           g_endSaid   = 0;
 uint32_t           g_cosSaid   = 0;
 uint32_t           g_tickSaid  = 0;
 uint32_t           g_noSndSaid = 0;
+uint32_t           g_unsafeSaid = 0;
 bool               g_audiosetSaid = false;
+
+// The audio set's header is read off the mirror raw, so it is trusted only within this: the game's own sets hold a handful.
+constexpr int32_t kAudioSetMax = 64;
+
+// A bolt that struck geometry stays where it struck this long, then ends.
+constexpr uint64_t kBoltStickMs = 2000;
+
+// What stops a copy's move: {WorldStatic, WorldDynamic} as EObjectTypeQuery values, the set the tree's line of sight uses
+// (ue_wrap/core/trace.h). Pawns are not in it, so a creature or a player does not stop a copy.
+constexpr uint8_t kBlockTypes[2] = {0, 1};
 
 // The engine's default gravity: the bolt falls this way on a watcher. The game's own per-tick lift on a bolt (an
 // AddForce of 500 on its sphere) is not modelled; the copy is for show.
@@ -77,6 +89,9 @@ struct Copy {
     uint64_t              bornMs   = 0;
     float                 origin[3] = {};
     float                 dir[3]    = {};
+    float                 last[3]   = {};     // where the lane last placed it: the start of the next move's trace
+    bool                  stuck     = false;  // a bolt that struck geometry and waits to end
+    uint64_t              stuckMs   = 0;
 };
 Copy   g_copies[kCopyCap];
 size_t g_n = 0;
@@ -94,6 +109,8 @@ const char* const kWhyLife    = "life";
 const char* const kWhyEvicted = "evicted";
 const char* const kWhyGone    = "gone";
 const char* const kWhyEnd     = "session end";
+const char* const kWhyImpact  = "impact";
+const char* const kWhyTrace   = "trace unreadable";
 
 void NoteEnded(const Copy& c, const char* why) {
     ++detail::MutCounters().showsEnded;
@@ -124,18 +141,30 @@ FRotator FacingOf(const float dir[3]) {
     return rot;
 }
 
-// The class is the row's own, from this peer's own table, so a cue names no class. A copy is a cue that cannot wait for a
-// load budget (it is never replayed), so the class is loaded outside it.
-void* ClassOfRow(const Row& row) {
+// The class is the row's own, from this peer's own table, so a cue names no class: its alt bit picks the row's second one.
+// A copy is a cue that cannot wait for a load budget (it is never replayed), so the class is loaded outside it.
+void* ClassOfRow(const wchar_t* name) {
     namespace CR = ue_wrap::class_resolve;
-    const CR::Resolved found = CR::ResolveClass(row.shotClass, CR::AnyFamily(), CR::Load::Immediate);
+    if (!name) return nullptr;
+    const CR::Resolved found = CR::ResolveClass(name, CR::AnyFamily(), CR::Load::Immediate);
     return found.state == CR::ClassState::Found ? found.cls : nullptr;
 }
 
+// The copy's own tick, physics and collision off: the one layer that removes every world write of the rocket and the bolt.
+// The step that did not take, or null when all three did and the tick reads off. A copy that is not off is not shown.
+const char* TurnOff(void* actor) {
+    if (!E::SetActorTickEnabled(actor, false)) return "tick";
+    if (!E::SetActorSimulatePhysics(actor, false)) return "physics";
+    if (!E::SetActorEnableCollision(actor, false)) return "collision";
+    if (E::IsActorTickEnabled(actor)) return "tick still on";
+    return nullptr;
+}
+
 bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
-    void* cls = ClassOfRow(row);
+    const wchar_t* name = (p.flags & coop::net::kShotCueAlt) ? row.shotClassAlt : row.shotClass;
+    void* cls = ClassOfRow(name);
     if (!cls) {
-        UE_LOGW("shots: show of row %u has no class %ls here", static_cast<unsigned>(row.id), row.shotClass);
+        UE_LOGW("shots: show of row %u has no class %ls here", static_cast<unsigned>(row.id), name ? name : L"(none)");
         return false;
     }
     const FVector  loc{p.origin[0], p.origin[1], p.origin[2]};
@@ -155,12 +184,20 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
         E::DestroyActor(actor);
         return false;
     }
-    // The one layer that removes every world write of the rocket and the bolt (their Blueprints write the world in their
-    // tick and their physics body): tick, physics and collision off, then the lane moves it.
+    // Their Blueprints write the world in their tick and their physics body, so a copy that is not turned off is destroyed
+    // at once, never shown: tick, physics and collision off, then the lane moves it.
     if (!KinematicOff()) {
-        E::SetActorTickEnabled(actor, false);
-        E::SetActorSimulatePhysics(actor, false);
-        E::SetActorEnableCollision(actor, false);
+        if (const char* step = TurnOff(actor)) {
+            ++detail::MutCounters().showUnsafe;
+            if (g_unsafeSaid < kSaidCap) {
+                ++g_unsafeSaid;
+                UE_LOGW("shots: show copy unsafe, destroyed seq=%u class=%ls step=%s", static_cast<unsigned>(p.shotSeq),
+                        name, step);
+            }
+            coop::prop_echo_suppress::MarkIncomingDestroy(actor);
+            E::DestroyActor(actor);
+            return false;
+        }
     }
     if (g_n == kCopyCap) End(0, kWhyEvicted);
     Copy& c = g_copies[g_n++];
@@ -171,32 +208,82 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     c.bornMs = coop::net::NowMs();
     std::memcpy(c.origin, p.origin, sizeof(c.origin));
     std::memcpy(c.dir, p.dir, sizeof(c.dir));
+    std::memcpy(c.last, p.origin, sizeof(c.last));
     ++detail::MutCounters().showsSpawned;
     if (g_spawnSaid < kSaidCap) {
         ++g_spawnSaid;
         UE_LOGI("shots: show spawned shooter=%u seq=%u row=%u class=%ls kinematic=%d", static_cast<unsigned>(p.slot),
-                static_cast<unsigned>(p.shotSeq), static_cast<unsigned>(row.id), row.shotClass, KinematicOff() ? 0 : 1);
+                static_cast<unsigned>(p.shotSeq), static_cast<unsigned>(row.id), name, KinematicOff() ? 0 : 1);
     }
     return true;
 }
 
-// Where the copy is `t` seconds after its birth, and the way it faces: the rocket flies the aim at its row's speed; the
-// bolt leaves at the speed of the gun's launch and falls.
-void Place(const Copy& c, float t, FVector& at, FRotator& facing) {
+bool IsBolt(const Copy& c) { return c.row->kind == Kind::Spawn; }
+
+// Where the copy is `t` seconds after its birth: the rocket flies the aim at its row's speed; the bolt leaves at the speed
+// of the gun's launch and falls.
+FVector PositionAt(const Copy& c, float t) {
     const float speed = c.row->speedCmS;
-    const bool  bolt  = c.row->kind == Kind::Spawn;
-    const float fall  = bolt ? 0.5f * kBoltGravityCmS2 * t * t : 0.f;
-    at.X = c.origin[0] + c.dir[0] * speed * t;
-    at.Y = c.origin[1] + c.dir[1] * speed * t;
-    at.Z = c.origin[2] + c.dir[2] * speed * t - fall;
-    if (!bolt) {
-        facing = FacingOf(c.dir);
-        return;
-    }
-    const float v[3] = {c.dir[0] * speed, c.dir[1] * speed, c.dir[2] * speed - kBoltGravityCmS2 * t};
-    const float len  = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
+    const float fall  = IsBolt(c) ? 0.5f * kBoltGravityCmS2 * t * t : 0.f;
+    return FVector{c.origin[0] + c.dir[0] * speed * t, c.origin[1] + c.dir[1] * speed * t,
+                   c.origin[2] + c.dir[2] * speed * t - fall};
+}
+
+// The way a bolt faces `t` seconds after its birth: along its velocity. A rocket's is its spawn rotation, never set again.
+FRotator BoltFacingAt(const Copy& c, float t) {
+    const float speed = c.row->speedCmS;
+    const float v[3]  = {c.dir[0] * speed, c.dir[1] * speed, c.dir[2] * speed - kBoltGravityCmS2 * t};
+    const float len   = std::sqrt(v[0] * v[0] + v[1] * v[1] + v[2] * v[2]);
     const float unit[3] = {v[0] / len, v[1] / len, v[2] / len};
-    facing = FacingOf(unit);
+    return FacingOf(unit);
+}
+
+// AActor::K2_SetActorLocationAndRotation as a teleport (no sweep): one call for a bolt's place and facing. Each call builds
+// its own frame (ParamFrame allocates it), so nothing here is reused between calls.
+bool MoveBolt(void* actor, const FVector& at, const FRotator& facing) {
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"K2_SetActorLocationAndRotation");
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    if (!f.valid()) return false;
+    f.SetRaw(L"NewLocation", &at, sizeof(at));
+    f.SetRaw(L"NewRotation", &facing, sizeof(facing));
+    f.Set<bool>(L"bSweep", false);
+    f.Set<bool>(L"bTeleport", true);
+    return ue_wrap::Call(actor, f);
+}
+
+// One tick of a copy's flight: the segment from where it was placed last to where its age puts it is traced for world
+// blockers, as the game's own projectiles stop at what they strike. Null when the copy goes on; else why it ends. A bolt
+// that strikes is placed at the strike and waits there (Tick ends it); a rocket ends at once, its blast being the SPENT.
+const char* Advance(Copy& c, void* actor, uint64_t age, uint64_t now) {
+    const float   t    = static_cast<float>(age) / 1000.0f;
+    const FVector from{c.last[0], c.last[1], c.last[2]};
+    const FVector at = PositionAt(c, t);
+    // The copy itself is ignored, and the shooter's hand mirror, which the shot leaves from.
+    void*   ignore[2] = {actor, nullptr};
+    int32_t nIgnore   = 1;
+    if (void* gun = coop::hand_item::MirrorActorForSlot(c.slot)) ignore[nIgnore++] = gun;
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::LineHitForObjects(actor, from, at, kBlockTypes, 2, ignore, nIgnore, &hit)) return kWhyTrace;
+    const bool bolt = IsBolt(c);
+    if (hit.blocked) {
+        if (!bolt) return kWhyImpact;
+        MoveBolt(actor, hit.point, BoltFacingAt(c, t));
+        c.last[0] = hit.point.X;
+        c.last[1] = hit.point.Y;
+        c.last[2] = hit.point.Z;
+        c.stuck   = true;
+        c.stuckMs = now;
+        return nullptr;
+    }
+    if (bolt)
+        MoveBolt(actor, at, BoltFacingAt(c, t));
+    else
+        E::SetActorLocation(actor, at);
+    c.last[0] = at.X;
+    c.last[1] = at.Y;
+    c.last[2] = at.Z;
+    return nullptr;
 }
 
 bool EndBySpent(uint8_t slot, uint16_t seq) {
@@ -273,11 +360,18 @@ bool PlaySound(void* mirror) {
         UE_LOGI("shots: cue sound audioset num=%d counter=%d class=%ls", static_cast<int>(set.num),
                 static_cast<int>(counter), R::ClassNameOf(mirror).c_str());
     }
-    if (!set.data || set.num <= 0) {
+    // The header is the mirror's raw memory: it plays only when it counts something and is sound.
+    const char* unusable = nullptr;
+    if (!set.data || set.num <= 0)
+        unusable = "mirror audioset empty";
+    else if (set.num > set.max || set.max > kAudioSetMax)
+        unusable = "mirror audioset header out of bounds";
+    if (unusable) {
         ++detail::MutCounters().showNoSound;
         if (g_noSndSaid < kSaidCap) {
             ++g_noSndSaid;
-            UE_LOGI("shots: cue sound unavailable (mirror audioset empty)");
+            UE_LOGI("shots: cue sound unavailable (%s) num=%d max=%d", unusable, static_cast<int>(set.num),
+                    static_cast<int>(set.max));
         }
         return false;
     }
@@ -429,14 +523,25 @@ void Tick() {
             continue;
         }
         if (kinematic) {
-            FVector  at{};
-            FRotator facing{};
-            Place(c, static_cast<float>(age) / 1000.0f, at, facing);
-            E::SetActorLocation(actor, at);
-            E::SetActorRotation(actor, facing);
+            if (c.stuck) {
+                if (now - c.stuckMs >= kBoltStickMs) {
+                    End(i, kWhyImpact);
+                    continue;
+                }
+            } else if (const char* why = Advance(c, actor, age, now)) {
+                End(i, why);
+                continue;
+            }
         }
         ++i;
     }
+}
+
+bool IsCopy(void* actor) {
+    if (!actor) return false;
+    for (size_t i = 0; i < g_n; ++i)
+        if (g_copies[i].actor.Is(actor)) return true;
+    return false;
 }
 
 void OnWorldChange() {
@@ -448,11 +553,11 @@ void OnWorldChange() {
 
 void OnDisconnect() {
     const LaneCounters& lane = GetCounters();
-    if (lane.showsSpawned || lane.showNoMirror || lane.showNoSound)
-        UE_LOGI("shots: show end spawned=%llu ended=%llu ticked=%llu no_mirror=%llu no_sound=%llu",
+    if (lane.showsSpawned || lane.showNoMirror || lane.showNoSound || lane.showUnsafe)
+        UE_LOGI("shots: show end spawned=%llu ended=%llu ticked=%llu no_mirror=%llu no_sound=%llu unsafe=%llu",
                 static_cast<unsigned long long>(lane.showsSpawned), static_cast<unsigned long long>(lane.showsEnded),
                 static_cast<unsigned long long>(lane.showTicked), static_cast<unsigned long long>(lane.showNoMirror),
-                static_cast<unsigned long long>(lane.showNoSound));
+                static_cast<unsigned long long>(lane.showNoSound), static_cast<unsigned long long>(lane.showUnsafe));
     while (g_n > 0) End(g_n - 1, kWhyEnd);
     for (int slot = 0; slot < g_last.size(); ++slot) g_last[slot] = LastCue{};
     g_spawnSaid    = 0;
@@ -460,6 +565,7 @@ void OnDisconnect() {
     g_cosSaid      = 0;
     g_tickSaid     = 0;
     g_noSndSaid    = 0;
+    g_unsafeSaid   = 0;
     g_audiosetSaid = false;
 }
 

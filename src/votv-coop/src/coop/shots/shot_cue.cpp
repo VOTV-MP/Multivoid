@@ -116,12 +116,13 @@ void CloseRocket(uint16_t seq) {
 
 void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
 
-SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, const float origin[3], const float dir[3],
+SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, bool alt, const float origin[3], const float dir[3],
                     const float end[3]) {
     SlotMask mask;
     coop::net::Session* s = HostSession();
     if (!s || CueOff()) return mask;
-    const coop::net::ShotCuePayload p = MakeCue(shooter, row, seq, 0, origin, dir, end);
+    const coop::net::ShotCuePayload p =
+        MakeCue(shooter, row, seq, alt ? coop::net::kShotCueAlt : uint8_t{0}, origin, dir, end);
     LaneCounters& lane  = detail::MutCounters();
     uint32_t      peers = 0;
     for (int to = 1; to < coop::net::kMaxPeers; ++to) {
@@ -150,10 +151,11 @@ SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, const float o
     return mask;
 }
 
-void SendOwn(const Row& row, uint16_t seq, const float origin[3], const float dir[3], const float end[3]) {
-    const SlotMask mask = SendJudged(kHostSlot, row, seq, origin, dir, end);
+void SendOwn(const Row& row, uint16_t seq, bool alt, const float origin[3], const float dir[3], const float end[3]) {
+    const SlotMask mask = SendJudged(kHostSlot, row, seq, alt, origin, dir, end);
     if (mask.None()) return;
-    judge::NoteOwnCue(row, seq, origin, dir, end, mask);
+    // Only a shot with a copy to end or a blast to wait for keeps a ring entry: a trace row's would only push the others out.
+    if (RowHasShowCopy(row) || row.kind == Kind::Launcher) judge::NoteOwnCue(row, seq, origin, dir, end, mask);
     if (RowHasShowCopy(row) && row.kind == Kind::Launcher) OpenRocket(seq);
 }
 

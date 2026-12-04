@@ -111,6 +111,7 @@ struct Body {
     coop::net::ShotHitEntry entries[kMaxEntries] = {};
     uint8_t               nEntries = 0;
     uint8_t               nBorn    = 0;   // the shot actors this body spawned
+    bool                  altBorn  = false;  // the first of them is the row's second class (the zeus bolt)
 };
 Body g_body[kBodies];
 
@@ -256,7 +257,7 @@ void CueOwnShot(const Body& b, const FVector& end) {
     const float origin[3] = {b.origin.X, b.origin.Y, b.origin.Z};
     const float dir[3]    = {b.dir.X, b.dir.Y, b.dir.Z};
     const float to[3]     = {end.X, end.Y, end.Z};
-    coop::shots::cue::SendOwn(*b.row, b.seq, origin, dir, to);
+    coop::shots::cue::SendOwn(*b.row, b.seq, b.altBorn, origin, dir, to);
 }
 
 // The shot of a client's body that ended: its report, with the first entries the wire's report carries and the rest as
@@ -330,6 +331,7 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     b.open      = true;
     b.nEntries  = 0;
     b.nBorn     = 0;
+    b.altBorn   = false;
     b.first.Reset();
     b.viewRead  = ReadView(call.object, b.origin, b.dir);
     if (IsClient() && b.row->kind == Kind::Launcher) coop::shots::outbox::BodyOpened(b.seq);
@@ -574,7 +576,10 @@ void OnBirth(void* sourceObject, void* born) {
         const uint8_t slot = coop::players::Registry::Get().LocalPeerId();
         registry::Add(born, registry::Info{slot, b.seq, b.row->id});
         ++g_counters.born;
-        if (b.nBorn == 0) b.first.Set(born);
+        if (b.nBorn == 0) {
+            b.first.Set(born);
+            b.altBorn = ShotClassIsAlt(*b.row, cls);
+        }
         if (b.nBorn < UINT8_MAX) ++b.nBorn;
         if (g_bornSaid < kSaidCap) {
             ++g_bornSaid;

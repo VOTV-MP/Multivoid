@@ -55,12 +55,14 @@ struct LaneCounters {
     // EVERY PEER THAT SHOWS A SHOT (a client for a cue it received, the host for a client's shot it plays itself): show
     // copies spawned, show copies that ended (SPENT, life, evicted or gone), show copies whose own Blueprint ticked (the
     // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
-    // the sounds the mirror's own audio set could not play.
+    // the sounds the mirror's own audio set could not play, and show copies destroyed at once because their tick, physics or
+    // collision would not turn off.
     uint64_t    showsSpawned = 0;
     uint64_t    showsEnded = 0;
     uint64_t    showTicked = 0;
     uint64_t    showNoMirror = 0;
     uint64_t    showNoSound = 0;
+    uint64_t    showUnsafe = 0;
 };
 
 LaneCounters GetCounters();

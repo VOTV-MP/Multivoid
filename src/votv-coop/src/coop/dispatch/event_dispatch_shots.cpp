@@ -115,7 +115,7 @@ const char* ReadHit(const net::Session::ReliableMessage& msg, net::ShotHitPayloa
 const char* ReadCue(const net::Session::ReliableMessage& msg, net::ShotCuePayload& p) {
     if (msg.payloadLen != sizeof(p)) return "ShotCue length is not its size";
     std::memcpy(&p, msg.payload, sizeof(p));
-    if ((p.flags & ~net::kShotCueSpent) != 0) return "ShotCue reserved flags set";
+    if ((p.flags & ~(net::kShotCueSpent | net::kShotCueAlt)) != 0) return "ShotCue reserved flags set";
     if (p.shotSeq == 0) return "ShotCue seq of 0";
     if (!shots::FindRow(p.row)) return "ShotCue row not in the table";
     if (p.slot >= net::kMaxPeers) return "ShotCue shooter slot out of range";
