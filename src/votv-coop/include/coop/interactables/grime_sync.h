@@ -30,18 +30,6 @@ namespace coop::grime_sync {
 // Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// The receive edge's bound on a GrimeState value, run by every receiver (the host's judge reads a client's value only
-// after it): a number that is the ended mark (kGrimeGone) or a dirt from 0 to kGrimeDirtMax. A value outside is refused
-// and counted by sender slot (coop/net/refusal_tally.h); false then. Game thread.
-bool AdmitValue(float value, uint8_t senderPeerSlot);
-
-// Receiver entry: a GrimeState packet arrived from the host (event_feed has copied and range-checked it; a client's
-// message on the host goes to the judge instead). A live fall (adopt 0) lowers the key's floor and is written to a
-// decal reading above it; a value of the host's connect snapshot or its answer to an ask (adopt 1) sets the floor
-// and is written as is to a decal indexed when it arrives. A pass lowers a decal it takes to its floor and never
-// raises one. Called from event_feed's reliable drain loop.
-void OnReliable(const coop::net::KeyedScalarPayload& payload, uint8_t senderPeerSlot);
-
 // HOST-only: snapshot the current `process` of every indexed grime (the lower of it and its floor),
 // and the floor of every key the index does not hold live (a decal ended here, or streamed out), to a
 // freshly connected client

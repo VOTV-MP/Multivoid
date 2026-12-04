@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
+#include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
@@ -131,12 +132,6 @@ coop::roster_ledger::PerSlotState<Slot> g_slots;
 
 // The last rain grant per key, so a key is washed at most once in the rain's own period.
 std::unordered_map<std::wstring, uint64_t> g_rainLast;
-
-// The dev red arm of the judge: the host applies a client's fall as it came, as before the judge. Resolved once.
-bool JudgeOff() {
-    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_judge_off);
-    return s;
-}
 
 // The dev red arm of the rain route: its checks are skipped, so an ask the host's own weather would refuse is granted.
 bool RainOpen() {
@@ -585,7 +580,7 @@ void Tick(coop::net::Session& session) {
     }
 }
 
-void OnAsk(coop::net::Session& session, const coop::net::KeyedScalarPayload& payload, uint8_t senderSlot) {
+void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, uint8_t senderSlot) {
     if (session.role() != coop::net::Role::Host) return;
     if (senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
     ++g_stats.asked;
@@ -595,41 +590,11 @@ void OnAsk(coop::net::Session& session, const coop::net::KeyedScalarPayload& pay
         // decals asks each in one burst, so a gap near 0 is the same stroke).
         const uint64_t now = NowMs();
         Slot& from = g_slots[senderSlot];
-        UE_LOGI("grime_judge: ask slot=%u value %.2f, %llu ms after its previous ask", static_cast<unsigned>(senderSlot),
-                payload.value, static_cast<unsigned long long>(from.lastAskMs ? now - from.lastAskMs : 0));
+        UE_LOGI("grime_judge: ask slot=%u eid=%u value %.2f, %llu ms after its previous ask", static_cast<unsigned>(senderSlot),
+                static_cast<unsigned>(change.eid), change.value,
+                static_cast<unsigned long long>(from.lastAskMs ? now - from.lastAskMs : 0));
         from.lastAskMs = now;
     }
-    // The red arm: the host takes a client's message as it came, as the lane did before the judge.
-    if (JudgeOff()) {
-        coop::grime_sync::OnReliable(payload, senderSlot);
-        return;
-    }
-    std::wstring key = coop::net::StringFromWireKey(payload.key);
-    // Only the host ends a decal or sets a value as it is: a client's message of either kind, or naming nothing, is no fall.
-    if (key.empty() || payload.adopt != 0 || payload.value == coop::net::kGrimeGone) {
-        ++g_stats.refusedKind;
-        Refuse(senderSlot, "refused kind: an ended mark, a snapshot or no key (only the host sends those)");
-        return;
-    }
-    Slot& sl = g_slots[senderSlot];
-    const auto queued = sl.asked.find(key);
-    if (queued != sl.asked.end()) {
-        // A later ask of a queued key is the decal's newer value: the lowest stands, and the one queue entry serves it.
-        queued->second = std::min(queued->second, payload.value);
-        ++g_stats.coalesced;
-        return;
-    }
-    if (!sl.queue.Push(Item{key, 0}, kMaxPending)) {
-        ++g_stats.refusedQueue;
-        Refuse(senderSlot, "refused queue: the sender has the most keys queued it may");
-        // Its copy of the decal stands lowered: the key is owed the host's value (a key the host holds no decal for is not).
-        if (coop::grime_sync::DecalOfKey(key)) {
-            sl.owed.insert(std::move(key));
-            ++sl.windowOwed;
-        }
-        return;
-    }
-    sl.asked.emplace(std::move(key), payload.value);
 }
 
 void OnDisconnect() {
@@ -656,6 +621,7 @@ void OnDisconnect() {
     g_stats = Stats{};
     g_rainLast.clear();
     g_refusals.Clear();
+    coop::grime_decal_wire::Clear();
     g_heldInVerb = nullptr;   // a verb the session ended inside holds nothing for the next; Tick disarms the seam
 }
 

@@ -18,6 +18,7 @@
 #include "coop/element/death_seam.h"
 #include "coop/interactables/decal_end_tally.h"
 #include "coop/interactables/grime_census.h"
+#include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
@@ -604,40 +605,11 @@ void OnGrimeEnd(const DS::ActorEnd& end) {
                                     coop::decal_end_tally::AtBits(exact.x, exact.y, exact.z));
 }
 
-// The values refused at the receive edge: the first after a quiet spell is said at once, the rest of a burst summed.
-coop::net::RefusalTally g_refusals{"grime_sync"};
-
 }  // namespace
-
-bool AdmitValue(float value, uint8_t senderPeerSlot) {
-    const char* why = nullptr;
-    if (!std::isfinite(value)) why = "a value that is not a number";
-    else if (value < 0.f && value != coop::net::kGrimeGone) why = "a value below the ended mark";
-    else if (value > coop::net::kGrimeDirtMax) why = "a value above the dirt the game holds";
-    if (!why) return true;
-    g_refusals.Note(senderPeerSlot, why, coop::net::RefusalTally::Clock::now());
-    return false;
-}
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     RegisterWithScanHub();  // the hub builds the index on its own cadence
-}
-
-void OnReliable(const coop::net::KeyedScalarPayload& payload, uint8_t senderPeerSlot) {
-    std::wstring key = StringFromWireKey(payload.key);
-    if (key.empty()) { UE_LOGW("grime: OnReliable empty key -- dropping"); return; }
-    // The trust boundary (the same as the window's): adopt (as is, able to re-dirty) is honoured
-    // only from the host; a client edge is forced to a min-wins live fall.
-    const bool adopt = (payload.adopt != 0) && (senderPeerSlot == 0);
-    // The floor takes the value whether or not the decal is here to show it. A peer's fall is written only
-    // to a decal reading above it, and a pass lowers a decal to its floor and never raises one, so the host's
-    // snapshot raises only a decal this peer indexes when the value arrives.
-    auto& floor = Floor();
-    if (adopt) floor[key] = payload.value;
-    else if (!Lower(key, payload.value)) return;  // not below what this peer already holds
-    if (void* actor = ResolveFast(key))
-        ApplyResolved(actor, key, floor[key], adopt ? "adopted" : "a peer's fall", /*lowerOnly=*/!adopt);
 }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
@@ -699,7 +671,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
 }
 
 void Tick() {
-    g_refusals.Flush(coop::net::RefusalTally::Clock::now());
+    coop::grime_decal_wire::Flush();
     if (!G::EnsureResolved()) return;
     RegisterWithScanHub();  // safety net for any order where Tick precedes Install
     // The two lowering verbs' watches and the decals' end of play, each asked again until it takes. A

@@ -14,8 +14,8 @@
 #include "coop/items/player_inventory_sync.h"  // the inventory blob receiver
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
-#include "coop/interactables/grime_judge.h"  // CLIENT->HOST a grime fall ask, judged before the lane
-#include "coop/interactables/grime_sync.h"
+#include "coop/interactables/grime_decal_wire.h"  // the grime decal wire's receive boundary
+#include "coop/interactables/grime_judge.h"       // CLIENT->HOST a grime ask, to the host's judge
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/oven_repair_judge.h"  // CLIENT->HOST an oven repair ask, judged before the channel
 #include "coop/interactables/cord_sync.h"
@@ -301,37 +301,44 @@ bool HandleStateEvent(net::Session& session,
         coop::window_stroke_sync::OnReliable(sp, senderSlot);
         break;
     }
-    case net::ReliableKind::GrimeState: {
-        // The surface grime scalar, keyed by a quantised world position (a grime decal is static). A
-        // client's message is an ask the host's judge weighs and answers (it is not relayed); every
-        // message a client receives is the host's, which the lane applies as the minimum and
-        // repaints. A decal wiped out of existence arrives on this same kind as kGrimeGone, below
-        // every dirt, and the receiver destroys its own.
-        if (msg.payloadLen < sizeof(net::KeyedScalarPayload)) {
-            UE_LOGW("event_feed: GrimeState payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::KeyedScalarPayload));
+    case net::ReliableKind::GrimeState:
+    case net::ReliableKind::DecalBind:
+    case net::ReliableKind::DecalDrainDone: {
+        // One grime decal's wire (coop/interactables/grime_decal_wire is the receive boundary, run before any row reaches a
+        // lane): GrimeState's GrimeChange (the host's fall, end and answer to a client; a client's ask to the host), and the
+        // host's DecalBind and DecalDrainDone. The lanes' receivers join this case with their own commits; until then a row that
+        // passed the boundary is counted and dropped.
+        const size_t want = msg.kind == net::ReliableKind::GrimeState  ? sizeof(net::GrimeChange)
+                            : msg.kind == net::ReliableKind::DecalBind ? sizeof(net::DecalBindPayload)
+                                                                       : sizeof(net::DecalDrainDonePayload);
+        if (msg.payloadLen != want) {
+            UE_LOGW("event_feed: grime wire kind %u payload %zu bytes, wanted %zu -- dropping",
+                    static_cast<unsigned>(msg.kind), static_cast<size_t>(msg.payloadLen), want);
             break;
         }
-        net::KeyedScalarPayload gp{};
-        std::memcpy(&gp, msg.payload, sizeof(gp));
         const uint8_t senderSlot =
             (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
-        // The value drives the material's shader parameter, and the host relays a client's byte for byte, so every
-        // receiver bounds it: the ended mark, or a dirt the game can hold (grime_sync::AdmitValue counts a refusal).
-        if (!coop::grime_sync::AdmitValue(gp.value, senderSlot)) break;
-        if (gp.adopt != 0 && gp.adopt != 1) {  // consistency with WindowCleanState's guard
-            UE_LOGW("event_feed: GrimeState adopt=%u out of range -- dropping",
-                    static_cast<unsigned>(gp.adopt));
+        const bool hostRole = session.role() == net::Role::Host;
+        if (msg.kind == net::ReliableKind::GrimeState) {
+            net::GrimeChange change{};
+            std::memcpy(&change, msg.payload, sizeof(change));
+            if (!coop::grime_decal_wire::AdmitChange(change, senderSlot, hostRole)) break;
+            // A client's ask goes to the host's judge; the host's changes to a client are the lane's, not wired yet.
+            if (hostRole) {
+                coop::grime_judge::OnAsk(session, change, senderSlot);
+                break;
+            }
+        } else if (msg.kind == net::ReliableKind::DecalBind) {
+            net::DecalBindPayload bind{};
+            std::memcpy(&bind, msg.payload, sizeof(bind));
+            if (!coop::grime_decal_wire::AdmitBind(bind, senderSlot, hostRole)) break;
+        } else if (!coop::grime_decal_wire::AdmitDrainDone(senderSlot, hostRole)) {
             break;
         }
-        // A client's GrimeState is an ask: the host's judge takes it before the lane, whose receive would apply it unjudged.
-        if (session.role() == net::Role::Host) {
-            coop::grime_judge::OnAsk(session, gp, senderSlot);
-            break;
-        }
-        coop::grime_sync::OnReliable(gp, senderSlot);
+        static uint32_t s_unhandled = 0;
+        if (++s_unhandled == 1) UE_LOGI("event_feed: the grime decal wire's lanes are not wired yet -- admitted rows are dropped");
         break;
     }
     case net::ReliableKind::TrashPileState: {

@@ -58,8 +58,8 @@ struct Stats {
 // serves each sender's queue, one head a tick, and answers the keys a full queue could not take. Game thread.
 void Tick(coop::net::Session& session);
 
-// HOST: GrimeState from a client, the dispatcher's case, before the lane's receive sees it.
-void OnAsk(coop::net::Session& session, const coop::net::KeyedScalarPayload& payload, uint8_t senderSlot);
+// HOST: a GrimeChange ask from a client, the dispatcher's case, after the receive boundary (coop/interactables/grime_decal_wire).
+void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, uint8_t senderSlot);
 
 // CLIENT. The destroy of a grime decal is held (the seam above) unless a lane of ours destroys it: a scope of this type
 // lets the destroys inside it through (the lane's apply of the host's end, a spill the spill lane removes). Game thread.

@@ -329,6 +329,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::GroundHoseState:
     case ReliableKind::ItemContentState:
     case ReliableKind::ShotCue:
+    case ReliableKind::DecalBind:
+    case ReliableKind::DecalDrainDone:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

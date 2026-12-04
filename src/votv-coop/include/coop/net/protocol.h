@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 345;
+inline constexpr uint16_t kProtocolVersion = 346;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -259,15 +259,12 @@ enum class ReliableKind : uint16_t {
     // the host's value as is. KeyedScalarPayload.
     WindowCleanState = 30,
 
-    // A grime decal's process scalar decreased, keyed by the decal's quantized world position (a static
-    // decal's position is its identity). Minimum wins, like the window. Client to host: an ask, a live fall
-    // alone; the host's judge (coop/interactables/grime_judge) grants it, cut to one call of the game's own
-    // fall, when the sender holds the verb's tool within its reach or the host is itself raining on a decal
-    // the rain washes within the sender's radius, and sends the fall on to every other client; a refused or
-    // cut ask, and one a full queue could not take, is answered to the asker alone with the host's value, adopted as is; a
-    // dead sender and a key naming no decal get no answer. A client's ended mark or
-    // snapshot is refused. Never relayed. Host to clients: a live fall, the connect snapshot (adopt 1), and a
-    // decal that ended (kGrimeGone), which every peer destroys its own by. KeyedScalarPayload.
+    // One grime decal's change, named by the decal's element id (coop/interactables/grime_decal_host): host to clients, kFall
+    // and kEnd to every slot that holds the decal's bind, kAnswer to an asker alone with what the host holds (a refused ask, or a
+    // cut one); client to host, kAsk, which the judge (coop/interactables/grime_judge) grants cut to one call of the game's own
+    // fall when the sender holds the verb's tool within its reach or the host is raining on a decal the rain washes. Every
+    // change carries the eid's gen; a receiver drops one for an eid it holds no bind for or holds under another gen. Never
+    // relayed. Late join: the drain of DecalBind rows comes first, so no change reaches a decal before its bind. GrimeChange.
     GrimeState = 31,
 
     // Any peer, relayed by the host: the garage door's open state, keyed by the garage's
@@ -1762,6 +1759,16 @@ enum class ReliableKind : uint16_t {
     // authored: a client's copy is refused at the host's receive edge. Never relayed; not pre-world. Late join: none, a shot
     // is an act. ShotCuePayload.
     ShotCue = 374,
+    // HOST->CLIENT: one grime decal's element id bound to its class, its place and its turn, with the value it holds now
+    // (coop/interactables/grime_decal_host). Sent to every live slot when the host mints the element, and as the rows of a
+    // joiner's drain; the client binds the id to a decal of its own world by class and place, taking the one turned the same
+    // way where decals share a place. Host range ids only; never relayed; not pre-world. Late join: the drain is the join's
+    // answer, a row per element. DecalBindPayload.
+    DecalBind = 379,
+    // HOST->CLIENT: the last row of a joiner's drain has been sent, behind every element minted since the joiner's world-ready
+    // edge; the client may sweep the decals the host no longer holds (coop/interactables/grime_decal_client). Never relayed;
+    // not pre-world. DecalDrainDonePayload.
+    DecalDrainDone = 380,
 };
 
 #pragma pack(push, 1)
@@ -4001,7 +4008,46 @@ struct ServerSettingPayload {
 static_assert(sizeof(ServerSettingPayload) == 227 && sizeof(ServerSettingPayload) <= 228,
               "ServerSettingPayload must be 227 bytes and fit the inline reliable buffer");
 
-// The shared payload of the keyed monotone-decreasing dirt scalars (WindowCleanState, GrimeState):
+// GrimeChange's ops (GrimeState). 0 is no op.
+namespace grime_op {
+inline constexpr uint8_t kFall = 1;    // host to clients: the decal's process fell to `value`
+inline constexpr uint8_t kEnd = 2;     // host to clients: the decal ended; `value` is 0
+inline constexpr uint8_t kAnswer = 3;  // host to the asker alone: what the host holds for the decal, written as is
+inline constexpr uint8_t kAsk = 4;     // client to host: the asker's copy fell to `value`
+}  // namespace grime_op
+// One change of one grime decal, named by its element id. `gen` is the eid's generation at the host (a byte that rises at
+// every mint of the eid), so a change cannot reach a decal of an earlier life of its id.
+struct GrimeChange {
+    uint16_t eid;    // 2 -- the decal's element id, in the host range
+    uint8_t  op;     // 1 -- grime_op::*
+    uint8_t  gen;    // 1 -- the eid's generation
+    float    value;  // 4 -- the process, 0 to kGrimeDirtMax
+};
+static_assert(sizeof(GrimeChange) == 8, "GrimeChange must be 8 bytes");
+
+// A grime decal's bind (DecalBind): its element id and generation, its class (FNV-1a 32 of the class name), where it stands
+// (the actor's location), its turn (the actor's rotation as a unit quaternion with w not negative, each part times 32767),
+// the process it holds, and `twins`, the host's elements at this class and place (1 for nearly every decal, 255 at most).
+struct DecalBindPayload {
+    uint16_t eid;      // 2  -- the host-range element id
+    uint8_t  gen;      // 1  -- the eid's generation
+    uint8_t  twins;    // 1  -- host elements at this class and place, 1 to 255
+    uint32_t clsHash;  // 4  -- FNV-1a 32 of the class name
+    float    value;    // 4  -- the process now
+    float    loc[3];   // 12 -- the actor's location
+    int16_t  q[4];     // 8  -- the actor's orientation, x y z w
+};
+static_assert(sizeof(DecalBindPayload) == 32, "DecalBindPayload must be 32 bytes");
+
+// A joiner's drain is done (DecalDrainDone): `rows` DecalBinds were sent in it, and `unminted` grime decals of the host's had
+// no element at this send.
+struct DecalDrainDonePayload {
+    uint16_t rows;
+    uint16_t unminted;
+};
+static_assert(sizeof(DecalDrainDonePayload) == 4, "DecalDrainDonePayload must be 4 bytes");
+
+// The payload of the keyed monotone-decreasing window dirt scalar (WindowCleanState):
 // the instance's identity string (a Key for a window, a quantized position for a grime decal), the
 // value, and adopt: 0 applies the minimum of local and wire, 1 (a host snapshot, trusted from slot
 // 0 only) writes the value as is.
