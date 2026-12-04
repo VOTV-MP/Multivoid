@@ -21,7 +21,13 @@ CFG_STRING(atv_spawn_drill, "atv_spawn_drill", "dev", "", "VOTVCOOP_ATV_SPAWN_DR
     "atv_park_first_spawn=1 on the client; divergence -- as join, destroyed as the stream ends; menu -- the client takes "
     "the ATV from its spawn menu: the host must make it, the client mirror it, and no ATV may stand on the client of "
     "its own; nocheat -- the host does not let its players cheat, the client takes the ATV from its menu, and no ATV "
-    "may stand anywhere. The DONE line ends it.")
+    "may stand anywhere; witch -- as menu, with the witch broom's row (witch_broom_0): the host must make a "
+    "car1_witch_C and not an ATV_C, the client must mirror it, and neither peer may hold an ATV of its own for it (both "
+    "peers put the sandbox mode and isHalloween in force for the run, the broom ending itself otherwise). The DONE line "
+    "ends it.")
+CFG_FLAG(atv_spawn_kind_off, "atv_spawn_kind_off", "dev", false, "VOTVCOOP_ATV_SPAWN_KIND_OFF",
+    "Developer red arm: never set (HOST). 1 ignores the kind of a client's spawn-menu ask and makes an ATV_C for a witch "
+    "broom, so the ATV spawn drill's witch arm must FAIL (the host made an ATV for a broom).")
 CFG_FLAG(atv_spawn_cancel_off, "atv_spawn_cancel_off", "dev", false, "VOTVCOOP_ATV_SPAWN_CANCEL_OFF",
     "Developer red arm: never set (CLIENT). 1 asks the host for the spawn menu's ATV but lets the client's own spawn "
     "run, so the ATV spawn drill's menu arm must FAIL with an ATV standing on the client.")

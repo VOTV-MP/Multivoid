@@ -63,6 +63,12 @@ bool CancelOff() {
     return off;
 }
 
+// The drill's witch arm, its red (HOST): the ask's kind is ignored, so a broom is made as an ATV_C. Never set.
+bool KindOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atv_spawn_kind_off);
+    return off;
+}
+
 // The drill's nocheat arm, its red: the client skips its cheat mirror (CLIENT) and the host skips its cheat check (HOST),
 // so an ask goes out and is made although the host has not let its player cheat. Never set.
 bool CheatMirrorOff() {
@@ -231,7 +237,7 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     }
     void* atv = nullptr;
     if (!why) {
-        const wchar_t* const name = p.kind == kWitch ? L"car1_witch_C" : L"ATV_C";
+        const wchar_t* const name = p.kind == kWitch && !KindOff() ? L"car1_witch_C" : L"ATV_C";
         void* cls = ue_wrap::object_index::ClassByName(name);
         if (!cls) {   // the broom's class is loaded only once something has spawned one
             namespace CR = ue_wrap::class_resolve;

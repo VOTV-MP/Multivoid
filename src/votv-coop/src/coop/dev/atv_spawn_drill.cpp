@@ -25,6 +25,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/spawn_menu.h"
+#include "ue_wrap/world/game_mode.h"
 #include "ue_wrap/world/votv_lib.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -58,6 +59,13 @@ constexpr const char* kNoCheatRefusedHere = "ATV-SPAWN-DRILL nocheat client refu
 constexpr const char* kNoCheatAsked = "ATV-SPAWN-DRILL nocheat client asked the host";
 constexpr uint64_t kRightsBoundMs = 60000;  // CLIENT, menu: the host's cheat setting reaches this client by the replication
 constexpr int      kReads         = 5;       // CLIENT: reads in a row a verdict must hold: a second at 4 Hz
+// witch: the menu's row that spawns the broom (list_props: spawnAsObject car1_witch_C; the row `witch_broom` beside it
+// names no class), and the bounds past which the drill says INVALID (never a verdict): the host waits for the client's
+// ask, the client for the broom's mirror.
+constexpr const wchar_t* kWitchRow     = L"witch_broom_0";
+constexpr const wchar_t* kWitchCls     = L"car1_witch_C";
+constexpr uint64_t kWitchHostBoundMs   = 240000;
+constexpr uint64_t kWitchClientBoundMs = 90000;
 
 // Arm, Key, Destroy, Count: the host's steps (the menu arm spawns nothing here: it waits for the client's ask); Menu,
 // Judge: the client's, from its world-ready announce (the menu arm takes the ATV from its spawn menu at Menu).
@@ -77,13 +85,30 @@ bool     g_hostCheatsAsked = false;  // HOST, menu and nocheat: it set the cheat
 size_t   g_hostAtvBase = 0;          // HOST, nocheat: the ATVs standing when it said it holds the client's body
 uint64_t g_rightsSince = 0;        // CLIENT, menu: when it began to wait for its right to cheat
 
+// The ATV family's actors by class, exact: the witch broom (car1_witch_C), the plain ATV_C, and any other subclass.
+struct Census {
+    size_t witch = 0, atv = 0, other = 0, loading = 0;
+    size_t notBroom() const { return atv + other; }
+};
+Census   g_base;               // HOST (witch): the census when it said it holds the client's body; CLIENT: before the press
+uint64_t g_boundSince = 0;     // witch: when this peer began to wait for the other's step (the INVALID bound)
+
+// The mode and isHalloween as this peer found them, while the witch arm's own are in force.
+struct Env {
+    bool held = false;
+    int  mode = -1;
+    bool halloween = false;
+};
+Env g_env;
+
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::atv_spawn_drill);
     return s;
 }
 bool NoCheat() { return Mode() == "nocheat"; }
-// The arms in which the client takes the ATV from its spawn menu: menu (cheats on) and nocheat (cheats off).
-bool MenuArm() { return Mode() == "menu" || NoCheat(); }
+bool Witch() { return Mode() == "witch"; }
+// The arms in which the client takes the ATV from its spawn menu: menu and witch (cheats on) and nocheat (cheats off).
+bool MenuArm() { return Mode() == "menu" || Mode() == "witch" || NoCheat(); }
 bool Enabled() {
     return Mode() == "run" || Mode() == "join" || Mode() == "park" || Mode() == "divergence" || MenuArm();
 }
@@ -130,6 +155,53 @@ size_t CountAllAtvs() {
     return n;
 }
 
+Census CountClasses() {
+    Census c;
+    c.loading = A::ForEachAtv([](void* ctx, void* actor, int32_t) {
+        Census* const n = static_cast<Census*>(ctx);
+        const std::wstring cls = R::ClassNameOf(actor);
+        if (cls == kWitchCls) ++n->witch;
+        else if (cls == L"ATV_C") ++n->atv;
+        else ++n->other;
+    }, &c);
+    return c;
+}
+
+// The broom ends itself at begin play in the story mode or outside Halloween (car1_witch's ubergraph, a refund), each
+// peer on its own state, so both peers put the sandbox mode and isHalloween in force before the broom exists on them
+// (the shape of coop/dev/explosion_drill_witch) and put them back when the drill is done. False until they hold.
+bool HoldEnv() {
+    if (g_env.held) return true;
+    void* const gi = ue_wrap::world_singleton::GameInstance();
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!gi || !gm || !R::IsLive(gm) || !R::FindBoolProperty(R::ClassOf(gm), L"isHalloween", off, mask)) return false;
+    const int mode = ue_wrap::game_mode::ReadFrom(gi);
+    if (mode < 0) return false;
+    uint8_t* const b = static_cast<uint8_t*>(gm) + off;
+    g_env = Env{true, mode, (*b & mask) != 0};
+    ue_wrap::game_mode::WriteTo(gi, ue_wrap::game_mode::kSandbox);
+    *b = static_cast<uint8_t>(*b | mask);
+    UE_LOGI("[ATV-SPAWN-DRILL] witch: mode %d and isHalloween %d put in force (sandbox, true)", mode, g_env.halloween ? 1 : 0);
+    return true;
+}
+
+void PutEnv() {
+    if (!g_env.held) return;
+    void* const gi = ue_wrap::world_singleton::GameInstance();
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (gi) ue_wrap::game_mode::WriteTo(gi, g_env.mode);
+    if (gm && R::IsLive(gm) && R::FindBoolProperty(R::ClassOf(gm), L"isHalloween", off, mask)) {
+        uint8_t* const b = static_cast<uint8_t*>(gm) + off;
+        *b = g_env.halloween ? static_cast<uint8_t>(*b | mask) : static_cast<uint8_t>(*b & ~mask);
+    }
+    UE_LOGI("[ATV-SPAWN-DRILL] witch: mode and isHalloween put back (%d, %d)", g_env.mode, g_env.halloween ? 1 : 0);
+    g_env = Env{};
+}
+
 // The camera's forward lies within five degrees of the direction to `at`: the control rotation written has reached the view.
 bool ViewOn(const ue_wrap::FVector& at) {
     const ue_wrap::FVector cam = E::GetCameraLocation();
@@ -152,11 +224,15 @@ void MenuTake() {
     void* const gamemode = ue_wrap::world_singleton::Gamemode();
     void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
     if (!gamemode || !atvCls) return;
-    const R::FName row = ue_wrap::fname_utils::StringToFName(L"atv");
+    const R::FName row = ue_wrap::fname_utils::StringToFName(Witch() ? kWitchRow : L"atv");
     ue_wrap::votv_lib::PropObject obj;
     if (!ue_wrap::votv_lib::PropToObject(row, gamemode, obj) || !obj.objectClass ||
         !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) {
-        Abandon("the spawn menu's 'atv' row does not name an ATV class in this game");
+        Abandon("the spawn menu's row does not name an ATV class in this game");
+        return;
+    }
+    if (Witch() && R::ToString(R::NameOf(obj.objectClass)) != kWitchCls) {
+        Abandon("the spawn menu's witch row does not name car1_witch_C in this game");
         return;
     }
     // A player presses the menu after the host holds its body, and looks at the ground near it, not at the horizon: the
@@ -182,6 +258,7 @@ void MenuTake() {
         return;
     }
     const size_t before = CountAllAtvs();
+    g_base = CountClasses();
     const uint32_t asked = coop::atv_spawn_ask::Asked();
     const uint32_t refusedHere = coop::atv_spawn_ask::RefusedHere();
     const uint32_t refusedCheat = coop::atv_spawn_ask::RefusedHereCheat();
@@ -192,7 +269,7 @@ void MenuTake() {
     }
     const size_t after = CountAllAtvs();
     if (after > before) {
-        Fail("an ATV stands on this client that the host did not make: the spawn menu's own spawn ran here");
+        Fail("an ATV or broom stands on this client that the host did not make: the spawn menu's own spawn ran here");
         return;
     }
     if (NoCheat()) {
@@ -218,8 +295,10 @@ void MenuTake() {
                     : "the menu's spawn did not reach the ATV seam: no ask was made");
         return;
     }
-    UE_LOGI("[ATV-SPAWN-DRILL] client (menu): the spawn menu took an ATV, this client's own spawn did not run (%zu ATV "
-            "actor(s) here before and after), the host is asked", before);
+    UE_LOGI("[ATV-SPAWN-DRILL] client (%s): the spawn menu took %s, this client's own spawn did not run (%zu ATV "
+            "actor(s) here before and after), the host is asked", Mode().c_str(), Witch() ? "the witch broom" : "an ATV",
+            before);
+    g_boundSince = ::GetTickCount64();
     g_step = Step::Judge;
 }
 
@@ -247,6 +326,32 @@ void HostNoCheat() {
     g_step = Step::Done;
 }
 
+// HOST, witch: the client's ask was granted, and what stands now against what stood when the host said it held the
+// client's body decides the arm at that event: a car1_witch_C and no other ATV is the PASS, an ATV_C (or any ATV other
+// than the broom) is the FAIL "the host made an ATV for a broom". Only a bound that passes first says INVALID.
+void HostWitch() {
+    if (coop::atv_spawn_ask::Refused() > 0) { Abandon("the host refused the client's ask (its atv_spawn_ask line says why)"); return; }
+    if (coop::atv_spawn_ask::Granted() == 0) {
+        if (::GetTickCount64() - g_boundSince > kWitchHostBoundMs)
+            Abandon("within 240 s (a bound, not a verdict) the client's ask for the broom did not reach the host");
+        return;
+    }
+    const Census now = CountClasses();
+    if (now.loading > 0) return;   // the actor the ask made is not yet readable: the next read decides
+    const bool broom = now.witch > g_base.witch;
+    const bool notBroom = now.notBroom() > g_base.notBroom();
+    if (notBroom) {
+        Fail(broom ? "the host made an ATV beside the broom the client asked for"
+                   : "the host made an ATV for a broom: an ATV_C stands here and no car1_witch_C");
+        return;
+    }
+    if (!broom) { Fail("the client's ask for the broom was granted and no car1_witch_C stands on the host"); return; }
+    UE_LOGI("[ATV-SPAWN-DRILL] host DONE (witch): the client's ask made a car1_witch_C here and no other ATV (%zu broom(s), "
+            "%zu other) -- PASS", now.witch, now.notBroom());
+    UE_LOGI("[ATV-SPAWN-DRILL] host count atvs=%zu", ReadAtvs().actors);
+    g_step = Step::Done;
+}
+
 void HostTick(coop::net::Session* s) {
     if (g_step == Step::Done || !Due()) return;
     if (MenuArm()) {
@@ -254,6 +359,7 @@ void HostTick(coop::net::Session* s) {
         // its judge makes (an ask before that is refused for no body); the client presses once it has read the line.
         // A refusal after that is the aim's, not the lane's (the lane says which, once): the drill could not do its part.
         if (!g_hostReadySaid) {
+            if (Witch() && !HoldEnv()) return;
             // The host lets its players cheat first: the spawn menu is a cheat tool, and the host refuses an ask from a
             // player it has not let. The setting is the same one the host's panel sets, put on by the same line.
             if (coop::cheats::PlayersMayCheat() == NoCheat()) {
@@ -269,11 +375,14 @@ void HostTick(coop::net::Session* s) {
             if (!s->IsSlotWorldReady(kSlot) || !body || !E::TryGetActorLocation(body, at)) return;
             g_hostReadySaid = true;
             g_hostAtvBase = CountAllAtvs();
+            g_base = CountClasses();
+            g_boundSince = ::GetTickCount64();
             coop::dev::drill_chat::Say(kMenuHostReady);
             UE_LOGI("[ATV-SPAWN-DRILL] host (menu): holds the client's body at (%.0f, %.0f, %.0f) -- said so", at.X, at.Y, at.Z);
             return;
         }
         if (NoCheat()) { HostNoCheat(); return; }
+        if (Witch()) { HostWitch(); return; }
         if (coop::atv_spawn_ask::Refused() > 0) { Abandon("the host refused the client's ask (its atv_spawn_ask line says why)"); return; }
         if (coop::atv_spawn_ask::Granted() == 0) return;
         UE_LOGI("[ATV-SPAWN-DRILL] host (menu): the client's ask was granted -- an ATV made here");
@@ -327,7 +436,12 @@ void ClientTick() {
     }
     if (!Due()) return;
     if (g_step == Step::Menu) {
+        if (Witch() && !HoldEnv()) return;
         MenuTake();
+        return;
+    }
+    if (Witch() && ::GetTickCount64() - g_boundSince > kWitchClientBoundMs) {
+        Abandon("within 90 s (a bound, not a verdict) the host's broom was not mirrored on this client");
         return;
     }
     const Seen seen = ReadAtvs();
@@ -345,9 +459,21 @@ void ClientTick() {
     const bool haveGhost = judged && !ghost.empty();
     const uint32_t adopted = coop::atv_sync::AdoptedEver(), spawned = coop::atv_sync::SpawnedEver();
     const std::string& mode = Mode();
+    // witch: once a mirror was spawned for the broom, the classes standing here decide at that event (read when none is
+    // still loading): an ATV_C beside the broom, or in its place, is the FAIL; the broom standing is the arm's evidence.
+    Census cw;
+    if (Witch() && spawned > g_spawnedBefore) {
+        cw = CountClasses();
+        if (cw.loading == 0 && cw.notBroom() > g_base.notBroom()) {
+            Fail(cw.witch > g_base.witch ? "an ATV was mirrored here beside the broom the host made"
+                                         : "an ATV was mirrored here for a broom: an ATV_C stands and no car1_witch_C");
+            return;
+        }
+    }
     // The arm's own evidence: the drill's ATV is the only one a run needs a mirror for.
     const bool armOk = mode == "run"        ? spawned >= 1
                        : mode == "menu"     ? spawned > g_spawnedBefore
+                       : mode == "witch"    ? spawned > g_spawnedBefore && cw.loading == 0 && cw.witch > g_base.witch
                        : mode == "park"     ? spawned >= 1 && coop::atv_sync::DeliberateParks() >= 1
                        : mode == "join"     ? spawned == 0 && adopted >= 1
                                             : coop::atv_sync::DestroysApplied() >= 1;
@@ -367,6 +493,7 @@ void ClientTick() {
 
 void Tick(coop::net::Session* s) {
     if (!Enabled() || !s) return;
+    if (g_step == Step::Done && g_env.held) PutEnv();
     if (s->role() == coop::net::Role::Host) HostTick(s);
     else if (s->connected()) ClientTick();
 }
@@ -381,6 +508,7 @@ void OnSlotStreamComplete(int slot) {
 
 void OnDisconnect() {
     if (!Enabled()) return;
+    PutEnv();
     ++g_session;
     g_step = Step::Arm;
     g_nextCheckMs = 0;
@@ -389,6 +517,8 @@ void OnDisconnect() {
     g_readyReads = g_ghostReads = g_respawnReads = 0;
     g_spawnedBefore = 0;
     g_hostReadySaid = g_hostReadySeen = false;
+    g_base = Census{};
+    g_boundSince = 0;
 }
 
 }  // namespace coop::dev::atv_spawn_drill
