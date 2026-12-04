@@ -80,6 +80,11 @@ bool TwinLayerArm();
 void TwinLayerHost();
 void TwinLayerClient();
 bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks);
+// The key_walk arm (autotest_spill_keywalk.cpp, config spill_drill=key_walk): the host walks with the director to the KPP gate and
+// back to the base's bed spot, so the grime decals stream out and in, and says what the bind key measure counted of them.
+bool KeyWalkArm();
+void KeyWalkHost();
+void KeyWalkClient();
 
 // Step F, a bleeding body's blood (autotest_spill_blood.cpp). Each returns false when the run ends there: its verdict is said
 // and the other peer told.

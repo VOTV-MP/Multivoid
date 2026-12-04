@@ -3,6 +3,7 @@
 #include "coop/world/spill_word_match.h"
 
 #include "coop/world/spill_dev_flags.h"
+#include "coop/interactables/grime_census.h"
 #include "ue_wrap/actors/grime_spill.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection.h"
@@ -91,6 +92,7 @@ bool ClaimUnmatched(const std::wstring& className, const ue_wrap::FVector& at) {
     void* const decal = GS::FindSpillWhere(className, at, kSameSpotCm, &NotMatched, nullptr);
     if (decal) {
         Add(decal);
+        coop::grime_census::MeasureBirth(decal, false, "claimed");
         if (SpillWordTraceOn()) Trace("claimed", className, at, decal);
     }
     return decal != nullptr;
@@ -99,6 +101,7 @@ bool ClaimUnmatched(const std::wstring& className, const ue_wrap::FVector& at) {
 void ClaimMade(void* decal) {
     if (!decal) return;
     Add(decal);
+    coop::grime_census::MeasureBirth(decal, false, "made");
     const std::wstring cls = ue_wrap::reflection::ClassNameOf(decal);
     const auto row = std::find_if(g_madeBy.begin(), g_madeBy.end(), [&](const auto& r) { return r.first == cls; });
     if (row != g_madeBy.end()) ++row->second;

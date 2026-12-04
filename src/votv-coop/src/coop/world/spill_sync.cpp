@@ -11,6 +11,7 @@
 #include "coop/world/spill_word_match.h"
 
 #include "coop/interactables/decal_end_tally.h"
+#include "coop/interactables/grime_census.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
@@ -387,6 +388,7 @@ void Broadcast(coop::net::Session& s, void* decal, const Payload& p, Rec which =
     // clients connected now, and with none connected it fails.
     Keep(decal, p, which);
     if (s.SendReliable(coop::net::ReliableKind::SpillState, &p, sizeof(p))) ++g_sent;
+    coop::grime_census::MeasureBirth(decal, true, "");
     UE_LOGI("spill: a %ls landed at (%.0f %.0f %.0f)", coop::net::StringFromWireKey(p.cls).c_str(), p.loc[0], p.loc[1],
             p.loc[2]);
 }

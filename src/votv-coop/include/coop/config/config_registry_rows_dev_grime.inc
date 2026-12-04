@@ -5,6 +5,11 @@
 
 CFG_FLAG(grime_log, "grime_log", "dev", false, "VOTVCOOP_GRIME_LOG",
     "Diagnostic logging for grime/cleaning sync: each fall sent, each value applied, and every decal an index pass finds, one line each.")
+CFG_FLAG(grime_key_measure, "grime_key_measure", "dev", false, "VOTVCOOP_GRIME_KEY_MEASURE",
+    "Developer measure of the grime decals' bind key, set on every peer (it changes nothing the lane does): says 'grime-key:' lines, "
+    "the digest of the decals each full index pass finds and of the host's index at each connect snapshot, the spill births' class "
+    "and location bits, the decals that share a place and differ in rotation or scale, the decals outside the persistent level, "
+    "and the stream-outs and their returns.")
 CFG_FLAG(grime_replay_watch_off, "grime_replay_watch_off", "dev", false, "VOTVCOOP_GRIME_REPLAY_WATCH_OFF",
     "Developer red arm of the rehost churn (VOTVCOOP_RUN_RELOAD_CHURN=1 VOTVCOOP_RELOAD_HOST=1 VOTVCOOP_RELOAD_CYCLES=2): "
     "never set; the host. The grime lane does not forget its index as the save replay begins, so the replay's deletes of "
@@ -64,7 +69,7 @@ CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WOR
     "the client. Says one 'spill-word #n:' line for every host word the spill lane matches to a decal already here or makes: the "
     "decal, how many decals of the class lie at the word's place and how many of them no word is matched to, and, as the drill "
     "counts, which matched decal has ended since. It changes nothing the lane does.")
-CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer", "VOTVCOOP_SPILL_DRILL",
+CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer|key_walk", "VOTVCOOP_SPILL_DRILL",
     "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin). twin_clean -- a measure arm: "
     "the host's falling body leaves identical twin blood marks at one place, the host holds a sponge, aims at the place and cleans "
     "them with the sponge's own left click until they end, and each peer counts the ends of a decal both lanes carry (the grime "
@@ -74,7 +79,9 @@ CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer", 
     "the older end while the newer stand. Each stroke takes the same amount off every mark at the place, so the host judges every "
     "mark's value against the game's (its laid value less the amount per stroke since it was laid) at each stroke: FAIL the "
     "moment one holds a lower value or ends early (the grime lane lowered or ended it); then the client's values must match the "
-    "host's: 'spill-drill: twin_layer host=<n> (<values>) client=<m> (<values>)'. It MUTATES the world.")
+    "host's: 'spill-drill: twin_layer host=<n> (<values>) client=<m> (<values>)'. key_walk -- a measure arm (with grime_key_measure): the "
+    "host walks with the director from where it stands to the KPP gate and back to the base's bed spot, so the grime decals "
+    "stream out and in: 'spill-drill: key_walk streamedOut=<k> restream=<m> equal=<e>', PASS when both legs arrived. It MUTATES the world.")
 CFG_FLAG(grime_end_send_off, "grime_end_send_off", "dev", false, "VOTVCOOP_GRIME_END_SEND_OFF",
     "Developer red arm of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, spill_drill=twin_clean): never set; on the host. "
     "The grime lane sends no end of a decal that ended. Measured: the spill lane's own end of each mark covers it (it ended all "

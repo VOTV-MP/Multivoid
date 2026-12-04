@@ -288,15 +288,17 @@ uint32_t g_passEpoch = 0;
 
 // What the full pass found, by key: once per world, handed to the census (coop/interactables/grime_census), which says the
 // places that more than one decal holds (twins share their place's key by design), the values their decals hold, and the
-// longest key against the wire's limit.
+// longest key against the wire's limit; with grime_key_measure, every full pass is measured too.
 void KeyCensus(uint32_t worldGen) {
     static uint32_t s_gen = 0;
-    if (s_gen == worldGen || g_scanFound.empty()) return;
+    const bool first = s_gen != worldGen;
+    if ((!first && !coop::grime_census::Measuring()) || g_scanFound.empty()) return;
     s_gen = worldGen;
     std::vector<coop::grime_census::Decal> decals;
     decals.reserve(g_scanFound.size());
-    for (const auto& f : g_scanFound) decals.push_back({&f.key, f.ref.actor, Holds(f.ref)});
-    coop::grime_census::Report(decals, {kWireKeyChars, g_longestKey, g_keysRefused, g_indexNowTwins});
+    for (const auto& f : g_scanFound) decals.push_back({&f.key, f.ref.actor, Holds(f.ref), f.exact.x, f.exact.y, f.exact.z});
+    if (first) coop::grime_census::Report(decals, {kWireKeyChars, g_longestKey, g_keysRefused, g_indexNowTwins});
+    coop::grime_census::MeasurePass(decals, first);
 }
 
 void HubPassBegin(void*, bool isFull) {
@@ -587,6 +589,7 @@ void OnGrimeEnd(const DS::ActorEnd& end) {
     }
     g_posKeyByActor.erase(end.actor);
     if (end.streamedOut) {
+        coop::grime_census::MeasureStreamOut(held ? end.actor : nullptr, exact.x, exact.y, exact.z);
         if (read) g_parked.Get().insert_or_assign(exact, Parked{key, at});
         return;
     }
@@ -655,6 +658,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     {
         std::lock_guard<std::mutex> lk(g_indexMutex);
         total = g_byKey.size();
+        coop::grime_census::MeasureEdge(peerSlot, [](void (*add)(void*)) { for (auto& kv : g_byKey) if (Holds(kv.second)) add(kv.second.actor); });
         auto& floor = Floor();
         for (auto& kv : g_byKey) {
             if (!Holds(kv.second)) continue;
