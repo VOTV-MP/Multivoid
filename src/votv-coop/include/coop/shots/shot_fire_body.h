@@ -1,6 +1,6 @@
 // coop/shots/shot_fire_body.h -- a gun's fire body, watched on both roles. Each body the local player's gun runs is a
 // numbered shot: its row, a shot number, the origin and direction the gun reads for itself, and the shot actors born
-// while it ran (coop/shots/shot_registry.h). A host's body is numbered and logged; a client's is also reported.
+// while it ran (shot_registry.h). A host's body is cued at its POST (shot_cue.h); a client's is reported.
 //   - The body is found at the script gate (prop_funGun_C::fireBulletPrimary, which the pistol, the shotgun and the
 //     minigun inherit, the crossbow's own override, the rpg's and the sticky launcher's overrides, and the witch car's
 //     left mouse input event). Its PRE opens the shot and its POST closes it; "is my body running" is asked of the gate's
@@ -29,7 +29,8 @@ namespace coop::shots {
 void Install(coop::net::Session* s);
 
 // Close the bodies that began and never ended, retire the sticky bombs that died without a blast, and close the receive
-// boundary's refusal window (coop/shots/shot_wire.h). Game thread, every tick.
+// boundary's refusal window (coop/shots/shot_wire.h); then the watchers' side, the host's own rockets still unspent and
+// the show copies this peer holds. Game thread, every tick.
 void Tick();
 
 // Every Blueprint deferred spawn: `sourceObject` is the spawning Blueprint, `born` the unfinished actor. A shot actor

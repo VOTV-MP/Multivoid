@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "coop/player/slot_mask.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -28,6 +30,9 @@ struct Entry {
     float    dir[3]     = {};
     float    end[3]     = {};
     uint64_t judgedAtMs = 0;  // the report's arrival at the host
+    // The peers the shot's cue reached (bit 0 the host itself): its SPENT goes to the same ones, once. Empty when no cue
+    // was sent or SPENT has gone.
+    coop::players::SlotMask cueMask;
 };
 
 inline constexpr size_t kCap = 128;

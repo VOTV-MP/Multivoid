@@ -1,7 +1,8 @@
 // coop/shots/shot_wire.h -- where a shot's three messages land once the receive boundary
 // (coop/dispatch/event_dispatch_shots.cpp) has passed them: ShotReport and ShotHit on the host, from a client, and ShotCue on
 // a client, from the host. It counts what it is given and what the boundary refused; a report or a hit goes on to the
-// host's judge (coop/shots/shot_judge.h), and the cue lands with no show copy behind it yet. Game thread.
+// host's judge (coop/shots/shot_judge.h), and a cue goes on to the show (coop/shots/shot_show.h), whose own tests a refused
+// cue is counted under. Game thread.
 
 #pragma once
 
@@ -26,7 +27,7 @@ void OnReport(int slot, const coop::net::ShotReportPayload& p);
 // HOST: more hits of a client's shot.
 void OnHit(int slot, const coop::net::ShotHitPayload& p);
 
-// CLIENT: the host's cue for a judged shot.
+// CLIENT: the host's cue for a judged shot, shown.
 void OnCue(const coop::net::ShotCuePayload& p);
 
 // One refusal at the receive boundary: the sender's slot (0xFF for an unknown one) and the reason, a static string.

@@ -12,10 +12,12 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/hit_target_prop.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_judge.h"
 #include "coop/shots/shot_outbox.h"
 #include "coop/shots/shot_registry.h"
 #include "coop/shots/shot_rows.h"
+#include "coop/shots/shot_show.h"
 #include "coop/shots/shot_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -247,6 +249,16 @@ FVector EndOf(const Body& b) {
     return FVector{b.origin.X + b.dir.X * len, b.origin.Y + b.dir.Y * len, b.origin.Z + b.dir.Z * len};
 }
 
+// The shot of the host's own body that ended, cued to the watchers with no judge: the host is the authority on its own gun.
+// A launcher's body that spawned nothing (a press the game refused) fired nothing, and cues nothing.
+void CueOwnShot(const Body& b, const FVector& end) {
+    if (b.row->kind == Kind::Launcher && b.nBorn == 0) return;
+    const float origin[3] = {b.origin.X, b.origin.Y, b.origin.Z};
+    const float dir[3]    = {b.dir.X, b.dir.Y, b.dir.Z};
+    const float to[3]     = {end.X, end.Y, end.Z};
+    coop::shots::cue::SendOwn(*b.row, b.seq, origin, dir, to);
+}
+
 // The shot of a client's body that ended: its report, with the first entries the wire's report carries and the rest as
 // ShotHits behind it. A body that read no aim has no origin to report: its hits end unsent, and so does every later hit
 // of its shot number. A launcher's damage is its blast, which its shot actor makes: a body that spawned none (a press the
@@ -352,6 +364,8 @@ void OnFirePost(const SG::Call&) {
     if (IsClient()) {
         SendShot(b, end);
         coop::shots::outbox::BodyClosed(b.seq);
+    } else {
+        CueOwnShot(b, end);
     }
 }
 
@@ -491,6 +505,7 @@ void SendRetired() {
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
     judge::Install(s);
+    cue::Install(s);
     outbox::Install(s);
     coop::hit_intent::SetShotRouter(&RouteShotCall);
     if (AllSettled()) return;
@@ -543,6 +558,9 @@ void Tick() {
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
+    // The watchers' side: the host's own rockets still unspent, and the show copies this peer holds.
+    cue::Tick();
+    show::Tick();
 }
 
 void OnBirth(void* sourceObject, void* born) {
@@ -578,6 +596,8 @@ void OnWorldChange() {
     ForgetBodies();
     outbox::OnWorldChange();
     judge::OnWorldChange();
+    cue::OnWorldChange();
+    show::OnWorldChange();
 }
 
 void OnDisconnect() {
@@ -593,6 +613,8 @@ void OnDisconnect() {
     ForgetBodies();
     outbox::OnDisconnect();
     judge::OnDisconnect();
+    cue::OnDisconnect();
+    show::OnDisconnect();
     ResetWire();
     coop::shots::detail::ResetCounters();
     g_counters      = Counters{};

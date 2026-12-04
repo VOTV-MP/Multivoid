@@ -22,6 +22,7 @@
 #include "coop/player/hand_item.h"  // CollectHandAxisActors / IsHandAxisActor: what the sweep spares
 #include "coop/player/players_registry.h"  // Registry::Local: the player whose grab the sweep releases
 #include "coop/props/pile_spawn_bind.h"
+#include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn: Spared
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_lifecycle.h"
 #include "coop/props/remote_prop.h"
@@ -88,6 +89,8 @@ void RecordClaim(void* actor) {
 // expression no snapshot names: a hand item taken before the load tail settled was destroyed here.
 bool Spared(void* actor, const std::wstring& cls, bool onHandAxis) {
     if (onHandAxis) return true;
+    // A mirror spawn (a shot's show copy, coop/shots/shot_show) is display no snapshot names, and is never divergence.
+    if (coop::prop_echo_suppress::IsMirrorSpawn(actor)) return true;
     const auto it = g_selfAuthored.find(actor);
     if (it != g_selfAuthored.end() && R::SlotSerial(R::InternalIndexOf(actor)) == it->second) return true;
     return coop::prop_lifecycle::IsPerPlayerPropClass(cls);

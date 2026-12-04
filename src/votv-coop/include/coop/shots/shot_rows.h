@@ -1,8 +1,8 @@
 // coop/shots/shot_rows.h -- the guns of the shot mechanism, one constexpr row each, and the one owner of the classes
 // their shots are made of. A row says how a gun fires (a trace in the gun, or a shot actor the gun spawns), how fast it
 // may fire, how far its origin and its hits may lie from the shooter, and what its blast is. Every number is the game
-// Blueprint's own default, read from the gun's class, never a claimed field. Engine reads only through IsShotActorClass.
-// Game thread.
+// Blueprint's own default, read from the gun's class, never a claimed field. Engine reads only through the class
+// predicates (IsShotActorClass, HasShowCopy). Game thread.
 
 #pragma once
 
@@ -10,6 +10,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cwchar>
 
 namespace coop::shots {
 
@@ -129,6 +130,29 @@ inline bool IsShotActorClass(void* cls) {
     if (!cls) return false;
     for (const Row& row : kRows)
         if (ShotClassMatches(row, cls)) return true;
+    return false;
+}
+
+// The classes a watcher shows a shot with: the rocket, the bolt and the zeus bolt. The sticky bomb has none in W0, as on
+// main: it is invisible to a watcher in flight and once planted. Exact names, never a class-or-below test, since
+// prop_moabRocket_C derives from prop_rocket_C and belongs to the radar lane.
+inline constexpr const wchar_t* kShowCopyClasses[] = {L"prop_rocket_C", L"crossbowBolt_C", L"crossbowBolt_zeus_C"};
+
+// Whether `cls` is the exact class of a shot that a watcher shows by a copy of it. The host's own real rocket is one: it
+// reaches a client by its cue, never as a world prop (coop/props/host_spawn_watcher).
+inline bool HasShowCopy(void* cls) {
+    if (!cls) return false;
+    const ue_wrap::reflection::FName& name = ue_wrap::reflection::NameOf(cls);
+    for (const wchar_t* shown : kShowCopyClasses)
+        if (ue_wrap::reflection::NameEquals(name, shown)) return true;
+    return false;
+}
+
+// Whether a shot of `row` is shown by a copy of its actor: the rocket rows and the crossbow, not the sticky launcher.
+inline bool RowHasShowCopy(const Row& row) {
+    if (!row.shotClass) return false;
+    for (const wchar_t* shown : kShowCopyClasses)
+        if (std::wcscmp(row.shotClass, shown) == 0) return true;
     return false;
 }
 

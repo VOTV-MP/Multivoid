@@ -47,6 +47,20 @@ struct LaneCounters {
     uint64_t    retiresSent = 0;
     uint64_t    dropped = 0;
     uint64_t    orphaned = 0;
+    // HOST: shots cued (a cue reached a watcher or the host played it itself), the ShotCue messages sent in all, and the
+    // SPENT ones among them; the host's own SPENT is told by its rocket's birth seam or, failing that, its registry entry.
+    uint64_t    cuesSent = 0;
+    uint64_t    cueMsgs = 0;
+    uint64_t    spentMsgs = 0;
+    // EVERY PEER THAT SHOWS A SHOT (a client for a cue it received, the host for a client's shot it plays itself): show
+    // copies spawned, show copies that ended (SPENT, life, evicted or gone), show copies whose own Blueprint ticked (the
+    // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
+    // the sounds the mirror's own audio set could not play.
+    uint64_t    showsSpawned = 0;
+    uint64_t    showsEnded = 0;
+    uint64_t    showTicked = 0;
+    uint64_t    showNoMirror = 0;
+    uint64_t    showNoSound = 0;
 };
 
 LaneCounters GetCounters();

@@ -91,6 +91,12 @@ bool Find(void* actor, Info& out) {
     return false;
 }
 
+bool IsLiveSeq(uint16_t seq) {
+    for (size_t i = 0; i < g_count; ++i)
+        if (g_entries[i].info.seq == seq) return g_entries[i].ref.Alive();
+    return false;
+}
+
 void MarkAsked(uint16_t seq) {
     for (size_t i = 0; i < g_count; ++i)
         if (g_entries[i].info.seq == seq) g_entries[i].asked = true;

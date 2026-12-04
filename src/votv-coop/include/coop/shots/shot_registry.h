@@ -35,6 +35,10 @@ void Add(void* actor, const Info& info);
 // serial it had at Add). False for any other object, including a recycled slot's.
 bool Find(void* actor, Info& out);
 
+// Whether an entry of shot `seq` is held and its actor is still the object its slot holds. False for a shot whose actor
+// died (or whose entry went), so a rocket with no blast seen is told gone.
+bool IsLiveSeq(uint16_t seq);
+
 // The blast ask of shot `seq` was queued: its bomb's death is no longer a death without a blast.
 void MarkAsked(uint16_t seq);
 

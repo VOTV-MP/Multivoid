@@ -11,6 +11,7 @@
 #include "coop/element/object_scan_hub.h"  // the steady re-seed is a hub consumer
 #include "coop/element/registry.h"
 #include "coop/player/hand_item.h"  // CollectHandAxisActors: the local hand and the remote mirrors
+#include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn: a shot's show copy is no world prop
 #include "coop/props/prop_snapshot.h"      // DeliverLateRegisteredProps (per drained chunk)
 #include "ue_wrap/engine/engine.h"  // IsChildActor
 #include "ue_wrap/engine/world_identity.h"  // the queue's world generation and the per-item world term
@@ -81,6 +82,9 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
         if (!obj) continue;
         if (isHandAxis(obj)) continue;  // hand-axis display actors are not world props
         if (!ue_wrap::prop::IsKeyedInteractable(obj)) continue;
+        // A show copy of a shot (coop/shots/shot_show) is a mirror spawn and no world prop: found here it would be adopted,
+        // and expressed as a new prop on the next re-seed.
+        if (coop::prop_echo_suppress::IsMirrorSpawn(obj)) continue;
         // A ChildActorComponent child (the kerfur's eye camera) is parent-owned, never an
         // independent world prop; kept out of the known set and the new list so the steady re-seed
         // never treats a toggle-fresh one as new and broadcasts it. Matches the Init and
@@ -436,6 +440,7 @@ void DrainReseedQueue() {
             if (handAxis[h] == it.obj) { isHand = true; break; }
         }
         if (isHand) continue;
+        if (coop::prop_echo_suppress::IsMirrorSpawn(it.obj)) continue;   // a shot's show copy: never a world prop
         if (ue_wrap::engine::IsChildActor(it.obj)) continue;
         {
             const std::wstring nm = R::ToString(R::NameOf(it.obj));

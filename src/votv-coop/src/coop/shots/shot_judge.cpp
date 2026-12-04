@@ -21,6 +21,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/hit_target_prop.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
@@ -443,6 +444,8 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
         UE_LOGI("shots: judged slot=%u seq=%u row=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq),
                 static_cast<unsigned>(it.row));
     ApplyEntries(slot, st, *row, sh, it.hits, it.nHits, it.recvMs, it.look);
+    // The watchers see the shot the host judged, after its hits are applied; the ring keeps who was told.
+    sh.cueMask = coop::shots::cue::SendJudged(slot, *row, it.seq, it.origin, it.dir, it.end);
     return Served::Done;
 }
 
@@ -578,6 +581,41 @@ Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out) {
 void SpendBlast(uint8_t slot, uint16_t seq) {
     if (slot < 1 || slot >= coop::roster_ledger::kMaxSlots) return;
     if (ring::Entry* e = g_slots[slot].ring.Find(seq)) e->blastSpent = true;
+}
+
+void NoteOwnCue(const Row& row, uint16_t seq, const float origin[3], const float dir[3], const float end[3],
+                coop::players::SlotMask mask) {
+    ring::Ring& r = g_slots[0].ring;
+    ring::Entry* e = r.Find(seq);
+    if (!e) {
+        const uint64_t now = coop::net::NowMs();
+        e = &AddToRing(g_slots[0], ring::Entry{}, now);
+    }
+    e->seq        = seq;
+    e->row        = row.id;
+    e->status     = ring::Status::Judged;
+    e->judgedAtMs = coop::net::NowMs();
+    for (int i = 0; i < 3; ++i) {
+        e->origin[i] = origin[i];
+        e->dir[i]    = dir[i];
+        e->end[i]    = end[i];
+    }
+    e->cueMask = mask;
+}
+
+bool TakeCue(uint8_t slot, uint16_t seq, CueRecord& out) {
+    if (slot >= coop::roster_ledger::kMaxSlots) return false;
+    ring::Entry* e = g_slots[slot].ring.Find(seq);
+    if (!e || e->cueMask.None()) return false;
+    out.row = FindRow(e->row);
+    for (int i = 0; i < 3; ++i) {
+        out.origin[i] = e->origin[i];
+        out.dir[i]    = e->dir[i];
+        out.end[i]    = e->end[i];
+    }
+    out.mask = e->cueMask;
+    e->cueMask.ClearAll();
+    return out.row != nullptr;
 }
 
 void Tick() {

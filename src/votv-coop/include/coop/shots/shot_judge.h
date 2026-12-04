@@ -4,7 +4,7 @@
 //   - A report: the puppet alive; the gun held within 2 s (a seat row: the slot in the car); the game mode allowing a
 //     gun; a new shot number; the origin within the row's reach, widened by the round trip; the end within range and,
 //     for a trace, its cone and in front of the puppet's aim (as of arrival); for a shot that lives until its blast, fewer
-//     than 16 open; a token in the row's bucket. It is kept in the slot's ring (shot_ring.h), judged or refused.
+//     than 16 open; a token in the row's bucket. Kept in the ring (shot_ring.h), judged or refused; judged, it is cued.
 //   - A ShotHit is refused whole when the slot is not world-ready or alive or its shot is unknown. A RETIRE (a ShotHit
 //     with the retire flag and no entries: its sticky bomb died without a blast) spends the shot's blast.
 //   - Each entry spends one of the shot's attempts (twice its row's hits) and is judged against its shot: judged, alive,
@@ -15,6 +15,8 @@
 // 20 of each kind are said. MTA bounds a bullet by the shooter's place and range (CBulletsyncPacket.cpp:156-210).
 
 #pragma once
+
+#include "coop/player/slot_mask.h"
 
 #include <cstdint>
 
@@ -49,6 +51,24 @@ Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out);
 
 // HOST: the shot's one blast is decided, accepted or refused; a second blast that names it is refused as Spent.
 void SpendBlast(uint8_t slot, uint16_t seq);
+
+// The cue a shot was sent with, as the ring kept it, for its SPENT.
+struct CueRecord {
+    const Row*                row        = nullptr;
+    float                     origin[3]  = {};
+    float                     dir[3]     = {};
+    float                     end[3]     = {};
+    coop::players::SlotMask   mask;
+};
+
+// HOST: the host's own shot `seq` of `row` was cued to `mask`: kept in slot 0's ring, which no report ever uses, so its
+// SPENT finds the same recipients as a client's shot does.
+void NoteOwnCue(const Row& row, uint16_t seq, const float origin[3], const float dir[3], const float end[3],
+                coop::players::SlotMask mask);
+
+// HOST: the recipients of the slot's shot `seq`'s cue, once: true and `out` filled, and the entry's mask is emptied, so a
+// second SPENT of the shot (the rocket's birth seam and the registry's destroy fallback both see its blast) finds none.
+bool TakeCue(uint8_t slot, uint16_t seq, CueRecord& out);
 
 // Store the session; called every load tick.
 void Install(coop::net::Session* s);

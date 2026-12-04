@@ -11,6 +11,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_judge.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/world/explosion_recipe.h"
@@ -157,7 +158,11 @@ Served JudgeShotBlast(uint8_t slot, Slot&, const RequestItem& it) {
         Refuse(slot, Refusal::Reach);
         return Served::Done;
     }
-    if (HostSpawn(slot, src, p.loc, 0.0f)) NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
+    if (HostSpawn(slot, src, p.loc, 0.0f)) {
+        NoteAccepted(slot, RC::RequestKind::Projectile, src, p.loc);
+        // The shot's show copies end where the blast happened, on every peer its cue reached.
+        coop::shots::cue::SendSpent(slot, seq);
+    }
     return Served::Done;
 }
 

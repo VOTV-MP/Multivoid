@@ -22,3 +22,11 @@ CFG_FLAG(shots_blast_spent_off, "shots_blast_spent_off", "dev", false, "VOTVCOOP
     "Developer red arm of the shots drill: set on the HOST, never in play. A shot whose blast already happened is not "
     "marked spent, so a second blast request that names the same rocket is performed again and the drill's blast-spent "
     "arm must say FAIL at the second blast accepted.")
+CFG_FLAG(shots_cue_off, "shots_cue_off", "dev", false, "VOTVCOOP_SHOTS_CUE_OFF",
+    "Developer red arm of the shots drill: set on the HOST, never in play. The host sends no ShotCue for a shot it judged or "
+    "fired and shows none itself, so a watcher never sees the shot and the drill's cue arm must say FAIL at the cue "
+    "received line.")
+CFG_FLAG(shots_show_kinematic_off, "shots_show_kinematic_off", "dev", false, "VOTVCOOP_SHOTS_SHOW_KINEMATIC_OFF",
+    "Developer red arm of the shots drill: set on the peer that SHOWS the shot, never in play. A show copy of a rocket or a "
+    "bolt keeps its tick, its physics and its collision, and is not moved by the lane, so its own Blueprint runs on it "
+    "and the drill's kinematic arm must say FAIL at the show copy ticked line.")

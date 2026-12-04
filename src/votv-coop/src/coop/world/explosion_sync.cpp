@@ -9,6 +9,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_fire_body.h"
 #include "coop/world/explosion_parking.h"
 #include "coop/world/explosion_request.h"
@@ -152,8 +153,9 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
 }
 
 // Every Blueprint deferred spawn passes here: a null test, the shot lane's birth note (two flag tests while no gun's
-// fire body runs) and one client-session test. A host or single player stops there, or, when the host's birth line is
-// on (one plain flag), tests the class (up to three pointer or name tests and a two-step super walk) and logs a match.
+// fire body runs) and one client-session test. A host or single player stops there, or, while a rocket of its own gun is
+// cued and unspent, or when the host's birth line is on (one plain flag), tests the class (up to three pointer or name
+// tests and a two-step super walk); the first tells the show lane its rocket blasted, the second logs a match.
 // A client runs the class test and super walk.
 //
 // A match is dissolved: the Blueprint's result is nulled, so what it does with the spawn reads nothing, and the
@@ -169,6 +171,13 @@ void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     // Both roles: a shot actor born inside this peer's own gun body is the shot's, on a host as on a client.
     coop::shots::OnBirth(sourceObject, result);
     if (!coop::spawn_authority::IsActiveClientSession()) {
+        // A blast born of a rocket this host's own gun body fired ends that rocket's show copies. The class test is paid
+        // only while such a rocket is cued and unspent.
+        if (coop::shots::cue::WatchingOwnBlasts()) {
+            bool hostByName = false;
+            if (X::ClassIdOf(R::ClassOf(result), hostByName) == static_cast<int>(X::Cls::Explosion))
+                coop::shots::cue::OnOwnBlast(sourceObject);
+        }
         if (g_birthLog) {
             bool hostByName = false;
             const int classId = X::ClassIdOf(R::ClassOf(result), hostByName);
