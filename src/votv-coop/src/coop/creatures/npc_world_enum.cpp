@@ -185,6 +185,8 @@ constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
 // The evil Erie hold's 100th hit leaves its drag-off; a client's is the host's to make (coop/shots/shot_hosted).
 constexpr const wchar_t* kEvilErieOutputs[] = {L"erieDrag_C", nullptr};
+// A thrown plunger's projectile; a client's is the host's to make (coop/shots/shot_hosted).
+constexpr const wchar_t* kPlungerOutputs[] = {L"plungerProjectile_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
     {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
@@ -211,6 +213,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"blackballSpawner_C",      nullptr},          // the orb event: its ubergraph mints npc_orborb_C
     {L"prop_notebook_busterSpawner_C", kBusterNoteOutputs},  // the lantern prank's notepad: arirSlapper_C
     {L"prop_erieHold_evil_C",    kEvilErieOutputs}, // the evil Erie hold's drag-off at its 100th hit
+    {L"prop_plunger_C",          kPlungerOutputs},  // a thrown plunger's flight
 };
 
 // Whether `cls`'s own name is one of `names` (null-terminated). One render, then plain compares.

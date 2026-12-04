@@ -71,7 +71,7 @@ CFG_FLAG(shots_fireball_badname, "shots_fireball_badname", "dev", false, "VOTVCO
     "lane refused a request (unresolved)'.")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball|kavotia|igetis|doohickey"
-    "|sonic|erie|hosted_forged",
+    "|sonic|erie|hosted_forged|plunger",
     "VOTVCOOP_SHOTS_DRILL",
     "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
     "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
@@ -96,6 +96,8 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "The host says DONE PASS once each shot is judged, cued and made by the host; the shooter FAILs at once on a hosted "
     "shot made on its own machine; the watcher passes at the host's DONE on one cue a shot (erie: on the drag-off's mirror "
     "having stood here; it flies until it lands, then is the game's own plush). hosted_forged reports the hold's drag-off from an empty hand: refused 'gun not held', nothing made. "
+    "plunger is a plunger thrown level 15 m ahead: the host flies its projectile, and the watcher passes on the plunger it "
+    "left where it landed standing here. "
     "The "
     "judge's reds forge a report the host must refuse: not_holder (the shooter holds nothing and reports a sticky launcher's "
     "shot: refused as 'gun not held') and impact_over (the shooter holds the pistol and reports a shot of it whose entry "

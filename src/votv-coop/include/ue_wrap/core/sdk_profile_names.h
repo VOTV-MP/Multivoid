@@ -184,6 +184,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"mushroomSpore_C",            // and the spores the burst throws
     L"fire_C",                     // a ground fire: a bomb bottle's break mints two (prop_bombBottle_C), a lit cigarette in a bed one
                                    // (cig_C); its box, size and rate ride the birth blob (coop/world/world_actor_fire)
+    L"plungerProjectile_C",        // a thrown plunger's flight (coop/shots/shot_hosted); a host thrower's caught as an
+                                   // ex-spawn of prop_plunger_C (npc_world_enum)
     L"erieDrag_C",                 // the evil Erie hold's drag-off at its 100th hit: the host's (coop/shots/shot_hosted),
                                    // a host holder's caught as an ex-spawn of prop_erieHold_evil_C (npc_world_enum)
 };
