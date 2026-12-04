@@ -32,7 +32,7 @@ scope so it shows for the asker alone. The hive's bees and honey hand an item ac
 churn's pour and take are: the host reserves the hive for the asker and grants (`PropVerbState.granted`); the asker's
 copy runs its own `playerUsedOn` for the grant, the bees or the jar leaving its hand (the jar of honey into its own
 inventory), and answers whether the item went; only then does the host spend the item through the hand lane's record
-(`coop/player/hand_spend`) and change its hive. A reservation ends with its holder's answer or its leaving; a second ask
+(`coop/player/hand_spend`) and change its hive (a honey collection sends its wasp swarm from the host's hive). A reservation ends with its holder's answer or its leaving; a second ask
 on a reserved hive, an answer from a peer that holds no reservation, and the host player's own use of a reserved hive
 are refused.
 
@@ -113,7 +113,6 @@ state for a copy not bound yet is held, the newest per prop, and taken at its bi
 
 ## Known limits
 
-- The swarm a collection spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
 - A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.
 
 ## Code map

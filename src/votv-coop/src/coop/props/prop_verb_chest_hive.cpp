@@ -25,9 +25,11 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/economy.h"
 #include "ue_wrap/world/votv_lib.h"
@@ -44,6 +46,7 @@ namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace RF = coop::requester_feedback;
 namespace M  = ue_wrap::miner;
+namespace E  = ue_wrap::engine;
 
 UE_FACT_FN(kRowChestAction, "prop_verb_sync", L"prop_treasureChest_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowChestKey, "prop_verb_sync", L"prop_treasureChest_C",
@@ -207,6 +210,17 @@ bool Judge(N::Session& s, uint8_t slot, void* prop, const N::PropVerbAskPayload&
     return true;
 }
 
+// HOST: a collection angers the hive: its own body sends a wasp swarm for a minute, a world actor the host mirrors (the
+// collecting client's own swarm is refused there, as every client's is).
+void SendSwarm(void* hive) {
+    void* const cls = ue_wrap::object_index::ClassByName(L"waspSwarm_C");
+    ue_wrap::FVector at{};
+    void* const swarm = cls && E::TryGetActorLocation(hive, at) ? E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{}) : nullptr;
+    if (!swarm) return;
+    if (float* const life = FloatAt(swarm, L"lifespan")) *life = 60.f;
+    E::FinishDeferredSpawn(swarm, at, ue_wrap::FRotator{});
+}
+
 // HOST: a holder's "done" to a grant: the item it handed over is spent, then the hive changes.
 void Answer(N::Session& s, uint8_t slot, void* prop, uint8_t op, const std::wstring& heldClass) {
     const uint32_t eid = EidOf(prop);
@@ -220,6 +234,7 @@ void Answer(N::Session& s, uint8_t slot, void* prop, uint8_t op, const std::wstr
     } else {
         WriteFlag(prop, s_full, false);
         if (int32_t* const h = Honey(prop)) *h = 0;
+        SendSwarm(prop);
     }
     CallNamed(prop, L"upd");
     ++CountsRef().confirmed;
