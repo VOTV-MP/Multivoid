@@ -76,6 +76,9 @@ constexpr Spec kSpecs[] = {
      nullptr, false, false, nullptr, false, nullptr, Use::Hand, true},
     {"erie", Arm::Erie, 13, nullptr, L"prop_erieHold_evil_C", L"/Game/objects/prop_erieHold_evil.prop_erieHold_evil_C", 1,
      Show::Made, L"erieDrag_C", false, false, nullptr, false, nullptr, Use::Hit, true},
+    // A plunger thrown level 15 m ahead: the host flies it and the plunger it leaves where it lands stands here.
+    {"plunger", Arm::Plunger, 15, nullptr, L"prop_plunger_C", L"/Game/objects/prop_plunger.prop_plunger_C", 1, Show::Made,
+     L"prop_plunger_C", false, false, nullptr, false, nullptr, Use::Throw, true},
     // The shooter holds nothing and reports the Erie hold's drag-off: refused as no item held, and the host makes nothing.
     {"hosted_forged", Arm::HostedForged, 13, nullptr, nullptr, nullptr, 0, Show::Made, L"erieDrag_C", false, false, "gun not held",
      false, nullptr, Use::Hit, true},
