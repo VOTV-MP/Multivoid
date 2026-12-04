@@ -22,7 +22,7 @@ waypoints one per tick and its length depends on the host's frame times, so a st
 an object by a closed form instead, `CPositionRotationAnimation.cpp:60-80`). A joiner is handed each running job with the
 printer's live state as its resume fields. The host's records follow the session, not a peer: a job that began while no peer
 was connected is recorded at its print `[?]`, a printer found printing at a joiner's ready that the session never saw begin
-is recorded then, and a record whose printer no longer prints is ended, never handed on.
+is recorded then, and a record whose printer has stopped printing is ended, never handed on.
 
 The host gives a printed object a keyless prop element. The drive stream and the syncer skip a class that is not a
 `prop_C` (`prop_drive_host.cpp`, `prop_syncer_host.cpp`), so the host sends its key, model, hash, bounds, light, bites

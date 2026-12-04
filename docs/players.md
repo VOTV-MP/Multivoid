@@ -562,7 +562,7 @@ choice made during the load is not lost. Hand items and item states are replayed
 at its ready edge. A joiner is sent the host's sleeping flag and the rest state of every peer
 that is not awake. A joiner that rests before the host holds its world ready has that report refused, and repeats
 it each time the host's sleeping flag reaches it, which the host sends once it holds the joiner ready. The inventory is seeded before the world. A peer's death state is not seeded; a joiner sees a
-dead peer through the ragdoll bit of its next pose. A joiner who holds a counted item (a gas can, a cement bag, a concrete bucket) is counted from its first profile: the hold arrives in the profile's hand record, an entry stands over any later claim, and a pour before the count exists waits for it (see [fuel-machines.md](fuel-machines.md), What an item holds). A rejoiner finds its entries standing, its stored profile rewritten to them, and the keys the host corrected sent again at its ready edge.
+dead peer through the ragdoll bit of its next pose. A joiner who holds a counted item (a gas can, a cement bag, a concrete bucket) is counted from its first profile: the hold arrives in the profile's hand record, an entry stands over any later claim, and a pour before the count exists waits for it (see [fuel-machines.md](fuel-machines.md), What an item holds). A rejoiner finds its entries standing, its stored profile rewritten to them, and the keys the host overrode sent again at its ready edge.
 
 ## Known limits
 

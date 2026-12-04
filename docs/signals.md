@@ -61,7 +61,7 @@ only on that button, and the import and export, processing and analyzer buttons 
 coordinates view `[V]` (by hand, on the rig).
 While a peer's ping runs, the host keeps the desk claimed for that peer after it leaves, so no
 other aim moves the dots its machine is consuming. A pinger knocked down (a faint, a KO, a death)
-holds it no longer: its ragdoll left the desk as any exit does, and the next player can sit while the
+stops holding it: its ragdoll left the desk as any exit does, and the next player can sit while the
 machine runs on `[?]` (`harness/autotest/autotest_seat_ragdoll.cpp`: the host faints mid-ping, or a client faints or
 is killed, and the desk's hold reads free once the host's reconcile has run twice after it saw the knock-down; before
 the change the next player was force-exited until the ping ended, 13 s; an exit mid-ping keeps the desk to the ping

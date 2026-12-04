@@ -527,7 +527,7 @@ registry recycled that id. `[V]`
   A lethal hit on a plant is refused on a client (`coop/props/prop_damage_gate`): the plant's end is the host's. `[?]`
 - **Expression: the growth area's glow** is the host's alone to spawn and crosses as a cue (`coop/world/event_cue_sync`).
   `[?]`
-- **Destroy.** `PlantState` with `alive` 0 from the host, for a plant it no longer lists; the client destroys its copy by
+- **Destroy.** `PlantState` with `alive` 0 from the host, for a plant missing from its list; the client destroys its copy by
   key. A client that destroys its own copy tells the host with a `PlantEdit` end. `[?]`
 - **Late join.** `QueueConnectBroadcastForSlot` marks every plant pending, so the next host poll sends each again; a
   client applies a state it already holds without effect. `PlantState` is not sent before a world is ready. `[?]`

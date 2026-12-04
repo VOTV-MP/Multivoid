@@ -435,7 +435,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   harvest of a ripe crop ran on its own copy, so its yield stayed on its screen alone, and a white mushroom was held off the wire, so
   a client never saw one. Kept as written: a client sends its harvest of a ripe crop to the host as a plant edit, which the host
   checks and runs as the plant's own harvest, and the white mushroom crosses as any prop, only the host's turning into a puffball;
-  his harvest drill. On top: the harvest bit moves the build, a harvest of a plant the host no longer holds is refused,
+  his harvest drill. On top: the harvest bit moves the build, a harvest of a plant the host does not hold is refused,
   never read as a planting, and answered with that plant's end, a client clears a white mushroom's timer at its own BeginPlay
   instead of a poll, and the drills decide on events, each with a red.
 - **The mushrooms measured** ([#107](https://github.com/VOTV-MP/Multivoid/pull/107)): his drill reads the mushroom spawner, a
@@ -469,7 +469,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   the beacon and the hot plate flipped their switch on the presser's machine alone. Kept as written: the host sends each
   change with the plate's heat level, and every switch to a joiner. On top: a client's press is refused where it enters and
   asked of the host, judged by the project's intent queue and reach, a refusal answered with the host's state; the lamps'
-  save records no longer write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
+  save records do not write the switch on the host; and a drill presses seven props, refuses a far ask, keeps a forged
   record and rejoins, each with a red.
 - **A laid garden hose on every peer** ([#91](https://github.com/VOTV-MP/Multivoid/pull/91)), brought over from Watchers of the
   Void (ElvardFIC, MIT; see `THIRD-PARTY-NOTICES.md`): a hose laid from a faucet to a sprinkler stood on its layer's copy alone.
