@@ -53,6 +53,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 |---|---|---|
 | `prop_verb_chest_hive` | the treasure chest, the bee box | above |
 | `prop_verb_wasp_nest` | the wasp nest (kind 3), swept | 1 `active`: a client's copy turns its swarm cloud and buzz with it |
+| `prop_verb_arir_crate` | the arir crate (kind 4), swept | 1 `alarm`: a client's copy sounds its alarm, and its end sound when it stops |
 
 ## Who owns what
 

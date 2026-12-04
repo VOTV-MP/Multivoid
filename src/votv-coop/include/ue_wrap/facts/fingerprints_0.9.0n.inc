@@ -38,6 +38,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"printedobject_c", L"actionoptionindex", L"printedobject_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xa160e2afbdbe020aull},
     {L"printedobject_c", L"load", L"printedobject_c.load", 0x2f25c0b6553982baull, 0xf81e9616089cd432ull},
     {L"printedobject_c", L"loadfromprinter", L"printedobject_c.loadfromprinter", 0x65af99d1a46b0320ull, 0xfe121ae80c4fa6f4ull},
+    {L"prop_arircontainer_v2_c", L"actionoptionindex", L"prop_arircontainer_v2_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x8b94ec4c9cbde050ull},
     {L"prop_beebox_c", L"playerusedon", L"prop_beebox_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xeb61f0f807abd5acull},
     {L"prop_beebox_c", L"pollinate", L"prop_beebox_c.pollinate", 0x40e7dd91ca952e80ull, 0x8b58e806a99104b1ull},
     {L"prop_bombbottle_c", L"broken", L"prop_bombbottle_c.broken", 0x6a2d5d90ab51fa2dull, 0x867ed4fa67f61ab5ull},
