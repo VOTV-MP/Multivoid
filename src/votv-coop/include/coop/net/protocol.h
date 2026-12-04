@@ -1425,7 +1425,8 @@ enum class ReliableKind : uint16_t {
     // resolves the cremator by its key, judges the sender's reach and that its own handle is at rest, and pulls its
     // lever; the run reaches every peer as CrematorState. Never relayed; Default lane, not pre-world; a press whose
     // sender has no body on the host yet waits in its queue. Late join: none, a press is an act. KeyedTogglePayload;
-    // its action is the state the press wants (1 on, 0 off), and the host refuses a press whose state already holds.
+    // its action is the state the press wants (1 on, 0 off) for the handle, and 2 open or 3 shut for the fuel valve; the host
+    // refuses a press whose state already holds, or that comes while its own handle moves.
     CrematorIntent = 227,
     // HOST->OWNER: a cremator on the host hurt this peer's puppet, and the peer's own machine applies it to its own
     // player. Verb 0 is the machine's damage call (the owner decides the amount: the Blueprint's own split on its
@@ -1565,15 +1566,11 @@ enum class ReliableKind : uint16_t {
     // HOST->ASKER its answer to a coin (granted or refused). Not pre-world. VendingStatePayload.
     VendingState = 318,
 
-    // HOST->ALL: a cremator's fuel and fuel valve (coop/interactables/gasoline_sync), on a change; to a joiner, every
-    // cremator. Never relayed; not pre-world. CrematorFuelPayload.
+    // HOST->ALL: a cremator's fuel, its fuel valve and whether its nozzle stands in a can (coop/interactables/cremator_fuel),
+    // sent when the machine's own updPour, pourOut or burning tick changed one past a step, or a burn ended; to a joiner, every cremator. A
+    // can the pour filled travels as its own record (prop_save_data), not here. Never relayed; not pre-world.
+    // CrematorFuelPayload.
     CrematorFuel = 349,
-    // HOST->ALL: a gas can's fuel (coop/interactables/gasoline_sync), on a change; to a joiner, every can. Never relayed;
-    // not pre-world. GasCanPayload.
-    GasCanState = 350,
-    // CLIENT->HOST: this client's copy of a gas can lost fuel to its player's pour; the host takes it as the can's fuel,
-    // never higher. Never relayed. GasCanPayload.
-    GasCanSpend = 351,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2749,21 +2746,16 @@ struct VendingStatePayload {
 };
 static_assert(sizeof(VendingStatePayload) == 140, "VendingStatePayload must be 140 bytes");
 
-// A cremator's fuel and valve (CrematorFuel), named by the cremator lane's key.
+// A cremator's fuel, valve and nozzle (CrematorFuel), named by the cremator lane's key.
 struct CrematorFuelPayload {
     WireKey key;
     float   gas;      // gasAmount
     uint8_t pouring;  // 1 the valve is open
-    uint8_t pad[3];   // zero
+    uint8_t nozzleInCan;  // 1 isNozzleInGasCan
+    uint8_t pad[2];   // zero
 };
 static_assert(sizeof(CrematorFuelPayload) == 40, "CrematorFuelPayload must be 40 bytes");
-
-// A gas can's fuel (GasCanState from the host, GasCanSpend from a client): its element id and `amount`.
-struct GasCanPayload {
-    uint32_t eid;
-    float    amount;
-};
-static_assert(sizeof(GasCanPayload) == 8, "GasCanPayload must be 8 bytes");
+static_assert(sizeof(CrematorFuelPayload) <= 256 - 20 - 8, "CrematorFuelPayload must fit in one reliable datagram");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2

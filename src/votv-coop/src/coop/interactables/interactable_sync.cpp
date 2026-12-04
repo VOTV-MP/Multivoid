@@ -9,6 +9,7 @@
 #include "coop/interactables/door_dent_sync.h"        // a received DoorState erases the door's held dent
 #include "coop/interactables/cargo_lift.h"           // the cargo lift adapter's read and apply
 #include "coop/interactables/cremator_state.h"        // the cremator adapter's read and apply
+#include "coop/interactables/cremator_fuel.h"         // the cremator adapter's per-tick hook: the fuel rows held for a copy not resolved yet
 #include "coop/interactables/interactable_channel.h"  // the generic engine: Adapter and Channel
 #include "coop/interactables/swinger_join_pose.h"     // a joiner's open lids at their host's places
 
@@ -257,6 +258,7 @@ const Adapter g_crematorAdapter = {
     &ue_wrap::cremator::GetKeyString,
     &coop::cremator_state::ReadState,
     &coop::cremator_state::ApplyState,
+    &coop::cremator_fuel::TickHeld,
 };
 Channel g_door{g_doorAdapter, Channel::Mode::HostAuth};  // doors auto-revert: host-authoritative
 Channel g_light{g_lightAdapter};

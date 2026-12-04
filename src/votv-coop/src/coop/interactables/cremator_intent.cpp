@@ -1,7 +1,6 @@
 // coop/interactables/cremator_intent.cpp -- see coop/interactables/cremator_intent.h.
 
 #include "coop/interactables/cremator_intent.h"
-#include "coop/interactables/gasoline_sync.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -148,9 +147,17 @@ bool Execute(coop::net::Session& s, const coop::net::KeyedTogglePayload& p, uint
         Refuse(kWrongClass, slot, key, nullptr);
         return true;
     }
+    // The machine's own guard: a press while the handle is moving does nothing, whichever of its two targets it names (the
+    // action switch's first test, cremator.offsets.txt: `if anim` returns). It sits at the press, not in useLever, which the
+    // judge calls directly.
+    bool anim = false;
+    if (!AnimCheckOff() && (!C::ReadAnim(cremator, anim) || anim)) {
+        Refuse(kHandleBusy, slot, key, nullptr);
+        return true;
+    }
     // A press of the fuel valve (action 2 open, 3 shut, coop/interactables/cremator_client_guard): the host's valve is
-    // set to it as the machine's own press does (`pouring` and updPour), and its pour fills the can under the nozzle,
-    // whose fuel reaches every peer (coop/interactables/gasoline_sync).
+    // set to it as the machine's own press does (`pouring` and updPour), whose watch tells every client
+    // (coop/interactables/cremator_fuel); the pour fills the can under the nozzle.
     if (p.action >= 2) {
         const bool wantPour = p.action == 2;
         bool pouring = false;
@@ -166,17 +173,9 @@ bool Execute(coop::net::Session& s, const coop::net::KeyedTogglePayload& p, uint
             Refuse(kNotRun, slot, key, "updPour");
             return true;
         }
-        coop::gasoline_sync::MarkCremator(cremator);
         ++g_ran;
         UE_LOGI("[CREMATOR-INTENT] host %s the fuel valve for slot %u on key='%ls'", wantPour ? "opened" : "shut",
                 static_cast<unsigned>(slot), key.c_str());
-        return true;
-    }
-    // The machine's own guard: a press while the handle is moving does nothing (it sits at the press, not in
-    // useLever, which the judge calls directly).
-    bool anim = false;
-    if (!AnimCheckOff() && (!C::ReadAnim(cremator, anim) || anim)) {
-        Refuse(kHandleBusy, slot, key, nullptr);
         return true;
     }
     // The press names the state its sender wants, the opposite of what its copy showed. The host's lever only
@@ -211,7 +210,7 @@ bool Execute(coop::net::Session& s, const coop::net::KeyedTogglePayload& p, uint
 
 // ---- the client's gate -----------------------------------------------------------------------
 // Before the body, on a client: the handle's press is sent to the host and its body refused. The valve's press is
-// refused by coop/interactables/cremator_client_guard; every other action runs natively.
+// asked of the host by coop/interactables/cremator_client_guard (action 2 or 3); every other action runs natively.
 sg::Verdict OnPressPre(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
@@ -319,6 +318,8 @@ void OnIntent(coop::net::Session& session, const coop::net::KeyedTogglePayload& 
 void CountDropped(Drop why) {
     ++(why == Drop::Size ? g_dropSize : why == Drop::Key ? g_dropKey : g_dropWanted);
 }
+
+bool SlotQueueEmpty(uint8_t slot) { return slot >= coop::net::kMaxPeers || g_slots[slot].queue.size() == 0; }
 
 uint64_t DeniedCount(Denied why) {
     return g_refused[why == Denied::HandleBusyOrUnread ? kHandleBusy : kNotAuthorized];

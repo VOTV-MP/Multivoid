@@ -38,6 +38,8 @@ bool ReadLookingAtValve(void* cremator, bool& value);
 // Writes lookingAt_handle (a bit of a Blueprint bool; no setter exists). False for another class or a field that did
 // not resolve. A dev drill's forced look-at, for a press made from beyond the look-at trace's reach.
 bool WriteLookingAtHandle(void* cremator, bool value);
+// The same for lookingAt_valve: a dev drill's forced look-at at the fuel valve.
+bool WriteLookingAtValve(void* cremator, bool value);
 bool ReadWindup(void* cremator, float& value);
 bool ReadGasAmount(void* cremator, float& value);
 // The fuel valve: `pouring` (the pour timer moves gasAmount into a can under the nozzle while it is set) and the
@@ -46,6 +48,9 @@ bool ReadGasAmount(void* cremator, float& value);
 bool ReadPouring(void* cremator, bool& value);
 bool WritePouring(void* cremator, bool value);
 bool WriteGasAmount(void* cremator, float value);
+// isNozzleInGasCan: the nozzle stands in a can the last pour reached (updPour hides the stream while it is set).
+bool ReadNozzleInGasCan(void* cremator, bool& value);
+bool WriteNozzleInGasCan(void* cremator, bool value);
 bool CallUpdPour(void* cremator);
 
 // What the machine holds: `actors` Num and `health[0]`. -1 and kNoHealth when unreadable or empty.
@@ -55,6 +60,9 @@ struct Machine {
     float health0 = kNoHealth;
 };
 Machine ReadMachine(void* cremator);
+// `actors` Num alone, the array the machine's burn loop walks (an actor leaves it when its health is spent and it is destroyed): one
+// int read. -1 when the class is not a cremator or the field did not resolve.
+int32_t ReadActorCount(void* cremator);
 
 // The door (swingerDoor, a prop_swinger) and the firebox box component; null when unreadable or dead.
 void* Door(void* cremator);
@@ -63,6 +71,8 @@ void* Firebox(void* cremator);
 // or false when unreadable or dead.
 void* Handle(void* cremator);
 bool HandleLocation(void* cremator, FVector& at);
+// The gas can trigger (`trigger`, the box whose begin-overlap of a prop_gascan docks it under the nozzle) and its world location.
+bool GasTriggerLocation(void* cremator, FVector& at);
 // The burn volume (the `burning` box component whose begin-overlap collects an actor); null when unreadable or dead.
 void* BurnVolume(void* cremator);
 // Whether the burn volume overlaps `actor` now (the component's own IsOverlappingActor). False for another class, a

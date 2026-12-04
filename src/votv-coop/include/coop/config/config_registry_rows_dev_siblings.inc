@@ -35,6 +35,8 @@
 
 // The cremator probe's and lever lane's rows: their own file, one concept, included as _dev_vulkan.inc is above.
 #include "coop/config/config_registry_rows_dev_cremator.inc"
+// The cremator's fuel lane: its red arms, their own file, one concept.
+#include "coop/config/config_registry_rows_dev_cremator_fuel.inc"
 
 // The woodchipper lane's drill and red arms: their own file, one concept, included as _dev_cremator.inc is above.
 #include "coop/config/config_registry_rows_dev_woodchipper.inc"

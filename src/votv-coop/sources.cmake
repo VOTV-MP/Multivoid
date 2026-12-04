@@ -316,7 +316,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/cremator_state.cpp
     src/coop/interactables/cremator_occupancy.cpp
     src/coop/interactables/cremator_intent.cpp
-    src/coop/interactables/gasoline_sync.cpp
+    src/coop/interactables/cremator_fuel.cpp
     src/coop/interactables/cremator_client_guard.cpp
     src/coop/interactables/laptop_sync.cpp
     src/coop/interactables/laptop_tab.cpp

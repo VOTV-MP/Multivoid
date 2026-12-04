@@ -18,10 +18,8 @@
 #include "ue_wrap/devices/cremator.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/votv_lib.h"
 
 #include <atomic>
-#include <chrono>
 #include <cstdint>
 #include <unordered_set>
 
@@ -46,21 +44,11 @@ constexpr int kTagDoorOpen  = 0x4347444F;  // 'CGDO'
 constexpr int kTagValve     = 0x43475650;  // 'CGVP'
 constexpr int kTagSpit      = 0x43475346;  // 'CGSF'
 
-// A refusal hint through the game's own lib_C::addHint, type 1 as the cremator's "The door is open" and the gas can's
-// "Gas tanks is empty". The game has no hint for a refused valve (its valve press toggles `pouring` and says nothing),
-// so the text is ours: what the player did, and who pours.
-constexpr uint8_t kHintRefusal = 1;
-
-// A valve press is one line a burst: the next press within this gap belongs to the same burst.
-constexpr uint64_t kBurstGapMs = 3000;
-
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-uint64_t g_collectRefused = 0, g_doorRefused = 0, g_valveRefused = 0, g_valveBursts = 0, g_doorLoadNative = 0;
+uint64_t g_collectRefused = 0, g_doorRefused = 0, g_valveRefused = 0, g_valveAsked = 0, g_doorLoadNative = 0;
 uint64_t g_spitRefused = 0;
 bool g_spitSaid = false;
-uint64_t g_valveLastMs = 0;
-bool g_valveEver = false;
 bool g_actionSaid = false;
 
 // The copies whose first refusal was said: pointers compared, never dereferenced, one set per world.
@@ -76,9 +64,10 @@ bool GuardOff() {
     return off;
 }
 
-uint64_t NowMs() {
-    return static_cast<uint64_t>(std::chrono::duration_cast<std::chrono::milliseconds>(
-        std::chrono::steady_clock::now().time_since_epoch()).count());
+// [dev] the valve arm's red: a client's valve press runs on its own copy, with no ask of the host.
+bool ValveAskOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::cremator_valve_ask_off);
+    return off;
 }
 
 // True on a client whose session runs; the other cremator watches read the role the same way.
@@ -133,7 +122,7 @@ sg::Verdict OnDoorOpenPre(const sg::Call& call) {
 
 // Before the body, on a client: a press of the fuel valve is the host's. It is refused here and asked of the host as the
 // cremator intent's action 2 (open) or 3 (shut), the opposite of what this copy shows; the host's valve and fuel reach
-// the copy (coop/interactables/gasoline_sync), and its pour fills the host's can, whose fuel reaches every peer.
+// the copy (coop/interactables/cremator_fuel), and its pour fills the host's can, whose record reaches every peer.
 sg::Verdict OnValvePre(const sg::Call& call) {
     if (GuardOff() || !OnClient()) return sg::Verdict::Run;
     if (!call.object || !C::IsCremator(call.object)) return sg::Verdict::Run;
@@ -150,10 +139,8 @@ sg::Verdict OnValvePre(const sg::Call& call) {
     bool valve = false, handle = false;
     if (!C::ReadLookingAtValve(call.object, valve) || !valve) return sg::Verdict::Run;
     if (C::ReadLookingAtHandle(call.object, handle) && handle) return sg::Verdict::Run;  // the handle's press
+    if (ValveAskOff()) return sg::Verdict::Run;
     ++g_valveRefused;
-    const uint64_t now = NowMs();
-    g_valveEver = true;
-    g_valveLastMs = now;
     const std::wstring key = coop::interactable_sync::CrematorKey(call.object);
     bool pouring = false;
     auto* const s = g_session.load(std::memory_order_acquire);
@@ -165,7 +152,7 @@ sg::Verdict OnValvePre(const sg::Call& call) {
     coop::net::WireKeyFromString(key, p.key);
     p.action = pouring ? 3 : 2;
     const bool ok = s->SendReliable(coop::net::ReliableKind::CrematorIntent, &p, sizeof(p));
-    ++g_valveBursts;
+    ++g_valveAsked;
     UE_LOGI("[CREMATOR-GUARD] CLIENT asked the host to %s the fuel valve of cremator '%ls' (ok=%d)",
             pouring ? "shut" : "open", key.c_str(), ok ? 1 : 0);
     return sg::Verdict::Cancel;
@@ -245,13 +232,11 @@ void OnDisconnect() {
     if (g_collectRefused || g_doorRefused || g_valveRefused || g_doorLoadNative || g_spitRefused)
         UE_LOGI("[CREMATOR-GUARD] session end -- a client refused %llu addObject call(s) on %zu cremator copy(ies), %llu "
                 "own open(s) of a running cremator's door (%llu of its world's load run natively), %llu valve press(es) "
-                "in %llu burst(s), %llu fireball timer call(s)", static_cast<unsigned long long>(g_collectRefused),
+                "asked of the host (%llu), %llu fireball timer call(s)", static_cast<unsigned long long>(g_collectRefused),
                 g_collectSaid.size(), static_cast<unsigned long long>(g_doorRefused),
                 static_cast<unsigned long long>(g_doorLoadNative), static_cast<unsigned long long>(g_valveRefused),
-                static_cast<unsigned long long>(g_valveBursts), static_cast<unsigned long long>(g_spitRefused));
-    g_collectRefused = g_doorRefused = g_valveRefused = g_valveBursts = g_doorLoadNative = g_spitRefused = 0;
-    g_valveLastMs = 0;
-    g_valveEver = false;
+                static_cast<unsigned long long>(g_valveAsked), static_cast<unsigned long long>(g_spitRefused));
+    g_collectRefused = g_doorRefused = g_valveRefused = g_valveAsked = g_doorLoadNative = g_spitRefused = 0;
     g_actionSaid = false;
     g_spitSaid = false;
     g_collectSaid.clear();

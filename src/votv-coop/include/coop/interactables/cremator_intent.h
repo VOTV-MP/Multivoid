@@ -7,7 +7,7 @@
 // press and not in useLever), that the machine is not already in the wanted state, and, for a start, that its door
 // is shut; then it pulls its lever. The run crosses by cremator_state, so every copy shows it. The host does not
 // replay the press itself: its look-at is the host player's own, so the judge calls useLever directly; the 2D lever
-// sound of a replayed press is not played. The valve's press is refused by cremator_client_guard; every other action
+// sound of a replayed press is not played. The valve's press is asked of the host by cremator_client_guard (action 2 open, 3 shut); every other action
 // of the cremator runs natively here.
 // MTA precedent: a client's use of a shared element is a request the server checks against its own state and runs
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3018, Packet_Vehicle_InOut), as the door lane's press.
@@ -37,7 +37,7 @@ void Tick(coop::net::Session& session);
 void OnIntent(coop::net::Session& session, const coop::net::KeyedTogglePayload& payload, uint8_t senderSlot);
 
 // The dispatcher refused a press of this kind, for this reason: counted, not logged, so a flood costs no line. A
-// payload that is not the struct's size, a key longer than the wire's, or a wanted state that is not 0 or 1.
+// payload that is not the struct's size, a key longer than the wire's, or a wanted state past 3 (0 and 1 the lever, 2 and 3 the fuel valve).
 enum class Drop : uint8_t { Size, Key, Wanted };
 void CountDropped(Drop why);
 
@@ -48,6 +48,9 @@ void CountDropped(Drop why);
 // read.
 enum class Denied : uint8_t { HandleBusyOrUnread, NotAuthorized };
 uint64_t DeniedCount(Denied why);
+// Host, dev: whether `slot` has no press waiting in its queue, so every ask it sent has been run or refused. The drill judges a
+// press at the drain that empties it. Game thread.
+bool SlotQueueEmpty(uint8_t slot);
 
 // The session ended: the counters, with one summary line. A sender's queue, its rate and its said-once latches live
 // in its per-slot state and go with its occupant.

@@ -169,7 +169,7 @@
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
 #include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
 #include "coop/props/vending_sync.h"  // a vending machine's coins, buys, balance and stock are the host's
-#include "coop/interactables/gasoline_sync.h"  // the cremator's fuel and a gas can's are the host's
+#include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle are the host's
 
 namespace coop::subsystems {
 
@@ -340,7 +340,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::craft_sync::OnDisconnect();
     coop::detector_sync::OnDisconnect();
     coop::vending_sync::OnDisconnect();
-    coop::gasoline_sync::OnDisconnect();  // the values sent and known
+    coop::cremator_fuel::OnDisconnect();  // the values sent and known
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the
