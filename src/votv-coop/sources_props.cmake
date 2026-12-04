@@ -38,6 +38,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_duck_llama.cpp
     src/coop/props/prop_verb_argm_argem_arir_pot.cpp
     src/coop/props/prop_verb_knife_altars.cpp
+    src/coop/props/prop_verb_pizza_slice.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp
