@@ -207,7 +207,9 @@ void Fire(const Spec& sp, void* player) {
         s.armed = true;
         s.seq0 = SH::LastSeq();
         s.sh0 = SH::GetCounters();
-        Info("shooter arm=%s ammo set to %d (the reload's value)", sp.name, mag);
+        float bulletReload = -1.f;
+        XD::ReadFloat(held, L"bulletReload", bulletReload);
+        Info("shooter arm=%s ammo set to %d (the reload's value) bulletReload=%.3f", sp.name, mag, bulletReload);
     }
     float reload = 0.f;
     if (XD::ReadFloat(held, L"reload_primary", reload) && reload > 0.f) {
@@ -215,11 +217,20 @@ void Fire(const Spec& sp, void* player) {
         if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "reload_primary never fell to 0 (%.2f)", reload);
         return;
     }
+    int            ammo0 = -1;
+    const uint16_t seqBefore = SH::LastSeq();
+    XD::ReadInt(held, L"ammo_primary", ammo0);
     if (!XD::CallHandVerb(held, player, L"playerHandUse_LMB") || !XD::CallHandVerb(held, player, L"playerHandRelease_LMB"))
         return ShooterInvalid(sp, "a hand verb did not run");
     ++s.presses;
     // The flare gun is no row's: its press makes no fire body, and the press is the shot.
     const bool rowed  = sp.rowId != 0;
+    // The press spent a round, so the gun fired: a row's gun whose fire made no body fired a shot no host will judge.
+    int ammo1 = -1;
+    if (rowed && XD::ReadInt(held, L"ammo_primary", ammo1) && ammo0 >= 0 && ammo1 < ammo0 && SH::LastSeq() == seqBefore) {
+        Fail("shooter", sp, "the gun fired (ammo %d to %d) and no fire body opened", ammo0, ammo1);
+        return ShooterEnd();
+    }
     const int  bodies = rowed ? static_cast<uint16_t>(SH::LastSeq() - s.seq0) : s.presses;
     if (bodies >= sp.shots) {
         if (rowed) {
@@ -492,7 +503,7 @@ void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff
         if (c.showMuzzle - b.showMuzzle < cosm) return WatcherFail(sp, "the cue played on the mirror with muzzle=0");
     } else {
         if (sp.show == Show::Planted && spawned)
-            return WatcherFail(sp, "a show copy spawned for the sticky bomb, which W0 shows none of (spawned=%llu)", U(spawned));
+            return WatcherFail(sp, "a show copy spawned for a shot shown by none (spawned=%llu)", U(spawned));
         if (spawned > shots) return WatcherFail(sp, "%llu show copies spawned for %llu shots", U(spawned), U(shots));
         if (spawned && !w.classChecked) {
             w.classChecked = true;

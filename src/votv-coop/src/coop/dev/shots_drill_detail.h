@@ -47,7 +47,10 @@ enum class Show : uint8_t { Trace, Copy, Planted, Prop };
 //
 // flare is the flare gun, which the shot table has no row for: its flare is a prop a player's own spawn made, so it crosses
 // as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
-enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare };
+//
+// fireball is the fireball gun, a launcher whose fireball the watcher sees no copy of: its blast is the host's on request.
+enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare,
+                           Fireball };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
@@ -67,6 +70,7 @@ struct Spec {
     const char*    refuses;    // a forged arm: the reason the host must refuse the forged report with, else null
     bool           join;       // two lives of the watcher: it leaves after the first shot and a new one joins for the second
     const char*    entryReason = nullptr;  // a hit arm: the reason the host must refuse the forged entry(ies) with, else null
+    const wchar_t* blastCls = L"prop_rocket_C";  // a blast arm: the projectile the host must hold none of its own of
 };
 
 // Whether the arm strikes a real target the host spawned (the forged entries name its element).
