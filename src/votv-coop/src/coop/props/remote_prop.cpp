@@ -30,6 +30,7 @@
 #include "coop/props/butter_churn_sync.h"  // OnBound: a churn copy bound after the host sent its state
 #include "coop/props/vending_sync.h"  // OnBound: a vending machine copy bound after the host sent its state
 #include "coop/props/prop_switch_sync.h"  // OnBound: a light copy bound after the host sent its switch takes it here
+#include "coop/props/custom_picture_sync.h"  // OnBound: a frame, poster, rug or flag copy takes its held name
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
 #include "coop/props/miner_sync.h"  // OnBound: a mining rig copy bound after the host sent its state takes the state here
 #include "coop/props/bucket_sync.h"  // OnBound: a bucket or bag copy bound after the host sent its row takes the row here
@@ -485,6 +486,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
         coop::prop_switch_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a light or hot plate copy takes its held switch
+        coop::custom_picture_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a frame, poster, rug or flag copy takes its held name
         coop::butter_churn_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a churn copy takes its held state
         coop::vending_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a vending machine copy takes the state the host sent before it was here
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy joins the brush list and takes its held state

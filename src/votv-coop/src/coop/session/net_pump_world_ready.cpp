@@ -24,6 +24,7 @@
 #include "coop/props/butter_churn_sync.h"  // OnClientWorldReady: the churn states held
 #include "coop/props/vending_sync.h"  // OnClientWorldReady: the machine states held
 #include "coop/props/prop_switch_sync.h"  // OnClientWorldReady: the switches held and seen
+#include "coop/props/custom_picture_sync.h"  // OnClientWorldReady: the picture names held
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
 #include "coop/session/rig_ready.h"
 #include "coop/props/prop_element_tracker.h"
@@ -231,6 +232,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::butter_churn_sync::OnClientWorldReady();  // the churn states held for the old world go
                 coop::vending_sync::OnClientWorldReady();  // the machine states held and the coins asked in the old world go
                 coop::prop_switch_sync::OnClientWorldReady();  // the light switches held and seen for the old world go
+                coop::custom_picture_sync::OnClientWorldReady();  // the picture names held for the old world go
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::element::bind_wait::Clear("the world changed");  // the messages held for the old world's binds
                 coop::props::bracket_position_wait::Reset();  // and the spawns a bracket of the old world kept

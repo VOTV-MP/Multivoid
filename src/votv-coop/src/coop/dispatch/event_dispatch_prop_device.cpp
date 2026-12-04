@@ -2,7 +2,7 @@
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
 // (WoodchipperState, WoodchipperIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent), a butter
-// churn (ButterChurnState, ButterChurnAsk), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// churn (ButterChurnState, ButterChurnAsk), a custom picture's name (PictureState, PictureAsk), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -11,6 +11,7 @@
 
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
+#include "coop/props/custom_picture_sync.h"  // a frame's, poster's, rug's or flag's custom picture name, the host's
 #include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
@@ -164,6 +165,30 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::prop_switch_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::prop_switch_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PictureState:
+    case net::ReliableKind::PictureAsk: {
+        // PictureState HOST->ALL, PictureAsk CLIENT->HOST (coop/props/custom_picture_sync). Exact length; the name is printable
+        // ASCII and its unused units zero.
+        const bool ask = msg.kind == net::ReliableKind::PictureAsk;
+        net::CustomPicturePayload p{};
+        if (ask != (session.role() == net::Role::Host) || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a custom picture message the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        bool sane = p.eid != 0 && p.eid != static_cast<uint32_t>(element::kInvalidId) && p.len <= net::kPictureNameMax &&
+                    p.pad[0] == 0 && p.pad[1] == 0 && p.pad[2] == 0;
+        for (uint8_t i = 0; sane && i < net::kPictureNameMax; ++i)
+            sane = i < p.len ? (p.name[i] >= 32 && p.name[i] <= 126) : p.name[i] == 0;
+        if (!sane) {
+            UE_LOGW("event_feed: a custom picture message malformed from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        if (ask) ::coop::custom_picture_sync::OnAsk(msg.senderPeerSlot, p);
+        else ::coop::custom_picture_sync::OnState(p);
         break;
     }
     case net::ReliableKind::ButterChurnState: {

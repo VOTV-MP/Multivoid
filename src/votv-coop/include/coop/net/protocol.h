@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 344;
+inline constexpr uint16_t kProtocolVersion = 345;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1762,6 +1762,14 @@ enum class ReliableKind : uint16_t {
     // authored: a client's copy is refused at the host's receive edge. Never relayed; not pre-world. Late join: none, a shot
     // is an act. ShotCuePayload.
     ShotCue = 374,
+    // HOST->ALL: a picture frame's, held poster's, held custom rug's or flag's custom picture, by its file name
+    // (coop/props/custom_picture_sync), when the host's own pick or a client's asked one landed; to a joiner, every named
+    // piece at its ready edge; to one asker, the host's name after a refusal. Never relayed; not pre-world.
+    // CustomPicturePayload.
+    PictureState = 440,
+    // CLIENT->HOST: this client's pick on such a piece, cancelled on its copy and asked of the host, which
+    // judges the sender's reach and writes its own piece, whose state answers every peer. Never relayed. CustomPicturePayload.
+    PictureAsk = 441,
 };
 
 #pragma pack(push, 1)
@@ -5906,6 +5914,18 @@ struct ShotCuePayload {
 };
 static_assert(sizeof(ShotCuePayload) == 41, "ShotCuePayload must be 41 bytes");
 static_assert(sizeof(ShotCuePayload) <= 256 - 20 - 8, "ShotCuePayload must fit in one reliable datagram");
+
+// A custom picture's file name (PictureState, PictureAsk) on a frame, a held poster, a held custom rug or a flag, by its prop
+// element id. The name is UTF-16, `len` units of printable ASCII (a file name off the player's own custom folder), never the
+// picture itself; 0 names none.
+inline constexpr uint8_t kPictureNameMax = 60;
+struct CustomPicturePayload {
+    uint32_t eid;       // the piece's prop element id, non-zero
+    uint8_t  len;       // 0..kPictureNameMax
+    uint8_t  pad[3];    // zero
+    uint16_t name[kPictureNameMax];
+};
+static_assert(sizeof(CustomPicturePayload) == 128, "CustomPicturePayload must be 128 bytes");
 
 #pragma pack(pop)
 

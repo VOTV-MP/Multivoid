@@ -2,7 +2,7 @@
 
 A lamp's, a wall light's, a spotlight's, the beacon's, the hot plate's and the smoke alarm's switch are the host's on
 every peer, with the hot plate's heat level, and a client's press of one is asked of the host. So is the butter
-churn's milk, crank and butter (below). The identity, birth and drop of the props
+churn's milk, crank and butter, and a custom picture's file name (both below). The identity, birth and drop of the props
 themselves are on [props.md](props.md).
 
 ## What the game does
@@ -121,3 +121,50 @@ the neon sign and the motion light have no switch of their own and follow their 
 |---|---|
 | the switches | `coop/props/prop_switch_sync` |
 | the butter churn | `coop/props/butter_churn_sync` |
+
+## Custom pictures
+
+A picture frame's, a held poster's, a held custom rug's and a flag's custom picture is the host's on every peer, by its file
+name, and a client's pick of one is asked of the host.
+
+### What the game does
+
+With the world's custom content on, a picture frame (`prop_picture_h_C`, and `_s`, `_t`, `_v`, which inherit it), a held
+poster (`prop_poster_C` and its kinds), a held custom rug (`prop_rug_c_C`) and a flag (`prop_flag_C` and its sizes) open the
+gamemode's picker over the player's own custom pictures. The pick calls the piece's
+`intComs_texturePickerApply(texture, index, pickedfilename)`, which sets its `filename` and paints it: a frame through `upd`,
+which loads the custom picture of that name; a held poster and a flag through `setTex`; a rug through `setSkin`. Each saves
+`filename` in its save record's strings. No lane carried the pick, so a client's picture was its own machine's alone.
+
+### How it works
+
+The picker's apply is watched by name, class-declared, on the four classes (`coop/props/custom_picture_sync`). A client's
+pick is refused where the apply enters, before its copy changes, and asked of the host (`PictureAsk`): the piece's element
+id and the picked file name, never the picture. The host queues a sender's asks (8 at most, 4 a second) and judges each
+with the intent authority: the player is not dead, the piece's element is live and takes a picture, and the sender's body,
+once it has taken a pose, is within the use trace's 2 m of the piece's bounds plus the allowance for a lagging pose. It then
+writes its own piece's `filename` and paints it with the piece's own function, inside the asker's feedback scope, and the
+name goes to every client (`PictureState`). The host's own pick goes the same way, from the apply's end. A refused ask is
+answered with the host's name to the asker alone (and the game's refusal sound, where it could not foresee the refusal). A
+client writes the name and runs the same paint, the picture loaded from its own custom folder, and holds a name whose copy
+is not bound yet until it is. A joiner's copies take their names with their save records, which the prop lane carries at
+the join and whose load paints them. The pieces' `filename` is declared the lane's (`coop/props/prop_record_claims`), so a
+client's record intent never writes it on the host. The shape is MTA's: the server judges a client's change to a synced element and sends the authoritative value
+back when it refuses.
+
+### Limits
+
+- Every player is taken to have the same custom picture files: only the name crosses, and a player who lacks the file sees
+  the piece blank.
+- A poster on a wall (`poster_C`) is a building piece: its picker is cancelled on a client by the building lane, and on
+  0.9.0n its class reads `poster_c`, which the building family does not match, so its record does not reach the clients.
+- A rug laid on the floor (`rug_C`, `rug_c_C`) is no piece any lane carries yet, so its picture is not either.
+
+### Drill
+
+`[dev] picture_drill` (`coop/dev/picture_drill`, both peers): arms `frame`, `poster`, `rug` and `flag` (the client's
+director walks to the host's piece and picks a name as the picker does; reds `picture_ask_off` on the client and
+`picture_publish_off` on the host), `join` (the host names four pieces before the client joins: the prop lane's records,
+no red of this lane), `forged` (a hand-sent ask for a frame 25 m away is refused and answered; red `picture_reach_off`) and
+`record` (a client's own record with another name leaves the host's; red `picture_claim_off`). Each says
+`rig: VERDICT picture PASS|FAIL|INVALID` at the word that decides it.
