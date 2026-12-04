@@ -99,6 +99,7 @@ extern const Family kVidcamTripod;  // prop_verb_vidcam_tripod.cpp
 extern const Family kBrickStackRoll;  // prop_verb_brick_stack_roll.cpp
 extern const Family kBananaFoodBox;  // prop_verb_banana_food_box.cpp
 extern const Family kCompostBucket;  // prop_verb_compost_bucket.cpp
+extern const Family kVargTio;  // prop_verb_varg_tio.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----
