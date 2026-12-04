@@ -109,6 +109,25 @@ the host's own use), and the alarm is named on the prop verb lane, which sounds 
 `[V]` (`coop/dev/entity_probe`, `arir`, three peers): slot 1's first use of a crate made the host mint a slapper,
 which reached slot 1, and the alarm sounded on all three and ended 10 s later.
 
+## An arir lamp, a rune, a dodecahedron and a mature puffball
+
+Each of these changed on the machine that worked it alone. Now:
+
+- **An arir lamp** (`prop_arirLamp_C`): a client's switch (action 4) is an ask the host switches on its own copy, and
+  its `opened` is named on the prop verb lane, which slides every client's copy open or shut.
+- **A rune** (`prop_rune_C`): a client's grab is an ask the host runs on its copy, so the host's rune (and the altar
+  that listens to its `grabbed`) is the only one that answers, and its `active` is named to every client, which puts its
+  lights out.
+- **A dodecahedron** (`prop_dodec_C`): its anger is fire damage, which only the host decides, so the host's wakes; its
+  `isactive` is named to every client, which shows its glow (its lift and shots stay the host's).
+- **A mature puffball** (`prop_puffballMature_C`): a client refuses its own timed burst (`attemptExplode`) and its
+  burst's begin play; the host's burst (`puffballExplosion_C`) and the spores it throws (`mushroomSpore_C`) cross on the
+  world-actor lane, as source rows of the EX spawn catch.
+
+`[V]` (`coop/dev/entity_probe`, `batch3`, three peers): slot 1 switched the lamp, which opened on all three, and grabbed
+the rune, which the host took; the host's angered dodecahedron woke on both clients, and its puffball's burst and two
+spores reached both, whose own burst begin play was refused.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

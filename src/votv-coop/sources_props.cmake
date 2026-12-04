@@ -33,6 +33,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_helpers.cpp
     src/coop/props/prop_verb_wasp_nest.cpp
     src/coop/props/prop_verb_arir_crate.cpp
+    src/coop/props/prop_verb_lamp_rune.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp
