@@ -198,3 +198,7 @@ host's place on slot 1; slot 1's pumpkin take ran on the host.
 A soft physgun in the world is the host's to tick and charge; one in a player's hand turns into a gravity gun there, and
 that gun is the player's birth (the hand-tool frame of `coop/props/prop_spawn_authoring`). `[V]` (`physgun`, three peers):
 slot 1's charge of a world soft physgun was refused; its soft physgun in hand became one gravity gun on every peer.
+
+A Firetank's gas tank fills a held gas can from its `fuel`. A client's fill runs on its own copy and the fuel it took is
+asked of the host (op 29), whose sweep names the tank's fuel to every peer (kind 36). `[V]` (`states`, three peers): slot 1
+took 100 of the host's 500 and every copy held 400.
