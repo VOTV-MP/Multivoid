@@ -614,17 +614,18 @@ void ClientTick() {
             return;
         }
         if (g_heardText) {
-            // The release of the claim waited for the host's answer and ended on it: it was read as due at
-            // least once before the answer came, and not at the 10 s bound. That is what keeps the close
+            // Judged at the release line (the claim has left this peer): the notebook's lane kept the claim past the
+            // editor's close and dropped it on the host's answer, not at its keep bound. That is what keeps the close
             // ahead of the release, by the answer and not by a clock.
-            const coop::notebook_sync::dev::Stats st = coop::notebook_sync::dev::StatsNow();
-            if (st.releaseWaits == 0) { ClientFail("hold", "the claim's release did not wait for the host's answer"); return; }
-            if (st.releasedByBound != 0) {
-                ClientFail("hold", "the claim's release ended at the bound, not on the host's answer");
+            const coop::device_occupancy::LaneStats lane = coop::device_occupancy::dev::LaneStatsOf("notebook");
+            if (lane.claimedOnClose == 0) { ClientFail("hold", "the claim's lane did not keep it after the close"); return; }
+            if (lane.droppedByBound != 0) {
+                ClientFail("hold", "the claim's lane ended at the bound, not on the host's answer");
                 return;
             }
-            UE_LOGI("[NOTE-DRILL] client hold PASS -- the release waited %u tick(s) and ended on the host's answer",
-                    st.releaseWaits);
+            if (lane.releasedByAck == 0) { ClientFail("hold", "the claim's lane never dropped on the host's answer"); return; }
+            UE_LOGI("[NOTE-DRILL] client hold PASS -- the lane kept the claim past the close (%u) and dropped it on the "
+                    "host's answer (%u)", lane.claimedOnClose, lane.releasedByAck);
             UE_LOGI("[NOTE-DRILL] client text PASS -- the host read the page");
             if (ModeOf() == Mode::Rejoin) UE_LOGI("[NOTE-DRILL] client LIFE DONE");
             else UE_LOGI("[NOTE-DRILL] client DONE");

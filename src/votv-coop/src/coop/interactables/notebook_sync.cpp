@@ -47,9 +47,10 @@ bool g_registered = false;
 
 // A live publish is at most one per kPublishEvery; the close is never held by it.
 constexpr auto kPublishEvery = std::chrono::seconds(2);
-// A client lets go of the notebook's claim only after the host has answered its last publish; if the answer
-// does not come in this long it lets go anyway.
-constexpr auto kAckBound = std::chrono::seconds(10);
+// A client lets go of the notebook's claim only after the host has answered its last publish: its lane keeps the
+// claim for that. If the answer does not come in this long the lane's driver is dropped anyway.
+constexpr uint32_t kAckBoundMs = 10000;
+coop::device_occupancy::LaneId g_lane = coop::device_occupancy::kNoLane;
 Clock::time_point g_nextPublish{};
 // What the editing peer last published or applied, or read when it began: the text a commit compares to.
 struct Baseline {
@@ -69,8 +70,7 @@ struct Flight {
     std::wstring key;
     std::wstring claim;
     int unacked = 0;
-    bool closing = false;       // the editor has closed: the release waits for unacked to reach 0
-    Clock::time_point deadline{};
+    bool closing = false;       // the editor has closed: the lane keeps the claim until unacked reaches 0
 };
 Flight g_flight;
 // The claim this peer has published a notebook under since it took it; cleared when the claim ends.
@@ -124,6 +124,9 @@ sg::Verdict OnCommitPre(const sg::Call& c) {
     g_base.key = key;
     g_base.claim = claim;
     N::ReadPages(notebook, g_base.pages);
+    // A reopened editor begins afresh: the flight of the close before it is no longer tracked, so its lane's driver
+    // goes first, with the new interface driver holding the claim on.
+    if (!g_flight.claim.empty()) coop::device_occupancy::Drop(g_flight.claim.c_str(), coop::device_occupancy::LaneDriver(g_lane));
     g_flight = Flight{};
     g_pubClaim.clear();
     return sg::Verdict::Run;
@@ -159,11 +162,11 @@ void OnQuitPost(const sg::Call& c) {
         const std::wstring key = ue_wrap::prop::GetKeyString(notebook);
         if (!claim.empty() && coop::device_occupancy::LocalHolds(claim.c_str()) && !key.empty() && key != L"None") {
             // The body has written the box into the open page; this is the text the editor closed with. It
-            // goes while the claim is still held, and the claim waits for the host's answer (ReleaseHold).
+            // goes while the claim is still held, and the lane keeps the claim for the host's answer.
             PublishRecord(s, notebook, key, claim);
             if (g_flight.unacked > 0 && g_flight.claim == claim) {
                 g_flight.closing = true;
-                g_flight.deadline = Clock::now() + kAckBound;
+                coop::device_occupancy::Claim(claim.c_str(), coop::device_occupancy::LaneDriver(g_lane));
             }
         }
     }
@@ -232,20 +235,27 @@ void OnUsedPost(const sg::Call&) {
     coop::prop_save_data::Publish(s, notebook, key);
 }
 
-// device_occupancy asks this each tick the local claim's release is due. The state of the claim is not
-// reset here: ClaimEnded is told when the claim is over, by whatever route.
-bool ReleaseHold(const wchar_t* key) {
-    if (!g_flight.closing || g_flight.claim != key) return false;
-    if (g_flight.unacked > 0 && Clock::now() < g_flight.deadline) {
-        ++g_stats.releaseWaits;
-        return true;
+// device_occupancy tells the lane when its driver's claim ends or is asked to end. The state of the claim is not
+// reset here on a Lost or Closed: ClaimEnded is told when the claim is over, by whatever route.
+void NotebookEnd(const wchar_t* key, coop::device_occupancy::EndCause cause) {
+    using coop::device_occupancy::EndCause;
+    switch (cause) {
+    case EndCause::Requested:
+        // The editor's text went with the quit that ran before this. The claim stays until the host has answered
+        // the publish, or the keep bound; with no answer owed it goes at once.
+        if (g_flight.claim != key || g_flight.unacked == 0)
+            coop::device_occupancy::Drop(key, coop::device_occupancy::LaneDriver(g_lane));
+        break;
+    case EndCause::Lost:
+    case EndCause::Closed:
+        if (g_flight.claim == key) g_flight = Flight{};
+        break;
+    case EndCause::Expired:
+        if (g_flight.unacked > 0 && g_flight.claim == key)
+            UE_LOGW("notebook_sync: the host did not answer the close of '%ls' in %u s -- releasing its claim anyway",
+                    key, kAckBoundMs / 1000);
+        break;
     }
-    if (g_flight.unacked > 0) {
-        ++g_stats.releasedByBound;
-        UE_LOGW("notebook_sync: the host did not answer the close of '%ls' in %lld s -- releasing its claim anyway",
-                key, static_cast<long long>(std::chrono::duration_cast<std::chrono::seconds>(kAckBound).count()));
-    }
-    return false;
 }
 
 // device_occupancy tells this when the local claim `key` is over: released, lost, the world gone, the
@@ -300,7 +310,12 @@ bool ApplyGate(void* actor) {
         ReloadAfterApply(ue_wrap::prop::GetKeyString(actor));
         return true;
     }
-    if (g_flight.unacked > 0 && g_flight.key == ue_wrap::prop::GetKeyString(actor)) --g_flight.unacked;
+    if (g_flight.unacked > 0 && g_flight.key == ue_wrap::prop::GetKeyString(actor)) {
+        --g_flight.unacked;
+        // The host has answered the last publish of a closed editor: the lane lets the claim go.
+        if (g_flight.unacked == 0 && g_flight.closing)
+            coop::device_occupancy::Drop(claim.c_str(), coop::device_occupancy::LaneDriver(g_lane));
+    }
     return false;
 }
 
@@ -315,7 +330,7 @@ void Install(coop::net::Session* session) {
         g_registered = true;
         coop::prop_record_gates::RegisterIntentGate(L"prop_notebook_C", &AcceptsClientRecord);
         coop::prop_record_gates::RegisterApplyGate(L"prop_notebook_C", &ApplyGate);
-        coop::device_occupancy::RegisterReleaseHold(&ReleaseHold);
+        g_lane = coop::device_occupancy::RegisterLane("notebook", &NotebookEnd, kAckBoundMs);
         coop::device_occupancy::RegisterClaimEnded(&ClaimEnded);
     }
 }

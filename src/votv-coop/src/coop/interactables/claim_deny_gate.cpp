@@ -5,6 +5,7 @@
 
 #include "device_occupancy_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/comms/chat_feed.h"         // the host-ended and refused notices
 #include "coop/comms/peer_action_feed.h"  // the busy-notice chat line (AnnounceDirect)
 #include "coop/interactables/atv_sync.h"  // IsOccupiedByOther -> ATV seating deny gate
 #include "coop/net/session.h"
@@ -22,6 +23,8 @@
 #include "ue_wrap/desk/dish.h"         // a SAT console named by its dish
 #include "ue_wrap/desk/sat_console.h"  // the dish a SAT console's panel controls
 #include "ue_wrap/facts/function_row.h"
+
+#include "l10n/l10n.h"
 
 #include <chrono>
 #include <string>
@@ -151,26 +154,35 @@ void OnUseInputPost(void* self, void*, void*) {
     UE_LOGI("device_occupancy: DENIED E at busy device '%ls' ('%ls' held by slot %u)",
             g_denyKey.c_str(), g_denyName.c_str(), static_cast<unsigned>(g_denyHolder));
     if (self) coop::prop_sound::PlayDenyClick(self);
-    PushBusyLine(g_denyKey, g_denyName, g_denyHolder);
+    PushLoseLine(LoseWhy::Race, g_denyKey, g_denyName, g_denyHolder);
 }
 
 bool g_observersInstalled = false;
 
 }  // namespace
 
-// Push the local-only busy notice ("<nick> is using <device>"). Rides the feed's direct
-// announce, ungated by the cosmetic peer-actions chat toggle: deny feedback is functional,
-// since without it the deny is a bare click. An empty device name falls back to the claim
-// key.
-void PushBusyLine(const std::wstring& key, const std::wstring& deviceName, uint8_t holder) {
+// Push the local-only deny notice. A lost race says "<nick> is using <device>", through the feed's direct
+// announce, ungated by the cosmetic peer-actions chat toggle: deny feedback is functional, since without it the
+// deny is a bare click. The host's end and its refusal name no peer, so they are this peer's own transient notice.
+// An empty device name falls back to the claim key.
+void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& deviceName, uint8_t holder) {
     const auto now = std::chrono::steady_clock::now();
     if (key == g_lastLineKey && now - g_lastLineTime < kLineCooldown) return;
     g_lastLineKey = key;
     g_lastLineTime = now;
     // A SAT console's key is a hash: without the aimed panel's name the line says what it is.
     const std::wstring fallback = key.rfind(L"sat_", 0) == 0 ? std::wstring(L"a SAT console") : key;
-    coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice,
-                                           deviceName.empty() ? fallback : deviceName);
+    const std::wstring& name = deviceName.empty() ? fallback : deviceName;
+    if (why == LoseWhy::Race) {
+        coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, name);
+        return;
+    }
+    const std::string utf8 = coop::chat_feed::ToUtf8(name);
+    char line[256];
+    const char* const fmt = why == LoseWhy::EndedByHost ? l10n::T("The host ended your use of %s.")
+                                                        : l10n::T("%s can't be used now.");
+    if (l10n::Fmt(line, sizeof(line), fmt, utf8.c_str()) < 0) return;
+    coop::chat_feed::Push(std::string(line), coop::chat_feed::Keep::Transient);
 }
 
 void InstallObservers() {

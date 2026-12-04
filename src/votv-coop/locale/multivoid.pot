@@ -327,6 +327,11 @@ msgstr ""
 msgid "%s (you)"
 msgstr ""
 
+#: src/coop/interactables/claim_deny_gate.cpp
+#, c-format
+msgid "%s can't be used now."
+msgstr ""
+
 #: src/ui/cheat_items_pane.cpp
 msgid "(Q closes it too)"
 msgstr ""
@@ -1912,6 +1917,11 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "The host ended the session."
+msgstr ""
+
+#: src/coop/interactables/claim_deny_gate.cpp
+#, c-format
+msgid "The host ended your use of %s."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

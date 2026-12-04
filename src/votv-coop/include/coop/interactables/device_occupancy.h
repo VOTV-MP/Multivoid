@@ -29,9 +29,9 @@ namespace coop::device_occupancy {
 // gate runs on host AND clients.
 void Install(coop::net::Session* session);
 
-// Per-tick: resolve the offsets and classes (throttled), poll the local player's activeInterface
-// for claim edges, and retry a pending claim send. Cheap when idle: one Local() and one pointer
-// read.
+// Per-tick: drop the lane drivers past their keep bound, resolve the offsets and classes (throttled), poll the
+// local player's activeInterface for claim edges, and retry a pending claim send. Cheap when idle: a scan of the
+// held claims (none), one Local() and one pointer read.
 //
 // DETECT is a poll because every enter and exit dispatch is an EX_LocalVirtualFunction, which
 // ProcessEvent cannot see; the rising and falling edges of mainPlayer.activeInterface are read each
@@ -74,17 +74,58 @@ std::wstring SatClaimKey(void* panel);
 bool KnockedDown(uint8_t slot);
 uint32_t ReconcilePasses();
 
-// A lane that must finish something before this peer lets go of a claim registers here, from its Install
-// (idempotent). Asked every tick a release of the LOCAL claim `key` is due, before it is sent: true holds
-// the release, and the interface edge is read again on the next tick, so the claim stays with this peer
-// until the lane answers false. The lane owns its bound. Game thread.
-using ReleaseHoldFn = bool (*)(const wchar_t* key);
-void RegisterReleaseHold(ReleaseHoldFn fn);
+// A CLAIM IS ONE RECORD PER KEY, held by its DRIVERS. The open interface is one driver (the poll of the player's
+// activeInterface above drives it); a LANE is another: a feature that must keep a claim after the interface has
+// closed, or hold one with no interface at all, registers itself once and claims by its id. The claim is kept while
+// any driver holds it and released, with one release on the wire, when the last one drops. A peer may hold several
+// keys at once. Game thread, idempotent, never re-entrant: an EndFn may Drop, never Claim.
+//
+// A lane's end is told to it by its EndFn, once per driver the lane has on the record:
+//   Requested  the host asked this peer to end the claim; the lane finishes what it owes and Drops (it may keep its
+//              driver until keepMaxMs, which ends it with Expired)
+//   Lost       the claim was lost (a lost race, the host ended it or refused it); the record is already gone
+//   Closed     the world went down or the session ended; the record is already gone
+//   Expired    the lane's driver outlived keepMaxMs and is dropped
+using LaneId = uint8_t;
+constexpr LaneId kNoLane = 0xFF;
+constexpr int kMaxLanes = 8;
+enum class EndCause : uint8_t { Requested, Lost, Closed, Expired };
+using EndFn = void (*)(const wchar_t* key, EndCause cause);
+
+struct Driver {
+    uint8_t bit;
+};
+// The open interface. Only the edge poll in Tick claims with it.
+inline constexpr Driver kInterface{0};
+inline constexpr Driver LaneDriver(LaneId lane) {
+    return Driver{lane < kMaxLanes ? static_cast<uint8_t>(1 + lane) : uint8_t{0xFF}};  // kNoLane: a driver nothing holds
+}
+
+// Register a lane once, from its Install: `name` is the lane's own ("notebook"), `keepMaxMs` the longest its driver
+// may stay on a record. A second call with the same name returns the same id; kNoLane when the table is full.
+LaneId RegisterLane(const char* name, EndFn end, uint32_t keepMaxMs);
+
+enum class ClaimResult : uint8_t { Granted, Busy };
+// Claim `key` for `driver`. Busy: this peer's table names another holder (`*holder` gets it), or the host refused the
+// claim at once (`*holder` stays 0xFF). A claim on a key this peer already holds adds the driver to its record. A
+// client's claim is optimistic: the host's verdict arrives later and, when it is a loss, ends the record.
+ClaimResult Claim(const wchar_t* key, Driver driver, uint8_t* holder = nullptr);
+// Remove `driver` from the record of `key`; with none left the claim ends: the release goes out and ClaimEnded fires.
+void Drop(const wchar_t* key, Driver driver);
+
+// What a lane has done since the session began; a developer read (the notebook drill's hold leg).
+struct LaneStats {
+    uint32_t claimedOnClose = 0;   // claims the lane made
+    uint32_t releasedByAck = 0;    // drops the lane made itself
+    uint32_t droppedByBound = 0;   // drops at keepMaxMs
+};
+namespace dev {
+LaneStats LaneStatsOf(const char* lane);
+}  // namespace dev
 
 // A lane that keeps state per claim registers here to be told when the LOCAL claim `key` is over, however it
-// ended: released after a hold, a lost race, the world going down, the session ending. The release of a claim
-// that was never ours (an immediate deny) names its key too; a lane ignores a key it does not hold. Also
-// ends a pending hold. Game thread.
+// ended: released, a lost race, the world going down, the session ending. Fires once when a record ends. A claim
+// that was refused before it was ever held names no record and tells nobody. Game thread.
 using ClaimEndedFn = void (*)(const wchar_t* key);
 void RegisterClaimEnded(ClaimEndedFn fn);
 

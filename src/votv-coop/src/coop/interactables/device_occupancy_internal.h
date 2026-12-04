@@ -8,9 +8,7 @@
 #include "coop/net/protocol.h"
 
 #include <cstdint>
-#include <mutex>
 #include <string>
-#include <unordered_map>
 
 namespace coop::net {
 class Session;
@@ -28,14 +26,38 @@ coop::net::Session* ActiveSession();
 uint8_t LocalSlot();
 // The SAT console drill's red arm: every console claims the one key "sat" (a developer knob, off).
 std::wstring ConsoleKey(std::wstring key);
-// The client's verdict named another slot: when this peer holds `key` it is the loser of the race and leaves the device.
-void LostRace(const coop::net::DeviceClaimPayload& p, const std::wstring& key, uint8_t mySlot);
 
-// The busy table: claim key to holding peer slot (claim_table.cpp). The host's arbitration table, the client's mirror.
+// Why the local player leaves a device by force: another slot holds it, or the verdict refuses it.
+enum class LoseWhy : uint8_t { Race, EndedByHost, Refused };
+// The local claim `key` is lost (a verdict, not this peer's choice): its record ends, its lanes are told Lost, and
+// the interface driver takes the deny exit with `why`'s chat line. `holder` names the slot that holds the device
+// (0xFF: none). No record for `key`: nothing happens.
+void Lose(const std::wstring& key, LoseWhy why, uint8_t holder);
+// The host asked this peer to end the claim `key`: the interface is closed without a click or a ClaimEnded (a
+// notebook's open text is committed first), the lanes are told Requested, and the interface's own falling edge
+// Drops it. No record for `key`: nothing happens.
+void EndLocal(const std::wstring& key);
+
+// The claim table (claim_table.cpp): the host's arbitration table and the client's mirror of it.
 namespace claim_table {
-std::mutex& Mutex();
-std::unordered_map<std::wstring, uint8_t>& Busy();
+enum class GrantCause : uint8_t { Claim, FsmHold };
+enum class EndWhy : uint8_t { Release, Leaver, WorldDown, FsmEnd };
+struct GrantResult {
+    bool granted = false;
+    uint8_t holder = 0xFF;   // the other slot that holds the key when not granted
+};
+// HOST: write the row of `key` for `slot` (a re-grant to the holder keeps the row) and, connected, broadcast it.
+GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause);
+// HOST: erase the row of `key` and, connected, broadcast the release. False: no row.
+bool End(coop::net::Session* s, const std::wstring& key, EndWhy why);
+// HOST: the generation of the row's last grant; 0 when the key was never granted.
+uint8_t GenOf(const std::wstring& key);
+// The holder of `key` in this peer's table, 0xFF when free.
+uint8_t Holder(const std::wstring& key);
 bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder);
+// CLIENT: the host's verdict names `slot` the holder of `key` (with the grant's `gen`), or frees it.
+void MirrorSet(const std::wstring& key, uint8_t slot, uint8_t gen);
+void MirrorFree(const std::wstring& key, uint8_t slot);
 void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, bool busy);
 void Clear();
 }  // namespace claim_table
@@ -54,7 +76,9 @@ void InstallLifeListener();
 // The use-input deny gate, its aim memo and the busy line (claim_deny_gate.cpp).
 namespace claim_deny_gate {
 void InstallObservers();
-void PushBusyLine(const std::wstring& key, const std::wstring& deviceName, uint8_t holder);
+// The chat line of a deny: another peer holds the device (Race), the host ended this peer's use (EndedByHost), or
+// the host refused the claim (Refused). The device's name is the aim memo's when it is fresh, else the key's.
+void PushLoseLine(LoseWhy why, const std::wstring& key, const std::wstring& deviceName, uint8_t holder);
 const std::wstring& MemoName();
 const std::wstring& MemoKey();
 uint64_t MemoLastTick();

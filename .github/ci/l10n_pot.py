@@ -58,6 +58,7 @@ ALLOWLIST = [
     "src/coop/dev/event_trigger.cpp",
     "src/coop/dispatch/event_feed.cpp",
     "src/coop/interactables/atv_spawn_ask.cpp",
+    "src/coop/interactables/claim_deny_gate.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/player/local_body.cpp",
     "src/coop/player/nameplate.cpp",

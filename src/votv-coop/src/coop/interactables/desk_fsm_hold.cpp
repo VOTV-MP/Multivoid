@@ -17,12 +17,9 @@
 #include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerRagdollState: the host pinger knocked down
 
 #include <chrono>
-#include <mutex>
 
 namespace coop::device_occupancy {
 namespace {
-
-using claim_table::SendClaim;
 
 // The desk FSM-hold (host-authored). While a peer's ping state machine runs, the desk is
 // functionally that peer's even after it physically dismounts (the machine keeps consuming
@@ -91,20 +88,11 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
     }
     if (g_pingerDownSlot != 0xFF) pinger = 0xFF;  // the branch below frees a machine-held entry
     if (pinger != 0xFF) {
-        bool inserted = false;
-        {
-            std::lock_guard<std::mutex> lk(claim_table::Mutex());
-            auto it = claim_table::Busy().find(kDeskClaim);
-            if (it == claim_table::Busy().end()) {
-                claim_table::Busy()[kDeskClaim] = pinger;
-                inserted = true;
-            }
-            // Held by someone else: a physical holder won a race window; leave it (never force-exit
-            // a sitting player from here).
-        }
-        if (inserted) {
+        // Held by someone else (or already by the pinger): a physical holder won a race window; leave it (never
+        // force-exit a sitting player from here).
+        if (claim_table::Holder(kDeskClaim) == 0xFF &&
+            claim_table::Grant(s, kDeskClaim, pinger, claim_table::GrantCause::FsmHold).granted) {
             g_deskFsmHold = true;
-            SendClaim(s, kDeskClaim, pinger, true);
             UE_LOGI("device_occupancy: desk FSM-hold asserted for pinging slot %u",
                     static_cast<unsigned>(pinger));
         }
@@ -112,15 +100,10 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
         // The ping ended (or its setter left) while our machine entry stands: release it. A
         // physical grant in between cleared the hold flag, so a sitting player's claim is never
         // torn down here.
-        uint8_t held = 0xFF;
-        {
-            std::lock_guard<std::mutex> lk(claim_table::Mutex());
-            auto it = claim_table::Busy().find(kDeskClaim);
-            if (it != claim_table::Busy().end()) { held = it->second; claim_table::Busy().erase(it); }
-        }
+        const uint8_t held = claim_table::Holder(kDeskClaim);
+        claim_table::End(s, kDeskClaim, claim_table::EndWhy::FsmEnd);
         g_deskFsmHold = false;
         if (held != 0xFF) {
-            SendClaim(s, kDeskClaim, held, false);
             UE_LOGI("device_occupancy: desk FSM-hold released (ping ended, slot %u)",
                     static_cast<unsigned>(held));
         }
