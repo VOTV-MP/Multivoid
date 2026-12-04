@@ -176,6 +176,10 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // EX_CallMath, so this entry alone does nothing: prop_coingun_C in
                                    // kExSpawnSourceClasses lets the Func-thunk drain reach
                                    // world_actor_sync::HostEnrollExSpawn, which allocates the eid.
+    L"waspSwarm_C",                // a wasp nest's swarm, minted by the nest's loop (prop_waspnest_C)
+    L"wendigoDreamer_C",           // the wend skull's wendigo, minted by its ignite (prop_wendSkull_C)
+    L"wendussy_C",                 // and its ten
+    L"fire_C",                     // a ground fire: the bomb bottle's break mints two (prop_bombBottle_C)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

@@ -1522,12 +1522,12 @@ enum class ReliableKind : uint16_t {
     // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
     // reserved for one asker. Never relayed. ButterChurnAskPayload.
     ButterChurnAsk = 309,
-    // HOST->ALL: a prop verb family's prop (coop/props/prop_verb_sync: the treasure chest, the bee box) whose state a verb or
+    // HOST->ALL: a prop verb family's prop (coop/props/prop_verb_sync and its families, prop_verb_*) whose state a verb or
     // its own tick changed; to a joiner, every one at its ready edge (`join`); to one asker, a refusal's state, or the grant
     // of a two-phase verb (`granted`), which its copy runs on its own side. Never relayed; not pre-world.
     // PropVerbStatePayload.
     PropVerbState = 357,
-    // CLIENT->HOST: this client's verb on such a prop (a chest's open or gold, a hive's bees or honey), refused on its copy
+    // CLIENT->HOST: this client's verb on such a prop (a chest's open, a hive's bees, a family's own), refused on its copy
     // and asked, and its answer to a grant (done or not). The host judges the sender's reach and the prop's state and runs
     // the verb on its own copy; a two-phase verb is reserved for one asker. Never relayed. PropVerbAskPayload.
     PropVerbAsk = 358,
@@ -2687,8 +2687,9 @@ struct ButterChurnAskPayload {
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
 
-// A prop verb family's prop (PropVerbState): its element id, its kind (the family's: 1 a treasure chest, 2 a bee box), its
-// flags (a chest's 1 key, 2 open, 4 gold; a hive's 1 bees, 2 full) and its value (a hive's honey, in steps of ten).
+// A prop verb family's prop (PropVerbState): its element id, its kind and what its flags and value hold, each the family's
+// (coop/props/prop_verb_*: 1 a treasure chest, its 1 key, 2 open, 4 gold; 2 a bee box, its 1 bees, 2 full, and its honey
+// in steps of ten as the value). The client checks each against its family before its copy is looked up.
 struct PropVerbStatePayload {
     uint32_t eid;
     uint8_t  kind;
@@ -2699,13 +2700,14 @@ struct PropVerbStatePayload {
 };
 static_assert(sizeof(PropVerbStatePayload) == 12, "PropVerbStatePayload must be 12 bytes");
 
-// A client's verb on a prop verb family's prop, or its answer to a grant (PropVerbAsk): the prop's element id and the op
-// (1 a chest's open, 2 its gold, 3 a hive's bees, 4 its honey; 5 the bees went in, 6 they did not, 7 the honey was taken,
-// 8 it was not).
+// A client's verb on a prop verb family's prop, or its answer to a grant (PropVerbAsk): the prop's element id (0 for an op
+// of no prop) and the op (1 a chest's open, 2 its gold, 3 a hive's bees, 4 its honey; 5 the bees went in, 6 they did not,
+// 7 the honey was taken, 8 it was not; each later family's ops in its own file), and the op's argument bytes, zero for an
+// op that takes none (its family judges them).
 struct PropVerbAskPayload {
     uint32_t eid;
     uint8_t  op;
-    uint8_t  pad[3];  // zero
+    uint8_t  arg[3];
 };
 static_assert(sizeof(PropVerbAskPayload) == 8, "PropVerbAskPayload must be 8 bytes");
 

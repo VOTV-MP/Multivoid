@@ -27,7 +27,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/world/world_instances.h"
+#include "ue_wrap/core/object_index.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -56,7 +56,7 @@ constexpr size_t   kMaxPending = 8;
 constexpr uint64_t kRefusalSayMs = 10000;
 constexpr uint64_t kBodyWaitMs = 10000;  // a head that waits longer for a body that has taken a pose is refused
 constexpr size_t   kMaxHeld = 4096;      // the switch lane's bound
-constexpr int      kCap = 256;           // the props of one class a joiner is sent
+constexpr uint64_t kSweepMs = 250;      // a swept family's props are read four times a second
 
 N::Session* g_session = nullptr;
 bool g_watched = false;
@@ -64,8 +64,7 @@ bool g_settled = false;
 void* g_applying = nullptr;
 Counts g_counts;
 bool g_unaskedSaid = false;
-bool g_snapshotFullSaid = false;
-void* g_found[kCap];
+uint64_t g_sweepAt = 0;
 
 bool GateOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_verb_gate_off);
@@ -88,17 +87,22 @@ const Family* FamilyOf(void* prop, uint8_t& kind) {
     kind = 0;
     if (!prop || !R::IsLive(prop)) return nullptr;
     for (const Family* const* f = internal::Families(); *f; ++f)
-        if ((kind = (*f)->kindOf(prop)) != 0) return *f;
+        if ((*f)->kindOf && (kind = (*f)->kindOf(prop)) != 0) return *f;
     return nullptr;
 }
 const Family* FamilyOfVerb(uint8_t op) {
     for (const Family* const* f = internal::Families(); *f; ++f)
-        if ((*f)->ownsVerb(op)) return *f;
+        if ((*f)->ownsVerb && (*f)->ownsVerb(op)) return *f;
     return nullptr;
 }
 const Family* FamilyOfAnswer(uint8_t op) {
     for (const Family* const* f = internal::Families(); *f; ++f)
-        if ((*f)->ownsAnswer(op)) return *f;
+        if ((*f)->ownsAnswer && (*f)->ownsAnswer(op)) return *f;
+    return nullptr;
+}
+const Family* FamilyOfKind(uint8_t kind) {
+    for (const Family* const* f = internal::Families(); *f; ++f)
+        if ((*f)->ownsKind && (*f)->ownsKind(kind)) return *f;
     return nullptr;
 }
 
@@ -108,12 +112,13 @@ void* PropOfEid(uint32_t eid) {
     return FamilyOf(prop, kind) ? prop : nullptr;
 }
 
-// `retry`: an answer's resend, which says nothing more than the first send did.
-bool SendAsk(uint32_t eid, uint8_t op, bool retry = false) {
-    if (!eid || !g_session) return false;
+// `retry`: an answer's resend, which says nothing more than the first send did. `eid` 0 only for an op of no prop.
+bool SendAsk(uint32_t eid, uint8_t op, bool retry = false, const uint8_t* arg = nullptr) {
+    if (!g_session) return false;
     N::PropVerbAskPayload p{};
     p.eid = eid;
     p.op = op;
+    if (arg) for (int i = 0; i < 3; ++i) p.arg[i] = arg[i];
     const bool ok = g_session->SendReliable(N::ReliableKind::PropVerbAsk, &p, sizeof(p));
     if (ok) ++g_counts.asked;
     if (!retry || ok) UE_LOGI("prop_verb: CLIENT asked the host op %u of prop eid %u (ok=%d)", op, eid, ok ? 1 : 0);
@@ -139,8 +144,9 @@ std::map<uint32_t, Res> g_res;
 // ---- the host's told states: a change goes out when it differs from what the clients were last told ----
 
 std::map<uint32_t, uint64_t> g_told;
-uint64_t Sig(const N::PropVerbStatePayload& p) {
-    return (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32) | static_cast<uint32_t>(p.value);
+uint64_t Sig(const N::PropVerbStatePayload& p, const Family* fam) {
+    return (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32) |
+           (fam && fam->flagsOnly ? 0u : static_cast<uint32_t>(p.value));
 }
 
 // ---- the host's judge ----
@@ -187,7 +193,9 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropVerbAskPayload& p) {
         internal::Refuse(s, slot, p.eid, Why::Dead, PropOfEid(p.eid));
         return true;
     }
-    const EL::IntentSubject subject = EL::IntentTarget::ForClientIntent(s, slot, kReachUU)
+    if (fam->targetless && fam->targetless(p.op)) return !fam->judge || fam->judge(s, slot, nullptr, p);
+    const float reach = fam->reachOf && fam->reachOf(p.op) > 0.f ? fam->reachOf(p.op) : kReachUU;
+    const EL::IntentSubject subject = EL::IntentTarget::ForClientIntent(s, slot, reach)
                                           .Resolve(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (subject.outcome == EL::IntentOutcome::NoBody) {
         Slot& sl = g_slots[slot];
@@ -203,7 +211,9 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropVerbAskPayload& p) {
         return true;
     }
     uint8_t kind = 0;
-    void* const prop = FamilyOf(subject.actor, kind) == fam ? subject.actor : nullptr;
+    void* const prop = FamilyOf(subject.actor, kind) == fam || (fam->targets && subject.actor && fam->targets(subject.actor, p.op))
+                           ? subject.actor
+                           : nullptr;
     if (!prop || subject.outcome == EL::IntentOutcome::NoRow || subject.outcome == EL::IntentOutcome::StaleDead ||
         subject.outcome == EL::IntentOutcome::WrongType) {
         internal::Refuse(s, slot, p.eid, Why::NoProp, nullptr);
@@ -214,7 +224,7 @@ bool Execute(N::Session& s, uint8_t slot, const N::PropVerbAskPayload& p) {
                          prop);
         return true;
     }
-    return fam->judge(s, slot, prop, p.op);
+    return !fam->judge || fam->judge(s, slot, prop, p);
 }
 
 // ---- the client's held states ----
@@ -253,12 +263,83 @@ bool TakeState(const N::PropVerbStatePayload& p) {
     }
     if (p.granted) {
         ++g_counts.grantsRun;
-        const uint8_t answer = fam->runGrant(prop, p.granted);
+        const uint8_t answer = fam->runGrant ? fam->runGrant(prop, p.granted) : (fam->answerNot ? fam->answerNot(p.granted) : 0);
         if (answer) SendAnswer(p.eid, answer);
     }
     internal::ApplyScope applying(prop);
-    fam->write(prop, p, p.join != 0);
+    if (fam->write) fam->write(prop, p, p.join != 0);
     return true;
+}
+
+// ---- the families' props: each class of each family and its subclasses, from the object index ----
+
+// The concrete classes under the families' classes (all, or the swept families' alone), found again when the index's
+// class set moves: asking for each class's instances walked every listed class, a pass of 40 classes four times a second
+// (about 6 ms each on a lived-in save).
+struct ClassSet {
+    uint64_t version = ~0ull;
+    std::vector<void*> bases;
+    std::vector<void*> classes;
+};
+ClassSet g_all, g_swept;
+
+const std::vector<void*>& ClassesOf(bool sweptOnly) {
+    ClassSet& set = sweptOnly ? g_swept : g_all;
+    std::vector<void*> bases;
+    for (const Family* const* f = internal::Families(); *f; ++f)
+        if ((*f)->classes && (!sweptOnly || (*f)->swept))
+            for (const wchar_t* const* cls = (*f)->classes; *cls; ++cls) bases.push_back(ue_wrap::object_index::ClassByName(*cls));
+    if (set.version == ue_wrap::object_index::ClassSetVersion() && bases == set.bases) return set.classes;
+    set.version = ue_wrap::object_index::ClassSetVersion();
+    set.bases = std::move(bases);
+    set.classes.clear();
+    ue_wrap::object_index::ForEachClass(
+        [](void* ctx, void* cls, void*) {
+            ClassSet& out = *static_cast<ClassSet*>(ctx);
+            int hops = 0;
+            for (void* c = cls; c && hops < 16; c = R::SuperStructOf(c), ++hops)
+                for (void* b : out.bases)
+                    if (b && c == b) {
+                        out.classes.push_back(cls);
+                        return;
+                    }
+        },
+        &set);
+    return set.classes;
+}
+
+// The live props of the families (all, or the swept ones), each with an element id; none while the index is not seeded.
+std::vector<void*>& FamilyProps(bool sweptOnly) {
+    static std::vector<void*> found;
+    found.clear();
+    if (!ue_wrap::object_index::IsSeeded()) return found;
+    for (void* cls : ClassesOf(sweptOnly))
+        ue_wrap::object_index::ForEachInstance(
+            cls, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &found);
+    size_t n = 0;
+    for (void* o : found)
+        if (o && R::IsLive(o) && !R::NameStartsWith(R::NameOf(o), L"Default__") && internal::EidOf(o)) found[n++] = o;
+    found.resize(n);
+    return found;
+}
+
+// HOST: the swept families' props read and a change sent (Changed), four times a second.
+void Sweep() {
+    if (!internal::IsHost() || !g_session->connected()) return;
+    const uint64_t now = N::NowMs();
+    if (now < g_sweepAt) return;
+    g_sweepAt = now + kSweepMs;
+    for (void* prop : FamilyProps(true)) {
+        // A prop's first reading is only noted: every peer loaded the same prop, and a joiner has the snapshot.
+        uint8_t kind = 0;
+        const Family* const fam = FamilyOf(prop, kind);
+        N::PropVerbStatePayload p{};
+        p.eid = internal::EidOf(prop);
+        p.kind = kind;
+        if (!fam || !fam->read || !fam->read(prop, p)) continue;
+        if (g_told.emplace(p.eid, Sig(p, fam)).second) continue;
+        internal::Changed(prop);
+    }
 }
 
 }  // namespace
@@ -268,7 +349,7 @@ bool TakeState(const N::PropVerbStatePayload& p) {
 namespace internal {
 
 const Family* const* Families() {
-    static const Family* const kAll[] = {&kChestHive, nullptr};
+    static const Family* const kAll[] = {&kChestHive, &kWaspNest, nullptr};
     return kAll;
 }
 
@@ -290,7 +371,7 @@ bool AskOrRun(void* prop, uint8_t op) {
         return false;
     }
     const uint32_t eid = EidOf(prop);
-    if (SendAsk(eid, op)) return true;
+    if (eid && SendAsk(eid, op)) return true;
     if (!g_unaskedSaid) {
         g_unaskedSaid = true;
         if (!eid) UE_LOGW("prop_verb: CLIENT the prop has no element id yet -- the verb runs on this copy alone (said once)");
@@ -341,14 +422,14 @@ bool SendState(void* prop, int slot, uint8_t granted, bool quiet, bool join) {
     N::PropVerbStatePayload p{};
     p.eid = EidOf(prop);
     p.kind = kind;
-    if (!fam || !p.eid || !fam->read(prop, p)) return false;
+    if (!fam || !p.eid || !fam->read || !fam->read(prop, p)) return false;
     p.granted = granted;
     p.join = join ? 1 : 0;
     const bool ok = slot >= 0
                         ? g_session->SendReliableToSlot(static_cast<uint8_t>(slot), N::ReliableKind::PropVerbState, &p, sizeof(p))
                         : g_session->SendReliable(N::ReliableKind::PropVerbState, &p, sizeof(p));
     if (slot < 0 && ok) {
-        g_told[p.eid] = Sig(p);
+        g_told[p.eid] = Sig(p, fam);
         ++g_counts.changes;
     }
     if (!quiet || !ok)
@@ -364,9 +445,9 @@ void Changed(void* prop) {
     N::PropVerbStatePayload p{};
     p.eid = EidOf(prop);
     p.kind = kind;
-    if (!fam || !p.eid || !fam->read(prop, p)) return;
+    if (!fam || !p.eid || !fam->read || !fam->read(prop, p)) return;
     const auto it = g_told.find(p.eid);
-    if (it != g_told.end() && it->second == Sig(p)) return;
+    if (it != g_told.end() && it->second == Sig(p, fam)) return;
     SendState(prop, -1, 0, false);
 }
 
@@ -389,6 +470,15 @@ void LocalDeny() {
 
 Counts& CountsRef() { return g_counts; }
 
+bool Live() { return IsClient() && g_session->connected(); }
+
+bool Ask(void* prop, uint8_t op, uint8_t a0, uint8_t a1, uint8_t a2) {
+    const uint32_t eid = prop ? EidOf(prop) : 0u;
+    if (prop && !eid) return false;
+    const uint8_t arg[3] = {a0, a1, a2};
+    return SendAsk(eid, op, false, arg);
+}
+
 }  // namespace internal
 
 Counts Read() {
@@ -402,16 +492,21 @@ void Install(N::Session* session) {
     if (g_watched) return;
     g_watched = true;
     for (const Family* const* f = internal::Families(); *f; ++f) {
-        (*f)->declareFields();
-        (*f)->install();
+        if ((*f)->declareFields) (*f)->declareFields();
+        if ((*f)->install) (*f)->install();
     }
 }
 
 void Tick() {
     if (g_watched && !g_settled) {
         bool all = true;
-        for (const Family* const* f = internal::Families(); *f; ++f) all = (*f)->settle() && all;
+        for (const Family* const* f = internal::Families(); *f; ++f) all = (!(*f)->settle || (*f)->settle()) && all;
         g_settled = all;
+    }
+    if (g_session && g_session->running()) {
+        const uint64_t now = N::NowMs();
+        for (const Family* const* f = internal::Families(); *f; ++f)
+            if ((*f)->tick) (*f)->tick(now);
     }
     if (internal::IsClient() && !g_pendingAnswer.empty()) {
         for (auto it = g_pendingAnswer.begin(); it != g_pendingAnswer.end();)
@@ -426,23 +521,14 @@ void Tick() {
             return N::Served::Done;
         });
     }
+    Sweep();
 }
 
 void SendJoinSnapshotForSlot(int slot) {
     if (!internal::IsHost() || slot <= 0) return;
     int sent = 0;
-    for (const Family* const* f = internal::Families(); *f; ++f) {
-        for (const wchar_t* const* cls = (*f)->classes; *cls; ++cls) {
-            const int n = ue_wrap::world_instances::Find(*cls, g_found, kCap);
-            if (n >= kCap && !g_snapshotFullSaid) {
-                g_snapshotFullSaid = true;
-                UE_LOGW("prop_verb: HOST %d props of one class fill the join snapshot's bound -- a joiner may miss some "
-                        "(said once)", kCap);
-            }
-            for (int i = 0; i < n; ++i)
-                if (internal::SendState(g_found[i], slot, 0, true, true)) ++sent;
-        }
-    }
+    for (void* prop : FamilyProps(false))
+        if (internal::SendState(prop, slot, 0, true, true)) ++sent;
     if (sent) UE_LOGI("prop_verb: HOST sent %d props to joining slot %d", sent, slot);
 }
 
@@ -463,7 +549,8 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
         }
         const auto it = g_res.find(p.eid);
         const bool holder = it != g_res.end() && it->second.slot == slot &&
-                            (fam->answerDone(it->second.grant) == p.op || fam->answerNot(it->second.grant) == p.op);
+                            ((fam->answerDone && fam->answerDone(it->second.grant) == p.op) ||
+                             (fam->answerNot && fam->answerNot(it->second.grant) == p.op));
         if (!holder && !HolderOff()) {
             internal::Refuse(*g_session, slot, p.eid, Why::NotHolder, prop);
             return;
@@ -475,19 +562,27 @@ void OnAsk(int senderSlot, const N::PropVerbAskPayload& p) {
             grant = it->second.grant;
             g_res.erase(it);
         }
-        if (grant && fam->answerNot(grant) == p.op) {
+        if (grant && fam->answerNot && fam->answerNot(grant) == p.op) {
             ++g_counts.released;
             UE_LOGI("prop_verb: HOST slot %u's grant on prop eid %u did not run -- the reservation is released",
                     static_cast<unsigned>(slot), p.eid);
             internal::SendState(prop, slot, 0, true);
             return;
         }
-        fam->answer(*g_session, slot, prop, p.op, heldClass);
+        if (fam->answer) fam->answer(*g_session, slot, prop, p.op, heldClass);
         return;
     }
+    // A stream the family takes at the receive edge (a tripod's turns): judged now, or queued when it must wait.
+    if (const Family* const fam = FamilyOfVerb(p.op); fam && fam->immediate && fam->immediate(p.op) && Execute(*g_session, slot, p))
+        return;
     N::PropVerbAskPayload copy = p;
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending))
         internal::Refuse(*g_session, slot, p.eid, Why::QueueFull, nullptr);
+}
+
+bool WellFormed(const N::PropVerbStatePayload& p) {
+    const Family* const fam = FamilyOfKind(p.kind);
+    return fam && fam->valid && fam->valid(p);
 }
 
 void OnState(const N::PropVerbStatePayload& p) {
@@ -500,7 +595,7 @@ void OnState(const N::PropVerbStatePayload& p) {
     // A grant for a copy not bound or not live is answered at once with its release: the reservation holds the prop.
     if (p.granted) {
         for (const Family* const* f = internal::Families(); *f; ++f)
-            if (const uint8_t no = (*f)->answerNot(p.granted)) {
+            if (const uint8_t no = (*f)->answerNot ? (*f)->answerNot(p.granted) : 0) {
                 SendAnswer(p.eid, no);
                 return;
             }
@@ -531,6 +626,8 @@ void OnPeerLeft(uint8_t slot) {
 }
 
 void OnClientWorldReady() {
+    for (const Family* const* f = internal::Families(); *f; ++f)
+        if ((*f)->reset) (*f)->reset();
     g_held.clear();
     g_kept.clear();
     g_holdGrants = false;
@@ -548,7 +645,7 @@ void OnDisconnect() {
     g_told.clear();
     g_counts = Counts{};
     g_unaskedSaid = false;
-    g_snapshotFullSaid = false;
+    g_sweepAt = 0;
 }
 
 namespace dev {
@@ -561,7 +658,7 @@ bool Seed(void* prop, uint8_t flags, int32_t value) {
     p.kind = kind;
     p.flags = flags;
     p.value = value;
-    fam->write(prop, p, false);
+    if (fam->write) fam->write(prop, p, false);
     return internal::SendState(prop, -1, 0, false);
 }
 

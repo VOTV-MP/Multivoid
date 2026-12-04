@@ -35,7 +35,10 @@ void SendJoinSnapshotForSlot(int slot);
 // grant is judged here at once.
 void OnAsk(int senderSlot, const coop::net::PropVerbAskPayload& p);
 
-// CLIENT: the host's state, its length checked by the dispatcher.
+// CLIENT, the dispatcher: whether the host's state is well formed for its kind's family (its flags, grant and value).
+bool WellFormed(const coop::net::PropVerbStatePayload& p);
+
+// CLIENT: the host's state, its length and form checked by the dispatcher.
 void OnState(const coop::net::PropVerbStatePayload& p);
 
 // CLIENT (coop/props/remote_prop): a prop copy was bound to element id `eid`; a state held for it is applied.
