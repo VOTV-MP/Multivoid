@@ -28,11 +28,12 @@ using coop::rig_verdict::Outcome;
 
 namespace {
 
-enum HS { H_Start, H_Settle, H_Ready, H_Land1, H_Obs1, H_Land2, H_Obs2, H_Drop };
+enum HS { H_Start, H_Settle, H_Ready, H_Land1, H_Obs1, H_Land2, H_Obs2, H_Drop, H_Arm, H_KeepLand };
 int g_h = H_Start;
 ue_wrap::CachedObjRef g_subject;
 std::wstring g_key;
 Owned g_last;   // the host's own owned fields as of the last tick: what a land must leave them at
+Owned g_armed;  // the clientkeep arm: what the client wrote to its own copy before the host's record
 int g_base = 0;   // the host's lands of the key when the leg began: the leg's land is the next
 uint32_t g_n0 = 0;   // the host's owned re-publishes when the drill began: what it says to the observer is the count since
 bool g_toggled = false;
@@ -86,6 +87,44 @@ bool CameraBitsOn(void* cam, void* me, const Owned& o) {
     return false;
 }
 
+// The clientkeep arm's verdict: `land` is what the client's copy read at the land of the host's record. fired is the field
+// every peer keeps, so the client's own value must stand; opened is the host-only control of the same class, so it must take
+// the host's value, which also shows the record did land. The two are said in that order: a record that landed nothing at all
+// leaves fired kept and would otherwise read as a pass.
+void JudgeKeep(const Owned& land) {
+    if (land.b != g_armed.b) {
+        Verdict(Outcome::Fail, "a host record wrote a field owned on every peer: the client's fired was %d, the land left %d (the host holds %d)",
+                g_armed.b, land.b, g_last.b);
+        return;
+    }
+    if (land.a != g_last.a) {
+        Verdict(Outcome::Fail, "a host-only field did not take the host's value on the client: opened was %d, the land left %d (the host holds %d)",
+                g_armed.a, land.a, g_last.a);
+        return;
+    }
+    Verdict(Outcome::Pass, "the client kept its own fired (%d) against the host's record (%d) and took the host's opened (%d)",
+            land.b, g_last.b, land.a);
+}
+
+void KeepStep(N::Session& s, void* actor) {
+    std::string r;
+    if (g_h == H_Arm) {
+        if (!Rest("c-armed ", &r)) { Late("the client never armed its copy"); return; }
+        if (!ParseOwned(r, &g_armed)) return Invalid("the client's armed line could not be read");
+        if (!actor || !Read(actor, g_last)) return Invalid("the host's prop does not read");
+        if (g_armed.a == g_last.a || g_armed.b == g_last.b) return Invalid("the client's armed values do not differ from the host's");
+        if (!coop::prop_save_data::Publish(&s, actor, g_key)) return Invalid("the host could not publish its record");
+        Fact("the host published its record %ls: %s; the client's copy holds %s", g_key.c_str(), Text(g_last).c_str(), Text(g_armed).c_str());
+        Say("pub");
+        Go(g_h, H_KeepLand);
+        return;
+    }
+    Owned land;
+    if (!Rest("c-land ", &r)) { Late("the host's record never landed on the client's copy"); return; }
+    if (!ParseOwned(r, &land)) return Invalid("the client's land line could not be read");
+    JudgeKeep(land);
+}
+
 void DropStep() {
     std::string r;
     if (!Rest("dropped ", &r)) { Late("the client never named the camera it dropped", kDropHostTicks); return; }
@@ -133,16 +172,22 @@ void HostStep(N::Session& s) {
             Late("the prop never got a key the index names");
             return;
         }
-        if (!IsKerfusArm() && !CameraBitsOn(actor, me, g_last)) {
+        if (!IsKerfusArm() && !IsGunArm() && !CameraBitsOn(actor, me, g_last)) {
             Late("the host's camera never took active and isLight on");
             return;
         }
-        Fact("the host's %s %ls holds %s", ArmOf() == Arm::Kerfus ? "kerfus" : "camera", g_key.c_str(), Text(g_last).c_str());
+        Fact("the host's %s %ls holds %s", IsGunArm() ? "gun" : ArmOf() == Arm::Kerfus ? "kerfus" : "camera", g_key.c_str(), Text(g_last).c_str());
         Say("ref " + RefText(g_key, g_last));
         Go(g_h, H_Ready);
         return;
     }
     case H_Ready:
+        if (ArmOf() == Arm::ClientKeep) {   // the second client takes no step in this arm
+            if (!Seen("c-ready")) { Late("the client never said its copy holds the prop"); return; }
+            Say("go-ck");
+            Go(g_h, H_Arm);
+            return;
+        }
         if (!Seen("c-ready") || !Seen("o-ready")) { Late("the clients never said their copies hold the prop"); return; }
         g_base = LandCount(g_key);
         g_n0 = coop::prop_save_data::dev::RepublishedOwn();
@@ -184,6 +229,10 @@ void HostStep(N::Session& s) {
     case H_Drop:
         DropStep();
         return;
+    case H_Arm:
+    case H_KeepLand:
+        KeepStep(s, actor);
+        return;
     }
 }
 
@@ -192,6 +241,7 @@ void HostReset() {
     g_subject.Reset();
     g_key.clear();
     g_last = Owned{};
+    g_armed = Owned{};
     g_base = 0;
     g_n0 = 0;
     g_toggled = false;

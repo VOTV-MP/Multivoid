@@ -61,7 +61,8 @@ int g_stepTicks = 0;
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::fieldmask_drill);
-        return v == "camera" ? Arm::Camera : v == "kerfus" ? Arm::Kerfus : v == "drop" ? Arm::Drop : Arm::Off;
+        return v == "camera" ? Arm::Camera : v == "kerfus" ? Arm::Kerfus : v == "drop" ? Arm::Drop
+               : v == "clientkeep" ? Arm::ClientKeep : Arm::Off;
     }();
     return a;
 }
@@ -71,6 +72,7 @@ const char* TagOf(Arm arm) {
     case Arm::Camera: return "fieldmask-camera";
     case Arm::Kerfus: return "fieldmask-kerfus";
     case Arm::Drop:   return "fieldmask-drop";
+    case Arm::ClientKeep: return "fieldmask-clientkeep";
     default:          return "fieldmask-off";
     }
 }
@@ -156,6 +158,7 @@ void TickImpl(coop::net::Session& session) {
     if (!g_chatArmed) {
         DC::SeenHas(kPrefix);   // the first read starts the chat history
         coop::prop_save_data::dev::SetLandObserver(&OnLand);
+        if (arm == Arm::ClientKeep) DeclareClaims();
         g_chatArmed = g_observing = true;
     }
     if (WhoAmI() == Who::Host) {

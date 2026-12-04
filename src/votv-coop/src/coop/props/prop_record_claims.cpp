@@ -1,6 +1,7 @@
 // coop/props/prop_record_claims.cpp -- see coop/props/prop_record_claims.h.
 
 #include "coop/props/prop_record_claims.h"
+#include "prop_record_claims_table.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -12,38 +13,16 @@
 #include <utility>
 
 namespace coop::prop_record_claims {
+
+namespace table {
+
 namespace {
-
-namespace R  = ue_wrap::reflection;
-namespace SR = ue_wrap::save_record;
-
-// What the lanes declared of one class, by name: the whole class, or fields of its record.
-struct Claim {
-    bool                   whole = false;
-    std::vector<SR::RecordField> fields;
-};
-// Transparent comparator so the per-tick re-declaration can LOOK UP a `const wchar_t*`
-// without minting a std::wstring for it -- every claimed name is past the small-string buffer, so
-// a plain map allocated one per lane per net_pump tick to answer a question it already knew.
-std::map<std::wstring, Claim, std::less<>> g_claims;
-
-// What the claims come to for one UClass.
-struct Resolved {
-    bool                   whole = false;
-    std::vector<SR::RecordField> fields;
-};
-std::map<void*, Resolved> g_resolved;
-
-// The keep's session counts: elements replaced per class, the refusals for want of the host's own value, and the
-// (slot, class) pairs whose first keep was said. A stream of intents is never a stream of lines.
-constexpr size_t kMaxKeptSaid = 32;
-std::map<std::wstring, uint32_t> g_ownedFieldsKept;
-uint32_t g_ownedCaptureFailed = 0;
-std::set<std::pair<uint8_t, std::wstring>> g_keptSaid, g_failedSaid;
-
 bool Same(const SR::RecordField& a, const SR::RecordField& b) {
     return a.group == b.group && a.outer == b.outer && a.first == b.first && a.count == b.count;
 }
+}  // namespace
+
+bool Addressable(const SR::RecordField& f) { return f.group <= SR::RecordGroup::Names && f.count > 0; }
 
 bool Holds(const std::vector<SR::RecordField>& list, const SR::RecordField& f) {
     for (const SR::RecordField& g : list)
@@ -51,22 +30,67 @@ bool Holds(const std::vector<SR::RecordField>& list, const SR::RecordField& f) {
     return false;
 }
 
+Added AddFields(Claims& claims, const wchar_t* className, std::initializer_list<SR::RecordField> fields, KeepScope scope) {
+    for (const SR::RecordField& f : fields)
+        if (!Addressable(f)) return Added::Refused;
+    auto it = claims.find(className);
+    const auto listOf = [scope](Claim& c) -> std::vector<SR::RecordField>& {
+        return scope == KeepScope::EveryPeer ? c.everyPeer : c.fields;
+    };
+    bool fresh = false;
+    for (const SR::RecordField& f : fields)
+        if (it == claims.end() || !Holds(listOf(it->second), f)) { fresh = true; break; }
+    if (!fresh) return Added::Already;
+    if (it == claims.end()) it = claims.emplace(std::wstring(className), Claim{}).first;
+    for (const SR::RecordField& f : fields)
+        if (!Holds(listOf(it->second), f)) listOf(it->second).push_back(f);
+    return Added::Changed;
+}
+
+bool AddWhole(Claims& claims, const wchar_t* className) {
+    auto it = claims.find(className);
+    if (it != claims.end() && it->second.whole) return false;
+    if (it == claims.end()) it = claims.emplace(std::wstring(className), Claim{}).first;
+    it->second.whole = true;
+    return true;
+}
+
+}  // namespace table
+
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace SR = ue_wrap::save_record;
+
+table::Claims g_claims;
+std::map<void*, table::Resolved> g_resolved;
+
+// The keep's session counts: elements replaced per class, the refusals for want of the receiver's own value, and the
+// (slot, class) pairs whose first keep was said. A stream of intents is never a stream of lines.
+constexpr size_t kMaxKeptSaid = 32;
+std::map<std::wstring, uint32_t> g_ownedFieldsKept;
+uint32_t g_ownedCaptureFailed = 0;
+std::set<std::pair<uint8_t, std::wstring>> g_keptSaid, g_failedSaid;
+
+uint32_t FieldKey(const SR::RecordField& f) {
+    return static_cast<uint32_t>(f.group) << 24 | static_cast<uint32_t>(f.outer) << 16 | static_cast<uint32_t>(f.first) << 8 | f.count;
+}
+
+// The declarations refused as unaddressable, by class and field: each is said once.
+std::set<std::pair<std::wstring, uint32_t>> g_refusedSaid;
+
 // The claim is by NAME because a lane declares its class before that class is loaded; the
 // resolved answer is cached per UClass, so the name compare happens once per class. ClassByName is one hash probe, a miss
 // (a claimed class this world has not loaded) included: FindClass would walk the whole object array for each such name.
-const Resolved& ResolveFor(void* cls) {
+const table::Resolved& ResolveFor(void* cls) {
     const auto it = g_resolved.find(cls);
     if (it != g_resolved.end()) return it->second;
-    Resolved r;
-    for (const auto& row : g_claims) {
-        void* oc = ue_wrap::object_index::ClassByName(row.first.c_str());
-        if (!oc || !(cls == oc || R::IsDescendantOfAny(cls, &oc, 1))) continue;
-        if (row.second.whole) { r.whole = true; break; }   // a whole class has no fields left to name
-        for (const SR::RecordField& f : row.second.fields)
-            if (!Holds(r.fields, f)) r.fields.push_back(f);
-    }
-    if (r.whole) r.fields.clear();
-    return g_resolved.emplace(cls, std::move(r)).first->second;
+    return g_resolved
+        .emplace(cls, table::Resolve(g_claims, [cls](const std::wstring& name) {
+                     void* oc = ue_wrap::object_index::ClassByName(name.c_str());
+                     return oc && (cls == oc || R::IsDescendantOfAny(cls, &oc, 1));
+                 }))
+        .first->second;
 }
 
 }  // namespace
@@ -78,24 +102,29 @@ void DeclareClassOwnedElsewhere(const wchar_t* className) {
     // clearing unconditionally emptied this cache ~60 times a second: Covers then re-resolved every
     // claimed name with FindClass per UClass forever, and a name whose class this world never loads
     // is a miss, which walks the whole object array and is never cached.
-    auto it = g_claims.find(className);
-    if (it != g_claims.end() && it->second.whole) return;
-    if (it == g_claims.end()) it = g_claims.emplace(std::wstring(className), Claim{}).first;
-    it->second.whole = true;
-    g_resolved.clear();
+    if (table::AddWhole(g_claims, className)) g_resolved.clear();
 }
 
-void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<SR::RecordField> fields) {
+void DeclareFieldsOwnedElsewhere(const wchar_t* className, std::initializer_list<SR::RecordField> fields, KeepScope scope) {
     if (!className || !*className) return;
-    auto it = g_claims.find(className);
-    bool fresh = false;
-    for (const SR::RecordField& f : fields)
-        if (it == g_claims.end() || !Holds(it->second.fields, f)) { fresh = true; break; }
-    if (!fresh) return;
-    if (it == g_claims.end()) it = g_claims.emplace(std::wstring(className), Claim{}).first;
-    for (const SR::RecordField& f : fields)
-        if (!Holds(it->second.fields, f)) it->second.fields.push_back(f);
-    g_resolved.clear();
+    switch (table::AddFields(g_claims, className, fields, scope)) {
+    case table::Added::Changed:
+        g_resolved.clear();
+        return;
+    case table::Added::Already:
+        return;
+    case table::Added::Refused:
+        break;
+    }
+    for (const SR::RecordField& f : fields) {
+        if (table::Addressable(f)) continue;
+        // A lane declares from its Install, re-entered every tick: the refusal is said once per field.
+        if (g_refusedSaid.emplace(className, FieldKey(f)).second)
+            UE_LOGE("prop_record_claims: %ls's declared field (group %u, outer %u, first %u, count %u) is not one a record can "
+                    "address -- the whole declaration is refused, so nothing is kept",
+                    className, static_cast<unsigned>(f.group), static_cast<unsigned>(f.outer), static_cast<unsigned>(f.first),
+                    static_cast<unsigned>(f.count));
+    }
 }
 
 bool ClassOwned(void* cls) {
@@ -108,11 +137,20 @@ std::vector<SR::RecordField> OwnedFieldsFor(void* actor) {
     return ResolveFor(R::ClassOf(actor)).fields;
 }
 
+std::vector<SR::RecordField> EveryPeerFieldsFor(void* actor) {
+    if (!actor || g_claims.empty()) return {};
+    return ResolveFor(R::ClassOf(actor)).everyPeer;
+}
+
 void NoteKept(void* actor, uint8_t slot, uint32_t replaced) {
     if (!replaced) return;
     const std::wstring cls = R::ClassNameOf(actor);
     g_ownedFieldsKept[cls] += replaced;
-    if (g_keptSaid.size() < kMaxKeptSaid && g_keptSaid.insert({slot, cls}).second)
+    if (g_keptSaid.size() >= kMaxKeptSaid || !g_keptSaid.insert({slot, cls}).second) return;
+    if (slot == 0)   // the host is slot 0: this peer is a client, keeping an every-peer field against the host's record
+        UE_LOGI("prop_save_data: CLIENT kept its own value of an every-peer field of %ls over the host's record (%u element(s)); "
+                "said once per class", cls.c_str(), static_cast<unsigned>(replaced));
+    else
         UE_LOGI("prop_save_data: HOST kept its own value of a lane-owned field of %ls over slot %u's record (%u element(s)); "
                 "this pair is said once", cls.c_str(), static_cast<unsigned>(slot), static_cast<unsigned>(replaced));
 }

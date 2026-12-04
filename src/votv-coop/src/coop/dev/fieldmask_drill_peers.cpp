@@ -59,8 +59,9 @@ Owned g_ref;
 bool g_refKnown = false;
 
 // ---- the first client ----
-enum CS { C_Wait, C_Copy, C_Go1, C_Go2, C_Idle, D_Wait, D_Held, D_Find, D_Key };
+enum CS { C_Wait, C_Copy, C_Go1, C_Go2, C_Idle, D_Wait, D_Held, D_Find, D_Key, K_Arm, K_Land };
 int g_c = C_Wait;
+int g_keepBase = 0;   // the clientkeep arm: this client's lands of the key when it armed its copy; the host's record is the next
 bool g_dropA = false, g_dropB = false;
 ue_wrap::CachedObjRef g_held, g_thrown;
 std::vector<void*> g_cameras;
@@ -189,8 +190,30 @@ void ClientStep(N::Session& s) {
     case C_Copy:
         if (!copy || !IsSubject(copy) || LandCount(g_key) < 1) { Late("the client's copy never showed the host's record"); return; }
         Say("c-ready");
-        Go(g_c, C_Go1);
+        Go(g_c, ArmOf() == Arm::ClientKeep ? K_Arm : C_Go1);
         return;
+    case K_Arm: {
+        // The client's copy is set to the opposite of the host's at both bits by a direct write, and the host then publishes.
+        if (!Seen("go-ck")) { Late("the host never said to arm the client's copy"); return; }
+        if (!copy) return Invalid("the client's copy is gone");
+        Owned now;
+        if (!WriteBits(copy, g_ref.a == 0, g_ref.b == 0) || !Read(copy, now) || now.a == g_ref.a || now.b == g_ref.b)
+            return Invalid("the client's copy refused the armed values");
+        g_keepBase = LandCount(g_key);
+        Fact("the client armed its copy %ls: %s, the host holds %s", g_key.c_str(), Text(now).c_str(), Text(g_ref).c_str());
+        Say("c-armed " + std::to_string(now.a) + " " + std::to_string(now.b));
+        Go(g_c, K_Land);
+        return;
+    }
+    case K_Land: {
+        const Land* l = NthLand(g_key, g_keepBase + 1);
+        if (!l) { Late("the host's record never landed on the client's copy"); return; }
+        if (!l->o.ok) return Invalid("the client's copy does not read at the land");
+        Fact("the host's record landed on the client's copy: %s", Text(l->o).c_str());
+        Say("c-land " + std::to_string(l->o.a) + " " + std::to_string(l->o.b));
+        Go(g_c, C_Idle);
+        return;
+    }
     case C_Go1: {
         if (!Seen("go1")) { Late("the host never said leg 1"); return; }
         if (!copy) return Invalid("the client's copy is gone");
@@ -232,9 +255,9 @@ void Bad(const std::string& why) {
 }
 
 void ObserverStep() {
-    if (ArmOf() == Arm::Drop) {   // the drop arm is the first client's and the host's: this one only says so
+    if (ArmOf() == Arm::Drop || ArmOf() == Arm::ClientKeep) {   // these arms are the first client's and the host's: this one only says so
         if (g_o == O_Wait) {
-            Fact("drop: this client is slot %u, the observer, and takes no step in the drop arm",
+            Fact("%s: this client is slot %u, the observer, and takes no step in this arm", ArmOf() == Arm::Drop ? "drop" : "clientkeep",
                  static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
             Go(g_o, O_Idle);
         }
@@ -312,6 +335,7 @@ void PeerReset() {
     g_ref = Owned{};
     g_refKnown = false;
     g_c = C_Wait;
+    g_keepBase = 0;
     g_o = O_Wait;
     g_l0 = 0;
     g_bad = g_badSaid = g_sawForgedName = false;

@@ -12,7 +12,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::fieldmask_drill::detail {
 
-enum class Arm { Off, Camera, Kerfus, Drop };
+enum class Arm { Off, Camera, Kerfus, Drop, ClientKeep };
 enum class Who { Host, Client, Observer };
 
 // The step bound: a step that waits this many ticks for its event says INVALID and ends. It never decides a PASS or a FAIL.
@@ -30,6 +30,9 @@ inline constexpr float kEnergyEps = 5.f;
 // The drop arm's hand item: list_props' row of the camera and its class leaf.
 inline constexpr const wchar_t* kCameraRow = L"cam_b";
 inline constexpr const wchar_t* kCameraClass = L"prop_camera_bad_C";
+// The clientkeep arm's subject: a plain prop whose getData files [opened, fired] at bools[1], claimed by no lane and written on a
+// client by none.
+inline constexpr const wchar_t* kGunClass = L"prop_arirGun_C";
 
 // The owned fields of one peer's copy: two bools (the camera's active and isLight, the kerfus's active and searching), the
 // kerfus's energy, and the camera's riding name.
@@ -67,7 +70,9 @@ const Land* LastLand(const std::wstring& key);
 
 // ---- fieldmask_drill_fields.cpp: the arm's class and its owned fields ----
 bool IsKerfusArm();
-bool IsSubject(void* actor);                         // an actor of the arm's class (the camera class for the drop arm)
+bool IsGunArm();                                      // the clientkeep arm (its subject is a prop_arirGun_C)
+void DeclareClaims();                                 // the clientkeep arm's claims on the gun class, on every peer
+bool IsSubject(void* actor);                        // an actor of the arm's class (the camera class for the drop arm)
 bool Read(void* actor, Owned& out);                   // false when a field does not read
 bool WriteForged(void* actor, const Owned& host);     // every owned field to a value `host` does not hold, and the riding name
 bool WriteBits(void* actor, bool a, bool b);          // the two bools alone

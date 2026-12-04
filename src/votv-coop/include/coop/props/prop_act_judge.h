@@ -27,7 +27,8 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
                 coop::prop_act_host::internal::ActInputs& in, void*& actor, float& dist, float& allowed);
 
 // One ask of `slot`'s budget for `family` (its Family::budget): false when the slot is past it, or the byte is no registered
-// family's. A family's judge charges it where its own conditions say an ask costs one.
+// family's. A family whose budget is {} (burst and rate zero) charges nothing: true, by contract. A family's judge charges it
+// where its own conditions say an ask costs one.
 bool TakeBudget(uint8_t family, uint8_t slot);
 
 // The slot's buckets are full again for its next occupant (the slot left); every slot's, at the session's end.

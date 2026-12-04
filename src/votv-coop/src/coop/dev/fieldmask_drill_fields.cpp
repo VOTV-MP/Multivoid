@@ -8,6 +8,7 @@
 #include "fieldmask_drill_detail.h"
 
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_record_claims.h"
 
 #include "ue_wrap/actors/kerfus.h"
 #include "ue_wrap/actors/prop.h"
@@ -24,6 +25,8 @@
 #include <sstream>
 #include <string>
 
+#include <wchar.h>
+
 namespace coop::dev::fieldmask_drill::detail {
 
 namespace R  = ue_wrap::reflection;
@@ -31,29 +34,31 @@ namespace sc = ue_wrap::security_camera;
 namespace UK = ue_wrap::kerfus;
 namespace E  = ue_wrap::engine;
 
+
 namespace {
 
 constexpr const wchar_t* kCameraPath = L"/Game/objects/prop_camera_bad.prop_camera_bad_C";
 constexpr const wchar_t* kKerfusPath = L"/Game/objects/p_kerfus.p_kerfus_C";
+constexpr const wchar_t* kGunPath = L"/Game/objects/prop_arirGun.prop_arirGun_C";
 constexpr float kAheadCm = 150.f;   // the host's spawn stands this far ahead of its player
 
-bool SearchingBit(void* k, int32_t& off, uint8_t& mask) {
-    return R::FindBoolProperty(R::ClassOf(k), L"searching", off, mask) && off >= 0;
+bool BoolBit(void* o, const wchar_t* name, int32_t& off, uint8_t& mask) {
+    return R::FindBoolProperty(R::ClassOf(o), name, off, mask) && off >= 0;
 }
 
-bool ReadSearching(void* k, bool& on) {
+bool ReadBool(void* o, const wchar_t* name, bool& on) {
     int32_t off = -1;
     uint8_t mask = 0;
-    if (!SearchingBit(k, off, mask)) return false;
-    on = (reinterpret_cast<const uint8_t*>(k)[off] & mask) != 0;
+    if (!BoolBit(o, name, off, mask)) return false;
+    on = (reinterpret_cast<const uint8_t*>(o)[off] & mask) != 0;
     return true;
 }
 
-bool WriteSearching(void* k, bool on) {
+bool WriteBool(void* o, const wchar_t* name, bool on) {
     int32_t off = -1;
     uint8_t mask = 0;
-    if (!SearchingBit(k, off, mask)) return false;
-    uint8_t& byte = reinterpret_cast<uint8_t*>(k)[off];
+    if (!BoolBit(o, name, off, mask)) return false;
+    uint8_t& byte = reinterpret_cast<uint8_t*>(o)[off];
     byte = on ? static_cast<uint8_t>(byte | mask) : static_cast<uint8_t>(byte & ~mask);
     return true;
 }
@@ -63,15 +68,31 @@ int32_t NameOff(void* cam) { return R::FindPropertyOffset(R::ClassOf(cam), L"cam
 }  // namespace
 
 bool IsKerfusArm() { return ArmOf() == Arm::Kerfus; }
+bool IsGunArm() { return ArmOf() == Arm::ClientKeep; }
 
-bool IsSubject(void* actor) { return IsKerfusArm() ? UK::IsKerfus(actor) : sc::IsCameraClass(actor); }
+// The clientkeep arm's claims, on a class no lane writes on a client: the arirGun's `opened` (bools[1][0]) is host-only and its
+// `fired` (bools[1][1]) is kept on every peer, as if a state kind carried it. The claims live for the process: nothing withdraws
+// them, and the run that set the arm ends with it.
+void DeclareClaims() {
+    namespace PC = coop::prop_record_claims;
+    constexpr auto kBools = ue_wrap::save_record::RecordGroup::Bools;
+    PC::DeclareFieldsOwnedElsewhere(kGunClass, {{kBools, 1, 0, 1}}, PC::KeepScope::HostOnly);
+    PC::DeclareFieldsOwnedElsewhere(kGunClass, {{kBools, 1, 1, 1}}, PC::KeepScope::EveryPeer);
+}
+
+bool IsSubject(void* actor) {
+    if (IsGunArm()) return actor && ::_wcsicmp(R::ClassNameOf(actor).c_str(), kGunClass) == 0;
+    return IsKerfusArm() ? UK::IsKerfus(actor) : sc::IsCameraClass(actor);
+}
 
 bool Read(void* actor, Owned& out) {
     out = Owned{};
     if (!actor || !IsSubject(actor)) return false;
     bool a = false, b = false;
-    if (IsKerfusArm()) {
-        if (!UK::ReadActive(actor, a) || !ReadSearching(actor, b) || !UK::ReadEnergy(actor, out.e)) return false;
+    if (IsGunArm()) {
+        if (!ReadBool(actor, L"opened", a) || !ReadBool(actor, L"fired", b)) return false;
+    } else if (IsKerfusArm()) {
+        if (!UK::ReadActive(actor, a) || !ReadBool(actor, L"searching", b) || !UK::ReadEnergy(actor, out.e)) return false;
     } else {
         const int32_t off = NameOff(actor);
         if (!sc::ReadActive(actor, a) || !sc::ReadLight(actor, b) || off < 0) return false;
@@ -85,7 +106,8 @@ bool Read(void* actor, Owned& out) {
 
 bool WriteBits(void* actor, bool a, bool b) {
     if (!actor || !IsSubject(actor)) return false;
-    return IsKerfusArm() ? UK::WriteActive(actor, a) && WriteSearching(actor, b)
+    if (IsGunArm()) return WriteBool(actor, L"opened", a) && WriteBool(actor, L"fired", b);
+    return IsKerfusArm() ? UK::WriteActive(actor, a) && WriteBool(actor, L"searching", b)
                          : sc::WriteActive(actor, a) && sc::WriteLight(actor, b);
 }
 
@@ -110,13 +132,14 @@ bool Forged(const Owned& got, const Owned& want) {
 
 std::string Text(const Owned& o) {
     char buf[96];
-    std::snprintf(buf, sizeof(buf), "active=%d %s=%d%s", o.a, IsKerfusArm() ? "searching" : "isLight", o.b,
+    std::snprintf(buf, sizeof(buf), "%s=%d %s=%d%s", IsGunArm() ? "opened" : "active", o.a,
+                  IsGunArm() ? "fired" : IsKerfusArm() ? "searching" : "isLight", o.b,
                   IsKerfusArm() ? (" energy=" + std::to_string(o.e)).c_str() : "");
     return buf;
 }
 
 void* SpawnSubject(void* me) {
-    void* cls = ue_wrap::asset_load::LoadObjectByPath(IsKerfusArm() ? kKerfusPath : kCameraPath);
+    void* cls = ue_wrap::asset_load::LoadObjectByPath(IsGunArm() ? kGunPath : IsKerfusArm() ? kKerfusPath : kCameraPath);
     ue_wrap::FVector at{};
     if (!cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);

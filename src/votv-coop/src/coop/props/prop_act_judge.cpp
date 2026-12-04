@@ -42,7 +42,9 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
 bool TakeBudget(uint8_t family, uint8_t slot) {
     const size_t i = PF::IndexOf(family);
     if (i >= PF::kMaxFamilies || slot >= coop::net::kMaxPeers) return false;
-    return g_buckets[i][slot].Take(PF::Find(family)->budget, coop::net::NowMs());
+    const coop::net::IntentBudget& budget = PF::Find(family)->budget;
+    if (budget.burst == 0.0f && budget.perSecond == 0.0f) return true;   // a family with no budget charges nothing, by contract
+    return g_buckets[i][slot].Take(budget, coop::net::NowMs());
 }
 
 void ResetBudgetsOf(uint8_t slot) {

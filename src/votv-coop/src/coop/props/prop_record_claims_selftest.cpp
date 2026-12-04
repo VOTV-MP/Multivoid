@@ -1,6 +1,7 @@
 // coop/props/prop_record_claims_selftest.cpp -- the boot selftest of the keep's rule; see coop/props/prop_record_claims.h.
 
 #include "coop/props/prop_record_claims.h"
+#include "prop_record_claims_table.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -70,6 +71,35 @@ bool RunKeepSelftest() {
     untouched.floats = {{1.f}, {777.f}};
     ok(!SR::KeepFields(untouched, short_own, fields, nullptr), "a receiver short of an address kept");
     ok(untouched.bools[1][0] == 0 && untouched.floats[1][0] == 777.f, "a refused keep wrote into the record");
+
+    // The claims table, on a table of its own: a malformed declaration holds nothing, the scopes resolve apart, and a whole-class
+    // claim leaves no field.
+    {
+        const SR::RecordField bad{static_cast<SR::RecordGroup>(99), 1, 0, 1};
+        const SR::RecordField empty_count{SR::RecordGroup::Bools, 1, 0, 0};
+        const SR::RecordField host_only{SR::RecordGroup::Bools, 1, 0, 1};
+        const SR::RecordField every_peer{SR::RecordGroup::Bools, 1, 1, 1};
+        const auto covers = [](const std::wstring& name) { return name == L"K"; };
+        table::Claims claims;
+        ok(table::AddFields(claims, L"K", {bad}, KeepScope::HostOnly) == table::Added::Refused, "a group past the ten was taken");
+        ok(table::AddFields(claims, L"K", {host_only, empty_count}, KeepScope::EveryPeer) == table::Added::Refused,
+           "an empty count was taken");
+        ok(claims.empty(), "a refused declaration left a claim, the good field beside the bad one included");
+
+        ok(table::AddFields(claims, L"K", {host_only}, KeepScope::HostOnly) == table::Added::Changed, "a host-only field was refused");
+        ok(table::AddFields(claims, L"K", {host_only}, KeepScope::HostOnly) == table::Added::Already, "a repeat declaration changed the table");
+        table::Resolved r = table::Resolve(claims, covers);
+        ok(r.fields.size() == 1 && r.everyPeer.empty(), "a host-only field resolved as every-peer");
+
+        ok(table::AddFields(claims, L"K", {every_peer}, KeepScope::EveryPeer) == table::Added::Changed, "an every-peer field was refused");
+        r = table::Resolve(claims, covers);
+        ok(r.fields.size() == 2 && r.everyPeer.size() == 1 && r.everyPeer[0].first == 1, "both scopes did not resolve, or the client set held a host-only field");
+        ok(table::Resolve(claims, [](const std::wstring&) { return false; }).fields.empty(), "a class no claim covers resolved fields");
+
+        ok(table::AddWhole(claims, L"K") && !table::AddWhole(claims, L"K"), "a whole-class claim was not new once");
+        r = table::Resolve(claims, covers);
+        ok(r.whole && r.fields.empty() && r.everyPeer.empty(), "a whole-class claim left fields");
+    }
 
     if (pass == total) UE_LOGI("prop_record_claims selftest: %d of %d passed", pass, total);
     return pass == total;
