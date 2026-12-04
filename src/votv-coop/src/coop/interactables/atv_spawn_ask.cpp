@@ -172,7 +172,7 @@ sg::Verdict OnMenuSpawn(const sg::Call& c) {
     void* atvCls = ue_wrap::object_index::ClassByName(L"ATV_C");
     if (!atvCls || !R::IsDescendantOfAny(obj.objectClass, &atvCls, 1)) return sg::Verdict::Run;
     // The witch broom (car1_witch_C) is an ATV's subclass: the ask names which, so the host makes the same one.
-    const uint8_t kind = R::NameStartsWith(R::NameOf(obj.objectClass), L"car1_witch") ? kWitch : kAtv;
+    const uint8_t kind = R::NameEquals(R::NameOf(obj.objectClass), L"car1_witch_C") ? kWitch : kAtv;
 
     if (!g_session->connected()) {
         // No host to ask, and this client's own spawn would be the duplicate the ask exists to prevent.
@@ -239,7 +239,11 @@ void OnAsk(N::Session& session, const N::AtvSpawnAskPayload& p, int slot) {
     if (!why) {
         const wchar_t* const name = p.kind == kWitch && !KindOff() ? L"car1_witch_C" : L"ATV_C";
         void* cls = ue_wrap::object_index::ClassByName(name);
-        if (!cls) {   // the broom's class is loaded only once something has spawned one
+        if (!cls) {
+            // The broom's class is loaded only once something has spawned one, and the ask must be answered now, so it is
+            // loaded Immediate: one synchronous load on the game thread, which this runs on. It is reached only by an ask
+            // that passed every refusal above, and each of those paid the ask bucket (one ask per 3 s a slot), which bounds
+            // how often it can happen.
             namespace CR = ue_wrap::class_resolve;
             cls = CR::ResolveClass(name, CR::AnyFamily(), CR::Load::Immediate).cls;
         }

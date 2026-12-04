@@ -100,6 +100,8 @@ struct Env {
     bool halloween = false;
 };
 Env g_env;
+const char* g_envMissing = "the game instance";   // what HoldEnv last found missing
+constexpr uint64_t kWitchEnvBoundMs = 60000;       // witch: how long a peer waits for the state to be put in force
 
 const std::string& Mode() {
     static const std::string s = coop::config::ResolveString(::coop::config_registry::rows::atv_spawn_drill);
@@ -176,9 +178,14 @@ bool HoldEnv() {
     void* const gm = ue_wrap::world_singleton::Gamemode();
     int32_t off = -1;
     uint8_t mask = 0;
-    if (!gi || !gm || !R::IsLive(gm) || !R::FindBoolProperty(R::ClassOf(gm), L"isHalloween", off, mask)) return false;
+    g_envMissing = !gi ? "the game instance" : !gm || !R::IsLive(gm) ? "the gamemode" : nullptr;
+    if (g_envMissing) return false;
+    if (!R::FindBoolProperty(R::ClassOf(gm), L"isHalloween", off, mask)) {
+        g_envMissing = "the gamemode's isHalloween property";
+        return false;
+    }
     const int mode = ue_wrap::game_mode::ReadFrom(gi);
-    if (mode < 0) return false;
+    if (mode < 0) { g_envMissing = "the game instance's mode"; return false; }
     uint8_t* const b = static_cast<uint8_t*>(gm) + off;
     g_env = Env{true, mode, (*b & mask) != 0};
     ue_wrap::game_mode::WriteTo(gi, ue_wrap::game_mode::kSandbox);
@@ -200,6 +207,21 @@ void PutEnv() {
     }
     UE_LOGI("[ATV-SPAWN-DRILL] witch: mode and isHalloween put back (%d, %d)", g_env.mode, g_env.halloween ? 1 : 0);
     g_env = Env{};
+}
+
+// The witch arm's first step on either peer: HoldEnv, bounded from this peer's first try. A piece that stays missing past
+// the bound is the drill unable to do its part: ABANDONED (INVALID), naming the piece, never a verdict.
+bool EnvHeld() {
+    const uint64_t now = ::GetTickCount64();
+    if (!g_boundSince) g_boundSince = now;
+    if (HoldEnv()) return true;
+    if (now - g_boundSince > kWitchEnvBoundMs) {
+        char why[160];
+        std::snprintf(why, sizeof(why), "within 60 s (a bound, not a verdict) %s was not available to put the sandbox mode "
+                      "and isHalloween in force", g_envMissing);
+        Abandon(why);
+    }
+    return false;
 }
 
 // The camera's forward lies within five degrees of the direction to `at`: the control rotation written has reached the view.
@@ -359,7 +381,7 @@ void HostTick(coop::net::Session* s) {
         // its judge makes (an ask before that is refused for no body); the client presses once it has read the line.
         // A refusal after that is the aim's, not the lane's (the lane says which, once): the drill could not do its part.
         if (!g_hostReadySaid) {
-            if (Witch() && !HoldEnv()) return;
+            if (Witch() && !EnvHeld()) return;
             // The host lets its players cheat first: the spawn menu is a cheat tool, and the host refuses an ask from a
             // player it has not let. The setting is the same one the host's panel sets, put on by the same line.
             if (coop::cheats::PlayersMayCheat() == NoCheat()) {
@@ -436,7 +458,7 @@ void ClientTick() {
     }
     if (!Due()) return;
     if (g_step == Step::Menu) {
-        if (Witch() && !HoldEnv()) return;
+        if (Witch() && !EnvHeld()) return;
         MenuTake();
         return;
     }
