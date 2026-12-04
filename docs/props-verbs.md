@@ -74,6 +74,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_lambert_clock` | the table clock (35), swept, its value a change; the Lambert | a clock's alarm, asked as a client sets it (op 31); a Lambert heals each machine's own player beside it |
 | `prop_verb_igp_boar` | the spooky pumpkin; the IGP, the gravity gun, the boar | a pumpkin's take (op 32); the others' microwave, tick and touch refused on a client |
 | `prop_verb_soft_physgun` | the soft physgun | its tick and charge refused on a client's world copy |
+| `prop_verb_gas_tank` | the gas tank (36), swept | its fuel; a client's fill of its can, the fuel taken (op 33) |
 
 ## Who owns what
 
