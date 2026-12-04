@@ -401,3 +401,11 @@ counts its hits and past 50 gives a gift, six a day. A client's own hit counted 
 now the client plays its knock and asks the host, whose copy counts the hit and gives the gift, which crosses as a host
 birth. `[V]` (`coop/dev/entity_probe`, `groupc`, three peers): the host's varg turned coal and back on slot 1, and the
 second client, joining after, took its last state; slot 1's 51 hits counted on the host alone, whose gift reached slot 1.
+
+## A copper wire and a cig pack
+
+A copper wire's uses (`uses`, which the host's crafts spend) were the host's alone, so a client looking at it read its old
+count; the sweep now names them. A cig pack's last cig leaves its empty pack (the `cigop` row) where the pack was, which a
+client's pack left on that client alone; it now goes to the host as a torn sheet does. `[V]` (`groupe`, three peers): the
+host's wire at 2 uses read 2 on slot 1; slot 1's last cig left one empty pack, made by the host and seen by the second
+client.

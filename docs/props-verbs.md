@@ -67,6 +67,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_banana_food_box` | a banana, a food box | an eaten one's leftover, made on the host (op 26, no prop when eaten from the hand) |
 | `prop_verb_compost_bucket` | the compost bucket (28), swept | its level, and what it has gathered in thousandths; its freeze refused on a client |
 | `prop_verb_varg_tio` | the varg (29), swept; the Tio | a varg's coal; a Tio's hit, counted on the host (op 27) |
+| `prop_verb_copper_wire` | the copper wire (30), swept | its uses |
 
 ## Who owns what
 
