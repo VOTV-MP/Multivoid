@@ -83,6 +83,7 @@ enum class St : uint8_t {
     L1Pre, L1Stroke, L1Read, L1Report,
     DetRep, DetRead, DetDestroy, DetSpawn, DetWait, L2Rep, L2Read,
     L3Destroy, L3Spawn, L3Wait, L3Pre, L3Rep, L3Read, L3Report,
+    XDestroy, XSpawn, XWait, XPre, XRep, XRead, XReport,
     L4Destroy, L4Spawn, L4Wait, L4Pre, L4Stroke, L4Read, L4Report,
     Done
 };
@@ -107,6 +108,17 @@ uint64_t g_ticks = 0;        // drill ticks run, one per game frame
 bool g_aReadySeen = false;   // board A's render target was seen non-null
 uint64_t g_aReadyAt = 0;     // g_ticks at that tick
 int g_aGate = 0;             // ticks board A's render target must have existed before its game stroke starts
+WB::Image g_aPost;           // board A's read after its stroke, kept for the arms that run after A is destroyed
+std::string g_rateFact;      // board A's stroke rate, said with the first-segment fact
+int g_xRound = 0;            // 0 the first-segment arms (two boards), 1 the shared-canvas arms (three boards)
+bool g_xFailed = false;      // a round's replay's engine calls did not all run
+
+double NowSec() {
+    static const double freq = [] { LARGE_INTEGER f; ::QueryPerformanceFrequency(&f); return static_cast<double>(f.QuadPart); }();
+    LARGE_INTEGER t;
+    ::QueryPerformanceCounter(&t);
+    return static_cast<double>(t.QuadPart) / freq;
+}
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -206,13 +218,37 @@ struct Job {
     int hold = 0;                   // ticks the stroke has stood still at kMidTick before the mid-stroke read
     bool flipped = false;
     D::Sights sights;               // what the stroke's ticks showed, said when it closes
+    bool rate = false;              // count the board's makeTris calls against wall time while its canvas is open
+    double t0 = 0.0;
+    uint64_t ticks0 = 0;
+    size_t calls0 = 0;
 };
 Job g_job;
 
-void StartJob(Board& b, bool midRead) {
+void StartJob(Board& b, bool midRead, bool rate) {
     g_job = Job{};
     g_job.b = &b;
     g_job.midRead = midRead;
+    g_job.rate = rate;
+}
+
+// The game's makeTris calls per second of the window the canvas was open, and the frame rate over the same window: the drill's
+// ticks are one per game frame, so frames over the seconds spent is the fps, and the rate stands apart from it.
+void CloseRate(const Job& j) {
+    const double secs = NowSec() - j.t0;
+    const uint64_t frames = g_ticks - j.ticks0;
+    const size_t calls = D::SegsOf(D::Surface(*j.b), false).size() - j.calls0;
+    char buf[200];
+    if (!D::WatchLive()) {
+        g_rateFact = "UNMEASURABLE (the gate's name watch on makeTris is not live)";
+    } else if (secs <= 0.0 || frames == 0) {
+        g_rateFact = "UNMEASURABLE (the stroke's window has no frames)";
+    } else {
+        std::snprintf(buf, sizeof(buf), "%.1f at %.1f fps", static_cast<double>(calls) / secs, static_cast<double>(frames) / secs);
+        g_rateFact = buf;
+    }
+    D::Note("slot %d: %zu makeTris calls in %.3f s over %llu frames while the canvas was open", j.b->slot, calls, secs,
+            static_cast<unsigned long long>(frames));
 }
 
 // 0 while it runs, 1 when the stroke is closed, -1 when it could not run (INVALID said).
@@ -245,6 +281,11 @@ int StepJob() {
         // initDraw returns before it opens the canvas when the analog panels are playing a signal; then nothing can draw.
         if (!D::CanvasOpen(*j.b)) return Fail("initDraw(true) left the board's canvas closed or the board inactive");
         j.k = 0;
+        if (j.rate) {
+            j.calls0 = D::SegsOf(surface, false).size();
+            j.ticks0 = g_ticks;
+            j.t0 = NowSec();
+        }
         j.s = Job::S::Run;
         return 0;
     case Job::S::Run: {
@@ -262,6 +303,7 @@ int StepJob() {
         return 0;
     }
     case Job::S::Close:
+        if (j.rate) CloseRate(j);
         if (!WB::InitDraw(surface, false, g_pen.Get())) return Fail("initDraw(false) did not run");
         D::Note("slot %d: stroke closed; of %d ticks the ray met the plane on %d and the board's pointLoc moved on %d", j.b->slot,
                 j.sights.ticks, j.sights.met, j.sights.moved);
@@ -440,6 +482,50 @@ void Leg3Report() {
     D::Fact("wb.nested_canvas_control", "%s", Noisy(Cmp(e1.post, e2.post)).c_str());
 }
 
+// The extra legs, after the nested-canvas facts. Round 0: board A's recorded stroke replayed from its points alone, the first
+// segment too, with vec2 as the first segment's vec1 (board 0) and as zero (board 1), against A's own read. Round 1: board E's
+// one open canvas given the first half of the replay and then the second half as a remote batch with E's four state members
+// saved and restored around it (board 0), against the same replay with no batch (board 1), and that replay again (board 2).
+int XBoards() { return g_xRound == 0 ? 2 : 3; }
+
+void XReplays() {
+    if (g_xRound == 0) {
+        g_xFailed = !D::ReplayFromPoints(D::Surface(g_b[0]), g_pen.Get(), g_segs, D::FirstVec2::Vec1) ||
+                    !D::ReplayFromPoints(D::Surface(g_b[1]), g_pen.Get(), g_segs, D::FirstVec2::Zero);
+    } else {
+        g_xFailed = !D::ReplaySharedCanvas(D::Surface(g_b[0]), g_pen.Get(), g_segs, true) ||
+                    !D::ReplaySharedCanvas(D::Surface(g_b[1]), g_pen.Get(), g_segs, false) ||
+                    !D::ReplaySharedCanvas(D::Surface(g_b[2]), g_pen.Get(), g_segs, false);
+    }
+}
+
+void XReport() {
+    if (g_xRound == 0) {
+        const char* why = nullptr;
+        if (g_segs.empty()) why = "no game call was recorded on board A";
+        else if (!g_aInked) why = "board A's game stroke inked nothing, so there is no inked board to compare with";
+        else if (g_xFailed) why = "the replay's engine calls did not all run";
+        if (why) {
+            D::Fact("wb.first_segment_from_points", "UNMEASURABLE (%s)", why);
+        } else {
+            const std::string withVec1 = Cmp(g_aPost, g_b[0].post), withZero = Cmp(g_aPost, g_b[1].post);
+            if (withVec1 == "equal")
+                D::Fact("wb.first_segment_from_points", "%s", Noisy(withVec1).c_str());
+            else
+                D::Fact("wb.first_segment_from_points", "%s with the first vec2 = vec1; with the first vec2 zero: %s",
+                        Noisy(withVec1).c_str(), withZero.c_str());
+        }
+        D::Fact("wb.segments_per_second", "%s", g_rateFact.c_str());
+    } else if (g_segs.size() < 2) {
+        D::Fact("wb.shared_canvas", "UNMEASURABLE (fewer than two recorded calls to replay)");
+    } else if (g_xFailed) {
+        D::Fact("wb.shared_canvas", "UNMEASURABLE (the replay's engine calls did not all run)");
+    } else {
+        D::Fact("wb.shared_canvas", "%s", Noisy(Cmp(g_b[0].post, g_b[1].post)).c_str());
+        D::Fact("wb.shared_canvas_control", "%s", Noisy(Cmp(g_b[1].post, g_b[2].post)).c_str());
+    }
+}
+
 void Leg4Report() {
     Board& g = g_b[0];
     const WB::Image& mid = g_job.mid;
@@ -523,7 +609,7 @@ void Step() {
         if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
         g_b[0].rtPre = WB::RtOf(D::Surface(g_b[0]));
-        StartJob(g_b[0], false);
+        StartJob(g_b[0], false, true);
         Go(St::L1Stroke);
         return;
     case St::L1Stroke: {
@@ -534,6 +620,7 @@ void Step() {
     case St::L1Read:
         if (!Settled()) return;
         Read(g_b[0], g_b[0].post);
+        g_aPost = g_b[0].post;
         Go(St::L1Report);
         return;
     case St::L1Report:
@@ -597,7 +684,34 @@ void Step() {
         return;
     case St::L3Report:
         Leg3Report();
-        Go(St::L4Destroy);
+        Go(St::XDestroy);
+        return;
+    case St::XDestroy:
+        DestroyAll();
+        Go(St::XSpawn);
+        return;
+    case St::XSpawn:
+        if (!SpawnAll(XBoards())) return;
+        Go(St::XWait);
+        return;
+    case St::XWait:
+        if (AllReady(XBoards())) Go(St::XPre);
+        else Late("a board's render target");
+        return;
+    case St::XPre:
+        if (!Settled()) return;
+        XReplays();
+        Go(St::XRead);
+        return;
+    case St::XRead:
+        if (!Settled()) return;
+        for (int i = 0; i < XBoards(); ++i) Read(g_b[i], g_b[i].post);
+        Go(St::XReport);
+        return;
+    case St::XReport:
+        XReport();
+        if (++g_xRound < 2) Go(St::XDestroy);
+        else Go(St::L4Destroy);
         return;
     case St::L4Destroy:
         DestroyAll();
@@ -614,7 +728,7 @@ void Step() {
     case St::L4Pre:
         if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
-        StartJob(g_b[0], true);
+        StartJob(g_b[0], true, false);
         Go(St::L4Stroke);
         return;
     case St::L4Stroke:

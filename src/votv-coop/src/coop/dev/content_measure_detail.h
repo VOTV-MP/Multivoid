@@ -73,6 +73,17 @@ bool DrawOneOn(void* board, void* rt, void* material, const Seg& seg);
 // set, halfway through, while that canvas is still open, the first recorded segment is drawn on `other` by its own canvas,
 // opened and closed there.
 bool ReplayNested(void* board, void* pen, const std::vector<Seg>& segs, void* other);
+// What the BP leaves in vec2 at a stroke's first segment: nothing sets it before then (a fresh board holds zero), or the
+// segment's own vec1.
+enum class FirstVec2 : uint8_t { Zero, Vec1 };
+// `segs` replayed through ONE canvas from their POINTS alone, the first segment included: the pen-down point is the first
+// recorded lastPos, every later lastPos the point drawn before it, vec1 the rotated normal of each step, vec2 the previous
+// vec1 and, for the first segment, `first`. Nothing else is read from the record. The size is the pen's, 2.
+bool ReplayFromPoints(void* board, void* pen, const std::vector<Seg>& segs, FirstVec2 first);
+// `segs` replayed exactly through ONE open canvas on `board`, standing in for a local writer's. With `remoteBatch`, the second
+// half is drawn as a remote batch into that same open canvas: the board's lastPos, pointLoc, vec1 and vec2 are saved before it
+// and restored after it, and only then is the canvas closed.
+bool ReplaySharedCanvas(void* board, void* pen, const std::vector<Seg>& segs, bool remoteBatch);
 
 // ---- the pixels (content_measure_pixels.cpp) ----
 

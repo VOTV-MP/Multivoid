@@ -103,6 +103,43 @@ bool ReplayNested(void* board, void* pen, const std::vector<Seg>& segs, void* ot
     return WB::EndCanvas(board, canvas) && ok;
 }
 
+bool ReplayFromPoints(void* board, void* pen, const std::vector<Seg>& segs, FirstVec2 first) {
+    constexpr float kPenSize = 2.f;   // the ubergraph's makeTris(2, ..) of a pen that is not erasing
+    void* const material = WB::PenMaterialOf(pen);
+    WB::Canvas canvas;
+    if (segs.empty() || !material || !WB::BeginCanvas(board, canvas)) return false;
+    WB::StrokeState st{};
+    for (int i = 0; i < 2; ++i) st.lastPos[i] = segs[0].st.lastPos[i];
+    bool ok = true;
+    for (size_t n = 0; n < segs.size(); ++n) {
+        for (int i = 0; i < 2; ++i) st.pointLoc[i] = segs[n].st.pointLoc[i];
+        Rotate90Normal(st.pointLoc[0] - st.lastPos[0], st.pointLoc[1] - st.lastPos[1], st.vec1);
+        if (n == 0) {
+            for (int i = 0; i < 2; ++i) st.vec2[i] = first == FirstVec2::Vec1 ? st.vec1[i] : 0.f;
+        }
+        ok = DrawSeg(board, canvas, material, st, kPenSize) && ok;
+        for (int i = 0; i < 2; ++i) {
+            st.lastPos[i] = st.pointLoc[i];
+            st.vec2[i] = st.vec1[i];
+        }
+    }
+    return WB::EndCanvas(board, canvas) && ok;
+}
+
+bool ReplaySharedCanvas(void* board, void* pen, const std::vector<Seg>& segs, bool remoteBatch) {
+    void* const material = WB::PenMaterialOf(pen);
+    WB::Canvas canvas;
+    if (segs.size() < 2 || !material || !WB::BeginCanvas(board, canvas)) return false;
+    const size_t half = segs.size() / 2;
+    bool ok = true;
+    for (size_t i = 0; i < half; ++i) ok = DrawSeg(board, canvas, material, segs[i].st, segs[i].size) && ok;
+    WB::StrokeState saved{};
+    if (remoteBatch) ok = WB::ReadState(board, saved) && ok;
+    for (size_t i = half; i < segs.size(); ++i) ok = DrawSeg(board, canvas, material, segs[i].st, segs[i].size) && ok;
+    if (remoteBatch) ok = WB::WriteState(board, saved) && ok;
+    return WB::EndCanvas(board, canvas) && ok;
+}
+
 bool DrawOne(void* board, void* pen, const Seg& seg) { return DrawOneWith(board, WB::PenMaterialOf(pen), seg); }
 
 bool DrawOneWith(void* board, void* material, const Seg& seg) { return DrawOneOn(board, WB::RtOf(board), material, seg); }
