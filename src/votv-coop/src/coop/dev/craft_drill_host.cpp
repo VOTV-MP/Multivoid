@@ -23,6 +23,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <cmath>
+#include <string>
 
 namespace coop::dev::craft_drill::detail {
 
@@ -65,15 +66,25 @@ bool MayStart(coop::net::Session& s) {
     return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
 }
 
-// A workbench two metres before the host's player.
+// The bench's class and its parents, as the game links them: the kind arm's proof that its bench is a workbench's kind.
+std::wstring ChainOf(void* bench) {
+    std::wstring out;
+    int hops = 0;
+    for (void* c = bench ? R::ClassOf(bench) : nullptr; c && hops < 4; c = R::SuperStructOf(c), ++hops)
+        out += (out.empty() ? L"" : L" < ") + R::ToString(R::NameOf(c));
+    return out;
+}
+
+// A workbench (the kind arm: a portable bench) two metres before the host's player.
 void SpawnBench() {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
     if (!me || !E::TryGetActorLocation(me, at)) return;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
     const ue_wrap::FVector to{at.X + fwd.X * 200.f, at.Y + fwd.Y * 200.f, at.Z - 60.f};
-    g_bench.Set(CD::SpawnProp(L"prop_workbench_C", to, nullptr));
-    Fact("spawned a workbench two metres ahead (spawned %d)", g_bench.Get() ? 1 : 0);
+    g_bench.Set(CD::SpawnProp(KindMode() ? kKindClass : kBenchClass, to, nullptr));
+    Fact("spawned a %ls two metres ahead (spawned %d; class %ls)", KindMode() ? L"portable bench" : L"workbench",
+         g_bench.Get() ? 1 : 0, ChainOf(g_bench.Get()).c_str());
     Go(HS::WaitBench);
 }
 

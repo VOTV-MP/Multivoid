@@ -16,6 +16,9 @@
 
 #pragma once
 
+// kind: craft's arm at a portable bench (prop_workbench_portable_C, a prop_workbench_C kind that crafts through the
+// workbench's craftItem), with craft's verdicts. Its red is craft_bench_kinds_off (both peers).
+
 namespace coop::net { class Session; }
 
 namespace coop::dev::craft_drill {
