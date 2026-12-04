@@ -16,7 +16,9 @@
 #include "coop/player/hand_item.h"
 #include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/grime.h"
 #include "ue_wrap/engine/engine.h"
@@ -28,6 +30,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace harness::autotest::spill_drill {
@@ -51,7 +54,7 @@ constexpr int kStrokeBoundS = 3;    // a click's stroke lands 0.25 s after it
 constexpr int kDeadClicks = 6;      // clicks in a row that moved no mark: the player steps to another stand past a prop, else INVALID
 constexpr float kStepReachCm = 50.f;   // a walk to a checked stand ends this near it
 constexpr float kSameStandCm = 50.f;   // a ring point this near a stand already tried is that stand
-constexpr int kMaxStands = 8;       // the ring's points: the stands a blocked sponge tries, at most
+constexpr int kMaxStands = 8;       // the ring's points, the first stand's own included: the stands a blocked sponge tries, at most 7 new
 constexpr float kStandStepRad = 0.78539816f;   // 45 degrees: the bearing moves on this much for each next stand
 constexpr int kMaxClicks = 400;
 constexpr float kMovedProcess = 0.001f;
@@ -98,13 +101,15 @@ std::string TraceText(const Row& spot) {
     return text;
 }
 
-// Whether the player's own trace blocks on a prop (Aprop_C or below), as a gib of the falling body does when it lies on the marks.
-// Game thread.
-bool NamesProp() {
+// The prop (Aprop_C or below) the player's own trace blocks on, as a gib of the falling body does when it lies on the marks; null
+// when it names none. Game thread.
+void* TracedProp() {
     HR::Hit h;
     void* const me = Me();
-    return me && HR::ReadField(me, L"hitResult", &h) && h.blocking && h.actor && SR::IsPropClass(R::ClassOf(h.actor));
+    return me && HR::ReadField(me, L"hitResult", &h) && h.blocking && h.actor && SR::IsPropClass(R::ClassOf(h.actor)) ? h.actor : nullptr;
 }
+
+bool NamesProp() { return TracedProp() != nullptr; }
 
 // The view turned, a pose of the director's fan at a time, until the player's own trace lands within kAimCm of `at`; with
 // `pastProp` the trace must also name no prop, so the cursor goes round one lying on the place. False when the fan holds every
@@ -128,10 +133,14 @@ bool AimAt(const ue_wrap::FVector& at, bool pastProp) {
 }
 
 // This peer walked by the director (never a teleport) to within `reachCm` of `to`, flat, over the NavMesh. The walk comes first:
-// it drops what the hand holds when it starts. False with the reason when it does not start or does not arrive.
-bool WalkTo(const ue_wrap::FVector& to, float reachCm, std::string& why) {
+// it drops what the hand holds when it starts. `through`, when given and still standing, is the prop the walk is about: the
+// director's blocker delete leaves it standing (director.h, StartBackgroundWalk). False with the reason when it does not start or
+// does not arrive.
+bool WalkTo(const ue_wrap::FVector& to, float reachCm, std::string& why, const ue_wrap::CachedObjRef* through = nullptr) {
     std::shared_ptr<coop::director::BackgroundWalk> walk;
-    OnGameThread([&] { walk = coop::director::StartBackgroundWalk(to, reachCm, kWalkBoundS); });
+    OnGameThread([&] {
+        walk = coop::director::StartBackgroundWalk(to, reachCm, kWalkBoundS, false, through ? through->Get() : nullptr);
+    });
     if (!walk) {
         why = "the director's walk to the stand beside the marks did not start";
         return false;
@@ -200,9 +209,16 @@ void Release() {
     });
 }
 
+// A prop a trace named at a stand, held to see that no walk of this leg removes it.
+struct Traced {
+    ue_wrap::CachedObjRef ref;
+    std::wstring cls;
+};
+
 // The stands a blocked sponge has tried round one place, the walls of its search, and what its traces named.
 struct Stands {
     std::vector<ue_wrap::FVector> tried;   // the stand the player was at first, then each ring point walked to
+    std::vector<Traced> props;             // each prop a trace named, in the order it was named
     float bearing = 0.f;                   // the last bearing a ring was asked on, from the place
     int asked = 0;                         // rings asked, at most kMaxStands
     bool begun = false;
@@ -246,23 +262,60 @@ bool NextStand(const Row& spot, Stands& s, ue_wrap::FVector& stand, std::string&
     return false;
 }
 
+// The prop the player's trace names now, kept when it is new. Game thread.
+void NoteProp(Stands& s) {
+    void* const p = TracedProp();
+    if (!p) return;
+    for (const Traced& t : s.props)
+        if (t.ref.Raw() == p) return;
+    Traced t;
+    t.ref.Set(p);
+    t.cls = R::ClassNameOf(p);
+    s.props.push_back(std::move(t));
+}
+
+// Every prop a trace named is still standing after the walk to stand number `at`: the walk is the director's, which deletes a prop
+// that holds a walker unless it is the one the walk is about, and a stroke made past a prop that was cleared away, not walked
+// round, would be one this leg must not count. Says each prop in the log; false with `why` when one is gone.
+bool PropsStanding(const Stands& s, size_t at, std::string& why) {
+    bool standing = true;
+    OnGameThread([&] {
+        for (const Traced& t : s.props) {
+            char text[200];
+            std::snprintf(text, sizeof(text), "the %ls the player's trace named", t.cls.c_str());
+            if (t.ref.Alive()) {
+                UE_LOGI("spill-drill: stand %zu: %s is still standing after the walk", at, text);
+            } else if (standing) {
+                standing = false;
+                why = std::string(text) + " is gone after the walk to stand " + std::to_string(at) +
+                      ": the director's walk removed it, so the arm no longer tests a stroke past a prop";
+            }
+        }
+    });
+    return standing;
+}
+
 enum class Step { Ready, Blocked, Failed };
 
 // The strokes made ready from `stand`: this peer walked there by the director, holds a sponge again (a walk drops the hand), and
 // turned its view to a pose whose trace lands on the place and names no prop. Blocked: no pose of the fan did. Failed: a walk or
-// the hold did not go, `why` says which.
-Step StrokeFromStand(const Row& spot, const ue_wrap::FVector& stand, std::string& why) {
-    if (!WalkTo(stand, kStepReachCm, why) || !HoldInHand(why)) return Step::Failed;
+// the hold did not go, or a prop the trace named is gone after the walk; `why` says which. The walk leaves the prop traced last
+// standing (its `through`), and the walks' own detour takes the player round it.
+Step StrokeFromStand(const Row& spot, const ue_wrap::FVector& stand, const Stands& s, std::string& why) {
+    if (!WalkTo(stand, kStepReachCm, why, s.props.empty() ? nullptr : &s.props.back().ref)) return Step::Failed;
+    if (!PropsStanding(s, s.tried.size() - 1, why) || !HoldInHand(why)) return Step::Failed;
     return AimAt(spot.at, true) ? Step::Ready : Step::Blocked;
 }
 
 // Six clicks moved no mark. When the player's trace names a prop, a player steps aside: the director walks this peer to the next
 // stand round the place and the view is aimed again, stand after stand until one has a line to the place past the prop. False with the
-// arm's INVALID text when the trace names no prop, a walk fails, or every stand tried is blocked.
+// arm's INVALID text when the trace names no prop, a walk or the hold fails, a prop a trace named is gone after a walk, or every
+// stand tried is blocked.
 bool StepAside(const Row& spot, Stands& s, std::string& why) {
     bool prop = false;
     OnGameThread([&] {
         prop = NamesProp();
+        NoteProp(s);
         if (prop && s.first.empty()) s.first = TraceText(spot);
         if (!prop) why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + TraceText(spot);
     });
@@ -278,10 +331,13 @@ bool StepAside(const Row& spot, Stands& s, std::string& why) {
                   (s.last.empty() ? "" : " (the last trace: " + s.last + ")") + " -- " + none;
             return false;
         }
-        const Step r = StrokeFromStand(spot, stand, why);
+        const Step r = StrokeFromStand(spot, stand, s, why);
         if (r == Step::Ready) return true;
         if (r == Step::Failed) return false;
-        OnGameThread([&] { s.last = TraceText(spot); });
+        OnGameThread([&] {
+            s.last = TraceText(spot);
+            NoteProp(s);
+        });
     }
 }
 
