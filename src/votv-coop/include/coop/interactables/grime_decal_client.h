@@ -51,8 +51,9 @@ void* ActorOf(uint16_t eid);
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723 Packet_EntityAdd, built at
 // reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1438). Here the client already holds its own copy of each save decal,
 // so a create would double every one. MTA names the world content a client loaded from its own game data by model and place, not
-// by id (the building removals of reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2662-2673, made at
-// reference/mtasa-blue/Server/mods/deathmatch/logic/CBuildingRemovalManager.cpp:28); a bind names it by class, place bits and turn.
+// by id (the building removals of reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2662-2673, registered at
+// reference/mtasa-blue/Server/mods/deathmatch/logic/CBuildingRemovalManager.cpp:28 and sent in the join at
+// reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CMapInfoPacket.cpp:343); a bind names it by class, place bits and turn.
 //
 // The inbox's entries, in the order they arrived (coop/world/decal_inbox, applied by coop/world/spill_sync): a bind, a change, the
 // drain-done.
@@ -67,15 +68,17 @@ void BeginEntry();
 // The sweep (coop/world/spill_sync's tick, after the inbox loop): at the first tick where the host's drain-done is applied and a
 // FULL scan pass that began after this client's world was announced (with grime_client_index_late: after the hold lifted) has
 // completed, every decal this copy holds that no element took, and that the host cannot have kept, is destroyed: a candidate is
-// a decal the hub added to the index, or one a word made or claimed ahead of the drain-done. A decal the host ended after the
-// joiner's save was cut, or born and ended during the drain, is one. Nothing is destroyed, and it is said once, when the drain is
-// incomplete (decals the host could not mint, a grime message dropped at the door, rows applied not the rows sent, a waiting
-// element or debt dropped past the bound) or when more than half of the drain's rows still wait for a decal (the bind key is
-// broken). Its one line says the rows, the elements still waiting, the candidates and what was destroyed, every time. Once per world.
+// a decal the hub added to the index, or one a word made or claimed ahead of the drain-done. Nothing is destroyed, and it is said
+// once, when the drain is incomplete (decals the host could not mint, a grime message dropped at the door, rows applied not the rows
+// sent, a waiting element or debt dropped past the bound) or when more than half of the drain's rows still wait for a decal (the
+// bind key is broken). Its one line says the rows, the elements still waiting, the candidates and the destroys. Once per world.
 //
-// Divergence from MTA, whose server names the world's own objects a joiner is to take away (the building removals,
-// CPacketHandler.cpp:2662-2673, made at CBuildingRemovalManager.cpp:28): the host here holds no element of a decal it ended, so it
-// has nothing to name, and the client removes what no bind took.
+// Divergence from MTA, whose server NAMES what a joiner is to take away: its building removals travel in the join
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CMapInfoPacket.cpp:343-352)
+// and are read at reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2662-2673,
+// and can be restored (reference/mtasa-blue/Client/game_sa/CBuildingRemovalSA.cpp:169).
+// A joiner here may load a save older than the host's ends, which the host never saw and cannot name; MTA's clients share the game
+// data. This destroy is one-shot and has no restore: the no-sweep conditions and the valve are its only guard.
 void SweepTick();
 
 // DEV-DRILL ONLY (the join arms): whether this world's sweep is armed (its announce is made), and whether it has run, with the

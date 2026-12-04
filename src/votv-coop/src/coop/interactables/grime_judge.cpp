@@ -620,8 +620,10 @@ void Tick(coop::net::Session& session) {
     const uint64_t now = NowMs();
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];
-        // Every head the bucket holds a token for, not one a tick: the budget's rate does not fall with the host's frame rate. A head
-        // that waits (its sender's body is unread) or a dry bucket leaves the queue as it was, which ends the loop.
+        // Every head the bucket holds a token for, not one a tick: the budget's rate does not fall with the host's frame rate. Source
+        // serves every queued command of a tick the same way and clamps the excess to a count: the commandsToRun loop and
+        // sv_maxusrcmdprocessticks of reference/source-sdk-2013/src/game/server/player.cpp:3392-3414; here the bucket is the clamp.
+        // A head that waits (its sender's body is unread) or a dry bucket leaves the queue as it was, which ends the loop.
         for (size_t before = sl.queue.size(); !sl.queue.empty();) {
             sl.queue.Serve(kBudget, NowMs, [&](Item& it) {
                 return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
