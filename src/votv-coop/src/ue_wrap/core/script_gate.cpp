@@ -553,6 +553,8 @@ Stats GetStats() {
     s.watches = g_fnWatches.load(std::memory_order_relaxed);
     // Live name watches: the enabled count less the placeholders still waiting for their name.
     s.nameWatches = g_nameWatches.load(std::memory_order_relaxed) - g_namesPending.load(std::memory_order_relaxed);
+    s.nameKeyed = g_nameKeyed;     // written on the game thread only, read there by the perf probe
+    s.nameKeyedCap = kMaxKeyed;
     s.enabled = g_enabled.load(std::memory_order_relaxed);
     s.installed = g_installed.load(std::memory_order_relaxed);
     return s;

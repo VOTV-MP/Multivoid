@@ -424,10 +424,10 @@ void Sample() {
         const unsigned long long dGateGT = gs.callsGameThread - sLastGateGT;
         const unsigned long long dGateHit = gs.matched - sLastGateMatched;
         sLastGateCalls = gs.calls; sLastGateGT = gs.callsGameThread; sLastGateMatched = gs.matched;
-        UE_LOGW("[perf] script-loop=%.0f/s (GT=%.0f) watched=%.0f/s cancelled=%llu total, watches=%d+%d, "
+        UE_LOGW("[perf] script-loop=%.0f/s (GT=%.0f) watched=%.0f/s cancelled=%llu total, watches=%d+%d keyed=%d/%d, "
                 "off-thread hits=%llu, gate %s",
                 dGate / elapsed, dGateGT / elapsed, dGateHit / elapsed, gs.cancelled, gs.watches,
-                gs.nameWatches, gs.offGameThread, gs.enabled ? "open" : "closed");
+                gs.nameWatches, gs.nameKeyed, gs.nameKeyedCap, gs.offGameThread, gs.enabled ? "open" : "closed");
     }
 
     if (g_selfTime) {

@@ -241,6 +241,8 @@ struct Stats {
     unsigned long long faults;         // callback faults absorbed
     int  watches;
     int  nameWatches;
+    int  nameKeyed;      // the name table's keyed slots in use (a key per distinct name); the table holds nameKeyedCap
+    int  nameKeyedCap;
     bool enabled;
     bool installed;
 };
