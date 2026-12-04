@@ -97,6 +97,8 @@
 #include "coop/config/config_registry_rows_dev_detector.inc"
 // The butter churn drill's red arms and its knob: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_churn.inc"
+// The prop verb drill's row and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_prop_verb.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file
 
 // The director stuck watchdog's drill knob and red arm: their own file, one concept.

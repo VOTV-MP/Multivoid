@@ -278,4 +278,7 @@ DWORD WINAPI SwitchDrillThread(LPVOID arg);
 // churn_drill, both peers -- harness/autotest/autotest_churn.cpp
 DWORD WINAPI ChurnDrillThread(LPVOID arg);
 
+// prop_verb_drill, both peers -- harness/autotest/autotest_prop_verb.cpp
+DWORD WINAPI PropVerbDrillThread(LPVOID arg);
+
 }  // namespace harness::autotest

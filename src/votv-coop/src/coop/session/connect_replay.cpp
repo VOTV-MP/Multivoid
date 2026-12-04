@@ -108,6 +108,7 @@
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
 #include "coop/props/butter_churn_sync.h"  // every butter churn's milk, speed and butter
 #include "coop/interactables/cremator_fuel.h"  // every cremator's fuel, valve and nozzle
+#include "coop/props/prop_verb_sync.h"  // every prop of the prop verb families (a chest, a hive)
 #include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/ground_hose_sync.h"
@@ -253,6 +254,7 @@ void ConnectReplayForSlot(int slot) {
     coop::butter_churn_sync::SendJoinSnapshotForSlot(slot);
     // Every cremator's fuel, valve and nozzle.
     coop::cremator_fuel::SendJoinSnapshotForSlot(slot);
+    coop::prop_verb_sync::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.

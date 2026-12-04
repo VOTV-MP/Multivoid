@@ -12,6 +12,7 @@
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
 #include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
+#include "coop/props/prop_verb_sync.h"  // a prop verb family's state (a chest, a hive), the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -203,6 +204,40 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         ::coop::butter_churn_sync::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::PropVerbState: {
+        // HOST->ALL (coop/props/prop_verb_sync). Exact length; a kind, flag or grant past the families' is dropped.
+        net::PropVerbStatePayload p{};
+        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a prop verb state the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.kind < 1 || p.kind > 2 || p.flags > 7 || p.granted > 2 ||
+            p.join > 1 || p.value < 0 || p.value > 1000) {
+            UE_LOGW("event_feed: a prop verb state malformed -- dropping");
+            break;
+        }
+        ::coop::prop_verb_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PropVerbAsk: {
+        // CLIENT->HOST (coop/props/prop_verb_sync). Exact length.
+        net::PropVerbAskPayload p{};
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: a prop verb ask the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
+            // (an op the lane does not know is its own refusal, answered)
+            UE_LOGW("event_feed: a prop verb ask malformed -- dropping");
+            break;
+        }
+        ::coop::prop_verb_sync::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::RoombaState:
