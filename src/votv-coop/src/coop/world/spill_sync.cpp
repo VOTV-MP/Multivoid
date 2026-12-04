@@ -571,6 +571,7 @@ void ClientTick(coop::net::Session& s) {
     }
     using coop::decal_inbox::Entry;
     for (const Entry& e : coop::decal_inbox::Take()) {   // in the order the host sent them: a word, then its bind, then its changes
+        coop::grime_decal_client::BeginEntry();   // each entry has a number: the sweep tells a word ahead of the drain-done from one after
         switch (e.kind) {
         case Entry::Kind::Word: ApplyWord(e.word); break;
         case Entry::Kind::Change: coop::grime_decal_client::ApplyChange(e.change); break;
@@ -578,6 +579,7 @@ void ClientTick(coop::net::Session& s) {
         case Entry::Kind::Done: coop::grime_decal_client::ApplyDrainDone(e.done); break;
         }
     }
+    coop::grime_decal_client::SweepTick();   // every word and row ahead of the drain-done has been applied by now
 }
 
 // A spill a departed holder's prop drove here, in flight or landed and waiting on its word, stays the host's own: the intent

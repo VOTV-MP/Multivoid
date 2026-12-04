@@ -122,6 +122,9 @@ CFG_FLAG(grime_client_index_late, "grime_client_index_late", "dev", false, "VOTV
     "Developer staging of the spill drill's crack_twins arm (spill_drill=crack_twins): never set elsewhere; on the client. The "
     "scan hub adds no decal to the client's index until the host's drain-done is applied, then one full pass is asked, so every "
     "bind waits as a pending element and the decals enter afterwards.")
+CFG_FLAG(grime_sweep_off, "grime_sweep_off", "dev", false, "VOTVCOOP_GRIME_SWEEP_OFF",
+    "Developer red arm of the sweep at a joiner's drain-done: never set; on the client. The sweep destroys nothing, so a decal the "
+    "host ended after the joiner's save was cut stays, and the sweep's line says 'destroyed=0 (off)'.")
 CFG_FLAG(grime_rain_open, "grime_rain_open", "dev", false, "VOTVCOOP_GRIME_RAIN_OPEN",
     "Developer red arm of the grime judge's drill (grime_dry): never set; on the host. The rain route of the judge skips its "
     "checks (the host's own rain, the decal's rain test, the roof and the radius), so an empty hand's fall on a dry host is "

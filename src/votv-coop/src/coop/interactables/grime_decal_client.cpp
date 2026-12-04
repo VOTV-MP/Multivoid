@@ -47,6 +47,7 @@ struct Known {
     W::PlaceKey key;
     float q[4] = {};
     bool bound = false;
+    uint64_t wordEntry = 0;   // the inbox entry of the word that made or claimed it; 0: the hub added it
 };
 
 // An element the host told of: its generation, its place, the orientation and twin count the bind named, the value the host
@@ -82,6 +83,16 @@ uint32_t g_binds = 0, g_dropped = 0, g_overBound = 0, g_ownEnds = 0, g_debtsPaid
 bool g_divergedSaid = false, g_ownEndSaid = false, g_endSubscribed = false;
 bool g_drainDone = false;      // the host's DecalDrainDone has been applied in this world
 uint32_t g_drainDoneSeq = 0;   // the scan passes begun when it was: a pass that began after it has a larger number
+// The sweep (SweepTick). The spill tick numbers each inbox entry it applies (BeginEntry), so a word's decal and the drain-done are
+// ordered by their entries' numbers.
+uint64_t g_entry = 0, g_doneEntry = 0;
+uint32_t g_announceSeq = 0;    // the scan passes begun when this world was announced
+uint32_t g_doneRows = 0, g_doneUnminted = 0, g_rowsApplied = 0;   // the drain-done's counts; the binds applied before it
+bool g_armed = false;          // `grime: sweep armed` is said in this world
+bool g_premise = false;        // a full pass that began after the sweep's floor has completed
+bool g_doneBoundDrop = false;  // a waiting element or debt was dropped past the bound before the drain-done was applied
+bool g_drainDamaged = false;   // a grime message was dropped at the door before the drain-done was applied
+bool g_swept = false;
 
 // The dev rows of the grime twin drill, each a one-condition mutation at its seam, resolved once.
 bool AskOff() {
@@ -98,6 +109,10 @@ bool OrientOff() {
 }
 bool IndexLate() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_client_index_late);
+    return s;
+}
+bool SweepOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_sweep_off);
     return s;
 }
 
@@ -130,6 +145,9 @@ void SyncWorld() {
     g_divergedSaid = g_ownEndSaid = false;
     g_drainDone = false;
     g_drainDoneSeq = 0;
+    g_entry = g_doneEntry = 0;
+    g_announceSeq = g_doneRows = g_doneUnminted = g_rowsApplied = 0;
+    g_armed = g_premise = g_doneBoundDrop = g_drainDamaged = g_swept = false;
 }
 
 void Diverged(const char* why) {
@@ -204,6 +222,14 @@ void* NearestAnyClass(const W::PlaceKey& key) {
     return best;
 }
 
+// An unbound decal leaves the index, and its place's entry when it empties.
+void Unindex(void* decal, const W::PlaceKey& key) {
+    const auto u = g_unbound.find(key);
+    if (u == g_unbound.end()) return;
+    u->second.erase(std::remove(u->second.begin(), u->second.end(), decal), u->second.end());
+    if (u->second.empty()) g_unbound.erase(u);   // a place with no unbound decal left holds no entry
+}
+
 void ForgetPending(uint16_t eid, const W::PlaceKey& key) {
     const auto it = g_pendingAt.find(key);
     if (it == g_pendingAt.end()) return;
@@ -222,11 +248,7 @@ void BindTo(uint16_t eid, void* decal) {
     g_byActor[decal] = eid;
     const auto k = g_known.find(decal);
     if (k != g_known.end()) k->second.bound = true;
-    const auto u = g_unbound.find(e.key);
-    if (u != g_unbound.end()) {
-        u->second.erase(std::remove(u->second.begin(), u->second.end(), decal), u->second.end());
-        if (u->second.empty()) g_unbound.erase(u);   // a place with no unbound decal left holds no entry
-    }
+    Unindex(decal, e.key);
     ApplyValue(decal, e.value);
 }
 
@@ -364,13 +386,7 @@ void FreeElem(uint16_t eid, bool offer) {
 void OnDecalEnd(const DS::ActorEnd& end) {
     const auto known = g_known.find(end.actor);
     if (known != g_known.end()) {
-        if (!known->second.bound) {   // an unbound decal that ended leaves the index at once, and its place's entry when it empties
-            const auto u = g_unbound.find(known->second.key);
-            if (u != g_unbound.end()) {
-                u->second.erase(std::remove(u->second.begin(), u->second.end(), end.actor), u->second.end());
-                if (u->second.empty()) g_unbound.erase(u);
-            }
-        }
+        if (!known->second.bound) Unindex(end.actor, known->second.key);   // an unbound decal that ended leaves the index at once
         g_known.erase(known);
     }
     const auto b = g_byActor.find(end.actor);
@@ -389,9 +405,13 @@ void Tick() {
     if (!g_endSubscribed && DS::Install()) g_endSubscribed = DS::SubscribeClass(L"grime_C", &OnDecalEnd);
     // The hub, settled, runs a full pass only every tenth: ask for one as this world is announced, so every decal this copy holds
     // is met soon after the host's rows begin.
+    // The sweep's premise is the full pass that begins after this moment (SweepTick).
     if (g_announcedWorld != g_world && coop::net_pump::HasAnnouncedWorldReady()) {
         g_announcedWorld = g_world;
+        g_announceSeq = coop::grime_sync::PassBeginSeq();
+        g_armed = true;
         coop::element::scan_hub::RequestFullPass();
+        UE_LOGI("grime: sweep armed");
     }
 }
 
@@ -406,6 +426,9 @@ void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull)
     if (g_debtsPaid > 0)
         UE_LOGI("grime: %u decal(s) the host ended were destroyed here as the pass first met them", g_debtsPaid);
     if (!isFull) return;
+    // The pass that is completing is the one begun last (the hub runs one at a time). With grime_client_index_late the floor is the
+    // moment the hold lifted, as the pass the staging row asks for is the one that adds the decals.
+    if (g_armed && coop::grime_sync::PassBeginSeq() > (IndexLate() ? g_drainDoneSeq : g_announceSeq)) g_premise = true;
     for (auto it = g_known.begin(); it != g_known.end();) it = it->second.ref.Alive() ? std::next(it) : g_known.erase(it);
 }
 
@@ -413,6 +436,10 @@ void OnWordDecal(void* decal) {
     if (!g_session || g_session->role() != N::Role::Client || !decal || !G::IsGrime(decal)) return;
     SyncWorld();
     Admit(decal, /*fromHub=*/false, nullptr);
+    // A word's decal is stamped with its entry's number, a claim of a decal the hub already met too: the sweep takes it as a
+    // candidate only when the word came ahead of the drain-done.
+    const auto k = g_known.find(decal);
+    if (k != g_known.end() && !k->second.bound && k->second.ref.Is(decal)) k->second.wordEntry = g_entry;
 }
 
 bool Knows(void* decal) {
@@ -435,6 +462,7 @@ void* ActorOf(uint16_t eid) {
 
 void ApplyBind(const N::DecalBindPayload& b) {
     SyncWorld();
+    if (!g_drainDone) ++g_rowsApplied;   // every bind ahead of the drain-done is a row of the drain (a draining slot gets no live bind)
     const W::PlaceKey key{b.clsHash, BitsOf(b.loc[0]), BitsOf(b.loc[1]), BitsOf(b.loc[2])};
     float q[4];
     W::UnpackQuat(b.q, q);
@@ -508,7 +536,71 @@ void ApplyDrainDone(const N::DecalDrainDonePayload& d) {
             static_cast<unsigned>(d.unminted), g_pending);
     g_drainDone = true;
     g_drainDoneSeq = coop::grime_sync::PassBeginSeq();
+    g_doneEntry = g_entry;
+    g_doneRows = d.rows;
+    g_doneUnminted = d.unminted;
+    g_doneBoundDrop = g_overBound > 0;
     if (IndexLate()) coop::element::scan_hub::RequestFullPass();   // the hub adds the decals it held back at its next pass
+}
+
+void BeginEntry() {
+    SyncWorld();
+    ++g_entry;
+}
+
+namespace {
+
+// The decals no element took and the host cannot have kept: those the hub added, and those a word made or claimed ahead of the
+// drain-done (a word after it is a live birth, whose bind may be in the next batch).
+void Candidates(std::vector<void*>& out) {
+    for (const auto& kv : g_unbound)
+        for (void* const d : kv.second) {
+            const auto k = g_known.find(d);
+            if (k == g_known.end() || k->second.bound || !k->second.ref.Is(d)) continue;
+            if (k->second.wordEntry != 0 && k->second.wordEntry >= g_doneEntry) continue;
+            out.push_back(d);
+        }
+}
+
+size_t DestroyCandidates(const std::vector<void*>& list) {
+    size_t destroyed = 0;
+    for (void* const d : list) {
+        const auto k = g_known.find(d);
+        if (k == g_known.end() || !k->second.ref.Is(d)) continue;   // it ended since the list was made
+        Unindex(d, k->second.key);
+        g_known.erase(k);
+        const coop::grime_judge::AllowDestroy allow;   // this lane's own destroy of a decal the host does not hold
+        E::DestroyActor(d);
+        ++destroyed;
+    }
+    return destroyed;
+}
+
+}  // namespace
+
+void SweepTick() {
+    if (g_swept || !g_drainDone || !g_premise || !g_session || g_session->role() != N::Role::Client) return;
+    SyncWorld();
+    g_swept = true;
+    std::vector<void*> list;
+    Candidates(list);
+    const char* incomplete = nullptr;
+    if (g_doneUnminted > 0) incomplete = "the host could not give every decal an element";
+    else if (g_drainDamaged) incomplete = "a grime message of the drain was dropped at the door";
+    else if (g_rowsApplied != g_doneRows) incomplete = "the rows applied here are not the rows the host sent";
+    else if (g_doneBoundDrop) incomplete = "a waiting element or debt was dropped past its bound during the drain";
+    size_t destroyed = 0;
+    if (incomplete) {
+        UE_LOGW("grime: no sweep -- the drain is incomplete: %s", incomplete);
+    } else if (g_pending * 2 > g_doneRows) {
+        // A defect detector: when most of the drain's rows found no decal, the bind key is broken and a sweep would destroy the
+        // world. A stale-fallback join has many candidates and few pending rows, so it sweeps.
+        UE_LOGW("grime: bind key mismatch, %zu of %u rows pending", g_pending, static_cast<unsigned>(g_doneRows));
+    } else if (!SweepOff()) {
+        destroyed = DestroyCandidates(list);
+    }
+    UE_LOGI("grime: sweep drain=%u pending=%zu candidates=%zu destroyed=%zu%s", static_cast<unsigned>(g_doneRows), g_pending, list.size(),
+            destroyed, SweepOff() ? " (off)" : "");
 }
 
 bool DrainDoneApplied(uint32_t& passBeginSeq) {
@@ -520,6 +612,7 @@ bool DrainDoneApplied(uint32_t& passBeginSeq) {
 void OnInboxDrop() {
     SyncWorld();
     ++g_dropped;
+    if (!g_drainDone) g_drainDamaged = true;   // a row or a change of the drain may be the one lost: the sweep would destroy what it names
     Diverged("a grime message was dropped at the door: the decal inbox was full");
 }
 

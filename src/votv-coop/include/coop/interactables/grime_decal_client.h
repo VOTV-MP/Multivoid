@@ -60,6 +60,24 @@ void ApplyBind(const coop::net::DecalBindPayload& bind);
 void ApplyChange(const coop::net::GrimeChange& change);
 void ApplyDrainDone(const coop::net::DecalDrainDonePayload& done);
 
+// The spill tick numbers the inbox entries it applies: it calls BeginEntry before each, so a make or claim of a word is stamped with
+// its entry's number and the drain-done has its own. After its loop it calls SweepTick.
+void BeginEntry();
+
+// The sweep (coop/world/spill_sync's tick, after the inbox loop): at the first tick where the host's drain-done is applied and a
+// FULL scan pass that began after this client's world was announced (with grime_client_index_late: after the hold lifted) has
+// completed, every decal this copy holds that no element took, and that the host cannot have kept, is destroyed: a candidate is
+// a decal the hub added to the index, or one a word made or claimed ahead of the drain-done. A decal the host ended after the
+// joiner's save was cut, or born and ended during the drain, is one. Nothing is destroyed, and it is said once, when the drain is
+// incomplete (decals the host could not mint, a grime message dropped at the door, rows applied not the rows sent, a waiting
+// element or debt dropped past the bound) or when more than half of the drain's rows still wait for a decal (the bind key is
+// broken). Its one line says the rows, the elements still waiting, the candidates and what was destroyed, every time. Once per world.
+//
+// Divergence from MTA, whose server names the world's own objects a joiner is to take away (the building removals,
+// CPacketHandler.cpp:2662-2673, made at CBuildingRemovalManager.cpp:28): the host here holds no element of a decal it ended, so it
+// has nothing to name, and the client removes what no bind took.
+void SweepTick();
+
 // DEV-DRILL ONLY: whether the host's DecalDrainDone has been applied in this world, and the scan passes begun when it was: a pass
 // that began after it has a larger number (grime_sync::CompletedPassBegin). Game thread.
 bool DrainDoneApplied(uint32_t& passBeginSeq);
