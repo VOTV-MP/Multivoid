@@ -560,6 +560,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_spill.cpp
     src/harness/autotest/autotest_grime_class.cpp
     src/harness/autotest/autotest_grime_fence.cpp
+    src/harness/autotest/autotest_grime_join.cpp
     src/harness/autotest/autotest_grime_twin.cpp
     src/harness/autotest/autotest_spill_blood.cpp
     src/harness/autotest/autotest_spill_keywalk.cpp

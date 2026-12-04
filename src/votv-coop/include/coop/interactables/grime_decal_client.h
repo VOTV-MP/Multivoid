@@ -78,6 +78,11 @@ void BeginEntry();
 // has nothing to name, and the client removes what no bind took.
 void SweepTick();
 
+// DEV-DRILL ONLY (the join arms): whether this world's sweep is armed (its announce is made), and whether it has run, with the
+// candidates and the destroys its line said. Game thread.
+bool SweepArmed();
+bool SweepDone(uint32_t& candidates, uint32_t& destroyed);
+
 // DEV-DRILL ONLY: whether the host's DecalDrainDone has been applied in this world, and the scan passes begun when it was: a pass
 // that began after it has a larger number (grime_sync::CompletedPassBegin). Game thread.
 bool DrainDoneApplied(uint32_t& passBeginSeq);

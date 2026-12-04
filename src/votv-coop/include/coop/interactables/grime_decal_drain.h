@@ -55,4 +55,11 @@ void SendTo(int slot, const coop::net::GrimeChange& change);
 // Whether `slot` holds the bind of `eid`.
 bool Holds(int slot, uint16_t eid);
 
+// DEV-DRILL ONLY (the join arms, host row grime_drain_hold): a draining slot sends no row after its queue is filled until the drill
+// releases it. HoldingDrain says a slot is draining and held; ReleaseHold lets every drain run (once per host world); DrainsDone
+// counts the drain-dones sent since the process began. Game thread.
+bool HoldingDrain();
+void ReleaseHold();
+uint32_t DrainsDone();
+
 }  // namespace coop::grime_decal_drain

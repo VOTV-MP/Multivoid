@@ -1,5 +1,5 @@
 // harness/autotest/autotest_grime_detail.h -- co-located private header of the grime twin drill (config spill_drill: twin_layer,
-// twin_clean, client_sponge, client_refused, mixed_class, crack_twins): the sponge the arms clean with, the compare of the
+// twin_clean, client_sponge, client_refused, mixed_class, crack_twins, and the join arms): the sponge the arms clean with, the compare of the
 // host's decals against the client's, and the fences that order the two peers. Not a public header.
 #pragma once
 
@@ -74,6 +74,34 @@ bool ClientLoop(const char* arm, bool orient, const Row* spot, int firstFence = 
 // CLIENT: the strokes are made and every ask is sent: the drill marker behind them. HOST: the judge's fence after it.
 bool ClientSendStrokesMarker(const char* arm);
 bool HostAwaitJudgeFence(const char* arm, uint64_t base);
+
+// ---- the stage the twin arms and the join arms share (autotest_grime_twin.cpp) ------------------------------------------------------
+// What the host's falling body left, and the place the arm works at.
+struct Stage {
+    std::vector<Row> rows;
+    Row spot;
+    size_t twins = 0;
+    ue_wrap::FVector origin{};   // where the host stood for the first body: the second begins over the same place after the walk
+};
+// HOST: the falling body's marks (with `solo`, before any client is launched), the place the arm works at in `st`, at least `minTwins`
+// identical marks there. False: the arm ended (a step said its verdict, or this said INVALID).
+bool HostMarks(const char* arm, size_t minTwins, Stage& st, bool solo);
+// The decals of `spot`'s class at its place, and the place named to the client (the carrier gt_arm, `<class> x y z`).
+DecalsFn SpotDecals(const Row& spot);
+void SendPlace(const Row& spot);
+// HOST: the marks sponged to about 40, then a second falling body lays marks on them; `second` is how many. With `fences`, a fence is
+// asked after each stroke and the count advances; with null, the strokes are not fenced. False: the arm ended.
+bool HostLayer(const char* arm, const Stage& st, int* fences, size_t& second);
+
+// ---- the arms of autotest_grime_join.cpp (config spill_drill: layer_join_a, layer_join_b, mid_join_end, mid_join_born) ---------------
+void LayerJoinAHost();
+void LayerJoinAClient();
+void LayerJoinBHost();
+void LayerJoinBClient();
+void MidJoinEndHost();
+void MidJoinEndClient();
+void MidJoinBornHost();
+void MidJoinBornClient();
 
 // ---- the arms of autotest_grime_class.cpp (the others, and the dispatch, are autotest_grime_twin.cpp's) -----------------------------
 void MixedClassHost();

@@ -2,6 +2,8 @@
 
 #include "coop/interactables/grime_decal_drain.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/interactables/grime_decal_host.h"
 #include "coop/interactables/grime_sync.h"
@@ -12,6 +14,7 @@
 
 #include <algorithm>
 #include <bitset>
+#include <unordered_map>
 #include <vector>
 
 namespace coop::grime_decal_drain {
@@ -37,10 +40,28 @@ struct Slot {
     uint32_t rows = 0;      // the rows sent in this drain
     uint64_t edgeMs = 0;
     bool     waitSaid = false;
+    bool     holdSaid = false;                       // the dev hold stopped this drain (grime_drain_hold)
+    std::unordered_map<uint16_t, float> edgeValue;   // the dev red arm's: each element's value at the reset edge
 };
 
 coop::net::Session* g_session = nullptr;
 Slot g_slots[N::kMaxPeers];
+bool g_released = false;        // the join drill let the held drain run
+uint32_t g_drainsDone = 0;
+
+// The dev rows of the join drill, each a one-condition mutation at its seam, resolved once.
+bool DrainHold() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_drain_hold);
+    return s;
+}
+bool StaleValue() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_drain_stale_value);
+    return s;
+}
+bool BitOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_bit_off);
+    return s;
+}
 
 bool SlotOk(int slot) { return slot >= 1 && slot < static_cast<int>(N::kMaxPeers); }
 bool EidOk(uint16_t eid) { return eid < coop::element::kHostRangeSize; }
@@ -65,15 +86,26 @@ bool SendBind(int slot, uint16_t eid) {
 void DrainSlot(int slot) {
     Slot& sl = g_slots[slot];
     if (!g_session->IsSlotWorldReady(slot)) return Drop(slot, "it is not world-ready");
+    if (DrainHold() && !g_released) {   // the queue is filled; the rows wait for the drill
+        if (!sl.holdSaid) {
+            sl.holdSaid = true;
+            UE_LOGI("grime: slot %d's drain is held after filling its queue (grime_drain_hold)", slot);
+        }
+        return;
+    }
     size_t n = 0;
     while (n < kRowsPerTick && sl.head < sl.queue.size()) {
         const uint16_t eid = sl.queue[sl.head++];
         if (sl.bound.test(eid)) continue;
         N::DecalBindPayload bind{};
         if (!coop::grime_decal_host::FillBind(eid, bind)) continue;
+        if (StaleValue()) {   // the red: the value of the reset edge, whatever the element holds as the row is sent
+            const auto edge = sl.edgeValue.find(eid);
+            if (edge != sl.edgeValue.end()) bind.value = edge->second;
+        }
         if (!g_session->SendReliableToSlot(slot, N::ReliableKind::DecalBind, &bind, sizeof(bind)))
             return Drop(slot, "a row was refused");
-        sl.bound.set(eid);
+        if (!BitOff()) sl.bound.set(eid);   // the red: a row sets no bit, so no later change of the decal is sent
         ++sl.rows;
         ++n;
     }
@@ -94,6 +126,7 @@ void DrainSlot(int slot) {
     if (!g_session->SendReliableToSlot(slot, N::ReliableKind::DecalDrainDone, &done, sizeof(done)))
         return Drop(slot, "the drain-done was refused");
     UE_LOGI("grime: drain-done slot=%d rows=%u unminted=%u", slot, static_cast<unsigned>(done.rows), static_cast<unsigned>(done.unminted));
+    ++g_drainsDone;
     sl.state = State::Live;
 }
 
@@ -109,6 +142,11 @@ void OnResetEdge(int slot) {
     sl.stamp = coop::grime_sync::PassBeginSeq();
     sl.edgeMs = N::NowMs();
     coop::grime_decal_host::AnnouncedIds(sl.queue);
+    if (StaleValue())
+        for (const uint16_t eid : sl.queue) {
+            float v = 0.f;
+            if (coop::grime_decal_host::ValueOf(eid, v)) sl.edgeValue[eid] = v;
+        }
     UE_LOGI("grime: slot %d reset edge -- %zu decal element(s) queued for its drain", slot, sl.queue.size());
 }
 
@@ -118,6 +156,7 @@ void OnPeerLeft(int slot) {
 
 void OnWorldChange() {
     for (Slot& sl : g_slots) sl = Slot{};
+    g_released = false;
 }
 
 void OnMint(uint16_t eid) {
@@ -156,6 +195,19 @@ void SendTo(int slot, const N::GrimeChange& change) {
 }
 
 bool Holds(int slot, uint16_t eid) { return g_session && SlotOk(slot) && EidOk(eid) && g_slots[slot].bound.test(eid); }
+
+bool HoldingDrain() {
+    for (const Slot& sl : g_slots)
+        if (sl.state == State::Draining && sl.holdSaid) return true;
+    return false;
+}
+
+void ReleaseHold() {
+    g_released = true;
+    UE_LOGI("grime: the drain hold is released");
+}
+
+uint32_t DrainsDone() { return g_drainsDone; }
 
 void Tick() {
     if (!g_session) return;

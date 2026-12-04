@@ -64,7 +64,7 @@ bool ClassLoadClient();
 bool ClassLoadHost();
 
 // The grime twin arms (autotest_grime_twin.cpp, config spill_drill: twin_layer, twin_clean, client_sponge, client_refused, mixed_class,
-// crack_twins): whether one is set, and the whole drill of it on each peer.
+// crack_twins, layer_join_a, layer_join_b, mid_join_end, mid_join_born): whether one is set, and the whole drill of it on each peer.
 bool GrimeTwinArm();
 void GrimeTwinHost();
 void GrimeTwinClient();
@@ -78,6 +78,9 @@ void GrimeTwinClient();
 bool HostPuppetUp();
 bool TwinStageHost();
 bool TwinStageClient();
+// `TwinStageSolo` is the host's falling body and its marks with no client (the join arms stage before the client launches): taken by
+// its lane and kept for the rejoin step's record, the verdict said when it fails.
+bool TwinStageSolo();
 bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks);
 bool FenceBody(const ue_wrap::FVector& clear, size_t& marks, std::string& why);
 // The key_walk arm (autotest_spill_keywalk.cpp, config spill_drill=key_walk): the host walks with the director to the KPP gate and

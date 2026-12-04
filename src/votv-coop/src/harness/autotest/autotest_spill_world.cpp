@@ -321,12 +321,10 @@ bool HostPoo(float dx, float dy, const char* mark, std::vector<void*>& all) {
 
 constexpr float kHostBodyDx = 250.f, kHostBodyDy = -120.f;   // where the host's falling body begins, beside the host
 
-// The host's half of G.
-bool BloodHost() {
+// The host's falling body beside it, to its end: its blood marks taken by the host's lane and recorded for the rejoin step. False
+// (the verdict said) when no body spawned or ended, it left no mark, or the lane took fewer than it left.
+bool HostBody(std::vector<void*>& marks) {
     const coop::spill_sync::BloodTally t0 = Lane();
-    std::vector<void*> start;
-    OnGameThread([&] { start = Decals(kBlood); });
-    std::vector<void*> marks;
     if (!BodyFalls(kHostBodyDx, kHostBodyDy, marks)) {
         EndW(RV::Outcome::Invalid, "the host's falling body did not spawn or did not end");
         return false;
@@ -337,9 +335,18 @@ bool BloodHost() {
     }
     if (!HostLaneTook(t0, marks.size(), "blood marks", false)) return false;
     Record(marks);
+    UE_LOGI("spill-drill: the host's falling body left %zu blood mark(s)", marks.size());
+    return true;
+}
+
+// The host's half of G.
+bool BloodHost() {
+    std::vector<void*> start;
+    OnGameThread([&] { start = Decals(kBlood); });
+    std::vector<void*> marks;
+    if (!HostBody(marks)) return false;
     std::string rows;
     OnGameThread([&] { rows = Rows(marks); });
-    UE_LOGI("spill-drill: the host's falling body left %zu blood mark(s)", marks.size());
     Mark("g_rows", rows);
     std::string done;
     if (!AwaitText("g_done", done, 120) || done == "ABORT") return false;
@@ -686,6 +693,11 @@ bool WorldClientStep() { return BloodClient() && PooClient(); }
 bool TwinStageHost() { return BloodHost(); }
 
 bool TwinStageClient() { return BloodClient(); }
+
+bool TwinStageSolo() {
+    std::vector<void*> marks;
+    return HostBody(marks);
+}
 
 bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks) {
     const coop::spill_sync::BloodTally t0 = Lane();

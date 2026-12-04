@@ -93,6 +93,7 @@ bool g_premise = false;        // a full pass that began after the sweep's floor
 bool g_doneBoundDrop = false;  // a waiting element or debt was dropped past the bound before the drain-done was applied
 bool g_drainDamaged = false;   // a grime message was dropped at the door before the drain-done was applied
 bool g_swept = false;
+uint32_t g_sweepCandidates = 0, g_sweepDestroyed = 0;   // what the sweep's line said (the drills read them)
 
 // The dev rows of the grime twin drill, each a one-condition mutation at its seam, resolved once.
 bool AskOff() {
@@ -113,6 +114,14 @@ bool IndexLate() {
 }
 bool SweepOff() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_sweep_off);
+    return s;
+}
+bool MakeIndexOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_make_index_off);
+    return s;
+}
+bool BirthIndexHold() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_client_birth_index_hold);
     return s;
 }
 
@@ -148,6 +157,7 @@ void SyncWorld() {
     g_entry = g_doneEntry = 0;
     g_announceSeq = g_doneRows = g_doneUnminted = g_rowsApplied = 0;
     g_armed = g_premise = g_doneBoundDrop = g_drainDamaged = g_swept = false;
+    g_sweepCandidates = g_sweepDestroyed = 0;
 }
 
 void Diverged(const char* why) {
@@ -427,8 +437,10 @@ void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull)
     SyncWorld();
     if (IndexLate() && !g_drainDone) return;   // the staging row: the hub adds nothing until the drain is applied
     g_debtsPaid = 0;
-    for (const coop::grime_sync::FoundDecal& f : found)
-        if (void* const decal = f.ref.Get()) Admit(decal, /*fromHub=*/true, &f);
+    // The staging row of the join arms: from the arming the hub adds nothing, so a word's own insertion is the only way in.
+    if (!(BirthIndexHold() && g_armed))
+        for (const coop::grime_sync::FoundDecal& f : found)
+            if (void* const decal = f.ref.Get()) Admit(decal, /*fromHub=*/true, &f);
     // One line for the pass, not one per decal: a stale-fallback join can owe hundreds.
     if (g_debtsPaid > 0)
         UE_LOGI("grime: %u decal(s) the host ended were destroyed here as the pass first met them", g_debtsPaid);
@@ -442,6 +454,7 @@ void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull)
 void OnWordDecal(void* decal) {
     if (!g_session || g_session->role() != N::Role::Client || !decal || !G::IsGrime(decal)) return;
     SyncWorld();
+    if (MakeIndexOff()) return;   // the red of mid_join_born: a word's decal never enters the index
     Admit(decal, /*fromHub=*/false, nullptr);
     // A word's decal is stamped with its entry's number, a claim of a decal the hub already met too: the sweep takes it as a
     // candidate only when the word came ahead of the drain-done.
@@ -608,6 +621,17 @@ void SweepTick() {
     }
     UE_LOGI("grime: sweep drain=%u pending=%zu candidates=%zu destroyed=%zu%s", static_cast<unsigned>(g_doneRows), g_pending, list.size(),
             destroyed, SweepOff() ? " (off)" : "");
+    g_sweepCandidates = static_cast<uint32_t>(list.size());
+    g_sweepDestroyed = static_cast<uint32_t>(destroyed);
+}
+
+bool SweepArmed() { return g_armed; }
+
+bool SweepDone(uint32_t& candidates, uint32_t& destroyed) {
+    if (!g_swept) return false;
+    candidates = g_sweepCandidates;
+    destroyed = g_sweepDestroyed;
+    return true;
 }
 
 bool DrainDoneApplied(uint32_t& passBeginSeq) {

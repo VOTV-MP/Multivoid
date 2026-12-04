@@ -66,7 +66,8 @@ CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WOR
     "the client. Says one 'spill-word #n:' line for every host word the spill lane matches to a decal already here or makes: the "
     "decal, how many decals of the class lie at the word's place and how many of them no word is matched to, and, as the drill "
     "counts, which matched decal has ended since. It changes nothing the lane does.")
-CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer|key_walk|client_sponge|client_refused|mixed_class|crack_twins",
+CFG_ENUM(spill_drill, "spill_drill", "dev", "off",
+    "off|twin_clean|twin_layer|key_walk|client_sponge|client_refused|mixed_class|crack_twins|layer_join_a|layer_join_b|mid_join_end|mid_join_born",
     "VOTVCOOP_SPILL_DRILL",
     "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin; each peer waits for the host's "
     "drain of its decals first). Each arm judges the client's decals against the host's by element: the host sends, per decal, its "
@@ -85,7 +86,14 @@ CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer|ke
     "grime_client_index_late both cracks wait for the decals the hub adds after the drain, and the arm waits for the full pass "
     "that follows. key_walk -- a measure arm (with grime_key_measure): the host walks with the director from where it stands to "
     "the KPP gate and back to the base's bed spot, so the grime decals stream out and in: 'spill-drill: key_walk "
-    "streamedOut=<k> restream=<m> equal=<e>', PASS when both legs arrived. It MUTATES the world.")
+    "streamedOut=<k> restream=<m> equal=<e>', PASS when both legs arrived. The four JOIN arms prove a joiner's drain and sweep: the "
+    "host stages alone and says 'the host is staged, the client may join' (mp.py --client-after on that line), and with the host row "
+    "grime_drain_hold its drain is held until the drill releases it. layer_join_a -- the layered marks, the host strokes under the "
+    "hold, and the joiner holds the host's values as they are after the drain-done; red: grime_drain_stale_value. layer_join_b -- "
+    "as a, then the host strokes on, a fence after each stroke; red: grime_bit_off. mid_join_end -- a mark stands before the join "
+    "and the host ends it under the hold; the joiner's sweep destroys it; red: grime_sweep_off. mid_join_born -- with the client row "
+    "grime_client_birth_index_hold, the host lays a mark under the hold after the client says it is armed and ends it; the joiner's "
+    "sweep destroys it; red: grime_make_index_off. It MUTATES the world.")
 CFG_FLAG(grime_end_off, "grime_end_off", "dev", false, "VOTVCOOP_GRIME_END_OFF",
     "Developer red arm of the clean drill (clean_drill=clean) and of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, "
     "spill_drill=twin_clean): never set; on the host. The grime lane sends no end of a decal that ended, so the clients keep "
@@ -127,8 +135,29 @@ CFG_FLAG(grime_client_index_late, "grime_client_index_late", "dev", false, "VOTV
     "scan hub adds no decal to the client's index until the host's drain-done is applied, then one full pass is asked, so every "
     "bind waits as a pending element and the decals enter afterwards.")
 CFG_FLAG(grime_sweep_off, "grime_sweep_off", "dev", false, "VOTVCOOP_GRIME_SWEEP_OFF",
-    "Developer red arm of the sweep at a joiner's drain-done: never set; on the client. The sweep destroys nothing, so a decal the "
-    "host ended after the joiner's save was cut stays, and the sweep's line says 'destroyed=0 (off)'.")
+    "Developer red arm of the join drill's mid_join_end arm (spill_drill=mid_join_end): never set; on the client. The sweep at the "
+    "drain-done destroys nothing, so a decal the host ended after the joiner's save was cut stays, and the sweep's line says "
+    "'destroyed=0 (off)'.")
+CFG_FLAG(grime_drain_hold, "grime_drain_hold", "dev", false, "VOTVCOOP_GRIME_DRAIN_HOLD",
+    "Developer staging of the join drill's arms (spill_drill=layer_join_a, layer_join_b, mid_join_end, mid_join_born): never set "
+    "elsewhere; on the host. A joining slot's drain fills its queue at the reset edge and then sends no row until the drill "
+    "releases it, so what the host does meanwhile is what the drain must carry.")
+CFG_FLAG(grime_drain_stale_value, "grime_drain_stale_value", "dev", false, "VOTVCOOP_GRIME_DRAIN_STALE_VALUE",
+    "Developer red arm of the join drill's layer_join_a arm (spill_drill=layer_join_a): never set; on the host. A drain row "
+    "carries the value its element held at the slot's reset edge, not the value read as the row is sent, so the joiner shows the "
+    "values from before the host's strokes under the hold and the marker fence must say 'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(grime_bit_off, "grime_bit_off", "dev", false, "VOTVCOOP_GRIME_BIT_OFF",
+    "Developer red arm of the join drill's layer_join_b arm (spill_drill=layer_join_b): never set; on the host. A drain row sets no "
+    "bind bit for its slot, so no later fall of the decal is sent to the joiner and the fence after the first stroke must say "
+    "'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(grime_make_index_off, "grime_make_index_off", "dev", false, "VOTVCOOP_GRIME_MAKE_INDEX_OFF",
+    "Developer red arm of the join drill's mid_join_born arm (spill_drill=mid_join_born, with grime_client_birth_index_hold): never "
+    "set; on the client. The decal a host word made or claimed is not put in the grime index, so the sweep does not take it for a "
+    "candidate and the mark the host ended stays: the arm must say 'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(grime_client_birth_index_hold, "grime_client_birth_index_hold", "dev", false, "VOTVCOOP_GRIME_CLIENT_BIRTH_INDEX_HOLD",
+    "Developer staging of the join drill's mid_join_born arm (spill_drill=mid_join_born): never set elsewhere; on the client. From "
+    "'grime: sweep armed' the scan hub adds no decal to the client's index, so the spill lane's insertion of a word's decal is the "
+    "only route into it.")
 CFG_FLAG(grime_rain_open, "grime_rain_open", "dev", false, "VOTVCOOP_GRIME_RAIN_OPEN",
     "Developer red arm of the grime judge's drill (grime_dry): never set; on the host. The rain route of the judge skips its "
     "checks (the host's own rain, the decal's rain test, the roof and the radius), so an empty hand's fall on a dry host is "

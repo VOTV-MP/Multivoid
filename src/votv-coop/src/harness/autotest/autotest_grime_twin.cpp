@@ -1,7 +1,7 @@
 // harness/autotest/autotest_grime_twin.cpp -- TEST-ONLY: the grime twin arms staged on the falling body's marks (config
 // spill_drill = twin_layer, twin_clean, client_sponge, client_refused), and the dispatch of every grime twin arm. The compare and
 // the fences are autotest_grime_fence.cpp; the sponge is autotest_spill_sponge.cpp; mixed_class and crack_twins are
-// autotest_grime_class.cpp.
+// autotest_grime_class.cpp; the join arms (layer_join_a, layer_join_b, mid_join_end, mid_join_born) autotest_grime_join.cpp.
 //
 // The host's falling body leaves twin blood marks at one place (step G, autotest_spill_world.cpp). Each arm judges the client's
 // copy of them against the host's by element, at fences:
@@ -40,7 +40,8 @@ constexpr int kMaxStrokes = 80;    // a stroke takes about 7 off a mark: far mor
 constexpr int kSpongeStrokes = 3;  // client_sponge: the client's strokes on the layered spot
 constexpr int kRefusedStrokes = 1; // client_refused: the client strokes once
 
-enum class Arm { None, TwinLayer, TwinClean, ClientSponge, ClientRefused, MixedClass, CrackTwins };
+enum class Arm { None, TwinLayer, TwinClean, ClientSponge, ClientRefused, MixedClass, CrackTwins, LayerJoinA, LayerJoinB, MidJoinEnd,
+                 MidJoinBorn };
 
 Arm CurrentArm() {
     const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::spill_drill);
@@ -50,31 +51,33 @@ Arm CurrentArm() {
     if (v == "client_refused") return Arm::ClientRefused;
     if (v == "mixed_class") return Arm::MixedClass;
     if (v == "crack_twins") return Arm::CrackTwins;
+    if (v == "layer_join_a") return Arm::LayerJoinA;
+    if (v == "layer_join_b") return Arm::LayerJoinB;
+    if (v == "mid_join_end") return Arm::MidJoinEnd;
+    if (v == "mid_join_born") return Arm::MidJoinBorn;
     return Arm::None;
 }
 
-// What the host's falling body left, and the place the arm works at.
-struct Stage {
-    std::vector<Row> rows;
-    Row spot;
-    size_t twins = 0;
-    ue_wrap::FVector origin{};   // where the host stood for the first body: the second begins over the same place after the walk
-};
+}  // namespace
 
 DecalsFn SpotDecals(const Row& spot) {
     return [spot] { return AtSpot(spot); };
 }
 
-// HOST: the falling body's marks on both peers, and the place named to the client, which then marks its count of the host's words.
-// False: the arm ended (a step of the stage said its verdict, or this said INVALID).
-bool HostStage(const char* arm, size_t minTwins, Stage& st) {
+void SendPlace(const Row& spot) {
+    char place[160];
+    std::snprintf(place, sizeof(place), "%ls %.3f %.3f %.3f", spot.cls.c_str(), spot.at.X, spot.at.Y, spot.at.Z);
+    Mark("gt_arm", place);
+}
+
+bool HostMarks(const char* arm, size_t minTwins, Stage& st, bool solo) {
     bool read = false;
     OnGameThread([&] { read = Me() && E::TryGetActorLocation(Me(), st.origin); });
     if (!read) {
         Invalid(arm, "the host's own place is unread");
         return false;
     }
-    if (!TwinStageHost()) return false;   // the step said its verdict and ended the client's waits
+    if (!(solo ? TwinStageSolo() : TwinStageHost())) return false;   // the step said its verdict and ended the client's waits
     st.rows = ParseRows(HostMarkRows());
     const Row* spot = PickSpot(st.rows, st.twins);
     if (!spot || st.twins < minTwins) {
@@ -85,9 +88,16 @@ bool HostStage(const char* arm, size_t minTwins, Stage& st) {
     st.spot = *spot;
     UE_LOGI("spill-drill: %s: %zu mark(s) of %ls at (%.3f %.3f %.3f)", arm, st.twins, spot->cls.c_str(), spot->at.X, spot->at.Y,
             spot->at.Z);
-    char place[160];
-    std::snprintf(place, sizeof(place), "%ls %.3f %.3f %.3f", spot->cls.c_str(), spot->at.X, spot->at.Y, spot->at.Z);
-    Mark("gt_arm", place);
+    return true;
+}
+
+namespace {
+
+// HOST: the falling body's marks on both peers, and the place named to the client, which then marks its count of the host's words.
+// False: the arm ended (a step of the stage said its verdict, or this said INVALID).
+bool HostStage(const char* arm, size_t minTwins, Stage& st) {
+    if (!HostMarks(arm, minTwins, st, /*solo=*/false)) return false;
+    SendPlace(st.spot);
     return HostAwaitArmed();
 }
 
@@ -105,6 +115,8 @@ bool ClientStage(const char* arm, Row& spot) {
     ClientArmed();
     return true;
 }
+
+}  // namespace
 
 // HOST: the marks sponged to about `kPartway`, then a second falling body lays marks over them: `second` is how many. With `fences`
 // (twin_layer's), a fence is asked after each stroke and the count advances; without, the strokes are not fenced. False: the arm
@@ -149,6 +161,8 @@ bool HostLayer(const char* arm, const Stage& st, int* fences, size_t& second) {
     second = laid.size();
     return true;
 }
+
+namespace {
 
 void TwinLayerHost() {
     const char* const arm = "twin_layer";
@@ -294,6 +308,10 @@ void GrimeTwinHost() {
     case Arm::ClientRefused: return ClientArmHost("client_refused", /*layered=*/false);
     case Arm::MixedClass: return MixedClassHost();
     case Arm::CrackTwins: return CrackTwinsHost();
+    case Arm::LayerJoinA: return LayerJoinAHost();
+    case Arm::LayerJoinB: return LayerJoinBHost();
+    case Arm::MidJoinEnd: return MidJoinEndHost();
+    case Arm::MidJoinBorn: return MidJoinBornHost();
     case Arm::None: return;
     }
 }
@@ -306,6 +324,10 @@ void GrimeTwinClient() {
     case Arm::ClientRefused: return ClientArmClient("client_refused", kRefusedStrokes);
     case Arm::MixedClass: return MixedClassClient();
     case Arm::CrackTwins: return CrackTwinsClient();
+    case Arm::LayerJoinA: return LayerJoinAClient();
+    case Arm::LayerJoinB: return LayerJoinBClient();
+    case Arm::MidJoinEnd: return MidJoinEndClient();
+    case Arm::MidJoinBorn: return MidJoinBornClient();
     case Arm::None: return;
     }
 }

@@ -27,13 +27,15 @@ enum class Tag : uint16_t {
     kVending = 8,      // the vending drill: the machine and coin the host names, the reds it says, the client's legs
     kCrematorFuel = 9, // the cremator fuel drill: the machine or can the host names, what it holds, the client's press and forged records
     kClaims = 10,       // the claims drill: the lane's drop word, the verdict's end word, the flood's parts
+    kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it; and a joiner's armed word
     kHolidays = 14,     // the holidays drill: the host's word that the set is forced, the client's ready word, the verdict's end word
-    kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it
     kCount = 15,
 };
 
-// kGrime's token: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream.
+// kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
+// (kGrimeStrokes); the client's world is announced and its sweep armed (kGrimeArmed, the join arms).
 inline constexpr uint32_t kGrimeStrokes = 1;
+inline constexpr uint32_t kGrimeArmed = 2;
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.
 void Enable();
