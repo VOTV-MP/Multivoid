@@ -186,3 +186,7 @@ count is asked of the host (op 26), whose sweep names `piecesLeft` and `shrimps`
 and `groupy`, three peers): slot 1's opening of its safe was the host's; a host Arg2's size reached slot 1; slot 1's honey jar
 left its clean jar on the host; slot 1's slice of a pie and shrimp each moved the host's copy. Not carried:
 a plank (`customPlank_C`) has no key, so planks are not synced at all, nor a saw's cut of one.
+A Lambert heals the player of each machine whose own body stands at it, not every player whenever anyone does (its
+`healing` read any pawn, a puppet too). A table clock's alarm (its hour, minute and switch, and a stop of its ringing) set on
+a client goes to the host (op 27), whose sweep names it to every player; its ringing starts on every copy at the shared
+time. `[V]` (`groupz`, three peers): slot 1's alarm at 7:30 reached the host and the second client.
