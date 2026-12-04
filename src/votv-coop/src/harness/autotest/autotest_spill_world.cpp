@@ -42,9 +42,10 @@ constexpr float kDropCm = 300.f;   // a body or a poo is begun this high over th
 // The marks this peer's own world steps made and that the rejoin step carries (the host's).
 std::vector<ue_wrap::CachedObjRef> g_hostMarks;
 
-// The reach of a falling body's own marks around its spot. A chip pile's mark at world load (17 km off) falls in the same window
-// when a peer stages alone. Measured on the host logs of rig runs gt6 and gt7: 0 cm for the host's bodies, at most 39 cm for the
-// ones begun beside it (the host's place read a poll stale); twice that is under the 500 cm floor.
+// The reach of a falling body's own marks around its spot, for every count of them (the marks a step takes, and the ones it
+// holds new). A chip pile's mark at world load lies 500 m from the host's body (50038 cm: (-54806 22928) against (-37445 69858),
+// rig run gt7, layer_join_a-HOST.log :15936 and :15962) and falls in the same window when a peer stages alone. A body's own marks
+// landed 0 cm from its spot in every gt6 and gt7 host log, so the reach is the 500 cm floor, far under the chip pile's.
 constexpr float kBodyMarkCm = 500.f;
 
 }  // namespace
@@ -135,31 +136,46 @@ bool Arrived(const coop::spill_sync::BloodTally& s0, size_t count, const char* w
 namespace {
 
 // A falling body begun beside this player, to its end: the marks within kBodyMarkCm of its spot that stand now (a client's own
-// copy's may be gone already, which the lane's `removed` tally says). False when no body spawned or none ended.
-bool BodyFalls(float dx, float dy, std::vector<void*>& marks) {
+// copy's may be gone already, which the lane's `removed` tally says); `spotOut`, when given, is the spot. False, with the cause in
+// `why` (finishing "the falling body ..."), when no body spawned, its spot could not be read, or none ended.
+bool BodyFalls(float dx, float dy, std::vector<void*>& marks, std::string& why, ue_wrap::FVector* spotOut = nullptr) {
     std::vector<void*> before;
     ue_wrap::CachedObjRef body;
     ue_wrap::FVector spot{};
+    bool spotRead = false;
     OnGameThread([&] {
         before = Decals(kBlood);
         if (void* b = SpawnBeside(kBodyPath, dx, dy)) {
             body.Set(b);
-            E::TryGetActorLocation(b, spot);
+            spotRead = E::TryGetActorLocation(b, spot);
         }
     });
-    if (!body.Raw() || !WaitFor([&] { return body.Get() == nullptr; }, 30)) return false;   // the body ends on its strike
+    if (!body.Raw()) {
+        why = "did not spawn";
+        return false;
+    }
+    if (!spotRead) {
+        why = "spawned and its place could not be read, so its marks have no spot to be told by";
+        return false;
+    }
+    if (!WaitFor([&] { return body.Get() == nullptr; }, 30)) {   // the body ends on its strike
+        why = "did not end";
+        return false;
+    }
     OnGameThread([&] { marks = NewSince(kBlood, before, &spot, kBodyMarkCm); });
+    if (spotOut) *spotOut = spot;
     return true;
 }
 
 constexpr float kHostBodyDx = 250.f, kHostBodyDy = -120.f;   // where the host's falling body begins, beside the host
 
 // The host's falling body beside it, to its end: its blood marks taken by the host's lane and recorded for the rejoin step. False
-// (the verdict said) when no body spawned or ended, it left no mark, or the lane took fewer than it left.
-bool HostBody(std::vector<void*>& marks) {
+// (the verdict said) when no body spawned or ended, it left no mark, or the lane took fewer than it left; `spot` is its spot.
+bool HostBody(std::vector<void*>& marks, ue_wrap::FVector* spot = nullptr) {
     const coop::spill_sync::BloodTally t0 = Lane();
-    if (!BodyFalls(kHostBodyDx, kHostBodyDy, marks)) {
-        EndW(RV::Outcome::Invalid, "the host's falling body did not spawn or did not end");
+    std::string why;
+    if (!BodyFalls(kHostBodyDx, kHostBodyDy, marks, why, spot)) {
+        EndW(RV::Outcome::Invalid, "the host's falling body " + why);
         return false;
     }
     if (marks.empty()) {
@@ -177,18 +193,19 @@ bool BloodHost(StageAwait await) {
     std::vector<void*> start;
     OnGameThread([&] { start = Decals(kBlood); });
     std::vector<void*> marks;
-    if (!HostBody(marks)) return false;
+    ue_wrap::FVector spot{};
+    if (!HostBody(marks, &spot)) return false;
     std::string rows;
     OnGameThread([&] { rows = Rows(marks); });
     Mark("g_rows", rows);
     std::string done;
     if (!await("g_done", done, 120) || done == "ABORT") return false;
-    // The client's own copy's marks were never sent: the host holds its own and nothing else.
+    // The client's own copy's marks were never sent: the host holds its own and nothing else, counted by the rule the marks were.
     size_t news = 0;
-    OnGameThread([&] { news = NewSince(kBlood, start).size(); });
+    OnGameThread([&] { news = NewSince(kBlood, start, &spot, kBodyMarkCm).size(); });
     if (news != marks.size()) {
-        EndW(RV::Outcome::Fail, "the host holds " + std::to_string(news) + " new blood marks where it made " +
-                                    std::to_string(marks.size()));
+        EndW(RV::Outcome::Fail, "the host holds " + std::to_string(news) + " new blood marks within " +
+                                    std::to_string(int(kBodyMarkCm)) + " cm of its body where it made " + std::to_string(marks.size()));
         return false;
     }
     return true;
@@ -213,8 +230,9 @@ bool BloodClient(StageAwait await) {
     const coop::spill_sync::BloodTally t1 = Lane();
     std::vector<void*> own, held;
     OnGameThread([&] { held = Decals(kBlood); });
-    if (!BodyFalls(-250.f, 120.f, own)) {
-        EndW(RV::Outcome::Invalid, "the client's own falling body did not spawn or did not end");
+    std::string why;
+    if (!BodyFalls(-250.f, 120.f, own, why)) {
+        EndW(RV::Outcome::Invalid, "the client's own falling body " + why);
         return false;
     }
     if (!WaitFor(LaneDrained, 30)) {
@@ -233,9 +251,20 @@ bool BloodClient(StageAwait await) {
         return false;
     }
     size_t news = 0;
-    OnGameThread([&] { news = NewSince(kBlood, before).size(); });
+    OnGameThread([&] {
+        for (void* d : NewSince(kBlood, before)) {   // the marks of the host's body: those within the reach of one of its rows
+            ue_wrap::FVector at{};
+            if (!E::TryGetActorLocation(d, at)) continue;
+            for (const Row& r : rows)
+                if (std::hypot(at.X - r.at.X, at.Y - r.at.Y) <= kBodyMarkCm) {
+                    ++news;
+                    break;
+                }
+        }
+    });
     if (news != rows.size()) {
-        EndW(RV::Outcome::Fail, "the client holds " + std::to_string(news) + " new blood marks where the host made " +
+        EndW(RV::Outcome::Fail, "the client holds " + std::to_string(news) + " new blood marks within " +
+                                    std::to_string(int(kBodyMarkCm)) + " cm of the host's where the host made " +
                                     std::to_string(rows.size()));
         return false;
     }
@@ -270,8 +299,10 @@ bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks) {
         EndW(RV::Outcome::Invalid, "the host's place is unread, so the second falling body has no place to begin");
         return false;
     }
-    if (!BodyFalls(origin.X + kHostBodyDx - now.X, origin.Y + kHostBodyDy - now.Y, marks) || marks.empty()) {
-        EndW(RV::Outcome::Invalid, "the host's second falling body did not spawn, did not end or left no blood mark");
+    std::string why;
+    const bool fell = BodyFalls(origin.X + kHostBodyDx - now.X, origin.Y + kHostBodyDy - now.Y, marks, why);
+    if (!fell || marks.empty()) {
+        EndW(RV::Outcome::Invalid, "the host's second falling body " + (fell ? std::string("left no blood mark") : why));
         return false;
     }
     if (!HostLaneTook(t0, marks.size(), "second blood marks", false)) return false;
@@ -295,8 +326,10 @@ bool FenceBody(const ue_wrap::FVector& clear, size_t& marks, std::string& why) {
     ax = len < 1.f ? 1.f : ax / len;
     ay = len < 1.f ? 0.f : ay / len;
     std::vector<void*> body;
-    if (!BodyFalls(ax * kOffCm, ay * kOffCm, body) || body.empty()) {
-        why = "the fence's falling body did not spawn, did not end or left no blood mark";
+    std::string cause;
+    const bool fell = BodyFalls(ax * kOffCm, ay * kOffCm, body, cause);
+    if (!fell || body.empty()) {
+        why = "the fence's falling body " + (fell ? std::string("left no blood mark") : cause);
         return false;
     }
     if (!WaitFor(LaneDrained, 30)) {
@@ -328,8 +361,10 @@ bool FenceBody(const ue_wrap::FVector& clear, size_t& marks, std::string& why) {
 bool HostMakesMarks(const char* when) {
     const coop::spill_sync::BloodTally t0 = Lane();
     std::vector<void*> marks, all;
-    if (!BodyFalls(-300.f, -200.f, marks) || marks.empty()) {
-        EndW(RV::Outcome::Invalid, std::string("the host's falling body left no mark ") + when);
+    std::string why;
+    const bool fell = BodyFalls(-300.f, -200.f, marks, why);
+    if (!fell || marks.empty()) {
+        EndW(RV::Outcome::Invalid, "the host's falling body " + (fell ? std::string("left no mark") : why) + " " + when);
         return false;
     }
     if (!HostLaneTook(t0, marks.size(), "blood marks", false)) return false;
