@@ -26,6 +26,7 @@
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace coop::dev::content_measure {
@@ -73,21 +74,33 @@ constexpr int kStrokeTicks = 40;         // ticks of a game stroke, the sheet's 
 constexpr int kMidTick = 20;             // the tick an interference or a mid-stroke read happens at
 constexpr float kYawSweep = 6.f;         // the camera's sweep over a board, degrees: about 16 uu at 150 uu
 constexpr float kPitchSweep = 3.f;
+// Game frames a board is given after its last draw before it is read. A canvas's draws are commands on the render thread,
+// which runs frames behind the game thread; a readback taken in the frame that ended the drawing can see the board before
+// the last triangles landed. The count is of the drill's own ticks, one per game frame, and is said in a MEASURE line.
+constexpr int kSettleFrames = 5;
 
 enum class St : uint8_t {
     WaitWorld, Spawn, WaitReady, Watch, WaitWatch,
     L1Pre, L1Stroke, L1Read, L1Report,
+    DetRep, DetRead, DetDestroy, DetSpawn, DetWait, L2Rep, L2Read,
     L3Destroy, L3Spawn, L3Wait, L3Pre, L3Stroke, L3Read, L3Report,
-    L4Destroy, L4Spawn, L4Wait, L4Pre, L4Stroke, L4Report,
+    L4Destroy, L4Spawn, L4Wait, L4Pre, L4Stroke, L4Read, L4Report,
     Done
 };
 
 St g_st = St::WaitWorld;
 uint64_t g_stAt = 0;
+int g_wait = 0;              // ticks spent in the state, for Settled()
+bool g_noisy = false;        // the determinism control found two identical replays reading differently
+uint8_t g_encoding = 1;      // the LowEntry format byte whose readback is a PNG
+bool g_encodingKnown = false;
+std::string g_encodingFact;
 bool g_off = false;          // a client, or the drill finished: nothing more to do
 Board g_b[4];                // the ring's four slots
 ue_wrap::CachedObjRef g_pen;
 bool g_noRead = false;       // no render-target readback resolved
+bool g_replayFailed[4] = {};  // a replay's engine calls did not all run, by board
+double g_replayMs = -1.0;     // the game-thread cost of one segment of the exact replay
 int g_j = 0;                 // the stroke index inside leg 3
 D::Seg g_ref{};              // a recorded segment of board A, for the nested-canvas leg
 bool g_haveRef = false;
@@ -97,7 +110,12 @@ uint64_t Now() { return ::GetTickCount64(); }
 void Go(St s) {
     g_st = s;
     g_stAt = Now();
+    g_wait = 0;
 }
+
+// True once the state has waited kSettleFrames ticks: called once per tick by a state that reads a board, so the read is
+// kSettleFrames frames after the state was entered, and the state was entered when the drawing ended.
+bool Settled() { return ++g_wait > kSettleFrames; }
 
 // The drill's one end other than DONE: INVALID said, the watch given back, nothing after it.
 void Stop(const char* why) {
@@ -126,22 +144,51 @@ bool On() {
 
 // ---- readback and comparison ----------------------------------------------------------------------------------------
 
+bool g_flushSeen = false;    // the engine's FlushRenderingCommands is a UFunction and ran
+
+// The first read finds which LowEntry format byte gives a PNG: the game's own call passes 1, and a lossy format would make
+// every count below a count of encoder noise. The byte found is the one every later read uses.
 bool Read(Board& b, WB::Image& into) {
-    if (WB::ReadImage(D::Surface(b), into)) return true;
+    if (WB::FlushRenderThread()) g_flushSeen = true;
+    void* const surface = D::Surface(b);
+    if (g_encodingKnown) {
+        if (WB::ReadImage(surface, into, g_encoding)) return true;
+        g_noRead = true;
+        return false;
+    }
+    g_encodingKnown = true;
+    std::string seen;
+    for (const uint8_t enc : {uint8_t{1}, uint8_t{0}, uint8_t{2}, uint8_t{3}}) {
+        if (!WB::ReadImage(surface, into, enc)) break;
+        const char* const kind = into.raw ? "raw" : D::EncodingOf(into.bytes);
+        if (into.raw || std::strcmp(kind, "png") == 0) {
+            g_encoding = enc;
+            char buf[80];
+            std::snprintf(buf, sizeof(buf), "format %d (%s)", static_cast<int>(enc), kind);
+            g_encodingFact = buf;
+            return true;
+        }
+        seen += (seen.empty() ? "" : ", ") + std::string("format ") + std::to_string(enc) + " gave " + kind;
+    }
+    g_encodingFact = seen.empty() ? "UNMEASURABLE (no readback resolves)" : "UNMEASURABLE (no PNG: " + seen + ")";
     g_noRead = true;
     return false;
 }
 
 std::string Cmp(const WB::Image& a, const WB::Image& b) {
-    if (a.bytes.empty() || b.bytes.empty()) return "UNMEASURABLE (no render-target readback resolves)";
-    const int64_t d = WB::Diff(a, b);
-    char buf[120];
-    if (d < 0) return "UNMEASURABLE (the two readbacks are not comparable)";
-    if (d == 0) return "equal";
-    if (a.raw) std::snprintf(buf, sizeof(buf), "differs (%lld pixels)", static_cast<long long>(d));
-    else std::snprintf(buf, sizeof(buf), "differs (encoded file: no pixel count)");
+    const D::PixelDiff d = D::Compare(a, b);
+    char buf[200];
+    if (!d.ok) {
+        std::snprintf(buf, sizeof(buf), "UNMEASURABLE (%s)", d.why);
+        return buf;
+    }
+    if (d.px == 0 && d.maxDelta == 0) return "equal";
+    std::snprintf(buf, sizeof(buf), "differs (%lld px, max delta %d)", static_cast<long long>(d.px), d.maxDelta);
     return buf;
 }
+
+// A pixel fact said after the determinism control found the readback noisy carries that in front of its value.
+std::string Noisy(const std::string& v) { return g_noisy ? "(readback noisy) " + v : v; }
 
 // ---- a game stroke ----------------------------------------------------------------------------------------------------
 
@@ -154,6 +201,7 @@ struct Job {
     bool midRead = false;           // read this board's render target at kMidTick
     WB::Image mid;
     int k = 0, aim = 0;
+    int hold = 0;                   // ticks the stroke has stood still at kMidTick before the mid-stroke read
     bool flipped = false;
     D::Sights sights;               // what the stroke's ticks showed, said when it closes
 };
@@ -201,6 +249,12 @@ int StepJob() {
     case Job::S::Run: {
         const float k = static_cast<float>(j.k);
         D::LookAtBoard(*j.b, kYawSweep * std::sin(k * 0.35f), kPitchSweep * std::sin(k * 0.55f));
+        // The stroke stands still at the mid tick for the settle frames, so that what the render thread was given up to
+        // here has been drawn when the board is read; the held ticks are not sights and do not advance the stroke.
+        if (j.midRead && j.k == kMidTick && j.hold < kSettleFrames) {
+            ++j.hold;
+            return 0;
+        }
         if (D::Sight(*j.b, "stroke tick", j.k, j.sights) < 0) return Fail("the board's lineTrace did not run");
         if (j.k == kMidTick) {
             if (j.midRead) Read(*j.b, j.mid);
@@ -284,34 +338,70 @@ void Leg1Report() {
     else if (!WB::MakeTris(D::Surface(g_b[1]), 2.f, tris)) D::Fact("wb.echo_refires", "UNMEASURABLE (the reflected call did not run)");
     else D::Fact("wb.echo_refires", "%s", D::OursCount() > before ? "yes" : "no");
     WB::FreeTris(tris);
+    D::Fact("wb.readback_settle_frames", "%d", kSettleFrames);
+    D::Fact("wb.readback_encoding", "%s", g_encodingFact.c_str());
+    D::Fact("wb.flush_ufunction", "%s", g_flushSeen ? "yes (called before every readback)" : "no (KismetRenderingLibrary has none)");
 }
 
-void Leg2() {
+// The determinism control, before any replay fact: the recorded calls of board A replayed twice onto two fresh boards, B1 and
+// B2. Two readbacks that differ make every later pixel fact noise, and each says so.
+void DetReplay() {
     const std::vector<D::Seg> segs = D::SegsOf(D::Surface(g_b[0]), false);
     D::FoldFrame();
     D::Fact("wb.segments_per_tick_max", "%d", D::MaxPerFrame());
+    double per = 0.0;
+    if (segs.empty()) {
+        D::Fact("wb.replay_deterministic", "UNMEASURABLE (no game call was recorded on board A)");
+        Go(St::DetDestroy);
+    } else if (!D::Replay(D::Surface(g_b[1]), g_pen.Get(), segs, D::Mode::F32, per) ||
+               !D::Replay(D::Surface(g_b[2]), g_pen.Get(), segs, D::Mode::F32, per)) {
+        D::Fact("wb.replay_deterministic", "UNMEASURABLE (the replay's engine calls did not all run)");
+        Go(St::DetDestroy);
+    } else {
+        Go(St::DetRead);
+    }
+}
+
+void DetReport() {
+    Read(g_b[1], g_b[1].post);
+    Read(g_b[2], g_b[2].post);
+    const std::string r = Cmp(g_b[1].post, g_b[2].post);
+    g_noisy = r.rfind("differs", 0) == 0;
+    D::Fact("wb.replay_deterministic", "%s", r.c_str());
+}
+
+void Leg2Replays() {
+    const std::vector<D::Seg> segs = D::SegsOf(D::Surface(g_b[0]), false);
     struct Arm { const char* fact; int board; D::Mode mode; } arms[] = {
         {"wb.replay_f32_exact", 1, D::Mode::F32},
         {"wb.replay_points_only", 2, D::Mode::Points},
         {"wb.replay_u16", 3, D::Mode::U16},
     };
-    double ms = -1.0;
     for (const Arm& arm : arms) {
+        if (segs.empty()) continue;
+        double per = 0.0;
+        if (!D::Replay(D::Surface(g_b[arm.board]), g_pen.Get(), segs, arm.mode, per)) g_replayFailed[arm.board] = true;
+        else if (arm.mode == D::Mode::F32) g_replayMs = per;
+    }
+}
+
+void Leg2Report() {
+    const std::vector<D::Seg> segs = D::SegsOf(D::Surface(g_b[0]), false);
+    struct Arm { const char* fact; int board; } arms[] = {
+        {"wb.replay_f32_exact", 1}, {"wb.replay_points_only", 2}, {"wb.replay_u16", 3},
+    };
+    for (const Arm& arm : arms) {
+        Board& b = g_b[arm.board];
         if (segs.empty()) {
             D::Fact(arm.fact, "UNMEASURABLE (no game call was recorded on board A)");
-            continue;
-        }
-        double per = 0.0;
-        Board& b = g_b[arm.board];
-        if (!D::Replay(D::Surface(b), g_pen.Get(), segs, arm.mode, per)) {
+        } else if (g_replayFailed[arm.board]) {
             D::Fact(arm.fact, "UNMEASURABLE (the replay's engine calls did not all run)");
-            continue;
+        } else {
+            Read(b, b.post);
+            D::Fact(arm.fact, "%s", Noisy(Cmp(g_b[0].post, b.post)).c_str());
         }
-        if (arm.mode == D::Mode::F32) ms = per;
-        Read(b, b.post);
-        D::Fact(arm.fact, "%s", Cmp(g_b[0].post, b.post).c_str());
     }
-    if (ms >= 0.0) D::Fact("wb.draw_ms_per_segment", "%.3f ms", ms);
+    if (g_replayMs >= 0.0) D::Fact("wb.draw_ms_per_segment", "%.3f ms", g_replayMs);
     else D::Fact("wb.draw_ms_per_segment", "UNMEASURABLE (no replay ran)");
 }
 
@@ -321,8 +411,8 @@ void Leg3Report() {
         D::Fact("wb.nested_canvas", "UNMEASURABLE (no segment was recorded to draw inside the stroke)");
         return;
     }
-    D::Fact("wb.nested_canvas", "%s", Cmp(e.post, e1.post).c_str());
-    D::Fact("wb.nested_canvas_control", "%s", Cmp(e1.post, e2.post).c_str());
+    D::Fact("wb.nested_canvas", "%s", Noisy(Cmp(e.post, e1.post)).c_str());
+    D::Fact("wb.nested_canvas_control", "%s", Noisy(Cmp(e1.post, e2.post)).c_str());
 }
 
 void Leg4Report() {
@@ -332,13 +422,20 @@ void Leg4Report() {
         D::Fact("wb.rt_midstroke", "UNMEASURABLE (no render-target readback resolves)");
         return;
     }
-    const int64_t dPre = WB::Diff(g.pre, g.post);
-    if (dPre <= 0) {
+    const D::PixelDiff stroke = D::Compare(g.pre, g.post), toPre = D::Compare(mid, g.pre), toPost = D::Compare(mid, g.post);
+    if (!stroke.ok || !toPre.ok || !toPost.ok) {
+        D::Fact("wb.rt_midstroke", "UNMEASURABLE (%s)", !stroke.ok ? stroke.why : !toPre.ok ? toPre.why : toPost.why);
+        return;
+    }
+    if (stroke.px == 0) {
         D::Fact("wb.rt_midstroke", "UNMEASURABLE (the stroke inked nothing)");
         return;
     }
-    const int64_t toPre = WB::Diff(mid, g.pre), toPost = WB::Diff(mid, g.post);
-    D::Fact("wb.rt_midstroke", "%s", toPost == 0 ? "holds_stroke" : toPre == 0 ? "blank" : "partial");
+    const char* const verdict = toPost.px == 0 ? "holds_stroke" : toPre.px == 0 ? "blank" : "partial";
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "%s (%lld px from the board before the stroke, %lld px from the board after it, %lld px inked)",
+                  verdict, static_cast<long long>(toPre.px), static_cast<long long>(toPost.px), static_cast<long long>(stroke.px));
+    D::Fact("wb.rt_midstroke", "%s", Noisy(buf).c_str());
 }
 
 void Finish() {
@@ -380,6 +477,7 @@ void Step() {
         } else Late("the makeTris watch");
         return;
     case St::L1Pre:
+        if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
         StartJob(g_b[0], nullptr, false);
         Go(St::L1Stroke);
@@ -390,12 +488,42 @@ void Step() {
         return;
     }
     case St::L1Read:
+        if (!Settled()) return;
         Read(g_b[0], g_b[0].post);
         Go(St::L1Report);
         return;
     case St::L1Report:
         Leg1Report();
-        Leg2();
+        Go(St::DetRep);
+        return;
+    case St::DetRep:
+        DetReplay();
+        return;
+    case St::DetRead:
+        if (!Settled()) return;
+        DetReport();
+        Go(St::DetDestroy);
+        return;
+    case St::DetDestroy:
+        D::Destroy(g_b[1]);
+        D::Destroy(g_b[2]);
+        Go(St::DetSpawn);
+        return;
+    case St::DetSpawn:
+        if (!D::SpawnBoard(g_b[1], 1) || !D::SpawnBoard(g_b[2], 2)) { Stop("a whiteboard did not spawn"); return; }
+        Go(St::DetWait);
+        return;
+    case St::DetWait:
+        if (D::Ready(g_b[1]) && D::Ready(g_b[2])) Go(St::L2Rep);
+        else Late("a board's render target");
+        return;
+    case St::L2Rep:
+        Leg2Replays();
+        Go(St::L2Read);
+        return;
+    case St::L2Read:
+        if (!Settled()) return;
+        Leg2Report();
         Go(St::L3Destroy);
         return;
     case St::L3Destroy:
@@ -411,6 +539,7 @@ void Step() {
         else Late("a board's render target");
         return;
     case St::L3Pre:
+        if (!Settled()) return;
         for (int i : {0, 2, 3}) Read(g_b[i], g_b[i].pre);
         g_j = 0;
         StartJob(g_b[0], &g_b[1], false);
@@ -420,6 +549,7 @@ void Step() {
         if (StepJob() > 0) Go(St::L3Read);
         return;
     case St::L3Read: {
+        if (!Settled()) return;
         const int idx = g_j == 0 ? 0 : g_j == 1 ? 2 : 3;
         Read(g_b[idx], g_b[idx].post);
         if (++g_j < 3) {
@@ -445,15 +575,18 @@ void Step() {
         else Late("a board's render target");
         return;
     case St::L4Pre:
+        if (!Settled()) return;
         Read(g_b[0], g_b[0].pre);
         StartJob(g_b[0], nullptr, true);
         Go(St::L4Stroke);
         return;
     case St::L4Stroke:
-        if (StepJob() > 0) {
-            Read(g_b[0], g_b[0].post);
-            Go(St::L4Report);
-        }
+        if (StepJob() > 0) Go(St::L4Read);
+        return;
+    case St::L4Read:
+        if (!Settled()) return;
+        Read(g_b[0], g_b[0].post);
+        Go(St::L4Report);
         return;
     case St::L4Report:
         Leg4Report();

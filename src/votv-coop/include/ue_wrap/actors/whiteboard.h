@@ -34,7 +34,7 @@ struct Canvas {
 };
 
 // A render target read back: with `raw` the FColor pixels (four bytes each, `bytes` holds them all), else the game's
-// LowEntry encoding of the target (a compressed file), which is comparable for equality only.
+// LowEntry encoding of the target (an image file, which the caller decodes).
 struct Image {
     bool raw = false;
     std::vector<uint8_t> bytes;
@@ -74,11 +74,11 @@ bool BeginCanvas(void* surface, Canvas& out);
 bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris);
 bool EndCanvas(void* surface, const Canvas& canvas);
 
-// The target's pixels. False when no readback resolves; `Image::raw` says which one answered.
-bool ReadImage(void* surface, Image& out);
+// The target's pixels. False when no readback resolves; `Image::raw` says which one answered. `encoding` is the LowEntry
+// format byte the encoded readback is asked for (the game's own TextureToString passes 1).
+bool ReadImage(void* surface, Image& out, uint8_t encoding);
 
-// How many pixels differ: for raw images the count, for encoded ones 0 or 1 (the files are equal or not). -1 when the two
-// are not comparable.
-int64_t Diff(const Image& a, const Image& b);
+// KismetRenderingLibrary's FlushRenderingCommands, called when the class exposes it as a UFunction; false when it does not.
+bool FlushRenderThread();
 
 }  // namespace ue_wrap::whiteboard_draw

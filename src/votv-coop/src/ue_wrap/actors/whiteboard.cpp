@@ -32,7 +32,7 @@ struct Table {
     uint8_t activeMask = 0;
     void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr, *transformPoint = nullptr;
     void *begin = nullptr, *end = nullptr, *draw = nullptr, *readRaw = nullptr, *toBytes = nullptr;
-    void *krlCdo = nullptr, *leCdo = nullptr;
+    void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr;
     Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes;
     bool failed = false;
 };
@@ -75,6 +75,7 @@ bool Resolve1() {
         g.begin = R::FindFunction(krl, L"BeginDrawCanvasToRenderTarget");
         g.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
         g.readRaw = R::FindFunction(krl, L"ReadRenderTargetRaw");
+        g.flush = R::FindFunction(krl, L"FlushRenderingCommands");
     }
     if (canvas) g.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
     if (le) g.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
@@ -243,7 +244,7 @@ bool EndCanvas(void* surface, const Canvas& canvas) {
            Put(f, g.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(g.krlCdo, f);
 }
 
-bool ReadImage(void* surface, Image& out) {
+bool ReadImage(void* surface, Image& out, uint8_t encoding) {
     out = Image{};
     void* const rt = RtOf(surface);
     if (!rt) return false;
@@ -259,10 +260,10 @@ bool ReadImage(void* surface, Image& out) {
         }
     }
     if (g.toBytes && g.leCdo && Enough(g.pBytes, 4)) {
-        // The game's own encoding of a board (whiteboard_C.TextureToString): format 1, quality 1.
+        // The game's own encoding of a board is whiteboard_C.TextureToString: format 1, quality 1.
         ParamFrame f(g.toBytes);
         ue_wrap::field_io::TArrayView bytes{};
-        const uint8_t format = 1;
+        const uint8_t format = encoding;
         const int32_t quality = 1;
         if (f.valid() && Put(f, g.pBytes, 0, &rt, sizeof(rt)) && Put(f, g.pBytes, 1, &format, 1) &&
             Put(f, g.pBytes, 3, &quality, sizeof(quality)) && Call(g.leCdo, f) &&
@@ -275,14 +276,10 @@ bool ReadImage(void* surface, Image& out) {
     return false;
 }
 
-int64_t Diff(const Image& a, const Image& b) {
-    if (a.raw != b.raw) return -1;
-    if (!a.raw) return a.bytes == b.bytes ? 0 : 1;
-    if (a.bytes.size() != b.bytes.size()) return -1;
-    int64_t n = 0;
-    for (size_t i = 0; i + 4 <= a.bytes.size(); i += 4)
-        if (std::memcmp(&a.bytes[i], &b.bytes[i], 4) != 0) ++n;
-    return n;
+bool FlushRenderThread() {
+    if (!Resolve1() || !g.flush) return false;
+    ParamFrame f(g.flush);
+    return f.valid() && Call(g.krlCdo, f);
 }
 
 }  // namespace ue_wrap::whiteboard_draw
