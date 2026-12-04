@@ -58,7 +58,7 @@ struct Stats {
 };
 
 // Both roles: puts the K2_DestroyActor seam on, once its class resolves, and arms it for a client in a session. Host:
-// serves each sender's queue, one head a tick, and answers the keys a full queue could not take. Game thread.
+// serves each sender's queue up to its budget, and answers the decals a full queue could not take. Game thread.
 void Tick(coop::net::Session& session);
 
 // HOST: a GrimeChange ask from a client, the dispatcher's case, after the receive boundary (coop/interactables/grime_decal_wire).

@@ -114,6 +114,10 @@ CFG_FLAG(grime_gen_off, "grime_gen_off", "dev", false, "VOTVCOOP_GRIME_GEN_OFF",
     "Developer red arm of the hostile drill's grime_stale_gen arm (hostile_drill=grime_stale_gen): never set; on the host. The "
     "judge does not compare an ask's generation with its element's, so an ask under another generation of the id is granted and "
     "the host's decal falls: the arm must say '[HOSTILE-DRILL] grime_stale_gen FAIL'.")
+CFG_FLAG(grime_role_check_off, "grime_role_check_off", "dev", false, "VOTVCOOP_GRIME_ROLE_CHECK_OFF",
+    "Developer red arm of the hostile drill's grime_gone arm (hostile_drill=grime_gone): never set; on the host. The receive "
+    "boundary lets a client's change of an op only the host sends (an end, a fall, an answer) through to the judge, so the "
+    "client's end of a decal's element reaches the judge as an ask and the arm must say '[HOSTILE-DRILL] grime_gone FAIL'.")
 CFG_FLAG(grime_orient_off, "grime_orient_off", "dev", false, "VOTVCOOP_GRIME_ORIENT_OFF",
     "Developer red arm of the spill drill's crack_twins arm (spill_drill=crack_twins): never set; on the client. The bind and a "
     "waiting element's take both pick the decal turned FARTHEST from the host's, with no floor, so the two cracks of one place "

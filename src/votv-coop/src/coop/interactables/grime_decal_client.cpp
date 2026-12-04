@@ -367,16 +367,23 @@ void FreeElem(uint16_t eid, bool offer) {
     if (it == g_elems.end()) return;
     void* const decal = it->second.actor.Raw();   // the maps' identity; the offer below is written through g_known's ref, after Is
     const W::PlaceKey key = it->second.key;
+    bool ours = false;
     if (decal) {
-        g_byActor.erase(decal);
-        const auto k = g_known.find(decal);
-        if (k != g_known.end()) k->second.bound = false;
+        // The address may have been reused: a decal that ended with its end record dropped leaves the address to a new decal that
+        // another element holds now. The maps are cleared, and the decal offered, only while they still name this element.
+        const auto b = g_byActor.find(decal);
+        ours = b != g_byActor.end() && b->second == eid;
+        if (ours) {
+            g_byActor.erase(b);
+            const auto k = g_known.find(decal);
+            if (k != g_known.end()) k->second.bound = false;
+        }
     } else {
         ForgetPending(eid, key);
         --g_pending;
     }
     g_elems.erase(it);
-    if (!decal || !offer) return;
+    if (!ours || !offer) return;
     const auto k = g_known.find(decal);
     if (k == g_known.end() || !k->second.ref.Is(decal)) return;
     if (!TakePending(decal, k->second)) g_unbound[key].push_back(decal);

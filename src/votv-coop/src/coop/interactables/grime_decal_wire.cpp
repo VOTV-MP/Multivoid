@@ -2,6 +2,8 @@
 
 #include "coop/interactables/grime_decal_wire.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/net/refusal_tally.h"
 
@@ -32,13 +34,20 @@ bool RefuseRole(uint8_t op, uint8_t slot, const char* why) {
 
 bool ValueOk(float v) { return std::isfinite(v) && v >= 0.f && v <= N::kGrimeDirtMax; }
 
+// The dev red arm of the role test (grime_role_check_off): a client's change of an op only the host sends is let through to the
+// judge, as an ask.
+bool RoleCheckOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_role_check_off);
+    return s;
+}
+
 }  // namespace
 
 bool AdmitChange(const N::GrimeChange& c, uint8_t slot, bool hostRole) {
     if (c.op < N::grime_op::kFall || c.op > N::grime_op::kAsk) return Refuse(slot, "a grime change of an op nobody knows");
     if (c.op == N::grime_op::kAsk) {
         if (!hostRole || slot == 0) return RefuseRole(c.op, slot, "a grime ask that is not a client's to the host");
-    } else if (hostRole || slot != 0) {
+    } else if ((hostRole || slot != 0) && !(hostRole && RoleCheckOff())) {
         return RefuseRole(c.op, slot, "a grime fall, end or answer that is not the host's to a client");
     }
     if (!coop::element::Registry::IsAllowedHostAllocatedEid(c.eid)) return Refuse(slot, "a grime change naming an id outside the host range");

@@ -87,11 +87,12 @@ constexpr float kReachSlackCm = 100.0f;
 constexpr float kStepEps = 0.01f;
 
 // A sender's asks run from one ordered queue at a bounded rate, sized per DECAL: a sponge stroke lowers every cleanable decal in
-// its sphere, and each is an element of its own with an ask of its own. The drill's census holds at most 6 decals at one spot.
-// The game's sponge loop strikes 4 a second (prop_sponge dump line 87; the measure run read 3.3 a second per decal), so a
-// player stroking such a spot asks 4 x 6 = 24 a second. The budget is twice that, 48 a second with a burst of 48 (eight strokes
-// of 6 at once), so a layered spot is served as fast as it is stroked and no copy is snapped back mid-stroke. A human's sponge
-// over a wider cluster is the reading still to take: the line `grime-judge: queue peak=` says what a drill's strokes needed.
+// its sphere, and each is an element of its own with an ask of its own. A stroke's decals, as measured: the client_sponge arm's
+// layered spot queued at most 6 decals at once (its `grime-judge: queue peak=` line, read on the rig). The game's sponge loop
+// strikes 4 a second (prop_sponge dump line 87; the measure run read 3.3 a second per decal), so a player stroking such a spot asks
+// 4 x 6 = 24 a second. The budget is twice that, 48 a second with a burst of 48 (eight strokes of 6 at once), and a tick serves
+// every head the bucket holds a token for, so the rate served is the budget's and no frame rate's. A human's sponge over a wider
+// cluster is the reading still to take: the peak line says what any drill's strokes needed.
 constexpr size_t kStrokeDecals = 6;
 constexpr float kStrokesPerSecond = 4.0f;
 constexpr float kAsksPerSecond = 2.0f * kStrokesPerSecond * static_cast<float>(kStrokeDecals);
@@ -619,9 +620,15 @@ void Tick(coop::net::Session& session) {
     const uint64_t now = NowMs();
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];
-        sl.queue.Serve(kBudget, NowMs, [&](Item& it) {
-            return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
-        });
+        // Every head the bucket holds a token for, not one a tick: the budget's rate does not fall with the host's frame rate. A head
+        // that waits (its sender's body is unread) or a dry bucket leaves the queue as it was, which ends the loop.
+        for (size_t before = sl.queue.size(); !sl.queue.empty();) {
+            sl.queue.Serve(kBudget, NowMs, [&](Item& it) {
+                return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
+            });
+            if (sl.queue.size() == before) break;
+            before = sl.queue.size();
+        }
         if (!sl.owed.empty()) AnswerOwed(slot, sl);
         if (sl.fenceOwed > 0 && Drained(sl)) SayFences(slot, sl);
         SayWindow(slot, sl, now);

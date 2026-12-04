@@ -32,7 +32,8 @@ const Spec kSpecs[] = {
     // A raw fall on a decal within reach, an empty hand, the host dry: refused, no tool.
     {"grime_notool",   Arm::Notool,   Pick::Near, true,  false, Weather::Dry},
     // A raw end of a decal's element from a client, which only the host sends: the receive boundary refuses it and counts it
-    // (grime_decal_wire::RoleRefusals) before the judge sees it, and the host's decal stands.
+    // (grime_decal_wire::RoleRefusals) before the judge sees it, and the host's decal stands. The red is grime_role_check_off, which
+    // lets it through to the judge.
     {"grime_gone",     Arm::Gone,     Pick::Any,  false, false, Weather::Any},
     // A raw fall to zero from a full decal within reach, a sponge in hand: granted cut to one step, and the asker reads the
     // host's value.

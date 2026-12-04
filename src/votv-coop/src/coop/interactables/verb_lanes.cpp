@@ -59,7 +59,7 @@ void Tick(coop::net::Session& session) {
     coop::lightgroup_verbs::Tick();     // settle the light group watch
     coop::toggle_verbs::Tick();         // settle the toggle verb watches
     coop::oven_repair_judge::Tick(session);  // settle its gate; HOST: judge one queued oven step or repair a tick a client
-    coop::grime_judge::Tick(session);        // settle its destroy hold; HOST: judge one queued grime fall a tick a client
+    coop::grime_judge::Tick(session);        // settle its destroy hold; HOST: judge a client's queued grime falls up to its budget
     coop::point_sack_intent::Tick();    // settle the point sack watch
     coop::prop_nametag::Tick();         // settle the nametag watch
     coop::keypad_verbs::Tick(session);  // settle the keypad watches; HOST: run queued keypad intents

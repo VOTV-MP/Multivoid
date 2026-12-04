@@ -23,9 +23,9 @@ namespace GS = ue_wrap::grime_spill;
 // step's splat comes once a stride, so 8 a second is twice the fastest of either, with room for a drop that lands as a mark
 // and its drip; the burst holds the drill's five drops at once, with slack.
 constexpr coop::net::IntentBudget kMarkBudget{12.0f, 8.0f};
-// A client's spills and wipes: a pour is one decal per pour tick from the one bottle a hand holds (the drill's whole beer
-// left 7 and 8 decals, its wine 10, so a burst of 16 holds a bottle's whole pour even landed at once), and a wipe is one
-// decal per ask, which the grime lane's own queue refills at 16 a second (docs/devices.md), so no granted wipe runs faster.
+// A client's spills: a pour is one decal per pour tick from the one bottle a hand holds (the drill's whole beer left 7 and 8
+// decals, its wine 10), so a burst of 16 holds a bottle's whole pour even landed at once, and a refill of 16 a second admits the
+// next bottle's. A wipe is no spill intent: it is an ask the grime judge budgets (coop/interactables/grime_judge).
 constexpr coop::net::IntentBudget kSpillBudget{16.0f, 16.0f};
 
 coop::net::IntentBucket g_marks[coop::players::kMaxPeers];
