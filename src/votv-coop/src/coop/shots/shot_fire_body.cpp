@@ -2,6 +2,8 @@
 
 #include "coop/shots/shot_fire_body.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/hit_target_creature.h"
 #include "coop/element/element.h"
 #include "coop/net/net_clock.h"
@@ -43,18 +45,19 @@ namespace SG = ue_wrap::script_gate;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-// The five bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, and the three
-// launchers'. The rpg and the sticky launcher each override the base's fire function without calling it; the witch car has
-// no gun, its left mouse button spawns the rocket inline in its input event.
+// The six bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, and the four
+// launchers'. The rpg, the sticky launcher and the fireball gun each override the base's fire function without calling it;
+// the witch car has no gun, its left mouse button spawns the rocket inline in its input event.
 UE_FACT_FN(kRowFireGun,      "shots", L"prop_funGun_C",          L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireCrossbow, "shots", L"prop_funGun_crossbow_C", L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireRpg,      "shots", L"prop_funGun_rpg_C",      L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireSticky,   "shots", L"prop_funGun_stickyLauncher_C", L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowFireWitch,    "shots", L"car1_witch_C", L"InpActEvt_LeftMouseButton_K2Node_InputKeyEvent_0", Declared);
+UE_FACT_FN(kRowFireFireball, "shots", L"prop_funGun_fireballgun_C", L"fireBulletPrimary", Declared);
 
 constexpr int kTagFire = 0x53484652;  // 'SHFR'
 
-constexpr int kBodies = 5;
+constexpr int kBodies = 6;
 
 // One watched body, every per-body fact in one place (kDefs, below): its function row, the class name the log says, the row
 // it fires for by id (0 where the gun's class names it: the base body is the pistol's, the shotgun's and the minigun's; a
@@ -139,6 +142,12 @@ uint32_t           g_bornSaid   = 0;
 // The registry's sticky bombs are looked at on every kRetireEveryTicks-th tick of a client.
 constexpr uint32_t kRetireEveryTicks = 30;
 uint32_t           g_retireTick      = 0;
+
+// Developer red arm (config_registry_rows_dev_shots.inc): the fireball gun's fire body is not watched.
+bool FireballBodyOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_body_off);
+    return s;
+}
 
 bool Running() {
     const coop::net::Session* s = g_session.load(std::memory_order_acquire);
@@ -462,7 +471,7 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
     return true;
 }
 
-// The five bodies, one row each: the count is asserted against kBodies, which sizes every per-body array, so a body added
+// The six bodies, one row each: the count is asserted against kBodies, which sizes every per-body array, so a body added
 // here and not there (or the reverse) does not build.
 constexpr BodyDef kDefs[] = {
     {&kRowFireGun,      L"prop_funGun_C",                0, &OnFirePre<0>, &OnFirePost<0>},
@@ -470,6 +479,7 @@ constexpr BodyDef kDefs[] = {
     {&kRowFireRpg,      L"prop_funGun_rpg_C",            5, &OnFirePre<2>, &OnFirePost<2>},
     {&kRowFireSticky,   L"prop_funGun_stickyLauncher_C", 6, &OnFirePre<3>, &OnFirePost<3>},
     {&kRowFireWitch,    L"car1_witch_C",                 7, &OnFirePre<4>, &OnFirePost<4>},
+    {&kRowFireFireball, L"prop_funGun_fireballgun_C",    8, &OnFirePre<5>, &OnFirePost<5>},
 };
 static_assert(sizeof(kDefs) / sizeof(kDefs[0]) == kBodies, "every watched body has one row of kDefs");
 
@@ -525,6 +535,10 @@ void Install(coop::net::Session* s) {
     for (int i = 0; i < kBodies; ++i) {
         Watch& w = g_watch[i];
         if (w.live || w.gaveUp) continue;
+        if (kDefs[i].row == &kRowFireFireball && FireballBodyOff()) {
+            w.gaveUp = true;   // the red: the fireball gun's body is not watched
+            continue;
+        }
         if (!w.registered) {
             if (SG::WatchName(*kDefs[i].row, kTagFire, kDefs[i].pre, kDefs[i].post)) {
                 w.registered = true;

@@ -44,6 +44,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"printedobject_c", L"load", L"printedobject_c.load", 0x2f25c0b6553982baull, 0xf81e9616089cd432ull},
     {L"printedobject_c", L"loadfromprinter", L"printedobject_c.loadfromprinter", 0x65af99d1a46b0320ull, 0xfe121ae80c4fa6f4ull},
     {L"prop_fungun_crossbow_c", L"firebulletprimary", L"prop_fungun_crossbow_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0xd6cf430d3b72a7ccull},
+    {L"prop_fungun_fireballgun_c", L"firebulletprimary", L"prop_fungun_fireballgun_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x97aaa53bcec2e986ull},
     {L"prop_fungun_c", L"firebulletprimary", L"prop_fungun_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x8957b0da87603decull},
     {L"prop_rocket_c", L"receivetick", L"prop_rocket_c.receivetick", 0x6082ffdfa2cda429ull, 0x0ffd50b0555684b2ull},
     {L"prop_workbench_c", L"craftitem", L"prop_workbench_c.craftitem", 0xe27fce3e62fd2066ull, 0x6b83d6dc83443d3aull},

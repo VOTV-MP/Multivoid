@@ -4,6 +4,8 @@
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/world/explosion_recipe.h"
 #include "coop/world/spawn_authority.h"
 
@@ -37,6 +39,12 @@ coop::roster_ledger::PerSlotState<detail::Slot> g_slots;
 // (coop/net/refusal_tally.h), so a sender at the edge's rate cannot make the log the cost.
 coop::net::RefusalTally g_refusals{"explosion_request"};
 
+// Developer red arm (config_registry_rows_dev_shots.inc): a fireball's blast is no projectile's, as before its row.
+bool FireballBlastOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_blast_off);
+    return s;
+}
+
 bool Finite3(const float v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1]) && std::isfinite(v[2]); }
 
 bool Zero3(const float v[3]) { return v[0] == 0.0f && v[1] == 0.0f && v[2] == 0.0f; }
@@ -49,7 +57,8 @@ bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
     const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
     switch (static_cast<RC::RequestKind>(p.kind)) {
         case RC::RequestKind::Projectile:
-            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 &&
+            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky || (src == XS::Kind::Fireball && !FireballBlastOff())) &&
+                   p.shotId != 0 &&
                    p.shotId <= detail::kMaxShotId && p.pillLevel == 0.0f;
         case RC::RequestKind::Hand:
             return (src == XS::Kind::Grenade || src == XS::Kind::Pipebomb || src == XS::Kind::PoopGrenade ||

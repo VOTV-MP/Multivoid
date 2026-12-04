@@ -39,6 +39,7 @@ Kind KindOfSrcClass(uint8_t srcClass) {
         case 5: return Kind::Player;
         case 6: return Kind::PoopGrenade;
         case 7: return Kind::SoapGrenade;
+        case 8: return Kind::Fireball;
         default: return Kind::None;
     }
 }
@@ -52,6 +53,7 @@ uint8_t SrcClassOf(Kind k) {
         case Kind::Player:      return 5;
         case Kind::PoopGrenade: return 6;
         case Kind::SoapGrenade: return 7;
+        case Kind::Fireball:    return 8;
         case Kind::None:        break;
     }
     return 0;
@@ -73,6 +75,10 @@ void RecipeFor(Kind k, float clampedLevel, ue_wrap::explosion::Params& out, floa
         case Kind::Pipebomb:    Over(out, 2500.0f, 100.0f, 1500.0f); break;
         case Kind::PoopGrenade: Over(out, 2000.0f, 25.0f, 1000.0f); break;
         case Kind::SoapGrenade: Over(out, 2000.0f, 25.0f, 1000.0f); break;
+        case Kind::Fireball:   // fireball_C's force, damage and radius are its class's own, read by the host; its fire is this
+            out.fireStrength = 1.0f;
+            out.fireFuel     = 15.0f;
+            break;
         case Kind::Player: {
             const float t = clampedLevel / 100.0f;
             Over(out, Lerp(2500.0f, 5000.0f, t), Lerp(10.0f, 25.0f, t), 1000.0f);

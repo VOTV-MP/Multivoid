@@ -101,6 +101,14 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 10000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
      .maxFlightMs = 0,
      .shotClass = L"prop_rocket_C", .shotClassAlt = nullptr, .blastSrc = 1, .blastModel = BlastModel::Flight},
+    // The fireball gun's fireball flies at the 2500 cm/s its fire body sets and blasts as a rocket does, with its own class's
+    // force, damage and radius (explosion_request_host.cpp); its body overrides the base's and spawns a fireball_C. It
+    // reloads in 1 s and its magazine holds 1.
+    {.id = 8, .heldClass = L"prop_funGun_fireballgun_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true,
+     .bulletReload = 1.0f, .burst = 1, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 32000, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = L"fireball_C", .shotClassAlt = nullptr, .blastSrc = 8, .blastModel = BlastModel::Flight},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 

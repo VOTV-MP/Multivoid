@@ -101,7 +101,8 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
     RC::RequestKind rk{};  // set by every case that goes on; the wire byte is made from it below
     switch (kind) {
         case XS::Kind::Rocket:
-        case XS::Kind::Sticky: {
+        case XS::Kind::Sticky:
+        case XS::Kind::Fireball: {
             // The shot the player's own gun body numbered when it spawned this projectile.
             const uint16_t seq = coop::shots::SeqOf(sourceObject);
             if (seq == 0) {
