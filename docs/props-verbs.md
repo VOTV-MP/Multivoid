@@ -63,6 +63,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_spatula` | any keyed prop | a spatula's flip (op 24), run on the host's copy with the asker's facing |
 | `prop_verb_scuba_mask` | the scuba mask (24), swept | 1 a tank in it, its fuel in hundredths as the value |
 | `prop_verb_vidcam_tripod` | the camcorder tripod (25), swept, its value a change | its three angles packed; a client's turn is asked with them (op 25, at the receive edge) |
+| `prop_verb_brick_stack_roll` | the brick stack (26), the toilet roll (27), swept | its bricks or sheets; a roll's hit by a poo refused on a client |
 
 ## Who owns what
 
