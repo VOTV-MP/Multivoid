@@ -42,7 +42,7 @@ constexpr uint8_t kPocket = static_cast<uint8_t>(coop::net::PropActFamily::Pocke
 constexpr uint8_t kUse = static_cast<uint8_t>(coop::net::PropActFamily::Use);
 constexpr uint8_t kHold = static_cast<uint8_t>(coop::net::PropActFamily::Hold);
 // The last wire byte of the family enum: the registry holds a family for every byte up to it, and none past it.
-constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::Switch);
+constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::ChurnPour);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -311,7 +311,7 @@ void RunSelftest() {
     check(H::KnownFamily(1) && H::KnownFamily(2) && H::KnownFamily(3), "family: 1..3 are verbs");
     check(H::KnownFamily(4) && H::KnownFamily(5), "family: 4 and 5 are the Omega verbs");
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
-    check(H::KnownFamily(kLastFamily - 1) && H::KnownFamily(kLastFamily), "family: the hive and the switch are verbs");
+    check(H::KnownFamily(kLastFamily - 1) && H::KnownFamily(kLastFamily), "family: the churn's crank and its pour and take are verbs");
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");

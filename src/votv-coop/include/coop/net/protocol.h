@@ -137,7 +137,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 71, 138, 188, 306 and 307 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 71, 138, 188, 306, 307, 308 and 309 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -1502,15 +1502,6 @@ enum class ReliableKind : uint16_t {
     // The host judges the sender's reach and presses its own cleaner, whose RoombaState answers. Never relayed.
     // RoombaPayload.
     RoombaIntent = 246,
-    // HOST->ALL: a butter churn's milk, churning speed and butter (coop/props/butter_churn_sync), when a churn, a pour, a
-    // take or its own tick changed them; to a joiner, every churn at its ready edge; to one asker, a refusal's state, or
-    // the grant of a pour or a take (`granted`), which its copy runs on its own side. Never relayed; not pre-world.
-    // ButterChurnStatePayload.
-    ButterChurnState = 308,
-    // CLIENT->HOST: this client's churn, pour or take of a churn's butter, and its answer to a grant (taken or returned,
-    // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
-    // reserved for one asker. Never relayed. ButterChurnAskPayload.
-    ButterChurnAsk = 309,
     // HOST->ALL: a state family's prop (coop/props/prop_act_state: the treasure chest, the bee box, the switches) whose state a verb or its
     // own tick changed, or that the host expressed with a state past its class's default; to a joiner, every live prop of
     // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted or of a press that changed nothing. A client writes it
@@ -2683,31 +2674,10 @@ struct PhotoFlashAskPayload {
 };
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
-// A butter churn's state (ButterChurnState): its element id, its `speed`, its `milkPercent`, and whether it holds butter;
-// `granted` is set on the one copy of a take or a pour the host granted, sent to its asker alone. A receiver drops a
-// `granted` past 2 and a pad that is not zero.
-struct ButterChurnStatePayload {
-    uint32_t eid;
-    float    speed;
-    float    milk;
-    uint8_t  hasButter;  // 1: the milk is churned to butter, not yet taken
-    uint8_t  granted;    // 0 none; 1 this slot's take is granted (its copy runs its own take); 2 its pour is granted
-    uint8_t  pad[2];     // zero
-};
-static_assert(sizeof(ButterChurnStatePayload) == 16, "ButterChurnStatePayload must be 16 bytes");
-
-// A client's act on a butter churn (ButterChurnAsk): the churn's element id and the act.
-struct ButterChurnAskPayload {
-    uint32_t eid;
-    uint8_t  op;      // 1 churn (its action 4), 2 pour a carton of milk, 3 take the butter (its action 7); the answers to a
-                      // grant: 4 taken, 5 returned (a take), 6 poured, 7 not poured (a pour); any other is refused
-    uint8_t  pad[3];  // zero
-};
-static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
-
-// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch) and the
-// family's own bytes of state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and
-// its level byte). The wire carries
+// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
+// butter churn's crank, 5 its level) and the family's own bytes of state, `len` of them (a chest's one byte of flags; a hive's flags
+// byte and its honey; a switch's on byte and its level byte; a churn's crank one byte, its level the milk as a float and a butter
+// byte). The wire carries
 // the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's snapshot, which plays
 // no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid` demands its exact length.
 inline constexpr uint8_t kPropActStateMaxBytes = 200;
@@ -3713,10 +3683,13 @@ inline constexpr uint8_t kPropActVerbBytes = 28;
 // by its element id and carry the op in the first byte of `verb`: Chest 1 open, 2 gold; Hive 3 bees, 4 honey. The Switch family (a
 // light's, the hot plate's, the beacon's or the smoke detector's switch, which the host runs on its own copy) carries the WANTED
 // state in `verb`: byte 0 on (0 or 1), byte 1 the hot plate's heat level (0..4), the rest zero; the spotlight's head names its
-// tripod's element id. Dead is the answer to an asker the host holds as dead, for every verb.
+// tripod's element id. The ChurnCrank family (a butter churn's crank, which the host runs on its own copy) carries op 1 in the first
+// byte of `verb`; the ChurnPour family (a held milk carton poured on a churn, the churn's butter taken: the asker's copy replays the
+// verb, the host spends the carton at the commit) carries op 1 pour, 2 take. Dead is the answer to an asker the host holds as dead,
+// for every verb.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
                                      BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13,
-                                     Switch = 14 };
+                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

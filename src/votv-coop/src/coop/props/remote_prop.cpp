@@ -27,7 +27,6 @@
 #include "coop/props/container_act_host.h"  // overlap::OnBound: an overlap put waits for a prop's bind
 #include "coop/props/pile_look.h"
 #include "coop/creatures/walker_state_client.h"  // OnBound: a walker copy bound after the host sent its state takes the state here
-#include "coop/props/butter_churn_sync.h"  // OnBound: a churn copy bound after the host sent its state
 #include "coop/props/vending_sync.h"  // OnBound: a vending machine copy bound after the host sent its state
 #include "coop/props/prop_act_state.h"  // Retry: a state family copy bound after the host sent its state
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
@@ -484,7 +483,6 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::pile_look::OnBound(static_cast<uint32_t>(eid), actor);
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
-        coop::butter_churn_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a churn copy takes its held state
         coop::vending_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a vending machine copy takes the state the host sent before it was here
         coop::prop_act_state::Retry(actor, static_cast<uint32_t>(eid));  // a state family copy takes the state held for it
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy joins the brush list and takes its held state

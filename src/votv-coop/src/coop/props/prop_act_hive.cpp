@@ -191,9 +191,7 @@ sg::Verdict PreUse(const sg::Call& c) {
     void* const player = ParamObject(c, sPlayer);
     std::wstring name;
     void* held = nullptr;
-    if (!player || !coop::players::Registry::Get().IsLocal(player) || !M::ReadHold(player, name, held) || !held ||
-        !coop::hand_item::IsLocalHandViewActor(held))
-        return sg::Verdict::Run;
+    if (!player || !coop::players::Registry::Get().IsLocal(player) || !M::ReadHold(player, name, held)) return sg::Verdict::Run;
     bool bees = false, full = false;
     if (!FlagOf(c.object, s_hasBees, bees) || !FlagOf(c.object, s_full, full)) return sg::Verdict::Run;
     uint8_t op = 0;
@@ -205,8 +203,9 @@ sg::Verdict PreUse(const sg::Call& c) {
     p.row = RQ::kFamily;
     p.target.Set(c.object);
     p.verb[0] = static_cast<char>(op);
-    // The hold goes on the one ordered lane ahead of the ask, so the host's record of the hand is the item asked about.
-    coop::hand_item::AnnounceHeldNow(*s, player, held);
+    // The hold goes on the one ordered lane ahead of the ask, so the host's record of the hand is the item asked about.  A hold that is not the
+    // hand's view actor is asked on its name all the same, never run on this copy.
+    if (held && coop::hand_item::IsLocalHandViewActor(held)) coop::hand_item::AnnounceHeldNow(*s, player, held);
     RQ::Ask(p, N::PropActFamily::Hive);
     return sg::Verdict::Cancel;
 }

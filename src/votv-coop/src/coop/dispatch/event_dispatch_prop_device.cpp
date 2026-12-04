@@ -1,8 +1,7 @@
 // coop/dispatch/event_dispatch_prop_device.cpp -- the devices a player runs, each a host state to all and a client's ask
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
-// (WoodchipperState, WoodchipperIntent), a butter
-// churn (ButterChurnState, ButterChurnAsk), a state family's prop (PropActState: the chest, the bee box, the switches), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// (WoodchipperState, WoodchipperIntent), a state family's prop (PropActState: the chest, the bee box, the switches, the butter churn), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -10,7 +9,6 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
-#include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
 #include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
@@ -145,45 +143,6 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         if (intent) ::coop::miner_sync::OnIntent(msg.senderPeerSlot, p);
         else ::coop::miner_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::ButterChurnState: {
-        // HOST->ALL (coop/props/butter_churn_sync). Exact length.
-        net::ButterChurnStatePayload p{};
-        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a butter churn state the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        // Milk is a percent; the host sends a churn at rest as speed 0 (its residue under 0 is clamped at the send).
-        // Milk is a percent. `speed` gains 4 a press and decays, so an honest value is a few tens at the most: 1000 is
-        // far past anything played, and a state beyond it is a forged one.
-        constexpr float kMaxChurnSpeed = 1000.f;
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.hasButter > 1 || p.granted > 2 || p.pad[0] != 0 ||
-            p.pad[1] != 0 || !std::isfinite(p.speed) || !std::isfinite(p.milk) || p.milk < 0.f || p.milk > 100.f ||
-            p.speed < 0.f || p.speed > kMaxChurnSpeed) {
-            UE_LOGW("event_feed: a butter churn state malformed -- dropping");
-            break;
-        }
-        ::coop::butter_churn_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::ButterChurnAsk: {
-        // CLIENT->HOST (coop/props/butter_churn_sync). Exact length.
-        net::ButterChurnAskPayload p{};
-        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a butter churn ask the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
-            // (an op the lane does not know is its own refusal, answered)
-            UE_LOGW("event_feed: a butter churn ask malformed -- dropping");
-            break;
-        }
-        ::coop::butter_churn_sync::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::PropActState: {

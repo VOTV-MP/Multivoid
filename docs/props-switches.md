@@ -55,26 +55,27 @@ said), and may only ask it silenced: a press asks it off whatever the copy reads
 The butter churn (`prop_butterchurn_C`) takes a held milk carton poured on it (its `playerUsedOn`: the carton destroyed,
 `milkPercent` 100), is cranked by its action 4 (`speed` raised, its tick on), turns the milk to butter in its own tick
 (`hasButter`), and its action 7 puts the butter in the taker's inventory. Each peer ran that alone, so a client's churn
-made butter on its machine only and two players could each take one. It is the host's (`coop/props/butter_churn_sync`):
-a client's crank, pour and take are refused at the script-body gate and asked of the host (`ButterChurnAsk`), which
-judges them as it judges a switch (a queue per sender, the sender's reach of the churn, a body that has taken a pose, a
-living sender). A crank the host runs on its own churn. A pour and a take are two phases: the host reserves the churn
-for the asker and grants (`ButterChurnState`), the asker's copy runs its own body, the carton destroyed or the butter
-pocketed into its own inventory, and answers what came of it; only then does the host change the churn, and a peer that
-answers without holding the reservation is refused. A pour needs a carton of milk in the asker's hand, which the host
-reads from the hand lane and spends at the answer. A butter that did not fit the asker's inventory is returned, and the
-host keeps its butter. The butter a take makes is spawned on the asker and pocketed, never an element. Each change goes
-to every client, which writes the host's milk and butter and replays a crank through its copy's own action 4, so its
-crank turns and its sound plays; the butter the host's own tick makes is announced as its edge, and a client's copy keeps
-the host's milk and butter across its own tick. A joiner gets every churn at its ready edge. A reservation ends with its
-holder's answer or its leaving.
+made butter on its machine only and two players could each take one. It is the host's, as two families of prop_act
+(`coop/props/prop_act_churn`): a client's crank, pour and take are cancelled where they enter and asked of the host, which
+judges them as prop_act judges any verb (the sender's reach of the churn, a body that has taken a pose, a living sender). The
+crank family runs the crank on the host's own churn, beside whatever the asker has reserved, and tells every peer as an event
+state: each copy runs its own action 4, so its crank turns and its sound plays. A joiner mid-crank sees the milk fall in steps of ten
+on the host's level (told at each crank) while its own copy's crank, whose speed is visual and per copy, stands still until the next crank `[?]`. The pour and take
+family has two phases: the host reserves the churn for the asker and grants, the asker's copy replays its own body, the carton
+destroyed or the butter pocketed into its own inventory, and commits what came of it; only then does the host change the
+churn, and a commit with no reservation behind it is refused as a bad commit. A pour needs a carton of milk in the asker's
+hand, which the host reads from the hand lane and spends at the commit. A butter that did not fit the asker's inventory is
+returned, and the host keeps its butter. The butter a take makes is spawned on the asker and pocketed, never an element. The
+churn's level (its milk and whether it holds butter) is the pour and take family's state kind, told at a pour, a take, each crank and the
+butter edge of the host's own tick; a client's copy keeps the host's milk and butter across its own tick. A joiner gets every
+churn's level at its ready edge. A reservation ends with its holder's commit or its leaving.
 
 ## Who owns what
 
 | State | Owner | How it crosses |
 |---|---|---|
 | a lamp's, wall light's, spotlight's, beacon's, hot plate's or smoke alarm's switch, and the plate's heat level | the host | each change sent; a client's press is a request the host judges |
-| a butter churn's milk, speed and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker |
+| a butter churn's milk and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker, and the level is told |
 | the cord's power under it | the cord lane | each peer's `upd` reads its own cord's plug, which the cord lane carries |
 | the food cooked on a hot plate | the host | its own food lane; the host's plate is on when any peer switched it on |
 
@@ -84,11 +85,12 @@ holder's answer or its leaving.
 |---|---|---|
 | `PropActRequest` (family 14) | a client to the host | the prop's id (a tripod's, for its head) and the state the press wants: on, and the plate's heat level |
 | `PropActState` (kind 3), `PropActReply` | the host to all, or a joiner or an asker alone; the host to the asker | the prop's id, whether it is on and the plate's heat level; the ask's grant or refusal |
-| `ButterChurnState`, `ButterChurnAsk` | the host to all, a grant or a refusal to its asker alone; a client to the host | a churn's speed, milk and butter, and a pour or take granted; a client's crank, pour or take, and its answer to a grant |
+| `PropActRequest` (families 15 and 16), `PropActCommit` | a client to the host | the churn's id and the crank, the pour or the take; the commit of a granted pour or take |
+| `PropActState` (kinds 4 and 5) | the host to all, or a joiner or an asker alone | the crank event; the churn's milk (a float) and whether it holds butter |
 
 ## Late join
 
-At a joiner's ready edge the host sends every butter churn's state, and every switched prop's state (the state engine's snapshot, which
+At a joiner's ready edge the host sends every butter churn's level, and every switched prop's state (the state engine's snapshot, which
 plays no transition), to that slot, apart from the prop's own birth: the hot plate's switch is in no save record, and a lamp's
 record is applied at the prop lane's pace. One whose copy is not bound yet is held by element id, the newest per prop, up to 4096,
 until its bind; a state past that is dropped, said and counted.
@@ -129,4 +131,4 @@ the neon sign and the motion light have no switch of their own and follow their 
 | Concept | Files |
 |---|---|
 | the switches | `coop/props/prop_act_switch` |
-| the butter churn | `coop/props/butter_churn_sync` |
+| the butter churn | `coop/props/prop_act_churn` |

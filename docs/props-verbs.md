@@ -5,7 +5,7 @@ family: the host judges the client's ask, runs the verb or has the asker's copy 
 prop's state. The first two families are the treasure chest and the bee box. They are two entries of prop_act's family
 registry (`coop/props/prop_act_families`), the front end every client-asked verb on a prop shares. The identity, birth and
 drop of the props themselves are on [props.md](props.md); the light, hot plate, beacon and smoke detector switches, a third
-entry of the registry that runs on the host the same way the chest does, and the butter churn, which has a lane of its own, are
+entry of the registry that runs on the host the same way the chest does, and the butter churn, whose crank, pour and take are two more entries, are
 on [props-switches.md](props-switches.md).
 
 ## What the game does

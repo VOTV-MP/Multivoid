@@ -5,7 +5,7 @@
 // sends the commit) and the destroy seam is told which destroy is the replay's. The same watches cancel the host's own
 // take or use of a prop a client has reserved. Gameplay layer (principle 7). Game thread.
 //
-// One act is pending at a time (a wanted-state family keeps one for each target, below). An honest wait ends in milliseconds, since every host Wait ends on the client's own
+// One act is pending at a time (a HostRun family keeps its asks in a table instead, below). An honest wait ends in milliseconds, since every host Wait ends on the client's own
 // event; the 10 s bound covers a transport that refused the reply. Every request whose wait ran out is kept until the
 // host answers it, and a grant that comes after the bound is answered with an abort, so the host's reservation never
 // outlives the client's wait.
@@ -92,6 +92,9 @@ bool Ask(const Pending& filled, coop::net::PropActFamily family);
 // HostRun verb reserved nothing). At most kMaxWanted asks are pending; one past it drops the oldest, said once. The newest
 // pending ask of `family` on `eid`, or null: the base of the next press, which asks for the state past the one pending.
 inline constexpr size_t kMaxWanted = 8;
+// A HostRun family that is no wanted state (a churn's crank) keeps its asks in the same table with none superseding another: each press is a
+// request and a reply of its own, up to the family's queueDepth in flight for one target (the lane's 2 when it names none) and kMaxWanted in
+// all; a press past either is cancelled, said once. An AtCommit ask stays one for the client, its reservation being single.
 const Pending* NewestWanted(uint8_t family, uint32_t eid);
 
 namespace dev {   // called only from src/coop/dev/ (the act drills); compiled always, inert unless called

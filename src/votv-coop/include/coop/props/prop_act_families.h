@@ -85,8 +85,8 @@ struct Family {
     // family that names none shares the slot's ONE bucket at the lane's own {4, 2 a second}, as the three prop verbs do (MTA keeps
     // one counter for a player, CGame.cpp:4932-4946); only a family that names its own owns a bucket.
     coop::net::IntentBudget serveBudget = {};
-    // HOST: how many requests the slot's queue holds when one of this family's arrives: the cap it is refused past (QueueFull). Zero is
-    // the lane's own, 2.
+    // HOST: how many requests the slot's queue holds when one of this family's arrives: the cap it is refused past (QueueFull); the same bound
+    // is how many of a HostRun family's asks (no wanted state) one client keeps in flight for a target. Zero is the lane's own, 2.
     uint8_t queueDepth = 0;
     // HOST apply HostRun: the verb run on the host's copy for `slot`, inside the scope that sends the asker its hints and
     // sounds (the engine opens it); false when it could not run, and then the request is refused. Null for the other apply modes.

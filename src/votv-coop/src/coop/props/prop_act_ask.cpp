@@ -484,6 +484,40 @@ bool AskWanted(const Pending& filled, PropActFamily family) {
     return true;
 }
 
+// A HostRun verb that is no wanted state (a crank): every press is a request of its own with its own reply, none superseding another,
+// as many in flight for one target as the family's queueDepth (the host's own cap for the slot, the lane's 2 when it names none). A
+// press past it, or past the table, is cancelled and said once.
+bool g_inFlightFullSaid = false;
+
+bool AskInFlight(const Pending& filled, PropActFamily family, uint8_t depth) {
+    if (!g_session) return false;
+    const size_t cap = depth != 0 ? depth : 2;
+    size_t same = 0;
+    for (const Pending& p : g_wanted) same += p.family == static_cast<uint8_t>(family) && p.eid == filled.eid ? 1 : 0;
+    if (same >= cap || g_wanted.size() >= kMaxWanted) {
+        if (!g_inFlightFullSaid) {
+            g_inFlightFullSaid = true;
+            UE_LOGW("prop_act: %zu asks of family %u are in flight for eid %u (%zu in all) -- a press past them is cancelled (said once)",
+                    same, static_cast<unsigned>(family), static_cast<unsigned>(filled.eid), g_wanted.size());
+        }
+        return false;
+    }
+    const uint16_t id = NextId();
+    coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
+    std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
+    if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        ShowNotAsked();
+        return false;
+    }
+    g_wanted.push_back(filled);
+    Pending& rec = g_wanted.back();
+    rec.open = true;
+    rec.id = id;
+    rec.family = static_cast<uint8_t>(family);
+    rec.sentMs = coop::net::NowMs();
+    return true;
+}
+
 }  // namespace
 
 const Pending* NewestWanted(uint8_t family, uint32_t eid) {
@@ -498,8 +532,9 @@ std::vector<Pending>& Wanted() { return g_wanted; }
 
 bool Ask(const Pending& filled, PropActFamily family) {
     UE_ASSERT_GAME_THREAD("prop_act_request::Ask");
-    if (const auto* const fam = coop::prop_act_families::Find(static_cast<uint8_t>(family)); fam && fam->wanted)
-        return AskWanted(filled, family);
+    if (const auto* const fam = coop::prop_act_families::Find(static_cast<uint8_t>(family));
+        fam && fam->apply == coop::prop_act_families::Apply::HostRun)
+        return fam->wanted ? AskWanted(filled, family) : AskInFlight(filled, family, fam->queueDepth);
     // A second press while one is pending is the player's double press: cancelled with nothing sent and no line.
     if (g_rec.open || !g_session) return false;
     const uint16_t id = NextId();
@@ -541,6 +576,7 @@ void OnDisconnect() {
     detail::Close();
     g_wanted.clear();
     g_wantedFullSaid = false;
+    g_inFlightFullSaid = false;
     g_nextId = 0;
     detail::ResetReplay();
     coop::prop_act_lines::Forget();
@@ -548,7 +584,7 @@ void OnDisconnect() {
 
 namespace dev {
 
-uint16_t PendingId() { return g_rec.open ? g_rec.id : 0; }
+uint16_t PendingId() { return g_rec.open ? g_rec.id : (g_wanted.empty() ? uint16_t{0} : g_wanted.front().id); }
 bool NotReadyShown() { return coop::prop_act_lines::NotReadyShown(); }
 
 }  // namespace dev

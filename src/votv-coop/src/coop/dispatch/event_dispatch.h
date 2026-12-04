@@ -150,9 +150,8 @@ bool HandleDevEvent(net::Session& session,
 
 // Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
 // extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner
-// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent), the portable generator
-// (GeneratorState, GeneratorIntent) and a butter
-// churn (ButterChurnState, ButterChurnAsk) each check the direction against role() and the length here, then hand the
+// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent) and the portable generator
+// (GeneratorState, GeneratorIntent) each check the direction against role() and the length here, then hand the
 // payload to the device's own module. A placed radio or TV (MediaDeviceState) is one kind both ways, so the module reads
 // the role and this checks the slot and the fields. A player's metal detector check (DetectorPulse) is also one kind both
 // ways, a client's to the host and the host's to the others: the module reads the role and the slot.
