@@ -77,6 +77,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_rune_c", L"actionoptionindex", L"prop_rune_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x71a6fe5679815238ull},
     {L"prop_sauce_c", L"receivetick", L"prop_sauce_c.receivetick", 0x6082ffdfa2cda429ull, 0x0814710c55384976ull},
     {L"prop_skypiece_c", L"actionoptionindex", L"prop_skypiece_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x1af76ac3e2e56c0full},
+    {L"prop_spatula_c", L"playerhanduse_rmb", L"prop_spatula_c.playerhanduse_rmb", 0x5de5f12d89a97b5eull, 0xba27f29359901cf9ull},
     {L"prop_treasurechest_c", L"actionoptionindex", L"prop_treasurechest_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x78a0ecb953a4cda9ull},
     {L"prop_treasurechest_c", L"bndevt__prop_treasurechest_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_treasurechest_c.bndevt__prop_treasurechest_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x649026d5ed312459ull},
     {L"prop_vaccine_c", L"actionoptionindex", L"prop_vaccine_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x3fae957a61981291ull},

@@ -101,6 +101,17 @@ stood on that client alone. Now, on the same lane:
 read it open with 4 of 6 left; slot 1's knife on a raw steak and a carrot made four patties and the carrot's piece on
 the host, which slot 2 also showed.
 
+## A spatula's flip
+
+A spatula's (`prop_spatula_C`) right use, `playerHandUse_RMB`, traces from the player and pushes the body it hits up and
+spins it along the player's facing. A client's push moved only its copy of the body; the host's stood still, and the
+host's drive put the client's copy back. Now a client's flip of a keyed body is refused on its copy and asked of the
+host, which gives its own body the same push (300 cm/s up, a spin about the asking player's facing): the host's drive
+carries the body's flight to every player.
+
+`[V]` (`coop/dev/entity_probe`, `tools`, three peers): slot 1 flipped a can; the host took the ask, drove the can's
+flight and rested it 15 cm higher, and slot 2 was handed the new place.
+
 ## What a wasp nest, the wend skull and a bomb bottle mint
 
 A wasp nest's `hitted` wakes it (its swarm cloud and buzz) and loops minting `waspSwarm_C` swarms while player 0 is
