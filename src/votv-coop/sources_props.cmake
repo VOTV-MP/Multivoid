@@ -52,6 +52,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_copper_wire.cpp
     src/coop/props/prop_verb_balloon_goose.cpp
     src/coop/props/prop_verb_dirty_jar.cpp
+    src/coop/props/prop_verb_safe_arg2_takes.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

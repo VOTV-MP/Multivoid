@@ -47,6 +47,7 @@ const char* ReplyActionName(ReplyAction a);   // "stale" "refused" "bad-reason" 
 coop::net::Session* LinkedSession();
 bool ReplayingTarget(void* target);
 bool ReplayInProgress();   // a granted verb is being replayed now (the latch holds a target): a family PRE on another target cancels
+void* ReplayTarget();      // the target of the replay running now, else null
 ue_wrap::script_gate::Verdict HostPre(void* target);
 }  // namespace internal
 
