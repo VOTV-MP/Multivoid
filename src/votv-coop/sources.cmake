@@ -666,6 +666,9 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_switch_smoke.cpp
     src/harness/autotest/autotest_churn.cpp
     src/harness/autotest/autotest_churn_pour.cpp
+    src/harness/autotest/autotest_wire_drill.cpp
+    src/harness/autotest/autotest_wire_drill_host.cpp
+    src/harness/autotest/autotest_wire_drill_client.cpp
     src/harness/autotest/media_drill_device.cpp
     src/ui/input_focus.cpp
     src/harness/screenshot.cpp

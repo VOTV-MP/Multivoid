@@ -95,6 +95,13 @@ piston's slide, a motor's turn, a magnet's pull and a gripper's grab move only t
 shots and a teleport beam's teleport of a client's player are not carried. A wire saved before this build may have no
 key a client shares, so a client's spark or cut of one does nothing.
 
+`[V]` (the wire drill, `wire_drill`, three peers, client 2 joining after slot 1): each arm said PASS -- a client's draw
+was taken down and made by the host with its bulb lit on the client; its cut, button press and switch flip were refused on
+its copy, run on the host and followed; its spark, held spark and let-go lit, held and darkened the bulb; a joiner held the
+host's wire, its lit bulb and its switch flipped off; six forged asks were refused by reason and nothing ran. Each red said
+FAIL: the draw, cut, spark, button and switch asks off, the switch's state and the parts' power not sent, no join
+snapshot, no judge. A 60 s idle of three peers logged no error.
+
 `[V]` (on the fork's build, a fork-only probe, three peers): the host laid a battery, a button and two bulbs and drew a wire
 from the battery to the second bulb, which lit on all three. Slot 1 drew a wire from the button to the first bulb (its
 copy took the host's key), pressed the button twice (the host ran each press, and the first bulb lit on slot 1 and

@@ -333,6 +333,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::switch_drill, "switch drill", &SwitchDrillThread, role);
     // The butter churn: the client's crank, pour and take are asked of the host, which keeps the milk and the butter.
     SpawnIfEnum(coop::config_registry::rows::churn_drill, "churn drill", &ChurnDrillThread, role);
+    // A wire, its circuit and its parts: a client's draw, cut, spark, press and flip are asked of the host.
+    SpawnIfEnum(coop::config_registry::rows::wire_drill, "wire drill", &WireDrillThread, role);
 }
 
 }  // namespace harness::autotest
