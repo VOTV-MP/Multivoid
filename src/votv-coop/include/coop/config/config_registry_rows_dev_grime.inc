@@ -7,13 +7,13 @@ CFG_FLAG(grime_log, "grime_log", "dev", false, "VOTVCOOP_GRIME_LOG",
     "Diagnostic logging for grime/cleaning sync: each fall sent, each value applied, and every decal an index pass finds, one line each.")
 CFG_FLAG(grime_key_measure, "grime_key_measure", "dev", false, "VOTVCOOP_GRIME_KEY_MEASURE",
     "Developer measure of the grime decals' bind key, set on every peer (it changes nothing the lane does): says 'grime-key:' lines, "
-    "the digest of the decals each full index pass finds and of the host's index at each connect snapshot, the spill births' class "
+    "the digest of the decals each full pass finds, the spill births' class "
     "and location bits, the decals that share a place and differ in rotation or scale, the decals outside the persistent level, "
     "and the stream-outs and their returns.")
 CFG_FLAG(grime_replay_watch_off, "grime_replay_watch_off", "dev", false, "VOTVCOOP_GRIME_REPLAY_WATCH_OFF",
     "Developer red arm of the rehost churn (VOTVCOOP_RUN_RELOAD_CHURN=1 VOTVCOOP_RELOAD_HOST=1 VOTVCOOP_RELOAD_CYCLES=2): "
-    "never set; the host. The grime lane does not forget its index as the save replay begins, so the replay's deletes of "
-    "the level's own decals read as wipes to zero and the save's decals at those places are lowered. That needs the session "
+    "never set; the host. The grime lane retires no element as the save replay begins, so each of the replay's deletes of "
+    "the level's own decals goes through the end funnel as an end and is counted as lowered. That needs the session "
     "live as the replay runs, which a rehost through the menu does by timing alone: the arm counts only the cycles "
     "whose replay the lane saw, so the red says FAIL on a run that had one, and INVALID when none did.")
 CFG_ENUM(clean_drill, "clean_drill", "dev", "off", "off|clean|leaves|leaves_join", "VOTVCOOP_CLEAN_DRILL",
@@ -26,15 +26,11 @@ CFG_ENUM(clean_drill, "clean_drill", "dev", "off", "off|clean|leaves|leaves_join
     "PASS|FAIL|INVALID'. leaves_join -- the late-join answer, TWO peers (the host and the first client, mp.py --clients 1 "
     "--rejoin): the host grows its fallen leaves, the client holds them, then leaves and joins again (its second life run "
     "with leaves_rejoin), and must hold the host's leaves at the host's places: 'rig: VERDICT grime-leaves-join "
-    "PASS|FAIL|INVALID' said by the host. Red arms: grime_gone_off (clean) and leaves_lane_off (leaves, leaves_join). "
+    "PASS|FAIL|INVALID' said by the host. Red arms: grime_end_send_off (clean) and leaves_lane_off (leaves, leaves_join). "
     "It MUTATES the world.")
 CFG_FLAG(leaves_rejoin, "leaves_rejoin", "dev", false, "VOTVCOOP_LEAVES_REJOIN",
     "Drill (leaves_join), the REJOINED client's second life only (mp.py --rejoin-env): it needs no barrier with the other "
     "peer, only the host's fresh mark of where its fallen leaves stand, and says it holds them.")
-CFG_FLAG(grime_gone_off, "grime_gone_off", "dev", false, "VOTVCOOP_GRIME_GONE_OFF",
-    "Developer red arm of the clean drill (clean): never set; on every peer. A decal's end goes out as a fall to zero, as "
-    "it did before the ended mark: every other peer's copy reads zero and stays standing, so the drill must say 'rig: "
-    "VERDICT grime-clean FAIL' naming the decals that stood.")
 CFG_FLAG(leaves_lane_off, "leaves_lane_off", "dev", false, "VOTVCOOP_LEAVES_LANE_OFF",
     "Developer red arm of the clean drill (leaves): never set; on every peer. The spill lane does not take the fallen "
     "leaves an autumn leaf spawner makes, so the host's are sent to no one and each client keeps its own: the drill must "
@@ -87,11 +83,6 @@ CFG_FLAG(grime_end_send_off, "grime_end_send_off", "dev", false, "VOTVCOOP_GRIME
     "The grime lane sends no end of a decal that ended. Measured: the spill lane's own end of each mark covers it (it ended all "
     "three on the client), so the arm still reads PASS (host=0, client=0) until the two lanes' double ownership of an end is "
     "folded; it must say 'rig: VERDICT spill-drill FAIL' once one lane owns the end.")
-CFG_FLAG(grime_judge_off,"grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
-    "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
-    "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "
-    "full decal, an ended mark and a refused fall in a joiner's snapshot all stand, so far, notool, gone, fast and joinleak "
-    "must FAIL at the host's value.")
 CFG_FLAG(grime_rain_open, "grime_rain_open", "dev", false, "VOTVCOOP_GRIME_RAIN_OPEN",
     "Developer red arm of the grime judge's drill (grime_dry): never set; on the host. The rain route of the judge skips its "
     "checks (the host's own rain, the decal's rain test, the roof and the radius), so an empty hand's fall on a dry host is "

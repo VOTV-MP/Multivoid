@@ -36,7 +36,6 @@
 #include "coop/session/rig_ready.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
-#include "coop/interactables/grime_sync.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/interactables/atv_sync.h"
@@ -214,7 +213,6 @@ void ConnectReplayForSlot(int slot) {
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
-    coop::grime_sync::QueueConnectBroadcastForSlot(slot);  // surface grime process (adopt=1)
     coop::trash_pile_sync::QueueConnectBroadcastForSlot(slot);  // pile counters (adopt=1) + depleted-key replay
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
     coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails and posters get rows (after the join's deletes above, which read the world, never rows)

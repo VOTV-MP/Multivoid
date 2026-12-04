@@ -10,7 +10,7 @@
 
 #include "coop/dev/drill_chat.h"
 #include "coop/interactables/grime_judge.h"
-#include "coop/interactables/grime_sync.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/puppet_drive.h"
@@ -45,7 +45,7 @@ namespace G  = ue_wrap::grime;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace GJ = coop::grime_judge;
-namespace GS = coop::grime_sync;
+namespace GH = coop::grime_decal_host;
 namespace HI = coop::hand_item;
 
 enum class HStep { WaitSlot, Weather, PickDecal, WaitClient, Judge, Rejoin, RejoinJudge, Done };
@@ -72,7 +72,16 @@ void Finish(const Spec& sp, const char* what, const std::string& why) {
     g_step = HStep::Done;
 }
 
-std::wstring Wide(const std::string& s) { return std::wstring(s.begin(), s.end()); }
+// The element a target names (its key is "<eid>:<gen>", KeyOfDecal): the value the host holds for it, and its decal.
+bool HostValueOfKey(const std::string& key, float& out) {
+    uint32_t eid = 0, gen = 0;
+    return ParseKey(key, eid, gen) && GH::ValueOf(eid, out);
+}
+
+void* ActorOfKey(const std::string& key) {
+    uint32_t eid = 0, gen = 0;
+    return ParseKey(key, eid, gen) ? GH::ActorOf(eid) : nullptr;
+}
 
 float ProcessOf(void* decal) {
     float p = -1.f;
@@ -81,7 +90,7 @@ float ProcessOf(void* decal) {
 
 float SnapOf(const Target& t, void* decal) {
     float v = -1.f;
-    return decal && R::IsLive(decal) && GS::HostValueOf(Wide(t.key), decal, v) ? v : -1.f;
+    return decal && R::IsLive(decal) && HostValueOfKey(t.key, v) ? v : -1.f;
 }
 
 // ---- the host's half before the ready line ----
@@ -134,8 +143,7 @@ void Visit(void* ctx, void* d) {
     const float dist = Dist(at, c.from);
     if (c.crack) {
         if (!G::IsCrack(d)) { ++c.rej.notCrack; return; }
-        const std::wstring ckey = GS::DebugPosKeyForActor(d);
-        if (ckey.empty() || GS::DecalOfKey(ckey) != d) { ++c.rej.unkeyed; return; }
+        if (GH::EidOf(d) == coop::element::kInvalidId) { ++c.rej.unkeyed; return; }
         c.cracks.emplace_back(dist, d);
         return;
     } else {
@@ -149,9 +157,8 @@ void Visit(void* ctx, void* d) {
         if (rain && dist > kWideMaxCm) { ++c.rej.tooFar; return; }
     }
     if (dist >= c.best) return;
-    // The lane must resolve the decal by its key to this one: a place two decals share names the first the index took.
-    const std::wstring key = GS::DebugPosKeyForActor(d);
-    if (key.empty() || GS::DecalOfKey(key) != d) { ++c.rej.unkeyed; return; }
+    // The host must hold an element for the decal: its id is what the client's ask names.
+    if (GH::EidOf(d) == coop::element::kInvalidId) { ++c.rej.unkeyed; return; }
     c.best = dist;
     c.actor = d;
     c.process = process;
@@ -173,8 +180,7 @@ bool PickDecal(const Spec& sp, bool crack, Target& out, ue_wrap::CachedObjRef& r
     G::ForEachDecal(&Visit, &c);
     UE_LOGI("[HOSTILE-DRILL] %s pick%s: %s", sp.name, crack ? " (the crack)" : "", RejectLine(c.rej).c_str());
     if (!c.actor) return false;
-    const std::wstring key = GS::DebugPosKeyForActor(c.actor);
-    out.key.assign(key.begin(), key.end());
+    out.key = KeyOfDecal(c.actor);
     E::TryGetActorLocation(c.actor, out.at);
     out.process = c.process;
     ref.Set(c.actor);
@@ -194,8 +200,7 @@ std::vector<Target> PickCracks(const Spec& sp, size_t n) {
     for (const auto& cr : c.cracks) {
         if (out.size() >= n) break;
         Target t;
-        const std::wstring key = GS::DebugPosKeyForActor(cr.second);
-        t.key.assign(key.begin(), key.end());
+        t.key = KeyOfDecal(cr.second);
         E::TryGetActorLocation(cr.second, t.at);
         G::ReadProcess(cr.second, t.process);
         out.push_back(std::move(t));
@@ -263,8 +268,7 @@ bool SpawnWashDecal(const Spec& sp, Target& out, ue_wrap::CachedObjRef& ref) {
                 E::DestroyActor(d);
                 continue;
             }
-            const std::wstring key = GS::DebugPosKeyForActor(d);
-            out.key.assign(key.begin(), key.end());
+            out.key = KeyOfDecal(d);   // empty until the pass gives the new decal an element: the pick waits for it
             out.at = s.location;
             out.process = s.process;
             ref.Set(d);
@@ -465,7 +469,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
         std::string chosen;
         if (!g_fixerSaid && HI::HeldClassIs(kSlot, FixerCls()) && DC::SeenRestOf(Line(sp.arm, "crack-chosen"), &chosen)) {
             // The crack the client reached and named: it picks among those the host offered the one a route reaches.
-            void* const crack = GS::DecalOfKey(std::wstring(chosen.begin(), chosen.end()));
+            void* const crack = ActorOfKey(chosen);
             if (!crack || !R::IsLive(crack)) return Finish(sp, "INCONCLUSIVE", "the crack the client named does not resolve here");
             G::WriteProcessAndApply(crack, kCrackLeft);
             g_fixBase = GJ::GetStats();
@@ -618,7 +622,7 @@ void HostTick(coop::net::Session* s, const Spec& sp) {
     case HStep::PickDecal: {
         if (!G::EnsureResolved()) return;
         if (sp.pick == Pick::Wash) {
-            // The rain arm makes its own decal, and waits for the lane's index to hold it under its key.
+            // The rain arm makes its own decal, and waits for the host's pass to give it an element.
             if (!g_washMade) {
                 if (!SpawnWashDecal(sp, g_target, g_decal)) {
                     Finish(sp, "INCONCLUSIVE", "no open place near the client for the rain arm's own decal");
@@ -627,11 +631,11 @@ void HostTick(coop::net::Session* s, const Spec& sp) {
                 g_washMade = true;
                 g_washAt = Clock::now();
             }
-            const std::wstring key(g_target.key.begin(), g_target.key.end());
-            if (GS::DecalOfKey(key) != g_decal.Get()) {
-                if (Clock::now() - g_washAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the lane never indexed the rain arm's own decal");
+            if (GH::EidOf(g_decal.Get()) == coop::element::kInvalidId) {
+                if (Clock::now() - g_washAt > kFailBound) Finish(sp, "INCONCLUSIVE", "the host never gave the rain arm's own decal an element");
                 return;
             }
+            g_target.key = KeyOfDecal(g_decal.Get());
         } else if (!PickDecal(sp, /*crack=*/false, g_target, g_decal)) {
             Finish(sp, "INCONCLUSIVE", "the world holds no decal this arm can use");
             return;

@@ -10,15 +10,14 @@
 // exactly the skipped consumer before a green run counts.
 //
 // The probe counts DISTINCT KEYS through each consumer's REAL key function -- independence is about
-// the walk and the classifier, not the extractor. grime keys by DebugPosKeyForActor, since an
-// instance count over-reads its cell collisions; turbine counts instances; the atv row counts GetKeyString for
+// the walk and the classifier, not the extractor. grime and turbine count instances (a grime decal is an element of its
+// own, no place key); the atv row counts GetKeyString for
 // each ATV. Every row and the verdict print under "[SCANPARITY]".
 
 #include "harness/autotest.h"
 
 #include "coop/element/object_scan_hub.h"
 #include "coop/element/portable_identity.h"  // PortableWireKey (the channels' key rule)
-#include "coop/interactables/grime_sync.h"   // DebugPosKeyForActor (the real quantizer)
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -75,7 +74,7 @@ const ProbeRow kRows[] = {
     // harmlessly). The hub's WorldOf() != CurrentWorld() term now excludes every non-world
     // object; the probe mirrors the intended truth (placed instances), not the latent wart.
     {"turbine",    &ue_wrap::windturbine::IsTurbine,    nullptr,                             true, false},
-    {"grime",      &ue_wrap::grime::IsGrime,            &coop::grime_sync::DebugPosKeyForActor, true, false},
+    {"grime",      &ue_wrap::grime::IsGrime,            nullptr,                             true, false},
     {"atv",        &ue_wrap::atv::IsAtv,                &ue_wrap::atv::GetKeyString,         true, false},
     {"trash_pile", &ue_wrap::prop::IsTrashBitsPile,     &ue_wrap::prop::GetInteractableKeyString, true, false},
 };

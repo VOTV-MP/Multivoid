@@ -1,102 +1,56 @@
-// coop/interactables/grime_sync.h -- surface grime sync (Agrime_C::process, the wall, ceiling and
-// floor dirt), on ReliableKind::GrimeState. Gameplay and network layer (principle 7): the wire, the
-// lowering verbs' watches, the per-key floor, the position-to-actor index, the decals' end of play
-// and the connect snapshot; engine reads through ue_wrap::grime, ue_wrap::engine and reflection (liveness, class tests).
+// coop/interactables/grime_sync.h -- the substrate of the surface grime lane (Agrime_C::process, the wall, ceiling and floor
+// dirt), on ReliableKind::GrimeState. Gameplay layer (principle 7): the scan hub's pass over every grime decal, the watches on
+// the two verbs that lower a decal's dirt, the save replay's watch and the lane's tallies; engine reads through ue_wrap::grime
+// and reflection.
 //
-// A monotone minimum register, the window_sync shape keyed differently. A decal the save holds has a
-// saved transform, so both peers put it at an identical world position, and that position IS its
-// cross-peer identity: the key is a quantised world-position string with the decal's type. Splatter spawned during a session
-// lands where each peer's own run put it, so its key names nothing on the other peer, and what is sent
-// for it is kept there as an unused floor. Only a FALL is propagated, read before and after a lowering
-// verb's body on the script gate (clean; the wall fixer's repair of a crack), so MIN(local, wire) converges concurrent
-// wipes. A verb that takes the process below zero destroys the decal inside the Blueprint; the engine's end of play says
-// destroyed, a wipe the HOST sends as kGrimeGone that every peer destroys its own by, or streamed out, whose process is
-// kept as the key's floor for the decal's return. A client's destroy is held at its source and asked of the host
-// (coop/interactables/grime_judge), so a client sends no wipe.
+// What a decal is on the wire is the host's element for it (coop/interactables/grime_decal_host): every change names the
+// decal's element id (GrimeChange). This module hands the host what its pass found, and the host the falls the verbs make
+// (a sponge stroke, the rain, the wall fixer's repair of a crack, read before and after their bodies on the script gate); a
+// verb that takes the process below zero destroys the decal inside the Blueprint, and the engine's end of play says so
+// (coop/element/death_seam).
 
 #pragma once
 
 #include <cstdint>
-#include <string>
 
 namespace coop::net {
 class Session;
-struct KeyedScalarPayload;
 }  // namespace coop::net
 
 namespace coop::grime_sync {
 
-// Store the session pointer and register with the scan hub, which builds the position index.
-// Idempotent. Game thread.
+// A fall smaller than this is not a fall: the process changes in wipe steps, and a step can be smaller than the epsilon, so
+// falls are measured against the last value told and small ones add up.
+inline constexpr float kProcessEps = 0.0005f;
+
+// Store the session pointer, start the host's lane and register with the scan hub. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
-// HOST-only: snapshot the current `process` of every indexed grime (the lower of it and its floor),
-// and the floor of every key the index does not hold live (a decal ended here, or streamed out), to a
-// freshly connected client
-// `peerSlot` with adopt=1 (the joiner adopts the host's world). Called from the net-pump connect
-// edge. Game thread.
-void QueueConnectBroadcastForSlot(int peerSlot);
-
-// Per-tick: install the two lowering verbs' watches and the end-of-play subscription until they
-// take. Call every net-pump tick on the game thread.
+// Per-tick: install the lowering verbs' watches and the save replay's until they take, and run the host's lane. Call every
+// net-pump tick on the game thread.
 void Tick();
 
-// A grime decal that has just spawned (the spill lane's fallen-leaves seam hands it over): it is named and indexed now,
-// not at the next pass, so its end is sent however soon it comes. The next pass names it again. Game thread.
+// A grime decal that has just spawned (the spill lane's fallen-leaves seam hands it over): its element is made now, so its
+// end is told however soon it comes, and announced when its word is sent. Game thread.
 void IndexNow(void* decal);
 
-// A decal this peer removes as not its own (coop/world/spill_sync refuses a client's own spill): it leaves the index,
-// so its end of play is no wipe. Call before the destroy. Game thread.
-void ForgetDecal(void* actor);
-
-// HOST, the judge's calls (coop/interactables/grime_judge): a client's fall is an ask the judge weighs against what the
-// host holds, and the host's own copy then moves, then every other peer's.
-//
-// The live decal the index holds under `key`, null for none. Game thread.
-void* DecalOfKey(const std::wstring& key);
-
-// What the host holds for the key: its decal's process, lowered to the key's floor (the value the connect snapshot would
-// send for it). False when the decal does not read. Game thread.
-bool HostValueOf(const std::wstring& key, void* decal, float& out);
-
-// A granted fall to `value`, which is above zero: the host's floor and decal are lowered to it (only after the grant, so
-// a refused fall is in no joiner's snapshot), and it is sent as a live fall to every client but the asker, whose own copy
-// already stands at what it asked. `raiseAsker` sends the asker the host's value too, adopted as is: the grant was cut
-// to one step and the asker's copy is raised back to it. Game thread.
-void GrantFall(coop::net::Session& session, const std::wstring& key, void* decal, float value, uint8_t askerSlot,
-               bool raiseAsker);
-
-// A granted fall to zero: the host's decal is destroyed as the game's clean destroys one past zero, and its end of play
-// sends kGrimeGone to every client, the asker's held decal included. Game thread.
-void GrantEnd(void* decal);
-
-// The asker alone is told what the host holds for the key, adopted as is: its optimistic copy is raised back to it. Used
-// when an ask on a known decal is refused. Game thread.
-void AnswerAsker(coop::net::Session& session, const std::wstring& key, float hostValue, uint8_t askerSlot);
+// The host's end funnel counts a decal's end: `streamedOut` ends are counted apart from destroys. Inside a save replay's window
+// (from its begin to three passes after it) each end is also counted as lowered. Game thread.
+void CountEnd(bool streamedOut);
 
 // DEV-DRILL ONLY: what the lane has done in this process, read by the drills that judge it. `replays` counts the save
 // replays it saw begin (the gamemode's loadObjects, which it sees only while something holds the script gate), `passes`
-// the index passes completed in the world generation `passGen` since its first or the last replay, `lowered` the decals
-// it wrote or destroyed here from a floor, a parked value or a peer's value inside a replay's window (from its begin to
-// three index passes after it), and `endsSent` the ends of decals (a
-// destroy, never a stream-out) it has sent. Any thread.
+// the passes completed in the world generation `passGen` since its first or the last replay, `lowered` the ends counted
+// inside a replay's window, `endsSent` the destroy ends of decals the host's funnel took and `streamedEnds` its stream-out
+// ends. Any thread.
 struct Tally {
     uint32_t replays;
     uint32_t passes;
     uint32_t lowered;
     uint32_t endsSent;
     uint32_t passGen;
+    uint32_t streamedEnds;
 };
 Tally Tallies();
-
-// DEV-DRILL ONLY: whether the lane holds `decal` under a key, so that its end of play is sent as an end (a host) and applied
-// (a client): the decal's own end, not the key's. Game thread.
-bool HasKey(void* decal);
-
-// DEV-DRILL ONLY: the quantised position key this module would index `actor` under. The
-// scan-parity drill uses it so its independent walk counts DISTINCT CELLS the way the index
-// does. An instance count over-reads, because the grid is not collision-free: the rig's save puts
-// 1117 decals on 1087 keys.
-std::wstring DebugPosKeyForActor(void* actor);
 
 }  // namespace coop::grime_sync

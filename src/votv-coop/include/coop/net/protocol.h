@@ -4047,24 +4047,18 @@ struct DecalDrainDonePayload {
 };
 static_assert(sizeof(DecalDrainDonePayload) == 4, "DecalDrainDonePayload must be 4 bytes");
 
-// The payload of the keyed monotone-decreasing window dirt scalar (WindowCleanState):
-// the instance's identity string (a Key for a window, a quantized position for a grime decal), the
-// value, and adopt: 0 applies the minimum of local and wire, 1 (a host snapshot, trusted from slot
-// 0 only) writes the value as is.
+// The payload of the keyed monotone-decreasing window dirt scalar (WindowCleanState): the window's Key, the value, and
+// adopt: 0 applies the minimum of local and wire, 1 (a host snapshot, trusted from slot 0 only) writes the value as is.
 struct KeyedScalarPayload {
-    WireKey  key;        // 32 -- instance identity string (FName for windows; quantized position for grime)
-    float    value;      // 4  -- the dirt scalar (>= 0; 0 = fully clean); for grime, kGrimeGone: the decal ended
+    WireKey  key;        // 32 -- the window's Key (an FName string)
+    float    value;      // 4  -- the dirt scalar (>= 0; 0 = fully clean)
     uint8_t  adopt;      // 1  -- 1 = connect-snapshot, adopt the host's value as is;
                          // 0 = live wipe, apply the minimum
     uint8_t  _pad[3];    // 3  -- 8-byte alignment / reserved
 };
 static_assert(sizeof(KeyedScalarPayload) == 40, "KeyedScalarPayload must be 40 bytes");
-// GrimeState's value for a decal that ended on the HOST (cleaned or repaired past zero, or a gasoline decal burnt out): every
-// client destroys its own, as the game's clean does at a process below zero, where a 0 would leave it standing at no dirt. A
-// client's own destroy of a grime decal is held and sends none: its last stroke asks the host for zero.
-inline constexpr float kGrimeGone = -1.f;
 // The most dirt a grime decal holds: the largest `process` any grime class declares (the oil and the blood-test decals
-// start at 300; the base decal at 100). A GrimeState value above it is no state the game can have, and a receiver drops it.
+// start at 300; the base decal at 100). A grime value above it is no state the game can have, and a receiver refuses it.
 inline constexpr float kGrimeDirtMax = 300.f;
 static_assert(sizeof(KeyedScalarPayload) <= 256 - 20 - 8,
               "KeyedScalarPayload must fit in one reliable datagram");

@@ -6,12 +6,12 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/interactables/grime_decal_wire.h"
-#include "coop/interactables/grime_sync.h"
+#include "coop/interactables/grime_decal_drain.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
-#include "coop/net/wire_key_util.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
@@ -112,17 +112,24 @@ uint64_t NowMs() {
         std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
-// One queued key of one sender; its lowest asked value waits in the slot's map, since a later ask of the key lowers it.
+// What a sender asked of one decal: the lowest value asked (a later ask of the decal lowers it) and the generation of the
+// element's id the ask named.
+struct Ask {
+    float   value = 0.f;
+    uint8_t gen = 0;
+};
+
+// One queued decal of one sender; its ask waits in the slot's map.
 struct Item {
-    std::wstring key;
-    uint64_t     waitSinceMs = 0;  // since when the head waits for its sender's body; 0 = not waiting
+    uint16_t eid = 0;
+    uint64_t waitSinceMs = 0;  // since when the head waits for its sender's body; 0 = not waiting
 };
 
 struct Slot {
     coop::net::IntentQueue<Item> queue;
-    std::unordered_map<std::wstring, float> asked;
+    std::unordered_map<uint16_t, Ask> asked;
     uint64_t lastAskMs = 0;  // when this sender's previous ask arrived: the grime_log line's stroke cadence
-    std::unordered_set<std::wstring> owed;   // keys the queue could not take: each is answered with the host's value
+    std::unordered_set<uint16_t> owed;   // decals the queue could not take: each is answered with the host's value
     uint64_t windowStartMs = 0;
     uint32_t windowAsks = 0;
     size_t   windowPeak = 0;
@@ -130,8 +137,8 @@ struct Slot {
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-// The last rain grant per key, so a key is washed at most once in the rain's own period.
-std::unordered_map<std::wstring, uint64_t> g_rainLast;
+// The last rain grant per decal, so a decal is washed at most once in the rain's own period.
+std::unordered_map<uint16_t, uint64_t> g_rainLast;
 
 // The dev red arm of the rain route: its checks are skipped, so an ask the host's own weather would refuse is granted.
 bool RainOpen() {
@@ -240,7 +247,7 @@ Roof RoofOf(void* decal) {
 
 // The rain route: the host is itself raining, and the decal is one the rain's pass would wash on the host's copy and the
 // sender's body is within the rain's radius. `applicable` says the host rains, so a refusal names the rain.
-Route RainRoute(coop::net::Session& s, uint8_t slot, const std::wstring& key, void* decal,
+Route RainRoute(coop::net::Session& s, uint8_t slot, uint16_t eid, void* decal,
                 const ue_wrap::FVector& centre, bool& applicable) {
     Route r;
     bool found = false;
@@ -279,7 +286,7 @@ Route RainRoute(coop::net::Session& s, uint8_t slot, const std::wstring& key, vo
     r.dist = subject.distUU;
     r.allowed = subject.reachUU;
     if (!subject) { r.why = coop::element::OutcomeName(subject.outcome); return r; }
-    const auto last = g_rainLast.find(key);
+    const auto last = g_rainLast.find(eid);
     if (last != g_rainLast.end() && NowMs() - last->second + kRainPeriodSlackMs < kRainPeriodMs) {
         r.why = "washed by the rain a moment ago";
         return r;
@@ -296,16 +303,17 @@ void Refuse(uint8_t slot, const char* why) {
 // False keeps the head at its sender's queue: the host has no body for the sender yet, so its reach cannot be measured,
 // and the head waits for the body, up to a bound. Everything else is granted or refused, and consumed.
 bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
-    const auto asked = sl.asked.find(it.key);
-    if (asked == sl.asked.end()) return true;  // every queued key has its entry; nothing to judge without one
-    const float value = asked->second;
-    const auto consume = [&]() { sl.asked.erase(it.key); return true; };
+    const auto asked = sl.asked.find(it.eid);
+    if (asked == sl.asked.end()) return true;  // every queued decal has its entry; nothing to judge without one
+    const float value = asked->second.value;
+    const auto consume = [&]() { sl.asked.erase(it.eid); return true; };
 
-    void* decal = coop::grime_sync::DecalOfKey(it.key);
+    // The decal's element may have ended, or its id been reissued, since the ask was queued.
+    void* decal = coop::grime_decal_host::ActorOf(it.eid);
     float host = 0.f;
-    if (!decal || !coop::grime_sync::HostValueOf(it.key, decal, host)) {
+    if (!decal || coop::grime_decal_host::GenOf(it.eid) != asked->second.gen || !coop::grime_decal_host::ValueOf(it.eid, host)) {
         ++g_stats.refusedNodecal;
-        Refuse(slot, "refused nodecal: a key naming no decal the host holds");
+        Refuse(slot, "refused nodecal: an element the host no longer holds, or holds under another generation");
         return consume();
     }
     // A player who is not alive cleans nothing and is not answered: judged before reach and the routes, as the coffee and
@@ -322,7 +330,7 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
         return consume();
     }
     // A refused ask on a known decal is answered with the host's value, which raises the asker's optimistic copy back.
-    const auto answerHost = [&]() { coop::grime_sync::AnswerAsker(s, it.key, host, slot); };
+    const auto answerHost = [&]() { coop::grime_decal_host::AnswerAsker(slot, it.eid, host); };
     if (!coop::element::IntentTarget::ForClientIntent(s, slot, kArmLengthCm).HasBody()) {
         const uint64_t now = NowMs();
         if (!it.waitSinceMs) it.waitSinceMs = now;
@@ -345,7 +353,7 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
     const Route tool = ToolRoute(s, slot, decal, centre, halfDiag, inHand);
     // The rain's step never exceeds a tool's, so its roof trace runs only when the tool route did not hold.
     Route rain;
-    if (!tool.ok || RainOpen()) rain = RainRoute(s, slot, it.key, decal, centre, raining);
+    if (!tool.ok || RainOpen()) rain = RainRoute(s, slot, it.eid, decal, centre, raining);
     if (RainOpen() && !rain.ok) {  // the red arm: the rain route skips its checks
         rain.ok = true;
         rain.step = kRainSub * kCleanFactor;
@@ -390,8 +398,8 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
             break;
         }
         if (ProbeLog())
-            UE_LOGI("grime_judge: DENY slot=%u key='%ls' asked %.2f of %.2f -- tool: %s (%.0f uu); rain: %s (%.0f uu)",
-                    static_cast<unsigned>(slot), it.key.c_str(), value, host, tool.why ? tool.why : "-", tool.dist,
+            UE_LOGI("grime_judge: DENY slot=%u eid=%u asked %.2f of %.2f -- tool: %s (%.0f uu); rain: %s (%.0f uu)",
+                    static_cast<unsigned>(slot), static_cast<unsigned>(it.eid), value, host, tool.why ? tool.why : "-", tool.dist,
                     rain.why ? rain.why : "-", rain.dist);
         answerHost();
         return consume();
@@ -401,23 +409,23 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
     const bool cut = value < floorValue - kStepEps;
     const float granted = cut ? floorValue : value;
     if (tool.ok) ++g_stats.toolGrants;
-    else { ++g_stats.rainGrants; g_rainLast[it.key] = NowMs(); }
+    else { ++g_stats.rainGrants; g_rainLast[it.eid] = NowMs(); }
     if (cut) ++g_stats.clamped;
     if (granted <= 0.f) {
         // The game destroys one past zero (lines 236-241 of the grime_C dump); a stroke that reports zero is its last, so zero is the end.
         ++g_stats.ended;
-        coop::grime_sync::GrantEnd(decal);
+        coop::grime_decal_host::GrantEnd(it.eid);
     } else {
         ++g_stats.granted;
-        coop::grime_sync::GrantFall(s, it.key, decal, granted, slot, cut);
+        coop::grime_decal_host::GrantFall(it.eid, granted);
     }
     // The distance each grant was measured at, with the reach allowed for it: the first of a session's grants always, the rest
     // under grime_log, so the reach slack reads from any run.
     static uint32_t s_grantsSaid = 0;
     if (ProbeLog() || s_grantsSaid < 64) {
         ++s_grantsSaid;
-        UE_LOGI("grime_judge: GRANT slot=%u key='%ls' asked %.2f of %.2f -> %.2f%s (step %.2f; tool %.0f of %.0f uu, rain %.0f of "
-                "%.0f uu)", static_cast<unsigned>(slot), it.key.c_str(), value, host, granted, cut ? " cut" : "", step,
+        UE_LOGI("grime_judge: GRANT slot=%u eid=%u asked %.2f of %.2f -> %.2f%s (step %.2f; tool %.0f of %.0f uu, rain %.0f of "
+                "%.0f uu)", static_cast<unsigned>(slot), static_cast<unsigned>(it.eid), value, host, granted, cut ? " cut" : "", step,
                 tool.dist, tool.allowed, rain.dist, rain.allowed);
     }
     return consume();
@@ -526,19 +534,17 @@ bool TakeHeld(void* decal) {
     return held;
 }
 
-bool HoldIsOff() { return g_seamSettled && !g_seamFn; }
 
-// The keys a sender's queue could not take, answered with the host's value, a few a tick: a refusal of a known decal is never
-// silent, so the asker's lowered copy is raised back, and a key refused again before its answer is one answer (a set).
+// The decals a sender's queue could not take, answered with the host's value, a few a tick: a refusal of a known decal is never
+// silent, so the asker's lowered copy is raised back, and a decal refused again before its answer is one answer (a set).
 constexpr size_t kOwedPerTick = 32;
 
-void AnswerOwed(coop::net::Session& s, uint8_t slot, Slot& sl) {
+void AnswerOwed(uint8_t slot, Slot& sl) {
     size_t sent = 0;
     for (auto it = sl.owed.begin(); it != sl.owed.end() && sent < kOwedPerTick;) {
-        void* const decal = coop::grime_sync::DecalOfKey(*it);
         float host = 0.f;
-        if (decal && coop::grime_sync::HostValueOf(*it, decal, host)) {
-            coop::grime_sync::AnswerAsker(s, *it, host, slot);
+        if (coop::grime_decal_host::ValueOf(*it, host)) {
+            coop::grime_decal_host::AnswerAsker(slot, *it, host);
             ++sent;
         }
         it = sl.owed.erase(it);
@@ -575,7 +581,7 @@ void Tick(coop::net::Session& session) {
         sl.queue.Serve(kBudget, NowMs, [&](Item& it) {
             return Execute(session, sl, it, slot) ? coop::net::Served::Done : coop::net::Served::Wait;
         });
-        if (!sl.owed.empty()) AnswerOwed(session, slot, sl);
+        if (!sl.owed.empty()) AnswerOwed(slot, sl);
         SayWindow(slot, sl, now);
     }
 }
@@ -595,6 +601,40 @@ void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, ui
                 static_cast<unsigned long long>(from.lastAskMs ? now - from.lastAskMs : 0));
         from.lastAskMs = now;
     }
+    // An ask for an element the host does not hold, that the sender holds no bind of, or under another generation of its
+    // id is no ask of a decal this sender knows: refused unanswered and counted. It never creates state.
+    if (!coop::grime_decal_host::Has(change.eid)) {
+        ++g_stats.refusedNodecal;
+        Refuse(senderSlot, "refused nodecal: an element the host does not hold");
+        return;
+    }
+    if (!coop::grime_decal_drain::Holds(senderSlot, change.eid)) {
+        ++g_stats.refusedUnbound;
+        Refuse(senderSlot, "refused unbound: a decal the sender holds no bind of");
+        return;
+    }
+    if (coop::grime_decal_host::GenOf(change.eid) != change.gen) {
+        ++g_stats.refusedGen;
+        Refuse(senderSlot, "refused gen: another generation of the element's id");
+        return;
+    }
+    Slot& sl = g_slots[senderSlot];
+    const auto queued = sl.asked.find(change.eid);
+    if (queued != sl.asked.end()) {
+        // A later ask of a queued decal is its newer value: the lowest stands, and the one queue entry serves it.
+        queued->second.value = std::min(queued->second.value, change.value);
+        ++g_stats.coalesced;
+        return;
+    }
+    if (!sl.queue.Push(Item{change.eid, 0}, kMaxPending)) {
+        ++g_stats.refusedQueue;
+        Refuse(senderSlot, "refused queue: the sender has the most decals queued it may");
+        // Its copy of the decal stands lowered: the decal is owed the host's value.
+        sl.owed.insert(change.eid);
+        ++sl.windowOwed;
+        return;
+    }
+    sl.asked.emplace(change.eid, Ask{change.value, change.gen});
 }
 
 void OnDisconnect() {

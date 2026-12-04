@@ -23,7 +23,6 @@
 
 #include "coop/config/config.h"
 #include "coop/dev/drill_hand.h"
-#include "coop/interactables/grime_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
@@ -142,7 +141,7 @@ size_t Near(const wchar_t* cls, const ue_wrap::FVector& at, float cm) {
 
 // The coffee decals within `cm` of `at` that this world did not hold in `before`: the ones the step's own spill made. A decal
 // the world already held there (a spill of the save, or of a level) is not counted, and with `say` every one near is told
-// with its key and place, so a count that is not one names whose the others are.
+// with its place, so a count that is not one names whose the others are.
 size_t NearNew(const std::vector<void*>& before, const ue_wrap::FVector& at, float cm, bool say) {
     size_t n = 0;
     for (void* d : Decals(kCoffee)) {
@@ -154,8 +153,8 @@ size_t NearNew(const std::vector<void*>& before, const ue_wrap::FVector& at, flo
         const bool old = std::find(before.begin(), before.end(), d) != before.end();
         if (!old) ++n;
         if (say)
-            UE_LOGI("spill-drill: a coffee decal %.0f cm from the host's spill at (%.0f %.0f %.0f), key '%ls', %s", dist, l.X,
-                    l.Y, l.Z, coop::grime_sync::DebugPosKeyForActor(d).c_str(),
+            UE_LOGI("spill-drill: a coffee decal %.0f cm from the host's spill at (%.0f %.0f %.0f), %s", dist, l.X,
+                    l.Y, l.Z,
                     old ? "held before this step" : "new since this step began");
     }
     if (say) UE_LOGI("spill-drill: %zu new coffee decal(s) within %.0f cm of the host's spill", n, cm);

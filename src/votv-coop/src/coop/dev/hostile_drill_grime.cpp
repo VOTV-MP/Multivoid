@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "ue_wrap/core/log.h"
 
 #include <cstdio>
@@ -104,6 +105,22 @@ bool ParseTarget(const std::string& text, Target& out) {
     out.at = {x, y, z};
     out.process = p;
     return !out.key.empty();
+}
+
+std::string KeyOfDecal(void* decal) {
+    const coop::element::ElementId eid = coop::grime_decal_host::EidOf(decal);
+    if (eid == coop::element::kInvalidId) return std::string();
+    char b[32];
+    std::snprintf(b, sizeof(b), "%u:%u", static_cast<unsigned>(eid), static_cast<unsigned>(coop::grime_decal_host::GenOf(eid)));
+    return b;
+}
+
+bool ParseKey(const std::string& key, uint32_t& eid, uint32_t& gen) {
+    unsigned e = 0, g = 0;
+    if (sscanf_s(key.c_str(), "%u:%u", &e, &g) != 2) return false;
+    eid = e;
+    gen = g;
+    return true;
 }
 
 }  // namespace detail

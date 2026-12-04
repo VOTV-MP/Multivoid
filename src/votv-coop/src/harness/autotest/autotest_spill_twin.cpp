@@ -23,6 +23,7 @@
 #include "coop/dev/director/aim_fan.h"
 #include "coop/dev/director/director.h"
 #include "coop/interactables/decal_end_tally.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/player/hand_item.h"
 #include "coop/session/rig_verdict.h"
@@ -487,7 +488,7 @@ void TwinCleanHost() {
         const auto here = AtSpot(*spot);
         held = here.size();
         if (here.empty()) return;
-        grimeLane = coop::grime_sync::HasKey(here.front()) &&
+        grimeLane = coop::grime_decal_host::EidOf(here.front()) != coop::element::kInvalidId &&
                     !coop::config::ResolveFlag(::coop::config_registry::rows::grime_end_send_off);
         spillLane = coop::spill_sync::SaysEndOf(here.front());
     });

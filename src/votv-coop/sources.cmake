@@ -139,6 +139,8 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/window_stroke_sync.cpp
     src/coop/interactables/decal_end_tally.cpp
     src/coop/interactables/grime_census.cpp
+    src/coop/interactables/grime_decal_drain.cpp
+    src/coop/interactables/grime_decal_host.cpp
     src/coop/interactables/grime_decal_wire.cpp
     src/coop/interactables/grime_sync.cpp
     src/coop/interactables/grime_judge.cpp

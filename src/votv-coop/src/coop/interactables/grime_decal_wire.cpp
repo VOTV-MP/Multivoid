@@ -58,6 +58,20 @@ bool AdmitDrainDone(uint8_t slot, bool hostRole) {
     return true;
 }
 
+void PackQuat(const float in[4], int16_t out[4]) {
+    float c[4] = {in[0], in[1], in[2], in[3]};
+    const float len = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2] + c[3] * c[3]);
+    if (std::isfinite(len) && len > 0.f) {
+        for (float& v : c) v /= len;
+    } else {
+        c[0] = c[1] = c[2] = 0.f;
+        c[3] = 1.f;
+    }
+    if (c[3] < 0.f)
+        for (float& v : c) v = -v;
+    for (int i = 0; i < 4; ++i) out[i] = static_cast<int16_t>(std::lround(c[i] * kQuantOne));
+}
+
 void Flush() { g_refusals.Flush(N::RefusalTally::Clock::now()); }
 
 void Clear() { g_refusals.Clear(); }

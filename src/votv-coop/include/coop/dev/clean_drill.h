@@ -4,7 +4,7 @@
 // bound can only say INVALID).
 //   clean  -- the actor (the first client; VOTVCOOP_CLEAN_ACTOR=host: the host) cleans away one decal of each grime kind near the
 //             save's bucket (VOTVCOOP_CLEAN_BUCKET names its key) and every peer says whether its copy ended, and dumps the
-//             grime it holds before and after (`[CLN] all`). Red: grime_gone_off.
+//             grime it holds before and after (`[CLN] all`). Red: grime_end_send_off.
 //   leaves -- every peer runs the autumn leaf spawn the wind's timer runs; every peer must hold the host's fallen leaves at the
 //             host's places and no leaf of its own. Red: leaves_lane_off.
 //   leaves_join -- the late join: the host grows its fallen leaves, the first client holds them, leaves and joins again (its

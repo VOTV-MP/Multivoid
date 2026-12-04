@@ -35,9 +35,9 @@ struct Stats {
     uint64_t toolGrants = 0;        // HOST: grants by the tool route (a sponge or a wall fixer in hand, within reach)
     uint64_t rainGrants = 0;        // HOST: grants by the rain route alone
     uint64_t already = 0;           // HOST: asks not below what the host holds
-    uint64_t refusedKind = 0;       // HOST: an ended mark, a snapshot or no key from a client
-    uint64_t refusedQueue = 0;      // HOST: the sender had kMaxPending keys queued
-    uint64_t refusedNodecal = 0;    // HOST: a key naming no decal the host indexes
+    uint64_t refusedKind = 0;       // HOST: (unused by the element wire: the receive boundary refuses a client's kind)
+    uint64_t refusedQueue = 0;      // HOST: the sender had kMaxPending decals queued
+    uint64_t refusedNodecal = 0;    // HOST: an element id the host does not hold
     uint64_t refusedNobody = 0;     // HOST: the sender took no pose within the wait
     uint64_t refusedReach = 0;      // HOST: the tool in hand, the decal out of its reach
     uint64_t refusedNotool = 0;     // HOST: no tool in hand and the host not raining
@@ -50,6 +50,8 @@ struct Stats {
     uint64_t refusedRainSetting = 0;    // HOST: the host raining, a setting the rain's test needs does not read
     uint64_t refusedCleanableUnread = 0;  // HOST: a sponge in hand, the decal's isCleanable does not read
     uint64_t refusedPose = 0;             // HOST: a sponge or fixer in hand, the sender's pose did not read at the reach check
+    uint64_t refusedUnbound = 0;          // HOST: an ask for a decal the sender holds no bind of
+    uint64_t refusedGen = 0;              // HOST: an ask naming another generation of the element's id
     uint64_t held = 0;              // CLIENT: destroys cancelled at the source
     uint64_t heldOff = 0;           // CLIENT: destroys left to run (the red arm's)
 };
@@ -74,11 +76,9 @@ public:
 // CLIENT, from the lane's watch on clean and wallFixer_fix. OpenVerb, in the PRE, forgets what the last verb held and
 // returns the scope bit the lane puts on the body it lets run (script_gate::MarkScope), 0 when the hold is off. The seam
 // reads that bit off the calling frame to tell a destroy inside the verb, which asks the host for zero, from any other.
-// TakeHeld, in the POST, says whether the seam held `decal`'s destroy inside the verb. HoldIsOff: the seam did not go on, so a
-// destroy the verb ran is already done and its POST asks zero after the fact. Game thread.
+// TakeHeld, in the POST, says whether the seam held `decal`'s destroy inside the verb. Game thread.
 uintptr_t OpenVerb();
 bool TakeHeld(void* decal);
-bool HoldIsOff();
 
 // DEV-DRILL ONLY: what the lane has done in this process, read by the drills that judge it; and the rain's roof test the
 // judge runs on the host's copy, which a drill's pick of a decal the rain washes asks too (true: no WorldStatic object

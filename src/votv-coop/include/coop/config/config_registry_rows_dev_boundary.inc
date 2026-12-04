@@ -123,7 +123,7 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "word, the host destroys it, the end reaches the client) and grime_measure (real strokes with a sponge, then a wall fixer "
     "use: logs, and says whether the destroy hold fired) and grime_mega (the client holds a prop_sponge_mega_C and its one real "
     "stroke takes a fresh decal past its end: the host grants it to the end at the mega's own strength, counted ended with no cut). The client walks to a decal it needs near (the bot director) and "
-    "holds a sponge it spawns; the host judges by the judge's counters and the value it holds. Reds: grime_judge_off, "
+    "holds a sponge it spawns; the host judges by the judge's counters and the value it holds. Reds: "
     "grime_hold_off, grime_rain_open, grime_sponge_base (grime_mega). Set VOTVCOOP_GRIME_LOG=1 on both for the measure, and VOTVCOOP_GRIME_TROWEL_CHILD=1 on both "
     "to repair the crack with the cheat variant of the wall fixer (prop_wallfixer_Child_C). "
     "dingus_report: the host's judge of a client's found report refuses a key that is empty or longer than the wire, a "

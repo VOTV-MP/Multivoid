@@ -22,6 +22,10 @@ bool AdmitBind(const coop::net::DecalBindPayload& bind, uint8_t senderSlot, bool
 // A DecalDrainDone: from the host alone, to a client.
 bool AdmitDrainDone(uint8_t senderSlot, bool hostRole);
 
+// The orientation a bind carries: the quaternion (x y z w) brought to unit length, w made not negative (q and -q are one
+// orientation), each part times 32767 and rounded. A quaternion of no length is the identity.
+void PackQuat(const float in[4], int16_t out[4]);
+
 // Closes a window of refusals past its span; called every net-pump tick. Clear says an open window's sum now (the session's end).
 void Flush();
 void Clear();

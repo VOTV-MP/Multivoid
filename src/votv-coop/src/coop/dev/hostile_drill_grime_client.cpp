@@ -14,7 +14,6 @@
 #include "coop/config/config.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/interactables/grime_judge.h"
-#include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
@@ -47,7 +46,7 @@ namespace G  = ue_wrap::grime;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace GJ = coop::grime_judge;
-namespace GS = coop::grime_sync;
+
 namespace CD = coop::dev::clean_drill::detail;
 
 enum class CStep : uint8_t { WaitJoin, WaitPick, Walk, Equip, WaitHost, Act, Await, Done };
@@ -56,7 +55,8 @@ bool        g_idleSaid = false, g_started = false;
 Clock::time_point g_since{};
 const char* g_waiting = nullptr;
 Target      g_target;
-std::wstring g_wkey;
+std::string g_wkey;               // the picked decal's element: "<eid>:<gen>"
+ue_wrap::FVector g_wat{};        // and where it stands: this copy's own decal there is the one the arms act on
 float       g_hostValue = 0.f;             // what the host said the decal holds when it said ready
 float       g_hostStrength = 1.f;          // and its cleanStrength, which sets the rain's step
 float       g_start = 0.f;                 // this copy's reading when the arm acted
@@ -100,7 +100,32 @@ bool OwnJoinOver() {
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
-void* DecalOf() { return g_wkey.empty() ? nullptr : GS::DecalOfKey(g_wkey); }
+// The decal of this copy standing nearest `at`, the host's pick named by its place.
+struct NearestCtx {
+    ue_wrap::FVector at;
+    float            best;
+    void*            decal;
+};
+
+void VisitNearest(void* ctx, void* d) {
+    auto& c = *static_cast<NearestCtx*>(ctx);
+    ue_wrap::FVector at{};
+    if (!E::TryGetActorLocation(d, at)) return;
+    const float dx = at.X - c.at.X, dy = at.Y - c.at.Y, dz = at.Z - c.at.Z;
+    const float dist = dx * dx + dy * dy + dz * dz;
+    if (dist < c.best) {
+        c.best = dist;
+        c.decal = d;
+    }
+}
+
+void* DecalAt(const ue_wrap::FVector& at) {
+    NearestCtx c{at, 4.f, nullptr};   // within 2 cm
+    G::ForEachDecal(&VisitNearest, &c);
+    return c.decal;
+}
+
+void* DecalOf() { return g_wkey.empty() ? nullptr : DecalAt(g_wat); }
 
 float ProcessOf(void* decal) {
     float p = -1.f;
@@ -142,12 +167,12 @@ bool StartWalk(const Target& t) {
 
 // ---- the arms' messages ----
 
-bool SendValue(coop::net::Session* s, float value, uint8_t adopt = 0) {
-    coop::net::KeyedScalarPayload p{};
-    coop::net::WireKeyFromString(g_wkey, p.key);
-    p.value = value;
-    p.adopt = adopt;
-    return s->SendReliable(coop::net::ReliableKind::GrimeState, &p, sizeof(p));
+// A raw GrimeChange the arm sends as the picked decal's element: an ask by default, or the op the arm forges.
+bool SendValue(coop::net::Session* s, float value, uint8_t op = coop::net::grime_op::kAsk) {
+    uint32_t eid = 0, gen = 0;
+    if (!ParseKey(g_wkey, eid, gen)) return false;
+    const coop::net::GrimeChange change{static_cast<uint16_t>(eid), op, static_cast<uint8_t>(gen), value};
+    return s->SendReliable(coop::net::ReliableKind::GrimeState, &change, sizeof(change));
 }
 
 // ---- the measure arm ----
@@ -291,8 +316,7 @@ void MeasureCrack(coop::net::Session*, const Spec& sp, void* player) {
         break;
     }
     E::MainPlayerGrabState hand{};
-    std::wstring ckey(g_crack.key.begin(), g_crack.key.end());
-    void* const crack = GS::DecalOfKey(ckey);
+    void* const crack = DecalAt(g_crack.at);
     if (!crack || !E::ReadMainPlayerGrabState(player, hand) || !hand.holdingActor)
         return Invalid(sp, "the crack or the fixer in the hand did not resolve");
     void* const fixer = hand.holdingActor;
@@ -332,7 +356,7 @@ void Act(coop::net::Session* s, const Spec& sp, void* player) {
         g_step = CStep::Await;
         return;
     case Arm::Gone:
-        if (!SendValue(s, coop::net::kGrimeGone)) return Invalid(sp, "the raw ended mark was not sent");
+        if (!SendValue(s, 0.f, coop::net::grime_op::kEnd)) return Invalid(sp, "the raw end was not sent");
         g_step = CStep::Done;
         return;
     case Arm::Fast:
@@ -429,7 +453,8 @@ void RejoinedTick(const Spec& sp) {
     }
     Target t;
     if (!ParseTarget(rest, t)) return Invalid(sp, "the host's rejoin line could not be read: " + rest);
-    g_wkey.assign(t.key.begin(), t.key.end());
+    g_wkey = t.key;
+    g_wat = t.at;
     void* const decal = DecalOf();
     const float v = ProcessOf(decal);
     if (v < 0.f) return Invalid(sp, "the decal does not resolve on the rejoined copy");
@@ -470,7 +495,8 @@ void ClientTick(coop::net::Session* s, const Spec& sp) {
             return;
         }
         if (!ParseTarget(rest, g_target)) return Invalid(sp, "the host's pick line could not be read: " + rest);
-        g_wkey.assign(g_target.key.begin(), g_target.key.end());
+        g_wkey = g_target.key;
+        g_wat = g_target.at;
         g_waiting = nullptr;
         if (sp.walk) {
             if (!StartWalk(g_target)) return Invalid(sp, "the walk to the decal did not start");

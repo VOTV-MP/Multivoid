@@ -12,6 +12,7 @@
 
 #include "coop/interactables/decal_end_tally.h"
 #include "coop/interactables/grime_census.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/net/protocol.h"
@@ -366,10 +367,9 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     Land(std::move(l));
 }
 
-// A decal that was never this world's own: gone, and its going is no wipe of this peer's.
+// A decal that was never this world's own: gone.
 void RemoveOwn(void* decal) {
     const Kind kind = KindOf(R::ClassNameOf(decal));
-    coop::grime_sync::ForgetDecal(decal);
     const coop::grime_judge::AllowDestroy allow;   // the spill lane's own removal: the client's destroy hold lets it through
     E::DestroyActor(decal);
     ++g_removed;
@@ -388,6 +388,7 @@ void Broadcast(coop::net::Session& s, void* decal, const Payload& p, Rec which =
     // clients connected now, and with none connected it fails.
     Keep(decal, p, which);
     if (s.SendReliable(coop::net::ReliableKind::SpillState, &p, sizeof(p))) ++g_sent;
+    coop::grime_decal_host::OnBirthWordSent(decal);   // the word is first on the wire; the decal's element and its bind follow
     coop::grime_census::MeasureBirth(decal, true, "");
     UE_LOGI("spill: a %ls landed at (%.0f %.0f %.0f)", coop::net::StringFromWireKey(p.cls).c_str(), p.loc[0], p.loc[1],
             p.loc[2]);
@@ -575,7 +576,6 @@ void ClientTick(coop::net::Session& s) {
             void* const here = GS::FindSpill(sp.className, sp.location, kSameSpotCm);
             for (auto it = g_copies.begin(); it != g_copies.end();) it = it->decal.Is(here) ? g_copies.erase(it) : std::next(it);
             if (here) {
-                coop::grime_sync::ForgetDecal(here);   // the host's end, not a wipe of this peer's
                 const coop::grime_judge::AllowDestroy allow;   // the host's end applied here
                 E::DestroyActor(here);
                 coop::decal_end_tally::Note(coop::decal_end_tally::Lane::SpillApplied, sp.className, sp.location);

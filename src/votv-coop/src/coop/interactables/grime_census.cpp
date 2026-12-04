@@ -31,12 +31,12 @@ namespace G = ue_wrap::grime;
 constexpr float kDifferingProcess = 0.5f;
 
 // A decal's class and dirt, as `<class>=<value>` ('?' for a dirt that does not read).
-std::wstring Entry(const Decal& d, float& value, bool& read) {
-    read = d.live && G::ReadProcess(d.actor, value);
+std::wstring Entry(void* actor, float& value, bool& read) {
+    read = G::ReadProcess(actor, value);
     wchar_t num[32];
     if (read) std::swprintf(num, sizeof(num) / sizeof(num[0]), L"%.2f", static_cast<double>(value));
     else std::swprintf(num, sizeof(num) / sizeof(num[0]), L"?");
-    return (d.live ? R::ClassNameOf(d.actor) : std::wstring(L"(gone)")) + L"=" + num;
+    return R::ClassNameOf(actor) + L"=" + num;
 }
 
 // ---- the bind key's measure -------------------------------------------------------------------------------------------------
@@ -207,18 +207,23 @@ void SayReturns(const std::vector<Spot>& now) {
     }
 }
 
-std::vector<void*> g_edge;   // the decals the connect snapshot's index holds, as `each` adds them
-void AddEdgeActor(void* actor) { g_edge.push_back(actor); }
+// A decal's place for this report: its class and its location's float bits. Empty when the location does not read.
+std::wstring PlaceOf(void* actor) {
+    ue_wrap::FVector at{};
+    if (!E::TryGetActorLocation(actor, at)) return std::wstring();
+    wchar_t b[96];
+    std::swprintf(b, sizeof(b) / sizeof(b[0]), L"@%08X,%08X,%08X", BitsOf(at.X), BitsOf(at.Y), BitsOf(at.Z));
+    return R::ClassNameOf(actor) + b;
+}
 
 }  // namespace
 
-void Report(const std::vector<Decal>& decals, const Limits& limits) {
+void Report(const std::vector<void*>& decals) {
     static const bool s_perKey = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_log);
-    std::unordered_map<std::wstring, std::vector<const Decal*>> byKey;
-    size_t longest = 0;
-    for (const Decal& d : decals) {
-        byKey[*d.key].push_back(&d);
-        longest = std::max(longest, d.key->size());
+    std::unordered_map<std::wstring, std::vector<void*>> byKey;
+    for (void* d : decals) {
+        const std::wstring place = PlaceOf(d);
+        if (!place.empty()) byKey[place].push_back(d);
     }
     std::vector<const std::wstring*> multi;
     size_t extra = 0;
@@ -228,9 +233,7 @@ void Report(const std::vector<Decal>& decals, const Limits& limits) {
             extra += kv.second.size() - 1;
         }
     UE_LOGI("grime: key census -- %zu decal(s) on %zu key(s): %zu place(s) hold more than one decal (%zu extra, twins "
-            "that share their place's key); the longest key is %zu of the wire's %zu characters (the longest ever made: "
-            "%zu; %u refused as too long, %u spawn-time twin(s) kept out)", decals.size(), byKey.size(), multi.size(),
-            extra, longest, limits.wireChars, limits.longestEver, limits.refused, limits.spawnTwins);
+            "that share their place's key)", decals.size(), byKey.size(), multi.size(), extra);
     std::sort(multi.begin(), multi.end(), [](const std::wstring* a, const std::wstring* b) { return *a < *b; });
     size_t differing = 0;
     for (const std::wstring* key : multi) {
@@ -238,10 +241,10 @@ void Report(const std::vector<Decal>& decals, const Limits& limits) {
         std::wstring line;
         float lo = 0.f, hi = 0.f;
         bool any = false;
-        for (const Decal* d : group) {
+        for (void* d : group) {
             float v = 0.f;
             bool read = false;
-            const std::wstring e = Entry(*d, v, read);
+            const std::wstring e = Entry(d, v, read);
             line += (line.empty() ? L"" : L", ") + e;
             if (!read) continue;
             lo = any ? std::min(lo, v) : v;
@@ -260,17 +263,18 @@ bool Measuring() {
     return on;
 }
 
-void MeasurePass(const std::vector<Decal>& decals, bool firstOfWorld) {
+void MeasurePass(const std::vector<void*>& decals, bool firstOfWorld) {
     if (!Measuring()) return;
     WorldIs();
     std::vector<Spot> now;
     std::vector<void*> actors;
     now.reserve(decals.size());
     actors.reserve(decals.size());
-    for (const Decal& d : decals) {
-        if (!d.live) continue;
-        now.push_back({ClassHashOf(R::ClassNameOf(d.actor)), d.x, d.y, d.z});
-        actors.push_back(d.actor);
+    for (void* d : decals) {
+        ue_wrap::FVector at{};
+        if (!E::TryGetActorLocation(d, at)) continue;
+        now.push_back({ClassHashOf(R::ClassNameOf(d)), BitsOf(at.X), BitsOf(at.Y), BitsOf(at.Z)});
+        actors.push_back(d);
     }
     ++g_tally.fullPasses;
     SayDigest("full-pass", now);
@@ -280,22 +284,6 @@ void MeasurePass(const std::vector<Decal>& decals, bool firstOfWorld) {
     }
     SayReturns(now);
     g_last = std::move(now);
-}
-
-void MeasureEdge(int peerSlot, void (*each)(void (*add)(void*))) {
-    if (!Measuring()) return;
-    WorldIs();
-    g_edge.clear();
-    each(&AddEdgeActor);
-    std::vector<Spot> index;
-    index.reserve(g_edge.size());
-    for (void* a : g_edge) {
-        ue_wrap::FVector at{};
-        if (E::TryGetActorLocation(a, at)) index.push_back({ClassHashOf(R::ClassNameOf(a)), BitsOf(at.X), BitsOf(at.Y), BitsOf(at.Z)});
-    }
-    char where[32];
-    std::snprintf(where, sizeof(where), "edge slot=%d", peerSlot);
-    SayDigest(where, index);
 }
 
 void MeasureStreamOut(void* actor, uint32_t x, uint32_t y, uint32_t z) {
