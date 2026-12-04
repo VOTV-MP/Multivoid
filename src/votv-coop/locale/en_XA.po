@@ -1943,6 +1943,9 @@ msgstr "[[You are too far from the printer.]]"
 msgid "You can play anyway. This message will not show again for this game version."
 msgstr "[[You can play anyway. This message will not show again for this game version.]]"
 
+msgid "You can't do that while you are down."
+msgstr "[[You can't do that while you are down.]]"
+
 msgid "You can't do that with this item."
 msgstr "[[You can't do that with this item.]]"
 

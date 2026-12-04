@@ -464,7 +464,7 @@ void Install(coop::net::Session* session) {
     namespace PF = coop::prop_act_families;
     for (size_t i = 0; !g_familyWatchesAdded && i < PF::WatchCount(); ++i) {   // the registered families' watches join once
         const PF::WatchDef& d = PF::WatchAt(i);
-        g_watches.push_back(Watch{d.row, d.tag, d.pre, d.verb, WatchState::Pending, nullptr, d.dead});
+        g_watches.push_back(Watch{d.row, d.tag, d.pre, d.verb, WatchState::Pending, d.post, d.dead});
     }
     g_familyWatchesAdded = true;
     // The gate refuses a watch it cannot keep for the process; a refused one is said dead at the settle.

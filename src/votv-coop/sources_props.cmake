@@ -13,6 +13,9 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/vending_sync_client.cpp
     src/coop/props/vending_record_gate.cpp
     src/coop/props/prop_act_families.cpp
+    src/coop/props/prop_act_state.cpp
+    src/coop/props/prop_act_chest.cpp
+    src/coop/props/prop_act_hive.cpp
     src/coop/props/prop_act_lines.cpp
     src/coop/props/prop_act_omega.cpp
     src/coop/props/prop_act_ask.cpp
@@ -33,8 +36,6 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/roomba_sync.cpp
     src/coop/props/prop_switch_sync.cpp
     src/coop/props/butter_churn_sync.cpp
-    src/coop/props/prop_verb_sync.cpp
-    src/coop/props/prop_verb_chest_hive.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

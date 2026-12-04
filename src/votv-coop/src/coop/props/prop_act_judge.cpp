@@ -2,6 +2,8 @@
 
 #include "coop/props/prop_act_judge.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
@@ -19,23 +21,37 @@ namespace PF = coop::prop_act_families;
 // A bucket per registered family and slot, by the family's place in the table (an id is a wire byte and bounds nothing).
 coop::net::IntentBucket g_buckets[PF::kMaxFamilies][coop::net::kMaxPeers];
 
+// The state families' drill reds (config_registry_rows_dev_prop_act_verb.inc), each read once: the reach step skipped, and the
+// reservation check skipped, so a second ask of a reserved target is granted too.
+bool ReachOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_reach_off);
+    return s;
+}
+bool GrantTwice() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_grant_twice);
+    return s;
+}
+
 }  // namespace
 
 bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::PropActRequestPayload& req,
                 coop::prop_act_host::internal::ActInputs& in, void*& actor, float& dist, float& allowed) {
-    const auto tok = EL::IntentTarget::ForClientIntent(session, slot, kActReachUU);
+    const PF::Family* const fam = PF::Find(req.family);
+    const auto tok = EL::IntentTarget::ForClientIntent(session, slot, fam && fam->reachUU > 0.0f ? fam->reachUU : kActReachUU);
     in.hasBody = tok.HasBody();
     if (!in.hasBody) return false;
-    const PF::Family* const fam = PF::Find(req.family);
     actor = fam ? EL::LiveActorOfType(req.eid, fam->target) : EL::LivePropActor(req.eid);
     in.live = actor != nullptr;
     if (!in.live) return false;
-    in.heldByOther = coop::prop_hold::HeldByOther(actor, slot);
+    in.classOk = !fam || PF::InStateClasses(*fam, actor);
+    if (!in.classOk) return false;
+    in.heldByOther = !GrantTwice() && coop::prop_hold::HeldByOther(actor, slot);
     if (in.heldByOther) return false;
     const EL::IntentSubject sub = tok.Authorize(actor);
     in.reach = sub.outcome;
     dist = sub.distUU;
     allowed = sub.reachUU;
+    if (in.reach == EL::IntentOutcome::OutOfReach && ReachOff()) in.reach = EL::IntentOutcome::Ok;
     return in.reach == EL::IntentOutcome::Ok;
 }
 

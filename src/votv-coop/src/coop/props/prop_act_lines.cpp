@@ -15,7 +15,7 @@ namespace {
 
 // A line is shown at most once per kind per window (D1's shape, remover_request.cpp).
 enum Line : size_t { kLineGone, kLineWrongFamily, kLineHeld, kLineReach, kLineQueueFull, kLineBadReason,
-                     kLineNotAsked, kLineNotReady, kLineBusy, kLineCount };
+                     kLineNotAsked, kLineNotReady, kLineBusy, kLineDead, kLineCount };
 constexpr uint64_t kShowEveryMs = 5000;
 uint64_t g_shownAt[kLineCount] = {};
 bool g_shown[kLineCount] = {};
@@ -43,6 +43,9 @@ void ShowRefusal(uint8_t reason) {
         return;
     case coop::net::PropActReason::Reach:
         Show(kLineReach, l10n::T("That item is too far away."));
+        return;
+    case coop::net::PropActReason::Dead:
+        Show(kLineDead, l10n::T("You can't do that while you are down."));
         return;
     case coop::net::PropActReason::QueueFull:
         Show(kLineQueueFull, l10n::T("Too many actions at once, try again."));

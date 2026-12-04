@@ -2,7 +2,7 @@
 // to the host: the fire extinguisher (FireExtState, FireExtIntent), the GPU mining rig (MinerState, MinerIntent), the robot
 // cleaner (RoombaState, RoombaIntent), the portable generator (GeneratorState, GeneratorIntent), the woodchipper
 // (WoodchipperState, WoodchipperIntent), a light or the hot plate switch (PropSwitchState, PropSwitchIntent), a butter
-// churn (ButterChurnState, ButterChurnAsk), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
+// churn (ButterChurnState, ButterChurnAsk), a state family's prop (PropActState: the chest, the bee box), a placed radio or TV (MediaDeviceState, one kind both ways) and a player's metal
 // detector check (DetectorPulse, one kind both ways: a client's to the host, the host's to the others). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -12,7 +12,7 @@
 #include "coop/element/element.h"  // kInvalidId: an element id the wire never carries
 #include "coop/props/prop_switch_sync.h"  // a light's or the hot plate's switch, the host's
 #include "coop/props/butter_churn_sync.h"  // a butter churn's milk, speed and butter, the host's
-#include "coop/props/prop_verb_sync.h"  // a prop verb family's state (a chest, a hive), the host's
+#include "coop/props/prop_act_state.h"  // a state family's prop (a chest, a hive), the host's
 #include "coop/props/roomba_sync.h"  // a robot cleaner's switch, the host's
 #include "coop/interactables/generator_sync.h"  // a portable generator's fuel and switch, the host's
 #include "coop/interactables/woodchipper_sync.h"
@@ -206,38 +206,21 @@ bool HandlePropDeviceEvent(net::Session& session,
         ::coop::butter_churn_sync::OnAsk(msg.senderPeerSlot, p);
         break;
     }
-    case net::ReliableKind::PropVerbState: {
-        // HOST->ALL (coop/props/prop_verb_sync). Exact length; a kind, flag or grant past the families' is dropped.
-        net::PropVerbStatePayload p{};
+    case net::ReliableKind::PropActState: {
+        // HOST->ALL (coop/props/prop_act_state). Exact length and a zero pad; a kind no family owns, or flags and a value its
+        // family refuses, is dropped by the engine.
+        net::PropActStatePayload p{};
         if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a prop verb state the wrong way or of %zu bytes from slot %d -- dropping",
+            UE_LOGW("event_feed: a prop state the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.kind < 1 || p.kind > 2 || p.flags > 7 || p.granted > 2 ||
-            p.join > 1 || p.value < 0 || p.value > 1000) {
-            UE_LOGW("event_feed: a prop verb state malformed -- dropping");
+        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.join > 1 || p.pad != 0) {
+            UE_LOGW("event_feed: a prop state malformed -- dropping");
             break;
         }
-        ::coop::prop_verb_sync::OnState(p);
-        break;
-    }
-    case net::ReliableKind::PropVerbAsk: {
-        // CLIENT->HOST (coop/props/prop_verb_sync). Exact length.
-        net::PropVerbAskPayload p{};
-        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
-            UE_LOGW("event_feed: a prop verb ask the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) {
-            // (an op the lane does not know is its own refusal, answered)
-            UE_LOGW("event_feed: a prop verb ask malformed -- dropping");
-            break;
-        }
-        ::coop::prop_verb_sync::OnAsk(msg.senderPeerSlot, p);
+        ::coop::prop_act_state::OnState(p);
         break;
     }
     case net::ReliableKind::RoombaState:

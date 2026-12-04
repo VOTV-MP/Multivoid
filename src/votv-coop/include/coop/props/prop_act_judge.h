@@ -16,11 +16,12 @@ namespace coop::prop_act_judge {
 
 // The reach a take or use is allowed beyond the target's bounds and the pose-staleness ball. A lenient bound on the
 // sender's last-synced place, not its exact range: the shape of MTA's server cutoff (CGame.cpp:3113). A client's pat of an
-// Omega is judged by the same reach.
+// Omega is judged by the same reach, and a family that names its own (Family::reachUU) by that.
 inline constexpr float kActReachUU = 200.0f;
 
 // Reads the inputs of Decide that name the target, in Decide's order, and stops at the first that decides: the sender's body,
-// the live target (a registered family names the element type its target is), no other slot holding it, the reach. `actor` is
+// the live target (a registered family names the element type its target is, and a state family the classes), no other slot
+// holding it, the reach. `actor` is
 // the target once it is live, `dist` and `allowed` the measured and the allowed reach once the reach was asked. True when the
 // request passed every one of them, and the act's own conditions are the caller's to read next.
 bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::PropActRequestPayload& req,

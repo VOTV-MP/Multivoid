@@ -41,6 +41,8 @@ bool SameReply(const std::optional<PropActReplyPayload>& r, uint16_t id, uint8_t
 constexpr uint8_t kPocket = static_cast<uint8_t>(coop::net::PropActFamily::Pocket);
 constexpr uint8_t kUse = static_cast<uint8_t>(coop::net::PropActFamily::Use);
 constexpr uint8_t kHold = static_cast<uint8_t>(coop::net::PropActFamily::Hold);
+// The last wire byte of the family enum: the registry holds a family for every byte up to it, and none past it.
+constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::Hive);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -182,6 +184,25 @@ void RunSelftest() {
         check(H::Decide(in) == H::ActVerdict::Wait, "decide: a reach that finds no body, with a body read, waits");
     }
 
+    {
+        H::ActInputs in = Ready();
+        in.askerDead = true;
+        check(H::Decide(in) == H::ActVerdict::Dead, "decide: a dead asker is answered dead, for every verb");
+        in.hasBody = false;
+        in.live = false;
+        check(H::Decide(in) == H::ActVerdict::Dead, "decide: a dead asker is answered before its body and the prop are read");
+        in.worldReady = false;
+        check(H::Decide(in) == H::ActVerdict::Wait, "decide: a world not ready waits before a dead asker is answered");
+    }
+    {
+        H::ActInputs in = Ready();
+        in.classOk = false;
+        in.heldByOther = true;
+        check(H::Decide(in) == H::ActVerdict::WrongFamily, "decide: a target of no class of the family is refused before the hold");
+        in.live = false;
+        check(H::Decide(in) == H::ActVerdict::Gone, "decide: a dead prop is gone before its class is read");
+    }
+
     // The act is read last: a hold or a reach that refuses is answered before the family.
     {
         H::ActInputs in = Ready();
@@ -290,15 +311,16 @@ void RunSelftest() {
     check(H::KnownFamily(1) && H::KnownFamily(2) && H::KnownFamily(3), "family: 1..3 are verbs");
     check(H::KnownFamily(4) && H::KnownFamily(5), "family: 4 and 5 are the Omega verbs");
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
-    check(!H::KnownFamily(12), "family: 12 is not a verb");
+    check(H::KnownFamily(kLastFamily - 1) && H::KnownFamily(kLastFamily), "family: the chest and the hive are verbs");
+    check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");
     check(H::FirstRefusal(4, Fitting()) == Tally::FitBadFamily, "refusal: an Omega verb is no prop verb");
     check(H::FirstRefusal(0, Fitting()) == Tally::FitBadFamily, "refusal: a byte that is no verb is named");
     // A bad verb byte that reached the fit would be refused whatever the traits say (the judge's second defence).
-    constexpr uint8_t kBadVerbs[] = {0, 12, 255};
+    constexpr uint8_t kBadVerbs[] = {0, kLastFamily + 1, 255};
     for (const uint8_t bad : kBadVerbs) {
-        check(!H::KnownFamily(bad), "family: a byte outside 1..11 is no verb");
+        check(!H::KnownFamily(bad), "family: a byte outside 1..the last family is no verb");
         check(H::FirstRefusal(bad, Fitting()) == Tally::FitBadFamily,
               "refusal: a fitting trait set does not rescue a bad verb");
     }
@@ -310,6 +332,7 @@ void RunSelftest() {
     check(SameReply(H::ReplyFor(H::ActVerdict::WrongFamily, 9), 9, 0, 2), "reply: wrong family is reason 2");
     check(SameReply(H::ReplyFor(H::ActVerdict::Held, 10), 10, 0, 3), "reply: held is reason 3");
     check(SameReply(H::ReplyFor(H::ActVerdict::Reach, 11), 11, 0, 4), "reply: reach is reason 4");
+    check(SameReply(H::ReplyFor(H::ActVerdict::Dead, 12), 12, 0, 6), "reply: dead is reason 6");
 
     // DecideCommit: (matched, committed byte, liveAndSame, a snack, flags).
     check(H::DecideCommit(false, 1, true, false, 0) == H::CommitStep::BadCommit, "commit: no matching grant is a bad commit");
@@ -412,14 +435,14 @@ void RunSelftest() {
           "decide-reply: a foreign id is stale");
     check(R::DecideReply(true, 5, PropActReplyPayload{5, 1, 0}) == R::ReplyAction::Granted,
           "decide-reply: a matching grant is granted");
-    for (uint8_t reason = 1; reason <= 5; ++reason) {
+    for (uint8_t reason = 1; reason <= 6; ++reason) {
         check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, reason}) == R::ReplyAction::Refused,
-              "decide-reply: a refusal with reason 1..5 is refused");
+              "decide-reply: a refusal with reason 1..6 is refused");
     }
     check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, 0}) == R::ReplyAction::BadReason,
           "decide-reply: not granted with reason 0 is a bad reason");
-    check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, 6}) == R::ReplyAction::BadReason,
-          "decide-reply: reason 6 is a bad reason");
+    check(R::DecideReply(true, 5, PropActReplyPayload{5, 0, 7}) == R::ReplyAction::BadReason,
+          "decide-reply: reason 7 is a bad reason");
     check(R::DecideReply(true, 5, PropActReplyPayload{5, 1, 3}) == R::ReplyAction::BadReason,
           "decide-reply: granted with a reason is a bad reason");
 

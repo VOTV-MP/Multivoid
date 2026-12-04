@@ -23,7 +23,7 @@
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
 #include "coop/props/butter_churn_sync.h"  // OnClientWorldReady: the churn states held
 #include "coop/props/vending_sync.h"  // OnClientWorldReady: the machine states held
-#include "coop/props/prop_verb_sync.h"  // OnClientWorldReady: the prop verb states held
+#include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
 #include "coop/props/prop_switch_sync.h"  // OnClientWorldReady: the switches held and seen
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
 #include "coop/session/rig_ready.h"
@@ -229,7 +229,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::building_nail::OnClientWorldReady();  // the nails the game built before the session: no constraint between two props
                 coop::dev::building_join_drill::NoteWorldReady();  // [dev] the rejoined client reads what the host lost (a latched read when off)
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
-                coop::prop_verb_sync::OnClientWorldReady();  // the prop verb states held for the old world go
+                coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
                 coop::butter_churn_sync::OnClientWorldReady();  // the churn states held for the old world go
                 coop::vending_sync::OnClientWorldReady();  // the machine states held and the coins asked in the old world go
                 coop::prop_switch_sync::OnClientWorldReady();  // the light switches held and seen for the old world go

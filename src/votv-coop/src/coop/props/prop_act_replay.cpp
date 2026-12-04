@@ -250,7 +250,7 @@ sg::Verdict HostPre(void* target) {
 ReplyAction DecideReply(bool pending, uint16_t pendingId, const coop::net::PropActReplyPayload& p) {
     if (!pending || p.id != pendingId) return ReplyAction::Stale;
     if (p.granted == 1 && p.reason == 0) return ReplyAction::Granted;
-    if (p.granted == 0 && p.reason >= 1 && p.reason <= 5) return ReplyAction::Refused;
+    if (p.granted == 0 && p.reason >= 1 && p.reason < coop::net::kPropActReasons) return ReplyAction::Refused;
     return ReplyAction::BadReason;
 }
 
@@ -290,8 +290,9 @@ void OnReply(const coop::net::PropActReplyPayload& p) {
             g_rec.replayHeld = true;
             return;
         }
-        if (const auto* fam = coop::prop_act_families::Find(g_rec.family);   // the host applied at the grant: no replay, no commit
-            g_rec.row == kFamily && fam && fam->apply == coop::prop_act_families::Apply::AtGrant) { Close(); return; }
+        // The host applied at the grant, or ran the verb itself: no replay, no commit.
+        if (const auto* fam = coop::prop_act_families::Find(g_rec.family);
+            g_rec.row == kFamily && fam && fam->apply != coop::prop_act_families::Apply::AtCommit) { Close(); return; }
         Replay();
         return;
     }

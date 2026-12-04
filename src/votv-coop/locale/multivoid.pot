@@ -2459,6 +2459,10 @@ msgid "You can play anyway. This message will not show again for this game versi
 msgstr ""
 
 #: src/coop/props/prop_act_lines.cpp
+msgid "You can't do that while you are down."
+msgstr ""
+
+#: src/coop/props/prop_act_lines.cpp
 msgid "You can't do that with this item."
 msgstr ""
 

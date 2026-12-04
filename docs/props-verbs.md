@@ -1,90 +1,87 @@
 # Prop verbs
 
 A verb a client does to a prop whose state lives in the prop itself (a flag, a count, a fill) is the host's, family by
-family: the host judges the client's ask, runs the verb on its own copy and tells every client the prop's state. The
-first family is the treasure chest and the bee box. The identity, birth and drop of the props themselves are on
-[props.md](props.md); a light's switch and the butter churn, which carry one prop's state each in a lane of their own,
-are on [props-switches.md](props-switches.md).
+family: the host judges the client's ask, runs the verb or has the asker's copy replay it, and tells every client the
+prop's state. The first two families are the treasure chest and the bee box. They are two entries of prop_act's family
+registry (`coop/props/prop_act_families`), the front end every client-asked verb on a prop shares. The identity, birth and
+drop of the props themselves are on [props.md](props.md); a light's switch and the butter churn, which carry one prop's
+state each in a lane of their own, are on [props-switches.md](props-switches.md).
 
 ## What the game does
 
 The treasure chest (`prop_treasureChest_C`) takes its key when a `prop_treasureKey_C` touches its sphere (the key
-destroyed, `hasKey` set), opens on action 4 when it has the key and is shut (`opened`, its sound and lid), and on action
-7 clears `hasGold` and adds 5000 points to the balance with a hint. The bee box (`prop_beebox_C`) takes bees from a held
-`bhive` on `playerUsedOn` (`hasBees`); while it has bees its tick runs `pollinate`, which half the time adds one to
-`honey` and past 100 sets `full`; with an empty jar (`cleanjar`) held and `full` set, `playerUsedOn` destroys the jar,
-puts a jar of honey in the player's inventory, empties `full` and `honey` and spawns a wasp swarm. Each ran on the
-machine that did it: every player's chest and hive stood apart, and a client's gold added points to a balance the host
-overwrites.
+destroyed, `hasKey` set), opens on action 4 when it has the key and is shut (`opened`, its sound and lid timeline; the
+timeline's end sets `hasGold`), and on action 7 clears `hasGold` and adds 5000 points to the balance with a hint. The bee
+box (`prop_beebox_C`) takes bees from a held `bhive` on `playerUsedOn` (`hasBees`); while it has bees its tick runs
+`pollinate`, which half the time adds one to `honey` and past 100 sets `full`; with an empty jar (`cleanjar`) held and
+`full` set, `playerUsedOn` destroys the jar, puts a jar of honey in the player's inventory, empties `full` and `honey` and
+spawns a wasp swarm. Each ran on the machine that did it: every player's chest and hive stood apart, and a client's gold
+added points to a balance the host overwrites.
 
 ## How it works
 
 A client's verb is refused where it enters (the chest's `actionOptionIndex`, the hive's `playerUsedOn`) and asked of the
-host (`PropVerbAsk`), so nothing of it runs on the copy until the host's state comes back; the key's touch and the
-hive's rolls are refused on a client outright (`coop/props/prop_verb_sync`). The host queues a sender's asks (a per-sender
-queue at four a second, eight deep) and judges each as the switch lane and the churn do: the sender's world, its life,
-the prop by element id, its reach of the prop from its puppet (an ask from a sender with no posed body waits up to 10 s),
-then the prop's own state and, for a verb that takes an item, the item in the sender's hand.
+host as a prop_act request (`PropActRequest`, family 12 for the chest, 13 for the hive, the op in the first byte of the
+verb word), so nothing of it runs on the copy until the host answers. The key's touch and the hive's rolls are refused on a
+client outright. The host judges the request as every prop_act verb is judged: the sender's world, its life (a dead asker is
+answered `Dead`), the prop by element id and its class, nobody else holding or reserving it, the sender's reach, and then the
+family's own conditions on the prop's state and, for a verb that takes an item, the item in the sender's hand.
 
-The chest's open and gold are one verb each, run on the host's copy: the open with the sender's puppet as the player,
-the gold by clearing it and adding the points to the shared balance, the hint raised in the asker's requester-feedback
-scope so it shows for the asker alone. The hive's bees and honey hand an item across, so they are two-phase, as the
-churn's pour and take are: the host reserves the hive for the asker and grants (`PropVerbState.granted`); the asker's
-copy runs its own `playerUsedOn` for the grant, the bees or the jar leaving its hand (the jar of honey into its own
-inventory), and answers whether the item went; only then does the host spend the item through the hand lane's record
-(`coop/player/hand_spend`) and change its hive. A reservation ends with its holder's answer or its leaving; a second ask
-on a reserved hive, an answer from a peer that holds no reservation, and the host player's own use of a reserved hive
-are refused.
+The chest's open and gold are run by the host (`Apply::HostRun`): the open with the sender's puppet as the player, the
+gold by clearing it and adding the points to the shared balance, the hint raised inside the asker's requester-feedback
+scope so it shows for the asker alone. The verb waits at the head of the sender's queue until that feedback is ready (up
+to five seconds), and the reservation ends with the run. The hive's bees and honey read and fill the asker's own hand, which
+on the host is a puppet's, so the host cannot run them: they are `Apply::AtCommit`. The host judges, reserves the hive for
+the asker and grants; the asker's copy replays its own `playerUsedOn`, the bees or the jar leaving its hand (the jar of honey
+into its own inventory), and commits whether the item went; the host then re-reads the hive, spends the item through the hand
+lane's record (`coop/player/hand_spend`), changes its hive and tells every client. A second ask on a reserved hive and the
+host player's own use of a reserved hive are refused; a peer that leaves holding a grant spends nothing.
 
-Every change of a prop (a verb, the key's touch, the host's own play, a roll that moves the honey by ten) is sent to
-every client when it differs from what they were last told (`PropVerbState`), and a client writes it and runs the prop's
-own presentation (the chest's `Open`, `upd`). A refusal the asker could not foresee (out of reach, the prop's state, the
-item, a reservation) is answered with the host's state, to the asker, and plays the game's `use_deny` there.
-
-The lane is a core and its families (`coop/props/prop_verb_sync`, `prop_verb_chest_hive`): a family is a table of its
-classes, how its state reads and writes, how the host judges each of its verbs and answers, and its watches; the core
-holds the queue and the judge, the reservations, the sends and the joiner's snapshot.
+Both props carry a state kind (`coop/props/prop_act_state`): the chest's key, open and gold bits, the hive's bees and full
+bits and its honey. Every change of such a prop (a verb, the key's touch, the host's own play, a roll that moves the honey by
+ten) is sent to every client when it differs from what they were last told (`PropActState`, 12 bytes), and a client writes
+it through the family's own `write`: a live open runs the chest's own `open()`, a joiner's open chest is written open. The
+fields the state owns of each class's save record are declared owned on every peer (`coop/props/prop_record_claims`), so no
+record writes them. A refusal shows the asker one line (prop_act's own cue).
 
 ## Who owns what
 
 | State | Owner |
 |---|---|
-| a chest's `hasKey`, `opened`, `hasGold` and a hive's `hasBees`, `full`, `honey` | the host; declared the lane's fields of each class's save record, so a client's record intent never writes them (`coop/props/prop_record_claims`) |
-| a hive reserved for a grant | the host, until its holder answers or leaves |
-| the item a grant takes (the bees, the jar) | its holder's hand, spent on the host at the answer |
+| a chest's `hasKey`, `opened`, `hasGold` and a hive's `hasBees`, `full`, `honey` | the host; the state kind is their only writer on every peer |
+| a hive reserved for a grant | the host, until its holder commits, aborts or leaves |
+| the item a grant takes (the bees, the jar) | its holder's hand, spent on the host at the commit |
 
 ## Wire messages
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `PropVerbAsk` | a client to the host | the prop's element id and the verb (1 open, 2 gold, 3 bees, 4 honey), or the answer to a grant (5 and 6 the bees went in or not, 7 and 8 the honey was taken or not) |
-| `PropVerbState` | the host to all, or to one asker | the prop's element id, its family's kind, its flags and value, a grant, and whether it is a joiner's snapshot |
+| `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey) |
+| `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit |
+| `PropActState` | the host to all, or to one asker | the prop's element id, its family's kind, its flags and value, and whether it is a joiner's snapshot |
 
 ## Late join
 
-At a joiner's world-ready edge the host sends every chest and hive (`join` set), and the joiner's copies write them; a
-state for a copy not bound yet is held, the newest per prop, and taken at its bind.
-
-## Measured
-
-`[V]` on three peers (`harness/autotest/autotest_prop_verb`, `prop_verb_drill`), each arm with its reds:
-
-| Arm | Green | Red |
-|---|---|---|
-| `chest` | the client's open and gold asked once each and run on the host: its lid open, its gold gone, the shared points 5222 -> 10222, the client's copy the same | `prop_verb_gate_off`: FAIL, the client's open ran on its copy |
-| `hive` | the bees and the honey each granted once and confirmed: the host's hive took the bees, then was emptied, the bees and the jar gone from the client's hand | none: its checks are the grant's, which `race` reds |
-| `race` | with the client's bees grant kept unrun, a second ask refused as reserved and a wrong answer as no holder; the one grant ran and the host's hive took the bees | `prop_verb_grant_twice`: FAIL, the hive granted twice; `prop_verb_holder_off`: FAIL, the wrong answer ended the reservation and the host's hive got no bees |
-| `far` | an open forged 1943 cm from the chest refused out of reach, the host's lid shut | `prop_verb_reach_off`: FAIL, the forged open opened the host's lid |
+At a joiner's world-ready edge the host sends every live chest and hive (`join` set), and the joiner's copies write them
+with no transition played; a state for a copy not bound yet is held, the newest per prop, and written at its bind, and
+dropped at a world change. A prop the host expresses after the world is ready with a state past its class's default is
+told once. A joiner that arrives while a client holds a hive grant receives the state before the commit; the commit's
+change then reaches it live.
 
 ## Known limits
 
-- The swarm a collection spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
+- The swarm a honey take spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
 - A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.
+- The chest sets `hasGold` when its lid timeline ends (`op__FinishedFunc`); the chest family watches that end on the host, so
+  the gold reaches every copy as a state and not only by the copy running the same timeline `[?]`.
+- Not yet measured on the rig `[?]`: the chest and hive drill (`coop/dev/prop_act_verb_drill`) is the proof.
 
 ## Code map
 
 | What | Where |
 |---|---|
-| the core: queue, judge, reservations, states, joiner | `coop/props/prop_verb_sync` |
-| the chest and hive family | `coop/props/prop_verb_chest_hive.cpp` (`prop_verb_internal.h`) |
-| the drill | `harness/autotest/autotest_prop_verb.cpp`, `prop_verb_drill` and its reds |
+| the front end: queue, judge, reservations, HostRun and AtCommit applies | `coop/props/prop_act_host`, `prop_act_judge`, `prop_act_families` |
+| the state engine: told states, snapshot, held states, births | `coop/props/prop_act_state` |
+| the chest family | `coop/props/prop_act_chest.cpp` |
+| the hive family | `coop/props/prop_act_hive.cpp` |
+| the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |

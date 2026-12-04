@@ -1519,15 +1519,13 @@ enum class ReliableKind : uint16_t {
     // poured or not poured). The host judges the sender's reach and runs it on its own copy; a pour and a take are
     // reserved for one asker. Never relayed. ButterChurnAskPayload.
     ButterChurnAsk = 309,
-    // HOST->ALL: a prop verb family's prop (coop/props/prop_verb_sync: the treasure chest, the bee box) whose state a verb or
-    // its own tick changed; to a joiner, every one at its ready edge (`join`); to one asker, a refusal's state, or the grant
-    // of a two-phase verb (`granted`), which its copy runs on its own side. Never relayed; not pre-world.
-    // PropVerbStatePayload.
-    PropVerbState = 357,
-    // CLIENT->HOST: this client's verb on such a prop (a chest's open or gold, a hive's bees or honey), refused on its copy
-    // and asked, and its answer to a grant (done or not). The host judges the sender's reach and the prop's state and runs
-    // the verb on its own copy; a two-phase verb is reserved for one asker. Never relayed. PropVerbAskPayload.
-    PropVerbAsk = 358,
+    // HOST->ALL: a state family's prop (coop/props/prop_act_state: the treasure chest, the bee box) whose state a verb or its
+    // own tick changed, or that the host expressed with a state past its class's default; to a joiner, every live prop of
+    // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted. A client writes it
+    // through its family's own `write` and holds one for a copy not bound yet. Never relayed; not pre-world. The receiver
+    // refuses a kind no family owns, a flags and value the family's `valid` refuses, and a non-zero pad.
+    // PropActStatePayload.
+    PropActState = 358,
     // BOTH WAYS, DEV: a drill's reliable ordered marker (coop/dev/drill_marker), so a verdict can be decided at the point
     // after which the lane's own earlier messages have landed: what the sender sent on this stream before the marker has
     // been received before it. Dropped by the receiver unless a drill row is on (said once); never relayed; not
@@ -2723,27 +2721,20 @@ struct ButterChurnAskPayload {
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
 
-// A prop verb family's prop (PropVerbState): its element id, its kind (the family's: 1 a treasure chest, 2 a bee box), its
-// flags (a chest's 1 key, 2 open, 4 gold; a hive's 1 bees, 2 full) and its value (a hive's honey, in steps of ten).
-struct PropVerbStatePayload {
+// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box), its flags
+// (a chest's 1 key, 2 open, 4 gold; a hive's 1 bees, 2 full) and its value (a hive's honey). `join` is 1 for a joiner's snapshot,
+// which plays no transition. `pad` is zero, and a receiver refuses a message that sets it.
+struct PropActStatePayload {
     uint32_t eid;
     uint8_t  kind;
     uint8_t  flags;
-    uint8_t  granted;  // 0 none; a grant of the family's (a hive's 1 bees, 2 honey): this slot's copy runs its own verb
-    uint8_t  join;     // 1: a joiner's snapshot, which plays no transition
+    uint8_t  join;
+    uint8_t  pad;
     int32_t  value;
 };
-static_assert(sizeof(PropVerbStatePayload) == 12, "PropVerbStatePayload must be 12 bytes");
-
-// A client's verb on a prop verb family's prop, or its answer to a grant (PropVerbAsk): the prop's element id and the op
-// (1 a chest's open, 2 its gold, 3 a hive's bees, 4 its honey; 5 the bees went in, 6 they did not, 7 the honey was taken,
-// 8 it was not).
-struct PropVerbAskPayload {
-    uint32_t eid;
-    uint8_t  op;
-    uint8_t  pad[3];  // zero
-};
-static_assert(sizeof(PropVerbAskPayload) == 8, "PropVerbAskPayload must be 8 bytes");
+static_assert(sizeof(PropActStatePayload) == 12, "PropActStatePayload must be 12 bytes");
+static_assert(sizeof(PropActStatePayload) <= 256 - 20 - 8,
+              "PropActStatePayload must fit in one reliable datagram (kMaxReliablePayload)");
 
 // A metal detector's check (DetectorPulse): with an item found, the trace's hit, its normal (each axis times 127, -127 to
 // 127) and the strength (0 to 255); with none, flags 0 and every other field 0. From a client `slot` is 0 and the host
@@ -3729,10 +3720,14 @@ static_assert(sizeof(BucketStatePayload) <= 256 - 20 - 8,
 // 1..20; BucketTrowel (a held trowel into a concrete bucket) nothing; BagTransfer (a held cement bag against a world bag) one
 // byte, 0 a unit from the held bag to the world bag, 1 a unit from the world bag to the held bag.
 inline constexpr uint8_t kPropActVerbBytes = 28;
+// The Chest family (a treasure chest's open and its gold, which the host runs on its own copy) and the Hive family (bees put into
+// a bee box, honey taken from one: the asker's copy replays the verb, the host spends the held item at the commit) name the prop
+// by its element id and carry the op in the first byte of `verb`: Chest 1 open, 2 gold; Hive 3 bees, 4 honey. Dead is the answer
+// to an asker the host holds as dead, for every verb.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
-                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11 };
-enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5 };
-inline constexpr uint8_t kPropActReasons = 6;   // Granted..QueueFull: the per-reason counter width
+                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13 };
+enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
+inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
 struct PropActRequestPayload {
     uint16_t id;      // 2 -- the sender's request id
@@ -3745,7 +3740,7 @@ static_assert(sizeof(PropActRequestPayload) == 36, "PropActRequestPayload must b
 
 struct PropActReplyPayload {
     uint16_t id;       // 2 -- the request's id
-    uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..5
+    uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..6
     uint8_t  reason;   // 1 -- PropActReason
 };
 static_assert(sizeof(PropActReplyPayload) == 4, "PropActReplyPayload must be 4 bytes");

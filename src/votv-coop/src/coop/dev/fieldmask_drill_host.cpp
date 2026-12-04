@@ -18,7 +18,9 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/devices/appliance.h"
 #include "ue_wrap/devices/security_camera.h"
+#include "ue_wrap/engine/engine.h"
 
+#include <cmath>
 #include <string>
 
 namespace coop::dev::fieldmask_drill::detail {
@@ -35,6 +37,9 @@ std::wstring g_key;
 Owned g_last;   // the host's own owned fields as of the last tick: what a land must leave them at
 Owned g_armed;  // the clientkeep arm: what the client wrote to its own copy before the host's record
 int g_base = 0;   // the host's lands of the key when the leg began: the leg's land is the next
+int g_restTicks = 0;   // the gun arm: the ticks the gun has stood still
+constexpr int kRestTicks = 30;
+ue_wrap::FVector g_restAt{};
 uint32_t g_n0 = 0;   // the host's owned re-publishes when the drill began: what it says to the observer is the count since
 bool g_toggled = false;
 
@@ -112,7 +117,10 @@ void KeepStep(N::Session& s, void* actor) {
         if (!Rest("c-armed ", &r)) { Late("the client never armed its copy"); return; }
         if (!ParseOwned(r, &g_armed)) return Invalid("the client's armed line could not be read");
         if (!actor || !Read(actor, g_last)) return Invalid("the host's prop does not read");
-        if (g_armed.a == g_last.a || g_armed.b == g_last.b) return Invalid("the client's armed values do not differ from the host's");
+        if (g_armed.a == g_last.a || g_armed.b == g_last.b) {
+            const std::string why = "the client's armed values (" + Text(g_armed) + ") do not differ from the host's (" + Text(g_last) + ") in both fields";
+            return Invalid(why.c_str());
+        }
         if (!coop::prop_save_data::Publish(&s, actor, g_key)) return Invalid("the host could not publish its record");
         Fact("the host published its record %ls: %s; the client's copy holds %s", g_key.c_str(), Text(g_last).c_str(), Text(g_armed).c_str());
         Say("pub");
@@ -167,6 +175,17 @@ void HostStep(N::Session& s) {
         return;
     case H_Settle: {
         if (!actor) return Invalid("the prop died before the drill began");
+        // The gun arm's subject falls from where it is spawned, and its own landing sets `fired` (a hit with an impulse past 2500 and no
+        // reload, prop_arirGun.cpp:161-180): the drill reads it once it has come to rest, with both bits cleared, so no later event moves them.
+        if (IsGunArm()) {
+            ue_wrap::FVector at{};
+            if (!ue_wrap::engine::TryGetActorLocation(actor, at)) return Invalid("the host's gun does not read its place");
+            const bool still = std::abs(at.X - g_restAt.X) + std::abs(at.Y - g_restAt.Y) + std::abs(at.Z - g_restAt.Z) < 0.5f;
+            g_restAt = at;
+            g_restTicks = still ? g_restTicks + 1 : 0;
+            if (g_restTicks < kRestTicks) { Late("the host's gun never came to rest"); return; }
+            WriteBits(actor, false, false);
+        }
         g_key = ue_wrap::prop::GetKeyString(actor);
         if (g_key.empty() || g_key == L"None" || coop::prop_key_index::Find(g_key) != actor || !Read(actor, g_last)) {
             Late("the prop never got a key the index names");
@@ -243,6 +262,8 @@ void HostReset() {
     g_last = Owned{};
     g_armed = Owned{};
     g_base = 0;
+    g_restTicks = 0;
+    g_restAt = ue_wrap::FVector{};
     g_n0 = 0;
     g_toggled = false;
 }

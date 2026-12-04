@@ -1,0 +1,85 @@
+// coop/dev/prop_act_verb_drill_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the chest and hive drill's files
+// share. prop_act_verb_drill.cpp holds the arm, the words, the verdict and the tick; _host.cpp the host's fixtures and judgement;
+// _peers.cpp the asker's and the witness's steps. Game thread only.
+
+#pragma once
+
+#include "coop/session/rig_verdict.h"
+
+#include <cstdint>
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::prop_act_verb_drill::detail {
+
+enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join };
+enum class Who : uint8_t { Host, Asker, Witness };
+
+inline constexpr uint8_t kAskerSlot = 1, kWitnessSlot = 2;
+
+// The words of the DevDrillMarker lane (tag kPropActVerb). The host's first two words are the chest's and the hive's element ids; a
+// control word is below kControlMax; a data word has the high bit: kData | what << 24 | flags << 16 | value & 0xFFFF, `what` 1 for
+// the chest's state and 2 for the hive's.
+inline constexpr uint32_t kAskedOpen = 1;      // asker to host: its open was pressed, and asked unless the red let it run
+inline constexpr uint32_t kAskedGold = 2;      // asker to host: its gold was pressed
+inline constexpr uint32_t kAskedBees = 3;      // asker to host: its bees were pressed
+inline constexpr uint32_t kAskedHoney = 4;     // asker to host: its honey was pressed
+inline constexpr uint32_t kHeld = 5;           // asker to host (race): its commit is kept unsent
+inline constexpr uint32_t kRelease = 6;        // host to asker (race): send the kept commit
+inline constexpr uint32_t kWitnessAsked = 7;   // witness to host (race): its ask was pressed
+inline constexpr uint32_t kGoAsk = 8;          // host to witness (race): ask the hive now
+inline constexpr uint32_t kFilled = 9;         // host to asker (hive): the hive is full, take its honey
+inline constexpr uint32_t kForged = 10;        // asker to host (far): the forged open was asked and answered
+inline constexpr uint32_t kEnded = 11;         // either peer: it said its verdict, the other stops
+inline constexpr uint32_t kJudge = 12;         // host to joiner (join, life 2 on): the data words that follow are the state to find
+inline constexpr uint32_t kReady = 13;         // witness to host (census): both of its copies are bound
+inline constexpr uint32_t kControlMax = 16;
+inline constexpr uint32_t kData = 0x80000000u;
+inline constexpr uint32_t kChestState = 1, kHiveState = 2;
+
+inline constexpr uint8_t kChestKey = 1, kChestOpen = 2, kChestGold = 4;   // PropActState flags of the chest
+inline constexpr uint8_t kHiveBees = 1, kHiveFull = 2;                    // and of the hive
+inline constexpr int32_t kGoldPoints = 5000;
+inline constexpr int32_t kJoinHoney = 47;      // the join arm's exact honey, not a step of ten
+inline constexpr float kFarCm = 2000.f;
+inline constexpr float kWalkReachCm = 150.f;
+inline constexpr int kWalkDeadlineS = 120;
+inline constexpr uint64_t kBoundMs = 90000;    // every wait that ends on no event says INVALID after this
+
+constexpr uint32_t Data(uint32_t what, uint8_t flags, int32_t value) {
+    return kData | (what << 24) | (static_cast<uint32_t>(flags) << 16) | (static_cast<uint32_t>(value) & 0xFFFFu);
+}
+constexpr bool IsData(uint32_t w) { return (w & kData) != 0; }
+constexpr uint32_t WhatOf(uint32_t w) { return (w >> 24) & 0x7Fu; }
+constexpr uint8_t FlagsOf(uint32_t w) { return static_cast<uint8_t>((w >> 16) & 0xFFu); }
+constexpr int32_t ValueOf(uint32_t w) { return static_cast<int32_t>(w & 0xFFFFu); }
+
+// ---- prop_act_verb_drill.cpp ----
+void Tick(coop::net::Session* session);
+void Reset();   // a session's end: the verdict latch and the words read start over
+Arm CurrentArm();
+Who WhoAmI();
+bool NeedsWitness();
+uint64_t Now();
+void Fact(const char* fmt, ...);
+// The verdict, said once; the other peer told; nothing after it runs. A bound says Invalid only.
+void Finish(coop::rig_verdict::Outcome outcome, const char* fmt, ...);
+bool Ended();
+// The next marker word this peer has not read, in arrival order; false when none is waiting.
+bool NextWord(uint32_t& word);
+void SendWord(coop::net::Session& s, uint32_t word);
+void SendWordTo(coop::net::Session& s, int slot, uint32_t word);
+uint32_t EidOf(void* prop);
+// A state family's prop's state as the family reads it: false for a prop of none.
+bool ReadState(void* prop, uint8_t& flags, int32_t& value);
+// The pending ask of this client's prop_act record closed (its reply taken, and a replay run and committed).
+bool AskDone();
+
+// ---- prop_act_verb_drill_host.cpp ----
+void HostTick(coop::net::Session& s);
+void HostReset();
+// ---- prop_act_verb_drill_peers.cpp ----
+void PeerTick(coop::net::Session& s, Who who);
+void PeerReset();
+
+}  // namespace coop::dev::prop_act_verb_drill::detail
