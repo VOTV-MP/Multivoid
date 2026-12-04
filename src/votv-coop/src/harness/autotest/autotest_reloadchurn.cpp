@@ -610,6 +610,12 @@ void RunProbe() {
             coop::rig_verdict::Say(kVerdictTag, coop::rig_verdict::Outcome::Invalid,
                                    "no cycle replayed with the session live: the order this defect needs did not occur "
                                    "(%d cycle(s))", cycles);
+        else if (coop::config::ResolveFlag(coop::config_registry::rows::grime_replay_watch_off))
+            // The red: with the replay watch off the elements stay held, so the replay's deletes end them and the window counts
+            // each. A live replay that lowered nothing here heard no end: it measured nothing, which is no pass.
+            coop::rig_verdict::Say(kVerdictTag, coop::rig_verdict::Outcome::Invalid,
+                                   "the red's %d live replay(s) of %d cycle(s) counted no end of the save's decals: the "
+                                   "instrument heard nothing, so nothing was measured", counted, cycles);
         else
             coop::rig_verdict::Say(kVerdictTag, coop::rig_verdict::Outcome::Pass,
                                    "%d of %d rehost cycle(s) replayed with the session live and lowered no decal", counted,
