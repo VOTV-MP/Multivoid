@@ -103,10 +103,13 @@ bool ReplayNested(void* board, void* pen, const std::vector<Seg>& segs, void* ot
     return WB::EndCanvas(board, canvas) && ok;
 }
 
-bool DrawOne(void* board, void* pen, const Seg& seg) {
-    void* const material = WB::PenMaterialOf(pen);
+bool DrawOne(void* board, void* pen, const Seg& seg) { return DrawOneWith(board, WB::PenMaterialOf(pen), seg); }
+
+bool DrawOneWith(void* board, void* material, const Seg& seg) { return DrawOneOn(board, WB::RtOf(board), material, seg); }
+
+bool DrawOneOn(void* board, void* rt, void* material, const Seg& seg) {
     WB::Canvas canvas;
-    if (!material || !WB::BeginCanvas(board, canvas)) return false;
+    if (!material || !WB::BeginCanvasOn(board, rt, canvas)) return false;
     const bool ok = DrawSeg(board, canvas, material, seg.st, seg.size);
     return WB::EndCanvas(board, canvas) && ok;
 }

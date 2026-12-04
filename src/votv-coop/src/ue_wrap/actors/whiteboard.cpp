@@ -32,8 +32,8 @@ struct Table {
     uint8_t activeMask = 0;
     void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr, *transformPoint = nullptr;
     void *begin = nullptr, *end = nullptr, *draw = nullptr, *readRaw = nullptr, *toBytes = nullptr;
-    void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr;
-    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes;
+    void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr, *createRt = nullptr;
+    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes, pCreate;
     bool failed = false;
 };
 Table g;
@@ -76,6 +76,7 @@ bool Resolve1() {
         g.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
         g.readRaw = R::FindFunction(krl, L"ReadRenderTargetRaw");
         g.flush = R::FindFunction(krl, L"FlushRenderingCommands");
+        g.createRt = R::FindFunction(krl, L"CreateRenderTarget2D");
     }
     if (canvas) g.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
     if (le) g.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
@@ -88,6 +89,7 @@ bool Resolve1() {
     if (g.draw) g.pDraw = R::FunctionParams(g.draw);
     if (g.readRaw) g.pRaw = R::FunctionParams(g.readRaw);
     if (g.toBytes) g.pBytes = R::FunctionParams(g.toBytes);
+    if (g.createRt) g.pCreate = R::FunctionParams(g.createRt);
     const bool ok = g.offSurface >= 0 && g.offRt >= 0 && g.offPlane >= 0 && g.offRes >= 0 && g.offLast >= 0 &&
                     g.offPoint >= 0 && g.offVec1 >= 0 && g.offVec2 >= 0 && g.offMat >= 0 && g.krlCdo && g.initDraw &&
                     g.makeTris && g.lineTrace && g.transformPoint && g.offCanvas >= 0 && g.activeOff >= 0 && Enough(g.pTrace, 2) && Enough(g.pXform, 2) && g.begin && g.end && g.draw && Enough(g.pInit, 2) && Enough(g.pMake, 2) &&
@@ -218,17 +220,33 @@ void FreeTris(ue_wrap::field_io::TArrayView& tris) {
     tris = {};
 }
 
-bool BeginCanvas(void* surface, Canvas& out) {
+bool BeginCanvas(void* surface, Canvas& out) { return BeginCanvasOn(surface, RtOf(surface), out); }
+
+bool BeginCanvasOn(void* worldContext, void* rt, Canvas& out) {
     out = Canvas{};
-    void* const rt = RtOf(surface);
-    if (!rt) return false;
+    if (!Resolve1() || !rt || !worldContext) return false;
     ParamFrame f(g.begin);
-    if (!f.valid() || !Put(f, g.pBegin, 0, &surface, sizeof(surface)) || !Put(f, g.pBegin, 1, &rt, sizeof(rt)) ||
+    if (!f.valid() || !Put(f, g.pBegin, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pBegin, 1, &rt, sizeof(rt)) ||
         !Call(g.krlCdo, f))
         return false;
     if (!Take(f, g.pBegin, 2, &out.canvas, sizeof(out.canvas)) || !out.canvas) return false;
     out.context.assign(Bytes(f) + g.pBegin[4].offset, Bytes(f) + g.pBegin[4].offset + g.pBegin[4].size);
     return true;
+}
+
+void* CreateTarget(void* worldContext, int32_t width, int32_t height) {
+    if (!Resolve1() || !g.createRt || !worldContext || !Enough(g.pCreate, 6)) return nullptr;
+    // The arguments of the board's own makeRT: format 3, opaque black, no mips.
+    const uint8_t format = 3;
+    const float black[4] = {0.f, 0.f, 0.f, 1.f};
+    const uint8_t mips = 0;
+    ParamFrame f(g.createRt);
+    if (!f.valid() || !Put(f, g.pCreate, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pCreate, 1, &width, sizeof(width)) ||
+        !Put(f, g.pCreate, 2, &height, sizeof(height)) || !Put(f, g.pCreate, 3, &format, 1) ||
+        !Put(f, g.pCreate, 4, black, sizeof(black)) || !Put(f, g.pCreate, 5, &mips, 1) || !Call(g.krlCdo, f))
+        return nullptr;
+    void* const rt = f.Get<void*>(L"ReturnValue");
+    return rt && R::IsLive(rt) ? rt : nullptr;
 }
 
 bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris) {

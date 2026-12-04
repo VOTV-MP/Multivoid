@@ -136,18 +136,8 @@ bool Inked(const Rec& r) { return r.read && r.px > 0; }
 // ---- the arms ---------------------------------------------------------------------------------------------------------
 
 bool Draw(void* surface, void* pen, const char*& why) {
-    int32_t rx = 0, ry = 0;
-    if (!WB::ResolutionOf(surface, rx, ry)) {
-        why = "the board's resolution did not read";
-        return false;
-    }
-    // A segment across the middle: the state members are those the game's stroke writes for a horizontal move.
     Seg seg{};
-    seg.board = surface;
-    seg.ours = true;
-    seg.size = kSize;
-    const float mid = static_cast<float>(ry) * 0.5f;
-    seg.st = WB::StrokeState{{static_cast<float>(rx) * 0.25f, mid}, {static_cast<float>(rx) * 0.75f, mid}, {0.f, 1.f}, {0.f, 1.f}};
+    if (!FixedSegment(surface, kSize, seg, why)) return false;
     if (!DrawOne(surface, pen, seg)) {
         why = "the draw's engine calls did not all run";
         return false;
@@ -386,6 +376,22 @@ int Finish() {
 }
 
 }  // namespace
+
+bool FixedSegment(void* surface, float size, Seg& out, const char*& why) {
+    int32_t rx = 0, ry = 0;
+    if (!WB::ResolutionOf(surface, rx, ry)) {
+        why = "the board's resolution did not read";
+        return false;
+    }
+    // A segment across the middle: the state members are those the game's stroke writes for a horizontal move.
+    out = Seg{};
+    out.board = surface;
+    out.ours = true;
+    out.size = size;
+    const float mid = static_cast<float>(ry) * 0.5f;
+    out.st = WB::StrokeState{{static_cast<float>(rx) * 0.25f, mid}, {static_cast<float>(rx) * 0.75f, mid}, {0.f, 1.f}, {0.f, 1.f}};
+    return true;
+}
 
 int StepReady(void* pen, const char*& why) {
     switch (g_ph) {

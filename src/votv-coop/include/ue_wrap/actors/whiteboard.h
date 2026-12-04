@@ -71,6 +71,11 @@ void FreeTris(ue_wrap::field_io::TArrayView& tris);
 // A canvas of the board's render target: Begin, draw triangles with the pen's material, End. The draw is batched by the
 // engine and lands in the target when End runs.
 bool BeginCanvas(void* surface, Canvas& out);
+// The same on any render target, `worldContext` being any live object of the world (a board).
+bool BeginCanvasOn(void* worldContext, void* rt, Canvas& out);
+// A render target made as the board's own makeRT makes its one (KismetRenderingLibrary::CreateRenderTarget2D, format 3,
+// opaque black, no mips); null when the call is absent or refused. The engine owns it: the caller keeps no pointer.
+void* CreateTarget(void* worldContext, int32_t width, int32_t height);
 bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris);
 bool EndCanvas(void* surface, const Canvas& canvas);
 

@@ -641,6 +641,7 @@ bool ReadBoard(Board& b, WB::Image& into) { return Read(b, into); }
 }  // namespace detail
 
 void Tick(coop::net::Session* session) {
+    D::TickFirstDraw(session);   // the client's first-draw arm; a latched enum read unless content_drill=firstdraw
     if (g_off || !On()) return;
     if (session && session->running() && session->role() == coop::net::Role::Client) {
         D::Note("host only: this peer is a client, so it measures nothing");

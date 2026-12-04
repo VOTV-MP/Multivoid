@@ -187,11 +187,19 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
-CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure", "VOTVCOOP_CONTENT_DRILL",
-    "Drill (the HOST alone, a fresh world; a client does nothing): measure. The host spawns whiteboards and a pen around its "
+CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw", "VOTVCOOP_CONTENT_DRILL",
+    "Drill with two modes. measure (the HOST alone, a fresh world; a client does nothing): the host spawns whiteboards and a pen around its "
     "camera, strokes some by the game's own path (initDraw, the camera swept over the board so the board's tick draws), "
     "replays the recorded segments on others through its own canvas, and prints one MEASURE <fact> = <value> line per finding: "
     "whether the script gate sees whiteboard_C::makeTris and a reflected call of it, whether a replay from the full float "
     "record, from the points alone and from points rounded to u16 gives the same pixels, whether a canvas opened and closed "
     "on another board inside a stroke harms it, what a render-target read mid-stroke holds, and what a segment costs. It "
-    "judges nothing: it ends on rig: VERDICT measure DONE, or INVALID when a board's render target never exists.")
+    "judges nothing: it ends on rig: VERDICT measure DONE, or INVALID when a board's render target never exists. "
+    "firstdraw (a joined CLIENT alone; a host does nothing): once the client's world is up, each pen material's first draw "
+    "in the process (inst_wbPenDraw R, G, B, Bl and the eraser's mat_wbEraser) on a fresh board, read against a blank board, then "
+    "its second draw on another; prints MEASURE fd.first_draw.<material> and fd.second_draw.<material> = inked <px> or lost, and "
+    "ends on rig: VERDICT firstdraw DONE, or INVALID. content_prewarm adds a draw of each material onto a 16x16 target first.")
+CFG_FLAG(content_prewarm, "content_prewarm", "dev", false, "VOTVCOOP_CONTENT_PREWARM",
+    "Drill arm (content_drill=firstdraw, the client): before the first draws, one segment is drawn with each pen material onto "
+    "a 16x16 render target made by CreateRenderTarget2D and never shown, to see whether a material's first draw on a board then "
+    "inks. Off, the first draws are the process's first use of each material.")

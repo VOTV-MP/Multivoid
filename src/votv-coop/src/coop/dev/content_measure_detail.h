@@ -10,6 +10,8 @@
 #include <cstdint>
 #include <vector>
 
+namespace coop::net { class Session; }
+
 namespace coop::dev::content_measure::detail {
 
 namespace WB = ue_wrap::whiteboard_draw;
@@ -63,6 +65,10 @@ enum class Mode : uint8_t { F32, Points, U16 };
 bool Replay(void* board, void* pen, const std::vector<Seg>& segs, Mode mode, double& msPerSeg);
 // One segment drawn into the board's own canvas, opened and closed here.
 bool DrawOne(void* board, void* pen, const Seg& seg);
+// The same segment drawn with a given material (a pen's `mat` or any other), and on a given render target through the board's
+// makeTris (a scratch target, which the board's own state members are written for).
+bool DrawOneWith(void* board, void* material, const Seg& seg);
+bool DrawOneOn(void* board, void* rt, void* material, const Seg& seg);
 // `segs` replayed exactly (F32) through ONE canvas on `board`, standing in for a local writer's open canvas. When `other` is
 // set, halfway through, while that canvas is still open, the first recorded segment is drawn on `other` by its own canvas,
 // opened and closed there.
@@ -133,5 +139,13 @@ bool ReadBoard(Board& b, WB::Image& into);
 int StepReady(void* pen, const char*& why);
 // Frames after a board's render target appeared that board A's game stroke waits, from the arms' first inking offset.
 int ReadyGate();
+// The one fixed segment every fresh-board draw makes: a horizontal run across the middle of the board's resolution.
+bool FixedSegment(void* surface, float size, Seg& out, const char*& why);
+
+// ---- a material's first draw, on a client (content_measure_firstdraw.cpp) ----
+
+// `[dev] content_drill=firstdraw`: once this client's world is up, every pen material's first draw in the process and its
+// second on a fresh board, with `content_prewarm` a draw of each onto a scratch target first. A latched read when off.
+void TickFirstDraw(coop::net::Session* session);
 
 }  // namespace coop::dev::content_measure::detail
