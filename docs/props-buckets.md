@@ -154,6 +154,28 @@ and its step into the obelisk's box woke the host's, which hummed on all three u
 upside-down sauce poured 64 drops, which both clients counted down without pouring, and both clients refused the
 crystal's timer. Not seen: the crystal's burial (its roll did not come up).
 
+## A duck, a llama, a dream plush and a motion light
+
+- **A duck** (`prop_duc_C`): its begin play loops a 60-300 s delay that hops it, unseen, to a random point and quacks,
+  and its tick does the same when it falls out of the world. A client refuses the loop's comebacks (its graph run with
+  no Blueprint frame calling: the latent resume) and its tick, so only the host's copy hops, and the hop crosses as the
+  prop's motion. A client's use is an ask the host quacks; the host counts each quack its copy plays and every client
+  quacks as the count moves (a joiner's catch-up takes the count without a quack).
+- **A llama** (`prop_llama_C`): a client refuses its scare timer (`checkJump`); the host's scare launches it (the
+  prop's motion) and its `h` is named, every client playing its cry and showing its light while it is set.
+- **A dream plush** (`prop_dreamplush_C`): its sphere sets the dream odds of the machine it runs on for any main
+  player entering; every peer now runs it for its own player alone. Its `isevil` (fire, water) is the host's and is
+  named, every client running `upd`.
+- **A motion light** (`prop_motionLight_C`): a client refuses its sensor (`Overlap`); the host's sensor sees every
+  player's body and its light is named, every client showing it (its own timer clicks as it turns).
+
+`[V]` (`coop/dev/entity_probe`, `batch5`, three peers): slot 1's use of the duck was quacked by the host and counted
+on both clients; the host's duck, dropped below its fall line, hopped some 600 m and both clients had it within a few
+units of the host's place, its quack counted. The host's llama scare showed its light on both clients for its 3 s;
+the host's fire made the plush evil on both, and slot 1's plush touched by the host's body left slot 1's dream odds
+alone. Slot 1 sent beside the motion light lit it on the host and both clients, and it went out on all three when slot
+1 left. Not seen: the duck's 60-300 s hidden hop (its delay is longer than the run).
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own
