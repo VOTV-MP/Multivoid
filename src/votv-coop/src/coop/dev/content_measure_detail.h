@@ -8,6 +8,7 @@
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace coop::net { class Session; }
@@ -152,6 +153,31 @@ int StepReady(void* pen, const char*& why);
 int ReadyGate();
 // The one fixed segment every fresh-board draw makes: a horizontal run across the middle of the board's resolution.
 bool FixedSegment(void* surface, float size, Seg& out, const char*& why);
+
+// ---- the picture formats (content_measure_formats.cpp) ----
+
+// `[dev] content_drill=formats`: the host's drill runs the measure drill's stroke legs, then this arm.
+bool FormatsMode();
+// The stroked board `a` read through the game's encoders, the bay window's getCode, and initDraw(false) twice, each as a MEASURE
+// line: 1 when they are said, -1 with `why` set when the drill cannot go on.
+int StepFormats(Board& a, const char*& why);
+
+// ---- the format walks (content_measure_formats_walk.cpp) ----
+
+// A PNG's IHDR: `ok` false when the bytes hold none.
+struct PngHead {
+    bool ok = false;
+    uint32_t w = 0, h = 0;
+    uint8_t depth = 0, colour = 0, interlace = 0;
+};
+PngHead PngHeaderOf(const std::vector<uint8_t>& file);
+// The chunk types in order with each length (a run of one type folded), and what follows IEND.
+std::string PngChunkList(const std::vector<uint8_t>& file);
+// The byte count, each marker with its length, the SOF's precision, size and components, the SOS and RSTn counts, the bytes
+// after EOI.
+std::string JpegSegmentList(const std::vector<uint8_t>& file);
+// A list cut to what one MEASURE line holds.
+std::string ClipFact(const std::string& s);
 
 // ---- a material's first draw, on a client (content_measure_firstdraw.cpp) ----
 

@@ -277,21 +277,23 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding) {
             return true;
         }
     }
-    if (g.toBytes && g.leCdo && Enough(g.pBytes, 4)) {
-        // The game's own encoding of a board is whiteboard_C.TextureToString: format 1, quality 1.
-        ParamFrame f(g.toBytes);
-        ue_wrap::field_io::TArrayView bytes{};
-        const uint8_t format = encoding;
-        const int32_t quality = 1;
-        if (f.valid() && Put(f, g.pBytes, 0, &rt, sizeof(rt)) && Put(f, g.pBytes, 1, &format, 1) &&
-            Put(f, g.pBytes, 3, &quality, sizeof(quality)) && Call(g.leCdo, f) &&
-            Take(f, g.pBytes, 2, &bytes, sizeof(bytes)) && bytes.num >= 0) {
-            if (bytes.data) out.bytes.assign(bytes.data, bytes.data + static_cast<size_t>(bytes.num));
-            if (bytes.data) R::EngineFree(bytes.data);
-            return true;
-        }
-    }
-    return false;
+    return EncodeBoard(surface, encoding, 1, out.bytes);
+}
+
+bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out) {
+    out.clear();
+    void* const rt = RtOf(surface);
+    if (!rt || !g.toBytes || !g.leCdo || !Enough(g.pBytes, 4)) return false;
+    // The game's own encoding of a board is whiteboard_C.TextureToString: format 1, quality 1.
+    ParamFrame f(g.toBytes);
+    ue_wrap::field_io::TArrayView bytes{};
+    if (!f.valid() || !Put(f, g.pBytes, 0, &rt, sizeof(rt)) || !Put(f, g.pBytes, 1, &format, 1) ||
+        !Put(f, g.pBytes, 3, &quality, sizeof(quality)) || !Call(g.leCdo, f) || !Take(f, g.pBytes, 2, &bytes, sizeof(bytes)) ||
+        bytes.num < 0)
+        return false;
+    if (bytes.data) out.assign(bytes.data, bytes.data + static_cast<size_t>(bytes.num));
+    if (bytes.data) R::EngineFree(bytes.data);
+    return true;
 }
 
 bool FlushRenderThread() {

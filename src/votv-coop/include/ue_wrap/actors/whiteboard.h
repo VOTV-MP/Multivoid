@@ -82,6 +82,9 @@ bool EndCanvas(void* surface, const Canvas& canvas);
 // The target's pixels. False when no readback resolves; `Image::raw` says which one answered. `encoding` is the LowEntry
 // format byte the encoded readback is asked for (the game's own TextureToString passes 1).
 bool ReadImage(void* surface, Image& out, uint8_t encoding);
+// The board's render target through LowEntry's TextureRenderTarget2DToBytes with a given format byte and quality (1 = PNG and
+// 2 = JPEG by the measure drill's reading). False when the call is absent or did not run.
+bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out);
 
 // KismetRenderingLibrary's FlushRenderingCommands, called when the class exposes it as a UFunction; false when it does not.
 bool FlushRenderThread();

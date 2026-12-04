@@ -85,6 +85,7 @@ enum class St : uint8_t {
     L3Destroy, L3Spawn, L3Wait, L3Pre, L3Rep, L3Read, L3Report,
     XDestroy, XSpawn, XWait, XPre, XRep, XRead, XReport,
     L4Destroy, L4Spawn, L4Wait, L4Pre, L4Stroke, L4Read, L4Report,
+    Formats,
     Done
 };
 
@@ -153,7 +154,7 @@ int Fail(const char* why) {
 }
 
 bool On() {
-    static const bool s = coop::config::ResolveEnum(::coop::config_registry::rows::content_drill) == "measure";
+    static const bool s = coop::config::ResolveEnum(::coop::config_registry::rows::content_drill) == "measure" || D::FormatsMode();
     return s;
 }
 
@@ -621,6 +622,7 @@ void Step() {
         if (!Settled()) return;
         Read(g_b[0], g_b[0].post);
         g_aPost = g_b[0].post;
+        if (D::FormatsMode()) { Go(St::Formats); return; }
         Go(St::L1Report);
         return;
     case St::L1Report:
@@ -743,6 +745,12 @@ void Step() {
         Leg4Report();
         Finish();
         return;
+    case St::Formats: {
+        const char* why = "";
+        if (D::StepFormats(g_b[0], why) < 0) Stop(why);
+        else Finish();
+        return;
+    }
     case St::Done:
         return;
     }

@@ -11,7 +11,7 @@
 // canvas opened and closed on another board inside a stroke harms it, what a render-target read mid-stroke holds, and what
 // a segment costs. It judges nothing: it ends on `rig: VERDICT measure DONE`, or INVALID when a board never became ready.
 // The boards stand 150 uu around the host's camera, which the drill turns with the control rotation. Nothing crosses the wire.
-// `content_drill=firstdraw` is its CLIENT arm (content_measure_firstdraw.cpp): each pen material's first draw, `MEASURE fd.*`.
+// Its other arms: `firstdraw` (CLIENT, content_measure_firstdraw.cpp, `MEASURE fd.*`) and `formats` (HOST, content_measure_formats.cpp, `MEASURE fmt.*`).
 
 #pragma once
 
