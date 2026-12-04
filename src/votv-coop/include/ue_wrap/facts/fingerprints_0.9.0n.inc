@@ -40,6 +40,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"printedobject_c", L"loadfromprinter", L"printedobject_c.loadfromprinter", 0x65af99d1a46b0320ull, 0xfe121ae80c4fa6f4ull},
     {L"prop_workbench_c", L"craftitem", L"prop_workbench_c.craftitem", 0xe27fce3e62fd2066ull, 0x6b83d6dc83443d3aull},
     {L"prop_vending_c", L"actionoptionindex", L"prop_vending_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xb0c317b4557681fdull},
+    {L"prop_vending_c", L"executeubergraph_prop_vending", L"prop_vending_c.executeubergraph_prop_vending", 0xd3c93c9d2749b427ull, 0xecd3115a97198826ull},
+    {L"prop_vending_c", L"loaddata", L"prop_vending_c.loaddata", 0x1b94a3f408b8535aull, 0x5aaa36051100e64eull},
     {L"prop_vending_c", L"playerusedon", L"prop_vending_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x97975c5db2fead67ull},
     {L"prop_vending_c", L"timercheckstock", L"prop_vending_c.timercheckstock", 0x6a2d5d90ab51fa2dull, 0x6966c8421072392cull},
     {L"rufus_skeleton_animblueprint_c", L"blueprintupdateanimation", L"rufus_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf4ab9b5d37adac21ull},

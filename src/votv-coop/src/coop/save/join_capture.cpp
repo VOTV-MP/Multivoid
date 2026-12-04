@@ -7,6 +7,7 @@
 #include "coop/dev/building_state_drill.h"
 #include "coop/dev/craft_drill.h"  // [dev] the craft drill's host crafts after the cut, on the rejoin
 #include "coop/dev/pile_orphan_drill.h"  // [dev] the orphan drill's host half, right after the capture
+#include "coop/dev/vending_drill.h"  // [dev] the vending drill's host changes the machine after the cut, on the rejoin
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
@@ -25,6 +26,7 @@ void TakeAtCut(int peerSlot) {
     coop::dev::building_join_drill::NoteCaptured(peerSlot);  // [dev] the host loses a poster after the cut, on the rejoin (a latched bool read when off)
     coop::dev::building_state_drill::NoteCaptured(peerSlot);  // [dev] the host builds and damages a wall after the cut, on the rejoin (a latched read when off)
     coop::dev::craft_drill::NoteCaptured(peerSlot);  // [dev] the host crafts a second recipe after the cut, on the rejoin (a latched enum read when off)
+    coop::dev::vending_drill::NoteCaptured(peerSlot);  // [dev] the host changes a vending machine after the cut, on the rejoin (a latched enum read when off)
     // The meadow-DB content-hash multiset; the ready-edge seed diffs it against the
     // then-live store. The stale fallback leaves it invalid, so no seed.
     coop::meadow_db_sync::CaptureJoinSnapshot(peerSlot);

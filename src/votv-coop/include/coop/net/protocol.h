@@ -1563,8 +1563,8 @@ enum class ReliableKind : uint16_t {
     // its own machine's verb, whose coins and items the prop lanes carry. Never relayed; not pre-world. VendingAskPayload.
     VendingAsk = 317,
 
-    // HOST->ALL a vending machine's balance and stock (coop/props/vending_sync), when either changes and to a joiner.
-    // Not pre-world. VendingStatePayload.
+    // HOST->ALL a vending machine's balance and stock (coop/props/vending_sync), when either changes (a joiner's comes with its record);
+    // HOST->ASKER its answer to a coin (granted or refused). Not pre-world. VendingStatePayload.
     VendingState = 318,
 
 
@@ -2700,8 +2700,8 @@ struct DetectorPulsePayload {
 };
 static_assert(sizeof(DetectorPulsePayload) == 20, "DetectorPulsePayload must be 20 bytes");
 
-// A vending machine ask (VendingAsk): the machine's element id, the op (1 a coin put in, 2 a buy, 3 change) and, for a
-// coin, its prop name (`pmoney_...`), for a buy, the item looked at.
+// coin, the name it holds (`pmoney_...`; the host ignores it and judges the hand lane's own record of the hand), for a
+// buy, the item looked at.
 struct VendingAskPayload {
     uint32_t eid;
     uint8_t op;
@@ -2710,13 +2710,18 @@ struct VendingAskPayload {
 };
 static_assert(sizeof(VendingAskPayload) == 48, "VendingAskPayload must be 48 bytes");
 
-// A vending machine's state (VendingState): its element id, balance and the stock of each of its items in order.
+// A vending machine's state (VendingState): its element id, balance and the stock of each of its items in order. `granted`
+// is 0 for a state told to everyone; to the asker alone, 1 says the host took the coin it asked about (the balance and stock
+// are the machine's after it) and 2 says the host refused it (the balance and stock are not filled).
 inline constexpr int kVendingMaxItems = 32;
+inline constexpr uint8_t kVendingGranted = 1;
+inline constexpr uint8_t kVendingRefused = 2;
 struct VendingStatePayload {
     uint32_t eid;
     int32_t balance;
     uint8_t count;
-    uint8_t _pad[3];
+    uint8_t granted;
+    uint8_t _pad[2];
     int32_t amounts[kVendingMaxItems];
 };
 static_assert(sizeof(VendingStatePayload) == 140, "VendingStatePayload must be 140 bytes");
