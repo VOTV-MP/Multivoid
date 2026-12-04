@@ -142,6 +142,14 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"erieDrag_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Dissolve, .hostFlag = L"followVelocity"},
+    // A thrown plunger: its right use spawns a plungerProjectile_C at the plunger, leaving along the aim at 2500 cm/s (its
+    // `vel`), and the plunger is gone from the hand; the projectile flies and, landed, leaves a frozen plunger where it
+    // struck. The projectile is the host's, a world actor every peer mirrors; the frozen plunger is the host's prop.
+    {.id = 15, .heldClass = L"prop_plunger_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = L"plungerProjectile_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Dissolve, .hostFlag = nullptr, .hostVelocity = L"vel"},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 

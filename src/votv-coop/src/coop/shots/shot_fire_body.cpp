@@ -46,8 +46,8 @@ namespace SG = ue_wrap::script_gate;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-// The ten bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, the three
-// launchers' and the five hosted rows'. The rpg, the sticky launcher, the kavotia gun, the Igetis gun and the doohickey
+// The eleven bodies: the base class's, which the pistol, the shotgun and the minigun run, the crossbow's own, the three
+// launchers' and the six hosted rows'. The rpg, the sticky launcher, the kavotia gun, the Igetis gun and the doohickey
 // each override the base's fire function without calling it; the witch car has no gun, its left mouse button spawns the
 // rocket inline in its input event.
 UE_FACT_FN(kRowFireGun,      "shots", L"prop_funGun_C",          L"fireBulletPrimary", Declared);
@@ -61,10 +61,11 @@ UE_FACT_FN(kRowFireIgetis,   "shots", L"prop_funGun_igetis_C",    L"fireBulletPr
 UE_FACT_FN(kRowFireDoohickey, "shots", L"prop_funGun_doohickey_C", L"fireBulletPrimary", Declared);
 UE_FACT_FN(kRowSonicUse,     "shots", L"prop_sonicGun_C",         L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowEvilHit,      "shots", L"prop_erieHold_evil_C",    L"playerHitWith", Declared);
+UE_FACT_FN(kRowPlungerThrow, "shots", L"prop_plunger_C",          L"playerHandUse_RMB", Declared);
 
 constexpr int kTagFire = 0x53484652;  // 'SHFR'
 
-constexpr int kBodies = 10;
+constexpr int kBodies = 11;
 
 // One watched body, every per-body fact in one place (kDefs, below): its function row, the class name the log says, the row
 // it fires for by id (0 where the gun's class names it: the base body is the pistol's, the shotgun's and the minigun's; a
@@ -505,7 +506,7 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
     return true;
 }
 
-// The ten bodies, one row each: the count is asserted against kBodies, which sizes every per-body array, so a body added
+// The eleven bodies, one row each: the count is asserted against kBodies, which sizes every per-body array, so a body added
 // here and not there (or the reverse) does not build.
 constexpr BodyDef kDefs[] = {
     {&kRowFireGun,      L"prop_funGun_C",                0, &OnFirePre<0>, &OnFirePost<0>},
@@ -518,6 +519,7 @@ constexpr BodyDef kDefs[] = {
     {&kRowFireDoohickey, L"prop_funGun_doohickey_C",    11, &OnFirePre<7>, &OnFirePost<7>},
     {&kRowSonicUse,     L"prop_sonicGun_C",             12, &OnFirePre<8>, &OnFirePost<8>},
     {&kRowEvilHit,      L"prop_erieHold_evil_C",        13, &OnFirePre<9>, &OnFirePost<9>},
+    {&kRowPlungerThrow, L"prop_plunger_C",              15, &OnFirePre<10>, &OnFirePost<10>},
 };
 static_assert(sizeof(kDefs) / sizeof(kDefs[0]) == kBodies, "every watched body has one row of kDefs");
 

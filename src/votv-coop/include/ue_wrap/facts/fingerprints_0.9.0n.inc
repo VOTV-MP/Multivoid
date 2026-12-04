@@ -49,6 +49,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_fungun_doohickey_c", L"firebulletprimary", L"prop_fungun_doohickey_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x46f052ba00cf10fcull},
     {L"prop_fungun_igetis_c", L"firebulletprimary", L"prop_fungun_igetis_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x4bb8cb3fc8fa8345ull},
     {L"prop_fungun_kavotia_c", L"firebulletprimary", L"prop_fungun_kavotia_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x77a085def8e7c846ull},
+    {L"prop_plunger_c", L"playerhanduse_rmb", L"prop_plunger_c.playerhanduse_rmb", 0x5de5f12d89a97b5eull, 0x1f470c309d359f6dull},
     {L"prop_sonicgun_c", L"playerhanduse_lmb", L"prop_sonicgun_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0xb21861fec678da51ull},
     {L"prop_fungun_c", L"firebulletprimary", L"prop_fungun_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x8957b0da87603decull},
     {L"prop_rocket_c", L"receivetick", L"prop_rocket_c.receivetick", 0x6082ffdfa2cda429ull, 0x0ffd50b0555684b2ull},
