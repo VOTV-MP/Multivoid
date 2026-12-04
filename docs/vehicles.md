@@ -59,12 +59,16 @@ vehicle costs one packet every two seconds. An ATV that appears at runtime, from
 has no save twin, so the host announces it under its game key. A client's spawn menu makes no ATV of its own: the
 ATV row the spawn menu takes is cancelled at the gamemode's `spawnPropThroughGamemode` (the script gate's PRE, entered
 from the menu's own `spawn`), so no ATV is ever made there, and asked of the host (`AtvSpawnAsk`) with the transform's
-place and yaw; the host makes it there for a sender whose world is ready, whom the host lets cheat (the spawn menu is a
+place and yaw, and whether it is the witch broom (`car1_witch_C`, which the host made as a plain ATV before);
+the host makes it there for a sender whose world is ready, whom the host lets cheat (the spawn menu is a
 cheat tool: the host's `net.allow_player_cheats` and the sender's right), within 20 m of the sender's body and one ask per
 3 s (a bucket of one: a refused ask pays its token), and announces it like any other, so the asker gets its ATV as the
 host's copy. A refusal reaches the asker as the game's hint, sent through the requester-feedback path; the client reads
 the world, cheat and reach bounds first, so such an ask is not sent at all. Before this, the ATV stayed on
 the client that spawned it and no other player saw it `[?]` (`coop/interactables/atv_spawn_ask`).
+The game's own begin play ends a broom, with a refund, in story mode or outside Halloween, on the host as on any
+machine. `[V]` for the broom (`coop/dev/entity_probe`, `groupb`, three peers, the mode and Halloween set for the drill:
+slot 1's broom was removed there and made by the host as `car1_witch_C`, whose mirror both clients spawned).
 The client parks a valid announcement until gameplay, the discovery index and load quiescence
 agree, stamped with the world it arrived in: a world change drops it, the new world's own replay
 bringing it again, and a spawn that fails in a ready world is final, never retried.
@@ -279,7 +283,7 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 | `AtvAnswer` | the host to the asking client | the verdict on one request, with the seat and the syncer the host holds |
 | `AtvExplodeRequest` | a client to the host | the ATV the client syncs that exploded, by key, and whether the story event's trap fell in that frame; the host blasts at the ATV's own `tp` |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare: a wheel unbolted, a held wheel fitted or stowed as the spare, the spare taken; with the held wheel's scalars |
-| `AtvSpawnAsk` | a client to the host | the place and yaw of the ATV the client's spawn menu made |
+| `AtvSpawnAsk` | a client to the host | the place and yaw of the ATV the client's spawn menu made, and whether it is the witch broom |
 | `AtvSpawn`, `AtvDestroy` | the host to all | an ATV's key, class and pose; its teardown |
 | `AtvSetComplete` | the host to a joiner | the count of distinct keys its connect snapshot named |
 | `AtvHostState` | the host to all | an ATV's fuel, health, battery, modules, empty and broken with its state sequence; the answer to a request (to its sender alone: the request's id, the verdict, the copy's state) |
