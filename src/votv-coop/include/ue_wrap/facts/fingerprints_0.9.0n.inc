@@ -64,6 +64,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_cookingfood_c", L"slice", L"prop_cookingfood_c.slice", 0x43a6e052893ced77ull, 0xfe5318633d8602d7ull},
     {L"prop_cookingfood_rawsteak_c", L"slice", L"prop_cookingfood_rawsteak_c.slice", 0x43a6e052893ced77ull, 0x04c4f6b5cb023e56ull},
     {L"prop_dirtyjar_c", L"enteredthewater", L"prop_dirtyjar_c.enteredthewater", 0x6a2d5d90ab51fa2dull, 0x032e697a112aff91ull},
+    {L"prop_discbox_c", L"actionoptionindex", L"prop_discbox_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x9d5b7470c85aa026ull},
+    {L"prop_discbox_c", L"playerusedon", L"prop_discbox_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xbd892c8283b991ecull},
     {L"prop_doughball_c", L"damagebyplayer", L"prop_doughball_c.damagebyplayer", 0x2a978be437712e83ull, 0x39bdf8be7f2c86a2ull},
     {L"prop_dreamplush_c", L"bndevt__prop_dreamplush_dreamrad_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_dreamplush_c.bndevt__prop_dreamplush_dreamrad_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x43b5388a9be9ea89ull},
     {L"prop_dreamplush_c", L"bndevt__prop_dreamplush_dreamrad_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", L"prop_dreamplush_c.bndevt__prop_dreamplush_dreamrad_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", 0x164c4786b720ded5ull, 0xfe53e1c0dc8cfc5dull},

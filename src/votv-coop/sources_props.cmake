@@ -60,6 +60,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_verb_cookinator.cpp
     src/coop/props/prop_verb_yogurt_keys.cpp
     src/coop/props/prop_verb_zerog_disint.cpp
+    src/coop/props/prop_verb_disc_box.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

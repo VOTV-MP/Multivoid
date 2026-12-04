@@ -221,3 +221,7 @@ A TV remote presses the prop it is linked to from anywhere: its right use runs t
 host through the prop's lane. The switch and verb lanes judge such an ask without their reach when the sender holds a
 remote (the hand lane's word). `[V]` (`remote`, three peers): slot 1's remote switched a desk lamp on from 10 m, past the
 switch lane's 6 m, on every peer.
+A disc box's sticks (`discs`, a list of their kinds, at most 20) are the host's. A client's take (action 7) and put run on
+its copy, the taken stick crossing as its birth, and the list's change is asked of the host (ops 36, 37), whose sweep
+names the whole list (kind 39). `[V]` (`discs`, three peers): slot 1's put and take changed the host's list, and the
+second client took it.
