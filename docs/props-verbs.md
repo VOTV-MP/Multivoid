@@ -61,6 +61,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_knife_altars` | the ritual knife (21), the furfur altar (22), swept; the rune altar | a knife's blood (op 19), an altar's slots and waking; a rune altar's check near the sender (op 20, no prop) |
 | `prop_verb_pizza_slice` | the pizza (23), swept; the sliceable foods | its lid and slices (ops 21, 22); a food's slice (op 23) |
 | `prop_verb_spatula` | any keyed prop | a spatula's flip (op 24), run on the host's copy with the asker's facing |
+| `prop_verb_scuba_mask` | the scuba mask (24), swept | 1 a tank in it, its fuel in hundredths as the value |
 
 ## Who owns what
 

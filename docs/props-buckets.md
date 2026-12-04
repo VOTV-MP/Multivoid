@@ -330,3 +330,16 @@ host's coal gone. `[?]` after: slot 1's craft runs on the host, which loses its 
 does; the host's save learns coalToSmall and slot 1's takes it; a joiner's save holds the host's book, a recipe learned
 between the capture and its world-ready included, and finds the same coals; each craft plays its sound once at the bench on every peer, the host's 2D play refused. The craft drill's craft
 and join arms prove the craft, the book and the joiner's save on the rig.
+
+## Flour and a scuba tank, used on a prop
+
+Two held items act as the tray's family does on what the player looks at. Flour's left click on a water bucket of 30 or more lowers the
+water to 5 and makes a dough ball above it; a client's made the dough ball on that client alone while the host put the
+bucket's water back. A scuba tank's left click on a scuba mask with no tank puts the tank's fuel in the mask; a client's
+filled its own copy alone. Both now go through the same family: the host checks the bucket's water or that the mask has no
+tank, writes the bucket (`bucket_sync` tells every player) and spawns the dough ball, or writes the mask's fuel, which
+`prop_verb_sync`'s sweep names to every player with the mask's own `init`.
+
+`[V]` (`coop/dev/entity_probe`, three peers): slot 1's flour on the host's bucket of 40 left 5 and a dough ball on
+the host and slot 1, slot 2 sent the dough ball; slot 1's tank on the mask the host had emptied gave the mask its fuel on
+the host, slot 1 and slot 2.
