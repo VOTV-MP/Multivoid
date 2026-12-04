@@ -258,3 +258,11 @@ CFG_INT(probe_add_component, "probe_add_component", "dev", 0, 0, 3, "VOTVCOOP_PR
     "pressed, neither component stands on its box, and the box's own add was still seen by the post hook as the box was made; "
     "FAIL when a component stands or that control add was not seen; INVALID on a bound or an aim failure. 3 (every peer, the same value) -- two measures, no hook: the host adds each gun's component to a box through the gun class's default object as the template context (`rig: VERDICT addcomp-measure-host` PASS when both are born), and once a third box's mirror binds on the client it logs the mirror's physics state and place, adds comp_zerog_C to it and logs again (`rig: VERDICT addcomp-measure-client` PASS when measured). It MUTATES the "
     "world (a box, the host's hand).")
+
+CFG_FLAG(bury_probe, "bury_probe", "dev", false, "VOTVCOOP_BURY_PROBE",
+    "Diagnostic probe (BOTH peers; the host ends the run): at world-ready, each undergroundGarbageSpawner_C with its "
+    "aroundPlayer, duration, spawnRadius and skipLandscape, and the class held by the first five susDirtHole_C's child "
+    "hole; every 60 s the gamemode's allDirtholeItems (held, new, gone, classes); on the host every 30 s whether "
+    "SphereOverlapActors (radius 50, Pawn, class mainPlayer_C) at each puppet finds it. Reads only, nothing on the wire. "
+    "Lines tagged bury-probe; the host says 'rig: VERDICT bury-probe DONE' once the spawner, the susDirtHole, two mounds "
+    "and two overlap lines are said, or 'rig: VERDICT bury-probe INVALID -- <what is missing>' 300 s after its world-ready.")
