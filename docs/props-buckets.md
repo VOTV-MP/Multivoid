@@ -444,3 +444,14 @@ and no nail is tied to the nail of that key by its own `setNail` (`coop/props/pr
 host's nail is not in its gamemode's key map, where the game's own `processKeys` looks). `[V]` (`groupg`, three peers): the
 host's and slot 1's balloons stood tied to the host's nail on all three peers; slot 1's eaten baguette left one plush, made
 by the host and seen by the second client, and the other baguette gone.
+
+## A torch holder's take
+
+A torch holder's take (action 7) is the reverse of its put: the mounted torch's record into the taker's hands. A client's copy never
+knew the host's torch, so its take showed "No torch"; and every client's copy of a holder made a torch of its own in its
+begin play beside the host's. Now a client's copy makes none (its `spawnTorch` cleared before the body), and a client's
+take is asked of the host naming the mounted torch (`prop_act` family 14, `coop/props/prop_act_torch`): once granted, its
+copy of the holder runs its own take on that torch, which goes into the taker's hands, and at the commit the host empties
+its holder and ends the torch for everyone. `[V]` (`coop/dev/entity_probe`, `groupf`, three peers): at a map holder, slot
+1's copy held one torch, not two; its take was granted, the torch left the holder on the host and both clients, and slot 1
+held it.
