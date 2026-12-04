@@ -29,6 +29,7 @@
 #include "coop/world/spill_replay.h"
 #include "coop/world/spill_sync.h"
 #include "ue_wrap/actors/bucket.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -79,7 +80,7 @@ constexpr int kDeadClicks = 6;      // clicks in a row that moved no mark end th
 constexpr int kMaxClicks = 400;
 constexpr float kMovedProcess = 0.001f;
 constexpr float kPartway = 40.f;    // twin_layer: the first marks are sponged down to this dirt, or the click that crosses it
-constexpr float kSameProcess = 0.5f;   // twin_layer: two values this near are one
+constexpr float kSameProcess = 1.0f;   // twin_layer: two values this near are one, and a value this far under the game's is the lane's
 constexpr uint32_t kSettlePasses = 2;  // twin_layer: index passes of the peer's grime lane after the stroke, which end what the lane ends
 
 // The host's marks at `r`'s place, `r` among them.
@@ -127,13 +128,13 @@ std::vector<float> ValuesAt(const Row& r) {
     return v;
 }
 
-// The values as the drill's lines and signals write them: `100.0 100.0 40.0`.
-std::string Text(const std::vector<float>& v) {
+// The values as the drill's lines and signals write them: `100.0 100.0 40.0` (a signal is read back by whitespace).
+std::string Text(const std::vector<float>& v, const char* sep = " ") {
     std::string out;
     char num[32];
     for (const float f : v) {
         std::snprintf(num, sizeof(num), "%.1f", static_cast<double>(f));
-        out += (out.empty() ? "" : " ") + std::string(num);
+        out += (out.empty() ? "" : sep) + std::string(num);
     }
     return out;
 }
@@ -158,6 +159,13 @@ void Abort(const std::string& why) {
 void AbortLayer(std::initializer_list<const char*> names, const std::string& why) {
     for (const char* n : names) Mark(n, "ABORT");
     RV::Say("spill-drill", RV::Outcome::Invalid, "twin_layer: %s", why.c_str());
+}
+
+// The verdict FAIL, decided where the mismatch appeared: said once, the peer's waits ended.
+void FailLayer(std::initializer_list<const char*> names, const std::string& what) {
+    for (const char* n : names) Mark(n, "ABORT");
+    UE_LOGW("spill-drill: VERDICT FAIL twin_layer: %s", what.c_str());
+    RV::Say("spill-drill", RV::Outcome::Fail, "twin_layer: %s", what.c_str());
 }
 
 // ---- the host's sponge ------------------------------------------------------------------------------------------------
@@ -289,9 +297,11 @@ void Release() {
 }
 
 // Clicks, each waited out until its stroke moves a mark at `spot`, until `done` (a game-thread predicate) holds. The sponge is
-// wet once before the series, and again after a click whose stroke moved nothing (its power ran out). False with the reason
-// when a verb does not run, a run of clicks moves nothing, or the bound is spent.
-bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string& why) {
+// wet once before the series, and again after a click whose stroke moved nothing (its power ran out). `onStroke`, when given,
+// runs on the game thread at each stroke's applied event, before `done` is asked. False with the reason when a verb does not
+// run, a run of clicks moves nothing, or the bound is spent.
+bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string& why,
+                 const std::function<void()>& onStroke = nullptr) {
     if (!Wet()) {
         why = "the sponge's enterWater did not run";
         return false;
@@ -309,7 +319,11 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
             why = "the sponge's left click did not run";
             return false;
         }
-        const bool moved = WaitFor([&] { return Moved(before, SigAt(spot)); }, kStrokeBoundS);
+        const bool moved = WaitFor([&] {
+            const bool m = Moved(before, SigAt(spot));
+            if (m && onStroke) onStroke();
+            return m;
+        }, kStrokeBoundS);
         Release();
         dead = moved ? 0 : dead + 1;
         if (dead >= kDeadClicks) {
@@ -329,6 +343,109 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
 uint32_t Passes() { return coop::grime_sync::Tallies().passes; }
 
 bool Settled(uint32_t from) { return Passes() >= from + kSettlePasses; }
+
+// twin_layer's model of the game's area clean: a stroke takes the same amount off every decal in its sphere, so a decal laid at
+// `laid` and stroked n times holds laid - n * amount, and ends once that is spent. The amount is the first stroke's own drop,
+// the smallest of any held decal's. The grime lane lowering a decal to its key's floor, or ending it early, reads as a value
+// below the model's, said at the stroke event where it first shows. Game thread.
+class LayerModel {
+public:
+    explicit LayerModel(const Row& spot) : spot_(spot) {}
+
+    // The decals at the place that the model does not hold are laid now: the first batch at what it reads, every later one at
+    // the first batch's highest value, which a lowered one is a fault against already.
+    void Observe() {
+        const bool first = held_.empty();
+        for (void* d : AtSpot(spot_)) {
+            if (Holds(d)) continue;
+            float p = 0.f;
+            if (!G::ReadProcess(d, p)) continue;
+            Tracked t;
+            t.ref.Set(d);
+            t.expected = first ? p : laid_;
+            t.last = p;
+            if (first && p > laid_) laid_ = p;
+            held_.push_back(t);
+            if (!first && p < laid_ - kSameProcess) Fault(held_.size() - 1, "lowered as it was laid", p);
+        }
+        lastPasses_ = Passes();
+    }
+
+    // A stroke has landed: every held decal is expected one amount lower, then judged. Logs the values at the place.
+    void Stroke() {
+        ++strokes_;
+        if (amount_ < 0.f) {
+            for (const Tracked& t : held_) {
+                float p = 0.f;
+                void* const d = t.gone ? nullptr : t.ref.Get();
+                if (d && G::ReadProcess(d, p) && t.last - p > kMovedProcess && (amount_ < 0.f || t.last - p < amount_)) amount_ = t.last - p;
+            }
+            if (amount_ < 0.f) fail_ = "the first stroke lowered no held decal's value, so the game's amount is unread";
+        }
+        if (amount_ > 0.f)
+            for (Tracked& t : held_)
+                if (!t.gone) t.expected -= amount_;
+        Judge("at the stroke");
+        UE_LOGI("spill-drill: twin_layer: stroke %d host values %s", strokes_, Text(ValuesAt(spot_), ",").c_str());
+        lastPasses_ = Passes();
+    }
+
+    // The same judgement with no stroke between: after the lane's index passes.
+    void Check() { Judge("after the lane's passes"); }
+
+    bool Failed() const { return !fail_.empty(); }
+    const std::string& Fail() const { return fail_; }
+
+private:
+    struct Tracked {
+        ue_wrap::CachedObjRef ref;
+        float expected = 0.f;   // what the game's strokes leave it at
+        float last = 0.f;       // what it read at the previous event
+        bool gone = false;
+    };
+
+    bool Holds(void* d) const {
+        for (const Tracked& t : held_)
+            if (t.ref.Raw() == d) return true;
+        return false;
+    }
+
+    void Judge(const char* when) {
+        for (size_t i = 0; i < held_.size() && fail_.empty(); ++i) {
+            Tracked& t = held_[i];
+            if (t.gone) continue;
+            float p = 0.f;
+            void* const d = t.ref.Get();
+            if (d && G::ReadProcess(d, p)) {
+                t.last = p;
+                if (p < t.expected - kSameProcess) Fault(i, when, p);
+            } else {
+                t.gone = true;
+                if (t.expected > kSameProcess) Fault(i, when, -1.f);
+            }
+        }
+    }
+
+    // The first fault is the verdict's text: the decal, what the game's strokes leave it at, what it holds (or that it ended).
+    void Fault(size_t i, const char* when, float actual) {
+        if (!fail_.empty()) return;
+        char text[420];
+        std::snprintf(text, sizeof(text),
+                      "decal #%zu (%ls) %s: expected %.1f after %d stroke(s) of %.1f, %s; %u index pass(es) since the previous stroke -- "
+                      "the host log's `grime: applied process=<v> (was <w>, floor at index)` line (grime_log) names the key lowered",
+                      i + 1, spot_.cls.c_str(), when, static_cast<double>(held_[i].expected), strokes_, static_cast<double>(amount_),
+                      actual < 0.f ? "it has ended" : ("it holds " + Text({actual})).c_str(), Passes() - lastPasses_);
+        fail_ = text;
+    }
+
+    const Row& spot_;
+    std::vector<Tracked> held_;
+    float laid_ = 0.f;
+    float amount_ = -1.f;
+    int strokes_ = 0;
+    uint32_t lastPasses_ = 0;
+    std::string fail_;
+};
 
 }  // namespace
 
@@ -495,12 +612,18 @@ void TwinLayerHost() {
         AbortLayer({"tl_partway", "tl_second", "tl_struck"}, why);
         return;
     }
-    // The first marks, sponged from 100 down to about 40.
+    // The first marks, sponged from 100 down to about 40, each stroke judged against the game's own amount.
+    LayerModel model(*spot);
+    OnGameThread([&] { model.Observe(); });
     if (!StrokeUntil(*spot, [&] {
             const auto v = ValuesAt(*spot);
-            return v.empty() || v.front() <= kPartway;
-        }, why)) {
+            return model.Failed() || v.empty() || v.front() <= kPartway;
+        }, why, [&] { model.Stroke(); })) {
         AbortLayer({"tl_partway", "tl_second", "tl_struck"}, why);
+        return;
+    }
+    if (model.Failed()) {
+        FailLayer({"tl_partway", "tl_second", "tl_struck"}, model.Fail());
         return;
     }
     std::vector<float> older;
@@ -531,6 +654,11 @@ void TwinLayerHost() {
         return;
     }
     UE_LOGI("spill-drill: twin_layer: %zu mark(s) at the place now: %s", before, Text(both).c_str());
+    OnGameThread([&] { model.Observe(); });
+    if (model.Failed()) {
+        FailLayer({"tl_second", "tl_struck"}, model.Fail());
+        return;
+    }
     Mark("tl_second", std::to_string(second.size()));
     if (!AwaitText("tl_second_seen", seen, 120) || seen == "ABORT") return;
     // Clicks until the older marks end while the newer stand: the count the game's clean leaves is read as it leaves it, and the
@@ -539,17 +667,27 @@ void TwinLayerHost() {
     uint32_t from = 0;
     OnGameThread([&] { T::Clear(); });
     if (!StrokeUntil(*spot, [&] {
+            if (model.Failed()) return true;
             const size_t n = AtSpot(*spot).size();
             if (n >= before) return false;
             gameLeft = n;
             from = Passes();
             return true;
-        }, why)) {
+        }, why, [&] { model.Stroke(); })) {
         AbortLayer({"tl_struck"}, why);
+        return;
+    }
+    if (model.Failed()) {
+        FailLayer({"tl_struck"}, model.Fail());
         return;
     }
     if (!WaitFor([&] { return Settled(from); }, kEndBoundS)) {
         AbortLayer({"tl_struck"}, "the host's grime lane completed no index pass after the stroke");
+        return;
+    }
+    OnGameThread([&] { model.Check(); });
+    if (model.Failed()) {
+        FailLayer({"tl_struck"}, model.Fail());
         return;
     }
     size_t n = 0;

@@ -71,13 +71,15 @@ CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer", 
     "lane's place key and the spill lane's class and spot): 'spill-drill: twin_clean host=<n> client=<m> grime_ends=<g> "
     "spill_ends=<s>', FAIL when the client holds a different number of the marks than the host. twin_layer -- a measure arm: the "
     "host sponges the falling body's marks down to about 40, a second body lays marks on them (100), and the sponge clicks until "
-    "the older end while the newer stand; both peers then read the count and the values at the place: 'spill-drill: twin_layer "
-    "host=<n> (<values>) client=<m> (<values>)', FAIL when the host's lane ended a mark the game's clean kept or the client "
-    "differs from the host. It MUTATES the world.")
+    "the older end while the newer stand. Each stroke takes the same amount off every mark at the place, so the host judges every "
+    "mark's value against the game's (its laid value less the amount per stroke since it was laid) at each stroke: FAIL the "
+    "moment one holds a lower value or ends early (the grime lane lowered or ended it); then the client's values must match the "
+    "host's: 'spill-drill: twin_layer host=<n> (<values>) client=<m> (<values>)'. It MUTATES the world.")
 CFG_FLAG(grime_end_send_off, "grime_end_send_off", "dev", false, "VOTVCOOP_GRIME_END_SEND_OFF",
     "Developer red arm of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, spill_drill=twin_clean): never set; on the host. "
-    "The grime lane sends no end of a decal that ended, so the client's copies of the cleaned marks stand where the host's are "
-    "gone and the arm must say 'rig: VERDICT spill-drill FAIL' (host=0, client=<the marks the spill lane did not end>).")
+    "The grime lane sends no end of a decal that ended. Measured: the spill lane's own end of each mark covers it (it ended all "
+    "three on the client), so the arm still reads PASS (host=0, client=0) until the two lanes' double ownership of an end is "
+    "folded; it must say 'rig: VERDICT spill-drill FAIL' once one lane owns the end.")
 CFG_FLAG(grime_judge_off,"grime_judge_off", "dev", false, "VOTVCOOP_GRIME_JUDGE_OFF",
     "Developer red arm of the grime judge's drill (the hostile_drill grime_* arms): never set; on the host. The host applies a "
     "client's grime message as it came, as before the judge: a fall from beyond reach, with nothing in hand, to zero from a "
