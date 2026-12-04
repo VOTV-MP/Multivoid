@@ -1,7 +1,7 @@
 // coop/shots/shot_wire.h -- where a shot's three messages land once the receive boundary
 // (coop/dispatch/event_dispatch_shots.cpp) has passed them: ShotReport and ShotHit on the host, from a client, and ShotCue on
-// a client, from the host. This stage only counts what it is given and what the boundary refused; no judge, queue or show
-// copy sits behind it. Game thread.
+// a client, from the host. It counts what it is given and what the boundary refused; a report or a hit goes on to the
+// host's judge (coop/shots/shot_judge.h), and the cue lands with no show copy behind it yet. Game thread.
 
 #pragma once
 
@@ -14,6 +14,11 @@ struct ShotCuePayload;
 }  // namespace coop::net
 
 namespace coop::shots {
+
+// A direction on the wire is a unit vector within these lengths: the receive boundary passes only those, and the judge
+// widens a trace's length by the larger, since a direction that long is a legal one.
+inline constexpr float kDirMinLen = 0.98f;
+inline constexpr float kDirMaxLen = 1.02f;
 
 // HOST: a client's shot. `slot` is the sender's connection slot, at least 1; the payload passed the boundary.
 void OnReport(int slot, const coop::net::ShotReportPayload& p);

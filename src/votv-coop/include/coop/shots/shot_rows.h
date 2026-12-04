@@ -93,6 +93,16 @@ inline constexpr Row kRows[] = {
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 
+// The row whose wire id is `id`, or null.
+inline const Row* FindRow(uint8_t id) {
+    for (const Row& row : kRows)
+        if (row.id == id) return &row;
+    return nullptr;
+}
+
+// The row's place in kRows, for a table kept per row.
+inline size_t RowIndex(const Row& row) { return static_cast<size_t>(&row - kRows); }
+
 // Whether `cls` is the exact class a shot of `row` is made of. A name compare against a class object's own name,
 // never a class-or-below test: prop_moabRocket_C derives from prop_rocket_C and belongs to the radar lane.
 inline bool ShotClassMatches(const Row& row, void* cls) {

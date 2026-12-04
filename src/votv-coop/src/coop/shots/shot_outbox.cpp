@@ -1,0 +1,280 @@
+// coop/shots/shot_outbox.cpp -- see coop/shots/shot_outbox.h.
+
+#include "coop/shots/shot_outbox.h"
+
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/hand_item.h"
+#include "coop/props/hit_target_prop.h"
+#include "coop/shots/shot_rows.h"
+
+#include "ue_wrap/core/log.h"
+
+#include <atomic>
+#include <cstddef>
+#include <cstdint>
+#include <deque>
+
+namespace coop::shots::outbox {
+namespace {
+
+namespace EL = coop::element;
+using coop::net::ShotHitEntry;
+
+// The queue holds this many messages; past it the oldest shot goes with its hits.
+constexpr size_t kCap = 32;
+
+// The numbers of the shots whose report was dropped, newest last: a later hit of one (a bolt's) is not sent, since the
+// host has no shot to judge it against.
+constexpr size_t kDeadCap = 16;
+
+// A session's first lines of each send, the rest only counted.
+constexpr uint32_t kSaidCap = 20;
+
+static_assert(coop::net::kShotHitMaxHits >= coop::net::kShotReportMaxHits, "an Item holds either message's entries");
+
+struct Item {
+    bool        isReport = false;
+    uint8_t     row      = 0;
+    uint16_t    seq      = 0;
+    uint8_t     n        = 0;
+    uint32_t    lookSeq  = 0;   // a report's: the hand lane's look count when it was queued
+    float       origin[3] = {};
+    float       dir[3]    = {};
+    float       end[3]    = {};
+    ShotHitEntry hits[coop::net::kShotHitMaxHits] = {};
+};
+
+std::atomic<coop::net::Session*> g_session{nullptr};
+std::deque<Item>                 g_queue;
+
+uint16_t g_dead[kDeadCap] = {};
+size_t   g_deadCount      = 0;
+
+enum class Drop : uint8_t { NotAnnounced, QueueFull, NotSent, NoAim, ShotDropped, kCount };
+const char* const kDropName[] = {"the hand lane looked after the shot and did not announce its gun",
+                                 "the queue was full", "the session took no reliable message",
+                                 "the body read no aim", "the shot's report was dropped"};
+
+struct Counters {
+    uint32_t reports = 0, hitMsgs = 0, entries = 0;
+    uint32_t dropped[static_cast<size_t>(Drop::kCount)] = {};
+};
+Counters g_counters;
+
+uint32_t g_reportsSaid = 0;
+uint32_t g_hitsSaid    = 0;
+bool     g_dropSaid[static_cast<size_t>(Drop::kCount)] = {};
+
+coop::net::Session* SessionPtr() { return g_session.load(std::memory_order_acquire); }
+
+bool IsDead(uint16_t seq) {
+    for (size_t i = 0; i < g_deadCount && i < kDeadCap; ++i)
+        if (g_dead[i] == seq) return true;
+    return false;
+}
+
+void MarkDead(uint16_t seq) {
+    if (IsDead(seq)) return;
+    if (g_deadCount == kDeadCap) {
+        for (size_t i = 1; i < kDeadCap; ++i) g_dead[i - 1] = g_dead[i];
+        --g_deadCount;
+    }
+    g_dead[g_deadCount++] = seq;
+}
+
+// A drop: counted every time, said once a session per reason.
+void NoteDropped(Drop why, size_t messages) {
+    g_counters.dropped[static_cast<size_t>(why)] += static_cast<uint32_t>(messages);
+    bool& said = g_dropSaid[static_cast<size_t>(why)];
+    if (said) return;
+    said = true;
+    UE_LOGW("shots: a shot message was dropped unsent: %s", kDropName[static_cast<size_t>(why)]);
+}
+
+// The swing each prop entry minted ends: the prop reads as not authored, and its next swing mints again.
+void EndSwings(const ShotHitEntry* hits, size_t n) {
+    for (size_t i = 0; i < n; ++i) {
+        if (hits[i].propSeq == 0) continue;
+        if (void* prop = EL::LivePropActor(static_cast<EL::ElementId>(hits[i].targetEid)))
+            coop::hit_target_prop::NoteUnsent(prop);
+    }
+}
+
+// The shot's messages leave the queue, and its number is marked, so a hit of it that comes later is not sent.
+void DropShot(uint16_t seq, Drop why) {
+    size_t gone = 0;
+    for (auto it = g_queue.begin(); it != g_queue.end();) {
+        if (it->seq != seq) {
+            ++it;
+            continue;
+        }
+        EndSwings(it->hits, it->n);
+        it = g_queue.erase(it);
+        ++gone;
+    }
+    MarkDead(seq);
+    NoteDropped(why, gone);
+}
+
+void DropFront(Drop why) {
+    EndSwings(g_queue.front().hits, g_queue.front().n);
+    g_queue.pop_front();
+    NoteDropped(why, 1);
+}
+
+bool Send(coop::net::Session& s, const Item& it) {
+    if (it.isReport) {
+        coop::net::ShotReportPayload p{};
+        p.row     = it.row;
+        p.nHits   = it.n;
+        p.shotSeq = it.seq;
+        for (int i = 0; i < 3; ++i) {
+            p.origin[i] = it.origin[i];
+            p.dir[i]    = it.dir[i];
+            p.end[i]    = it.end[i];
+        }
+        for (uint8_t i = 0; i < it.n; ++i) p.hits[i] = it.hits[i];
+        const int len = static_cast<int>(offsetof(coop::net::ShotReportPayload, hits) + sizeof(ShotHitEntry) * it.n);
+        return s.SendReliableToSlot(0, coop::net::ReliableKind::ShotReport, &p, len);
+    }
+    coop::net::ShotHitPayload p{};
+    p.shotSeq = it.seq;
+    p.nHits   = it.n;
+    p.flags   = 0;
+    for (uint8_t i = 0; i < it.n; ++i) p.hits[i] = it.hits[i];
+    const int len = static_cast<int>(offsetof(coop::net::ShotHitPayload, hits) + sizeof(ShotHitEntry) * it.n);
+    return s.SendReliableToSlot(0, coop::net::ReliableKind::ShotHit, &p, len);
+}
+
+// A message the session took: each prop entry's swing is sent, and the send is counted and said.
+void NoteSent(const Item& it) {
+    g_counters.entries += it.n;
+    for (uint8_t i = 0; i < it.n; ++i)
+        if (it.hits[i].propSeq != 0)
+            coop::hit_target_prop::NoteSent(it.hits[i].targetEid, it.hits[i].damage, it.hits[i].propSeq);
+    if (it.isReport) {
+        ++g_counters.reports;
+        if (g_reportsSaid++ < kSaidCap)
+            UE_LOGI("shots: report sent seq=%u row=%u entries=%u", static_cast<unsigned>(it.seq),
+                    static_cast<unsigned>(it.row), static_cast<unsigned>(it.n));
+        return;
+    }
+    ++g_counters.hitMsgs;
+    if (g_hitsSaid++ < kSaidCap)
+        UE_LOGI("shots: hit sent seq=%u entries=%u", static_cast<unsigned>(it.seq), static_cast<unsigned>(it.n));
+}
+
+// The head first. A report goes once the player's announce of its gun has, and is dropped, with the hits queued behind
+// it, when a look of the hand lane since it was queued did not announce the gun; the hand lane that has not looked yet
+// leaves it waiting, and the first head that waits holds everything behind it. A hit goes at once, unless its shot's
+// report was dropped.
+void Drain() {
+    coop::net::Session* s = SessionPtr();
+    while (!g_queue.empty()) {
+        const Item head = g_queue.front();
+        if (head.isReport) {
+            const Row* row = FindRow(head.row);
+            if (row && !row->seat && !coop::hand_item::OwnAnnouncedA(row->heldClass)) {
+                if (coop::hand_item::OwnHandLookSeq() == head.lookSeq) return;
+                DropShot(head.seq, Drop::NotAnnounced);
+                continue;
+            }
+        } else if (IsDead(head.seq)) {
+            DropFront(Drop::ShotDropped);
+            continue;
+        }
+        g_queue.pop_front();
+        if (s && Send(*s, head)) {
+            NoteSent(head);
+            continue;
+        }
+        EndSwings(head.hits, head.n);
+        NoteDropped(Drop::NotSent, 1);
+        if (head.isReport) DropShot(head.seq, Drop::ShotDropped);
+    }
+}
+
+void MakeRoom() {
+    if (g_queue.size() < kCap) return;
+    if (g_queue.front().isReport)
+        DropShot(g_queue.front().seq, Drop::QueueFull);
+    else
+        DropFront(Drop::QueueFull);
+}
+
+void Clear() {
+    for (const Item& it : g_queue) EndSwings(it.hits, it.n);
+    g_queue.clear();
+    g_deadCount = 0;
+}
+
+}  // namespace
+
+void Install(coop::net::Session* s) { g_session.store(s, std::memory_order_release); }
+
+void QueueReport(const Row& row, const coop::net::ShotReportPayload& p) {
+    MakeRoom();
+    Item it;
+    it.isReport = true;
+    it.row      = row.id;
+    it.seq      = p.shotSeq;
+    it.n        = p.nHits;
+    it.lookSeq  = coop::hand_item::OwnHandLookSeq();
+    for (int i = 0; i < 3; ++i) {
+        it.origin[i] = p.origin[i];
+        it.dir[i]    = p.dir[i];
+        it.end[i]    = p.end[i];
+    }
+    for (uint8_t i = 0; i < p.nHits; ++i) it.hits[i] = p.hits[i];
+    g_queue.push_back(it);
+    Drain();
+}
+
+void QueueHits(uint16_t seq, const ShotHitEntry* hits, size_t n) {
+    for (size_t at = 0; at < n; at += coop::net::kShotHitMaxHits) {
+        const size_t chunk = n - at < coop::net::kShotHitMaxHits ? n - at : coop::net::kShotHitMaxHits;
+        if (IsDead(seq)) {
+            EndSwings(hits + at, chunk);
+            NoteDropped(Drop::ShotDropped, 1);
+            continue;
+        }
+        MakeRoom();
+        Item it;
+        it.seq = seq;
+        it.n   = static_cast<uint8_t>(chunk);
+        for (size_t i = 0; i < chunk; ++i) it.hits[i] = hits[at + i];
+        g_queue.push_back(it);
+    }
+    Drain();
+}
+
+void Abandon(const ShotHitEntry* hits, size_t n) {
+    EndSwings(hits, n);
+    NoteDropped(Drop::NoAim, 1);
+}
+
+void Tick() {
+    if (!g_queue.empty()) Drain();
+}
+
+void OnWorldChange() { Clear(); }
+
+void OnDisconnect() {
+    bool dropped = false;
+    for (uint32_t d : g_counters.dropped) dropped = dropped || d != 0;
+    if (g_counters.reports || g_counters.hitMsgs || dropped)
+        UE_LOGI("shots: client sends end reports=%u hit_msgs=%u entries=%u dropped(notAnnounced=%u full=%u notSent=%u "
+                "noAim=%u shotDropped=%u)", g_counters.reports, g_counters.hitMsgs, g_counters.entries,
+                g_counters.dropped[0], g_counters.dropped[1], g_counters.dropped[2], g_counters.dropped[3],
+                g_counters.dropped[4]);
+    Clear();
+    g_counters   = Counters{};
+    g_reportsSaid = 0;
+    g_hitsSaid    = 0;
+    for (bool& b : g_dropSaid) b = false;
+}
+
+}  // namespace coop::shots::outbox

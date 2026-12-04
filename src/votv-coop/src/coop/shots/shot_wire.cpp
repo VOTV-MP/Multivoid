@@ -4,6 +4,7 @@
 
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
+#include "coop/shots/shot_judge.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -23,9 +24,15 @@ Counters g_counters;
 
 }  // namespace
 
-void OnReport(int, const coop::net::ShotReportPayload&) { ++g_counters.reports; }
+void OnReport(int slot, const coop::net::ShotReportPayload& p) {
+    ++g_counters.reports;
+    judge::OnReport(slot, p);
+}
 
-void OnHit(int, const coop::net::ShotHitPayload&) { ++g_counters.hitMsgs; }
+void OnHit(int slot, const coop::net::ShotHitPayload& p) {
+    ++g_counters.hitMsgs;
+    judge::OnHit(slot, p);
+}
 
 void OnCue(const coop::net::ShotCuePayload& p) {
     ++g_counters.cues;

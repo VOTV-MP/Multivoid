@@ -103,3 +103,5 @@
 #include "coop/config/config_registry_rows_dev_bulk.inc"
 // The vending machine lane's drill red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_vending.inc"
+// The shot mechanism's red arms (the host's judge and the receive boundary): their own file, one concept.
+#include "coop/config/config_registry_rows_dev_shots.inc"

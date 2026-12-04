@@ -24,6 +24,10 @@ inline constexpr size_t kCap = 64;
 // every entry whose actor is no longer alive, then the oldest if the table is still full.
 void Add(void* actor, const Info& info);
 
+// The shot `actor` was recorded under, when it is still the actor the entry was made for (its slot alive and under the
+// serial it had at Add). False for any other object, including a recycled slot's.
+bool Find(void* actor, Info& out);
+
 // How many entries are held.
 size_t Size();
 

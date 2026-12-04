@@ -7,6 +7,8 @@
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/element.h"  // kInvalidId
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
@@ -24,19 +26,16 @@ constexpr uint8_t kUnknownSlot = 0xFF;
 // The largest damage or impulse part a hit may carry: the bound of a HitIntent (event_dispatch_intent.cpp).
 constexpr float kMaxHitValue = 1e7f;
 
-// A direction is a unit vector within this much.
-constexpr float kDirMin = 0.98f;
-constexpr float kDirMax = 1.02f;
-
 uint8_t SlotOf(const net::Session::ReliableMessage& msg) {
     return (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers) ? static_cast<uint8_t>(msg.senderPeerSlot)
                                                                               : kUnknownSlot;
 }
 
-const shots::Row* RowById(uint8_t id) {
-    for (const shots::Row& row : shots::kRows)
-        if (row.id == id) return &row;
-    return nullptr;
+// Developer red arm: the impulse's magnitude bound is not applied, so an entry of 1e9 reaches the judge. A part that is
+// not finite is still refused.
+bool ImpactBoundOff() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_impact_bound_off);
+    return s;
 }
 
 bool PointOk(const float (&v)[3]) {
@@ -48,18 +47,22 @@ bool PointOk(const float (&v)[3]) {
 // A non-finite part makes the length NaN, which fails both compares.
 bool DirOk(const float (&d)[3]) {
     const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
-    return len >= kDirMin && len <= kDirMax;
+    return len >= shots::kDirMinLen && len <= shots::kDirMaxLen;
 }
 
 bool PartOk(float v) { return std::isfinite(v) && std::fabs(v) <= kMaxHitValue; }
+
+bool ImpactPartOk(float v) { return ImpactBoundOff() ? std::isfinite(v) : PartOk(v); }
 
 // One entry's fields; `row` is the report's row, null for a ShotHit, which names its shot by number alone (the shot's
 // row is the judge's).
 const char* EntryRefusal(const net::ShotHitEntry& e, const shots::Row* row) {
     if (e.targetEid == coop::element::kInvalidId) return "hit entry names no target";
     if (!PartOk(e.damage) || e.damage < 0.f) return "hit entry damage out of range";
-    if (!PartOk(e.impact[0]) || !PartOk(e.impact[1]) || !PartOk(e.impact[2])) return "hit entry impact out of range";
+    if (!ImpactPartOk(e.impact[0]) || !ImpactPartOk(e.impact[1]) || !ImpactPartOk(e.impact[2]))
+        return "hit entry impact out of range";
     if (!PointOk(e.hitLoc)) return "hit entry point out of range";
+    if (e.count == 0) return "hit entry count of 0";
     if (row && e.count > row->hitsPerShot) return "hit entry count over the row's shot";
     return nullptr;
 }
@@ -79,7 +82,7 @@ const char* ReadReport(const net::Session::ReliableMessage& msg, net::ShotReport
     if (msg.payloadLen != kHead + sizeof(net::ShotHitEntry) * p.nHits)
         return "ShotReport length does not match its hit count";
     std::memcpy(p.hits, msg.payload + kHead, sizeof(net::ShotHitEntry) * p.nHits);
-    const shots::Row* row = RowById(p.row);
+    const shots::Row* row = shots::FindRow(p.row);
     if (!row) return "ShotReport row not in the table";
     if (!PointOk(p.origin) || !PointOk(p.end)) return "ShotReport point out of range";
     if (!DirOk(p.dir)) return "ShotReport direction is not a unit vector";
@@ -105,7 +108,7 @@ const char* ReadCue(const net::Session::ReliableMessage& msg, net::ShotCuePayloa
     if (msg.payloadLen != sizeof(p)) return "ShotCue length is not its size";
     std::memcpy(&p, msg.payload, sizeof(p));
     if ((p.flags & ~net::kShotCueSpent) != 0) return "ShotCue reserved flags set";
-    if (!RowById(p.row)) return "ShotCue row not in the table";
+    if (!shots::FindRow(p.row)) return "ShotCue row not in the table";
     if (p.slot >= net::kMaxPeers) return "ShotCue shooter slot out of range";
     if (!PointOk(p.origin) || !PointOk(p.end)) return "ShotCue point out of range";
     if (!DirOk(p.dir)) return "ShotCue direction is not a unit vector";

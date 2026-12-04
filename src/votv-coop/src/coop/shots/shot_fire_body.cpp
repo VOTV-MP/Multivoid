@@ -2,10 +2,17 @@
 
 #include "coop/shots/shot_fire_body.h"
 
+#include "coop/creatures/hit_target_creature.h"
+#include "coop/element/element.h"
 #include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/hit_target_prop.h"
+#include "coop/shots/shot_judge.h"
+#include "coop/shots/shot_outbox.h"
 #include "coop/shots/shot_registry.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
@@ -57,8 +64,18 @@ uint64_t g_nextTryMs = 0;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
+// The most distinct targets one shot can hit is its row's total of hits, one entry each.
+constexpr size_t MaxEntries() {
+    size_t most = 0;
+    for (const Row& row : kRows)
+        if (row.hitsPerShot > most) most = row.hitsPerShot;
+    return most;
+}
+constexpr size_t kMaxEntries = MaxEntries();
+
 // One watched body. `fn` is the body's UFunction as its PRE saw it, so the gate's scope can be asked about it; `gun` is
-// the gun that ran the last body and `row` its row (null for a gun class no row names), found once per gun.
+// the gun that ran the last body and `row` its row (null for a gun class no row names), found once per gun. `entries`
+// are the hits the body's calls were claimed as, one per target.
 struct Body {
     ue_wrap::CachedObjRef fn;
     ue_wrap::CachedObjRef gun;
@@ -68,6 +85,8 @@ struct Body {
     bool                  viewRead = false;
     FVector               origin{};
     FVector               dir{};
+    coop::net::ShotHitEntry entries[kMaxEntries] = {};
+    uint8_t               nEntries = 0;
 };
 Body g_body[kBodies];
 
@@ -76,17 +95,23 @@ Body g_body[kBodies];
 uint16_t g_lastSeq = 0;
 
 struct Counters {
-    uint64_t bodies = 0, orphaned = 0, born = 0, unrowed = 0;
+    uint64_t bodies = 0, orphaned = 0, born = 0, unrowed = 0, claimed = 0, lost = 0;
 };
 Counters g_counters;
 
 // The one-shot logs of a session.
 bool g_orphanLogged = false;
 bool g_unrowedLogged = false;
+bool g_lostLogged = false;
 
 bool Running() {
     const coop::net::Session* s = g_session.load(std::memory_order_acquire);
     return s && s->running();
+}
+
+bool IsClient() {
+    const coop::net::Session* s = g_session.load(std::memory_order_acquire);
+    return s && s->role() == coop::net::Role::Client;
 }
 
 const char* RoleName() {
@@ -126,17 +151,51 @@ bool ReadView(void* gun, FVector& origin, FVector& dir) {
            std::isfinite(dir.Y) && std::isfinite(dir.Z);
 }
 
-// A shot's end as the body knows it when it ends. A hitscan shot's is its trace's length from the origin, since no hit
-// is collected at this stage; a spawn row's is a direction hint, the point 0.1 s of its speed along the aim.
-FVector EndOf(const Row& row, const FVector& origin, const FVector& dir) {
+// A shot's end as the body knows it when it ends. A hitscan shot's is its first hit's point, else its trace's length from
+// the origin; a spawn row's is a direction hint, the point 0.1 s of its speed along the aim.
+FVector EndOf(const Body& b) {
+    const Row& row = *b.row;
+    if (row.kind == Kind::Hitscan && b.nEntries > 0)
+        return FVector{b.entries[0].hitLoc[0], b.entries[0].hitLoc[1], b.entries[0].hitLoc[2]};
     const float len = row.kind == Kind::Hitscan ? row.rangeCm : row.speedCmS * 0.1f;
-    return FVector{origin.X + dir.X * len, origin.Y + dir.Y * len, origin.Z + dir.Z * len};
+    return FVector{b.origin.X + b.dir.X * len, b.origin.Y + b.dir.Y * len, b.origin.Z + b.dir.Z * len};
 }
 
-// A body that began and never ended: counted, said once a session, closed.
+// The shot of a client's body that ended: its report, with the first entries the wire's report carries and the rest as
+// ShotHits behind it. A body that read no aim has no origin to report, so its hits end unsent.
+void SendShot(Body& b, const FVector& end) {
+    const size_t n = b.nEntries;
+    b.nEntries     = 0;
+    if (!b.viewRead) {
+        if (n > 0) coop::shots::outbox::Abandon(b.entries, n);
+        return;
+    }
+    coop::net::ShotReportPayload p{};
+    p.row     = b.row->id;
+    p.shotSeq = b.seq;
+    p.origin[0] = b.origin.X;
+    p.origin[1] = b.origin.Y;
+    p.origin[2] = b.origin.Z;
+    p.dir[0]    = b.dir.X;
+    p.dir[1]    = b.dir.Y;
+    p.dir[2]    = b.dir.Z;
+    p.end[0]    = end.X;
+    p.end[1]    = end.Y;
+    p.end[2]    = end.Z;
+    const size_t inReport = n < coop::net::kShotReportMaxHits ? n : coop::net::kShotReportMaxHits;
+    p.nHits               = static_cast<uint8_t>(inReport);
+    for (size_t i = 0; i < inReport; ++i) p.hits[i] = b.entries[i];
+    coop::shots::outbox::QueueReport(*b.row, p);
+    if (n > inReport) coop::shots::outbox::QueueHits(b.seq, b.entries + inReport, n - inReport);
+}
+
+// A body that began and never ended: counted, said once a session, closed; what it collected is sent, since its hits
+// were claimed and the creature's copy of them cancelled.
 void CloseOrphan(Body& b) {
     b.open = false;
     ++g_counters.orphaned;
+    if (IsClient() && b.row) SendShot(b, b.viewRead ? EndOf(b) : FVector{});
+    b.nEntries = 0;
     if (g_orphanLogged) return;
     g_orphanLogged = true;
     UE_LOGW("shots: a fire body ended without its post seq=%u row=%u", static_cast<unsigned>(b.seq),
@@ -161,9 +220,10 @@ SG::Verdict OnFirePre(const SG::Call& call) {
         }
         return SG::Verdict::Run;
     }
-    b.seq      = NextSeq();
-    b.open     = true;
-    b.viewRead = ReadView(call.object, b.origin, b.dir);
+    b.seq       = NextSeq();
+    b.open      = true;
+    b.nEntries  = 0;
+    b.viewRead  = ReadView(call.object, b.origin, b.dir);
     return SG::Verdict::Run;
 }
 
@@ -174,14 +234,100 @@ void OnFirePost(const SG::Call&) {
     b.open = false;
     ++g_counters.bodies;
     if (!b.viewRead) {
-        UE_LOGI("shots: body seq=%u row=%u role=%s origin=unread end=unread", static_cast<unsigned>(b.seq),
-                static_cast<unsigned>(b.row->id), RoleName());
+        UE_LOGI("shots: body seq=%u row=%u role=%s origin=unread end=unread hits=%u", static_cast<unsigned>(b.seq),
+                static_cast<unsigned>(b.row->id), RoleName(), static_cast<unsigned>(b.nEntries));
+        if (IsClient()) SendShot(b, FVector{});
         return;
     }
-    const FVector end = EndOf(*b.row, b.origin, b.dir);
-    UE_LOGI("shots: body seq=%u row=%u role=%s origin=(%.0f,%.0f,%.0f) end=(%.0f,%.0f,%.0f)",
+    const FVector end = EndOf(b);
+    UE_LOGI("shots: body seq=%u row=%u role=%s origin=(%.0f,%.0f,%.0f) end=(%.0f,%.0f,%.0f) hits=%u",
             static_cast<unsigned>(b.seq), static_cast<unsigned>(b.row->id), RoleName(), b.origin.X, b.origin.Y,
-            b.origin.Z, end.X, end.Y, end.Z);
+            b.origin.Z, end.X, end.Y, end.Z, static_cast<unsigned>(b.nEntries));
+    if (IsClient()) SendShot(b, end);
+}
+
+// ---- the claim -------------------------------------------------------------------------------------------------------
+
+// The open body whose own gun is `gun`, while the gate says its function runs.
+Body* BodyOfGun(void* gun) {
+    for (Body& b : g_body) {
+        if (!b.open || !b.row || !b.gun.Is(gun)) continue;
+        void* fn = b.fn.Get();
+        if (fn && SG::IsBodyActive(fn)) return &b;
+    }
+    return nullptr;
+}
+
+coop::net::ShotHitEntry EntryOf(uint32_t eid, const coop::hit_intent::Swing& swing, bool byProp) {
+    coop::net::ShotHitEntry e{};
+    e.targetEid = eid;
+    e.propSeq   = byProp ? swing.seq : uint16_t{0};
+    e.count     = 1;
+    e.damage    = swing.damage;
+    e.hitLoc[0] = swing.hitLoc.X;
+    e.hitLoc[1] = swing.hitLoc.Y;
+    e.hitLoc[2] = swing.hitLoc.Z;
+    e.impact[0] = swing.impact.X;
+    e.impact[1] = swing.impact.Y;
+    e.impact[2] = swing.impact.Z;
+    return e;
+}
+
+// One hit into the body's entries: the target's entry counts it, sums its damage and impulse and keeps the last swing a
+// prop minted, since each mint replaces the record; a new target takes an entry, and past the table the hit is lost,
+// its swing ended.
+void Aggregate(Body& b, const coop::net::ShotHitEntry& hit, void* actor) {
+    for (uint8_t i = 0; i < b.nEntries; ++i) {
+        coop::net::ShotHitEntry& e = b.entries[i];
+        if (e.targetEid != hit.targetEid) continue;
+        if (e.count < UINT8_MAX) ++e.count;
+        e.damage += hit.damage;
+        for (int k = 0; k < 3; ++k) e.impact[k] += hit.impact[k];
+        if (hit.propSeq != 0) e.propSeq = hit.propSeq;
+        return;
+    }
+    if (b.nEntries < kMaxEntries) {
+        b.entries[b.nEntries++] = hit;
+        return;
+    }
+    ++g_counters.lost;
+    if (hit.propSeq != 0 && actor) coop::hit_target_prop::NoteUnsent(actor);
+    if (g_lostLogged) return;
+    g_lostLogged = true;
+    UE_LOGW("shots: a hit of shot %u was lost: its row's entries are full", static_cast<unsigned>(b.seq));
+}
+
+// The addDamage calls of a shot, for hit_intent's watch: a call the open body's own gun makes inside it (the gun's
+// frame is the call's caller), or a call a registered shot actor makes (a bolt's tick). The verdict is the hit lane's
+// claims' own: Cancel for a creature, whose damage is the host's, Run for a prop, whose copy takes the shove. A call that
+// no target claims still belongs to the shot: it runs, and no melee intent is made of it.
+bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
+    if (!c.callerObject) return false;
+    Body* body = BodyOfGun(c.callerObject);
+    registry::Info info{};
+    if (!body && !registry::Find(c.callerObject, info)) return false;
+
+    coop::hit_intent::Swing swing;
+    bool                    byProp = false;
+    uint32_t eid = coop::hit_target_creature::ClientClaim(c, swing);
+    if (eid == coop::element::kInvalidId) {
+        eid    = coop::hit_target_prop::ClientClaim(c, swing);
+        byProp = true;
+    }
+    verdict = SG::Verdict::Run;
+    if (eid == coop::element::kInvalidId) return true;
+    if (eid == coop::hit_intent::kClaimedUnsent) {
+        verdict = SG::Verdict::Cancel;
+        return true;
+    }
+    verdict = byProp ? SG::Verdict::Run : SG::Verdict::Cancel;
+    ++g_counters.claimed;
+    const coop::net::ShotHitEntry hit = EntryOf(eid, swing, byProp);
+    if (body)
+        Aggregate(*body, hit, c.object);
+    else
+        coop::shots::outbox::QueueHits(info.seq, &hit, 1);
+    return true;
 }
 
 constexpr SG::PreFn  kFirePre[kBodies]  = {&OnFirePre<0>, &OnFirePre<1>};
@@ -201,7 +347,8 @@ bool AnyOpen() {
 
 void ForgetBodies() {
     for (Body& b : g_body) {
-        b.open = false;
+        b.open     = false;
+        b.nEntries = 0;
         b.gun.Reset();
         b.row = nullptr;
     }
@@ -211,6 +358,9 @@ void ForgetBodies() {
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
+    judge::Install(s);
+    outbox::Install(s);
+    coop::hit_intent::SetShotRouter(&RouteShotCall);
     if (AllSettled()) return;
     const uint64_t now = coop::net::NowMs();
     if (now < g_nextTryMs) return;
@@ -250,12 +400,16 @@ void Install(coop::net::Session* s) {
 // the body. A tick that did run inside the body leaves it open.
 void Tick() {
     FlushRefusals();
-    if (!AnyOpen()) return;
-    for (Body& b : g_body) {
-        if (!b.open) continue;
-        void* fn = b.fn.Get();
-        if (!fn || !SG::IsBodyActive(fn)) CloseOrphan(b);
+    if (AnyOpen()) {
+        for (Body& b : g_body) {
+            if (!b.open) continue;
+            void* fn = b.fn.Get();
+            if (!fn || !SG::IsBodyActive(fn)) CloseOrphan(b);
+        }
     }
+    // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
+    outbox::Tick();
+    judge::Tick();
 }
 
 void OnBirth(void* sourceObject, void* born) {
@@ -279,22 +433,30 @@ void OnBirth(void* sourceObject, void* born) {
 void OnWorldChange() {
     registry::Clear();
     ForgetBodies();
+    outbox::OnWorldChange();
+    judge::OnWorldChange();
 }
 
 void OnDisconnect() {
-    if (g_counters.bodies || g_counters.orphaned || g_counters.born || g_counters.unrowed)
-        UE_LOGI("shots: session end bodies=%llu orphaned=%llu born=%llu unrowed=%llu",
+    if (g_counters.bodies || g_counters.orphaned || g_counters.born || g_counters.unrowed || g_counters.claimed ||
+        g_counters.lost)
+        UE_LOGI("shots: session end bodies=%llu orphaned=%llu born=%llu unrowed=%llu claimed=%llu lost=%llu",
                 static_cast<unsigned long long>(g_counters.bodies),
                 static_cast<unsigned long long>(g_counters.orphaned),
                 static_cast<unsigned long long>(g_counters.born),
-                static_cast<unsigned long long>(g_counters.unrowed));
+                static_cast<unsigned long long>(g_counters.unrowed),
+                static_cast<unsigned long long>(g_counters.claimed),
+                static_cast<unsigned long long>(g_counters.lost));
     registry::Clear();
     ForgetBodies();
+    outbox::OnDisconnect();
+    judge::OnDisconnect();
     ResetWire();
     g_counters      = Counters{};
     g_lastSeq       = 0;
     g_orphanLogged  = false;
     g_unrowedLogged = false;
+    g_lostLogged    = false;
 }
 
 }  // namespace coop::shots

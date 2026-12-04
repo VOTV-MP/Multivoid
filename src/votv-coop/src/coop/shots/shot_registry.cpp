@@ -36,6 +36,16 @@ void Add(void* actor, const Info& info) {
     ++g_count;
 }
 
+bool Find(void* actor, Info& out) {
+    if (!actor) return false;
+    for (size_t i = 0; i < g_count; ++i) {
+        if (!g_entries[i].ref.Is(actor)) continue;
+        out = g_entries[i].info;
+        return true;
+    }
+    return false;
+}
+
 size_t Size() { return g_count; }
 
 void Clear() {

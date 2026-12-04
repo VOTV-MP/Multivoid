@@ -1,12 +1,15 @@
 // coop/shots/shot_fire_body.h -- a gun's fire body, watched on both roles. Each body the local player's gun runs is a
 // numbered shot: its row, a shot number, the origin and direction the gun reads for itself, and the shot actors born
-// while it ran (coop/shots/shot_registry.h). This stage only numbers and logs; nothing is sent and nothing is claimed.
+// while it ran (coop/shots/shot_registry.h). A host's body is numbered and logged; a client's is also reported.
 //   - The body is found at the script gate (prop_funGun_C::fireBulletPrimary, which the pistol, the shotgun and the
-//     minigun inherit, and the crossbow's own override). Its PRE records the body's function and the gun and opens the
-//     shot; its POST closes it. "Is my body running" is asked of the gate's own scope, never of a counter.
-//   - A body whose PRE found no POST (a cancel elsewhere, a fault the firewall absorbed) is closed on the next tick.
-//   - A deferred spawn of a shot actor class while a body runs is the shot's actor (OnBirth, fed by the explosion
-//     lane's spawn seam, whose hook is the one place every Blueprint deferred spawn passes).
+//     minigun inherit, and the crossbow's own override). Its PRE records the function and the gun and opens the shot; its
+//     POST closes it. "Is my body running" is asked of the gate's own scope, never of a counter.
+//   - A client claims the addDamage calls of the shot through hit_intent's router: those its gun makes inside the body and
+//     those a registered shot actor makes later. One entry per target counts the hits, sums damage and impulse, and keeps
+//     the first point and the last swing a prop minted. The POST sends the report with five entries, the rest as ShotHits.
+//   - A body whose PRE found no POST is closed on the next tick, and what it collected is sent.
+//   - A deferred spawn of a shot actor class while a body runs is the shot's actor (OnBirth, fed by the explosion lane's
+//     spawn seam, the one place every Blueprint deferred spawn passes).
 // Game thread.
 
 #pragma once

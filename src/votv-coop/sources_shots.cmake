@@ -5,6 +5,9 @@
 set(VOTVCOOP_SHOTS_SOURCES
     src/coop/dispatch/event_dispatch_shots.cpp
     src/coop/shots/shot_fire_body.cpp
+    src/coop/shots/shot_judge.cpp
+    src/coop/shots/shot_outbox.cpp
     src/coop/shots/shot_registry.cpp
+    src/coop/shots/shot_ring.cpp
     src/coop/shots/shot_wire.cpp
 )
