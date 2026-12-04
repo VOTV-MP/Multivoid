@@ -87,7 +87,7 @@ std::optional<Tally> JudgeMix(N::Session& session, uint8_t slot, const N::PropAc
     float held = 0.f;
     if (!coop::item_contents::PeekHeldOrDefault(slot, L"prop_cementBag_C", held) || held < static_cast<float>(need))
         return Tally::FitFamilyHand;   // the held bag cannot pay it
-    if (!BudgetOf(N::PropActFamily::BucketMix, slot).Take(kMixBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BucketMix), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, need, cls};
     return std::nullopt;
 }
@@ -126,7 +126,7 @@ std::optional<Tally> JudgeTrowel(N::Session& session, uint8_t slot, const N::Pro
     std::wstring cls;
     if (!HandHolds(session, slot, L"prop_wallfixer_C", cls)) return Tally::FitFamilyHand;
     if (cb.dry) return Tally::FitFamilyRule;
-    if (!BudgetOf(N::PropActFamily::BucketTrowel, slot).Take(kTrowelBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BucketTrowel), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, 0, cls};
     return std::nullopt;
 }
@@ -157,10 +157,10 @@ const PF::WatchDef kMixWatch[] = {{kRowBagLmb, kTagBagLmb, &PreBagLmb, "mix or t
 const PF::WatchDef kTrowelWatch[] = {{kRowFixerLmb, kTagFixerLmb, &PreFixerLmb, "trowel", kDeadTrowel}};
 const PF::Family kMix = {
     static_cast<uint8_t>(N::PropActFamily::BucketMix), "bucket mix", EL::ElementType::Prop, PF::Apply::AtCommit, kMixWatch, 1,
-    &RunMix, &SpentCommit, &JudgeMix, nullptr, &ApplyMix, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunMix, &SpentCommit, &JudgeMix, nullptr, &ApplyMix, &NoteAborted, nullptr, nullptr, nullptr, kMixBudget};
 const PF::Family kTrowel = {
     static_cast<uint8_t>(N::PropActFamily::BucketTrowel), "bucket trowel", EL::ElementType::Prop, PF::Apply::AtCommit, kTrowelWatch, 1,
-    &RunTrowel, &SpentCommit, &JudgeTrowel, nullptr, &ApplyTrowel, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunTrowel, &SpentCommit, &JudgeTrowel, nullptr, &ApplyTrowel, &NoteAborted, nullptr, nullptr, nullptr, kTrowelBudget};
 const PF::Registrar kRegisterMix(kMix);
 const PF::Registrar kRegisterTrowel(kTrowel);
 

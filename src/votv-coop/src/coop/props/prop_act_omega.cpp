@@ -11,6 +11,7 @@
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
 
 #include "ue_wrap/actors/kerfur.h"
@@ -59,7 +60,6 @@ struct Judged {
     std::wstring cls;
 };
 Judged g_judged[N::kMaxPeers];
-N::IntentBucket g_drops[N::kMaxPeers];
 
 bool SameName(const std::wstring& a, const wchar_t* b) { return ::_wcsicmp(a.c_str(), b) == 0; }
 
@@ -198,7 +198,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     if (!KD::ReadDrip(omega, drip)) return Tally::FitFamilyUnread;
     if (req.family == static_cast<uint8_t>(N::PropActFamily::OmegaTakeOff)) {
         if (!Contains(drip, row)) return Tally::FitFamilyRule;
-        if (!g_drops[slot].Take(kDropBudget, N::NowMs())) return Tally::FitFamilyBudget;
+        if (!coop::prop_act_judge::TakeBudget(req.family, slot)) return Tally::FitFamilyBudget;
         g_judged[slot] = Judged{true, false, row, {}};
         return std::nullopt;
     }
@@ -279,13 +279,11 @@ void OnRelease(uint8_t slot) {
 void OnPeerGone(uint8_t slot) {
     if (!InRoster(slot)) return;
     g_judged[slot] = Judged{};
-    g_drops[slot].Reset();
 }
 
 void OnDisconnect() {
     for (bool& said : g_unaskedSaid) said = false;
     for (Judged& j : g_judged) j = Judged{};
-    for (N::IntentBucket& b : g_drops) b.Reset();
 }
 
 // ---- the registry's entries ----
@@ -300,7 +298,7 @@ const PF::Family kPutOn = {
     &OnDisconnect};
 const PF::Family kTakeOff = {
     static_cast<uint8_t>(N::PropActFamily::OmegaTakeOff), "omega take-off", EL::ElementType::Npc, PF::Apply::AtGrant,
-    kTakeOffWatch, 1, nullptr, nullptr, &Judge, &ApplyTakeOff, nullptr, nullptr, nullptr, nullptr, nullptr};
+    kTakeOffWatch, 1, nullptr, nullptr, &Judge, &ApplyTakeOff, nullptr, nullptr, nullptr, nullptr, nullptr, kDropBudget};
 const PF::Registrar kRegisterPutOn(kPutOn);
 const PF::Registrar kRegisterTakeOff(kTakeOff);
 

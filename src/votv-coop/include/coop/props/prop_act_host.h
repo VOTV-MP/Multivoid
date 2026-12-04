@@ -20,11 +20,6 @@ namespace coop::net { class Session; }
 
 namespace coop::prop_act_host {
 
-// The reach a take or use is allowed beyond the target's bounds and the pose-staleness ball. A lenient bound on the
-// sender's last-synced place, not its exact range: the shape of MTA's server cutoff (CGame.cpp:3113). A client's pat of an
-// Omega is judged by the same reach.
-inline constexpr float kActReachUU = 200.0f;
-
 void Install(coop::net::Session* session);
 void Tick();                                      // serves every slot's queue; flushes the refusal tally
 void OnDisconnect();                              // the session ended: tallies, refusals and reservations cleared

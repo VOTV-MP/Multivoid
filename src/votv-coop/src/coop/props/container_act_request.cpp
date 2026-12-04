@@ -197,7 +197,7 @@ Target SharedTarget(void* container, uint32_t& eid) {
     return coop::props::container_birth::IsBirthSlice(eid) ? Target::Own : Target::Shared;
 }
 
-// The host's own player beside a client's hold (the pocket's HostPre, prop_act_request.cpp): a put is cancelled on a
+// The host's own player beside a client's hold (the pocket's HostPre, prop_act_replay.cpp): a put is cancelled on a
 // container any client holds anything on, since the restore of an escrow could overflow it; a take is cancelled on
 // one a client holds reserved. Everything else runs natively. MTA never refuses its server body for a client's seat
 // claim (CGame.cpp:3340 refuses only the second client); here the host player is a participant on the same container,
@@ -359,7 +359,7 @@ namespace {
 // A client's click on an inventory-screen slot of a shared container: cancelled, and asked of the host. The slot is
 // kept for the replay. Everything that is not such a click runs natively.
 // Unlike the pocket's gate there is no mirror-prop rule: the container's element id and its world inventory are the
-// test, and one latch serves the one pending act (prop_act_request.cpp:352-360 is the shape it follows).
+// test, and one latch serves the one pending act (prop_act_replay.cpp's Latch and Latched are the shape it follows).
 sg::Verdict PreTake(const sg::Call& c) {
     if (g_latch.on) return sg::Verdict::Run;
     if (!g_session || !g_session->connected()) return sg::Verdict::Run;

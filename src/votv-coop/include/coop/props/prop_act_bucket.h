@@ -26,6 +26,7 @@
 #include "coop/items/item_contents.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
 
 #include "ue_wrap/actors/bucket.h"
@@ -72,15 +73,13 @@ struct Judged {
 inline Judged g_judged[N::kMaxPeers];
 
 // A family's per-slot budget of asks that spend nothing the host sees: `{burst, per second}`. Soap and jar are bounded by the hand
-// lane's use count (hand_spend::Spend) instead. A bucket per family and slot, reset with the slot.
+// lane's use count (hand_spend::Spend) instead. Each is the budget field of its family's entry; the buckets are prop_act_judge's.
 inline constexpr N::IntentBudget kDipBudget{4.0f, 2.0f};
 inline constexpr N::IntentBudget kMixBudget{4.0f, 1.0f};
 inline constexpr N::IntentBudget kTrowelBudget{4.0f, 2.0f};
 inline constexpr N::IntentBudget kTransferBudget{8.0f, 4.0f};
-inline N::IntentBucket g_budget[6][N::kMaxPeers];   // by family byte - 6
 
 inline bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
-inline N::IntentBucket& BudgetOf(N::PropActFamily f, uint8_t slot) { return g_budget[static_cast<uint8_t>(f) - 6][slot]; }
 
 // The wire's verb word: the first bytes little-endian, every byte after them zero.
 inline bool VerbZeroFrom(const PF::Verb& v, size_t from) {
@@ -214,7 +213,7 @@ inline void NoteAborted(uint8_t slot, void* target) {
     coop::bucket_sync::SendRowTo(slot, target);
 }
 
-// The slot's reservation ended, the slot left, the session ended: the judged records and the budgets go (one entry carries them
+// The slot's reservation ended, the slot left, the session ended: the judged records go (one entry carries them
 // for the six, as the six share the records).
 void OnRelease(uint8_t slot);
 void OnPeerGone(uint8_t slot);

@@ -63,7 +63,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     if (dir == 0 ? wu >= wm : wu <= 0) return Tally::FitFamilyRule;
     if (const std::optional<Tally> wait = HeldKeyWait(slot)) return wait;
     if (!HeldMoves(slot, dir, wm)) return Tally::FitFamilyHand;   // the held bag's count cannot give, or has no room
-    if (!BudgetOf(N::PropActFamily::BagTransfer, slot).Take(kTransferBudget, N::NowMs())) return Tally::FitFamilyBudget;
+    if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::BagTransfer), slot)) return Tally::FitFamilyBudget;
     g_judged[slot] = Judged{true, req.family, dir, cls};
     return std::nullopt;
 }
@@ -95,7 +95,7 @@ std::optional<Tally> Apply(uint8_t slot, void* world) {
 const PF::WatchDef kTransferWatch[] = {{kRowBagRmb, kTagBagRmb, &PreBagRmb, "bag transfer from a world bag", kDead}};
 const PF::Family kTransfer = {
     static_cast<uint8_t>(N::PropActFamily::BagTransfer), "bag transfer", EL::ElementType::Prop, PF::Apply::AtCommit, kTransferWatch, 1,
-    &RunTransfer, &SpentCommit, &Judge, nullptr, &Apply, &NoteAborted, nullptr, nullptr, nullptr};
+    &RunTransfer, &SpentCommit, &Judge, nullptr, &Apply, &NoteAborted, nullptr, nullptr, nullptr, kTransferBudget};
 const PF::Registrar kRegisterTransfer(kTransfer);
 
 }  // namespace

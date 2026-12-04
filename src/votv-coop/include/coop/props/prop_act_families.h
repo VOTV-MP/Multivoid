@@ -12,6 +12,7 @@
 #pragma once
 
 #include "coop/element/element.h"
+#include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 #include "coop/props/prop_act_host.h"
 
@@ -68,6 +69,9 @@ struct Family {
     void (*onRelease)(uint8_t slot);     // the slot's reservation ended
     void (*onPeerGone)(uint8_t slot);    // the slot left
     void (*onDisconnect)();              // the session ended
+    // HOST: the per-slot budget of the asks this family's judge charges through prop_act_judge::TakeBudget; zero for a family that
+    // charges none (soap and jar are bounded by the hand lane's use count).
+    coop::net::IntentBudget budget = {};
 };
 
 // Registers an entry at static initialisation. A file's entries are registered by one `static const Registrar` each; the
@@ -82,6 +86,8 @@ inline constexpr size_t kMaxFamilies = 16;
 
 // The entry for a wire byte, or null (the three prop verbs are not in the table).
 const Family* Find(uint8_t family);
+// The entry's place in the table, below kMaxFamilies; kMaxFamilies when the byte has no entry. What a per-family array is indexed by.
+size_t IndexOf(uint8_t family);
 
 // Every registered watch, in registration order.
 size_t WatchCount();

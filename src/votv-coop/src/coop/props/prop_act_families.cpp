@@ -57,6 +57,13 @@ const Family* Find(uint8_t family) {
     return nullptr;
 }
 
+size_t IndexOf(uint8_t family) {
+    const Table& t = Tab();
+    for (size_t i = 0; i < t.count; ++i)
+        if (t.entries[i]->id == family) return i;
+    return kMaxFamilies;
+}
+
 size_t WatchCount() { return Tab().watchCount; }
 
 const WatchDef& WatchAt(size_t i) {

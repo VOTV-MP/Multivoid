@@ -5,7 +5,7 @@
 #include "bucket_drill_detail.h"
 
 #include "coop/element/intent_authority.h"
-#include "coop/props/prop_act_host.h"
+#include "coop/props/prop_act_judge.h"
 
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
@@ -38,7 +38,7 @@ static_assert(static_cast<int>(sizeof(kSpots) / sizeof(kSpots[0])) == kSpotCount
 constexpr float kPlaceDropCm = 60.f;       // a body's height below the anchor's centre
 
 constexpr bool SpotsInJudgeReach() {
-    const float reach = coop::prop_act_host::kActReachUU + coop::element::kPoseStalenessUU;
+    const float reach = coop::prop_act_judge::kActReachUU + coop::element::kPoseStalenessUU;
     for (const Spot& k : kSpots)
         if (k.fwd * k.fwd + k.side * k.side + kPlaceDropCm * kPlaceDropCm > reach * reach) return false;
     return true;

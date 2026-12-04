@@ -5,7 +5,6 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/kerfur_entity.h"
-#include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
@@ -16,6 +15,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_hold.h"
 #include "coop/props/prop_sound.h"
@@ -48,7 +48,6 @@ namespace coop::prop_act_host {
 namespace {
 
 namespace R  = ue_wrap::reflection;
-namespace EL = coop::element;
 using coop::net::PropActFamily;
 using coop::net::PropActReason;
 using coop::net::ReliableKind;
@@ -369,22 +368,10 @@ void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& a
     if (!in.worldReady) return;
     in.holdsReservation = coop::prop_hold::HoldsReservation(slot);
     if (in.holdsReservation) return;
-    const auto tok = EL::IntentTarget::ForClientIntent(*g_session, slot, kActReachUU);
-    in.hasBody = tok.HasBody();
-    if (!in.hasBody) return;
-    const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(q.req.family);
-    actor = fam ? coop::element::LiveActorOfType(q.req.eid, fam->target) : coop::element::LivePropActor(q.req.eid);
-    in.live = actor != nullptr;
-    if (!in.live) return;
-    in.heldByOther = coop::prop_hold::HeldByOther(actor, slot);
-    if (in.heldByOther) return;
-    const EL::IntentSubject sub = tok.Authorize(actor);
-    in.reach = sub.outcome;
-    dist = sub.distUU;
-    allowed = sub.reachUU;
-    if (in.reach != EL::IntentOutcome::Ok) return;
+    if (!coop::prop_act_judge::ReadTarget(*g_session, slot, q.req, in, actor, dist, allowed)) return;
     // The act's facts are the dear reads, so they come last; MTA's entry tests its cheap conditions first too
     // (trailer, action, occupant, then distance: CGame.cpp:3105-3113).
+    const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(q.req.family);
     in.familyFits = fam ? RegisteredFits(*fam, slot, q, actor) : FamilyFits(actor, q.req.family);
 }
 
@@ -623,6 +610,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
 void OnPeerGone(uint8_t slot) {
     if (!IsHostRole() || !InRoster(slot)) return;
     coop::prop_act_families::OnPeerGone(slot);
+    coop::prop_act_judge::ResetBudgetsOf(slot);
     if (!coop::prop_hold::ReservationCount(slot)) return;
     const uint32_t eid = coop::prop_hold::ReservedEid(slot);
     ++g_tally[static_cast<int>(Tally::HeldAtDisconnect)];
@@ -667,6 +655,7 @@ void OnDisconnect() {
     g_refusals.Clear();
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) ReleaseFor(slot);
     coop::prop_act_families::OnDisconnect();
+    coop::prop_act_judge::ResetBudgets();
 }
 
 void NoteBadSender() { ++g_tally[static_cast<int>(Tally::BadSender)]; }
