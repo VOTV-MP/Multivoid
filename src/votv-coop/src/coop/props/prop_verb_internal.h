@@ -102,6 +102,7 @@ extern const Family kCompostBucket;  // prop_verb_compost_bucket.cpp
 extern const Family kVargTio;  // prop_verb_varg_tio.cpp
 extern const Family kCopperWire;  // prop_verb_copper_wire.cpp
 extern const Family kBalloonGoose;  // prop_verb_balloon_goose.cpp
+extern const Family kDirtyJar;  // prop_verb_dirty_jar.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----

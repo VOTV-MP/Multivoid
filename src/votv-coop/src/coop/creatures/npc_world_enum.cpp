@@ -185,6 +185,7 @@ constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
 constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
+    {L"prop_waspnest_bee_C",     kWaspNestOutputs},   // and the bee nest's, a wasp nest of its own kind
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
     {L"prop_bombBottle_C",       kBombBottleOutputs}, // a bomb bottle's ground fires
     {L"prop_goose_C",            kGooseOutputs},      // a goose plush's hundred Rufus

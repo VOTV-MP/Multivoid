@@ -74,8 +74,6 @@ constexpr int32_t kHoneyStep = 10;
 bool g_installed = false;
 bool g_settled = false;
 
-bool IsClass(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
-
 R::BoolOffset s_hasKey(L"hasKey"), s_opened(L"opened"), s_hasGold(L"hasGold"), s_hasBees(L"hasBees"), s_full(L"full");
 R::InstanceOffset s_honey(L"honey");
 
@@ -122,16 +120,16 @@ void* PlayerOf(const sg::Call& c) {
 
 // ---- the family's table entries ----
 
-uint8_t KindOf(void* prop) { return IsClass(prop, kChest) ? kKindChest : IsClass(prop, kHive) ? kKindHive : 0; }
+uint8_t KindOf(void* prop) { return IsKind(prop, kChest) ? kKindChest : IsKind(prop, kHive) ? kKindHive : 0; }
 
 bool Read(void* prop, N::PropVerbStatePayload& p) {
-    if (IsClass(prop, kChest)) {
+    if (IsKind(prop, kChest)) {
         p.flags = static_cast<uint8_t>((ReadFlag(prop, s_hasKey) ? kChestKey : 0) | (ReadFlag(prop, s_opened) ? kChestOpen : 0) |
                                        (ReadFlag(prop, s_hasGold) ? kChestGold : 0));
         p.value = 0;
         return true;
     }
-    if (IsClass(prop, kHive)) {
+    if (IsKind(prop, kHive)) {
         const int32_t* const h = Honey(prop);
         if (!h) return false;
         p.flags = static_cast<uint8_t>((ReadFlag(prop, s_hasBees) ? kHiveBees : 0) | (ReadFlag(prop, s_full) ? kHiveFull : 0));
@@ -172,7 +170,7 @@ bool Judge(N::Session& s, uint8_t slot, void* prop, const N::PropVerbAskPayload&
     const uint32_t eid = EidOf(prop);
     const uint8_t op = p.op;
     if (p.arg[0] || p.arg[1] || p.arg[2]) { Refuse(s, slot, eid, Why::BadOp, prop); return true; }
-    const bool chest = IsClass(prop, kChest);
+    const bool chest = IsKind(prop, kChest);
     if (op == kOpOpen || op == kOpGold) {
         if (!chest) { Refuse(s, slot, eid, Why::BadOp, prop); return true; }
         if (op == kOpOpen) {

@@ -239,6 +239,7 @@
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
 #include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
+#include "coop/props/verb_birth.h"  // what a client's verb on a shared prop makes is the host's
 
 namespace coop::subsystems {
 
@@ -416,6 +417,7 @@ void Install(coop::net::Session& session) {
     coop::door_dent_sync::Install(&session);  // a hit door's leaves stand where the host's do
     coop::craft_sync::Install(&session);  // a workbench's crafting is the host's
     coop::detector_sync::Install(&session);  // a metal detector's beep and pulse, every player's
+    coop::verb_birth::Install(&session);  // a client's verb on a shared prop: what it makes is the host's
     // The shutdown install and the window title are called from the boot timeline directly, not
     // here: they must work before the local player is possessed, since a player may close the
     // window on the splash.
