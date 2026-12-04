@@ -108,6 +108,7 @@ extern const Family kLambertClock;  // prop_verb_lambert_clock.cpp
 extern const Family kIgpBoar;  // prop_verb_igp_boar.cpp
 extern const Family kSoftPhysgun;  // prop_verb_soft_physgun.cpp
 extern const Family kGasTank;  // prop_verb_gas_tank.cpp
+extern const Family kCookinator;  // prop_verb_cookinator.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----

@@ -196,9 +196,22 @@ std::wstring CallerName(const sg::Call& call) {
     return call.callerFunction ? R::ToString(R::NameOf(call.callerFunction)) : std::wstring(L"ProcessEvent");
 }
 
-// CLIENT: a break is the host's world event or its save's; the host's row brings it.
+// CLIENT: a break is the host's world event or its save's; the host's row brings it. Its player's server breaker (the
+// tool's right use, its ubergraph the caller) asks the host for the break, as a repair is asked.
 sg::Verdict OnBreakPre(const sg::Call& call) {
-    if (!ClientSession()) return sg::Verdict::Run;
+    auto* const s = ClientSession();
+    if (!s) return sg::Verdict::Run;
+    if (call.tag != kTagType && CallerName(call) == L"ExecuteUbergraph_prop_serverBreaker") {
+        const int32_t box = SB::IndexOf(call.object);
+        if (box >= 0 && box < kMaxServers) {
+            coop::net::ServerRepairPayload p{};
+            p.box = static_cast<uint8_t>(box);
+            p.flags = coop::net::kRepairBreak;
+            const bool sent = s->SendReliableToSlot(0, coop::net::ReliableKind::ServerRepair, &p, sizeof(p));
+            UE_LOGI("serverbox_sync: this player's server breaker on box %d -- %s", box, sent ? "asked of the host" : "the send failed");
+        }
+        return sg::Verdict::Cancel;
+    }
     ++g_counts.refusedBreaks;
     if (SayNow(g_nextBreakSay))
         UE_LOGI("serverbox_sync: this client's own %ls refused (called from %ls; %llu refused) -- the break is the "
@@ -403,8 +416,20 @@ void OnRepair(const coop::net::ServerRepairPayload& payload, int senderPeerSlot)
     void* box = payload.box < servers.size() ? servers[payload.box] : nullptr;
     const char* why = nullptr;
     SB::RepairState repair{};   // the damage flag the reward reads, taken before the fix clears it
+    const bool breaking = (payload.flags & coop::net::kRepairBreak) != 0;
     if (!box || !R::IsLive(box)) why = "no such box";
-    else if (!SB::ReadIsBroken(box)) why = "the box is not broken here";
+    else if (breaking) {
+        const auto token = coop::element::IntentTarget::ForClientIntent(*s, slot, kRepairReachUU);
+        if (SB::ReadIsBroken(box)) why = "the box is broken already";
+        else if (!token.HasBody()) why = "the host has no body for that player";
+        else if (token.Authorize(box).outcome != coop::element::IntentOutcome::Ok) why = "the box is out of its reach";
+        else if (!SB::CallBreakServer(box)) why = "the box's break did not run";
+        if (!why) {
+            UE_LOGI("serverbox_sync: HOST ran slot %u's server breaker on box %u", slot, payload.box);
+            BroadcastIfChanged(s, "a client's server breaker");
+            return;
+        }
+    } else if (!SB::ReadIsBroken(box)) why = "the box is not broken here";
     else {
         const auto token = coop::element::IntentTarget::ForClientIntent(*s, slot, kRepairReachUU);
         if (!token.HasBody()) why = "the host has no body for that player";
