@@ -566,6 +566,7 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_spill_keywalk.cpp
     src/harness/autotest/autotest_spill_load.cpp
     src/harness/autotest/autotest_spill_sponge.cpp
+    src/harness/autotest/autotest_spill_poo.cpp
     src/harness/autotest/autotest_spill_world.cpp
     src/harness/autotest/autotest_drone_hover.cpp
     src/harness/autotest/autotest_desk_short.cpp

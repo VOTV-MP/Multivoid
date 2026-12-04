@@ -2,6 +2,8 @@
 // drill's steps share and the blood and world steps' halves. Not a public header.
 #pragma once
 
+#include "coop/session/rig_verdict.h"
+#include "coop/world/spill_sync.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/types.h"
 
@@ -97,8 +99,8 @@ void KeyWalkClient();
 bool BloodHostStep();
 bool BloodClientStep();
 
-// Steps G and H, the marks a monster, a body and a poo leave (autotest_spill_world.cpp). Each returns false when the run ends
-// there: its verdict is said and the other peer told.
+// Steps G and H, the marks a monster, a body and a poo leave (autotest_spill_world.cpp, autotest_spill_poo.cpp). Each returns false
+// when the run ends there: its verdict is said and the other peer told.
 bool WorldHostStep();
 bool WorldClientStep();
 // HOST: a falling body and a poo let fall beside it, their marks taken by its lane and kept for the rejoin step; `when` names the
@@ -106,5 +108,28 @@ bool WorldClientStep();
 bool HostMakesMarks(const char* when);
 // HOST: the rows of the marks the world steps made that still stand, for the rejoined client (empty when none).
 std::string HostMarkRows();
+
+// The reads steps G and H share (autotest_spill_world.cpp). `Lane` is the spill lane's tally read on the game thread, `LaneDrained` a
+// WaitFor predicate, `EndW` says the verdict and tells the other peer's waits to stop, `NewSince` the live decals of `cls` that
+// `before` did not hold (with `near`, only those within `cm` of it on the ground plane), `SpawnBeside` a new actor of `path` beside
+// this player and over it (null when none spawned; game thread), `Record` keeps marks for the rejoin step, `HostLaneTook` the
+// host's lane having taken `marks` since `t0` (the verdict said otherwise), `Arrived` the client's lane having met `count` words
+// of the host's since `s0`.
+coop::spill_sync::BloodTally Lane();
+bool LaneDrained();
+void EndW(coop::rig_verdict::Outcome o, const std::string& why);
+std::vector<void*> NewSince(const wchar_t* cls, const std::vector<void*>& before, const ue_wrap::FVector* near = nullptr, float cm = 0.f);
+void* SpawnBeside(const wchar_t* path, float dx, float dy);
+void Record(const std::vector<void*>& marks);
+bool HostLaneTook(const coop::spill_sync::BloodTally& t0, size_t marks, const char* what, bool poo);
+bool Arrived(const coop::spill_sync::BloodTally& s0, size_t count, const char* what, bool poo);
+
+// Step H's halves (autotest_spill_poo.cpp). `HostPoo` is a host impact: a poo dropped, its splats recorded and told to the client as
+// `mark`, appended to `all`. `DestroyPooProps` ends the host's poo props, their splats staying. Each step returns false when the run
+// ends there.
+bool PooHost();
+bool PooClient();
+bool HostPoo(float dx, float dy, const char* mark, std::vector<void*>& all);
+void DestroyPooProps();
 
 }  // namespace harness::autotest::spill_drill

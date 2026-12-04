@@ -7,7 +7,7 @@
 //    turned over: its own decal goes, the host makes it and hears the splash, the client has it back once. F. Blood: each peer lets five drops of blood fall through the blood master, the
 //    client first; the other peer must hold each mark at its place once, and the client's own stay once each (red arm:
 //    blood_lane_off). G, H. A falling body and a poo let fall on the host leave marks the client must hold once, and
-//    its own copy's are removed; a client's step on a poo is told to the host (autotest_spill_world.cpp; red arms:
+//    its own copy's are removed; a client's step on a poo is told to the host (autotest_spill_poo.cpp; red arms:
 //    world_blood_off, poo_lane_off, poo_step_watch_off). E. The client is killed; the host spills and lets a body and a
 //    poo fall while it is away and in its join window; the rejoined client must have every live host spill and mark at
 //    its place, once; the rejoined client reports and the host alone judges (VOTVCOOP_SPILL_REJOIN=1 runs the rejoined half; red
