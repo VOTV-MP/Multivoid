@@ -26,6 +26,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"mmann_rigg_skeleton_animblueprint_c", L"blueprintupdateanimation", L"mmann_rigg_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xe4ee9b42fe7fe767ull},
     {L"piramid_sk_prot_skeleton_animblueprint_c", L"blueprintupdateanimation", L"piramid_sk_prot_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x967dd224b19e6260ull},
     {L"prop_wirecomponent_button_c", L"actionoptionindex", L"prop_wirecomponent_button_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xf6492d0ff01af7e1ull},
+    {L"prop_wirecomponent_switch_c", L"actionoptionindex", L"prop_wirecomponent_switch_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xc5cab10add5521e6ull},
     {L"prop_wirecomponent_tpbeam_c", L"tp", L"prop_wirecomponent_tpbeam_c.tp", 0x6a2d5d90ab51fa2dull, 0x9c6218c3154ee847ull},
     {L"prop_wirespark_c", L"playerhandrelease_rmb", L"prop_wirespark_c.playerhandrelease_rmb", 0x5de5f12d89a97b5eull, 0x6af05734f7a3e3e8ull},
     {L"prop_wirespark_c", L"playerhanduse_lmb", L"prop_wirespark_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x3d5398ba53f67774ull},
@@ -790,6 +791,6 @@ inline constexpr RefAny kRefAny[] = {
     {L"visual", 1, 119, 1},
     {L"wakeup", 3, 120, 2},
     {L"wallfixer_fix", 82, 122, 1},
-    {nullptr, 0, 0, 0},
     {L"wirepass", 38, 123, 1},
+    {nullptr, 0, 0, 0},
 };

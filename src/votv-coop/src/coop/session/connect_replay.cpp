@@ -102,6 +102,7 @@
 #include "coop/world/ufo_sync.h"  // the paths of the UFOs still flying, and the Midas run
 #include "coop/props/butter_churn_sync.h"  // every butter churn's milk, speed and butter
 #include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
+#include "coop/props/wire_sync.h"  // the wires made and cut, the parts on and every wire switch
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
@@ -235,6 +236,8 @@ void ConnectReplayForSlot(int slot) {
     coop::roomba_sync::SendJoinSnapshotForSlot(slot);
     // Every lamp's, wall light's, spotlight's, beacon's and hot plate's switch.
     coop::prop_switch_sync::SendJoinSnapshotForSlot(slot);
+    // The wires made and cut this session, the parts their circuits light, and every wire switch.
+    coop::wire_sync::SendJoinSnapshotForSlot(slot);
     // Every butter churn's milk, speed and butter.
     coop::butter_churn_sync::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.

@@ -286,6 +286,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ButterChurnState:
     case ReliableKind::WireBorn:
     case ReliableKind::WirePower:
+    case ReliableKind::WireSwitchState:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:

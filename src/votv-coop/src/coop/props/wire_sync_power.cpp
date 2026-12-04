@@ -12,6 +12,7 @@
 #include <windows.h>
 
 #include <unordered_map>
+#include <unordered_set>
 
 namespace coop::wire_sync::detail {
 namespace {
@@ -46,15 +47,7 @@ uint64_t g_frame = 0;   // HOST: the lane's ticks
 struct Lit { uint64_t last; bool sent; uint64_t lastFrame; };
 std::unordered_map<uint32_t, Lit> g_lit;   // HOST: the parts that show, by eid
 
-struct Shown { Show show; };
-std::unordered_map<uint32_t, Shown> g_on;   // CLIENT: the parts the host says are on
-
-void RunPart(void* part) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(part), L"wirePass"));
-    if (!f.valid()) return;
-    f.Set<void*>(L"wire", nullptr);
-    ue_wrap::Call(part, f);
-}
+std::unordered_set<uint32_t> g_on;   // CLIENT: the parts the host says are on, bound or not yet
 
 void Effects(void* part, Show s, bool on) {
     const wchar_t* comps[2] = {L"particlesystem", s == Show::Jet ? L"rozbeam_loop" : L"underwaterloop"};
@@ -83,15 +76,17 @@ void NotePassed(void* part) {
     }
 }
 
+// CLIENT: a part on shows by its own wirePass each frame, as the host's circuit runs it: nothing else draws its light. A
+// walk of the parts the host named on, not of the world. HOST: the edge of a part off is the absence of its passes, which
+// nothing announces, so the parts passed lately are read every kPowerEveryMs.
 void PowerTick(uint64_t frame) {
     g_frame = frame;
     const uint64_t now = ::GetTickCount64();
     if (IsClient()) {
         g_applying = true;
-        for (const auto& [eid, s] : g_on) {
-            if (s.show != Show::Replay) continue;
+        for (const uint32_t eid : g_on) {
             void* const a = EL::LiveActorOfType(eid, EL::ElementType::Prop);
-            if (IsPart(a)) RunPart(a);
+            if (IsPart(a) && ShowOf(a) == Show::Replay) RunPart(a);
         }
         g_applying = false;
         return;
@@ -105,41 +100,59 @@ void PowerTick(uint64_t frame) {
         const bool on = now < it->second.last + kOnForMs || g_frame <= it->second.lastFrame + kOnForFrames;
         if (on != it->second.sent) {
             if (p.n == N::kWirePowerMax) {
-                g_session->SendReliable(N::ReliableKind::WirePower, &p, sizeof(p));
+                if (!PowerOff()) g_session->SendReliable(N::ReliableKind::WirePower, &p, sizeof(p));
                 p = N::WirePowerPayload{};
             }
             p.eid[p.n] = it->first;
             p.on[p.n++] = on ? 1 : 0;
             it->second.sent = on;
-            if (on) ++g_partsOn;
+            if (on) ++g_counts.partsOn;
         }
         if (!on && now > it->second.last + 10000) it = g_lit.erase(it);
         else ++it;
     }
-    if (p.n) g_session->SendReliable(N::ReliableKind::WirePower, &p, sizeof(p));
+    if (p.n && !PowerOff()) g_session->SendReliable(N::ReliableKind::WirePower, &p, sizeof(p));
 }
 
 void SendPowerTo(int slot) {
     N::WirePowerPayload p{};
-    for (const auto& [eid, l] : g_lit)
-        if (l.sent && p.n < N::kWirePowerMax) { p.eid[p.n] = eid; p.on[p.n++] = 1; }
+    for (const auto& [eid, l] : g_lit) {
+        if (!l.sent) continue;
+        if (p.n == N::kWirePowerMax) {
+            g_session->SendReliableToSlot(slot, N::ReliableKind::WirePower, &p, sizeof(p));
+            p = N::WirePowerPayload{};
+        }
+        p.eid[p.n] = eid;
+        p.on[p.n++] = 1;
+    }
     if (p.n) g_session->SendReliableToSlot(slot, N::ReliableKind::WirePower, &p, sizeof(p));
 }
 
 void OnPowerMsg(const N::WirePowerPayload& p) {
-    if (!IsClient()) return;
-    for (int i = 0; i < p.n && i < N::kWirePowerMax; ++i) {
+    for (int i = 0; i < p.n; ++i) {
         void* const a = EL::LiveActorOfType(p.eid[i], EL::ElementType::Prop);
         const Show s = IsPart(a) ? ShowOf(a) : Show::None;
         if (p.on[i]) {
-            g_on[p.eid[i]] = {s};
+            g_on.insert(p.eid[i]);
             if (s == Show::Jet || s == Show::Turbine) Effects(a, s, true);
-            if (++g_partsOn <= 8) UE_LOGI("wire_sync: CLIENT part eid %u on", p.eid[i]);
+            if (++g_counts.partsOn <= 8) UE_LOGI("wire_sync: CLIENT part eid %u on", p.eid[i]);
         } else {
             g_on.erase(p.eid[i]);
             if (s == Show::Jet || s == Show::Turbine) Effects(a, s, false);
         }
     }
+}
+
+bool PowerShown(uint32_t eid) {
+    if (IsClient()) return g_on.count(eid) != 0;
+    const auto it = g_lit.find(eid);
+    return it != g_lit.end() && it->second.sent;
+}
+
+void PowerOnBound(uint32_t eid, void* actor) {
+    if (!g_on.count(eid) || !IsPart(actor)) return;
+    const Show s = ShowOf(actor);
+    if (s == Show::Jet || s == Show::Turbine) Effects(actor, s, true);
 }
 
 void PowerReset() {

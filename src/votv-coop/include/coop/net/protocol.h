@@ -1565,6 +1565,11 @@ enum class ReliableKind : uint16_t {
     // sound and effects. Not pre-world. WirePowerPayload.
     WirePower = 365,
 
+    // HOST->ALL a wire switch's `active` (coop/props/wire_sync), where its own action menu ends on the host, a refused
+    // ask's answer to its asker alone, and every switch to a joiner: each copy flips by its own action. Not pre-world.
+    // PropSwitchPayload (eid, on; head and level zero).
+    WireSwitchState = 400,
+
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2653,12 +2658,15 @@ struct WireCutPayload {
 static_assert(sizeof(WireCutPayload) == 32, "WireCutPayload must be 32 bytes");
 
 // A client's spark or press (WirePulse): mode 0 a spark on a wire (by key), 1 a spark on a wire part (by eid), 2 a
-// spark held on a wire or part (by key or eid), 3 that spark let go, 4 a press of a wire button (by eid).
+// spark held on a wire or part (by key or eid), 3 that spark let go, 4 a press of a wire button (by eid), 5 a flip of
+// a wire switch (by eid) to `on`, the state the press would make. A receiver refuses a mode past kWirePulseLast, an
+// `on` past 1 or a pad that is not zero.
 inline constexpr uint8_t kWirePulseWire = 0, kWirePulsePart = 1, kWirePulseHold = 2, kWirePulseLetGo = 3,
-                         kWirePulseButton = 4;
+                         kWirePulseButton = 4, kWirePulseSwitch = 5, kWirePulseLast = 5;
 struct WirePulsePayload {
     uint8_t mode;
-    uint8_t _pad[3];
+    uint8_t on;
+    uint8_t _pad[2];
     uint32_t eid;
     char key[kWireKeyChars];
 };

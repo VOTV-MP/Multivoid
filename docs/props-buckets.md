@@ -64,18 +64,36 @@ cancelled for that round trip.
 
 A wire (`wire_C`, an actor_save keyed actor) is drawn with the wire tool between two props, a building piece or another
 wire's end, and its circuit is a pulse a frame: a battery, a button, a sensor or a spark calls the wire's `pass`, which
-calls `wirePass` on the part at its far end and `pass` on the wire it feeds. A wire existed only on the machine that drew
-it, and every machine ran its own circuits. Now (`coop/props/wire_sync`) the host makes every wire: a client's drawing
-is an ask (`WireAsk`) the host makes on its own copies, and the host's own and every asked wire go to all as `WireBorn`
-with the save key it gives the wire (the game's `GetKey` hands one back without keeping it). A cut is an ask too
-(`WireCut`). A joiner is told every wire made and cut this session. Only the host's circuits run: a client refuses
-every wire's `pass` and every part's `wirePass`, and its spark (one, or held) and its wire button presses go to the host
-(`WirePulse`). The host sends the parts its circuits turn on and off (`WirePower`), and a client shows a bulb, pixel,
-polarized pane, buzzer, laser, laser sensor or teleport beam by running its `wirePass` while it is on (the beam's
-teleport is refused on a client), and a jet's or turbine's flame and sound. Still the host's alone: a piston's slide,
-a motor's turn, a magnet's pull and a gripper's grab move only the host's copies, and the wire gun's shots and a
-teleport beam's teleport of a client's player are not carried. A wire saved before this build may have no key a client
-shares, so a client's spark or cut of one does nothing.
+calls `wirePass` on the part at its far end and `pass` on the wire it feeds (a switch that is off stops that feed). A
+wire existed only on the machine that drew it, and every machine ran its own circuits. Now (`coop/props/wire_sync`) the
+host makes every wire. A client's drawing is taken down where its second end would attach (`attach_b` is refused and
+the wire destroyed; the tool forgets its wire either way) and its two ends are asked of the host (`WireAsk`); the host's
+own and every granted wire go to all as `WireBorn` with the save key it gives the wire (the game's `GetKey` hands one
+back without keeping it), so the asker's copy comes the way every other peer's does. A client's cut is refused on its
+copy and asked (`WireCut`). Only the host's circuits run: a client refuses every wire's `pass` and every part's
+`wirePass`, and asks its spark (once, held, let go), its wire button presses and its wire switch flips (`WirePulse`).
+
+The host judges each ask per sender (`wire_sync_judge.cpp`, the shape of `prop_switch_sync`'s): one `IntentQueue` per
+kind in the sender's `PerSlotState`, served one head a frame at the lane's budget; a dead sender, a target that does not
+resolve or is not the kind the ask names (a press of what is no button, a flip of what is no switch), a spark from a hand
+holding none, and a target out of the sender's reach (`IntentTarget::ForClientIntent`, the use trace's 200 and the pose
+pad; a drawn wire's second end, the one the release aimed at) are refused. A sender with no body on the host yet waits
+at its queue head. A refusal is counted by reason, said once per sender per ten seconds, and answered: a switch's with
+the host's state, a cut of a wire the host no longer has with that cut, and the ones the asker could not foresee with the
+game's `use_deny`. A receive checks the payload's size, the sender's slot and every ranged field (a pulse's mode and
+state, an end's kind, wire end and place) before it queues anything. A held spark runs on the host each frame until its
+let-go, its holder's death, its target's loss or a hand that no longer holds a spark (the hand's own announcement).
+
+A wire switch's `active` (its action 5 flips it and its sprite) is the host's: where its own flip ends on the host the
+state goes to every peer (`WireSwitchState`), and a client's copy flips by its own action to match. The switch keeps
+no save record of its own, so a loaded copy starts at its class's default, on. A joiner is sent, at its world-ready, every wire made and cut
+this session, the parts on and every switch; a birth whose end is not bound yet, and a switch state for a copy not bound
+yet, wait for the bind. The host sends the parts its circuits turn on and off (`WirePower`), and a client shows a bulb,
+pixel, polarized pane, buzzer, laser, laser sensor or teleport beam (the orb is one) by running its `wirePass` while it
+is on (the beam's teleport is refused on a client), and a jet's or turbine's flame and sound. Still the host's alone: a
+piston's slide, a motor's turn, a magnet's pull and a gripper's grab move only the host's copies, and the wire gun's
+shots and a teleport beam's teleport of a client's player are not carried. A wire saved before this build may have no
+key a client shares, so a client's spark or cut of one does nothing.
 
 `[V]` (on the fork's build, a fork-only probe, three peers): the host laid a battery, a button and two bulbs and drew a wire
 from the battery to the second bulb, which lit on all three. Slot 1 drew a wire from the button to the first bulb (its

@@ -13,6 +13,7 @@
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/hit_result.h"
 
+#include <cmath>
 #include <cstring>
 #include <unordered_map>
 
@@ -25,6 +26,9 @@ namespace HR = ue_wrap::hit_result;
 using ue_wrap::FVector;
 
 std::unordered_map<std::string, void*> g_byKey;
+// An end's place lies on the actor it names: a building piece is the largest, a few metres, so a place further than this
+// from its actor's origin is no end any peer drew.
+constexpr float kMaxRelCm = 5000.f;
 
 }  // namespace
 
@@ -33,6 +37,12 @@ bool IsPart(void* o) {
     if (!o || !R::IsLive(o)) return false;
     const R::FName& n = R::NameOf(R::ClassOf(o));
     return R::NameStartsWith(n, L"prop_wireComponent_") || R::NameStartsWith(n, L"prop_lightIntWall");
+}
+
+bool IsA(void* o, const wchar_t* cls) {
+    for (void* c = o && R::IsLive(o) ? R::ClassOf(o) : nullptr; c; c = R::SuperStructOf(c))
+        if (R::NameEquals(R::NameOf(c), cls)) return true;
+    return false;
 }
 
 uint32_t EidOf(void* a) {
@@ -106,12 +116,27 @@ bool EndOfHit(void* actor, void* component, const FVector& at, N::WireEnd& e) {
     return coop::actor_frame::ToLocal(actor, at, e.rel);
 }
 
-bool Resolve(const N::WireEnd& e, void*& actor, void*& comp, FVector& at) {
-    actor = comp = nullptr;
+bool EndValid(const N::WireEnd& e) {
+    if (e.kind < N::kWireEndProp || e.kind > N::kWireEndWire || e._pad[0] || e._pad[1]) return false;
+    if (e.kind == N::kWireEndWire ? (e.comp > 2 || e.eid != 0 || KeyText(e.key).empty()) : (e.comp != 0 || e.eid == 0))
+        return false;
+    for (const float v : e.rel)
+        if (!std::isfinite(v) || std::fabs(v) > kMaxRelCm) return false;
+    return true;
+}
+
+void* EndActor(const N::WireEnd& e) {
+    void* actor = nullptr;
     if (e.kind == N::kWireEndProp) actor = EL::LiveActorOfType(e.eid, EL::ElementType::Prop);
     else if (e.kind == N::kWireEndBuilding) actor = EL::LiveActorOfType(e.eid, EL::ElementType::Building);
     else if (e.kind == N::kWireEndWire) actor = FindWire(KeyText(e.key));
-    if (!actor || !R::IsLive(actor)) return false;
+    return actor && R::IsLive(actor) ? actor : nullptr;
+}
+
+bool Resolve(const N::WireEnd& e, void*& actor, void*& comp, FVector& at) {
+    comp = nullptr;
+    actor = EndActor(e);
+    if (!actor) return false;
     if (e.kind == N::kWireEndWire && e.comp) {
         void** c = Field<void*>(actor, e.comp == 1 ? L"coll_a" : L"coll_b");
         comp = c ? *c : nullptr;

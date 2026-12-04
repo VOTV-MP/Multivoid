@@ -350,7 +350,7 @@ bool HandlePropDriveEvent(net::Session& session,
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::WireBornPayload)) break;
         net::WireBornPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::wire_sync::OnBorn(p);
+        ::coop::wire_sync::OnBorn(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::WireCut: {
@@ -362,7 +362,7 @@ bool HandlePropDriveEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::WirePulse: {
-        // CLIENT->HOST a spark or a button press (coop/props/wire_sync).
+        // CLIENT->HOST a spark, a held spark, a button press or a switch flip (coop/props/wire_sync).
         if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::WirePulsePayload)) break;
         net::WirePulsePayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
@@ -374,7 +374,15 @@ bool HandlePropDriveEvent(net::Session& session,
         if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::WirePowerPayload)) break;
         net::WirePowerPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
-        ::coop::wire_sync::OnPower(p);
+        ::coop::wire_sync::OnPower(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::WireSwitchState: {
+        // HOST->ALL a wire switch's `active` (coop/props/wire_sync).
+        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::PropSwitchPayload)) break;
+        net::PropSwitchPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::wire_sync::OnSwitchState(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::FloodState:
