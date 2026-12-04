@@ -2,7 +2,8 @@
 // twin_layer), measure arms of the decals the grime lane keys by a 2 cm place and the spill lane by class and spot.
 //
 // Both stage the falling body's twin marks as step G does (autotest_spill_world.cpp) and clean them with the game's own verb:
-// the host holds a sponge, turns its view until the player's own trace lands on the place, and clicks the sponge's own
+// the host walks with the director to a stand beside the place, holds a sponge, turns its view until the player's own trace
+// lands on the place, and clicks the sponge's own
 // playerHandUse_LMB (the sponge wet, as a dip leaves it) until the work is done. Every area clean the game makes, the sponge's
 // 15 cm sphere included, lowers the decals of one place together. Every wait ends on an event; a bound says INVALID.
 //
@@ -20,6 +21,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/aim_fan.h"
+#include "coop/dev/director/director.h"
 #include "coop/interactables/decal_end_tally.h"
 #include "coop/interactables/grime_sync.h"
 #include "coop/player/hand_item.h"
@@ -38,6 +40,7 @@
 #include <cmath>
 #include <cstdio>
 #include <functional>
+#include <memory>
 #include <initializer_list>
 #include <sstream>
 #include <string>
@@ -67,7 +70,9 @@ constexpr float kSpotCm = 0.05f;   // a copy lies at the host's own floats; the 
 constexpr int kEndBoundS = 30;     // a lane that holds the decal sends and applies its end within a tick or two: a bound says INVALID
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr float kAimCm = 10.f;      // the player's trace lands this near the place: the sponge cleans a 15 cm sphere round it
-constexpr int kAimBoundS = 100;     // the fan's 121 poses, six polls each, end first: the bound only backs it
+constexpr float kStandCm = 100.f;   // the director's walk ends this near the place, flat: inside the player's reach
+constexpr int kWalkBoundS = 60;     // the director's own deadline for a walk of a few metres
+constexpr int kAimBoundS = 10;      // the player stands in reach, so the nearest poses of the fan name the place
 constexpr int kHandBoundS = 10;     // the sponge stands in the hand within a tick or two of the pickup
 constexpr int kStrokeBoundS = 3;    // a click's stroke lands 0.25 s after it
 constexpr int kDeadClicks = 6;      // clicks in a row that moved no mark end the arm INVALID
@@ -189,9 +194,32 @@ std::string TraceText(const Row& spot) {
     return text;
 }
 
-// A sponge in the host's hand, as a pickup puts it (HoldSponge), and the view turned until the player's own trace lands within
-// kAimCm of `spot`: the fan of coop/dev/director/aim_fan, read against the player's raw hitResult. False with the reason.
+// The host walked by the director (never a teleport) to within kStandCm of `spot`, flat, over the NavMesh. The walk comes first:
+// it drops what the hand holds when it starts. False with the reason when it does not start or does not arrive.
+bool WalkToStand(const Row& spot, std::string& why) {
+    std::shared_ptr<coop::director::BackgroundWalk> walk;
+    OnGameThread([&] { walk = coop::director::StartBackgroundWalk(spot.at, kStandCm, kWalkBoundS); });
+    if (!walk) {
+        why = "the director's walk to the stand beside the marks did not start";
+        return false;
+    }
+    if (!WaitFor([&] { return walk->state.load() != 0; }, kWalkBoundS + kHandBoundS)) {
+        coop::director::CancelBackgroundWalk(*walk);
+        why = "the director's walk to the stand beside the marks never reported";
+        return false;
+    }
+    if (walk->state.load() != 1) {
+        why = "the director's walk to the stand beside the marks did not arrive";
+        return false;
+    }
+    return true;
+}
+
+// The host walked to a stand beside `spot` (WalkToStand), a sponge in its hand as a pickup puts it (HoldSponge), and the view
+// turned until the player's own trace lands within kAimCm of `spot`: the fan of coop/dev/director/aim_fan, started once the
+// walk has arrived, read against the player's raw hitResult. False with the reason.
 bool StageSponge(const Row& spot, std::string& why) {
+    if (!WalkToStand(spot, why)) return false;
     if (!HoldSponge()) {
         why = "the host could not spawn and hold a sponge";
         return false;
@@ -440,6 +468,13 @@ void TwinCleanClient() {
 
 void TwinLayerHost() {
     if (!PS::Await("client_ready", 480)) return;
+    ue_wrap::FVector origin{};   // where the host stands for the first body: the second begins over the same place after the walk
+    bool read = false;
+    OnGameThread([&] { read = Me() && E::TryGetActorLocation(Me(), origin); });
+    if (!read) {
+        AbortLayer({"tl_arm", "tl_partway", "tl_second", "tl_struck"}, "the host's own place is unread");
+        return;
+    }
     if (!TwinStageHost()) return;
     const auto rows = ParseRows(HostMarkRows());
     size_t twins = 0;
@@ -480,7 +515,7 @@ void TwinLayerHost() {
     if (!AwaitText("tl_partway_seen", seen, 120) || seen == "ABORT") return;
     // The second marks, laid by a second falling body begun where the first began.
     std::vector<void*> second;
-    if (!TwinLayerBody(second)) {   // the verdict is said by the body's own step; the client's waits end
+    if (!TwinLayerBody(origin, second)) {   // the verdict is said by the body's own step; the client's waits end
         for (const char* name : {"tl_second", "tl_struck"}) Mark(name, "ABORT");
         return;
     }

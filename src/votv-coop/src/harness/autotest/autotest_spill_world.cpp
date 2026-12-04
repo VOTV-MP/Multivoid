@@ -686,9 +686,17 @@ bool TwinStageHost() { return BloodHost(); }
 
 bool TwinStageClient() { return BloodClient(); }
 
-bool TwinLayerBody(std::vector<void*>& marks) {
+bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks) {
     const coop::spill_sync::BloodTally t0 = Lane();
-    if (!BodyFalls(kHostBodyDx, kHostBodyDy, marks) || marks.empty()) {
+    // The body begins over the place the first began over, though the host has walked since: its offsets are taken from where it stands.
+    ue_wrap::FVector now{};
+    bool read = false;
+    OnGameThread([&] { read = Me() && E::TryGetActorLocation(Me(), now); });
+    if (!read) {
+        EndW(RV::Outcome::Invalid, "the host's place is unread, so the second falling body has no place to begin");
+        return false;
+    }
+    if (!BodyFalls(origin.X + kHostBodyDx - now.X, origin.Y + kHostBodyDy - now.Y, marks) || marks.empty()) {
         EndW(RV::Outcome::Invalid, "the host's second falling body did not spawn, did not end or left no blood mark");
         return false;
     }
