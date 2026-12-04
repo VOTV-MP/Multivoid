@@ -110,6 +110,7 @@ extern const Family kSoftPhysgun;  // prop_verb_soft_physgun.cpp
 extern const Family kGasTank;  // prop_verb_gas_tank.cpp
 extern const Family kCookinator;  // prop_verb_cookinator.cpp
 extern const Family kYogurtKeys;  // prop_verb_yogurt_keys.cpp
+extern const Family kZerogDisint;  // prop_verb_zerog_disint.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----
