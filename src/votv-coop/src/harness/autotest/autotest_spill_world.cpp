@@ -31,6 +31,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdint>
 #include <string>
@@ -702,6 +703,52 @@ bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks) {
     }
     if (!HostLaneTook(t0, marks.size(), "second blood marks", false)) return false;
     Record(marks);
+    return true;
+}
+
+bool FenceBody(const ue_wrap::FVector& clear, size_t& marks, std::string& why) {
+    constexpr float kOffCm = 250.f;     // the body begins this far beside the host, on the side away from the strokes
+    constexpr float kClearCm = 150.f;   // a stroke's sphere reaches 20 cm, and the player's trace may land 10 cm off the place
+    const coop::spill_sync::BloodTally t0 = Lane();
+    ue_wrap::FVector now{};
+    bool read = false;
+    OnGameThread([&] { read = Me() && E::TryGetActorLocation(Me(), now); });
+    if (!read) {
+        why = "the host's place is unread, so the fence's falling body has no place to begin";
+        return false;
+    }
+    float ax = now.X - clear.X, ay = now.Y - clear.Y;
+    const float len = std::sqrt(ax * ax + ay * ay);
+    ax = len < 1.f ? 1.f : ax / len;
+    ay = len < 1.f ? 0.f : ay / len;
+    std::vector<void*> body;
+    if (!BodyFalls(ax * kOffCm, ay * kOffCm, body) || body.empty()) {
+        why = "the fence's falling body did not spawn, did not end or left no blood mark";
+        return false;
+    }
+    if (!WaitFor(LaneDrained, 30)) {
+        why = "the host's lane never drained the fence's blood marks";
+        return false;
+    }
+    const uint32_t taken = Lane().taken - t0.taken;
+    if (taken < body.size()) {
+        why = "the host's lane took " + std::to_string(taken) + " of the fence's " + std::to_string(body.size()) + " blood marks";
+        return false;
+    }
+    bool near = false;
+    OnGameThread([&] {
+        for (void* d : body) {
+            ue_wrap::FVector l{};
+            if (!E::TryGetActorLocation(d, l)) continue;
+            const float dx = l.X - clear.X, dy = l.Y - clear.Y, dz = l.Z - clear.Z;
+            near = near || dx * dx + dy * dy + dz * dz < kClearCm * kClearCm;
+        }
+    });
+    if (near) {
+        why = "a mark of the fence's falling body lies within 1.5 m of the strokes";
+        return false;
+    }
+    marks = body.size();
     return true;
 }
 

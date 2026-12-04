@@ -38,7 +38,7 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "atv_state_forge|atv_seat_forge|atv_takeover_forge|atv_explode_forge|"
     "cord_malformed|cord_bad_op|cord_reach|cord_flood|cord_dead_sender|"
     "coffee_malformed|coffee_wrong_class|coffee_reach|coffee_flood|coffee_forged_record|coffee_dead_sender|"
-    "grime_measure|grime_last|grime_far|grime_notool|grime_gone|grime_fast|grime_rain|grime_dry|grime_joinleak|grime_mega|"
+    "grime_measure|grime_last|grime_far|grime_notool|grime_gone|grime_fast|grime_rain|grime_dry|grime_joinleak|grime_mega|grime_stale_gen|"
     "dingus_report|kdress_ask|bucket_ask",
     "VOTVCOOP_HOSTILE_DRILL",
     "Receive-boundary drill (BOTH peers). signal_park: a client floods refused saved-signal rows "
@@ -122,9 +122,9 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "mp.py --rejoin --rejoin-marker \"[HOSTILE-DRILL] grime_joinleak CLIENT LIFE DONE\" --rejoin-env VOTVCOOP_GRIME_DRILL_REJOIN=1; its decal at world-ready must read the host's unchanged value); grime_last (the client's real stroke to the end of a decal: held at zero until the host's "
     "word, the host destroys it, the end reaches the client) and grime_measure (real strokes with a sponge, then a wall fixer "
     "use: logs, and says whether the destroy hold fired) and grime_mega (the client holds a prop_sponge_mega_C and its one real "
-    "stroke takes a fresh decal past its end: the host grants it to the end at the mega's own strength, counted ended with no cut). The client walks to a decal it needs near (the bot director) and "
+    "stroke takes a fresh decal past its end: the host grants it to the end at the mega's own strength, counted ended with no cut) and grime_stale_gen (an ask for a bound decal under another generation of its id, a sponge in hand within reach: refused and counted, the host's value unmoved). The client walks to a decal it needs near (the bot director) and "
     "holds a sponge it spawns; the host judges by the judge's counters and the value it holds. Reds: "
-    "grime_hold_off, grime_rain_open, grime_sponge_base (grime_mega). Set VOTVCOOP_GRIME_LOG=1 on both for the measure, and VOTVCOOP_GRIME_TROWEL_CHILD=1 on both "
+    "grime_hold_off, grime_rain_open, grime_sponge_base (grime_mega) and grime_gen_off (grime_stale_gen). Set VOTVCOOP_GRIME_LOG=1 on both for the measure, and VOTVCOOP_GRIME_TROWEL_CHILD=1 on both "
     "to repair the crack with the cheat variant of the wall fixer (prop_wallfixer_Child_C). "
     "dingus_report: the host's judge of a client's found report refuses a key that is empty or longer than the wire, a "
     "payload of the wrong length, a plain prop's key and a dingus out of reach, counts each under its own reason and "

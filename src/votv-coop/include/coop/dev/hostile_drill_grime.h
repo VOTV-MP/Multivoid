@@ -9,7 +9,7 @@
 // and says it is ready; the client then sends the arm's message, a raw GrimeState through the session's own send, or a
 // real clean call with the sponge for `last` and `measure`. The HOST judges by the judge's counters and by the value it
 // holds for the decal: a refused fall leaves both the decal and the value a joiner's snapshot would carry as they were.
-//   grime_measure  grime_last  grime_far  grime_notool  grime_gone  grime_fast  grime_rain  grime_dry  grime_joinleak  grime_mega
+//   grime_measure  grime_last  grime_far  grime_notool  grime_gone  grime_fast  grime_rain  grime_dry  grime_joinleak  grime_mega  grime_stale_gen
 // grime_joinleak has two lives: the client leaves after the host judged the refused ask and rejoins (VOTVCOOP_GRIME_DRILL_REJOIN=1).
 // The table of what each does is in hostile_drill_grime.cpp. The family acts on slot 1 only; another slot idles.
 
@@ -21,7 +21,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::hostile_drill::grime {
 
-enum class Arm { None, Measure, Last, Far, Notool, Gone, Fast, Rain, Dry, Joinleak, Mega };
+enum class Arm { None, Measure, Last, Far, Notool, Gone, Fast, Rain, Dry, Joinleak, Mega, StaleGen };
 
 // The arm a config value names; None for a value that is not one of ours.
 Arm ArmOf(const std::string& value);

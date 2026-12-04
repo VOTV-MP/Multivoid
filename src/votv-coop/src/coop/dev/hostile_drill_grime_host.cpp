@@ -368,7 +368,7 @@ void WaitClient(coop::net::Session* s, const Spec& sp) {
 enum Field : size_t {
     kAsked, kGranted, kClamped, kEnded, kTool, kRain, kAlready, kKind, kQueue, kNodecal, kNobody, kReach, kNotool,
     kRainRefused, kStrengthRefused, kDecalStrengthRefused, kUncleanableRefused, kBoxRefused, kRainSettingRefused,
-    kCleanableUnreadRefused, kPoseRefused, kFields
+    kCleanableUnreadRefused, kPoseRefused, kGenRefused, kFields
 };
 using Tally = uint64_t[kFields];
 
@@ -378,19 +378,19 @@ void Diff(const GJ::Stats& now, Tally out) {
                                  now.refusedKind, now.refusedQueue, now.refusedNodecal, now.refusedNobody,
                                  now.refusedReach, now.refusedNotool, now.refusedRain, now.refusedStrength,
                                  now.refusedDecalStrength, now.refusedUncleanable, now.refusedBox, now.refusedRainSetting,
-                                 now.refusedCleanableUnread, now.refusedPose};
+                                 now.refusedCleanableUnread, now.refusedPose, now.refusedGen};
     const uint64_t o[kFields] = {b.asked, b.granted, b.clamped, b.ended, b.toolGrants, b.rainGrants, b.already,
                                  b.refusedKind, b.refusedQueue, b.refusedNodecal, b.refusedNobody,
                                  b.refusedReach, b.refusedNotool, b.refusedRain, b.refusedStrength,
                                  b.refusedDecalStrength, b.refusedUncleanable, b.refusedBox, b.refusedRainSetting,
-                                 b.refusedCleanableUnread, b.refusedPose};
+                                 b.refusedCleanableUnread, b.refusedPose, b.refusedGen};
     for (size_t i = 0; i < kFields; ++i) out[i] = n[i] >= o[i] ? n[i] - o[i] : 0;
 }
 
 const char* kNames[kFields] = {"asked", "granted", "cut", "ended", "tool_grants", "rain_grants", "already", "refused_kind",
                                "refused_queue", "refused_nodecal", "refused_nobody", "refused_reach", "refused_notool",
                                "refused_rain", "refused_strength", "refused_decal_strength", "refused_uncleanable", "refused_box",
-                               "refused_rain_setting", "refused_cleanable_unread", "refused_pose"};
+                               "refused_rain_setting", "refused_cleanable_unread", "refused_pose", "refused_gen"};
 
 // What each arm's one message must end as: every field not listed stays at 0.
 void Want(Arm a, Tally want) {
@@ -400,6 +400,7 @@ void Want(Arm a, Tally want) {
     case Arm::Far: case Arm::Joinleak: want[kReach] = 1; break;
     case Arm::Notool: case Arm::Dry:   want[kNotool] = 1; break;
     case Arm::Gone:                    want[kKind] = 1; break;
+    case Arm::StaleGen:                want[kGenRefused] = 1; break;
     case Arm::Fast:                    want[kGranted] = 1; want[kClamped] = 1; want[kTool] = 1; break;
     case Arm::Rain:                    want[kGranted] = 1; want[kRain] = 1; break;
     case Arm::Last: case Arm::Mega:    want[kEnded] = 1; want[kTool] = 1; break;
@@ -411,7 +412,7 @@ uint64_t Outcomes(const Tally d) {
     return d[kGranted] + d[kEnded] + d[kAlready] + d[kKind] + d[kQueue] + d[kNodecal] + d[kNobody] + d[kReach] +
            d[kNotool] + d[kRainRefused] + d[kStrengthRefused] + d[kDecalStrengthRefused] +
            d[kUncleanableRefused] + d[kBoxRefused] + d[kRainSettingRefused] + d[kCleanableUnreadRefused] +
-           d[kPoseRefused];
+           d[kPoseRefused] + d[kGenRefused];
 }
 
 std::string Summary(const Tally d) {
@@ -510,7 +511,7 @@ void Judge(coop::net::Session* s, const Spec& sp) {
     // A value that left where the arm leaves it is a verdict at once: nothing later can undo what a refusal let through.
     const bool destroys = EndsTheDecal(sp.arm);
     const bool refusal = sp.arm == Arm::Far || sp.arm == Arm::Notool || sp.arm == Arm::Dry || sp.arm == Arm::Gone ||
-                         sp.arm == Arm::Joinleak;
+                         sp.arm == Arm::Joinleak || sp.arm == Arm::StaleGen;
     if (refusal) {
         const float have = sp.arm == Arm::Joinleak ? snap : now;
         const float want = sp.arm == Arm::Joinleak ? g_snapBase : g_decalBase;

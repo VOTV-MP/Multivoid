@@ -48,6 +48,10 @@ void ApplyBind(const coop::net::DecalBindPayload& bind);
 void ApplyChange(const coop::net::GrimeChange& change);
 void ApplyDrainDone(const coop::net::DecalDrainDonePayload& done);
 
+// DEV-DRILL ONLY: whether the host's DecalDrainDone has been applied in this world, and the scan passes begun when it was: a pass
+// that began after it has a larger number (grime_sync::CompletedPassBegin). Game thread.
+bool DrainDoneApplied(uint32_t& passBeginSeq);
+
 // A lowering verb took `decal` to `process` on this copy: when an element holds it and the value fell, the host is asked. A decal
 // no element holds is lowered here and asked of no one.
 void OnLocalFall(void* decal, float process);

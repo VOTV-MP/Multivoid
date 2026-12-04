@@ -65,23 +65,62 @@ CFG_FLAG(spill_word_trace, "spill_word_trace", "dev", false, "VOTVCOOP_SPILL_WOR
     "the client. Says one 'spill-word #n:' line for every host word the spill lane matches to a decal already here or makes: the "
     "decal, how many decals of the class lie at the word's place and how many of them no word is matched to, and, as the drill "
     "counts, which matched decal has ended since. It changes nothing the lane does.")
-CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer|key_walk", "VOTVCOOP_SPILL_DRILL",
-    "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin). twin_clean -- a measure arm: "
-    "the host's falling body leaves identical twin blood marks at one place, the host holds a sponge, aims at the place and cleans "
-    "them with the sponge's own left click until they end, and each peer counts the ends of a decal both lanes carry (the grime "
-    "lane's place key and the spill lane's class and spot): 'spill-drill: twin_clean host=<n> client=<m> grime_ends=<g> "
-    "spill_ends=<s>', FAIL when the client holds a different number of the marks than the host. twin_layer -- a measure arm: the "
-    "host sponges the falling body's marks down to about 40, a second body lays marks on them (100), and the sponge clicks until "
-    "the older end while the newer stand. Each stroke takes the same amount off every mark at the place, so the host judges every "
-    "mark's value against the game's (its laid value less the amount per stroke since it was laid) at each stroke: FAIL the "
-    "moment one holds a lower value or ends early (the grime lane lowered or ended it); then the client's values must match the "
-    "host's: 'spill-drill: twin_layer host=<n> (<values>) client=<m> (<values>)'. key_walk -- a measure arm (with grime_key_measure): the "
-    "host walks with the director from where it stands to the KPP gate and back to the base's bed spot, so the grime decals "
-    "stream out and in: 'spill-drill: key_walk streamedOut=<k> restream=<m> equal=<e>', PASS when both legs arrived. It MUTATES the world.")
+CFG_ENUM(spill_drill, "spill_drill", "dev", "off", "off|twin_clean|twin_layer|key_walk|client_sponge|client_refused|mixed_class|crack_twins",
+    "VOTVCOOP_SPILL_DRILL",
+    "Drill arm of the spill drill (VOTVCOOP_RUN_SPILL), set on BOTH peers (two peers, no rejoin; each peer waits for the host's "
+    "drain of its decals first). Each arm judges the client's decals against the host's by element: the host sends, per decal, its "
+    "id, class hash, value, place bits and orientation (one carrier line), and the client must hold a decal bound to each id, of "
+    "its class, at its value (the host's marks, crack_twins also turned the same way: |dot| of 0.9999). The compare runs at a fence: the "
+    "host lays a marker mark with the game's own falling body, 1.5 m or more from every stroke, and the client compares at the spill "
+    "tick that makes it, so everything the host sent before has been applied; a client's strokes are fenced by a drill marker "
+    "behind its asks and the host's 'grime-judge: fence slot=<n>' line. A FAIL is said at the first fence that differs: 'rig: "
+    "VERDICT spill-drill FAIL -- <arm>: ...'. twin_layer -- the host sponges the falling body's marks to about 40, a second body "
+    "lays marks on them (100), and the sponge clicks until the older end while the newer stand; a fence after each stroke. "
+    "Red: grime_birth_bind_off. twin_clean -- the host cleans identical twin marks away; at the fence the client holds none. Red: "
+    "grime_end_off. client_sponge -- the layered spot, then the client sponges it with the host's judge granting: compare at the "
+    "client's fence. Red: grime_ask_off. client_refused -- host row grime_judge_refuse, the client strokes once. Red: "
+    "grime_answer_off. mixed_class -- the host sponges a place of two classes; red: grime_bind_class_off. crack_twins -- the two "
+    "grime_crack_C a fresh save holds at one place, compared with their orientation; red: grime_orient_off; with the client row "
+    "grime_client_index_late both cracks wait for the decals the hub adds after the drain, and the arm waits for the full pass "
+    "that follows. key_walk -- a measure arm (with grime_key_measure): the host walks with the director from where it stands to "
+    "the KPP gate and back to the base's bed spot, so the grime decals stream out and in: 'spill-drill: key_walk "
+    "streamedOut=<k> restream=<m> equal=<e>', PASS when both legs arrived. It MUTATES the world.")
 CFG_FLAG(grime_end_off, "grime_end_off", "dev", false, "VOTVCOOP_GRIME_END_OFF",
     "Developer red arm of the clean drill (clean_drill=clean) and of the spill drill's twin_clean arm (VOTVCOOP_RUN_SPILL, "
     "spill_drill=twin_clean): never set; on the host. The grime lane sends no end of a decal that ended, so the clients keep "
     "every decal the host lost and each drill must say 'rig: VERDICT ... FAIL' naming the decals that stood.")
+CFG_FLAG(grime_birth_bind_off, "grime_birth_bind_off", "dev", false, "VOTVCOOP_GRIME_BIRTH_BIND_OFF",
+    "Developer red arm of the spill drill's twin_layer arm (spill_drill=twin_layer): never set; on the host. A spill birth's decal "
+    "is a host element no slot is sent a bind of, so the marks the arm lays have none on the client and the first fence must say "
+    "'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(grime_ask_off, "grime_ask_off", "dev", false, "VOTVCOOP_GRIME_ASK_OFF",
+    "Developer red arm of the spill drill's client_sponge arm (spill_drill=client_sponge): never set; on the client. A stroke on a "
+    "bound decal lowers this copy and asks the host nothing, so the host never falls and the client's fence must say 'rig: "
+    "VERDICT spill-drill FAIL'.")
+CFG_FLAG(grime_judge_refuse, "grime_judge_refuse", "dev", false, "VOTVCOOP_GRIME_JUDGE_REFUSE",
+    "Developer knob of the spill drill's client_refused arm (spill_drill=client_refused): never set elsewhere; on the host. The "
+    "judge refuses every ask of a client on a known decal and answers the asker with the host's value, whatever the client's hand "
+    "and reach hold.")
+CFG_FLAG(grime_answer_off, "grime_answer_off", "dev", false, "VOTVCOOP_GRIME_ANSWER_OFF",
+    "Developer red arm of the spill drill's client_refused arm (spill_drill=client_refused, with grime_judge_refuse): never set; on "
+    "the host. A refused ask is answered with nothing, so the asker keeps its lowered copy and the fence must say 'rig: VERDICT "
+    "spill-drill FAIL'.")
+CFG_FLAG(grime_bind_class_off, "grime_bind_class_off", "dev", false, "VOTVCOOP_GRIME_BIND_CLASS_OFF",
+    "Developer red arm of the spill drill's mixed_class arm (spill_drill=mixed_class): never set; on the client. A bind takes the "
+    "nearest unbound decal within 2 cm of its place whatever its class, one of another class first, so the decal bound to an id is "
+    "of the wrong class and the fence must say 'rig: VERDICT spill-drill FAIL'.")
+CFG_FLAG(grime_gen_off, "grime_gen_off", "dev", false, "VOTVCOOP_GRIME_GEN_OFF",
+    "Developer red arm of the hostile drill's grime_stale_gen arm (hostile_drill=grime_stale_gen): never set; on the host. The "
+    "judge does not compare an ask's generation with its element's, so an ask under another generation of the id is granted and "
+    "the host's decal falls: the arm must say '[HOSTILE-DRILL] grime_stale_gen FAIL'.")
+CFG_FLAG(grime_orient_off, "grime_orient_off", "dev", false, "VOTVCOOP_GRIME_ORIENT_OFF",
+    "Developer red arm of the spill drill's crack_twins arm (spill_drill=crack_twins): never set; on the client. The bind and a "
+    "waiting element's take both pick the decal turned FARTHEST from the host's, with no floor, so the two cracks of one place "
+    "hold each other's ids and the fence must say 'rig: VERDICT spill-drill FAIL' naming the orientation.")
+CFG_FLAG(grime_client_index_late, "grime_client_index_late", "dev", false, "VOTVCOOP_GRIME_CLIENT_INDEX_LATE",
+    "Developer staging of the spill drill's crack_twins arm (spill_drill=crack_twins): never set elsewhere; on the client. The "
+    "scan hub adds no decal to the client's index until the host's drain-done is applied, then one full pass is asked, so every "
+    "bind waits as a pending element and the decals enter afterwards.")
 CFG_FLAG(grime_rain_open, "grime_rain_open", "dev", false, "VOTVCOOP_GRIME_RAIN_OPEN",
     "Developer red arm of the grime judge's drill (grime_dry): never set; on the host. The rain route of the judge skips its "
     "checks (the host's own rain, the decal's rain test, the roof and the radius), so an empty hand's fall on a dry host is "

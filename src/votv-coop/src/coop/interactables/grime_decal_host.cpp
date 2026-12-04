@@ -74,6 +74,18 @@ bool EndOff() {
     return off;
 }
 
+// The dev red arm of twin_layer: a spill birth's element is announced to no slot, so no client holds a bind of it.
+bool BirthBindOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_birth_bind_off);
+    return off;
+}
+
+// The dev red arm of client_refused: a refused ask is answered with nothing.
+bool AnswerOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_answer_off);
+    return off;
+}
+
 Key KeyOf(const DecalElement& e) { return Key{e.cls, e.bits[0], e.bits[1], e.bits[2]}; }
 
 DecalElement* Find(ElementId eid) {
@@ -231,7 +243,9 @@ void OnBirthWordSent(void* decal) {
         NoteUnminted(1);
         return;
     }
-    if (!el->announced) Announce(*el);
+    if (el->announced) return;
+    if (BirthBindOff()) el->announced = true;
+    else Announce(*el);
 }
 
 size_t OnReplayBegin() {
@@ -289,6 +303,7 @@ void GrantEnd(ElementId eid) {
 }
 
 void AnswerAsker(int slot, ElementId eid, float hostValue) {
+    if (AnswerOff()) return;
     coop::grime_decal_drain::SendTo(slot, N::GrimeChange{static_cast<uint16_t>(eid), N::grime_op::kAnswer, GenOf(eid), hostValue});
 }
 

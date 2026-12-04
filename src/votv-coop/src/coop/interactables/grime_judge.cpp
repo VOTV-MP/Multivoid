@@ -154,6 +154,18 @@ bool SpongeBase() {
     return s;
 }
 
+// The dev red arm of the generation check: an ask is judged whatever generation of its element's id it names.
+bool GenIgnored() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_gen_off);
+    return s;
+}
+
+// The dev row of client_refused: every ask on a known decal is refused and answered with the host's value.
+bool RefuseAll() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_judge_refuse);
+    return s;
+}
+
 // The `strength` of the sponge in `slot`'s hand, from its class's default object. False when the held class is not loaded on
 // this peer or its default does not read.
 bool HeldSpongeStrength(uint8_t slot, float& out) {
@@ -312,7 +324,8 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
     // The decal's element may have ended, or its id been reissued, since the ask was queued.
     void* decal = coop::grime_decal_host::ActorOf(it.eid);
     float host = 0.f;
-    if (!decal || coop::grime_decal_host::GenOf(it.eid) != asked->second.gen || !coop::grime_decal_host::ValueOf(it.eid, host)) {
+    if (!decal || (!GenIgnored() && coop::grime_decal_host::GenOf(it.eid) != asked->second.gen) ||
+        !coop::grime_decal_host::ValueOf(it.eid, host)) {
         ++g_stats.refusedNodecal;
         Refuse(slot, "refused nodecal: an element the host no longer holds, or holds under another generation");
         return consume();
@@ -332,6 +345,11 @@ bool Execute(coop::net::Session& s, Slot& sl, Item& it, uint8_t slot) {
     }
     // A refused ask on a known decal is answered with the host's value, which raises the asker's optimistic copy back.
     const auto answerHost = [&]() { coop::grime_decal_host::AnswerAsker(slot, it.eid, host); };
+    if (RefuseAll()) {
+        Refuse(slot, "refused by the dev row grime_judge_refuse");
+        answerHost();
+        return consume();
+    }
     if (!coop::element::IntentTarget::ForClientIntent(s, slot, kArmLengthCm).HasBody()) {
         const uint64_t now = NowMs();
         if (!it.waitSinceMs) it.waitSinceMs = now;
@@ -627,7 +645,7 @@ void OnAsk(coop::net::Session& session, const coop::net::GrimeChange& change, ui
         Refuse(senderSlot, "refused unbound: a decal the sender holds no bind of");
         return;
     }
-    if (coop::grime_decal_host::GenOf(change.eid) != change.gen) {
+    if (!GenIgnored() && coop::grime_decal_host::GenOf(change.eid) != change.gen) {
         ++g_stats.refusedGen;
         Refuse(senderSlot, "refused gen: another generation of the element's id");
         return;

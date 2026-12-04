@@ -558,10 +558,13 @@ set(VOTVCOOP_SOURCES
     src/harness/autotest/autotest_world_sound.cpp
     src/harness/autotest/autotest_saveui.cpp
     src/harness/autotest/autotest_spill.cpp
+    src/harness/autotest/autotest_grime_class.cpp
+    src/harness/autotest/autotest_grime_fence.cpp
+    src/harness/autotest/autotest_grime_twin.cpp
     src/harness/autotest/autotest_spill_blood.cpp
     src/harness/autotest/autotest_spill_keywalk.cpp
     src/harness/autotest/autotest_spill_load.cpp
-    src/harness/autotest/autotest_spill_twin.cpp
+    src/harness/autotest/autotest_spill_sponge.cpp
     src/harness/autotest/autotest_spill_world.cpp
     src/harness/autotest/autotest_drone_hover.cpp
     src/harness/autotest/autotest_desk_short.cpp

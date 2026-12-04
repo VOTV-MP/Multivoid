@@ -48,6 +48,9 @@ const Spec kSpecs[] = {
     // One real stroke of a prop_sponge_mega_C on a fresh decal, which takes it past its end: granted to the end at the mega's
     // own strength (ended, no cut), where the base sponge's step would cut it. The red is grime_sponge_base.
     {"grime_mega",     Arm::Mega,     Pick::Near, true,  true,  Weather::Any},
+    // A raw ask for a bound decal under the NEXT generation of its element's id, a sponge in hand within reach, the host's weather
+    // free: refused and counted by generation, the host's decal unmoved. The red is grime_gen_off, which grants it.
+    {"grime_stale_gen", Arm::StaleGen, Pick::Near, true,  true,  Weather::Any},
 };
 
 }  // namespace

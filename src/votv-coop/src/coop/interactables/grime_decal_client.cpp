@@ -2,6 +2,8 @@
 
 #include "coop/interactables/grime_decal_client.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/object_scan_hub.h"
 #include "coop/interactables/decal_end_tally.h"
@@ -77,6 +79,26 @@ uint64_t g_seq = 0;
 uint32_t g_world = 0, g_announcedWorld = 0;
 uint32_t g_binds = 0, g_dropped = 0, g_overBound = 0, g_ownEnds = 0;
 bool g_divergedSaid = false, g_ownEndSaid = false, g_endSubscribed = false;
+bool g_drainDone = false;      // the host's DecalDrainDone has been applied in this world
+uint32_t g_drainDoneSeq = 0;   // the scan passes begun when it was: a pass that began after it has a larger number
+
+// The dev rows of the grime twin drill, each a one-condition mutation at its seam, resolved once.
+bool AskOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_ask_off);
+    return s;
+}
+bool BindClassOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_bind_class_off);
+    return s;
+}
+bool OrientOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_orient_off);
+    return s;
+}
+bool IndexLate() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::grime_client_index_late);
+    return s;
+}
 
 uint32_t BitsOf(float f) {
     uint32_t b;
@@ -109,6 +131,8 @@ void SyncWorld() {
     g_pending = g_debtTotal = 0;
     g_binds = g_dropped = g_overBound = g_ownEnds = 0;
     g_divergedSaid = g_ownEndSaid = false;
+    g_drainDone = false;
+    g_drainDoneSeq = 0;
 }
 
 void Diverged(const char* why) {
@@ -119,6 +143,9 @@ void Diverged(const char* why) {
 
 // The unbound decal at `key` whose orientation lies nearest `q` (the largest |dot|); with `twins` above one, only one turned the
 // same way (|dot| of kSameTurn or more). Entries that ended or were taken are dropped as they are met.
+// Whether a decal turned `dot` from the host's beats the best so far: the nearest turn, or with grime_orient_off the farthest.
+bool Closer(float dot, float best) { return OrientOff() ? (best < 0.f || dot < best) : dot > best; }
+
 void* NearestUnbound(const W::PlaceKey& key, const float q[4], uint8_t twins) {
     const auto it = g_unbound.find(key);
     if (it == g_unbound.end()) return nullptr;
@@ -131,14 +158,44 @@ void* NearestUnbound(const W::PlaceKey& key, const float q[4], uint8_t twins) {
             continue;
         }
         const float dot = W::QuatAbsDot(q, k->second.q);
-        if (dot > bestDot) {
+        if (Closer(dot, bestDot)) {
             bestDot = dot;
             best = *e;
         }
         ++e;
     }
     if (it->second.empty()) g_unbound.erase(it);
-    return best && (twins <= 1 || bestDot >= kSameTurn) ? best : nullptr;
+    return best && (twins <= 1 || bestDot >= kSameTurn || OrientOff()) ? best : nullptr;
+}
+
+// The dev red arm of the bind (grime_bind_class_off): the unbound decal nearest the place within 2 cm whatever its class, one
+// of another class first.
+void* NearestAnyClass(const W::PlaceKey& key) {
+    constexpr float kNearCm = 2.f;
+    const auto at = [](uint32_t bits) {
+        float f;
+        std::memcpy(&f, &bits, sizeof(f));
+        return f;
+    };
+    void* best = nullptr;
+    bool bestOther = false;
+    float bestD2 = 0.f;
+    for (const auto& kv : g_unbound) {
+        const float dx = at(kv.first.x) - at(key.x), dy = at(kv.first.y) - at(key.y), dz = at(kv.first.z) - at(key.z);
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > kNearCm * kNearCm) continue;
+        const bool other = kv.first.cls != key.cls;
+        for (void* const d : kv.second) {
+            const auto k = g_known.find(d);
+            if (k == g_known.end() || k->second.bound || !k->second.ref.Is(d)) continue;
+            if (!best || (other && !bestOther) || (other == bestOther && d2 < bestD2)) {
+                best = d;
+                bestOther = other;
+                bestD2 = d2;
+            }
+        }
+    }
+    return best;
 }
 
 void ForgetPending(uint16_t eid, const W::PlaceKey& key) {
@@ -181,8 +238,8 @@ bool TakePending(void* decal, const Known& k) {
     for (const uint16_t eid : it->second) {
         const Elem& e = g_elems[eid];
         const float dot = W::QuatAbsDot(e.q, k.q);
-        if (e.twins > 1 && dot < kSameTurn) continue;
-        if (dot > bestDot) {
+        if (!OrientOff() && e.twins > 1 && dot < kSameTurn) continue;
+        if (Closer(dot, bestDot)) {
             bestDot = dot;
             best = eid;
         }
@@ -314,6 +371,7 @@ void Tick() {
 void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull) {
     if (!g_session || g_session->role() != N::Role::Client) return;
     SyncWorld();
+    if (IndexLate() && !g_drainDone) return;   // the staging row: the hub adds nothing until the drain is applied
     for (const ue_wrap::CachedObjRef& ref : found)
         if (void* const decal = ref.Get()) Admit(decal, /*fromHub=*/true);
     if (!isFull) return;
@@ -359,7 +417,7 @@ void ApplyBind(const N::DecalBindPayload& b) {
     g_elems[b.eid] = e;
     ++g_binds;
     MakePending(b.eid);   // the element waits until a decal takes it, so BindTo has one rule
-    if (void* const decal = NearestUnbound(key, q, b.twins)) BindTo(b.eid, decal);
+    if (void* const decal = BindClassOff() ? NearestAnyClass(key) : NearestUnbound(key, q, b.twins)) BindTo(b.eid, decal);
     EnforceBound();
 }
 
@@ -396,6 +454,15 @@ void ApplyDrainDone(const N::DecalDrainDonePayload& d) {
     SyncWorld();
     UE_LOGI("grime: drain-done rows=%u binds=%u unminted=%u pending=%zu", static_cast<unsigned>(d.rows), g_binds,
             static_cast<unsigned>(d.unminted), g_pending);
+    g_drainDone = true;
+    g_drainDoneSeq = coop::grime_sync::PassBeginSeq();
+    if (IndexLate()) coop::element::scan_hub::RequestFullPass();   // the hub adds the decals it held back at its next pass
+}
+
+bool DrainDoneApplied(uint32_t& passBeginSeq) {
+    if (!g_drainDone) return false;
+    passBeginSeq = g_drainDoneSeq;
+    return true;
 }
 
 void OnInboxDrop() {
@@ -411,7 +478,7 @@ void OnLocalFall(void* decal, float process) {
     if (process >= e.value - coop::grime_sync::kProcessEps) return;
     e.value = process;
     const N::GrimeChange ask{b->second, N::grime_op::kAsk, e.gen, process};
-    g_session->SendReliable(N::ReliableKind::GrimeState, &ask, sizeof(ask));
+    if (!AskOff()) g_session->SendReliable(N::ReliableKind::GrimeState, &ask, sizeof(ask));
 }
 
 }  // namespace coop::grime_decal_client

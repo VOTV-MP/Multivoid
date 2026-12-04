@@ -148,11 +148,12 @@ bool StartWalk(const Target& t) {
 
 // ---- the arms' messages ----
 
-// A raw GrimeChange the arm sends as the picked decal's element: an ask by default, or the op the arm forges.
-bool SendValue(coop::net::Session* s, float value, uint8_t op = coop::net::grime_op::kAsk) {
+// A raw GrimeChange the arm sends as the picked decal's element: an ask by default, or the op the arm forges, under the element's
+// generation plus `genAdd`.
+bool SendValue(coop::net::Session* s, float value, uint8_t op = coop::net::grime_op::kAsk, uint8_t genAdd = 0) {
     uint32_t eid = 0, gen = 0;
     if (!ParseKey(g_wkey, eid, gen)) return false;
-    const coop::net::GrimeChange change{static_cast<uint16_t>(eid), op, static_cast<uint8_t>(gen), value};
+    const coop::net::GrimeChange change{static_cast<uint16_t>(eid), op, static_cast<uint8_t>(gen + genAdd), value};
     return s->SendReliable(coop::net::ReliableKind::GrimeState, &change, sizeof(change));
 }
 
@@ -335,6 +336,10 @@ void Act(coop::net::Session* s, const Spec& sp, void* player) {
     case Arm::Joinleak:
         if (!SendValue(s, g_hostValue - 5.f)) return Invalid(sp, "the raw fall was not sent");
         g_step = CStep::Await;
+        return;
+    case Arm::StaleGen:
+        if (!SendValue(s, g_hostValue - 5.f, coop::net::grime_op::kAsk, /*genAdd=*/1)) return Invalid(sp, "the raw fall was not sent");
+        g_step = CStep::Done;
         return;
     case Arm::Gone:
         if (!SendValue(s, 0.f, coop::net::grime_op::kEnd)) return Invalid(sp, "the raw end was not sent");

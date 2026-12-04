@@ -63,23 +63,23 @@ void RejoinSays(const std::string& word);
 bool ClassLoadClient();
 bool ClassLoadHost();
 
-// The twin_clean arm (autotest_spill_twin.cpp, config spill_drill=twin_clean): whether it is set, and its halves, which run the
-// whole drill of the arm on each peer. `HostPuppetUp` is the client's start (the world is up and the host's puppet exists), and
-// TwinStageHost/TwinStageClient are step G's blood half (autotest_spill_world.cpp): the host's falling body and its marks on both.
-bool TwinCleanArm();
-void TwinCleanHost();
-void TwinCleanClient();
+// The grime twin arms (autotest_grime_twin.cpp, config spill_drill: twin_layer, twin_clean, client_sponge, client_refused, mixed_class,
+// crack_twins): whether one is set, and the whole drill of it on each peer.
+bool GrimeTwinArm();
+void GrimeTwinHost();
+void GrimeTwinClient();
+// They stage on step G's blood half (autotest_spill_world.cpp): the
+// host's falling body and its marks on both peers. `HostPuppetUp` is the client's start (the world is up and the host's puppet
+// exists). `TwinLayerBody` is the host's second falling body, begun over the place the first began over (`origin` is where the
+// host stood for the first), its marks taken by the lane and recorded as the first's; false (the verdict said) when none spawned,
+// ended, left a mark or was taken. `FenceBody` is the host's marker for a fence: a falling body begun 2.5 m beside this player,
+// away from `clear`, its marks taken by the lane and left out of the rejoin step's record; `marks` is how many, and false with
+// `why` (no verdict said) when none spawned, ended, was taken, or left a mark within 1.5 m of `clear`.
 bool HostPuppetUp();
 bool TwinStageHost();
 bool TwinStageClient();
-// The twin_layer arm (config spill_drill=twin_layer): the same stage, a second mark laid on the first, and the stroke that
-// ends the older. `TwinLayerBody` is the host's second falling body, begun over the place the first began over (`origin` is where
-// the host stood for the first), its marks taken by the lane and recorded as the first's; false (the verdict said) when none
-// spawned, ended, left a mark or was taken.
-bool TwinLayerArm();
-void TwinLayerHost();
-void TwinLayerClient();
 bool TwinLayerBody(const ue_wrap::FVector& origin, std::vector<void*>& marks);
+bool FenceBody(const ue_wrap::FVector& clear, size_t& marks, std::string& why);
 // The key_walk arm (autotest_spill_keywalk.cpp, config spill_drill=key_walk): the host walks with the director to the KPP gate and
 // back to the base's bed spot, so the grime decals stream out and in, and says what the bind key measure counted of them.
 bool KeyWalkArm();
