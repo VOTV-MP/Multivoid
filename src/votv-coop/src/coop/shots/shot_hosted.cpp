@@ -115,20 +115,41 @@ void WriteBeforeFinish(void* actor, const Row& row, const float dir[3]) {
     }
 }
 
+// A surface row's place: the first static or dynamic surface along the aim within the row's range, the shooter's own body
+// left out, facing out of it, as the item's own use places it at its player's look; a loose (simulating) prop refuses it,
+// as the game's own use returns on one.
+const char* Surface(const Row& row, void* owner, const float origin[3], const float dir[3], FVector& at, FRotator& rot) {
+    static constexpr uint8_t kStatDyn[] = {0, 1};
+    const FVector from{origin[0], origin[1], origin[2]};
+    const FVector to{origin[0] + dir[0] * row.rangeCm, origin[1] + dir[1] * row.rangeCm, origin[2] + dir[2] * row.rangeCm};
+    void*               ignore[1] = {owner};
+    ue_wrap::trace::Hit hit{};
+    if (!ue_wrap::trace::LineHitForObjects(owner, from, to, kStatDyn, 2, ignore, 1, &hit)) return "hosted trace unreadable";
+    if (!hit.blocked) return "hosted aim struck nothing";
+    if (hit.actor && E::IsActorRootSimulatingPhysics(hit.actor)) return "hosted aim struck a loose prop";
+    const float n[3] = {hit.normal.X, hit.normal.Y, hit.normal.Z};
+    at  = hit.point;
+    rot = FacingOf(n);
+    return nullptr;
+}
+
 const char* MakeActor(uint8_t slot, const Row& row, const float origin[3], const float dir[3]) {
     void* cls = ClassOf(row.shotClass);
     if (!cls) return "hosted class not loaded";
     void* owner = PuppetActor(slot);
     if (!owner) return "no puppet";
-    const FVector  at{origin[0], origin[1], origin[2]};
-    const FRotator rot = FacingOf(dir);
+    FVector  at{origin[0], origin[1], origin[2]};
+    FRotator rot = FacingOf(dir);
+    if (row.hosted == HostedMode::Surface)
+        if (const char* why = Surface(row, owner, origin, dir, at, rot)) return why;
     void* actor = E::BeginDeferredSpawn(cls, at, rot);
     if (!actor) return "hosted spawn refused";
     WriteBeforeFinish(actor, row, dir);
-    if (row.hosted != HostedMode::Dissolve) SetOwner(actor, owner);
+    if (row.hosted == HostedMode::Cancel) SetOwner(actor, owner);
     if (!E::FinishDeferredSpawn(actor, at, rot)) return "hosted spawn did not finish";
     // A world actor's mirror on every peer: the enrol dedupes against the lane's own interceptor.
-    if (row.hosted == HostedMode::Dissolve) coop::world_actor_sync::HostEnrollExSpawn(actor);
+    if (row.hosted == HostedMode::Dissolve || row.hosted == HostedMode::Surface)
+        coop::world_actor_sync::HostEnrollExSpawn(actor);
     return nullptr;
 }
 

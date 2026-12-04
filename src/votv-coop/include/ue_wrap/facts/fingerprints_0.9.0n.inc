@@ -44,6 +44,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"printedobject_c", L"actionoptionindex", L"printedobject_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xa160e2afbdbe020aull},
     {L"printedobject_c", L"load", L"printedobject_c.load", 0x2f25c0b6553982baull, 0xf81e9616089cd432ull},
     {L"printedobject_c", L"loadfromprinter", L"printedobject_c.loadfromprinter", 0x65af99d1a46b0320ull, 0xfe121ae80c4fa6f4ull},
+    {L"prop_ceilingstarsspawn_c", L"playerhanduse_lmb", L"prop_ceilingstarsspawn_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0xad2ab02e9416b9f4ull},
     {L"prop_eriehold_evil_c", L"playerhitwith", L"prop_eriehold_evil_c.playerhitwith", 0x7a13222404a59f11ull, 0x9c6c9d5e38b4cffeull},
     {L"prop_fungun_crossbow_c", L"firebulletprimary", L"prop_fungun_crossbow_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0xd6cf430d3b72a7ccull},
     {L"prop_fungun_doohickey_c", L"firebulletprimary", L"prop_fungun_doohickey_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x46f052ba00cf10fcull},

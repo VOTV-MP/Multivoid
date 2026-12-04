@@ -35,8 +35,9 @@ CFG_FLAG(shots_show_kinematic_off, "shots_show_kinematic_off", "dev", false, "VO
     "the copy was not made inert'.")
 CFG_FLAG(shots_hosted_cancel_off, "shots_hosted_cancel_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_CANCEL_OFF",
     "Developer red arm of the shots drill: set on the SHOOTER, never in play. A client's fire body of a cancel row (the "
-    "kavotia, Igetis and doohickey guns) is not cancelled, so its shot actor is made on the client too, and the drill's "
-    "kavotia arm must say '[SHOTS-DRILL] FAIL shooter arm=kavotia a hosted shot was made on this client (1)'.")
+    "kavotia, Igetis and doohickey guns, the star spawner) is not cancelled, so its shot actor is made on the client "
+    "too, and the drill's kavotia arm must say '[SHOTS-DRILL] FAIL shooter arm=kavotia a hosted shot was made on this client "
+    "(1)', the stars arm '[SHOTS-DRILL] FAIL shooter arm=stars a hosted body ran on this client (1)'.")
 CFG_FLAG(shots_hosted_dissolve_off, "shots_hosted_dissolve_off", "dev", false, "VOTVCOOP_SHOTS_HOSTED_DISSOLVE_OFF",
     "Developer red arm of the shots drill: set on the SHOOTER, never in play. The Erie hold's drag-off born in a client's "
     "own hit is kept, so it stands on the client beside the host's, and the drill's erie arm must say '[SHOTS-DRILL] FAIL "
@@ -51,7 +52,7 @@ CFG_FLAG(shots_hosted_make_off, "shots_hosted_make_off", "dev", false, "VOTVCOOP
     "hosted shot(s) and made 0'.")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|kavotia|igetis|doohickey"
-    "|sonic|erie|hosted_forged",
+    "|sonic|erie|hosted_forged|stars|stars_join",
     "VOTVCOOP_SHOTS_DRILL",
     "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
     "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
@@ -72,6 +73,9 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "The host says DONE PASS once each shot is judged, cued and made by the host; the shooter FAILs at once on a hosted "
     "shot made on its own machine; the watcher passes at the host's DONE on one cue a shot (erie: on the drag-off's mirror "
     "having stood here; it flies until it lands, then is the game's own plush). hosted_forged reports the hold's drag-off from an empty hand: refused 'gun not held', nothing made. "
+    "stars is the star spawner aimed at the ground 1.5 m ahead: the host sticks the stars where the aim strikes, and the "
+    "watcher passes on their mirror standing here; stars_join is stars twice with a new watcher joined between, which "
+    "must find the first. "
     "The "
     "judge's reds forge a report the host must refuse: not_holder (the shooter holds nothing and reports a sticky launcher's "
     "shot: refused as 'gun not held') and impact_over (the shooter holds the pistol and reports a shot of it whose entry "

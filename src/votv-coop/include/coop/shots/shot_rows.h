@@ -20,8 +20,9 @@ enum class Kind : uint8_t { Hitscan, Spawn, Launcher, Hosted };
 // How a client's own hosted shot is kept from being made on its machine: cancel (its body is cancelled at the gate and
 // the report is sent from its PRE), dissolve (its body runs and the shot actor born in it is dissolved at its birth; a
 // body that made none reports nothing), reach (its body runs with its world reach cut: the sonic gun's overlap finds
-// nothing, and the host runs the push). None for every other kind.
-enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach };
+// nothing, and the host runs the push), surface (cancelled as a cancel row's; the host traces the aim and makes the shot
+// actor on the surface it strikes: the star spawner's stars). None for every other kind.
+enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach, Surface };
 
 // How the host bounds a blast's place by the shot: none (no blast), flight (the rocket's speed times its flight time),
 // fixed (a sticky bomb rides what it struck, so only the world bounds it).
@@ -142,6 +143,13 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"erieDrag_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Dissolve, .hostFlag = L"followVelocity"},
+    // The star spawner sticks ceiling stars (a save actor, a world actor here) on the surface its holder looks at, unless that
+    // surface is a loose prop's. Its range bounds the player's look trace the game's own use reads (mainPlayer's hitResult).
+    {.id = 14, .heldClass = L"prop_ceilingstarsSpawn_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 500.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = L"ceilingstars_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Surface},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 
