@@ -58,6 +58,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_obelisk` | the obelisk (8), the vaccine (9), the sky piece (10), the water toy (11), the sauce (12), swept | an obelisk awake and loose, a vaccine used, a sky piece's captures, a toy's flight, a sauce's drops; ops 12 to 16 |
 | `prop_verb_duck_llama` | the duck (13), the llama (14), the dream plush (15), the motion light (16), swept | a duck's quacks, a llama's scare, a plush's evil, a light shown; a quack is asked (op 17) |
 | `prop_verb_argm_argem_arir_pot` | the argm (17), the radiant argem (18), the unwise arir (19), the fillable pot (20), swept | an argm taken (op 18), an argem's feeds, an arir's feeds and slaps, a pot's dirt |
+| `prop_verb_knife_altars` | the ritual knife (21), the furfur altar (22), swept; the rune altar | a knife's blood (op 19), an altar's slots and waking; a rune altar's check near the sender (op 20, no prop) |
 
 ## Who owns what
 

@@ -91,6 +91,7 @@ extern const Family kLampRune;  // prop_verb_lamp_rune.cpp
 extern const Family kObelisk;  // prop_verb_obelisk.cpp
 extern const Family kDuckLlama;  // prop_verb_duck_llama.cpp
 extern const Family kArgmArgemArirPot;  // prop_verb_argm_argem_arir_pot.cpp
+extern const Family kKnifeAltars;  // prop_verb_knife_altars.cpp
 const Family* const* Families();
 
 // ---- the core's helpers for a family ----
