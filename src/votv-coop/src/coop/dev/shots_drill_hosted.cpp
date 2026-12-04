@@ -67,6 +67,7 @@ const wchar_t* HandRowOf(const Spec& sp) {
 
 bool UseItem(const Spec& sp, void* player, void* held) {
     if (sp.use == Use::Hand) return XD::CallHandVerb(held, player, L"playerHandUse_LMB");
+    if (sp.use == Use::Throw) return XD::CallHandVerb(held, player, L"playerHandUse_RMB");
     // The hold's own hit verb, at its own player, as a swing that lands on him calls it.
     if (!XD::WriteInt(held, L"bonks", kBonksBefore)) return false;
     void* fn = R::FindDispatchFunctionCached(R::ClassOf(held), L"playerHitWith");

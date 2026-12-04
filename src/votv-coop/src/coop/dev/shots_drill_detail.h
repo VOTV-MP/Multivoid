@@ -39,8 +39,8 @@ constexpr float kCueRangeCm = 40000.f;
 enum class Show : uint8_t { Trace, Copy, Planted, Prop, Cue, Made };
 
 // How the shooter uses its item: a fun gun's press (its ammo set first), a plain left use (the sonic gun), or a hit with the
-// held item at its own player (the evil Erie hold, its count set one short of its drag-off).
-enum class Use : uint8_t { Gun, Hand, Hit };
+// held item at its own player (the evil Erie hold, its count set one short of its drag-off), a right use (a plunger's throw).
+enum class Use : uint8_t { Gun, Hand, Hit, Throw };
 
 // The first five are the honest arms. not_holder and impact_over are the judge's reds: the shooter FORGES a report the host
 // must refuse (no gun in the hand; an entry whose impulse is 1e9), and the host decides on the refusal. join is the crossbow
@@ -55,7 +55,7 @@ enum class Use : uint8_t { Gun, Hand, Hit };
 // as a player's birth (coop/props/prop_spawn_authoring). The host decides at the birth it accepts, the watcher at the prop.
 // The hosted arms from kavotia on are shots_drill_hosted.cpp's.
 enum class Arm : uint8_t { Pistol, Crossbow, Rpg, Shotgun, Sticky, NotHolder, ImpactOver, Join, ForgedKey, ExtraHits, Flare,
-                           Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged };
+                           Kavotia, Igetis, Doohickey, Sonic, Erie, HostedForged, Plunger };
 
 // One arm: the gun the shooter holds (the game's hand row, class and asset path; null for an arm that holds none), the shot
 // table's row id the host's judge counts it under (a forged arm: the row its report names), how many fire bodies the shooter
