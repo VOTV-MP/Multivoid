@@ -180,6 +180,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"wendigoDreamer_C",           // the wend skull's wendigo, minted by its ignite (prop_wendSkull_C)
     L"wendussy_C",                 // and its ten
     L"fire_C",                     // a ground fire: the bomb bottle's break mints two (prop_bombBottle_C)
+    L"puffballExplosion_C",        // a mature puffball's burst, minted by its break (prop_puffballMature_C)
+    L"mushroomSpore_C",            // and the spores the burst throws
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
