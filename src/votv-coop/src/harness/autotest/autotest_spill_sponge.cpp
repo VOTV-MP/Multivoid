@@ -3,7 +3,8 @@
 //
 // The arms stage the falling body's twin marks as step G does (autotest_spill_world.cpp) and clean them with the game's own verb:
 // a peer walks with the director to a stand beside the place, holds a sponge, turns its view until the player's own trace
-// lands on the place, and clicks the sponge's own playerHandUse_LMB (the sponge wet, as a dip leaves it). Every area clean the
+// lands on the place, and clicks the sponge's own playerHandUse_LMB (the sponge wet, as a dip leaves it); when the trace names a
+// prop (a gib lying on the marks) the peer walks to another stand round the place and aims again. Every area clean the
 // game makes, the sponge's 15 cm sphere included, lowers the decals of one place together, each by its own class's strength.
 // Every wait ends on an event; a bound says INVALID. The staging runs on whichever peer holds the sponge.
 
@@ -11,8 +12,10 @@
 
 #include "coop/dev/director/aim_fan.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/director/stand_check.h"
 #include "coop/player/hand_item.h"
 #include "ue_wrap/actors/bucket.h"
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/grime.h"
@@ -36,6 +39,7 @@ namespace G = ue_wrap::grime;
 namespace HB = coop::hand_item;
 namespace HR = ue_wrap::hit_result;
 namespace R = ue_wrap::reflection;
+namespace SR = ue_wrap::save_record;
 
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr float kAimCm = 10.f;      // the player's trace lands this near the place: the sponge cleans a 15 cm sphere round it
@@ -44,7 +48,11 @@ constexpr int kWalkBoundS = 60;     // the director's own deadline for a walk of
 constexpr int kAimBoundS = 10;      // the player stands in reach, so the nearest poses of the fan name the place
 constexpr int kHandBoundS = 10;     // the sponge stands in the hand within a tick or two of the pickup
 constexpr int kStrokeBoundS = 3;    // a click's stroke lands 0.25 s after it
-constexpr int kDeadClicks = 6;      // clicks in a row that moved no mark end the arm INVALID
+constexpr int kDeadClicks = 6;      // clicks in a row that moved no mark: the player steps to another stand past a prop, else INVALID
+constexpr float kStepReachCm = 50.f;   // a walk to a checked stand ends this near it
+constexpr float kSameStandCm = 50.f;   // a ring point this near a stand already tried is that stand
+constexpr int kMaxStands = 8;       // the ring's points: the stands a blocked sponge tries, at most
+constexpr float kStandStepRad = 0.78539816f;   // 45 degrees: the bearing moves on this much for each next stand
 constexpr int kMaxClicks = 400;
 constexpr float kMovedProcess = 0.001f;
 
@@ -90,11 +98,40 @@ std::string TraceText(const Row& spot) {
     return text;
 }
 
-// This peer walked by the director (never a teleport) to within kStandCm of `spot`, flat, over the NavMesh. The walk comes first:
+// Whether the player's own trace blocks on a prop (Aprop_C or below), as a gib of the falling body does when it lies on the marks.
+// Game thread.
+bool NamesProp() {
+    HR::Hit h;
+    void* const me = Me();
+    return me && HR::ReadField(me, L"hitResult", &h) && h.blocking && h.actor && SR::IsPropClass(R::ClassOf(h.actor));
+}
+
+// The view turned, a pose of the director's fan at a time, until the player's own trace lands within kAimCm of `at`; with
+// `pastProp` the trace must also name no prop, so the cursor goes round one lying on the place. False when the fan holds every
+// pose or the bound passes first.
+bool AimAt(const ue_wrap::FVector& at, bool pastProp) {
+    coop::director::AimFan fan;
+    bool failed = false;
+    const bool aimed = WaitFor([&] {
+        HR::Hit h;
+        void* const me = Me();
+        bool on = false;
+        if (me && HR::ReadField(me, L"hitResult", &h) && h.blocking) {
+            const float dx = h.location.X - at.X, dy = h.location.Y - at.Y, dz = h.location.Z - at.Z;
+            on = dx * dx + dy * dy + dz * dz <= kAimCm * kAimCm && !(pastProp && NamesProp());
+        }
+        const auto st = fan.Tick(me, at, on);
+        failed = st == coop::director::AimFan::State::Failed;
+        return st != coop::director::AimFan::State::Working;
+    }, kAimBoundS);
+    return aimed && !failed;
+}
+
+// This peer walked by the director (never a teleport) to within `reachCm` of `to`, flat, over the NavMesh. The walk comes first:
 // it drops what the hand holds when it starts. False with the reason when it does not start or does not arrive.
-bool WalkToStand(const Row& spot, std::string& why) {
+bool WalkTo(const ue_wrap::FVector& to, float reachCm, std::string& why) {
     std::shared_ptr<coop::director::BackgroundWalk> walk;
-    OnGameThread([&] { walk = coop::director::StartBackgroundWalk(spot.at, kStandCm, kWalkBoundS); });
+    OnGameThread([&] { walk = coop::director::StartBackgroundWalk(to, reachCm, kWalkBoundS); });
     if (!walk) {
         why = "the director's walk to the stand beside the marks did not start";
         return false;
@@ -106,6 +143,22 @@ bool WalkToStand(const Row& spot, std::string& why) {
     }
     if (walk->state.load() != 1) {
         why = "the director's walk to the stand beside the marks did not arrive";
+        return false;
+    }
+    return true;
+}
+
+// A sponge this peer spawned and holds, standing in its hand. False with the reason.
+bool HoldInHand(std::string& why) {
+    if (!HoldSponge()) {
+        why = "this peer could not spawn and hold a sponge";
+        return false;
+    }
+    if (!WaitFor([&] {
+            void* const hand = HB::LocalHandActor();
+            return hand && R::ClassNameOf(hand) == kSpongeCls;
+        }, kHandBoundS)) {
+        why = "the sponge never stood in this peer's hand";
         return false;
     }
     return true;
@@ -145,6 +198,91 @@ void Release() {
         ue_wrap::ParamFrame f(fn);
         if (me && fn && f.valid() && f.Set<void*>(L"player", me)) ue_wrap::Call(hand, f);
     });
+}
+
+// The stands a blocked sponge has tried round one place, the walls of its search, and what its traces named.
+struct Stands {
+    std::vector<ue_wrap::FVector> tried;   // the stand the player was at first, then each ring point walked to
+    float bearing = 0.f;                   // the last bearing a ring was asked on, from the place
+    int asked = 0;                         // rings asked, at most kMaxStands
+    bool begun = false;
+    std::string first;                     // what the trace named at the first stand
+    std::string last;                      // what it named at the last stand tried
+};
+
+// The next stand round `spot`: the ring of kStandCm at the place's own floor height, on the bearing of the last one plus 45 degrees
+// (the first bearing: from the place to the player's stand, plus 45), the first point that passes the director's stand check and
+// lies kSameStandCm or more from every stand tried. False with `why` when no ring has one. Game thread.
+bool NextStand(const Row& spot, Stands& s, ue_wrap::FVector& stand, std::string& why) {
+    void* const me = Me();
+    ue_wrap::FVector now{};
+    if (!me || !E::TryGetActorLocation(me, now)) {
+        why = "the player's own place could not be read";
+        return false;
+    }
+    if (!s.begun) {
+        s.begun = true;
+        s.tried.push_back(now);
+        s.bearing = std::atan2(now.Y - spot.at.Y, now.X - spot.at.X);
+    }
+    why = "every stand of the ring was tried";
+    while (s.asked < kMaxStands) {
+        ++s.asked;
+        s.bearing += kStandStepRad;
+        const char* refusal = "";
+        ue_wrap::FVector p{};
+        if (!coop::director::RingStand(me, spot.at, kStandCm, std::cos(s.bearing), std::sin(s.bearing), spot.at.Z, nullptr, &p, &refusal)) {
+            why = refusal;
+            return false;
+        }
+        bool seen = false;
+        for (const ue_wrap::FVector& t : s.tried)
+            if (std::hypot(p.X - t.X, p.Y - t.Y) < kSameStandCm) seen = true;
+        if (seen) continue;
+        s.tried.push_back(p);
+        stand = p;
+        return true;
+    }
+    return false;
+}
+
+enum class Step { Ready, Blocked, Failed };
+
+// The strokes made ready from `stand`: this peer walked there by the director, holds a sponge again (a walk drops the hand), and
+// turned its view to a pose whose trace lands on the place and names no prop. Blocked: no pose of the fan did. Failed: a walk or
+// the hold did not go, `why` says which.
+Step StrokeFromStand(const Row& spot, const ue_wrap::FVector& stand, std::string& why) {
+    if (!WalkTo(stand, kStepReachCm, why) || !HoldInHand(why)) return Step::Failed;
+    return AimAt(spot.at, true) ? Step::Ready : Step::Blocked;
+}
+
+// Six clicks moved no mark. When the player's trace names a prop, a player steps aside: the director walks this peer to the next
+// stand round the place and the view is aimed again, stand after stand until one has a line to the place past the prop. False with the
+// arm's INVALID text when the trace names no prop, a walk fails, or every stand tried is blocked.
+bool StepAside(const Row& spot, Stands& s, std::string& why) {
+    bool prop = false;
+    OnGameThread([&] {
+        prop = NamesProp();
+        if (prop && s.first.empty()) s.first = TraceText(spot);
+        if (!prop) why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + TraceText(spot);
+    });
+    if (!prop) return false;
+    for (;;) {
+        ue_wrap::FVector stand{};
+        bool found = false;
+        std::string none;
+        OnGameThread([&] { found = NextStand(spot, s, stand, none); });
+        if (!found) {
+            why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + s.first + "; " +
+                  std::to_string(s.tried.empty() ? 0 : s.tried.size() - 1) + " other stand(s) round the place were tried, none with a line to it past a prop" +
+                  (s.last.empty() ? "" : " (the last trace: " + s.last + ")") + " -- " + none;
+            return false;
+        }
+        const Step r = StrokeFromStand(spot, stand, why);
+        if (r == Step::Ready) return true;
+        if (r == Step::Failed) return false;
+        OnGameThread([&] { s.last = TraceText(spot); });
+    }
 }
 
 }  // namespace
@@ -192,33 +330,8 @@ std::string Text(const std::vector<float>& v, const char* sep) {
 }
 
 bool StageSponge(const Row& spot, std::string& why) {
-    if (!WalkToStand(spot, why)) return false;
-    if (!HoldSponge()) {
-        why = "this peer could not spawn and hold a sponge";
-        return false;
-    }
-    if (!WaitFor([&] {
-            void* const hand = HB::LocalHandActor();
-            return hand && R::ClassNameOf(hand) == kSpongeCls;
-        }, kHandBoundS)) {
-        why = "the sponge never stood in this peer's hand";
-        return false;
-    }
-    coop::director::AimFan fan;
-    bool failed = false;
-    const bool aimed = WaitFor([&] {
-        HR::Hit h;
-        void* const me = Me();
-        bool on = false;
-        if (me && HR::ReadField(me, L"hitResult", &h) && h.blocking) {
-            const float dx = h.location.X - spot.at.X, dy = h.location.Y - spot.at.Y, dz = h.location.Z - spot.at.Z;
-            on = dx * dx + dy * dy + dz * dz <= kAimCm * kAimCm;
-        }
-        const auto st = fan.Tick(me, spot.at, on);
-        failed = st == coop::director::AimFan::State::Failed;
-        return st != coop::director::AimFan::State::Working;
-    }, kAimBoundS);
-    if (!aimed || failed) {
+    if (!WalkTo(spot.at, kStandCm, why) || !HoldInHand(why)) return false;
+    if (!AimAt(spot.at, false)) {
         OnGameThread([&] { why = "the view never turned until the player's trace landed on the place: " + TraceText(spot); });
         return false;
     }
@@ -231,6 +344,7 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
         return false;
     }
     int dead = 0;
+    Stands stands;   // the stands a block has tried, over the whole run of strokes
     for (int click = 0; click < kMaxClicks; ++click) {
         bool finished = false;
         Sig before;
@@ -251,8 +365,8 @@ bool StrokeUntil(const Row& spot, const std::function<bool()>& done, std::string
         Release();
         dead = moved ? 0 : dead + 1;
         if (dead >= kDeadClicks) {
-            OnGameThread([&] { why = std::to_string(kDeadClicks) + " clicks of the sponge moved no mark: " + TraceText(spot); });
-            return false;
+            if (!StepAside(spot, stands, why)) return false;
+            dead = 0;
         }
         if (!moved && !Wet()) {
             why = "the sponge's enterWater did not run";
