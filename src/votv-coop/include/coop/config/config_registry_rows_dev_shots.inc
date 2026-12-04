@@ -8,16 +8,16 @@ CFG_FLAG(shots_refused_key_off, "shots_refused_key_off", "dev", false, "VOTVCOOP
     "refused-key arm must say FAIL at the entry applied.")
 CFG_FLAG(shots_holder_off, "shots_holder_off", "dev", false, "VOTVCOOP_SHOTS_HOLDER_OFF",
     "Developer red arm of the shots drill: set on the HOST, never in play. The judge does not ask whether the shooter held "
-    "the row's gun, so a report with no gun in the hand is judged and the drill's holder arm must say FAIL at the judged "
-    "line.")
+    "the row's gun, so a report with no gun in the hand is judged and the drill's not_holder arm must say FAIL at the "
+    "judged report.")
 CFG_FLAG(shots_hitsleft_off, "shots_hitsleft_off", "dev", false, "VOTVCOOP_SHOTS_HITSLEFT_OFF",
     "Developer red arm of the shots drill: set on the HOST, never in play. The judge does not count a shot's hits against the "
     "row's total, so two shotgun entries of 20 each (each under the boundary's 24) are both applied and the drill's "
     "hits-left arm must say FAIL at the second entry applied.")
 CFG_FLAG(shots_impact_bound_off, "shots_impact_bound_off", "dev", false, "VOTVCOOP_SHOTS_IMPACT_BOUND_OFF",
     "Developer red arm of the shots drill: set on the HOST, never in play. The receive boundary does not bound a hit "
-    "entry's impulse by 1e7 (a part that is not a number is still refused), so an entry of 1e9 reaches the judge and the "
-    "drill's impact arm must say FAIL at the entry applied.")
+    "entry's impulse by 1e7 (a part that is not a number is still refused), so a report whose entry carries 1e9 reaches the "
+    "judge and the drill's impact_over arm must say FAIL at the judged report.")
 CFG_FLAG(shots_blast_spent_off, "shots_blast_spent_off", "dev", false, "VOTVCOOP_SHOTS_BLAST_SPENT_OFF",
     "Developer red arm of the shots drill: set on the HOST, never in play. A shot whose blast already happened is not "
     "marked spent, so a second blast request that names the same rocket is performed again and the drill's blast-spent "
@@ -30,13 +30,19 @@ CFG_FLAG(shots_show_kinematic_off, "shots_show_kinematic_off", "dev", false, "VO
     "Developer red arm of the shots drill: set on the peer that SHOWS the shot, never in play. A show copy of a rocket or a "
     "bolt keeps its tick, its physics and its collision, and is not moved by the lane, so its own Blueprint runs on it "
     "and the drill's kinematic arm must say FAIL at the show copy ticked line.")
-CFG_ENUM(shots_drill, "shots_drill", "dev", "off", "off|pistol|crossbow|rpg|shotgun|sticky", "VOTVCOOP_SHOTS_DRILL",
+CFG_ENUM(shots_drill, "shots_drill", "dev", "off", "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join",
+    "VOTVCOOP_SHOTS_DRILL",
     "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
     "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
     "says it is ready in the lobby chat; the shooter holds its own and fires its gun once the host has (the pistol three "
     "times, one a press) at a spot about 15 m ahead (the rpg at the ground 20 m ahead). The host says DONE PASS once the "
     "shot was judged with no refusal and its cue sent (the rpg: and its blast accepted and SPENT sent; the sticky: judged "
     "once); the watcher says DONE PASS once the cue was shown (a trace row: the muzzle flash on the shooter's mirror; the "
-    "crossbow and the rpg: a copy of the right class, then its end by spent, impact or life; the sticky: no copy). Lines "
-    "are tagged [SHOTS-DRILL]; a FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. The reds are "
-    "the shots_* rows of this file.")
+    "crossbow and the rpg: a copy of the right class, then its end by spent, impact or life; the sticky: no copy). The "
+    "judge's reds forge a report the host must refuse: not_holder (the shooter holds nothing and reports a sticky launcher's "
+    "shot: refused as 'gun not held') and impact_over (the shooter holds the pistol and reports a shot of it whose entry "
+    "carries an impulse of 1e9: refused by the receive boundary); the host says DONE PASS on that refusal and FAIL when "
+    "the report is judged, and the watcher must see nothing. join is the crossbow shot twice, with a new watcher joined "
+    "between the shots (mp.py --rejoin --rejoin-role client2): the second watcher must show exactly the second shot, one "
+    "copy. Lines are tagged [SHOTS-DRILL]; a FAIL is '[SHOTS-DRILL] FAIL <role>', an unjudged bound 'ABANDONED INVALID'. "
+    "The reds are the shots_* rows of this file.")

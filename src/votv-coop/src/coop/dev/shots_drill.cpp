@@ -8,29 +8,45 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/dev/drill_chat.h"
 #include "coop/player/players_registry.h"
+#include "coop/shots/shot_counters.h"
 
 #include "ue_wrap/core/log.h"
 
 #include <cstdarg>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace coop::dev::shots_drill {
 namespace detail {
 namespace {
 
+// The forged arms' reasons are the lane's own texts, written here as the drill's literals: the boundary's for an entry whose
+// impulse is past its bound (coop/dispatch/event_dispatch_shots.cpp), the judge's for a report with no gun in the hand.
 constexpr Spec kSpecs[] = {
     {"pistol", Arm::Pistol, 1, L"fungun_pistol", L"prop_funGun_pistol_C", L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C",
-     3, Show::Trace, nullptr, false, false},
+     3, Show::Trace, nullptr, false, false, nullptr, false},
     {"crossbow", Arm::Crossbow, 4, L"fungun_crossbow", L"prop_funGun_crossbow_C",
-     L"/Game/objects/prop_funGun_crossbow.prop_funGun_crossbow_C", 1, Show::Copy, L"crossbowBolt_C", false, false},
+     L"/Game/objects/prop_funGun_crossbow.prop_funGun_crossbow_C", 1, Show::Copy, L"crossbowBolt_C", false, false, nullptr,
+     false},
     {"rpg", Arm::Rpg, 5, L"fungun_rpg", L"prop_funGun_rpg_C", L"/Game/objects/prop_funGun_rpg.prop_funGun_rpg_C", 1,
-     Show::Copy, L"prop_rocket_C", true, true},
+     Show::Copy, L"prop_rocket_C", true, true, nullptr, false},
     {"shotgun", Arm::Shotgun, 2, L"fungun_shotgun", L"prop_funGun_shotgun_C",
-     L"/Game/objects/prop_funGun_shotgun.prop_funGun_shotgun_C", 1, Show::Trace, nullptr, false, false},
+     L"/Game/objects/prop_funGun_shotgun.prop_funGun_shotgun_C", 1, Show::Trace, nullptr, false, false, nullptr, false},
     {"sticky", Arm::Sticky, 6, L"fungun_sticky", L"prop_funGun_stickyLauncher_C",
-     L"/Game/objects/prop_funGun_stickyLauncher.prop_funGun_stickyLauncher_C", 1, Show::Planted, nullptr, false, false},
+     L"/Game/objects/prop_funGun_stickyLauncher.prop_funGun_stickyLauncher_C", 1, Show::Planted, nullptr, false, false, nullptr,
+     false},
+    // The shooter holds nothing and reports a sticky launcher's shot.
+    {"not_holder", Arm::NotHolder, 6, nullptr, nullptr, nullptr, 0, Show::Planted, nullptr, false, false, "gun not held", false},
+    // The shooter holds the pistol and reports a shot of it whose one entry carries an impulse of 1e9.
+    {"impact_over", Arm::ImpactOver, 1, L"fungun_pistol", L"prop_funGun_pistol_C",
+     L"/Game/objects/prop_funGun_pistol.prop_funGun_pistol_C", 0, Show::Trace, nullptr, false, false,
+     "hit entry impact out of range", false},
+    // The crossbow, shot once with the first watcher and once after a new one has joined.
+    {"join", Arm::Join, 4, L"fungun_crossbow", L"prop_funGun_crossbow_C",
+     L"/Game/objects/prop_funGun_crossbow.prop_funGun_crossbow_C", 1, Show::Copy, L"crossbowBolt_C", false, false, nullptr, true},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {
@@ -87,8 +103,32 @@ void Invalid(const char* role, const Spec& sp, const char* fmt, ...) {
 bool Past(Clock::time_point t, std::chrono::seconds bound) { return Clock::now() - t >= bound; }
 
 std::string WatcherReadyLine(const Spec& sp) { return std::string("shots-drill watcher-ready ") + sp.name; }
-std::string HostReadyLine(const Spec& sp) { return std::string("shots-drill host-ready ") + sp.name; }
+
+std::vector<std::string> WatcherReadyTails(const Spec& sp) {
+    std::vector<std::string> tails;
+    coop::dev::drill_chat::SeenRestsOf(WatcherReadyLine(sp) + " ", &tails);
+    return tails;
+}
+
+std::string HostReadyPrefix(const Spec& sp) { return std::string("shots-drill host-ready ") + sp.name; }
+
+std::string HostReadyLine(const Spec& sp, int life) {
+    return sp.join ? HostReadyPrefix(sp) + " life=" + std::to_string(life) : HostReadyPrefix(sp);
+}
+
 std::string HostDonePrefix(const Spec& sp) { return std::string("shots-drill host-done ") + sp.name + " "; }
+
+std::string HostDoneLife(const Spec& sp, int life) {
+    return sp.join ? HostDonePrefix(sp) + "life=" + std::to_string(life) : HostDonePrefix(sp);
+}
+
+std::string HostDoneHead(const Spec& sp, int life) { return sp.join ? "life=" + std::to_string(life) + " " : std::string(); }
+
+const char* RisenReason(const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base) {
+    for (size_t i = 0; i < now.nReasons; ++i)
+        if (now.reasons[i].why && now.reasons[i].n > coop::shots::RefusedFor(base, now.reasons[i].why)) return now.reasons[i].why;
+    return "?";
+}
 
 }  // namespace detail
 
@@ -101,7 +141,7 @@ void Tick(coop::net::Session* s) {
     }
     if (!s->running() || s->role() != coop::net::Role::Client) return;
     const uint8_t slot = coop::players::Registry::Get().LocalPeerId();
-    if (slot == detail::kShooterSlot) detail::ShooterTick(*sp);
+    if (slot == detail::kShooterSlot) detail::ShooterTick(*s, *sp);
     else if (slot == detail::kWatcherSlot) detail::WatcherTick(*sp);
 }
 

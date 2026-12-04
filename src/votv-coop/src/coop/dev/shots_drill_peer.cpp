@@ -5,6 +5,9 @@
 //   watcher: holds its guard, takes its counters, says it is ready, and decides at its own show: a trace row's muzzle flash
 //     on the shooter's mirror, a copy's class and its end, the sticky's no copy. A FAIL is said at once; a PASS is said once
 //     the host's DONE line has been read too, so the watcher's line is the run's last.
+// A forged arm (shots_drill_reds.cpp) has the shooter send one report the host must refuse, and the watcher show nothing. The
+// join arm has the shooter fire twice: its first watcher ends on a "life-1 shown" line, the rig replaces that watcher with a
+// new one, and the shooter fires again on the host's life-2 ready line, which the new watcher must show as exactly one copy.
 
 #include "shots_drill_detail.h"  // co-located private header (src tree, not include/)
 
@@ -13,6 +16,8 @@
 #include "coop/dev/director/director.h"  // LookAt
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/net/net_clock.h"
+#include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/join_membership_sweep.h"
@@ -69,16 +74,9 @@ float Dist(const Vec& a, const Vec& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
-// The first refusal reason of this peer's lane that rose since `base`, for a line.
-const char* RisenReason(const SH::LaneCounters& now, const SH::LaneCounters& base) {
-    for (size_t i = 0; i < now.nReasons; ++i)
-        if (now.reasons[i].why && now.reasons[i].n > SH::RefusedFor(base, now.reasons[i].why)) return now.reasons[i].why;
-    return "?";
-}
-
 // ---- the shooter ----
 
-enum class SP : uint8_t { Setup, WaitHost, Take, Held, Aim, Fire, Watch, Done };
+enum class SP : uint8_t { Setup, WaitHost, Take, Held, Aim, Fire, Forge, Watch, Done };
 
 struct Shooter {
     SP                phase = SP::Setup;
@@ -87,6 +85,7 @@ struct Shooter {
     bool              armed = false;  // the first press has set the ammo and taken the baseline
     uint16_t          seq0 = 0;
     int               presses = 0;
+    int               life = 1;       // the join arm's second shot is the second life's
     SH::LaneCounters  sh0{};
     std::string       hostReady, hostDone;
 };
@@ -201,15 +200,37 @@ void Fire(const Spec& sp, void* player) {
         ShooterInvalid(sp, "%d press(es) made %d of %d fire bodies within the bound", s.presses, bodies, sp.shots);
 }
 
+// A forged arm's one message: the report goes out on the session's own send, from the camera to the aim spot when the shooter
+// holds a gun (the report's shot is then a real trace's), else from the shooter's own place.
+void Forge(coop::net::Session& net, const Spec& sp, void* player) {
+    Shooter& s = g_s;
+    Vec origin{}, end{};
+    if (sp.cls) {
+        origin = E::GetCameraLocation();
+        end = s.aim;
+    } else if (!E::TryGetActorLocation(player, origin)) {
+        return ShooterInvalid(sp, "the shooter's own place is unreadable");
+    } else {
+        end = origin;
+    }
+    s.sh0 = SH::GetCounters();
+    if (!SendForged(net, sp, origin, end)) {
+        Fail("shooter", sp, "the forged report was not sent");
+        return ShooterEnd();
+    }
+    Info("shooter forged arm=%s a report of row %u (refusal wanted: '%s')", sp.name, static_cast<unsigned>(sp.rowId), sp.refuses);
+    Enter(SP::Watch);
+}
+
 }  // namespace
 
-void ShooterTick(const Spec& sp) {
+void ShooterTick(coop::net::Session& net, const Spec& sp) {
     Shooter& s = g_s;
     if (s.phase == SP::Done) return;
     Edge(s.startAt);
     if (s.hostReady.empty()) {
-        s.hostReady = HostReadyLine(sp);
-        s.hostDone = HostDonePrefix(sp);
+        s.hostReady = HostReadyLine(sp, 1);
+        s.hostDone = HostDoneLife(sp, 1);
         DC::SeenHas(s.hostReady);  // arms the chat history before the host speaks
     }
     void* player = coop::players::Registry::Get().Local();
@@ -220,12 +241,13 @@ void ShooterTick(const Spec& sp) {
             if (Past(s.startAt, kBound)) ShooterInvalid(sp, "the shooter never settled with its guard held");
             return;
         }
-        if (!XD::ResolveClass(sp.cls, sp.path)) return ShooterInvalid(sp, "the gun's class is neither loaded nor loadable");
+        if (sp.cls && !XD::ResolveClass(sp.cls, sp.path)) return ShooterInvalid(sp, "the gun's class is neither loaded nor loadable");
         return Enter(SP::WaitHost);
     }
     case SP::WaitHost:
-        if (DC::SeenHas(s.hostReady)) return Enter(SP::Take);
-        if (Past(s.stepAt, kBound)) ShooterInvalid(sp, "the host never said it was ready");
+        // The second life's ready line comes after a relaunched watcher has booted and joined: its own, longer bound.
+        if (DC::SeenHas(s.hostReady)) return Enter(s.life == 2 ? SP::Aim : sp.cls ? SP::Take : SP::Forge);
+        if (Past(s.stepAt, s.life == 2 ? kRejoinBound : kBound)) ShooterInvalid(sp, "the host never said it was ready");
         return;
     case SP::Take:
         if (!coop::dev::drill_hand::TakeIntoHandNow(sp.handRow, sp.cls)) return ShooterInvalid(sp, "the hand could not take the gun");
@@ -240,7 +262,7 @@ void ShooterTick(const Spec& sp) {
             ShooterInvalid(sp, "the hand never held the gun: holding_actor is %s", XD::HeldClassName(player).c_str());
         return;
     case SP::Aim:
-        if (AimAt(player, s.aim)) return Enter(SP::Fire);
+        if (AimAt(player, s.aim)) return Enter(sp.refuses ? SP::Forge : SP::Fire);
         if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the camera never reached the aim");
         return;
     case SP::Fire:
@@ -248,12 +270,24 @@ void ShooterTick(const Spec& sp) {
         Fire(sp, player);
         if (s.armed && (s.phase == SP::Fire || s.phase == SP::Watch)) LaneBroken(sp);
         return;
+    case SP::Forge:
+        if (!player) return;
+        return Forge(net, sp, player);
     case SP::Watch:
         if (LaneBroken(sp)) return;
         if (DC::SeenHas(s.hostDone)) {
             const SH::LaneCounters c = SH::GetCounters();
-            Info("shooter finished arm=%s reports=%llu hits=%llu", sp.name, U(c.reportsSent - s.sh0.reportsSent),
+            Info("shooter finished arm=%s life=%d reports=%llu hits=%llu", sp.name, s.life, U(c.reportsSent - s.sh0.reportsSent),
                  U(c.hitMsgsSent - s.sh0.hitMsgsSent));
+            if (sp.join && s.life == 1) {
+                // The first shot is judged. The second waits on the host's life-2 ready line, said once a new watcher is in.
+                s.life = 2;
+                s.hostReady = HostReadyLine(sp, 2);
+                s.hostDone = HostDoneLife(sp, 2);
+                s.armed = false;
+                s.presses = 0;
+                return Enter(SP::WaitHost);
+            }
             return ShooterEnd();
         }
         if (Past(s.stepAt, kBound)) ShooterInvalid(sp, "the host never said it was done");
@@ -327,6 +361,14 @@ void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff
     Watcher& w = g_w;
     const SH::LaneCounters& b = w.base;
     if (w.pending) return;
+    if (sp.refuses) {
+        // A forged arm: the host refuses the report, so no cue exists and nothing may be shown.
+        if (c.showCosmetic > b.showCosmetic || c.showsSpawned > b.showsSpawned)
+            return WatcherFail(sp, "a shot the host must refuse was shown (cosmetic=%llu spawned=%llu)",
+                               U(c.showCosmetic - b.showCosmetic), U(c.showsSpawned - b.showsSpawned));
+        if (hostDone) return Pending("nothing was shown for the refused report");
+        return;
+    }
     if (sp.show == Show::Trace) {
         if (c.showNoMirror > b.showNoMirror)
             return WatcherFail(sp, "the cue came with no hand mirror of the shooter to play it on (no_mirror=%llu)",
@@ -362,7 +404,8 @@ void WatcherTick(const Spec& sp) {
     if (w.phase == WP::Done) return;
     Edge(w.startAt);
     if (w.hostReady.empty()) {
-        w.hostReady = HostReadyLine(sp);
+        // Either life's line: a watcher that joined for the second life reads only the lines said after its join.
+        w.hostReady = HostReadyPrefix(sp);
         w.hostDone = HostDonePrefix(sp);
         DC::SeenHas(w.hostReady);  // arms the chat history before the host speaks
     }
@@ -372,7 +415,11 @@ void WatcherTick(const Spec& sp) {
             return;
         }
         w.base = SH::GetCounters();
-        DC::Say(WatcherReadyLine(sp));
+        // The host's shooter fires only after this peer says it is ready, so a show copy before that is a shot from before
+        // the join, which the host must not have told a joiner of.
+        if (sp.join && w.base.showsSpawned)
+            return WatcherFail(sp, "%llu show copy(ies) spawned at the join, before any shot of this life", U(w.base.showsSpawned));
+        DC::Say(sp.join ? WatcherReadyLine(sp) + " " + std::to_string(coop::net::NowMs()) : WatcherReadyLine(sp));
         w.phase = WP::Watch;
         w.watchAt = Clock::now();
         Info("watcher ready arm=%s (guard held, baseline taken)", sp.name);
@@ -402,12 +449,23 @@ void WatcherTick(const Spec& sp) {
             if (Past(w.watchAt, kBound)) WatcherInvalid(sp, "the host never said it was done");
             return;
         }
+        if (sp.join) {
+            // One shot a life, so one copy: a second is a copy of a shot from before this watcher joined.
+            if (c.showsSpawned - w.base.showsSpawned != 1)
+                return WatcherFail(sp, "%llu show copies spawned for one shot of this life", U(c.showsSpawned - w.base.showsSpawned));
+            if (rest.compare(0, 6, "life=1") == 0) {
+                // The first life's end is the rig's rejoin marker: the run kills this watcher and a new one joins.
+                Info("watcher life-1 shown arm=%s %s", sp.name, w.passText);
+                return WatcherEnd();
+            }
+        }
         Info("watcher DONE PASS arm=%s %s", sp.name, w.passText);
         return WatcherEnd();
     }
     // The host says no cue was sent and nothing was shown: the cue is what is missing.
     if (cueOff) return WatcherFail(sp, "cue NOT played: the host says cue=off (no ShotCue was sent), nothing was shown");
-    if (Past(w.watchAt, kBound)) WatcherInvalid(sp, "no cue was shown within the bound");
+    if (Past(w.watchAt, kBound))
+        WatcherInvalid(sp, sp.refuses ? "the host never said it was done" : "no cue was shown within the bound");
 }
 
 void WatcherReset() {

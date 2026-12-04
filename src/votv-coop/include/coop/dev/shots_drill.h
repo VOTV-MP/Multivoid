@@ -1,6 +1,7 @@
-// coop/dev/shots_drill.h -- [dev] the shot mechanism's drill (ini shots_drill=off|pistol|crossbow|rpg|shotgun|sticky / env
-// VOTVCOOP_SHOTS_DRILL), on THREE peers: the host, the client in slot 1 (the shooter) and the client in slot 2 (the watcher),
-// as `mp.py smoke --observer --host-fresh` launches them. Set on every peer; a peer reads its role from its slot.
+// coop/dev/shots_drill.h -- [dev] the shot mechanism's drill (ini shots_drill, env VOTVCOOP_SHOTS_DRILL), on THREE peers: the
+// host, the client in slot 1 (the shooter) and the client in slot 2 (the watcher), as `mp.py smoke --observer --host-fresh`
+// launches them. Set on every peer; a peer reads its role from its slot. not_holder and impact_over forge a report the host
+// must refuse (shots_drill_reds.cpp); join is the crossbow twice, a new watcher joined between (mp.py --rejoin-role client2).
 //   host     holds the gamemode's gun rule, checks the two clients stand within the cue's range, says it is ready in the
 //            lobby chat, then judges its own counters: the shot judged with no refusal and its cue sent (the rpg: and its
 //            blast accepted and its SPENT sent; the sticky: judged exactly once).
