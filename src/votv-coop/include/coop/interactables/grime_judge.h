@@ -80,6 +80,9 @@ public:
 uintptr_t OpenVerb();
 bool TakeHeld(void* decal);
 
+// Whether the seam did not go on: a destroy a verb ran is then already done, and its POST asks zero after the fact. Game thread.
+bool HoldIsOff();
+
 // DEV-DRILL ONLY: what the lane has done in this process, read by the drills that judge it; and the rain's roof test the
 // judge runs on the host's copy, which a drill's pick of a decal the rain washes asks too (true: no WorldStatic object
 // within the trace above the decal). Game thread.

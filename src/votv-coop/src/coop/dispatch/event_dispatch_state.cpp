@@ -11,6 +11,7 @@
 #include "coop/player/sleep_sync.h"
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
+#include "coop/world/spill_sync.h"
 #include "coop/items/player_inventory_sync.h"  // the inventory blob receiver
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
@@ -306,8 +307,7 @@ bool HandleStateEvent(net::Session& session,
     case net::ReliableKind::DecalDrainDone: {
         // One grime decal's wire (coop/interactables/grime_decal_wire is the receive boundary, run before any row reaches a
         // lane): GrimeState's GrimeChange (the host's fall, end and answer to a client; a client's ask to the host), and the
-        // host's DecalBind and DecalDrainDone. The lanes' receivers join this case with their own commits; until then a row that
-        // passed the boundary is counted and dropped.
+        // host's DecalBind and DecalDrainDone. What passes the boundary reaches the host's judge or the client's decal inbox.
         const size_t want = msg.kind == net::ReliableKind::GrimeState  ? sizeof(net::GrimeChange)
                             : msg.kind == net::ReliableKind::DecalBind ? sizeof(net::DecalBindPayload)
                                                                        : sizeof(net::DecalDrainDonePayload);
@@ -325,20 +325,18 @@ bool HandleStateEvent(net::Session& session,
             net::GrimeChange change{};
             std::memcpy(&change, msg.payload, sizeof(change));
             if (!coop::grime_decal_wire::AdmitChange(change, senderSlot, hostRole)) break;
-            // A client's ask goes to the host's judge; the host's changes to a client are the lane's, not wired yet.
-            if (hostRole) {
-                coop::grime_judge::OnAsk(session, change, senderSlot);
-                break;
-            }
+            // A client's ask goes to the host's judge; the host's changes join the client's decal inbox.
+            if (hostRole) coop::grime_judge::OnAsk(session, change, senderSlot);
+            else coop::spill_sync::OnGrimeChange(change);
         } else if (msg.kind == net::ReliableKind::DecalBind) {
             net::DecalBindPayload bind{};
             std::memcpy(&bind, msg.payload, sizeof(bind));
-            if (!coop::grime_decal_wire::AdmitBind(bind, senderSlot, hostRole)) break;
-        } else if (!coop::grime_decal_wire::AdmitDrainDone(senderSlot, hostRole)) {
-            break;
+            if (coop::grime_decal_wire::AdmitBind(bind, senderSlot, hostRole)) coop::spill_sync::OnDecalBind(bind);
+        } else if (coop::grime_decal_wire::AdmitDrainDone(senderSlot, hostRole)) {
+            net::DecalDrainDonePayload done{};
+            std::memcpy(&done, msg.payload, sizeof(done));
+            coop::spill_sync::OnDecalDrainDone(done);
         }
-        static uint32_t s_unhandled = 0;
-        if (++s_unhandled == 1) UE_LOGI("event_feed: the grime decal wire's lanes are not wired yet -- admitted rows are dropped");
         break;
     }
     case net::ReliableKind::TrashPileState: {

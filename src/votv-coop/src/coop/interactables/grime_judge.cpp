@@ -534,6 +534,8 @@ bool TakeHeld(void* decal) {
     return held;
 }
 
+bool HoldIsOff() { return g_seamSettled && !g_seamFn; }
+
 
 // The decals a sender's queue could not take, answered with the host's value, a few a tick: a refusal of a known decal is never
 // silent, so the asker's lowered copy is raised back, and a decal refused again before its answer is one answer (a set).

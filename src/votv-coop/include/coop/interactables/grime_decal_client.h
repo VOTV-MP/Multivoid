@@ -1,0 +1,58 @@
+// coop/interactables/grime_decal_client.h -- a client binds the host's decal elements to the decals of its own world.
+//
+// The host names every grime decal by an element id (coop/interactables/grime_decal_host) and tells a client each id in a
+// DecalBind: the decal's class, its place (the location's float bits), its orientation and how many of its place the host
+// holds. The client keeps those elements in a table of its own with no registry row (a registry slot held here would refuse the
+// host's reissue of that id to a prop), and an index of the decals it has met and not bound, filled by the scan hub's pass and by
+// the spill lane's make and claim. A bind takes the unbound decal at its place turned nearest the host's; where the host holds
+// twins at one place, only one turned the same way. An element with no decal yet is PENDING and takes the first suitable decal
+// that enters the index. A decal the host ended whose element had no decal yet leaves a debt, paid by the next decal the hub
+// first meets at that place. Changes name an element; one for an id never bound, or bound under another generation, is dropped.
+// Gameplay layer (principle 7); game thread.
+
+#pragma once
+
+#include "coop/net/protocol.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+
+#include <cstdint>
+#include <vector>
+
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
+namespace coop::grime_decal_client {
+
+// Stores the session pointer. Idempotent. Game thread.
+void Install(coop::net::Session* session);
+
+// Every net-pump tick (CLIENT): forgets another world's table, subscribes the end of a bound decal, and asks the hub for a full
+// pass as this world is announced.
+void Tick();
+
+// A scan-hub pass completed (CLIENT): every decal it found enters the index; a full pass also drops the ended.
+void OnPass(const std::vector<ue_wrap::CachedObjRef>& found, bool isFull);
+
+// The spill lane made a decal for a host word, or found one already here for it: it enters the index.
+void OnWordDecal(void* decal);
+
+// Whether an element holds `actor`: the spill lane's claim never takes such a decal for a later word.
+bool IsBound(void* actor);
+
+// The live decal bound to element `eid`, or null (unknown, PENDING, or ended).
+void* ActorOf(uint16_t eid);
+
+// The inbox's entries, in the order they arrived (coop/world/spill_sync applies them): a bind, a change, the drain-done.
+void ApplyBind(const coop::net::DecalBindPayload& bind);
+void ApplyChange(const coop::net::GrimeChange& change);
+void ApplyDrainDone(const coop::net::DecalDrainDonePayload& done);
+
+// A lowering verb took `decal` to `process` on this copy: when an element holds it and the value fell, the host is asked. A decal
+// no element holds is lowered here and asked of no one.
+void OnLocalFall(void* decal, float process);
+
+// A grime message was dropped at the door (the decal inbox was full): the lane says it has diverged, once per world.
+void OnInboxDrop();
+
+}  // namespace coop::grime_decal_client

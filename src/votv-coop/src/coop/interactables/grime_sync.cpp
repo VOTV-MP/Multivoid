@@ -11,6 +11,7 @@
 
 #include "coop/config/config.h"
 #include "coop/interactables/grime_census.h"
+#include "coop/interactables/grime_decal_client.h"
 #include "coop/interactables/grime_decal_host.h"
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_judge.h"
@@ -110,6 +111,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     if (isFull) g_total = g_found.size();
     else g_total += g_found.size();
     if (IsHost()) coop::grime_decal_host::OnPass(g_found, isFull);
+    else coop::grime_decal_client::OnPass(g_found, isFull);
     g_completedBegin = g_activeBegin;
     if (ProbeLog())
         UE_LOGI("grime: %s pass found %zu decal(s) (%zu known)", isFull ? "full" : "tail", g_found.size(), g_total);
@@ -186,7 +188,12 @@ void OnLowerPost(const sg::Call& call) {
     if (!g_lowering || call.object != g_lowering) return;
     g_lowering = nullptr;
     const bool held = coop::grime_judge::TakeHeld(call.object);
-    if (!R::IsLiveByIndex(call.object, R::InternalIndexOf(call.object))) return;
+    if (!R::IsLiveByIndex(call.object, R::InternalIndexOf(call.object))) {
+        // The destroy ran inside the verb. On the host its end of play is the funnel's. On a client whose hold did not go on the
+        // decal is already dead: zero is asked after the fact, so the host still ends it.
+        if (!IsHost() && coop::grime_judge::HoldIsOff()) coop::grime_decal_client::OnLocalFall(call.object, 0.f);
+        return;
+    }
     float cur = 0.f;
     if (held) {
         if (!G::WriteProcessAndApply(call.object, 0.f)) return;
@@ -194,6 +201,7 @@ void OnLowerPost(const sg::Call& call) {
         return;  // an uncleanable decal
     }
     if (IsHost()) coop::grime_decal_host::OnFall(call.object, cur);
+    else coop::grime_decal_client::OnLocalFall(call.object, cur);
 }
 
 }  // namespace
@@ -201,6 +209,7 @@ void OnLowerPost(const sg::Call& call) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     coop::grime_decal_host::Install(session);
+    coop::grime_decal_client::Install(session);
     RegisterWithScanHub();  // the hub builds the pass on its own cadence
 }
 
@@ -215,6 +224,7 @@ void Tick() {
     if (!g_replayWatched) g_replayWatched = sg::WatchName(kRowLoadObjects, kTagGrimeReplay, &OnLoadObjectsPre, nullptr);
     sg::ResolvePendingNames();
     coop::grime_decal_host::Tick();
+    coop::grime_decal_client::Tick();
 }
 
 void IndexNow(void* decal) { coop::grime_decal_host::MintQuiet(decal); }

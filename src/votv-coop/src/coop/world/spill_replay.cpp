@@ -1,12 +1,10 @@
 // coop/world/spill_replay.cpp -- see coop/world/spill_replay.h.
 
 #include "coop/world/spill_replay.h"
-#include "coop/interactables/decal_end_tally.h"
 #include "coop/world/spill_dev_flags.h"
 #include "coop/world/spill_intent_judge.h"
 
 #include "coop/net/session.h"
-#include "coop/net/wire_key_util.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -24,7 +22,7 @@ std::vector<Sent> g_bloodSpills;  // the bleeding drops it sent, for a joiner: a
 std::vector<Sent> g_worldMarks;   // the world blood and poo splats it sent: a bleeder's drops never push them out
 
 // The live rows of the records a joiner is sent, in the order sent (the blood and world records not at all on the red arm
-// blood_replay_off); a row whose decal is gone is left out, and the next tick says its end (SayEndedRows; a leaf's goes by the grime lane).
+// blood_replay_off); a row whose decal is gone is left out, and the next tick prunes it (PruneEndedRows).
 template <class Fn>
 void ForEachReplayRow(Fn&& fn) {
     for (const std::vector<Sent>* record : {&g_spills, &g_leafSpills, &g_bloodSpills, &g_worldMarks}) {
@@ -50,38 +48,11 @@ void ForgetEndedLeaves() {
     for (auto it = g_leafSpills.begin(); it != g_leafSpills.end();) it = it->decal.Get() ? std::next(it) : g_leafSpills.erase(it);
 }
 
-void SayEndedRows(coop::net::Session& s) {
-    // With no client connected in any state nobody holds the mark, and the next joiner's save already lacks the ended
-    // decal: its end is dropped unsaid, as a leaf's is. Said after that joiner's replay it would destroy a twin the replay
-    // just made. A client mid-join counts as connected: while no client is world-ready the send refuses and the row waits;
-    // with one world-ready the end goes to the ready clients only, and the mid-join one keeps the decal its save holds.
-    bool anyone = false;
-    for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) anyone = anyone || s.HasPeerConn(slot);
+void PruneEndedRows() {
+    // A spill, blood mark or world mark whose decal ended leaves its record, so a joiner is sent no word for it: the end itself is
+    // the grime lane's (every grime decal is an element, and its end goes to the slots that hold its bind).
     for (std::vector<Sent>* record : {&g_spills, &g_bloodSpills, &g_worldMarks})
-        for (auto it = record->begin(); it != record->end();) {
-            if (it->decal.Get()) {
-                ++it;
-                continue;
-            }
-            if (anyone) {
-                Payload gone = it->p;
-                gone.process = kGone;
-                gone.splash = 0;
-                if (!s.SendReliable(coop::net::ReliableKind::SpillState, &gone, sizeof(gone))) break;
-                if (coop::decal_end_tally::Armed())
-                    coop::decal_end_tally::Note(coop::decal_end_tally::Lane::SpillSent, coop::net::StringFromWireKey(gone.cls),
-                                                {gone.loc[0], gone.loc[1], gone.loc[2]});
-                UE_LOGI("spill: a %ls was wiped away", coop::net::StringFromWireKey(gone.cls).c_str());
-            }
-            it = record->erase(it);
-        }
-}
-
-bool SaysEndOf(void* decal) {
-    for (const std::vector<Sent>* record : {&g_spills, &g_bloodSpills, &g_worldMarks})
-        for (const Sent& row : *record)
-            if (row.decal.Is(decal)) return true;
-    return false;
+        for (auto it = record->begin(); it != record->end();) it = it->decal.Get() ? std::next(it) : record->erase(it);
 }
 
 void ReplayTo(coop::net::Session& s, int slot) {

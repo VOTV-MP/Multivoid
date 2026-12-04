@@ -7,6 +7,7 @@
 
 #include "coop/net/protocol.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::grime_decal_wire {
@@ -22,9 +23,28 @@ bool AdmitBind(const coop::net::DecalBindPayload& bind, uint8_t senderSlot, bool
 // A DecalDrainDone: from the host alone, to a client.
 bool AdmitDrainDone(uint8_t senderSlot, bool hostRole);
 
-// The orientation a bind carries: the quaternion (x y z w) brought to unit length, w made not negative (q and -q are one
-// orientation), each part times 32767 and rounded. A quaternion of no length is the identity.
+// The orientation a bind carries: NormalizeQuat, each part times 32767 and rounded.
 void PackQuat(const float in[4], int16_t out[4]);
+
+// A grime decal's place as the bind names it: its class hash and its location's float bits, equal on two peers wherever both took
+// the decal from the same save or the same spill word.
+struct PlaceKey {
+    uint32_t cls, x, y, z;
+    bool operator==(const PlaceKey& o) const { return cls == o.cls && x == o.x && y == o.y && z == o.z; }
+};
+struct PlaceKeyHash {
+    size_t operator()(const PlaceKey& k) const;
+};
+
+// Brings the quaternion (x y z w) to unit length with w not negative (q and -q are one orientation); one of no length becomes
+// the identity.
+void NormalizeQuat(float q[4]);
+
+// The quaternion a bind carries back, re-normalized.
+void UnpackQuat(const int16_t in[4], float out[4]);
+
+// |dot| of two unit quaternions: 1 for one orientation however it is written.
+float QuatAbsDot(const float a[4], const float b[4]);
 
 // Closes a window of refusals past its span; called every net-pump tick. Clear says an open window's sum now (the session's end).
 void Flush();

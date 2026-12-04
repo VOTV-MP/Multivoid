@@ -52,26 +52,10 @@ public:
     bool     announced = false;
 };
 
-// The decals at one class and place, counted per key: sent as `twins`, since a client may hold more decals there than the
+// The decals at one class and place, counted per place: sent as `twins`, since a client may hold more decals there than the
 // host has elements.
-struct Key {
-    uint32_t cls, x, y, z;
-    bool operator==(const Key& o) const { return cls == o.cls && x == o.x && y == o.y && z == o.z; }
-};
-struct KeyHash {
-    size_t operator()(const Key& k) const {
-        uint64_t h = 1469598103934665603ull;  // FNV-1a over the four words
-        for (uint32_t w : {k.cls, k.x, k.y, k.z}) h = (h ^ w) * 1099511628211ull;
-        // A round coordinate's float has its low bits zero, and a word-wise multiply keeps them a function of the words' low
-        // bits alone; the table picks its bucket from the low bits, so murmur3's 64-bit finalizer spreads every bit into them.
-        h ^= h >> 33;
-        h *= 0xff51afd7ed558ccdull;
-        h ^= h >> 33;
-        h *= 0xc4ceb9fe1a85ec53ull;
-        h ^= h >> 33;
-        return static_cast<size_t>(h);
-    }
-};
+using Key = coop::grime_decal_wire::PlaceKey;
+using KeyHash = coop::grime_decal_wire::PlaceKeyHash;
 
 coop::net::Session* g_session = nullptr;
 std::unordered_map<ElementId, std::unique_ptr<DecalElement>> g_elems;

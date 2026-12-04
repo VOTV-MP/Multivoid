@@ -20,7 +20,7 @@ namespace coop::spill_sync {
 // A leaf, the bleeding drops and the world's own marks (world blood and poo splats) each have a record beside the spills'.
 enum class Rec { Spill, Leaf, Blood, World };
 
-// HOST: every spill it sent, for its end and a joiner. CLIENT: every host spill made here, for this player's wipe.
+// HOST: every spill it sent, for a joiner.
 struct Sent {
     ue_wrap::CachedObjRef decal;
     coop::net::SpillPayload p{};
@@ -38,13 +38,9 @@ void Keep(void* decal, const coop::net::SpillPayload& p, Rec which);
 // HOST: the fallen leaves whose decal has ended leave their record unsaid: a leaf's end is the grime lane's.
 void ForgetEndedLeaves();
 
-// HOST: each spill, bleeding drop and world mark whose decal has ended is said gone to the world-ready clients and leaves its
-// record; with no client connected it leaves unsaid.
-void SayEndedRows(coop::net::Session& s);
-
-// DEV-DRILL ONLY: whether a row of the spill, bleeding-drop or world-mark records holds `decal`, so that SayEndedRows says its
-// end to the clients once it ends (a leaf's goes by the grime lane). Game thread.
-bool SaysEndOf(void* decal);
+// HOST: each spill, bleeding drop and world mark whose decal has ended leaves its record, so a joiner is sent no word for it. The
+// end itself is the grime lane's, told by the decal's element. Game thread.
+void PruneEndedRows();
 
 // HOST: every live row of the records again to the joiner in `slot`, as a replay (no splash), and says how many.
 void ReplayTo(coop::net::Session& s, int slot);

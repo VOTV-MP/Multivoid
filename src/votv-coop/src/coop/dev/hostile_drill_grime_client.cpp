@@ -13,6 +13,7 @@
 #include "coop/dev/director/routes.h"
 #include "coop/config/config.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/interactables/grime_decal_client.h"
 #include "coop/interactables/grime_judge.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -56,7 +57,6 @@ Clock::time_point g_since{};
 const char* g_waiting = nullptr;
 Target      g_target;
 std::string g_wkey;               // the picked decal's element: "<eid>:<gen>"
-ue_wrap::FVector g_wat{};        // and where it stands: this copy's own decal there is the one the arms act on
 float       g_hostValue = 0.f;             // what the host said the decal holds when it said ready
 float       g_hostStrength = 1.f;          // and its cleanStrength, which sets the rain's step
 float       g_start = 0.f;                 // this copy's reading when the arm acted
@@ -100,32 +100,13 @@ bool OwnJoinOver() {
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
-// The decal of this copy standing nearest `at`, the host's pick named by its place.
-struct NearestCtx {
-    ue_wrap::FVector at;
-    float            best;
-    void*            decal;
-};
-
-void VisitNearest(void* ctx, void* d) {
-    auto& c = *static_cast<NearestCtx*>(ctx);
-    ue_wrap::FVector at{};
-    if (!E::TryGetActorLocation(d, at)) return;
-    const float dx = at.X - c.at.X, dy = at.Y - c.at.Y, dz = at.Z - c.at.Z;
-    const float dist = dx * dx + dy * dy + dz * dz;
-    if (dist < c.best) {
-        c.best = dist;
-        c.decal = d;
-    }
+// The decal of this copy that element `key` ("<eid>:<gen>", the host's pick) is bound to; null while it is not bound.
+void* BoundDecal(const std::string& key) {
+    uint32_t eid = 0, gen = 0;
+    return ParseKey(key, eid, gen) ? coop::grime_decal_client::ActorOf(static_cast<uint16_t>(eid)) : nullptr;
 }
 
-void* DecalAt(const ue_wrap::FVector& at) {
-    NearestCtx c{at, 4.f, nullptr};   // within 2 cm
-    G::ForEachDecal(&VisitNearest, &c);
-    return c.decal;
-}
-
-void* DecalOf() { return g_wkey.empty() ? nullptr : DecalAt(g_wat); }
+void* DecalOf() { return g_wkey.empty() ? nullptr : BoundDecal(g_wkey); }
 
 float ProcessOf(void* decal) {
     float p = -1.f;
@@ -316,7 +297,7 @@ void MeasureCrack(coop::net::Session*, const Spec& sp, void* player) {
         break;
     }
     E::MainPlayerGrabState hand{};
-    void* const crack = DecalAt(g_crack.at);
+    void* const crack = BoundDecal(g_crack.key);
     if (!crack || !E::ReadMainPlayerGrabState(player, hand) || !hand.holdingActor)
         return Invalid(sp, "the crack or the fixer in the hand did not resolve");
     void* const fixer = hand.holdingActor;
@@ -454,7 +435,6 @@ void RejoinedTick(const Spec& sp) {
     Target t;
     if (!ParseTarget(rest, t)) return Invalid(sp, "the host's rejoin line could not be read: " + rest);
     g_wkey = t.key;
-    g_wat = t.at;
     void* const decal = DecalOf();
     const float v = ProcessOf(decal);
     if (v < 0.f) return Invalid(sp, "the decal does not resolve on the rejoined copy");
@@ -496,7 +476,6 @@ void ClientTick(coop::net::Session* s, const Spec& sp) {
         }
         if (!ParseTarget(rest, g_target)) return Invalid(sp, "the host's pick line could not be read: " + rest);
         g_wkey = g_target.key;
-        g_wat = g_target.at;
         g_waiting = nullptr;
         if (sp.walk) {
             if (!StartWalk(g_target)) return Invalid(sp, "the walk to the decal did not start");

@@ -58,18 +58,44 @@ bool AdmitDrainDone(uint8_t slot, bool hostRole) {
     return true;
 }
 
+void NormalizeQuat(float q[4]) {
+    const float len = std::sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2] + q[3] * q[3]);
+    if (std::isfinite(len) && len > 0.f) {
+        for (int i = 0; i < 4; ++i) q[i] /= len;
+    } else {
+        q[0] = q[1] = q[2] = 0.f;
+        q[3] = 1.f;
+    }
+    if (q[3] < 0.f)
+        for (int i = 0; i < 4; ++i) q[i] = -q[i];
+}
+
 void PackQuat(const float in[4], int16_t out[4]) {
     float c[4] = {in[0], in[1], in[2], in[3]};
-    const float len = std::sqrt(c[0] * c[0] + c[1] * c[1] + c[2] * c[2] + c[3] * c[3]);
-    if (std::isfinite(len) && len > 0.f) {
-        for (float& v : c) v /= len;
-    } else {
-        c[0] = c[1] = c[2] = 0.f;
-        c[3] = 1.f;
-    }
-    if (c[3] < 0.f)
-        for (float& v : c) v = -v;
+    NormalizeQuat(c);
     for (int i = 0; i < 4; ++i) out[i] = static_cast<int16_t>(std::lround(c[i] * kQuantOne));
+}
+
+void UnpackQuat(const int16_t in[4], float out[4]) {
+    for (int i = 0; i < 4; ++i) out[i] = static_cast<float>(in[i]) / kQuantOne;
+    NormalizeQuat(out);
+}
+
+float QuatAbsDot(const float a[4], const float b[4]) {
+    return std::fabs(a[0] * b[0] + a[1] * b[1] + a[2] * b[2] + a[3] * b[3]);
+}
+
+size_t PlaceKeyHash::operator()(const PlaceKey& k) const {
+    uint64_t h = 1469598103934665603ull;  // FNV-1a over the four words
+    for (uint32_t w : {k.cls, k.x, k.y, k.z}) h = (h ^ w) * 1099511628211ull;
+    // A round coordinate's float has its low bits zero, and a word-wise multiply keeps them a function of the words' low bits
+    // alone; the table picks its bucket from the low bits, so murmur3's 64-bit finalizer spreads every bit into them.
+    h ^= h >> 33;
+    h *= 0xff51afd7ed558ccdull;
+    h ^= h >> 33;
+    h *= 0xc4ceb9fe1a85ec53ull;
+    h ^= h >> 33;
+    return static_cast<size_t>(h);
 }
 
 void Flush() { g_refusals.Flush(N::RefusalTally::Clock::now()); }

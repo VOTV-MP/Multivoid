@@ -53,25 +53,23 @@ IntentRuling JudgeIntent(int slot, const coop::net::SpillPayload& p, const std::
     IntentRuling r;
     const float dx = p.loc[0] - by.X, dy = p.loc[1] - by.Y, dz = p.loc[2] - by.Z;
     r.inReach = dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm;
-    if (!IsLaneClass(cls)) {   // the table is an allow-list for what a client names, a wipe too
+    if (!IsLaneClass(cls)) {   // the table is an allow-list for what a client names
         r.refusal = "an intent naming a decal class outside the lane's table";
         return r;
     }
     // Every kind of intent spends its slot's token before anything is searched, loaded or made, so a flood of refused
     // intents costs the host no more than a flood of good ones.
-    r.wipe = p.process == kGone;
-    r.kind = r.wipe ? Kind::Other : KindOf(cls);
+    r.kind = KindOf(cls);
     const bool mark = r.kind != Kind::Other;
     if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers) ||
         !(mark ? g_marks : g_spills)[slot].Take(mark ? kMarkBudget : kSpillBudget, coop::net::NowMs())) {
-        r.refusal = mark ? "a mark intent past the slot's budget" : "a spill or wipe intent past the slot's budget";
+        r.refusal = mark ? "a mark intent past the slot's budget" : "a spill intent past the slot's budget";
         return r;
     }
     if (!r.inReach) {
-        r.refusal = r.wipe ? "a wipe intent out of the slot's reach" : "an intent out of the slot's reach";
+        r.refusal = "an intent out of the slot's reach";
         return r;
     }
-    if (r.wipe) return r;   // the client wiped the host's spill away: the host's goes, and its end says so
     if (r.kind == Kind::Poo && !PooNear({p.loc[0], p.loc[1], p.loc[2]})) {   // a poo's splat needs a poo
         r.refusal = "a poo splat intent with no poo near it on the host";
         return r;

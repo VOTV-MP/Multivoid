@@ -64,6 +64,10 @@ void Register(const Consumer& c);
 // settle gates. Call once per net-pump tick (game thread), after the object index drained.
 void Tick();
 
+// The next pass runs FULL, once, whatever the settle gates say, and they are left as they are: a settled hub runs a full pass only
+// every kBackstopEvery passes, and a consumer that needs one now (a client at its world's announce) asks. Game thread.
+void RequestFullPass();
+
 // DEV-DRILL ONLY (parity mode A): run one complete FULL pass synchronously in this call --
 // un-sliced, so a same-GT-task probe comparison has zero staleness. Never called in production.
 void ForceSyncFullPass();

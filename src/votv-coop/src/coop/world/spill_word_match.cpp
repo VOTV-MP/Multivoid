@@ -4,6 +4,7 @@
 
 #include "coop/world/spill_dev_flags.h"
 #include "coop/interactables/grime_census.h"
+#include "coop/interactables/grime_decal_client.h"
 #include "ue_wrap/actors/grime_spill.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection.h"
@@ -45,7 +46,8 @@ bool IsMatched(void* decal) {
     return false;
 }
 
-bool NotMatched(void* /*ctx*/, void* decal) { return !IsMatched(decal); }
+// A decal a grime element holds is not for a later word: one decal to one word, and to one element.
+bool NotMatched(void* /*ctx*/, void* decal) { return !IsMatched(decal) && !coop::grime_decal_client::IsBound(decal); }
 
 void Add(void* decal) {
     if (g_matched.size() >= g_sweepAt) {
@@ -92,6 +94,7 @@ bool ClaimUnmatched(const std::wstring& className, const ue_wrap::FVector& at) {
     void* const decal = GS::FindSpillWhere(className, at, kSameSpotCm, &NotMatched, nullptr);
     if (decal) {
         Add(decal);
+        coop::grime_decal_client::OnWordDecal(decal);   // the decal a word is matched to enters the grime index
         coop::grime_census::MeasureBirth(decal, false, "claimed");
         if (SpillWordTraceOn()) Trace("claimed", className, at, decal);
     }
@@ -101,6 +104,7 @@ bool ClaimUnmatched(const std::wstring& className, const ue_wrap::FVector& at) {
 void ClaimMade(void* decal) {
     if (!decal) return;
     Add(decal);
+    coop::grime_decal_client::OnWordDecal(decal);   // the decal a word made enters the grime index
     coop::grime_census::MeasureBirth(decal, false, "made");
     const std::wstring cls = ue_wrap::reflection::ClassNameOf(decal);
     const auto row = std::find_if(g_madeBy.begin(), g_madeBy.end(), [&](const auto& r) { return r.first == cls; });
