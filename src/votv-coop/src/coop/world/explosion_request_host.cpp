@@ -18,6 +18,8 @@
 #include "coop/world/explosion_sync.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/world/explosion.h"
 #include "ue_wrap/world/explosion_source.h"
@@ -30,6 +32,7 @@ namespace {
 namespace RC = coop::explosion_recipe;
 namespace XS = ue_wrap::explosion_source;
 namespace X  = ue_wrap::explosion;
+namespace R  = ue_wrap::reflection;
 using ue_wrap::FVector;
 using coop::net::Served;
 namespace PL = coop::net::peer_lag;
@@ -90,6 +93,23 @@ void NoteAccepted(uint8_t slot, RC::RequestKind kind, XS::Kind src, const float 
 // The blast itself: the host's own parameters for the source, spawned natively inside the lane's scope so the birth
 // seam leaves it alone; the host's capture of its begin-play carries it to every peer. Refuses and counts only its
 // own two failures; the caller counts and says the accept.
+// A fireball's blast takes its class's own defaults (fireball_C's force, radius and damage, and its scale on all three
+// axes), which its Blueprint writes onto the explosion it spawns; false when they do not read, and the recipe's stand.
+bool FireballDefaults(X::Params& params, float scale[3]) {
+    void* const cdo = R::FindClassDefaultObject(XS::ClassName(XS::Kind::Fireball));
+    if (!cdo) return false;
+    const auto read = [cdo](const wchar_t* name, float& out) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(cdo), name);
+        if (off < 0) return false;
+        out = *reinterpret_cast<const float*>(static_cast<const char*>(cdo) + off);
+        return true;
+    };
+    float sc = 1.0f;
+    if (!read(L"Force", params.force) || !read(L"Radius", params.radius) || !read(L"Damage", params.damage)) return false;
+    if (read(L"Scale", sc) && sc > 0.0f) scale[0] = scale[1] = scale[2] = sc;
+    return true;
+}
+
 bool HostSpawn(uint8_t slot, XS::Kind src, const float loc[3], float level) {
     if (!X::ResolveNow(X::Cls::Explosion)) {
         Refuse(slot, Refusal::Unresolved);
@@ -98,6 +118,13 @@ bool HostSpawn(uint8_t slot, XS::Kind src, const float loc[3], float level) {
     X::Params params{};
     float scale[3];
     RC::RecipeFor(src, level, params, scale);
+    if (src == XS::Kind::Fireball && !FireballDefaults(params, scale)) {
+        static bool s_said = false;
+        if (!s_said) {
+            s_said = true;
+            UE_LOGW("[EXPLOSION] fireball_C's defaults did not read: its blast takes explosion_C's own");
+        }
+    }
     const float rot[3] = {0.0f, 0.0f, 0.0f};
     void* actor = nullptr;
     {

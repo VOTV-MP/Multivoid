@@ -33,8 +33,18 @@ CFG_FLAG(shots_show_kinematic_off, "shots_show_kinematic_off", "dev", false, "VO
     "bolt keeps its tick, its physics and its collision, and is not moved by the lane, so its own Blueprint runs on it "
     "and the watcher must say '[SHOTS-DRILL] FAIL watcher arm=<crossbow|rpg|join> a show copy's own Blueprint ticked (<n>): "
     "the copy was not made inert'.")
+CFG_FLAG(shots_fireball_body_off, "shots_fireball_body_off", "dev", false, "VOTVCOOP_SHOTS_FIREBALL_BODY_OFF",
+    "Developer red arm of the shots drill: set on the SHOOTER, never in play. The fireball gun's own fire body is not "
+    "watched, so its fireball is no numbered shot, nothing is reported and its blast is asked of no one, and the drill's "
+    "fireball arm must say '[SHOTS-DRILL] FAIL shooter arm=fireball the gun fired (ammo <a> to <b>) and no fire body "
+    "opened'.")
+CFG_FLAG(shots_fireball_blast_off, "shots_fireball_blast_off", "dev", false, "VOTVCOOP_SHOTS_FIREBALL_BLAST_OFF",
+    "Developer red arm of the shots drill: set on the HOST, never in play. The explosion request's receive takes no "
+    "fireball (srcClass 8) as a projectile's blast, as before the fireball gun had a row, so the shooter's blast ask is "
+    "refused as malformed and the drill's fireball arm must say '[SHOTS-DRILL] FAIL host arm=fireball the explosion "
+    "lane refused a request (malformed)'.")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
-    "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare",
+    "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball",
     "VOTVCOOP_SHOTS_DRILL",
     "Drill, the shot mechanism's arms, on THREE peers (--observer): the host, the client in slot 1 that shoots and the client "
     "in slot 2 that watches. Set on every peer; each reads its role from its slot. The host holds the gamemode's gun rule and "
@@ -48,7 +58,9 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "copy of the right class a shot, then its end by spent, impact or life; the sticky: no copy), and FAILs at once on a "
     "show beyond the shots or a copy that could not be made. flare is the flare gun, which the table has no row for: its "
     "flare is a prop the gun's own bullet function spawns, so it crosses as a player's birth; the host says DONE PASS at "
-    "the flare birth it accepts of the shooter and the watcher at the flare prop's appearing in its world. The "
+    "the flare birth it accepts of the shooter and the watcher at the flare prop's appearing in its world. fireball is the fireball gun fired level 15 m ahead, the rpg's "
+    "decision with no show copy: its fireball is judged under row 8 and its blast accepted once by the fireball's own "
+    "numbers, with no fireball of the host's own; the watcher must show nothing. The "
     "judge's reds forge a report the host must refuse: not_holder (the shooter holds nothing and reports a sticky launcher's "
     "shot: refused as 'gun not held') and impact_over (the shooter holds the pistol and reports a shot of it whose entry "
     "carries an impulse of 1e9: refused by the receive boundary); the host says DONE PASS on that refusal and FAIL when "

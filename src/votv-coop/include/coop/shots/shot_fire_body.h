@@ -2,11 +2,11 @@
 // numbered shot: its row, a shot number, the origin and direction the gun reads for itself, and the shot actors born
 // while it ran (shot_registry.h). A host's body is cued at its POST (shot_cue.h); a client's is reported.
 //   - The body is found at the script gate (prop_funGun_C::fireBulletPrimary, which the pistol, the shotgun and the
-//     minigun inherit, the crossbow's own override, the rpg's and the sticky launcher's overrides, and the witch car's
-//     left mouse input event). Its PRE opens the shot and its POST closes it; "is my body running" is asked of the gate's
+//     minigun inherit, the crossbow's own override, the rpg's, the sticky launcher's and the fireball gun's overrides, and
+//     the witch car's left mouse input event). Its PRE opens the shot and its POST closes it; "is my body running" is asked of the gate's
 //     own scope, never of a counter.
-//   - A launcher's damage is its blast: a body of the rpg, the sticky launcher or the witch car reports only when it
-//     spawned a rocket or a sticky bomb, and the blast ask the explosion lane makes later names the shot by SeqOf. Its
+//   - A launcher's damage is its blast: a body of the rpg, the sticky launcher, the witch car or the fireball gun reports
+//     only when it spawned a rocket, a sticky bomb or a fireball, and the blast ask the explosion lane makes later names the shot by SeqOf. Its
 //     report's origin is the first projectile's place. A client sends a RETIRE for a sticky bomb that died with no blast.
 //   - A client claims the addDamage calls of the shot through hit_intent's router: those its gun makes inside the body and
 //     those a registered shot actor makes later. One entry per target counts the hits, sums damage and impulse, and keeps
