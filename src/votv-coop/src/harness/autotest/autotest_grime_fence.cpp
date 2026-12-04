@@ -289,7 +289,15 @@ bool ClientLoop(const char* arm, bool orient, const Row* spot, int firstFence, i
         lines.erase(0, lines.find_first_not_of(' '));
         g_metWant += static_cast<uint32_t>(words);
         uint32_t met = 0;
-        if (!WaitFor([&] { return (met = coop::spill_sync::Blood().met) >= g_metWant; }, kMetBoundS)) {
+        bool metStopped = false;
+        const bool metGot = PS::WaitFor("this client's lane to meet the host's words", kMetBoundS, [&] {
+            std::string s;
+            if (PS::Peek("gt_stop", s)) return metStopped = true;
+            OnGameThread([&] { met = coop::spill_sync::Blood().met; });
+            return met >= g_metWant;
+        }, false);
+        if (metStopped) return false;
+        if (!metGot) {
             Invalid(arm, "fence " + std::to_string(k) + ": this client's lane met " + std::to_string(met) + " of the " +
                              std::to_string(g_metWant) + " words the host's marker stands behind");
             return false;

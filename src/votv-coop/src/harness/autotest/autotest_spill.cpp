@@ -480,17 +480,22 @@ void RunHost() {
 
 bool WorldReady() {
     bool ready = false;
-    for (int i = 0; i < 480 && !ready; ++i) {
+    std::string stop;
+    for (int i = 0; i < 480 && !ready && !PS::Peek("gt_stop", stop); ++i) {
         OnGameThread([&] { ready = Me() && coop::net_pump::HasAnnouncedWorldReady(); });
         if (!ready) ::Sleep(500);
     }
     return ready;
 }
 
-// The world is up and the host's puppet exists here.
+// The world is up and the host's puppet exists here. A grime arm's host that says `gt_stop` ends both waits, so a decided
+// verdict leaves no second INVALID after a bound; no other drill leaves that carrier.
 bool HostPuppetUp() {
     WorldReady();
-    return PS::WaitFor("the host's puppet", 60, [&] {
+    bool stopped = false;
+    const bool got = PS::WaitFor("the host's puppet", 60, [&] {
+        std::string s;
+        if (PS::Peek("gt_stop", s)) return stopped = true;
         bool have = false;
         OnGameThread([&] {
             coop::RemotePlayer* p = coop::players::Registry::Get().Puppet(0);
@@ -498,6 +503,7 @@ bool HostPuppetUp() {
         });
         return have;
     });
+    return got && !stopped;
 }
 
 void RunClient() {

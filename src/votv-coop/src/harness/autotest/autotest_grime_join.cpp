@@ -79,7 +79,8 @@ bool HostUp(const char* arm) {
 
 // HOST: the client has joined and is up, and the host's drain of its decals holds.
 bool HostMeet() {
-    if (!PS::Await("client_up", kJoinBoundS)) return false;
+    std::string up;
+    if (!AwaitCarrier("client_up", up, kJoinBoundS)) return false;
     return AwaitState("the host's drain to hold", kHoldBoundS, [] { return GD::HoldingDrain(); });
 }
 
