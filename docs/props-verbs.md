@@ -59,6 +59,7 @@ or be judged at the receive edge when it is a stream the queue's budget would re
 | `prop_verb_duck_llama` | the duck (13), the llama (14), the dream plush (15), the motion light (16), swept | a duck's quacks, a llama's scare, a plush's evil, a light shown; a quack is asked (op 17) |
 | `prop_verb_argm_argem_arir_pot` | the argm (17), the radiant argem (18), the unwise arir (19), the fillable pot (20), swept | an argm taken (op 18), an argem's feeds, an arir's feeds and slaps, a pot's dirt |
 | `prop_verb_knife_altars` | the ritual knife (21), the furfur altar (22), swept; the rune altar | a knife's blood (op 19), an altar's slots and waking; a rune altar's check near the sender (op 20, no prop) |
+| `prop_verb_pizza_slice` | the pizza (23), swept; the sliceable foods | its lid and slices (ops 21, 22); a food's slice (op 23) |
 
 ## Who owns what
 

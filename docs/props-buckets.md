@@ -81,6 +81,26 @@ joiner is replayed nothing: the checks of a detector already on reach it once it
 restarts that holder's one beep on the others' machines, as the game's does on the holder's, besides the tick's. The drill
 is `detector_drill` (`pulse`, `forged`).
 
+## A pizza and a food's slice
+
+A pizza (`prop_pizza_C`) flips its box's `open` on action 10 or 11 and plays the lid, and on action 4, while open, feeds
+the player and takes a slice off its `health`, redrawing the slices and ending in `pizzaEaten` at none. A kitchen
+knife's left use calls `slice` on the food it hits, which spawns what the food cuts into (a raw steak's four patties, a
+carrot's piece and seed) and destroys the food. Both ran on the machine that did them: a client's pizza stood open and
+eaten on that client alone, and a client's slice destroyed the food for everyone (its destroy crossed) while the pieces
+stood on that client alone. Now, on the same lane:
+
+- **Pizza:** a client's lid and bite run on its copy (the bite feeds its own player) and are told to the host, which
+  plays the lid or takes the slice on its own copy and names the pizza (its lid and slices) to every player.
+- **Slice:** a client's slice of a keyed food is refused on its copy and asked of the host, which runs `slice` on its
+  own copy: the pieces are host-born and reach every player, and the food's end is the host's destroy. The watch sits on
+  each class that declares its own `slice` (the cooking food, the raw steak, the carrot, the fish, the cheese wedge, both
+  cooked potatoes and the blood gib); a class beneath one runs its parent's.
+
+`[V]` (`coop/dev/entity_probe`, `tools`, three peers): slot 1 opened a pizza and ate two slices, and the host and slot 2
+read it open with 4 of 6 left; slot 1's knife on a raw steak and a carrot made four patties and the carrot's piece on
+the host, which slot 2 also showed.
+
 ## What a wasp nest, the wend skull and a bomb bottle mint
 
 A wasp nest's `hitted` wakes it (its swarm cloud and buzz) and loops minting `waspSwarm_C` swarms while player 0 is
