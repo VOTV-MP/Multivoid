@@ -2,13 +2,14 @@
 //
 // A family that names a state kind (coop/props/prop_act_families: the treasure chest, the bee box) has a prop whose state the
 // host owns: a verb run for a client, the host's own use and the prop's own tick all change it there, and every peer's copy takes
-// it from the host. One 12-byte message carries it (PropActState): the family's kind, its flags and its value. The host sends
-// it when the state differs from what the clients were last told (the family's `signature` says how finely), to every live prop
-// of every family when a peer's world is ready (a joiner's snapshot, which plays no transition), and for a prop it expressed
-// with a state past its class's default. A client writes it through the family's own `write`, holds one for a copy not bound
-// yet and writes it at the bind. The shape is MTA's element data: one store the host synchronises, sent at the entity's add to a
-// joiner (CEntityAddPacket.cpp:178-181), and a client's change to protected data dropped (CGame.cpp:2745-2752). Game thread
-// unless marked.
+// it from the host. One message carries it (PropActState): the family's kind and its own bytes, at most 200. The host sends
+// it when the state differs from what the clients were last told (the family's `signature` says how finely, a hash of the bytes
+// by default), to every live prop of every family when a peer's world is ready (a joiner's snapshot, which plays no transition),
+// and for a prop it expressed with a state past its class's default. A client writes it through the family's own `write`, holds
+// one for a copy not bound yet and writes it at the bind. A family whose state is an EVENT (Family::event) is the exception: told
+// on every Changed, never held, never repeated to a joiner. The shape is MTA's element data: one store the host synchronises,
+// sent at the entity's add to a joiner (CEntityAddPacket.cpp:178-181), and a client's change to protected data dropped
+// (CGame.cpp:2745-2752). Game thread unless marked.
 
 #pragma once
 
@@ -28,8 +29,10 @@ void Install(coop::net::Session* session);
 void Tick();
 
 // HOST: a prop of a state family changed (a verb ran, its own tick moved it): every client is told when its state differs from what
-// they were last told. Called from the family's own seams, and from the hive's pollination at the signature's steps.
-void Changed(void* prop);
+// they were last told. Called from the family's own seams, and from the hive's pollination at the signature's steps. `kind` 0 is the
+// prop's level; the kind of an event family on the prop's class tells that event (a class has one level kind and any number of
+// events, each state keyed by its element id and kind).
+void Changed(void* prop, uint8_t kind = 0);
 
 // HOST: the prop's state to one slot, as a repeat of what the host holds (an aborted commit's copy is put back).
 bool SendStateTo(uint8_t slot, void* prop);
@@ -37,12 +40,16 @@ bool SendStateTo(uint8_t slot, void* prop);
 // HOST, at a joiner's world-ready edge: every live prop of every state family, to that slot, as a snapshot.
 void SendJoinSnapshotForSlot(int slot);
 
-// CLIENT: the host's state, its length, pad and eid checked by the dispatcher. A kind no family owns, or flags and a value the
-// family refuses, is dropped and said once per kind.
+// CLIENT: the host's state, its length, pad and eid checked by the dispatcher. A kind no family owns, or bytes the family
+// refuses, is dropped and said once per kind. A write that did not land is held like a state for a copy not bound.
 void OnState(const coop::net::PropActStatePayload& p);
 
-// CLIENT (coop/props/remote_prop): a prop copy was bound to element id `eid`; a state held for it is written.
-void OnBound(uint32_t eid, void* actor);
+// CLIENT: a state held for `prop` is written again, and goes once it landed. Held are the states of a copy not bound yet, and the
+// ones its family's write could not land (a part of the copy not made yet). Called at the bind (coop/props/remote_prop) and from a
+// family's own event that marks its copy ready, such as the POST of a watch on the function that finishes the copy's making; never
+// from a timer. `eid` is the prop's element id where the caller knows it (the bind), else 0. A prop with nothing held costs one
+// lookup.
+void Retry(void* prop, uint32_t eid = 0);
 
 // CLIENT: the world changed under the session: the states held go.
 void OnClientWorldReady();
@@ -69,11 +76,11 @@ struct Counts {
 
 namespace dev {   // called only from src/coop/dev/ (the drills); compiled always, inert unless called
 // CLIENT: called after each state the engine wrote onto a copy, held or live; null by default.
-using OnWriteFn = void (*)(void* prop, uint8_t kind, uint8_t flags, int32_t value, bool join);
+using OnWriteFn = void (*)(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join);
 void SetOnWrite(OnWriteFn fn);
 // HOST: the prop's family writes the state onto the host's copy as a client's copy takes it, then tells every client. False for a
-// prop of no family or off the host.
-bool Seed(void* prop, uint8_t flags, int32_t value);
+// prop of no family, off the host, or a write that did not land.
+bool Seed(void* prop, const uint8_t* bytes, uint8_t len);
 }  // namespace dev
 
 }  // namespace coop::prop_act_state

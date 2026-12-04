@@ -70,8 +70,13 @@ bool NextWord(uint32_t& word);
 void SendWord(coop::net::Session& s, uint32_t word);
 void SendWordTo(coop::net::Session& s, int slot, uint32_t word);
 uint32_t EidOf(void* prop);
+// The drill's view of a family's bytes as a pair: the first byte is the flags, and a little-endian int32 after it, when the bytes
+// hold one, is the value (the chest's state is its flags alone, the hive's the flags and its honey).
+void Decode(const uint8_t* bytes, uint8_t len, uint8_t& flags, int32_t& value);
 // A state family's prop's state as the family reads it: false for a prop of none.
 bool ReadState(void* prop, uint8_t& flags, int32_t& value);
+// HOST: the prop's family writes the pair as its bytes onto the host's copy and tells every client; false when it did not.
+bool SeedState(void* prop, uint8_t flags, int32_t value);
 // The pending ask of this client's prop_act record closed (its reply taken, and a replay run and committed).
 bool AskDone();
 

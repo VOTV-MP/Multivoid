@@ -65,8 +65,11 @@ bool Late(const char* why) {
 void* Chest() { return g_chestEid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_chestEid)) : nullptr; }
 void* Hive() { return g_hiveEid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_hiveEid)) : nullptr; }
 
-void OnWrite(void* /*prop*/, uint8_t kind, uint8_t flags, int32_t value, bool join) {
-    if (join && kind < 3) g_wrote[kind] = Wrote{true, flags, value};
+void OnWrite(void* /*prop*/, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
+    if (!join || kind >= 3) return;
+    Wrote w{true, 0, 0};
+    Decode(bytes, len, w.flags, w.value);
+    g_wrote[kind] = w;
 }
 
 bool Walk(void* to) {

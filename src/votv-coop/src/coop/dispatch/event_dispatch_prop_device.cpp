@@ -207,15 +207,23 @@ bool HandlePropDeviceEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PropActState: {
-        // HOST->ALL (coop/props/prop_act_state). Exact length and a zero pad; a kind no family owns, or flags and a value its
-        // family refuses, is dropped by the engine.
+        // HOST->ALL (coop/props/prop_act_state). The wire carries the 8-byte head and `len` bytes after it, so the length is
+        // the head's plus `len` (the ShotReport precedent) and `len` is within the cap, and a zero pad; a kind no family
+        // owns, or bytes its family refuses, is dropped by the engine.
+        constexpr size_t kHead = offsetof(net::PropActStatePayload, bytes);
         net::PropActStatePayload p{};
-        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+        if (session.role() == net::Role::Host || msg.payloadLen < kHead) {
             UE_LOGW("event_feed: a prop state the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
             break;
         }
-        std::memcpy(&p, msg.payload, sizeof(p));
+        std::memcpy(&p, msg.payload, kHead);
+        if (p.len > net::kPropActStateMaxBytes || msg.payloadLen != kHead + p.len) {
+            UE_LOGW("event_feed: a prop state of %zu bytes does not match its length byte %u from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), static_cast<unsigned>(p.len), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(p.bytes, msg.payload + kHead, p.len);
         if (p.eid == 0 || p.eid == ::coop::element::kInvalidId || p.join > 1 || p.pad != 0) {
             UE_LOGW("event_feed: a prop state malformed -- dropping");
             break;

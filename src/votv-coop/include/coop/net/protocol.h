@@ -1523,7 +1523,9 @@ enum class ReliableKind : uint16_t {
     // own tick changed, or that the host expressed with a state past its class's default; to a joiner, every live prop of
     // every state family at its ready edge (`join`); to one asker, the state of a commit it aborted. A client writes it
     // through its family's own `write` and holds one for a copy not bound yet. Never relayed; not pre-world. The receiver
-    // refuses a kind no family owns, a flags and value the family's `valid` refuses, and a non-zero pad.
+    // refuses a kind no family owns, bytes the family's `valid` refuses (its exact length among them), a join snapshot of an event, and a
+    // non-zero pad. A state is keyed by its kind: a class has one level kind and any number of event kinds. The wire is 8 bytes and `len`
+    // bytes of the family's state.
     // PropActStatePayload.
     PropActState = 358,
     // BOTH WAYS, DEV: a drill's reliable ordered marker (coop/dev/drill_marker), so a verdict can be decided at the point
@@ -2721,18 +2723,21 @@ struct ButterChurnAskPayload {
 };
 static_assert(sizeof(ButterChurnAskPayload) == 8, "ButterChurnAskPayload must be 8 bytes");
 
-// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box), its flags
-// (a chest's 1 key, 2 open, 4 gold; a hive's 1 bees, 2 full) and its value (a hive's honey). `join` is 1 for a joiner's snapshot,
-// which plays no transition. `pad` is zero, and a receiver refuses a message that sets it.
+// A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box) and the
+// family's own bytes of state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey). The wire carries
+// the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's snapshot, which plays
+// no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid` demands its exact length.
+inline constexpr uint8_t kPropActStateMaxBytes = 200;
 struct PropActStatePayload {
     uint32_t eid;
     uint8_t  kind;
-    uint8_t  flags;
     uint8_t  join;
+    uint8_t  len;
     uint8_t  pad;
-    int32_t  value;
+    uint8_t  bytes[kPropActStateMaxBytes];
 };
-static_assert(sizeof(PropActStatePayload) == 12, "PropActStatePayload must be 12 bytes");
+static_assert(offsetof(PropActStatePayload, bytes) == 8, "PropActStatePayload's fixed part must be 8 bytes");
+static_assert(sizeof(PropActStatePayload) == 208, "PropActStatePayload must be 208 bytes at its most");
 static_assert(sizeof(PropActStatePayload) <= 256 - 20 - 8,
               "PropActStatePayload must fit in one reliable datagram (kMaxReliablePayload)");
 

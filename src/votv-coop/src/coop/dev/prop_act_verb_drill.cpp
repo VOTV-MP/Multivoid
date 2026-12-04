@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -23,6 +24,7 @@
 
 #include <cstdarg>
 #include <cstdio>
+#include <cstring>
 #include <string>
 
 namespace coop::dev::prop_act_verb_drill::detail {
@@ -129,9 +131,32 @@ uint32_t EidOf(void* prop) {
     return eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
+void Decode(const uint8_t* bytes, uint8_t len, uint8_t& flags, int32_t& value) {
+    flags = len >= 1 ? bytes[0] : 0;
+    value = 0;
+    if (len >= 1 + sizeof(value)) std::memcpy(&value, bytes + 1, sizeof(value));
+}
+
 bool ReadState(void* prop, uint8_t& flags, int32_t& value) {
     const PF::Family* const fam = prop ? PF::StateFamilyOf(prop) : nullptr;
-    return fam && fam->read(prop, flags, value);
+    uint8_t bytes[PF::kMaxStateBytes] = {}, len = 0;
+    if (!fam || !fam->read(prop, bytes, len)) return false;
+    Decode(bytes, len, flags, value);
+    return true;
+}
+
+bool SeedState(void* prop, uint8_t flags, int32_t value) {
+    const PF::Family* const fam = prop ? PF::StateFamilyOf(prop) : nullptr;
+    uint8_t bytes[1 + sizeof(value)] = {flags};
+    uint8_t len = 1;   // the chest's state is its flags alone, the hive's the flags and its honey
+    if (fam && fam->stateKind == kHiveState) {
+        std::memcpy(bytes + 1, &value, sizeof(value));
+        len = sizeof(bytes);
+    }
+    // A seed that did not land leaves the drill measuring the class default: its verdict is Invalid, said at once.
+    if (fam && coop::prop_act_state::dev::Seed(prop, bytes, len)) return true;
+    Finish(coop::rig_verdict::Outcome::Invalid, "the host could not seed the state of a prop (flags %u)", static_cast<unsigned>(flags));
+    return false;
 }
 
 bool AskDone() { return coop::prop_act_request::dev::PendingId() == 0; }

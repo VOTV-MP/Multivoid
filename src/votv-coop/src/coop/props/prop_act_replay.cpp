@@ -1,8 +1,8 @@
 // coop/props/prop_act_replay.cpp -- the host's answer to a client's ask, and the granted replay under its latch; see
 // coop/props/prop_act_request.h.
 //
-// A refusal shows a line and closes the record; a grant replays the game's verb on the client's copy under the latch the
-// destroy seam asks, and sends the commit. A commit the transport refused is kept and sent again, and a request whose wait
+// A refusal shows a line (unless the host's hint came ahead of the reply) and closes the record; a grant replays the game's
+// verb on the client's copy under the latch the destroy seam asks, and sends the commit. A commit the transport refused is kept and sent again, and a request whose wait
 // ran out is kept until the host answers it. The ask and the pending record are prop_act_ask.cpp's.
 
 #include "coop/props/prop_act_request.h"
@@ -18,6 +18,7 @@
 #include "coop/props/prop_sound.h"
 #include "coop/props/remote_prop.h"
 #include "coop/props/snack_act.h"
+#include "coop/requester_feedback/requester_feedback.h"
 
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -27,6 +28,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <algorithm>
+#include <cstring>
 #include <cstdint>
 #include <deque>
 #include <iterator>
@@ -68,12 +70,22 @@ struct Latched {
 };
 
 // A request whose wait ran out, kept until the host answers it, so a grant that still arrives is answered with an abort
-// and the host's reservation is always ended.
+// and the host's reservation is always ended. A HostRun family's ask reserved nothing that outlives its reply, so its late reply
+// takes no abort: it is told to the family's onReply with the host's real answer (a coin kept at the timeout resolves late,
+// correctly), and the timeout itself calls nothing, which keeps what the cancelled use kept. The family and the verb are kept for that.
+// A wanted-state ask SUPERSEDED by a later press (or dropped past the cap) is kept the same way and answered with nothing: only
+// the newest ask for a target is the press's answer, so its reply is only counted.
 struct Expired {
     uint16_t id = 0;
     uint32_t eid = 0;
+    uint8_t family = 0;
+    char verb[coop::net::kPropActVerbBytes] = {};
+    bool superseded = false;
 };
 std::vector<Expired> g_expired;
+// The superseded asks whose reply is still awaited are bounded: a reply the host never sends (it answers nothing to a client whose
+// world it holds not ready) would otherwise stay for the session. Past it the oldest is forgotten, and its late reply is plain stale.
+constexpr size_t kMaxExpiredSuperseded = 64;
 
 // The last reply that matched no record, and how many there have been.
 dev::LastReply g_lastStale;
@@ -221,13 +233,20 @@ void NoteStale(const coop::net::PropActReplyPayload& p) {
     g_lastStale = dev::LastReply{p.id, p.granted, p.reason, g_lastStale.count + 1};
     const auto it = std::find_if(g_expired.begin(), g_expired.end(), [&](const Expired& e) { return e.id == p.id; });
     if (it == g_expired.end()) return;
-    // The host answered this request after the wait ran out. A grant has reserved the prop, so it is ended with an
-    // abort (MTA's client has no late reply to answer: its entry waits for the server's word); a refusal reserved nothing.
-    if (p.granted == 1 && p.reason == 0) {
-        QueueCommit(coop::net::PropActCommitPayload{it->id, 0, 0, it->eid});
+    const Expired late = *it;
+    g_expired.erase(it);
+    if (late.superseded) return;   // counted above, and nothing more
+    const bool granted = p.granted == 1 && p.reason == 0;
+    // The host answered this request after the wait ran out. A HostRun family's ask reserved nothing that is still held, so its
+    // answer goes to the family, as it would have on time. Another grant has reserved the prop, so it is ended with an abort
+    // (MTA's client has no late reply to answer: its entry waits for the server's word); a refusal reserved nothing.
+    const auto* const fam = coop::prop_act_families::Find(late.family);
+    if (fam && fam->apply == coop::prop_act_families::Apply::HostRun) {
+        if (fam->onReply) fam->onReply(late.eid, late.verb, granted);
+    } else if (granted) {
+        QueueCommit(coop::net::PropActCommitPayload{late.id, 0, 0, late.eid});
         ++g_lateGrantsAborted;
     }
-    g_expired.erase(it);
 }
 
 }  // namespace
@@ -266,8 +285,45 @@ const char* ReplyActionName(ReplyAction a) {
 
 }  // namespace internal
 
+namespace {
+
+// The family's own word on the answer to its ask (a HostRun family's onReply): the ask is closed, granted or not.
+void NotifyFamily(const Pending& rec, bool granted) {
+    const auto* const fam = coop::prop_act_families::Find(rec.family);
+    if (fam && fam->apply == coop::prop_act_families::Apply::HostRun && fam->onReply) fam->onReply(rec.eid, rec.verb, granted);
+}
+
+// A refusal's line: the host's hint carries it when it came ahead of the reply (the same request number), and the asker's own
+// line says it when it did not.
+void ShowRefusalUnlessHinted(const coop::net::PropActReplyPayload& p) {
+    if (p.reason < coop::net::kPropActReasons) ++g_refused[p.reason];
+    if (!coop::requester_feedback::HintShownFor(coop::prop_act_lines::RefusalSeq(p.id))) ShowRefusal(p.reason);
+}
+
+// The reply to a wanted-state ask, matched by its own id: only the newest ask for a target is in the table (a superseded id is
+// in the expired list, and its reply is NoteStale's). A HostRun verb is done on the host's copy and told by the state, so a grant
+// closes the entry and a refusal shows what a refusal shows.
+void OnWantedReply(std::vector<Pending>& wanted, std::vector<Pending>::iterator w, const coop::net::PropActReplyPayload& p) {
+    const internal::ReplyAction action = internal::DecideReply(true, w->id, p);
+    UE_LOGI("prop_act: reply id %u -> %s after %llu ms (wanted)", static_cast<unsigned>(p.id), internal::ReplyActionName(action),
+            static_cast<unsigned long long>(coop::net::NowMs() - w->sentMs));
+    const Pending rec = *w;
+    wanted.erase(w);
+    if (action == internal::ReplyAction::BadReason) ShowBadReason();
+    else if (action == internal::ReplyAction::Refused) ShowRefusalUnlessHinted(p);
+    NotifyFamily(rec, action == internal::ReplyAction::Granted);
+}
+
+}  // namespace
+
 void OnReply(const coop::net::PropActReplyPayload& p) {
     UE_ASSERT_GAME_THREAD("prop_act_request::OnReply");
+    std::vector<Pending>& wanted = detail::Wanted();
+    const auto w = std::find_if(wanted.begin(), wanted.end(), [&](const Pending& e) { return e.id == p.id; });
+    if (w != wanted.end()) {
+        OnWantedReply(wanted, w, p);
+        return;
+    }
     const internal::ReplyAction action = internal::DecideReply(g_rec.open, g_rec.id, p);
     const uint64_t after = g_rec.open ? coop::net::NowMs() - g_rec.sentMs : 0;
     UE_LOGI("prop_act: reply id %u -> %s after %llu ms", static_cast<unsigned>(p.id), internal::ReplyActionName(action),
@@ -278,11 +334,12 @@ void OnReply(const coop::net::PropActReplyPayload& p) {
         return;
     case internal::ReplyAction::BadReason:
         ShowBadReason();
+        NotifyFamily(g_rec, false);
         Close();
         return;
     case internal::ReplyAction::Refused:
-        if (p.reason < coop::net::kPropActReasons) ++g_refused[p.reason];
-        ShowRefusal(p.reason);
+        ShowRefusalUnlessHinted(p);
+        NotifyFamily(g_rec, false);
         Close();
         return;
     case internal::ReplyAction::Granted:
@@ -292,7 +349,11 @@ void OnReply(const coop::net::PropActReplyPayload& p) {
         }
         // The host applied at the grant, or ran the verb itself: no replay, no commit.
         if (const auto* fam = coop::prop_act_families::Find(g_rec.family);
-            g_rec.row == kFamily && fam && fam->apply != coop::prop_act_families::Apply::AtCommit) { Close(); return; }
+            g_rec.row == kFamily && fam && fam->apply != coop::prop_act_families::Apply::AtCommit) {
+            NotifyFamily(g_rec, true);
+            Close();
+            return;
+        }
         Replay();
         return;
     }
@@ -306,9 +367,48 @@ bool NoteSeamDestroy(void* actor) {
 
 namespace detail {
 
+void AddExpired(const Pending& rec, bool superseded) {
+    if (superseded) {
+        size_t held = 0;
+        for (const Expired& e : g_expired) held += e.superseded ? 1 : 0;
+        if (held >= kMaxExpiredSuperseded) {
+            const auto oldest = std::find_if(g_expired.begin(), g_expired.end(), [](const Expired& e) { return e.superseded; });
+            if (oldest != g_expired.end()) g_expired.erase(oldest);
+        }
+    }
+    Expired e;
+    e.id = rec.id;
+    e.eid = rec.eid;
+    e.family = rec.family;
+    std::memcpy(e.verb, rec.verb, sizeof(e.verb));
+    e.superseded = superseded;
+    g_expired.push_back(e);
+}
+
+// A wanted-state ask whose reply has not come in the bound: kept as an expired one, whose late reply its family hears (no abort
+// is owed); the timeout itself tells the family nothing.
+void ExpireWanted() {
+    std::vector<Pending>& wanted = Wanted();
+    if (wanted.empty()) return;
+    UE_ASSERT_GAME_THREAD("prop_act_request::Tick");
+    const uint64_t now = coop::net::NowMs();
+    for (size_t i = 0; i < wanted.size();) {
+        if (now - wanted[i].sentMs < kReplyWaitMs) {
+            ++i;
+            continue;
+        }
+        UE_LOGI("prop_act: wanted-state request id %u eid %u expired after %llu ms", static_cast<unsigned>(wanted[i].id),
+                static_cast<unsigned>(wanted[i].eid), static_cast<unsigned long long>(now - wanted[i].sentMs));
+        AddExpired(wanted[i], false);
+        ShowNotAsked();
+        wanted.erase(wanted.begin() + static_cast<std::ptrdiff_t>(i));
+    }
+}
+
 // The pending record's wait and the unsent commits, once per tick.
 void TickPending() {
     Pending& rec = Record();
+    ExpireWanted();
     if (!rec.open && g_commits.empty()) return;
     UE_ASSERT_GAME_THREAD("prop_act_request::Tick");
     DrainCommits();
@@ -326,7 +426,7 @@ void TickPending() {
     if (waited < kReplyWaitMs) return;
     UE_LOGI("prop_act: request id %u eid %u expired after %llu ms", static_cast<unsigned>(rec.id),
             static_cast<unsigned>(rec.eid), static_cast<unsigned long long>(waited));
-    g_expired.push_back(Expired{rec.id, rec.eid});
+    AddExpired(rec, false);
     ShowNotAsked();
     Close();
 }

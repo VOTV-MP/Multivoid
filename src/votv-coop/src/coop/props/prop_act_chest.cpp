@@ -120,26 +120,30 @@ uint8_t ActionOf(const sg::Call& c) {
 
 // ---- the state ----
 
-bool Read(void* prop, uint8_t& flags, int32_t& value) {
+// The state is one byte: the key, open and gold bits.
+bool Read(void* prop, uint8_t* buf, uint8_t& len) {
     bool key = false, open = false, gold = false;
     if (!FlagOf(prop, s_hasKey, key) || !FlagOf(prop, s_opened, open) || !FlagOf(prop, s_hasGold, gold)) return false;
-    flags = static_cast<uint8_t>((key ? kStateKey : 0) | (open ? kStateOpen : 0) | (gold ? kStateGold : 0));
-    value = 0;
+    buf[0] = static_cast<uint8_t>((key ? kStateKey : 0) | (open ? kStateOpen : 0) | (gold ? kStateGold : 0));
+    len = 1;
     return true;
 }
 
 // CLIENT: the host's state onto this copy. A live open runs the game's own `open()`, its sound and lid timeline; a joiner's open
 // chest IS open (the load's model): `opened` written and upd breaks the lid's constraint, with no transition played.
-void Write(void* prop, uint8_t flags, int32_t /*value*/, bool join) {
+bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
+    if (len != 1) return false;
+    const uint8_t flags = buf[0];
     WriteFlag(prop, s_hasKey, (flags & kStateKey) != 0);
     WriteFlag(prop, s_hasGold, (flags & kStateGold) != 0);
     const bool open = (flags & kStateOpen) != 0;
     if (join) WriteFlag(prop, s_opened, open);
     else if (open && !ReadFlag(prop, s_opened)) CallNamed(prop, L"open");
     CallNamed(prop, L"upd");
+    return true;
 }
 
-bool Valid(uint8_t flags, int32_t value) { return flags <= (kStateKey | kStateOpen | kStateGold) && value == 0; }
+bool Valid(const uint8_t* buf, uint8_t len) { return len == 1 && buf[0] <= (kStateKey | kStateOpen | kStateGold); }
 
 // ---- the client's half ----
 

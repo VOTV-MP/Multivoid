@@ -8,7 +8,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_act_host.h"
-#include "coop/props/prop_act_state.h"
 #include "coop/props/prop_hold.h"
 
 #include "ue_wrap/core/asset_load.h"
@@ -22,7 +21,6 @@ namespace coop::dev::prop_act_verb_drill::detail {
 
 namespace RV  = coop::rig_verdict;
 namespace PAH = coop::prop_act_host;
-namespace PAS = coop::prop_act_state;
 namespace E   = ue_wrap::engine;
 using coop::net::PropActReason;
 
@@ -104,11 +102,11 @@ void Setup(coop::net::Session& s) {
     void* const hive = g_hive.Get();
     ue_wrap::economy::ReadPoints(&g_pointsBefore);
     const Arm arm = CurrentArm();
-    if (arm == Arm::Chest) PAS::dev::Seed(chest, kChestKey, 0);   // the gold comes when the lid timeline ends
-    if (arm == Arm::Far) PAS::dev::Seed(chest, kChestKey, 0);
+    if (arm == Arm::Chest) SeedState(chest, kChestKey, 0);   // the gold comes when the lid timeline ends
+    if (arm == Arm::Far) SeedState(chest, kChestKey, 0);
     if (arm == Arm::Join) {
-        PAS::dev::Seed(chest, kChestKey | kChestOpen | kChestGold, 0);
-        PAS::dev::Seed(hive, kHiveBees, kJoinHoney);
+        SeedState(chest, kChestKey | kChestOpen | kChestGold, 0);
+        SeedState(hive, kHiveBees, kJoinHoney);
     }
     PAH::dev::SetOnHostRun(&OnRan);
     g_commitBase = PAH::CommitsOf(kAskerSlot, PAH::internal::CommitStep::FamilyApply);
@@ -172,8 +170,8 @@ void OnWord(coop::net::Session& s, uint32_t w) {
         break;
     case kReady:
         if (CurrentArm() == Arm::Census) {
-            PAS::dev::Seed(chest, kChestKey, 0);
-            PAS::dev::Seed(hive, kHiveBees | kHiveFull, 77);
+            SeedState(chest, kChestKey, 0);
+            SeedState(hive, kHiveBees | kHiveFull, 77);
             SendWord(s, StateWord(chest, kChestState));
             SendWord(s, StateWord(hive, kHiveState));
         }
@@ -209,7 +207,7 @@ void RunPolls(coop::net::Session& s) {
         const uint32_t commits = PAH::CommitsOf(kAskerSlot, PAH::internal::CommitStep::FamilyApply) - g_commitBase;
         if (g_phase == 1 && commits >= 1) {   // the bees' commit is taken: its state is behind us on the stream
             SendWord(s, StateWord(hive, kHiveState));
-            PAS::dev::Seed(hive, kHiveBees | kHiveFull, 100);   // the host fills the hive
+            SeedState(hive, kHiveBees | kHiveFull, 100);   // the host fills the hive
             SendWord(s, kFilled);
             g_phase = 2;
         } else if (g_phase == 3 && commits >= 2) {

@@ -44,14 +44,24 @@ public:
     // returns, the head stays for the next call).
     template <class NowFn, class Fn>
     void Serve(const IntentBudget& b, NowFn&& now, Fn&& fn) {
+        Serve(bucket_, b, now, fn);
+    }
+
+    // The same, the token taken from `bucket` instead of the queue's own: for a lane whose heads are of kinds with budgets of
+    // their own, which picks the bucket by the head (Front) and keeps one per kind.
+    template <class NowFn, class Fn>
+    void Serve(IntentBucket& bucket, const IntentBudget& b, NowFn&& now, Fn&& fn) {
         if (q_.empty()) return;
-        if (!bucket_.Take(b, now())) return;
+        if (!bucket.Take(b, now())) return;
         if (fn(q_.front()) == Served::Done) {
             q_.pop_front();
         } else {
-            bucket_.Refund(b);
+            bucket.Refund(b);
         }
     }
+
+    // The head, or null when empty.
+    const T* Front() const { return q_.empty() ? nullptr : &q_.front(); }
 
     size_t size() const { return q_.size(); }
     bool   empty() const { return q_.empty(); }

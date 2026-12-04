@@ -439,12 +439,70 @@ coop::net::Session* LinkedSession() { return g_session && g_session->connected()
 
 }  // namespace internal
 
-bool Ask(const Pending& filled, PropActFamily family) {
-    UE_ASSERT_GAME_THREAD("prop_act_request::Ask");
-    // A second press while one is pending is the player's double press: cancelled with nothing sent and no line.
-    if (g_rec.open || !g_session) return false;
+namespace {
+
+std::vector<Pending> g_wanted;      // the wanted-state asks pending, oldest first
+bool g_wantedFullSaid = false;
+
+uint16_t NextId() {
     uint16_t id = ++g_nextId;
     if (id == 0) id = ++g_nextId;
+    return id;
+}
+
+// A wanted-state family's press: a request of its own under a new id, the one pending for the same target superseded. A
+// HostRun verb reserved nothing, so the superseded id has nothing to end: its reply, when it comes, is counted and ignored.
+// Deliberate divergence from MTA, which fails a second action while one is in flight (CGame.cpp:3350): a wanted-state press is the
+// player changing their mind, so the newest wins and the older answer is dropped.
+bool AskWanted(const Pending& filled, PropActFamily family) {
+    if (!g_session) return false;
+    const uint16_t id = NextId();
+    coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
+    std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
+    if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        ShowNotAsked();
+        return false;
+    }
+    while (const Pending* const old = NewestWanted(static_cast<uint8_t>(family), filled.eid)) {
+        detail::AddExpired(*old, true);
+        g_wanted.erase(g_wanted.begin() + (old - g_wanted.data()));
+    }
+    if (g_wanted.size() >= kMaxWanted) {
+        detail::AddExpired(g_wanted.front(), true);
+        g_wanted.erase(g_wanted.begin());
+        if (!g_wantedFullSaid) {
+            g_wantedFullSaid = true;
+            UE_LOGW("prop_act: %zu wanted-state asks are pending -- the oldest is dropped, its reply ignored (said once)", kMaxWanted);
+        }
+    }
+    g_wanted.push_back(filled);
+    Pending& rec = g_wanted.back();
+    rec.open = true;
+    rec.id = id;
+    rec.family = static_cast<uint8_t>(family);
+    rec.sentMs = coop::net::NowMs();
+    return true;
+}
+
+}  // namespace
+
+const Pending* NewestWanted(uint8_t family, uint32_t eid) {
+    for (size_t i = g_wanted.size(); i-- > 0;)
+        if (g_wanted[i].family == family && g_wanted[i].eid == eid) return &g_wanted[i];
+    return nullptr;
+}
+
+namespace detail {
+std::vector<Pending>& Wanted() { return g_wanted; }
+}  // namespace detail
+
+bool Ask(const Pending& filled, PropActFamily family) {
+    UE_ASSERT_GAME_THREAD("prop_act_request::Ask");
+    if (const auto* const fam = coop::prop_act_families::Find(static_cast<uint8_t>(family)); fam && fam->wanted)
+        return AskWanted(filled, family);
+    // A second press while one is pending is the player's double press: cancelled with nothing sent and no line.
+    if (g_rec.open || !g_session) return false;
+    const uint16_t id = NextId();
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
@@ -481,6 +539,8 @@ void Tick() {
 
 void OnDisconnect() {
     detail::Close();
+    g_wanted.clear();
+    g_wantedFullSaid = false;
     g_nextId = 0;
     detail::ResetReplay();
     coop::prop_act_lines::Forget();

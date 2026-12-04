@@ -16,6 +16,7 @@
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
+#include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_hold.h"
 #include "coop/props/prop_sound.h"
@@ -53,9 +54,11 @@ using coop::net::PropActFamily;
 using coop::net::PropActReason;
 using coop::net::ReliableKind;
 
-// Past this many queued requests a sender is refused with QueueFull. Past it for a sender whose world is not ready
+// Past this many queued requests (or the family's own queueDepth) a sender is refused with QueueFull. Past it for a sender whose world is not ready
 // the request is only counted: nothing is sent to a link that cannot take it.
 constexpr size_t kCap = 2;
+// The pace heads are taken off a slot's queue at: one bucket for the prop verbs and every family that names no pace, and one for each
+// family that does (Family::serveBudget).
 constexpr coop::net::IntentBudget kBudget{4.0f, 2.0f};
 // A HostRun verb's hints and sounds reach its asker through requester_feedback's seams, which settle in the session's first
 // ticks: a request waits at its queue head for them this long, and past it is refused.
@@ -74,7 +77,8 @@ struct Slot {
     uint32_t waits[kWaitCauses] = {};
     uint32_t commits[kCommitSteps] = {};
     uint32_t maxDepth = 0;
-    uint8_t grantedFamily = 0;   // the verb the slot's reservation was granted for; 0 while it holds none
+    coop::net::IntentBucket serve[coop::prop_act_families::kMaxFamilies + 1];   // by the family's place in the table; the last is the shared one
+    uint8_t grantedFamily = 0;  // the verb the slot's reservation was granted for; 0 while it holds none
     bool hostRunWaiting = false;   // the head waits for the feedback seams (a HostRun family); the stamp is its own
     uint64_t hostRunSinceMs = 0;
     bool hostRunSaid = false;      // the bound's refusal, said once for the slot
@@ -406,9 +410,9 @@ void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& a
     g_waitFeedback = false;
     in.worldReady = g_session->IsSlotWorldReady(slot);
     if (!in.worldReady) return;
-    in.holdsReservation = coop::prop_hold::HoldsReservation(slot);
-    if (in.holdsReservation) return;
     const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(q.req.family);
+    in.holdsReservation = !(fam && fam->ignoresReservation) && coop::prop_hold::HoldsReservation(slot);
+    if (in.holdsReservation) return;
     // A dead sender is refused at once, for every verb: MTA refuses an unspawned player before the enter request (CGame.cpp:3096,
     // :3826). The puppet's life is the host's own read.
     in.askerDead = coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead;
@@ -460,12 +464,15 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         return coop::net::Served::Wait;
     }
     g_slots[slot].hostRunWaiting = false;   // the request leaves the head here: a later one starts its own bound
-    if (v == internal::ActVerdict::Grant) ReserveFor(slot, q.req, actor);
+    const auto* const fam = v == internal::ActVerdict::Grant ? coop::prop_act_families::Find(q.req.family) : nullptr;
+    // A family that ignores reservations (a crank beside a pour) reserves and releases nothing: the slot's own reservation, held
+    // for another verb, is not its to end.
+    const bool keepsNone = fam && fam->ignoresReservation;
+    if (v == internal::ActVerdict::Grant && !keepsNone) ReserveFor(slot, q.req, actor);
     // A family with no replay and no commit applies BEFORE its grant is answered, as MTA changes a vehicle's exit state
     // first and answers the failure to the requester (CGame.cpp:3475-3508): a write that fails is a refusal, never a
     // grant that did nothing. A HostRun family's apply is the game's own body run on the host's copy, inside the scope that
     // sends the asker the hints and sounds it makes: the one place such a scope opens.
-    const auto* const fam = v == internal::ActVerdict::Grant ? coop::prop_act_families::Find(q.req.family) : nullptr;
     const bool atGrant = fam && fam->apply == coop::prop_act_families::Apply::AtGrant;
     const bool hostRun = fam && fam->apply == coop::prop_act_families::Apply::HostRun;
     bool applied = true;
@@ -477,20 +484,23 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         if (applied && g_onHostRun) g_onHostRun(slot, q.req, actor);
     }
     if (!applied) {
-        ReleaseFor(slot);
+        if (!keepsNone) ReleaseFor(slot);
         ++g_tally[static_cast<int>(Tally::FitFamilyUnread)];
         v = internal::ActVerdict::WrongFamily;
     }
     const bool budget = v == internal::ActVerdict::WrongFamily && g_fitBudget;
-    const bool sent = Answer(slot, budget ? coop::net::PropActReplyPayload{q.req.id, 0, static_cast<uint8_t>(PropActReason::QueueFull)}
-                                          : *internal::ReplyFor(v, q.req.id));
+    const coop::net::PropActReplyPayload reply =
+        budget ? coop::net::PropActReplyPayload{q.req.id, 0, static_cast<uint8_t>(PropActReason::QueueFull)}
+               : *internal::ReplyFor(v, q.req.id);
+    if (!reply.granted) coop::prop_act_lines::HostRefuse(*g_session, slot, q.req.id, reply.reason);   // the hint and cue, ahead of the reply
+    const bool sent = Answer(slot, reply);
     if (v == internal::ActVerdict::Grant) {
         if (!sent) {
-            ReleaseFor(slot);
+            if (!keepsNone) ReleaseFor(slot);
             ++g_tally[static_cast<int>(Tally::GrantUnsent)];
             UE_LOGW("prop_act: the grant for slot %u id %u was not sent -- released", static_cast<unsigned>(slot),
                     static_cast<unsigned>(q.req.id));
-        } else if (atGrant || hostRun) {
+        } else if ((atGrant || hostRun) && !keepsNone) {
             ReleaseFor(slot);
         }
     } else {
@@ -521,8 +531,16 @@ void Tick() {
     if (!IsHost()) return;
     UE_ASSERT_GAME_THREAD("prop_act_host::Tick");
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
-        g_slots[slot].queue.Serve(kBudget, coop::net::NowMs,
-                                  [&](const Queued& q) { return ServeHead(slot, q); });
+        Slot& sl = g_slots[slot];
+        const Queued* const head = sl.queue.Front();
+        if (!head) continue;
+        // A family that paces itself serves from its own bucket of this slot, at its own budget; every other head, the prop verbs
+        // and the families that name none, shares the slot's one (the last).
+        const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(head->req.family);
+        const bool paced = fam && (fam->serveBudget.burst > 0.0f || fam->serveBudget.perSecond > 0.0f);
+        sl.queue.Serve(sl.serve[paced ? coop::prop_act_families::IndexOf(head->req.family) : coop::prop_act_families::kMaxFamilies],
+                       paced ? fam->serveBudget : kBudget, coop::net::NowMs,
+                       [&](const Queued& q) { return ServeHead(slot, q); });
     }
     g_refusals.Flush(Now());
 }
@@ -540,24 +558,28 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     if (!internal::KnownFamily(p.family) || strayBytes) {
         ++g_tally[static_cast<int>(Tally::FitBadFamily)];
         if (g_session->IsSlotWorldReady(senderSlot)) {
+            coop::prop_act_lines::HostRefuse(*g_session, senderSlot, p.id, static_cast<uint8_t>(PropActReason::WrongFamily));
             Answer(senderSlot, *internal::ReplyFor(internal::ActVerdict::WrongFamily, p.id));
             g_refusals.Note(senderSlot, internal::VerdictName(internal::ActVerdict::WrongFamily), Now());
         }
         return;
     }
     Slot& sl = g_slots[senderSlot];
-    if (sl.queue.size() >= kCap) {
+    const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(p.family);
+    const size_t cap = fam && fam->queueDepth != 0 ? fam->queueDepth : kCap;   // a family names how many of its requests may queue
+    if (sl.queue.size() >= cap) {
         if (!g_session->IsSlotWorldReady(senderSlot)) {
             ++g_tally[static_cast<int>(Tally::QueueFullUnready)];
             return;
         }
+        coop::prop_act_lines::HostRefuse(*g_session, senderSlot, p.id, static_cast<uint8_t>(PropActReason::QueueFull));
         Answer(senderSlot, coop::net::PropActReplyPayload{p.id, 0, static_cast<uint8_t>(PropActReason::QueueFull)});
         g_refusals.Note(senderSlot, "queue full", Now());
         return;
     }
     Queued q;
     q.req = p;
-    sl.queue.Push(std::move(q), kCap);   // room was checked above
+    sl.queue.Push(std::move(q), cap);   // room was checked above
     sl.maxDepth = std::max<uint32_t>(sl.maxDepth, static_cast<uint32_t>(sl.queue.size()));
 }
 

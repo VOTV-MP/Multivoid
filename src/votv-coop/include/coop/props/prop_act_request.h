@@ -1,11 +1,11 @@
 // coop/props/prop_act_request.h -- the client's half of a take or use of a shared prop: a watch on each verb cancels
 // a client's call on a shared prop and asks the host (a food, soap, MRE or pills row asks only for a call the client's
 // copy predicts will destroy the prop; a snack row asks for every eat, sip or open: coop/props/snack_act), the host's
-// reply is taken (a refusal shows a line, a grant replays the verb under a latch and
+// reply is taken (a refusal shows a line unless the host's hint came ahead of it, a grant replays the verb under a latch and
 // sends the commit) and the destroy seam is told which destroy is the replay's. The same watches cancel the host's own
 // take or use of a prop a client has reserved. Gameplay layer (principle 7). Game thread.
 //
-// One act is pending at a time. An honest wait ends in milliseconds, since every host Wait ends on the client's own
+// One act is pending at a time (a wanted-state family keeps one for each target, below). An honest wait ends in milliseconds, since every host Wait ends on the client's own
 // event; the 10 s bound covers a transport that refused the reply. Every request whose wait ran out is kept until the
 // host answers it, and a grant that comes after the bound is answered with an abort, so the host's reservation never
 // outlives the client's wait.
@@ -87,6 +87,13 @@ struct Pending {
 // try again." shows. Ids skip 0. Game thread.
 bool Ask(const Pending& filled, coop::net::PropActFamily family);
 
+// A wanted-state family (Family::wanted) has one pending ask for each target instead of one for the client: Ask sends it under a
+// new id, and one still pending for the same target is superseded (its reply is counted and ignored, and nothing is committed: a
+// HostRun verb reserved nothing). At most kMaxWanted asks are pending; one past it drops the oldest, said once. The newest
+// pending ask of `family` on `eid`, or null: the base of the next press, which asks for the state past the one pending.
+inline constexpr size_t kMaxWanted = 8;
+const Pending* NewestWanted(uint8_t family, uint32_t eid);
+
 namespace dev {   // called only from src/coop/dev/ (the act drills); compiled always, inert unless called
 struct LastReply { uint16_t id = 0; uint8_t granted = 0, reason = 0; uint32_t count = 0; };
 LastReply LastStaleReply();          // the last reply that matched no record (a forged request's answer), and how many
@@ -100,7 +107,7 @@ void SetBeforeVerb(void (*fn)(void* target));   // called with the target right 
 uint32_t RefusedCount(coop::net::PropActReason reason);   // replies this client took as refused, per reason
 uint32_t HostCancels();              // the host's own takes and uses cancelled for a client's reservation
 uint32_t LateGrantsAborted();        // grants for an expired request, answered with an abort
-size_t ExpiredPending();             // requests whose wait ran out and whose reply has not come in
+size_t ExpiredPending();             // requests whose wait ran out, or a wanted-state ask superseded, and whose reply has not come in
 bool NotReadyShown();                // the "Not ready yet" line has shown this session (its first show is never limited)
 }  // namespace dev
 

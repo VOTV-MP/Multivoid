@@ -39,10 +39,10 @@ host player's own use of a reserved hive are refused; a peer that leaves holding
 
 Both props carry a state kind (`coop/props/prop_act_state`): the chest's key, open and gold bits, the hive's bees and full
 bits and its honey. Every change of such a prop (a verb, the key's touch, the host's own play, a roll that moves the honey by
-ten) is sent to every client when it differs from what they were last told (`PropActState`, 12 bytes), and a client writes
+ten) is sent to every client when it differs from what they were last told (`PropActState`, the family's own bytes), and a client writes
 it through the family's own `write`: a live open runs the chest's own `open()`, a joiner's open chest is written open. The
 fields the state owns of each class's save record are declared owned on every peer (`coop/props/prop_record_claims`), so no
-record writes them. A refusal shows the asker one line (prop_act's own cue).
+record writes them. A refusal the host decides reaches the asker as a hint with the line and the game's refusal cue, sent ahead of the reply; the asker's own chat line shows only when that hint did not come.
 
 ## Who owns what
 
@@ -58,7 +58,7 @@ record writes them. A refusal shows the asker one line (prop_act's own cue).
 |---|---|---|
 | `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey) |
 | `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit |
-| `PropActState` | the host to all, or to one asker | the prop's element id, its family's kind, its flags and value, and whether it is a joiner's snapshot |
+| `PropActState` | the host to all, or to one asker | the prop's element id, its family's kind, its own bytes of state (at most 200: the chest's one byte of flags, the hive's flags and honey), and whether it is a joiner's snapshot |
 
 ## Late join
 

@@ -124,27 +124,44 @@ ue_wrap::CachedObjRef g_heldRef;
 
 // ---- the state ----
 
-bool Read(void* prop, uint8_t& flags, int32_t& value) {
+// The state is five bytes: the flags byte (bees, full) and the honey as a little-endian int32.
+constexpr uint8_t kStateLen = 5;
+
+int32_t HoneyOf(const uint8_t* buf) {
+    int32_t v = 0;
+    std::memcpy(&v, buf + 1, sizeof(v));
+    return v;
+}
+
+bool Read(void* prop, uint8_t* buf, uint8_t& len) {
     bool bees = false, full = false;
     const int32_t* const h = Honey(prop);
     if (!h || !FlagOf(prop, s_hasBees, bees) || !FlagOf(prop, s_full, full)) return false;
-    flags = static_cast<uint8_t>((bees ? kStateBees : 0) | (full ? kStateFull : 0));
-    value = *h;
+    buf[0] = static_cast<uint8_t>((bees ? kStateBees : 0) | (full ? kStateFull : 0));
+    std::memcpy(buf + 1, h, sizeof(int32_t));
+    len = kStateLen;
     return true;
 }
 
 // CLIENT: the host's state onto this copy: its bees, its `full` as the host holds it (never derived again from the honey, whose
 // check clamps) and its honey, then the BP's own repaint (upd). The honey's own check writes, so it is not run.
-void Write(void* prop, uint8_t flags, int32_t value, bool /*join: the same either way*/) {
-    WriteFlag(prop, s_hasBees, (flags & kStateBees) != 0);
-    WriteFlag(prop, s_full, (flags & kStateFull) != 0);
-    if (int32_t* const h = Honey(prop)) *h = value;
+bool Write(void* prop, const uint8_t* buf, uint8_t len, bool /*join: the same either way*/) {
+    if (len != kStateLen) return false;
+    WriteFlag(prop, s_hasBees, (buf[0] & kStateBees) != 0);
+    WriteFlag(prop, s_full, (buf[0] & kStateFull) != 0);
+    if (int32_t* const h = Honey(prop)) *h = HoneyOf(buf);
     CallNamed(prop, L"upd");
+    return true;
 }
 
-bool Valid(uint8_t flags, int32_t value) { return flags <= (kStateBees | kStateFull) && value >= 0 && value <= kHoneyMax; }
+bool Valid(const uint8_t* buf, uint8_t len) {
+    return len == kStateLen && buf[0] <= (kStateBees | kStateFull) && HoneyOf(buf) >= 0 && HoneyOf(buf) <= kHoneyMax;
+}
 
-int32_t Signature(uint8_t /*flags*/, int32_t value) { return value - value % kHoneyStep; }
+uint64_t Signature(const uint8_t* buf, uint8_t /*len*/) {
+    const int32_t honey = HoneyOf(buf);
+    return (static_cast<uint64_t>(buf[0]) << 32) | static_cast<uint32_t>(honey - honey % kHoneyStep);
+}
 
 // ---- the client's half ----
 

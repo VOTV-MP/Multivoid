@@ -20,8 +20,10 @@
 #include <atomic>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <map>
 #include <mutex>
+#include <string>
 #include <vector>
 
 namespace coop::prop_act_state {
@@ -58,38 +60,63 @@ uint32_t EidOf(void* prop) {
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
-// The state the clients were last told of each prop, as the family's signature: a change is sent when it differs. Written after
-// a send that went out.
-std::map<uint32_t, uint64_t> g_told;
+// A prop's state is keyed by its element id and its kind: a class carries one LEVEL kind and any number of EVENT kinds, as MTA keys
+// element data by (element, name) (CStaticFunctionDefinitions.cpp:1019-1030).
+uint64_t Key(uint32_t eid, uint8_t kind) { return (static_cast<uint64_t>(eid) << 8) | kind; }
+
+// The state the clients were last told of each prop's level, as the family's signature: a change is sent when it differs. Written
+// after a send that went out.
+std::map<uint64_t, uint64_t> g_told;
 
 // The change test. MTA tells element data only when it differs from what was set (MTA's
 // CStaticFunctionDefinitions.cpp:1019); ours is the same compare on the family's signature, which a family may quantise: the hive's
-// pollinate adds one honey per roll, so its honey counts in steps of ten (the payload still carries the exact value).
+// pollinate adds one honey per roll, so its honey counts in steps of ten (the payload still carries the exact bytes). A family
+// that does not quantise is compared on a hash of its bytes.
 uint64_t Sig(const PF::Family& fam, const N::PropActStatePayload& p) {
-    const int32_t v = fam.signature ? fam.signature(p.flags, p.value) : p.value;
-    return (static_cast<uint64_t>(p.kind) << 40) | (static_cast<uint64_t>(p.flags) << 32) | static_cast<uint32_t>(v);
+    uint64_t h = 0xcbf29ce484222325ull;   // FNV-1a
+    if (fam.signature) {
+        h = fam.signature(p.bytes, p.len);
+    } else {
+        for (uint8_t i = 0; i < p.len; ++i) h = (h ^ p.bytes[i]) * 0x100000001b3ull;
+    }
+    return h ^ (static_cast<uint64_t>(p.kind) * 0x9E3779B97F4A7C15ull);
 }
 
-// `prop`'s state into `p`: false when it is no state family's prop, holds no element id or does not read.
-bool Build(void* prop, const PF::Family*& fam, N::PropActStatePayload& p, bool join) {
-    fam = prop && R::IsLive(prop) ? PF::StateFamilyOf(prop) : nullptr;
+// The bytes a state message carries: its 8-byte head and `len` of state.
+int WireSize(const N::PropActStatePayload& p) { return static_cast<int>(offsetof(N::PropActStatePayload, bytes)) + p.len; }
+
+// The family of `prop`'s state of `kind`: 0 is its level, any other the kind's own (an event beside the level), which must be a
+// family of the prop's class. Null for a prop that is none.
+const PF::Family* FamilyFor(void* prop, uint8_t kind) {
+    if (!prop || !R::IsLive(prop)) return nullptr;
+    if (kind == 0) return PF::StateFamilyOf(prop);
+    const PF::Family* const fam = PF::FindState(kind);
+    return fam && PF::InStateClasses(*fam, prop) ? fam : nullptr;
+}
+
+// `prop`'s state of `fam` into `p`: false when it holds no element id or does not read.
+bool Build(void* prop, const PF::Family* fam, N::PropActStatePayload& p, bool join) {
     p = N::PropActStatePayload{};
     if (!fam) return false;
     p.eid = EidOf(prop);
     p.kind = fam->stateKind;
     p.join = join ? 1 : 0;
-    return p.eid != 0 && fam->read(prop, p.flags, p.value);
+    uint8_t len = 0;
+    if (p.eid == 0 || !fam->read(prop, p.bytes, len) || len > PF::kMaxStateBytes) return false;
+    p.len = len;
+    return true;
 }
 
 // `slot` below zero is every client. A broadcast reaches the peers whose world is ready only, as MTA's BroadcastOnlyJoined does
-// (MTA's CStaticFunctionDefinitions.cpp:1034): a peer that is not ready is sent its snapshot at its edge.
+// (MTA's CStaticFunctionDefinitions.cpp:1034): a peer that is not ready is sent its snapshot at its edge. An event is never
+// recorded as told: it is a level of nothing, and its next occurrence is told as this one was.
 bool Send(const PF::Family& fam, const N::PropActStatePayload& p, int slot) {
     if (!g_session || !g_session->connected()) return false;
-    const bool ok = slot >= 0
-                        ? g_session->SendReliableToSlot(slot, N::ReliableKind::PropActState, &p, sizeof(p))
-                        : g_session->SendReliable(N::ReliableKind::PropActState, &p, sizeof(p));
+    const int size = WireSize(p);
+    const bool ok = slot >= 0 ? g_session->SendReliableToSlot(slot, N::ReliableKind::PropActState, &p, size)
+                              : g_session->SendReliable(N::ReliableKind::PropActState, &p, size);
     if (slot < 0 && ok) {
-        g_told[p.eid] = Sig(fam, p);
+        if (!fam.event) g_told[Key(p.eid, p.kind)] = Sig(fam, p);
         ++g_counts.changes;
     }
     return ok;
@@ -124,36 +151,33 @@ void OnExpressed(void* actor, EL::ElementId eid) {
     g_bornPending.store(g_bornCount, std::memory_order_release);
 }
 
-// The state of each state class as the game makes it, read once off the class's default object.
+// The state of each state class as the game makes it, read once off the class's default object. A descendant class of a family's
+// named classes has its own default object, found by the class's own name.
 struct ClassDefault {
-    const wchar_t* cls;
+    std::wstring cls;
     bool tried = false;
     bool ok = false;
-    uint8_t flags = 0;
-    int32_t value = 0;
+    uint8_t len = 0;
+    uint8_t bytes[PF::kMaxStateBytes] = {};
 };
 std::vector<ClassDefault> g_defaults;
 
-bool IsDefaultState(const PF::Family& fam, void* prop, uint8_t flags, int32_t value) {
-    void* const propClass = R::ClassOf(prop);
-    size_t j = 0;
-    for (const wchar_t* const* cls = fam.stateClasses; *cls; ++cls, ++j) {
-        if (PF::StateClassPtr(fam, j) != propClass) continue;
-        ClassDefault* d = nullptr;
-        for (ClassDefault& e : g_defaults)
-            if (e.cls == *cls) d = &e;
-        if (!d) {
-            g_defaults.push_back(ClassDefault{*cls});
-            d = &g_defaults.back();
-        }
-        if (!d->tried) {
-            d->tried = true;
-            void* const cdo = R::FindClassDefaultObject(*cls);
-            d->ok = cdo && fam.read(cdo, d->flags, d->value);
-        }
-        return d->ok && d->flags == flags && d->value == value;
+bool IsDefaultState(const PF::Family& fam, void* prop, const uint8_t* bytes, uint8_t len) {
+    const std::wstring cls = PF::ResolvedClassName(fam, R::ClassOf(prop));
+    if (cls.empty()) return false;
+    ClassDefault* d = nullptr;
+    for (ClassDefault& e : g_defaults)
+        if (e.cls == cls) d = &e;
+    if (!d) {
+        g_defaults.push_back(ClassDefault{cls});
+        d = &g_defaults.back();
     }
-    return false;
+    if (!d->tried) {
+        d->tried = true;
+        void* const cdo = R::FindClassDefaultObject(cls.c_str());
+        d->ok = cdo && fam.read(cdo, d->bytes, d->len);
+    }
+    return d->ok && d->len == len && std::memcmp(d->bytes, bytes, len) == 0;
 }
 
 void DrainBorn() {
@@ -173,10 +197,10 @@ void DrainBorn() {
     }
     for (size_t i = 0; i < n; ++i) {
         void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(taken[i]), EL::ElementType::Prop);
-        const PF::Family* fam = nullptr;
+        const PF::Family* const fam = FamilyFor(prop, 0);
         N::PropActStatePayload p{};
-        if (!Build(prop, fam, p, false) || IsDefaultState(*fam, prop, p.flags, p.value)) continue;
-        const auto told = g_told.find(p.eid);
+        if (!Build(prop, fam, p, false) || IsDefaultState(*fam, prop, p.bytes, p.len)) continue;
+        const auto told = g_told.find(Key(p.eid, p.kind));
         if (told != g_told.end() && told->second == Sig(*fam, p)) continue;
         if (Send(*fam, p, -1)) ++g_counts.born;
     }
@@ -184,13 +208,13 @@ void DrainBorn() {
 
 // ---- the client's held states ----
 
-std::map<uint32_t, N::PropActStatePayload> g_held;
+std::map<uint64_t, N::PropActStatePayload> g_held;   // by Key(eid, kind): a level kind, never an event
 bool g_heldDropSaid = false;
 bool g_rejectSaid[256] = {};
 bool g_snapshotFailSaid[N::kMaxPeers] = {};
 
 void Hold(const N::PropActStatePayload& p) {
-    auto it = g_held.find(p.eid);
+    auto it = g_held.find(Key(p.eid, p.kind));
     if (it == g_held.end() && g_held.size() >= kMaxHeld) {
         ++g_counts.heldDropped;
         if (!g_heldDropSaid) {   // said once a session; the count is in the session-end line
@@ -200,16 +224,32 @@ void Hold(const N::PropActStatePayload& p) {
         }
         return;
     }
-    g_held[p.eid] = p;   // one per eid: a later state is newer
+    g_held[Key(p.eid, p.kind)] = p;   // one per eid and kind: a later state is newer
 }
 
-// The state onto `prop`, through its family. False when this copy is not live or not of the state's family.
+// The state onto `prop`, through its family. False when this copy is not live or not of the state's family, or the family's own
+// write did not land.
 bool Write(const PF::Family& fam, void* prop, const N::PropActStatePayload& p) {
     if (!prop || !R::IsLive(prop) || !PF::InStateClasses(fam, prop)) return false;
-    fam.write(prop, p.flags, p.value, p.join != 0);
+    if (!fam.write(prop, p.bytes, p.len, p.join != 0)) return false;
     ++g_counts.written;
-    if (g_onWrite) g_onWrite(prop, p.kind, p.flags, p.value, p.join != 0);
+    if (g_onWrite) g_onWrite(prop, p.kind, p.bytes, p.len, p.join != 0);
     return true;
+}
+
+// The states held for `eid`, written onto `actor` now: one goes only once it landed. A write can reach into the game and move the
+// held map, so each state is copied out, written, and erased by its key: no iterator or reference is kept across the write.
+void TryHeld(uint32_t eid, void* actor) {
+    uint64_t at = Key(eid, 0);
+    for (;;) {
+        const auto it = g_held.lower_bound(at);
+        if (it == g_held.end() || it->first > Key(eid, 0xFF)) return;
+        const uint64_t key = it->first;
+        const N::PropActStatePayload held = it->second;
+        at = key + 1;
+        const PF::Family* const fam = PF::FindState(held.kind);
+        if (!fam || Write(*fam, actor, held)) g_held.erase(key);
+    }
 }
 
 }  // namespace
@@ -223,6 +263,9 @@ void Tick() {
     if (!g_session) return;
     const bool host = IsHost();
     g_accepting.store(host && g_session->connected(), std::memory_order_release);
+    // The classes' resolution follows the class index each tick (a descendant's first instance, a class that finished loading), so
+    // the births' class test off the game thread reads a set that has it.
+    PF::RefreshStateClasses();
     if (!host) return;
     UE_ASSERT_GAME_THREAD("prop_act_state::Tick");
     if (!g_subscribed) {
@@ -236,19 +279,21 @@ void Tick() {
     DrainBorn();
 }
 
-void Changed(void* prop) {
+void Changed(void* prop, uint8_t kind) {
     if (!IsHost() || !g_session->connected() || StateOff()) return;
-    const PF::Family* fam = nullptr;
+    const PF::Family* const fam = FamilyFor(prop, kind);
     N::PropActStatePayload p{};
     if (!Build(prop, fam, p, false)) return;
-    const auto it = g_told.find(p.eid);
-    if (it != g_told.end() && it->second == Sig(*fam, p)) return;
+    if (!fam->event) {   // an event is told every time it happens: no change test
+        const auto it = g_told.find(Key(p.eid, p.kind));
+        if (it != g_told.end() && it->second == Sig(*fam, p)) return;
+    }
     Send(*fam, p, -1);
 }
 
 bool SendStateTo(uint8_t slot, void* prop) {
     if (!IsHost() || slot == 0) return false;
-    const PF::Family* fam = nullptr;
+    const PF::Family* const fam = FamilyFor(prop, 0);   // the level: an event is not a state to repeat
     N::PropActStatePayload p{};
     if (!Build(prop, fam, p, false)) return false;
     const bool ok = Send(*fam, p, slot);
@@ -266,7 +311,7 @@ struct Snapshot {
 
 void SnapshotVisit(void* ctx, void* prop) {
     Snapshot& s = *static_cast<Snapshot*>(ctx);
-    const PF::Family* fam = nullptr;
+    const PF::Family* const fam = FamilyFor(prop, 0);   // the level kind of the class
     N::PropActStatePayload p{};
     if (!Build(prop, fam, p, true)) return;
     if (Send(*fam, p, s.slot)) ++s.sent;
@@ -283,9 +328,12 @@ void SendJoinSnapshotForSlot(int slot) {
         return;
     }
     Snapshot s{slot};
-    for (size_t f = 0; f < PF::StateFamilyCount(); ++f)
-        for (const wchar_t* const* cls = PF::StateFamilyAt(f).stateClasses; *cls; ++cls)
-            ue_wrap::world_instances::ForEach(*cls, &SnapshotVisit, &s);
+    PF::RefreshStateClasses();
+    for (size_t f = 0; f < PF::StateFamilyCount(); ++f) {
+        if (PF::StateFamilyAt(f).event) continue;   // an event has no level for a joiner to take
+        for (const std::wstring& cls : PF::ResolvedClassNames(PF::StateFamilyAt(f)))   // the named classes and their loaded descendants
+            ue_wrap::world_instances::ForEach(cls.c_str(), &SnapshotVisit, &s);
+    }
     g_counts.snapshot += static_cast<uint32_t>(s.sent);
     g_counts.snapshotFailed += static_cast<uint32_t>(s.failed);
     if (s.failed && slot < static_cast<int>(N::kMaxPeers) && !g_snapshotFailSaid[slot]) {
@@ -300,30 +348,27 @@ void OnState(const N::PropActStatePayload& p) {
     if (!IsClient()) return;
     ++g_counts.received;
     const PF::Family* const fam = PF::FindState(p.kind);
-    if (!fam || !fam->valid(p.flags, p.value)) {
+    if (!fam || !fam->valid(p.bytes, p.len) || (fam->event && p.join != 0)) {
         ++g_counts.rejected;
         if (!g_rejectSaid[p.kind]) {
             g_rejectSaid[p.kind] = true;
             UE_LOGW("prop_act_state: CLIENT a state of kind %u is refused -- %s (said once per kind)", static_cast<unsigned>(p.kind),
-                    fam ? "its flags and value are not the family's" : "no family owns the kind");
+                    fam ? "its bytes are not the family's" : "no family owns the kind");
         }
         return;
     }
     void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (Write(*fam, prop, p)) {
-        g_held.erase(p.eid);   // a state written is newer than any held for the prop
+        if (!fam->event) g_held.erase(Key(p.eid, p.kind));   // a level written is newer than any held of its kind; an event touches none
         return;
     }
-    Hold(p);
+    if (!fam->event) Hold(p);   // an event happened at its moment: a copy not there to take it does not take it later
 }
 
-void OnBound(uint32_t eid, void* actor) {
-    if (!IsClient() || !actor || g_held.empty()) return;
-    const auto it = g_held.find(eid);
-    if (it == g_held.end()) return;
-    const N::PropActStatePayload h = it->second;
-    g_held.erase(it);
-    if (const PF::Family* const fam = PF::FindState(h.kind)) Write(*fam, actor, h);
+void Retry(void* prop, uint32_t eid) {
+    if (!IsClient() || !prop || g_held.empty()) return;
+    if (eid == 0) eid = EidOf(prop);   // a bind knows its eid; a family's own event knows the prop only
+    if (eid != 0) TryHeld(eid, prop);
 }
 
 void OnClientWorldReady() {
@@ -355,11 +400,10 @@ namespace dev {
 
 void SetOnWrite(OnWriteFn fn) { g_onWrite = fn; }
 
-bool Seed(void* prop, uint8_t flags, int32_t value) {
+bool Seed(void* prop, const uint8_t* bytes, uint8_t len) {
     const PF::Family* const fam = IsHost() && prop && R::IsLive(prop) ? PF::StateFamilyOf(prop) : nullptr;
-    if (!fam) return false;
-    fam->write(prop, flags, value, false);
-    Changed(prop);
+    if (!fam || !bytes || !fam->write(prop, bytes, len, false)) return false;
+    Changed(prop, 0);
     return true;
 }
 
