@@ -43,6 +43,7 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <cwchar>
 #include <string>
@@ -186,7 +187,31 @@ bool LaneBroken(const Spec& sp) {
         ShooterEnd();
         return true;
     }
+    char text[160];
+    if (const char* fault = HostedShooterFault(c, g_s.sh0, text, sizeof(text))) {
+        Fail("shooter", sp, "%s", fault);
+        ShooterEnd();
+        return true;
+    }
     return false;
+}
+
+// One use of an item that is no fun gun (the sonic gun's left use, the Erie hold's hit): it makes one body.
+void UseOnce(const Spec& sp, void* player, void* held) {
+    Shooter& s = g_s;
+    if (!s.armed) {
+        if (XD::Guard(false)) return ShooterInvalid(sp, "the guard could not be re-asserted at the first verb");
+        s.armed = true;
+        s.seq0 = SH::LastSeq();
+        s.sh0 = SH::GetCounters();
+    }
+    if (!UseItem(sp, player, held)) return ShooterInvalid(sp, "the item's use did not run");
+    ++s.presses;
+    if (static_cast<uint16_t>(SH::LastSeq() - s.seq0) >= sp.shots) {
+        Info("shooter used arm=%s seq=%u presses=%d", sp.name, static_cast<unsigned>(SH::LastSeq()), s.presses);
+        return Enter(SP::Watch);
+    }
+    if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "%d use(s) made no fire body within the bound", s.presses);
 }
 
 // One press (and its release) when the gun is ready for it, the first one setting the gun's ammo as the game's reload does.
@@ -198,6 +223,7 @@ void Fire(const Spec& sp, void* player) {
         if (Past(s.stepAt, kStepBound)) ShooterInvalid(sp, "the camera never reached the aim");
         return;
     }
+    if (sp.use != Use::Gun) return UseOnce(sp, player, held);
     if (!s.armed) {
         if (XD::Guard(false)) return ShooterInvalid(sp, "the guard could not be re-asserted at the first verb");
         int mag = -1;
@@ -318,11 +344,16 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
     case SP::WaitHost:
         // The second life's ready line comes after a relaunched watcher has booted and joined: its own, longer bound.
         if (DC::SeenHas(s.hostReady))
-            return Enter(s.life == 2 ? SP::Aim : sp.cls ? SP::Take : HitsTarget(sp) ? SP::Target : SP::Forge);
+            // The Erie hold is gone with its drag-off: the second life takes another.
+            return Enter(s.life == 2 && sp.use != Use::Hit ? SP::Aim
+                         : sp.cls                          ? SP::Take
+                         : HitsTarget(sp)                  ? SP::Target
+                                                           : SP::Forge);
         if (Past(s.stepAt, s.life == 2 ? kRejoinBound : kBound)) ShooterInvalid(sp, "the host never said it was ready");
         return;
     case SP::Take:
-        if (!coop::dev::drill_hand::TakeIntoHandNow(sp.handRow, sp.cls))
+        if (!HandRowOf(sp)) return ShooterInvalid(sp, "the item's hand row is unreadable");
+        if (!coop::dev::drill_hand::TakeIntoHandNow(HandRowOf(sp), sp.cls))
             return ShooterInvalid(sp, "the hand could not take the gun");
         return Enter(SP::Held);
     case SP::Held:
@@ -399,6 +430,8 @@ struct Watcher {
     Clock::time_point startAt{}, watchAt{};
     SH::LaneCounters  base{};
     uint64_t          flares0 = 0;      // the flare arm: the flare props this peer held when it said it was ready
+    int               made0 = 0;        // a made arm: what its shots leave standing here when it said it was ready
+    int               madeSeen = 0;     // a made arm: the most of them seen standing here since
     bool              classChecked = false, hostSeen = false;
     bool              pending = false;  // the show's verdict is PASS and waits for the host's DONE
     char              passText[160] = "";
@@ -499,6 +532,26 @@ void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff
     const uint64_t shots   = static_cast<uint64_t>(sp.shots);
     const uint64_t cosm    = c.showCosmetic - b.showCosmetic;
     const uint64_t spawned = c.showsSpawned - b.showsSpawned;
+    if (sp.show == Show::Cue || sp.show == Show::Made) {
+        if (spawned) return WatcherFail(sp, "%llu show copy(ies) spawned for a shot the host makes", U(spawned));
+        // A hosted shot: its cue is the flash on the shooter's mirror, the Erie hold's drag-off the host's world actor here.
+        // The most seen at once since ready: the Erie hold's drag-off stands only until it lands.
+        if (sp.show == Show::Made && MadeHere(sp) - w.made0 > w.madeSeen) w.madeSeen = MadeHere(sp) - w.made0;
+        const int made = w.madeSeen;
+        if (cosm > shots) return WatcherFail(sp, "%llu cues were played for %llu shots", U(cosm), U(shots));
+        if (made > sp.shots) return WatcherFail(sp, "%d %ls stand here for %d shot(s)", made, sp.copyClass, sp.shots);
+        if (!hostDone) return;
+        if (cueOff) return WatcherFail(sp, cosm ? "the cue was shown although the host says cue=off"
+                                                : "cue NOT played: the host says cue=off (no ShotCue was sent), nothing was shown");
+        if (sp.show == Show::Cue) {
+            if (cosm != shots)
+                return WatcherFail(sp, "the host is done after %llu shots and %llu cues were played", U(shots), U(cosm));
+            return Pending("cosmetic=%llu muzzle=%llu", U(cosm), U(c.showMuzzle - b.showMuzzle));
+        }
+        // What the host's shot leaves follows its spawn on the world-actor or prop lane: its appearing is the event.
+        if (made == sp.shots) return Pending("made=%d before=%d cosmetic=%llu", made, w.made0, U(cosm));
+        return;
+    }
     if (sp.show == Show::Trace) {
         if (c.showNoMirror > b.showNoMirror)
             return WatcherFail(sp, "the cue came with no hand mirror of the shooter to play it on (no_mirror=%llu)",
@@ -575,6 +628,7 @@ void WatcherTick(const Spec& sp) {
         }
         w.base = SH::GetCounters();
         if (sp.show == Show::Prop) w.flares0 = FlaresInWorld();
+        if (sp.show == Show::Made) w.made0 = MadeHere(sp);
         // The host's shooter fires only after this peer says it is ready, so a show copy before that is a shot from before
         // the join, which the host must not have told a joiner of.
         if (sp.join && w.base.showsSpawned)
@@ -587,9 +641,18 @@ void WatcherTick(const Spec& sp) {
         return;
     }
     const SH::LaneCounters c = SH::GetCounters();
-    if (!w.hostSeen && DC::SeenHas(w.hostReady)) {
+    std::string readyRest;
+    if (!w.hostSeen && DC::SeenRestOf(w.hostReady, &readyRest)) {
         w.hostSeen = true;
         w.watchAt = Clock::now();
+        // A made arm's second watcher joined after the first shot's actor stood: the join must have brought it.
+        const size_t at = readyRest.find("made=");
+        if (sp.join && sp.show == Show::Made && readyRest.find("life=2") != std::string::npos && at != std::string::npos) {
+            const int hostHas = std::atoi(readyRest.c_str() + at + 5);
+            if (w.made0 != hostHas)
+                return WatcherFail(sp, "the joiner found %d %ls where the host holds %d", w.made0, sp.copyClass, hostHas);
+            Info("watcher arm=%s the joiner found the host's %d %ls at its join", sp.name, w.made0, sp.copyClass);
+        }
     }
     if (c.refused > w.base.refused)
         return WatcherFail(sp, "a shot message was refused (%s), %llu in all", RisenReason(c, w.base),

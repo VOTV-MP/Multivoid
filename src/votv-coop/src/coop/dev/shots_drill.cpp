@@ -63,7 +63,22 @@ constexpr Spec kSpecs[] = {
     // The fireball gun level 15 m ahead: its fireball is the shooter's, no copy is shown, its blast where it strikes the host's.
     {"fireball", Arm::Fireball, 8, L"fungun_fireballgun", L"prop_funGun_fireballgun_C",
      L"/Game/objects/prop_funGun_fireballgun.prop_funGun_fireballgun_C", 1, Show::Planted, nullptr, true, false, nullptr, false,
-     nullptr, L"fireball_C"},
+     nullptr, Use::Gun, false, L"fireball_C"},
+    // The hosted arms (coop/shots/shot_hosted.h). Each item's hand row is its class default's own name.
+    {"kavotia", Arm::Kavotia, 9, nullptr, L"prop_funGun_kavotia_C", L"/Game/objects/prop_funGun_kavotia.prop_funGun_kavotia_C",
+     1, Show::Cue, nullptr, false, false, nullptr, false, nullptr, Use::Gun, true},
+    {"igetis", Arm::Igetis, 10, nullptr, L"prop_funGun_igetis_C", L"/Game/objects/prop_funGun_igetis.prop_funGun_igetis_C", 1,
+     Show::Cue, nullptr, false, false, nullptr, false, nullptr, Use::Gun, true},
+    {"doohickey", Arm::Doohickey, 11, nullptr, L"prop_funGun_doohickey_C",
+     L"/Game/objects/prop_funGun_doohickey.prop_funGun_doohickey_C", 1, Show::Cue, nullptr, false, false, nullptr, false,
+     nullptr, Use::Gun, true},
+    {"sonic", Arm::Sonic, 12, nullptr, L"prop_sonicGun_C", L"/Game/objects/prop_sonicGun.prop_sonicGun_C", 1, Show::Cue,
+     nullptr, false, false, nullptr, false, nullptr, Use::Hand, true},
+    {"erie", Arm::Erie, 13, nullptr, L"prop_erieHold_evil_C", L"/Game/objects/prop_erieHold_evil.prop_erieHold_evil_C", 1,
+     Show::Made, L"erieDrag_C", false, false, nullptr, false, nullptr, Use::Hit, true},
+    // The shooter holds nothing and reports the Erie hold's drag-off: refused as no item held, and the host makes nothing.
+    {"hosted_forged", Arm::HostedForged, 13, nullptr, nullptr, nullptr, 0, Show::Made, L"erieDrag_C", false, false, "gun not held",
+     false, nullptr, Use::Hit, true},
 };
 
 void Say(bool warn, const char* fmt, va_list ap) {
