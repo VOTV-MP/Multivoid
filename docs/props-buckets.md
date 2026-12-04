@@ -372,3 +372,12 @@ alone: a client's copy is refused it, and the host's explosion and both ends rea
 `[V]` (`coop/dev/entity_probe`, `hostact`, three peers): slot 1's action 4 opened the host's bandage bag, took the tank of 50
 off the mask, tore two sheets off the roll (24 to 22) and took two bricks off the stack (48 to 46), the same on the host and
 slot 1; slot 2 had the host's tank and counts.
+
+## A leftover after eating
+
+An eaten banana leaves its husk (a slip hazard) and an eaten food box its empty box, from the food's own `eaten`, which runs
+on the eater's machine: a client's stood on that client alone. A client's `eaten` of either is now refused there and asked
+of the host (`PropVerbAsk` op 22), which spawns the leftover where the world food stands, ahead of the eat's commit on the
+one lane, or at the eater for a food eaten from the hand; the host's own eats leave theirs as before. `[V]`
+(`coop/dev/entity_probe`, `leftover`, three peers): slot 1's world banana and food box and a banana from its hand left two
+husks and an empty box on the host and slot 1.
