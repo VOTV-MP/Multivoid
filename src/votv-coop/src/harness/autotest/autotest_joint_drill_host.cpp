@@ -167,6 +167,34 @@ void Glue(const char* tag) {
     else Decide(tag, RV::Outcome::Pass, "the host's bottle glued the block, the client holds that point, and its own bottle copy glued nothing");
 }
 
+void Bottle(const char* tag) {
+    Fixture f;
+    if (!HostStart(tag, f, 1, false)) return;
+    std::string text;
+    if (!Await(tag, "armed", kWalkSec, text)) return;
+    if (!WaitGT("the client's glue bottle in its hand on the host", 30, [] { return coop::hand_item::HeldClassIsA(1, kBottle); }, false)) {
+        Decide(tag, RV::Outcome::Invalid, "the host never saw the client's glue bottle in its hand");
+        return;
+    }
+    const uint32_t marks = MarksNow();
+    const JS::Counts c0 = Counts();
+    PS::Mark("go");
+    if (!AwaitMark(tag, kBottled, marks, kStepSec) || !AwaitDrained(tag)) return;
+    const JS::Counts c1 = Counts();
+    int host = 0;
+    OnGameThread([&] { host = PointsOn(PropOf(f.a)); });
+    if (c1.glues == c0.glues || host != 1) {
+        Decide(tag, RV::Outcome::Fail, "the client's glue did not reach the host: %d points on its block (refused %u)", host,
+               c1.refused - c0.refused);
+        return;
+    }
+    SendMark(kBottleDone);
+    int points = -1, unused = 0;
+    if (!Report(tag, "got", points, unused)) return;
+    if (points != 1) Decide(tag, RV::Outcome::Fail, "the client holds %d glue points on the block, the host 1", points);
+    else Decide(tag, RV::Outcome::Pass, "the client's own glue was taken away and asked, the host made it, and each holds that one point");
+}
+
 void Join(const char* tag) {
     Fixture f;
     if (!HostStart(tag, f, 4, true)) return;
@@ -237,13 +265,16 @@ void Forged(const char* tag) {
         gst = StrutOf(PropOf(f.a), PropOf(f.b));
     });
     auto d = [&](JS::Why w) { return c1.why[static_cast<int>(w)] - c0.why[static_cast<int>(w)]; };
-    if (weld || gst || c1.welds != c0.welds) {
-        Decide(tag, RV::Outcome::Fail, "a forged ask ran on the host (weld %d, strut %d)", weld ? 1 : 0, gst ? 1 : 0);
+    int points = 0;
+    OnGameThread([&] { points = PointsOn(PropOf(f.a)); });
+    if (weld || gst || points || c1.welds != c0.welds || c1.glues != c0.glues) {
+        Decide(tag, RV::Outcome::Fail, "a forged ask ran on the host (weld %d, strut %d, points %d)", weld ? 1 : 0, gst ? 1 : 0, points);
         return;
     }
-    if (d(JS::Why::BadField) != 3 || d(JS::Why::NoProp) != 1 || d(JS::Why::OutOfReach) != 1 || d(JS::Why::NoMaker) != 1) {
-        Decide(tag, RV::Outcome::Fail, "the forged asks were refused as field %u, prop %u, reach %u, maker %u (wanted 3, 1, 1, 1)",
-               d(JS::Why::BadField), d(JS::Why::NoProp), d(JS::Why::OutOfReach), d(JS::Why::NoMaker));
+    if (d(JS::Why::BadField) != 4 || d(JS::Why::NoProp) != 1 || d(JS::Why::OutOfReach) != 1 || d(JS::Why::NoMaker) != 1 ||
+        d(JS::Why::NoBottle) != 1) {
+        Decide(tag, RV::Outcome::Fail, "the forged asks were refused as field %u, prop %u, reach %u, maker %u, bottle %u (wanted 4, 1, 1, 1, 1)",
+               d(JS::Why::BadField), d(JS::Why::NoProp), d(JS::Why::OutOfReach), d(JS::Why::NoMaker), d(JS::Why::NoBottle));
         for (int w = 0; w < static_cast<int>(JS::Why::Count); ++w)
             if (c1.why[w] != c0.why[w]) UE_LOGI("joint-drill: HOST refused %u: %s", c1.why[w] - c0.why[w], JS::WhyName(static_cast<JS::Why>(w)));
         return;
@@ -259,6 +290,7 @@ void RunHost(Arm arm) {
     case Arm::Weld:   Weld(tag); break;
     case Arm::Strut:  Strut(tag); break;
     case Arm::Glue:   Glue(tag); break;
+    case Arm::Bottle: Bottle(tag); break;
     case Arm::Join:   Join(tag); break;
     case Arm::Forged: Forged(tag); break;
     case Arm::Off:    break;

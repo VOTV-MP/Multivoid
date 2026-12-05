@@ -6,6 +6,7 @@
 //   weld    client 1 welds block A to block B: its weld is taken down and asked; it holds the host's weld after.
 //   strut   client 1 sets a strut from A to B with a strut maker: refused and asked; its copy is tied as the host's.
 //   glue    the host's bottle glues block A; client 1's bottle copy, set the same way, glues nothing: one point there.
+//   bottle  client 1's own bottle in its hand glues block A: the point is taken away and asked; one point on each peer.
 //   join    client 2 joins after the host welded, strutted and glued: it shows all three.
 //   forged  client 1 forges asks the judge must refuse, each counted by its reason; nothing is made.
 // Helpers, the prelude and the thread here; the host's half in autotest_joint_drill_host.cpp, the clients' in _client.cpp.
@@ -55,7 +56,7 @@ using disc_drill::OnGameThread;
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::joint_drill);
-        return v == "weld" ? Arm::Weld : v == "strut" ? Arm::Strut : v == "glue" ? Arm::Glue : v == "join" ? Arm::Join
+        return v == "weld" ? Arm::Weld : v == "strut" ? Arm::Strut : v == "glue" ? Arm::Glue : v == "bottle" ? Arm::Bottle : v == "join" ? Arm::Join
              : v == "forged" ? Arm::Forged : Arm::Off;
     }();
     return arm;
@@ -66,6 +67,7 @@ const char* TagOf(Arm a) {
     case Arm::Weld:   return "joint-weld";
     case Arm::Strut:  return "joint-strut";
     case Arm::Glue:   return "joint-glue";
+    case Arm::Bottle: return "joint-bottle";
     case Arm::Join:   return "joint-join";
     case Arm::Forged: return "joint-forged";
     case Arm::Off:    break;
@@ -151,6 +153,17 @@ bool PlaceBottle(void* bottle, void* block) {
     E::SetActorSimulatePhysics(bottle, false);
     E::SetActorRootCollisionEnabled(bottle, 0);
     return E::SetActorLocation(bottle, {at.X + origin.X - g.X, at.Y + origin.Y - g.Y, at.Z + origin.Z - g.Z});
+}
+
+bool BlockOnNozzle(void* block, void* bottle) {
+    void** nozzle = FieldOf<void*>(bottle, L"glue");
+    ue_wrap::FVector at{}, g{}, origin{}, extent{};
+    if (!nozzle || !*nozzle || !E::TryGetActorLocation(block, at) || !E::TryGetComponentLocation(*nozzle, g) ||
+        !E::GetActorBounds(block, true, origin, extent))
+        return false;
+    E::SetActorSimulatePhysics(block, false);
+    E::SetActorRootCollisionEnabled(block, 1);   // query only: traces still meet it, nothing is pushed
+    return E::SetActorLocation(block, {at.X + g.X - origin.X, at.Y + g.Y - origin.Y, at.Z + g.Z - origin.Z});
 }
 
 void* StrutBy(void* a, void* b) {

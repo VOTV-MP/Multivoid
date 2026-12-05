@@ -148,10 +148,11 @@ back. A word for a prop copy not bound yet (a weld, a tie, a point) waits for it
 `[V]` (the joint drill, `joint_drill`, three peers, client 2 joining after slot 1): each arm said PASS -- a client's weld
 was taken down and made by the host, the client holding the host's weld; its strut maker's release was refused on its
 copy, the host made the strut and the client's copy was tied as the host's; the host's glue bottle glued a block, the
-client held that one point and its own bottle copy glued nothing; a joiner held the host's weld, its tied strut and its
-glue point; six forged asks were refused by reason and nothing was made. Each red said FAIL: the weld and strut asks
-off, the weld, tie and glue words not sent, a client's bottle copy ticking, no join snapshot, no judge. A 60 s idle of
-three peers logged no error.
+client held that one point and its own bottle copy glued nothing; a client's own bottle in its hand glued a block, the
+point was taken away, asked and made by the host, one point on each; a joiner held the host's weld, its tied strut and
+its glue point; eight forged asks were refused by reason and nothing was made. Each red said FAIL: the weld, strut and
+glue asks off, the weld, tie and glue words not sent, a client's bottle copy ticking, no join snapshot, no judge. A 60 s
+idle of three peers logged no error.
 
 ## A dropped item
 

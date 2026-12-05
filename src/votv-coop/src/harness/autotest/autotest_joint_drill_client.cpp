@@ -210,6 +210,47 @@ void Glue(const char* tag) {
     AwaitEnd();
 }
 
+void Bottle(const char* tag) {
+    Fixture f;
+    if (!ClientStart(tag, f) || !WalkTo(tag, f.a, "block A")) return;
+    if (!TakeIntoHand(kBottle)) {
+        Decide(tag, RV::Outcome::Invalid, "the glue bottle could not be put in the client's hand");
+        return;
+    }
+    PS::Mark("armed");
+    std::string text;
+    if (!Await(tag, "go", kStepSec, text)) return;
+    bool placed = false;
+    OnGameThread([&] { placed = BlockOnNozzle(PropOf(f.a), coop::hand_item::LocalHandActor()); });
+    if (!placed) {
+        Decide(tag, RV::Outcome::Invalid, "the client's copy of the block could not be set on its bottle's nozzle");
+        return;
+    }
+    // The bottle's own tick glues on its edge, and the lane takes the point away in that tick's end.
+    int own = -1;
+    if (!WaitGT("the client's bottle glued", 30, [&] {
+            void* const bottle = coop::hand_item::LocalHandActor();
+            const int32_t off = bottle ? R::FindPropertyOffset(R::ClassOf(bottle), L"glued") : -1;
+            if (off < 0 || !*(static_cast<uint8_t*>(bottle) + off)) return false;
+            own = PointsOn(PropOf(f.a));
+            return true;
+        }, false)) {
+        Decide(tag, RV::Outcome::Invalid, "the client's bottle never glued the block on its nozzle");
+        return;
+    }
+    if (own != 0) {
+        Decide(tag, RV::Outcome::Fail, "the client's own glue point stood on its copy: it is taken away and asked");
+        return;
+    }
+    const uint32_t since = MarksNow();
+    SendMark(kBottled);
+    if (!AwaitMark(tag, kBottleDone, since, kStepSec)) return;
+    int points = 0;
+    OnGameThread([&] { points = PointsOn(PropOf(f.a)); });
+    Got(points, 0);
+    AwaitEnd();
+}
+
 // The forged arm's walk away from block B: the director to a navmesh point past what the judge allows.
 bool WalkAway(const char* tag, uint32_t eid) {
     ue_wrap::FVector b{}, goal{};
@@ -289,6 +330,12 @@ void Forged(const char* tag) {
             g.loc[2] = g.locB[2] = at.Z;
         }
         s.SendReliable(N::ReliableKind::GstAsk, &g, sizeof(g));
+        N::GlueBornPayload p{};
+        p.eid = f.a;
+        p.rel[1] = std::numeric_limits<float>::infinity();   // a place past every bound
+        s.SendReliable(N::ReliableKind::GlueAsk, &p, sizeof(p));
+        p.rel[1] = 0.f;                   // a glue point, the hand holding no bottle
+        s.SendReliable(N::ReliableKind::GlueAsk, &p, sizeof(p));
     });
     SendMark(kForged);
     AwaitEnd();
@@ -302,6 +349,7 @@ void RunClient(Arm arm) {
     case Arm::Weld:   Weld(tag); break;
     case Arm::Strut:  Strut(tag); break;
     case Arm::Glue:   Glue(tag); break;
+    case Arm::Bottle: Bottle(tag); break;
     case Arm::Forged: Forged(tag); break;
     case Arm::Join: {   // client 1 stands by while client 2 joins
         Fixture f;

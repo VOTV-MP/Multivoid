@@ -18,7 +18,7 @@
 
 namespace harness::autotest::joint_drill {
 
-enum class Arm : uint8_t { Off, Weld, Strut, Glue, Join, Forged };
+enum class Arm : uint8_t { Off, Weld, Strut, Glue, Bottle, Join, Forged };
 Arm CurrentArm();
 const char* TagOf(Arm a);   // "joint-<arm>"
 
@@ -34,8 +34,8 @@ inline constexpr float kMinAwayCm = 1500.f;  // past the judge's reach 200, a bl
 inline constexpr uint32_t kTicksSeen = 5;    // a bottle copy's ticks refused before its client reads its points
 
 // The markers' tokens (drill_marker Tag::kJoint): a client's, sent behind its ask; the host's, behind its words.
-inline constexpr uint32_t kWelded = 1, kStrutted = 2, kForged = 3, kTicked = 4;
-inline constexpr uint32_t kWeldDone = 11, kStrutDone = 12, kGlueDone = 13, kJoined = 14;
+inline constexpr uint32_t kWelded = 1, kStrutted = 2, kForged = 3, kTicked = 4, kBottled = 5;
+inline constexpr uint32_t kWeldDone = 11, kStrutDone = 12, kGlueDone = 13, kJoined = 14, kBottleDone = 15;
 
 // The fixture's props by element id (0 for one the arm does not drop): the host's `placed` text.
 struct Fixture {
@@ -62,6 +62,9 @@ bool StrutTied(void* gst, void* a, void* b);
 int PointsOn(void* prop);
 // The bottle held still with its nozzle inside `block`, its body out of every collision, so its own tick glues `block`.
 bool PlaceBottle(void* bottle, void* block);
+// The block held still on the nozzle of `bottle` (the one in the player's hand), its body out of collisions but its
+// traces, so the bottle's own tick glues it. Game thread.
+bool BlockOnNozzle(void* block, void* bottle);
 // A strut between `a` and `b`, made as the strut maker's release makes one (its fields set, then its `attach`). Game thread.
 void* StrutBy(void* a, void* b);
 
