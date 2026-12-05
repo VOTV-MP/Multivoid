@@ -78,16 +78,14 @@ void HostTick(coop::net::Session& s) {
         return;
     }
     switch (g_st) {
+    // The world and the peers are waited on, never timed: the rig supervises boot and join by its own readiness lines
+    // and ends a run whose peer never reaches them (the readiness rule). The leg's bound starts at Go(St::Run).
     case St::WaitWorld:
         if (WorldReady()) Go(St::WaitPeers);
-        else Late(bound, "the host's world never settled");
         return;
     case St::WaitPeers:
         for (int slot = 1; slot <= ClientsNeeded(); ++slot)
-            if (!s.IsSlotWorldReady(slot)) {
-                Late(bound, "a client never became world-ready");
-                return;
-            }
+            if (!s.IsSlotWorldReady(slot)) return;
         if (!SpawnBoards(BoardsWanted())) return Invalid("a whiteboard or the pen did not spawn");
         Go(St::WaitBoards);
         return;
