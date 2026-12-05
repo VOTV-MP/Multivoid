@@ -42,13 +42,16 @@ inline void* ActorSaveCls() {
     return c;
 }
 
-// The four building-piece roots, resolved on the game thread and published; a root not loaded yet is asked again
+// The building-piece roots, resolved on the game thread and published; a root not loaded yet is asked again
 // by the latch (on a class-set move and through the load window after it), never cached as absent. A class that
 // never loads costs nothing once its window has run out. Another thread reads the published pointers only, so
 // GetInteractableKey stays callable from a script-gate observer on a worker. A class the index unlists may come
 // back at the same address, so the roots are cleared when ClassUnlistVersion moves (the shape of explosion.cpp's
-// Sync); until they are published again a reader answers "not a piece", never a freed class.
-constexpr const wchar_t* kPieceRootNames[] = {L"nail_C", L"customWall_C", L"customWall_unfinished_C", L"poster_C"};
+// Sync); until they are published again a reader answers "not a piece", never a freed class. The roots: the nails,
+// the walls, the posters and the laid pieces (coop/building/building_state).
+constexpr const wchar_t* kPieceRootNames[] = {L"nail_C",  L"customWall_C", L"customWall_unfinished_C", L"poster_C",
+                                              L"rug_C",   L"sticker_C",    L"xmaslight_C",             L"faucet_C",
+                                              L"candle_C"};
 constexpr int kPieceRootCount = static_cast<int>(sizeof(kPieceRootNames) / sizeof(kPieceRootNames[0]));
 std::atomic<void*> g_pieceRoot[kPieceRootCount];
 std::atomic<bool>  g_pieceRootsAll{false};

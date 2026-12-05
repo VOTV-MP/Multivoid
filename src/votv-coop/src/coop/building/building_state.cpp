@@ -16,6 +16,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 
 namespace coop::building_state {
 namespace {
@@ -24,10 +25,12 @@ namespace W  = coop::save_record_wire;
 namespace SR = ue_wrap::save_record;
 namespace N  = coop::net;
 
-// The walls and posters, then the nails: the last kNailCount names are the nail classes.
+// The walls and posters, the laid pieces, then the nails: the last kNailCount names are the nail classes.
 constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
                                       L"customWall_rad_C", L"poster_C",                L"poster_c_C",
-                                      L"poster_treehouse_C", L"nail_C",                L"nail_ax_C",
+                                      L"poster_treehouse_C", L"rug_C",                 L"rug_c_C",
+                                      L"sticker_C",        L"xmaslight_C",             L"faucet_C",
+                                      L"candle_C",         L"nail_C",                  L"nail_ax_C",
                                       L"nail_ax_super_C",  L"nail_ball_C",             L"nail_long_C",
                                       L"nail_super_C",     L"nail_pin_C"};
 static_assert(sizeof(kFamily) / sizeof(kFamily[0]) == kFamilyCount, "kFamilyCount names the family's classes");
@@ -115,6 +118,27 @@ bool NailRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     return true;
 }
 
+// A laid piece's own groups: a string of lights' points are in the world and at most kMaxLightPoints, a sticker's surface key
+// is one a piece can carry (or none), as a nail's end is.
+constexpr size_t kMaxLightPoints = 512;
+bool LaidRecordInBounds(const SR::SaveRecord& r, const char*& why) {
+    if (_wcsicmp(r.className.c_str(), L"xmaslight_C") == 0) {
+        size_t n = 0;
+        for (const auto& g : r.vectors) {
+            n += g.size();
+            for (const auto& v : g)
+                for (float f : v)
+                    if (!Finite(f) || std::fabs(f) > N::kMaxCoord) return Bad(why, "a light point outside the world");
+        }
+        if (n > kMaxLightPoints) return Bad(why, "a string of lights past its point bound");
+    }
+    if (_wcsicmp(r.className.c_str(), L"sticker_C") == 0)
+        for (const auto& g : r.names)
+            for (const std::wstring& k : g)
+                if (!NailEndKeyCarriable(k)) return Bad(why, "a sticker surface key that names nothing");
+    return true;
+}
+
 bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why) {
     if (!IsFamilyName(r.className)) return Bad(why, "a record of a class outside the family");
     if (!cls.empty() && r.className != cls) return Bad(why, "a record whose class is not the op's");
@@ -134,6 +158,7 @@ bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why
     if (IsHealthWallName(r.className) && !r.floats.empty() && !r.floats[0].empty() && r.floats[0][0] < 0.f)
         return Bad(why, "a wall record with negative health");
     if (!r.signals.empty()) return Bad(why, "a record with signal rows");
+    if (!LaidRecordInBounds(r, why)) return false;
     return !IsNailName(r.className) || NailRecordInBounds(r, why);
 }
 
@@ -186,9 +211,10 @@ void Refuse(const char* why, uint8_t op) {
 
 }  // namespace
 
+// Without regard to case: a class's name reads in another case in some worlds (0.9.0n's poster reads poster_c).
 bool IsFamilyName(const std::wstring& name) {
     for (const wchar_t* f : kFamily)
-        if (name == f) return true;
+        if (_wcsicmp(name.c_str(), f) == 0) return true;
     return false;
 }
 

@@ -89,6 +89,8 @@
 #include "coop/config/config_registry_rows_dev_soltomia.inc"  // the garage Soltomia's red arms: their own file
 // The light and hot plate switch drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_switch.inc"
+// The laid pieces drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_laid.inc"
 // The event cue drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_event_cue.inc"
 // The puppet gravity gun drill and its red arm: their own file, one concept.

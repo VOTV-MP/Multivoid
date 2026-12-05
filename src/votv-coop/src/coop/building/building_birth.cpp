@@ -3,6 +3,7 @@
 #include "coop/building/building_birth.h"
 
 #include "coop/building/building_enrol.h"
+#include "coop/building/building_laid.h"  // Unfinished: a string of lights still being laid
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_nail.h"
 #include "coop/building/building_watch.h"
@@ -48,12 +49,19 @@ UE_FACT_FN(kRowFix, "building_birth", L"customWall_C", L"fix", Declared);
 UE_FACT_FN(kRowOverlap, "building_birth", L"customWall_unfinished_C", L"BndEvt__customWall_unfinished_overlap_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowPicker, "building_birth", L"poster_C", L"intComs_texturePickerApply", Declared);
 UE_FACT_FN(kRowPosterAction, "building_birth", L"poster_C", L"actionOptionIndex", Declared);
+// The laid pieces' own changes: a string of lights' finish (its last point laid, `fin` set), a candle lit, a laid rug's picture.
+UE_FACT_FN(kRowLightsFinish, "building_birth", L"xmaslight_C", L"Finish", Declared);
+UE_FACT_FN(kRowCandleIgnite, "building_birth", L"candle_C", L"ignite", Declared);
+UE_FACT_FN(kRowRugPicker, "building_birth", L"rug_C", L"intComs_texturePickerApply", Declared);
 
 constexpr int kTagDamage = 0x42424430;  // 'BBD0'
 constexpr int kTagFix = 0x42424431;
 constexpr int kTagOverlap = 0x42424432;
 constexpr int kTagPicker = 0x42424433;
 constexpr int kTagAction = 0x42424434;
+constexpr int kTagLightsFinish = 0x42424435;
+constexpr int kTagCandleIgnite = 0x42424436;
+constexpr int kTagRugPicker = 0x42424437;
 constexpr uint8_t kActionPicker = 4;  // the poster's change action: it opens the picker
 
 constexpr size_t kPerTick = 8;        // births, and states, sent in one tick
@@ -110,12 +118,24 @@ void OnPosterActionPost(const SG::Call& c) {
     if (off >= 0 && c.locals && c.locals[off] == kActionPicker) MarkChanged(c.object, false);
 }
 
+// A string of lights born unfinished was dropped from the births (Drain): its finish is its birth, and a finished one's
+// finish a change.
+void OnLightsFinishPost(const SG::Call& c) {
+    if (!c.object || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (coop::element::Registry::Get().EidForActor(c.object) != coop::element::kInvalidId) MarkChanged(c.object, false);
+    else Enqueue(g_births, c.object, false);
+}
+void OnLaidChangePost(const SG::Call& c) { MarkChanged(c.object, false); }
+
 BW::Row g_rows[] = {
     {&kRowDamage, kTagDamage, nullptr, &OnDamagePost},
     {&kRowFix, kTagFix, nullptr, &OnFixPost},
     {&kRowOverlap, kTagOverlap, nullptr, &OnOverlapPost},
     {&kRowPicker, kTagPicker, nullptr, &OnPickerPost},
     {&kRowPosterAction, kTagAction, nullptr, &OnPosterActionPost},
+    {&kRowLightsFinish, kTagLightsFinish, nullptr, &OnLightsFinishPost},
+    {&kRowCandleIgnite, kTagCandleIgnite, nullptr, &OnLaidChangePost},
+    {&kRowRugPicker, kTagRugPicker, nullptr, &OnLaidChangePost},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_birth"};
 
@@ -173,7 +193,10 @@ bool DevOff(BSD::Arm arm, const char* name, uint8_t op, uint32_t eid) {
 // piece changed before any join). Null when the piece cannot be named on the wire.
 coop::element::Building* RowOf(void* actor, uint32_t& eid) {
     eid = coop::element::Registry::Get().EidForActor(actor);
-    if (eid == coop::element::kInvalidId) eid = BE::EnrolPiece(actor);
+    if (eid == coop::element::kInvalidId) {
+        coop::building_laid::KeyIfNone(actor);
+        eid = BE::EnrolPiece(actor);
+    }
     if (eid == coop::element::kInvalidId) {
         ++g_unenrolled;
         return nullptr;
@@ -222,6 +245,7 @@ bool EndKeysSendable(const Piece& p, uint32_t eid) {
 }
 
 void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
+    if (coop::building_laid::Silenced(Widen(row.GetTypeName()))) return;  // [dev] building_laid_family_off
     if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid) ||
         DevOff(BSD::Arm::NailBirthOff, "nail_birth_off", N::kBuildingStateBirth, eid))
         return;
@@ -278,8 +302,11 @@ void OnDrain(N::Session* s) {
     const bool ready = s->AnyWorldReadyPeer();
     // A nail whose end is a prop the host has not expressed yet waits for the next drain, in births and in states, so its
     // suffix names the end and the birth still precedes its state; an end that died meanwhile reads as no element.
+    // A string of lights is born at the spool's first point and is its layer's until its finish: an unfinished one leaves the
+    // births here, and its Finish (watched above) queues it again.
     Drain(g_births, kPerTick, [&](void* actor, bool) {
         if (ready && coop::building_nail::EndPending(actor)) return true;
+        if (coop::building_laid::Unfinished(actor)) return false;
         uint32_t eid = coop::element::kInvalidId;
         coop::element::Building* row = RowOf(actor, eid);  // enrolled whether or not anyone is ready to hear of it
         if (row && ready) SendBirth(*s, actor, eid, *row);

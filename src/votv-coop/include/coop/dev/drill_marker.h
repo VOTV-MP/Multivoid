@@ -29,7 +29,8 @@ enum class Tag : uint16_t {
     kClaims = 10,       // the claims drill: the lane's drop word, the verdict's end word, the flood's parts
     kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it; and a joiner's armed word
     kHolidays = 14,     // the holidays drill: the host's word that the set is forced, the client's ready word, the verdict's end word
-    kCount = 15,
+    kLaid = 15,        // the laid pieces drill: the piece the host names and its point count, the client's seen word
+    kCount = 16,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

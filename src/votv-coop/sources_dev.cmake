@@ -44,6 +44,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/build_identity_census.cpp
     src/coop/dev/build_identity_drill.cpp
     src/coop/dev/building_join_drill.cpp
+    src/coop/dev/building_laid_drill.cpp
+    src/coop/dev/building_laid_drill_client.cpp
+    src/coop/dev/building_laid_drill_host.cpp
     src/coop/dev/building_state_drill.cpp
     src/coop/dev/building_state_drill_host.cpp
     src/coop/dev/building_state_drill_client.cpp

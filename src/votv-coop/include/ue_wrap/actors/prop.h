@@ -114,9 +114,9 @@ std::wstring GetInteractableKeyString(void* obj);
 // offset. "" when `obj` is not an actor_save descendant; a field read, any thread.
 std::wstring GetActorSaveKeyString(void* obj);
 
-// The building pieces: nail_C, customWall_C, customWall_unfinished_C and poster_C with their subclasses, the
-// actor_save_C children a player builds or hangs. Each of the four roots is resolved on the game thread, asked
-// again while it is not loaded (class_reask::Latch), and published to an atomic; another thread is answered from
+// The building pieces: nail_C, customWall_C, customWall_unfinished_C, poster_C, rug_C, sticker_C, xmaslight_C, faucet_C
+// and candle_C with their subclasses, the actor_save_C children a player builds, hangs or lays. Each root is resolved on the
+// game thread, asked again while it is not loaded (class_reask::Latch), and published to an atomic; another thread is answered from
 // what is published. A piece is not a keyed interactable: no family test above accepts it. GetInteractableKey
 // reads its actor_save key. False for null.
 bool IsClassBuildPiece(void* cls);

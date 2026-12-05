@@ -4,6 +4,7 @@
 
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_birth.h"  // IsFamilyPiece
+#include "coop/building/building_laid.h"  // a laid piece's steps around its load
 #include "coop/building/building_join.h"   // DestroyPiece
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_nail.h"
@@ -94,10 +95,12 @@ std::string Narrow(const std::wstring& w) {
 
 bool AcceptsClass(void* cls) { return coop::building_birth::IsFamilyPiece(cls); }
 
-// What a client loads for a wire class name: the fourteen wall, poster and nail classes, judged before a load from the
-// registry's own parent tags and again on the class the load yields.
+// What a client loads for a wire class name: the twenty wall, poster, laid piece and nail classes, judged before a load from
+// the registry's own parent tags and again on the class the load yields.
 const CR::Family& BuildingFamily() {
-    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"nail_C"};
+    static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"nail_C",
+                                                L"rug_C",        L"sticker_C",               L"xmaslight_C", L"faucet_C",
+                                                L"candle_C"};
     static const CR::Family family{L"a building piece", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
     return family;
 }
@@ -112,6 +115,12 @@ coop::element::Building* BoundRow(uint32_t eid, void*& actor) {
 // The record into the actor by its own loadData, up the class chain; then the crack a damaged host's wall shows.
 bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec, bool damaged) {
     Scope scope;
+    const coop::building_laid::Kind laid = coop::building_laid::KindOfName(cls);
+    const coop::building_laid::Kept kept = coop::building_laid::Before(actor, laid);
+    if (kept.skip) {  // a finished string of lights is laid once: its load adds every point again
+        ++g_stats.applied;
+        return true;
+    }
     void* const loadFn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"loadData");
     if (!loadFn || !SR::ApplyRecordVia(actor, loadFn, rec, SR::ClassLoad::Immediate, BuildingFamily())) {
         ++g_stats.refused;
@@ -134,6 +143,7 @@ bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec
             }
         }
     }
+    coop::building_laid::After(actor, laid, rec, kept);
     ++g_stats.applied;
     return true;
 }

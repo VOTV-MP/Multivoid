@@ -4,6 +4,7 @@
 
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_birth.h"  // IsFamilyPiece, SendReplayState
+#include "coop/building/building_laid.h"  // [dev] Silenced
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_lifecycle.h"
 #include "coop/element/building.h"
@@ -125,6 +126,7 @@ void SendPiecesToSlot(int slot) {
         N::WireKeyFromString(Widen(row->GetName()), p.key);
         N::WireKeyFromString(Widen(row->OrigKey().empty() ? row->GetName() : row->OrigKey()), p.origKey);
         FillClass(p.cls, row->GetTypeName());
+        if (coop::building_laid::Silenced(Widen(row->GetTypeName()))) continue;  // [dev] building_laid_family_off
         if (Send(*s, slot, p)) ++sent;
         else ++failed;
         // A piece's state follows its identity, before the end op: the joiner holds both when it settles.
