@@ -57,7 +57,20 @@ struct Held {
 };
 std::vector<Held> g_held;
 std::unordered_map<Key, std::vector<size_t>, KeyHash> g_byPlace;   // g_held's indexes by exact place bits
-constexpr float kBindRadiusCm = 2.f;   // a row with no exact place binds the nearest unbound copy of its class within this
+constexpr float kBindRadiusCm = 2.f;   // a row no copy stands at the exact place of binds the nearest unbound copy of its class within this
+uint32_t g_untaken[N::kBuryClassCount] = {};         // the copies of each class no row has taken yet
+std::vector<size_t> g_unbound[N::kBuryClassCount];   // the near pass's candidates: g_held's untaken indexes, by class
+// A row no copy stands at the exact place of waits for the drain-done: the near pass runs over every such row only after every
+// row's exact match is taken, so a row never takes the copy another row's exact place names. A mound the host ends or pulls
+// meanwhile is marked on its row.
+struct Deferred {
+    coop::net::BuryMoundRowPayload row;
+    bool gone = false;
+    bool pulled = false;
+};
+std::vector<Deferred> g_deferred;
+std::unordered_map<uint32_t, size_t> g_deferredAt;   // row id -> its index in g_deferred
+uint32_t g_endedBeforeBind = 0;                      // deferred rows the host ended before the drain-done: never made
 size_t g_indexTotal = 0;      // the copies the index began with
 bool g_indexBuilt = false;
 bool g_snapshotDone = false;  // the host's prop snapshot ended in this world
@@ -111,6 +124,11 @@ void SyncWorld() {
     g_parkedByEid.clear();
     g_held.clear();
     g_byPlace.clear();
+    for (uint32_t& n : g_untaken) n = 0;
+    for (auto& list : g_unbound) list.clear();
+    g_deferred.clear();
+    g_deferredAt.clear();
+    g_endedBeforeBind = 0;
     g_indexTotal = 0;
     g_indexBuilt = false;
     g_snapshotDone = false;
@@ -145,38 +163,72 @@ void BuildIndex() {
         h.ref.Set(actor);
         g_byPlace[KeyOf(cls, h.at)].push_back(g_held.size());
         g_held.push_back(h);
+        ++g_untaken[cls];
     }
     g_indexTotal = g_held.size();
 }
 
-// The copy a row binds: the one at its exact place bits, else the nearest unbound one of its class within kBindRadiusCm. Null when
-// there is none.
-void* TakeUnbound(int cls, const ue_wrap::FVector& at) {
+// The copy standing at the exact place bits of a row, unbound; null when there is none. The first pass of the bind: every row runs
+// it as it arrives.
+void* TakeExact(int cls, const ue_wrap::FVector& at) {
     const auto it = g_byPlace.find(KeyOf(cls, at));
-    if (it != g_byPlace.end()) {
-        while (!it->second.empty()) {
-            Held& h = g_held[it->second.back()];
-            it->second.pop_back();
-            if (h.taken) continue;
-            if (void* actor = h.ref.Get()) {
-                h.taken = true;
-                return actor;
-            }
+    if (it == g_byPlace.end()) return nullptr;
+    while (!it->second.empty()) {
+        Held& h = g_held[it->second.back()];
+        it->second.pop_back();
+        if (h.taken) continue;
+        if (void* actor = h.ref.Get()) {
+            h.taken = true;
+            --g_untaken[cls];
+            return actor;
         }
     }
+    return nullptr;
+}
+
+// The row's name as a hash, to compare with a copy's own: the hash a hash row carries, else the hash of the plain name; 0 when it
+// is unknown (an unread name crossed as 0).
+uint64_t NameHashOfRow(const N::BuryMoundRowPayload& row) {
+    uint64_t hash = 0;
+    if ((row.flags & N::kBuryFlagNameHash) != 0) return coop::bury_wire::NameHashOf(row, &hash) ? hash : 0;
+    return D::HashName(std::wstring(row.name, row.name + row.nameLen));
+}
+
+// The near pass's candidate lists: the copies no row took, by class, built once when the drain-done starts the pass.
+void ListUnbound() {
+    for (auto& list : g_unbound) list.clear();
+    for (size_t i = 0; i < g_held.size(); ++i)
+        if (!g_held[i].taken) g_unbound[g_held[i].cls].push_back(i);
+}
+
+// The second pass of the bind: the nearest unbound copy of the row's class within kBindRadiusCm whose grab and name are the row's
+// (a copy that holds a buried prop is not a plain mound's, and two mounds that lie close are told apart by what they hold). A
+// copy whose grab or name does not read is not taken: the row spawns instead. Null when there is none.
+void* TakeNear(const N::BuryMoundRowPayload& row) {
+    if (g_untaken[row.cls] == 0) return nullptr;
+    const bool grab = (row.flags & N::kBuryFlagGrab) != 0;
+    const uint64_t wantHash = NameHashOfRow(row);
+    const ue_wrap::FVector at{row.place[0], row.place[1], row.place[2]};
     Held* best = nullptr;
     float bestSq = kBindRadiusCm * kBindRadiusCm;
-    for (Held& h : g_held) {
-        if (h.taken || h.cls != cls) continue;
+    for (const size_t i : g_unbound[row.cls]) {
+        Held& h = g_held[i];
+        if (h.taken) continue;
         const float dx = h.at.X - at.X, dy = h.at.Y - at.Y, dz = h.at.Z - at.Z;
         const float sq = dx * dx + dy * dy + dz * dz;
-        if (sq <= bestSq && h.ref.Alive()) {
-            bestSq = sq;
-            best = &h;
-        }
+        if (sq > bestSq) continue;
+        void* const actor = h.ref.Get();
+        if (!actor) continue;
+        D::Mound copy;
+        D::ReadPartial(actor, copy);
+        if ((copy.unread & (D::kUnreadGrab | D::kUnreadName)) != 0 || copy.grab != grab) continue;
+        if (wantHash != 0 && copy.nameHash != wantHash) continue;
+        bestSq = sq;
+        best = &h;
     }
     if (!best) return nullptr;
     best->taken = true;
+    --g_untaken[row.cls];
     ++g_bindNear;
     return best->ref.Get();
 }
@@ -233,45 +285,22 @@ std::string ResolveName(const N::BuryMoundRowPayload& row) {
     return std::string();
 }
 
-void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
-    if (g_bound.count(row.id)) {
-        ++g_dupRows;
-        return;
-    }
-    BuildIndex();
-    if (g_rows++ == 0) g_firstRowMs = N::NowMs();
+// A row's mound as the wrapper makes one; a hash row's name is resolved at the spawn.
+D::Mound MoundOf(const N::BuryMoundRowPayload& row) {
     D::Mound m;
     m.cls = row.cls;
     m.at = ue_wrap::FVector{row.place[0], row.place[1], row.place[2]};
     m.yaw = row.yaw;
-    const bool hashedName = (row.flags & N::kBuryFlagNameHash) != 0;
-    if (!hashedName) m.name.assign(row.name, row.nameLen);
+    if ((row.flags & N::kBuryFlagNameHash) == 0) m.name.assign(row.name, row.nameLen);
     m.time = row.time;
     m.s = row.s;
     m.grab = (row.flags & N::kBuryFlagGrab) != 0;
     m.showItem = (row.flags & N::kBuryFlagShowItem) != 0;
-    void* actor = TakeUnbound(row.cls, m.at);
-    const bool spawned = actor == nullptr;
-    if (spawned) {
-        if (PlaceOff()) m.at.X += 50.f;   // the red arm: the copy stands 50 cm off the row's place
-        if (hashedName) m.name = ResolveName(row);
-        {
-            coop::bury_apply_latch::Scope latch;   // the copy this lane makes passes the choke; nothing else does
-            actor = D::Spawn(m);
-        }
-        if (!actor) {
-            ++g_spawnFailed;
-            if (!g_failSaid) {
-                g_failSaid = true;
-                UE_LOGW("bury: a mound row could not be made here (class %d, id %u; said once, the rest are counted)", row.cls,
-                        row.id);
-            }
-            return;
-        }
-        ++g_spawned;
-    } else {
-        ++g_bind;
-    }
+    return m;
+}
+
+// The row's copy is `actor`, bound or just spawned: it is held by the row's id, and a grab mound the lane made waits for its prop.
+void Settle(const N::BuryMoundRowPayload& row, const D::Mound& m, void* actor, bool spawned) {
     Bound b;
     b.actor.Set(actor);
     g_bound[row.id] = b;
@@ -290,7 +319,60 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     if (g_rowHook) g_rowHook(row.id, actor, g_afterDrain);
 }
 
+// A row no copy stands at the exact place of: the near pass (`near`, during the drain-done's resolution) binds it to a copy, else the
+// lane spawns its copy, inside the apply latch.
+void Place(const N::BuryMoundRowPayload& row, bool near) {
+    D::Mound m = MoundOf(row);
+    void* actor = near ? TakeNear(row) : nullptr;
+    const bool spawned = actor == nullptr;
+    if (spawned) {
+        if (PlaceOff()) m.at.X += 50.f;   // the red arm: the copy stands 50 cm off the row's place
+        if ((row.flags & N::kBuryFlagNameHash) != 0) m.name = ResolveName(row);
+        {
+            coop::bury_apply_latch::Scope latch;   // the copy this lane makes passes the choke; nothing else does
+            actor = D::Spawn(m);
+        }
+        if (!actor) {
+            ++g_spawnFailed;
+            if (!g_failSaid) {
+                g_failSaid = true;
+                UE_LOGW("bury: a mound row could not be made here (class %d, id %u; said once, the rest are counted)", row.cls,
+                        row.id);
+            }
+            return;
+        }
+        ++g_spawned;
+    } else {
+        ++g_bind;
+    }
+    Settle(row, m, actor, spawned);
+}
+
+// A row: bound at once to the copy at its exact place bits; else held for the drain-done's near pass while the drain runs, and
+// spawned at once after it (the save-loaded copies are then all taken or swept).
+void ApplyRow(const N::BuryMoundRowPayload& row) {
+    if (g_bound.count(row.id) || g_deferredAt.count(row.id)) {
+        ++g_dupRows;
+        return;
+    }
+    BuildIndex();
+    if (g_rows++ == 0) g_firstRowMs = N::NowMs();
+    if (void* const actor = TakeExact(row.cls, ue_wrap::FVector{row.place[0], row.place[1], row.place[2]})) {
+        ++g_bind;
+        Settle(row, MoundOf(row), actor, false);
+        return;
+    }
+    if (g_afterDrain) return Place(row, false);
+    g_deferredAt[row.id] = g_deferred.size();
+    g_deferred.push_back(Deferred{row});
+}
+
 void ApplyGone(uint32_t id) {
+    const auto held = g_deferredAt.find(id);
+    if (held != g_deferredAt.end()) {   // its row waits for the drain-done: it is never made
+        g_deferred[held->second].gone = true;
+        return;
+    }
     const auto it = g_bound.find(id);
     if (it == g_bound.end()) return;
     if (g_goneHook) g_goneHook(id, it->second.propEid);
@@ -302,6 +384,11 @@ void ApplyGone(uint32_t id) {
 // The reveal's prop part, on the copy: pullOut, the hole's own setPropProps(false x4) (dirthole.cpp:558; pullOut itself holds
 // none), then digUp.
 void ApplyPulled(uint32_t id) {
+    const auto held = g_deferredAt.find(id);
+    if (held != g_deferredAt.end()) {   // its row waits for the drain-done: the pull-out is replayed once its copy is here
+        g_deferred[held->second].pulled = true;
+        return;
+    }
     const auto it = g_bound.find(id);
     if (it == g_bound.end()) return;
     Bound& b = it->second;
@@ -344,9 +431,28 @@ void DrainSweep() {
     if (g_drainHook) g_drainHook();
 }
 
+// The rows held for the drain-done: each takes the near pass's copy or is spawned, and a pull-out the host sent meanwhile is replayed
+// on it. Every row's exact match was taken as it arrived, so a copy here is one no row names by its place.
+void ResolveDeferred() {
+    if (g_deferred.empty()) return;
+    std::vector<Deferred> rows;
+    rows.swap(g_deferred);
+    g_deferredAt.clear();
+    ListUnbound();
+    for (const Deferred& d : rows) {
+        if (d.gone) {
+            ++g_endedBeforeBind;
+            continue;
+        }
+        Place(d.row, true);
+        if (d.pulled) ApplyPulled(d.row.id);
+    }
+}
+
 // The sweep: every local mound no row took ends (100 a tick), unless most of this client's own were left over.
 void ApplyDrainDone(uint32_t hostRows) {
     BuildIndex();
+    ResolveDeferred();
     std::vector<void*> left;
     for (Held& h : g_held)
         if (!h.taken)
@@ -365,15 +471,17 @@ void ApplyDrainDone(uint32_t hostRows) {
     }
     g_held.clear();
     g_byPlace.clear();
+    for (uint32_t& n : g_untaken) n = 0;
+    for (auto& list : g_unbound) list.clear();
     g_afterDrain = true;
     UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
             "unbound=%zu sweepQueued=%zu buried=%u pulled=%u pullNoProp=%u waitedAtSnapshot=%u waiting=%zu nameUnresolved=%u "
-            "nearBound=%u",
+            "nearBound=%u endedBeforeBind=%u",
             hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
             static_cast<unsigned>(g_rows * sizeof(N::BuryMoundRowPayload)),
             static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(),
             g_sweepQueue.size(), g_buried, g_pulled, g_pullNoProp, g_waitedAtSnapshot, g_parkedByEid.size(), g_nameUnresolved,
-            g_bindNear);
+            g_bindNear, g_endedBeforeBind);
     if (valve)
         UE_LOGW("bury: the valve held the sweep: more than half of this client's own mounds (%zu of %zu) found no row, so none is "
                 "destroyed and the world holds two of each", left.size(), g_indexTotal);
@@ -421,7 +529,7 @@ void OnMessage(const coop::bury_wire::Message& msg) {
         break;
     }
     // An end or a pull-out: for an id this client never bound, a counted drop (a row that could not be made, or one of another world).
-    if (!g_bound.count(msg.id)) {
+    if (!g_bound.count(msg.id) && !g_deferredAt.count(msg.id)) {
         ++g_unknownOps;
         if (!g_unknownSaid) {
             g_unknownSaid = true;

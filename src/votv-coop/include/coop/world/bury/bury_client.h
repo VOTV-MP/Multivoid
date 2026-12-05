@@ -4,9 +4,10 @@
 // The host names every mound by a lane-local id and tells a client each one in a row: its class, its place (the location's float
 // bits), its yaw, its name, its age fields, and for a mound a player buried a prop in, that prop's element id. The client binds a
 // row to the unbound save-loaded copy of the same class at the exact place bits (grime_decal_wire::PlaceKey; both peers loaded the
-// same save, so a save-loaded mound's bits match), else to the nearest unbound copy of its class within 2 cm; a row with neither
-// spawns one, inside the lane's apply latch, which the client's choke lets through (coop/world/bury/bury_choke). Gameplay layer
-// (principle 7); game thread.
+// same save, so a save-loaded mound's bits match) as it arrives. A row with no copy at its exact place waits for the drain-done; there,
+// with every exact match taken, it binds to the nearest unbound copy of its class within 2 cm that holds the row's grab and name,
+// else the lane spawns one, inside its apply latch, which the client's choke lets through (coop/world/bury/bury_choke). Gameplay
+// layer (principle 7); game thread.
 
 #pragma once
 
@@ -68,7 +69,8 @@ void CountsOf(JoinCounts& out);
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723 Packet_EntityAdd): the client already holds its own
 // copy of each save mound, so a create would double every one; MTA names the world a client loaded from its own game data by
 // model and a radius, not by id (the building removals of CPacketHandler.cpp:2662-2673; reference/mtasa-blue/Client/game_sa/CBuildingRemovalSA.cpp:57-73 takes the
-// instance of the model within the removal's radius). The lane binds the exact place bits first and then the nearest copy within
-// 2 cm, so a float's last bit never leaves a copy standing beside its row's spawn.
+// instance of the model within the removal's radius). The lane binds the exact place bits of every row first and then, for the rows
+// left, the nearest copy within 2 cm of the same grab and name, so a float's last bit never leaves a copy standing beside its row's
+// spawn, and a row never takes the copy another row's place names.
 
 }  // namespace coop::bury_client
