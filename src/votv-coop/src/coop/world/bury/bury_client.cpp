@@ -298,10 +298,12 @@ std::string ResolveName(const N::BuryMoundRowPayload& row) {
     uint64_t hash = 0;
     if (coop::bury_wire::NameHashOf(row, &hash) && hash != 0) {
         if (!g_itemsRead) {
-            g_itemsRead = D::ReadItemNames(g_items);
+            const char* why = nullptr;
+            g_itemsRead = D::ReadItemNames(g_items, &why);
             if (!g_itemsRead && !g_itemsSaid) {
                 g_itemsSaid = true;
-                UE_LOGW("bury: the spawner's item names do not read on this client (asked again at the next hash row)");
+                UE_LOGW("bury: the spawner's item names do not read whole on this client: %s (asked again at the next hash row)",
+                        why ? why : "unknown");
             }
         }
         for (const D::ItemName& item : g_items)

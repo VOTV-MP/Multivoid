@@ -175,47 +175,106 @@ R::InstanceOffset g_lootOff{L"loot"};                 // the spawner's TMap<FNam
 R::InstanceOffset g_areasOff{L"allBuriedItemAreas"};  // the gamemode's TArray of buried-item areas
 R::InstanceOffset g_areaItemsOff{L"items"};           // an area's TMap<FName, float>
 constexpr int32_t kMaxItems = 4096;
+// A name's index in the engine's name table is below 2^28 (the plausibility bound ReadFNameAt of ue_wrap/actors/save_record keeps); it
+// is never 0 (NAME_None) nor negative, which is what a free slot's list links or a wrong stride read as.
+constexpr int32_t kMaxNameIndex = 0x0FFFFFFF;
 
 // The keys of a TMap<FName, float> property: the map is a TSparseArray whose head {data, num, max} sits at the property, each element
-// a TSetElement {FName key, float value, int32 hashNext, int32 hashIndex} of 20 bytes. The 20 is the size of the engine's 4.27
+// a TSetElement {TPair<FName, float> (12 bytes), int32 hashNext, int32 hashIndex}. The 20 is the size of the engine's 4.27
 // TSetElement<TPair<FName, float>>, not read from this build (the table walk of ue_wrap/engine/data_table is measured for an 8-byte
 // value); a cooked default map no entry was removed from has no free slot in it.
-constexpr int32_t kMapElemStride = 20;
-bool AddMapNames(void* obj, R::InstanceOffset& off, std::vector<ItemName>& out) {
+struct MapElem {
+    R::FName key;
+    float value;
+    int32_t hashNext, hashIndex;
+};
+static_assert(sizeof(R::FName) + sizeof(float) == 12, "the TPair<FName, float> of the loot maps is 12 bytes");
+static_assert(sizeof(MapElem) == 20, "TSetElement<TPair<FName, float>> is 20 bytes");
+
+// A refused read says why (`why`, the first reason kept): the head is not plausible, or a key's name index lies outside the name table.
+// A refused map adds no name to `out`, so a wrong layout leaves the table unread and never reaches the engine's name render.
+bool AddMapNames(void* obj, R::InstanceOffset& off, std::vector<ItemName>& out, const char*& why) {
     struct { uint8_t* data; int32_t num, max; } arr{};
-    if (!ReadAt(obj, off, arr) || arr.num < 0 || arr.num > kMaxItems || (arr.num > 0 && !arr.data)) return false;
+    if (!ReadAt(obj, off, arr)) {
+        if (!why) why = "a name map's property does not resolve";
+        return false;
+    }
+    if (arr.num < 0 || arr.num > arr.max || arr.num > kMaxItems || (arr.num > 0 && !arr.data)) {
+        if (!why) why = "a name map's head is not plausible (a count past its allocation or past 4096)";
+        return false;
+    }
+    std::vector<ItemName> names;
     for (int32_t i = 0; i < arr.num; ++i) {
-        R::FName key{};
-        std::memcpy(&key, arr.data + static_cast<size_t>(i) * kMapElemStride, sizeof(key));
-        const std::wstring wide = R::ToString(key);
+        MapElem e{};
+        std::memcpy(&e, arr.data + static_cast<size_t>(i) * sizeof(MapElem), sizeof(e));
+        if (e.key.ComparisonIndex <= 0 || e.key.ComparisonIndex > kMaxNameIndex || e.key.Number < 0) {
+            if (!why) why = "a name map's key lies outside the name table (a layout that is not the one assumed)";
+            return false;
+        }
+        const std::wstring wide = R::ToString(e.key);
         bool ascii = !wide.empty() && wide.size() <= kMaxName;
         for (wchar_t c : wide)
             if (c < 0x20 || c > 0x7e) ascii = false;
-        if (ascii) out.push_back({HashName(wide), std::string(wide.begin(), wide.end())});
+        if (ascii) names.push_back({HashName(wide), std::string(wide.begin(), wide.end())});
     }
+    out.insert(out.end(), names.begin(), names.end());
     return true;
 }
 }  // namespace
 
-bool ReadItemNames(std::vector<ItemName>& out) {
+bool ReadItemNames(std::vector<ItemName>& out, const char** whyOut) {
     out.clear();
+    const char* why = nullptr;
+    auto fail = [&](bool keepNames) {
+        if (!keepNames) out.clear();
+        if (whyOut) *whyOut = why;
+        return false;
+    };
     OI::DrainAll();
     void* const cls = OI::ClassByName(L"undergroundGarbageSpawner_C");
-    if (!cls) return false;
+    if (!cls) {
+        why = "the spawner class is not loaded";
+        return fail(false);
+    }
     // The table a roll draws from: the spawner's `loot` plus the `items` of the buried-item area the roll's place lies in
     // (prepareItems), so every area's.
-    struct Ctx { std::vector<ItemName>* out; bool any; } ctx{&out, false};
+    struct Ctx { std::vector<ItemName>* out; const char** why; bool any, refused; } ctx{&out, &why, false, false};
     OI::ForEachInstance(cls, [](void* p, void* o, int32_t) {
         auto* x = static_cast<Ctx*>(p);
-        if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) return;
-        if (AddMapNames(o, g_lootOff, *x->out)) x->any = true;
+        if (x->refused || !o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) return;
+        if (AddMapNames(o, g_lootOff, *x->out, *x->why)) x->any = true;
+        else x->refused = true;
     }, &ctx);
-    if (!ctx.any) return false;
+    if (ctx.refused) return fail(false);
+    if (!ctx.any) {
+        why = "no live spawner's loot map";
+        return fail(false);
+    }
+    // The areas are the table's other half: a read with none, or with an area that is gone, is a partial table (the spawner's names
+    // are kept, the read is not complete, so the caller asks again).
     void* const gm = ue_wrap::world_singleton::Gamemode();
     struct { void** data; int32_t num, max; } areas{};
-    if (ReadAt(gm, g_areasOff, areas) && areas.num > 0 && areas.num <= kMaxItems && areas.data)
-        for (int32_t i = 0; i < areas.num; ++i)
-            if (areas.data[i] && R::IsLive(areas.data[i])) AddMapNames(areas.data[i], g_areaItemsOff, out);
+    if (!ReadAt(gm, g_areasOff, areas) || areas.num < 0 || areas.num > areas.max || areas.num > kMaxItems ||
+        (areas.num > 0 && !areas.data)) {
+        why = "the gamemode's area array does not read";
+        return fail(true);
+    }
+    if (areas.num == 0) {
+        why = "the gamemode holds no buried-item area yet";
+        return fail(true);
+    }
+    bool partial = false;
+    for (int32_t i = 0; i < areas.num; ++i) {
+        if (!areas.data[i] || !R::IsLive(areas.data[i])) {
+            partial = true;
+            continue;
+        }
+        if (!AddMapNames(areas.data[i], g_areaItemsOff, out, why)) return fail(false);
+    }
+    if (partial) {
+        why = "an area of the gamemode's array is not live";
+        return fail(true);
+    }
     return true;
 }
 

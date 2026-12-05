@@ -64,12 +64,16 @@ uint64_t HashName(const std::wstring& name);
 
 // The item names the level's spawners draw a mound's name from, with their hashes; those that are printable ASCII: the `loot` map's
 // keys of every live undergroundGarbageSpawner_C, and the `items` keys of every area in the gamemode's `allBuriedItemAreas` (the
-// table prepareItems builds a roll from, whatever place the last roll was at). False when no spawner's map reads. Game thread.
+// table prepareItems builds a roll from, whatever place the last roll was at). Game thread.
+//
+// True only for the whole table. False, with `*why` (when given) naming the first reason, when it is not: a map whose head or key
+// lies outside what a map of this layout holds leaves `out` empty and no name is rendered from it; a table with no area (the
+// gamemode holds none yet, or one is not live) keeps the spawner's names in `out`, as a partial table the caller reads again.
 struct ItemName {
     uint64_t hash;
     std::string name;
 };
-bool ReadItemNames(std::vector<ItemName>& out);
+bool ReadItemNames(std::vector<ItemName>& out, const char** why = nullptr);
 
 // The prop a grab mound holds (`ac`), or null when none or not live. Game thread.
 void* AcOf(void* mound);
