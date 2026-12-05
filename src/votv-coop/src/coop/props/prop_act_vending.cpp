@@ -23,10 +23,9 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_record_claims.h"
 
@@ -61,6 +60,7 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
+namespace RU = coop::prop_act_run;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowUsed, "prop_act_vending", L"prop_vending_C", L"playerUsedOn", Declared);
@@ -168,12 +168,6 @@ BoolAt LookAtButtons(void* m) {
 uint32_t EidOf(void* obj) {
     const EL::ElementId eid = EL::Registry::Get().EidForActor(obj);
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
-}
-
-void* Body(uint8_t slot) {
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
-    void* const body = rp && rp->valid() ? rp->GetActor() : nullptr;
-    return body && R::IsLive(body) ? body : nullptr;
 }
 
 // The place in the machine's items of the one named `name` (compared as text, so no name is made from the client's word), or -1;
@@ -326,11 +320,6 @@ void PostLoad(const sg::Call& c) {
     coop::prop_act_state::Retry(c.object);
 }
 
-bool RunAction(void* m, void* body, uint8_t action) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(m), L"actionOptionIndex"));
-    return f.valid() && f.Set<void*>(L"player", body) && f.Set<uint8_t>(L"action", action) && ue_wrap::Call(m, f);
-}
-
 // The coin ran on the host's machine as the asker's use, under the name the hand lane holds (read here, never the request's word);
 // the answer is a grant only when the balance rose. The machine's own verb says whether the coin was one it knows.
 bool RunCoin(uint8_t slot, void* m, void* body) {
@@ -395,7 +384,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
 // The verb on the host's copy, as the asker's use would have run it, inside the scope prop_act opens for the asker's hints and
 // sounds; its end is watched (PostGraph), which tells every peer. A coin is a grant only when the balance rose.
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* m) {
-    void* const body = Body(slot);
+    void* const body = RU::BodyOf(slot);
     if (!body) return false;
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == kOpCoin) return RunCoin(slot, m, body);
@@ -408,7 +397,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     } else if (op != kOpChange) {
         return false;
     }
-    const bool ran = RunAction(m, body, op == kOpBuy ? kActionBuy : kActionChange);
+    const bool ran = RU::RunAction(m, op == kOpBuy ? kActionBuy : kActionChange, body);
     if (ran && ++g_counts.ran <= 6)
         UE_LOGI("prop_act_vending: HOST ran slot %u's vending ask %u at eid %u", static_cast<unsigned>(slot), static_cast<unsigned>(op),
                 EidOf(m));

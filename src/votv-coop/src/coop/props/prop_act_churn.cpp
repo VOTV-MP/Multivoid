@@ -24,6 +24,7 @@
 #include "coop/props/prop_act_churn.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/actors/miner.h"   // ReadHold: the player's holding_name and holding_actor
@@ -54,6 +55,7 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
+namespace RU = coop::prop_act_run;
 namespace M  = ue_wrap::miner;
 using coop::prop_act_host::Tally;
 
@@ -147,16 +149,6 @@ void* ParamObject(const sg::Call& c, R::ParamOffset& po) {
     return p;
 }
 
-// The churn's own action body, `action` pressed by `player` (null for the host's run of a client's crank: the body reads no player
-// for it).
-bool RunAction(void* churn, uint8_t action, void* player) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(churn), L"actionOptionIndex"));
-    if (!f.valid()) return false;
-    f.Set<void*>(L"player", player);
-    f.Set<uint8_t>(L"action", action);
-    return ue_wrap::Call(churn, f);
-}
-
 // The pour, `player`'s own hand: the body reads the player's `holding_name` and `holding_actor` alone.
 bool RunUsedOn(void* churn, void* player) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(churn), L"playerUsedOn"));
@@ -187,7 +179,7 @@ bool ReadCrank(void*, uint8_t* buf, uint8_t& len) {
 bool WriteCrank(void* churn, const uint8_t* buf, uint8_t len, bool /*join: an event is never a joiner's*/) {
     if (len != 1 || buf[0] != kActChurn) return false;
     g_applying = churn;
-    const bool ran = RunAction(churn, kActChurn, nullptr);
+    const bool ran = RU::RunAction(churn, kActChurn, nullptr);
     g_applying = nullptr;
     if (ran) ++g_counts.cranksSeen;
     return ran;
@@ -230,7 +222,7 @@ std::optional<Tally> JudgeCrank(N::Session&, uint8_t, const N::PropActRequestPay
 
 // The crank on the host's copy, as the asker's press would have run it; its end is watched (PostCrank), which tells every peer.
 bool ApplyCrank(N::Session&, uint8_t slot, const N::PropActRequestPayload&, void* churn) {
-    if (!RunAction(churn, kActChurn, nullptr)) return false;
+    if (!RU::RunAction(churn, kActChurn, nullptr)) return false;
     ++g_counts.cranked;
     UE_LOGI("prop_act_churn: HOST slot %u's crank of a churn ran", static_cast<unsigned>(slot));
     return true;
@@ -441,7 +433,7 @@ bool RunTake(void* churn, void* local) {
     g_takeActor.Set(nullptr);
     g_takeResult = -1;
     WriteButter(churn, true);
-    const bool ran = RunAction(churn, kActTake, local);
+    const bool ran = RU::RunAction(churn, kActTake, local);
     g_takeRunning = false;
     g_takePocketed = ran && g_takeResult == 1;
     if (g_takePocketed) {

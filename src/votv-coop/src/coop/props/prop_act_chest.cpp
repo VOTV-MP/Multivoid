@@ -9,14 +9,11 @@
 // Prior art for the shape: Ghezra/Multivoid's prop verb lane (#311), adopted into prop_act.
 
 #include "coop/element/element.h"
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_record_claims.h"
 
@@ -41,6 +38,7 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
+namespace RU = coop::prop_act_run;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowAction, "prop_act_chest", L"prop_treasureChest_C", L"actionOptionIndex", Declared);
@@ -85,25 +83,6 @@ void WriteFlag(void* o, R::BoolOffset& f, bool on) {
 bool CallNamed(void* o, const wchar_t* fn) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), fn));
     return f.valid() && ue_wrap::Call(o, f);
-}
-
-bool RunAction(void* o, uint8_t action, void* player) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), L"actionOptionIndex"));
-    if (!f.valid()) return false;
-    f.Set<void*>(L"player", player);
-    f.Set<uint8_t>(L"action", action);
-    return ue_wrap::Call(o, f);
-}
-
-// The sender's body on the host, or null: the player the game's own action reads is its puppet.
-void* BodyOf(uint8_t slot) {
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
-    return rp && rp->valid() ? rp->GetActor() : nullptr;
-}
-
-bool PreOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_hostrun_pre_off);
-    return s;
 }
 
 bool VerbOnlyOp(const char (&verb)[N::kPropActVerbBytes]) {
@@ -156,7 +135,7 @@ sg::Verdict PreAction(const sg::Call& c) {
     uint8_t op = 0;
     if (action == kActOpen && ReadFlag(c.object, s_hasKey) && !ReadFlag(c.object, s_opened)) op = kOpOpen;
     else if (action == kActGold && ReadFlag(c.object, s_hasGold)) op = kOpGold;
-    if (op == 0 || PreOff()) return sg::Verdict::Run;   // the game's own refusal runs; the red lets the verb run here, unasked
+    if (op == 0 || RU::PreOff()) return sg::Verdict::Run;   // the game's own refusal runs; the red lets the verb run here, unasked
     RQ::Pending p;
     p.eid = eid;
     p.row = RQ::kFamily;
@@ -196,7 +175,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload&
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* chest) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == kOpOpen) {
-        if (!RunAction(chest, kActOpen, BodyOf(slot)) || !ReadFlag(chest, s_opened)) return false;
+        if (!RU::RunAction(chest, kActOpen, RU::BodyOf(slot)) || !ReadFlag(chest, s_opened)) return false;
     } else {
         if (!ue_wrap::economy::AddPoints(kGoldPoints)) return false;
         WriteFlag(chest, s_hasGold, false);

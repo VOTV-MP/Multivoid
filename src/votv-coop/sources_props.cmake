@@ -13,6 +13,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/vending_record_gate.cpp
     src/coop/props/prop_act_families.cpp
     src/coop/props/prop_act_state.cpp
+    src/coop/props/prop_act_run.cpp
     src/coop/props/prop_act_chest.cpp
     src/coop/props/prop_act_hive.cpp
     src/coop/props/prop_act_switch.cpp
