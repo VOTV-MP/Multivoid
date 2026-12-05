@@ -6,6 +6,7 @@
 #include "coop/dev/hostile_drill_act.h"  // the take-or-use request arms
 #include "coop/dev/hostile_drill_atv.h"  // the ATV lanes' refusal arms
 #include "coop/dev/hostile_drill_bucket.h"  // the bucket verbs' ask arm
+#include "coop/dev/hostile_drill_bury.h"  // the bury dig judge's refusal arm
 #include "coop/dev/hostile_drill_chat.h"  // the chat arms
 #include "coop/dev/hostile_drill_coffee.h"  // the coffee lane's refusal arms
 #include "coop/dev/hostile_drill_cord.h"  // the cord link lane's refusal arms
@@ -72,6 +73,7 @@ Arm ArmOf() {
              : v == "dingus_report"          ? Arm::Dingus
              : v == "kdress_ask"             ? Arm::Kdress
              : v == "bucket_ask"             ? Arm::Bucket
+             : v == "bury_dig"               ? Arm::Bury
                                           : Arm::Off;
     }();
     return a;
@@ -143,6 +145,14 @@ bucket::Arm BucketArmOf() {
     return a;
 }
 
+// The bury dig arm, the same way.
+bury::Arm BuryArmOf() {
+    static const bury::Arm a = ArmOf() == Arm::Bury
+        ? bury::ArmOf(coop::config::ResolveEnum(::coop::config_registry::rows::hostile_drill))
+        : bury::Arm::None;
+    return a;
+}
+
 // The cord family's sub-arm, the same way.
 cord::Arm CordArmOf() {
     static const cord::Arm a = ArmOf() == Arm::Cord
@@ -193,6 +203,7 @@ const char* ArmName() {
     case Arm::Dingus:            return dingus::ArmName(DingusArmOf());
     case Arm::Kdress:            return kdress::ArmName(KdressArmOf());
     case Arm::Bucket:            return bucket::ArmName(BucketArmOf());
+    case Arm::Bury:              return bury::ArmName(BuryArmOf());
     default:                     return "off";
     }
 }
@@ -233,7 +244,7 @@ act::Arm ActArmOf() {
 // repeat_join is host-judged: its answer is the host refusing the repeat and KEEPING the link.
 bool ClientJudged() {
     return ArmOf() == Arm::ReliableFlood || ArmOf() == Arm::RepeatWorldReady ||
-           ArmOf() == Arm::RepeatSaveRequest;
+           ArmOf() == Arm::RepeatSaveRequest || ArmOf() == Arm::Bury;
 }
 
 void InstallFamilies(coop::net::Session* session) {
@@ -315,6 +326,7 @@ bool TickFamilyClient(coop::net::Session* s) {
     const dingus::Arm dingusArm = DingusArmOf();
     const kdress::Arm kdressArm = KdressArmOf();
     const bucket::Arm bucketArm = BucketArmOf();
+    const bury::Arm buryArm = BuryArmOf();
     const chat::Arm chatArm = ArmOf() == Arm::ChatIllFormed ? chat::Arm::ChatIllFormed
                             : ArmOf() == Arm::ChatFlood     ? chat::Arm::ChatFlood
                                                             : chat::Arm::None;
@@ -327,6 +339,7 @@ bool TickFamilyClient(coop::net::Session* s) {
     else if (dingusArm != dingus::Arm::None) dingus::TickClient(s, dingusArm);
     else if (kdressArm != kdress::Arm::None) kdress::TickClient(s, kdressArm);
     else if (bucketArm != bucket::Arm::None) bucket::TickClient(s, bucketArm);
+    else if (buryArm != bury::Arm::None)     bury::TickClient(s, buryArm);
     else if (IsWalkArm())                    walk::TickClient(s, WalkArmOf());
     else if (handArm != hand::Arm::None)     hand::TickClient(s, handArm);
     else if (latestArm != latest::Arm::None) latest::TickClient(s, latestArm);
@@ -358,6 +371,7 @@ void OnDisconnectFamilies() {
     dingus::OnDisconnect();
     kdress::OnDisconnect();
     bucket::OnDisconnect();
+    bury::OnDisconnect();
     chat::OnDisconnect();
 }
 

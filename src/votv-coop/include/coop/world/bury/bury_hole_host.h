@@ -10,6 +10,8 @@
 
 #pragma once
 
+#include "ue_wrap/world/dirthole_hole.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -40,5 +42,11 @@ void OnPeerLeft(int slot);
 
 // The session's end: says the counts, and forgets them.
 void OnDisconnect();
+
+// DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill_dig), game thread: a slot's hole drain, told just before its drain-done the ids it
+// owes (its snapshot and the births queued meanwhile); and a living hole as it was minted, by id.
+using DrainHook = void (*)(int slot, const std::vector<uint32_t>& owed);
+void SetDrainHook(DrainHook hook);
+bool HoleOfId(uint32_t id, ue_wrap::dirthole_hole::Hole& out);
 
 }  // namespace coop::bury_hole_host

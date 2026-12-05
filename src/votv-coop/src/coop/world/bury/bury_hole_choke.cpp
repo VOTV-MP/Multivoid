@@ -2,6 +2,8 @@
 
 #include "coop/world/bury/bury_hole_choke.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld: a client's own world load runs natively
 #include "coop/world/bury/bury_apply_latch.h"
@@ -41,6 +43,12 @@ bool g_said[kKindCount] = {};
 std::vector<ue_wrap::CachedObjRef> g_destroyNext;   // the holes a cancelled BeginPlay left: destroyed at the next tick
 bool g_registered = false, g_refusedByGate = false, g_liveSaid = false;
 
+// The dev row of the bury drill's dig_reveal arm: a client's own hole runs its reveal, resolved once.
+bool ClientChokeOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_client_choke_off);
+    return s;
+}
+
 bool OnClient() {
     auto* s = g_session.load(std::memory_order_acquire);
     return s && s->running() && s->role() == coop::net::Role::Client;
@@ -58,7 +66,7 @@ void Refused(Kind kind, int cls) {
 // A hole's BeginPlay, on a client whose world is announced. The reveal is cancelled in every case; what becomes of the actor is the
 // kind's.
 sg::Verdict OnBeginPre(const sg::Call& call) {
-    if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object)) return sg::Verdict::Run;
+    if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object) || ClientChokeOff()) return sg::Verdict::Run;
     const int cls = H::ClassIndexOf(call.object);
     if (coop::bury_apply_latch::Applying()) {
         Refused(kCopy, cls);

@@ -2,6 +2,8 @@
 
 #include "coop/world/bury/bury_dig_host.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
@@ -92,6 +94,32 @@ size_t LivingHoles(Slot& sl) {
     return sl.holes.size();
 }
 
+// The dev row of the hostile drill's bury_dig arm: the host grants every ask, resolved once.
+bool JudgeOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_judge_off);
+    return s;
+}
+
+// The judge, in its order after the owed hand state: the reason of the first refusal, 0 when the ask passes (with the ground the host
+// read, whose matType the hole takes).
+uint8_t Judge(N::Session& s, uint8_t slot, const N::BuryDigAskPayload& p, uint64_t now, H::GroundRead& ground) {
+    Slot& sl = g_slots[slot];
+    const wchar_t* const tool = p.cls == 1 ? kRakeClass : kShovelClass;
+    if (!coop::hand_history::HeldWithin(slot, tool, coop::hand_carry::kHandLagMs, now)) return N::bury_reason::kHand;
+    const ue_wrap::FVector at{p.place[0], p.place[1], p.place[2]};
+    const EL::IntentSubject reach = EL::IntentTarget::ForClientIntent(s, slot, kReachUU).AuthorizeSegment(at, at);
+    if (!reach) {   // out of reach, or no body to measure from: both are a place the host cannot place the sender at
+        if (reach.outcome == EL::IntentOutcome::NoBody) ++g_unmeasured;
+        return N::bury_reason::kFar;
+    }
+    if (sl.lastGrantMs != 0 && now - sl.lastGrantMs < kMinGapMs) return N::bury_reason::kFast;
+    if (LivingHoles(sl) >= kMaxHoles) return N::bury_reason::kCap;
+    ground = H::GroundAt(at);
+    const float dx = ground.point.X - at.X, dy = ground.point.Y - at.Y, dz = ground.point.Z - at.Z;
+    if (ground.verdict != H::Ground::Takes || std::sqrt(dx * dx + dy * dy + dz * dz) > kGroundTolCm) return N::bury_reason::kGround;
+    return 0;
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) { g_session = session; }
@@ -113,20 +141,13 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
     }
     // The hold the sender announced ahead of the ask is applied first, so the ask is judged against the hand it was sent from.
     coop::hand_item::ApplyOwedNow(*s, slot);
-    const wchar_t* const tool = p.cls == 1 ? kRakeClass : kShovelClass;
-    if (!coop::hand_history::HeldWithin(slot, tool, coop::hand_carry::kHandLagMs, now)) return Refuse(slot, p.requestId, N::bury_reason::kHand);
-    const ue_wrap::FVector at{p.place[0], p.place[1], p.place[2]};
-    const EL::IntentSubject reach = EL::IntentTarget::ForClientIntent(*s, slot, kReachUU).AuthorizeSegment(at, at);
-    if (!reach) {   // out of reach, or no body to measure from: both are a place the host cannot place the sender at
-        if (reach.outcome == EL::IntentOutcome::NoBody) ++g_unmeasured;
-        return Refuse(slot, p.requestId, N::bury_reason::kFar);
+    H::GroundRead ground;
+    if (JudgeOff()) {   // the red arm: every ask passes
+        ground.matType = p.matType;
+    } else if (const uint8_t why = Judge(*s, slot, p, now, ground)) {
+        return Refuse(slot, p.requestId, why);
     }
-    if (sl.lastGrantMs != 0 && now - sl.lastGrantMs < kMinGapMs) return Refuse(slot, p.requestId, N::bury_reason::kFast);
-    if (LivingHoles(sl) >= kMaxHoles) return Refuse(slot, p.requestId, N::bury_reason::kCap);
-    const H::GroundRead ground = H::GroundAt(at);
-    const float dx = ground.point.X - at.X, dy = ground.point.Y - at.Y, dz = ground.point.Z - at.Z;
-    if (ground.verdict != H::Ground::Takes || std::sqrt(dx * dx + dy * dy + dz * dz) > kGroundTolCm)
-        return Refuse(slot, p.requestId, N::bury_reason::kGround);
+    const ue_wrap::FVector at{p.place[0], p.place[1], p.place[2]};
 
     // Granted: the host makes the hole, and its BeginPlay reveals here. The reveal's own feedback (a rune's sound) is the sender's.
     H::Hole h;

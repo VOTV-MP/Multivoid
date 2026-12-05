@@ -5,6 +5,7 @@
 // applied, or the report that carries one of them to the peer that judges.
 
 #include "coop/dev/bury_drill.h"
+#include "coop/dev/bury_drill_dig.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -16,6 +17,8 @@
 #include "coop/session/rig_verdict.h"
 #include "coop/world/bury/bury_apply_latch.h"
 #include "coop/world/bury/bury_client.h"
+#include "coop/world/bury/bury_hole_client.h"
+#include "coop/world/bury/bury_hole_host.h"
 #include "coop/world/bury/bury_host.h"
 #include "coop/world/bury/bury_wire.h"
 
@@ -59,7 +62,7 @@ constexpr const char* kJoinReport = "bury_join_report";
 constexpr const char* kPulledHidden = "bury_pulled_hidden";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled };
+enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal };
 
 Arm ArmOfRow() {
     static const Arm a = [] {
@@ -68,6 +71,7 @@ Arm ArmOfRow() {
         if (v == "sweep") return Arm::Sweep;
         if (v == "join") return Arm::Join;
         if (v == "pulled") return Arm::Pulled;
+        if (v == "dig_reveal") return Arm::DigReveal;
         return Arm::Off;
     }();
     return a;
@@ -84,6 +88,7 @@ const char* ArmName(Arm a) {
     case Arm::Sweep: return "sweep";
     case Arm::Join: return "join";
     case Arm::Pulled: return "pulled";
+    case Arm::DigReveal: return "dig_reveal";
     default: return "off";
     }
 }
@@ -179,6 +184,7 @@ void OnHostBirth(uint32_t id, void* actor) {
 
 // CLIENT: the first row applied after the drain-done is the host's next birth: this copy is reported.
 void OnClientRow(uint32_t id, void* actor, bool afterDrain) {
+    if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientRow(id, actor);
     if (ArmOfRow() != Arm::MoundCross || !afterDrain || g_reported || g_over) return;
     D::Mound m;
     if (!D::Read(actor, m)) {
@@ -252,6 +258,7 @@ void OnClientApplied(uint32_t count, uint64_t digest) {
 // queued, less the rows applied since the message (a live birth is not the drain's).
 void OnClientDrainDone() {
     g_clientDrained = true;
+    if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientDrainDone();
     if (!g_over && ArmOfRow() == Arm::Sweep && g_staged && g_stageWorld == ue_wrap::world_identity::Generation()) {
         if (!StageStands()) {   // nothing of the lane destroys a copy before its sweep: another cause moved the staging
             Verdict(RV::Outcome::Invalid, "the staged mound %p was gone at the drain-done, before the sweep destroyed any: another cause took it",
@@ -371,6 +378,8 @@ void OnClientIndex() {
 
 // ---- join (the host decides) -------------------------------------------------------------------------------------------------------
 
+char g_moundText[300] = {};   // the mound half's PASS, said with the holes' verdict
+bool g_moundPassed = false;   // the mound half passed: the holes' report is next
 uint32_t g_joinCount = 0;
 uint64_t g_joinDigest = 0;
 bool g_joinExpected = false;
@@ -451,8 +460,9 @@ void JudgeJoin(const std::string& text) {
                 total, g_joinCount, bound, spawned, queued, local);
         return;
     }
-    Verdict(RV::Outcome::Pass, "the joiner holds the %u mound(s) the host's drain owed it, by class and place (bound %u of which %u near, spawned %u, to sweep %u)",
-            count, bound, nearBound, spawned, queued);
+    std::snprintf(g_moundText, sizeof(g_moundText), "the joiner holds the %u mound(s) the host's drain owed it, by class and place (bound %u of which %u near, spawned %u, to sweep %u)",
+                  count, bound, nearBound, spawned, queued);
+    g_moundPassed = true;   // the verdict waits for the holes: their drain-done comes after the mounds' drain-done
 }
 
 // ---- pulled ----------------------------------------------------------------------------------------------------------------------
@@ -517,6 +527,7 @@ void OnClientBuried(uint32_t id, uint32_t propEid, void* prop) {
 
 // CLIENT: the mound's end: the prop copy it held must be shown, its collision on.
 void OnClientGone(uint32_t id, uint32_t propEid) {
+    if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientGone(id);
     if (ArmOfRow() != Arm::Pulled || !g_hiddenSent || id != g_cliId || g_over) return;
     void* const prop = coop::element::LivePropActor(propEid);
     if (!prop) return Verdict(RV::Outcome::Invalid, "the prop copy of eid %u is not on the client at the mound's end", propEid);
@@ -528,11 +539,13 @@ void OnClientGone(uint32_t id, uint32_t propEid) {
 // ---- the tick ----------------------------------------------------------------------------------------------------------------------
 
 void SetHooks(bool host) {
+    const bool join = ArmOfRow() == Arm::Join;
     if (g_hooked) return;
     g_hooked = true;
     if (host) {
         coop::bury_host::SetBirthHook(&OnHostBirth);
         coop::bury_host::SetDrainHook(&OnHostDrain);
+        if (join) coop::bury_hole_host::SetDrainHook(&coop::dev::bury_drill_dig::OnHostHoleDrain);
     } else {
         coop::bury_client::SetRowHook(&OnClientRow);
         coop::bury_client::SetBuriedHook(&OnClientBuried);
@@ -541,11 +554,13 @@ void SetHooks(bool host) {
         coop::bury_client::SetSweepDoneHook(&OnClientSweepDone);
         coop::bury_client::SetIndexHook(&OnClientIndex);
         coop::bury_client::SetAppliedHook(&OnClientApplied);
+        if (join) coop::bury_hole_client::SetDrainDoneHook(&coop::dev::bury_drill_dig::OnClientHoleDrainDone);
     }
 }
 
 void HostTick(coop::net::Session& s, uint64_t now) {
-    if (ArmOfRow() == Arm::Sweep) {   // the client decides; the host has nothing to say
+    if (ArmOfRow() == Arm::Join && !coop::dev::bury_drill_dig::HostHoleStaged() && !g_hostLive) return coop::dev::bury_drill_dig::StageHostHole();
+    if (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::DigReveal) {   // the client decides; the host has nothing to say
         g_over = true;
         return;
     }
@@ -568,7 +583,17 @@ void HostTick(coop::net::Session& s, uint64_t now) {
         if (PS::Peek(kCrossReport, text)) JudgeCross(text);
         return;
     case Arm::Join:
-        if (g_joinExpected && PS::Peek(kJoinReport, text)) JudgeJoin(text);
+        if (!g_moundPassed) {
+            if (g_joinExpected && PS::Peek(kJoinReport, text)) JudgeJoin(text);
+            return;
+        }
+        if (PS::Peek(coop::dev::bury_drill_dig::kHoleReport, text)) {   // the holes' half, at the client's hole drain-done
+            char why[240];
+            const auto hv = coop::dev::bury_drill_dig::JudgeHoles(text, why, sizeof(why));
+            const RV::Outcome o = hv == coop::dev::bury_drill_dig::HoleVerdict::Pass   ? RV::Outcome::Pass
+                                : hv == coop::dev::bury_drill_dig::HoleVerdict::Fail ? RV::Outcome::Fail : RV::Outcome::Invalid;
+            Verdict(o, "%s; %s", g_moundText, why);
+        }
         return;
     case Arm::Pulled:
         if (!g_pulledStaged) return StagePulled();
@@ -606,6 +631,7 @@ void Tick(coop::net::Session* s) {
     SetHooks(host);
     const uint64_t now = coop::net::NowMs();
     if (!host) ClientTick(now);
+    if (!host && ArmOfRow() == Arm::DigReveal) coop::dev::bury_drill_dig::TickClient(now);
     if (!Due(now)) return;
     if (host) HostTick(*s, now);
 }
@@ -635,6 +661,9 @@ void OnDisconnect() {
     g_appliedDigest = 0;
     g_mound.Reset();
     g_pulledStaged = g_holeMade = g_hiddenSent = false;
+    g_moundPassed = false;
+    g_moundText[0] = 0;
+    coop::dev::bury_drill_dig::OnDisconnect();
     g_cliId = 0;
 }
 

@@ -2,6 +2,8 @@
 
 #include "coop/world/bury/bury_hole_host.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -73,6 +75,14 @@ std::unordered_map<void*, uint32_t> g_byActor;   // an address as an identity; t
 uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 bool g_endSubscribed = false, g_watched = false;
+DrainHook g_drainHook = nullptr;   // the bury drill's (SetDrainHook)
+bool g_rowDropped = false;         // the red arm dropped its one row
+
+// The dev row of the bury drill's join arm, resolved once.
+bool HoleDrainOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_hole_drain_off);
+    return s;
+}
 uint32_t g_born = 0, g_ended = 0, g_children = 0, g_unread = 0;
 
 bool SlotOk(int slot) { return slot >= 1 && slot < static_cast<int>(N::kMaxPeers); }
@@ -200,11 +210,22 @@ void DrainSlot(int slot) {
         const uint32_t id = sl.queue[sl.head++];
         ++n;
         if (sl.sent.count(id) || !g_byId.count(id)) continue;
+        if (HoleDrainOff() && !g_rowDropped) {   // the red arm: the first row of the first drain is never sent
+            g_rowDropped = true;
+            UE_LOGI("bury: the hole drain of slot %d drops the row of hole id %u (bury_hole_drain_off)", slot, id);
+            continue;
+        }
         if (!SendBorn(slot, id)) return Drop(slot, "a hole row was refused");
         sl.sent.insert(id);
         ++sl.rows;
     }
     if (sl.head < sl.queue.size()) return;
+    if (g_drainHook) {
+        std::vector<uint32_t> owed = sl.queue;
+        for (const Pend& p : sl.pending)
+            if (p.kind == PendKind::Birth) owed.push_back(p.id);
+        g_drainHook(slot, owed);
+    }
     sl.queue.clear();
     sl.head = 0;
     for (const Pend& p : sl.pending) {
@@ -273,6 +294,15 @@ void OnDisconnect() {
         UE_LOGI("bury: this session the host told %u hole(s) born and %u ended; %u susDirtHole child or unreadable owner(s) not told, %u that did not read",
                 g_born, g_ended, g_children, g_unread);
     g_born = g_ended = g_children = g_unread = 0;
+}
+
+void SetDrainHook(DrainHook hook) { g_drainHook = hook; }
+
+bool HoleOfId(uint32_t id, ue_wrap::dirthole_hole::Hole& out) {
+    const auto it = g_byId.find(id);
+    if (it == g_byId.end() || !it->second.ref.Alive()) return false;
+    out = it->second.hole;
+    return true;
 }
 
 }  // namespace coop::bury_hole_host

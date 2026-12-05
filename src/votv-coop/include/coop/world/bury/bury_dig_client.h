@@ -11,6 +11,7 @@
 
 #pragma once
 
+#include "coop/net/protocol.h"
 #include "coop/world/bury/bury_wire.h"
 
 namespace coop::net {
@@ -36,5 +37,12 @@ bool OnClientHole(void* hole);
 // One admitted BuryAnswer (CLIENT): an ask of this client that the host refused; the reason's fixed text is shown. An answer naming a
 // request this client has no record of is dropped and counted.
 void OnAnswer(const coop::bury_wire::Answer& answer);
+
+// DEV-DRILL ONLY (the hostile drill, coop/dev/hostile_drill_bury), game thread: an ask sent as the lane sends a dig's, its request id
+// recorded, which the answer then finds (the id, or 0 when the link refused it); and a hook told of each admitted answer, before the
+// lane shows its text.
+uint32_t SendAsk(coop::net::BuryDigAskPayload& ask);
+using AnswerHook = void (*)(uint32_t requestId, uint8_t reason);
+void SetAnswerHook(AnswerHook hook);
 
 }  // namespace coop::bury_dig_client

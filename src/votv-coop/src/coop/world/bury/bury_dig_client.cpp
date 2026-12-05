@@ -55,6 +55,7 @@ uint32_t g_nextRequest = 1;
 uint32_t g_pending[kPendingMax] = {};
 size_t g_pendingAt = 0;
 uint32_t g_asked = 0, g_refusedLink = 0, g_unread = 0, g_answered = 0, g_unknownAnswers = 0;
+AnswerHook g_answerHook = nullptr;   // the hostile drill's
 
 bool OnClient() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -182,10 +183,8 @@ bool OnClientHole(void* hole) {
         if (g_unread++ == 0) UE_LOGW("bury: the hole of this client's own dig does not read: it is not asked of the host (counted, said once)");
         return false;
     }
-    N::Session* const s = g_session.load(std::memory_order_acquire);
     N::BuryDigAskPayload p{};
     p.op = N::bury_ask_op::kDig;
-    p.requestId = NextRequest();
     p.cls = static_cast<uint8_t>(h.cls);
     p.matType = static_cast<uint8_t>(h.matType >= 0 && h.matType < N::kBuryMatTypeCount ? h.matType : 0);
     p.place[0] = h.at.X;
@@ -195,16 +194,26 @@ bool OnClientHole(void* hole) {
     p.rot[1] = h.rot.Yaw;
     p.rot[2] = h.rot.Roll;
     p.scale = h.scale;
+    SendAsk(p);
+    return true;
+}
+
+uint32_t SendAsk(N::BuryDigAskPayload& p) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    p.requestId = NextRequest();
     const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p));
     ++g_asked;
     if (!sent) ++g_refusedLink;
     g_pending[g_pendingAt++ % kPendingMax] = p.requestId;
-    UE_LOGI("bury: this client's dig, class %d at %.0f %.0f %.0f, is asked of the host as request %u (sent=%d)", h.cls, static_cast<double>(h.at.X),
-            static_cast<double>(h.at.Y), static_cast<double>(h.at.Z), p.requestId, sent ? 1 : 0);
-    return true;
+    UE_LOGI("bury: this client's dig, class %u at %.0f %.0f %.0f, is asked of the host as request %u (sent=%d)", static_cast<unsigned>(p.cls),
+            static_cast<double>(p.place[0]), static_cast<double>(p.place[1]), static_cast<double>(p.place[2]), p.requestId, sent ? 1 : 0);
+    return sent ? p.requestId : 0;
 }
 
+void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }
+
 void OnAnswer(const coop::bury_wire::Answer& answer) {
+    if (g_answerHook) g_answerHook(answer.requestId, answer.reason);
     bool known = false;
     for (uint32_t& id : g_pending)
         if (id == answer.requestId) {

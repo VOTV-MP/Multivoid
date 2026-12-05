@@ -266,7 +266,7 @@ CFG_FLAG(bury_probe, "bury_probe", "dev", false, "VOTVCOOP_BURY_PROBE",
     "SphereOverlapActors (radius 50, Pawn, class mainPlayer_C) at each puppet finds it. Reads only, nothing on the wire. "
     "Lines tagged bury-probe; the host says 'rig: VERDICT bury-probe DONE' once the spawner, the susDirtHole, two mounds "
     "and two overlap lines are said, or 'rig: VERDICT bury-probe INVALID -- <what is missing>' 300 s after its world-ready.")
-CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled", "VOTVCOOP_BURY_DRILL",
+CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal", "VOTVCOOP_BURY_DRILL",
     "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "
     "copy's class, place bits and name hash and the HOST says 'rig: VERDICT bury-drill PASS|FAIL' at that report (red "
@@ -280,7 +280,10 @@ CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pul
     "mound's twin, and INVALID when the host could not read it (reds bury_drain_drop_row, bury_near_bind_off, bury_zero_bind). pulled -- the "
     "host buries a prop with the game's own path; once the client holds the mound and has hidden its prop copy, the host spawns a "
     "dirthole_C on the mound; at its mound's end the CLIENT says whether its prop copy is shown with its collision on (red "
-    "bury_pulled_off). It MUTATES the world.")
+    "bury_pulled_off). dig_reveal -- the CLIENT walks to a mound of the host's with its director, takes a shovel and swings at it; the "
+    "dig is asked of the host, and the client says PASS when the host's hole is told, the mound has ended and the host's loot prop is "
+    "bound here (red bury_client_choke_off). The join arm also judges the holes: the host digs one itself before the client joins, and at "
+    "its hole drain-done the client reports its holes' count and digest to the host (red bury_hole_drain_off). It MUTATES the world.")
 CFG_FLAG(bury_row_place_off, "bury_row_place_off", "dev", false, "VOTVCOOP_BURY_ROW_PLACE_OFF",
     "Developer red arm of the bury drill's mound_cross arm: never set; the client. A mound copy the lane spawns for a row stands "
     "50 cm off the row's place, so the host's compare of the report must say 'rig: VERDICT bury-drill FAIL'.")
@@ -305,3 +308,13 @@ CFG_FLAG(bury_force_wait, "bury_force_wait", "dev", false, "VOTVCOOP_BURY_FORCE_
     "before the client joins, and that grab row waits for its prop (as if the prop had no element id) until the prop lane's "
     "snapshot for the slot ends; the drain-done is held meanwhile, the row is sent at that event and the arm must still PASS "
     "(a grab mound the drain-done swept FAILs it). The host logs 'bury: bury_force_wait holds the grab row'.")
+CFG_FLAG(bury_client_choke_off, "bury_client_choke_off", "dev", false, "VOTVCOOP_BURY_CLIENT_CHOKE_OFF",
+    "Developer red arm of the bury drill's dig_reveal arm: never set; the client. The hole gate lets a client's own hole run its reveal "
+    "(it makes loot here the host never sent, and asks nothing), so the client must say 'rig: VERDICT bury-drill FAIL' at that hole's "
+    "BeginPlay.")
+CFG_FLAG(bury_judge_off, "bury_judge_off", "dev", false, "VOTVCOOP_BURY_JUDGE_OFF",
+    "Developer red arm of the hostile drill's bury_dig arm: never set; the host. The judge of a client's dig grants every ask, so the "
+    "host makes a hole for the first ask, which the client's arm says FAIL at '[HOSTILE-DRILL] bury_dig FAIL'.")
+CFG_FLAG(bury_hole_drain_off, "bury_hole_drain_off", "dev", false, "VOTVCOOP_BURY_HOLE_DRAIN_OFF",
+    "Developer red arm of the bury drill's join arm: never set; the host. The first row of a slot's hole drain is not sent, so the "
+    "joiner holds one hole fewer than the drain owed and the host must say 'rig: VERDICT bury-drill FAIL' at the client's report.")

@@ -100,6 +100,7 @@ DrainDoneHook g_drainHook = nullptr;
 SweepDoneHook g_sweepHook = nullptr;
 IndexHook g_indexHook = nullptr;
 AppliedHook g_appliedHook = nullptr;
+PropBoundHook g_propBoundHook = nullptr;
 
 // The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
 bool PlaceOff() {
@@ -595,7 +596,7 @@ void Tick() {
 }
 
 void OnPropBound(uint32_t eid, void* actor) {
-    (void)actor;   // the copy is read again at the tick: a mound is buried once the copy is shown
+    if (g_propBoundHook) g_propBoundHook(eid, actor);   // the copy itself is read again at the tick: a mound is buried once it is shown
     if (g_parkedByEid.empty()) return;
     const auto it = g_parkedByEid.find(eid);
     if (it == g_parkedByEid.end()) return;
@@ -617,6 +618,8 @@ void SetSweepDoneHook(SweepDoneHook hook) { g_sweepHook = hook; }
 void SetIndexHook(IndexHook hook) { g_indexHook = hook; }
 
 void SetAppliedHook(AppliedHook hook) { g_appliedHook = hook; }
+
+void SetPropBoundHook(PropBoundHook hook) { g_propBoundHook = hook; }
 
 bool SweepQueueHolds(void* actor) {
     if (!actor) return false;
