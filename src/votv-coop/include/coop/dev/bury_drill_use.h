@@ -1,7 +1,8 @@
 // coop/dev/bury_drill_use.h -- the use half of the bury drill (coop/dev/bury_drill): the fill, fill_thrown and bury arms. The CLIENT walks
 // up to a mound of the host's with the director (never a teleport), since a mound stands only on ground the dig takes, and says so; the HOST
 // then digs a hole with the game's own spawn beside that mound, within the client's reach; the client takes its item into the hand and uses it
-// on that hole the game's own way. Game thread. A bound only says INVALID.
+// on that hole the game's own way. Game thread. A bound only says INVALID. The client's half is coop/dev/bury_drill_use.cpp, the host's
+// coop/dev/bury_drill_use_host.cpp.
 
 #pragma once
 
