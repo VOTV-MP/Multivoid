@@ -271,7 +271,7 @@ void OnMenuTickPost(void* self, void* /*function*/, void* /*params*/) {
     // down. The native menu buttons are already blocked by that same swallow. Edge-applied, and
     // restored to visible the moment the browser closes.
     if (void* btn = g_button.Get()) {
-        const bool block = ui::server_browser::IsOpen();
+        const bool block = ui::server_browser_surface::IsOpen();
         if (block != g_buttonInputBlocked) {
             E::SetWidgetVisibility(btn, block ? 3 : 0);  // 3=HitTestInvisible, 0=Visible
             g_buttonInputBlocked = block;

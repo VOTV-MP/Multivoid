@@ -5,9 +5,12 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"          // kProtocolVersion -- the version-cell mismatch tint
 #include "coop/game_build/game_build.h"
 #include "coop/session/session_manager.h"
+#include "coop/text/profanity_filter.h"
 #include "coop/text/utf8_codec.h"       // the one owner of text encoding
 #include "ui/link_format.h"             // LobbyLinkLabel -- the link cell's word, shared with the overlay
 #include "ui/native_screen.h"           // palette + widget primitives, shared with the host window
@@ -487,6 +490,8 @@ void Sync() {
     g_rowIds.assign(total < 0 ? 0 : total, std::string());
 
     const std::string own = sm::OwnLobbyId();
+    const coop::text::CensorMode censorMode = coop::text::ParseCensorMode(
+        coop::config::ResolveEnum(::coop::config_registry::rows::browser_censor_server_names));
     for (int i = 0; i < total; ++i) {
         // The surplus branch first: a row past `want` needs only its box, to collapse it, and
         // deriving all eight parts cost eleven dispatches per surplus row per sync; rows are never
@@ -510,7 +515,7 @@ void Sync() {
         if (rp.lock) E::SetWidgetVisibility(rp.lock, r.locked ? 0 : 2);
         // The tag is its own msgid: a name has no place in a translator's sentence, and a long name
         // must never cut the tag off.
-        std::string nameText = r.name;
+        std::string nameText = coop::text::CensorText(r.name, censorMode);
         if (isOwn) { nameText += "   "; nameText += l10n::T("(your server)"); }
         SetRowText(rp.text[kCellName], nameText);
         SetRowText(rp.text[kCellFlag], MismatchMark(r));

@@ -328,6 +328,7 @@ void DriveHostBootIfPending() {
         coop::session_manager::PendingHost ph;
         std::wstring slot;
         bool created = false;
+        bool rulesApplied = false;
         std::atomic<int> st{0};  // 0 pending,1 retry,2 in-gameplay,3 fail
     };
     // The queue is drained FIRST: this runs every idle tick of the play loop, and allocating the
@@ -347,12 +348,14 @@ void DriveHostBootIfPending() {
     b->ph = std::move(pending);
     if (!b->ph.save.newGame) b->slot.assign(b->ph.save.slot.begin(), b->ph.save.slot.end());  // ASCII
     b->created = !b->ph.save.newGame;  // existing save: nothing to create
+    b->rulesApplied = b->ph.save.newGame || b->ph.save.gameRules.empty();
 
     const std::string newGameWhat =
         "NEW " + ue_wrap::game_mode::NameOrOrdinal(b->ph.save.mode) + " game";
-    UE_LOGI("harness: host-with-save -- %s '%s' -> load then host",
+    UE_LOGI("harness: host-with-save -- %s '%s' (%zu rule override(s)) -> load then host",
             b->ph.save.newGame ? newGameWhat.c_str() : "load",
-            b->ph.save.newGame ? b->ph.save.newName.c_str() : b->ph.save.slot.c_str());
+            b->ph.save.newGame ? b->ph.save.newName.c_str() : b->ph.save.slot.c_str(),
+            b->ph.save.gameRules.size());
 
     for (int i = 0; i < 80 && !coop::shutdown::IsShuttingDown(); ++i) {  // ~120 s cap
         b->st.store(0);
@@ -365,8 +368,10 @@ void DriveHostBootIfPending() {
                 // was taken.
                 const bool created =
                     b->ph.save.nameIsDerived
-                        ? ue_wrap::save_browser::CreateNamedSaveUnique(wname, b->ph.save.mode, outSlot)
-                        : ue_wrap::save_browser::CreateNamedSave(wname, b->ph.save.mode, outSlot);
+                        ? ue_wrap::save_browser::CreateNamedSaveUnique(
+                              wname, b->ph.save.mode, outSlot, b->ph.save.gameRules)
+                        : ue_wrap::save_browser::CreateNamedSave(
+                              wname, b->ph.save.mode, outSlot, b->ph.save.gameRules);
                 if (!created) { b->st.store(3); return; }
                 b->slot = outSlot;
                 b->created = true;
@@ -374,6 +379,15 @@ void DriveHostBootIfPending() {
                 // The name was free on disk, which a deleted save's name is too: what its players
                 // left beside it belongs to no world, least of all to this new one.
                 coop::player_profile_store::ForgetSlot(b->slot);
+            }
+            if (!b->rulesApplied) {
+                if (!ue_wrap::save_browser::ApplyRulesToSlot(b->slot, b->ph.save.gameRules)) {
+                    UE_LOGW("harness: ApplyRulesToSlot('%ls') failed -- continuing with slot's existing rules",
+                            b->slot.c_str());
+                } else {
+                    ue_wrap::engine::ResetCachedSave();
+                }
+                b->rulesApplied = true;
             }
             if (b->slot.empty()) { b->st.store(3); return; }
             const bool inGame = ue_wrap::engine::LoadStorySave(b->slot.c_str());

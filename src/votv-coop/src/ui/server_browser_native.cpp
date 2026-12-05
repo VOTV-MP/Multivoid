@@ -1,3 +1,4 @@
+
 // ui/server_browser_native.cpp -- the native server browser screen: built once per menu
 // instance from game donors, attached to the menu's switcher, driven from the menu tick (ESC,
 // the release-edge click, the hover, the 5 s fetch). See ui/server_browser_native.h.
@@ -11,6 +12,7 @@
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"       // a looked-up (UTF-8) label, widened for the native widgets
 #include "ui/boot_warning_dialog.h"    // the loud failure surface for a donor that never appears
+#include "ui/browser_settings_drawer.h"
 #include "ui/input_focus.h"            // a click only counts while OUR window is foreground
 #include "ui/native_screen.h"          // palette + widget primitives, shared with the host window
 #include "ui/server_browser_actions.h"   // CONNECT / HOST / REFRESH, its own TU
@@ -278,6 +280,8 @@ bool BuildScreen(void* switcher) {
     if (!ui::server_browser_actions::BuildConnect(rightCol, backDonor)) return false;
     if (!panels::BuildStatus(rightCol)) return false;
 
+    if (!ui::browser_settings_drawer::Build(shell, backDonor)) return false;
+
     g_root  = root;
     // The list goes to its owner, which also drops every row identity from the menu instance that
     // just died.
@@ -319,6 +323,7 @@ void Show() {
     g_escPrimed = false;   // re-prime: an ESC held while the screen opens must not close it
     g_lmbPrimed = false;   // ...and the same for the release that OPENED us
     rows::OnShown();       // ...and the hover, for the same reason: nothing else re-asks
+    ui::browser_settings_drawer::OnBrowserShown();
     ui::server_browser_tabs::Sync();
     SyncRows();
     g_fit.Rearm();         // a fresh showing lays out again: measured on the next tick
@@ -328,6 +333,7 @@ void Show() {
 void Hide(const char* why) {
     if (!g_shown) return;
     g_shown = false;
+    ui::browser_settings_drawer::Close();
     // Restored only if the index is still ours: the game's own sibling screens write this field to
     // navigate, and stomping a navigation the player just made would be worse than leaving it.
     const int32_t now = U::SwitcherIndex(g_switcher);
@@ -402,6 +408,7 @@ void OnMenuTick(void* menu, void* switcher) {
         g_backBtn = nullptr; g_scrimW = nullptr; g_frame = nullptr;
         ui::server_browser_actions::Forget();
         ui::server_browser_tabs::Forget();
+        ui::browser_settings_drawer::Forget();
         panels::Forget();
         g_ourIndex = -1; g_shown = false; g_buildAttempts = 0; g_toldTheUser = false;
         rows::Attach(nullptr);   // the panel died with the menu; drop it and the row ids
@@ -461,17 +468,16 @@ void OnMenuTick(void* menu, void* switcher) {
     // whose behaviour is in question.
     coop::dev::native_text_probe::Tick(rows::Panel());
 
-
-
     // Reconcile in both directions: a sibling screen (or ESC reaching a stale widgetEnter, which
     // the game clears only on its own ESC path) can move ActiveWidgetIndex off ours, and then we
     // were closed, whoever did it; and if it comes back to ours we are on screen again, which is
     // how the input screens hand the browser back.
-    const bool indexIsOurs = g_root && g_ourIndex >= 0 &&
-                             NS::ActiveIndex() == g_ourIndex;
-    if (g_shown && !indexIsOurs) {
+    const int32_t liveIdx = NS::ActiveIndex();
+    const bool indexIsOurs = g_root && g_ourIndex >= 0 && liveIdx == g_ourIndex;
+    if (g_shown && liveIdx >= 0 && !indexIsOurs) {
         g_shown = false;
-        UE_LOGI("server_browser_native: the switcher moved off our index -- treating as closed");
+        UE_LOGI("server_browser_native: the switcher moved off our index (%d != %d) -- treating as closed",
+                liveIdx, g_ourIndex);
         return;
     }
     if (!g_shown) {
@@ -501,6 +507,10 @@ void OnMenuTick(void* menu, void* switcher) {
         // field and close the screen. The field's handler turns Escape into "leave the field".
         if (pressEdge && ui::native_text_field::AnyFocused()) return;
         if (pressEdge) {
+            if (ui::browser_settings_drawer::IsOpen()) {
+                ui::browser_settings_drawer::Close();
+                return;
+            }
             Hide("ESC");
             return;
         }
@@ -516,6 +526,7 @@ void OnMenuTick(void* menu, void* switcher) {
         const bool releaseEdge = !down && g_prevLmb;
         g_prevLmb = down;
         if (releaseEdge && ui::input_focus::IsOurWindowForeground()) {
+            if (ui::browser_settings_drawer::OnReleaseEdge()) return;
             // IsHovered is right here: a real UButton answers it, and a geometry test on the same
             // button once turned a passing close into a failing one.
             if (g_backBtn  && E::WidgetIsHovered(g_backBtn))  { Hide("BACK"); return; }
@@ -547,6 +558,7 @@ void OnMenuTick(void* menu, void* switcher) {
 
     rows::UpdateHover();
     ui::server_browser_tabs::UpdateHover();
+    ui::browser_settings_drawer::Tick();
     g_fit.Tick(g_frame, g_backBtn, "master tabs, list, actions, Back");   // after a showing only
 
     // Fetch on a timer, paint on an arrival: with paint coupled to the fetch tick a lobby that
