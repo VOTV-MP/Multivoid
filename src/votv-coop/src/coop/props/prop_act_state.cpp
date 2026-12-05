@@ -78,6 +78,9 @@ uint64_t Key(uint32_t eid, uint8_t kind) { return (static_cast<uint64_t>(eid) <<
 // after a send that went out.
 std::map<uint64_t, uint64_t> g_told;
 
+// The states told to every client, by (eid, kind): the drills read one prop's own count, where Counts::changes is every prop's.
+std::map<uint64_t, uint32_t> g_toldCount;
+
 // The change test. MTA tells element data only when it differs from what was set (MTA's
 // CStaticFunctionDefinitions.cpp:1019); ours is the same compare on the family's signature, which a family may quantise: the hive's
 // pollinate adds one honey per roll, so its honey counts in steps of ten (the payload still carries the exact bytes). A family
@@ -136,6 +139,7 @@ bool Send(const PF::Family& fam, const N::PropActStatePayload& p, int slot) {
     if (slot < 0 && ok) {
         if (!fam.event) g_told[Key(p.eid, p.kind)] = Sig(fam, p);
         ++g_counts.changes;
+        ++g_toldCount[Key(p.eid, p.kind)];
     }
     return ok;
 }
@@ -433,6 +437,7 @@ void OnDisconnect() {
                 g_counts.bornDropped, g_counts.received, g_counts.written, g_held.size(), g_counts.heldDropped, g_counts.rejected);
     OnClientWorldReady();
     g_told.clear();
+    g_toldCount.clear();
     g_counts = Counts{};
     std::fill(std::begin(g_sentByKind), std::end(g_sentByKind), 0u);
     std::fill(std::begin(g_joinedByKind), std::end(g_joinedByKind), 0u);
@@ -452,6 +457,11 @@ void OnDisconnect() {
 namespace dev {
 
 void SetOnWrite(OnWriteFn fn) { g_onWrite = fn; }
+
+uint32_t ToldOf(uint32_t eid, uint8_t kind) {
+    const auto it = g_toldCount.find(Key(eid, kind));
+    return it == g_toldCount.end() ? 0u : it->second;
+}
 
 bool Seed(void* prop, const uint8_t* bytes, uint8_t len) {
     const PF::Family* const fam = IsHost() && prop && R::IsLive(prop) ? PF::StateFamilyOf(prop) : nullptr;

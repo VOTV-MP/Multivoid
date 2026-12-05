@@ -88,6 +88,8 @@ namespace dev {   // called only from src/coop/dev/ (the drills); compiled alway
 // CLIENT: called after each state the engine wrote onto a copy, held or live; null by default.
 using OnWriteFn = void (*)(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join);
 void SetOnWrite(OnWriteFn fn);
+// HOST: the states of `kind` told to every client for element `eid` this session (Counts::changes is every prop's).
+uint32_t ToldOf(uint32_t eid, uint8_t kind);
 // HOST: the prop's family writes the state onto the host's copy as a client's copy takes it, then tells every client. False for a
 // prop of no family, off the host, or a write that did not land.
 bool Seed(void* prop, const uint8_t* bytes, uint8_t len);
