@@ -423,7 +423,7 @@ bool HandleIntentEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PropIgniteIntent: {
-        // CLIENT->HOST: this client's player lit a salt rocket its own copy refused to run. The host judges the light
+        // CLIENT->HOST: this client's player lit a prop its own copy refused to run. The host judges the light
         // and performs it on its own copy (coop::prop_act_fire_ask); the format lives there, counted. Never relayed.
         // The handler refuses a sender that is not world-ready, as MTA tests IsJoined
         // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2835).

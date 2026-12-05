@@ -1,5 +1,5 @@
-// coop/world/prop_act_fire_ask_host.cpp -- see coop/props/prop_act_fire_ask.h: the host half. The receive edge,
-// the per-sender queues and the judge.
+// coop/props/prop_act_fire_ask_host.cpp -- see coop/props/prop_act_fire_ask.h: the host half. The receive edge, the per-sender
+// queues and the judge.
 
 #include "coop/props/prop_act_fire_ask.h"
 
@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/world/salt_rocket_ignite.h"
 
 #include "ue_wrap/actors/prop_fire.h"
 #include "ue_wrap/core/log.h"
@@ -38,8 +39,8 @@ bool SenderWorldReady(uint8_t slot) {
     return s && s->IsSlotWorldReady(slot);
 }
 
-// The form of the message: a known verb, the pad zero, a key that fits, and for a keyless rocket the host's eid (a
-// client only ever names a host rocket).
+// The form of the message: a known verb, the pad zero, a key that fits, and for a keyless target the host's eid (a
+// client only ever names a host prop).
 bool WellFormed(const coop::net::PropIgniteIntentPayload& p) {
     if (p.verb > 1) return false;
     if (p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) return false;
@@ -48,9 +49,9 @@ bool WellFormed(const coop::net::PropIgniteIntentPayload& p) {
     return true;
 }
 
-// The rocket the intent names: a key resolves by the index and never falls back to the eid, which may name another
-// prop by now; only a keyless rocket is named by its eid.
-void* ResolveRocket(const coop::net::PropIgniteIntentPayload& p) {
+// The prop the intent names: a key resolves by the index and never falls back to the eid, which may name another
+// prop by now; only a keyless prop is named by its eid.
+void* ResolveTarget(const coop::net::PropIgniteIntentPayload& p) {
     if (p.key.len > 0) return coop::prop_key_index::Find(coop::net::StringFromWireKey(p.key));
     return EL::LivePropActor(static_cast<EL::ElementId>(p.elementId));
 }
@@ -60,36 +61,47 @@ coop::net::Served Refused(uint8_t slot, Refusal r) {
     return coop::net::Served::Done;
 }
 
-// One intent at its sender's queue head: the rocket, that the sender lives, its reach, the tool its hand held, then
-// the verb run on the host's copy. A hand state still owed holds the head, as the explosion lane's judge holds its
-// launcher check. The shape is MTA's request, check, perform of Packet_Vehicle_InOut (see prop_act_fire_ask.h).
+// The tool the sender's hand held within the window, as its place in detail::kTools; none when it held no igniting tool. The
+// attempt is the lighter's alone.
+int HeldTool(uint8_t slot, uint8_t verb, uint64_t recvMs) {
+    for (size_t k = 0; k < detail::kToolCount; ++k) {
+        if (verb == 0 && !detail::kTools[k].attempts) continue;
+        if (coop::hand_history::HeldWithin(slot, detail::kTools[k].handClass, detail::kToolWindowMs, recvMs)) return static_cast<int>(k);
+    }
+    return -1;
+}
+
+// One intent at its sender's queue head: the target, that the sender lives, its reach, the tool its hand held, then the
+// verb run on the host's copy. A hand state still owed holds the head, as the explosion lane's judge holds its launcher
+// check. The shape is MTA's request, check, perform of Packet_Vehicle_InOut (see prop_act_fire_ask.h).
 coop::net::Served Judge(coop::net::Session& s, uint8_t slot, const detail::Item& it) {
     const coop::net::PropIgniteIntentPayload& p = it.p;
-    void* rocket = ResolveRocket(p);
-    if (!rocket) return Refused(slot, Refusal::Gone);
-    if (!detail::IsRocket(rocket)) return Refused(slot, Refusal::NotRocket);
+    void* target = ResolveTarget(p);
+    if (!target) return Refused(slot, Refusal::Gone);
+    // The rocket's attempt is the rocket's alone; every prop has the light of its own `ignite`.
+    if (p.verb == 0 && !coop::salt_rocket_ignite::IsRocket(target)) return Refused(slot, Refusal::NotRocket);
     // The sender's puppet exists and lives (Registry::LifeOf, the explosion request judge's test too). MTA refuses a
     // sender that is not spawned (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3096-3100).
     if (coop::players::Registry::Get().LifeOf(slot) != coop::players::PuppetLife::Alive)
         return Refused(slot, Refusal::SenderDead);
-    // A puppet that exists but has no pose yet (NoBody) is a Reach refusal: its place cannot be measured.
-    if (!EL::IntentTarget::ForClientIntent(s, slot, detail::kReachUU).Authorize(rocket)) return Refused(slot, Refusal::Reach);
-    const bool lighter = coop::hand_history::HeldWithin(slot, L"prop_lighter_C", detail::kToolWindowMs, it.recvMs);
-    const bool torch = p.verb == 1 &&
-                       coop::hand_history::HeldWithin(slot, L"prop_torch_C", detail::kToolWindowMs, it.recvMs);
-    if (!lighter && !torch) {
+    // A puppet that exists but has no pose yet (NoBody) is a Reach refusal: its place cannot be measured. The reach is the held
+    // tool's: a ray tool reaches further than a hand.
+    const int tool = HeldTool(slot, p.verb, it.recvMs);
+    const float reachUU = tool >= 0 ? detail::kTools[tool].reachUU : detail::kReachUU;
+    if (!EL::IntentTarget::ForClientIntent(s, slot, reachUU).Authorize(target)) return Refused(slot, Refusal::Reach);
+    if (tool < 0) {
         if (coop::hand_item::HandStateOwed(slot)) {
             ++detail::MutCounters().waited;
             return coop::net::Served::Wait;
         }
         return Refused(slot, Refusal::NoTool);
     }
-    // The game's own fuel for a lighter's second call. Only a call that ran counts as performed.
-    const bool ran = p.verb == 0 ? ue_wrap::prop::CallAttemptIgnite(rocket) : ue_wrap::prop::CallIgnite(rocket, 10.f);
+    // The tool's own fuel for an ignite (the game's own 10 for the lighter's second call). Only a call that ran counts as performed.
+    const bool ran = p.verb == 0 ? ue_wrap::prop::CallAttemptIgnite(target) : ue_wrap::prop::CallIgnite(target, detail::kToolFuel);
     if (!ran) {
         if (!detail::NotRunSaid()) {
             detail::NotRunSaid() = true;
-            UE_LOGW("[SALT] the host could not run verb %u on a rocket for slot %u -- the light is dropped",
+            UE_LOGW("[SALT] the host could not run verb %u on a prop for slot %u -- the light is dropped",
                     static_cast<unsigned>(p.verb), static_cast<unsigned>(slot));
         }
         return coop::net::Served::Done;

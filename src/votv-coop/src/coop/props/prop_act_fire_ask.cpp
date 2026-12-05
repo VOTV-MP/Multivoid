@@ -1,10 +1,12 @@
-// coop/world/prop_act_fire_ask.cpp -- see coop/props/prop_act_fire_ask.h: the gate rows, the client half and the
-// lifecycle. The host half is prop_act_fire_ask_host.cpp.
+// coop/props/prop_act_fire_ask.cpp -- see coop/props/prop_act_fire_ask.h: the gate rows, the client half and the lifecycle. The
+// host half is prop_act_fire_ask_host.cpp.
 
 #include "coop/props/prop_act_fire_ask.h"
 
 #include "prop_act_fire_ask_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -12,14 +14,16 @@
 #include "coop/net/wire_key_util.h"
 #include "coop/player/hand_item.h"
 #include "coop/props/prop_act_fire.h"
+#include "coop/world/salt_rocket_ignite.h"
 #include "coop/world/spawn_authority.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -33,29 +37,29 @@ namespace {
 
 namespace EL = coop::element;
 namespace R  = ue_wrap::reflection;
-namespace OI = ue_wrap::object_index;
 namespace sg = ue_wrap::script_gate;
 
-UE_FACT_FN(kRowAttempt, "prop_act_fire_ask", L"prop_saltrocket_C", L"attemptIgnite", Declared);
-// prop_C's ignite, on any class: the lighter and the torch call it on whatever they hit, so the callback decides by
-// the object's class.
+// prop_C's ignite, on any class: the tools call it on whatever they hit, so the callback decides by the owner.
 UE_FACT_FN(kRowIgnite, "prop_act_fire_ask", nullptr, L"ignite", AnyClass);
+// The igniting tools' verbs, each the body that is running when its tool calls ignite on what it reaches.
 UE_FACT_FN(kRowLighter, "prop_act_fire_ask", L"prop_lighter_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowTorch, "prop_act_fire_ask", L"prop_torch_C", L"playerHitWith", Declared);
+UE_FACT_FN(kRowFlamethrower, "prop_act_fire_ask", L"prop_flamethrower_C", L"fireRay", Declared);
+UE_FACT_FN(kRowToolIgnite, "prop_act_fire_ask", L"tool_ignite_C", L"init", Declared);
+UE_FACT_FN(kRowFlare, "prop_act_fire_ask", L"prop_flare_C",
+           L"BndEvt__prop_flare_fire_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowSauce, "prop_act_fire_ask", L"prop_sauce_C", L"ReceiveTick", Declared);
 
-constexpr int kTagAttempt = 0x53524154;  // 'SRAT'
-constexpr int kTagIgnite  = 0x53524947;  // 'SRIG'
-constexpr int kTagLighter = 0x53524C54;  // 'SRLT'
-constexpr int kTagTorch   = 0x53525448;  // 'SRTH'
+constexpr int kTagIgnite = 0x53524947;  // 'SRIG'
+// The tool tags, one per detail::kTools entry in order: 'PFA' 1..6.
+constexpr int kToolTags[detail::kToolCount] = {0x50464101, 0x50464102, 0x50464103, 0x50464104, 0x50464105, 0x50464106};
 
-// The tools whose verb gives a refusal the player's scope.
-enum Tool : uint8_t { kLighter = 0, kTorch = 1, kNoTool = 2 };
-constexpr const wchar_t* ToolClass(uint8_t tool) { return tool == kLighter ? L"prop_lighter_C" : L"prop_torch_C"; }
+constexpr uint8_t kNoTool = 0xFF;
 
-// A light waits in the client's queue for the hand announce of its tool, and for the rocket to be the host's: eight
+// A light waits in the client's queue for the hand announce of its tool, and for the target to be the host's: eight
 // clicks, each at most two intents, twice the eight the host serves a sender in its first second.
 constexpr int kPendingCap = 16;
-// How long a light waits for the host's spawn of a rocket this client has just placed. The wait has no edge of its
+// How long a light waits for the host's spawn of a prop this client has just placed. The wait has no edge of its
 // own: the drop lane refuses a place silently (coop/props/prop_drop_intent.cpp), so the bound is a protocol deadline,
 // the shape of a rocket row's entryLifeMs in coop/shots/shot_rows.h, and 2000 ms is the shots judge's flat window for the
 // hand lane's round trip (kHolderWindowMs). MTA answers a
@@ -70,44 +74,73 @@ Counters g_counters{};
 Counters g_statsSeen{};
 uint64_t g_statsAtMs = 0;
 
-// The running tool of each kind, as its watch last saw it: raw pointers each PRE rewrites, used for identity alone.
-void* g_toolFn[2]  = {};
-void* g_toolObj[2] = {};
+// The running tool of each kind, as its watch last saw it: raw pointers each PRE rewrites, used for identity alone. The object is
+// the hand's own: the tool itself, or for the toolgun's ignite tool the toolgun it was made by.
+void* g_toolFn[detail::kToolCount] = {};
+void* g_toolObj[detail::kToolCount] = {};
 
 struct Pending {
-    ue_wrap::CachedObjRef rocket;
+    ue_wrap::CachedObjRef target;
+    void*                 targetRaw = nullptr;   // identity for the repeat test alone, never dereferenced
     uint8_t               verb = 0;
     uint8_t               tool = 0;
     uint32_t              lookSeq = 0;
     uint64_t              atMs = 0;
 };
 Pending g_pending[kPendingCap];
+
+// A tool that lights every frame (the flamethrower, the sauce) repeats one (target, verb, tool) light: the host serves a sender four a
+// second (detail::kBudget), so one such light is queued at most once, and the next is taken a refill after the last was sent.
+struct Sent {
+    void*    target = nullptr;
+    uint64_t atMs = 0;
+};
+Sent g_lastSent[detail::kToolCount][2];
+constexpr uint64_t kRepeatMs = static_cast<uint64_t>(1000.0f / detail::kBudget.perSecond);
 int g_pendHead = 0;
 int g_pendCount = 0;
 bool g_fullSaid = false;
 
 bool g_notRunSaid = false;
 
+void* g_lastWorld = nullptr;   // identity of the world the queues name; a change clears them
+
 bool g_registered = false;
 int  g_refused = 0;       // watches the gate refused at registration: they have no table entry to settle on
 bool g_settled = false;
 
-// The salt rocket class and the listing it was found under (ObjectIndex ClassListingId): a class unloaded and loaded
-// again answers a new listing, so a stale pointer is looked up again and never read through.
-void*    g_rocketClass = nullptr;
-uint64_t g_rocketListing = 0;
+// The red of the fire drill's ask arm (the CLIENT): never set. The light is taken as the player's and dropped, so the host never
+// hears of it and the drill must say FAIL (the light was dropped before it was sent).
+bool AskOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::fire_ask_off);
+    return s;
+}
 
 // The tool the local player's own verb is running on: the body is active on this thread and its object is the
 // engine's hold (the hand actor), not the announce latch.
 uint8_t RunningTool() {
-    for (uint8_t k = kLighter; k <= kTorch; ++k)
-        if (g_toolFn[k] && g_toolObj[k] && sg::IsBodyActive(g_toolFn[k]) &&
-            coop::hand_item::IsLocalHandViewActor(g_toolObj[k]))
+    for (uint8_t k = 0; k < detail::kToolCount; ++k)
+        if (g_toolFn[k] && g_toolObj[k] && sg::IsBodyActive(g_toolFn[k]) && coop::hand_item::IsLocalHandViewActor(g_toolObj[k]))
             return k;
     return kNoTool;
 }
 
-void PushPending(void* rocket, uint8_t verb, uint8_t tool) {
+// Whether the light is a repeat of one queued, or of the last one sent for its (verb, tool) inside the host's refill: no allocation, and
+// nothing queued.
+bool IsRepeat(void* target, uint8_t verb, uint8_t tool) {
+    for (int i = 0; i < g_pendCount; ++i) {
+        const Pending& e = g_pending[(g_pendHead + i) % kPendingCap];
+        if (e.targetRaw == target && e.verb == verb && e.tool == tool) return true;
+    }
+    const Sent& last = g_lastSent[tool][verb & 1];
+    return last.target == target && coop::net::NowMs() - last.atMs < kRepeatMs;
+}
+
+void PushPending(void* target, uint8_t verb, uint8_t tool) {
+    if (IsRepeat(target, verb, tool)) {
+        ++g_counters.repeated;
+        return;
+    }
     if (g_pendCount >= kPendingCap) {
         ++g_counters.pendingFull;
         if (!g_fullSaid) {
@@ -117,7 +150,8 @@ void PushPending(void* rocket, uint8_t verb, uint8_t tool) {
         return;
     }
     Pending& e = g_pending[(g_pendHead + g_pendCount) % kPendingCap];
-    e.rocket.Set(rocket);
+    e.target.Set(target);
+    e.targetRaw = target;
     e.verb = verb;
     e.tool = tool;
     e.lookSeq = coop::hand_item::OwnHandLookSeq();
@@ -126,39 +160,40 @@ void PushPending(void* rocket, uint8_t verb, uint8_t tool) {
 }
 
 void PopPending() {
-    g_pending[g_pendHead].rocket.Reset();
+    g_pending[g_pendHead].target.Reset();
     g_pendHead = (g_pendHead + 1) % kPendingCap;
     --g_pendCount;
 }
 
 void ClearPending() {
     while (g_pendCount > 0) PopPending();
+    for (auto& perTool : g_lastSent)
+        for (Sent& s : perTool) s = Sent{};
 }
 
+// A tool's verb runs: the tool, or for the toolgun's ignite tool the toolgun (its `toolgun` argument), is the hand's.
 sg::Verdict OnToolPre(const sg::Call& c) {
-    const int k = c.tag == kTagLighter ? kLighter : kTorch;
-    g_toolFn[k] = c.function;
-    g_toolObj[k] = c.object;
+    for (uint8_t k = 0; k < detail::kToolCount; ++k) {
+        if (c.tag != kToolTags[k]) continue;
+        void* obj = c.object;
+        if (k == 3) {   // the toolgun's ignite tool: its object is a tool actor, the hand's is the toolgun it was given
+            static R::ParamOffset sToolgun{L"toolgun"};
+            const int32_t off = c.function && c.locals ? sToolgun.Of(c.function) : -1;
+            obj = nullptr;
+            if (off >= 0) std::memcpy(&obj, c.locals + off, sizeof(obj));
+        }
+        g_toolFn[k] = c.function;
+        g_toolObj[k] = obj;
+        break;
+    }
     return sg::Verdict::Run;
 }
 
-// On an active client session the rocket's two light verbs do not run: the host performs the light. A refusal the
-// local player's own lighter or torch verb caused is queued for the host; any other is a world fire on this client.
-sg::Verdict OnRocketPre(const sg::Call& c) {
-    if (coop::prop_act_fire::Applying()) return sg::Verdict::Run;   // the fire aspect lighting a copy of the host's burning rocket
+// The owner's own light verb on an active client session does not run: the host performs the light. A refusal the local
+// player's own tool caused is queued for the host; any other is a world fire on this client.
+sg::Verdict OnIgnitePre(const sg::Call& c) {
     if (!coop::spawn_authority::IsActiveClientSession()) return sg::Verdict::Run;
-    const bool ignite = c.tag == kTagIgnite;
-    if (ignite && !detail::IsRocket(c.object)) return sg::Verdict::Run;
-    const uint8_t tool = RunningTool();
-    // The lighter calls both verbs, the torch only ignite.
-    const bool player = tool == kLighter || (tool == kTorch && ignite);
-    if (player) {
-        PushPending(c.object, ignite ? uint8_t{1} : uint8_t{0}, tool);
-        ++g_counters.playerRefused;
-    } else {
-        ++g_counters.worldRefused;
-    }
-    return sg::Verdict::Cancel;
+    return AskLight(c, 1, coop::salt_rocket_ignite::IsRocket(c.object)) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
 struct WatchDef {
@@ -167,10 +202,13 @@ struct WatchDef {
     sg::PreFn pre;
 };
 constexpr WatchDef kWatches[] = {
-    { &kRowAttempt, kTagAttempt, &OnRocketPre },
-    { &kRowIgnite,  kTagIgnite,  &OnRocketPre },
-    { &kRowLighter, kTagLighter, &OnToolPre },
-    { &kRowTorch,   kTagTorch,   &OnToolPre },
+    {&kRowIgnite, kTagIgnite, &OnIgnitePre},
+    {&kRowLighter, kToolTags[0], &OnToolPre},
+    {&kRowTorch, kToolTags[1], &OnToolPre},
+    {&kRowFlamethrower, kToolTags[2], &OnToolPre},
+    {&kRowToolIgnite, kToolTags[3], &OnToolPre},
+    {&kRowFlare, kToolTags[4], &OnToolPre},
+    {&kRowSauce, kToolTags[5], &OnToolPre},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
@@ -185,16 +223,15 @@ void SettleWatches() {
     // A refused watch is settled dead: it has no table entry, so it is neither live nor settled there.
     if (live == kWatchCount) {
         g_settled = true;
-        UE_LOGI("prop_act_fire_ask: the light gates are live (attemptIgnite, ignite, the lighter's and the torch's "
-                "verbs)");
+        UE_LOGI("prop_act_fire_ask: the light gates are live (ignite and the igniting tools' verbs)");
     } else if (settled + g_refused == kWatchCount) {
         g_settled = true;
-        UE_LOGE("prop_act_fire_ask: %d of %d light gates are dead and %d were refused -- a client's light on a "
-                "rocket stays its own", kWatchCount - live - g_refused, kWatchCount, g_refused);
+        UE_LOGE("prop_act_fire_ask: %d of %d light gates are dead and %d were refused -- a client's light on a prop stays its own",
+                kWatchCount - live - g_refused, kWatchCount, g_refused);
     }
 }
 
-// The head first: a light goes once the hand announce of its tool has, and once the rocket is the host's; the first
+// The head first: a light goes once the hand announce of its tool has, and once the target is the host's; the first
 // head that must wait holds everything behind it, so a click's attempt and ignite stay in order. The look-seq wait and
 // the send retry are each bounded by an edge: the hand lane's next look, and the send's own acceptance.
 void TickClient() {
@@ -202,8 +239,8 @@ void TickClient() {
     if (!s) return;
     while (g_pendCount > 0) {
         const Pending& h = g_pending[g_pendHead];
-        void* rocket = h.rocket.Get();
-        if (!rocket) {
+        void* target = h.target.Get();
+        if (!target) {
             ++g_counters.pendingDead;
             PopPending();
             continue;
@@ -214,28 +251,34 @@ void TickClient() {
         // (coop/shots/shot_outbox.cpp). Source sends them in one command
         // (reference/source-sdk-2013/src/game/client/in_main.cpp:1176); VOTV's hand lane is a separate stream, so the
         // client waits.
-        if (!coop::hand_item::OwnAnnounced(ToolClass(h.tool))) {
+        if (!coop::hand_item::OwnAnnounced(detail::kTools[h.tool].handClass)) {
             if (coop::hand_item::OwnHandLookSeq() == h.lookSeq) return;
             ++g_counters.notAnnounced;
             PopPending();
             continue;
         }
-        // A rocket this client has just placed waits for the host's spawn of it, so the light never overtakes the drop
+        // A prop this client has just placed waits for the host's spawn of it, so the light never overtakes the drop
         // intent on the Default lane.
-        const EL::ElementId eid = EL::Registry::Get().EidForActor(rocket);
+        const EL::ElementId eid = EL::Registry::Get().EidForActor(target);
         if (!EL::Registry::IsAllowedHostAllocatedEid(eid)) {
             if (coop::net::NowMs() - h.atMs < kPlaceAnswerMs) return;
             ++g_counters.unspawned;
             PopPending();
             continue;
         }
+        if (AskOff()) {
+            ++g_counters.askOff;
+            PopPending();
+            continue;
+        }
         coop::net::PropIgniteIntentPayload p{};
-        const std::wstring key = ue_wrap::prop::GetInteractableKeyString(rocket);
+        const std::wstring key = ue_wrap::prop::GetInteractableKeyString(target);
         if (!key.empty() && key != L"None") coop::net::WireKeyFromString(key, p.key);
         p.elementId = static_cast<uint32_t>(eid);
         p.verb = h.verb;
         if (!s->SendReliableToSlot(0, coop::net::ReliableKind::PropIgniteIntent, &p, sizeof(p))) return;
         ++g_counters.sent;
+        g_lastSent[h.tool][h.verb & 1] = Sent{h.targetRaw, coop::net::NowMs()};
         PopPending();
     }
 }
@@ -257,9 +300,17 @@ void SayCounters(const char* when) {
     }
     const Counters& c = g_counters;
     UE_LOGI("[SALT] ignite lane %s: client playerRefused=%u worldRefused=%u pendingFull=%u pendingDead=%u "
-            "notAnnounced=%u unspawned=%u sent=%u; host waited=%u performed=%u/%u refused%s", when, c.playerRefused,
-            c.worldRefused, c.pendingFull, c.pendingDead, c.notAnnounced, c.unspawned, c.sent, c.waited,
+            "notAnnounced=%u unspawned=%u askOff=%u repeated=%u sent=%u; host waited=%u performed=%u/%u refused%s", when,
+            c.playerRefused, c.worldRefused, c.pendingFull, c.pendingDead, c.notAnnounced, c.unspawned, c.askOff, c.repeated, c.sent,
+            c.waited,
             c.performed[0], c.performed[1], refused);
+}
+
+// A new world: every slot's queue and the client's queue are forgotten (they name props of the world that ended).
+void OnWorldChange() {
+    detail::HostReset();
+    ClearPending();
+    for (uint8_t k = 0; k < detail::kToolCount; ++k) g_toolFn[k] = g_toolObj[k] = nullptr;
 }
 
 }  // namespace
@@ -271,21 +322,6 @@ coop::net::Session* SessionPtr() { return g_session.load(std::memory_order_acqui
 Counters& MutCounters() { return g_counters; }
 
 bool& NotRunSaid() { return g_notRunSaid; }
-
-bool IsRocket(void* obj) {
-    if (!obj) return false;
-    // A class held across ticks stands only while its listing does; a null or stale one is looked up again.
-    if (!g_rocketClass || OI::ClassListingId(g_rocketClass) != g_rocketListing) {
-        g_rocketClass = OI::ClassByName(L"prop_saltrocket_C");
-        g_rocketListing = g_rocketClass ? OI::ClassListingId(g_rocketClass) : 0;
-    }
-    return g_rocketClass && R::ClassOf(obj) == g_rocketClass;
-}
-
-void ForgetRocketClass() {
-    g_rocketClass = nullptr;
-    g_rocketListing = 0;
-}
 
 }  // namespace detail
 
@@ -306,6 +342,21 @@ const char* RefusalName(Refusal r) {
 
 Counters GetCounters() { return g_counters; }
 
+bool AskLight(const sg::Call& c, uint8_t verb, bool always) {
+    if (coop::prop_act_fire::Applying()) return false;   // the fire aspect lighting a copy of the host's burning prop
+    if (!coop::spawn_authority::IsActiveClientSession()) return false;
+    if (!always && !coop::prop_act_fire::IsPropElement(c.object)) return false;
+    const uint8_t tool = RunningTool();
+    // The lighter calls both verbs, every other tool only ignite.
+    if (tool != kNoTool && (verb == 1 || detail::kTools[tool].attempts)) {
+        PushPending(c.object, verb, tool);
+        ++g_counters.playerRefused;
+    } else {
+        ++g_counters.worldRefused;
+    }
+    return true;
+}
+
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
     if (g_registered) return;
@@ -313,13 +364,18 @@ void Install(coop::net::Session* s) {
     for (const WatchDef& w : kWatches)
         if (!sg::WatchName(*w.row, w.tag, w.pre, nullptr)) {
             ++g_refused;
-            UE_LOGE("prop_act_fire_ask: the script-body gate refused the watch on %ls::%ls -- that light stays each "
-                    "peer's own", w.row->Class() ? w.row->Class() : L"*", w.row->Name());
+            UE_LOGE("prop_act_fire_ask: the script-body gate refused the watch on %ls::%ls -- that light stays each peer's own",
+                    w.row->Class() ? w.row->Class() : L"*", w.row->Name());
         }
 }
 
 void Tick() {
     SettleWatches();
+    void* const world = ue_wrap::world_identity::CurrentWorld();
+    if (world != g_lastWorld) {
+        g_lastWorld = world;
+        OnWorldChange();
+    }
     if (coop::spawn_authority::IsActiveClientSession()) TickClient();
     coop::net::Session* s = detail::SessionPtr();
     if (s && s->running() && s->role() == coop::net::Role::Host) detail::HostServe(*s);
@@ -329,14 +385,6 @@ void Tick() {
     if (std::memcmp(&g_counters, &g_statsSeen, sizeof(g_counters)) == 0) return;
     g_statsSeen = g_counters;
     SayCounters("stats");
-}
-
-void OnWorldChange() {
-    detail::HostReset();
-    detail::ForgetRocketClass();
-    ClearPending();
-    g_toolFn[0] = g_toolFn[1] = nullptr;
-    g_toolObj[0] = g_toolObj[1] = nullptr;
 }
 
 void OnDisconnect() {

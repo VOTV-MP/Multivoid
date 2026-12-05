@@ -1194,8 +1194,8 @@ enum class ReliableKind : uint16_t {
     // the release. Same lane as ContainerState. SwingerRestPosePayload.
     SwingerRestPose = 192,
 
-    // CLIENT->HOST: this client's player lit a salt rocket (the lighter's attemptIgnite or ignite, or the torch's
-    // ignite), which the client's own copy refused to run. The host judges the sender's reach and the tool its hand
+    // CLIENT->HOST: this client's player lit a prop with an igniting tool (the lighter's ignite, the torch's, the flamethrower's, the
+    // toolgun's, a flare's, the sauce's; for a salt rocket also the lighter's attemptIgnite), which the client's own copy refused to run. The host judges the sender's reach and the tool its hand
     // held, then runs the same verb on its own copy; the rocket's fire() then claims the flight and EX-1 applies the
     // blast. Never relayed; not pre-world; a running client's own, never parked. Late join: a rocket lit before the
     // joiner's world is ready is a claimed row on the host, which the drive lane's world-ready answer replays.
@@ -5664,8 +5664,8 @@ struct AtvExplodeRequestPayload {
 static_assert(sizeof(AtvExplodeRequestPayload) == 36, "AtvExplodeRequestPayload must be 36 bytes");
 static_assert(sizeof(AtvExplodeRequestPayload) <= 256 - 20 - 8, "AtvExplodeRequestPayload must fit in one reliable datagram");
 
-// A client's light on a salt rocket (PropIgniteIntent): the rocket by its prop key, or by its host eid when it has
-// none, and which verb ran. The host's fuel (the game's own 10) is not on the wire.
+// A client's light on a prop (PropIgniteIntent): the prop by its prop key, or by its host eid when it has
+// none, and which verb ran (a salt rocket's attemptIgnite is verb 0, every prop's ignite verb 1). The tool's fuel is not on the wire.
 struct PropIgniteIntentPayload {
     WireKey  key;         // len 0 = keyless: the eid names the rocket
     uint32_t elementId;   // the host's eid of the rocket
