@@ -81,7 +81,7 @@ TailVerdict JudgeTail(const ue_wrap::save_record::SaveRecord& tail, uint8_t slot
 
 // The span of one verb on a client's held item: a copy of the record is built at `slot`'s puppet, in the puppet's hand,
 // and the puppet's own hand is put back on every exit, with the copy destroyed if it is still alive. The copy is never
-// published (not its birth, not its destroy), its collision and physics are off, and it lives no longer than the verb's
+// published (not its birth, not its destroy), its collision is off from its deferred begin and its physics from its finish, and it lives no longer than the verb's
 // synchronous call. The span counts the PropSpawn and PropDestroy messages the session accepted from its construction to
 // Close, which nothing unrelated can fit into: the evidence that the copy was not published.
 class HandScope {

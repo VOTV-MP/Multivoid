@@ -29,9 +29,9 @@
 
 #include <algorithm>
 #include <cmath>
-#include <optional>
 #include <string>
 #include <vector>
+#include <wchar.h>
 
 namespace coop::bury_use_host {
 namespace {
@@ -74,6 +74,13 @@ struct Waiting {
 };
 std::vector<Waiting> g_waiting;
 
+// A use whose ask and tail are both here: it runs once the requester-feedback seams stand (RunJoined).
+struct Joined {
+    Waiting w;
+    SR::SaveRecord record;
+};
+std::vector<Joined> g_joined;
+
 // A Consumed answer the link refused: the sender's item is destroyed only on this word, so it is sent again each tick, for kOwedMs.
 struct Owed {
     uint8_t slot;
@@ -84,10 +91,10 @@ std::vector<Owed> g_owed;
 
 N::Session* g_session = nullptr;
 uint32_t g_uses = 0, g_fills = 0, g_consumed = 0, g_filled = 0, g_orphans = 0, g_malformed = 0, g_expired = 0, g_noWorld = 0;
-uint32_t g_overBudget = 0, g_holeGoneAtFill = 0, g_scopeFailed = 0, g_verbFailed = 0, g_answersHeld = 0, g_feedbackLost = 0;
-uint32_t g_consumedWithheld = 0, g_unmeasured = 0, g_owedGaveUp = 0;
+uint32_t g_overBudget = 0, g_holeGoneAtFill = 0, g_scopeFailed = 0, g_verbFailed = 0, g_answersHeld = 0, g_held = 0;
+uint32_t g_consumedWithheld = 0, g_unmeasured = 0, g_owedGaveUp = 0, g_heldDropped = 0;
 uint32_t g_refused[N::bury_reason::kCount] = {};
-bool g_overBudgetSaid = false, g_feedbackSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false;
+bool g_overBudgetSaid = false, g_heldSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false;
 
 // The lane's reason for a record its rule refused (erie, plant): set by Allow inside JudgeTail, read by the caller, since a verdict of
 // hand_carry is only Ok, Malformed or Unavailable.
@@ -180,6 +187,21 @@ float Distance(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// Whether `slot`'s hand holds an item of this name, as its owner last announced (the Aprop name, compared as an FName is).
+bool NameHeld(uint8_t slot, const std::wstring& name) {
+    const std::wstring held = coop::hand_item::HeldName(slot);
+    return !held.empty() && ::_wcsicmp(held.c_str(), name.c_str()) == 0;
+}
+
+// The use of `slot` that waits for its tail or for the seams, if any: one per sender.
+const Waiting* OpenUseOf(uint8_t slot) {
+    for (const Waiting& w : g_waiting)
+        if (w.slot == slot) return &w;
+    for (const Joined& j : g_joined)
+        if (j.w.slot == slot) return &j.w;
+    return nullptr;
+}
+
 // A use whose ask and tail are both here: judged and run.
 void RunUse(const Waiting& w, const SR::SaveRecord& record) {
     N::Session* const s = g_session;
@@ -212,6 +234,9 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
             return;
         }
         if (verdict == HC::TailVerdict::Unavailable) return Refuse(slot, w.requestId, N::bury_reason::kHand);   // the class is not loaded here, or the hand lane does not show it
+        // The hand is judged by name too; the record's other fields are client-claimed beyond class and name (kerfur_disc_carry.h:1-60, SHEET-v3 2.4's residual).
+        std::wstring name;
+        if (!SR::RecordName(record, name) || !NameHeld(slot, name)) return Refuse(slot, w.requestId, N::bury_reason::kHand);
     }
     if (!puppet) return Refuse(slot, w.requestId, N::bury_reason::kFar);
 
@@ -224,18 +249,10 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
         }
         E::MainPlayerGrabState gs{};
         E::ReadMainPlayerGrabState(puppet, gs);
-        std::optional<RF::Scope> feedback;
-        if (RF::Ready()) {
-            feedback.emplace(slot, w.requestId);
-        } else {
-            ++g_feedbackLost;
-            if (!g_feedbackSaid) {
-                g_feedbackSaid = true;
-                UE_LOGW("bury: a use ran before the requester-feedback seams stand -- its hint and sounds land on the host (counted, said once)");
-            }
+        {
+            RF::Scope feedback(slot, w.requestId);   // the verb's hint and sounds are the requester's; RunJoined runs a use only once the seams stand
+            ran = DU::PlayerUsedOn(hole, puppet, gs.holdingActor);
         }
-        ran = DU::PlayerUsedOn(hole, puppet, gs.holdingActor);
-        feedback.reset();
         if (!ran) ++g_verbFailed;
         consumed = ran && hand.Consumed();
         hand.Close();   // the puppet's hand is its own again, and a copy the verb left is gone, before the answer
@@ -278,6 +295,15 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
     UE_LOGI("bury: slot %u's fill %u: the hole's overlap ran with the host's copy of prop %u", static_cast<unsigned>(slot), p.requestId, p.ballEid);
 }
 
+// The joined uses run once the requester-feedback seams stand: the verb's hint and sounds are the requester's and never the host's, so
+// before that edge a use is held, not run.
+void RunJoined() {
+    if (g_joined.empty() || !RF::Ready()) return;
+    std::vector<Joined> ready;
+    ready.swap(g_joined);
+    for (const Joined& j : ready) RunUse(j.w, j.record);
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) { g_session = session; }
@@ -306,10 +332,9 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
         RunFill(slot, ask.fill);
         return;
     }
-    for (const Waiting& w : g_waiting) {
-        if (w.slot != slot) continue;
-        if (w.requestId == ask.use.requestId) return;   // an id asked twice: the first stands
-        return Refuse(slot, ask.use.requestId, N::bury_reason::kBusy);   // one use of a sender waits at a time, never two run
+    if (const Waiting* const open = OpenUseOf(slot)) {   // one use of a sender waits at a time, never two run
+        if (open->requestId == ask.use.requestId) return;   // an id asked twice: the first stands
+        return Refuse(slot, ask.use.requestId, N::bury_reason::kBusy);
     }
     g_waiting.push_back(Waiting{slot, ask.use.requestId, ask.use.holeId, now});
 }
@@ -337,11 +362,20 @@ void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk) {
         }
         return;
     }
-    RunUse(w, record);
+    g_joined.push_back(Joined{w, std::move(record)});
+    if (!RF::Ready()) {   // the seams are polled, not announced: RunJoined runs the use at the tick they stand
+        ++g_held;
+        if (!g_heldSaid) {
+            g_heldSaid = true;
+            UE_LOGI("bury: slot %u's use %u waits: the requester-feedback seams are %s (counted, said once)", static_cast<unsigned>(slot), requestId,
+                    RF::Refused() ? "refused for this process, so it never runs" : "not up yet");
+        }
+    }
 }
 
 void Tick() {
     coop::bury_use_wire::Sweep();
+    RunJoined();
     if (!g_waiting.empty()) {
         const uint64_t now = N::NowMs();
         const size_t before = g_waiting.size();
@@ -369,6 +403,13 @@ void Tick() {
 void OnPeerGone(uint8_t slot) {
     coop::bury_use_wire::OnPeerGone(slot);
     g_waiting.erase(std::remove_if(g_waiting.begin(), g_waiting.end(), [slot](const Waiting& w) { return w.slot == slot; }), g_waiting.end());
+    for (const Joined& j : g_joined)
+        if (j.w.slot == slot) {
+            ++g_heldDropped;
+            UE_LOGW("bury: slot %u left before its use %u, held for the requester-feedback seams, ran -- dropped and counted", static_cast<unsigned>(slot),
+                    j.w.requestId);
+        }
+    g_joined.erase(std::remove_if(g_joined.begin(), g_joined.end(), [slot](const Joined& j) { return j.w.slot == slot; }), g_joined.end());
     for (const Owed& o : g_owed)
         if (o.slot == slot) UE_LOGW("bury: slot %u left before the Consumed of its use %u was told -- its item is kept there", static_cast<unsigned>(slot),
                                     o.requestId);
@@ -376,24 +417,26 @@ void OnPeerGone(uint8_t slot) {
 }
 
 void OnDisconnect() {
+    g_heldDropped += static_cast<uint32_t>(g_joined.size());
     uint32_t refused = 0;
     for (const uint32_t n : g_refused) refused += n;
     if (g_uses != 0 || g_fills != 0 || g_orphans != 0 || g_malformed != 0)
         UE_LOGI("bury: this session the host ran %u use(s) (%u consumed, %u answers withheld by the red) and %u fill(s) (%u ran, %u with the hole already "
                 "gone), refused %u (far %u, dead %u, hand %u, filter %u, erie %u, plant %u, busy %u), %u held back from an answer, %u tail(s) that named no ask, "
                 "%u malformed, %u ask(s) whose tail never completed, %u from a sender with no world, %u dropped past the ask budget, "
-                "%u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u run before the feedback "
-                "seams stood, %u Consumed given up", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
+                "%u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u held for the feedback "
+                "seams (%u dropped with their sender), %u Consumed given up", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
                 g_refused[N::bury_reason::kFar], g_refused[N::bury_reason::kDead], g_refused[N::bury_reason::kHand],
                 g_refused[N::bury_reason::kFilter], g_refused[N::bury_reason::kErie], g_refused[N::bury_reason::kPlant],
                 g_refused[N::bury_reason::kBusy], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld, g_overBudget, g_unmeasured,
-                g_scopeFailed, g_verbFailed, g_feedbackLost, g_owedGaveUp);
+                g_scopeFailed, g_verbFailed, g_held, g_heldDropped, g_owedGaveUp);
     g_uses = g_fills = g_consumed = g_filled = g_orphans = g_malformed = g_expired = g_noWorld = 0;
-    g_overBudget = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_feedbackLost = 0;
+    g_overBudget = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_held = g_heldDropped = 0;
     g_consumedWithheld = g_unmeasured = g_owedGaveUp = 0;
     for (uint32_t& n : g_refused) n = 0;
-    g_overBudgetSaid = g_feedbackSaid = g_malformedSaid = g_owedGaveUpSaid = false;
+    g_overBudgetSaid = g_heldSaid = g_malformedSaid = g_owedGaveUpSaid = false;
     g_waiting.clear();
+    g_joined.clear();
     g_owed.clear();
     coop::bury_use_wire::OnDisconnect();
     g_session = nullptr;

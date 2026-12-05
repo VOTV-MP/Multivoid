@@ -29,10 +29,11 @@ void Install(coop::net::Session* session);
 //   the hole id names a living hole, else Refused(dead);
 //   the hole within 300 cm in total of the sender's puppet, else Refused(far);
 //   the hand lane's owed state applied first (hand_item::ApplyOwedNow), then hand_carry::JudgeTail: the record's class equals what the
-//     hand lane shows (else Refused(hand)), and the lane's rule passes it: an erie plush is Refused(erie) and a list_farmPlants row
-//     Refused(plant) (trackers ERIE-RISE-NO-LANE and PLANT-IN-HOLE), a class or row not readable yet Refused(hand).
-// On a pass hand_carry::HandScope builds the span copy in the puppet's hand and the hole's own playerUsedOn runs with the puppet as the
-// player, inside requester_feedback::Scope(slot, request id). The copy destroyed answers Consumed; a copy the verb left (filterItems) is
+//     hand lane shows and its name the hand's name (else Refused(hand)), and the lane's rule passes it: an erie plush is Refused(erie) and a
+//     list_farmPlants row Refused(plant) (trackers ERIE-RISE-NO-LANE and PLANT-IN-HOLE), a class or row not readable yet Refused(hand).
+// A joined use waits until requester_feedback::Ready(), then hand_carry::HandScope builds the span copy in the puppet's hand and the hole's
+// own playerUsedOn runs with the puppet as the player, inside requester_feedback::Scope(slot, request id). The copy destroyed answers
+// Consumed; a copy the verb left (filterItems) is
 // closed unpublished and answers Refused(filter). The buried copy, the grab mound and the hole's end are the lanes that already cross
 // them. A Consumed the link refuses is sent again for 30 s, then given up (counted, said once).
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask);
@@ -44,7 +45,8 @@ void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk);
 // again.
 void Tick();
 
-// A peer left: what it had asked and half sent goes with it, and a Consumed owed to it is said and dropped.
+// A peer left: what it had asked, half sent or had held for the feedback seams goes with it (counted), and a Consumed owed to it is said and
+// dropped.
 void OnPeerGone(uint8_t slot);
 
 // The session's end: says what this session judged, and forgets it.

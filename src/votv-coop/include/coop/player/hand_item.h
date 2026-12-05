@@ -190,6 +190,10 @@ std::wstring HeldItem(uint8_t slot);
 // empty when it holds nothing. Game thread only.
 std::wstring HeldClass(uint8_t slot);
 
+// The name of the item `slot`'s hand holds, as its owner last announced (the prop's own 'name'), or empty when it holds nothing or
+// the name is unset. A host judges a carried record's name against it. Game thread only.
+std::wstring HeldName(uint8_t slot);
+
 // Host, each tick after the roster reconcile and before the drain (event_feed::Update): a client's newest hand state
 // that arrived past its budget is applied once the budget allows it. Game thread only.
 void PayOwed(coop::net::Session& session);

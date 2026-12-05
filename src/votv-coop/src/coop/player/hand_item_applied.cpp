@@ -244,4 +244,10 @@ std::wstring HeldClass(uint8_t slot) {
     return h.has ? h.cls : std::wstring();
 }
 
+std::wstring HeldName(uint8_t slot) {
+    if (slot >= coop::players::kMaxPeers) return {};
+    const SlotHand& h = g_hands[slot];
+    return h.has ? h.name : std::wstring();
+}
+
 }  // namespace coop::hand_item
