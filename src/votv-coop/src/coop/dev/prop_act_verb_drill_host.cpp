@@ -85,15 +85,6 @@ uint32_t StateWord(void* prop, uint32_t what) {
     return Data(what, flags, value);
 }
 
-void* Spawn(const wchar_t* path, float ahead, float aside) {
-    void* const me = coop::players::Registry::Get().Local();
-    void* const cls = ue_wrap::asset_load::LoadObjectByPath(path);
-    ue_wrap::FVector at{};
-    if (!cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
-    const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
-    return E::SpawnActor(cls, {at.X + fwd.X * ahead - fwd.Y * aside, at.Y + fwd.Y * ahead + fwd.X * aside, at.Z + 30.f});
-}
-
 // The host's own event of a verb it ran for a client (prop_act's HostRun): the chest arm judges the verb's result and says it behind
 // the state the verb sent; the far arm fails at once, since no verb may have run.
 void OnRan(uint8_t /*slot*/, const coop::net::PropActRequestPayload& req, void* chest) {
@@ -332,6 +323,15 @@ void RunPolls(coop::net::Session& s) {
 }
 
 }  // namespace
+
+void* Spawn(const wchar_t* path, float ahead, float aside) {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const cls = ue_wrap::asset_load::LoadObjectByPath(path);
+    ue_wrap::FVector at{};
+    if (!cls || !me || !E::TryGetActorLocation(me, at)) return nullptr;
+    const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
+    return E::SpawnActor(cls, {at.X + fwd.X * ahead - fwd.Y * aside, at.Y + fwd.Y * ahead + fwd.X * aside, at.Z + 30.f});
+}
 
 void HostTick(coop::net::Session& s) {
     g_s = &s;

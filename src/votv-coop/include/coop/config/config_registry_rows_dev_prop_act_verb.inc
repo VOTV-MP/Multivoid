@@ -48,3 +48,12 @@ CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hi
     "director's stand, the host's rune reads inactive and the copy takes 0: actverb-rune. Reds: prop_act_hostrun_pre_off "
     "(chest, rune), prop_act_commit_off (hive), prop_act_grant_twice (race), prop_act_reach_off (far), prop_act_state_off "
     "(census, nest, dodec), prop_act_snapshot_off (join), prop_act_client_writers_on (nest, dodec).")
+CFG_ENUM(pd_measure, "pd_measure", "dev", "off", "off|nest|bottle|skull|bench", "VOTVCOOP_PD_MEASURE",
+    "Measure (the host and the first client, the same value; no verdict): what the HOST's own copy of a prop yields when the host "
+    "runs the damage on it, as a container's break does, and what reaches the client. The host spawns the prop 3 m before its "
+    "player, waits for the client's copy to bind, then runs each step in a 5 s window and logs `[PD-MEASURE]` lines: the actors "
+    "born (class, the spawn's source, place), the prop's state after the call (live, health, the nest's awake byte) and the state "
+    "writes told; the client logs the same window as `c1 <tag> SAW` lines. nest: a non-lethal then a lethal impactDamage. bottle: "
+    "a lethal impactDamage. skull: a non-lethal fireDamage, then ignite(60) unless fire alone birthed the wendigo, then a lethal "
+    "fireDamage if it is still there. bench: a lethal impactDamage on a plain prop, the control. The run ends at the host's "
+    "`[PD-MEASURE] <tag> MEASURED` line; only a client that never binds the prop says `rig: VERDICT pd-measure INVALID`.")

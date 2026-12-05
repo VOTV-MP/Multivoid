@@ -99,6 +99,8 @@ bool AskDone();
 
 // ---- prop_act_verb_drill_host.cpp ----
 void HostTick(coop::net::Session& s);
+// HOST: a prop of the class at `path`, `ahead` cm before the host's player and `aside` cm to its right; null when none could be made.
+void* Spawn(const wchar_t* path, float ahead, float aside);
 void HostReset();
 // ---- prop_act_verb_drill_peers.cpp ----
 void PeerTick(coop::net::Session& s, Who who);
