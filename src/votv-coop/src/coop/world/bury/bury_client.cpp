@@ -455,17 +455,18 @@ bool PlaceDeferred() {
 
 void FinishDrainDone();
 
-// The drain-done: the held rows are placed (paced), then the sweep of every local mound no row took (100 a tick), unless most of
-// this client's own were left over. A row that arrives while the placing runs joins it.
+// The drain-done: the held rows are placed by Tick alone (100 a frame, the one site that spends them), then the sweep of every
+// local mound no row took (100 a tick), unless most of this client's own were left over. With no row held the drain is finished at
+// once. A row that arrives while the placing runs joins it.
 void ApplyDrainDone(uint32_t hostRows) {
     BuildIndex();
-    if (!g_deferred.empty()) ListUnbound();
-    g_drainPending = true;
     g_drainHostRows = hostRows;
-    if (PlaceDeferred()) {
-        g_drainPending = false;
+    if (g_deferred.empty()) {
         FinishDrainDone();
+        return;
     }
+    ListUnbound();
+    g_drainPending = true;
 }
 
 void FinishDrainDone() {
