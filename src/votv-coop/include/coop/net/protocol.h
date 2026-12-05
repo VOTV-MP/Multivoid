@@ -4155,8 +4155,8 @@ inline constexpr uint8_t kBuryHoleClassCount = 2;
 inline constexpr uint8_t kBuryMatTypeCount = 3;
 // The scale a hole carries is one number, the actor's X scale: the shovel and the rake make 1, a funguy 0.5 to 1.5, a zombie 2.
 inline constexpr float kBuryHoleScaleMax = 10.f;
-// One hole (BuryState op 5). `id` is the host's lane-local id, never reused in a session, drawn from the counter the mounds' ids come
-// from. `rot` is the actor's pitch, yaw and roll in degrees; `age` the seconds the hole has stood (its life is 300).
+// One hole (BuryState op 5). `id` is the host's lane-local id, never reused in a session, in a space of its own (the ops tell it from a
+// mound's id). `rot` is the actor's pitch, yaw and roll in degrees; `age` the seconds the hole has stood (its life is 300).
 struct BuryHoleBornPayload {
     uint8_t  op;        // 1  -- bury_op::kHoleBorn
     uint32_t id;        // 4  -- the lane-local id, non-zero

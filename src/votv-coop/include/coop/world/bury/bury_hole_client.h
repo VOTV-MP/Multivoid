@@ -1,14 +1,30 @@
-// coop/world/bury/bury_hole_client.h -- a client's end of the host's holes: what BuryState says of a hole reaches it here, after the receive
-// boundary (coop/world/bury/bury_wire) has admitted it. The client counts what it hears; the copies are the lane's next commit.
-// Gameplay layer (principle 7); game thread.
+// coop/world/bury/bury_hole_client.h -- a client's end of the host's holes: what BuryState says of a hole reaches it here, after the
+// receive boundary (coop/world/bury/bury_wire) has admitted it.
+//
+// The host names every hole by a lane-local id and tells a client each one in a row: its class, matType, place, rotation, scale and age.
+// The client spawns the copy inside the bury apply latch, with its class, matType and scale, and sets its life to what the host's has
+// left (300 less the age). The copy's BeginPlay is the reveal, which the client's choke cancels and keeps (coop/world/bury/
+// bury_hole_choke), so a copy never reveals: its loot is the host's, and arrives as the prop pipeline's. A hole's end destroys its copy.
+// An op naming an id the client never held is dropped and counted. Gameplay layer (principle 7); game thread.
+//
+// Divergence from MTA, whose client creates the element from the add packet the server builds, minus the client's own holes, which the
+// choke refuses and, for its player's dig, asks of the host (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723).
 
 #pragma once
 
 #include "coop/world/bury/bury_wire.h"
 
+#include <cstdint>
+
 namespace coop::bury_hole_client {
 
 // One admitted hole op of BuryState from the host (CLIENT): HoleBorn, HoleGone or HoleDrainDone.
 void OnMessage(const coop::bury_wire::Message& msg);
+
+// Every net-pump tick (CLIENT): forgets another world's table.
+void Tick();
+
+// The session's end: says the counts, and forgets them.
+void OnDisconnect();
 
 }  // namespace coop::bury_hole_client

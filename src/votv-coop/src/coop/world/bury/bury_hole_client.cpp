@@ -2,16 +2,132 @@
 
 #include "coop/world/bury/bury_hole_client.h"
 
+#include "coop/net/protocol.h"
+#include "coop/world/bury/bury_apply_latch.h"
+
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/world/dirthole_hole.h"
+
+#include <cstring>
+#include <unordered_map>
 
 namespace coop::bury_hole_client {
 namespace {
-uint32_t g_ops = 0;
+
+namespace N = coop::net;
+namespace H = ue_wrap::dirthole_hole;
+namespace E = ue_wrap::engine;
+static_assert(N::kBuryHoleClassCount == H::kClassCount, "a row's class index is the wrapper's: the two counts are one");
+
+constexpr float kLifeSeconds = 300.f;   // a hole's life in the game
+
+// A hole the host named, as this client holds it: the copy, and where its row said it stands.
+struct Copy {
+    ue_wrap::CachedObjRef actor;
+    float at[3] = {};
+};
+
+std::unordered_map<uint32_t, Copy> g_copies;
+uint32_t g_world = 0;
+uint32_t g_rows = 0, g_dup = 0, g_expired = 0, g_failed = 0, g_gone = 0, g_unknown = 0;
+bool g_unknownSaid = false, g_failSaid = false;
+
+// Another world's table is forgotten.
+void SyncWorld() {
+    const uint32_t gen = ue_wrap::world_identity::Generation();
+    if (gen == g_world) return;
+    g_world = gen;
+    g_copies.clear();
+    g_rows = g_dup = g_expired = g_failed = g_gone = g_unknown = 0;
+    g_unknownSaid = g_failSaid = false;
+    H::ForgetFailedLoads();
+}
+
+void ApplyBorn(const N::BuryHoleBornPayload& row) {
+    if (g_copies.count(row.id)) {
+        ++g_dup;
+        return;
+    }
+    const float life = kLifeSeconds - row.age;
+    if (!(life > 0.f)) {   // the host's hole has no life left: its end is on its way
+        ++g_expired;
+        return;
+    }
+    H::Hole h;
+    h.cls = row.cls;
+    h.at = ue_wrap::FVector{row.place[0], row.place[1], row.place[2]};
+    h.rot = ue_wrap::FRotator{row.rot[0], row.rot[1], row.rot[2]};
+    h.scale = row.scale;
+    h.matType = row.matType;
+    void* actor = nullptr;
+    {
+        coop::bury_apply_latch::Scope latch;   // the copy this lane makes passes the choke's own-hole test; its reveal is cancelled there
+        actor = H::Spawn(h);
+    }
+    if (!actor) {
+        ++g_failed;
+        if (!g_failSaid) {
+            g_failSaid = true;
+            UE_LOGW("bury: a hole row could not be made here (class %d, id %u; said once, the rest are counted)", row.cls, row.id);
+        }
+        return;
+    }
+    E::SetActorLifeSpan(actor, life);
+    Copy c;
+    c.actor.Set(actor);
+    std::memcpy(c.at, row.place, sizeof(c.at));
+    g_copies[row.id] = c;
+    ++g_rows;
+}
+
+void ApplyGone(uint32_t id) {
+    const auto it = g_copies.find(id);
+    if (it == g_copies.end()) {   // an id this client never held: a row that could not be made, or one of another world
+        ++g_unknown;
+        if (!g_unknownSaid) {
+            g_unknownSaid = true;
+            UE_LOGW("bury: a hole end names id %u, which this client never held -- dropped (said once, the rest are counted)", id);
+        }
+        return;
+    }
+    if (void* actor = it->second.actor.Get()) E::DestroyActor(actor);
+    g_copies.erase(it);
+    ++g_gone;
+}
+
 }  // namespace
 
 void OnMessage(const coop::bury_wire::Message& msg) {
-    if (g_ops++ == 0)
-        UE_LOGI("bury: the host's first hole op (%u) arrived; the copies are not in this build (counted, said once)", static_cast<unsigned>(msg.op));
+    SyncWorld();
+    switch (msg.op) {
+    case N::bury_op::kHoleBorn:
+        ApplyBorn(msg.hole);
+        return;
+    case N::bury_op::kHoleGone:
+        ApplyGone(msg.id);
+        return;
+    case N::bury_op::kHoleDrainDone:
+        UE_LOGI("bury: hole drain-done rows=%u applied=%u dup=%u expired=%u failed=%u gone=%u unknownEnds=%u held=%zu", msg.rows, g_rows, g_dup,
+                g_expired, g_failed, g_gone, g_unknown, g_copies.size());
+        return;
+    default:
+        return;
+    }
+}
+
+void Tick() { SyncWorld(); }
+
+void OnDisconnect() {
+    if (g_rows != 0 || g_gone != 0)
+        UE_LOGI("bury: this session this client made %u hole copy(ies) for the host's rows and ended %u (%u dup, %u failed, %u unknown end(s))", g_rows,
+                g_gone, g_dup, g_failed, g_unknown);
+    g_copies.clear();
+    g_rows = g_dup = g_expired = g_failed = g_gone = g_unknown = 0;
+    g_unknownSaid = g_failSaid = false;
 }
 
 }  // namespace coop::bury_hole_client

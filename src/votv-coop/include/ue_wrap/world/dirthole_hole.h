@@ -42,6 +42,9 @@ bool Read(void* hole, Hole& out);
 // `matType` written before its BeginPlay runs. Null when the class does not resolve or the spawn fails. Game thread.
 void* Spawn(const Hole& h);
 
+// A class whose path load failed is not loaded again by Spawn until this: the caller says so when its world changes. Game thread.
+void ForgetFailedLoads();
+
 // What the dig's own branch finds at a place (mainPlayer.cpp's dig notify, prop_rake.cpp's use): the ground the dig takes is a hit of a
 // static object that does not simulate physics, whose physical material is sand, dirt, gravel or grass. `Unreadable` when the trace
 // did not run (no world, the trace's layout does not resolve); `Refused` for a hit that is not such ground, or no hit.

@@ -52,7 +52,7 @@ int ClassIndexOfClass(void* cls) {
 R::InstanceOffset g_matType[kClassCount] = {R::InstanceOffset{L"matType"}, R::InstanceOffset{L"matType"}};
 
 ue_wrap::CachedObjRef g_cls[kClassCount];   // the class each index resolved to (a class outlives worlds)
-bool g_loadFailed[kClassCount] = {};        // the path load of a class failed: not asked again
+bool g_loadFailed[kClassCount] = {};        // the path load of a class failed: not asked again until ForgetFailedLoads
 
 // A class kept already, else one the index resolves by name; one the level has not loaded (the rake's, until a rake was made) loads by
 // its path, once per class.
@@ -106,6 +106,10 @@ void* Spawn(const Hole& h) {
     const int32_t mat = h.matType;
     std::memcpy(static_cast<uint8_t*>(actor) + off, &mat, sizeof(mat));
     return E::FinishDeferredSpawn(actor, h.at, h.rot, &scale) ? actor : nullptr;
+}
+
+void ForgetFailedLoads() {
+    for (bool& failed : g_loadFailed) failed = false;
 }
 
 GroundRead GroundAt(const ue_wrap::FVector& place) {

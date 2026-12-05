@@ -1,0 +1,44 @@
+// coop/world/bury/bury_hole_host.h -- the host's holes, named and told to every client.
+//
+// Every hole the host's game makes (a dirthole_C or its rake subclass, a susDirtHole's child excepted: the fixture lane owns that one)
+// is seen at its BeginPlay, after the reveal ran, by a script-gate POST on the row the client's choke refuses (host role here). It gets
+// a lane-local id (a u32, never reused in a session) and the fields a copy needs. A hole's end comes from the engine's own end of play
+// (death_seam::SubscribeClass). The wire is BuryState (bury_wire is its receive boundary). The holes ride the mounds' drain: a slot is
+// told no hole until its mounds' drain-done went (bury_host calls OnMoundsLive), because a hole's copy on a client never meets an
+// unbound mound and never reveals, but a hole's loot and its mound's end are the mounds' and the props' own lanes.
+// Gameplay layer (principle 7); game thread.
+
+#pragma once
+
+#include <cstdint>
+#include <vector>
+
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
+namespace coop::bury_hole_host {
+
+// Stores the session pointer; on a host registers the POST watch on a hole's BeginPlay, on a client retires it. Idempotent: the pump
+// calls it every tick.
+void Install(coop::net::Session* session);
+
+// Every net-pump tick (HOST): forgets another world's table, subscribes the end seam until it takes, and runs every draining slot's rows.
+//
+// A slot is OFF until its mounds' drain-done. From then it is DRAINING: every living hole is snapshotted into ids, and 100 rows go out a
+// tick; a birth or an end meanwhile is queued, and applied after the last row: a birth of an id not sent yet is sent once, an end of an
+// id the slot was never sent is dropped (the client would hold an id it never saw). Then HoleDrainDone, and the slot is LIVE: every later
+// birth and end goes to it at once. A slot that leaves, or whose send is refused, is OFF until its next mounds' drain-done.
+void Tick();
+
+// bury_host's: the slot's mounds' drain-done went, so its holes start to drain.
+void OnMoundsLive(int slot);
+
+// The slot's world-ready edge (its mound drain restarts, so its holes are forgotten) and its leave: it holds nothing.
+void OnResetEdge(int slot);
+void OnPeerLeft(int slot);
+
+// The session's end: says the counts, and forgets them.
+void OnDisconnect();
+
+}  // namespace coop::bury_hole_host

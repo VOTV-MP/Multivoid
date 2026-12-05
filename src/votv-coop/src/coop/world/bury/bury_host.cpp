@@ -13,6 +13,7 @@
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_snapshot.h"
+#include "coop/world/bury/bury_hole_host.h"
 #include "coop/world/bury/bury_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -499,6 +500,7 @@ void DrainSlot(int slot) {
             "gaveUp=%u partial=%u unplaced=%u", slot, sl.rows, sl.bytes, sl.ticks, static_cast<unsigned long long>(N::NowMs() - sl.edgeMs),
             g_longestName, g_truncated, g_noPropEid, sl.waiting.size(), g_waitGaveUp, g_partialRows, g_unplaced);
     sl.state = State::Live;
+    coop::bury_hole_host::OnMoundsLive(slot);   // its holes follow its mounds
 }
 
 // The prop lane's mint of a host prop's element id, any thread: it only says "a mint happened"; the tick asks the grab mounds that wait.
@@ -533,6 +535,7 @@ void Tick() {
 void OnResetEdge(int slot) {
     if (!g_session || !SlotOk(slot)) return;
     SyncWorld();
+    coop::bury_hole_host::OnResetEdge(slot);   // its holes drain again after its mounds do
     Slot& sl = g_slots[slot];
     sl = Slot{};
     sl.state = State::Draining;
@@ -555,7 +558,9 @@ void OnDisconnect() {
 }
 
 void OnPeerLeft(int slot) {
-    if (SlotOk(slot)) g_slots[slot] = Slot{};
+    if (!SlotOk(slot)) return;
+    g_slots[slot] = Slot{};
+    coop::bury_hole_host::OnPeerLeft(slot);
 }
 
 void SetBirthHook(BirthHook hook) { g_birthHook = hook; }
