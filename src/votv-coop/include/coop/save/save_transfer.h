@@ -88,6 +88,11 @@ namespace dev {
 // milliseconds from the Begin to the last chunk (-1 when the span was not observed). Called on the game thread. A null fn: none.
 using SentFn = void (*)(int slot, uint32_t bytes, int64_t ms);
 void SetSentObserver(SentFn fn);
+
+// [dev] The same leg reads a Save's start: the slot and the stream's total bytes, called on the host's game thread the tick the
+// Begin is in the transport (the total is known at the handover). A null fn: none.
+using BeginFn = void (*)(int slot, uint32_t totalBytes);
+void SetBeginObserver(BeginFn fn);
 }  // namespace dev
 
 // Client side.

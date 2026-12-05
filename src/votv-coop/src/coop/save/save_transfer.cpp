@@ -66,6 +66,7 @@ namespace B = coop::net::bulk;
 
 coop::net::Session* g_session = nullptr;  // set once at Install (boot), read thereafter
 dev::SentFn g_sentObserver = nullptr;      // the content drill's share leg
+dev::BeginFn g_beginObserver = nullptr;    // the same leg, at a Save's start
 
 // The most a joiner may be sent: the Save type's bound (it does not deflate). A capture past it is refused before any
 // Begin (RefuseTooLarge_).
@@ -183,10 +184,11 @@ bool HostWorldComingIn_() {
 // The host's stream, once handed to the bulk sender.
 
 // The Begin is in the transport: the timing line starts here. Once.
-void NoteBegun_(HostStream& hs) {
+void NoteBegun_(int slot, HostStream& hs) {
     if (hs.begun) return;
     hs.begun = true;
     hs.beginAt = std::chrono::steady_clock::now();
+    if (g_beginObserver) g_beginObserver(slot, hs.totalBytes);
 }
 
 // "sent N bytes in T ms": the Begin handed over to the last chunk handed over, both read from the handle's states
@@ -272,7 +274,7 @@ bool SendSave_(int slot, HostStream& hs) {
 // One tick of a handed-over stream: its begin, its sent line and the beacon, all read from the handle.
 void PumpStream_(int slot, HostStream& hs) {
     const B::SendStatus st = B::Status(hs.handle);
-    if (st.state == B::SendState::Sending) NoteBegun_(hs);
+    if (st.state == B::SendState::Sending) NoteBegun_(slot, hs);
     // The sender said the dev hold (bulk: [dev] holdAtPct); the beacon is skipped too: a stalled stream reports no new
     // number.
     if (st.held) return;
@@ -292,6 +294,7 @@ uint32_t HostSlotSerial() { return g_hostSlotSerial.load(std::memory_order_acqui
 
 namespace dev {
 void SetSentObserver(SentFn fn) { g_sentObserver = fn; }
+void SetBeginObserver(BeginFn fn) { g_beginObserver = fn; }
 }  // namespace dev
 
 void Install(coop::net::Session* session) {

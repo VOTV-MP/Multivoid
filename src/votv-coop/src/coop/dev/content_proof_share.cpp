@@ -4,7 +4,8 @@
 // log (the rig's rejoin marker); the rig kills it and relaunches it, and its REJOIN's Save runs under the fan-out. The verdict is
 // the 20% rule of the sheet (section 7): the rejoin's rate of bytes over milliseconds within 1.2 times the first join's, which
 // the lane's egress budget keeps (content_budget.cpp); with content_dense_boards the boards are noise at the PNG bound, and
-// with content_budget_off (the red) the lane is unbudgeted and the leg says FAIL. It says INVALID when no fan-out stream ran against the rejoin's Save.
+// with content_budget_off (the red) the lane is unbudgeted and the leg says FAIL, at the rejoin's 1.2x deadline when its Save is
+// still streaming then, else at its end. It says INVALID when no fan-out stream ran against the rejoin's Save.
 
 #include "content_proof_detail.h"
 
@@ -33,6 +34,17 @@ struct Sent {
 };
 Sent g_sent[coop::players::kMaxPeers];
 
+struct Begun {
+    bool have = false;
+    uint32_t bytes = 0;
+    uint64_t at = 0;   // Now() at the Begin
+};
+Begun g_begun[coop::players::kMaxPeers];
+
+void OnBegin(int slot, uint32_t bytes) {
+    if (slot >= 0 && slot < coop::players::kMaxPeers) g_begun[slot] = Begun{true, bytes, Now()};
+}
+
 void OnSent(int slot, uint32_t bytes, int64_t ms) {
     if (slot >= 0 && slot < coop::players::kMaxPeers) g_sent[slot] = Sent{true, bytes, ms};
 }
@@ -42,6 +54,8 @@ struct State {
     uint64_t nextBump = 0;
     int streams = 0;       // the fan-out streams to the bystander since the rejoin's Save was cut
     bool cut = false;
+    bool beginSaid = false;   // the rejoin's begin Fact line is printed
+    double deadlineMs = 0;    // the rejoin's Save must have ended this long after its begin
     Sent base;             // the joiner's first Save, with no fan-out running
 };
 State g_sh;
@@ -49,7 +63,9 @@ State g_sh;
 }  // namespace
 
 void ShareArm() {
-    if (CurrentLeg() == Leg::Share) coop::save_transfer::dev::SetSentObserver(&OnSent);
+    if (CurrentLeg() != Leg::Share) return;
+    coop::save_transfer::dev::SetSentObserver(&OnSent);
+    coop::save_transfer::dev::SetBeginObserver(&OnBegin);
 }
 
 void ShareEvent(const Ev& e) {
@@ -72,6 +88,7 @@ void ShareTick(coop::net::Session& sess) {
             if (!InkMany(k, kInkRows)) return Invalid("a board did not take the heavy ink: %s", InkWhy());
         s.base = a;
         g_sent[kJoiner] = Sent{};   // the next Save timing of this slot is the rejoin's
+        g_begun[kJoiner] = Begun{};   // and the next Begin
         Fact("baseline: the joiner's first Save was %u bytes in %lld ms", a.bytes, static_cast<long long>(a.ms));
         s.st = 1;
         return;
@@ -90,7 +107,22 @@ void ShareTick(coop::net::Session& sess) {
             s.nextBump = Now() + kBumpEveryMs;
         }
         const Sent& b = g_sent[kJoiner];
-        if (!b.have) return;
+        if (!b.have) {
+            // The rejoin's Save is streaming: past its 1.2x deadline the rule is broken whatever its end says, so say it now.
+            const Begun& g = g_begun[kJoiner];
+            if (!g.have) return;
+            const double alone = static_cast<double>(s.base.ms) / static_cast<double>(s.base.bytes);
+            if (!s.beginSaid) {
+                s.beginSaid = true;
+                s.deadlineMs = kRule * alone * static_cast<double>(g.bytes);
+                Fact("the rejoin's Save begins: %u bytes, its 1.2x deadline %.0f ms after the begin", g.bytes, s.deadlineMs);
+            }
+            const uint64_t since = Now() - g.at;
+            if (static_cast<double>(since) > s.deadlineMs)
+                Fail("share: the 20%% rule is broken: the rejoin's Save of %u bytes is still streaming %llu ms after its begin, "
+                     "past its 1.2x deadline of %.0f ms", g.bytes, static_cast<unsigned long long>(since), s.deadlineMs);
+            return;
+        }
         const Sent& a = s.base;
         if (b.ms <= 0 || b.bytes == 0) return Invalid("the rejoin's Save has no timing");
         if (s.streams == 0) return Invalid("no fan-out stream to the bystander ran after the rejoin's Save was cut");
