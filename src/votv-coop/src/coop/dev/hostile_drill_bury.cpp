@@ -48,6 +48,7 @@ uint32_t g_grants = 0;            // holes born here beside the good place since
 uint32_t g_capAsks = 0;           // the asks of the fill the judge answered other than "too fast"
 uint32_t g_firstReq = 0;          // the fast step's first ask: a grant is silent, so any answer to it is a refusal
 bool g_inFlight = false;          // the fill's newest ask has no outcome yet (a birth here or an answer)
+bool g_fastHeld = false;          // the fast step's answer came before any hole row: judged at the row, or at the host's drain-done
 uint32_t g_failedAtStep = 0;      // the hole copies this client could not make when the step began
 
 // The family's verdict form (hostile_drill.cpp, Fail): the rig matches the exact string "<arm> FAIL:", so FAIL and INCONCLUSIVE are said
@@ -85,14 +86,15 @@ void Go(Step s) {
     g_step = s;
     g_stepMs = coop::net::NowMs();
     g_asked = false;
-    g_inFlight = false;
+    g_inFlight = g_fastHeld = false;
     g_firstReq = 0;
     g_failedAtStep = coop::bury_hole_client::FailedCopies();
 }
 
-// A good place within 6 m of the player: the first of three rings, twelve bearings each, where the dig's own ground trace takes the ground.
+// A good place within the host's reach of the player (500 cm in total, bury_dig_host): the first of two rings of 200 and 400 cm, twelve
+// bearings each, where the dig's own ground trace takes the ground within 200 cm of the player's height, so the place is under 450 cm away.
 bool PickGood(const ue_wrap::FVector& me) {
-    for (float r = 200.f; r <= 600.f; r += 200.f)
+    for (float r = 200.f; r <= 400.f; r += 200.f)
         for (int i = 0; i < 12; ++i) {
             const float a = 6.2831853f * static_cast<float>(i) / 12.f;
             const H::GroundRead g = H::GroundAt({me.X + r * std::cos(a), me.Y + r * std::sin(a), me.Z});
@@ -116,6 +118,18 @@ uint32_t Send(const ue_wrap::FVector& at) {
     g_askAt = at;
     g_lastAskMs = coop::net::NowMs();
     return coop::bury_dig_client::SendAsk(p);
+}
+
+// The fast step's count, when the second ask's refusal and every hole row ahead of it are in: exactly one hole was granted.
+void JudgeFast() {
+    g_fastHeld = false;
+    if (g_grants != 1) return WrongCount("the fast ask was refused", 1);
+    Go(Step::Cap);
+}
+
+// The host's hole drain for this client is over: a fast step that held its judgement for it reads the count now.
+void OnDrainDone(uint32_t) {
+    if (g_step == Step::Fast && g_fastHeld) JudgeFast();
 }
 
 // The host's answer to one of this client's asks: the step it ends is judged at once.
@@ -146,9 +160,14 @@ void OnAnswer(uint32_t requestId, uint8_t reason) {
     case Step::Far: Go(Step::Ground); return;
     case Step::Ground: Go(Step::Fast); return;
     case Step::Fast:
-        if (g_grants != 1) return WrongCount("the fast ask was refused", 1);
-        Go(Step::Cap);
-        return;
+        // The first ask's hole row rides the same ordered lane as the answer, ahead of it, unless the host's drain of this slot is still
+        // running: then the row is queued behind the drain and the answer comes first. The judgement waits for the row, or for the
+        // drain's end, which every row ahead of it precedes.
+        if (g_grants == 0 && !coop::bury_hole_client::DrainApplied()) {
+            g_fastHeld = true;
+            return;
+        }
+        return JudgeFast();
     case Step::Cap: {
         if (g_grants != 64) return WrongCount("the cap refused the ask", 64);
         Done("PASS", "no hand, a far place, bad ground, a second dig at once and a 65th hole were each refused for their own reason");
@@ -169,6 +188,7 @@ void OnBorn(uint32_t id, void* actor) {
         return;
     }
     ++g_grants;
+    if (g_step == Step::Fast && g_fastHeld) return JudgeFast();   // the row the answer came ahead of
     if (g_step == Step::Cap) {
         g_inFlight = false;   // the ask the fill had in flight was granted
         if (g_grants > 64) Done("FAIL", "the host granted a 65th hole: its count of living holes is not bounded");
@@ -187,17 +207,22 @@ void TickClient(coop::net::Session*, Arm) {
         g_hooked = true;
         coop::bury_dig_client::SetAnswerHook(&OnAnswer);
         coop::bury_hole_client::SetBornHook(&OnBorn);
+        coop::bury_hole_client::SetDrainDoneHook(&OnDrainDone);
     }
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
     const uint64_t now = coop::net::NowMs();
     if (g_step == Step::WaitReady) {
         if (!me || !OwnJoinOver() || !E::TryGetActorLocation(me, at)) return;
-        if (!PickGood(at)) return Done("INCONCLUSIVE", "no ground the dig takes within 6 m of the client");
+        if (!PickGood(at)) return Done("INCONCLUSIVE", "no ground the dig takes within the host's reach of the client");
         UE_LOGI("[HOSTILE-DRILL] bury_dig the good place is %.0f %.0f %.0f", static_cast<double>(g_good.X), static_cast<double>(g_good.Y),
                 static_cast<double>(g_good.Z));
         return Go(Step::NoHand);
     }
+    // A copy of the host's row this client could not make is known at once: a count short by it is the receiving side's defect and no verdict
+    // on the judge, so no step waits to the bound for an answer that cannot change that.
+    if (coop::bury_hole_client::FailedCopies() != g_failedAtStep)
+        return Done("INCONCLUSIVE", "this client could not make a copy of one of the host's hole rows, so no count of this step can be trusted");
     if (now - g_stepMs > kBoundMs) return Done("INCONCLUSIVE", "a step ended on no answer and no hole within its bound");
     if (!me || !E::TryGetActorLocation(me, at)) return;
     switch (g_step) {
@@ -261,7 +286,7 @@ void OnDisconnect() {
     g_expect = 0;
     g_grants = g_capAsks = 0;
     g_firstReq = g_failedAtStep = 0;
-    g_inFlight = false;
+    g_inFlight = g_fastHeld = false;
 }
 
 }  // namespace coop::dev::hostile_drill::bury

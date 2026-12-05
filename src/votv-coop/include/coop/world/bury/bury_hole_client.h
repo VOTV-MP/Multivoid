@@ -30,7 +30,8 @@ void OnDisconnect();
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill_dig and the hostile drill), each called on the game thread where it says: a copy
 // spawned (the hole's id and actor), and the hole drain-done applied (the rows the host said). DigestHeld: the copies this client holds
 // that are still alive, their count and the sum of HoleHash of each one's id and place bits. FailedCopies: the rows of this world whose
-// copy could not be made (a class that did not load, a spawn the engine refused).
+// copy could not be made (a class that did not load, a spawn the engine refused). DrainApplied: the host's hole drain-done has been applied
+// in this world (every row the host sent a draining slot, those queued behind the drain included, arrived before it).
 using BornHook = void (*)(uint32_t id, void* actor);
 using DrainDoneHook = void (*)(uint32_t rows);
 void SetBornHook(BornHook hook);
@@ -38,5 +39,6 @@ void SetDrainDoneHook(DrainDoneHook hook);
 void DigestHeld(uint32_t& count, uint64_t& digest);
 uint64_t HoleHash(uint32_t id, const float (&place)[3]);
 uint32_t FailedCopies();
+bool DrainApplied();
 
 }  // namespace coop::bury_hole_client

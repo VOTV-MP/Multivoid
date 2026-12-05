@@ -40,6 +40,7 @@ DrainDoneHook g_drainHook = nullptr;
 uint32_t g_world = 0;
 uint32_t g_rows = 0, g_dup = 0, g_expired = 0, g_failed = 0, g_gone = 0, g_unknown = 0;
 bool g_unknownSaid = false, g_failSaid = false;
+bool g_drainApplied = false;   // the host's hole drain-done was applied in this world
 
 // Another world's table is forgotten.
 void SyncWorld() {
@@ -49,7 +50,7 @@ void SyncWorld() {
     g_copies.clear();
     g_expiredIds.clear();
     g_rows = g_dup = g_expired = g_failed = g_gone = g_unknown = 0;
-    g_unknownSaid = g_failSaid = false;
+    g_unknownSaid = g_failSaid = g_drainApplied = false;
     H::ForgetFailedLoads();
 }
 
@@ -127,6 +128,7 @@ void OnMessage(const coop::bury_wire::Message& msg) {
     case N::bury_op::kHoleDrainDone:
         UE_LOGI("bury: hole drain-done rows=%u applied=%u dup=%u expired=%u failed=%u gone=%u unknownEnds=%u held=%zu", msg.rows, g_rows, g_dup,
                 g_expired, g_failed, g_gone, g_unknown, g_copies.size());
+        g_drainApplied = true;
         if (g_drainHook) g_drainHook(msg.rows);
         return;
     default:
@@ -145,6 +147,8 @@ uint64_t HoleHash(uint32_t id, const float (&place)[3]) {
 }
 
 uint32_t FailedCopies() { return g_failed; }
+
+bool DrainApplied() { return g_drainApplied; }
 
 void SetBornHook(BornHook hook) { g_bornHook = hook; }
 
@@ -167,7 +171,7 @@ void OnDisconnect() {
     g_copies.clear();
     g_expiredIds.clear();
     g_rows = g_dup = g_expired = g_failed = g_gone = g_unknown = 0;
-    g_unknownSaid = g_failSaid = false;
+    g_unknownSaid = g_failSaid = g_drainApplied = false;
 }
 
 }  // namespace coop::bury_hole_client
