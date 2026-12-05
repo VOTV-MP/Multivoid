@@ -53,7 +53,7 @@ void Install(coop::net::Session* session);
 // on the driven-prop stream until it rests (prop_drive_host::Coast), at most prop_drive_rules::kMaxCoasting at once.
 // ONE express attempt per entry, eight entries a tick -- an entry is spent when drained, so a
 // still-unkeyed actor falls to the periodic safety census rather than being retried here, and a
-// burst waits its turn in the queue rather than costing one frame. The registered family drains after the queue (see
+// burst waits its turn in the queue rather than costing one frame. The registered families drain after the queue (see
 // RegisterFamily). Host-side express; game thread (net-pump tick).
 void DrainPendingSpawns(coop::net::Session* session);
 
@@ -62,7 +62,10 @@ void DrainPendingSpawns(coop::net::Session* session);
 // actor, host only, before the prop filter would drop it, and only queues (the actor's own body has not finished);
 // `onDrain` is called once per pump tick on the host, after the tick's prop queue, so a prop first expressed in that
 // tick has its element id and a tick with no prop birth still drains the family. The family keeps its own queues and
-// clears them with its own session end. One family; a second call replaces the first. Game thread.
+// clears them with its own session end. The watcher holds a list of at most four families (a registration into a full
+// list is refused and said), in registration order: the first family whose `isClass` matches a class takes its births,
+// and a later family that also matches it is said once per class and takes nothing. The same three functions
+// registered twice are one entry. Births and drains walk the list with no allocation. Game thread.
 using FamilyIsClassFn = bool (*)(void* cls);
 using FamilyBirthFn   = void (*)(void* actor);
 using FamilyDrainFn   = void (*)(coop::net::Session* session);

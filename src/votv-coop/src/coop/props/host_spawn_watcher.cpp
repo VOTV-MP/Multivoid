@@ -245,13 +245,41 @@ size_t g_capDrops = 0;  // births the cap refused, for the settle drill
 bool g_captureBirths = false;
 std::vector<ue_wrap::CachedObjRef> g_capturedBirths;
 
-// The one registered family (RegisterFamily): the classes it owns, its birth callback and its drain.
+// The registered families (RegisterFamily), in registration order: the classes each owns, its birth callback and its
+// drain. A fixed list, so the walk at a birth and at a drain allocates nothing.
 struct Family {
     FamilyIsClassFn isClass = nullptr;
     FamilyBirthFn   onBirth = nullptr;
     FamilyDrainFn   onDrain = nullptr;
 };
-Family g_family;
+constexpr size_t kMaxFamilies = 4;
+Family g_families[kMaxFamilies];
+size_t g_familyCount = 0;
+// The classes two families both claimed, said once each.
+constexpr size_t kMaxSaidClashes = 8;
+void* g_saidClashes[kMaxSaidClashes];
+size_t g_saidClashCount = 0;
+
+// The family that takes a birth of `cls`: the first in registration order whose isClass matches. A later family that
+// matches the same class is said, once per class, and never takes the birth.
+const Family* FamilyOf(void* cls) {
+    for (size_t i = 0; i < g_familyCount; ++i) {
+        if (!g_families[i].isClass(cls)) continue;
+        for (size_t j = i + 1; j < g_familyCount; ++j) {
+            if (!g_families[j].isClass(cls)) continue;
+            bool said = false;
+            for (size_t k = 0; k < g_saidClashCount; ++k) said = said || g_saidClashes[k] == cls;
+            if (!said) {
+                if (g_saidClashCount < kMaxSaidClashes) g_saidClashes[g_saidClashCount++] = cls;
+                UE_LOGW("host_spawn_watcher: class %p is claimed by families %zu and %zu -- family %zu takes its births",
+                        cls, i, j, i);
+            }
+            break;
+        }
+        return &g_families[i];
+    }
+    return nullptr;
+}
 
 void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
     if (!GT::IsGameThread()) return;
@@ -267,9 +295,10 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
     // Wire and display mirror spawns are marked before the finish and never enqueued, since
     // expressing a mirror as a fresh world prop is the dupe.
     if (coop::prop_echo_suppress::IsMirrorSpawn(actor)) return;
-    // A registered family takes its births before the prop filter drops them: its classes are not Aprop_C.
-    if (g_family.isClass && g_family.isClass(R::ClassOf(actor))) {
-        g_family.onBirth(actor);
+    // A registered family takes its births before the prop filter drops them: its classes are not Aprop_C. The first
+    // family in registration order that matches takes it.
+    if (const Family* family = FamilyOf(R::ClassOf(actor))) {
+        family->onBirth(actor);
         return;
     }
     if (!ue_wrap::prop::IsDescendantOfProp(actor)) return;  // KEYED Aprop_C lineage only
@@ -304,7 +333,14 @@ void SetSession(coop::net::Session* session) {
 void RegisterFamily(FamilyIsClassFn isClass, FamilyBirthFn onBirth, FamilyDrainFn onDrain) {
     UE_ASSERT_GAME_THREAD("host_spawn_watcher::RegisterFamily");
     if (!isClass || !onBirth || !onDrain) return;
-    g_family = Family{isClass, onBirth, onDrain};
+    for (size_t i = 0; i < g_familyCount; ++i)
+        if (g_families[i].isClass == isClass && g_families[i].onBirth == onBirth && g_families[i].onDrain == onDrain)
+            return;   // the same registration twice is one entry
+    if (g_familyCount >= kMaxFamilies) {
+        UE_LOGW("host_spawn_watcher: the family list is full (%zu) -- this registration is refused", kMaxFamilies);
+        return;
+    }
+    g_families[g_familyCount++] = Family{isClass, onBirth, onDrain};
 }
 
 void Install(coop::net::Session* session) {
@@ -497,10 +533,12 @@ void DrainPropQueue(coop::net::Session* s) {
 void DrainPendingSpawns(coop::net::Session* s) {
     UE_ASSERT_GAME_THREAD("host_spawn_watcher::DrainPendingSpawns");
     DrainPropQueue(s);
-    // The family's drain runs after the tick's prop births, whether or not there were any: a prop first expressed in this
-    // tick has its element id when the family reads it (a nail's end), and a family's change is sent in a tick that
-    // had no prop birth, the usual one. Host only; the prop queue's own role guard ran above.
-    if (g_family.onDrain && s && s->connected() && s->role() == coop::net::Role::Host) g_family.onDrain(s);
+    // Each family's drain runs, in registration order, after the tick's prop births, whether or not there were any:
+    // a prop first expressed in this tick has its element id when the family reads it (a nail's end), and a family's
+    // change is sent in a tick that had no prop birth, the usual one. Host only; the prop queue's own role guard ran
+    // above.
+    if (s && s->connected() && s->role() == coop::net::Role::Host)
+        for (size_t i = 0; i < g_familyCount; ++i) g_families[i].onDrain(s);
 }
 
 size_t PendingCapDrops() { return g_capDrops; }
