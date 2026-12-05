@@ -54,6 +54,13 @@ CFG_FLAG(content_structure_off, "content_structure_off", "dev", false, "VOTVCOOP
 CFG_FLAG(content_strike_off, "content_strike_off", "dev", false, "VOTVCOOP_CONTENT_STRIKE_OFF",
     "Developer red arm of the hostile_wb arm grammar (the HOST): never set. Three strikes do not end the client, and the leg says "
     "FAIL on the picture of its that applies after them.")
+CFG_FLAG(content_dense_boards, "content_dense_boards", "dev", false, "VOTVCOOP_CONTENT_DENSE_BOARDS",
+    "Developer knob of the content drill's share leg (the HOST): the boards it inks are filled with random pixels, which no encoder "
+    "shrinks, so each capture is near the PNG bound (about 522,284 B) and the fan-out is as heavy as the layout lets it be. Off: the "
+    "boards take random strokes, a few KB.")
+CFG_FLAG(content_budget_off, "content_budget_off", "dev", false, "VOTVCOOP_CONTENT_BUDGET_OFF",
+    "Developer red arm of the share leg (the HOST): never set. The lane runs unbudgeted: no picture waits for the egress budget, and "
+    "the leg says FAIL when the joiner's Save runs past the 20% rule under the fan-out.")
 CFG_INT(content_hold_claim_rows_ms, "content_hold_claim_rows_ms", "dev", 0, 0, 60000, "VOTVCOOP_CONTENT_HOLD_CLAIM_ROWS_MS",
     "Developer knob of the cross leg (the CLIENTS, read when the lane installs): a verdict row of the claims base for a whiteboard "
     "key (`wb_`) waits this many ms before this client's mirror applies it, so two pen-downs that go out together meet the host "

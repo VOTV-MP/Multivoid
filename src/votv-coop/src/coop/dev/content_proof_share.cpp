@@ -3,7 +3,8 @@
 // the host then inks four boards and moves their revisions every couple of seconds, and tells client 2, which says so in its own
 // log (the rig's rejoin marker); the rig kills it and relaunches it, and its REJOIN's Save runs under the fan-out. The verdict is
 // the 20% rule of the sheet (section 7): the rejoin's rate of bytes over milliseconds within 1.2 times the first join's, which
-// the lane's egress budget keeps (content_budget.cpp). It says INVALID when no fan-out stream ran against the rejoin's Save.
+// the lane's egress budget keeps (content_budget.cpp); with content_dense_boards the boards are noise at the PNG bound, and
+// with content_budget_off (the red) the lane is unbudgeted and the leg says FAIL. It says INVALID when no fan-out stream ran against the rejoin's Save.
 
 #include "content_proof_detail.h"
 

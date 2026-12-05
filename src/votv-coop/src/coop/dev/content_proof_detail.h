@@ -1,7 +1,8 @@
 // coop/dev/content_proof_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the content drill's files share.
 // content_proof.cpp holds the arm, the verdict, the markers and the observed events; content_proof_board.cpp the boards, the pen
 // and the readback; content_proof_client.cpp the clients' commands and reports; content_proof_host*.cpp the host's judging of each
-// leg; content_proof_forge.cpp the hostile bytes; content_proof_hostile.cpp and content_proof_share.cpp their legs. Game thread.
+// leg; content_proof_forge.cpp the hostile bytes; content_proof_noise.cpp the dense board's picture; content_proof_hostile.cpp
+// and content_proof_share.cpp their legs. Game thread.
 //
 // ONE JUDGE: the host says the verdict. A client executes the host's commands (a pen-down, a stroke, a forged picture) and
 // reports every named event of its own lane as a marker; the host's own events and the reports arrive at the judge in the same
@@ -150,7 +151,11 @@ bool CanvasOpenOn(int k);
 // One deterministic segment drawn on the board by our own canvas; variants differ in the row they run along. `many` draws
 // that many rows of random width instead, for a picture that does not compress to nothing.
 bool Ink(int k, int variant);
+// With content_dense_boards set, the board takes a picture of random pixels (NoisePng) instead of the rows, so its capture is
+// near the PNG bound whatever `rows` says.
 bool InkMany(int k, int rows);
+// A w x h RGBA PNG of random pixels from `seed`, in the layout the lane accepts (IHDR, one IDAT of stored blocks, IEND).
+bool NoisePng(int w, int h, uint32_t seed, std::vector<uint8_t>& out);
 // Why the last ink that returned false did: the call that failed. The pen is primed (one segment on a scratch target) before a
 // peer's first pen-down or ink, once, and a Fact line says how it went.
 const char* InkWhy();

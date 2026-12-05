@@ -12,6 +12,8 @@
 
 #include "coop/object_content/content_detail.h"
 
+#include "coop/object_content/content_dev.h"   // Red().budgetOff
+
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"
 #include "coop/save/save_transfer.h"  // SaveStreaming
@@ -70,6 +72,7 @@ int64_t Bps(uint64_t nowMs) {
 }
 
 bool Allows(uint64_t nowMs, BoardKey b, int src, size_t bytes) {
+    if (dev::Red().budgetOff) return true;   // the content drill's red: the lane runs unbudgeted
     Trim(nowMs);
     const auto busy = g_boardBusy.find(b);
     if (busy != g_boardBusy.end() && nowMs < busy->second) return false;
@@ -82,6 +85,7 @@ bool Allows(uint64_t nowMs, BoardKey b, int src, size_t bytes) {
 }
 
 void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes) {
+    if (dev::Red().budgetOff) return;
     const int64_t quarter = std::max<int64_t>(1, Bps(nowMs) / 4);
     const uint64_t holdMs = static_cast<uint64_t>(bytes) * 1000 / static_cast<uint64_t>(quarter);
     uint64_t& board = g_boardBusy[b];
@@ -93,6 +97,7 @@ void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes) {
 }
 
 uint64_t FanoutIntervalMs(uint64_t nowMs, size_t bytes, int peers) {
+    if (dev::Red().budgetOff) return kMinIntervalMs;
     const int64_t quarter = std::max<int64_t>(1, Bps(nowMs) / 4);
     const uint64_t scaled = static_cast<uint64_t>(bytes) * static_cast<uint64_t>(std::max(1, peers)) * 1000 /
                             static_cast<uint64_t>(quarter);

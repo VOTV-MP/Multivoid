@@ -433,6 +433,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/content_proof_client.cpp
     src/coop/dev/content_proof_forge.cpp
     src/coop/dev/content_proof_hostile.cpp
+    src/coop/dev/content_proof_noise.cpp
     src/coop/dev/content_proof_share.cpp
     src/coop/dev/client_model_probe.cpp
     src/coop/dev/atv_eject_drill.cpp

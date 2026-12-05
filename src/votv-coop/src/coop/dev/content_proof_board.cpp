@@ -10,6 +10,8 @@
 
 #include "content_measure_detail.h"  // co-located private header: SpawnBoard, SpawnPen, DrawOneWith
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/crc32.h"
 #include "coop/object_content/content.h"
 #include "coop/object_content/kinds/whiteboard.h"
@@ -179,6 +181,19 @@ bool InkMany(int k, int rows) {
     if (!s || !WB::ResolutionOf(s, w, h)) {
         g_inkWhy = s ? "the board's resolution did not read" : "the board has no surface";
         return false;
+    }
+    // The budget proof's dense boards: the board is made of noise, which no encoder shrinks.
+    static const bool dense = coop::config::ResolveFlag(coop::config_registry::rows::content_dense_boards);
+    if (dense) {
+        std::vector<uint8_t> noise;
+        if (!NoisePng(w, h, static_cast<uint32_t>(k) + 1u, noise)) {
+            g_inkWhy = "the noise picture could not be built";
+            return false;
+        }
+        const WB::DrawResult r = WB::DrawImage(s, noise.data(), noise.size(), w, h);
+        Fact("dense board %d: a noise picture of %zu bytes %s", k, noise.size(), r == WB::DrawResult::Drawn ? "drawn" : "did not draw");
+        if (r != WB::DrawResult::Drawn) g_inkWhy = "the engine did not draw the noise picture";
+        return r == WB::DrawResult::Drawn;
     }
     PrimePen(s);
     bool ok = true;

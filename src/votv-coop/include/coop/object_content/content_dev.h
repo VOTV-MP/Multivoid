@@ -77,6 +77,7 @@ struct Reds {
     bool joinOff = false;         // HOST: a joiner is announced its owed boards and sent none
     bool structureOff = false;    // HOST: the structure walk passes every picture
     bool strikeOff = false;       // HOST: three strikes do not end the client
+    bool budgetOff = false;       // HOST: the lane's egress budget lets every picture through
     uint32_t capSec = 0;          // HOST: the whiteboard class's age cap in seconds; 0 the product's
 };
 const Reds& Red();
