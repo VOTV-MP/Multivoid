@@ -34,7 +34,7 @@ most, 4 a second) and judges each: the player is not dead, the prop's element is
 sender's body, once it has taken a pose, is within the use trace's 2 m of the prop's bounds plus the allowance for a
 lagging pose. It then switches its own copy through the prop's own body (the fields written and `upd` run, or
 `open(condition)`), whose end tells every client. A refusal reaches the asker as the game's own refusal (a hint and the
-`use_deny` cue) and the asker is sent the host's state, so a copy that was wrong is put right. An ask for the state the host
+`use_deny` cue) and the asker is sent the host's state, and its copy shows the host's. An ask for the state the host
 already has is answered with the host's state to the asker alone, and one whose body changed nothing (the beacon's `open`
 while it animates) is refused. A switch is toggled beside a hold or a reservation: the host carrying a lamp, a hook pulling it or
 another player holding it does not stop a press, which moves nothing. A press on a switch with no shared element id is cancelled
