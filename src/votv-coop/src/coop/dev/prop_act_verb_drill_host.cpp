@@ -230,7 +230,10 @@ void OnWord(coop::net::Session& s, uint32_t w) {
         else if (CurrentArm() == Arm::Dodec) Drive(s, g_dodec.Get(), L"activate", L"isActive", true, kDodecState, kDodecActive, "dodecahedron");
         break;
     case kWoke:     // the asker's copy shows the wake: the host puts the nest out
-        if (CurrentArm() == Arm::Nest) Drive(s, g_nest.Get(), L"enterWater", nullptr, false, kNestState, 0, "nest");
+        if (CurrentArm() == Arm::Nest) {
+            Drive(s, g_nest.Get(), L"enterWater", nullptr, false, kNestState, 0, "nest");
+            LogNestCloud(g_nest.Get(), "on the host after its enterWater");
+        }
         break;
     case kAskedBees:
         if (CurrentArm() == Arm::Hive) g_phase = 1;

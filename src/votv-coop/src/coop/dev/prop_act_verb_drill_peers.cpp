@@ -203,6 +203,7 @@ void SingleData(coop::net::Session& s, uint32_t w) {
     got.seen = false;   // consumed: the next word needs its own write
     const int idx = g_single++;
     if (arm == Arm::Nest) {
+        LogNestCloud(prop, "after the host's state word");
         void* const cloud = ComponentOf(prop, L"ParticleSystem");
         bool on = false;
         if (!cloud || !CompActive(cloud, on)) return Finish(RV::Outcome::Invalid, "the nest's cloud does not read");
@@ -494,6 +495,20 @@ void WitnessStep(coop::net::Session& s) {
 }
 
 }  // namespace
+
+void LogNestCloud(void* nest, const char* when) {
+    void* const cloud = ComponentOf(nest, L"ParticleSystem");
+    void* const cue = ComponentOf(nest, L"wasps_Cue");
+    bool cloudOn = false, cueOn = false;
+    const bool read = cloud && cue && CompActive(cloud, cloudOn) && CompActive(cue, cueOn);
+    static R::BoolOffset s_deactivated(L"bWasDeactivated");
+    int32_t off = -1;
+    uint8_t mask = 0;
+    int deactivated = -1;   // -1: reflection does not find the bit
+    if (cloud && s_deactivated.Of(cloud, off, mask)) deactivated = (*(static_cast<const uint8_t*>(cloud) + off) & mask) ? 1 : 0;
+    Fact("nest %p %s: cloud IsActive=%d cue IsActive=%d bWasDeactivated=%d read=%d", nest, when, cloudOn ? 1 : 0, cueOn ? 1 : 0,
+         deactivated, read ? 1 : 0);
+}
 
 void PeerTick(coop::net::Session& s, Who who) {
     if (!g_clocked) {   // a bound counts from the session's start, never from zero

@@ -94,6 +94,9 @@ void Decode(const uint8_t* bytes, uint8_t len, uint8_t& flags, int32_t& value);
 bool ReadState(void* prop, uint8_t& flags, int32_t& value);
 // HOST: the prop's family writes the pair as its bytes onto the host's copy and tells every client; false when it did not.
 bool SeedState(void* prop, uint8_t flags, int32_t value);
+// The nest arm's evidence line: what the copy's cloud and cue read through the engine's IsActive, and the cloud's bWasDeactivated,
+// at this moment (`when` names the moment).
+void LogNestCloud(void* nest, const char* when);
 // The pending ask of this client's prop_act record closed (its reply taken, and a replay run and committed).
 bool AskDone();
 

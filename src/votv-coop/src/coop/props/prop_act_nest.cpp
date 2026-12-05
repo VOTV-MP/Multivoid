@@ -71,7 +71,7 @@ constexpr float kFadeEnd = 0.0f;
 
 Counts g_counts;
 bool g_nestSaid = false, g_dodecSaid = false;
-std::unordered_set<void*> g_writeSeen;   // the nests whose state write read its components back once, this session
+std::unordered_set<uintptr_t> g_writeSeen;   // the (nest, value) pairs whose write read its components back once, this session
 
 R::BoolOffset s_active(L"active"), s_isActive(L"isActive");
 R::InstanceOffset s_cloud(L"ParticleSystem"), s_cue(L"wasps_Cue");
@@ -151,11 +151,11 @@ bool WriteNest(void* prop, const uint8_t* buf, uint8_t len, bool /*join*/) {
     const bool on = buf[0] != 0;
     WriteFlag(prop, s_active, on);
     const bool ok = ShowCloud(cloud, cue, on);
-    if (g_writeSeen.insert(prop).second) {
+    if (g_writeSeen.insert(reinterpret_cast<uintptr_t>(prop) | (on ? 1u : 0u)).second) {   // an actor is 8-aligned: bit 0 is free
         bool cloudOn = false, cueOn = false;
         const bool read = CompActive(cloud, cloudOn) && CompActive(cue, cueOn);
-        UE_LOGI("prop_act_nest: CLIENT nest %p written active=%d: cloud IsActive=%d cue IsActive=%d read=%d (once per copy)", prop,
-                on ? 1 : 0, cloudOn ? 1 : 0, cueOn ? 1 : 0, read ? 1 : 0);
+        UE_LOGI("prop_act_nest: CLIENT nest %p written active=%d: cloud IsActive=%d cue IsActive=%d read=%d (once per copy and value)",
+                prop, on ? 1 : 0, cloudOn ? 1 : 0, cueOn ? 1 : 0, read ? 1 : 0);
     }
     return ok;
 }
