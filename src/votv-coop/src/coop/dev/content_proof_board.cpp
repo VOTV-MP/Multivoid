@@ -13,6 +13,7 @@
 #include "coop/net/crc32.h"
 #include "coop/object_content/content.h"
 #include "coop/object_content/kinds/whiteboard.h"
+#include "coop/props/join_membership_sweep.h"   // RecordSelfAuthored
 
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -130,7 +131,15 @@ bool BoardsKnown(int n) {
     return true;
 }
 
-bool EnsurePen() { return g_pen.Get() != nullptr || MD::SpawnPen(g_pen); }
+// The pen is made by this peer's drill, a thing its player "authored" in the join sweep's sense: the sweep dooms every unclaimed
+// local keyed prop at its load-tail quiescence (join_membership_sweep.h), and a client's pen spawned by the first pen-down
+// stood in that window and was destroyed seconds later (the cap leg's ink read "the pen has no material").
+bool EnsurePen() {
+    if (g_pen.Get() != nullptr) return true;
+    if (!MD::SpawnPen(g_pen)) return false;
+    coop::join_membership_sweep::RecordSelfAuthored(g_pen.Get());
+    return true;
+}
 
 bool PenDown(int k) {
     void* const s = SurfaceOfBoard(k);

@@ -20,6 +20,7 @@ uint64_t g_stepAt = 0;
 bool g_known[coop::players::kMaxPeers][kMaxBoards] = {};
 bool g_ignoreEnd = false;
 bool g_variantSeen = false;
+int g_keysSent = 0;   // the boards whose keys have been sent to the clients, in order
 
 int BoardsWanted() {
     if (CurrentLeg() == Leg::Share) return 4;
@@ -46,11 +47,16 @@ bool WorldReady() {
            ue_wrap::engine::TryGetActorLocation(me, at);
 }
 
-bool KnownEverywhere() {
+// The first `n` boards resolve on every client.
+bool KnownEverywhere(int n) {
     for (int slot = 1; slot <= ClientsNeeded(); ++slot)
-        for (int k = 0; k < BoardsWanted(); ++k)
+        for (int k = 0; k < n; ++k)
             if (!g_known[slot][k]) return false;
     return true;
+}
+
+void SendKeyOf(coop::net::Session& s, int k) {
+    for (int slot = 1; slot <= ClientsNeeded(); ++slot) SendKey(s, slot, k, KeyOfBoard(k));
 }
 
 }  // namespace
@@ -94,8 +100,8 @@ void HostTick(coop::net::Session& s) {
         return;
     case St::WaitBoards:
         if (BoardsKnown(BoardsWanted())) {
-            for (int slot = 1; slot <= ClientsNeeded(); ++slot)
-                for (int k = 0; k < BoardsWanted(); ++k) SendKey(s, slot, k, KeyOfBoard(k));
+            SendKeyOf(s, 0);
+            g_keysSent = 1;
             Fact("%d board(s) stand; first key %016llx", BoardsWanted(), static_cast<unsigned long long>(KeyOfBoard(0)));
             Go(St::WaitKnown);
         } else {
@@ -103,7 +109,13 @@ void HostTick(coop::net::Session& s) {
         }
         return;
     case St::WaitKnown:
-        if (KnownEverywhere() && (ClientsNeeded() == 0 || g_variantSeen)) {
+        // A key is three marker words and a tag's ring holds eight (drill_marker.cpp), so a client is named one board at a
+        // time: the next board's key leaves on the event that the previous one resolves everywhere, never in one burst.
+        if (g_keysSent < BoardsWanted() && KnownEverywhere(g_keysSent)) {
+            SendKeyOf(s, g_keysSent++);
+            g_stepAt = Now();
+        }
+        if (g_keysSent >= BoardsWanted() && KnownEverywhere(BoardsWanted()) && (ClientsNeeded() == 0 || g_variantSeen)) {
             Go(St::Run);
             LegsBegin(s);
         } else {
@@ -120,6 +132,7 @@ void HostOnDisconnect() {
     for (auto& row : g_known)
         for (bool& b : row) b = false;
     g_ignoreEnd = g_variantSeen = false;
+    g_keysSent = 0;
     LegsReset();
     HostileReset();
 }
