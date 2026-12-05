@@ -171,7 +171,10 @@ constexpr const wchar_t* kGamemodeOutputs[] = {L"geomOcta_C",   L"eg_C",       L
 // The super fog mints its Thunder Wisp; the signal screen, among its other births, the TriFO.
 constexpr const wchar_t* kSuperFogOutputs[] = {L"HoelUfo_C", nullptr};
 constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
+// A wasp nest's loop mints its swarms; the nest's client copy never runs it (coop/props/prop_act_nest).
+constexpr const wchar_t* kWaspNestOutputs[] = {L"waspSwarm_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
+    {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain
     {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps

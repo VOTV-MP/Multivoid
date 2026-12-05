@@ -25,7 +25,11 @@ CFG_FLAG(prop_act_snapshot_off, "prop_act_snapshot_off", "dev", false, "VOTVCOOP
     "Developer red arm of the chest and hive drill's join arm (the HOST): never set. A joiner is sent no state of the state "
     "families' props at its ready edge, so its chest stays shut and its hive empty, and the drill must say FAIL (the joiner's copy "
     "did not take the host's state).")
-CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join", "VOTVCOOP_PROP_ACT_VERB_DRILL",
+CFG_FLAG(prop_act_client_writers_on, "prop_act_client_writers_on", "dev", false, "VOTVCOOP_PROP_ACT_CLIENT_WRITERS_ON",
+    "Developer red arm of the verb drill's nest and dodecahedron legs (the CLIENT): never set. A client's copy of a wasp nest or a "
+    "dodecahedron runs the bodies that write the host's state (the nest's hitted and enterWater, the dodecahedron's activate), so "
+    "its own call wakes it and the drill must say FAIL (the client's own call was not cancelled).")
+CFG_ENUM(prop_act_verb_drill,"prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join", "VOTVCOOP_PROP_ACT_VERB_DRILL",
     "Drill (the host and BOTH clients, the same value; run with the rig's --observer, the join arm with --rejoin): a treasure "
     "chest's and a bee box's verbs and state are the host's, on prop_act. The host spawns a chest and a bee box ahead of its "
     "player; the first client (the asker) is walked to them by the director and presses the game's own verbs, the second (the "
