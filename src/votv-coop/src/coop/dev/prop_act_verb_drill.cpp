@@ -140,6 +140,7 @@ bool NextWord(uint32_t& word) {
     const uint32_t n = DM::Count(DM::Tag::kPropActVerb) - g_markBase;
     if (g_read >= n) return false;
     word = DM::TokenAt(DM::Tag::kPropActVerb, g_markBase + g_read);
+    Fact("word %u taken: 0x%X", g_read, word);
     ++g_read;
     if (word == kEnded) {
         Fact("the other peer said its verdict -- this one stops");

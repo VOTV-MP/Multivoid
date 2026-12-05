@@ -56,7 +56,7 @@ void OnMarker(int senderSlot, const coop::net::DevDrillMarkerPayload& p);
 uint32_t Last(Tag tag);
 uint32_t Count(Tag tag);
 // The token of the marker received at `index` under `tag` (0-based, in arrival order): 0 before it arrived or once more than
-// eight later ones have.
+// 32 later ones have.
 uint32_t TokenAt(Tag tag, uint32_t index);
 
 }  // namespace coop::dev::drill_marker
