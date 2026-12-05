@@ -67,7 +67,7 @@ struct ActTraits {
 bool PocketFits(const ActTraits& t);   // putObjectInventory2 and addObject
 bool HoldFits(const ActTraits& t);     // Hold Object and updateHold
 bool UseFits(const ActTraits& t);      // the use verbs the lane carries
-bool KnownFamily(uint8_t family);      // 1..3 and every family coop/props/prop_act_families registers
+bool KnownFamily(uint8_t family);      // 1..3 and every family coop/props/prop_act_families registers with a verb (not Apply::None)
 bool IsPropFamily(uint8_t family);     // 1..3: the verbs the prop census judges; a registered family judges itself
 // The first term of the verb's fit that is false, in the order the fit reads them; none when the act fits.
 std::optional<Tally> FirstRefusal(uint8_t family, const ActTraits& t);

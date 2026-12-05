@@ -31,7 +31,9 @@ ActVerdict Decide(const ActInputs& in) {
 }
 
 bool KnownFamily(uint8_t family) {
-    return IsPropFamily(family) || coop::prop_act_families::Find(family) != nullptr;
+    if (IsPropFamily(family)) return true;
+    const auto* const fam = coop::prop_act_families::Find(family);
+    return fam && fam->apply != coop::prop_act_families::Apply::None;   // a state-only family has no verb to ask
 }
 
 bool IsPropFamily(uint8_t family) {

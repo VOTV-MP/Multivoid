@@ -42,8 +42,11 @@ bool SameReply(const std::optional<PropActReplyPayload>& r, uint16_t id, uint8_t
 constexpr uint8_t kPocket = static_cast<uint8_t>(coop::net::PropActFamily::Pocket);
 constexpr uint8_t kUse = static_cast<uint8_t>(coop::net::PropActFamily::Use);
 constexpr uint8_t kHold = static_cast<uint8_t>(coop::net::PropActFamily::Hold);
-// The last wire byte of the family enum: the registry holds a family for every byte up to it, and none past it.
+// The last wire byte of a family with a verb: the registry holds a verb family for every byte up to it, and none past it. The
+// state-only families (Apply::None) sit past it and are no verb either.
 constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::Vending);
+constexpr uint8_t kNestFamily = static_cast<uint8_t>(coop::net::PropActFamily::WaspNest);
+constexpr uint8_t kDodecFamily = static_cast<uint8_t>(coop::net::PropActFamily::Dodec);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -314,12 +317,14 @@ void RunSelftest() {
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
     check(H::KnownFamily(kLastFamily - 1) && H::KnownFamily(kLastFamily), "family: the churn's pour and take and the vending machine are verbs");
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
+    check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily),
+          "family: a state-only family (the wasp nest, the dodecahedron) is no verb a peer may ask");
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");
     check(H::FirstRefusal(4, Fitting()) == Tally::FitBadFamily, "refusal: an Omega verb is no prop verb");
     check(H::FirstRefusal(0, Fitting()) == Tally::FitBadFamily, "refusal: a byte that is no verb is named");
     // A bad verb byte that reached the fit would be refused whatever the traits say (the judge's second defence).
-    constexpr uint8_t kBadVerbs[] = {0, kLastFamily + 1, 255};
+    constexpr uint8_t kBadVerbs[] = {0, kLastFamily + 1, kDodecFamily, 255};
     for (const uint8_t bad : kBadVerbs) {
         check(!H::KnownFamily(bad), "family: a byte outside 1..the last family is no verb");
         check(H::FirstRefusal(bad, Fitting()) == Tally::FitBadFamily,

@@ -49,8 +49,11 @@ struct WatchDef {
 
 // When the host writes the family's result: at the client's commit, after its replay ran; at the grant, with no replay and no
 // commit (the host writes the result itself, and the reservation ends there); or by the host's own run of the verb on its copy
-// (HostRun: the game's body runs on the host inside the asker's feedback scope, and the reservation ends there).
-enum class Apply : uint8_t { AtCommit, AtGrant, HostRun };
+// (HostRun: the game's body runs on the host inside the asker's feedback scope, and the reservation ends there). None is a family
+// with a state and no verb: the host's own game sets the state, the family's install() or watches tell the state engine
+// (prop_act_state::Changed), and no peer asks, so the family has no judge, no ask and no apply. Its watches never ask: a client's
+// PRE cancels the body that writes the state, and the host's POST tells.
+enum class Apply : uint8_t { AtCommit, AtGrant, HostRun, None };
 
 struct Family {
     uint8_t id;                    // the PropActFamily byte this entry answers to
@@ -133,7 +136,8 @@ struct Family {
 
 // Registers an entry at static initialisation. A file's entries are registered by one `static const Registrar` each; the
 // table holds kMaxFamilies, and an entry past it, a second entry for one byte, a second state kind, or one whose apply mode lacks
-// a pointer it needs (the judge always; runVerb, commitWord, applyAtCommit and aborted for AtCommit; applyAtGrant for AtGrant;
+// a pointer it needs (the judge always, but an Apply::None family has none and refuses any pointer of a verb; runVerb,
+// commitWord, applyAtCommit and aborted for AtCommit; applyAtGrant for AtGrant;
 // applyHostRun for HostRun; stateClasses, read, write and valid for a state family) is refused and said. So is a state family that
 // names a class an earlier LEVEL family names (the same exact name; event families stand beside a level one): a class has one level
 // family and any number of event families, and the descendants

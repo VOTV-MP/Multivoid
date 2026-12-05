@@ -95,6 +95,13 @@ namespace {
 
 // The pointers a family's apply mode dereferences on the host or the client; a null one is a crash on a peer's ask.
 bool Complete(const Family& f) {
+    if (f.apply == Apply::None) {   // a state with no verb: everything a peer's ask or a grant would call is refused
+        if (f.watchCount != 0 && !f.watches) return false;
+        if (f.stateKind == 0 || !f.stateClasses || !f.stateClasses[0] || !f.read || !f.write || !f.valid) return false;
+        if (NameCount(NamesOf(f)) > kMaxStateClasses) return false;
+        if (f.judge || f.wanted || f.ignoresReservation || f.ignoresHold || f.onReply) return false;
+        return !f.runVerb && !f.commitWord && !f.applyAtGrant && !f.applyAtCommit && !f.aborted && !f.applyHostRun;
+    }
     if (!f.judge || (f.watchCount != 0 && !f.watches)) return false;
     if (f.stateKind != 0 && (!f.stateClasses || !f.stateClasses[0] || !f.read || !f.write || !f.valid)) return false;
     if (f.event && f.stateKind == 0) return false;   // an event is a kind of state
