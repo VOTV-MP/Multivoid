@@ -16,6 +16,8 @@
 
 #include "coop/creatures/piramid_sync.h"  // the piramid heading
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/items/coingun_sync.h"   // the coin birth value
 #include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
 #include "coop/element/element_deleter.h"
@@ -135,6 +137,9 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
     p.birthLen = 0;
     if (actor && coop::world_actor_fire::IsFireClass(cls)) {   // a ground fire: its box, its size and its rate
         static_assert(coop::world_actor_fire::kBirthBytes <= sizeof(p.birth), "the fire's birth vars must fit the blob");
+        // The fire drill's red arm: the fire is sent with no birth content, so its mirror is made with the class defaults.
+        static const bool sBirthOff = coop::config::ResolveFlag(coop::config_registry::rows::fire_birth_off);
+        if (sBirthOff) return;
         if (coop::world_actor_fire::ReadBirth(actor, p.birth))
             p.birthLen = static_cast<uint8_t>(coop::world_actor_fire::kBirthBytes);
         else

@@ -33,7 +33,8 @@ enum class Tag : uint16_t {
     kHolidays = 14,     // the holidays drill: the host's word that the set is forced, the client's ready word, the verdict's end word
     kPropActDrill = 15, // the act drill's client-to-host step words: upright, grabbed and the verdict of a step
     kContent = 16,      // the content drill: the host's commands, the clients' reports of the object-content lane's events and the CRCs behind them
-    kCount = 17,
+    kPropActFire = 17,  // the fire drill: the prop the host names, the words that say the copy is bound, lit and judged
+    kCount = 18,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

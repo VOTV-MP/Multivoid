@@ -75,6 +75,10 @@ int g_applying = 0;   // the aspect's own write is running: the owner's ignite o
 sg::Verdict PrePeer(const sg::Call& c, unsigned& count, bool& said, const char* what) {
     if (g_applying > 0 || !coop::spawn_authority::IsActiveClientSession() || !OwnerCarriesFire(c.object))
         return sg::Verdict::Run;
+    if (ClientRunsOn()) {   // the drill's red arm: the body the copy would have been refused runs, and the drill sees it counted
+        ++g_counts.ranOn;
+        return sg::Verdict::Run;
+    }
     ++count;
     if (!said) {
         said = true;

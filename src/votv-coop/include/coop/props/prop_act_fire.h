@@ -39,6 +39,7 @@ struct Counts {
     unsigned spreadCancelled = 0;       // CLIENT: a copy's own spread cancelled
     unsigned igniteCancelled = 0;       // CLIENT: a copy's own `ignite_s` cancelled
     unsigned extinguishCancelled = 0;   // CLIENT: a copy's own `extinguish` cancelled
+    unsigned ranOn = 0;                 // CLIENT: a copy's own fire body that ran because the drill's red arm let it
 };
 Counts Read();
 
