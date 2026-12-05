@@ -727,6 +727,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"weatherfogcontroller_c", L"executeubergraph_weatherfogcontroller", L"weatherfogcontroller_c.executeubergraph_weatherfogcontroller", 0xd3c93c9d2749b427ull, 0x6a75f2e2cbb94012ull},
     {L"welltp_c", L"bndevt__welltp_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"welltp_c.bndevt__welltp_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x74e8e35f3c73acb2ull},
     {L"welltp_c", L"bndevt__welltp_sphere_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", L"welltp_c.bndevt__welltp_sphere_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", 0x164c4786b720ded5ull, 0xecc59812d9e3f13aull},
+    {L"whiteboard_c", L"initdraw", L"whiteboard_c.initdraw", 0xeeec01be40541a58ull, 0x85bc08cd5de5bfdaull},
+    {L"whiteboard_c", L"makert", L"whiteboard_c.makert", 0x6a2d5d90ab51fa2dull, 0x5868e61120ad6c7bull},
     {L"whiteboard_c", L"maketris", L"whiteboard_c.maketris", 0x24b4180e1efda7cdull, 0x427561425b0f0ad1ull},
     {L"widget", L"forcelayoutprepass", L"widget.forcelayoutprepass", 0x6a2d5d90ab51fa2dull, 0xcbf29ce484222325ull},
     {L"widget", L"invalidatelayoutandvolatility", L"widget.invalidatelayoutandvolatility", 0x6a2d5d90ab51fa2dull, 0xcbf29ce484222325ull},
