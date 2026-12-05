@@ -59,7 +59,10 @@ const wchar_t* ClassOf(Arm arm) {
     case Arm::Sticker: return L"sticker_C";
     case Arm::Candle: return L"candle_C";
     case Arm::Faucet: return L"faucet_C";
-    case Arm::Lights: return L"xmaslight_C";
+    case Arm::Lights:
+    case Arm::PutLights: return L"xmaslight_C";
+    case Arm::TakeCandle:
+    case Arm::PutCandle: return L"candle_C";
     default: return L"rug_C";
     }
 }
@@ -74,6 +77,13 @@ Arm CurrentArm() {
                : v == "lights"  ? Arm::Lights
                : v == "gone"    ? Arm::Gone
                : v == "join"    ? Arm::Join
+               : v == "put"     ? Arm::Put
+               : v == "put_candle" ? Arm::PutCandle
+               : v == "take"    ? Arm::Take
+               : v == "take_candle" ? Arm::TakeCandle
+               : v == "refused" ? Arm::Refused
+               : v == "forged"  ? Arm::Forged
+               : v == "put_lights" ? Arm::PutLights
                                 : Arm::Off;
     }();
     return arm;
@@ -160,8 +170,9 @@ void Tick(coop::net::Session* session) {
         g_ended = true;
         return;
     }
-    if (coop::roster::LocalIsHost()) HostTick(*session);
-    else ClientTick(*session);
+    const bool acts = IsActArm(CurrentArm());
+    if (coop::roster::LocalIsHost()) acts ? ActsHostTick(*session) : HostTick(*session);
+    else acts ? ActsClientTick(*session) : ClientTick(*session);
 }
 
 }  // namespace coop::dev::building_laid_drill::detail

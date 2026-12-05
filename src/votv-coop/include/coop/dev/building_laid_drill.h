@@ -6,6 +6,9 @@
 //              to that id, of the host's class (a string of lights with the host's point count).
 //   gone    -- the host makes a rug, the client says it holds its copy, the host destroys it; the copy is gone.
 //   join    -- the host makes a rug, a sticker, a candle and a faucet before the client joins; each is bound on the joiner.
+//   put, put_candle, take, take_candle, refused, forged, put_lights -- a client's own act, asked of the host
+//              (building_laid_ask); reds building_laid_ask_off, building_laid_commit_off, building_laid_reach_off and
+//              building_laid_grant_off.
 // Red: building_laid_family_off on the host (a laid piece's birth and join op are not sent): no copy, FAIL. A bound only
 // says INVALID.
 

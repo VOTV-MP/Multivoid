@@ -7,6 +7,7 @@
 
 #include "coop/element/registry.h"
 
+#include "coop/building/building_laid_ask.h"  // a client's put or take of a laid piece, asked of the host
 #include "coop/building/building_snapshot.h"  // the host's building pieces, to a joiner
 #include "coop/building/building_state.h"     // the host's walls and posters, born, changed and ended
 #include "coop/comms/chat_sync.h"
@@ -572,6 +573,36 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         std::memcpy(&chunk, msg.payload, sizeof(chunk));
         const int slot = msg.senderPeerSlot;
         ue_wrap::game_thread::Post([chunk, slot] { ::coop::building_state::OnChunk(chunk, slot); });
+        break;
+    }
+    case net::ReliableKind::BuildPieceAsk: {
+        // CLIENT->HOST: a client's put or take of a laid piece, or its done, a chunked blob; assembled and every field judged
+        // on the game thread (coop/building/building_laid_ask).
+        // The lane takes it on the host alone (building_laid_ask::OnChunk); a client never receives the kind (client_authorship).
+        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) {
+            UE_LOGW("event_feed: a laid piece ask of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::BlobChunkPayload chunk{};
+        std::memcpy(&chunk, msg.payload, sizeof(chunk));
+        const int slot = msg.senderPeerSlot;
+        ue_wrap::game_thread::Post([chunk, slot] { ::coop::building_laid_ask::OnChunk(chunk, slot); });
+        break;
+    }
+    case net::ReliableKind::BuildPieceAnswer: {
+        // HOST->the asker (coop/building/building_laid_ask). Exact length, the flags and the reason in range.
+        net::BuildPieceAnswerPayload p{};
+        if (msg.payloadLen != sizeof(p)) {  // a client's copy is refused at the host's edge (client_authorship); OnAnswer is a client's
+            UE_LOGW("event_feed: a laid piece answer of %zu bytes -- dropping", static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.granted > 1 || p.why > 10 || p.act < 1 || p.act > 4 || p.pad != 0) {
+            UE_LOGW("event_feed: a laid piece answer malformed -- dropping");
+            break;
+        }
+        ue_wrap::game_thread::Post([p] { ::coop::building_laid_ask::OnAnswer(p); });
         break;
     }
     default:

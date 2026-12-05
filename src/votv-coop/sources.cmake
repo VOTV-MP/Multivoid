@@ -240,6 +240,8 @@ set(VOTVCOOP_SOURCES
     src/coop/building/building_inert.cpp
     src/coop/building/building_nail.cpp
     src/coop/building/building_laid.cpp
+    src/coop/building/building_laid_ask.cpp
+    src/coop/building/building_laid_judge.cpp
     src/coop/element/element.cpp
     src/coop/element/object_scan_hub.cpp
     src/coop/element/element_deleter.cpp

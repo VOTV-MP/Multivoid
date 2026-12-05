@@ -83,6 +83,11 @@ Judged JudgeOne(uint32_t word) {
 
 }  // namespace
 
+int JudgeWord(uint32_t word) {
+    const Judged j = JudgeOne(word);
+    return j == Judged::Held ? 0 : j == Judged::Waits ? 1 : 2;
+}
+
 void ClientTick(coop::net::Session& s) {
     if (coop::players::Registry::Get().LocalPeerId() != 1) return;  // slot 1 is the drill's client; a second one only watches
     switch (g_c) {

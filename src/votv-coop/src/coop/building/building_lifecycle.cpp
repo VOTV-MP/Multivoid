@@ -6,6 +6,7 @@
 #include "coop/building/building_apply.h"
 #include "coop/building/building_birth.h"
 #include "coop/building/building_inert.h"
+#include "coop/building/building_laid_ask.h"
 #include "coop/building/building_nail.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/identity_destroy.h"  // RetireMirror
@@ -39,6 +40,7 @@ void OnWorldChange() noexcept {
     coop::building_birth::Clear();
     coop::building_apply::Clear();
     coop::building_nail::Clear();
+    coop::building_laid_ask::Clear();
     EL::BuildingMirrors().DrainAll();
     coop::building_adopt::Reset();
 }
@@ -49,6 +51,7 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     coop::building_birth::Install();
     coop::building_apply::Install();
+    coop::building_laid_ask::Install(session);
     if (!g_listening) {
         g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "building_lifecycle");
         if (!g_listening) UE_LOGE("building_lifecycle: the world-change list is full -- rows end only with their session");
@@ -70,12 +73,14 @@ void Tick() {
     coop::building_apply::Tick();
     coop::building_inert::TickWatches();
     coop::building_nail::TickWatches();
+    coop::building_laid_ask::Tick();
 }
 
 void OnSessionEnd() {
     coop::building_birth::Clear();
     coop::building_apply::Clear();
     coop::building_nail::Clear();
+    coop::building_laid_ask::Clear();
     const size_t rows = EL::BuildingMirrors().DrainAll();
     if (rows > 0) UE_LOGI("building_lifecycle: session end -- %zu piece row(s) dropped, the actors left as they are", rows);
 }

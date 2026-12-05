@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 346;
+inline constexpr uint16_t kProtocolVersion = 347;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1769,6 +1769,14 @@ enum class ReliableKind : uint16_t {
     // edge; the client may sweep the decals the host no longer holds (coop/interactables/grime_decal_client). Never relayed;
     // not pre-world. DecalDrainDonePayload.
     DecalDrainDone = 380,
+    // CLIENT->HOST: a client's put or take of a laid piece (a rug, a sticker, a candle, a faucet), cancelled at its entry
+    // and asked of the host (coop/building/building_laid_ask), or the grant's done with the record of the piece its own body
+    // laid. A chunked blob: u8 op (1 ask, 2 done), u32 seq, u8 act (1 put, 2 take), u8 kind; an ask's put then f32 place[3],
+    // its take u32 the piece's building element id; a done's put then u8 laid and the record. Never relayed; not pre-world.
+    BuildPieceAsk = 442,
+    // HOST->the asker: the host's answer to an ask: granted (the asker's own body runs the act and its done follows) or
+    // refused with the reason. Never relayed. BuildPieceAnswerPayload.
+    BuildPieceAnswer = 443,
 };
 
 #pragma pack(push, 1)
@@ -5949,6 +5957,17 @@ struct ShotCuePayload {
 };
 static_assert(sizeof(ShotCuePayload) == 41, "ShotCuePayload must be 41 bytes");
 static_assert(sizeof(ShotCuePayload) <= 256 - 20 - 8, "ShotCuePayload must fit in one reliable datagram");
+
+// The host's answer to a laid piece's ask (BuildPieceAnswer): the ask's seq, granted 1 or 0, the refusal's reason
+// (building_laid_ask's Why) and the ask's act.
+struct BuildPieceAnswerPayload {
+    uint32_t seq;
+    uint8_t  granted;
+    uint8_t  why;
+    uint8_t  act;
+    uint8_t  pad;  // zero
+};
+static_assert(sizeof(BuildPieceAnswerPayload) == 8, "BuildPieceAnswerPayload must be 8 bytes");
 
 #pragma pack(pop)
 

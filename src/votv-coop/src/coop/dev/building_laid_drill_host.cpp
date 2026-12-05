@@ -75,8 +75,7 @@ bool LayLights(void* lights, const ue_wrap::FVector& at) {
 void NoFields(void*, void*) {}
 
 bool Make(Arm arm, const ue_wrap::FVector& at) {
-    const CR::Resolved rc = CR::ResolveClass(ClassOf(arm), CR::AnyFamily(), CR::Load::Immediate);
-    void* const p = rc.cls ? E::SpawnActor(rc.cls, at, false, &NoFields, nullptr) : nullptr;
+    void* const p = MakeActor(ClassOf(arm), at);
     if (!p) return false;
     if (arm == Arm::Lights && !LayLights(p, at)) return false;
     Piece pc;
@@ -127,6 +126,11 @@ void SendWords(coop::net::Session& s) {
 }
 
 }  // namespace
+
+void* MakeActor(const wchar_t* cls, const ue_wrap::FVector& at) {
+    const CR::Resolved rc = CR::ResolveClass(cls, CR::AnyFamily(), CR::Load::Immediate);
+    return rc.cls ? E::SpawnActor(rc.cls, at, false, &NoFields, nullptr) : nullptr;
+}
 
 void HostTick(coop::net::Session& s) {
     switch (g_h) {
