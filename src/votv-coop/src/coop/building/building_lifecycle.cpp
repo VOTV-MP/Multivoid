@@ -55,8 +55,8 @@ void Install(coop::net::Session* session) {
     }
     if (!g_subscribed) {
         EL::death_seam::Install();
-        g_subscribed = EL::death_seam::Subscribe(EL::ElementType::Building, &OnPieceEnd);
-        if (!g_subscribed) UE_LOGW("building_lifecycle: the death seam took no subscription -- a piece's row is released with its session");
+        EL::death_seam::Subscribe(EL::ElementType::Building, &OnPieceEnd);
+        g_subscribed = true;
     }
 }
 

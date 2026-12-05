@@ -256,8 +256,6 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
 
 bool g_subscribed = false;
 bool g_announced = false;
-int  g_subscribeRetry = 0;
-bool g_subscribeWarned = false;
 bool g_notLiveSaid = false;                         // a mirror that was not live has been said
 uint32_t g_adoptedKickSkips = 0;                    // the per-viewer kicks left out for a twin whose BeginPlay ran
 ue_wrap::ObjKeyedCache<bool, 16> g_namesPendingSaid;   // the classes born before the parked names resolved, said
@@ -416,20 +414,9 @@ void Install() {
         if (!w.registered) w.registered = sg::WatchName(*w.row, w.tag, &OnGraphPre, nullptr);
         registered = registered && w.registered;
     }
-    // A refused Subscribe is said once, then retried quietly on every 120th call.
-    if (!g_subscribed) {
-        if (g_subscribeRetry > 0) {
-            --g_subscribeRetry;
-        } else if (EL::death_seam::Install()) {
-            g_subscribed = EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
-            if (!g_subscribed) {
-                if (!g_subscribeWarned) {
-                    g_subscribeWarned = true;
-                    UE_LOGW("npc_mirror_brain: the death seam took no subscription for creatures -- retried");
-                }
-                g_subscribeRetry = 120;
-            }
-        }
+    if (!g_subscribed && EL::death_seam::Install()) {
+        EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
+        g_subscribed = true;
     }
     if (registered && g_subscribed && !g_announced) {
         g_announced = true;

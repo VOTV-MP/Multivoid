@@ -45,8 +45,6 @@ bool g_watchInstalled = false;
 bool g_watchLive = false;
 bool g_subscribed = false;
 bool g_announced = false;
-int  g_subscribeRetry = 0;
-bool g_subscribeWarned = false;
 int  g_libCdoRetry = 0;
 bool g_libCdoWarned = false;
 
@@ -211,20 +209,9 @@ void Install(coop::net::Session* session) {
             }
         }
     }
-    // A refused Subscribe is said once, then retried quietly on every 120th call.
-    if (!g_subscribed) {
-        if (g_subscribeRetry > 0) {
-            --g_subscribeRetry;
-        } else if (EL::death_seam::Install()) {
-            g_subscribed = EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
-            if (!g_subscribed) {
-                if (!g_subscribeWarned) {
-                    g_subscribeWarned = true;
-                    UE_LOGW("creature_event_relay: the death seam took no subscription for creatures -- retried");
-                }
-                g_subscribeRetry = 120;
-            }
-        }
+    if (!g_subscribed && EL::death_seam::Install()) {
+        EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
+        g_subscribed = true;
     }
     if (g_watchLive && g_subscribed && !g_announced) {
         g_announced = true;
