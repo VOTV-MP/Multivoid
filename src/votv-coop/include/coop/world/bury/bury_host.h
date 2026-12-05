@@ -43,6 +43,9 @@ void OnResetEdge(int slot);
 // The slot left: it holds nothing.
 void OnPeerLeft(int slot);
 
+// The session's end: says how many mounds ended by their level streaming out, and forgets the count.
+void OnDisconnect();
+
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill): a birth the family drain met, called with its id and actor before the row
 // goes to any slot; a slot's drain, called just before its drain-done with the ids the drain owes it (its snapshot and the
 // births queued meanwhile); and the live actor of an id, or null. Game thread.

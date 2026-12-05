@@ -23,6 +23,7 @@ void Tick() {
 
 void OnDisconnect() {
     coop::bury_choke::OnDisconnect();
+    coop::bury_host::OnDisconnect();
 }
 
 }  // namespace coop::bury_sync

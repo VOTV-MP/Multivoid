@@ -78,6 +78,8 @@ size_t g_longestName = 0;                      // the longest printable name met
 uint32_t g_overName = 0;                       // rows whose name crossed as a hash: past the wire's bound, not printable ASCII, or unread
 uint32_t g_noPropEid = 0;                      // grab mounds whose prop had no element id at a row: queued until the prop lane mints it
 uint32_t g_partialRows = 0;                    // rows sent with a field unread (it crosses as its default)
+uint32_t g_streamedOut = 0;                     // mounds that ended by their level streaming out
+bool g_streamSaid = false;
 uint32_t g_unplaced = 0;                       // mounds whose class reads and place does not: no row can be made
 std::atomic<uint32_t> g_minted{0};             // the prop lane's mints since the last tick (its callback may run on any thread)
 
@@ -277,12 +279,21 @@ void OnDrain(coop::net::Session*) {
     }
 }
 
-// A mound ended: told to the slots that were sent its row, and forgotten.
+// A mound ended: told to the slots that were sent its row, and forgotten. A stream-out of its level is an end too, as grime treats a
+// decal's (coop/interactables/grime_decal_host.cpp:183-190): a mound that leaves with its level holds no place for peers to keep.
+// Nothing is measured of a mound streaming out, so each is counted and the first said.
 void OnMoundEnd(const DS::ActorEnd& end) {
     if (!OnHost()) return;
     const auto at = g_byActor.find(end.actor);
     if (at == g_byActor.end()) return;
     const uint32_t id = at->second;
+    if (end.streamedOut) {
+        ++g_streamedOut;
+        if (!g_streamSaid) {
+            g_streamSaid = true;
+            UE_LOGI("bury: a host mound's level streamed out -- its mound ends (counted; none was measured before)");
+        }
+    }
     const auto e = g_byId.find(id);
     const bool same = e != g_byId.end() && e->second.ref.Raw() == end.actor;
     g_byActor.erase(at);
@@ -441,6 +452,12 @@ void OnResetEdge(int slot) {
     for (void* actor : held)
         if (const uint32_t id = Meet(actor)) sl.queue.push_back(id);
     UE_LOGI("bury: slot %d reset edge -- %zu mound(s) queued for its drain", slot, sl.queue.size());
+}
+
+void OnDisconnect() {
+    if (g_streamedOut != 0) UE_LOGI("bury: this session, %u host mound(s) ended by their level streaming out", g_streamedOut);
+    g_streamedOut = 0;
+    g_streamSaid = false;
 }
 
 void OnPeerLeft(int slot) {

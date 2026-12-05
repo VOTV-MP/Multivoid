@@ -19,7 +19,7 @@ void Install(coop::net::Session* session);
 // boundary's window of refusals.
 void Tick();
 
-// The session's end: the choke's counts are said and forgotten.
+// The session's end: the choke's refused counts and the host's streamed-out count are said and forgotten.
 void OnDisconnect();
 
 }  // namespace coop::bury_sync
