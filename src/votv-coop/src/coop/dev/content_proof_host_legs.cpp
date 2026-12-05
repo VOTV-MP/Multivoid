@@ -164,7 +164,9 @@ void CrossJudge(coop::net::Session& s, const Ev& e) {
         return Fail("the loser of the crossing claim sent a picture and the host refused it (reason %u)", e.aux);
     if (e.code == PCaptured && e.who == c.holder) { c.capW = true; c.cW = e.crc; }
     else if (e.code == HApplied && e.slot == c.holder) { c.host = true; c.cH = e.crc; }
-    else if (e.code == PApplied && c.loser >= 0 && e.who == c.loser) { c.appL = true; c.cL = e.crc; }
+    // A lost race is answered with the board as it stands (the push-back), before the winner's stroke: the loser's copy
+    // judged is the one it applies after the host applied the winner's picture.
+    else if (e.code == PApplied && c.loser >= 0 && e.who == c.loser && c.host) { c.appL = true; c.cL = e.crc; }
     else return;
     if (c.capW && c.host && c.cW != c.cH) return Fail("the holder's capture (CRC %08x) and the host's board (%08x) differ", c.cW, c.cH);
     if (c.appL && c.host && c.cL != c.cH) return Fail("the loser's board after the host's copy (CRC %08x) differs from the host's (%08x)", c.cL, c.cH);
