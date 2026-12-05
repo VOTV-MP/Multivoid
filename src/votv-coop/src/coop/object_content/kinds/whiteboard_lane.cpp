@@ -315,7 +315,10 @@ void LaneTick() {
     if (!g_initWatched) g_initWatched = SG::WatchName(kRowInitDraw, kWatchTag, &OnInitDrawPre, &OnInitDrawPost);
     if (!g_rtWatched) g_rtWatched = SG::WatchName(kRowMakeRt, kWatchTag, nullptr, &OnMakeRtPost);
     Key gone = 0;
-    while (TakeGone(gone)) DropBoard(gone);
+    while (TakeGone(gone)) {
+        OnObjectGone(kKind, gone);
+        DropBoard(gone);
+    }
 }
 
 void DropBoard(Key key) {

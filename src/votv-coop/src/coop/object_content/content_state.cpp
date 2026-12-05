@@ -49,6 +49,22 @@ Snapshot g_disk;                              // the revisions at the host's las
 Snapshot g_snap[coop::players::kMaxPeers];        // per joiner: at the cut of its world
 bool     g_snapSet[coop::players::kMaxPeers] = {};
 
+// A row that holds nothing but what the host announced: no revision of this peer's own, no capture, no fan-out owed.
+bool AnnounceOnly(const Board& x) { return x.hasAnnounced && x.rev == 0 && !x.cached && !x.dirty; }
+
+// Before a new row is made for an announce: past kAnnounceRowsMax such rows, the oldest announce's row goes (a host that
+// names key after key cannot grow the table; an announce may come before its object's birth, so no object is required).
+void DropOldestAnnounceOnly() {
+    size_t n = 0;
+    Boards::iterator oldest = g_boards.end();
+    for (Boards::iterator it = g_boards.begin(); it != g_boards.end(); ++it) {
+        if (!AnnounceOnly(it->second)) continue;
+        ++n;
+        if (oldest == g_boards.end() || it->second.announcedAtMs < oldest->second.announcedAtMs) oldest = it;
+    }
+    if (n >= kAnnounceRowsMax) g_boards.erase(oldest);
+}
+
 Snapshot Revisions() {
     Snapshot s;
     for (const auto& kv : g_boards)
@@ -156,6 +172,7 @@ void TakeDue(uint64_t nowMs, int peers, std::vector<Due>& out) {
 }
 
 void NoteAnnounced(BoardKey b, uint32_t rev, uint8_t endingSlot, uint8_t mySlot, uint64_t nowMs) {
+    if (g_boards.find(b) == g_boards.end()) DropOldestAnnounceOnly();
     Board& x = g_boards[b];
     const bool newer = !x.hasAnnounced || Newer(rev, x.announced);
     if (newer) {
@@ -172,6 +189,32 @@ void NoteApplied(BoardKey b, uint32_t rev) {
     Board& x = g_boards[b];
     if (!Newer(x.applied, rev)) x.applied = rev;  // an older copy never moves it back
 }
+
+bool Heard(BoardKey b, uint32_t rev) {
+    const auto it = g_boards.find(b);
+    return it != g_boards.end() && it->second.hasAnnounced && !Newer(rev, it->second.announced);
+}
+
+bool AnnouncedNewerThan(BoardKey b, uint32_t rev) {
+    const auto it = g_boards.find(b);
+    return it != g_boards.end() && it->second.hasAnnounced && Newer(it->second.announced, rev);
+}
+
+void Forget(BoardKey b) {
+    const auto it = g_boards.find(b);
+    if (it == g_boards.end()) return;
+    Board& x = it->second;
+    if (x.rev == 0 && !x.cached && !x.dirty) {
+        g_boards.erase(it);
+        return;
+    }
+    x.hasAnnounced = false;
+    x.announced = 0;
+    x.applied = 0;
+    x.boundSaid = false;
+}
+
+size_t RowCount() { return g_boards.size(); }
 
 void Settle(BoardKey b) {
     if (dev::Red().gateOpenOff) return;   // the drill's red (never set in play): a copy's end opens nothing

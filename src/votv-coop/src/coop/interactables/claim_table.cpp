@@ -162,7 +162,7 @@ void FollowOccupant(coop::net::Session* s, uint8_t slot) {
 }
 
 // A message of the table to one peer.
-void SendTo(coop::net::Session* s, int toSlot, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen,
+bool SendTo(coop::net::Session* s, int toSlot, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen,
             uint8_t reason, uint32_t rev = 0) {
     coop::net::DeviceClaimPayload p{};
     WireKeyFromString(key, p.key);
@@ -171,7 +171,7 @@ void SendTo(coop::net::Session* s, int toSlot, const std::wstring& key, uint8_t 
     p.gen = gen;
     p.reason = reason;
     p.rev = rev;
-    s->SendReliableToSlot(toSlot, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
+    return s->SendReliableToSlot(toSlot, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
 }
 
 // HOST: a claim of a client the host refuses: counted, and answered with an op 4 within the slot's reply cap.
@@ -277,8 +277,8 @@ void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uin
     }
 }
 
-void SendAnnounce(coop::net::Session* s, int toSlot, const std::wstring& key, uint32_t rev) {
-    SendTo(s, toSlot, key, coop::net::kAnnounceNoHolder, coop::net::claim_op::kRelease, 0, 0, rev);
+bool SendAnnounce(coop::net::Session* s, int toSlot, const std::wstring& key, uint32_t rev) {
+    return SendTo(s, toSlot, key, coop::net::kAnnounceNoHolder, coop::net::claim_op::kRelease, 0, 0, rev);
 }
 
 GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause) {

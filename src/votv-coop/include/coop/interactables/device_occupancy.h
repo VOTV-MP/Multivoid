@@ -134,8 +134,8 @@ void RegisterFreeRev(FreeRevFn fn);
 
 // HOST: announce the revision `rev` of `key` to `peerSlot` alone: an op 0 with the slot kAnnounceNoHolder. No row is
 // written or erased on the receiver and its observer's FreedHere does not fire; the receiver's RegisterFreeRev fns hear
-// it. Not the host's own slot, and nothing on a client. Game thread.
-void AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev);
+// it. Not the host's own slot, and nothing on a client. True when the send took it; false when no word was sent. Game thread.
+bool AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev);
 
 // HOST: the lane that owns the keys beginning with `prefix` hears each verdict the host sends that ends or refuses a claim
 // of such a key: `op` is claim_op::kEnded (3, the host ended the claim after its bound; `slot` is the holder it ended) or

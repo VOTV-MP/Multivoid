@@ -1,14 +1,17 @@
 // coop/object_content/content_selftest.cpp -- the un-gated selftest of the object-content lane's pure parts, run once per
-// process (shape: coop/net/bulk/bulk_selftest.cpp): the PNG structure walk on pinned bytes, and the revision tables the
-// host numbers and a client gates on. The parts that need a session, an object or a link are the drill's.
+// process (shape: coop/net/bulk/bulk_selftest.cpp): the PNG structure walk on pinned bytes, the revision tables the
+// host numbers and a client gates on, and the client's held list (a copy waits for the host's announce). The parts that
+// need a session, an object or a link are the drill's.
 
 #include "coop/object_content/content_detail.h"
 
 #include "coop/net/crc32.h"
+#include "coop/net/net_clock.h"
 #include "coop/object_content/formats/png.h"
 #include "ue_wrap/core/log.h"
 
 #include <cstring>
+#include <memory>
 #include <mutex>
 
 namespace coop::object_content {
@@ -17,6 +20,7 @@ namespace {
 using Bytes = std::vector<uint8_t>;
 using detail::BoardKey;
 namespace S = detail::state;
+namespace J = detail::join;
 
 struct Checker {
     int pass = 0;
@@ -149,10 +153,98 @@ void TestRevisions(Checker& check) {
     S::Clear();
 }
 
+// A host's copy of `rev` of `b`, as a client holds it; no adapter is registered for kind 7, so a copy that passes the
+// announce check ends at "no object", which is how the test sees it was released.
+detail::Copy HostCopy(BoardKey b, uint32_t rev, const detail::B::BytesPtr& bytes) {
+    detail::Copy c;
+    c.board = b;
+    c.rev = rev;
+    c.bytes = bytes;
+    return c;
+}
+
+bool WaitsFor(BoardKey b, J::Why why) {
+    J::Why w = J::Why::NoObject;
+    return J::HeldWhy(b, w) && w == why;
+}
+
+void TestAnnounceHold(Checker& check) {
+    constexpr Kind kKind = 7;
+    constexpr uint8_t kAuthor = 2, kMe = 1;
+    S::Clear();
+    J::ClearHeld();
+    const uint64_t t0 = coop::net::NowMs();
+    const detail::B::BytesPtr small = std::make_shared<const detail::B::Bytes>(16, uint8_t{0});
+
+    // A copy is held until its revision is announced here.
+    const BoardKey a{kKind, 100};
+    const detail::Copy ca = HostCopy(a, 3, small);
+    check(detail::sink::ApplyCopy(ca) == detail::sink::Applied::WaitAnnounce, "a host's copy of a revision never announced waits");
+    detail::Copy theirs = ca;
+    theirs.src = 2;
+    check(detail::sink::ApplyCopy(theirs) != detail::sink::Applied::WaitAnnounce, "a client's picture on the host is not ordered by an announce");
+    J::Hold(ca, J::Why::WaitAnnounce);
+    J::TickHeld(t0);
+    check(J::HeldCount() == 1 && WaitsFor(a, J::Why::WaitAnnounce), "a held copy stays held while nothing is announced");
+    S::NoteAnnounced(a, 2, kAuthor, kMe, t0);
+    J::NoteAnnounce(a);
+    J::TickHeld(t0 + 1);
+    check(WaitsFor(a, J::Why::WaitAnnounce), "an announce of an older revision does not release it");
+    S::NoteAnnounced(a, 3, kAuthor, kMe, t0 + 2);
+    J::NoteAnnounce(a);
+    J::TickHeld(t0 + 3);
+    check(WaitsFor(a, J::Why::NoObject), "the announce of its revision releases it to the next wait");
+    J::ClearHeld();
+
+    // A newer announce drops it and leaves the gate shut.
+    const BoardKey b{kKind, 101};
+    J::Hold(HostCopy(b, 3, small), J::Why::WaitAnnounce);
+    S::NoteAnnounced(b, 4, kAuthor, kMe, t0 + 4);
+    J::NoteAnnounce(b);
+    J::TickHeld(t0 + 5);
+    check(J::HeldCount() == 0, "an announce of a newer revision drops the held copy");
+    check(S::GateBlocked(b, t0 + 6, 1), "a copy dropped for a newer announce does not open the pen-down gate");
+
+    // The bound: dropped, never applied.
+    const BoardKey c{kKind, 102};
+    J::Hold(HostCopy(c, 5, small), J::Why::WaitAnnounce);
+    J::TickHeld(t0 + J::kAnnounceWaitMs - 1);
+    check(WaitsFor(c, J::Why::WaitAnnounce), "a copy waits for its announce up to the bound");
+    J::TickHeld(coop::net::NowMs() + J::kAnnounceWaitMs + 1);
+    check(J::HeldCount() == 0 && !S::Heard(c, 5), "a copy whose announce never came is dropped at the bound");
+
+    // A board's death drops its copy and what was heard of it.
+    const BoardKey d{kKind, 103};
+    S::NoteAnnounced(d, 1, kAuthor, kMe, t0 + 7);
+    J::Hold(HostCopy(d, 1, small), J::Why::CanvasOpen);
+    OnObjectGone(kKind, 103);
+    check(J::HeldCount() == 0 && !S::Heard(d, 0), "the death of a board drops its held copy and its row");
+
+    // The caps: copies, bytes, and the rows an announce alone makes.
+    S::Clear();
+    J::ClearHeld();
+    for (uint32_t i = 0; i < J::kHeldMax + 6; ++i) J::Hold(HostCopy(BoardKey{kKind, 200 + i}, 1, small), J::Why::WaitAnnounce);
+    check(J::HeldCount() == J::kHeldMax && !WaitsFor(BoardKey{kKind, 200}, J::Why::WaitAnnounce) &&
+              WaitsFor(BoardKey{kKind, 200 + J::kHeldMax + 5}, J::Why::WaitAnnounce),
+          "the held copies are at most kHeldMax, the oldest dropped");
+    J::ClearHeld();
+    const detail::B::BytesPtr big = std::make_shared<const detail::B::Bytes>(3u * 1024u * 1024u, uint8_t{0});
+    for (uint32_t i = 0; i < 7; ++i) J::Hold(HostCopy(BoardKey{kKind, 300 + i}, 1, big), J::Why::WaitAnnounce);
+    check(J::HeldBytes() <= J::kHeldMaxBytes && J::HeldCount() == 5 && !WaitsFor(BoardKey{kKind, 300}, J::Why::WaitAnnounce),
+          "the held copies are at most kHeldMaxBytes, the oldest dropped");
+    J::ClearHeld();
+    for (uint32_t i = 0; i < S::kAnnounceRowsMax + 44; ++i) S::NoteAnnounced(BoardKey{kKind, 1000 + i}, 1, kAuthor, kMe, t0 + i);
+    check(S::RowCount() == S::kAnnounceRowsMax && !S::Heard(BoardKey{kKind, 1000}, 0) &&
+              S::Heard(BoardKey{kKind, 1000 + S::kAnnounceRowsMax + 43}, 0),
+          "the rows an announce alone makes are at most kAnnounceRowsMax, the oldest dropped");
+    S::Clear();
+}
+
 bool RunSelftestBody() {
     Checker check;
     TestPngWalk(check);
     TestRevisions(check);
+    TestAnnounceHold(check);
     if (check.pass == check.total) {
         UE_LOGI("object_content selftest: ALL PASS (%d checks)", check.total);
         return true;

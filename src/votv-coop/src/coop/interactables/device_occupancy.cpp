@@ -564,11 +564,11 @@ void NoteHostVerdict(const std::wstring& key, uint8_t slot, uint8_t op, uint8_t 
     }
 }
 
-void AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev) {
+bool AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev) {
     auto* s = ActiveSession();
-    if (!s || !key || s->role() != coop::net::Role::Host || !s->connected()) return;
-    if (peerSlot < 1 || peerSlot >= coop::net::kMaxPeers) return;   // a client's slot: never the host's own
-    claim_table::SendAnnounce(s, peerSlot, key, rev);
+    if (!s || !key || s->role() != coop::net::Role::Host || !s->connected()) return false;
+    if (peerSlot < 1 || peerSlot >= coop::net::kMaxPeers) return false;   // a client's slot: never the host's own
+    return claim_table::SendAnnounce(s, peerSlot, key, rev);
 }
 
 bool LocalHolds(const wchar_t* key) {

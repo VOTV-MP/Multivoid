@@ -4,12 +4,16 @@
 // one stream at a time, the next on the previous one's End, a newer entry of the same object replacing a queued one. A
 // joiner's set is filled at its world-ready from the revisions newer than its save's snapshot; a change fans out into every
 // ready peer's set; a refused picture is answered by putting the host's own into the sender's.
-// CLIENT: a copy that cannot land yet is HELD -- its object has not been born, or a local canvas is open on it -- at most
-// kHeldMax of them, and lands when the object's birth is announced, its kind learns its key, or the canvas closes. Game thread.
+// CLIENT: a copy that cannot land yet is HELD -- its object has not been born, a local canvas is open on it, or the host has
+// not yet announced its revision here (the claim rows it sent before the announce are then mirrored: Default is ordered) --
+// at most kHeldMax of them and kHeldMaxBytes, and lands when the object's birth is announced, its kind learns its key, the
+// canvas closes, or the announce arrives. A copy whose announce does not come within kAnnounceWaitMs is dropped, never
+// applied; one whose board dies, or whose announce is superseded by a newer one, is dropped without opening the gate.
+// Game thread.
 
 #include "coop/object_content/content_detail.h"
 
-#include "coop/interactables/device_occupancy.h"  // AnnounceRev: the host's word of a revision to a joiner
+#include "coop/interactables/device_occupancy.h"  // AnnounceRev: the host's word of a revision to a peer
 #include "coop/net/net_clock.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/player/slot_count.h"  // kMaxPeers
@@ -22,9 +26,6 @@ namespace coop::object_content {
 namespace detail::join {
 namespace {
 
-// The most copies a peer holds for objects or canvases that are not ready. The oldest goes first, and its fate settles the
-// gate as any end of a copy does.
-constexpr size_t kHeldMax = 64;
 // The most objects one peer's send set names: the host's boards are few, and a set that outgrows this is not a board's.
 constexpr size_t kSetMax = 256;
 
@@ -40,11 +41,47 @@ struct PeerSet {
 PeerSet g_sets[coop::players::kMaxPeers];
 
 struct Held {
-    Copy copy;
-    Why  why = Why::NoObject;
+    Copy     copy;
+    Why      why = Why::NoObject;
+    uint64_t heldAtMs = 0;      // when it was first held: a wait for an announce is bounded from here
 };
 std::vector<Held> g_held;       // oldest first
 bool              g_birth = false;
+bool              g_announce = false;   // an announce of a held copy's board was heard since the last tick
+
+// A copy held for an announce or for a board's death leaves the list; `settle` says whether its end opens the pen-down gate
+// (a copy superseded by a newer announce keeps the gate shut: the newer copy is coming).
+void DropAt(size_t i, const char* why, bool settle) {
+    const Held h = g_held[i];
+    g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
+    if (settle) state::Settle(h.copy.board);
+    UE_LOGI("object_content: the held copy of board %016llx (revision %u) is dropped: %s",
+            static_cast<unsigned long long>(h.copy.board.key), h.copy.rev, why);
+}
+
+// Tries the held copy at `i` again. True when it left the list (applied, or refused for good).
+bool Retry(size_t i) {
+    Held& h = g_held[i];
+    const Why was = h.why;
+    const BoardKey board = h.copy.board;
+    const uint32_t rev = h.copy.rev;
+    const sink::Applied r = sink::ApplyCopy(h.copy);
+    switch (r) {
+    case sink::Applied::WaitNoObject: h.why = Why::NoObject; break;
+    case sink::Applied::WaitCanvas:   h.why = Why::CanvasOpen; break;
+    case sink::Applied::WaitAnnounce: h.why = Why::WaitAnnounce; break;
+    case sink::Applied::Done:
+    case sink::Applied::Refused:      break;
+    }
+    const bool left = r == sink::Applied::Done || r == sink::Applied::Refused;
+    if (was == Why::WaitAnnounce && r != sink::Applied::WaitAnnounce)
+        UE_LOGI("object_content: the held copy of board %016llx (revision %u) is released: the host's announce of it arrived",
+                static_cast<unsigned long long>(board.key), rev);
+    if (left) g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
+    return left;
+}
+
+size_t BytesOf(const Held& h) { return h.copy.bytes ? h.copy.bytes->size() : 0; }
 
 // The stream to `slot` ended: its place is free for the next entry.
 void OnEnd(int slot, B::Handle h, const B::SendStatus& st) {
@@ -87,6 +124,16 @@ void Pump(uint64_t nowMs) {
         PeerSet& ps = g_sets[slot];
         if (ps.queue.empty() || ps.inflight.Valid() || !s->IsSlotWorldReady(slot)) continue;
         for (auto it = ps.queue.begin(); it != ps.queue.end();) {
+            // A picture is streamed together with the host's announce of its revision, which the peer waits for before it applies:
+            // a board with no claim key cannot be announced, so its picture is not sent.
+            const Adapter* const a = Find(it->board.kind);
+            wchar_t claimKey[48];
+            if (!a || !a->claimKeyOf || !a->claimKeyOf(it->board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) {
+                UE_LOGW("object_content: board %016llx of kind %u has no claim key: its picture is not sent to slot %d",
+                        static_cast<unsigned long long>(it->board.key), static_cast<unsigned>(it->board.kind), slot);
+                it = ps.queue.erase(it);
+                continue;
+            }
             state::Picture pic;
             const state::Got got = state::Capture(it->board, nowMs, pic);
             if (got == state::Got::NoObject) {
@@ -100,6 +147,16 @@ void Pump(uint64_t nowMs) {
             const B::Handle h = send::SendTo(slot, it->board, pic.rev, pic.bytes,
                                              [slot](B::Handle handle, const B::SendStatus& st) { OnEnd(slot, handle, st); });
             if (!h.Valid()) break;  // no sender is up: the next tick asks again
+            // The announce goes after the stream is valid (an invalid one is asked again, and an announce first would repeat),
+            // on the Default lane behind every claim row queued for the slot before it. Every stream to a peer passes here:
+            // the live fan-out, a push-back, the join seed, a re-seed, the answer to a failed picture. The stream is never
+            // left without its announce: the peer would hold the picture for nothing.
+            if (!coop::device_occupancy::AnnounceRev(slot, claimKey, pic.rev)) {
+                B::Cancel(h);
+                UE_LOGW("object_content: the announce of board %016llx (revision %u) to slot %d was not sent: its stream is "
+                        "cancelled and asked again", static_cast<unsigned long long>(it->board.key), pic.rev, slot);
+                break;
+            }
             budget::Spend(nowMs, it->board, it->src, pic.bytes->size());
             dev::Event out(dev::Seen::StreamOut, it->board.kind, it->board.key, slot, pic.rev);
             out.bytes = pic.bytes->data();
@@ -130,12 +187,32 @@ void Hold(const Copy& c, Why why) {
         g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
         break;
     }
-    if (g_held.size() >= kHeldMax) {
+    g_held.push_back(Held{c, why, coop::net::NowMs()});
+    if (why == Why::WaitAnnounce)
+        UE_LOGI("object_content: the copy of board %016llx (revision %u) is held until the host announces it",
+                static_cast<unsigned long long>(c.board.key), c.rev);
+    while (g_held.size() > 1 && (g_held.size() > kHeldMax || HeldBytes() > kHeldMaxBytes)) {
         state::Settle(g_held.front().copy.board);
         Refused(-1, "a copy dropped from the held ones: more than the cap waited");
         g_held.erase(g_held.begin());
     }
-    g_held.push_back(Held{c, why});
+}
+
+size_t HeldCount() { return g_held.size(); }
+
+size_t HeldBytes() {
+    size_t n = 0;
+    for (const Held& h : g_held) n += BytesOf(h);
+    return n;
+}
+
+bool HeldWhy(BoardKey b, Why& out) {
+    for (const Held& h : g_held)
+        if (h.copy.board == b) {
+            out = h.why;
+            return true;
+        }
+    return false;
 }
 
 void NoteBirth(void* cls) {
@@ -159,49 +236,65 @@ void NoteKnown(BoardKey b) {
     }
 }
 
-void TickHeld() {
-    if (!g_birth) return;
+void NoteAnnounce(BoardKey b) {
+    if (g_announce) return;
+    for (const Held& h : g_held) {
+        if (h.why == Why::WaitAnnounce && h.copy.board == b) {
+            g_announce = true;
+            return;
+        }
+    }
+}
+
+void TickHeld(uint64_t nowMs) {
+    const bool birth = g_birth;
+    const bool announce = g_announce;
     g_birth = false;
+    g_announce = false;
     for (size_t i = 0; i < g_held.size();) {
-        Held& h = g_held[i];
-        if (h.why != Why::NoObject) {
-            ++i;
+        const Held& h = g_held[i];
+        if (h.why == Why::WaitAnnounce) {
+            // A newer announce than the held copy's: a newer copy is coming, so this one never lands and the gate stays shut.
+            if (announce && state::AnnouncedNewerThan(h.copy.board, h.copy.rev)) {
+                DropAt(i, "the host announced a newer revision", false);
+                continue;
+            }
+            if (announce && Retry(i)) continue;
+            // Fail closed: applying on a timer would bring back the race the hold exists to close.
+            if (g_held[i].why == Why::WaitAnnounce && nowMs > g_held[i].heldAtMs &&
+                nowMs - g_held[i].heldAtMs >= kAnnounceWaitMs) {
+                UE_LOGW("object_content: the host did not announce revision %u of board %016llx within %llu ms",
+                        g_held[i].copy.rev, static_cast<unsigned long long>(g_held[i].copy.board.key),
+                        static_cast<unsigned long long>(kAnnounceWaitMs));
+                DropAt(i, "no announce came", true);
+                continue;
+            }
+        } else if (birth && h.why == Why::NoObject && Retry(i)) {
             continue;
         }
-        const sink::Applied r = sink::ApplyCopy(h.copy);
-        if (r == sink::Applied::WaitNoObject) {
-            ++i;
-        } else if (r == sink::Applied::WaitCanvas) {
-            h.why = Why::CanvasOpen;
-            ++i;
-        } else {
-            g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
-        }
+        ++i;
     }
 }
 
 void CanvasClosed(BoardKey b) {
     for (size_t i = 0; i < g_held.size();) {
-        Held& h = g_held[i];
-        if (!(h.copy.board == b) || h.why != Why::CanvasOpen) {
-            ++i;
-            continue;
-        }
-        const sink::Applied r = sink::ApplyCopy(h.copy);
-        if (r == sink::Applied::WaitCanvas) {
-            ++i;
-        } else if (r == sink::Applied::WaitNoObject) {
-            h.why = Why::NoObject;
-            ++i;
-        } else {
-            g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
-        }
+        const Held& h = g_held[i];
+        if (!(h.copy.board == b) || h.why != Why::CanvasOpen || !Retry(i)) ++i;
+    }
+}
+
+void DropHeldOf(BoardKey b) {
+    for (size_t i = 0; i < g_held.size(); ++i) {
+        if (!(g_held[i].copy.board == b)) continue;
+        DropAt(i, "its board is gone", false);
+        return;
     }
 }
 
 void ClearHeld() {
     g_held.clear();
     g_birth = false;
+    g_announce = false;
 }
 
 }  // namespace detail::join
@@ -214,7 +307,8 @@ void OnPeerWorldReady(int slot) {
         const Adapter* const a = Find(o.board.kind);
         wchar_t claimKey[48];
         if (!a || !a->claimKeyOf(o.board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) continue;
-        // The revision first, so the joiner's pen-down waits for the copy; then the copy.
+        // The revision first, so the joiner's pen-down waits for the copy; then the copy (whose own stream announces again, which
+        // is what the joiner's apply waits for: this one only starts the gate before the stream does).
         coop::device_occupancy::AnnounceRev(slot, claimKey, o.rev);
         dev::Note(dev::Event(dev::Seen::Owed, o.board.kind, o.board.key, slot, o.rev));
         // The drill's red (never set in play): the joiner is told of the revision and is sent no copy.
@@ -245,5 +339,11 @@ void QueueBoardTo(int slot, Kind kind, Key key) { detail::join::Enqueue(slot, de
 void OnCanvasClosed(Kind kind, Key key) { detail::join::CanvasClosed(detail::BoardKey{kind, key}); }
 
 void OnObjectKnown(Kind kind, Key key) { detail::join::NoteKnown(detail::BoardKey{kind, key}); }
+
+void OnObjectGone(Kind kind, Key key) {
+    const detail::BoardKey b{kind, key};
+    detail::join::DropHeldOf(b);
+    detail::state::Forget(b);
+}
 
 }  // namespace coop::object_content

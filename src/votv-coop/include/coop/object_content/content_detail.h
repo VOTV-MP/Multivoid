@@ -101,6 +101,15 @@ void TakeDue(uint64_t nowMs, int peers, std::vector<Due>& out);
 // A client's side of the revision: what the host announced, what this peer applied, and the gate they make.
 void NoteAnnounced(BoardKey b, uint32_t rev, uint8_t endingSlot, uint8_t mySlot, uint64_t nowMs);
 void NoteApplied(BoardKey b, uint32_t rev);
+// Whether the host announced revision `rev` of the board or a newer one (the order a picture waits for); and whether it
+// announced one strictly newer than `rev` (a picture of `rev` waiting for its announce is then superseded).
+bool Heard(BoardKey b, uint32_t rev);
+bool AnnouncedNewerThan(BoardKey b, uint32_t rev);
+// The board is gone: what this peer heard of it goes (a row that holds the host's own numbers keeps those).
+void Forget(BoardKey b);
+// The rows that hold only an announce are at most this many, the oldest dropped: a host cannot grow the table by naming keys.
+inline constexpr size_t kAnnounceRowsMax = 256;
+size_t RowCount();
 // Every fate of a board's copy that is not its applying: the gate opens to what was announced.
 void Settle(BoardKey b);
 bool GateBlocked(BoardKey b, uint64_t nowMs, int peers);
@@ -136,18 +145,32 @@ void Pump(uint64_t nowMs);
 bool Idle(int slot);
 void ClearSlot(int slot);
 
-// CLIENT: a copy that cannot apply yet is held, at most kHeldMax, the oldest dropped; each applies when its object is
-// born (a listener event), its kind learns its key (OnObjectKnown) or its canvas closes.
-enum class Why : uint8_t { NoObject, CanvasOpen };
+// CLIENT: a copy that cannot apply yet is held, at most kHeldMax of them and kHeldMaxBytes, the oldest dropped; each applies
+// when its object is born (a listener event), its kind learns its key (OnObjectKnown), its canvas closes, or the host's
+// announce of its revision arrives (WaitAnnounce: the claim rows the host sent before it are mirrored by then). A copy that
+// waits for an announce longer than kAnnounceWaitMs is dropped and never applied.
+enum class Why : uint8_t { NoObject, CanvasOpen, WaitAnnounce };
+inline constexpr size_t kHeldMax = 64;
+inline constexpr size_t kHeldMaxBytes = 16u * 1024u * 1024u;
+inline constexpr uint64_t kAnnounceWaitMs = 16'000;   // the gate's liveness bound (section 3 of the lane's sheet)
 void Hold(const Copy& c, Why why);
 // An object of class `cls` was born: a held copy of a kind that owns the class may land.
 void NoteBirth(void* cls);
 // A kind's registry learned the object `b` names, so it resolves now: a copy held for it, for want of the object, may land on
 // the next TickHeld. Only a flag is set (the call may come from inside a resolve).
 void NoteKnown(BoardKey b);
-void TickHeld();
+// The host's announce for the board was heard: a copy of it held for that may land on the next TickHeld. Only a flag is set
+// (the call comes from inside the claim dispatch).
+void NoteAnnounce(BoardKey b);
+void TickHeld(uint64_t nowMs);
 void CanvasClosed(BoardKey b);
+// The board is gone: its held copy is dropped without opening the gate.
+void DropHeldOf(BoardKey b);
 void ClearHeld();
+// The held list's size, its bytes, and why `b` waits (false when it does not).
+size_t HeldCount();
+size_t HeldBytes();
+bool HeldWhy(BoardKey b, Why& out);
 
 }  // namespace join
 
@@ -171,8 +194,8 @@ bool Register();
 void DrainStrikes();
 void FlushTally(uint64_t nowMs);
 // Applies `c` to its object now. Done: applied. Refused: not applied, and not to be (the answer to the author is owed).
-// Wait*: it cannot yet, and says why.
-enum class Applied : uint8_t { Done, Refused, WaitNoObject, WaitCanvas };
+// Wait*: it cannot yet, and says why (WaitAnnounce: a host's copy whose revision the host has not announced here).
+enum class Applied : uint8_t { Done, Refused, WaitNoObject, WaitCanvas, WaitAnnounce };
 Applied ApplyCopy(const Copy& c);
 
 }  // namespace sink

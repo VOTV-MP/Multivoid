@@ -75,6 +75,10 @@ void OnCanvasClosed(Kind kind, Key key);
 // for want of the object lands on the next tick. Sets a flag only; safe from inside the kind's own resolve.
 void OnObjectKnown(Kind kind, Key key);
 
+// The kind's object is gone (destroyed): a copy held for it is dropped without opening its gate, and what this peer heard
+// of it is forgotten. Game thread.
+void OnObjectGone(Kind kind, Key key);
+
 // HOST: queue the host's picture of the object for slot `slot`: the answer to a refused picture, and to the loser of a claim.
 void QueueBoardTo(int slot, Kind kind, Key key);
 

@@ -35,8 +35,10 @@ void OnFreeRev(const wchar_t* claimKey, uint32_t rev, uint8_t endingSlot) {
     Key key = 0;
     const Adapter* const a = ForClaimKey(claimKey, key);
     if (!a) return;
-    detail::state::NoteAnnounced(detail::BoardKey{a->kind, key}, rev, endingSlot,
-                                 coop::players::Registry::Get().LocalPeerId(), coop::net::NowMs());
+    const detail::BoardKey board{a->kind, key};
+    detail::state::NoteAnnounced(board, rev, endingSlot, coop::players::Registry::Get().LocalPeerId(), coop::net::NowMs());
+    // A copy of the board that waited for this announce lands on the next tick, never inside the claim dispatch.
+    detail::join::NoteAnnounce(board);
 }
 
 // HOST: the engine wrote a world save: the revisions as they stand are what the host's disk holds. Only THE world counts:
@@ -109,7 +111,7 @@ void Tick() {
     detail::sink::FlushTally(now);
     detail::send::Tick(now);
     if (s->role() != coop::net::Role::Host) {
-        detail::join::TickHeld();
+        detail::join::TickHeld(now);
         dev::TickHeldCopies(now);
         return;
     }

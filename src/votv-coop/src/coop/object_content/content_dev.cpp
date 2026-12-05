@@ -102,6 +102,7 @@ void TickHeldCopies(uint64_t nowMs) {
         // As the sink's own Apply: a copy that cannot land yet waits for its object or its canvas.
         switch (detail::sink::ApplyCopy(held.copy)) {
         case detail::sink::Applied::WaitCanvas:   detail::join::Hold(held.copy, detail::join::Why::CanvasOpen); break;
+        case detail::sink::Applied::WaitAnnounce: detail::join::Hold(held.copy, detail::join::Why::WaitAnnounce); break;
         case detail::sink::Applied::WaitNoObject: detail::join::Hold(held.copy, detail::join::Why::NoObject); break;
         case detail::sink::Applied::Done:
         case detail::sink::Applied::Refused:      break;

@@ -94,8 +94,8 @@ void MirrorSet(const std::wstring& key, uint8_t slot, uint8_t gen);
 void MirrorFree(const std::wstring& key, uint8_t slot);
 // `rev`: the revision a free of a class with a provider carries (HOST, ops 0 and 3); zero otherwise.
 void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen, uint32_t rev = 0);
-// HOST: one op 0 to `toSlot` with the slot kAnnounceNoHolder and `rev` (AnnounceRev).
-void SendAnnounce(coop::net::Session* s, int toSlot, const std::wstring& key, uint32_t rev);
+// HOST: one op 0 to `toSlot` with the slot kAnnounceNoHolder and `rev` (AnnounceRev); whether the send took it.
+bool SendAnnounce(coop::net::Session* s, int toSlot, const std::wstring& key, uint32_t rev);
 // Close the window of the refusals of what a client sent that no client may send (call it from the tick).
 void FlushTally();
 void Clear();

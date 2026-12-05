@@ -250,6 +250,7 @@ public:
         case Applied::Done:         return true;
         case Applied::Refused:      return false;
         case Applied::WaitCanvas:   join::Hold(c, join::Why::CanvasOpen); return true;
+        case Applied::WaitAnnounce: join::Hold(c, join::Why::WaitAnnounce); return true;
         case Applied::WaitNoObject:
             // A client's object may not be born yet; the host has none, and nothing will bring one.
             if (IsHost()) {
@@ -290,6 +291,10 @@ PictureSink g_sink;
 bool Register() { return B::RegisterType(B::PictureSpec(&g_sink)); }
 
 Applied ApplyCopy(const Copy& c) {
+    // The host's copy waits for the host's announce of its revision: a bulk stream reaches this peer before the reliable
+    // inbox, so the claim rows the host sent ahead of the picture may not be mirrored yet, and the announce travels behind
+    // them on the ordered Default lane. Every apply of a held copy passes here too.
+    if (c.src < 0 && !state::Heard(c.board, c.rev)) return Applied::WaitAnnounce;
     const Adapter* const a = Find(c.board.kind);
     void* const obj = a ? a->resolve(c.board.key) : nullptr;
     if (!obj) return Applied::WaitNoObject;

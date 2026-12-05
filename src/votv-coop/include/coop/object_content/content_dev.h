@@ -100,7 +100,8 @@ void ClearHeldCopies();
 
 // This peer sends `bytes` as the picture of the object `key` of `kind` to `slot` (0 the host), the meta carrying `metaRev`, the
 // way the lane's own sender does and with no claim, no capture and no judgement of its own. `onEnd(true)` when the receiver
-// applied it, `onEnd(false)` for any other end. False when no sender is up.
+// applied it, `onEnd(false)` for any other end. False when no sender is up. Raw by design: the host's announce of the revision
+// that the lane's own sender adds is not sent (a drill that needs it calls HostAnnounce).
 bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t> bytes, std::function<void(bool)> onEnd);
 // HOST: tell `slot` the host's revision of the object is `rev` (a free that ends no row), as it does a joiner.
 bool HostAnnounce(int slot, Kind kind, Key key, uint32_t rev);
