@@ -10,7 +10,8 @@
 //     the client mirrors is asked as BuryAsk Fill naming the ball's prop eid, so a ball the host's own physics does not bring to the host's
 //     hole still fills it. A ball with no host eid is counted and said.
 // The host answers Consumed (the verb took the item: the client destroys the item it pledged through the game's destroy, if its hand
-// still holds it) or Refused (the reason's fixed text is shown, and the client keeps its item). The item's burial, the grab mound and the
+// still holds it) or Refused (the reason's fixed text is shown, none for a filter refusal, whose game hint already came through the
+// requester's scope, nor for a fill refused as far; the client keeps its item). The item's burial, the grab mound and the
 // hole's end reach this client as the host's own props, mounds and HoleGone. Gameplay layer (principle 7); game thread.
 
 #pragma once

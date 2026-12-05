@@ -1,5 +1,5 @@
-// coop/world/bury/bury_wire.h -- the receive boundary of BuryState: the role, the sender, the op, the length and every field of
-// the payload, before any lane holds it. The dispatcher (coop/dispatch/event_dispatch_bury) asks it first, so a row it refuses
+// coop/world/bury/bury_wire.h -- the receive boundary of the bury kinds (BuryState, BuryAsk, BuryAnswer, BuryCarry): the role, the
+// sender, the op, the length and every field of the payload, before any lane holds it. The dispatcher (coop/dispatch/event_dispatch_bury) asks it first, so a row it refuses
 // creates no state. Every refusal is counted by sender slot and said once per window (coop/net/refusal_tally.h).
 // Gameplay layer (principle 7): no engine reads, wire values only. Game thread.
 

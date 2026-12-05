@@ -328,7 +328,7 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
         return;
     }
     if (ask.op == N::bury_ask_op::kFill) {
-        // The hold the sender announced ahead of the ask is applied first, as the use's is; a fill reads no hand, so only the puppet's pose matters.
+        // A fill reads no hand and applies no owed hold: it is judged on the ball's prop and the puppet's pose alone.
         RunFill(slot, ask.fill);
         return;
     }

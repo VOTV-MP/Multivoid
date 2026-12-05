@@ -65,7 +65,7 @@ bool g_subscribed = false;
 R::ParamOffset g_playerOff{L"player"};
 R::ParamOffset g_otherOff{L"OtherActor"};
 uint32_t g_uses = 0, g_fills = 0, g_notLocal = 0, g_emptyHand = 0, g_noCapture = 0, g_linkRefused = 0, g_noEid = 0, g_fillOff = 0;
-uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0, g_inFlight = 0, g_tableFull = 0;
+uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0, g_inFlight = 0, g_tableFull = 0, g_pledgeGone = 0;
 bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false, g_inFlightSaid = false, g_tableFullSaid = false;
 AnswerHook g_answerHook = nullptr;   // the hostile drill's and the bury drill's
 
@@ -204,8 +204,11 @@ void AskFill(uint32_t holeId, void* ball) {
     Pending* const entry = EntryForAsk();
     if (!entry) return SayTableFull();
     const uint32_t id = SendFillOf(holeId, eid);
+    if (id == 0) {
+        UE_LOGW("bury: a ball (prop %u) overlapped hole %u here: the link took no ask", eid, holeId);
+        return;
+    }
     UE_LOGI("bury: a ball (prop %u) overlapped hole %u here: asked of the host as request %u", eid, holeId, id);
-    if (id == 0) return;
     *entry = Pending{};
     entry->id = id;
     entry->fill = true;
@@ -350,8 +353,14 @@ void OnConsumed(uint32_t requestId) {
             UE_LOGW("bury: the host answered request %u as consumed, which this client has no use of -- dropped (counted, said once)", requestId);
         return;
     }
-    if (!p.pledge.actor.Get()) {   // a fill carries no item: the host never answers one as consumed
-        if (g_unknown++ == 0) UE_LOGW("bury: the host answered request %u as consumed, which carried no item -- dropped (counted, said once)", requestId);
+    if (p.fill) {   // a fill carries no item: the host never answers one as consumed
+        if (g_unknown++ == 0) UE_LOGW("bury: the host answered request %u as consumed, which was a fill, with no item -- dropped (counted, said once)", requestId);
+        return;
+    }
+    if (!p.pledge.actor.Get()) {   // the item pledged is already gone from this client: nothing is left to destroy
+        if (g_pledgeGone++ == 0)
+            UE_LOGW("bury: the host answered request %u as consumed, and the item this client pledged to it is already gone (used up or destroyed in "
+                    "the round trip) -- nothing to destroy (counted, said once)", requestId);
         return;
     }
     ++g_consumed;
@@ -365,7 +374,8 @@ bool OnRefused(const coop::bury_wire::Answer& answer) {
     ++g_refusedShown;
     UE_LOGI("bury: the host refused this client's use or fill, request %u, reason %u: the item is kept", answer.requestId,
             static_cast<unsigned>(answer.reason));
-    coop::bury_dig_client::SayReason(answer.reason);
+    // A fill refused as far is a ball another player may have thrown: no hint, since this player did nothing to be told of.
+    if (!(p.fill && answer.reason == N::bury_reason::kFar)) coop::bury_dig_client::SayReason(answer.reason);
     return true;
 }
 
@@ -374,10 +384,10 @@ void OnDisconnect() {
         UE_LOGI("bury: this session this client asked %u use(s) and %u fill(s) of the host (%u refused by the link), %u use(s) with an empty hand, "
                 "%u whose item has no record, %u caller(s) that were not its player, %u ball(s) with no host prop, %u fill(s) held back by the red, "
                 "%u consumed, %u refused, %u answer(s) of no request of its own, %u use(s) cancelled for an item whose use was in flight, "
-                "%u ask(s) not made for want of an open-request entry", g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
-                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown, g_inFlight, g_tableFull);
+                "%u ask(s) not made for want of an open-request entry, %u consumed whose pledged item was already gone", g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
+                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown, g_inFlight, g_tableFull, g_pledgeGone);
     g_uses = g_fills = g_notLocal = g_emptyHand = g_noCapture = g_linkRefused = g_noEid = g_fillOff = 0;
-    g_consumed = g_refusedShown = g_unknown = g_inFlight = g_tableFull = 0;
+    g_consumed = g_refusedShown = g_unknown = g_inFlight = g_tableFull = g_pledgeGone = 0;
     g_notLocalSaid = g_noCaptureSaid = g_noEidSaid = g_inFlightSaid = g_tableFullSaid = false;
     for (Pending& p : g_pending) p = Pending{};
 }
