@@ -245,8 +245,8 @@ void TestBudgetFractions(Checker& check) {
     constexpr int64_t kLink = 6 * 1024 * 1024;
     check(Bg::CapBps(kLink, false) == kLink / 2, "the lane's cap is half the delivery while no Save streams");
     check(Bg::CapBps(kLink, true) == kLink / 6, "the lane's cap is a sixth of the delivery while a joiner's Save streams");
-    check(Bg::FloorBps(false) == 256 * 1024 && Bg::FloorBps(true) * 6 <= 256 * 1024 * 2 && Bg::FloorBps(true) > 0,
-          "the floor under the cap keeps the cap's proportion while a Save streams");
+    check(Bg::FloorBps(false) == 256 * 1024 && Bg::FloorBps(true) == 256 * 1024 / 6,
+          "the floor is the thin link while idle and a sixth of it while a Save streams (the 1.2x promise holds at the floor)");
     check(Bg::CapBps(0, true) == 0 && Bg::CapBps(0, false) == 0, "no measured delivery is no cap, either way");
     // The joiner's promise: a Save that keeps the rest of the link takes at most 1.2 times as long (link / rest <= 1.2).
     const int64_t kept = kLink - Bg::CapBps(kLink, true);

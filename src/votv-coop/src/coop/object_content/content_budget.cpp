@@ -61,8 +61,11 @@ int64_t CapBps(int64_t goodputSumBps, bool saveStreaming) {
     return goodputSumBps / (saveStreaming ? kSaveStreamingDivisor : kIdleDivisor);
 }
 
+// The floor lets a quiet session start. While a joiner's Save streams it keeps the same promise as the cap: one sixth
+// of the thinnest link the transport is measured on (256 KiB/s / 6 = 43 KiB/s), so even at the floor the Save keeps
+// five sixths of that link (1.2x at most). A floor above that sixth would break the promise on exactly that link.
 int64_t FloorBps(bool saveStreaming) {
-    return kFloorBps * kIdleDivisor / (saveStreaming ? kSaveStreamingDivisor : kIdleDivisor);
+    return saveStreaming ? kFloorBps / kSaveStreamingDivisor : kFloorBps;
 }
 
 int64_t Bps(uint64_t nowMs) {
