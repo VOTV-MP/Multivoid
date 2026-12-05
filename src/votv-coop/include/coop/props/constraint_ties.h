@@ -39,8 +39,8 @@ using TiedFn = void (*)(void* owner);
 void DrainTied(TiedFn fn);
 
 // A function told, from inside BreakConstraint's post patch, which constraint component was broken: the index has dropped
-// its entry already. It runs deep in an engine call, so it must call no hooked native. Two slots; a second add of the same function
-// is a no-op; false when full (the log says so once).
+// its entry already. It runs deep in an engine call, so it must call no hooked native. A second add of the same function
+// is a no-op; false only for a null function.
 using BreakFn = void (*)(void* constraint);
 bool AddBreakListener(BreakFn fn);
 

@@ -54,13 +54,13 @@ bool g_postOn = false;
 bool g_preRefused = false;
 bool g_liveSaid = false;
 bool g_notLiveSaid = false;
-bool g_slotsFullSaid = false;
 uint64_t g_tryMs = 0;
 int32_t g_offComp1 = -1;
 int32_t g_offComp2 = -1;
 
-constexpr size_t kBreakSlots = 2;
-BreakFn g_breakFns[kBreakSlots] = {};
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<BreakFn> g_breakFns;
 
 // A component's owner actor: its Outer, a field read of the engine's own, so no UFunction runs inside a native patch.
 void* OwnerOf(void* component) { return component ? R::OuterOf(component) : nullptr; }
@@ -129,8 +129,7 @@ void OnBreakPost(void* context, void* /*sourceObject*/, void* /*result*/) {
     UE_ASSERT_GAME_THREAD("constraint_ties::OnBreakPost");
     if (!context) return;
     g_ties.erase(context);
-    for (BreakFn fn : g_breakFns)
-        if (fn) fn(context);
+    for (size_t i = 0; i < g_breakFns.size(); ++i) g_breakFns[i](context);
 }
 
 struct SeedCtx {
@@ -262,22 +261,12 @@ void DrainTied(TiedFn fn) {
     g_tied.clear();
 }
 
-// Two slots: the pry lane (prop_pry_host) and the pried drill's fixture are the only two registrants. A third is refused,
-// never dropped silently: false comes back and `break listener slots full` is logged once.
 bool AddBreakListener(BreakFn fn) {
     if (!fn) return false;
     for (BreakFn f : g_breakFns)
         if (f == fn) return true;
-    for (BreakFn& f : g_breakFns)
-        if (!f) {
-            f = fn;
-            return true;
-        }
-    if (!g_slotsFullSaid) {
-        g_slotsFullSaid = true;
-        UE_LOGW("constraint_ties: break listener slots full");
-    }
-    return false;
+    g_breakFns.push_back(fn);
+    return true;
 }
 
 bool BreakSeamLive() { return g_postOn; }

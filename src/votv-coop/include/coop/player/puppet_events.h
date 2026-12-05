@@ -24,7 +24,7 @@ using LifeFn = void (*)(uint8_t slot, bool alive);
 // One fresh pose of a slot, after its life edge (if any) was raised.
 using PoseFn = void (*)(uint8_t slot, const coop::net::PoseSnapshot& pose);
 
-// Adds a listener once (the same function again is a no-op that answers true). False when the fixed list is full.
+// Adds a listener once (the same function again is a no-op that answers true). False only for a null function.
 bool AddLifeListener(LifeFn fn);
 bool AddPoseListener(PoseFn fn);
 
