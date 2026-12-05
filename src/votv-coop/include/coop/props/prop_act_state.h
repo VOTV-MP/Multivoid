@@ -68,7 +68,6 @@ struct Counts {
     uint32_t snapshotFailed = 0;   // a prop the snapshot could not send (said once per slot)
     uint32_t resent = 0;       // a state sent to one slot (an aborted commit's)
     uint32_t born = 0;         // a prop expressed with a state past its class's default, told
-    uint32_t bornDropped = 0;  // births the queue could not hold: told at their next change or the next joiner's snapshot
     // CLIENT
     uint32_t received = 0;     // a state of the host's taken
     uint32_t written = 0;      // a state written onto a copy (live or at its bind)

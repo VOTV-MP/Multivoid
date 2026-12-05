@@ -37,7 +37,6 @@ namespace EL = coop::element;
 namespace R  = ue_wrap::reflection;
 
 constexpr size_t   kMaxHeld = 4096;        // the bound of the states held for copies not bound yet
-constexpr size_t   kBornCap = 1024;        // the births the game thread has not drained
 
 N::Session* g_session = nullptr;
 Counts g_counts;
@@ -147,30 +146,23 @@ bool Send(const PF::Family& fam, const N::PropActStatePayload& p, int slot) {
 // ---- the host's births: a prop expressed with a state past its class's default is told once ----
 
 std::mutex g_bornMutex;
-uint32_t g_born[kBornCap];
-size_t g_bornCount = 0;
+std::vector<uint32_t> g_born;    // filled by the callback under the mutex
+std::vector<uint32_t> g_taken;   // the game thread's copy: swapped with g_born, so both keep their capacity
 std::atomic<size_t> g_bornPending{0};
 std::atomic<bool> g_accepting{false};
-std::atomic<bool> g_bornOverflowed{false};
 bool g_subscribed = false;
 bool g_subscribeSaid = false;
 
-std::atomic<uint32_t> g_bornDroppedProps{0};
-
 // MarkPropElement's callback, any thread: a prop of a state family is recognised by its class pointer alone and its eid queued, as
 // dingus_sync does (anything else costs a pointer compare); the state is read on the game thread, never here. Nothing is queued
-// while no client is connected: the host's own world load expresses every prop, and a joiner is sent its snapshot.
+// while no client is connected: the host's own world load expresses every prop, and a joiner is sent its snapshot. The queue
+// grows and is drained whole, so no birth is dropped.
 void OnExpressed(void* actor, EL::ElementId eid) {
     if (!g_accepting.load(std::memory_order_acquire)) return;
     if (!actor || !PF::StateFamilyOfClass(R::ClassOf(actor))) return;
     std::lock_guard<std::mutex> lk(g_bornMutex);
-    if (g_bornCount >= kBornCap) {
-        g_bornOverflowed.store(true, std::memory_order_release);
-        g_bornDroppedProps.fetch_add(1, std::memory_order_relaxed);
-        return;
-    }
-    g_born[g_bornCount++] = static_cast<uint32_t>(eid);
-    g_bornPending.store(g_bornCount, std::memory_order_release);
+    g_born.push_back(static_cast<uint32_t>(eid));
+    g_bornPending.store(g_born.size(), std::memory_order_release);
 }
 
 // The state of each state class as the game makes it, read once off the class's default object. A descendant class of a family's
@@ -203,22 +195,15 @@ bool IsDefaultState(const PF::Family& fam, void* prop, const uint8_t* bytes, uin
 }
 
 void DrainBorn() {
-    if (g_bornPending.load(std::memory_order_acquire) == 0 && !g_bornOverflowed.load(std::memory_order_acquire)) return;
-    uint32_t taken[kBornCap];
-    size_t n = 0;
+    if (g_bornPending.load(std::memory_order_acquire) == 0) return;
     {
         std::lock_guard<std::mutex> lk(g_bornMutex);
-        for (; n < g_bornCount; ++n) taken[n] = g_born[n];
-        g_bornCount = 0;
+        g_taken.swap(g_born);
+        g_born.clear();
         g_bornPending.store(0, std::memory_order_release);
     }
-    if (g_bornOverflowed.exchange(false)) {
-        g_counts.bornDropped += g_bornDroppedProps.exchange(0, std::memory_order_relaxed);
-        UE_LOGW("prop_act_state: the birth queue was full (%zu) -- a prop born past it is told at its next change or at the next "
-                "joiner's snapshot (%u props dropped this session)", kBornCap, g_counts.bornDropped);
-    }
-    for (size_t i = 0; i < n; ++i) {
-        void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(taken[i]), EL::ElementType::Prop);
+    for (const uint32_t eid : g_taken) {
+        void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
         const PF::Family* const fam = FamilyFor(prop, 0);
         N::PropActStatePayload p{};
         if (!Build(prop, fam, p, false) || IsDefaultState(*fam, prop, p.bytes, p.len)) continue;
@@ -226,6 +211,7 @@ void DrainBorn() {
         if (told != g_told.end() && told->second == Sig(*fam, p)) continue;
         if (Send(*fam, p, -1)) ++g_counts.born;
     }
+    g_taken.clear();
 }
 
 // ---- the client's held states ----
@@ -432,9 +418,9 @@ void OnClientWorldReady() {
 
 void OnDisconnect() {
     if (g_counts.changes || g_counts.snapshot || g_counts.received)
-        UE_LOGI("prop_act_state: session end -- changes %u, snapshot %u, resent %u, born %u (dropped %u); received %u, written %u, "
+        UE_LOGI("prop_act_state: session end -- changes %u, snapshot %u, resent %u, born %u; received %u, written %u, "
                 "held %zu (dropped %u), rejected %u", g_counts.changes, g_counts.snapshot, g_counts.resent, g_counts.born,
-                g_counts.bornDropped, g_counts.received, g_counts.written, g_held.size(), g_counts.heldDropped, g_counts.rejected);
+                g_counts.received, g_counts.written, g_held.size(), g_counts.heldDropped, g_counts.rejected);
     OnClientWorldReady();
     g_told.clear();
     g_toldCount.clear();
@@ -444,14 +430,12 @@ void OnDisconnect() {
     g_accepting.store(false, std::memory_order_release);
     {
         std::lock_guard<std::mutex> lk(g_bornMutex);
-        g_bornCount = 0;
+        g_born.clear();
         g_bornPending.store(0, std::memory_order_release);
     }
-    g_bornOverflowed.store(false, std::memory_order_release);
     for (bool& said : g_rejectSaid) said = false;
     g_heldDropSaid = false;
     for (bool& said : g_snapshotFailSaid) said = false;
-    g_bornDroppedProps.store(0, std::memory_order_relaxed);
 }
 
 namespace dev {
