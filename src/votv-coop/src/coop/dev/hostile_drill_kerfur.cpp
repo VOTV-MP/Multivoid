@@ -4,7 +4,7 @@
 
 #include "coop/creatures/kerfur_command.h"
 #include "coop/creatures/kerfur_command_wire.h"
-#include "coop/creatures/kerfur_disc_carry.h"
+#include "coop/player/hand_carry.h"
 #include "coop/items/save_record_wire.h"
 #include "coop/props/prop_record_wire.h"
 #include "coop/creatures/kerfur_convert_host.h"
@@ -331,7 +331,7 @@ ForgedBase g_forged;
 
 ForgedBase ForgedNow() {
     return ForgedBase{coop::kerfur_command::RefusedFor(g_slot), coop::kerfur_command::RunsFor(g_slot),
-                      coop::kerfur_disc_carry::Carries(), coop::kerfur_disc_carry::PublishedInCarries()};
+                      coop::hand_carry::Carries(), coop::hand_carry::PublishedInCarries()};
 }
 
 void JudgeForged(coop::net::Session* s, Arm a) {

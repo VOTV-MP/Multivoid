@@ -9,14 +9,14 @@
 // untracked here, the send failed) is worded locally, with no wire. A malformed request is dropped and counted by
 // kerfur_command; a flood is answered once a streak. The client keeps the ids it sent that have no answer yet, a few,
 // and drops an answer that names none of them. A get_reports that carried the client's held disc and took it is answered
-// the same way (consumed-held), on which the client destroys the disc it pledged (kerfur_disc_carry), and the pledge
+// the same way (consumed-held), on which the client destroys the disc it pledged (coop/player/hand_carry), and the pledge
 // is kept with the id.
 //
 // Principle 7: gameplay/network module; engine access through ue_wrap/world only. Page: docs/npcs-and-kerfur.md.
 
 #pragma once
 
-#include "coop/creatures/kerfur_disc_carry.h"
+#include "coop/player/hand_carry.h"
 
 #include <cstdint>
 #include <optional>
@@ -33,7 +33,7 @@ namespace coop::kerfur_command_answer {
 // the held disc holds its pledge with the id: the pledge ends with the id's refusal, its eviction and the session. Game
 // thread.
 uint32_t NextRequestId();
-void HoldSent(uint32_t requestId, std::optional<coop::kerfur_disc_carry::Pledge> pledge = std::nullopt);
+void HoldSent(uint32_t requestId, std::optional<coop::hand_carry::Pledge> pledge = std::nullopt);
 
 // CLIENT: the player is told a command this machine cancelled at the seat went nowhere (a KerfurRefusal value, as the
 // host's answer would word it): its Omega is untracked here, or the send failed. No wire. Game thread.
@@ -51,7 +51,7 @@ void TickOwed(coop::net::Session* session);
 void OnPeerGone(uint8_t slot);
 
 // CLIENT: the host's answer: shown as a hint in the player's language when it names a command sent here, else dropped
-// and counted; a consumed-held ends the pledge of its command and destroys the pledged disc here (kerfur_disc_carry).
+// and counted; a consumed-held ends the pledge of its command and destroys the pledged disc here (coop/player/hand_carry).
 // Game thread.
 void OnAnswer(const coop::net::KerfurCommandAnswerPayload& p);
 

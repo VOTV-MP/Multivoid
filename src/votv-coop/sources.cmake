@@ -52,6 +52,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/hand_spend.cpp
     src/coop/player/hand_history.cpp
     src/coop/player/hand_history_selftest.cpp
+    src/coop/player/hand_carry.cpp
     src/coop/player/hand_item_pose.cpp
     src/coop/comms/chat_feed.cpp
     src/coop/comms/chat_log.cpp

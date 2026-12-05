@@ -3,7 +3,7 @@
 #include "coop/creatures/kerfur_command_answer.h"
 
 #include "coop/creatures/kerfur_command.h"
-#include "coop/creatures/kerfur_disc_carry.h"
+#include "coop/player/hand_carry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -41,7 +41,7 @@ uint32_t g_nextId = 0;
 // A command sent and not yet answered, and the disc it pledged: the pledge is evicted with its id.
 struct Held {
     uint32_t id;
-    std::optional<coop::kerfur_disc_carry::Pledge> pledge;
+    std::optional<coop::hand_carry::Pledge> pledge;
 };
 std::vector<Held> g_held;
 
@@ -130,7 +130,7 @@ std::vector<OwedConsumed> g_owed;
 
 uint32_t NextRequestId() { return ++g_nextId; }
 
-void HoldSent(uint32_t requestId, std::optional<coop::kerfur_disc_carry::Pledge> pledge) {
+void HoldSent(uint32_t requestId, std::optional<coop::hand_carry::Pledge> pledge) {
     if (g_held.size() >= kHeld) g_held.erase(g_held.begin());
     g_held.push_back(Held{requestId, std::move(pledge)});
 }
@@ -201,9 +201,9 @@ void OnAnswer(const KerfurCommandAnswerPayload& p) {
     if (consumedHeld) {
         // The host's verb took the disc this command carried: the pledge ends here, and the disc is destroyed on this
         // machine only if it is still the one pledged. A command that carried none names no disc to destroy.
-        const std::optional<coop::kerfur_disc_carry::Pledge> pledge = held->pledge;
+        const std::optional<coop::hand_carry::Pledge> pledge = held->pledge;
         g_held.erase(held);
-        if (pledge && coop::kerfur_disc_carry::OnConsumed(*pledge)) {
+        if (pledge && coop::hand_carry::OnConsumed(*pledge)) {
             ++g_counts.consumed;
         } else {
             ++g_counts.consumeMiss;

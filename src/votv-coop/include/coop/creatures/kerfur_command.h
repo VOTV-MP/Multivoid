@@ -10,7 +10,7 @@
 // its requester_feedback scope, so its hint, gloss or sound goes to that client, and a command refused before it runs,
 // or waiting, is answered to it (kerfur_command_answer). A get_reports reads the hand, which the host cannot see for a
 // client: the press carries the held disc's record (kerfur_command_wire) and the host runs the verb with a copy of it in
-// the puppet's hand (kerfur_disc_carry). turn_off stays in kerfur_convert. Page: docs/npcs-and-kerfur.md.
+// the puppet's hand (coop/player/hand_carry). turn_off stays in kerfur_convert. Page: docs/npcs-and-kerfur.md.
 //
 // Principle 7: gameplay/network module; engine access through ue_wrap/kerfur and game_thread only.
 

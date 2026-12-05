@@ -5,7 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/kerfur_command_answer.h"
-#include "coop/creatures/kerfur_disc_carry.h"
+#include "coop/player/hand_carry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/kerfur_serve_drill_internal.h"
 #include "coop/dev/kerfur_serve_drill_disc_judge.h"
@@ -227,8 +227,8 @@ void Snapshot(const std::string& rest) {
     g_clientKey = f.size() > 1 ? f[1] : "";
     g_clientDiscs = f.size() > 3 ? f[3] : "?";
     g_before = ReadSide();
-    g_carries0 = coop::kerfur_disc_carry::Carries();
-    g_pub0 = coop::kerfur_disc_carry::PublishedInCarries();
+    g_carries0 = coop::hand_carry::Carries();
+    g_pub0 = coop::hand_carry::PublishedInCarries();
     LogSide("before the press", g_before);
 }
 
@@ -242,8 +242,8 @@ void HostFinish() {
             !g_verbHasRead ? "unread" : (g_verbHas ? "1" : "0"), static_cast<unsigned>(g_verbState),
             f.size() > 2 ? f[2].c_str() : "?", f.size() > 3 ? f[3].c_str() : "?");
     const std::string insert = !g_verbRan ? "none (the verb never ran here)" : (g_verbHas ? "1" : "0");
-    const long long carries = coop::kerfur_disc_carry::Carries() - g_carries0;
-    const long long published = coop::kerfur_disc_carry::PublishedInCarries() - g_pub0;
+    const long long carries = coop::hand_carry::Carries() - g_carries0;
+    const long long published = coop::hand_carry::PublishedInCarries() - g_pub0;
     const auto field = [&](size_t i) { return f.size() > i ? f[i].c_str() : "?"; };
     const std::string carried = std::string("consumed=") + field(4) + " consume-miss=" + field(5) + " hint=" + field(6) +
                                 " carries=" + std::to_string(carries) + " host-published=" + std::to_string(published);
@@ -286,8 +286,8 @@ void HostFinishSecond() {
     g_host = HostStep::Done;
     const Side after = ReadSide();
     const auto f = Fields(g_secondRest);
-    const long long carries = coop::kerfur_disc_carry::Carries() - g_carries0;
-    const long long published = coop::kerfur_disc_carry::PublishedInCarries() - g_pub0;
+    const long long carries = coop::hand_carry::Carries() - g_carries0;
+    const long long published = coop::hand_carry::PublishedInCarries() - g_pub0;
     UE_LOGI("[KERFUR-SERVE] leg D second press: second disc after=%s refusals shown=%s consumed=%s -- host carries=%lld "
             "host-published=%lld Omega hasFloppy=%s", f.size() > 0 ? f[0].c_str() : "?",
             f.size() > 1 ? f[1].c_str() : "?", f.size() > 2 ? f[2].c_str() : "?", carries, published,

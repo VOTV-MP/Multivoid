@@ -5,7 +5,7 @@
 
 #include "coop/creatures/kerfur_command_answer.h"  // the host's answer to a refused or waiting command
 #include "coop/creatures/kerfur_command_wire.h"    // a command's bytes, and the chunks that bring them to the host
-#include "coop/creatures/kerfur_disc_carry.h"      // the held disc a get_reports carries
+#include "coop/creatures/kerfur_disc_carry.h"      // the disc rule of the hand carry, and the Omega's gates
 #include "coop/creatures/npc_sync.h"          // GetNpcIdForActor (host eid for the host's own menu use)
 #include "coop/creatures/served_player.h"
 #include "coop/element/intent_authority.h"  // the reach judge a client intent is held to
@@ -17,6 +17,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_carry.h"           // the carry's pledge, span and tail verdict
 #include "coop/player/players_registry.h"  // Local() / kPeerIdHost
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"     // PerSlotState
@@ -105,7 +106,7 @@ struct PendingCmd {
     int32_t internalIdx = -1;
     Command command = Command::Invalid;
     bool    isClient = false;
-    std::optional<coop::kerfur_disc_carry::Capture> disc;  // a client's get_reports: the held disc, captured at the press
+    std::optional<coop::hand_carry::Capture> disc;  // a client's get_reports: the held disc, captured at the press
 };
 std::vector<PendingCmd> g_queue;
 
@@ -203,7 +204,7 @@ bool OnAJob(void* actor) {
 // whichever player the Omega was serving, since the state is the Omega's own.
 //
 // `disc` is the record a client's get_reports carried, judged at its arrival: the verb then reads the hand of the
-// puppet of the sender, which holds a copy of that disc for the verb's span (kerfur_disc_carry). The Omega's own
+// puppet of the sender, which holds a copy of that disc for the verb's span (coop/player/hand_carry). The Omega's own
 // gates are read first, since the copy is built only for a verb that will read the hand in the call: one that
 // already holds a disc skips the read and runs as the game runs it, and one a deferral gate holds would read the
 // hand on a later move, outside the span, so it is refused (Busy) with nothing built. The disc is consumed when the
@@ -237,7 +238,7 @@ void ExecuteHostCommand(ElementId eid, void* actor, Command c, uint8_t requester
         if (!restored) SP::Unserve(actor);
         return restored ? before : coop::players::kPeerIdHost;
     };
-    std::optional<coop::kerfur_disc_carry::HandScope> hand;
+    std::optional<coop::hand_carry::HandScope> hand;
     if (disc && c == Command::GetReports) {
         const auto gate = coop::kerfur_disc_carry::ReadGate(actor);
         if (gate == coop::kerfur_disc_carry::Gate::Busy) {
@@ -477,11 +478,11 @@ void OnCommandChunk(const coop::net::BlobChunkPayload& chunk, uint8_t senderPeer
     bool tailOk = true;
     if (req.hasRecord) {
         const auto verdict = coop::kerfur_disc_carry::JudgeTail(req.record, senderPeerSlot, coop::net::NowMs(), &why);
-        if (verdict == coop::kerfur_disc_carry::TailVerdict::Malformed) {
+        if (verdict == coop::hand_carry::TailVerdict::Malformed) {
             Refuse(senderPeerSlot, why);
             return;
         }
-        tailOk = verdict == coop::kerfur_disc_carry::TailVerdict::Ok;
+        tailOk = verdict == coop::hand_carry::TailVerdict::Ok;
     }
     const uint32_t requestId = payload.requestId;
     Slot& sl = g_slots[senderPeerSlot];
@@ -529,7 +530,7 @@ void Tick() {
             }
             // A pledge is made at the send, with the id its answer will name; one that did not go is never made.
             coop::kerfur_command_answer::HoldSent(req.head.requestId,
-                                                  pc.disc ? std::optional<coop::kerfur_disc_carry::Pledge>(pc.disc->pledge)
+                                                  pc.disc ? std::optional<coop::hand_carry::Pledge>(pc.disc->pledge)
                                                           : std::nullopt);
             UE_LOGI("kerfur_command[client]: sent command=%u eid=%u request=%u%s",
                     static_cast<unsigned>(pc.command), eid, req.head.requestId, pc.disc ? " with the held disc" : "");
