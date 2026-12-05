@@ -12,11 +12,14 @@
 #include "coop/player/hand_carry.h"
 #include "coop/player/hand_history.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/requester_feedback/requester_feedback.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/dirthole_hole.h"
 
 #include <algorithm>
@@ -100,6 +103,14 @@ bool JudgeOff() {
     return s;
 }
 
+// The forward vector of the sender's puppet on the host: the digger's forward in the game's own dig. Zero when the puppet does not read
+// (the rotation then comes from the normal alone).
+ue_wrap::FVector SenderForward(uint8_t slot) {
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
+    void* const puppet = (rp && rp->valid()) ? rp->GetActor() : nullptr;
+    return puppet ? ue_wrap::engine::GetActorForwardVector(puppet) : ue_wrap::FVector{};
+}
+
 // The judge, in its order after the owed hand state: the reason of the first refusal, 0 when the ask passes (with the ground the host
 // read, whose matType the hole takes).
 uint8_t Judge(N::Session& s, uint8_t slot, const N::BuryDigAskPayload& p, uint64_t now, H::GroundRead& ground) {
@@ -142,19 +153,22 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
     // The hold the sender announced ahead of the ask is applied first, so the ask is judged against the hand it was sent from.
     coop::hand_item::ApplyOwedNow(*s, slot);
     H::GroundRead ground;
-    if (JudgeOff()) {   // the red arm: every ask passes
+    if (JudgeOff()) {   // the red arm: every ask passes, and the hole stands where the ask said
         ground.matType = p.matType;
+        ground.point = ue_wrap::FVector{p.place[0], p.place[1], p.place[2]};
     } else if (const uint8_t why = Judge(*s, slot, p, now, ground)) {
         return Refuse(slot, p.requestId, why);
     }
-    const ue_wrap::FVector at{p.place[0], p.place[1], p.place[2]};
 
     // Granted: the host makes the hole, and its BeginPlay reveals here. The reveal's own feedback (a rune's sound) is the sender's.
+    // The game's dig always spawns at scale 1, at its trace's hit, turned from the ground's normal and the digger's forward vector
+    // (mainPlayer.cpp's dig notify, prop_rake.cpp's use): the host's own trace and the sender's puppet give the same two, and the ask's
+    // place is only what the trace is judged against. MTA's server likewise derives what a client's action makes from its own state and
+    // table (CGame.cpp:2529-2578, Packet_Bulletsync), never from the claim's own numbers.
     H::Hole h;
     h.cls = p.cls;
-    h.at = at;
-    h.rot = ue_wrap::FRotator{p.rot[0], p.rot[1], p.rot[2]};
-    h.scale = p.scale;
+    h.at = ground.point;
+    h.rot = H::DigRotation(SenderForward(slot), ground.normal);
     h.matType = ground.matType;
     void* hole = nullptr;
     {

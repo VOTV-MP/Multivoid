@@ -1,6 +1,8 @@
 // coop/world/bury/bury_dig_host.h -- the host's judge of a client's dig. A client's own game made a hole for its shovel or rake and
-// asked the host for it (coop/world/bury/bury_dig_client); the ask names the hole's class, place, rotation and scale. The host makes
-// the hole itself, so its BeginPlay (the reveal) runs here and its loot is the prop pipeline's, only when the ask passes, in this order:
+// asked the host for it (coop/world/bury/bury_dig_client); the ask names the hole's class, matType and place. The host makes the hole
+// itself, at its own trace's hit, at the game's dig scale of 1 and in the rotation the game's dig derives from the ground's normal and
+// the digger's forward vector, so its BeginPlay (the reveal) runs here and its loot is the prop pipeline's, only when the ask passes,
+// in this order:
 //   the sender's hand: the hold it announced ahead of the ask is applied first (hand_item::ApplyOwedNow), then its history must show
 //     prop_shovel_C for a plain hole, prop_rake_C for a rake's, within the hand lane's pace (hand_carry::kHandLagMs);
 //   the place within 500 cm of the sender's puppet (coop/element/intent_authority: its reach, and its pose pad);
@@ -21,10 +23,15 @@ namespace coop::net {
 class Session;
 }  // namespace coop::net
 
-// Divergence from MTA, whose server runs a client's event only if the event was registered remotely triggerable and judges its
-// arguments itself (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2663-2711): here the ask is one fixed kind, and what the
-// server's check is for a registered event is this judge's order. A dig's own state (the tool, the place) is read from the host's own
-// copies of the sender, as MTA's server reads a player's own element, never from the ask.
+// MTA's shape for a fixed-kind request the server judges in C++ and answers is Packet_Vehicle_InOut, CGame.cpp:3018-3365 in
+// reference/mtasa-blue/Server/mods/deathmatch/logic: it refuses an unspawned sender or a bad target with a failed reply (:3042, :3098),
+// gates on the server's own state (:3103) and on the distance between two positions the server holds (:3117-3133), answers a refusal
+// with its reason (:3355-3361) and broadcasts a grant (:3196-3198). Packet_Bulletsync (:2529-2578) takes a client's claimed shot only
+// when the weapon is in the server's copy of the player and the claim is within the server's own range plus a margin. Here the tool is
+// the host's history of the sender's hand and the distance is measured to the sender's puppet; the ask's place is the one claimed
+// number, and it is held against the host's own trace of the ground. The pace and the count have no MTA counterpart: MTA gates by an
+// action state the host cannot read here, and Source bounds a client's command rate by a budget (sv_maxusrcmdprocessticks,
+// reference/source-sdk-2013/src/game/server/player.cpp:3392-3414).
 
 namespace coop::bury_dig_host {
 

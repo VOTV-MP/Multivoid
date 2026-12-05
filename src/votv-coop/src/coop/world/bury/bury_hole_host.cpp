@@ -119,7 +119,9 @@ bool SendBorn(int slot, uint32_t id) {
     p.rot[0] = e.hole.rot.Pitch;
     p.rot[1] = e.hole.rot.Yaw;
     p.rot[2] = e.hole.rot.Roll;
-    p.scale = e.hole.scale;
+    p.scale[0] = e.hole.scale.X;
+    p.scale[1] = e.hole.scale.Y;
+    p.scale[2] = e.hole.scale.Z;
     const float age = static_cast<float>(N::NowMs() - e.bornMs) / 1000.f;
     p.age = std::min(std::max(age, 0.f), kLifeSeconds);
     return g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &p, sizeof(p));

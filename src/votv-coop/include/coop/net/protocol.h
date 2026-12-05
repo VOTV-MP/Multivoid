@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 646;
+inline constexpr uint16_t kProtocolVersion = 647;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1762,9 +1762,9 @@ enum class ReliableKind : uint16_t {
     // drain-done, then a row per living hole and its drain-done.
     BuryState = 381,
     // CLIENT->HOST: a client's dig (coop/world/bury): the hole its own game made for its own shovel or rake, named by its class,
-    // its matType, its place, its rotation and its scale, under a request id an answer names. The host judges it (the hand, the
-    // reach, the pace, the count, the ground) and, on a grant, makes the hole itself: the host's hole is the effect, and no answer
-    // is sent. The first byte of the payload is the op (bury_ask_op); BuryDigAskPayload. Never relayed; not pre-world. Late join:
+    // its matType and its place, under a request id an answer names. The host judges it (the hand, the reach, the pace, the count,
+    // the ground) and, on a grant, makes the hole itself from its own trace of the ground: the host's hole is the effect, and no
+    // answer is sent. The first byte of the payload is the op (bury_ask_op); BuryDigAskPayload. Never relayed; not pre-world. Late join:
     // none, a dig is an act; the holes it made reach a joiner as the drain's HoleBorn rows.
     BuryAsk = 382,
     // HOST->CLIENT: the host's refusal of one BuryAsk, by its request id and a reason (bury_reason); the client says the reason's
@@ -4153,7 +4153,8 @@ static_assert(sizeof(BuryDrainDonePayload) == 5, "BuryDrainDonePayload must be 5
 inline constexpr uint8_t kBuryHoleClassCount = 2;
 // A hole's matType (dirthole's construction picks its material by it): 0 dirt or grass, 1 gravel, 2 sand.
 inline constexpr uint8_t kBuryMatTypeCount = 3;
-// The scale a hole carries is one number, the actor's X scale: the shovel and the rake make 1, a funguy 0.5 to 1.5, a zombie 2.
+// The scale a hole carries is the actor's three scale components, each above 0 and at most this: the shovel and the rake make
+// (1, 1, 1), a funguy's is uniform 0.5 to 1.5, a zombie's is (2, 2, 1).
 inline constexpr float kBuryHoleScaleMax = 10.f;
 // One hole (BuryState op 5). `id` is the host's lane-local id, never reused in a session, in a space of its own (the ops tell it from a
 // mound's id). `rot` is the actor's pitch, yaw and roll in degrees; `age` the seconds the hole has stood (its life is 300).
@@ -4165,17 +4166,19 @@ struct BuryHoleBornPayload {
     uint16_t pad;       // 2  -- zero
     float    place[3];  // 12 -- the actor's location
     float    rot[3];    // 12 -- pitch, yaw, roll
-    float    scale;     // 4  -- above 0 and at most kBuryHoleScaleMax
+    float    scale[3];  // 12 -- each above 0 and at most kBuryHoleScaleMax
     float    age;       // 4  -- 0 to a million seconds
 };
-static_assert(sizeof(BuryHoleBornPayload) == 41, "BuryHoleBornPayload must be 41 bytes");
+static_assert(sizeof(BuryHoleBornPayload) == 49, "BuryHoleBornPayload must be 49 bytes");
 
 // BuryAsk's ops (the payload's first byte). 0 is no op.
 namespace bury_ask_op {
 inline constexpr uint8_t kDig = 1;  // a client's own game made a hole for its shovel or rake: the host judges it and makes the hole
 }  // namespace bury_ask_op
-// A client's dig (BuryAsk op 1). `requestId` is the client's, non-zero, and the answer to this ask names it. The fields are the hole
-// the client's own game made, read from it: what the host makes on a grant.
+// A client's dig (BuryAsk op 1). `requestId` is the client's, non-zero, and the answer to this ask names it. The class, the matType
+// and the place are what the client's own game made, read from its hole: the host judges them against its own trace of the ground. The
+// host makes the hole at its own trace's hit with the game's dig scale of 1 and the rotation the game's dig derives from the ground,
+// so the ask carries neither.
 struct BuryDigAskPayload {
     uint8_t  op;         // 1  -- bury_ask_op::kDig
     uint32_t requestId;  // 4  -- non-zero
@@ -4183,10 +4186,8 @@ struct BuryDigAskPayload {
     uint8_t  matType;    // 1  -- below kBuryMatTypeCount
     uint16_t pad;        // 2  -- zero
     float    place[3];   // 12 -- the hole's location
-    float    rot[3];     // 12 -- pitch, yaw, roll
-    float    scale;      // 4  -- above 0 and at most kBuryHoleScaleMax
 };
-static_assert(sizeof(BuryDigAskPayload) == 37, "BuryDigAskPayload must be 37 bytes");
+static_assert(sizeof(BuryDigAskPayload) == 21, "BuryDigAskPayload must be 21 bytes");
 
 // BuryAnswer's ops (the payload's first byte). 0 is no op.
 namespace bury_answer_op {

@@ -64,7 +64,7 @@ void ApplyBorn(const N::BuryHoleBornPayload& row) {
     h.cls = row.cls;
     h.at = ue_wrap::FVector{row.place[0], row.place[1], row.place[2]};
     h.rot = ue_wrap::FRotator{row.rot[0], row.rot[1], row.rot[2]};
-    h.scale = row.scale;
+    h.scale = ue_wrap::FVector{row.scale[0], row.scale[1], row.scale[2]};
     h.matType = row.matType;
     void* actor = nullptr;
     {

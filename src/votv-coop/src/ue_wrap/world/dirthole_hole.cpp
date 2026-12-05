@@ -5,6 +5,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -13,6 +14,7 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_physics.h"
 
+#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -48,8 +50,23 @@ int ClassIndexOfClass(void* cls) {
     return -1;
 }
 
-// A property's offset is cached for ONE class, so each of the two keeps its own.
-R::InstanceOffset g_matType[kClassCount] = {R::InstanceOffset{L"matType"}, R::InstanceOffset{L"matType"}};
+// matType's offset on each of the two classes, found from the class itself so a spawn knows it before the actor exists.
+struct MatTypeAt {
+    void* cls = nullptr;
+    int32_t off = -1;
+};
+MatTypeAt g_matType[kClassCount];
+
+int32_t MatTypeOffset(int index, void* cls) {
+    if (!cls || index < 0 || index >= kClassCount) return -1;
+    MatTypeAt& m = g_matType[index];
+    if (m.cls != cls) {
+        m.cls = cls;
+        m.off = R::FindPropertyOffset(cls, L"matType");
+        if (m.off < 0) UE_LOGW("dirthole_hole: %ls declares no 'matType'", kClassNames[index]);
+    }
+    return m.off;
+}
 
 ue_wrap::CachedObjRef g_cls[kClassCount];   // the class each index resolved to (a class outlives worlds)
 bool g_loadFailed[kClassCount] = {};        // the path load of a class failed: not asked again until ForgetFailedLoads
@@ -83,8 +100,8 @@ bool Read(void* hole, Hole& out) {
     out = Hole{};
     out.cls = cls;
     if (!E::TryGetActorLocation(hole, out.at) || !E::TryGetActorRotation(hole, out.rot)) return false;
-    out.scale = E::GetActorScale3D(hole).X;
-    const int32_t off = g_matType[cls].Of(hole);
+    out.scale = E::GetActorScale3D(hole);
+    const int32_t off = MatTypeOffset(cls, R::ClassOf(hole));
     int32_t mat = 0;
     if (off >= 0) std::memcpy(&mat, static_cast<const uint8_t*>(hole) + off, sizeof(mat));
     out.matType = mat;
@@ -94,18 +111,16 @@ bool Read(void* hole, Hole& out) {
 void* Spawn(const Hole& h) {
     void* const cls = ClassFor(h.cls);
     if (!cls) return nullptr;
-    const ue_wrap::FVector scale{h.scale, h.scale, h.scale};
+    // A class with no matType is refused before any actor exists: a begun actor that is never finished would leak, and one that is
+    // finished runs its reveal.
+    const int32_t off = MatTypeOffset(h.cls, cls);
+    if (off < 0) return nullptr;
     // The game's own collision handling for the hole (the dig's BeginDeferredActorSpawnFromClass takes 0, the class's default).
-    void* const actor = E::BeginDeferredSpawn(cls, h.at, h.rot, 0, &scale);
+    void* const actor = E::BeginDeferredSpawn(cls, h.at, h.rot, 0, &h.scale);
     if (!actor) return nullptr;
-    const int32_t off = g_matType[h.cls].Of(actor);
-    if (off < 0) {   // a begun actor is finished, then ended: never left half made
-        if (E::FinishDeferredSpawn(actor, h.at, h.rot, &scale)) E::DestroyActor(actor);
-        return nullptr;
-    }
     const int32_t mat = h.matType;
     std::memcpy(static_cast<uint8_t*>(actor) + off, &mat, sizeof(mat));
-    return E::FinishDeferredSpawn(actor, h.at, h.rot, &scale) ? actor : nullptr;
+    return E::FinishDeferredSpawn(actor, h.at, h.rot, &h.scale) ? actor : nullptr;
 }
 
 void ForgetFailedLoads() {
@@ -128,7 +143,41 @@ GroundRead GroundAt(const ue_wrap::FVector& place) {
     out.verdict = Ground::Takes;
     out.matType = mat == L"sand" ? 2 : mat == L"gravel" ? 1 : 0;
     out.point = hit.point;
+    out.normal = hit.normal;
     return out;
+}
+
+namespace {
+
+using V = ue_wrap::FVector;
+float Dot(const V& a, const V& b) { return a.X * b.X + a.Y * b.Y + a.Z * b.Z; }
+V Cross(const V& a, const V& b) { return {a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X}; }
+V Minus(const V& a, const V& b, float k) { return {a.X - k * b.X, a.Y - k * b.Y, a.Z - k * b.Z}; }
+// The engine's Normalize leaves a vector this short as it is, so a degenerate axis stays finite.
+V Unit(const V& v) {
+    const float len2 = Dot(v, v);
+    if (!(len2 > 1.0e-8f)) return v;
+    const float inv = 1.f / std::sqrt(len2);
+    return {v.X * inv, v.Y * inv, v.Z * inv};
+}
+
+}  // namespace
+
+ue_wrap::FRotator DigRotation(const ue_wrap::FVector& forward, const ue_wrap::FVector& normal) {
+    // MakeRotationFromAxes(Forward = cross(fwd, n), Right = fwd, Up = n): the engine orthonormalises the three, then reads the rotator
+    // of the matrix whose rows they are.
+    const V x = Unit(Cross(forward, normal));
+    const V y = Unit(Minus(forward, x, Dot(forward, x)));
+    V z = Minus(normal, x, Dot(normal, x));
+    z = Unit(Minus(z, y, Dot(z, y)));
+    constexpr float kDeg = 180.f / 3.14159265358979f;
+    ue_wrap::FRotator r;
+    r.Pitch = std::atan2(x.Z, std::sqrt(x.X * x.X + x.Y * x.Y)) * kDeg;
+    r.Yaw = std::atan2(x.Y, x.X) * kDeg;
+    // The roll: the Up and Right axes against the Right axis a zero-roll rotator of this yaw has, (-sin yaw, cos yaw, 0).
+    const V right0{-std::sin(r.Yaw / kDeg), std::cos(r.Yaw / kDeg), 0.f};
+    r.Roll = std::atan2(Dot(z, right0), Dot(y, right0)) * kDeg;
+    return r;
 }
 
 }  // namespace ue_wrap::dirthole_hole

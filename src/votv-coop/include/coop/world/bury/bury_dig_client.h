@@ -5,7 +5,7 @@
 //   the rake: prop_rake_C's OnNotifyBegin of its use, the notify named "clean", on the rake the local player holds.
 // Each watch only SETS the latch and never cancels: the same notify body also scoops a trash pile and digs out a murder kerfuro. The hole
 // the body makes is made inside the call, so the latch is open at that hole's BeginPlay; the choke then reads the hole itself (class,
-// place, rotation, scale, matType) and sends BuryAsk Dig under a request id. A hole made outside the latch is no ask.
+// place, matType) and sends BuryAsk Dig under a request id. A hole made outside the latch is no ask.
 // The host's refusal comes back as BuryAnswer, and the client says the reason's fixed text on its own HUD. Gameplay layer (principle 7);
 // game thread.
 

@@ -24,13 +24,13 @@ const wchar_t* ClassName(int index);
 // dirthole_C the lane has no index for included). No allocation. Game thread.
 int ClassIndexOf(void* actor);
 
-// A hole as an ask carries it: its class, where it stands, its rotation, its scale (the actor's X scale: the dig makes 1, a funguy's is
-// uniform 0.5 to 1.5, a zombie's is 2 by 2 by 1) and its matType.
+// A hole as the actor stands: its class, where it stands, its rotation, its scale (the dig makes 1 by 1 by 1, a funguy's is uniform
+// 0.5 to 1.5, a zombie's is 2 by 2 by 1) and its matType.
 struct Hole {
     int cls = 0;
     ue_wrap::FVector at{};
     ue_wrap::FRotator rot{};
-    float scale = 1.f;
+    ue_wrap::FVector scale{1.f, 1.f, 1.f};
     int matType = 0;
 };
 
@@ -38,7 +38,7 @@ struct Hole {
 // read (`out` is then unspecified); a matType that does not read is 0. Game thread.
 bool Read(void* hole, Hole& out);
 
-// A hole of `h`'s class made as the game's dig makes one: spawned deferred at its place, rotation and scale (X, Y and Z alike), its
+// A hole of `h`'s class made as the game's dig makes one: spawned deferred at its place, rotation and scale, its
 // `matType` written before its BeginPlay runs. Null when the class does not resolve or the spawn fails. Game thread.
 void* Spawn(const Hole& h);
 
@@ -53,7 +53,13 @@ struct GroundRead {
     Ground verdict = Ground::Unreadable;
     int matType = 0;               // the game's own pick: sand 2, gravel 1, else 0 (only when it Takes)
     ue_wrap::FVector point{};      // where the trace met the ground (only when it Takes)
+    ue_wrap::FVector normal{0.f, 0.f, 1.f};   // the ground's normal at that point (only when it Takes)
 };
+
+// The rotation the game's dig gives the hole it makes (mainPlayer.cpp's dig notify, prop_rake.cpp's use): the engine's
+// MakeRotationFromAxes(cross(forward, normal), forward, normal), where `forward` is the digger's forward vector and `normal` the
+// ground's. Pure arithmetic, finite for any input (a zero or parallel pair gives the rotator of whatever axes remain).
+ue_wrap::FRotator DigRotation(const ue_wrap::FVector& forward, const ue_wrap::FVector& normal);
 
 // The dig's ground at `place`: a line of 100 cm either way of it over the static objects. Game thread.
 GroundRead GroundAt(const ue_wrap::FVector& place);

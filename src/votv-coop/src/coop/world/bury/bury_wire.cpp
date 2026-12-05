@@ -55,14 +55,20 @@ bool RotationOk(const float (&v)[3]) {
     return true;
 }
 
-// A hole's fields shared by a HoleBorn and a dig: the class and matType indices, padding, place, rotation and scale. The refusal or null.
-const char* HoleFieldsRefusal(uint8_t cls, uint8_t matType, uint16_t pad, const float (&place)[3], const float (&rot)[3], float scale) {
+// A hole's fields shared by a HoleBorn and a dig: the class and matType indices, padding and place. The refusal or null.
+const char* HoleFieldsRefusal(uint8_t cls, uint8_t matType, uint16_t pad, const float (&place)[3]) {
     if (cls >= N::kBuryHoleClassCount) return "a hole of a class nobody names";
     if (matType >= N::kBuryMatTypeCount) return "a hole of a matType nobody names";
     if (pad != 0) return "a hole with padding set that is not the wire's";
     if (!PlaceOk(place)) return "a hole whose place is not finite or past the world bound";
+    return nullptr;
+}
+
+// A HoleBorn's rotation and scale: the rotation within a turn either way, each scale component above 0 and within the wire's bound.
+const char* HoleShapeRefusal(const float (&rot)[3], const float (&scale)[3]) {
     if (!RotationOk(rot)) return "a hole whose rotation is not finite or past a full turn either way";
-    if (!std::isfinite(scale) || scale <= 0.f || scale > N::kBuryHoleScaleMax) return "a hole whose scale is not above 0 and within the wire's bound";
+    for (const float c : scale)
+        if (!std::isfinite(c) || c <= 0.f || c > N::kBuryHoleScaleMax) return "a hole whose scale is not above 0 and within the wire's bound";
     return nullptr;
 }
 
@@ -102,8 +108,8 @@ bool Admit(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Mess
         if (len != sizeof(N::BuryHoleBornPayload)) return Refuse(slot, "a hole row whose length is not a row's");
         std::memcpy(&out.hole, payload, sizeof(out.hole));
         if (out.hole.id == 0) return Refuse(slot, "a hole row with no id");
-        if (const char* why = HoleFieldsRefusal(out.hole.cls, out.hole.matType, out.hole.pad, out.hole.place, out.hole.rot, out.hole.scale))
-            return Refuse(slot, why);
+        if (const char* why = HoleFieldsRefusal(out.hole.cls, out.hole.matType, out.hole.pad, out.hole.place)) return Refuse(slot, why);
+        if (const char* why = HoleShapeRefusal(out.hole.rot, out.hole.scale)) return Refuse(slot, why);
         if (!std::isfinite(out.hole.age) || out.hole.age < 0.f || out.hole.age > kMaxSeconds)
             return Refuse(slot, "a hole row whose age is not finite or outside 0 to a million seconds");
         out.id = out.hole.id;
@@ -132,8 +138,7 @@ bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, A
         if (len != sizeof(N::BuryDigAskPayload)) return Refuse(slot, "a dig ask whose length is not an ask's");
         std::memcpy(&out.dig, payload, sizeof(out.dig));
         if (out.dig.requestId == 0) return Refuse(slot, "a dig ask with no request id");
-        if (const char* why = HoleFieldsRefusal(out.dig.cls, out.dig.matType, out.dig.pad, out.dig.place, out.dig.rot, out.dig.scale))
-            return Refuse(slot, why);
+        if (const char* why = HoleFieldsRefusal(out.dig.cls, out.dig.matType, out.dig.pad, out.dig.place)) return Refuse(slot, why);
         return true;
     default:
         return Refuse(slot, "a bury ask of an op nobody knows");

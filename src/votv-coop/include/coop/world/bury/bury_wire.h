@@ -37,7 +37,7 @@ struct Ask {
 // Reads a BuryAsk (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not the host, the
 // sender is not a client's slot, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a
 // request id of 0, a class index past kBuryHoleClassCount, a matType past kBuryMatTypeCount, padding set, a place not finite or past
-// the world bound, a rotation not finite or past a full turn either way, a scale not above 0 or past kBuryHoleScaleMax.
+// the world bound.
 bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Ask& out);
 
 // One admitted BuryAnswer: a refusal, naming the ask it answers.
@@ -56,7 +56,7 @@ bool AdmitAnswer(const uint8_t* payload, size_t len, uint8_t senderSlot, bool ho
 // index past kBuryClassCount, flags past kBuryFlagsMask, a place not finite or past the world bound, a yaw past 360 either way, a
 // time or age outside 0 to 1e6, a name longer than kBuryNameMax, not well-formed UTF-8, holding a NUL, or with a byte past its length
 // that is not zero, a grab row whose prop eid is 0, an id of 0; a hole row likewise: its class, matType, padding, place, rotation (a full
-// turn either way), scale (above 0, at most kBuryHoleScaleMax) and age (0 to 1e6).
+// turn either way), scale (each of three above 0, at most kBuryHoleScaleMax) and age (0 to 1e6).
 bool Admit(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Message& out);
 
 // A row's name as the engine's wide string (empty for nameLen 0), into `*out` (which may be null: a test). False when the name field

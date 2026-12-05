@@ -190,10 +190,6 @@ bool OnClientHole(void* hole) {
     p.place[0] = h.at.X;
     p.place[1] = h.at.Y;
     p.place[2] = h.at.Z;
-    p.rot[0] = h.rot.Pitch;
-    p.rot[1] = h.rot.Yaw;
-    p.rot[2] = h.rot.Roll;
-    p.scale = h.scale;
     SendAsk(p);
     return true;
 }

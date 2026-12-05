@@ -81,7 +81,7 @@ bool PickGood(const ue_wrap::FVector& me) {
 }
 
 // One forged ask, as the lane's own send makes it. The expected answer's request id is kept; 0 when the link refused it.
-uint32_t Send(const ue_wrap::FVector& at, float scale) {
+uint32_t Send(const ue_wrap::FVector& at) {
     N::BuryDigAskPayload p{};
     p.op = N::bury_ask_op::kDig;
     p.cls = 0;
@@ -89,7 +89,6 @@ uint32_t Send(const ue_wrap::FVector& at, float scale) {
     p.place[0] = at.X;
     p.place[1] = at.Y;
     p.place[2] = at.Z;
-    p.scale = scale;
     g_askAt = at;
     g_lastAskMs = coop::net::NowMs();
     return coop::bury_dig_client::SendAsk(p);
@@ -177,7 +176,7 @@ void TickClient(coop::net::Session*, Arm) {
         if (!coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr)) return Done("INCONCLUSIVE", "the hand was not emptied");
         g_asked = true;
         g_expectReason = N::bury_reason::kHand;
-        g_expect = Send(g_good, 1.f);
+        g_expect = Send(g_good);
         if (!g_expect) Done("INCONCLUSIVE", "the ask was not sent");
         return;
     case Step::Far:
@@ -189,23 +188,23 @@ void TickClient(coop::net::Session*, Arm) {
         }
         g_asked = true;
         g_expectReason = N::bury_reason::kFar;
-        g_expect = Send({g_good.X + kFarCm, g_good.Y, g_good.Z}, 1.f);
+        g_expect = Send({g_good.X + kFarCm, g_good.Y, g_good.Z});
         if (!g_expect) Done("INCONCLUSIVE", "the ask was not sent");
         return;
     case Step::Ground:
         if (g_asked) return;
         g_asked = true;
         g_expectReason = N::bury_reason::kGround;
-        g_expect = Send({at.X, at.Y, at.Z + kAirCm}, 1.f);
+        g_expect = Send({at.X, at.Y, at.Z + kAirCm});
         if (!g_expect) Done("INCONCLUSIVE", "the ask was not sent");
         return;
     case Step::Fast: {
         if (g_asked) return;
         g_asked = true;
         g_grants = 0;
-        if (!Send(g_good, 1.f)) return Done("INCONCLUSIVE", "the first ask was not sent");
+        if (!Send(g_good)) return Done("INCONCLUSIVE", "the first ask was not sent");
         g_expectReason = N::bury_reason::kFast;
-        g_expect = Send(g_good, 1.f);   // in the same tick, behind the first on the one ordered lane
+        g_expect = Send(g_good);   // in the same tick, behind the first on the one ordered lane
         if (!g_expect) Done("INCONCLUSIVE", "the second ask was not sent");
         return;
     }
@@ -213,7 +212,7 @@ void TickClient(coop::net::Session*, Arm) {
         if (now - g_lastAskMs < kCapSpacingMs || g_capAsks >= kCapAsks) return;
         ++g_capAsks;
         g_expectReason = N::bury_reason::kCap;
-        g_expect = Send(g_good, 1.f);
+        g_expect = Send(g_good);
         if (!g_expect) Done("INCONCLUSIVE", "an ask of the fill was not sent");
         return;
     default:
