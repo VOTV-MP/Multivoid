@@ -353,6 +353,17 @@ bool AskLight(const sg::Call& c, uint8_t verb, bool always) {
         ++g_counters.playerRefused;
     } else {
         ++g_counters.worldRefused;
+        // Evidence, bounded: why no tool's scope held for this light (the watch never recorded the verb, its body is not
+        // active on this thread, or its object is not the local hand view).
+        static int said = 0;
+        if (said < 8) {
+            ++said;
+            for (uint8_t k = 0; k < detail::kToolCount; ++k)
+                if (g_toolFn[k] || g_toolObj[k])
+                    UE_LOGI("[SALT] world light (verb %u) beside tool %u: fn=%p obj=%p bodyActive=%d handView=%d", verb, k,
+                            g_toolFn[k], g_toolObj[k], g_toolFn[k] ? (sg::IsBodyActive(g_toolFn[k]) ? 1 : 0) : -1,
+                            g_toolObj[k] ? (coop::hand_item::IsLocalHandViewActor(g_toolObj[k]) ? 1 : 0) : -1);
+        }
     }
     return true;
 }
