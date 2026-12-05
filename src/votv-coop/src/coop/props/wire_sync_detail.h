@@ -55,6 +55,8 @@ bool SwitchStateOff();
 bool PowerOff();
 bool JoinOff();
 bool JudgeOff();
+bool PartsReplayOff();
+bool TpOrderOff();
 
 // ---- wire_sync_ends.cpp ----
 

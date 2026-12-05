@@ -256,6 +256,9 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
     // [dev] prop_act_ariral_off, the act drill's red arm: the notepad's row is left out of the catch.
     static const bool s_noNotepadSource = coop::config::ResolveFlag(::coop::config_registry::rows::prop_act_ariral_off);
     if (s_noNotepadSource && _wcsicmp(srcName.c_str(), L"prop_notebook_busterSpawner_C") == 0) return;
+    // [dev] wire_gun_mirror_off, the wire parts drill's red arm: the wire gun's row is left out of the catch.
+    static const bool s_noRozgunSource = coop::config::ResolveFlag(::coop::config_registry::rows::wire_gun_mirror_off);
+    if (s_noRozgunSource && _wcsicmp(srcName.c_str(), L"prop_wireComponent_rozgun_C") == 0) return;
     void* cls = R::ClassOf(spawned);
     if (!cls) return;
     // A scoped source's outputs first: one render, before the world-actor list's per-entry renders.

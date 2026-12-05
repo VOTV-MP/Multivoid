@@ -45,3 +45,23 @@ CFG_FLAG(wire_join_off, "wire_join_off", "dev", false, "VOTVCOOP_WIRE_JOIN_OFF",
 CFG_FLAG(wire_judge_off, "wire_judge_off", "dev", false, "VOTVCOOP_WIRE_JUDGE_OFF",
     "Developer red arm of the wire drill's forged arm (the HOST): never set. The judge checks no reach, no kind and no "
     "spark in the hand, so a forged flip of a far switch runs and the drill must say FAIL.")
+
+CFG_ENUM(wire_parts_drill, "wire_parts_drill", "dev", "off", "off|parts|gun|beam|join", "VOTVCOOP_WIRE_PARTS_DRILL",
+    "Drill (the host and client 1 the same value; three players, client 2 joining after slot 1; VOTVCOOP_CAN_DIR): a wire "
+    "piston, motor, gun and teleport beam reach every player. The host drops the arm's parts and a wire battery in front of "
+    "itself and wires them by the wire tool's own calls; every verdict is 'rig: VERDICT wire-parts-<arm> PASS|FAIL|INVALID', "
+    "read by a client at the host's marker behind the host's words, a bound passing saying INVALID. parts: the host powers a "
+    "piston and a motor; client 1's copies must run (`active`) and its piston slide out. gun: the host powers a wire gun; its "
+    "shot must be caught as a world actor and client 1 hold its mirror. beam: client 1 walks onto a beam linked to a far one, "
+    "which the host then powers; the host's beam moves client 1's body, and client 1 must stand at the far beam. join (client "
+    "2 also VOTVCOOP_WIRE_PARTS_DRILL=join): the host powers a piston before client 2's world is ready; client 2's copy must "
+    "run. Reds: wire_parts_replay_off (client 1), wire_gun_mirror_off, wire_tp_order_off, wire_join_off (the host).")
+CFG_FLAG(wire_parts_replay_off, "wire_parts_replay_off", "dev", false, "VOTVCOOP_WIRE_PARTS_REPLAY_OFF",
+    "Developer red arm of the wire parts drill's parts arm (the CLIENT): never set. A piston or motor the host says is on is "
+    "not run on this copy, so it stays still and the drill must say FAIL.")
+CFG_FLAG(wire_gun_mirror_off, "wire_gun_mirror_off", "dev", false, "VOTVCOOP_WIRE_GUN_MIRROR_OFF",
+    "Developer red arm of the wire parts drill's gun arm (the HOST): never set. The wire gun's row is left out of the spawn "
+    "catch, so its shots are no world actors and the drill must say FAIL.")
+CFG_FLAG(wire_tp_order_off, "wire_tp_order_off", "dev", false, "VOTVCOOP_WIRE_TP_ORDER_OFF",
+    "Developer red arm of the wire parts drill's beam arm (the HOST): never set. A beam's teleport of a client's body is "
+    "refused and ordered to no one, so the client stays on the first beam and the drill must say FAIL.")

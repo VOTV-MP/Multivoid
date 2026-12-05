@@ -94,7 +94,9 @@ pixel, polarized pane, buzzer, laser, laser sensor, teleport beam (the orb is on
 flame and sound. A beam's `tp` runs on the host alone (a client's copy moves nothing), and the host's beam (or orb)
 moving another player's body is that player's teleport, ordered to its machine (`teleportWObackrooms` on a puppet, from
 a beam, becomes a `TeleportClient` order, one a second). A wire gun's shots (`arirGun_shoot_C`, `tentacleBallShot_C`,
-`kavotiaShot_C`) are host spawns that cross as world-actor mirrors (the gun is a source row of the EX spawn catch).
+`kavotiaShot_C`) are host spawns that cross as world-actor mirrors (the gun is a source row of the EX spawn catch). A
+joiner is told the parts on with the rest of the circuit at its world-ready, so its piston and motor run, and is sent the
+shots alive by the world-actor lane's own join snapshot.
 Still the host's alone: a magnet's pull and a gripper's grab move only the host's copies, whose props the prop lane
 carries. A wire saved before this build may have no key a client shares, so a client's spark or cut of one does nothing.
 
@@ -117,11 +119,12 @@ on for a client, 9 samples in 100). `[V]` (on the fork's build, a fork-only prob
 showed on, on slot 1, in all 99 half-second samples after they lit; a lit hydrogen balloon's burst, an explosive vehicle's
 blast on impact and a wire dynamite's blast were three explosions on the host and three on slot 1.
 
-`[V]` (on the fork's build, a fork-only probe, three peers): the host wired a battery to a piston, a motor and a wire gun;
-the piston's head slid out and the motor's part turned on slot 1, and the gun's shots (some eighteen alive at a time)
-showed on both clients, a late joiner included, and wound down with the host's. Slot 1 sent onto a powered beam was
-ordered to the far beam's place and stood there; the host's own trip through the same beam (the game's own teleport)
-landed beside it.
+`[V]` (the wire parts drill, `wire_parts_drill`, three peers, client 2 joining after slot 1): each arm said PASS -- the
+host's powered piston and motor ran on slot 1's copies and its piston slid out; the host's gun's shot was caught as a
+world actor and slot 1 held its mirror; slot 1, walked onto a powered beam by the director, was ordered to the far beam
+and stood there; client 2, joining after the host powered a piston, was told it is on and its copy ran. Each red said
+FAIL: the piston and motor not replayed, the gun's row left out of the spawn catch, the beam's order not sent, no join
+snapshot. A 60 s idle of three peers logged no error.
 
 `[V]` (on the fork's build, a fork-only probe, host and slot 1): a host battery fed each of the seventeen logic parts, each
 lighting a bulb of its own, and six display parts; slot 1 showed the same parts on as the host at every sample for a minute

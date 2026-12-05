@@ -10,8 +10,9 @@
 //   SWITCH  -- a wire switch's `active` is the host's: its flip goes to every peer (WireSwitchState), a refused ask is
 //              answered with the host's state, and a joiner gets every switch at its world-ready.
 //   PARTS   -- the host sends the parts its circuits turn on and off (WirePower); a client shows a light, pixel, buzzer,
-//              laser or beam by running its `wirePass` while it is on, and a jet's or turbine's flame and sound. Physics
-//              parts (piston, motor, magnet, gripper) and shots are the host's alone.
+//              laser, beam, piston or motor by running its `wirePass` while it is on, and a jet's or turbine's flame and
+//              sound. A beam's teleport of a client's body is that client's TeleportClient order. A wire gun's shots are
+//              world-actor mirrors (coop/creatures/npc_world_enum's spawn catch). A magnet and a gripper are the host's.
 
 #pragma once
 
@@ -76,6 +77,9 @@ struct Counts {
     uint32_t flips = 0;         // HOST: switch flips sent; CLIENT: switch states taken
     uint32_t held = 0;          // CLIENT: births and states held for a copy not here yet
     uint32_t queued = 0;        // HOST: asks waiting in the senders' queues
+    uint32_t tpSeen = 0;        // HOST: a beam's teleport of a client's body, once a second
+    uint32_t tpOrdered = 0;     // HOST: those sent to the client as its TeleportClient order
+    uint64_t ticks = 0;         // the lane's ticks (a client's replay runs once a tick)
     uint32_t why[static_cast<int>(Why::Count)] = {};
 };
 Counts Read();

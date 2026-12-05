@@ -34,7 +34,11 @@ Show ShowOf(void* part) {
     for (void* cls = part && R::IsLive(part) ? R::ClassOf(part) : nullptr; cls; cls = R::SuperStructOf(cls)) {
         const R::FName& n = R::NameOf(cls);
         for (const wchar_t* c : kReplay)
-            if (R::NameEquals(n, c)) return Show::Replay;
+            if (R::NameEquals(n, c))
+                return PartsReplayOff() && (R::NameEquals(n, L"prop_wireComponent_piston_C") ||
+                                            R::NameEquals(n, L"prop_wireComponent_axis_C"))
+                           ? Show::None
+                           : Show::Replay;
         if (R::NameEquals(n, L"prop_wireComponent_jet_C")) return Show::Jet;
         if (R::NameEquals(n, L"prop_wireComponent_turbine_C")) return Show::Turbine;
     }

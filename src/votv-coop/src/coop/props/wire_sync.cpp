@@ -66,6 +66,8 @@ WIRE_RED(SwitchStateOff, wire_switch_state_off)
 WIRE_RED(PowerOff, wire_power_off)
 WIRE_RED(JoinOff, wire_join_off)
 WIRE_RED(JudgeOff, wire_judge_off)
+WIRE_RED(PartsReplayOff, wire_parts_replay_off)
+WIRE_RED(TpOrderOff, wire_tp_order_off)
 #undef WIRE_RED
 
 }  // namespace coop::wire_sync::detail
@@ -236,8 +238,9 @@ void OnPartPost(const sg::Call& c) { NotePassed(c.object); }
 // A teleport beam's `tp` moves what stands in it, the host's alone: a client's copy (its look replayed) moves nothing,
 // and the host's beam moving another player's body there is that player's teleport, ordered to its machine.
 sg::Verdict OnTpPre(const sg::Call&) { return IsClient() ? sg::Verdict::Cancel : sg::Verdict::Run; }
+// A beam's trip ends nowhere the game says: its tp runs every frame a body stands in it, so a slot's orders are one a
+// second, read from the clock at the call, the only thing that tells one trip from the next.
 uint64_t g_tpAt[N::kMaxPeers] = {};
-uint32_t g_tpSent = 0;
 sg::Verdict OnTeleportPre(const sg::Call& c) {
     // A teleport beam, or a class that descends from one (the teleport orb).
     if (!IsHost() || !IsA(c.callerObject, L"prop_wireComponent_tpBeam_C")) return sg::Verdict::Run;
@@ -252,8 +255,10 @@ sg::Verdict OnTeleportPre(const sg::Call& c) {
     const uint64_t now = ::GetTickCount64();
     if (g_tpAt[slot] && now < g_tpAt[slot] + 1000) return sg::Verdict::Cancel;   // a beam passes each frame: one order
     g_tpAt[slot] = now;
+    ++g_counts.tpSeen;
+    if (TpOrderOff()) return sg::Verdict::Cancel;
     const ue_wrap::FVector to{xf[4], xf[5], xf[6]};
-    if (coop::teleport_client::OrderToPose(*g_session, slot, to, ue_wrap::FRotator{0.f, yaw, 0.f}) && ++g_tpSent <= 6)
+    if (coop::teleport_client::OrderToPose(*g_session, slot, to, ue_wrap::FRotator{0.f, yaw, 0.f}) && ++g_counts.tpOrdered <= 6)
         UE_LOGI("wire_sync: HOST a teleport beam moved slot %u -- ordered to (%.0f, %.0f, %.0f), yaw %.0f", slot, to.X, to.Y,
                 to.Z, yaw);
     return sg::Verdict::Cancel;
@@ -611,6 +616,7 @@ void OnBound(uint32_t eid, void* actor) {
 Counts Read() {
     Counts c = g_counts;
     c.held = static_cast<uint32_t>(g_heldBorn.size() + g_heldSwitch.size());
+    c.ticks = g_frame;
     if (IsHost()) c.queued = Queued();
     return c;
 }
@@ -662,6 +668,7 @@ void OnDisconnect() {
     g_heldSwitch.clear();
     g_askedSwitch.clear();
     ForgetWires();
+    for (uint64_t& t : g_tpAt) t = 0;
     g_holding = false;
 }
 

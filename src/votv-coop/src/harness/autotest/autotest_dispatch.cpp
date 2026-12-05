@@ -335,6 +335,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::churn_drill, "churn drill", &ChurnDrillThread, role);
     // A wire, its circuit and its parts: a client's draw, cut, spark, press and flip are asked of the host.
     SpawnIfEnum(coop::config_registry::rows::wire_drill, "wire drill", &WireDrillThread, role);
+    // A wire piston, motor, gun and teleport beam: the host's circuit reaches every player.
+    SpawnIfEnum(coop::config_registry::rows::wire_parts_drill, "wire parts drill", &WirePartsDrillThread, role);
 }
 
 }  // namespace harness::autotest
