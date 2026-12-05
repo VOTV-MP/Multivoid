@@ -255,10 +255,12 @@ struct Family {
 constexpr size_t kMaxFamilies = 4;
 Family g_families[kMaxFamilies];
 size_t g_familyCount = 0;
-// The classes two families both claimed, said once each.
+// The classes two families both claimed, said once each; past the memory's bound one line says further clashes go
+// unsaid, so the warning never repeats per birth.
 constexpr size_t kMaxSaidClashes = 8;
 void* g_saidClashes[kMaxSaidClashes];
 size_t g_saidClashCount = 0;
+bool g_saidClashesFull = false;
 
 // The family that takes a birth of `cls`: the first in registration order whose isClass matches. A later family that
 // matches the same class is said, once per class, and never takes the birth.
@@ -269,10 +271,13 @@ const Family* FamilyOf(void* cls) {
             if (!g_families[j].isClass(cls)) continue;
             bool said = false;
             for (size_t k = 0; k < g_saidClashCount; ++k) said = said || g_saidClashes[k] == cls;
-            if (!said) {
-                if (g_saidClashCount < kMaxSaidClashes) g_saidClashes[g_saidClashCount++] = cls;
+            if (!said && g_saidClashCount < kMaxSaidClashes) {
+                g_saidClashes[g_saidClashCount++] = cls;
                 UE_LOGW("host_spawn_watcher: class %p is claimed by families %zu and %zu -- family %zu takes its births",
                         cls, i, j, i);
+            } else if (!said && !g_saidClashesFull) {
+                g_saidClashesFull = true;
+                UE_LOGW("host_spawn_watcher: %zu clashing classes said -- further clashes go unsaid", kMaxSaidClashes);
             }
             break;
         }
