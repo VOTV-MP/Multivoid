@@ -118,6 +118,7 @@ enum class EndReason : uint8_t {
     WorldTooLarge,           // the host's world is past the bulk transfer's bound for a save, so it never sent it
     MalformedTransfer,       // sent the host a bulk transfer an honest sender never makes (an id, a length, a field)
     WorldNotSent,            // the host's own transfer refused to send the world (no worker, no type, no link), so it never went
+    MalformedPicture,        // sent the host a third picture an honest sender never makes (a layout, a size or a meta that is wrong)
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -131,7 +132,7 @@ enum class EndReason : uint8_t {
     kJoinerFirst = MasterUnreachable,
     kJoinerLast = ScriptHooksUnavailable,
     kHostFirst = WrongPassword,
-    kHostLast = WorldNotSent,
+    kHostLast = MalformedPicture,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

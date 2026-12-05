@@ -262,6 +262,15 @@ set(VOTVCOOP_SOURCES
     src/coop/save/save_transfer_selftest.cpp
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
+    src/coop/object_content/content.cpp
+    src/coop/object_content/content_adapter.cpp
+    src/coop/object_content/content_budget.cpp
+    src/coop/object_content/content_selftest.cpp
+    src/coop/object_content/content_join.cpp
+    src/coop/object_content/content_send.cpp
+    src/coop/object_content/content_sink.cpp
+    src/coop/object_content/content_state.cpp
+    src/coop/object_content/formats/png.cpp
     src/coop/session/session_join.cpp
     src/coop/session/session_manager.cpp
     src/coop/session/join_beacon.cpp
@@ -700,6 +709,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/bulk/bulk_log.cpp
     src/coop/net/bulk/bulk_types.cpp
     src/coop/net/bulk/picture_type.cpp
+    src/coop/net/bulk/bulk_share.cpp
     src/coop/net/bulk/bulk_receive.cpp
     src/coop/net/bulk/bulk_receive_drain.cpp
     src/coop/net/bulk/bulk_send.cpp

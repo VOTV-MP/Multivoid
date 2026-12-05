@@ -1,0 +1,175 @@
+// coop/object_content/content_detail.h -- the lane's files talk to each other through this header and no other: the
+// shared types, and each file's calls into the others. Private to coop/object_content (the public face is content.h and
+// content_adapter.h). Everything here is game thread unless a member says otherwise.
+//
+//   content_state   the revisions the host numbers, the join snapshots, the host's cached capture and its pacing, and a
+//                   client's announced and applied revisions with the gate they make
+//   content_budget  the host's egress bound for the lane
+//   content_join    the host's per-peer send sets, and a client's held copies (parking)
+//   content_send    this peer's armed writes and the stream to the host
+//   content_sink    the Picture type's sink: admit, walk, judge, apply, and the strikes
+
+#pragma once
+
+#include "coop/net/bulk/bulk_send.h"
+#include "coop/net/bulk/bulk_types.h"
+#include "coop/object_content/content.h"
+#include "coop/player/slot_count.h"  // kMaxPeers
+
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <vector>
+
+namespace coop::object_content::detail {
+
+namespace B = coop::net::bulk;
+
+// An object of a kind, as the lane's tables name it.
+struct BoardKey {
+    Kind kind = 0;
+    Key  key = 0;
+    bool operator==(const BoardKey& o) const { return kind == o.kind && key == o.key; }
+};
+struct BoardKeyHash {
+    size_t operator()(const BoardKey& b) const {
+        return static_cast<size_t>(b.key * 0x9E3779B97F4A7C15ull) ^ (static_cast<size_t>(b.kind) << 48);
+    }
+};
+
+// One copy of an object's picture on its way to an object: the bytes the host sent (a client), or a client's picture the
+// host has judged (the host). `src` is the author's slot on the host, -1 on a client. `gen` is that slot's occupancy
+// generation at the Begin: a stale one is a successor's, and counts nothing against it.
+struct Copy {
+    BoardKey      board;
+    uint32_t      rev = 0;
+    B::BytesPtr   bytes;
+    int           src = -1;
+    uint32_t      gen = 0;
+    ObjectFacts   admitted;  // the object's facts when the stream was admitted (the host judges the object against them)
+};
+
+// The refusals of a lane that are free (tallied, never a strike): said once per window, with each sender's count.
+void Refused(int slot, const char* why);
+
+// Serial arithmetic on revisions (RFC 1982): a wrap is harmless.
+inline bool Newer(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) > 0; }
+
+// The installed session; null before Install. Role: the host numbers revisions and judges.
+coop::net::Session* Sess();
+bool IsHost();
+
+// ---- content_state ----
+namespace state {
+
+uint32_t Revision(BoardKey b);
+// The host applied a picture of the board: its revision moves on, the cached capture is stale.
+uint32_t Bump(BoardKey b);
+
+// The join snapshots: `{board -> revision}` as the host's tables stand at a cut, kept per joiner.
+struct Owed {
+    BoardKey board;
+    uint32_t rev = 0;
+};
+void SnapshotFor(int slot);
+void SnapshotFromDisk(int slot);
+void RecordDiskSnapshot();
+void ForgetSnapshot(int slot);
+// Every board whose revision is newer than the slot's snapshot (the disk snapshot when it has none).
+void OwedTo(int slot, std::vector<Owed>& out);
+
+// The host's picture of a board: the cache while it is the board's current revision, else a capture of the live object,
+// at most once per kBoardIntervalMs. `NoObject`: the board resolves to nothing; `Soon`: a capture is not due yet.
+enum class Got : uint8_t { Ok, Soon, NoObject };
+struct Picture {
+    B::BytesPtr bytes;
+    uint32_t    rev = 0;
+};
+Got Capture(BoardKey b, uint64_t nowMs, Picture& out);
+// The host drew on the board itself: the capture it took is the cache, at the revision it numbered.
+void Cache(BoardKey b, B::BytesPtr bytes, uint32_t rev, uint64_t nowMs);
+
+// A picture of the board was applied on the host and its fan-out is owed, trailing; `author` is the slot to leave out of
+// it (its board IS the host's), -1 for the host's own.
+void MarkChanged(BoardKey b, int author);
+struct Due {
+    BoardKey board;
+    int      except = -1;
+};
+void TakeDue(uint64_t nowMs, int peers, std::vector<Due>& out);
+
+// A client's side of the revision: what the host announced, what this peer applied, and the gate they make.
+void NoteAnnounced(BoardKey b, uint32_t rev, uint8_t endingSlot, uint8_t mySlot, uint64_t nowMs);
+void NoteApplied(BoardKey b, uint32_t rev);
+// Every fate of a board's copy that is not its applying: the gate opens to what was announced.
+void Settle(BoardKey b);
+bool GateBlocked(BoardKey b, uint64_t nowMs, int peers);
+
+void Clear();
+
+}  // namespace state
+
+// ---- content_budget ----
+namespace budget {
+
+// The lane's host egress bound, bytes a second: half of what the host's links deliver together, less the lane's own
+// bytes of the last two seconds, floored so a quiet session can start.
+int64_t Bps(uint64_t nowMs);
+// Whether a picture of `bytes` of the board, from author `src`, may start now; and the charge once it has.
+bool Allows(uint64_t nowMs, BoardKey b, int src, size_t bytes);
+void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes);
+// The least gap between two fan-outs of a board of `bytes` to `peers` peers.
+uint64_t FanoutIntervalMs(uint64_t nowMs, size_t bytes, int peers);
+void Clear();
+
+}  // namespace budget
+
+// ---- content_join ----
+namespace join {
+
+// HOST: the board's picture to `slot`, in its send set (a newer entry of the same board replaces a queued one).
+void Enqueue(int slot, BoardKey b, int src);
+// HOST: to every slot ready for it but `except`.
+void FanOut(BoardKey b, int except, int src);
+void Pump(uint64_t nowMs);
+void ClearSlot(int slot);
+
+// CLIENT: a copy that cannot apply yet is held, at most kHeldMax, the oldest dropped; each applies when its object is
+// born (a listener event) or its canvas closes.
+enum class Why : uint8_t { NoObject, CanvasOpen };
+void Hold(const Copy& c, Why why);
+// An object of class `cls` was born: a held copy of a kind that owns the class may land.
+void NoteBirth(void* cls);
+void TickHeld();
+void CanvasClosed(BoardKey b);
+void ClearHeld();
+
+}  // namespace join
+
+// ---- content_send ----
+namespace send {
+
+// This peer's armed writes, and the stream of a picture to a peer.
+void Tick(uint64_t nowMs);
+B::Handle SendTo(int slot, BoardKey b, uint32_t rev, B::BytesPtr bytes,
+                 std::function<void(B::Handle, const B::SendStatus&)> onEnd);
+void Clear();
+
+}  // namespace send
+
+// ---- content_sink ----
+namespace sink {
+
+// The Picture type registered with the bulk transfer.
+bool Register();
+// Strikes found off the game thread are queued; the game thread counts them and ends a client at the third.
+void DrainStrikes();
+void FlushTally(uint64_t nowMs);
+// Applies `c` to its object now. Done: applied. Refused: not applied, and not to be (the answer to the author is owed).
+// Wait*: it cannot yet, and says why.
+enum class Applied : uint8_t { Done, Refused, WaitNoObject, WaitCanvas };
+Applied ApplyCopy(const Copy& c);
+
+}  // namespace sink
+
+}  // namespace coop::object_content::detail

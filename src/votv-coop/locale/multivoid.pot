@@ -2113,6 +2113,10 @@ msgid "This machine sent the host more than a player can. Wait ten minutes befor
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
+msgid "This machine sent the host pictures an honest sender never makes."
+msgstr ""
+
+#: src/coop/net/end_reason.cpp
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr ""
 

@@ -22,6 +22,7 @@
 #include "coop/interactables/sat_console_sync.h"  // the SAT console's shared commands run on the host
 #include "coop/world/daily_task_sync.h"
 #include "coop/interactables/device_occupancy.h"
+#include "coop/object_content/content.h"
 #include "coop/world/email_sync.h"
 #include "coop/interactables/laptop_sync.h"  // the stationary PC lane
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
@@ -183,6 +184,7 @@ void ConnectReplayForSlot(int slot) {
     coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)
+    coop::object_content::OnPeerWorldReady(slot);  // the boards newer than its save: their revisions, then their pictures, after the claims they gate
     coop::download_arm_sync::QueueConnectResetForSlot(slot);  // a reset since the capture, ahead of the desk's seed: the game's order is reset, catch, arm
     coop::console_state_sync::QueueConnectBroadcastForSlot(slot);  // sky-signal snapshot + desk adopt
     coop::desk_input_sync::SendDialHoldersToSlot(slot);  // who holds each dial, with its speed: a joiner mid-turn must refuse the second hand

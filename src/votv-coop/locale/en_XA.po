@@ -1674,6 +1674,9 @@ msgstr "[[This machine sent the host a malformed transfer.]]"
 msgid "This machine sent the host more than a player can. Wait ten minutes before joining again."
 msgstr "[[This machine sent the host more than a player can. Wait ten minutes before joining again.]]"
 
+msgid "This machine sent the host pictures an honest sender never makes."
+msgstr "[[This machine sent the host pictures an honest sender never makes.]]"
+
 msgid "This machine told the host its world was ready far more often than a join does."
 msgstr "[[This machine told the host its world was ready far more often than a join does.]]"
 

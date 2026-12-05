@@ -1,0 +1,139 @@
+// coop/object_content/content_send.cpp -- this peer's side of a write (see content_detail.h): the debounce after the last
+// stroke, the settle after it, the capture, and the stream of the picture to the host. The host's own picture is not
+// streamed to itself: it is applied where it was drawn, numbered, and its fan-out queued. Game thread.
+
+#include "content_detail.h"
+
+#include "coop/net/bulk/picture_type.h"
+#include "coop/net/net_clock.h"
+#include "ue_wrap/core/log.h"
+
+#include <unordered_set>
+#include <utility>
+
+namespace coop::object_content {
+namespace detail::send {
+namespace {
+
+struct Armed {
+    BoardKey b;
+    uint64_t dueMs = 0;
+    int      framesLeft = -1;  // -1: the debounce has not ended; then the frames the settle still waits
+};
+std::vector<Armed> g_armed;                                         // a few at most: one per board this peer is writing
+std::unordered_set<BoardKey, BoardKeyHash> g_inFlight;              // pictures on their way to the host
+
+void Tell(const Adapter* a, Key key, bool applied) {
+    if (a && a->hooks.onSendEnd) a->hooks.onSendEnd(key, applied);
+}
+
+// The settle is over: the object's picture is read and goes to the host.
+void Finish(BoardKey b, uint64_t nowMs) {
+    const Adapter* const a = Find(b.kind);
+    void* const obj = a ? a->resolve(b.key) : nullptr;
+    B::Bytes bytes;
+    if (!obj || !a->capture(obj, bytes) || bytes.empty()) {
+        UE_LOGW("object_content: the picture of kind %u was not read back (no object, or the capture gave nothing) -- nothing sent",
+                static_cast<unsigned>(b.kind));
+        Tell(a, b.key, false);
+        return;
+    }
+    B::BytesPtr picture = std::make_shared<const B::Bytes>(std::move(bytes));
+    if (IsHost()) {
+        // The host is its own judge: its picture is the board, numbered, and the fan-out of it is owed to every peer.
+        const uint32_t rev = state::Bump(b);
+        state::Cache(b, std::move(picture), rev, nowMs);
+        state::MarkChanged(b, -1);
+        Tell(a, b.key, true);
+        return;
+    }
+    g_inFlight.insert(b);
+    const B::Handle h = SendTo(0, b, 0, std::move(picture), [b](B::Handle, const B::SendStatus& st) {
+        g_inFlight.erase(b);
+        Tell(Find(b.kind), b.key, st.state == B::SendState::Done);
+    });
+    if (!h.Valid()) {
+        g_inFlight.erase(b);
+        Tell(a, b.key, false);
+    }
+}
+
+}  // namespace
+
+B::Handle SendTo(int slot, BoardKey b, uint32_t rev, B::BytesPtr bytes,
+                 std::function<void(B::Handle, const B::SendStatus&)> onEnd) {
+    B::PictureMeta m;
+    m.key = b.key;
+    m.kind = b.kind;
+    m.revision = rev;
+    uint8_t meta[B::kMetaBytes];
+    B::EncodePictureMeta(m, meta);
+    B::SendOptions opts;
+    opts.onEnd = std::move(onEnd);
+    opts.coalesceKey = B::CoalesceKey::Of(b.kind, b.key);
+    return B::Send(slot, B::kTypePicture, meta, std::move(bytes), opts);
+}
+
+void Tick(uint64_t nowMs) {
+    for (size_t i = 0; i < g_armed.size();) {
+        Armed& a = g_armed[i];
+        // A picture of the board is still on its way: the next one waits for its End, so the host's answer to the
+        // first never meets a second behind it.
+        if (g_inFlight.count(a.b) != 0) {
+            ++i;
+            continue;
+        }
+        if (a.framesLeft < 0) {
+            if (nowMs >= a.dueMs) a.framesLeft = kSettleFrames;
+            ++i;
+            continue;
+        }
+        if (a.framesLeft > 0) {
+            --a.framesLeft;
+            ++i;
+            continue;
+        }
+        const BoardKey fired = a.b;
+        g_armed.erase(g_armed.begin() + static_cast<std::ptrdiff_t>(i));  // before Finish: its hook may arm again
+        Finish(fired, nowMs);
+    }
+}
+
+void Clear() {
+    g_armed.clear();
+    g_inFlight.clear();
+}
+
+}  // namespace detail::send
+
+void ArmWrite(Kind kind, Key key, bool immediate) {
+    const detail::BoardKey b{kind, key};
+    const uint64_t due = coop::net::NowMs() + (immediate ? 0 : kDebounceMs);
+    for (detail::send::Armed& a : detail::send::g_armed) {
+        if (!(a.b == b)) continue;
+        a.dueMs = due;
+        a.framesLeft = -1;
+        return;
+    }
+    detail::send::g_armed.push_back(detail::send::Armed{b, due, -1});
+}
+
+void CancelWrite(Kind kind, Key key) {
+    const detail::BoardKey b{kind, key};
+    auto& armed = detail::send::g_armed;
+    for (size_t i = 0; i < armed.size(); ++i) {
+        if (!(armed[i].b == b)) continue;
+        armed.erase(armed.begin() + static_cast<std::ptrdiff_t>(i));
+        return;
+    }
+}
+
+bool WriteBusy(Kind kind, Key key) {
+    const detail::BoardKey b{kind, key};
+    if (detail::send::g_inFlight.count(b) != 0) return true;
+    for (const detail::send::Armed& a : detail::send::g_armed)
+        if (a.b == b) return true;
+    return false;
+}
+
+}  // namespace coop::object_content

@@ -82,6 +82,7 @@
 #include "coop/world/media_device_sync.h"
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/save/save_transfer.h"
+#include "coop/object_content/content.h"  // the object-content lane
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/atv_part_intent.h"  // a client's work on an ATV's wheels and spare
@@ -330,6 +331,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     // against Elements, so it must outlive their drain) and the ephemeral zcoop_<pid> slot the join wrote, which the
     // boot sweep's one-hour cutoff would otherwise collect. On a host this clears its own per-slot streams only.
     coop::save_transfer::OnDisconnect();
+    coop::object_content::OnDisconnect();  // the picture lane's tables
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();

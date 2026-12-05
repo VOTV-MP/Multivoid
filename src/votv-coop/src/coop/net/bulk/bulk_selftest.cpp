@@ -582,6 +582,17 @@ void TestPictureType(Checker& check) {
     check(sink.Admits(k2) == 0 && sink.AbortedWith(k2, Reason::Bound), "a deflated Begin of the Picture type is refused bound");
     rx.EndAll();
     check(sink.AbortedWith(k1, Reason::Leaving), "the admitted Picture stream ends once, at the receiver's end");
+
+    // The Save's share: held only for the Picture type, only while a Save streams elsewhere, and refilled at its share
+    // of the link's delivery.
+    coop::net::bulk::Share share;  // qualified: the rig has a function of this name
+    const size_t chunk = sizeof(BulkChunkHeader) + kBulkChunkBytes;
+    check(share.Allows(kTypePicture, 7, false, 100 * 1024, chunk, 1000) && share.Allows(kTypeDevHigh, 7, true, 100 * 1024, chunk, 1000),
+          "the share holds neither a Picture with no Save elsewhere nor another type");
+    check(share.Allows(kTypePicture, 7, true, 100 * 1024, chunk, 1000), "a held connection's first chunk goes at once");
+    share.Spend(7, chunk);
+    check(!share.Allows(kTypePicture, 7, true, 100 * 1024, chunk, 1000), "the next chunk waits while the share is spent");
+    check(share.Allows(kTypePicture, 7, true, 100 * 1024, chunk, 2200), "the share refills with the link's delivery");
 }
 
 bool RunSelftestBody() {

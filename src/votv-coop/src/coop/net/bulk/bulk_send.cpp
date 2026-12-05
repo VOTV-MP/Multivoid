@@ -588,6 +588,11 @@ bool BulkSender::SendChunk_(Conn& c, Entry& e, uint64_t nowMs) {
     const size_t len = std::min<size_t>(e.wire->size() - off, kBulkChunkBytes);
     const size_t total = sizeof(BulkChunkHeader) + len;
     if (!c.Allow(nowMs, false, total)) return false;
+    // The Save's share (bulk_share.h): a Picture chunk for another connection waits while a Save streams to a joiner,
+    // until its share of that link's measured delivery has room. Read before the send, paid after it.
+    const bool shared = Share::Holds(e.type) && SaveStreamingElsewhere_(c);
+    if (shared && !share_.Allows(e.type, c.peer.connection, true, hooks_.goodputBps ? hooks_.goodputBps(c.peer) : 0, total, nowMs))
+        return false;
     // Admission before the copy: a link that is full refuses here at no cost, instead of after a 56 KiB copy each tick.
     if (hooks_.admits && !hooks_.admits(c.peer, total)) return false;
     const BulkChunkHeader hdr{e.id, e.nextChunk};
@@ -595,6 +600,7 @@ bool BulkSender::SendChunk_(Conn& c, Entry& e, uint64_t nowMs) {
     std::memcpy(scratch_.data() + sizeof(hdr), e.wire->data() + off, len);
     if (!hooks_.send || !hooks_.send(c.peer, WireKind::Chunk, scratch_.data(), static_cast<int>(total))) return false;
     c.Spend(false, total);
+    if (shared) share_.Spend(c.peer.connection, total);
     ++e.nextChunk;
     e.sentBytes += len;
     if (e.nextChunk == e.chunkCount) {
@@ -604,6 +610,16 @@ bool BulkSender::SendChunk_(Conn& c, Entry& e, uint64_t nowMs) {
         e.wire.reset();
     }
     return true;
+}
+
+// Whether a Save stream of ANOTHER connection is on its way: begun, and not yet answered by the joiner's End.
+bool BulkSender::SaveStreamingElsewhere_(const Conn& c) const {
+    for (const auto& kv : conns_) {
+        if (kv.second.get() == &c) continue;
+        for (const auto& up : kv.second->entries)
+            if (up->type == kTypeSave && (up->state == SendState::Sending || up->state == SendState::Sent)) return true;
+    }
+    return false;
 }
 
 // One connection's turn: the Ends first (a refused one stays first), then up to kChunksPerTick chunks interleaved with
@@ -697,6 +713,7 @@ void BulkSender::OnDisconnect(uint32_t connection) {
     Events().lastClosedStreams.store(streams, std::memory_order_relaxed);
     Events().connClosed.fetch_add(1, std::memory_order_acq_rel);
     if (reds_.disconnectKeep) return;  // the connection and its streams stay in the table
+    share_.Forget(connection);
     conns_.erase(ci);
     FlushFires_();
 }
@@ -720,6 +737,7 @@ void BulkSender::EndAll() {
         for (auto& up : c.entries) all.push_back(up.get());
         for (Entry* e : all) Terminate_(c, e, SendState::Cancelled, Reason::Leaving);
     }
+    share_ = Share{};
     conns_.clear();
     groups_.clear();
     {

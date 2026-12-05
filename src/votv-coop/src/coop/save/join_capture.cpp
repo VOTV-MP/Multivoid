@@ -12,6 +12,7 @@
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
 #include "coop/items/hook_retrieve.h"  // the anchored hooks standing at the cut
+#include "coop/object_content/content.h"  // the picture revisions standing at the cut
 #include "coop/save/join_window_baseline.h"  // the capture instant's baselines and their flush
 #include "coop/world/email_sync.h"  // the seed snapshot capture and cancel
 #include "coop/world/ground_hose_sync.h"  // the hoses standing at the cut
@@ -35,11 +36,13 @@ void TakeAtCut(int peerSlot) {
     coop::email_sync::CaptureJoinSnapshot(peerSlot);
     coop::download_arm_sync::CaptureJoinSnapshot(peerSlot);
     coop::ground_hose_sync::CaptureJoinKeys(peerSlot);  // the garden hoses this blob holds, for the join's gones
+    coop::object_content::CaptureJoinSnapshot(peerSlot);  // the boards' revisions this blob holds, for what the joiner is owed
 }
 
 void NoteStale(int peerSlot) {
     coop::building_join::ClearJoinPieces(peerSlot);  // a stale join is named no piece gone
     coop::ground_hose_sync::ClearJoinKeys(peerSlot);  // nor a hose
+    coop::object_content::NoteStaleJoin(peerSlot);  // its pictures are those of the last disk save, which the stale slot holds
 }
 
 }  // namespace coop::join_capture

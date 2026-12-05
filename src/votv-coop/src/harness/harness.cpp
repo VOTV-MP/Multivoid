@@ -27,6 +27,7 @@
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/save/save_transfer.h"
+#include "coop/object_content/content.h"  // the object-content lane
 #include "coop/save/save_transfer_selftest.h"
 #include "coop/dev/spawn_menu_unlock.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
@@ -552,6 +553,7 @@ void Start() {
     // (age-gated, never a running process's).
     coop::save_transfer::Install(&session_runtime::Session());
     coop::save_transfer::RunSelftest();  // before any join arms the client: it drives the sink and resets it
+    coop::object_content::Install(&session_runtime::Session());  // the Picture type's sink; its kinds register from their own Install
     coop::join_window_baseline::Install(&session_runtime::Session());
     coop::save_transfer::CleanupStaleSlotsAtBoot();
     // The player-list scoreboard (a second overlay surface, on tilde); the roster reads this
