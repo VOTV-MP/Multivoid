@@ -143,7 +143,9 @@ void CollectProps(std::unordered_set<void*>& out) {
     OI::ForEachClass([](void* ctx, void* cls, void*) { if (ue_wrap::save_record::IsPropClass(cls)) static_cast<std::vector<void*>*>(ctx)->push_back(cls); },
                      &classes);
     for (void* cls : classes)
-        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) { static_cast<std::unordered_set<void*>*>(ctx)->insert(obj); }, &out);
+        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {   // a class default object is no prop of the world
+            if (!R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::unordered_set<void*>*>(ctx)->insert(obj);
+        }, &out);
 }
 
 // The red's proof. A hole's BeginPlay is the reveal, and the lane cancels every one on a client, so one that runs here is the red's own

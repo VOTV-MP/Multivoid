@@ -80,6 +80,7 @@ uint32_t g_world = 0;
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg = Reg::Pending;
 bool g_live = false, g_liveSaid = false;
+bool g_adopted = false;   // the walk of the holes that stood before the watch ran, once this hosted session
 bool g_endSubscribed = false;
 uint64_t g_endAskedSet = ~0ull;   // the class-set version the end seam's subscription was last asked at
 DrainHook g_drainHook = nullptr;   // the bury drill's (SetDrainHook)
@@ -204,22 +205,30 @@ void OnBeginPost(const sg::Call& call) {
 
 // The holes that stood before the watch went live (one dug in solo play before the session opened has up to its 300 s left) never ran a
 // BeginPlay the watch saw: the world's living holes are walked once, as the watch goes live, and named. A hole's age is not read, so a
-// copy is aged from this meeting; its end still comes from the end seam as HoleGone.
-void AdoptLiving() {
+// copy is aged from this meeting; its end still comes from the end seam as HoleGone. The walk leaves out the holes it does not find, so
+// the object index is drained whole first (object_index.h: DrainAll answers a miss, never a tick) and the walk waits, tick by tick,
+// while the index is unseeded or trails a load. True once it ran.
+bool AdoptLiving() {
+    namespace OI = ue_wrap::object_index;
+    if (OI::DrainAll() == SIZE_MAX || !OI::IsSeeded() || OI::Backlog() != 0) return false;
     std::vector<void*> holes;
     H::LiveHoles(holes);
     const uint32_t before = g_born;
     for (void* hole : holes) Meet(hole);
     UE_LOGI("bury: the host's hole watch is live; %zu hole(s) stand in the world, %u of them named now", holes.size(), g_born - before);
+    return true;
 }
 
-// The watch's own state, once: live (the engine's name resolved into the gate's table) or dead for good.
+// The watch's own state, once: live (the engine's name resolved into the gate's table) or dead for good. The live-hole walk follows the
+// live line and is asked again each tick until it has run.
 void CheckWatch() {
-    if (g_reg != Reg::Registered || g_liveSaid) return;
+    if (g_reg != Reg::Registered) return;
+    if (g_live && !g_adopted) g_adopted = AdoptLiving();
+    if (g_liveSaid) return;
     if (sg::NameWatchLive(kRowBegin, kTagBegin)) {
         g_liveSaid = g_live = true;
         UE_LOGI("bury: the host's hole gate is live: a hole's BeginPlay");
-        AdoptLiving();
+        g_adopted = AdoptLiving();
     } else if (sg::NameWatchSettled(kRowBegin, kTagBegin)) {   // dead for good: its name resolved into a full table, or the class has no such body
         g_liveSaid = true;
         UE_LOGE("bury: the host's hole gate is dead (resolved into a full table, or dirthole_C declares no ReceiveBeginPlay) -- the host tells no "
@@ -308,7 +317,7 @@ void Install(coop::net::Session* session) {
     } else if (g_reg == Reg::Registered) {   // a process that joins after it hosted: its client has no use for the host's row
         sg::UnwatchName(kRowBegin, kTagBegin, nullptr, &OnBeginPost);
         g_reg = Reg::Pending;
-        g_live = g_liveSaid = false;
+        g_live = g_liveSaid = g_adopted = false;
     }
 }
 
@@ -355,7 +364,7 @@ void OnDisconnect() {
         UE_LOGI("bury: this session the host told %u hole(s) born and %u ended; %u susDirtHole child or unreadable owner(s) not told, %u that did not read",
                 g_born, g_ended, g_children, g_unread);
     g_born = g_ended = g_children = g_unread = 0;
-    g_live = g_liveSaid = false;   // the next hosted session names the holes that stand by then
+    g_live = g_liveSaid = g_adopted = false;   // the next hosted session names the holes that stand by then
 }
 
 bool WatchLive() { return g_live; }

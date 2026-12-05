@@ -127,7 +127,11 @@ void LiveHoles(std::vector<void*>& out) {
     for (int i = 0; i < kClassCount; ++i) {
         void* const cls = OI::ClassByName(kClassNames[i]);
         if (!cls) continue;
-        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &out);
+        // A class default object (Default__dirthole_C) is an instance of its class in the index and no hole: left out, as every other
+        // walk of the index leaves it.
+        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
+            if (R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::vector<void*>*>(ctx)->push_back(obj);
+        }, &out);
     }
 }
 

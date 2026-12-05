@@ -43,8 +43,8 @@ bool Read(void* hole, Hole& out);
 // `matType` written before its BeginPlay runs. Null when the class does not resolve or the spawn fails. Game thread.
 void* Spawn(const Hole& h);
 
-// Every live hole of the two classes the world holds now, appended to `out` (exactly those classes: a subclass with no index is not
-// listed). A class that is not loaded holds none and is not loaded here. Game thread.
+// Every live hole of the two classes the world holds now, appended to `out` (exactly those classes, their class default objects left
+// out: a subclass with no index is not listed). A class that is not loaded holds none and is not loaded here. Game thread.
 void LiveHoles(std::vector<void*>& out);
 
 // A class whose path load failed is not loaded again by Spawn until this: the caller says so when its world changes. Game thread.
