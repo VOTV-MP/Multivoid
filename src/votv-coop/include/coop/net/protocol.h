@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 643;
+inline constexpr uint16_t kProtocolVersion = 644;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -4096,9 +4096,13 @@ inline constexpr uint8_t kBuryClassCount = 3;
 // BuryMoundRowPayload's flags.
 inline constexpr uint8_t kBuryFlagGrab = 0x01;      // a player-buried prop: `propEid` names it
 inline constexpr uint8_t kBuryFlagShowItem = 0x02;  // the buried prop stays shown
-inline constexpr uint8_t kBuryFlagsMask = kBuryFlagGrab | kBuryFlagShowItem;
-// The most bytes of a mound's `name` (the FName of the item the spawner picked) a row carries; a longer name is not sent.
+inline constexpr uint8_t kBuryFlagNameHash = 0x04;  // `name` is the 16 hex digits of the name's hash, not the name (kBuryNameHashLen)
+inline constexpr uint8_t kBuryFlagsMask = kBuryFlagGrab | kBuryFlagShowItem | kBuryFlagNameHash;
+// The most bytes of a mound's `name` (the FName of the item the spawner picked) a row carries. A name that is longer, not printable
+// ASCII or unreadable crosses as its FNV-1a 64 hash over the UTF-8 name (0 for an unreadable one), as 16 lowercase hex digits, with
+// kBuryFlagNameHash set; the client resolves it against the spawner's item names.
 inline constexpr uint8_t kBuryNameMax = 48;
+inline constexpr uint8_t kBuryNameHashLen = 16;
 // One mound (BuryState op 1). `id` is the host's lane-local id, never reused in a session. `place` and `yaw` are the actor's
 // location and yaw; `time` and `s` the mound's life and age as the host holds them. `propEid` is the prop eid of a grab
 // mound's buried prop (0 otherwise). `name`: nameLen bytes of ASCII, zero past them.

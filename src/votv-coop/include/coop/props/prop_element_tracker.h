@@ -77,7 +77,7 @@ std::wstring EnsureUniqueKey(void* actor, const std::wstring& key, const std::ws
 // client. THREAD CONTRACT: the caller may be any thread (MarkPropElement runs off the game thread, see its comment), the
 // callback runs on that thread and holds no lock of this module, so it must be lock-light, allocate nothing, call no engine
 // UFunction and read nothing it cannot read from any thread; a consumer that needs the game thread queues and drains there.
-// The table is fixed (kMaxHostPropSubscribers, eight: the walker, bucket, dingus, roomba and prop_act_state lanes use five); a
+// The table is fixed (kMaxHostPropSubscribers, eight: the walker, bucket, dingus, roomba, prop_act_state and bury lanes use six); a
 // subscriber is added once at install and never removed, and a second
 // Subscribe of the same function is a no-op. Returns false when the table is full.
 using HostPropExpressedFn = void (*)(void* actor, coop::element::ElementId eid);

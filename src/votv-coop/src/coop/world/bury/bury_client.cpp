@@ -18,6 +18,7 @@
 #include "ue_wrap/world/dirthole_item.h"
 
 #include <cstring>
+#include <string>
 #include <unordered_map>
 #include <vector>
 
@@ -48,6 +49,9 @@ bool g_snapshotDone = false;  // the host's prop snapshot ended in this world
 uint32_t g_world = 0;
 uint32_t g_rows = 0, g_bind = 0, g_spawned = 0, g_spawnFailed = 0, g_dupRows = 0, g_unknownOps = 0, g_buried = 0;
 uint32_t g_pulled = 0, g_pullNoProp = 0, g_lostProp = 0;
+uint32_t g_nameUnresolved = 0;   // spawned copies made with no name: the row's name hash named none of the spawner's items
+std::vector<D::ItemName> g_items;   // the spawner's item names, read once per world, when a hash row needs them
+bool g_itemsRead = false, g_nameSaid = false;
 uint64_t g_firstRowMs = 0;
 bool g_unknownSaid = false, g_failSaid = false;
 bool g_afterDrain = false;   // the drain-done was applied in this world
@@ -88,7 +92,9 @@ void SyncWorld() {
     g_indexBuilt = false;
     g_snapshotDone = false;
     g_rows = g_bind = g_spawned = g_spawnFailed = g_dupRows = g_unknownOps = g_buried = 0;
-    g_pulled = g_pullNoProp = g_lostProp = 0;
+    g_pulled = g_pullNoProp = g_lostProp = g_nameUnresolved = 0;
+    g_items.clear();
+    g_itemsRead = g_nameSaid = false;
     g_firstRowMs = 0;
     g_unknownSaid = g_failSaid = false;
     g_afterDrain = false;
@@ -141,6 +147,27 @@ void Bury(uint32_t id, void* prop) {
     else UE_LOGW("bury: the game's buryItem did not dispatch on mound id %u", id);
 }
 
+// A spawned copy's name, from a row that carries its hash: the spawner's own item names, hashed as the host hashed its own. The
+// copy is made either way; a hash that names none is said and counted, and the copy is made with no name.
+std::string ResolveName(const N::BuryMoundRowPayload& row) {
+    uint64_t hash = 0;
+    if (coop::bury_wire::NameHashOf(row, &hash) && hash != 0) {
+        if (!g_itemsRead) {
+            g_itemsRead = true;
+            if (!D::ReadItemNames(g_items)) UE_LOGW("bury: the spawner's item names do not read on this client");
+        }
+        for (const D::ItemName& item : g_items)
+            if (item.hash == hash) return item.name;
+    }
+    ++g_nameUnresolved;
+    if (!g_nameSaid) {
+        g_nameSaid = true;
+        UE_LOGW("bury: mound id %u's name hash %016llx names none of the spawner's %zu items: its copy is made with no name (counted)",
+                row.id, static_cast<unsigned long long>(hash), g_items.size());
+    }
+    return std::string();
+}
+
 void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     if (g_bound.count(row.id)) {
         ++g_dupRows;
@@ -152,7 +179,8 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     m.cls = row.cls;
     m.at = ue_wrap::FVector{row.place[0], row.place[1], row.place[2]};
     m.yaw = row.yaw;
-    m.name.assign(row.name, row.nameLen);
+    const bool hashedName = (row.flags & N::kBuryFlagNameHash) != 0;
+    if (!hashedName) m.name.assign(row.name, row.nameLen);
     m.time = row.time;
     m.s = row.s;
     m.grab = (row.flags & N::kBuryFlagGrab) != 0;
@@ -162,6 +190,7 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     if (spawned) {
         coop::bury_apply_latch::Scope latch;
         if (PlaceOff()) m.at.X += 50.f;   // the red arm: the copy stands 50 cm off the row's place
+        if (hashedName) m.name = ResolveName(row);
         actor = D::Spawn(m);
         if (!actor) {
             ++g_spawnFailed;
@@ -246,11 +275,11 @@ void ApplyDrainDone(uint32_t hostRows) {
     g_unbound.clear();
     g_afterDrain = true;
     UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
-            "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u%s",
+            "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u nameUnresolved=%u%s",
             hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
             static_cast<unsigned>(g_rows * sizeof(N::BuryMoundRowPayload)),
             static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(), swept,
-            g_buried, g_pulled, g_pullNoProp, g_lostProp,
+            g_buried, g_pulled, g_pullNoProp, g_lostProp, g_nameUnresolved,
             valve ? " (the valve: more than half of this client's own mounds found no row, so none is destroyed)" : "");
     if (g_drainHook) g_drainHook();
     if (g_snapshotDone) OnPropSnapshotComplete();

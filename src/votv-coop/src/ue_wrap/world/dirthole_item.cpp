@@ -101,26 +101,95 @@ int ClassIndexOfClass(void* cls) {
 
 int ClassIndexOf(void* actor) { return actor ? ClassIndexOfClass(R::ClassOf(actor)) : -1; }
 
-bool Read(void* mound, Mound& out) {
-    if (!mound || !R::IsLive(mound)) return false;
-    const int cls = ClassIndexOf(mound);
-    if (cls < 0) return false;
-    ue_wrap::FRotator rot{};
-    R::FName name{};
-    if (!E::TryGetActorLocation(mound, out.at) || !E::TryGetActorRotation(mound, rot) || !ReadAt(mound, g_nameOff, name) ||
-        !ReadAt(mound, g_timeOff, out.time) || !ReadAt(mound, g_sOff, out.s) || !ReadBool(mound, g_grabOff, out.grab) ||
-        !ReadBool(mound, g_showOff, out.showItem))
-        return false;
-    const std::wstring wide = R::ToString(name);
-    if (wide.empty() || wide.size() > kMaxName) return false;
-    out.name.clear();
-    for (wchar_t c : wide) {
-        if (c < 0x20 || c > 0x7e) return false;
-        out.name.push_back(static_cast<char>(c));
+uint64_t HashName(const std::wstring& name) {
+    constexpr uint64_t kPrime = 1099511628211ull;
+    uint64_t h = 1469598103934665603ull;
+    auto put = [&](uint32_t b) { h = (h ^ b) * kPrime; };
+    for (size_t i = 0; i < name.size(); ++i) {
+        uint32_t c = static_cast<uint16_t>(name[i]);
+        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < name.size()) {   // a surrogate pair is one code point
+            const uint32_t lo = static_cast<uint16_t>(name[i + 1]);
+            if (lo >= 0xDC00 && lo <= 0xDFFF) {
+                c = 0x10000 + ((c - 0xD800) << 10) + (lo - 0xDC00);
+                ++i;
+            }
+        }
+        if (c < 0x80) {
+            put(c);
+        } else if (c < 0x800) {
+            put(0xC0 | (c >> 6));
+            put(0x80 | (c & 0x3F));
+        } else if (c < 0x10000) {
+            put(0xE0 | (c >> 12));
+            put(0x80 | ((c >> 6) & 0x3F));
+            put(0x80 | (c & 0x3F));
+        } else {
+            put(0xF0 | (c >> 18));
+            put(0x80 | ((c >> 12) & 0x3F));
+            put(0x80 | ((c >> 6) & 0x3F));
+            put(0x80 | (c & 0x3F));
+        }
     }
+    return h;
+}
+
+ReadState ReadPartial(void* mound, Mound& out) {
+    if (!mound || !R::IsLive(mound)) return ReadState::Gone;
+    const int cls = ClassIndexOf(mound);
+    if (cls < 0) return ReadState::Gone;
+    out = Mound{};
+    if (!E::TryGetActorLocation(mound, out.at)) return ReadState::Unplaced;
     out.cls = cls;
-    out.yaw = rot.Yaw;
-    return true;
+    ue_wrap::FRotator rot{};
+    if (E::TryGetActorRotation(mound, rot)) out.yaw = rot.Yaw;
+    else out.unread |= kUnreadYaw;
+    R::FName name{};
+    const std::wstring wide = ReadAt(mound, g_nameOff, name) ? R::ToString(name) : std::wstring();
+    if (wide.empty()) {
+        out.unread |= kUnreadName;
+    } else {
+        out.nameHash = HashName(wide);
+        out.nameAscii = wide.size() <= kMaxName;
+        for (wchar_t c : wide)
+            if (c < 0x20 || c > 0x7e) out.nameAscii = false;
+        if (out.nameAscii)
+            for (wchar_t c : wide) out.name.push_back(static_cast<char>(c));
+    }
+    if (!ReadAt(mound, g_timeOff, out.time)) out.unread |= kUnreadTime;
+    if (!ReadAt(mound, g_sOff, out.s)) out.unread |= kUnreadS;
+    if (!ReadBool(mound, g_grabOff, out.grab)) out.unread |= kUnreadGrab;
+    if (!ReadBool(mound, g_showOff, out.showItem)) out.unread |= kUnreadShowItem;
+    return out.unread == 0 ? ReadState::Whole : ReadState::Partial;
+}
+
+bool Read(void* mound, Mound& out) { return ReadPartial(mound, out) == ReadState::Whole && out.nameAscii; }
+
+namespace {
+R::InstanceOffset g_itemsOff{L"items"};
+constexpr int32_t kMaxItems = 4096;
+}  // namespace
+
+bool ReadItemNames(std::vector<ItemName>& out) {
+    out.clear();
+    OI::DrainAll();
+    void* const cls = OI::ClassByName(L"undergroundGarbageSpawner_C");
+    if (!cls) return false;
+    struct Ctx { std::vector<ItemName>* out; bool any; } ctx{&out, false};
+    OI::ForEachInstance(cls, [](void* p, void* o, int32_t) {
+        auto* x = static_cast<Ctx*>(p);
+        if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) return;
+        struct { R::FName* data; int32_t num, max; } arr{};
+        if (!ReadAt(o, g_itemsOff, arr) || arr.num < 0 || arr.num > kMaxItems || (arr.num > 0 && !arr.data)) return;
+        x->any = true;
+        for (int32_t i = 0; i < arr.num; ++i) {
+            const std::wstring wide = R::ToString(arr.data[i]);
+            bool ascii = !wide.empty() && wide.size() <= kMaxName;
+            for (wchar_t c : wide)
+                if (c < 0x20 || c > 0x7e) ascii = false;
+            if (ascii) x->out->push_back({HashName(wide), std::string(wide.begin(), wide.end())});
+        }
+    }, &ctx);
+    return ctx.any;
 }
 
 void* AcOf(void* mound) {

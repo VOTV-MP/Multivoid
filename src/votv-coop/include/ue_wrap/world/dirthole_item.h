@@ -30,20 +30,45 @@ int ClassIndexOfClass(void* cls);
 
 // A mound as a row carries it: its class, where it stands and its yaw, the item's name (ASCII), its life and age, and whether a
 // player buried a prop in it.
+//
+// `name` is the item's name when it is printable ASCII of at most 255 characters (`nameAscii`), else empty; `nameHash` is the
+// FNV-1a 64 hash of the name as UTF-8 (HashName), 0 when the name did not read. `unread` has a bit for each field that did not
+// read (it keeps its default).
 struct Mound {
     int cls = 0;
     ue_wrap::FVector at{};
     float yaw = 0.f;
     std::string name;
+    uint64_t nameHash = 0;
+    bool nameAscii = false;
     float time = 0.f;
     float s = 0.f;
     bool grab = false;
     bool showItem = false;
+    uint8_t unread = 0;
 };
+inline constexpr uint8_t kUnreadYaw = 0x01, kUnreadName = 0x02, kUnreadTime = 0x04, kUnreadS = 0x08, kUnreadGrab = 0x10,
+                         kUnreadShowItem = 0x20;
 
-// Reads a live mound's fields. False when it is not a mound of the three classes, or a field does not read, or its name is not
-// ASCII; `out` is then unspecified. Game thread.
+// How much of a mound read: Gone (not live, or not a mound of the three classes), Unplaced (its class reads, its location does not),
+// Partial (class and place read, `unread` names the rest), Whole.
+enum class ReadState : uint8_t { Gone, Unplaced, Partial, Whole };
+ReadState ReadPartial(void* mound, Mound& out);
+
+// ReadPartial that is Whole and whose name is printable ASCII: every field, as the drill compares them. `out` is unspecified when
+// false. Game thread.
 bool Read(void* mound, Mound& out);
+
+// FNV-1a 64 over `name` encoded as UTF-8. Any thread.
+uint64_t HashName(const std::wstring& name);
+
+// The item names the level's spawners hold (`items` of every live undergroundGarbageSpawner_C: the names its last roll picked
+// from), with their hashes; those that are printable ASCII. False when no spawner or no array reads. Game thread.
+struct ItemName {
+    uint64_t hash;
+    std::string name;
+};
+bool ReadItemNames(std::vector<ItemName>& out);
 
 // The prop a grab mound holds (`ac`), or null when none or not live. Game thread.
 void* AcOf(void* mound);

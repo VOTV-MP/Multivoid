@@ -11,6 +11,8 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/host_spawn_watcher.h"
+#include "coop/props/prop_element_tracker.h"
+#include "coop/world/bury/bury_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -19,6 +21,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/dirthole_item.h"
 
+#include <atomic>
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
@@ -48,6 +51,10 @@ struct Slot {
     State state = State::Off;
     std::vector<uint32_t> queue;   // the snapshot's ids, in the list's order
     size_t head = 0;
+    std::vector<uint32_t> retry;   // ids whose fields did not all read: asked once more, at the next drain tick after the queue
+    size_t retryHead = 0;
+    bool retried = false;          // the tick after the queue ended has come: the second pass runs
+    std::vector<uint32_t> waiting; // grab mounds whose prop has no element id yet: sent when the prop lane mints it
     std::vector<Pend> pending;
     std::unordered_set<uint32_t> sent;
     uint32_t rows = 0, bytes = 0, ticks = 0;
@@ -67,9 +74,12 @@ uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 bool g_endSubscribed = false;
 std::vector<ue_wrap::CachedObjRef> g_births;   // the family's births since the last drain: their own bodies had not finished
-size_t g_longestName = 0;                      // the longest mound name met (the wire carries kBuryNameMax)
-uint32_t g_overName = 0;                       // mounds whose name is past the wire's bound: their rows are not sent
-uint32_t g_noPropEid = 0;                      // grab mounds whose prop has no element id: their rows are not sent
+size_t g_longestName = 0;                      // the longest printable name met (the wire carries kBuryNameMax; a longer one crosses as a hash)
+uint32_t g_overName = 0;                       // rows whose name crossed as a hash: past the wire's bound, not printable ASCII, or unread
+uint32_t g_noPropEid = 0;                      // grab mounds whose prop had no element id at a row: queued until the prop lane mints it
+uint32_t g_partialRows = 0;                    // rows sent with a field unread (it crosses as its default)
+uint32_t g_unplaced = 0;                       // mounds whose class reads and place does not: no row can be made
+std::atomic<uint32_t> g_minted{0};             // the prop lane's mints since the last tick (its callback may run on any thread)
 
 UE_FACT_FN(kRowPullOut, "bury", L"dirthole_item_C", L"pullOut", Declared);
 constexpr int kTagPullOut = 0x4252504F;  // 'BRPO'
@@ -127,23 +137,32 @@ uint32_t Meet(void* actor) {
     return e.id;
 }
 
-enum class Sent : uint8_t { Sent, Skipped, Refused };
+enum class Sent : uint8_t { Sent, Ended, Retry, WaitProp, Refused };
 
-// One mound's row to `slot`, read from the actor as it stands now. Skipped when the mound ended or does not read, or its row cannot
-// be made (its name is past the wire's bound, or a grab mound's prop has no element id): said, counted, and never sent.
-Sent SendRow(int slot, uint32_t id) {
+// One mound's row to `slot`, read from the actor as it stands now. A row is made for every mound the host holds: a field that did
+// not read asks for a second pass (Retry) and, on the pass that is `final`, goes with the field's default; a name the row cannot
+// carry crosses as its hash; a grab mound whose prop has no element id yet waits for the prop lane to mint it (WaitProp). A mound
+// that ended crosses nothing (Ended); one whose class reads and place does not is said and counted, since no row can name it.
+Sent SendRow(int slot, uint32_t id, bool final) {
     const auto it = g_byId.find(id);
-    if (it == g_byId.end()) return Sent::Skipped;
+    if (it == g_byId.end()) return Sent::Ended;
     void* const actor = it->second.ref.Get();
+    if (!actor) return Sent::Ended;
     D::Mound m;
-    if (!actor || !D::Read(actor, m)) return Sent::Skipped;
-    if (m.name.size() > g_longestName) g_longestName = m.name.size();
-    if (m.name.size() > N::kBuryNameMax) {
-        if (g_overName++ == 0 || m.name.size() == g_longestName)
-            UE_LOGW("bury: a mound's name is %zu bytes, past the wire's %u: its row is not sent (%s)", m.name.size(),
-                    static_cast<unsigned>(N::kBuryNameMax), m.name.c_str());
-        return Sent::Skipped;
+    const D::ReadState state = D::ReadPartial(actor, m);
+    if (state == D::ReadState::Gone) return Sent::Ended;
+    if (state != D::ReadState::Whole && !final) return Sent::Retry;
+    if (state == D::ReadState::Unplaced) {
+        if (g_unplaced++ == 0) UE_LOGW("bury: a mound's location does not read: its row cannot be made (counted)");
+        return Sent::Ended;
     }
+    if (state == D::ReadState::Partial && g_partialRows++ == 0)
+        UE_LOGW("bury: a mound's fields 0x%02x did not read twice: its row crosses with their defaults (counted)", m.unread);
+    if (m.nameAscii && m.name.size() > g_longestName) g_longestName = m.name.size();
+    const bool plainName = m.nameAscii && !m.name.empty() && m.name.size() <= N::kBuryNameMax;
+    if (!plainName && g_overName++ == 0)
+        UE_LOGW("bury: a mound's name crosses as its hash (%zu printable bytes, the wire's bound is %u; counted)", m.name.size(),
+                static_cast<unsigned>(N::kBuryNameMax));
     N::BuryMoundRowPayload row{};
     row.op = N::bury_op::kMoundRow;
     row.cls = static_cast<uint8_t>(m.cls);
@@ -160,13 +179,17 @@ Sent SendRow(int slot, uint32_t id) {
         const coop::element::ElementId eid = ac ? coop::element::Registry::Get().EidForActor(ac) : coop::element::kInvalidId;
         if (eid == coop::element::kInvalidId || eid == 0) {
             if (g_noPropEid++ == 0)
-                UE_LOGW("bury: a grab mound's prop has no element id: its row is not sent (counted)");
-            return Sent::Skipped;
+                UE_LOGW("bury: a grab mound's prop has no element id yet: its row waits for the prop lane to mint it (counted)");
+            return Sent::WaitProp;
         }
         row.propEid = eid;
     }
-    row.nameLen = static_cast<uint8_t>(m.name.size());
-    std::memcpy(row.name, m.name.data(), m.name.size());
+    if (plainName) {
+        row.nameLen = static_cast<uint8_t>(m.name.size());
+        std::memcpy(row.name, m.name.data(), m.name.size());
+    } else {
+        coop::bury_wire::SetNameHash(row, m.nameHash);
+    }
     return g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &row, sizeof(row)) ? Sent::Sent : Sent::Refused;
 }
 
@@ -183,10 +206,32 @@ void AnnounceBirth(uint32_t id) {
         if (!g_session->IsSlotWorldReady(slot)) { Drop(slot, "it is not world-ready"); continue; }
         if (sl.state == State::Draining) { sl.pending.push_back({PendKind::Birth, id}); continue; }
         if (sl.sent.count(id)) continue;
-        const Sent r = SendRow(slot, id);
+        const Sent r = SendRow(slot, id, true);
         if (r == Sent::Refused) Drop(slot, "a row was refused");
         else if (r == Sent::Sent) sl.sent.insert(id);
+        else if (r == Sent::WaitProp) sl.waiting.push_back(id);
     }
+}
+
+// A slot's grab mounds that waited for their prop's element id: each is asked again, and goes when the prop has one.
+void ServeWaiting(int slot) {
+    Slot& sl = g_slots[slot];
+    if (sl.waiting.empty() || sl.state == State::Off) return;
+    if (!g_session->IsSlotWorldReady(slot)) return Drop(slot, "it is not world-ready");
+    std::vector<uint32_t> still;
+    for (const uint32_t id : sl.waiting) {
+        if (sl.sent.count(id)) continue;
+        const Sent r = SendRow(slot, id, true);
+        if (r == Sent::Refused) return Drop(slot, "a row was refused");
+        if (r == Sent::Sent) {
+            sl.sent.insert(id);
+            ++sl.rows;
+            sl.bytes += sizeof(N::BuryMoundRowPayload);
+        } else if (r == Sent::WaitProp) {
+            still.push_back(id);
+        }
+    }
+    sl.waiting.swap(still);
 }
 
 void AnnounceOp(uint8_t op, uint32_t id) {
@@ -275,7 +320,31 @@ void OnPullPost(const sg::Call& call) {
     }
 }
 
-// One slot's drain: up to kRowsPerTick rows of its snapshot, then what happened since, then the drain-done and LIVE.
+// What a row's send did to its slot's tally; false when the slot was dropped (a refused send).
+bool Account(int slot, Slot& sl, uint32_t id, Sent r) {
+    switch (r) {
+    case Sent::Refused:
+        Drop(slot, "a row was refused");
+        return false;
+    case Sent::Retry:
+        sl.retry.push_back(id);
+        break;
+    case Sent::WaitProp:
+        sl.waiting.push_back(id);
+        break;
+    case Sent::Sent:
+        sl.sent.insert(id);
+        ++sl.rows;
+        sl.bytes += sizeof(N::BuryMoundRowPayload);
+        break;
+    case Sent::Ended:
+        break;
+    }
+    return true;
+}
+
+// One slot's drain: up to kRowsPerTick ids of its snapshot (each one examined counts, sent or not), the ids whose fields did not
+// all read once more at the next tick, then what happened since, then the drain-done and LIVE.
 void DrainSlot(int slot) {
     Slot& sl = g_slots[slot];
     if (!g_session->IsSlotWorldReady(slot)) return Drop(slot, "it is not world-ready");
@@ -283,21 +352,26 @@ void DrainSlot(int slot) {
     size_t n = 0;
     while (n < kRowsPerTick && sl.head < sl.queue.size()) {
         const uint32_t id = sl.queue[sl.head++];
+        ++n;
         if (sl.sent.count(id)) continue;
         if (DropFirstRow() && !g_rowDropped) {   // the red arm: the first row of the first drain is never sent
             g_rowDropped = true;
             UE_LOGI("bury: the drain of slot %d drops the row of mound id %u (bury_drain_drop_row)", slot, id);
             continue;
         }
-        const Sent r = SendRow(slot, id);
-        if (r == Sent::Refused) return Drop(slot, "a row was refused");
-        if (r == Sent::Skipped) continue;
-        sl.sent.insert(id);
-        ++sl.rows;
-        sl.bytes += sizeof(N::BuryMoundRowPayload);
-        ++n;
+        if (!Account(slot, sl, id, SendRow(slot, id, false))) return;
     }
     if (sl.head < sl.queue.size()) return;
+    if (!sl.retry.empty() && !sl.retried) {
+        sl.retried = true;
+        return;
+    }
+    while (n < kRowsPerTick && sl.retryHead < sl.retry.size()) {
+        const uint32_t id = sl.retry[sl.retryHead++];
+        ++n;
+        if (!sl.sent.count(id) && !Account(slot, sl, id, SendRow(slot, id, true))) return;
+    }
+    if (sl.retryHead < sl.retry.size()) return;
     if (g_drainHook) {
         std::vector<uint32_t> owed = sl.queue;
         for (const Pend& p : sl.pending)
@@ -305,17 +379,11 @@ void DrainSlot(int slot) {
         g_drainHook(slot, owed);
     }
     sl.queue.clear();
-    sl.head = 0;
+    sl.retry.clear();
+    sl.head = sl.retryHead = 0;
     for (const Pend& p : sl.pending) {
         if (p.kind == PendKind::Birth) {
-            if (sl.sent.count(p.id)) continue;
-            const Sent r = SendRow(slot, p.id);
-            if (r == Sent::Refused) return Drop(slot, "a row was refused");
-            if (r == Sent::Sent) {
-                sl.sent.insert(p.id);
-                ++sl.rows;
-                sl.bytes += sizeof(N::BuryMoundRowPayload);
-            }
+            if (!sl.sent.count(p.id) && !Account(slot, sl, p.id, SendRow(slot, p.id, true))) return;
         } else if (sl.sent.count(p.id)) {
             const uint8_t op = p.kind == PendKind::Gone ? N::bury_op::kMoundGone : N::bury_op::kMoundPulled;
             if (!SendOp(slot, op, p.id)) return Drop(slot, "an end was refused");
@@ -326,10 +394,15 @@ void DrainSlot(int slot) {
     N::BuryDrainDonePayload done{N::bury_op::kMoundDrainDone, sl.rows};
     if (!g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &done, sizeof(done)))
         return Drop(slot, "the drain-done was refused");
-    UE_LOGI("bury: drain-done slot=%d rows=%u bytes=%u ticks=%u ms=%llu longestName=%zu overName=%u noPropEid=%u", slot, sl.rows,
-            sl.bytes, sl.ticks, static_cast<unsigned long long>(N::NowMs() - sl.edgeMs), g_longestName, g_overName, g_noPropEid);
+    UE_LOGI("bury: drain-done slot=%d rows=%u bytes=%u ticks=%u ms=%llu longestName=%zu overName=%u noPropEid=%u waiting=%zu "
+            "partial=%u unplaced=%u", slot, sl.rows, sl.bytes, sl.ticks, static_cast<unsigned long long>(N::NowMs() - sl.edgeMs),
+            g_longestName, g_overName, g_noPropEid, sl.waiting.size(), g_partialRows, g_unplaced);
     sl.state = State::Live;
 }
+
+// The prop lane's mint of a host prop's element id, any thread: it only says "a mint happened"; the tick asks the grab mounds that wait.
+void OnPropMinted(void*, coop::element::ElementId) { g_minted.store(1, std::memory_order_release); }
+bool g_mintSubscribed = false;
 
 }  // namespace
 
@@ -337,6 +410,11 @@ void Install(coop::net::Session* session) {
     g_session = session;
     coop::host_spawn_watcher::RegisterFamily(&IsMoundClass, &OnBirth, &OnDrain);
     if (!g_pullWatched) g_pullWatched = sg::WatchName(kRowPullOut, kTagPullOut, &OnPullPre, &OnPullPost);
+    if (!g_mintSubscribed) {
+        g_mintSubscribed = true;   // asked once: a full table is final, and said
+        if (!coop::prop_element_tracker::SubscribeHostPropExpressed(&OnPropMinted))
+            UE_LOGE("bury: the prop lane's subscriber table is full -- a grab mound waiting for its prop's element id is not woken");
+    }
 }
 
 void Tick() {
@@ -345,6 +423,8 @@ void Tick() {
     if (!g_endSubscribed && DS::Install()) g_endSubscribed = DS::SubscribeClass(L"dirthole_item_C", &OnMoundEnd);
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
         if (g_slots[slot].state == State::Draining) DrainSlot(slot);
+    if (g_minted.exchange(0, std::memory_order_acq_rel) != 0)
+        for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) ServeWaiting(slot);
 }
 
 void OnResetEdge(int slot) {

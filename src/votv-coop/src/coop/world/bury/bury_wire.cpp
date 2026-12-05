@@ -39,6 +39,7 @@ const char* RowRefusal(const N::BuryMoundRowPayload& r) {
         if (i < r.nameLen ? (c < 0x20 || c > 0x7e) : c != 0) return "a mound row whose name is not printable ASCII or not zero past its length";
     }
     if ((r.flags & N::kBuryFlagGrab) != 0 && r.propEid == 0) return "a grab mound row with no prop eid";
+    if ((r.flags & N::kBuryFlagNameHash) != 0 && !NameHashOf(r, nullptr)) return "a mound row whose name hash is not 16 hex digits";
     return nullptr;
 }
 
@@ -76,6 +77,26 @@ bool Admit(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Mess
     default:
         return Refuse(slot, "a mound message of an op nobody knows");
     }
+}
+
+bool NameHashOf(const N::BuryMoundRowPayload& row, uint64_t* out) {
+    if (row.nameLen != N::kBuryNameHashLen) return false;
+    uint64_t h = 0;
+    for (uint8_t i = 0; i < N::kBuryNameHashLen; ++i) {
+        const char c = row.name[i];
+        const int digit = (c >= '0' && c <= '9') ? c - '0' : (c >= 'a' && c <= 'f') ? c - 'a' + 10 : -1;
+        if (digit < 0) return false;
+        h = (h << 4) | static_cast<uint64_t>(digit);
+    }
+    if (out) *out = h;
+    return true;
+}
+
+void SetNameHash(N::BuryMoundRowPayload& row, uint64_t hash) {
+    static const char kHex[] = "0123456789abcdef";
+    for (int i = 0; i < N::kBuryNameHashLen; ++i) row.name[i] = kHex[(hash >> (4 * (N::kBuryNameHashLen - 1 - i))) & 0xF];
+    row.nameLen = N::kBuryNameHashLen;
+    row.flags = static_cast<uint8_t>(row.flags | N::kBuryFlagNameHash);
 }
 
 uint64_t PlaceHash(uint8_t cls, const float (&place)[3]) {

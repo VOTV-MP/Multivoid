@@ -5,7 +5,9 @@
 // (gamemode->allDirtholeItems), or at a birth the host spawn watcher reports (its second family, after the building lane's). The
 // table is keyed by actor and deduped. A mound's end comes from the engine's own end of play (death_seam::SubscribeClass), and
 // its pull-out from the game's own pullOut, watched at the script gate. The wire is BuryState (bury_wire is its receive
-// boundary). Gameplay layer (principle 7); game thread.
+// boundary). Every mound gets a row: a name the row cannot carry crosses as its hash; a field that did not read is asked again at
+// the next drain tick and then crosses as its default (counted); a grab mound whose prop has no element id yet waits, and is sent
+// when the prop lane mints it (prop_element_tracker::SubscribeHostPropExpressed). Gameplay layer (principle 7); game thread.
 
 #pragma once
 
@@ -28,7 +30,9 @@ void Install(coop::net::Session* session);
 // out a tick; a birth, an end or a pull-out meanwhile is queued, and applied after the last row: a birth of an id not sent yet is
 // sent once, an end or pull-out of an id the slot was never sent is dropped (the client would hold an id it never bound). Then
 // MoundDrainDone, and the slot is LIVE: every later birth, end and pull-out goes to it at once. A slot that leaves, or whose
-// send is refused, is OFF again until its next edge. MTA's server sends a joiner every element it holds in one add packet, then
+// send is refused, is OFF again until its next edge.
+//
+// MTA's server sends a joiner every element it holds in one add packet, then
 // the changes (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1438); the pace is grime_decal_drain's (our reliable
 // datagram carries 228 bytes, and a join's thousand rows in one frame would cost it).
 void Tick();

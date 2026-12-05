@@ -25,9 +25,14 @@ struct Message {
 // the sender is not the host, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a class
 // index past kBuryClassCount, flags past kBuryFlagsMask, a place not finite or past the world bound, a name longer than
 // kBuryNameMax or with a byte that is not printable ASCII or a byte past its length that is not zero, a grab row whose prop eid
-// is 0, an id of 0.
+// is 0, a hash row whose name is not 16 hex digits, an id of 0.
 bool Admit(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Message& out);
 
+
+// A row whose name crosses as a hash (kBuryFlagNameHash): the 16 lowercase hex digits in `name`, read into `*out` (which may be
+// null: a test). False when the name field is not exactly those. SetNameHash writes them and sets the flag.
+bool NameHashOf(const coop::net::BuryMoundRowPayload& row, uint64_t* out);
+void SetNameHash(coop::net::BuryMoundRowPayload& row, uint64_t hash);
 
 // A mound's place key as a hash: its class index and the float bits of its location, as grime_decal_wire::PlaceKey names a decal. The
 // bind key of a client's row, and the term the bury drill sums into a digest of the mounds a peer holds.
