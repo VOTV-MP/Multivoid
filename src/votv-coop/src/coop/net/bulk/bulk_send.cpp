@@ -202,7 +202,7 @@ Handle BulkSender::Send_(int slot, TypeId type, const uint8_t* meta, BytesPtr by
 
     Conn& c = ConnFor_(peer);
     // A newer stream with the same coalesce key replaces a queued, unstarted one.
-    if (opts.coalesceKey != 0) {
+    if (opts.coalesceKey.set) {
         for (auto& up : c.entries) {
             const bool unstarted = up->state == SendState::Queued || up->state == SendState::Preparing;
             if (unstarted && up->type == type && up->opts.coalesceKey == opts.coalesceKey) {

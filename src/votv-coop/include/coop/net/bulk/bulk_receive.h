@@ -40,8 +40,8 @@ namespace coop::net::bulk {
 // picture must not wait behind the world save); a byte budget per connection; a host's bad stream never ends the client.
 class BulkReceiver {
 public:
-    // A client connection on the host: 16 MiB (a Picture at its bound charges 10). The host's connection on a
-    // client: 136 MiB (a 128 MiB Save and an 8 MiB Picture). The Dev types add 64 MiB to either, only while their
+    // A client connection on the host: 16 MiB (a Picture at its type's bound charges 4 MiB: it never deflates). The
+    // host's connection on a client: 136 MiB (a 128 MiB Save and 8 MiB for Pictures). The Dev types add 64 MiB to either, only while their
     // row is set (SetDevBudget).
     static constexpr uint64_t kClientBudgetBytes = 16ull << 20;
     static constexpr uint64_t kHostBudgetBytes = 136ull << 20;

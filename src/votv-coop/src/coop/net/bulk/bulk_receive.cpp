@@ -158,6 +158,8 @@ void BulkReceiver::BeginLocked_(Conn& c, const uint8_t* data, int len, Pending& 
     ref.connection = c.peer.connection;
     ref.id = b.id;
     ref.type = b.type;
+    ref.totalBytes = b.totalBytes;
+    ref.rawBytes = b.rawBytes;
     std::memcpy(ref.meta, b.meta, kMetaBytes);
 
     // A host's Begin that fails the id check: the high-water moves forward when the id is ahead of it, never back, and

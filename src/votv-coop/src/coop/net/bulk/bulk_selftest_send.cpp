@@ -131,7 +131,7 @@ void TestSenderRules(Checker& check) {
     check(q.host.tx.Status(hs[0]).state == SendState::Refused && q.host.tx.Status(hs[1]).state == SendState::Refused && q.host.tx.Status(hs[2]).state == SendState::Queued,
           "past 8 queued the oldest unstarted are refused locally");
     SendOptions key;
-    key.coalesceKey = 77;
+    key.coalesceKey = CoalesceKey::Of(0, 77);
     Handle k1 = q.host.tx.Send(1, kLow, nullptr, Share(Pattern(10, 1)), key);
     Handle k2 = q.host.tx.Send(1, kLow, nullptr, Share(Pattern(10, 2)), key);
     check(q.host.tx.Status(k1).state == SendState::Cancelled && q.host.tx.Status(k2).state == SendState::Queued, "a newer stream with the same key replaces the queued one");
@@ -268,6 +268,30 @@ void TestThreaded(Checker& check) {
     check(p.host.tx.Status(pending).state == SendState::Cancelled && p.host.tx.Status(pending).reason == Reason::Leaving,
           "Stop cancels a stream the worker had not finished");
     AuditSink(check, p.client.other, nullptr, "threaded");
+}
+
+// A newer stream with an equal key replaces a queued, unstarted one; another kind's key, and a stream with no key, do not.
+void TestCoalesce(Checker& check) {
+    Pair p;
+    SendOptions same, other, none;
+    same.coalesceKey = CoalesceKey::Of(1, 77);
+    other.coalesceKey = CoalesceKey::Of(2, 77);
+    const Handle first = p.host.tx.Send(1, kPic, nullptr, Share(Pattern(100, 1)), same);
+    const Handle second = p.host.tx.Send(1, kPic, nullptr, Share(Pattern(100, 2)), same);
+    check(p.host.tx.Status(first).state == SendState::Cancelled && p.host.tx.Status(second).state == SendState::Queued,
+          "a queued stream is replaced by a newer one with the same kind and key");
+    const Handle third = p.host.tx.Send(1, kPic, nullptr, Share(Pattern(100, 3)), other);
+    const Handle fourth = p.host.tx.Send(1, kPic, nullptr, Share(Pattern(100, 4)), none);
+    const Handle fifth = p.host.tx.Send(1, kPic, nullptr, Share(Pattern(100, 5)), none);
+    check(p.host.tx.Status(second).state == SendState::Queued && p.host.tx.Status(third).state == SendState::Queued &&
+              p.host.tx.Status(fourth).state == SendState::Queued,
+          "another kind's key, and a stream with no key, replace nothing");
+    const bool done = p.Until([&] {
+        return p.host.tx.Status(second).state == SendState::Done && p.host.tx.Status(third).state == SendState::Done &&
+               p.host.tx.Status(fourth).state == SendState::Done && p.host.tx.Status(fifth).state == SendState::Done;
+    });
+    check(done, "the streams that were not replaced all reach done");
+    AuditSink(check, p.client.other, nullptr, "coalesce");
 }
 
 }  // namespace coop::net::bulk::selftest

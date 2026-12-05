@@ -43,13 +43,17 @@ struct Peer {
     bool     fromClient = false;
 };
 
-// One stream, as every sink call names it.
+// One stream, as every sink call names it. `totalBytes` and `rawBytes` are the Begin's own announcement (the bytes the
+// chunks carry, and the bytes after inflate; equal for a type that never deflates), so a sink holds the stream to its own
+// bound in AdmitBegin, before a byte of it is received.
 struct StreamRef {
     int      slot = -1;
     uint32_t connection = 0;
     uint32_t id = 0;
     TypeId   type = 0;
     uint8_t  meta[kMetaBytes] = {};
+    uint32_t totalBytes = 0;
+    uint32_t rawBytes = 0;
 };
 
 // What the sink's Validate made of the raw bytes, on the worker: `ok` false is a refusal (the stream ends

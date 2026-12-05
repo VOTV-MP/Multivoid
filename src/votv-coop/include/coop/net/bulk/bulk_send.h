@@ -54,11 +54,22 @@ struct SendStatus {
     bool      held = false;              // a dev hold is stopping the chunks
 };
 
+// What a stream is ABOUT, for a customer whose streams are each the newest word on one object: the object's key and the
+// kind of content it carries (a key alone could name two objects of two kinds). A key that is not `set` names nothing.
+struct CoalesceKey {
+    bool     set = false;
+    uint16_t kind = 0;
+    uint64_t key = 0;
+
+    static CoalesceKey Of(uint16_t kind, uint64_t key) { return CoalesceKey{true, kind, key}; }
+    bool operator==(const CoalesceKey& o) const { return set == o.set && kind == o.kind && key == o.key; }
+};
+
 struct SendOptions {
     // Game thread, from Tick or a mutator: the stream reached Done, Refused or Cancelled.
     std::function<void(Handle, const SendStatus&)> onEnd;
-    // A newer stream of the same type with the same non-zero key replaces a queued, unstarted one.
-    uint64_t coalesceKey = 0;
+    // A newer stream of the same type with an equal set key replaces a queued, unstarted one.
+    CoalesceKey coalesceKey;
 
     // Dev options, read only after SetDevOptions(true) (a drill's row, or the Save's stall row).
     uint8_t holdAtPct = 0;         // stop handing chunks at this share of them; the link and beacon stay alive

@@ -65,6 +65,7 @@ public:
     Reason AdmitBegin(const StreamRef& r) override {
         std::lock_guard<std::mutex> lk(mu_);
         ++admits_[KeyOf(r)];
+        announced_[KeyOf(r)] = {r.totalBytes, r.rawBytes};
         return admit;
     }
     Result Validate(const StreamRef& r, const Bytes& raw) override {
@@ -106,6 +107,12 @@ public:
         auto w = why_.find(k);
         return w == why_.end() ? Reason::Applied : w->second;
     }
+    // The sizes AdmitBegin was handed for the stream (the Begin's totalBytes and rawBytes); {0, 0} when it never ran.
+    std::pair<uint32_t, uint32_t> Announced(uint64_t k) {
+        std::lock_guard<std::mutex> lk(mu_);
+        auto a = announced_.find(k);
+        return a == announced_.end() ? std::pair<uint32_t, uint32_t>{0, 0} : a->second;
+    }
     std::pair<size_t, uint32_t> Seen(uint64_t k) {
         std::lock_guard<std::mutex> lk(mu_);
         auto s = sizes_.find(k);
@@ -132,6 +139,7 @@ private:
     std::map<uint64_t, Reason> why_;
     std::map<uint64_t, bool> hadResult_;
     std::map<uint64_t, std::pair<size_t, uint32_t>> sizes_;
+    std::map<uint64_t, std::pair<uint32_t, uint32_t>> announced_;
 };
 
 inline TypeSpec Spec(TypeId type, uint32_t maxBytes, uint32_t maxRaw, bool deflate, uint8_t dirs, bool empty,
@@ -343,5 +351,6 @@ void TestSenderRules(Checker& check);
 void TestSenderFaults(Checker& check);
 void TestMisbehaviour(Checker& check);
 void TestThreaded(Checker& check);
+void TestCoalesce(Checker& check);
 
 }  // namespace coop::net::bulk::selftest

@@ -11,9 +11,11 @@
 
 #include "bulk_selftest_rig.h"  // co-located: the instruments
 #include "coop/net/bulk/bulk_log.h"  // SetLogSink: the scenarios' own lines are muted
+#include "coop/net/bulk/picture_type.h"
 
 #include <atomic>
 #include <chrono>
+#include <cstring>
 #include <mutex>
 
 namespace coop::net::bulk {
@@ -533,6 +535,55 @@ void TestLogUtf8(Checker& check, LogCapture& held) {
           "a wide string with non-ASCII text is logged whole, as UTF-8");
 }
 
+// The Picture type's pieces: its meta is canonical or malformed, its spec never deflates, and its sink is handed the sizes
+// the Begin announced (a kind's bound is held to them before a byte is received).
+void TestPictureType(Checker& check) {
+    PictureMeta m;
+    m.key = 0x1122334455667788ull;
+    m.kind = 3;
+    m.revision = 77;
+    uint8_t wire[kMetaBytes];
+    EncodePictureMeta(m, wire);
+    PictureMeta back;
+    check(DecodePictureMeta(wire, back) && back.key == m.key && back.kind == 3 && back.flags == 0 && back.revision == 77,
+          "a picture meta round-trips");
+    uint8_t padBent[kMetaBytes];
+    std::memcpy(padBent, wire, sizeof(wire));
+    padBent[kMetaBytes - 1] = 1;
+    check(!DecodePictureMeta(padBent, back), "a picture meta with a non-zero pad byte is malformed");
+    uint8_t flagBent[kMetaBytes];
+    std::memcpy(flagBent, wire, sizeof(wire));
+    flagBent[10] = 1;  // the low byte of `flags`
+    check(!DecodePictureMeta(flagBent, back), "a picture meta with a flag nobody defined is malformed");
+
+    TestSink sink;
+    const TypeSpec spec = PictureSpec(&sink);
+    check(!spec.allowDeflate && spec.maxBytes == spec.maxRawBytes && spec.type == kTypePicture &&
+              spec.directions == (kHostToClient | kClientToHost) && !spec.emptyAllowed && !spec.preWorld,
+          "the Picture type never deflates and flows both ways");
+
+    TypeRegistry types;
+    BulkWorker worker;
+    types.Register(spec);
+    BulkReceiver rx(types, worker);
+    BulkReceiver::Hooks h;
+    h.violation = [](const Peer&, Violation, const char*) {};
+    h.worldReady = [](const Peer&) { return true; };
+    h.queueEnd = [](const Peer&, const BulkEndPayload&) { return true; };
+    rx.SetHooks(std::move(h));
+    const Peer client{10, 1, true};
+    const BulkBeginPayload plain = MkBegin(1, kTypePicture, 100, 100, 0, 0);
+    const BulkBeginPayload packed = MkBegin(2, kTypePicture, 50, 100, kFlagDeflated, 0);
+    rx.OnBegin(client, reinterpret_cast<const uint8_t*>(&plain), sizeof(plain), 1000);
+    rx.OnBegin(client, reinterpret_cast<const uint8_t*>(&packed), sizeof(packed), 1000);
+    rx.Tick();
+    const uint64_t k1 = (10ull << 32) | 1, k2 = (10ull << 32) | 2;
+    check(sink.Announced(k1) == std::make_pair(100u, 100u), "the sink is handed the Begin's announced sizes");
+    check(sink.Admits(k2) == 0 && sink.AbortedWith(k2, Reason::Bound), "a deflated Begin of the Picture type is refused bound");
+    rx.EndAll();
+    check(sink.AbortedWith(k1, Reason::Leaving), "the admitted Picture stream ends once, at the receiver's end");
+}
+
 bool RunSelftestBody() {
     const auto started = std::chrono::steady_clock::now();
     Checker check;
@@ -552,6 +603,8 @@ bool RunSelftestBody() {
         Scenario(held, check, "bulk selftest: sender faults", TestSenderFaults);
         Scenario(held, check, "bulk selftest: misbehaviour", TestMisbehaviour);
         Scenario(held, check, "bulk selftest: threaded", TestThreaded);
+        Scenario(held, check, "bulk selftest: coalesce", TestCoalesce);
+        Scenario(held, check, "bulk selftest: picture type", TestPictureType);
     }
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
     if (check.pass == check.total) {
