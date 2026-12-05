@@ -23,7 +23,8 @@ struct Message {
 
 // Reads `payload` (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not a client,
 // the sender is not the host, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a class
-// index past kBuryClassCount, flags past kBuryFlagsMask, a place not finite or past the world bound, a name longer than
+// index past kBuryClassCount, flags past kBuryFlagsMask, a place not finite or past the world bound, a yaw past 360 either way, a
+// time or age outside 0 to 1e6, a name longer than
 // kBuryNameMax or with a byte that is not printable ASCII or a byte past its length that is not zero, a grab row whose prop eid
 // is 0, a hash row whose name is not 16 hex digits, an id of 0.
 bool Admit(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Message& out);

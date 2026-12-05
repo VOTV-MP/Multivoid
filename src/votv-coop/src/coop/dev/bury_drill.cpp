@@ -82,7 +82,7 @@ const char* ArmName(Arm a) {
 }
 
 bool g_started = false, g_over = false, g_hooked = false;
-uint64_t g_nextPoll = 0, g_liveMs = 0;
+uint64_t g_nextPoll = 0, g_liveMs = 0, g_readyMs = 0;   // g_readyMs: the client's world was announced
 bool g_hostLive = false;       // the host's drain of slot 1 is done
 bool g_clientDrained = false;  // the client applied the host's drain-done
 
@@ -172,7 +172,7 @@ void OnClientRow(uint32_t id, void* actor, bool afterDrain) {
     D::Mound m;
     if (!D::Read(actor, m)) {
         g_reported = true;
-        Verdict(RV::Outcome::Invalid, "the copy of mound id %u does not read on the client", id);
+        Verdict(RV::Outcome::Fail, "the lane's own copy of mound id %u does not read on the client", id);
         return;
     }
     g_reported = true;
@@ -234,8 +234,13 @@ void OnClientDrainDone() {
         uint32_t count = 0;
         uint64_t digest = 0;
         coop::bury_client::DigestBound(count, digest);
-        char line[80];
-        std::snprintf(line, sizeof(line), "%u %llx", count, static_cast<unsigned long long>(digest));
+        coop::bury_client::JoinCounts jc;
+        coop::bury_client::CountsOf(jc);
+        std::vector<void*> held;
+        D::ReadHeld(held);
+        char line[160];
+        std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %zu", count, static_cast<unsigned long long>(digest), jc.bound, jc.spawned,
+                      jc.swept, jc.local, held.size());
         PS::Mark(kJoinReport, line);
         UE_LOGI("bury-drill: join: the client reports %s", line);
         return;
@@ -295,18 +300,31 @@ void OnHostDrain(int slot, const std::vector<uint32_t>& owed) {
 
 void JudgeJoin(const std::string& text) {
     std::vector<unsigned long long> w;
-    if (!Numbers(text, {10, 16}, w)) {
+    if (!Numbers(text, {10, 16, 10, 10, 10, 10, 10}, w)) {
         Verdict(RV::Outcome::Invalid, "the client's report does not parse: %s", text.c_str());
         return;
     }
     const unsigned count = static_cast<unsigned>(w[0]);
     const unsigned long long digest = w[1];
+    const unsigned bound = static_cast<unsigned>(w[2]), spawned = static_cast<unsigned>(w[3]), swept = static_cast<unsigned>(w[4]);
+    const unsigned local = static_cast<unsigned>(w[5]), total = static_cast<unsigned>(w[6]);
     if (count != g_joinCount || digest != g_joinDigest) {
         Verdict(RV::Outcome::Fail, "the joiner holds %u mound(s), the host's drain owed %u (digests %s)", count, g_joinCount,
                 digest == g_joinDigest ? "equal" : "differ");
         return;
     }
-    Verdict(RV::Outcome::Pass, "the joiner holds the %u mound(s) the host's drain owed it, by class and place", count);
+    if (total != g_joinCount) {   // a copy the rows did not take stands beside the bound ones: the set is doubled
+        Verdict(RV::Outcome::Fail, "the joiner's world holds %u mound(s), the host's drain owed %u (bound %u, spawned %u, swept %u, local %u)",
+                total, g_joinCount, bound, spawned, swept, local);
+        return;
+    }
+    if (local > 0 && g_joinCount > 0 && bound == 0) {   // the save's own copies were there and no row took one: the bind never ran
+        Verdict(RV::Outcome::Fail, "the joiner held %u save-loaded mound(s) at its world-ready and bound none (spawned %u, swept %u)", local,
+                spawned, swept);
+        return;
+    }
+    Verdict(RV::Outcome::Pass, "the joiner holds the %u mound(s) the host's drain owed it, by class and place (bound %u, spawned %u, swept %u)",
+            count, bound, spawned, swept);
 }
 
 // ---- pulled ----------------------------------------------------------------------------------------------------------------------
@@ -425,6 +443,9 @@ void HostTick(coop::net::Session& s, uint64_t now) {
 
 void ClientTick(uint64_t now) {
     if (ArmOfRow() == Arm::Sweep) StageSweep();
+    if (g_readyMs == 0 && coop::net_pump::HasAnnouncedWorldReady()) g_readyMs = now;
+    if (g_readyMs != 0 && now - g_readyMs > kBoundMs && (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::Pulled))   // a bound only says INVALID
+        Verdict(RV::Outcome::Invalid, "no verdict within %llu s of the client's world being announced", static_cast<unsigned long long>(kBoundMs / 1000));
     if (g_clientDrained && g_liveMs == 0) g_liveMs = now;
     if (g_clientDrained && now - g_liveMs > kBoundMs && ArmOfRow() == Arm::MoundCross && !g_reported)
         Verdict(RV::Outcome::Invalid, "no mound was born on the host within %llu s of the drain-done", static_cast<unsigned long long>(kBoundMs / 1000));
@@ -452,7 +473,7 @@ void Tick(coop::net::Session* s) {
 void OnDisconnect() {
     g_started = g_over = g_hooked = false;
     g_hostLive = g_clientDrained = false;
-    g_nextPoll = g_liveMs = 0;
+    g_nextPoll = g_liveMs = g_readyMs = 0;
     g_expectN = 0;
     for (Expect& e : g_expect) e = Expect{};
     g_reported = false;

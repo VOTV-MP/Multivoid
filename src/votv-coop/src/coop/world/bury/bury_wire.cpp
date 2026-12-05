@@ -26,6 +26,9 @@ bool PlaceOk(const float (&v)[3]) {
     return true;
 }
 
+constexpr float kMaxYaw = 360.f;       // degrees, either way
+constexpr float kMaxSeconds = 1.0e6f;  // a mound's life and age: 600 s at its birth
+
 // A row's fields, the refusal or null.
 const char* RowRefusal(const N::BuryMoundRowPayload& r) {
     if (r.cls >= N::kBuryClassCount) return "a mound row of a class nobody names";
@@ -33,6 +36,8 @@ const char* RowRefusal(const N::BuryMoundRowPayload& r) {
     if (r.id == 0) return "a mound row with no id";
     if (!PlaceOk(r.place)) return "a mound row whose place is not finite or past the world bound";
     if (!std::isfinite(r.yaw) || !std::isfinite(r.time) || !std::isfinite(r.s)) return "a mound row whose yaw, time or age is not finite";
+    if (std::fabs(r.yaw) > kMaxYaw) return "a mound row whose yaw is past a full turn either way";
+    if (r.time < 0.f || r.time > kMaxSeconds || r.s < 0.f || r.s > kMaxSeconds) return "a mound row whose time or age is outside 0 to a million seconds";
     if (r.nameLen == 0 || r.nameLen > N::kBuryNameMax) return "a mound row whose name length is 0 or past the wire's bound";
     for (uint8_t i = 0; i < N::kBuryNameMax; ++i) {
         const unsigned char c = static_cast<unsigned char>(r.name[i]);

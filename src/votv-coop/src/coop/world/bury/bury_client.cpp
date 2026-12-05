@@ -28,6 +28,7 @@ namespace {
 namespace N = coop::net;
 namespace D = ue_wrap::dirthole_item;
 namespace E = ue_wrap::engine;
+static_assert(N::kBuryClassCount == D::kClassCount, "a row's class index is the wrapper's: the two counts are one");
 using Key     = coop::grime_decal_wire::PlaceKey;
 using KeyHash = coop::grime_decal_wire::PlaceKeyHash;
 
@@ -57,6 +58,7 @@ bool g_indexBuilt = false;
 bool g_snapshotDone = false;  // the host's prop snapshot ended in this world
 uint32_t g_world = 0;
 uint32_t g_bindNear = 0;   // rows bound by the radius, with no exact place
+uint32_t g_swept = 0;      // the local copies the sweep destroyed
 uint32_t g_rows = 0, g_bind = 0, g_spawned = 0, g_spawnFailed = 0, g_dupRows = 0, g_unknownOps = 0, g_buried = 0;
 uint32_t g_pulled = 0, g_pullNoProp = 0, g_lostProp = 0;
 uint32_t g_nameUnresolved = 0;   // spawned copies made with no name: the row's name hash named none of the spawner's items
@@ -102,7 +104,7 @@ void SyncWorld() {
     g_indexTotal = 0;
     g_indexBuilt = false;
     g_snapshotDone = false;
-    g_bindNear = 0;
+    g_bindNear = g_swept = 0;
     g_rows = g_bind = g_spawned = g_spawnFailed = g_dupRows = g_unknownOps = g_buried = 0;
     g_pulled = g_pullNoProp = g_lostProp = g_nameUnresolved = 0;
     g_items.clear();
@@ -297,7 +299,8 @@ void ApplyDrainDone(uint32_t hostRows) {
     for (Held& h : g_held)
         if (!h.taken)
             if (void* actor = h.ref.Get()) left.push_back(actor);
-    uint32_t swept = 0;
+    g_swept = 0;
+    uint32_t& swept = g_swept;
     const bool valve = g_indexTotal > 0 && left.size() * 2 > g_indexTotal;
     const bool off = SweepOff();   // the red arm: nothing is destroyed
     if (!valve && !off) {
@@ -367,6 +370,13 @@ void SetBuriedHook(BuriedHook hook) { g_buriedHook = hook; }
 void SetGoneHook(GoneHook hook) { g_goneHook = hook; }
 
 void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
+
+void CountsOf(JoinCounts& out) {
+    out.bound = g_bind;
+    out.spawned = g_spawned;
+    out.swept = g_swept;
+    out.local = static_cast<uint32_t>(g_indexTotal);
+}
 
 void DigestBound(uint32_t& count, uint64_t& digest) {
     count = 0;

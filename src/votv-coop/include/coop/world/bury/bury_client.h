@@ -54,6 +54,13 @@ void SetDrainDoneHook(DrainDoneHook hook);
 // count and the sum of bury_wire::PlaceHash of each.
 void DigestBound(uint32_t& count, uint64_t& digest);
 
+// DEV-DRILL ONLY: this world's counts of the rows bound (exact or near), the copies spawned, the local copies swept, and the
+// save-loaded copies held when the first row came.
+struct JoinCounts {
+    uint32_t bound = 0, spawned = 0, swept = 0, local = 0;
+};
+void CountsOf(JoinCounts& out);
+
 // Divergence from MTA, whose client creates the element from the add packet the server builds for a joiner
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723 Packet_EntityAdd): the client already holds its own
 // copy of each save mound, so a create would double every one; MTA names the world a client loaded from its own game data by

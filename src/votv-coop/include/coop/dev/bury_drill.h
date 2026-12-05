@@ -15,7 +15,8 @@ namespace coop::dev::bury_drill {
 //   sweep        the client stages one extra mound before its world is announced, where the host has none; the CLIENT says the
 //                verdict at the host's drain-done: the mound must be gone. Red bury_sweep_off.
 //   join         the client's bound plus spawned mounds, counted and hashed by (class, place bits) at its drain-done, equal what
-//                the host's drain owed it; the HOST says the verdict at the client's report. Red bury_drain_drop_row.
+//                the host's drain owed it, its whole world holds no more, and a client that held save-loaded mounds bound one; the
+//                HOST says the verdict at the client's report. Red bury_drain_drop_row.
 //   pulled       the host buries a prop with the game's own path and, once the client holds the mound and has hidden its prop
 //                copy, spawns a dirthole_C on it; the CLIENT says the verdict at its mound's end: the prop copy is shown and its
 //                collision is on. Red bury_pulled_off.
