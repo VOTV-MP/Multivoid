@@ -20,6 +20,7 @@ void Install(coop::net::Session* session) {
     coop::bury_choke::Install(session);
     coop::bury_hole_choke::Install(session);
     coop::bury_dig_client::Install(session);
+    coop::bury_use_client::Install(session);
     coop::bury_dig_host::Install(session);
     coop::bury_host::Install(session);
     coop::bury_hole_host::Install(session);
@@ -31,6 +32,7 @@ void Tick() {
     coop::bury_choke::Tick();
     coop::bury_hole_choke::Tick();
     coop::bury_dig_client::Tick();
+    coop::bury_use_client::Tick();
     coop::bury_host::Tick();
     coop::bury_hole_host::Tick();
     coop::bury_use_host::Tick();

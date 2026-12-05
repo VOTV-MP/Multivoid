@@ -146,6 +146,13 @@ uint64_t HoleHash(uint32_t id, const float (&place)[3]) {
     return h;
 }
 
+uint32_t IdOfCopy(void* actor) {
+    if (!actor) return 0;
+    for (const auto& kv : g_copies)
+        if (kv.second.actor.Is(actor)) return kv.first;
+    return 0;
+}
+
 uint32_t FailedCopies() { return g_failed; }
 
 bool DrainApplied() { return g_drainApplied; }

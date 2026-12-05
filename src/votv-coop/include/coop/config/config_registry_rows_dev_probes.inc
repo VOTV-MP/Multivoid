@@ -318,3 +318,8 @@ CFG_FLAG(bury_judge_off, "bury_judge_off", "dev", false, "VOTVCOOP_BURY_JUDGE_OF
 CFG_FLAG(bury_hole_drain_off, "bury_hole_drain_off", "dev", false, "VOTVCOOP_BURY_HOLE_DRAIN_OFF",
     "Developer red arm of the bury drill's join arm: never set; the host. The first row of a slot's hole drain is not sent, so the "
     "joiner holds one hole fewer than the drain owed and the host must say 'rig: VERDICT bury-drill FAIL' at the client's report.")
+CFG_FLAG(bury_fill_ask_off, "bury_fill_ask_off", "dev", false, "VOTVCOOP_BURY_FILL_ASK_OFF",
+    "Developer red arm of the bury drill's fill_thrown arm: never set; the client. A thrown dirtball that overlaps a hole copy asks the "
+    "host for nothing (the client's overlap is still cancelled), so the hole fills only if the host's own physics did it; if it did not, "
+    "the arm says 'rig: VERDICT bury-drill FAIL' at the host's HoleGone, and if it did the arm says INVALID, naming that the host's own "
+    "overlap fills it.")

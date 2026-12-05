@@ -16,7 +16,14 @@
 
 #include <cstdint>
 
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
 namespace coop::bury_use_wire {
+
+// CLIENT: the record shipped to the host under `requestId`. False when the record is past its cap or the chunks were not all accepted.
+bool Send(coop::net::Session* session, uint32_t requestId, const ue_wrap::save_record::SaveRecord& record);
 
 // HOST: one admitted chunk from `senderSlot`. Incomplete until the blob completes; then Ok with `requestId` the chunk's blob sequence and
 // `out` the record, or Malformed with `why` (a blob past its ceiling, or one that does not parse as exactly one record). Game thread.

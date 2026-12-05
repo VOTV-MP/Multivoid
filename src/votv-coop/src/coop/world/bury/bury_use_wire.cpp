@@ -24,6 +24,12 @@ std::chrono::steady_clock::time_point g_nextSweep{};
 
 }  // namespace
 
+bool Send(coop::net::Session* session, uint32_t requestId, const ue_wrap::save_record::SaveRecord& record) {
+    std::vector<uint8_t> blob;
+    if (!prw::AppRecord(blob, record)) return false;
+    return coop::blob_chunks::SendBlob(session, coop::net::ReliableKind::BuryCarry, requestId, blob);
+}
+
 Feed OnChunk(const coop::net::BlobChunkPayload& chunk, uint8_t senderSlot, uint32_t& requestId, ue_wrap::save_record::SaveRecord& out,
              const char** why) {
     std::vector<uint8_t> blob;

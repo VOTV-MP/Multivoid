@@ -27,6 +27,10 @@ void Tick();
 // The session's end: says the counts, and forgets them.
 void OnDisconnect();
 
+// The host's id of the hole copy `actor` is, or 0 when it is no copy this client holds (a hole of its own, a susDirtHole's child). The use
+// of a hole names it by this id (coop/world/bury/bury_use_client). A walk of the copies: a hole's use is a click, never a tick.
+uint32_t IdOfCopy(void* actor);
+
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill_dig and the hostile drill), each called on the game thread where it says: a copy
 // spawned (the hole's id and actor), and the hole drain-done applied (the rows the host said). DigestHeld: the copies this client holds
 // that are still alive, their count and the sum of HoleHash of each one's id and place bits. FailedCopies: the rows of this world whose

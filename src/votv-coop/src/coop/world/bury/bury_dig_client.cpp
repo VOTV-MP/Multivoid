@@ -212,6 +212,16 @@ uint32_t SendAsk(N::BuryDigAskPayload& p) {
 
 void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }
 
+uint32_t NextRequestId() { return NextRequest(); }
+
+void SayReason(uint8_t reason) {
+    const char* const line = ReasonLine(reason);
+    void* const local = coop::players::Registry::Get().Local();
+    std::wstring text;
+    if (!line || !local || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
+    ue_wrap::votv_lib::AddHint(text, kHintRefusal, local);
+}
+
 void OnAnswer(const coop::bury_wire::Answer& answer) {
     if (g_answerHook) g_answerHook(answer.requestId, answer.reason);
     bool known = false;
@@ -227,12 +237,8 @@ void OnAnswer(const coop::bury_wire::Answer& answer) {
         return;
     }
     ++g_answered;
-    const char* const line = ReasonLine(answer.reason);
     UE_LOGI("bury: the host refused this client's dig, request %u, reason %u", answer.requestId, static_cast<unsigned>(answer.reason));
-    void* const local = coop::players::Registry::Get().Local();
-    std::wstring text;
-    if (!line || !local || !coop::text::FromUtf8Strict(line, std::strlen(line), &text)) return;
-    ue_wrap::votv_lib::AddHint(text, kHintRefusal, local);
+    SayReason(answer.reason);
 }
 
 }  // namespace coop::bury_dig_client

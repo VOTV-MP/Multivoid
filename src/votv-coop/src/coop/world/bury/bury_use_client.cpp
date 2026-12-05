@@ -2,20 +2,295 @@
 
 #include "coop/world/bury/bury_use_client.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/hand_carry.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/remote_prop.h"
+#include "coop/session/net_pump.h"  // IsInAnnouncedWorld
+#include "coop/world/bury/bury_dig_client.h"
+#include "coop/world/bury/bury_hole_client.h"
+#include "coop/world/bury/bury_use_wire.h"
+
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/facts/function_row.h"
+
+#include <atomic>
+#include <cstdint>
+#include <cstring>
+#include <optional>
+#include <utility>
 
 namespace coop::bury_use_client {
 namespace {
 
-uint32_t g_consumed = 0;
+namespace N  = coop::net;
+namespace HC = coop::hand_carry;
+namespace OI = ue_wrap::object_index;
+namespace PR = ue_wrap::prop;
+namespace R  = ue_wrap::reflection;
+namespace sg = ue_wrap::script_gate;
+
+// The hole's own verb, and the bound event of its box overlap (dirthole.cpp:712, :730): a dirtball or a chipType 9 clump that overlaps the
+// box ends the ball and the hole.
+UE_FACT_FN(kRowUsed, "bury", L"dirthole_C", L"playerUsedOn", Declared);
+UE_FACT_FN(kRowOverlap, "bury", L"dirthole_C",
+           L"BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+constexpr int kTagUsed = 0x42525555;     // 'BRUU'
+constexpr int kTagOverlap = 0x4252554F;  // 'BRUO'
+
+constexpr uint8_t kChipTypeDirt = 9;     // garbageClump's chipType the box also fills on (dirthole.cpp:6409-6552)
+constexpr size_t kPendingMax = 8;        // the asks whose answer may still come
+
+struct Pending {
+    uint32_t id = 0;
+    HC::Pledge pledge;   // a use's held item; empty for a fill
+};
+
+std::atomic<N::Session*> g_session{nullptr};
+enum class Reg : uint8_t { Pending, Registered, Refused };
+Reg g_reg[2] = {Reg::Pending, Reg::Pending};
+bool g_liveSaid = false;
+Pending g_pending[kPendingMax];
+size_t g_pendingAt = 0;
+R::ParamOffset g_playerOff{L"player"};
+R::ParamOffset g_otherOff{L"OtherActor"};
+uint32_t g_uses = 0, g_fills = 0, g_notLocal = 0, g_emptyHand = 0, g_noCapture = 0, g_linkRefused = 0, g_noEid = 0, g_fillOff = 0;
+uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0;
+bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false;
+
+// The dev row of the bury drill's fill_thrown arm: a thrown ball's overlap asks the host nothing, resolved once.
+bool FillAskOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_fill_ask_off);
+    return s;
+}
+
+bool OnClient() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    return s && s->running() && s->role() == N::Role::Client;
+}
+
+void* ObjectParam(const sg::Call& call, R::ParamOffset& param) {
+    const int32_t off = param.Of(call.function);
+    if (off < 0 || !call.locals) return nullptr;
+    void* p = nullptr;
+    std::memcpy(&p, call.locals + off, sizeof(p));
+    return p;
+}
+
+void Hold(uint32_t id, HC::Pledge&& pledge) {
+    Pending& p = g_pending[g_pendingAt++ % kPendingMax];
+    p.id = id;
+    p.pledge = std::move(pledge);
+}
+
+// The asks of the host: the use of a hole copy with the held item, and the fill by a ball.
+void AskUse(uint32_t holeId) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    void* const held = HC::LocalHeld();
+    if (!held || !R::IsLive(held)) {   // the game's own verb returns at once on an empty hand
+        ++g_emptyHand;
+        return;
+    }
+    std::optional<HC::Capture> cap = HC::CaptureHeld(held);
+    if (!cap) {
+        ++g_noCapture;
+        if (!g_noCaptureSaid) {
+            g_noCaptureSaid = true;
+            UE_LOGW("bury: the item held for a hole's use (%ls) has no record the host would take -- the use is not asked (counted, said once)",
+                    R::ClassNameOf(held).c_str());
+        }
+        return;
+    }
+    const uint32_t id = coop::bury_dig_client::NextRequestId();
+    N::BuryUseAskPayload p{};
+    p.op = N::bury_ask_op::kUse;
+    p.requestId = id;
+    p.holeId = holeId;
+    // The ask rides the ordered lane ahead of its tail, so the host has the ask when the record completes.
+    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p)) &&
+                      coop::bury_use_wire::Send(s, id, cap->record);
+    ++g_uses;
+    if (!sent) {
+        ++g_linkRefused;
+        UE_LOGW("bury: this client's use of hole %u with %ls '%ls' was not sent whole (request %u): its item is kept", holeId,
+                cap->pledge.cls.c_str(), cap->pledge.name.c_str(), id);
+        return;
+    }
+    UE_LOGI("bury: this client uses %ls '%ls' on hole %u: asked of the host as request %u", cap->pledge.cls.c_str(), cap->pledge.name.c_str(),
+            holeId, id);
+    Hold(id, std::move(cap->pledge));
+}
+
+// Whether `actor` is a ball the hole's box fills on: a prop_dirtball_C, or a garbage clump of chipType 9.
+bool IsFillBall(void* actor) {
+    if (!actor || !PR::IsGarbageClump(actor)) return false;
+    void* const dirtball = OI::ClassByName(L"prop_dirtball_C");
+    if (dirtball && PR::WalksToBase(R::ClassOf(actor), dirtball)) return true;
+    return PR::GetChipType(actor) == kChipTypeDirt;
+}
+
+void AskFill(uint32_t holeId, void* ball) {
+    if (FillAskOff()) {   // the red arm: the overlap is cancelled and the host is not asked
+        ++g_fillOff;
+        return;
+    }
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    const uint32_t eid = coop::remote_prop::ResolveMirrorEidByActor(ball, true);
+    if (eid == 0) {
+        ++g_noEid;
+        if (!g_noEidSaid) {
+            g_noEidSaid = true;
+            UE_LOGW("bury: a ball overlapped hole %u here and is no host prop this client mirrors -- the fill is not asked (counted, said once)",
+                    holeId);
+        }
+        return;
+    }
+    const uint32_t id = coop::bury_dig_client::NextRequestId();
+    N::BuryFillAskPayload p{};
+    p.op = N::bury_ask_op::kFill;
+    p.requestId = id;
+    p.holeId = holeId;
+    p.ballEid = eid;
+    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p));
+    ++g_fills;
+    if (!sent) ++g_linkRefused;
+    UE_LOGI("bury: a ball (prop %u) overlapped hole %u here: asked of the host as request %u (sent=%d)", eid, holeId, id, sent ? 1 : 0);
+    if (sent) Hold(id, HC::Pledge{});
+}
+
+// The hole's own verb on a copy of the host's hole: cancelled, and asked of the host.
+sg::Verdict OnUsedPre(const sg::Call& call) {
+    if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object)) return sg::Verdict::Run;
+    const uint32_t holeId = coop::bury_hole_client::IdOfCopy(call.object);
+    if (holeId == 0) return sg::Verdict::Run;   // not a copy of the host's: the game's verb runs as written
+    void* const local = coop::players::Registry::Get().Local();
+    if (!local || ObjectParam(call, g_playerOff) != local) {
+        ++g_notLocal;
+        if (!g_notLocalSaid) {
+            g_notLocalSaid = true;
+            UE_LOGW("bury: a hole copy's use was called here for a player that is not this client's -- cancelled (counted, said once)");
+        }
+        return sg::Verdict::Cancel;
+    }
+    AskUse(holeId);
+    return sg::Verdict::Cancel;
+}
+
+// The hole's box overlap on a copy: cancelled (the host's hole ends it), and a ball is asked of the host.
+sg::Verdict OnOverlapPre(const sg::Call& call) {
+    if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object)) return sg::Verdict::Run;
+    void* const other = ObjectParam(call, g_otherOff);
+    if (!IsFillBall(other)) return sg::Verdict::Run;   // the body does nothing for any other actor
+    const uint32_t holeId = coop::bury_hole_client::IdOfCopy(call.object);
+    if (holeId == 0) return sg::Verdict::Run;
+    AskFill(holeId, other);
+    return sg::Verdict::Cancel;
+}
+
+struct Watch {
+    const ue_wrap::facts::Function* row;
+    int tag;
+    sg::Verdict (*pre)(const sg::Call&);
+};
+const Watch kWatches[2] = {{&kRowUsed, kTagUsed, &OnUsedPre}, {&kRowOverlap, kTagOverlap, &OnOverlapPre}};
+
+void RegisterWatches() {
+    for (int i = 0; i < 2; ++i) {
+        if (g_reg[i] != Reg::Pending) continue;
+        if (sg::WatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].pre, nullptr)) {
+            g_reg[i] = Reg::Registered;
+            continue;
+        }
+        g_reg[i] = Reg::Refused;
+        UE_LOGE("bury: the script-body gate refused the watch on '%ls' of '%ls' -- for the rest of this process a client's use of a hole is not "
+                "asked of the host", kWatches[i].row->Name(), kWatches[i].row->Class());
+    }
+}
+
+void RetireWatches() {
+    for (int i = 0; i < 2; ++i) {
+        if (g_reg[i] != Reg::Registered) continue;
+        sg::UnwatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].pre, nullptr);
+        g_reg[i] = Reg::Pending;
+        g_liveSaid = false;
+    }
+}
+
+// The open request `id`, moved out of the table; false when none is open.
+bool Take(uint32_t id, Pending& out) {
+    for (Pending& p : g_pending)
+        if (p.id == id) {
+            out = std::move(p);
+            p = Pending{};
+            return true;
+        }
+    return false;
+}
 
 }  // namespace
 
-void OnConsumed(uint32_t) { ++g_consumed; }
+void Install(coop::net::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (session && session->role() == N::Role::Client) RegisterWatches();
+    else RetireWatches();
+}
+
+void Tick() {
+    if (g_liveSaid || !OnClient() || g_reg[0] != Reg::Registered || g_reg[1] != Reg::Registered) return;
+    if (sg::NameWatchLive(kRowUsed, kTagUsed) && sg::NameWatchLive(kRowOverlap, kTagOverlap)) {
+        g_liveSaid = true;
+        UE_LOGI("bury: the client's use gates are live: a hole's own verb and its box overlap");
+    } else if (sg::NameWatchSettled(kRowUsed, kTagUsed) && sg::NameWatchSettled(kRowOverlap, kTagOverlap)) {
+        g_liveSaid = true;
+        UE_LOGE("bury: a client's use gate is dead (resolved into a full table, or dirthole_C declares no such body) -- a use of a hole is not "
+                "asked of the host");
+    }
+}
+
+void OnConsumed(uint32_t requestId) {
+    Pending p;
+    if (!Take(requestId, p)) {
+        if (g_unknown++ == 0)
+            UE_LOGW("bury: the host answered request %u as consumed, which this client has no use of -- dropped (counted, said once)", requestId);
+        return;
+    }
+    if (!p.pledge.actor.Get()) {   // a fill carries no item: the host never answers one as consumed
+        if (g_unknown++ == 0) UE_LOGW("bury: the host answered request %u as consumed, which carried no item -- dropped (counted, said once)", requestId);
+        return;
+    }
+    ++g_consumed;
+    HC::OnConsumed(p.pledge);   // the item is destroyed if the hand still holds the one pledged; either way it is said there
+}
+
+bool OnRefused(const coop::bury_wire::Answer& answer) {
+    Pending p;
+    if (!Take(answer.requestId, p)) return false;
+    ++g_refusedShown;
+    UE_LOGI("bury: the host refused this client's use or fill, request %u, reason %u: the item is kept", answer.requestId,
+            static_cast<unsigned>(answer.reason));
+    coop::bury_dig_client::SayReason(answer.reason);
+    return true;
+}
 
 void OnDisconnect() {
-    if (g_consumed != 0) UE_LOGI("bury: this session the host answered %u use(s) as consumed", g_consumed);
-    g_consumed = 0;
+    if (g_uses != 0 || g_fills != 0 || g_notLocal != 0)
+        UE_LOGI("bury: this session this client asked %u use(s) and %u fill(s) of the host (%u refused by the link), %u use(s) with an empty hand, "
+                "%u whose item has no record, %u caller(s) that were not its player, %u ball(s) with no host prop, %u fill(s) held back by the red, "
+                "%u consumed, %u refused, %u answer(s) of no request of its own", g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
+                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown);
+    g_uses = g_fills = g_notLocal = g_emptyHand = g_noCapture = g_linkRefused = g_noEid = g_fillOff = 0;
+    g_consumed = g_refusedShown = g_unknown = 0;
+    g_notLocalSaid = g_noCaptureSaid = g_noEidSaid = false;
+    for (Pending& p : g_pending) p = Pending{};
+    g_pendingAt = 0;
 }
 
 }  // namespace coop::bury_use_client

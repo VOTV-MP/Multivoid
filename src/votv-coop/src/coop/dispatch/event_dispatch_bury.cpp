@@ -47,7 +47,7 @@ bool HandleBuryEvent(net::Session& session,
         coop::bury_wire::Answer a;
         if (!coop::bury_wire::AdmitAnswer(msg.payload, msg.payloadLen, slot, hostRole, a)) break;
         if (a.op == net::bury_answer_op::kConsumed) coop::bury_use_client::OnConsumed(a.requestId);
-        else coop::bury_dig_client::OnAnswer(a);
+        else if (!coop::bury_use_client::OnRefused(a)) coop::bury_dig_client::OnAnswer(a);
         break;
     }
     case net::ReliableKind::BuryCarry: {

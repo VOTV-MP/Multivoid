@@ -38,6 +38,12 @@ bool OnClientHole(void* hole);
 // request this client has no record of is dropped and counted.
 void OnAnswer(const coop::bury_wire::Answer& answer);
 
+// The number of the ask about to be sent, from 1 and per session: one space for every ask of this client (a dig, a use, a fill), so an
+// answer names one request whichever lane sent it. The reason's fixed text, shown on the local player's HUD (an answer of another lane
+// says it through here).
+uint32_t NextRequestId();
+void SayReason(uint8_t reason);
+
 // DEV-DRILL ONLY (the hostile drill, coop/dev/hostile_drill_bury), game thread: an ask sent as the lane sends a dig's, its request id
 // recorded, which the answer then finds (the id, or 0 when the link refused it); and a hook told of each admitted answer, before the
 // lane shows its text.
