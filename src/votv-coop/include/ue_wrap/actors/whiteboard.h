@@ -86,6 +86,8 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding);
 // The board's render target through LowEntry's TextureRenderTarget2DToBytes with a given format byte and quality (1 = PNG and
 // 2 = JPEG by the measure drill's reading). False when the call is absent or did not run.
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out);
+// The same encode of any render target (EncodeBoard is this on the board's own).
+bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t>& out);
 
 // How DrawImage ended. Unavailable: a function it needs did not resolve. NoCanvas: no render target, or its canvas did not
 // open (the board is untouched). NoDecode: the engine's decoder returned no texture, or the call faulted. DrawFailed: the
@@ -97,6 +99,14 @@ enum class DrawResult : uint8_t { Drawn, Unavailable, NoCanvas, NoDecode, DrawFa
 // referenced by nothing afterwards and goes to the next garbage collection. A fault inside the engine's decoder is
 // absorbed by the ProcessEvent firewall and answered NoDecode. Game thread.
 DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height);
+
+// DrawImage in its two halves. DecodeImage: LowEntry's BytesToImage of a PNG, the decoded UTexture2D or null when the call is
+// unavailable or the decoder gave none; nothing references the texture afterwards, so the caller pins it or hands it to an
+// engine array before the next garbage collection. DrawTexture: `texture` drawn over the whole of the render target `rt`,
+// `width` x `height` pixels, in one canvas; `worldContext` is any live object of the world. Its results are DrawImage's but
+// NoDecode.
+void* DecodeImage(const uint8_t* bytes, size_t len);
+DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height);
 
 // KismetRenderingLibrary's FlushRenderingCommands, called when the class exposes it as a UFunction; false when it does not.
 bool FlushRenderThread();

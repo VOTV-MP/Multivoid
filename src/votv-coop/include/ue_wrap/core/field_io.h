@@ -34,4 +34,11 @@ bool WriteFStringArrayField(void* base, int32_t off, const std::vector<std::wstr
 std::vector<int32_t> ReadInt32ArrayField(const void* base, int32_t off);
 bool WriteInt32ArrayField(void* base, int32_t off, const std::vector<int32_t>& in);
 
+// Plain-element TArray slots (pointers, FNames: elements the engine copies bitwise).
+// Append one element of `elemSize` bytes: a fresh engine-allocated buffer one longer than the old one, the old elements
+// copied, the old buffer EngineFree'd. False (array intact) on a bad offset, size or allocation.
+bool AppendToArrayField(void* base, int32_t off, const void* element, int32_t elemSize);
+// The first index whose element equals `element` byte for byte, or -1; `outNum`, when set, receives the live count.
+int32_t FindInArrayField(const void* base, int32_t off, const void* element, int32_t elemSize, int32_t* outNum = nullptr);
+
 }  // namespace ue_wrap::field_io

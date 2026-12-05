@@ -116,4 +116,33 @@ bool WriteInt32ArrayField(void* base, int32_t off, const std::vector<int32_t>& i
     return true;
 }
 
+bool AppendToArrayField(void* base, int32_t off, const void* element, int32_t elemSize) {
+    if (!base || off < 0 || !element || elemSize <= 0) return false;
+    auto* view = reinterpret_cast<TArrayView*>(reinterpret_cast<uint8_t*>(base) + off);
+    if (view->num < 0 || (view->num > 0 && !view->data) || view->num > (1 << 20)) return false;
+    const size_t stride = static_cast<size_t>(elemSize);
+    const size_t oldBytes = static_cast<size_t>(view->num) * stride;
+    uint8_t* buf = static_cast<uint8_t*>(R::EngineAlloc(oldBytes + stride));
+    if (!buf) return false;
+    if (oldBytes) std::memcpy(buf, view->data, oldBytes);
+    std::memcpy(buf + oldBytes, element, stride);
+    if (view->data) R::EngineFree(view->data);
+    view->data = buf;
+    view->num += 1;
+    view->max = view->num;
+    return true;
+}
+
+int32_t FindInArrayField(const void* base, int32_t off, const void* element, int32_t elemSize, int32_t* outNum) {
+    if (outNum) *outNum = 0;
+    if (!base || off < 0 || !element || elemSize <= 0) return -1;
+    const auto* view = reinterpret_cast<const TArrayView*>(reinterpret_cast<const uint8_t*>(base) + off);
+    if (view->num < 0 || (view->num > 0 && !view->data) || view->num > (1 << 20)) return -1;
+    if (outNum) *outNum = view->num;
+    const size_t stride = static_cast<size_t>(elemSize);
+    for (int32_t i = 0; i < view->num; ++i)
+        if (std::memcmp(view->data + static_cast<size_t>(i) * stride, element, stride) == 0) return i;
+    return -1;
+}
+
 }  // namespace ue_wrap::field_io

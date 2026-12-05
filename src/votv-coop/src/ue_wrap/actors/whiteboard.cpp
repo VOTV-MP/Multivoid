@@ -287,8 +287,12 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding) {
 
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out) {
     out.clear();
-    void* const rt = RtOf(surface);
-    if (!rt || !g.toBytes || !g.leCdo || !Enough(g.pBytes, 4)) return false;
+    return EncodeTarget(RtOf(surface), format, quality, out);
+}
+
+bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t>& out) {
+    out.clear();
+    if (!rt || !Resolve1() || !R::IsLive(rt) || !g.toBytes || !g.leCdo || !Enough(g.pBytes, 4)) return false;
     // The game's own encoding of a board is whiteboard_C.TextureToString: format 1, quality 1.
     ParamFrame f(g.toBytes);
     ue_wrap::field_io::TArrayView bytes{};
@@ -301,12 +305,9 @@ bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uin
     return true;
 }
 
-DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height) {
-    if (!Resolve1() || !g.toImage || !g.drawTex || !g.leCdo || !Enough(g.pImage, 4) || !Enough(g.pDrawTex, 9) || !surface ||
-        !R::IsLive(surface) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
-        return DrawResult::Unavailable;
-    void* const rt = RtOf(surface);
-    if (!rt) return DrawResult::NoCanvas;
+void* DecodeImage(const uint8_t* bytes, size_t len) {
+    if (!Resolve1() || !g.toImage || !g.leCdo || !Enough(g.pImage, 4) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
+        return nullptr;
     // LowEntry's ELowEntryImageFormat: PNG is 1 (the format the board's own encoder writes, TextureRenderTarget2DToBytes).
     const uint8_t png = 1;
     const int32_t index = 0;
@@ -317,11 +318,16 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
     if (!decode.valid() || !Put(decode, g.pImage, 0, &array, sizeof(array)) || !Put(decode, g.pImage, 1, &png, 1) ||
         !Put(decode, g.pImage, 2, &index, sizeof(index)) || !Put(decode, g.pImage, 3, &length, sizeof(length)) ||
         !Call(g.leCdo, decode))
-        return DrawResult::NoDecode;
+        return nullptr;
     void* const texture = decode.Get<void*>(L"ReturnValue");
-    if (!texture || !R::IsLive(texture)) return DrawResult::NoDecode;
+    return texture && R::IsLive(texture) ? texture : nullptr;
+}
+
+DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height) {
+    if (!Resolve1() || !g.drawTex || !Enough(g.pDrawTex, 9) || !worldContext || !R::IsLive(worldContext) || !rt || !texture)
+        return DrawResult::Unavailable;
     Canvas canvas;
-    if (!BeginCanvasOn(surface, rt, canvas)) return DrawResult::NoCanvas;
+    if (!BeginCanvasOn(worldContext, rt, canvas)) return DrawResult::NoCanvas;
     // The arguments of the game's own picture draws (prop_paper_drawable, d_window): the whole target, the texture's whole
     // area, white, no rotation; the blend is opaque so the target takes the picture's pixels as they are.
     const float origin[2] = {0.f, 0.f};
@@ -337,8 +343,19 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
                        Put(f, g.pDrawTex, 4, unit, sizeof(unit)) && Put(f, g.pDrawTex, 5, white, sizeof(white)) &&
                        Put(f, g.pDrawTex, 6, &opaque, 1) && Put(f, g.pDrawTex, 7, &rotation, sizeof(rotation)) &&
                        Put(f, g.pDrawTex, 8, pivot, sizeof(pivot)) && Call(canvas.canvas, f);
-    EndCanvas(surface, canvas);  // the canvas opened is always closed
+    EndCanvas(worldContext, canvas);  // the canvas opened is always closed
     return drawn ? DrawResult::Drawn : DrawResult::DrawFailed;
+}
+
+DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height) {
+    if (!Resolve1() || !g.toImage || !g.drawTex || !g.leCdo || !Enough(g.pImage, 4) || !Enough(g.pDrawTex, 9) || !surface ||
+        !R::IsLive(surface) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
+        return DrawResult::Unavailable;
+    void* const rt = RtOf(surface);
+    if (!rt) return DrawResult::NoCanvas;
+    void* const texture = DecodeImage(bytes, len);
+    if (!texture) return DrawResult::NoDecode;
+    return DrawTexture(surface, rt, texture, width, height);
 }
 
 bool FlushRenderThread() {

@@ -12,6 +12,7 @@
 // a segment costs. It judges nothing: it ends on `rig: VERDICT measure DONE`, or INVALID when a board never became ready.
 // The boards stand 150 uu around the host's camera, which the drill turns with the control rotation. Nothing crosses the wire.
 // Its other arms: `firstdraw` (CLIENT, content_measure_firstdraw.cpp, `MEASURE fd.*`) and `formats` (HOST, content_measure_formats.cpp, `MEASURE fmt.*`).
+// `content_drill=custompic` (HOST, a picture file's crossing facts, `MEASURE cp.*`) is its own drill: coop/dev/custompic_measure.h.
 
 #pragma once
 
