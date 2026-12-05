@@ -187,8 +187,18 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")
-CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats", "VOTVCOOP_CONTENT_DRILL",
-    "Drill with three modes. measure (the HOST alone, a fresh world; a client does nothing): the host spawns whiteboards and a pen around its "
+CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb", "VOTVCOOP_CONTENT_DRILL",
+    "Drill with the measure modes and the whiteboard's proof legs. The legs (every peer, the same value; the HOST says the "
+    "verdict as rig: VERDICT content PASS|FAIL|INVALID, a bound says only INVALID): board (two clients: one draws, its "
+    "capture and the host's and the other client's picture agree, and the observer's bytes are the host's re-encode), claim (a "
+    "client's pen-down on the host's board is cancelled, the host's release follows its picture, the client's next pen-down is "
+    "granted), cross (two clients press at once: one holds, the other is forced out, all pictures agree), claimjoin (a client "
+    "joins while the host holds a board: the claim reaches it before the picture, its pen-down is cancelled), handoff (the "
+    "revision gate: the next writer waits for the host's copy, the author is not held, a copy that fails opens the gate), cap (the "
+    "host's wb_cap_sec ends a claim: the holder's picture applies and its re-claim is refused in the cooldown; with "
+    "claims_ignore_end on the client the bound ends it), share (a join's Save with and without a board fan-out: the 20% rule), "
+    "hostile_wb (content_hostile names the arm). The reds are the content_*_off rows and bulk_share_off. The measure modes: "
+    "measure (the HOST alone, a fresh world; a client does nothing): the host spawns whiteboards and a pen around its "
     "camera, strokes some by the game's own path (initDraw, the camera swept over the board so the board's tick draws), "
     "replays the recorded segments on others through its own canvas, and prints one MEASURE <fact> = <value> line per finding: "
     "whether the script gate sees whiteboard_C::makeTris and a reflected call of it, whether a replay from the full float "

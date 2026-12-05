@@ -650,7 +650,12 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
         items.reserve(g_rows.size());
         for (auto& kv : g_rows) items.push_back({kv.first, kv.second.slot, kv.second.gen});
     }
-    for (auto& it : items) SendTo(s, peerSlot, it.key, it.slot, coop::net::claim_op::kClaim, it.gen, 0);
+    // The content drill's red (never set in play): the replay leaves out the whiteboard's keys.
+    static const bool skipBoards = coop::config::ResolveFlag(coop::config_registry::rows::content_claimjoin_off);
+    for (auto& it : items) {
+        if (skipBoards && it.key.compare(0, 3, L"wb_") == 0) continue;
+        SendTo(s, peerSlot, it.key, it.slot, coop::net::claim_op::kClaim, it.gen, 0);
+    }
     if (!items.empty())
         UE_LOGI("device_occupancy: connect-snapshot -- %zu live claim(s) to slot %d",
                 items.size(), peerSlot);

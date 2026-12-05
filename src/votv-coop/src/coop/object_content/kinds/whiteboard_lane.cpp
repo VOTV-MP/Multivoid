@@ -23,6 +23,7 @@
 #include "coop/net/protocol.h"  // claim_refusal
 #include "coop/net/session.h"
 #include "coop/object_content/content.h"
+#include "coop/object_content/content_dev.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_sound.h"  // PlayDenyClick
 #include "coop/text/utf8_codec.h"
@@ -181,6 +182,7 @@ void StrokeBegan(void* surface, Key key) {
         h->unsent = true;
         CancelWrite(kKind, key);   // a new pen-down by the holder cancels the debounce
         UE_LOGI("object_content: whiteboard %016llx: the pen-down holds the claim", static_cast<unsigned long long>(key));
+        dev::Note(dev::Event(dev::Seen::PenGranted, kKind, key));
         return;
     }
     // Busy: another slot holds it in this peer's table, or the host refused the claim at once (one board per player).
@@ -188,6 +190,7 @@ void StrokeBegan(void* surface, Key key) {
     OnCanvasClosed(kKind, key);
     UE_LOGI("object_content: whiteboard %016llx: the claim was refused (holder %u) -- the stroke is ended",
             static_cast<unsigned long long>(key), static_cast<unsigned>(holder));
+    dev::Note(dev::Event(dev::Seen::PenForced, kKind, key, -1, 0, dev::kForceBusy, holder));
     if (holder != 0xFF) SayBusy(holder);
     else SayHint(Say::OtherBoard);
 }
@@ -208,18 +211,22 @@ SG::Verdict OnInitDrawPre(const SG::Call& c) {
     wchar_t claimKey[kClaimKeyCap];
     if (!ClaimKeyOf(key, claimKey, kClaimKeyCap)) return SG::Verdict::Run;
     const uint8_t holder = DO::HolderOf(claimKey);
-    if (holder != 0xFF && holder != MySlot()) {
+    // The drill's red (never set in play): a board another peer holds is not refused here.
+    if (holder != 0xFF && holder != MySlot() && !dev::Red().claimOff) {
         UE_LOGI("object_content: whiteboard %016llx: the pen-down is cancelled -- slot %u holds the board",
                 static_cast<unsigned long long>(key), static_cast<unsigned>(holder));
         SayHint(Say::SomeoneElse);
+        dev::Note(dev::Event(dev::Seen::PenCancelled, kKind, key, -1, 0, dev::kCancelHolder, holder));
         return SG::Verdict::Cancel;
     }
     if (GateBlocked(kKind, key)) {
         UE_LOGI("object_content: whiteboard %016llx: the pen-down is cancelled -- the host's picture has not landed",
                 static_cast<unsigned long long>(key));
         SayHint(Say::Saving);
+        dev::Note(dev::Event(dev::Seen::PenCancelled, kKind, key, -1, 0, dev::kCancelGate, holder));
         return SG::Verdict::Cancel;
     }
+    dev::Note(dev::Event(dev::Seen::PenRan, kKind, key, -1, 0, 0, holder));
     return SG::Verdict::Run;
 }
 
@@ -246,6 +253,8 @@ void OnMakeRtPost(const SG::Call& c) { NoteMadeRt(c.object); }
 void WbEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t reason) {
     Key key = 0;
     if (!ParseClaimKey(claimKey, key)) return;
+    // The drill's red (never set in play): the loss of a claim changes nothing here, so the stroke runs on and its picture is sent.
+    if (cause == DO::EndCause::Lost && dev::Red().crossOff) return;
     Held* const h = FindHeld(key);
     switch (cause) {
     case DO::EndCause::Requested: {
@@ -257,6 +266,7 @@ void WbEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t reason) {
             EndStroke(SurfaceOfKey(key));
             OnCanvasClosed(kKind, key);
             h->strokeOpen = false;
+            dev::Note(dev::Event(dev::Seen::PenForced, kKind, key, -1, 0, dev::kForceRequested));
         }
         // The picture of the ink not yet captured goes now, after the core's settle; a picture on its way is waited for.
         if (h->unsent) ArmWrite(kKind, key, true);
@@ -273,6 +283,8 @@ void WbEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t reason) {
         EraseHeld(key);
         UE_LOGI("object_content: whiteboard %016llx: the claim is %s (reason %u) -- nothing is sent", static_cast<unsigned long long>(key),
                 cause == DO::EndCause::Lost ? "lost" : "expired", static_cast<unsigned>(reason));
+        dev::Note(dev::Event(dev::Seen::PenForced, kKind, key, -1, 0,
+                             cause == DO::EndCause::Lost ? dev::kForceLost : dev::kForceExpired, reason));
         if (cause == DO::EndCause::Lost) SayRefusal(claimKey, reason);
         return;
     case DO::EndCause::Closed:

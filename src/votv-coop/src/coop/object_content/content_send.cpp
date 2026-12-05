@@ -6,6 +6,7 @@
 
 #include "coop/net/bulk/picture_type.h"
 #include "coop/net/net_clock.h"
+#include "coop/object_content/content_dev.h"
 #include "ue_wrap/core/log.h"
 
 #include <unordered_set>
@@ -38,19 +39,32 @@ void Finish(BoardKey b, uint64_t nowMs) {
         Tell(a, b.key, false);
         return;
     }
+    dev::Event captured(dev::Seen::Captured, b.kind, b.key);
+    captured.bytes = bytes.data();
+    captured.len = bytes.size();
+    dev::Note(captured);
+    // The drill's knob on a client (never set in play): the picture sent has its image data in two chunks.
+    if (!IsHost() && dev::Red().relayRaw) bytes = dev::SplitIdat(bytes);
     B::BytesPtr picture = std::make_shared<const B::Bytes>(std::move(bytes));
     if (IsHost()) {
         // The host is its own judge: its picture is the board, numbered, and the fan-out of it is owed to every peer.
         const uint32_t rev = state::Bump(b);
-        state::Cache(b, std::move(picture), rev, nowMs);
+        state::Cache(b, picture, rev, nowMs);
         state::MarkChanged(b, -1);
+        dev::Event applied(dev::Seen::Applied, b.kind, b.key, 0, rev);
+        applied.bytes = picture->data();
+        applied.len = picture->size();
+        dev::Note(applied);
+        dev::Note(dev::Event(dev::Seen::SendEnded, b.kind, b.key, 0, rev, 1));
         Tell(a, b.key, true);
         return;
     }
     g_inFlight.insert(b);
     const B::Handle h = SendTo(0, b, 0, std::move(picture), [b](B::Handle, const B::SendStatus& st) {
         g_inFlight.erase(b);
-        Tell(Find(b.kind), b.key, st.state == B::SendState::Done);
+        const bool done = st.state == B::SendState::Done;
+        dev::Note(dev::Event(dev::Seen::SendEnded, b.kind, b.key, -1, 0, done ? 1u : 0u));
+        Tell(Find(b.kind), b.key, done);
     });
     if (!h.Valid()) {
         g_inFlight.erase(b);

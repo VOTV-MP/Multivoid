@@ -132,6 +132,8 @@ void Enqueue(int slot, BoardKey b, int src);
 // HOST: to every slot ready for it but `except`.
 void FanOut(BoardKey b, int except, int src);
 void Pump(uint64_t nowMs);
+// Whether slot's send set is empty and no stream of it is on its way.
+bool Idle(int slot);
 void ClearSlot(int slot);
 
 // CLIENT: a copy that cannot apply yet is held, at most kHeldMax, the oldest dropped; each applies when its object is

@@ -65,6 +65,7 @@ namespace {
 namespace B = coop::net::bulk;
 
 coop::net::Session* g_session = nullptr;  // set once at Install (boot), read thereafter
+dev::SentFn g_sentObserver = nullptr;      // the content drill's share leg
 
 // The most a joiner may be sent: the Save type's bound (it does not deflate). A capture past it is refused before any
 // Begin (RefuseTooLarge_).
@@ -197,11 +198,13 @@ void NoteSent_(int slot, HostStream& hs, bool sentSeen) {
     if (!sentSeen || !hs.begun) {
         UE_LOGI("save_transfer: slot %d sent %u bytes (the %s state was never observed: no timing)", slot, hs.totalBytes,
                 hs.begun ? "Sent" : "Sending");
+        if (g_sentObserver) g_sentObserver(slot, hs.totalBytes, -1);
         return;
     }
-    UE_LOGI("save_transfer: slot %d sent %u bytes in %lld ms", slot, hs.totalBytes,
-            static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                std::chrono::steady_clock::now() - hs.beginAt).count()));
+    const long long ms = static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - hs.beginAt).count());
+    UE_LOGI("save_transfer: slot %d sent %u bytes in %lld ms", slot, hs.totalBytes, ms);
+    if (g_sentObserver) g_sentObserver(slot, hs.totalBytes, ms);
 }
 
 // The sender's end callback (game thread, from the bulk tick): the joiner applied the world, or the stream ended
@@ -286,6 +289,10 @@ void PumpStream_(int slot, HostStream& hs) {
 const std::wstring& HostSlot() { return g_hostSlot; }
 
 uint32_t HostSlotSerial() { return g_hostSlotSerial.load(std::memory_order_acquire); }
+
+namespace dev {
+void SetSentObserver(SentFn fn) { g_sentObserver = fn; }
+}  // namespace dev
 
 void Install(coop::net::Session* session) {
     g_session = session;

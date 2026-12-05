@@ -24,4 +24,13 @@ void Tick();
 // The world the boards named is gone: the claims this lane held are dropped from its tables.
 void OnWorldChange();
 
+namespace drill {
+// [dev] What the content drill reads of the boards: the drawing surface a key names (null when this peer has none), the key a
+// surface is known by (false for a board with no prop key), and the claim key string of a board key.
+void* SurfaceOf(Key key);
+bool KeyOf(void* surface, Key& out);
+bool ClaimKeyOf(Key key, wchar_t* out, size_t cap);
+bool ParseClaimKey(const wchar_t* claimKey, Key& key);
+}  // namespace drill
+
 }  // namespace coop::object_content::whiteboard

@@ -12,6 +12,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/object_content/content.h"
+#include "coop/object_content/content_dev.h"
 #include "coop/object_content/formats/png.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/log.h"
@@ -53,6 +54,7 @@ void* Resolve(Key key) { return impl::SurfaceOfKey(key); }
 
 // The writer rule: the claim's holder, as this host's table has it.
 bool MayWrite(Key key, int slot) {
+    if (dev::Red().holderOff) return true;   // the drill's red (never set in play): the rule is not asked
     wchar_t claimKey[impl::kClaimKeyCap];
     return slot >= 0 && impl::ClaimKeyOf(key, claimKey, impl::kClaimKeyCap) &&
            coop::device_occupancy::HolderOf(claimKey) == static_cast<uint8_t>(slot);
@@ -115,8 +117,11 @@ void Install() {
     C::Rule rule;
     rule.word = L"wb";
     rule.match = C::Match::Prefix;
-    rule.maxPerSlot = 1;
-    rule.ageCapSec = kAgeCapSec;
+    // The drill's own numbers (never set in play): a shorter age cap (wb_cap_sec), and the reds that take the cap or the one
+    // board a player may hold away.
+    const dev::Reds& red = dev::Red();
+    rule.maxPerSlot = red.onePerSlotOff ? 0 : 1;
+    rule.ageCapSec = red.capOff ? 0 : (red.capSec != 0 ? red.capSec : kAgeCapSec);
     rule.endBoundSec = kEndBoundSec;
     rule.cooldownSec = kCooldownSec;
     rule.revisionOf = &RevisionOfClaim;
@@ -131,5 +136,12 @@ void Tick() {
 }
 
 void OnWorldChange() { impl::ForgetAll(); }
+
+namespace drill {
+void* SurfaceOf(Key key) { return impl::SurfaceOfKey(key); }
+bool KeyOf(void* surface, Key& out) { return impl::KeyOfSurface(surface, out); }
+bool ClaimKeyOf(Key key, wchar_t* out, size_t cap) { return impl::ClaimKeyOf(key, out, cap); }
+bool ParseClaimKey(const wchar_t* claimKey, Key& key) { return impl::ParseClaimKey(claimKey, key); }
+}  // namespace drill
 
 }  // namespace coop::object_content::whiteboard

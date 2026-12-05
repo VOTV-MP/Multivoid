@@ -2,6 +2,9 @@
 
 #include "coop/net/bulk/bulk_share.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
 #include <algorithm>
 
 namespace coop::net::bulk {
@@ -16,6 +19,9 @@ constexpr double kChunkWireBytes = static_cast<double>(sizeof(BulkChunkHeader) +
 
 bool Share::Allows(TypeId type, uint32_t connection, bool saving, int64_t goodputBps, size_t payloadBytes, uint64_t nowMs) {
     if (!Holds(type) || !saving) return true;
+    // The content drill's red (never set in play): a Save elsewhere holds no Picture stream to its share.
+    static const bool shareOff = coop::config::ResolveFlag(coop::config_registry::rows::bulk_share_off);
+    if (shareOff) return true;
     const double rate = static_cast<double>(goodputBps > 0 ? goodputBps : kShareFloorBps) * kPictureShareOfDelivery;
     const double burst = std::max(rate * kBurstSeconds, kChunkWireBytes);
     Bucket& b = buckets_[connection];

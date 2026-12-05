@@ -113,3 +113,5 @@
 #include "coop/config/config_registry_rows_dev_claims.inc"
 // The holidays drill and its two red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_holidays.inc"
+// The object-content lane's drill rows (the hostile arm, the cap knob and the red arms): their own file, one concept.
+#include "coop/config/config_registry_rows_dev_content.inc"

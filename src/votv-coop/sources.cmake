@@ -265,6 +265,7 @@ set(VOTVCOOP_SOURCES
     src/coop/object_content/content.cpp
     src/coop/object_content/content_adapter.cpp
     src/coop/object_content/content_budget.cpp
+    src/coop/object_content/content_dev.cpp
     src/coop/object_content/content_selftest.cpp
     src/coop/object_content/content_join.cpp
     src/coop/object_content/content_send.cpp

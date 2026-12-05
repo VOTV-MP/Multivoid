@@ -4,6 +4,7 @@
 
 #include "coop/object_content/content_detail.h"
 
+#include "coop/object_content/content_dev.h"
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "ue_wrap/core/log.h"
 
@@ -173,12 +174,14 @@ void NoteApplied(BoardKey b, uint32_t rev) {
 }
 
 void Settle(BoardKey b) {
+    if (dev::Red().gateOpenOff) return;   // the drill's red (never set in play): a copy's end opens nothing
     const auto it = g_boards.find(b);
     if (it == g_boards.end() || !it->second.hasAnnounced) return;
     it->second.applied = it->second.announced;
 }
 
 bool GateBlocked(BoardKey b, uint64_t nowMs, int peers) {
+    if (dev::Red().revOff) return false;   // the drill's red (never set in play): no pen-down waits for the host's copy
     const auto it = g_boards.find(b);
     if (it == g_boards.end() || !it->second.hasAnnounced) return false;
     Board& x = it->second;

@@ -426,6 +426,14 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/content_measure_ready.cpp
     src/coop/dev/content_measure_replay.cpp
     src/coop/dev/content_measure_watch.cpp
+    src/coop/dev/content_proof.cpp
+    src/coop/dev/content_proof_board.cpp
+    src/coop/dev/content_proof_host.cpp
+    src/coop/dev/content_proof_host_legs.cpp
+    src/coop/dev/content_proof_client.cpp
+    src/coop/dev/content_proof_forge.cpp
+    src/coop/dev/content_proof_hostile.cpp
+    src/coop/dev/content_proof_share.cpp
     src/coop/dev/client_model_probe.cpp
     src/coop/dev/atv_eject_drill.cpp
     src/coop/dev/atv_gate_drill.cpp

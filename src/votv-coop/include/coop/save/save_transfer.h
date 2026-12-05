@@ -78,6 +78,13 @@ bool WorldTakenFor(int peerSlot);
 // itself, which WorldTakenFor cannot do while the slot's old flag still stands. Host, game thread.
 uint32_t WorldCapturesFor(int peerSlot);
 
+namespace dev {
+// [dev] The content drill's share leg reads a joiner's Save as the "sent N bytes in T ms" line says it: the slot, the bytes and the
+// milliseconds from the Begin to the last chunk (-1 when the span was not observed). Called on the game thread. A null fn: none.
+using SentFn = void (*)(int slot, uint32_t bytes, int64_t ms);
+void SetSentObserver(SentFn fn);
+}  // namespace dev
+
 // Client side.
 
 enum class ClientState : int {

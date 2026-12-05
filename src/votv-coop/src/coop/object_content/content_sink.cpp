@@ -12,6 +12,7 @@
 
 #include "coop/object_content/content_detail.h"
 
+#include "coop/object_content/content_dev.h"
 #include "coop/net/bulk/bulk_log.h"
 #include "coop/net/bulk/picture_type.h"
 #include "coop/net/end_reason.h"
@@ -216,7 +217,8 @@ public:
         if (!TakeRec(ref, rec, false)) return {};
         const Adapter* const a = Find(rec.board.kind);
         if (!a) return {};
-        const FormatResult fr = a->format(raw.data(), raw.size(), rec.facts);
+        // The drill's red (never set in play): the walk passes every picture.
+        const FormatResult fr = dev::Red().structureOff ? FormatResult::Ok : a->format(raw.data(), raw.size(), rec.facts);
         if (fr != FormatResult::Ok) {
             // On a client the walk is a crash guard on the host's own bytes, never a policy bound.
             if (IsHost()) PushStrike(ref.slot, rec.gen, StrikeOf(fr));
@@ -275,6 +277,7 @@ public:
             AnswerWithBoard(ref.slot, b);
         } else {
             state::Settle(b);
+            dev::Note(dev::Event(dev::Seen::CopyEnded, m.kind, m.key));
         }
     }
 };
@@ -292,11 +295,13 @@ Applied ApplyCopy(const Copy& c) {
         // The host: the writer rule, and the object still what the stream was admitted against.
         if (a->mayWrite && !a->mayWrite(c.board.key, c.src)) {
             Refused(c.src, "not the writer of the object");
+            dev::Note(dev::Event(dev::Seen::Refused, c.board.kind, c.board.key, c.src, 0, dev::kRefuseNotWriter));
             AfterRefused(c);
             return Applied::Refused;
         }
         if (a->judge && !a->judge(obj, c.admitted)) {
             Refused(c.src, "the object's type or size is no longer the stream's");
+            dev::Note(dev::Event(dev::Seen::Refused, c.board.kind, c.board.key, c.src, 0, dev::kRefuseObject));
             AfterRefused(c);
             return Applied::Refused;
         }
@@ -304,20 +309,30 @@ Applied ApplyCopy(const Copy& c) {
     // An Apply never opens a canvas while a local one is open on the object: it waits, and lands when that one closes.
     if (a->canvasOpen && a->canvasOpen(obj)) return Applied::WaitCanvas;
     switch (a->apply(obj, c.bytes->data(), c.bytes->size())) {
-    case ApplyOutcome::Applied:
+    case ApplyOutcome::Applied: {
+        uint32_t rev = c.rev;
         if (c.src >= 0) {
-            state::Bump(c.board);
+            rev = state::Bump(c.board);
             state::MarkChanged(c.board, c.src);
+            // The drill's red on the host (never set in play): the client's bytes are the board's copy, not a re-encode.
+            if (dev::Red().relayRaw) state::Cache(c.board, c.bytes, rev, coop::net::NowMs());
         } else {
             state::NoteApplied(c.board, c.rev);
         }
+        dev::Event applied(dev::Seen::Applied, c.board.kind, c.board.key, c.src, rev);
+        applied.bytes = c.bytes->data();
+        applied.len = c.bytes->size();
+        dev::Note(applied);
         return Applied::Done;
+    }
     case ApplyOutcome::Refused:
         Refused(c.src, "the object refused the picture");
+        dev::Note(dev::Event(dev::Seen::Refused, c.board.kind, c.board.key, c.src, 0, dev::kRefuseObject));
         AfterRefused(c);
         return Applied::Refused;
     case ApplyOutcome::DecodeFailed:
         Refused(c.src, "a picture that passed its walk did not decode");
+        dev::Note(dev::Event(dev::Seen::Refused, c.board.kind, c.board.key, c.src, 0, dev::kRefuseDecode));
         AfterDecodeFailed(c);
         return Applied::Refused;
     }
@@ -339,9 +354,13 @@ void DrainStrikes() {
         if (n < 255) ++n;
         UE_LOGW("object_content: slot %d earned strike %u of %d (%s)", it.slot, static_cast<unsigned>(n), kStrikesToKick,
                 StrikeName(it.why));
-        if (n >= kStrikesToKick)
+        dev::Note(dev::Event(dev::Seen::Struck, 0, 0, it.slot, n, static_cast<uint32_t>(it.why) + 1));
+        // The drill's red (never set in play): the third strike ends nobody.
+        if (n >= kStrikesToKick && !dev::Red().strikeOff) {
+            dev::Note(dev::Event(dev::Seen::Kicked, 0, 0, it.slot, n));
             s->KickWithToken(it.slot, it.gen, coop::net::EndReason::MalformedPicture,
                              "three malformed pictures");
+        }
     }
 }
 

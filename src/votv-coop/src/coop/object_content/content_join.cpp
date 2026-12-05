@@ -11,6 +11,7 @@
 
 #include "coop/interactables/device_occupancy.h"  // AnnounceRev: the host's word of a revision to a joiner
 #include "coop/net/net_clock.h"
+#include "coop/object_content/content_dev.h"
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
@@ -52,6 +53,7 @@ void OnEnd(int slot, B::Handle h, const B::SendStatus& st) {
     ps.inflight = B::Handle{};
     if (st.state != B::SendState::Done)
         UE_LOGI("object_content: a copy for slot %d ended without being applied (%s)", slot, B::ReasonName(st.reason));
+    if (ps.queue.empty()) dev::Note(dev::Event(dev::Seen::Drained, 0, 0, slot));
 }
 
 }  // namespace
@@ -99,11 +101,19 @@ void Pump(uint64_t nowMs) {
                                              [slot](B::Handle handle, const B::SendStatus& st) { OnEnd(slot, handle, st); });
             if (!h.Valid()) break;  // no sender is up: the next tick asks again
             budget::Spend(nowMs, it->board, it->src, pic.bytes->size());
+            dev::Event out(dev::Seen::StreamOut, it->board.kind, it->board.key, slot, pic.rev);
+            out.bytes = pic.bytes->data();
+            out.len = pic.bytes->size();
+            dev::Note(out);
             ps.inflight = h;
             ps.queue.erase(it);
             break;
         }
     }
+}
+
+bool Idle(int slot) {
+    return slot >= 1 && slot < coop::players::kMaxPeers && g_sets[slot].queue.empty() && !g_sets[slot].inflight.Valid();
 }
 
 void ClearSlot(int slot) {
@@ -206,15 +216,24 @@ void OnPeerWorldReady(int slot) {
         if (!a || !a->claimKeyOf(o.board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) continue;
         // The revision first, so the joiner's pen-down waits for the copy; then the copy.
         coop::device_occupancy::AnnounceRev(slot, claimKey, o.rev);
-        detail::join::Enqueue(slot, o.board, -1);
+        dev::Note(dev::Event(dev::Seen::Owed, o.board.kind, o.board.key, slot, o.rev));
+        // The drill's red (never set in play): the joiner is told of the revision and is sent no copy.
+        if (!dev::Red().joinOff) detail::join::Enqueue(slot, o.board, -1);
     }
+    if (!owed.empty() && detail::join::Idle(slot)) dev::Note(dev::Event(dev::Seen::Drained, 0, 0, slot));
     detail::state::ForgetSnapshot(slot);
     if (!owed.empty()) UE_LOGI("object_content: slot %d is owed %zu board picture(s) newer than its save", slot, owed.size());
 }
 
-void CaptureJoinSnapshot(int slot) { detail::state::SnapshotFor(slot); }
+void CaptureJoinSnapshot(int slot) {
+    detail::state::SnapshotFor(slot);
+    dev::Note(dev::Event(dev::Seen::JoinCut, 0, 0, slot));
+}
 
-void NoteStaleJoin(int slot) { detail::state::SnapshotFromDisk(slot); }
+void NoteStaleJoin(int slot) {
+    detail::state::SnapshotFromDisk(slot);
+    dev::Note(dev::Event(dev::Seen::JoinCut, 0, 0, slot));
+}
 
 void OnPeerLeft(int slot) {
     detail::join::ClearSlot(slot);

@@ -1,0 +1,126 @@
+// coop/dev/content_proof_host.cpp -- the host of the content drill: it spawns the boards, names them to the clients, waits until
+// every client resolves them, then hands the leg its first step (content_proof_host_legs.cpp, content_proof_hostile.cpp,
+// content_proof_share.cpp). See coop/dev/content_proof.h.
+
+#include "content_proof_detail.h"
+
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/session/net_pump.h"
+
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
+
+namespace coop::dev::content_proof::detail {
+namespace {
+
+enum class St : uint8_t { WaitWorld, WaitPeers, WaitBoards, WaitKnown, Run };
+St g_st = St::WaitWorld;
+uint64_t g_stepAt = 0;
+bool g_known[coop::players::kMaxPeers][kMaxBoards] = {};
+bool g_ignoreEnd = false;
+bool g_variantSeen = false;
+
+int BoardsWanted() {
+    if (CurrentLeg() == Leg::Share) return 4;
+    return CurrentLeg() == Leg::Hostile && CurrentArm() == Arm::SecondBoard ? 2 : 1;
+}
+
+void Go(St s) {
+    g_st = s;
+    g_stepAt = Now();
+}
+
+bool Late(uint64_t boundMs, const char* why) {
+    if (Now() - g_stepAt <= boundMs) return false;
+    Invalid("%s", why);
+    return true;
+}
+
+bool WorldReady() {
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    return me && coop::net_pump::IsWorldSettled() && ue_wrap::engine::TryGetActorLocation(me, at);
+}
+
+bool KnownEverywhere() {
+    for (int slot = 1; slot <= ClientsNeeded(); ++slot)
+        for (int k = 0; k < BoardsWanted(); ++k)
+            if (!g_known[slot][k]) return false;
+    return true;
+}
+
+}  // namespace
+
+bool ClientIgnoresEnd() { return g_ignoreEnd; }
+bool Running() { return g_st == St::Run; }
+
+// The events of the drill's own set-up; true when consumed. Every event is progress for the bound.
+bool PrepEvent(const Ev& e) {
+    g_stepAt = Now();
+    if (e.code == PKnown && e.who < coop::players::kMaxPeers && e.k >= 0 && e.k < kMaxBoards) {
+        g_known[e.who][e.k] = true;
+        return true;
+    }
+    if (e.code == PVariant) {
+        g_ignoreEnd = e.aux != 0;
+        g_variantSeen = true;
+        return true;
+    }
+    return false;
+}
+
+void HostTick(coop::net::Session& s) {
+    const uint64_t bound = CurrentLeg() == Leg::ClaimJoin || CurrentLeg() == Leg::Share ? kJoinBoundMs : kBoundMs;
+    if (g_st == St::Run) {
+        // Every event of the leg is progress (PrepEvent); a leg that hears none for the bound says INVALID, never a verdict.
+        if (!Late(bound, "no event of the leg came within the bound")) LegsTick(s);
+        return;
+    }
+    switch (g_st) {
+    case St::WaitWorld:
+        if (WorldReady()) Go(St::WaitPeers);
+        else Late(bound, "the host's world never settled");
+        return;
+    case St::WaitPeers:
+        for (int slot = 1; slot <= ClientsNeeded(); ++slot)
+            if (!s.IsSlotWorldReady(slot)) {
+                Late(bound, "a client never became world-ready");
+                return;
+            }
+        if (!SpawnBoards(BoardsWanted())) return Invalid("a whiteboard or the pen did not spawn");
+        Go(St::WaitBoards);
+        return;
+    case St::WaitBoards:
+        if (BoardsKnown(BoardsWanted())) {
+            for (int slot = 1; slot <= ClientsNeeded(); ++slot)
+                for (int k = 0; k < BoardsWanted(); ++k) SendKey(s, slot, k, KeyOfBoard(k));
+            Fact("%d board(s) stand; first key %016llx", BoardsWanted(), static_cast<unsigned long long>(KeyOfBoard(0)));
+            Go(St::WaitKnown);
+        } else {
+            Late(kBoundMs, "a board's render target or its lane key never came");
+        }
+        return;
+    case St::WaitKnown:
+        if (KnownEverywhere() && (ClientsNeeded() == 0 || g_variantSeen)) {
+            Go(St::Run);
+            LegsBegin(s);
+        } else {
+            Late(kBoundMs, "a client never resolved the boards");
+        }
+        return;
+    case St::Run:
+        return;
+    }
+}
+
+void HostOnDisconnect() {
+    g_st = St::WaitWorld;
+    for (auto& row : g_known)
+        for (bool& b : row) b = false;
+    g_ignoreEnd = g_variantSeen = false;
+    LegsReset();
+    HostileReset();
+}
+
+}  // namespace coop::dev::content_proof::detail
