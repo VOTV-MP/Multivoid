@@ -84,6 +84,16 @@ std::unordered_map<std::wstring, GenEntry> g_lastGen;
 // A developer's observer of the table's changes (device_occupancy.h, dev::SetObserver).
 dev::ObserverFn g_observer = nullptr;
 
+// CLIENT: a developer's gate on the mirror (device_occupancy.h, dev::SetMirrorGate) and the rows it holds, oldest first.
+struct HeldRow {
+    coop::net::DeviceClaimPayload p;
+    std::wstring key;
+    uint8_t senderSlot = 0;
+    uint64_t arrivedMs = 0;
+};
+dev::MirrorGateFn g_mirrorGate = nullptr;
+std::vector<HeldRow> g_heldRows;
+
 // HOST: each peer's budget of claims and of answers to them, valid for the session generation of the slot's occupant
 // (the slot's next occupant starts full).
 coop::net::IntentBucket g_claimBucket[coop::net::kMaxPeers];
@@ -477,6 +487,7 @@ void Clear() {
         g_lastGen.clear();
         g_markers.clear();
     }
+    g_heldRows.clear();
     for (auto& b : g_claimBucket) b.Reset();
     for (auto& b : g_replyBucket) b.Reset();
     for (uint32_t& g : g_bucketPeerGen) g = 0;
@@ -593,7 +604,35 @@ void OnClientVerdict(const coop::net::DeviceClaimPayload& p, const std::wstring&
     }
 }
 
+// CLIENT, test-only: the row waits when the gate says no, or while an earlier row of its key waits (one key's rows apply in
+// the order they came). True: held. Called only with a gate set.
+bool HoldRow(const coop::net::DeviceClaimPayload& p, const std::wstring& key, uint8_t senderSlot) {
+    bool behind = false;
+    for (const HeldRow& h : g_heldRows) behind = behind || h.key == key;
+    const bool may = g_mirrorGate(key.c_str(), 0, true);
+    if (may && !behind) return false;
+    g_heldRows.push_back(HeldRow{p, key, senderSlot, coop::net::NowMs()});
+    return true;
+}
+
 }  // namespace
+
+void TickHeldRows() {
+    if (g_heldRows.empty()) return;
+    const uint64_t now = coop::net::NowMs();
+    for (size_t i = 0; i < g_heldRows.size();) {
+        bool blocked = false;
+        for (size_t j = 0; j < i; ++j) blocked = blocked || g_heldRows[j].key == g_heldRows[i].key;
+        if (blocked || (g_mirrorGate && !g_mirrorGate(g_heldRows[i].key.c_str(),
+                                                        static_cast<uint32_t>(now - g_heldRows[i].arrivedMs), false))) {
+            ++i;
+            continue;
+        }
+        const HeldRow row = g_heldRows[i];
+        g_heldRows.erase(g_heldRows.begin() + static_cast<std::ptrdiff_t>(i));
+        OnClientVerdict(row.p, row.key, row.senderSlot);
+    }
+}
 
 void OnReliable(const coop::net::DeviceClaimPayload& p, uint8_t senderSlot) {
     auto* s = ActiveSession();
@@ -619,6 +658,7 @@ void OnReliable(const coop::net::DeviceClaimPayload& p, uint8_t senderSlot) {
         return;
     }
     if (p.op > coop::net::claim_op::kRefused) return;
+    if (g_mirrorGate && HoldRow(p, key, senderSlot)) return;
 
     OnClientVerdict(p, key, senderSlot);
 }
@@ -633,6 +673,8 @@ void RequestEnd(const wchar_t* key) {
 namespace dev {
 
 void SetObserver(ObserverFn fn) { g_observer = fn; }
+
+void SetMirrorGate(MirrorGateFn fn) { g_mirrorGate = fn; }
 
 }  // namespace dev
 

@@ -127,13 +127,18 @@ void ClaimJudge(coop::net::Session& s, const Ev& e) {
 
 struct CrossState {
     int holder = -1, loser = -1;
-    bool forced[3] = {}, winnerSent = false, capW = false, host = false, appL = false;
+    bool forced[3] = {}, held[3] = {}, winnerSent = false, capW = false, host = false, appL = false;
     uint32_t cW = 0, cH = 0, cL = 0;
 };
 CrossState g_cr;
 
 void CrossJudge(coop::net::Session& s, const Ev& e) {
     CrossState& c = g_cr;
+    // A client's claims base held a row back (content_hold_claim_rows_ms): the crossing is made by it, so no PASS without both.
+    if (e.code == PRowHeld) {
+        if (e.who < 3) c.held[e.who] = true;
+        return;
+    }
     if (e.code == CGranted && e.k == 0) {
         if (c.holder >= 0 && c.holder != e.slot) return Fail("the claim table granted board 0 to slots %d and %d", c.holder, e.slot);
         c.holder = e.slot;
@@ -165,6 +170,9 @@ void CrossJudge(coop::net::Session& s, const Ev& e) {
     if (c.appL && c.host && c.cL != c.cH) return Fail("the loser's board after the host's copy (CRC %08x) differs from the host's (%08x)", c.cL, c.cH);
     if (c.capW && c.host && c.appL && !InkLeftMark(c.cH))
         return Invalid("cross: the holder's ink left no mark on the board (the pen material's first draw may have been lost)");
+    if (c.capW && c.host && c.appL && !(c.held[kA] && c.held[kB]))
+        return Invalid("cross: the hold was not applied (no held claim row from slot %d): set content_hold_claim_rows_ms on both "
+                       "clients", c.held[kA] ? kB : kA);
     if (c.capW && c.host && c.appL)
         Pass("cross: slot %d held the claim, slot %d was forced out and sent nothing, every picture agrees (CRC %08x)", c.holder,
              c.loser, c.cH);
@@ -229,7 +237,7 @@ void JoinJudge(coop::net::Session& s, const Ev& e) {
 
 struct HandoffState {
     int ph = 0;
-    bool gateCancelled = false, bLanded = false;
+    bool gateCancelled = false, bLanded = false, bHeld = false;
     Crcs host, b, a;
     uint32_t r1 = 0, r2 = 0, r3 = 0, capB = 0;
     bool haveCapB = false;
@@ -238,6 +246,11 @@ HandoffState g_hd;
 
 void HandoffJudge(coop::net::Session& s, const Ev& e) {
     HandoffState& h = g_hd;
+    // B's apply of a copy was held back (content_hold_copy_ms): the gate is met by it, so no PASS without it.
+    if (e.code == PCopyHeld) {
+        if (e.who == kB) h.bHeld = true;
+        return;
+    }
     // The crc tables, by whose board read them.
     if (e.code == HApplied) h.host.byRev[e.rev] = e.crc;
     if (e.code == PBytes && e.who == kB) h.bLanded = true;   // the copy came, before its board is read
@@ -310,7 +323,9 @@ void HandoffJudge(coop::net::Session& s, const Ev& e) {
         }
         return;
     case 5:
-        if (e.code == PGranted && e.who == kB)
+        if (e.code == PGranted && e.who == kB && !h.bHeld)
+            Invalid("handoff: the hold was not applied (B held no copy): set content_hold_copy_ms on the clients");
+        else if (e.code == PGranted && e.who == kB)
             Pass("handoff: B's pen-down met the gate and waited for the host's copy, A's was not held, B's ink is intact (CRC %08x) "
                  "and a copy that failed opened the gate", h.capB);
         else if (e.code == PCancelled && e.who == kB)

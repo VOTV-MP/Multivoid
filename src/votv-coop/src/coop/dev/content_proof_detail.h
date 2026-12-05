@@ -67,6 +67,8 @@ enum Code : uint8_t {
     PForgeEnd,       // aux: a forged send ended; rev: 1 when the host applied it
     PInvalid,        // this client cannot go on (its own [CONTENT-DRILL] line says why)
     PCopyEnded,      // k: a copy of the host's picture ended without applying (its gate is settled)
+    PRowHeld,        // k: a claim row of board k was held back from this peer's mirror (content_hold_claim_rows_ms took)
+    PCopyHeld,       // k: the host's picture of board k was held back from its apply (content_hold_copy_ms took)
     // events of the host's own (who = 0)
     HApplied = 50,   // k, rev, slot = author, crc: the host applied a picture and read its board back after the settle
     HRead,           // k, rev = the judge's tag, crc: a read of the host's board the judge asked for

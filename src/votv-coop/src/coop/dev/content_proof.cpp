@@ -110,6 +110,8 @@ void ObserveContent(const OCD::Event& e) {
     case OCD::Seen::Drained: ev.code = HDrained; break;
     case OCD::Seen::JoinCut: ev.code = HJoinCut; break;
     case OCD::Seen::CopyEnded: ev.code = PCopyEnded; break;
+    case OCD::Seen::RowHeld: ev.code = PRowHeld; break;
+    case OCD::Seen::CopyHeld: ev.code = PCopyHeld; break;
     case OCD::Seen::PenGranted: ev.code = PGranted; break;
     case OCD::Seen::PenCancelled: ev.code = PCancelled; ev.aux = e.arg; break;
     case OCD::Seen::PenRan: ev.code = PRan; ev.aux = e.arg2 == 0xFF ? 15u : e.arg2; break;

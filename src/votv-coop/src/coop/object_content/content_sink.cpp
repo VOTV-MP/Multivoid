@@ -244,6 +244,8 @@ public:
         c.src = IsHost() ? ref.slot : -1;
         c.gen = rec.gen;
         c.admitted = rec.facts;
+        // The drill's hold (never set in play): the host's copy lands a while after it arrived.
+        if (!IsHost() && dev::HoldCopy(c)) return true;
         switch (ApplyCopy(c)) {
         case Applied::Done:         return true;
         case Applied::Refused:      return false;

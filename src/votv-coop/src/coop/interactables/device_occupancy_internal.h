@@ -101,6 +101,9 @@ void FlushTally();
 void Clear();
 }  // namespace claim_table
 
+// CLIENT, each tick: the rows a developer's mirror gate holds that it now lets through are applied (claim_table.cpp).
+void TickHeldRows();
+
 // The claim classes of the enterable devices (device_classes.cpp), registered from Install.
 namespace device_classes {
 void Register();

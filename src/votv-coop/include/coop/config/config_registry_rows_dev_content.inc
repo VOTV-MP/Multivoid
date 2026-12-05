@@ -1,7 +1,7 @@
 // coop/config/config_registry_rows_dev_content.inc -- the [dev] rows of the object-content lane's drill (coop/dev/content_proof):
-// the hostile arm's selector, the host's cap knob and the red arms. The drill row itself, `content_drill`, is in
-// config_registry_rows_dev_probes.inc beside the measure arms. Included by config_registry_rows_dev_siblings.inc. The entry forms
-// are config_registry_rows.inc's. Each red arm is set on the peer the row names and never in play; each makes ONE rule of the
+// the hostile arm's selector, the host's cap knob, the clients' two hold knobs and the red arms. The drill row itself,
+// `content_drill`, is in config_registry_rows_dev_probes.inc beside the measure arms. Included by
+// config_registry_rows_dev_siblings.inc. The entry forms are config_registry_rows.inc's. Each red arm is set on the peer the row names and never in play; each makes ONE rule of the
 // lane fail at an event the leg that judges that rule waits for, and that leg says FAIL.
 
 CFG_ENUM(content_hostile, "content_hostile", "dev", "off",
@@ -57,3 +57,11 @@ CFG_FLAG(content_strike_off, "content_strike_off", "dev", false, "VOTVCOOP_CONTE
 CFG_FLAG(bulk_share_off, "bulk_share_off", "dev", false, "VOTVCOOP_BULK_SHARE_OFF",
     "Developer red arm of the share leg (the HOST): never set. A Save streaming to one connection does not hold the Picture "
     "streams of the others to their share, and the leg says FAIL when the join's rate falls past the 20% rule.")
+CFG_INT(content_hold_claim_rows_ms, "content_hold_claim_rows_ms", "dev", 0, 0, 60000, "VOTVCOOP_CONTENT_HOLD_CLAIM_ROWS_MS",
+    "Developer knob of the cross leg (the CLIENTS, read when the lane installs): a verdict row of the claims base for a whiteboard "
+    "key (`wb_`) waits this many ms before this client's mirror applies it, so two pen-downs that go out together meet the host "
+    "against an empty table and truly cross. Each held row and its release is logged by key. 0: no hold.")
+CFG_INT(content_hold_copy_ms, "content_hold_copy_ms", "dev", 0, 0, 60000, "VOTVCOOP_CONTENT_HOLD_COPY_MS",
+    "Developer knob of the handoff leg (a CLIENT): the host's copy of a picture waits this many ms before it is applied, so the "
+    "host's free of the board arrives first and a pen-down made at the free meets the gate. Each held copy and its release is "
+    "logged by board key. 0: no hold.")

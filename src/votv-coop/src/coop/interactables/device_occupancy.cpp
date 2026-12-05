@@ -451,6 +451,7 @@ void Tick() {
     ScanLanes();
     claim_table::FlushTally();
     claim_table::HostTick(s);
+    TickHeldRows();
     // The desk FSM-hold reconciler runs regardless of the widget layer (a remote ping needs no
     // local screen resolved).
     desk_fsm_hold::ReconcileDeskFsmHold(s);

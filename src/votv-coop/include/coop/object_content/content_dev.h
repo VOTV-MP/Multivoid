@@ -16,6 +16,8 @@
 #include <functional>
 #include <vector>
 
+namespace coop::object_content::detail { struct Copy; }
+
 namespace coop::object_content::dev {
 
 enum class Seen : uint8_t {
@@ -34,6 +36,8 @@ enum class Seen : uint8_t {
     PenCancelled,  // a pen-down was refused here. arg: kCancelHolder or kCancelGate; arg2: the holder.
     PenRan,        // a pen-down passed the lane's checks. arg2: the holder this peer's table names (0xFF none).
     PenForced,     // the lane ended its own stroke. arg: a Force code below; arg2: the host's refusal reason for a Lost.
+    RowHeld,       // CLIENT: a claim row of the board was held back from the mirror (content_hold_claim_rows_ms).
+    CopyHeld,      // CLIENT: the host's picture of the board was held back from its apply (content_hold_copy_ms).
 };
 
 inline constexpr uint32_t kRefuseNotWriter = 1, kRefuseObject = 2, kRefuseDecode = 3;
@@ -76,6 +80,21 @@ struct Reds {
     uint32_t capSec = 0;          // HOST: the whiteboard class's age cap in seconds; 0 the product's
 };
 const Reds& Red();
+
+// ---- holds ----
+
+// CLIENT: two test-only holds that let a leg's race be made on a fast link, each off at 0 and read once from its row. Claim
+// rows: a verdict row of a whiteboard key waits content_hold_claim_rows_ms before the claims base's mirror applies it (the
+// claims base's dev gate, set here when the row is above 0). Copies: the host's picture waits content_hold_copy_ms before
+// the sink applies it. Each hold and its release is logged by key, and the observer sees the hold (RowHeld, CopyHeld), so a
+// leg can tell its hold was applied.
+void InstallHolds();
+// The sink hands over a copy it is about to apply: true when the hold took it (it lands later through the sink's own apply).
+bool HoldCopy(const detail::Copy& c);
+// Each client tick: the copies whose hold is over land.
+void TickHeldCopies(uint64_t nowMs);
+// A world change drops what is held.
+void ClearHeldCopies();
 
 // ---- triggers ----
 

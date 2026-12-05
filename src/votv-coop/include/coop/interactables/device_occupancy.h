@@ -170,6 +170,12 @@ struct Event {
 };
 using ObserverFn = void (*)(const Event&);
 void SetObserver(ObserverFn fn);
+
+// CLIENT, test-only: may the mirror apply this verdict row now? Asked once at the row's arrival (`first`, ageMs 0), and each tick
+// the row waits (ageMs: how long). A row it refuses waits, behind any earlier waiting row of its key, and applies in arrival
+// order once it says yes. None set (the product's state): every row applies at its arrival. Game thread.
+using MirrorGateFn = bool (*)(const wchar_t* key, uint32_t ageMs, bool first);
+void SetMirrorGate(MirrorGateFn fn);
 }  // namespace dev
 
 // A lane that keeps state per claim registers here to be told when the LOCAL claim `key` is over, however it

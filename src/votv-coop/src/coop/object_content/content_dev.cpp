@@ -8,8 +8,12 @@
 #include "coop/net/crc32.h"
 #include "coop/net/net_clock.h"
 #include "coop/object_content/content_detail.h"
+#include "coop/object_content/kinds/whiteboard.h"
+
+#include "ue_wrap/core/log.h"
 
 #include <cstring>
+#include <cwchar>
 #include <memory>
 #include <utility>
 
@@ -42,7 +46,70 @@ void PutChunk(std::vector<uint8_t>& out, const uint8_t* type, const uint8_t* dat
     PutBe32(out, coop::net::Crc32(out.data() + at, 4 + len));
 }
 
+struct HeldCopy {
+    detail::Copy copy;
+    uint64_t     arrivedMs = 0;
+};
+std::vector<HeldCopy> g_heldCopies;
+
+uint32_t CopyHoldMs() {
+    static const uint32_t ms = static_cast<uint32_t>(coop::config::ResolveInt(coop::config_registry::rows::content_hold_copy_ms));
+    return ms;
+}
+
+uint32_t RowHoldMs() {
+    static const uint32_t ms =
+        static_cast<uint32_t>(coop::config::ResolveInt(coop::config_registry::rows::content_hold_claim_rows_ms));
+    return ms;
+}
+
+// The claims base's mirror gate: a row of a whiteboard key is held until its age reaches the hold.
+bool MayMirrorRow(const wchar_t* key, uint32_t ageMs, bool first) {
+    Key board = 0;
+    if (std::wcsncmp(key, L"wb_", 3) != 0 || !whiteboard::drill::ParseClaimKey(key, board)) return true;
+    if (first) {
+        UE_LOGI("object_content: [dev] the claim row of '%ls' is HELD for %u ms", key, RowHoldMs());
+        Note(Event(Seen::RowHeld, whiteboard::kKind, board));
+        return false;
+    }
+    if (ageMs < RowHoldMs()) return false;
+    UE_LOGI("object_content: [dev] the claim row of '%ls' is RELEASED after %u ms", key, ageMs);
+    return true;
+}
+
 }  // namespace
+
+void InstallHolds() {
+    if (RowHoldMs() > 0) coop::device_occupancy::dev::SetMirrorGate(&MayMirrorRow);
+}
+
+bool HoldCopy(const detail::Copy& c) {
+    if (CopyHoldMs() == 0) return false;
+    g_heldCopies.push_back(HeldCopy{c, coop::net::NowMs()});
+    UE_LOGI("object_content: [dev] the host's copy of board %016llx (revision %u) is HELD for %u ms",
+            static_cast<unsigned long long>(c.board.key), c.rev, CopyHoldMs());
+    Note(Event(Seen::CopyHeld, c.board.kind, c.board.key, -1, c.rev));
+    return true;
+}
+
+void TickHeldCopies(uint64_t nowMs) {
+    while (!g_heldCopies.empty() && nowMs - g_heldCopies.front().arrivedMs >= CopyHoldMs()) {
+        const HeldCopy held = g_heldCopies.front();
+        g_heldCopies.erase(g_heldCopies.begin());
+        UE_LOGI("object_content: [dev] the host's copy of board %016llx (revision %u) is RELEASED after %u ms",
+                static_cast<unsigned long long>(held.copy.board.key), held.copy.rev,
+                static_cast<unsigned>(nowMs - held.arrivedMs));
+        // As the sink's own Apply: a copy that cannot land yet waits for its object or its canvas.
+        switch (detail::sink::ApplyCopy(held.copy)) {
+        case detail::sink::Applied::WaitCanvas:   detail::join::Hold(held.copy, detail::join::Why::CanvasOpen); break;
+        case detail::sink::Applied::WaitNoObject: detail::join::Hold(held.copy, detail::join::Why::NoObject); break;
+        case detail::sink::Applied::Done:
+        case detail::sink::Applied::Refused:      break;
+        }
+    }
+}
+
+void ClearHeldCopies() { g_heldCopies.clear(); }
 
 void SetObserver(ObserverFn fn) { g_observer = fn; }
 

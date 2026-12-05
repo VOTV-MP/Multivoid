@@ -62,7 +62,7 @@ void ClientOwnEvent(coop::net::Session& s, const Ev& e) {
         g_armed[e.k] = false;
         QueueStep(Op::Down, e.k, 0);
     }
-    if (e.code >= PKnown && e.code <= PCopyEnded) Report(s, e);
+    if (e.code >= PKnown && e.code <= PCopyHeld) Report(s, e);
 }
 
 void ClientTick(coop::net::Session& s) {
