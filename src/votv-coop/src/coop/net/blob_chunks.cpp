@@ -20,9 +20,11 @@ namespace {
 // n)` hands the whole blob to the transport in one call (broadcast vs slot-targeted), so a join gate
 // cannot split it; everything else (chunk count, 255-cap, all-or-nothing) is identical (RULE 2 --
 // one chunking implementation). The chunk buffer is reused across blobs.
+// Only the chunks [first, first + count) go to `sendAll` (clamped to the blob's own): the whole blob for the two senders below, a slice for
+// SendBlobSlice's paced one.
 template <class SendAll>
 bool ChunkAndSend(coop::net::ReliableKind kind, uint32_t seq,
-                  const std::vector<uint8_t>& blob, SendAll sendAll) {
+                  const std::vector<uint8_t>& blob, size_t first, size_t count, SendAll sendAll) {
     static thread_local std::vector<coop::net::BlobChunkPayload> chunkBuf;
     const size_t maxData = sizeof(coop::net::BlobChunkPayload{}.data);
     const uint8_t chunks =
@@ -44,19 +46,34 @@ bool ChunkAndSend(coop::net::ReliableKind kind, uint32_t seq,
         if (take) std::memcpy(p.data, blob.data() + off, take);
         off += take;
     }
-    if (!sendAll(chunkBuf.data(), static_cast<int>(chunks))) {
-        UE_LOGW("blob_chunks: send of %u chunks refused (kind %u, seq=%u) -- "
+    if (first >= chunks) return true;
+    const size_t n = count < static_cast<size_t>(chunks) - first ? count : static_cast<size_t>(chunks) - first;
+    if (!sendAll(chunkBuf.data() + first, static_cast<int>(n))) {
+        UE_LOGW("blob_chunks: send of %zu chunks refused (kind %u, seq=%u) -- "
                 "blob will retry under a fresh seq",
-                static_cast<unsigned>(chunks), static_cast<unsigned>(kind), seq);
+                n, static_cast<unsigned>(kind), seq);
         return false;
     }
     return true;
 }
 }  // namespace
 
+size_t ChunkCount(size_t blobBytes) {
+    const size_t maxData = sizeof(coop::net::BlobChunkPayload{}.data);
+    return blobBytes == 0 ? 1 : (blobBytes + maxData - 1) / maxData;
+}
+
+bool SendBlobSlice(coop::net::Session* s, coop::net::ReliableKind kind, uint32_t seq,
+                   const std::vector<uint8_t>& blob, size_t first, size_t count) {
+    return ChunkAndSend(kind, seq, blob, first, count,
+                        [&](const coop::net::BlobChunkPayload* chunks, int n) {
+                            return s->SendReliableBatch(kind, chunks, sizeof(*chunks), n);
+                        });
+}
+
 bool SendBlob(coop::net::Session* s, coop::net::ReliableKind kind, uint32_t seq,
               const std::vector<uint8_t>& blob) {
-    return ChunkAndSend(kind, seq, blob,
+    return ChunkAndSend(kind, seq, blob, 0, SIZE_MAX,
                         [&](const coop::net::BlobChunkPayload* chunks, int n) {
                             return s->SendReliableBatch(kind, chunks, sizeof(*chunks), n);
                         });
@@ -64,7 +81,7 @@ bool SendBlob(coop::net::Session* s, coop::net::ReliableKind kind, uint32_t seq,
 
 bool SendBlobToSlot(coop::net::Session* s, int peerSlot, coop::net::ReliableKind kind,
                     uint32_t seq, const std::vector<uint8_t>& blob) {
-    return ChunkAndSend(kind, seq, blob,
+    return ChunkAndSend(kind, seq, blob, 0, SIZE_MAX,
                         [&](const coop::net::BlobChunkPayload* chunks, int n) {
                             return s->SendReliableBatchToSlot(peerSlot, kind, chunks,
                                                               sizeof(*chunks), n);
@@ -92,9 +109,13 @@ bool Assembler::OnChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot
         for (const auto& kv : map_)
             if (kv.first.first == senderSlot) ++fromSender;
         if (fromSender >= kMaxAssembliesPerSender) {
-            UE_LOGW("blob_chunks: sender %u has %zu concurrent assemblies (cap %zu) -- dropping new "
-                    "blobSeq=%u", static_cast<unsigned>(senderSlot), fromSender,
-                    kMaxAssembliesPerSender, p.blobSeq);
+            const uint32_t bit = senderSlot < 32 ? 1u << senderSlot : 0u;   // said once per sender, not once per packet it floods
+            if ((capSaid_ & bit) == 0) {
+                capSaid_ |= bit;
+                UE_LOGW("blob_chunks: sender %u has %zu concurrent assemblies (cap %zu) -- dropping new "
+                        "blobSeq=%u (said once for this sender)", static_cast<unsigned>(senderSlot), fromSender,
+                        kMaxAssembliesPerSender, p.blobSeq);
+            }
             return false;
         }
     }
@@ -137,13 +158,17 @@ void Assembler::Sweep(std::chrono::steady_clock::time_point now, std::chrono::se
     }
 }
 
-void Assembler::Clear() { map_.clear(); }
+void Assembler::Clear() {
+    map_.clear();
+    capSaid_ = 0;
+}
 
 void Assembler::ClearSlot(uint8_t senderSlot) {
     // Slot teardown is a ROW TRANSITION: slots recycle lowest-free with no observable absence, so
     // person Y's chunks must never merge into person X's half-assembly under the same slot id. The
     // 20 s TTL alone leaves that window open, so callers hook this into the per-slot disconnect
     // fan-out.
+    if (senderSlot < 32) capSaid_ &= ~(1u << senderSlot);
     for (auto it = map_.begin(); it != map_.end();) {
         if (it->first.first == senderSlot) it = map_.erase(it);
         else ++it;

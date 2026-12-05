@@ -38,7 +38,9 @@ void Install(coop::net::Session* session);
 // them. A Consumed the link refuses is sent again for 30 s, then given up (counted, said once).
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask);
 
-// One admitted BuryCarry chunk from client slot `slot` (HOST): the use it completes is judged and run.
+// One admitted BuryCarry chunk from client slot `slot` (HOST): assembled only for a use of that sender that asked, within the chunks a record
+// needs, and while the sender has a world; else dropped before assembly, counted and said once. The use it completes is joined to its ask,
+// then judged and run by Tick, at most two uses a tick over every sender.
 void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk);
 
 // Every net-pump tick (HOST): half-assembled tails and asks past their TTL are dropped, and a Consumed answer the link refused is sent

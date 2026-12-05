@@ -51,6 +51,15 @@ inline constexpr size_t MaxBlobBytes() {
 bool SendBlob(coop::net::Session* s, coop::net::ReliableKind kind, uint32_t seq,
               const std::vector<uint8_t>& blob);
 
+// The number of chunks a blob of `blobBytes` ships as (one for an empty blob).
+size_t ChunkCount(size_t blobBytes);
+
+// SendBlob for the chunks [first, first + count) of the blob only, clamped to the blob's own: a sender that paces a long blob over ticks
+// sends it a slice at a time under one `seq`. True only if every chunk of the slice was accepted (all-or-nothing per slice); a slice past
+// the blob's end is empty and true. The receiver's assembler takes the slices as it takes one blob's chunks, in order.
+bool SendBlobSlice(coop::net::Session* s, coop::net::ReliableKind kind, uint32_t seq, const std::vector<uint8_t>& blob, size_t first,
+                   size_t count);
+
 // Slot-targeted variant: ship the blob's chunks to ONE peer (peerSlot) via
 // Session::SendReliableToSlot instead of the default route. Used by the HOST to send a specific
 // client its per-player inventory. Same all-or-nothing semantics as SendBlob: true only if every
@@ -87,6 +96,7 @@ private:
         std::chrono::steady_clock::time_point started{};
     };
     std::map<std::pair<uint8_t, uint32_t>, Assembly> map_;
+    uint32_t capSaid_ = 0;   // senders (a bit each) whose per-sender cap was said: once until the slot clears
 };
 
 }  // namespace coop::blob_chunks

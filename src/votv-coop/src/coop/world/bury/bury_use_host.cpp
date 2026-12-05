@@ -54,7 +54,8 @@ constexpr float kReachUU = 300.f;
 constexpr float kBoxTolUU = 50.f;
 constexpr uint64_t kSayMs = 10000;      // a refusal is said once per sender per this
 constexpr uint64_t kWaitTtlMs = 10000;   // an ask waits this long for its tail (the assembler's own TTL)
-constexpr uint64_t kOwedMs = 30000;      // a Consumed the link refuses is sent again for this long
+constexpr size_t kRunsPerTick = 2;       // uses run in one tick, over every sender
+constexpr uint64_t kOwedMs = 30000;     // a Consumed the link refuses is sent again for this long
 constexpr N::IntentBudget kAnswerBudget{4.f, 2.f};   // a sender's refusals: a flood of asks is answered a few a second
 // A sender's asks, charged before anything is judged, as the dig's are: a use or a fill is one click, so an honest client's asks stay under
 // 4 a second with a burst of 6. An ask past the bucket is dropped unanswered, counted and said once.
@@ -73,6 +74,7 @@ struct Waiting {
     uint32_t requestId;
     uint32_t holeId;
     uint64_t arrivedMs;
+    uint16_t chunksLeft;   // the chunks its tail may still bring: a record needs at most CarryMaxChunks
 };
 std::vector<Waiting> g_waiting;
 
@@ -96,7 +98,7 @@ uint32_t g_uses = 0, g_fills = 0, g_consumed = 0, g_filled = 0, g_orphans = 0, g
 uint32_t g_overBudget = 0, g_holeGoneAtFill = 0, g_scopeFailed = 0, g_verbFailed = 0, g_answersHeld = 0, g_held = 0;
 uint32_t g_consumedWithheld = 0, g_unmeasured = 0, g_owedGaveUp = 0, g_heldDropped = 0, g_boxUnread = 0;
 uint32_t g_refused[N::bury_reason::kCount] = {};
-bool g_overBudgetSaid = false, g_heldSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false;
+bool g_overBudgetSaid = false, g_heldSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false, g_orphanSaid = false;
 
 // The lane's reason for a record its rule refused (erie, plant): set by Allow inside JudgeTail, read by the caller, since a verdict of
 // hand_carry is only Ok, Malformed or Unavailable.
@@ -308,9 +310,13 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
 // before that edge a use is held, not run.
 void RunJoined() {
     if (g_joined.empty() || !RF::Ready()) return;
-    std::vector<Joined> ready;
-    ready.swap(g_joined);
-    for (const Joined& j : ready) RunUse(j.w, j.record);
+    // A run is a span copy, the game's whole verb and a destroy: at most kRunsPerTick of them land in one tick, whatever the senders sent
+    // (one use of each waits at a time), and the rest run on the ticks after.
+    for (size_t ran = 0; ran < kRunsPerTick && !g_joined.empty(); ++ran) {
+        const Joined j = std::move(g_joined.front());
+        g_joined.erase(g_joined.begin());
+        RunUse(j.w, j.record);
+    }
 }
 
 }  // namespace
@@ -345,21 +351,36 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
         if (open->requestId == ask.use.requestId) return;   // an id asked twice: the first stands
         return Refuse(slot, ask.use.requestId, N::bury_reason::kBusy);
     }
-    g_waiting.push_back(Waiting{slot, ask.use.requestId, ask.use.holeId, now});
+    g_waiting.push_back(Waiting{slot, ask.use.requestId, ask.use.holeId, now, static_cast<uint16_t>(coop::bury_wire::CarryMaxChunks())});
 }
 
 void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk) {
+    N::Session* const s = g_session;
+    if (!s || !s->running() || s->role() != N::Role::Host) return;
+    if (!s->IsSlotWorldReady(slot)) {   // the ask path's rule: a sender with no world uses nothing
+        ++g_noWorld;
+        return;
+    }
+    // A chunk is assembled only for a use that asked. The ask took a token of the sender's ask budget and may bring at most the chunks a
+    // record needs, so the chunk ingress is charged to that bucket; a chunk with no ask, or past its ask's allowance, is dropped before the
+    // assembler reserves or parses anything.
+    const auto it = std::find_if(g_waiting.begin(), g_waiting.end(),
+                                 [&](const Waiting& w) { return w.slot == slot && w.requestId == chunk.blobSeq; });
+    if (it == g_waiting.end() || it->chunksLeft == 0) {
+        ++g_orphans;
+        if (!g_orphanSaid) {
+            g_orphanSaid = true;
+            UE_LOGW("bury: slot %u sent a record chunk that names no waiting ask of its own, or more than its ask allows -- dropped before assembly "
+                    "(counted, said once)", static_cast<unsigned>(slot));
+        }
+        return;
+    }
+    --it->chunksLeft;
     uint32_t requestId = 0;
     SR::SaveRecord record;
     const char* why = "";
     const coop::bury_use_wire::Feed feed = coop::bury_use_wire::OnChunk(chunk, slot, requestId, record, &why);
     if (feed == coop::bury_use_wire::Feed::Incomplete) return;
-    const auto it = std::find_if(g_waiting.begin(), g_waiting.end(),
-                                 [&](const Waiting& w) { return w.slot == slot && w.requestId == requestId; });
-    if (it == g_waiting.end()) {   // a tail naming no ask of this sender's
-        ++g_orphans;
-        return;
-    }
     const Waiting w = *it;
     g_waiting.erase(it);
     if (feed == coop::bury_use_wire::Feed::Malformed) {
@@ -443,7 +464,7 @@ void OnDisconnect() {
     g_overBudget = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_held = g_heldDropped = 0;
     g_consumedWithheld = g_unmeasured = g_owedGaveUp = g_boxUnread = 0;
     for (uint32_t& n : g_refused) n = 0;
-    g_overBudgetSaid = g_heldSaid = g_malformedSaid = g_owedGaveUpSaid = false;
+    g_overBudgetSaid = g_heldSaid = g_malformedSaid = g_owedGaveUpSaid = g_orphanSaid = false;
     g_waiting.clear();
     g_joined.clear();
     g_owed.clear();

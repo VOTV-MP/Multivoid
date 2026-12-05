@@ -22,8 +22,15 @@ class Session;
 
 namespace coop::bury_use_wire {
 
-// CLIENT: the record shipped to the host under `requestId`. False when the record is past its cap or the chunks were not all accepted.
+// CLIENT: the record shipped to the host under `requestId`, paced: its first four chunks go at once and the rest by Pump, four a tick, so a
+// record of up to 150 chunks never lands on the shared ordered lane in one tick. False when the record is past its cap or its first
+// chunks were not accepted. Game thread.
 bool Send(coop::net::Session* session, uint32_t requestId, const ue_wrap::save_record::SaveRecord& record);
+
+// CLIENT, every pump tick: four more chunks of the tails still being sent. A tail the link refuses is dropped and `onAbort` is told its
+// request id (the host drops its ask at its TTL). With no session every tail is aborted. Game thread.
+using AbortFn = void (*)(uint32_t requestId);
+void Pump(coop::net::Session* session, AbortFn onAbort);
 
 // HOST: one admitted chunk from `senderSlot`. Incomplete until the blob completes; then Ok with `requestId` the chunk's blob sequence and
 // `out` the record, or Malformed with `why` (a blob past its ceiling, or one that does not parse as exactly one record). Game thread.
@@ -37,7 +44,7 @@ void Sweep();
 // A peer left: its half-assembled tails go, so a recycled slot never merges into them.
 void OnPeerGone(uint8_t slot);
 
-// Session end: every half-assembled tail goes.
+// Session end: every half-assembled tail and every tail still being sent goes.
 void OnDisconnect();
 
 }  // namespace coop::bury_use_wire

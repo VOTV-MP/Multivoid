@@ -288,6 +288,14 @@ bool Take(uint32_t id, Pending& out) {
     return false;
 }
 
+// A tail the link refused after its ask went: the host drops the ask at its TTL, so the use is forgotten here and its item kept.
+void OnTailRefused(uint32_t requestId) {
+    Pending p;
+    if (!Take(requestId, p)) return;
+    ++g_linkRefused;
+    UE_LOGW("bury: the link took no more of request %u's item record after its ask went -- the use is dropped and its item is kept", requestId);
+}
+
 // The host's end of a hole: a fill of it that was granted is answered by nothing but this, so its open request leaves here.
 void OnHoleGone(uint32_t holeId) {
     for (Pending& p : g_pending)
@@ -338,15 +346,18 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    if (g_liveSaid || !OnClient() || g_reg[0] != Reg::Registered || g_reg[1] != Reg::Registered) return;
-    if (sg::NameWatchLive(kRowUsed, kTagUsed) && sg::NameWatchLive(kRowOverlap, kTagOverlap)) {
-        g_liveSaid = true;
+    if (!OnClient()) return;
+    coop::bury_use_wire::Pump(g_session.load(std::memory_order_acquire), &OnTailRefused);
+    if (g_liveSaid || g_reg[0] != Reg::Registered || g_reg[1] != Reg::Registered) return;
+    // A name watch settles when the game thread resolves its class, and until none is pending there is nothing to read: the slot-table walks
+    // of the two readers wait for that, as bury_choke's do.
+    if (sg::PendingNameCount() != 0) return;
+    g_liveSaid = true;
+    if (sg::NameWatchLive(kRowUsed, kTagUsed) && sg::NameWatchLive(kRowOverlap, kTagOverlap))
         UE_LOGI("bury: the client's use gates are live: a hole's own verb and its box overlap");
-    } else if (sg::NameWatchSettled(kRowUsed, kTagUsed) && sg::NameWatchSettled(kRowOverlap, kTagOverlap)) {
-        g_liveSaid = true;
+    else
         UE_LOGE("bury: a client's use gate is dead (resolved into a full table, or dirthole_C declares no such body) -- a use of a hole is not "
                 "asked of the host");
-    }
 }
 
 void OnConsumed(uint32_t requestId) {
