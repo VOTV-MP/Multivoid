@@ -20,7 +20,8 @@ enum class Tag : uint16_t {
     kChurn = 1,        // the butter churn drill
     kSwitchSmoke = 2,  // the switch drill's smoke arm
     kWire = 3,         // the wire drill: a client's verb sent, the host's words behind its own
-    kCount = 4,
+    kJoint = 4,        // the joint drill: a client's weld or strut sent, the host's words behind its own
+    kCount = 5,
 };
 
 // Turn the door on. A drill calls it when it starts; nothing else reads a marker.

@@ -143,11 +143,13 @@ strut maker in its hand. It runs the verb inside the asker's feedback scope; a r
 while, and answered with the game's deny cue. None of these tools spends anything, so a refusal has nothing to give
 back. A word for a prop copy not bound yet (a weld, a tie, a point) waits for its bind.
 
-`[V]` (on the fork's build, a fork-only probe, three peers): slot 1 welded one pair of props, the host welded another and
-made a strut between a third. Both welds held on all three (slot 1's weld its own weld actor, keyed as the host's),
-the strut was tied on both clients, and slot 2, joining after, was sent both welds and the strut's tie. Each client
-refused its copies' glue bottle ticks; the host's one glue point landed on the level, so a point on a prop and a
-client's strut maker were not run.
+`[V]` (the joint drill, `joint_drill`, three peers, client 2 joining after slot 1): each arm said PASS -- a client's weld
+was taken down and made by the host, the client holding the host's weld; its strut maker's release was refused on its
+copy, the host made the strut and the client's copy was tied as the host's; the host's glue bottle glued a block, the
+client held that one point and its own bottle copy glued nothing; a joiner held the host's weld, its tied strut and its
+glue point; six forged asks were refused by reason and nothing was made. Each red said FAIL: the weld and strut asks
+off, the weld, tie and glue words not sent, a client's bottle copy ticking, no join snapshot, no judge. A 60 s idle of
+three peers logged no error.
 
 ## A dropped item
 
