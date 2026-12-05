@@ -49,6 +49,10 @@ void OnPeerLeft(int slot);
 // The session's end: says the counts, and forgets them.
 void OnDisconnect();
 
+// The living hole this id names on the host, or null for an id the host never gave, or a hole that has ended. A client's use of a hole
+// names it by this id (coop/world/bury/bury_use_host). Game thread.
+void* ActorOfId(uint32_t id);
+
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill_dig), game thread: a slot's hole drain, told just before its drain-done the ids it
 // owes (its snapshot and the births queued meanwhile); and a living hole as it was minted, by id.
 using DrainHook = void (*)(int slot, const std::vector<uint32_t>& owed);

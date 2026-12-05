@@ -1,0 +1,50 @@
+// ue_wrap/world/dirthole_use.cpp -- see ue_wrap/world/dirthole_use.h.
+
+#include "ue_wrap/world/dirthole_use.h"
+
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
+
+#include <cstdint>
+
+namespace ue_wrap::dirthole_use {
+namespace {
+
+namespace OI = ue_wrap::object_index;
+namespace PR = ue_wrap::prop;
+namespace R  = ue_wrap::reflection;
+
+constexpr uint8_t kChipTypeDirt = 9;   // garbageClump's chipType the box also fills on
+
+// The body `name` dirthole_C declares, as `hole`'s class dispatches it (the rake's class declares neither), or null.
+void* BodyOf(void* hole, const wchar_t* name) {
+    if (!hole || !R::IsLive(hole)) return nullptr;
+    return R::FindDispatchFunctionCached(R::ClassOf(hole), name);
+}
+
+}  // namespace
+
+bool FillsHole(void* actor) {
+    if (!actor || !PR::IsGarbageClump(actor)) return false;
+    void* const dirtball = OI::ClassByName(L"prop_dirtball_C");
+    if (dirtball && PR::WalksToBase(R::ClassOf(actor), dirtball)) return true;
+    return PR::GetChipType(actor) == kChipTypeDirt;
+}
+
+bool PlayerUsedOn(void* hole, void* player, void* holdObject) {
+    void* const fn = BodyOf(hole, L"playerUsedOn");
+    if (!fn || !player) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.Set<void*>(L"player", player) && f.Set<void*>(L"holdObject", holdObject) && ue_wrap::Call(hole, f);
+}
+
+bool BoxOverlap(void* hole, void* otherActor) {
+    void* const fn = BodyOf(hole, L"BndEvt__Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature");
+    if (!fn || !otherActor) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.Set<void*>(L"OtherActor", otherActor) && ue_wrap::Call(hole, f);
+}
+
+}  // namespace ue_wrap::dirthole_use

@@ -14,13 +14,12 @@
 #include "coop/world/bury/bury_hole_client.h"
 #include "coop/world/bury/bury_use_wire.h"
 
-#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/dirthole_use.h"
 
 #include <atomic>
 #include <cstdint>
@@ -33,10 +32,9 @@ namespace {
 
 namespace N  = coop::net;
 namespace HC = coop::hand_carry;
-namespace OI = ue_wrap::object_index;
-namespace PR = ue_wrap::prop;
 namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
+namespace DU = ue_wrap::dirthole_use;
 
 // The hole's own verb, and the bound event of its box overlap (dirthole.cpp:712, :730): a dirtball or a chipType 9 clump that overlaps the
 // box ends the ball and the hole.
@@ -46,7 +44,6 @@ UE_FACT_FN(kRowOverlap, "bury", L"dirthole_C",
 constexpr int kTagUsed = 0x42525555;     // 'BRUU'
 constexpr int kTagOverlap = 0x4252554F;  // 'BRUO'
 
-constexpr uint8_t kChipTypeDirt = 9;     // garbageClump's chipType the box also fills on (dirthole.cpp:6409-6552)
 constexpr size_t kPendingMax = 8;        // the asks whose answer may still come
 
 struct Pending {
@@ -129,14 +126,6 @@ void AskUse(uint32_t holeId) {
     Hold(id, std::move(cap->pledge));
 }
 
-// Whether `actor` is a ball the hole's box fills on: a prop_dirtball_C, or a garbage clump of chipType 9.
-bool IsFillBall(void* actor) {
-    if (!actor || !PR::IsGarbageClump(actor)) return false;
-    void* const dirtball = OI::ClassByName(L"prop_dirtball_C");
-    if (dirtball && PR::WalksToBase(R::ClassOf(actor), dirtball)) return true;
-    return PR::GetChipType(actor) == kChipTypeDirt;
-}
-
 void AskFill(uint32_t holeId, void* ball) {
     if (FillAskOff()) {   // the red arm: the overlap is cancelled and the host is not asked
         ++g_fillOff;
@@ -188,7 +177,7 @@ sg::Verdict OnUsedPre(const sg::Call& call) {
 sg::Verdict OnOverlapPre(const sg::Call& call) {
     if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object)) return sg::Verdict::Run;
     void* const other = ObjectParam(call, g_otherOff);
-    if (!IsFillBall(other)) return sg::Verdict::Run;   // the body does nothing for any other actor
+    if (!DU::FillsHole(other)) return sg::Verdict::Run;   // the body does nothing for any other actor
     const uint32_t holeId = coop::bury_hole_client::IdOfCopy(call.object);
     if (holeId == 0) return sg::Verdict::Run;
     AskFill(holeId, other);

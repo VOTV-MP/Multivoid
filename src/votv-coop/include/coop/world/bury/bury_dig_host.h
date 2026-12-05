@@ -17,6 +17,8 @@
 
 #include "coop/world/bury/bury_wire.h"
 
+#include "ue_wrap/core/types.h"
+
 #include <cstdint>
 
 namespace coop::net {
@@ -37,6 +39,10 @@ namespace coop::bury_dig_host {
 
 // Stores the session pointer (the judge and its reply read it).
 void Install(coop::net::Session* session);
+
+// The distance of `at` from client slot `slot`'s puppet on the host, in total (no pose pad), or a negative number when the puppet has no
+// body to measure from. The reach of the dig, and of a use of a hole (coop/world/bury/bury_use_host).
+float SenderDistance(uint8_t slot, const ue_wrap::FVector& at);
 
 // One admitted BuryAsk from client slot `slot` (HOST).
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask);

@@ -313,8 +313,9 @@ CFG_FLAG(bury_client_choke_off, "bury_client_choke_off", "dev", false, "VOTVCOOP
     "(it makes loot here the host never sent, and asks nothing), so the client must say 'rig: VERDICT bury-drill FAIL' at that hole's "
     "BeginPlay.")
 CFG_FLAG(bury_judge_off, "bury_judge_off", "dev", false, "VOTVCOOP_BURY_JUDGE_OFF",
-    "Developer red arm of the hostile drill's bury_dig arm: never set; the host. The judge of a client's dig grants every ask, so the "
-    "host makes a hole for the first ask, which the client's arm says FAIL at '[HOSTILE-DRILL] bury_dig FAIL'.")
+    "Developer red arm of the hostile drill's bury_dig and bury_use arms: never set; the host. The judge of a client's dig grants every ask, so the "
+    "host makes a hole for the first ask, which the client's arm says FAIL at '[HOSTILE-DRILL] bury_dig FAIL'; the judge of a client's use "
+    "runs the hole's verb for every use that names a living hole, which bury_use says FAIL at '[HOSTILE-DRILL] bury_use FAIL'.")
 CFG_FLAG(bury_hole_drain_off, "bury_hole_drain_off", "dev", false, "VOTVCOOP_BURY_HOLE_DRAIN_OFF",
     "Developer red arm of the bury drill's join arm: never set; the host. The first row of a slot's hole drain is not sent, so the "
     "joiner holds one hole fewer than the drain owed and the host must say 'rig: VERDICT bury-drill FAIL' at the client's report.")
@@ -323,3 +324,7 @@ CFG_FLAG(bury_fill_ask_off, "bury_fill_ask_off", "dev", false, "VOTVCOOP_BURY_FI
     "host for nothing (the client's overlap is still cancelled), so the hole fills only if the host's own physics did it; if it did not, "
     "the arm says 'rig: VERDICT bury-drill FAIL' at the host's HoleGone, and if it did the arm says INVALID, naming that the host's own "
     "overlap fills it.")
+CFG_FLAG(bury_consumed_off, "bury_consumed_off", "dev", false, "VOTVCOOP_BURY_CONSUMED_OFF",
+    "Developer red arm of the bury drill's fill arm: never set; the host. The host runs a client's use of a hole and takes the carried item, "
+    "but never answers Consumed, so the hole ends on both peers while the client's hand still holds its dirtball, and the client says "
+    "'rig: VERDICT bury-drill FAIL' at the hole's HoleGone.")

@@ -1,7 +1,10 @@
-// coop/world/bury/bury_use_host.h -- the host's end of a client's use of a hole and of a fill. A client's use (BuryAsk Use) names a hole by
-// its id and carries the held item's record as BuryCarry chunks under the ask's request id; a fill (BuryAsk Fill) names a hole and a ball.
-// The receive boundary (coop/world/bury/bury_wire) has admitted the bytes; this module judges and runs. Gameplay layer (principle 7);
-// game thread.
+// coop/world/bury/bury_use_host.h -- the host runs a hole's own verb for a client. A client's use of a hole (BuryAsk Use) names the host's
+// hole id and carries the held item's record as BuryCarry chunks under the ask's request id (coop/world/bury/bury_use_wire); a fill (BuryAsk
+// Fill) names a hole and a ball by its prop eid. The receive boundary (coop/world/bury/bury_wire) has admitted the bytes; this module
+// joins an ask to its tail by (slot, request id), judges, and runs the game's own body. A fill is judged at its ask: the hole already gone
+// is counted and unanswered (the host's own physics filled it first); a ball eid naming no living prop is Refused(dead), a prop that does not
+// fill a hole Refused(class), a ball more than 300 cm from the hole or from the puppet Refused(far); on a pass the hole's own box overlap
+// runs with the host's copy of the ball. Gameplay layer (principle 7); game thread.
 
 #pragma once
 
@@ -19,16 +22,27 @@ namespace coop::bury_use_host {
 // Stores the session pointer (the judge and its answers read it).
 void Install(coop::net::Session* session);
 
-// One admitted BuryAsk Use or Fill from client slot `slot` (HOST).
+// One admitted BuryAsk Use or Fill from client slot `slot` (HOST). A use is judged when its tail completes, in this order (an ask past the
+// sender's ask budget never reaches it: counted, said once, dropped unanswered; a tail naming no ask, a tail that does not parse, and an ask
+// whose tail does not complete within the assembly's TTL are dropped and counted, unanswered):
+//   the hole id names a living hole, else Refused(dead);
+//   the hole within 300 cm in total of the sender's puppet, else Refused(far);
+//   the hand lane's owed state applied first (hand_item::ApplyOwedNow), then hand_carry::JudgeTail: the record's class equals what the
+//     hand lane shows (else Refused(class)), and the lane's rule passes it: an erie plush is Refused(erie) and a list_farmPlants row
+//     Refused(plant) (trackers ERIE-RISE-NO-LANE and PLANT-IN-HOLE), a class or row not readable yet Refused(class).
+// On a pass hand_carry::HandScope builds the span copy in the puppet's hand and the hole's own playerUsedOn runs with the puppet as the
+// player, inside requester_feedback::Scope(slot, request id). The copy destroyed answers Consumed; a copy the verb left (filterItems) is
+// closed unpublished and answers Refused(class). The buried copy, the grab mound and the hole's end are the lanes that already cross them.
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask);
 
-// One admitted BuryCarry chunk from client slot `slot` (HOST).
+// One admitted BuryCarry chunk from client slot `slot` (HOST): the use it completes is judged and run.
 void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk);
 
-// Every net-pump tick (HOST): half-assembled tails past their TTL are dropped.
+// Every net-pump tick (HOST): half-assembled tails and asks past their TTL are dropped, and a Consumed answer the link refused is sent
+// again.
 void Tick();
 
-// A peer left: what it had asked and half sent goes with it.
+// A peer left: what it had asked and half sent goes with it, and a Consumed owed to it is said and dropped.
 void OnPeerGone(uint8_t slot);
 
 // The session's end: says what this session judged, and forgets it.

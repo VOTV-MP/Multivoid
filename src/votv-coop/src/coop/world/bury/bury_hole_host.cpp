@@ -371,6 +371,11 @@ bool WatchLive() { return g_live; }
 
 void SetDrainHook(DrainHook hook) { g_drainHook = hook; }
 
+void* ActorOfId(uint32_t id) {
+    const auto it = g_byId.find(id);
+    return it == g_byId.end() ? nullptr : it->second.ref.Get();
+}
+
 bool HoleOfId(uint32_t id, ue_wrap::dirthole_hole::Hole& out) {
     const auto it = g_byId.find(id);
     if (it == g_byId.end() || !it->second.ref.Alive()) return false;

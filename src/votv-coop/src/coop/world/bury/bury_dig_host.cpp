@@ -155,6 +155,8 @@ uint8_t Judge(uint8_t slot, const N::BuryDigAskPayload& p, uint64_t now, H::Grou
 
 }  // namespace
 
+float SenderDistance(uint8_t slot, const ue_wrap::FVector& at) { return ReachDistance(slot, at); }
+
 void Install(coop::net::Session* session) { g_session = session; }
 
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
