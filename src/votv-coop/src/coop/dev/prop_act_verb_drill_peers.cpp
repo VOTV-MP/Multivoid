@@ -365,8 +365,8 @@ void WitnessJudge() {
     char why[200] = {};
     char first[200] = {};
     bool all = true;
-    for (const uint8_t kind : {kChestState, kHiveState}) {
-        if (!g_told[kind].seen || Converged(kind, why)) continue;
+    for (const uint32_t kind : {kChestState, kHiveState}) {
+        if (!g_told[kind].seen || Converged(static_cast<uint8_t>(kind), why)) continue;
         if (all) std::memcpy(first, why, sizeof(first));
         all = false;
     }
