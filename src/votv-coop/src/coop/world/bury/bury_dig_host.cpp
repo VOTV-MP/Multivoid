@@ -36,9 +36,10 @@ namespace RF = coop::requester_feedback;
 constexpr const wchar_t* kShovelClass = L"prop_shovel_C";
 constexpr const wchar_t* kRakeClass = L"prop_rake_C";
 // The dig's reach: 500 cm IN TOTAL from the sender's puppet to the place, no pose pad on top. The game's own reach is mainPlayer.armLength,
-// 200 cm (mainPlayer.cpp:33); the 300 cm past it allow the host's copy of the sender to trail its body and the camera to stand above the
-// actor root, the lag coop::element::kPoseStalenessUU states. The reach is measured here and not through IntentTarget, whose pad would
-// make it 1100 cm.
+// whose default is 200 cm (mainPlayer.cpp:33) and which the held weapon's data-table row overwrites (mainPlayer.cpp:14960), so the
+// shovel's own was not read from the table; the rest of the 500 cm allows the host's copy of the sender to trail its body and the camera
+// to stand above the actor root. The reach is measured here and not through IntentTarget, whose pad (coop::element::kPoseStalenessUU,
+// 600 cm) would make it 1100 cm.
 constexpr float kReachUU = 500.f;
 constexpr uint64_t kMinGapMs = 300;       // between one sender's granted digs
 constexpr size_t kMaxHoles = 64;          // a sender's living holes
@@ -116,8 +117,8 @@ void* SenderPuppet(uint8_t slot) {
     return (rp && rp->valid() && rp->HasPose()) ? rp->GetActor() : nullptr;
 }
 
-// The forward vector of the sender's puppet: the digger's forward in the game's own dig. Zero when the puppet does not read (the rotation
-// then comes from the normal alone).
+// The forward vector of the sender's puppet: the digger's forward in the game's own dig. Zero when the puppet does not read (the engine's
+// rotation of a zero forward is then what the hole takes; the granted path has already read the same puppet).
 ue_wrap::FVector SenderForward(uint8_t slot) {
     void* const puppet = SenderPuppet(slot);
     return puppet ? ue_wrap::engine::GetActorForwardVector(puppet) : ue_wrap::FVector{};
@@ -202,8 +203,13 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
     H::Hole h;
     h.cls = p.cls;
     h.at = ground.point;
-    h.rot = H::DigRotation(SenderForward(slot), ground.normal);
     h.matType = ground.matType;
+    if (!H::DigRotation(SenderForward(slot), ground.normal, h.rot)) {
+        ++g_spawnFailed;
+        UE_LOGE("bury: slot %u's dig ask %u was granted and the engine's MakeRotationFromAxes did not answer: no hole was made (class %d; "
+                "counted)", static_cast<unsigned>(slot), p.requestId, p.cls);
+        return;
+    }
     std::optional<RF::Scope> feedback;
     if (RF::Ready()) {
         feedback.emplace(slot, p.requestId);

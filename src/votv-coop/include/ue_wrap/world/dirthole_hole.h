@@ -63,8 +63,10 @@ struct GroundRead {
 
 // The rotation the game's dig gives the hole it makes (mainPlayer.cpp's dig notify, prop_rake.cpp's use): the engine's
 // MakeRotationFromAxes(cross(forward, normal), forward, normal), where `forward` is the digger's forward vector and `normal` the
-// ground's. Pure arithmetic, finite for any input (a zero or parallel pair gives the rotator of whatever axes remain).
-ue_wrap::FRotator DigRotation(const ue_wrap::FVector& forward, const ue_wrap::FVector& normal);
+// ground's, called through the engine (UKismetMathLibrary on its class default object), so the result is the engine's own for any input,
+// a zero or parallel pair included. False when the library, the function or the call does not resolve (`out` is then unspecified).
+// Game thread.
+bool DigRotation(const ue_wrap::FVector& forward, const ue_wrap::FVector& normal, ue_wrap::FRotator& out);
 
 // The dig's ground at `place`: a line of 100 cm either way of it over the static objects. Game thread.
 GroundRead GroundAt(const ue_wrap::FVector& place);

@@ -4,6 +4,7 @@
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -14,7 +15,6 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_physics.h"
 
-#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -159,37 +159,28 @@ GroundRead GroundAt(const ue_wrap::FVector& place) {
     return out;
 }
 
-namespace {
-
-using V = ue_wrap::FVector;
-float Dot(const V& a, const V& b) { return a.X * b.X + a.Y * b.Y + a.Z * b.Z; }
-V Cross(const V& a, const V& b) { return {a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X}; }
-V Minus(const V& a, const V& b, float k) { return {a.X - k * b.X, a.Y - k * b.Y, a.Z - k * b.Z}; }
-// The engine's Normalize leaves a vector this short as it is, so a degenerate axis stays finite.
-V Unit(const V& v) {
-    const float len2 = Dot(v, v);
-    if (!(len2 > 1.0e-8f)) return v;
-    const float inv = 1.f / std::sqrt(len2);
-    return {v.X * inv, v.Y * inv, v.Z * inv};
-}
-
-}  // namespace
-
-ue_wrap::FRotator DigRotation(const ue_wrap::FVector& forward, const ue_wrap::FVector& normal) {
-    // MakeRotationFromAxes(Forward = cross(fwd, n), Right = fwd, Up = n): the engine orthonormalises the three, then reads the rotator
-    // of the matrix whose rows they are.
-    const V x = Unit(Cross(forward, normal));
-    const V y = Unit(Minus(forward, x, Dot(forward, x)));
-    V z = Minus(normal, x, Dot(normal, x));
-    z = Unit(Minus(z, y, Dot(z, y)));
-    constexpr float kDeg = 180.f / 3.14159265358979f;
-    ue_wrap::FRotator r;
-    r.Pitch = std::atan2(x.Z, std::sqrt(x.X * x.X + x.Y * x.Y)) * kDeg;
-    r.Yaw = std::atan2(x.Y, x.X) * kDeg;
-    // The roll: the Up and Right axes against the Right axis a zero-roll rotator of this yaw has, (-sin yaw, cos yaw, 0).
-    const V right0{-std::sin(r.Yaw / kDeg), std::cos(r.Yaw / kDeg), 0.f};
-    r.Roll = std::atan2(Dot(z, right0), Dot(y, right0)) * kDeg;
-    return r;
+bool DigRotation(const ue_wrap::FVector& forward, const ue_wrap::FVector& normal, ue_wrap::FRotator& out) {
+    // The game's own call, made through the engine: MakeRotationFromAxes(Forward = cross(fwd, n), Right = fwd, Up = n)
+    // (mainPlayer.cpp's dig notify, prop_rake.cpp's use), so the rotation is whatever the engine's body makes of the three.
+    static ue_wrap::CachedObjRef s_lib;     // the library's class default object
+    static void* s_fn = nullptr;            // its function, found for the object held
+    void* lib = s_lib.Get();
+    if (!lib) {
+        lib = R::FindClassDefaultObject(L"KismetMathLibrary");
+        if (!lib) return false;
+        s_lib.Set(lib);
+        s_fn = nullptr;
+    }
+    if (!s_fn) s_fn = R::FindFunction(R::ClassOf(lib), L"MakeRotationFromAxes");
+    if (!s_fn) return false;
+    // The cross product the game takes with Cross_VectorVector, the one formula.
+    const ue_wrap::FVector x{forward.Y * normal.Z - forward.Z * normal.Y, forward.Z * normal.X - forward.X * normal.Z,
+                             forward.X * normal.Y - forward.Y * normal.X};
+    ue_wrap::ParamFrame f(s_fn);
+    if (!f.valid() || !f.Set<ue_wrap::FVector>(L"Forward", x) || !f.Set<ue_wrap::FVector>(L"Right", forward) ||
+        !f.Set<ue_wrap::FVector>(L"Up", normal) || !ue_wrap::Call(lib, f))
+        return false;
+    return f.GetRaw(L"ReturnValue", &out, sizeof(out));
 }
 
 }  // namespace ue_wrap::dirthole_hole
