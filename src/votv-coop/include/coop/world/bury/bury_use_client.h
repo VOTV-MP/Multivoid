@@ -58,5 +58,9 @@ void SetAnswerHook(AnswerHook hook);
 // A hook told of each overlap of a ball with a hole copy this client's box PRE saw, before the ask is made (the hole's id, the ball's actor).
 using OverlapHook = void (*)(uint32_t holeId, void* ball);
 void SetOverlapHook(OverlapHook hook);
+// A hook told of each ask the lane itself sent (a use: `ball` null; a fill: the ball's actor), with its request id, right after the send:
+// the drill that judges its own answers records the ids of the asks it caused.
+using AskHook = void (*)(uint32_t requestId, uint32_t holeId, void* ball);
+void SetAskHook(AskHook hook);
 
 }  // namespace coop::bury_use_client

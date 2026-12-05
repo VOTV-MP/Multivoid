@@ -18,7 +18,8 @@ namespace coop::dev::bury_drill_use {
 //               is the point where the hand is judged. PASS when the dirtball is gone from the hand (the host's Consumed); FAIL when it
 //               is still there, or no Consumed came. A refusal of the real use is INVALID, naming its reason. Red bury_consumed_off:
 //               the host takes the item and never answers.
-//   fill_thrown a dirtball thrown into the hole copy with the game's own throwHoldingProp, the camera turned to the hole. The client's
+//   fill_thrown a dirtball thrown into the hole copy with the game's own throwHoldingProp, the camera turned to the hole. The ball is a
+//               host prop (HostOfferBall) that the client takes into its hand with the game's own pickup, never a carry-only item. The client's
 //               overlap is cancelled and asks the host (BuryAsk Fill) when the thrown ball is a host prop it mirrors; the host's own
 //               overlap may fill it first. PASS when the hole's end applies, said with whether the ask was made. The hit is the client's
 //               own overlap of the actor that left the hand; no overlap before the ball rests is INVALID (a missed throw). FAIL when the
@@ -60,6 +61,13 @@ bool StageFar(const Stand& st);
 // (not the puppet's hand display) at rest for eight polls with `hole` still standing leaves the mark the client FAILs on. True once the mark is
 // left or `hole` (null: it ended) is gone, so the host has nothing more to say.
 bool HostWatchThrown(void* hole);
+
+// HOST, every drill poll of the fill_thrown arm once its hole stands: spawns the dirtball the client throws, on ground the dig takes round the
+// client's place and more than 300 cm from every hole, and, once the prop lane has given it an element id, marks that id for the client,
+// which takes the ball into its hand with the game's own pickup. Wait: not yet (the client's mark, the class, the id); Offered: the id is
+// marked; NoSpot: no point of the rings is clear of every hole; Lost: the ball is gone or did not spawn.
+enum class HostBall : uint8_t { Wait, Offered, NoSpot, Lost };
+HostBall HostOfferBall();
 
 // The session ended: both halves start over.
 void OnDisconnect();

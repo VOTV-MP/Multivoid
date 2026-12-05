@@ -618,6 +618,11 @@ void HostTick(coop::net::Session& s, uint64_t now) {
             return;
         }
         if (ArmOfRow() == Arm::FillThrown) {   // the client decides, on this host's mark that its own copy of the ball rests beside the standing hole
+            using coop::dev::bury_drill_use::HostBall;
+            const HostBall offer = coop::dev::bury_drill_use::HostOfferBall();   // the dirtball the client picks up and throws
+            if (offer == HostBall::NoSpot) return Verdict(RV::Outcome::Invalid, "no point round the client's place is clear of every hole for the dirtball");
+            if (offer == HostBall::Lost) return Verdict(RV::Outcome::Invalid, "the host's dirtball for the client did not spawn or is gone");
+            if (offer == HostBall::Wait) return;
             if (coop::dev::bury_drill_use::HostWatchThrown(g_stagedHole.Get())) g_over = true;
             return;
         }
