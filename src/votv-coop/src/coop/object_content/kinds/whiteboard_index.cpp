@@ -11,6 +11,7 @@
 #include "coop/object_content/kinds/whiteboard.h"
 #include "whiteboard_detail.h"
 
+#include "coop/object_content/content.h"  // OnObjectKnown: a held copy's wake
 #include "coop/props/prop_key_index.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -139,6 +140,8 @@ bool Resolve(Board& b) {
         std::lock_guard<std::mutex> lk(g_pubMu);
         g_pub.push_back(Pub{b.key, static_cast<uint32_t>(b.w), static_cast<uint32_t>(b.h)});
         UE_LOGI("object_content: whiteboard %016llx known (%d x %d)", static_cast<unsigned long long>(b.key), b.w, b.h);
+        // A copy held for this board, which had no listed object under its key, can land now.
+        coop::object_content::OnObjectKnown(kKind, b.key);
     }
     return ready;
 }

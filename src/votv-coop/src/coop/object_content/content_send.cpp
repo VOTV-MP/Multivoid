@@ -2,7 +2,7 @@
 // stroke, the settle after it, the capture, and the stream of the picture to the host. The host's own picture is not
 // streamed to itself: it is applied where it was drawn, numbered, and its fan-out queued. Game thread.
 
-#include "content_detail.h"
+#include "coop/object_content/content_detail.h"
 
 #include "coop/net/bulk/picture_type.h"
 #include "coop/net/net_clock.h"

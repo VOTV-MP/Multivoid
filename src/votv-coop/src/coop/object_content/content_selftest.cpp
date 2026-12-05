@@ -2,7 +2,7 @@
 // process (shape: coop/net/bulk/bulk_selftest.cpp): the PNG structure walk on pinned bytes, and the revision tables the
 // host numbers and a client gates on. The parts that need a session, an object or a link are the drill's.
 
-#include "content_detail.h"
+#include "coop/object_content/content_detail.h"
 
 #include "coop/net/crc32.h"
 #include "coop/object_content/formats/png.h"

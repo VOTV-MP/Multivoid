@@ -16,7 +16,7 @@
 #include "coop/object_content/kinds/whiteboard.h"
 #include "whiteboard_detail.h"
 
-#include "../content_detail.h"  // IsHost, Sess: the role and the session of the lane
+#include "coop/object_content/content_detail.h"  // IsHost, Sess: the role and the session of the lane
 
 #include "coop/comms/peer_action_feed.h"  // AnnounceDirect: the busy line
 #include "coop/interactables/device_occupancy.h"
@@ -92,13 +92,14 @@ uint8_t MySlot() { return coop::players::Registry::Get().LocalPeerId(); }
 
 // ---- what the player is told ----
 
-enum class Say : uint8_t { SomeoneElse, OtherBoard, Saving };
+enum class Say : uint8_t { SomeoneElse, OtherBoard, Saving, Cooldown };
 
 const char* TextOf(Say what) {
     switch (what) {
     case Say::SomeoneElse: return l10n::T("Someone else is drawing on this board.");
     case Say::OtherBoard:  return l10n::T("Finish saving your other board first.");
     case Say::Saving:      return l10n::T("This board is still being saved.");
+    case Say::Cooldown:    return l10n::T("Wait a moment before drawing on this board again.");
     }
     return nullptr;
 }
@@ -132,7 +133,7 @@ void SayRefusal(const wchar_t* claimKey, uint8_t reason) {
         SayHint(Say::OtherBoard);
         return;
     case CR::kCooldown:
-        SayHint(Say::Saving);
+        SayHint(Say::Cooldown);
         return;
     default:
         SayBusy(DO::HolderOf(claimKey));

@@ -1,6 +1,6 @@
 // coop/object_content/content_detail.h -- the lane's files talk to each other through this header and no other: the
 // shared types, and each file's calls into the others. Private to coop/object_content (the public face is content.h and
-// content_adapter.h). Everything here is game thread unless a member says otherwise.
+// content_adapter.h): no file outside the lane includes it. Everything here is game thread unless a member says otherwise.
 //
 //   content_state   the revisions the host numbers, the join snapshots, the host's cached capture and its pacing, and a
 //                   client's announced and applied revisions with the gate they make
@@ -135,11 +135,14 @@ void Pump(uint64_t nowMs);
 void ClearSlot(int slot);
 
 // CLIENT: a copy that cannot apply yet is held, at most kHeldMax, the oldest dropped; each applies when its object is
-// born (a listener event) or its canvas closes.
+// born (a listener event), its kind learns its key (OnObjectKnown) or its canvas closes.
 enum class Why : uint8_t { NoObject, CanvasOpen };
 void Hold(const Copy& c, Why why);
 // An object of class `cls` was born: a held copy of a kind that owns the class may land.
 void NoteBirth(void* cls);
+// A kind's registry learned the object `b` names, so it resolves now: a copy held for it, for want of the object, may land on
+// the next TickHeld. Only a flag is set (the call may come from inside a resolve).
+void NoteKnown(BoardKey b);
 void TickHeld();
 void CanvasClosed(BoardKey b);
 void ClearHeld();

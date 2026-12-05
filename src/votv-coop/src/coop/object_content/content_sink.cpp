@@ -10,7 +10,7 @@
 // violation, a size that is not the object's, a meta that is not canonical, an unknown kind, and the fifth and every later
 // decode failure of a walk that passed. FREE (tallied only): everything an honest player can cause.
 
-#include "content_detail.h"
+#include "coop/object_content/content_detail.h"
 
 #include "coop/net/bulk/bulk_log.h"
 #include "coop/net/bulk/picture_type.h"

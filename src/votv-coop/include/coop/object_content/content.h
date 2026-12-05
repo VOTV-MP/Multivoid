@@ -71,6 +71,10 @@ bool GateBlocked(Kind kind, Key key);
 // The kind's local canvas on the object ended: a copy held for it applies now.
 void OnCanvasClosed(Kind kind, Key key);
 
+// The kind's registry learned the object `key` names (it resolves now, as a birth of its class need not tell): a copy held
+// for want of the object lands on the next tick. Sets a flag only; safe from inside the kind's own resolve.
+void OnObjectKnown(Kind kind, Key key);
+
 // HOST: queue the host's picture of the object for slot `slot`: the answer to a refused picture, and to the loser of a claim.
 void QueueBoardTo(int slot, Kind kind, Key key);
 

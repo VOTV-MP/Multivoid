@@ -7,7 +7,7 @@
 // not a paced rate, because delivery cannot exceed the uplink and stays honest under any send-rate law
 // (SendRateControl::GoodputSumBps). Game thread.
 
-#include "content_detail.h"
+#include "coop/object_content/content_detail.h"
 
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"

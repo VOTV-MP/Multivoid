@@ -5,9 +5,9 @@
 // joiner's set is filled at its world-ready from the revisions newer than its save's snapshot; a change fans out into every
 // ready peer's set; a refused picture is answered by putting the host's own into the sender's.
 // CLIENT: a copy that cannot land yet is HELD -- its object has not been born, or a local canvas is open on it -- at most
-// kHeldMax of them, and lands when the object's birth is announced or the canvas closes. Game thread.
+// kHeldMax of them, and lands when the object's birth is announced, its kind learns its key, or the canvas closes. Game thread.
 
-#include "content_detail.h"
+#include "coop/object_content/content_detail.h"
 
 #include "coop/interactables/device_occupancy.h"  // AnnounceRev: the host's word of a revision to a joiner
 #include "coop/net/net_clock.h"
@@ -139,6 +139,16 @@ void NoteBirth(void* cls) {
     }
 }
 
+void NoteKnown(BoardKey b) {
+    if (g_birth) return;
+    for (const Held& h : g_held) {
+        if (h.why == Why::NoObject && h.copy.board == b) {
+            g_birth = true;
+            return;
+        }
+    }
+}
+
 void TickHeld() {
     if (!g_birth) return;
     g_birth = false;
@@ -214,5 +224,7 @@ void OnPeerLeft(int slot) {
 void QueueBoardTo(int slot, Kind kind, Key key) { detail::join::Enqueue(slot, detail::BoardKey{kind, key}, -1); }
 
 void OnCanvasClosed(Kind kind, Key key) { detail::join::CanvasClosed(detail::BoardKey{kind, key}); }
+
+void OnObjectKnown(Kind kind, Key key) { detail::join::NoteKnown(detail::BoardKey{kind, key}); }
 
 }  // namespace coop::object_content

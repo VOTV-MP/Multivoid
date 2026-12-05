@@ -1890,6 +1890,9 @@ msgstr "[[Voice range: %s (your server's; multivoid.ini until the settings page)
 msgid "Voice volume"
 msgstr "[[Voice volume]]"
 
+msgid "Wait a moment before drawing on this board again."
+msgstr "[[Wait a moment before drawing on this board again.]]"
+
 msgid "Wait a moment before placing another."
 msgstr "[[Wait a moment before placing another.]]"
 

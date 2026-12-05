@@ -2,7 +2,7 @@
 // join snapshots of them, the host's cached capture of each object and the pacing of its fan-out, and a client's
 // announced and applied revisions with the gate they make. Game thread.
 
-#include "content_detail.h"
+#include "coop/object_content/content_detail.h"
 
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "ue_wrap/core/log.h"

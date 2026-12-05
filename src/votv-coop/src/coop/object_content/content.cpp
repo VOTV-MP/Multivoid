@@ -9,7 +9,7 @@
 #include "coop/object_content/kinds/whiteboard.h"
 #include "coop/player/players_registry.h"  // LocalPeerId: whose free it is
 #include "coop/player/roster_ledger.h"     // OccupiedCount: the peers a fan-out goes to
-#include "content_detail.h"                // co-located: the lane's own calls
+#include "coop/object_content/content_detail.h"  // the lane's own calls
 #include "ue_wrap/actors/inventory.h"      // ResolveSaveSlot: the hosted world's save object
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
