@@ -99,6 +99,7 @@ GoneHook g_goneHook = nullptr;
 DrainDoneHook g_drainHook = nullptr;
 SweepDoneHook g_sweepHook = nullptr;
 IndexHook g_indexHook = nullptr;
+AppliedHook g_appliedHook = nullptr;
 
 // The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
 bool PlaceOff() {
@@ -461,6 +462,18 @@ void FinishDrainDone();
 // local mound no row took (100 a tick), unless most of this client's own were left over. With no row held the drain is finished at
 // once. A row that arrives while the placing runs joins it.
 void ApplyDrainDone(uint32_t hostRows) {
+    if (g_appliedHook) {   // the rows applied up to this message: a row the host sends after its done joins the placing, not this set
+        uint32_t count = 0;
+        uint64_t digest = 0;
+        DigestBound(count, digest);
+        for (const auto& kv : g_deferredAt) {
+            const Deferred& d = g_deferred[kv.second];
+            if (d.gone) continue;
+            digest += coop::bury_wire::PlaceHash(d.row.cls, d.row.place);
+            ++count;
+        }
+        g_appliedHook(count, digest);
+    }
     BuildIndex();
     g_drainHostRows = hostRows;
     if (g_deferred.empty()) {
@@ -602,6 +615,8 @@ void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
 void SetSweepDoneHook(SweepDoneHook hook) { g_sweepHook = hook; }
 
 void SetIndexHook(IndexHook hook) { g_indexHook = hook; }
+
+void SetAppliedHook(AppliedHook hook) { g_appliedHook = hook; }
 
 bool SweepQueueHolds(void* actor) {
     if (!actor) return false;

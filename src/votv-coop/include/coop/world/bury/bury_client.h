@@ -48,19 +48,23 @@ void OnPropSnapshotComplete();
 // (the mound's id, the prop's eid, the copy); a mound's end, before its copy is destroyed (the id, and the prop eid it waited for,
 // 0 for a save-loaded copy); the drain-done applied (every row resolved, its sweep not started) and its sweep done (the sweep
 // destroys 100 copies a tick; with nothing to destroy it is done at once), and the place index about to be read (once a world, at
-// this client's announce or its first row, just before the index reads the game's mound list).
+// this client's announce or its first row, just before the index reads the game's mound list), and the rows applied up to the
+// drain-done message (their count and the sum of bury_wire::PlaceHash of each row's place, as DigestBound sums it), told when the
+// message arrives: the host's rows sent after its done are applied before this client's drain-done finishes, and are not in it.
 using RowHook = void (*)(uint32_t id, void* actor, bool afterDrain);
 using BuriedHook = void (*)(uint32_t id, uint32_t propEid, void* prop);
 using GoneHook = void (*)(uint32_t id, uint32_t propEid);
 using DrainDoneHook = void (*)();
 using SweepDoneHook = void (*)();
 using IndexHook = void (*)();
+using AppliedHook = void (*)(uint32_t count, uint64_t digest);
 void SetRowHook(RowHook hook);
 void SetBuriedHook(BuriedHook hook);
 void SetGoneHook(GoneHook hook);
 void SetDrainDoneHook(DrainDoneHook hook);
 void SetSweepDoneHook(SweepDoneHook hook);
 void SetIndexHook(IndexHook hook);
+void SetAppliedHook(AppliedHook hook);
 
 // DEV-DRILL ONLY: the mounds this client holds for the host's rows (bound save-loaded copies and spawned ones, live now): their
 // count and the sum of bury_wire::PlaceHash of each row's own place, so a copy the near pass bound stands in the sum at the place

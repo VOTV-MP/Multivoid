@@ -237,8 +237,19 @@ constexpr float kStageAt[3] = {1234.5f, -4321.25f, 90000.f};
 // Whether the staged mound's object slot still holds it: by the pointer, the index and the serial taken at the stage.
 bool StageStands() { return R::IsLiveByIndex(g_stage.Raw(), g_stage.Idx()) && R::SlotSerial(g_stage.Idx()) == g_stageSerial; }
 
-// CLIENT, the drain-done applied, its sweep not yet started: the join arm's report, taken here so a host birth that lands while the
-// paced sweep runs is not in it. `total` is the world's mounds as they will stand once the sweep has destroyed what it queued.
+uint32_t g_appliedCount = 0;     // the rows the client applied up to the host's drain-done message, the set the host's drain owes
+uint64_t g_appliedDigest = 0;
+
+// CLIENT, the host's drain-done message arrived (bury_client::SetAppliedHook): what the client holds of the drain's rows. A birth the
+// host sends after its done is applied before the client's paced finish, and is not the drain's.
+void OnClientApplied(uint32_t count, uint64_t digest) {
+    g_appliedCount = count;
+    g_appliedDigest = digest;
+}
+
+// CLIENT, the drain-done applied, its sweep not yet started: the join arm's report. Its count and digest are the set at the message
+// (OnClientApplied); the rest are read here. `total` is the world's mounds as they will stand once the sweep has destroyed what it
+// queued, less the rows applied since the message (a live birth is not the drain's).
 void OnClientDrainDone() {
     g_clientDrained = true;
     if (!g_over && ArmOfRow() == Arm::Sweep && g_staged && g_stageWorld == ue_wrap::world_identity::Generation()) {
@@ -254,17 +265,20 @@ void OnClientDrainDone() {
                 g_stageQueued ? "holds" : "does not hold", g_stage.Raw());
     }
     if (g_over || ArmOfRow() != Arm::Join) return;
-    uint32_t count = 0;
-    uint64_t digest = 0;
-    coop::bury_client::DigestBound(count, digest);
+    uint32_t boundNow = 0;
+    uint64_t digestNow = 0;
+    coop::bury_client::DigestBound(boundNow, digestNow);
+    const long long since = static_cast<long long>(boundNow) - static_cast<long long>(g_appliedCount);
     coop::bury_client::JoinCounts jc;
     coop::bury_client::CountsOf(jc);
     std::vector<void*> held;
     D::ReadHeld(held);
+    const long long standing = static_cast<long long>(held.size()) - static_cast<long long>(std::min<size_t>(held.size(), jc.queued));
+    const unsigned long long total = static_cast<unsigned long long>(std::max(0LL, standing - since));
     const bool displaced = g_nearStaged && g_nearWorld == ue_wrap::world_identity::Generation();
     char line[240];
-    std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %zu %u %d %llx", count, static_cast<unsigned long long>(digest), jc.bound,
-                  jc.spawned, jc.queued, jc.local, held.size() - std::min<size_t>(held.size(), jc.queued), jc.nearBound,
+    std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %llu %u %d %llx", g_appliedCount, static_cast<unsigned long long>(g_appliedDigest),
+                  jc.bound, jc.spawned, jc.queued, jc.local, total, jc.nearBound,
                   displaced ? 1 : 0, static_cast<unsigned long long>(displaced ? g_nearHash : 0));
     PS::Mark(kJoinReport, line);
     UE_LOGI("bury-drill: join: the client reports %s", line);
@@ -526,6 +540,7 @@ void SetHooks(bool host) {
         coop::bury_client::SetDrainDoneHook(&OnClientDrainDone);
         coop::bury_client::SetSweepDoneHook(&OnClientSweepDone);
         coop::bury_client::SetIndexHook(&OnClientIndex);
+        coop::bury_client::SetAppliedHook(&OnClientApplied);
     }
 }
 
@@ -616,6 +631,8 @@ void OnDisconnect() {
     g_joinOwed = 0;
     g_joinCount = 0;
     g_joinDigest = 0;
+    g_appliedCount = 0;
+    g_appliedDigest = 0;
     g_mound.Reset();
     g_pulledStaged = g_holeMade = g_hiddenSent = false;
     g_cliId = 0;

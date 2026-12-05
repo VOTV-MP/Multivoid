@@ -223,6 +223,13 @@ bool SendOp(int slot, uint8_t op, uint32_t id) {
     return g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &p, sizeof(p));
 }
 
+// A row went to the slot: it holds the id, and its tally (the drain-done's `rows`) counts the row, whichever path sent it.
+void RowSent(Slot& sl, uint32_t id) {
+    sl.sent.insert(id);
+    ++sl.rows;
+    sl.bytes += sizeof(N::BuryMoundRowPayload);
+}
+
 // A birth, an end or a pull-out reaches the slots: at once where LIVE, queued where DRAINING. A row is sent once per slot.
 void AnnounceBirth(uint32_t id) {
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) {
@@ -233,7 +240,7 @@ void AnnounceBirth(uint32_t id) {
         if (sl.sent.count(id)) continue;
         const Sent r = SendRow(slot, id, false);
         if (r == Sent::Refused) Drop(slot, "a row was refused");
-        else if (r == Sent::Sent) sl.sent.insert(id);
+        else if (r == Sent::Sent) RowSent(sl, id);
         else if (r == Sent::WaitProp) sl.waiting.push_back(id);
         else if (r == Sent::Retry) sl.birthRetry.push_back(id);
     }
@@ -251,7 +258,7 @@ void ServeBirthRetries(int slot) {
         if (sl.sent.count(id)) continue;
         const Sent r = SendRow(slot, id, true);
         if (r == Sent::Refused) return Drop(slot, "a row was refused");
-        if (r == Sent::Sent) sl.sent.insert(id);
+        if (r == Sent::Sent) RowSent(sl, id);
         else if (r == Sent::WaitProp) sl.waiting.push_back(id);
     }
 }
@@ -271,9 +278,7 @@ void ServeWaiting(int slot) {
         const Sent r = SendRow(slot, id, true);
         if (r == Sent::Refused) return Drop(slot, "a row was refused");
         if (r == Sent::Sent) {
-            sl.sent.insert(id);
-            ++sl.rows;
-            sl.bytes += sizeof(N::BuryMoundRowPayload);
+            RowSent(sl, id);
         } else if (r == Sent::WaitProp) {
             sl.waiting.push_back(id);
         }
@@ -408,9 +413,7 @@ bool Account(int slot, Slot& sl, uint32_t id, Sent r) {
         sl.waiting.push_back(id);
         break;
     case Sent::Sent:
-        sl.sent.insert(id);
-        ++sl.rows;
-        sl.bytes += sizeof(N::BuryMoundRowPayload);
+        RowSent(sl, id);
         break;
     case Sent::Ended:
         break;
