@@ -363,8 +363,10 @@ void Tick(coop::net::Session* session) {
         g_markBase = DM::Count(DM::Tag::kContent);
         OCD::SetObserver(&ObserveContent);
         DO::dev::SetObserver(&ObserveClaim);
-        if (g_isHost) ShareArm();
     }
+    // Armed on every tick, not once at the first: the first tick can run before the session makes this peer the host
+    // (the world loads before `rig: READY hosting`), so a one-shot arm missed the share leg's Save observer. A pointer store.
+    if (g_isHost) ShareArm();
     if (g_ended) return;
     if (g_overflowed) return Invalid("the lane's events outran the drill's queue");
     RunSteps();
