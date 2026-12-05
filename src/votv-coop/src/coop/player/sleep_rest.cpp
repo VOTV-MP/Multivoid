@@ -25,6 +25,7 @@
 #include <atomic>
 #include <cmath>
 #include <string>
+#include <vector>
 
 namespace coop::sleep_rest {
 namespace {
@@ -322,8 +323,9 @@ void HostEvalBody() {
 // The world's time step as the last evaluation read it, and the lanes told when it changes: a generator on a client's world
 // (at 1) burns on a step of its own, so the host's sleep makes the host's copy and the client's differ in fuel.
 float g_lastFactor = 1.f;
-FactorEdgeFn g_edgeSubs[kMaxFactorEdgeSubscribers] = {};
-size_t g_edgeSubCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<FactorEdgeFn> g_edgeSubs;
 
 void HostEval() {
     HostEvalBody();
@@ -331,7 +333,7 @@ void HostEval() {
     const float now = SLP::GetGlobalTimeDilation();
     if (!(now > 0.f) || std::fabs(now - g_lastFactor) <= 0.01f) return;
     g_lastFactor = now;
-    for (size_t i = 0; i < g_edgeSubCount; ++i) g_edgeSubs[i]();
+    for (size_t i = 0; i < g_edgeSubs.size(); ++i) g_edgeSubs[i]();
 }
 
 // Slot 0 is the host's own state, which its `sleep` and `wakeup` watches already announce.
@@ -422,10 +424,9 @@ WatchState Watches() {
 
 bool SubscribeFactorEdge(FactorEdgeFn fn) {
     if (!fn) return false;
-    for (size_t i = 0; i < g_edgeSubCount; ++i)
+    for (size_t i = 0; i < g_edgeSubs.size(); ++i)
         if (g_edgeSubs[i] == fn) return true;
-    if (g_edgeSubCount >= kMaxFactorEdgeSubscribers) return false;
-    g_edgeSubs[g_edgeSubCount++] = fn;
+    g_edgeSubs.push_back(fn);
     return true;
 }
 

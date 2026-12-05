@@ -14,11 +14,11 @@
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
-#include <array>
 #include <atomic>
 #include <cstdint>
 #include <iterator>
 #include <unordered_map>
+#include <vector>
 
 namespace coop::cremator_state {
 namespace {
@@ -54,9 +54,9 @@ std::unordered_map<void*, Want> g_wants;
 std::unordered_map<void*, void*> g_doors;
 uint32_t g_wantsGen = 0;
 
-constexpr int kMaxHostRunListeners = 4;
-std::array<HostRunFn, kMaxHostRunListeners> g_hostRun{};
-int g_hostRunCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<HostRunFn> g_hostRun;
 
 uint64_t g_drives = 0, g_leverRefused = 0, g_hostEdges = 0, g_doorWaits = 0;
 bool g_unreadSaid = false;
@@ -135,8 +135,8 @@ void OnFinishedPost(const sg::Call& call) {
         ++g_hostEdges;
         coop::interactable_sync::OnCrematorVerb(call.object);
         bool active = false;
-        if (g_hostRunCount > 0 && C::ReadActive(call.object, active))
-            for (int i = 0; i < g_hostRunCount; ++i) g_hostRun[i](call.object, active);
+        if (!g_hostRun.empty() && C::ReadActive(call.object, active))
+            for (size_t i = 0; i < g_hostRun.size(); ++i) g_hostRun[i](call.object, active);
         return;
     }
     Drive(call.object);
@@ -223,10 +223,9 @@ bool ApplyState(void* cremator, bool on) {
 
 bool AddHostRunListener(HostRunFn fn) {
     if (!fn) return false;
-    for (int i = 0; i < g_hostRunCount; ++i)
+    for (size_t i = 0; i < g_hostRun.size(); ++i)
         if (g_hostRun[i] == fn) return true;
-    if (g_hostRunCount == kMaxHostRunListeners) return false;
-    g_hostRun[g_hostRunCount++] = fn;
+    g_hostRun.push_back(fn);
     return true;
 }
 

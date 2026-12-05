@@ -53,16 +53,15 @@ LiftHold g_liftHold = nullptr;
 bool g_liftWaiting = false;
 bool g_quiescenceWaiting = false;
 
-// The reveal listeners: a plain fixed array, game thread only.
-constexpr int kMaxRevealListeners = 2;
-void (*g_revealListeners[kMaxRevealListeners])(uint32_t) = {};
-int g_revealListenerCount = 0;
-bool g_revealFullSaid = false;
+// The reveal listeners, game thread only.
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<void (*)(uint32_t)> g_revealListeners;
 
 // Tells every listener, once per eid, that the eids were revealed. Called after the caller's erase or clear.
 void NotifyRevealed(const std::vector<uint32_t>& eids) {
     for (const uint32_t eid : eids)
-        for (int i = 0; i < g_revealListenerCount; ++i) g_revealListeners[i](eid);
+        for (size_t i = 0; i < g_revealListeners.size(); ++i) g_revealListeners[i](eid);
 }
 
 // Reveal one record: Show + restore what the hide changed of collision (Off: the actor flag back on;
@@ -123,16 +122,9 @@ bool HidePhysicsOnly(void* actor, std::vector<CompRec>& changed, int& primitives
 bool OnReveal(void (*fn)(uint32_t eid)) {
     UE_ASSERT_GAME_THREAD("mirror_defer::OnReveal");
     if (!fn) return false;
-    for (int i = 0; i < g_revealListenerCount; ++i)
+    for (size_t i = 0; i < g_revealListeners.size(); ++i)
         if (g_revealListeners[i] == fn) return true;
-    if (g_revealListenerCount >= kMaxRevealListeners) {
-        if (!g_revealFullSaid) {
-            g_revealFullSaid = true;
-            UE_LOGW("mirror_defer: the reveal listener list is full (%d) -- a listener was refused", kMaxRevealListeners);
-        }
-        return false;
-    }
-    g_revealListeners[g_revealListenerCount++] = fn;
+    g_revealListeners.push_back(fn);
     return true;
 }
 

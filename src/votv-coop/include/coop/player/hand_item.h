@@ -176,10 +176,9 @@ uint32_t HoldIdentityGeneration(uint8_t slot);
 
 // Host: a consumer of the hand states the lane applied. Called on the game thread, after the state is applied and re-sent,
 // or when a state owed for the slot is withdrawn because it equals the one applied (HandStateOwed then reads false), with
-// the slot it was for; it calls nothing of this lane back. The table is fixed (kMaxHandSubscribers); a subscriber is
-// added once at install and never removed, and a second Subscribe of the same function is a no-op. False when it is full.
+// the slot it was for; it calls nothing of this lane back. A subscriber is added once at install and
+// never removed, and a second Subscribe of the same function is a no-op. False only for a null function.
 using HandAppliedFn = void (*)(uint8_t slot);
-constexpr size_t kMaxHandSubscribers = 4;
 bool SubscribeHandApplied(HandAppliedFn fn);
 
 // The item `slot`'s hand holds, as its owner last announced: the name its hold slot holds it under,

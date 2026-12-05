@@ -40,9 +40,8 @@ struct Death {
 // drain hands out its element ends before its class ends.
 using Handler = void (*)(const Death& death);
 
-// Subscribe `handler` to the ends of elements of `type`. Idempotent per pair; false when the type's
-// table is full. Game thread.
-inline constexpr int kMaxHandlersPerType = 8;
+// Subscribe `handler` to the ends of elements of `type`. Idempotent per pair; false only for a null
+// handler. Game thread.
 bool Subscribe(ElementType type, Handler handler);
 
 // A lane that follows actors by their class rather than as elements -- a keyed channel's decals, its
@@ -58,8 +57,7 @@ using ClassHandler = void (*)(const ActorEnd& end);
 
 // Subscribe `handler` to the ends of actors of the class named `className` and its subclasses. The name
 // resolves through the engine on the game thread; false while it does not resolve yet (ask again) or
-// when the table is full. Idempotent per pair. Game thread.
-inline constexpr int kMaxClassHandlers = 16;
+// for a null handler. Idempotent per pair. Game thread.
 bool SubscribeClass(const wchar_t* className, ClassHandler handler);
 
 // Add the sink to actor_end_play. Idempotent; false when the seam did not install. Game thread.

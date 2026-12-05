@@ -76,7 +76,9 @@ float    g_lastLaunch = 0.f;
 uint32_t g_intentsSent = 0;
 
 // The consumers of the accepted births (SubscribeBirthAccepted); added once at install, game thread.
-BirthAcceptedFn g_birthSubs[kMaxBirthSubscribers];
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<BirthAcceptedFn> g_birthSubs;
 
 UE_FACT_FN(kRowFinishSpawningActor, "prop_drop_intent", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
@@ -616,12 +618,10 @@ void NoteClientKeyedDestroy(const std::wstring& key) {
 bool SubscribeBirthAccepted(BirthAcceptedFn fn) {
     UE_ASSERT_GAME_THREAD("prop_drop_intent::SubscribeBirthAccepted");
     if (!fn) return false;
-    for (BirthAcceptedFn& s : g_birthSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    UE_LOGW("[PROP-DROP] the birth-accepted table is full (%zu) -- the subscriber is refused", kMaxBirthSubscribers);
-    return false;
+    for (size_t i = 0; i < g_birthSubs.size(); ++i)
+        if (g_birthSubs[i] == fn) return true;
+    g_birthSubs.push_back(fn);
+    return true;
 }
 
 namespace {
@@ -667,8 +667,7 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
         // The seams drill's red arm (never set): the birth is not announced.
         static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "drop";
         if (redSkips) return;
-        for (const BirthAcceptedFn fn : g_birthSubs)
-            if (fn) fn(senderSlot, source, key, cls, actor);
+        for (size_t i = 0; i < g_birthSubs.size(); ++i) g_birthSubs[i](senderSlot, source, key, cls, actor);
     }
 }
 

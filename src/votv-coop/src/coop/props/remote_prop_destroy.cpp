@@ -60,7 +60,9 @@ bool IsTrashMirrorEid_(uint32_t eid) {
 std::vector<DestroyHeardFn> g_destroyHeard;
 
 // The consumers of the host's judged destroys (SubscribeJudgedDestroy); added once at install, game thread.
-JudgedDestroyFn g_judgedSubs[kMaxJudgedDestroySubscribers];
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<JudgedDestroyFn> g_judgedSubs;
 
 // The dev drills' watch on the PropDestroy messages that reach OnDestroy: one sender slot and up to
 // two eids, each counted on its own, so the receive path allocates nothing and truncates nothing.
@@ -337,13 +339,10 @@ DestroyApply TryApplyDestroy(const coop::net::PropDestroyPayload& payload) {
 bool SubscribeJudgedDestroy(JudgedDestroyFn fn) {
     UE_ASSERT_GAME_THREAD("remote_prop::SubscribeJudgedDestroy");
     if (!fn) return false;
-    for (JudgedDestroyFn& s : g_judgedSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    UE_LOGW("remote_prop::SubscribeJudgedDestroy: the table is full (%zu) -- the subscriber is refused",
-            kMaxJudgedDestroySubscribers);
-    return false;
+    for (size_t i = 0; i < g_judgedSubs.size(); ++i)
+        if (g_judgedSubs[i] == fn) return true;
+    g_judgedSubs.push_back(fn);
+    return true;
 }
 
 DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot, coop::net::PropActFamily family) {
@@ -351,17 +350,17 @@ DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int sen
     // The seams drill's red arm (never set): the pair is not announced and the destroy runs all the same.
     static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "commit";
     // Nobody listening: the destroy alone, and no key read.
-    void* const actor = g_judgedSubs[0] && !redSkips ? ResolveLiveActorByEid(payload.elementId) : nullptr;
+    void* const actor = !g_judgedSubs.empty() && !redSkips ? ResolveLiveActorByEid(payload.elementId) : nullptr;
     if (!actor) return OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/false);
     ue_wrap::CachedObjRef before;
     before.Set(actor);
     const std::wstring key = ue_wrap::prop::GetKeyString(actor);
-    for (const JudgedDestroyFn fn : g_judgedSubs)
-        if (fn) fn(senderSlot, family, payload.elementId, actor, key, false, JudgedPhase::Before);
+    for (size_t i = 0; i < g_judgedSubs.size(); ++i)
+        g_judgedSubs[i](senderSlot, family, payload.elementId, actor, key, false, JudgedPhase::Before);
     const DestroyApply applied = OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/false);
     const bool destroyed = !before.Is(actor);
-    for (const JudgedDestroyFn fn : g_judgedSubs)
-        if (fn) fn(senderSlot, family, payload.elementId, nullptr, key, destroyed, JudgedPhase::After);
+    for (size_t i = 0; i < g_judgedSubs.size(); ++i)
+        g_judgedSubs[i](senderSlot, family, payload.elementId, nullptr, key, destroyed, JudgedPhase::After);
     return applied;
 }
 

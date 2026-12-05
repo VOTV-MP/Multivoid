@@ -44,12 +44,11 @@ PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::st
 // first reads it (Put, Get, Quarantine, AnythingPending, MarkWorldGathered or CutToDisk), after the profiles and quarantines
 // of the world before are dropped and the store counts the serial as its own. Two serials between two store calls announce
 // once, with the newest; a world no store call follows announces nothing, and a late subscriber is told nothing of a world
-// before it (it reads save_transfer::HostSlotSerial() at its install). The table is fixed (kMaxWorldSubscribers) and called
+// before it (it reads save_transfer::HostSlotSerial() at its install). The list is called
 // in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
 // function is a no-op. A subscriber only reads: it must not subscribe or unsubscribe inside a call, and must not call this
-// store back. False when the table is full.
+// store back. False only for a null function.
 using WorldChangedFn = void (*)(uint32_t serial);
-constexpr size_t kMaxWorldSubscribers = 4;
 bool SubscribeWorldChanged(WorldChangedFn fn);
 
 // The amender: a function that knows what a profile's items hold and rewrites a blob to the host's numbers. It is applied to a

@@ -2,7 +2,7 @@
 // subscribers told when one of them changes. Every write of AtvEntry::seatOccupant, seatSyncer, seatRider and
 // seatRiderActor goes through SetSeat or SetRider (CI refuses a write anywhere else), so a change is announced
 // whichever route made it: a judgement, a stamp, an answer, a departure, or the entry's own end (Exit).
-// Game thread only. The state is the entries it is given and the subscriber array.
+// Game thread only. The state is the entries it is given and the subscriber list.
 
 #pragma once
 
@@ -34,8 +34,8 @@ using Subscriber = void (*)(const Change&);
 // was here. A subscriber that must tell a snapshot's seat from a live one compares `Change::why` with it (atv_engine).
 inline constexpr const char* kWhyAdopt = "adopt";
 
-// Registers a subscriber, called in registration order on every change. Capacity 4; the same pointer twice is ignored
-// (true); a full list returns false and says so once.
+// Registers a subscriber, called in registration order on every change. Any number; the same pointer twice is ignored
+// (true); false only for a null function.
 bool OnChange(Subscriber fn);
 
 // Writes the seat and the syncer. `forgetHorn` true drops the memory of the horn's level unconditionally; false only

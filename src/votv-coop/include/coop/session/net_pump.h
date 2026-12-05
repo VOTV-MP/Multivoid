@@ -48,11 +48,10 @@ void OnSessionStart();
 // GUID as the departure's caller holds it, never the successor's. Only the host holds a GUID, so a slot without one (every
 // slot on a client) announces nothing. A session's end is not a departure: the teardown's own DisconnectSlot of every slot
 // announces nothing, since what the world held of a peer ends with the session. A late subscriber is told nothing of a peer
-// that left before it. The table is fixed (kMaxSlotSubscribers) and called in registration order; a subscriber is added
+// that left before it. The list is called in registration order; a subscriber is added
 // once at install and never removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it
-// must not subscribe or unsubscribe inside a call, and must not call DisconnectSlot. False when the table is full.
+// must not subscribe or unsubscribe inside a call, and must not call DisconnectSlot. False only for a null function.
 using SlotDepartedFn = void (*)(int slot, const std::string& guid);
-constexpr size_t kMaxSlotSubscribers = 4;
 bool SubscribeSlotDeparted(SlotDepartedFn fn);
 
 // The public entry for a death the revive watchdog gave up on (the user must always know the session

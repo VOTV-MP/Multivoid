@@ -68,12 +68,9 @@ uint32_t Generation();
 // that belongs to one world and must forget it at once, where Generation is a poll. It runs with the refresh's
 // re-entrancy brake held, so it may call into the engine but must not wait on the world being resolved. A plain
 // function, not a closure, and it must not throw (noexcept: a throw would skip the other listeners of this edge, whose
-// refresh clock has already moved on); at most kMaxWorldChangeListeners, none removed. Registering one twice is one
-// entry. `who` names the registrant for the log. False when the list is full, with one Error naming `who`. Game thread.
+// refresh clock has already moved on); any number, none removed. Registering one twice is one entry. `who` names
+// the registrant in the one Info line its registration logs. False only for a null function. Game thread.
 using WorldChangeFn = void (*)() noexcept;
-// The roster is 9 registrants (building_lifecycle, item_catalog, letgo_release_delay, drive_rack_sync, oven_progress_sync,
-// dingus_sync, prop_drive_stream, world_actor_connect, spawn_menu); the cap leaves room for three times as many.
-inline constexpr int kMaxWorldChangeListeners = 32;
 bool AddWorldChangeListener(WorldChangeFn fn, const char* who);
 
 // True when the reflection lookups this module needs could not be resolved (a recook renamed

@@ -58,8 +58,8 @@ void OnMirrorSpawned(uint32_t eid, void* actor, HideCollision collision, bool ho
 
 // Registers `fn`, called once per eid a reveal shows: at Arm and Reset (their stale records), at the curtain lift and
 // at the quiescence backstop, each AFTER the record left the hidden set. Not called where an eid's old actor is shown
-// only so its new one can be hidden. Capacity 2; the same function again is ignored (true); a full list returns false
-// and says so once. Arm and Reset never clear the list. Game thread.
+// only so its new one can be hidden. Any number; the same function again is ignored (true); false only for a null
+// function. Arm and Reset never clear the list. Game thread.
 bool OnReveal(void (*fn)(uint32_t eid));
 
 // Curtain-lift reveal ("primary world assembled" = SnapshotComplete + spawn-drain, NOT

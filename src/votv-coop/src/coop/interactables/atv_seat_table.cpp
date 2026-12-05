@@ -11,9 +11,10 @@
 #include "coop/interactables/atv_sync_internal.h"
 #include "coop/net/session.h"
 
-#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atv.h"
+
+#include <vector>
 
 namespace coop::atv_seat_table {
 
@@ -22,9 +23,9 @@ using coop::atv_sync::AtvEntry;
 
 namespace {
 
-constexpr int kMaxSubscribers = 4;
-Subscriber g_subscribers[kMaxSubscribers] = {};
-int g_subscriberCount = 0;
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<Subscriber> g_subscribers;
 
 bool IsHost() {
     const coop::net::Session* s = coop::atv_sync::LaneSession();
@@ -38,7 +39,7 @@ void Announce(const Change& c) {
     static const bool s_redAnnounce = coop::dev::atv_riders_arm::Is("seat_announce_off");
     int ran = 0;
     if (!s_redAnnounce)
-        for (int i = 0; i < g_subscriberCount; ++i, ++ran) g_subscribers[i](c);
+        for (size_t i = 0; i < g_subscribers.size(); ++i, ++ran) g_subscribers[i](c);
     namespace DE = coop::atv_drill_events;
     if (DE::On())
         DE::Note(DE::kSeatChange, (c.occupantBefore << 8) | c.occupantAfter, static_cast<int32_t>(c.riderAfter), ran,
@@ -49,16 +50,9 @@ void Announce(const Change& c) {
 
 bool OnChange(Subscriber fn) {
     if (!fn) return false;
-    for (int i = 0; i < g_subscriberCount; ++i)
+    for (size_t i = 0; i < g_subscribers.size(); ++i)
         if (g_subscribers[i] == fn) return true;
-    if (g_subscriberCount >= kMaxSubscribers) {
-        static bool sSaid = false;
-        if (!sSaid) { sSaid = true;
-            UE_LOGW("atv_seat_table: the subscriber list is full (%d) -- a subscriber was refused (said once)",
-                    kMaxSubscribers); }
-        return false;
-    }
-    g_subscribers[g_subscriberCount++] = fn;
+    g_subscribers.push_back(fn);
     return true;
 }
 

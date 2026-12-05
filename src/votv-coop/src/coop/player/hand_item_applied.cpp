@@ -72,7 +72,10 @@ namespace {
 // Host: the hand states applied for a slot's occupant (StatesApplied).
 coop::roster_ledger::PerSlotState<uint32_t> g_statesApplied;
 
-HandAppliedFn g_appliedSubs[kMaxHandSubscribers];  // GT-only, added once at install
+// GT-only, added once at install.
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<HandAppliedFn> g_appliedSubs;
 
 // Host: per slot, the newest changed hand state and its pace (coop/net/latest_wins.h); one struct, so both clear with the
 // occupant.
@@ -99,7 +102,7 @@ void ApplyHandState(coop::net::Session& session, uint8_t slot, const SlotHand& i
     coop::hand_history::Note(slot, in.has, in.cls, coop::net::NowMs());
     SendState(session, slot, h);
     ++g_statesApplied[slot];
-    for (HandAppliedFn fn : g_appliedSubs) if (fn) fn(slot);
+    for (size_t i = 0; i < g_appliedSubs.size(); ++i) g_appliedSubs[i](slot);
 }
 
 }  // namespace
@@ -111,7 +114,7 @@ bool Settles(uint8_t slot, const SlotHand& in) {
     // item. The empty is merged away and never applied, so the generation it would have started is counted here.
     if (pend.pace.Owed() && !pend.value.has && in.has) ++g_hands[slot].holdGen;
     pend.pace.Withdraw();
-    for (HandAppliedFn fn : g_appliedSubs) if (fn) fn(slot);   // an owed state that settles is an edge too
+    for (size_t i = 0; i < g_appliedSubs.size(); ++i) g_appliedSubs[i](slot);   // an owed state that settles is an edge too
     return true;
 }
 
@@ -213,11 +216,10 @@ uint32_t HoldIdentityGeneration(uint8_t slot) { return slot < coop::players::kMa
 
 bool SubscribeHandApplied(HandAppliedFn fn) {
     if (!fn) return false;
-    for (HandAppliedFn& s : g_appliedSubs) {
-        if (s == fn) return true;
-        if (!s) { s = fn; return true; }
-    }
-    return false;
+    for (size_t i = 0; i < g_appliedSubs.size(); ++i)
+        if (g_appliedSubs[i] == fn) return true;
+    g_appliedSubs.push_back(fn);
+    return true;
 }
 
 bool HandStateOwed(uint8_t slot) {

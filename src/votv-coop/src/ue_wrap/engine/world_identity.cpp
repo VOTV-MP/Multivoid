@@ -12,6 +12,7 @@
 #include <windows.h>  // GetTickCount64, GetEnvironmentVariableA
 
 #include <atomic>
+#include <vector>
 
 namespace ue_wrap::world_identity {
 
@@ -28,8 +29,10 @@ std::atomic<uint32_t> g_generation{1};   // 0 is reserved for "never stamped"
 std::atomic<bool>     g_degraded{false};
 std::atomic<WorldKind> g_worldKind{WorldKind::Unknown};
 
-WorldChangeFn g_listeners[kMaxWorldChangeListeners] = {};   // game thread only
-int g_listenerCount = 0;
+// Game thread only.
+// Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
+// next consumer at boot.
+std::vector<WorldChangeFn> g_listeners;
 
 // The gameplay map's name as a substring, a deliberate widening: NameContains is
 // case-insensitive already, so the exact name would match, but the substring is what the
@@ -185,7 +188,7 @@ void RefreshOnGameThread_() {
         // The edge, at info: the line that answers why a cache survived a travel.
         UE_LOGI("world_identity: current world %p -> %p (gen=%u, pc=%p)", prev, world,
                 g_generation.load(std::memory_order_relaxed), pc);
-        for (int i = 0; i < g_listenerCount; ++i) g_listeners[i]();
+        for (size_t i = 0; i < g_listeners.size(); ++i) g_listeners[i]();
     }
 }
 
@@ -264,20 +267,10 @@ uint32_t Generation() { return g_generation.load(std::memory_order_relaxed); }
 bool AddWorldChangeListener(WorldChangeFn fn, const char* who) {
     UE_ASSERT_GAME_THREAD("world_identity::AddWorldChangeListener");
     if (!fn) return false;
-    for (int i = 0; i < g_listenerCount; ++i)
+    for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i] == fn) return true;
-    if (g_listenerCount >= kMaxWorldChangeListeners) {
-        // One Error per refused function: a caller that retries each tick says it once.
-        static WorldChangeFn s_refused[kMaxWorldChangeListeners] = {};
-        for (WorldChangeFn& r : s_refused) {
-            if (r == fn) return false;
-            if (!r) { r = fn; break; }
-        }
-        UE_LOGE("world_identity: the world-change list is full (%d) -- '%s' is NOT registered; raise kMaxWorldChangeListeners",
-                kMaxWorldChangeListeners, who ? who : "?");
-        return false;
-    }
-    g_listeners[g_listenerCount++] = fn;
+    g_listeners.push_back(fn);
+    UE_LOGI("world_identity: world-change listener %zu registered by %s", g_listeners.size(), who ? who : "?");
     return true;
 }
 

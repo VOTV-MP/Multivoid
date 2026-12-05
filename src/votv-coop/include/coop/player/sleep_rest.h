@@ -55,11 +55,9 @@ WatchState Watches();
 
 // A lane that burns or counts on the world's time step asks to be told at each edge of the host's world factor: the host's
 // sleep speeding the world up, and its end, or the rule holding it at 1. Called on the game thread after the host's sleep
-// state was evaluated, once per change of the factor the host's world reads. The table is fixed (kMaxFactorEdgeSubscribers);
-// a subscriber is added once at install and never removed, and a second Subscribe of the same function is a no-op. False when
-// it is full.
+// state was evaluated, once per change of the factor the host's world reads. A subscriber is added once at install
+// and never removed, and a second Subscribe of the same function is a no-op. False only for a null function.
 using FactorEdgeFn = void (*)();
-inline constexpr size_t kMaxFactorEdgeSubscribers = 4;
 bool SubscribeFactorEdge(FactorEdgeFn fn);
 
 // The session ended: a client's rest in progress is handed back at factor 1, and a host's sleep takes the game's factor.
