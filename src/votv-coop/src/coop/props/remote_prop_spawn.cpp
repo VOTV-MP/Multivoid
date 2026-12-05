@@ -43,6 +43,7 @@
 #include "coop/props/prop_wire_parity.h"   // the shared physics and collision helpers
 #include "coop/props/remote_prop.h"
 #include "coop/props/trash_mirror.h"  // a rooted real chipPile native as the pile mirror
+#include "coop/world/bury/bury_client.h"  // OnPropEnded: a grab mound parked for a prop that will never bind
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -279,8 +280,10 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
             [eid] { return coop::element::Registry::Get().Get(eid) != nullptr; });
         return;
     }
-    if (classState != CR::ClassState::Found && hasEid)
+    if (classState != CR::ClassState::Found && hasEid) {
         coop::element::bind_wait::GiveUp(payload.elementId, "its class is not resolvable on this peer");
+        coop::bury_client::OnPropEnded(payload.elementId);   // a grab mound parked for a prop that will never bind
+    }
     UE_LOGI("remote_prop::OnSpawn: cls='%ls' key='%ls' name='%ls' loc=(%.1f, %.1f, %.1f) rot=(%.1f, %.1f, %.1f) physFlags=0x%02x",
             classW.c_str(), keyW.c_str(), propNameW.c_str(),
             payload.locX, payload.locY, payload.locZ,

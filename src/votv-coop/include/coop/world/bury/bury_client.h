@@ -43,6 +43,13 @@ void OnPropBound(uint32_t eid, void* actor);
 // waiting; a prop that binds later still takes it. Game thread.
 void OnPropSnapshotComplete();
 
+// A prop's element ended on this client (the prop lane's destroy of that eid, bound or not, or a spawn that will never bind): a mound
+// parked for it is parked no more, said, and the park-lost hook told. With nothing parked this is one lookup. Game thread.
+void OnPropEnded(uint32_t eid);
+
+// The session ended: a mound still parked for its prop, and not already told of, is told to the park-lost hook. Game thread.
+void OnDisconnect();
+
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill), each called on the game thread where it says, and none a lane's own:
 // a row applied (its id, the copy, and whether the drain-done had already been applied); the game's buryItem done with a prop's copy
 // (the mound's id, the prop's eid, the copy); a mound's end, before its copy is destroyed (the id, and the prop eid it waited for,
@@ -59,7 +66,7 @@ using SweepDoneHook = void (*)();
 using IndexHook = void (*)();
 using AppliedHook = void (*)(uint32_t count, uint64_t digest);
 using PropBoundHook = void (*)(uint32_t eid, void* actor);
-using ParkLostHook = void (*)(uint32_t id, uint32_t propEid);   // the park of a grab mound ended with its prop absent (the prop drain's end)
+using ParkLostHook = void (*)(uint32_t id, uint32_t propEid);   // the park of a grab mound ended with its prop absent (the prop drain's end, the prop's eid ending, or the session's)
 void SetRowHook(RowHook hook);
 void SetBuriedHook(BuriedHook hook);
 void SetGoneHook(GoneHook hook);

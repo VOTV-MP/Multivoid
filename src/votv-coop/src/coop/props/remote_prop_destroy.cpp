@@ -16,6 +16,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"            // GiveUp: a destroyed eid's held messages are dropped
 #include "coop/props/bucket_sync.h"           // OnElementEnded: a bucket's state, a row waiting for its bind included
+#include "coop/world/bury/bury_client.h"      // OnPropEnded: a grab mound parked for this prop
 #include "coop/element/mirror_manager.h"
 #include "coop/element/registry.h"             // Registry::EidForActor (the key fallback refuses another incarnation)
 #include "coop/element/mirror_managers.h"     // PropMirrors() (UnregisterPropMirror)
@@ -176,6 +177,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
         UE_LOGI("remote_prop::OnDestroy: eid=%u -- its spawn was waiting on a class load and is cancelled; it will "
                 "never spawn", payload.elementId);
         coop::element::bind_wait::GiveUp(payload.elementId, "destroyed while its class was loading");
+        coop::bury_client::OnPropEnded(payload.elementId);   // a grab mound parked for a prop that will not come
         return DestroyApply::Applied;
     }
     // A trash mirror is retired through its own teardown, which releases the GC pin it owns;
@@ -246,6 +248,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
     // The eid ends here, so messages held for a bind that was still to come have nothing to reach.
     coop::element::bind_wait::GiveUp(payload.elementId, "the prop was destroyed before its bind");
     coop::bucket_sync::OnElementEnded(payload.elementId);   // a bucket's row that waited for a bind that will not come
+    coop::bury_client::OnPropEnded(payload.elementId);      // a grab mound parked for a prop that will not come
     UnregisterPropMirror(payload.elementId);
     if (!actor) {
         if (keyW.empty() &&

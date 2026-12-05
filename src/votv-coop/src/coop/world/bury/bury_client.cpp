@@ -663,4 +663,27 @@ void OnPropSnapshotComplete() {
     }
 }
 
+void OnPropEnded(uint32_t eid) {
+    if (g_parkedByEid.empty()) return;   // every destroy of a prop passes here: nothing parked is the common case
+    const auto it = g_parkedByEid.find(eid);
+    if (it == g_parkedByEid.end()) return;
+    const uint32_t id = it->second;
+    g_parkedByEid.erase(it);
+    const auto b = g_bound.find(id);
+    if (b == g_bound.end()) return;
+    b->second.parked = false;   // no prop of that eid will come to bury: the mound keeps its place
+    UE_LOGW("bury: the prop of eid %u ended while mound id %u was parked for it -- the park is over, nothing is buried", eid, id);
+    if (g_parkLostHook) g_parkLostHook(id, eid);
+}
+
+void OnDisconnect() {
+    for (auto& kv : g_bound) {
+        Bound& b = kv.second;
+        if (!b.parked || b.saidParked) continue;
+        b.saidParked = true;
+        UE_LOGW("bury: the session ended while mound id %u was still parked for its prop (eid %u)", kv.first, b.propEid);
+        if (g_parkLostHook) g_parkLostHook(kv.first, b.propEid);
+    }
+}
+
 }  // namespace coop::bury_client

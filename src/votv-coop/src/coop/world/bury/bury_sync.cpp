@@ -41,6 +41,7 @@ void Tick() {
 }
 
 void OnDisconnect() {
+    coop::bury_client::OnDisconnect();
     coop::bury_choke::OnDisconnect();
     coop::bury_hole_choke::OnDisconnect();
     coop::bury_dig_client::OnDisconnect();
