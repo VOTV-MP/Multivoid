@@ -213,6 +213,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"daynightcycle_c", L"timerrain", L"daynightcycle_c.timerrain", 0x6a2d5d90ab51fa2dull, 0xc4a22f08acb9bc64ull},
     {L"directionalwind_c", L"changewindorigin", L"directionalwind_c.changewindorigin", 0x6a2d5d90ab51fa2dull, 0x5e6dca58a8113df3ull},
     {L"directionalwind_c", L"receivetick", L"directionalwind_c.receivetick", 0x6082ffdfa2cda429ull, 0xfae4404a402ba556ull},
+    {L"dirthole_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"dirthole_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x134f59d93c00f450ull},
+    {L"dirthole_c", L"playerusedon", L"dirthole_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xb6c767c4b4f09e08ull},
     {L"dirthole_c", L"receivebeginplay", L"dirthole_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x850fd6647220f15cull},
     {L"dirthole_item_c", L"pullout", L"dirthole_item_c.pullout", 0x6a2d5d90ab51fa2dull, 0xc68daa62d3bdb01full},
     {L"dirthole_item_c", L"receivebeginplay", L"dirthole_item_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x3c83f8d59f142e2eull},
