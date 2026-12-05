@@ -8,17 +8,22 @@
 //     bury_apply_latch) runs; any other is cancelled and its actor destroyed at the next tick.
 //   dirthole_item_C::ReceiveTick and dirthole_item_goreSlither_C::ReceiveTick (its own override): cancelled, always.
 //   undergroundGarbageSpawner_C::timer: cancelled.
-// Divergence from MTA: its server creates an element and sends it (reference/mtasa-blue/Server/mods/deathmatch/logic/
-// CStaticFunctionDefinitions.cpp:8328); an element a client creates for itself is never shared
-// (reference/mtasa-blue/Client/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:4041). Here the game's own client mints are
-// refused instead of kept local, because they would diverge the loot. The rule's shape is coop/world/spawn_authority.
-// Gameplay layer (principle 7); game thread.
+// Gameplay layer (principle 7); game thread. The divergence from MTA is written below, beside the entry points.
 
 #pragma once
 
 namespace coop::net {
 class Session;
 }  // namespace coop::net
+
+// Divergence from MTA: its server creates an element and sends it (reference/mtasa-blue/Server/mods/deathmatch/logic/
+// CStaticFunctionDefinitions.cpp:8328); an element a client creates for itself is never shared
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:4041). Here the game's own client mints are
+// refused instead of kept local, because they would diverge the loot. MTA's closer precedent is its switch-off of the game's own
+// mints on every client (reference/mtasa-blue/Client/multiplayer_sa/CMultiplayerSA.cpp:828 the population, :1101 the car
+// generators), the server creating what is wanted; there the patch is unconditional at boot, here it is armed per object after the
+// world is announced, because before it a mint is the save's own load and the drain binds to it. The rule's shape is
+// coop/world/spawn_authority.
 
 namespace coop::bury_choke {
 
@@ -30,7 +35,8 @@ void Install(coop::net::Session* session);
 // The session's end: says the refused counts, and forgets them, the said-latches and the copies awaiting a destroy.
 void OnDisconnect();
 
-// Every net-pump tick: resolves the watches' names until they settle, and destroys the copies a cancelled BeginPlay left.
+// Every net-pump tick: resolves the watches' names until they settle, destroys the copies a cancelled BeginPlay left, and (a client)
+// says the rate of cancelled mound ticks once a minute.
 void Tick();
 
 }  // namespace coop::bury_choke

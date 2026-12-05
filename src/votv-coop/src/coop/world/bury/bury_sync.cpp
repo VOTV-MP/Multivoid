@@ -24,6 +24,7 @@ void Tick() {
 void OnDisconnect() {
     coop::bury_choke::OnDisconnect();
     coop::bury_host::OnDisconnect();
+    coop::bury_wire::Clear();   // an open window of refusals is said now
 }
 
 }  // namespace coop::bury_sync

@@ -27,20 +27,23 @@ namespace coop::bury_client {
 // client's own were left unbound: that is a bind-key mismatch, and nothing is destroyed.
 void OnMessage(const coop::bury_wire::Message& msg);
 
-// Every net-pump tick (CLIENT): forgets another world's table.
+// Every net-pump tick (CLIENT): forgets another world's table, takes the index of the save-loaded copies at this client's announce,
+// buries the props bound since the last tick, and destroys 100 swept copies.
 void Tick();
 
-// remote_prop::RegisterPropMirror bound `actor` as the prop of element `eid`: a mound parked for it takes it. With nothing parked
+// remote_prop::RegisterPropMirror bound `actor` as the prop of element `eid`: a mound parked for it buries it at the next tick, or at
+// the mirror layer's reveal when that layer hides the copy (coop/element/mirror_defer). With nothing parked
 // this is one lookup. Game thread.
 void OnPropBound(uint32_t eid, void* actor);
 
-// The host's prop snapshot ended (SnapshotComplete): a mound still parked for a prop is said and counted, never patched. Game thread.
+// The host's prop snapshot ended (SnapshotComplete): a mound still parked for a prop that is not bound is said and counted as
+// waiting; a prop that binds later still takes it. Game thread.
 void OnPropSnapshotComplete();
 
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill), each called on the game thread where it says, and none a lane's own:
 // a row applied (its id, the copy, and whether the drain-done had already been applied); the game's buryItem done with a prop's copy
 // (the mound's id, the prop's eid, the copy); a mound's end, before its copy is destroyed (the id, and the prop eid it waited for,
-// 0 for a save-loaded copy); the drain-done applied, after the sweep.
+// 0 for a save-loaded copy); the drain-done applied and its sweep done (the sweep destroys 100 copies a tick).
 using RowHook = void (*)(uint32_t id, void* actor, bool afterDrain);
 using BuriedHook = void (*)(uint32_t id, uint32_t propEid, void* prop);
 using GoneHook = void (*)(uint32_t id, uint32_t propEid);

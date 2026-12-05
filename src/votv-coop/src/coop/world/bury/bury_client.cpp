@@ -4,9 +4,11 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/element/mirror_defer.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/net_clock.h"
+#include "coop/session/net_pump.h"   // IsInAnnouncedWorld: the index is taken at the announce
 #include "coop/world/bury/bury_apply_latch.h"
 
 #include "ue_wrap/actors/prop_flags.h"
@@ -16,7 +18,9 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/dirthole_item.h"
+#include "ue_wrap/world/world_singleton.h"
 
+#include <algorithm>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -36,7 +40,8 @@ using KeyHash = coop::grime_decal_wire::PlaceKeyHash;
 struct Bound {
     ue_wrap::CachedObjRef actor;
     uint32_t propEid = 0;     // a grab mound the lane made: its prop's element id
-    bool parked = false;      // waiting for that prop's copy
+    bool parked = false;      // waiting for that prop's copy, or for it to be shown
+    bool propHere = false;    // the prop's copy is bound and waits for its reveal: not a lost prop
     bool pulled = false;      // the host pulled it out while parked: the prop is never buried
     bool saidParked = false;
 };
@@ -60,7 +65,12 @@ uint32_t g_world = 0;
 uint32_t g_bindNear = 0;   // rows bound by the radius, with no exact place
 uint32_t g_swept = 0;      // the local copies the sweep destroyed
 uint32_t g_rows = 0, g_bind = 0, g_spawned = 0, g_spawnFailed = 0, g_dupRows = 0, g_unknownOps = 0, g_buried = 0;
-uint32_t g_pulled = 0, g_pullNoProp = 0, g_lostProp = 0;
+uint32_t g_pulled = 0, g_pullNoProp = 0, g_waitedAtSnapshot = 0;   // g_waitedAtSnapshot: parked mounds when the prop snapshot ended
+std::vector<uint32_t> g_propReady;   // prop eids bound since the last tick: a mound parked for one buries at the tick, once its copy is shown
+std::vector<ue_wrap::CachedObjRef> g_sweepQueue;   // the local copies no row took, destroyed 100 a tick
+size_t g_sweepHead = 0;
+constexpr size_t kSweepPerTick = 100;
+bool g_revealAsked = false, g_revealOk = false;
 uint32_t g_nameUnresolved = 0;   // spawned copies made with no name: the row's name hash named none of the spawner's items
 std::vector<D::ItemName> g_items;   // the spawner's item names, read once per world, when a hash row needs them
 bool g_itemsRead = false, g_nameSaid = false;
@@ -106,7 +116,10 @@ void SyncWorld() {
     g_snapshotDone = false;
     g_bindNear = g_swept = 0;
     g_rows = g_bind = g_spawned = g_spawnFailed = g_dupRows = g_unknownOps = g_buried = 0;
-    g_pulled = g_pullNoProp = g_lostProp = g_nameUnresolved = 0;
+    g_pulled = g_pullNoProp = g_waitedAtSnapshot = g_nameUnresolved = 0;
+    g_propReady.clear();
+    g_sweepQueue.clear();
+    g_sweepHead = 0;
     g_items.clear();
     g_itemsRead = g_nameSaid = false;
     g_firstRowMs = 0;
@@ -184,6 +197,21 @@ void Bury(uint32_t id, void* prop) {
     else UE_LOGW("bury: the game's buryItem did not dispatch on mound id %u", id);
 }
 
+// The game's buryItem hides the prop's copy, and the mirror layer shows a copy at its reveal (coop/element/mirror_defer) with its
+// collision on: a copy buried before that is shown again. So a copy still hidden by the layer is buried when the layer reveals it
+// (OnPropRevealed); any other now.
+void BuryWhenShown(uint32_t id, uint32_t eid, void* prop) {
+    coop::mirror_defer::HideInfo info{};
+    const auto it = g_bound.find(id);
+    if (g_revealOk && it != g_bound.end() && coop::mirror_defer::HideInfoOf(eid, info)) {
+        it->second.parked = true;
+        it->second.propHere = true;
+        g_parkedByEid[eid] = id;
+        return;
+    }
+    Bury(id, prop);
+}
+
 // A spawned copy's name, from a row that carries its hash: the spawner's own item names, hashed as the host hashed its own. The
 // copy is made either way; a hash that names none is said and counted, and the copy is made with no name.
 std::string ResolveName(const N::BuryMoundRowPayload& row) {
@@ -225,10 +253,12 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     void* actor = TakeUnbound(row.cls, m.at);
     const bool spawned = actor == nullptr;
     if (spawned) {
-        coop::bury_apply_latch::Scope latch;
         if (PlaceOff()) m.at.X += 50.f;   // the red arm: the copy stands 50 cm off the row's place
         if (hashedName) m.name = ResolveName(row);
-        actor = D::Spawn(m);
+        {
+            coop::bury_apply_latch::Scope latch;   // the copy this lane makes passes the choke; nothing else does
+            actor = D::Spawn(m);
+        }
         if (!actor) {
             ++g_spawnFailed;
             if (!g_failSaid) {
@@ -251,7 +281,7 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
         Bound& mine = g_bound[row.id];
         mine.propEid = row.propEid;
         if (void* prop = coop::element::LivePropActor(row.propEid)) {
-            Bury(row.id, prop);
+            BuryWhenShown(row.id, row.propEid, prop);
         } else {
             mine.parked = true;
             g_parkedByEid[row.propEid] = row.id;
@@ -263,7 +293,6 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
 void ApplyGone(uint32_t id) {
     const auto it = g_bound.find(id);
     if (it == g_bound.end()) return;
-    coop::bury_apply_latch::Scope latch;
     if (g_goneHook) g_goneHook(id, it->second.propEid);
     if (void* mound = it->second.actor.Get()) E::DestroyActor(mound);
     if (it->second.parked) g_parkedByEid.erase(it->second.propEid);
@@ -292,7 +321,30 @@ void ApplyPulled(uint32_t id) {
     ++g_pulled;
 }
 
-// The sweep: every local mound no row took ends, unless most of this client's own were left over.
+// The sweep's end: the copies are destroyed, and the drain-done is finished for the drill's hook.
+void FinishSweep() {
+    if (g_sweepQueue.empty()) return;
+    UE_LOGI("bury: sweep done: %u mound(s) destroyed", g_swept);
+}
+
+// Destroys up to kSweepPerTick of the queued copies; when the queue is spent, the sweep is done and the drill's hook is told.
+void DrainSweep() {
+    if (g_sweepHead >= g_sweepQueue.size()) return;
+    const size_t end = std::min(g_sweepQueue.size(), g_sweepHead + kSweepPerTick);
+    for (; g_sweepHead < end; ++g_sweepHead) {
+        if (void* actor = g_sweepQueue[g_sweepHead].Get()) {
+            E::DestroyActor(actor);
+            ++g_swept;
+        }
+    }
+    if (g_sweepHead < g_sweepQueue.size()) return;
+    FinishSweep();
+    g_sweepQueue.clear();
+    g_sweepHead = 0;
+    if (g_drainHook) g_drainHook();
+}
+
+// The sweep: every local mound no row took ends (100 a tick), unless most of this client's own were left over.
 void ApplyDrainDone(uint32_t hostRows) {
     BuildIndex();
     std::vector<void*> left;
@@ -300,30 +352,58 @@ void ApplyDrainDone(uint32_t hostRows) {
         if (!h.taken)
             if (void* actor = h.ref.Get()) left.push_back(actor);
     g_swept = 0;
-    uint32_t& swept = g_swept;
     const bool valve = g_indexTotal > 0 && left.size() * 2 > g_indexTotal;
     const bool off = SweepOff();   // the red arm: nothing is destroyed
+    g_sweepQueue.clear();
+    g_sweepHead = 0;
     if (!valve && !off) {
-        coop::bury_apply_latch::Scope latch;
         for (void* actor : left) {
-            E::DestroyActor(actor);
-            ++swept;
+            ue_wrap::CachedObjRef ref;
+            ref.Set(actor);
+            g_sweepQueue.push_back(ref);
         }
     }
     g_held.clear();
     g_byPlace.clear();
     g_afterDrain = true;
     UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
-            "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u nameUnresolved=%u nearBound=%u",
+            "unbound=%zu sweepQueued=%zu buried=%u pulled=%u pullNoProp=%u waitedAtSnapshot=%u waiting=%zu nameUnresolved=%u "
+            "nearBound=%u",
             hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
             static_cast<unsigned>(g_rows * sizeof(N::BuryMoundRowPayload)),
-            static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(), swept,
-            g_buried, g_pulled, g_pullNoProp, g_lostProp, g_nameUnresolved, g_bindNear);
+            static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(),
+            g_sweepQueue.size(), g_buried, g_pulled, g_pullNoProp, g_waitedAtSnapshot, g_parkedByEid.size(), g_nameUnresolved,
+            g_bindNear);
     if (valve)
         UE_LOGW("bury: the valve held the sweep: more than half of this client's own mounds (%zu of %zu) found no row, so none is "
                 "destroyed and the world holds two of each", left.size(), g_indexTotal);
-    if (g_drainHook) g_drainHook();
     if (g_snapshotDone) OnPropSnapshotComplete();
+    if (g_sweepQueue.empty()) {   // nothing to destroy: the sweep is done at once
+        if (g_drainHook) g_drainHook();
+        return;
+    }
+    DrainSweep();
+}
+
+// The mirror layer showed a prop's copy: a mound parked for it buries it now.
+void OnPropRevealed(uint32_t eid) {
+    const auto it = g_parkedByEid.find(eid);
+    if (it == g_parkedByEid.end()) return;
+    const uint32_t id = it->second;
+    if (void* prop = coop::element::LivePropActor(eid)) Bury(id, prop);
+}
+
+// The props bound since the last tick, the next tick: by then the mirror layer has hidden a fresh spawn (it does so right after
+// the bind), so a copy it hides waits for its reveal and any other is buried.
+void DrainPropReady() {
+    std::vector<uint32_t> ready;
+    ready.swap(g_propReady);
+    for (const uint32_t eid : ready) {
+        const auto it = g_parkedByEid.find(eid);
+        if (it == g_parkedByEid.end()) continue;   // buried at its reveal meanwhile
+        const uint32_t id = it->second;
+        if (void* prop = coop::element::LivePropActor(eid)) BuryWhenShown(id, eid, prop);
+    }
 }
 
 }  // namespace
@@ -354,13 +434,31 @@ void OnMessage(const coop::bury_wire::Message& msg) {
     else ApplyPulled(msg.id);
 }
 
-void Tick() { SyncWorld(); }
+void Tick() {
+    SyncWorld();
+    if (!g_revealAsked) {
+        g_revealAsked = true;
+        g_revealOk = coop::mirror_defer::OnReveal(&OnPropRevealed);
+        if (!g_revealOk) UE_LOGE("bury: the mirror layer's reveal list is full -- a grab mound's prop is buried at once, shown or not");
+    }
+    // The index is the world-ready snapshot: taken at this client's announce, so what a world gains later is not in it. A host
+    // never announces, so this reads one atomic there.
+    if (!g_indexBuilt && coop::net_pump::HasAnnouncedWorldReady()) {
+        void* const gm = ue_wrap::world_singleton::Gamemode();
+        if (gm && coop::net_pump::IsInAnnouncedWorld(gm)) BuildIndex();
+    }
+    if (!g_propReady.empty()) DrainPropReady();
+    DrainSweep();
+}
 
 void OnPropBound(uint32_t eid, void* actor) {
+    (void)actor;   // the copy is read again at the tick: a mound is buried once the copy is shown
     if (g_parkedByEid.empty()) return;
     const auto it = g_parkedByEid.find(eid);
     if (it == g_parkedByEid.end()) return;
-    Bury(it->second, actor);
+    const auto b = g_bound.find(it->second);
+    if (b != g_bound.end()) b->second.propHere = true;
+    g_propReady.push_back(eid);
 }
 
 void SetRowHook(RowHook hook) { g_rowHook = hook; }
@@ -396,11 +494,11 @@ void OnPropSnapshotComplete() {
     g_snapshotDone = true;
     for (auto& kv : g_bound) {
         Bound& b = kv.second;
-        if (!b.parked || b.saidParked) continue;
+        if (!b.parked || b.propHere || b.saidParked) continue;
         b.saidParked = true;
-        ++g_lostProp;
-        UE_LOGW("bury: the host's prop snapshot ended and mound id %u still waits for its prop (eid %u): the prop lane lost it "
-                "(counted; the copy stays parked)", kv.first, b.propEid);
+        ++g_waitedAtSnapshot;
+        UE_LOGW("bury: the host's prop snapshot ended and mound id %u still waits for its prop (eid %u); a prop that binds later "
+                "still takes it (counted)", kv.first, b.propEid);
     }
 }
 

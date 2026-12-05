@@ -32,8 +32,10 @@ void Install(coop::net::Session* session);
 // MoundDrainDone, and the slot is LIVE: every later birth, end and pull-out goes to it at once. A slot that leaves, or whose
 // send is refused, is OFF again until its next edge.
 //
-// MTA's server sends a joiner every element it holds in one add packet, then
-// the changes (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1438); the pace is grime_decal_drain's (our reliable
+// MTA's server sends a joiner every element it holds in one add packet, built by CMapManager::SendMapInformation
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195), then the changes; the transport splits it and the client
+// shows its progress (CPacketHandler.cpp:2686-2701). A drain spans frames, so the lane queues what happens meanwhile; its pace is
+// grime_decal_drain's (our reliable
 // datagram carries 228 bytes, and a join's thousand rows in one frame would cost it).
 void Tick();
 

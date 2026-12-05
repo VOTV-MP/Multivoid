@@ -2,6 +2,7 @@
 
 #include "ue_wrap/world/dirthole_item.h"
 
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/object_index.h"
@@ -21,6 +22,9 @@ namespace OI = ue_wrap::object_index;
 namespace E  = ue_wrap::engine;
 
 const wchar_t* const kClassNames[kClassCount] = {L"dirthole_item_C", L"dirthole_item_3am_C", L"dirthole_item_goreSlither_C"};
+const wchar_t* const kClassPaths[kClassCount] = {L"/Game/objects/dirthole_item.dirthole_item_C",
+                                                  L"/Game/objects/dirthole_item_3am.dirthole_item_3am_C",
+                                                  L"/Game/objects/dirthole_item_goreSlither.dirthole_item_goreSlither_C"};
 
 // The three class names as the engine's own FNames, made once: a class compares by its name's index, so a world that reloads
 // the class at a new address still matches, and no comparison renders a name.
@@ -38,13 +42,14 @@ bool MakeNames() {
 constexpr int32_t kMaxHeld = 65536;   // a corrupt TArray count never drives a runaway loop
 constexpr size_t kMaxName = 255;
 
-R::InstanceOffset g_nameOff{L"name"};
-R::InstanceOffset g_timeOff{L"time"};
-R::InstanceOffset g_sOff{L"s"};
-R::InstanceOffset g_acOff{L"ac"};
+// A property's offset is cached for ONE class, so each of the three mound classes keeps its own: a list that alternates them
+// re-walks no class's properties.
+struct ClassOffsets {
+    R::InstanceOffset name{L"name"}, time{L"time"}, s{L"s"}, ac{L"ac"};
+    R::BoolOffset grab{L"grab"}, showItem{L"showItem"};
+};
+ClassOffsets g_off[kClassCount];
 R::InstanceOffset g_heldOff{L"allDirtholeItems"};
-R::BoolOffset g_grabOff{L"grab"};
-R::BoolOffset g_showOff{L"showItem"};
 
 template <class T>
 bool ReadAt(void* obj, R::InstanceOffset& off, T& out) {
@@ -144,7 +149,7 @@ ReadState ReadPartial(void* mound, Mound& out) {
     if (E::TryGetActorRotation(mound, rot)) out.yaw = rot.Yaw;
     else out.unread |= kUnreadYaw;
     R::FName name{};
-    const std::wstring wide = ReadAt(mound, g_nameOff, name) ? R::ToString(name) : std::wstring();
+    const std::wstring wide = ReadAt(mound, g_off[cls].name, name) ? R::ToString(name) : std::wstring();
     if (wide.empty()) {
         out.unread |= kUnreadName;
     } else {
@@ -155,10 +160,10 @@ ReadState ReadPartial(void* mound, Mound& out) {
         if (out.nameAscii)
             for (wchar_t c : wide) out.name.push_back(static_cast<char>(c));
     }
-    if (!ReadAt(mound, g_timeOff, out.time)) out.unread |= kUnreadTime;
-    if (!ReadAt(mound, g_sOff, out.s)) out.unread |= kUnreadS;
-    if (!ReadBool(mound, g_grabOff, out.grab)) out.unread |= kUnreadGrab;
-    if (!ReadBool(mound, g_showOff, out.showItem)) out.unread |= kUnreadShowItem;
+    if (!ReadAt(mound, g_off[cls].time, out.time)) out.unread |= kUnreadTime;
+    if (!ReadAt(mound, g_off[cls].s, out.s)) out.unread |= kUnreadS;
+    if (!ReadBool(mound, g_off[cls].grab, out.grab)) out.unread |= kUnreadGrab;
+    if (!ReadBool(mound, g_off[cls].showItem, out.showItem)) out.unread |= kUnreadShowItem;
     return out.unread == 0 ? ReadState::Whole : ReadState::Partial;
 }
 
@@ -194,7 +199,8 @@ bool ReadItemNames(std::vector<ItemName>& out) {
 
 void* AcOf(void* mound) {
     void* ac = nullptr;
-    return (ReadAt(mound, g_acOff, ac) && ac && R::IsLive(ac)) ? ac : nullptr;
+    const int cls = ClassIndexOf(mound);
+    return (cls >= 0 && ReadAt(mound, g_off[cls].ac, ac) && ac && R::IsLive(ac)) ? ac : nullptr;
 }
 
 // The array is a UPROPERTY of the gamemode, so the collector nulls an entry whose actor is pending kill and an entry still set is
@@ -211,14 +217,16 @@ bool ReadHeld(std::vector<void*>& out) {
 
 void* Spawn(const Mound& m) {
     const wchar_t* const clsName = ClassName(m.cls);
-    void* const cls = clsName ? OI::ClassByName(clsName) : nullptr;
+    // A class loaded already resolves by name; one the level has not loaded (the 3am and goreSlither mounds are rare) loads by its path.
+    void* cls = clsName ? OI::ClassByName(clsName) : nullptr;
+    if (!cls && clsName) cls = ue_wrap::asset_load::LoadObjectByPath(kClassPaths[m.cls]);
     if (!cls) return nullptr;
     const ue_wrap::FRotator rot{0.f, m.yaw, 0.f};
     void* const actor = E::BeginDeferredSpawn(cls, m.at, rot);
     if (!actor) return nullptr;
     const R::FName fname = ue_wrap::fname_utils::StringToFName(std::wstring(m.name.begin(), m.name.end()));
-    if (!WriteAt(actor, g_nameOff, fname) || !WriteAt(actor, g_timeOff, m.time) || !WriteAt(actor, g_sOff, m.s) ||
-        !WriteBool(actor, g_grabOff, m.grab) || !WriteBool(actor, g_showOff, m.showItem)) {
+    if (!WriteAt(actor, g_off[m.cls].name, fname) || !WriteAt(actor, g_off[m.cls].time, m.time) || !WriteAt(actor, g_off[m.cls].s, m.s) ||
+        !WriteBool(actor, g_off[m.cls].grab, m.grab) || !WriteBool(actor, g_off[m.cls].showItem, m.showItem)) {
         if (E::FinishDeferredSpawn(actor, m.at, rot)) E::DestroyActor(actor);   // a begun actor is finished, then ended: never left half made
         return nullptr;
     }

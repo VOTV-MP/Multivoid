@@ -14,6 +14,7 @@
 #include "ue_wrap/world/dirthole_item.h"
 
 #include <atomic>
+#include <chrono>
 #include <cstdint>
 #include <vector>
 
@@ -42,6 +43,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 uint64_t g_refused[kRowCount] = {};
 bool g_said[kRowCount][kClasses] = {};
 std::vector<ue_wrap::CachedObjRef> g_destroyNext;   // the copies a cancelled BeginPlay left: destroyed at the next tick
+std::chrono::steady_clock::time_point g_rateAt{};   // the cancelled-tick rate is said once a minute: when the minute began,
+uint64_t g_rateMark = 0;                           // and how many ticks were cancelled by then
 
 bool OnClient() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -89,6 +92,26 @@ sg::Verdict OnTimerPre(const sg::Call& call) {
     if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object)) return sg::Verdict::Run;
     Refused(kTimerRow, -1, "the garbage spawner's timer");
     return sg::Verdict::Cancel;
+}
+
+// What the tick gates cost a client: a held mound's tick is cancelled at the gate every frame, so the count of them in the last
+// minute, as a rate, is said once a minute while it is not zero.
+void SayTickRate() {
+    const auto now = std::chrono::steady_clock::now();
+    const uint64_t total = g_refused[kTickRow] + g_refused[kSlitherRow];
+    if (g_rateAt.time_since_epoch().count() == 0) {
+        g_rateAt = now;
+        g_rateMark = total;
+        return;
+    }
+    const long long secs = std::chrono::duration_cast<std::chrono::seconds>(now - g_rateAt).count();
+    if (secs < 60) return;
+    const uint64_t cancelled = total - g_rateMark;
+    if (cancelled != 0)
+        UE_LOGI("bury: the client choke cancelled %llu mound tick(s) in %lld s (%.1f a second)", static_cast<unsigned long long>(cancelled),
+                secs, static_cast<double>(cancelled) / static_cast<double>(secs));
+    g_rateAt = now;
+    g_rateMark = total;
 }
 
 struct Watch { const ue_wrap::facts::Function* row; int tag; sg::PreFn pre; };
@@ -147,6 +170,8 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_refused[kBegin]), static_cast<unsigned long long>(g_refused[kTickRow]),
                 static_cast<unsigned long long>(g_refused[kSlitherRow]), static_cast<unsigned long long>(g_refused[kTimerRow]));
     for (uint64_t& n : g_refused) n = 0;
+    g_rateAt = {};
+    g_rateMark = 0;
     for (auto& row : g_said)
         for (bool& said : row) said = false;
     g_destroyNext.clear();
@@ -160,7 +185,9 @@ void Tick() {
         for (const ue_wrap::CachedObjRef& ref : now)
             if (ref.Alive()) ue_wrap::engine::DestroyActor(ref.Get());
     }
-    if (g_settled || !OnClient()) return;
+    if (!OnClient()) return;
+    SayTickRate();
+    if (g_settled) return;
     int live = 0, pending = 0;
     for (int i = 0; i < kRowCount; ++i) {
         if (g_reg[i] == Reg::Pending) ++pending;

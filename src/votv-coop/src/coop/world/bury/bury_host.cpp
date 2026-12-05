@@ -16,6 +16,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
@@ -64,12 +65,15 @@ struct Slot {
 struct Entry {
     ue_wrap::CachedObjRef ref;
     uint32_t id = 0;
+    int32_t serial = 0;   // the actor's object-slot serial at the meeting: an end of another life at that address does not match it
 };
 
 coop::net::Session* g_session = nullptr;
 Slot g_slots[N::kMaxPeers];
 std::unordered_map<uint32_t, Entry> g_byId;
 std::unordered_map<void*, uint32_t> g_byActor;   // an address as an identity; the entry's ref says whether it is still the actor
+// A lane-local u32 per mound, never reused in a session (MTA's one 16-bit element id space reuses an id after a delay,
+// reference/mtasa-blue/Shared/mods/deathmatch/logic/CIdArray.cpp:47): a never-reused id has no stale-id alias to guard.
 uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 bool g_endSubscribed = false;
@@ -133,6 +137,7 @@ uint32_t Meet(void* actor) {
     if (D::ClassIndexOf(actor) < 0) return 0;
     Entry e;
     e.ref.Set(actor);
+    e.serial = ue_wrap::reflection::SlotSerial(e.ref.Idx());
     e.id = g_nextId++;
     g_byId[e.id] = e;
     g_byActor[actor] = e.id;
@@ -287,6 +292,13 @@ void OnMoundEnd(const DS::ActorEnd& end) {
     const auto at = g_byActor.find(end.actor);
     if (at == g_byActor.end()) return;
     const uint32_t id = at->second;
+    const auto e = g_byId.find(id);
+    const bool sameActor = e != g_byId.end() && e->second.ref.Raw() == end.actor;
+    // An end carries the slot's serial: one of another life at this address (a destroyed mound's, with a new mound standing here
+    // before the drain) is not this mound's. A serial that was never drawn (0) on either side matches.
+    if (sameActor && end.actorSerial != 0 && e->second.serial != 0 && end.actorSerial != e->second.serial) return;
+    g_byActor.erase(at);
+    if (!sameActor) return;
     if (end.streamedOut) {
         ++g_streamedOut;
         if (!g_streamSaid) {
@@ -294,10 +306,6 @@ void OnMoundEnd(const DS::ActorEnd& end) {
             UE_LOGI("bury: a host mound's level streamed out -- its mound ends (counted; none was measured before)");
         }
     }
-    const auto e = g_byId.find(id);
-    const bool same = e != g_byId.end() && e->second.ref.Raw() == end.actor;
-    g_byActor.erase(at);
-    if (!same) return;
     g_byId.erase(e);
     AnnounceOp(N::bury_op::kMoundGone, id);
 }
@@ -311,8 +319,25 @@ struct PullPre {
 PullPre g_pullPre[8];
 int g_pullDepth = 0;
 
+bool g_pullFullSaid = false;
+
+// An entry of the same mound still here is a call whose POST never ran (the gate runs none after a cancelled or faulted body):
+// pullOut does not nest on one mound, so the next PRE drops it. A full stack is said once.
 sg::Verdict OnPullPre(const sg::Call& call) {
-    if (!OnHost() || !call.object || g_pullDepth >= 8) return sg::Verdict::Run;
+    if (!OnHost() || !call.object) return sg::Verdict::Run;
+    for (int i = 0; i < g_pullDepth; ++i) {
+        if (g_pullPre[i].object != call.object) continue;
+        for (int j = i; j + 1 < g_pullDepth; ++j) g_pullPre[j] = g_pullPre[j + 1];
+        --g_pullDepth;
+        break;
+    }
+    if (g_pullDepth >= 8) {
+        if (!g_pullFullSaid) {
+            g_pullFullSaid = true;
+            UE_LOGW("bury: eight pullOut calls are open at once: a pull-out past them is not announced (said once)");
+        }
+        return sg::Verdict::Run;
+    }
     g_pullPre[g_pullDepth++] = {call.object, D::AcOf(call.object) != nullptr};
     return sg::Verdict::Run;
 }

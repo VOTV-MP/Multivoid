@@ -87,10 +87,8 @@ bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
 // output rides the prop pipeline back to the client. The toolgun spawner is deliberately not
 // suppressed: toolgun fire is a per-shot local player action (augment single player, route
 // per player inside its systems), and its spawn output is captured by the init observer on
-// the firing peer and broadcast from there. The underground garbage spawner is deliberately
-// unsuppressed too: it mints only buried-item mounds, not chip piles, outside the snapshot
-// and broadcast universe entirely, so suppressing it deleted the client's per-peer loot
-// mounds with no host replacement; dirt holes are per-peer local by design. All three use
+// the firing peer and broadcast from there. The underground garbage spawner is not a row here: its mounds are the host's
+// (coop/world/bury drains them to every joiner), and a client's own spawner timer is refused by that lane's choke. All three use
 // one shared callback that role-gates on the client and returns true, cancel-throttled per
 // class to keep the log readable while still proving the path fires.
 
