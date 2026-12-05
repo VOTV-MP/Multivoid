@@ -90,6 +90,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SleepState:
     case ReliableKind::PlayerInventoryBlob:
     case ReliableKind::KerfurCommand:
+    case ReliableKind::BuryAsk:           // a client's dig: the host judges it and makes the hole
     case ReliableKind::GrabIntent:
     case ReliableKind::ThrowIntent:
     case ReliableKind::SkinChange:
@@ -327,6 +328,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::DecalBind:
     case ReliableKind::DecalDrainDone:
     case ReliableKind::BuryState:
+    case ReliableKind::BuryAnswer:
     case ReliableKind::ShotEffect:
         return ClientAuthorship::Host;
     }

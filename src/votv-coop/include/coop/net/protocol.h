@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 645;
+inline constexpr uint16_t kProtocolVersion = 646;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1754,11 +1754,23 @@ enum class ReliableKind : uint16_t {
     // edge; the client may sweep the decals the host no longer holds (coop/interactables/grime_decal_client). Never relayed;
     // not pre-world. DecalDrainDonePayload.
     DecalDrainDone = 380,
-    // HOST->CLIENT: the host's buried-item mounds (coop/world/bury): one mound's row (its lane-local id, class, place, name and
-    // the buried prop's eid), its end, its pull-out, and the end of a joiner's drain of every mound the host holds. The first
-    // byte of the payload is the op (bury_op); BuryMoundRowPayload, BuryMoundIdPayload, BuryDrainDonePayload. Never relayed;
-    // not pre-world. Late join: the drain is the join's answer, a row per held mound, then the drain-done.
+    // HOST->CLIENT: the host's buried-item mounds and the holes dug in them (coop/world/bury): one mound's row (its lane-local id,
+    // class, place, name and the buried prop's eid), its end, its pull-out, and the end of a joiner's drain of every mound the host
+    // holds; then one hole's birth (its id, class, matType, place, rotation, scale and age), its end, and the end of the drain of
+    // every hole. The first byte of the payload is the op (bury_op); BuryMoundRowPayload, BuryHoleBornPayload, BuryIdPayload,
+    // BuryDrainDonePayload. Never relayed; not pre-world. Late join: the drain is the join's answer, a row per held mound and its
+    // drain-done, then a row per living hole and its drain-done.
     BuryState = 381,
+    // CLIENT->HOST: a client's dig (coop/world/bury): the hole its own game made for its own shovel or rake, named by its class,
+    // its matType, its place, its rotation and its scale, under a request id an answer names. The host judges it (the hand, the
+    // reach, the pace, the count, the ground) and, on a grant, makes the hole itself: the host's hole is the effect, and no answer
+    // is sent. The first byte of the payload is the op (bury_ask_op); BuryDigAskPayload. Never relayed; not pre-world. Late join:
+    // none, a dig is an act; the holes it made reach a joiner as the drain's HoleBorn rows.
+    BuryAsk = 382,
+    // HOST->CLIENT: the host's refusal of one BuryAsk, by its request id and a reason (bury_reason); the client says the reason's
+    // fixed text. The first byte of the payload is the op (bury_answer_op); BuryRefusedPayload. Never relayed; not pre-world.
+    // Late join: none, an answer names a request of this session.
+    BuryAnswer = 383,
     // HOST->CLIENTS: a hosted effect's look (coop/shots/shot_effect.h): the host made an effect row's effect on the prop
     // `targetEid` (the zero-g gun's floating component), and the prop's component exists only where it is added, so each peer
     // adds its look to its own copy: the row, the shooter's slot, the shot's number and the prop's element id. Host authored: a
@@ -4090,6 +4102,9 @@ inline constexpr uint8_t kMoundRow = 1;        // a mound the host holds: its id
 inline constexpr uint8_t kMoundGone = 2;       // the mound ended on the host
 inline constexpr uint8_t kMoundPulled = 3;     // the host's mound gave up the prop buried in it (before its MoundGone)
 inline constexpr uint8_t kMoundDrainDone = 4;  // the last row of a joiner's drain
+inline constexpr uint8_t kHoleBorn = 5;        // a hole the host's world holds: its id, class, matType, place, rotation, scale, age
+inline constexpr uint8_t kHoleGone = 6;        // the hole ended on the host
+inline constexpr uint8_t kHoleDrainDone = 7;   // the last hole of a joiner's drain, which follows its mounds' drain-done
 }  // namespace bury_op
 // The mound classes a row names, by index: dirthole_item_C, dirthole_item_3am_C, dirthole_item_goreSlither_C.
 inline constexpr uint8_t kBuryClassCount = 3;
@@ -4121,18 +4136,82 @@ struct BuryMoundRowPayload {
     char     name[kBuryNameMax];  // 64 -- the item's name, UTF-8
 };
 static_assert(sizeof(BuryMoundRowPayload) == 102, "BuryMoundRowPayload must be 102 bytes");
-// A mound's end or pull-out (BuryState op 2, op 3): the op and the id.
-struct BuryMoundIdPayload {
-    uint8_t  op;  // 1 -- bury_op::kMoundGone or kMoundPulled
+// A mound's end or pull-out, or a hole's end (BuryState op 2, op 3, op 6): the op and the id.
+struct BuryIdPayload {
+    uint8_t  op;  // 1 -- bury_op::kMoundGone, kMoundPulled or kHoleGone
     uint32_t id;  // 4 -- the lane-local id
 };
-static_assert(sizeof(BuryMoundIdPayload) == 5, "BuryMoundIdPayload must be 5 bytes");
-// The last row of a joiner's drain (BuryState op 4): `rows` MoundRows were sent in it.
+static_assert(sizeof(BuryIdPayload) == 5, "BuryIdPayload must be 5 bytes");
+// The last row of a joiner's drain of mounds (BuryState op 4) or of holes (op 7): `rows` rows were sent in it.
 struct BuryDrainDonePayload {
-    uint8_t  op;    // 1 -- bury_op::kMoundDrainDone
+    uint8_t  op;    // 1 -- bury_op::kMoundDrainDone or kHoleDrainDone
     uint32_t rows;  // 4 -- the rows sent
 };
 static_assert(sizeof(BuryDrainDonePayload) == 5, "BuryDrainDonePayload must be 5 bytes");
+// The hole classes a HoleBorn and a dig name, by index: dirthole_C (the shovel's, a zombie's, a funguy's, a goreSlither's) and
+// dirthole_rake_C.
+inline constexpr uint8_t kBuryHoleClassCount = 2;
+// A hole's matType (dirthole's construction picks its material by it): 0 dirt or grass, 1 gravel, 2 sand.
+inline constexpr uint8_t kBuryMatTypeCount = 3;
+// The scale a hole carries is one number, the actor's X scale: the shovel and the rake make 1, a funguy 0.5 to 1.5, a zombie 2.
+inline constexpr float kBuryHoleScaleMax = 10.f;
+// One hole (BuryState op 5). `id` is the host's lane-local id, never reused in a session, drawn from the counter the mounds' ids come
+// from. `rot` is the actor's pitch, yaw and roll in degrees; `age` the seconds the hole has stood (its life is 300).
+struct BuryHoleBornPayload {
+    uint8_t  op;        // 1  -- bury_op::kHoleBorn
+    uint32_t id;        // 4  -- the lane-local id, non-zero
+    uint8_t  cls;       // 1  -- the class index, below kBuryHoleClassCount
+    uint8_t  matType;   // 1  -- below kBuryMatTypeCount
+    uint16_t pad;       // 2  -- zero
+    float    place[3];  // 12 -- the actor's location
+    float    rot[3];    // 12 -- pitch, yaw, roll
+    float    scale;     // 4  -- above 0 and at most kBuryHoleScaleMax
+    float    age;       // 4  -- 0 to a million seconds
+};
+static_assert(sizeof(BuryHoleBornPayload) == 41, "BuryHoleBornPayload must be 41 bytes");
+
+// BuryAsk's ops (the payload's first byte). 0 is no op.
+namespace bury_ask_op {
+inline constexpr uint8_t kDig = 1;  // a client's own game made a hole for its shovel or rake: the host judges it and makes the hole
+}  // namespace bury_ask_op
+// A client's dig (BuryAsk op 1). `requestId` is the client's, non-zero, and the answer to this ask names it. The fields are the hole
+// the client's own game made, read from it: what the host makes on a grant.
+struct BuryDigAskPayload {
+    uint8_t  op;         // 1  -- bury_ask_op::kDig
+    uint32_t requestId;  // 4  -- non-zero
+    uint8_t  cls;        // 1  -- below kBuryHoleClassCount
+    uint8_t  matType;    // 1  -- below kBuryMatTypeCount
+    uint16_t pad;        // 2  -- zero
+    float    place[3];   // 12 -- the hole's location
+    float    rot[3];     // 12 -- pitch, yaw, roll
+    float    scale;      // 4  -- above 0 and at most kBuryHoleScaleMax
+};
+static_assert(sizeof(BuryDigAskPayload) == 37, "BuryDigAskPayload must be 37 bytes");
+
+// BuryAnswer's ops (the payload's first byte). 0 is no op.
+namespace bury_answer_op {
+inline constexpr uint8_t kRefused = 1;  // the host did not do what the ask named
+}  // namespace bury_answer_op
+// Why the host refused (BuryRefusedPayload.reason); the client says a fixed text for each. 0 is no reason.
+namespace bury_reason {
+inline constexpr uint8_t kFar = 1;     // the place is past the sender's reach
+inline constexpr uint8_t kFast = 2;    // the sender's last dig is too near in time
+inline constexpr uint8_t kCap = 3;     // the sender's living holes are at their count
+inline constexpr uint8_t kHand = 4;    // the sender's hand has not held the tool
+inline constexpr uint8_t kGround = 5;  // the ground at the place is not one the dig takes
+inline constexpr uint8_t kDead = 6;    // the hole the ask names is gone
+inline constexpr uint8_t kClass = 7;   // the item is not the class the hand held
+inline constexpr uint8_t kErie = 8;    // an erie plush has no lane here
+inline constexpr uint8_t kPlant = 9;   // a plant has no lane in a hole
+inline constexpr uint8_t kCount = 10;  // one past the last reason
+}  // namespace bury_reason
+// One refusal (BuryAnswer op 1): the request it answers, and why.
+struct BuryRefusedPayload {
+    uint8_t  op;         // 1 -- bury_answer_op::kRefused
+    uint32_t requestId;  // 4 -- the ask's, non-zero
+    uint8_t  reason;     // 1 -- a bury_reason below kCount, not 0
+};
+static_assert(sizeof(BuryRefusedPayload) == 6, "BuryRefusedPayload must be 6 bytes");
 
 // The payload of the keyed monotone-decreasing window dirt scalar (WindowCleanState): the window's Key, the value, and
 // adopt: 0 applies the minimum of local and wire, 1 (a host snapshot, trusted from slot 0 only) writes the value as is.

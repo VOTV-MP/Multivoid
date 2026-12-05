@@ -110,9 +110,9 @@ bool HandleKerfurCommandEvent(net::Session& session,
 bool HandleShotsEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg);
 
-// Bury family: the host's buried-item mounds (BuryState), host to clients. The case checks the role and the sender here
-// (coop/world/bury/bury_wire is the receive boundary: the op, the length and every field) and counts what it drops; the
-// receiver behind it is coop/world/bury/bury_client.
+// Bury family: the host's buried-item mounds and holes (BuryState, BuryAnswer), host to clients, and a client's dig (BuryAsk). The
+// case checks the role and the sender here (coop/world/bury/bury_wire is the receive boundary: the op, the length and every field)
+// and counts what it drops; the receivers behind it are coop/world/bury/bury_client, bury_hole_client and bury_hole_host.
 bool HandleBuryEvent(net::Session& session,
                      const net::Session::ReliableMessage& msg);
 

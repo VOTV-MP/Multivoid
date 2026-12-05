@@ -119,6 +119,10 @@ inline Lane LaneForKind(ReliableKind k) {
     // A mound's row, its end and its pull-out are one ordered stream: an end must not pass its row, nor a prop's birth on
     // this lane pass the row that names its eid.
     case ReliableKind::BuryState:      return Lane::Default;
+    // A client's dig rides the lane of its hand announce (HandItem is the default arm): the host applies the hold the sender
+    // announced ahead of the ask before it judges the hand. The answer rides with the state it answers.
+    case ReliableKind::BuryAsk:        return Lane::Default;
+    case ReliableKind::BuryAnswer:     return Lane::Default;
     default:                           return Lane::Default;
     }
 }
@@ -158,7 +162,8 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     case ReliableKind::WindowCleanState:  // symmetric
     case ReliableKind::WindowStroke:      // presser-authored
     // GrimeState is not relayable: a client's fall is an ask the host judges (grime_judge), and the host sends it on itself.
-    // BuryState is not relayable: the host holds the mounds and sends every row itself; a client authors none.
+    // BuryState is not relayable: the host holds the mounds and the holes and sends every row itself; a client authors none.
+    // BuryAsk is not relayable either: a dig is an ask the host judges, and the host makes the hole itself; BuryAnswer is the host's.
     case ReliableKind::TrashPileState:    // symmetric
     case ReliableKind::FireflySpawn:      // each peer spawns near its own camera and shares
     case ReliableKind::OwnerEntitySpawn:  // each peer owns its stalker; every peer must see it
@@ -243,7 +248,7 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     case ReliableKind::CommandReply:
     // PropDriveEnd stays gated: it names a prop by eid, which a joiner has only after its world is up,
     // and the world-ready replay re-sends every driven prop's pose in any case. The syncer pair likewise.
-    // BuryState stays gated: its rows name mounds of a world the joiner has only once it is up, and the slot's drain starts at
+    // BuryState stays gated: its rows name mounds and holes of a world the joiner has only once it is up, and the slot's drain starts at
     // its world-ready edge.
         return true;
     default:

@@ -49,6 +49,23 @@ const char* RowRefusal(const N::BuryMoundRowPayload& r) {
     return nullptr;
 }
 
+bool RotationOk(const float (&v)[3]) {
+    for (float c : v)
+        if (!std::isfinite(c) || std::fabs(c) > kMaxYaw) return false;
+    return true;
+}
+
+// A hole's fields shared by a HoleBorn and a dig: the class and matType indices, padding, place, rotation and scale. The refusal or null.
+const char* HoleFieldsRefusal(uint8_t cls, uint8_t matType, uint16_t pad, const float (&place)[3], const float (&rot)[3], float scale) {
+    if (cls >= N::kBuryHoleClassCount) return "a hole of a class nobody names";
+    if (matType >= N::kBuryMatTypeCount) return "a hole of a matType nobody names";
+    if (pad != 0) return "a hole with padding set that is not the wire's";
+    if (!PlaceOk(place)) return "a hole whose place is not finite or past the world bound";
+    if (!RotationOk(rot)) return "a hole whose rotation is not finite or past a full turn either way";
+    if (!std::isfinite(scale) || scale <= 0.f || scale > N::kBuryHoleScaleMax) return "a hole whose scale is not above 0 and within the wire's bound";
+    return nullptr;
+}
+
 }  // namespace
 
 bool Admit(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Message& out) {
@@ -66,22 +83,82 @@ bool Admit(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Mess
         return true;
     case N::bury_op::kMoundGone:
     case N::bury_op::kMoundPulled: {
-        if (len != sizeof(N::BuryMoundIdPayload)) return Refuse(slot, "a mound end or pull-out whose length is not its op's");
-        N::BuryMoundIdPayload p{};
+        if (len != sizeof(N::BuryIdPayload)) return Refuse(slot, "a mound end or pull-out whose length is not its op's");
+        N::BuryIdPayload p{};
         std::memcpy(&p, payload, sizeof(p));
         if (p.id == 0) return Refuse(slot, "a mound end or pull-out with no id");
         out.id = p.id;
         return true;
     }
-    case N::bury_op::kMoundDrainDone: {
-        if (len != sizeof(N::BuryDrainDonePayload)) return Refuse(slot, "a mound drain-done whose length is not its op's");
+    case N::bury_op::kMoundDrainDone:
+    case N::bury_op::kHoleDrainDone: {
+        if (len != sizeof(N::BuryDrainDonePayload)) return Refuse(slot, "a drain-done whose length is not its op's");
         N::BuryDrainDonePayload p{};
         std::memcpy(&p, payload, sizeof(p));
         out.rows = p.rows;
         return true;
     }
+    case N::bury_op::kHoleBorn:
+        if (len != sizeof(N::BuryHoleBornPayload)) return Refuse(slot, "a hole row whose length is not a row's");
+        std::memcpy(&out.hole, payload, sizeof(out.hole));
+        if (out.hole.id == 0) return Refuse(slot, "a hole row with no id");
+        if (const char* why = HoleFieldsRefusal(out.hole.cls, out.hole.matType, out.hole.pad, out.hole.place, out.hole.rot, out.hole.scale))
+            return Refuse(slot, why);
+        if (!std::isfinite(out.hole.age) || out.hole.age < 0.f || out.hole.age > kMaxSeconds)
+            return Refuse(slot, "a hole row whose age is not finite or outside 0 to a million seconds");
+        out.id = out.hole.id;
+        return true;
+    case N::bury_op::kHoleGone: {
+        if (len != sizeof(N::BuryIdPayload)) return Refuse(slot, "a hole end whose length is not its op's");
+        N::BuryIdPayload p{};
+        std::memcpy(&p, payload, sizeof(p));
+        if (p.id == 0) return Refuse(slot, "a hole end with no id");
+        out.id = p.id;
+        return true;
+    }
     default:
         return Refuse(slot, "a mound message of an op nobody knows");
+    }
+}
+
+bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Ask& out) {
+    if (!hostRole) return Refuse(slot, "a bury ask received on a client");
+    if (slot == 0 || slot >= coop::players::kMaxPeers) return Refuse(slot, "a bury ask that is not from a client's slot");
+    if (!payload || len < 1) return Refuse(slot, "a bury ask with no op");
+    out = Ask{};
+    out.op = payload[0];
+    switch (out.op) {
+    case N::bury_ask_op::kDig:
+        if (len != sizeof(N::BuryDigAskPayload)) return Refuse(slot, "a dig ask whose length is not an ask's");
+        std::memcpy(&out.dig, payload, sizeof(out.dig));
+        if (out.dig.requestId == 0) return Refuse(slot, "a dig ask with no request id");
+        if (const char* why = HoleFieldsRefusal(out.dig.cls, out.dig.matType, out.dig.pad, out.dig.place, out.dig.rot, out.dig.scale))
+            return Refuse(slot, why);
+        return true;
+    default:
+        return Refuse(slot, "a bury ask of an op nobody knows");
+    }
+}
+
+bool AdmitAnswer(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Answer& out) {
+    if (hostRole) return Refuse(slot, "a bury answer received on the host");
+    if (slot != 0) return Refuse(slot, "a bury answer that is not the host's");
+    if (!payload || len < 1) return Refuse(slot, "a bury answer with no op");
+    out = Answer{};
+    out.op = payload[0];
+    switch (out.op) {
+    case N::bury_answer_op::kRefused: {
+        if (len != sizeof(N::BuryRefusedPayload)) return Refuse(slot, "a bury refusal whose length is not its op's");
+        N::BuryRefusedPayload p{};
+        std::memcpy(&p, payload, sizeof(p));
+        if (p.requestId == 0) return Refuse(slot, "a bury refusal with no request id");
+        if (p.reason == 0 || p.reason >= N::bury_reason::kCount) return Refuse(slot, "a bury refusal of a reason nobody names");
+        out.requestId = p.requestId;
+        out.reason = p.reason;
+        return true;
+    }
+    default:
+        return Refuse(slot, "a bury answer of an op nobody knows");
     }
 }
 

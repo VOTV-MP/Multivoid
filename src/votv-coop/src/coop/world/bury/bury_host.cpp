@@ -219,7 +219,7 @@ Sent SendRow(int slot, uint32_t id, bool final) {
 }
 
 bool SendOp(int slot, uint8_t op, uint32_t id) {
-    N::BuryMoundIdPayload p{op, id};
+    N::BuryIdPayload p{op, id};
     return g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &p, sizeof(p));
 }
 
