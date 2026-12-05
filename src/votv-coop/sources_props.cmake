@@ -18,6 +18,8 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_nest.cpp
     src/coop/props/prop_act_fire.cpp
     src/coop/props/prop_act_fire_state.cpp
+    src/coop/props/prop_act_fire_ask.cpp
+    src/coop/props/prop_act_fire_ask_host.cpp
     src/coop/props/prop_act_rune.cpp
     src/coop/props/prop_act_hive.cpp
     src/coop/props/prop_act_switch.cpp

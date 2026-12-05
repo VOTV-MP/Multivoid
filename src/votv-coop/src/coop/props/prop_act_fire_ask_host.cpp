@@ -1,9 +1,9 @@
-// coop/world/salt_rocket_ignite_host.cpp -- see coop/world/salt_rocket_ignite.h: the host half. The receive edge,
+// coop/world/prop_act_fire_ask_host.cpp -- see coop/props/prop_act_fire_ask.h: the host half. The receive edge,
 // the per-sender queues and the judge.
 
-#include "coop/world/salt_rocket_ignite.h"
+#include "coop/props/prop_act_fire_ask.h"
 
-#include "salt_rocket_ignite_detail.h"  // co-located private header (src tree, not include/)
+#include "prop_act_fire_ask_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
@@ -24,7 +24,7 @@
 #include <cstring>
 #include <string>
 
-namespace coop::salt_rocket_ignite {
+namespace coop::prop_act_fire_ask {
 namespace {
 
 namespace EL = coop::element;
@@ -62,7 +62,7 @@ coop::net::Served Refused(uint8_t slot, Refusal r) {
 
 // One intent at its sender's queue head: the rocket, that the sender lives, its reach, the tool its hand held, then
 // the verb run on the host's copy. A hand state still owed holds the head, as the explosion lane's judge holds its
-// launcher check. The shape is MTA's request, check, perform of Packet_Vehicle_InOut (see salt_rocket_ignite.h).
+// launcher check. The shape is MTA's request, check, perform of Packet_Vehicle_InOut (see prop_act_fire_ask.h).
 coop::net::Served Judge(coop::net::Session& s, uint8_t slot, const detail::Item& it) {
     const coop::net::PropIgniteIntentPayload& p = it.p;
     void* rocket = ResolveRocket(p);
@@ -134,4 +134,4 @@ void OnIntentReceived(int senderSlot, const uint8_t* bytes, uint16_t len) {
         detail::Refuse(slot, Refusal::QueueFull);
 }
 
-}  // namespace coop::salt_rocket_ignite
+}  // namespace coop::prop_act_fire_ask

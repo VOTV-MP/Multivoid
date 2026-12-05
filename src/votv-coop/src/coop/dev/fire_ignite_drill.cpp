@@ -17,7 +17,7 @@
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
 #include "coop/world/explosion_sync.h"
 #include "coop/world/salt_rocket_flight.h"
-#include "coop/world/salt_rocket_ignite.h"
+#include "coop/props/prop_act_fire_ask.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_fire.h"
@@ -47,7 +47,7 @@ namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
 namespace XD  = coop::dev::explosion_drill::detail;
 namespace SRF = coop::salt_rocket_flight;
-namespace SRI = coop::salt_rocket_ignite;
+namespace SRI = coop::prop_act_fire_ask;
 
 constexpr const wchar_t* kRocketCls    = L"prop_saltrocket_C";
 constexpr const wchar_t* kRocketPath   = L"/Game/objects/prop_saltrocket.prop_saltrocket_C";

@@ -17,7 +17,7 @@ namespace coop::dev::hostile_drill::ignite {
 namespace detail {
 namespace {
 
-using Refusal = coop::salt_rocket_ignite::Refusal;
+using Refusal = coop::prop_act_fire_ask::Refusal;
 constexpr Refusal kNone = Refusal::Count;
 
 // The arms: the client's hand, the messages it sends, then the host's expected deltas (the lights performed by verb,

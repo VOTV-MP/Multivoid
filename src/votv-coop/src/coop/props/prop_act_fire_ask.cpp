@@ -1,9 +1,9 @@
-// coop/world/salt_rocket_ignite.cpp -- see coop/world/salt_rocket_ignite.h: the gate rows, the client half and the
-// lifecycle. The host half is salt_rocket_ignite_host.cpp.
+// coop/world/prop_act_fire_ask.cpp -- see coop/props/prop_act_fire_ask.h: the gate rows, the client half and the
+// lifecycle. The host half is prop_act_fire_ask_host.cpp.
 
-#include "coop/world/salt_rocket_ignite.h"
+#include "coop/props/prop_act_fire_ask.h"
 
-#include "salt_rocket_ignite_detail.h"  // co-located private header (src tree, not include/)
+#include "prop_act_fire_ask_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
@@ -28,7 +28,7 @@
 #include <cstring>
 #include <string>
 
-namespace coop::salt_rocket_ignite {
+namespace coop::prop_act_fire_ask {
 namespace {
 
 namespace EL = coop::element;
@@ -36,12 +36,12 @@ namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 namespace sg = ue_wrap::script_gate;
 
-UE_FACT_FN(kRowAttempt, "salt_rocket", L"prop_saltrocket_C", L"attemptIgnite", Declared);
+UE_FACT_FN(kRowAttempt, "prop_act_fire_ask", L"prop_saltrocket_C", L"attemptIgnite", Declared);
 // prop_C's ignite, on any class: the lighter and the torch call it on whatever they hit, so the callback decides by
 // the object's class.
-UE_FACT_FN(kRowIgnite, "salt_rocket", nullptr, L"ignite", AnyClass);
-UE_FACT_FN(kRowLighter, "salt_rocket", L"prop_lighter_C", L"playerHandUse_LMB", Declared);
-UE_FACT_FN(kRowTorch, "salt_rocket", L"prop_torch_C", L"playerHitWith", Declared);
+UE_FACT_FN(kRowIgnite, "prop_act_fire_ask", nullptr, L"ignite", AnyClass);
+UE_FACT_FN(kRowLighter, "prop_act_fire_ask", L"prop_lighter_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowTorch, "prop_act_fire_ask", L"prop_torch_C", L"playerHitWith", Declared);
 
 constexpr int kTagAttempt = 0x53524154;  // 'SRAT'
 constexpr int kTagIgnite  = 0x53524947;  // 'SRIG'
@@ -185,11 +185,11 @@ void SettleWatches() {
     // A refused watch is settled dead: it has no table entry, so it is neither live nor settled there.
     if (live == kWatchCount) {
         g_settled = true;
-        UE_LOGI("salt_rocket_ignite: the light gates are live (attemptIgnite, ignite, the lighter's and the torch's "
+        UE_LOGI("prop_act_fire_ask: the light gates are live (attemptIgnite, ignite, the lighter's and the torch's "
                 "verbs)");
     } else if (settled + g_refused == kWatchCount) {
         g_settled = true;
-        UE_LOGE("salt_rocket_ignite: %d of %d light gates are dead and %d were refused -- a client's light on a "
+        UE_LOGE("prop_act_fire_ask: %d of %d light gates are dead and %d were refused -- a client's light on a "
                 "rocket stays its own", kWatchCount - live - g_refused, kWatchCount, g_refused);
     }
 }
@@ -313,7 +313,7 @@ void Install(coop::net::Session* s) {
     for (const WatchDef& w : kWatches)
         if (!sg::WatchName(*w.row, w.tag, w.pre, nullptr)) {
             ++g_refused;
-            UE_LOGE("salt_rocket_ignite: the script-body gate refused the watch on %ls::%ls -- that light stays each "
+            UE_LOGE("prop_act_fire_ask: the script-body gate refused the watch on %ls::%ls -- that light stays each "
                     "peer's own", w.row->Class() ? w.row->Class() : L"*", w.row->Name());
         }
 }
@@ -348,4 +348,4 @@ void OnDisconnect() {
     g_notRunSaid = false;
 }
 
-}  // namespace coop::salt_rocket_ignite
+}  // namespace coop::prop_act_fire_ask

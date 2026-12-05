@@ -6,7 +6,7 @@
 
 #include "coop/dev/hostile_drill_ignite.h"
 
-#include "coop/world/salt_rocket_ignite.h"
+#include "coop/props/prop_act_fire_ask.h"
 
 #include <chrono>
 #include <cstdint>
@@ -41,7 +41,7 @@ struct Spec {
     Mode                                 mode;
     uint32_t                             sent;
     uint32_t                             performed[2];  // attemptIgnite, ignite
-    coop::salt_rocket_ignite::Refusal    refusal;       // the one reason expected, Count for none
+    coop::prop_act_fire_ask::Refusal    refusal;       // the one reason expected, Count for none
     uint32_t                             refused;
 };
 const Spec* SpecOf(Arm a);

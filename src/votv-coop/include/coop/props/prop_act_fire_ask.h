@@ -1,12 +1,12 @@
-// coop/world/salt_rocket_ignite.h -- a client's light on a salt rocket is the host's to perform. A rocket's fuse and
+// coop/props/prop_act_fire_ask.h -- a client's light on a salt rocket is the host's to perform. A rocket's fuse and
 // thrust run on one machine's copy (coop/world/salt_rocket_flight.h streams them), so a client whose player lights a
 // rocket must not light its own copy.
-//   - CLIENT (salt_rocket_ignite.cpp): on an active client session the rocket's attemptIgnite and any prop_C ignite
+//   - CLIENT (prop_act_fire_ask.cpp): on an active client session the rocket's attemptIgnite and any prop_C ignite
 //     whose object is a salt rocket are refused, whatever called them. A refusal is the player's when the local
 //     player's own lighter or torch verb is running on the tool in the engine's hand; it is queued, in click order,
 //     and sent as PropIgniteIntent once this client's own hand announce of the tool is out and the rocket's host eid is
 //     known. Any other refusal (a world fire) is counted and dropped: the host's own world fire lights its copy.
-//   - HOST (salt_rocket_ignite_host.cpp): the intent joins its sender's queue (a per-sender budget and cap), is
+//   - HOST (prop_act_fire_ask_host.cpp): the intent joins its sender's queue (a per-sender budget and cap), is
 //     checked -- the sender's world, the form of the message, the rocket, that the sender lives, its reach, the tool
 //     its hand held -- and the same verb then runs on the host's own copy, as single player would. The rocket's
 //     fire() then claims the flight, and the blast reaches every peer through the explosion lane.
@@ -22,7 +22,7 @@ namespace coop::net {
 class Session;
 }  // namespace coop::net
 
-namespace coop::salt_rocket_ignite {
+namespace coop::prop_act_fire_ask {
 
 // Why the host refused an intent, one counter each.
 enum class Refusal : uint8_t { NotWorldReady, Malformed, QueueFull, Gone, NotRocket, Reach, NoTool, SenderDead, Count };
@@ -60,4 +60,4 @@ void OnDisconnect();
 // Host receive: raw bytes, as the dispatch hands them; the format check and its refusal live here.
 void OnIntentReceived(int senderSlot, const uint8_t* bytes, uint16_t len);
 
-}  // namespace coop::salt_rocket_ignite
+}  // namespace coop::prop_act_fire_ask

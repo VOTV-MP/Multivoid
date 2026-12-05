@@ -1,14 +1,14 @@
-// coop/world/salt_rocket_ignite_detail.h -- what the salt rocket ignite lane's files share: the host's per-sender
+// coop/world/prop_act_fire_ask_detail.h -- what the salt rocket ignite lane's files share: the host's per-sender
 // queues, the budget and caps, the refusal note and the writable counters (their type is public), and the host half's
 // entry points. Impl-private: nothing outside coop/world includes this. The host half is in
-// salt_rocket_ignite_host.cpp, the client half and the lifecycle in salt_rocket_ignite.cpp.
+// prop_act_fire_ask_host.cpp, the client half and the lifecycle in prop_act_fire_ask.cpp.
 
 #pragma once
 
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/protocol.h"
-#include "coop/world/salt_rocket_ignite.h"
+#include "coop/props/prop_act_fire_ask.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -17,7 +17,7 @@ namespace coop::net {
 class Session;
 }  // namespace coop::net
 
-namespace coop::salt_rocket_ignite::detail {
+namespace coop::prop_act_fire_ask::detail {
 
 // A person lights a rocket a few times a second at most, and one click is at most two intents (the lighter's attempt
 // and its ignite): a sender is served four a second after a burst of four, with eight pending (the door verbs' bound).
@@ -51,7 +51,7 @@ struct Slot {
 // The session Install stored; null before it.
 coop::net::Session* SessionPtr();
 
-// The counters (coop/world/salt_rocket_ignite.h), writable by the lane's own files.
+// The counters (coop/props/prop_act_fire_ask.h), writable by the lane's own files.
 Counters& MutCounters();
 
 // Whether `obj` is a salt rocket: its class is the loaded prop_saltrocket_C, compared by pointer. The class is looked
@@ -69,4 +69,4 @@ void Refuse(uint8_t slot, Refusal r);
 void HostServe(coop::net::Session& s);
 void HostReset();
 
-}  // namespace coop::salt_rocket_ignite::detail
+}  // namespace coop::prop_act_fire_ask::detail
