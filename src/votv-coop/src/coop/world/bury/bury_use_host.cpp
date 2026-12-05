@@ -309,7 +309,15 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
 // The joined uses run once the requester-feedback seams stand: the verb's hint and sounds are the requester's and never the host's, so
 // before that edge a use is held, not run.
 void RunJoined() {
-    if (g_joined.empty() || !RF::Ready()) return;
+    if (g_joined.empty()) return;
+    // Seams refused for this process never stand: a held use is answered busy, as the disc lane answers Unavailable, so the sender
+    // keeps its item and its pending entry ends.
+    if (RF::Refused()) {
+        for (const Joined& j : g_joined) Refuse(j.w.slot, j.w.requestId, N::bury_reason::kBusy);
+        g_joined.clear();
+        return;
+    }
+    if (!RF::Ready()) return;
     // A run is a span copy, the game's whole verb and a destroy: at most kRunsPerTick of them land in one tick, whatever the senders sent
     // (one use of each waits at a time), and the rest run on the ticks after.
     for (size_t ran = 0; ran < kRunsPerTick && !g_joined.empty(); ++ran) {
@@ -393,12 +401,12 @@ void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk) {
         return;
     }
     g_joined.push_back(Joined{w, std::move(record)});
-    if (!RF::Ready()) {   // the seams are polled, not announced: RunJoined runs the use at the tick they stand
+    if (!RF::Ready()) {   // the seams are polled, not announced: RunJoined runs the use at the tick they stand, or answers busy if refused
         ++g_held;
         if (!g_heldSaid) {
             g_heldSaid = true;
             UE_LOGI("bury: slot %u's use %u waits: the requester-feedback seams are %s (counted, said once)", static_cast<unsigned>(slot), requestId,
-                    RF::Refused() ? "refused for this process, so it never runs" : "not up yet");
+                    RF::Refused() ? "refused for this process, so it is answered busy" : "not up yet");
         }
     }
 }
