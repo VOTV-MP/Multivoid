@@ -181,6 +181,7 @@ constexpr size_t kExpectRing = 128;
 Expect g_expect[kExpectRing];
 size_t g_expectN = 0;
 bool g_reported = false;
+uint32_t g_grabId = 0;   // pulled and bury: the arm's own grab mound, the first grab row the client applied after the drain-done
 
 void CaptureBuryMound(void* actor, const D::Mound& m);
 
@@ -201,6 +202,10 @@ void OnHostBirth(uint32_t id, void* actor) {
 // CLIENT: the first row applied after the drain-done is the host's next birth: this copy is reported.
 void OnClientRow(uint32_t id, void* actor, bool afterDrain) {
     if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientRow(id, actor);
+    if ((ArmOfRow() == Arm::Pulled || ArmOfRow() == Arm::Bury) && afterDrain && g_grabId == 0) {   // the arm's own grab mound is its first after the drain
+        D::Mound m;
+        if (D::ReadPartial(actor, m) != D::ReadState::Gone && m.grab) g_grabId = id;
+    }
     if (ArmOfRow() != Arm::MoundCross || !afterDrain || g_reported || g_over) return;
     D::Mound m;
     if (!D::Read(actor, m)) {
@@ -561,9 +566,11 @@ void OnClientGone(uint32_t id, uint32_t propEid) {
     Verdict(RV::Outcome::Fail, "at the mound's end the prop copy reads hidden=%d collision=%d", hidden, collision);
 }
 
-// CLIENT: the lane's park of a grab mound ended with its prop absent (the prop drain's end): the prop never crossed.
+// CLIENT: the lane's park of a grab mound ended with its prop absent (the prop drain's end): the prop never crossed. Only the arm's own
+// mound counts: a mound parked at the join (a save-loaded one) is no verdict on the arm. The lane tells of a park only at the prop drain's
+// end, so a prop that never arrives for a mound made after it is INVALID by the arm's bound.
 void OnClientParkLost(uint32_t id, uint32_t propEid) {
-    if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || g_over) return;
+    if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || g_over || g_grabId == 0 || id != g_grabId) return;
     Verdict(RV::Outcome::Fail, "the grab mound %u's prop (eid %u) never arrived: the prop drain ended with the mound still parked for it", id, propEid);
 }
 
@@ -725,6 +732,7 @@ void OnDisconnect() {
     coop::dev::bury_drill_dig::OnDisconnect();
     coop::dev::bury_drill_use::OnDisconnect();
     g_cliId = 0;
+    g_grabId = 0;
 }
 
 }  // namespace coop::dev::bury_drill
