@@ -28,7 +28,7 @@ using ue_wrap::FVector;
 
 constexpr uint64_t kEveryMs = 1000;
 constexpr int      kMaxLines = 120;
-constexpr uint8_t  kPawnChannel = 3;   // ECC_Pawn
+constexpr uint8_t  kPawnChannel = 2;   // ECC_Pawn (Engine_enums.hpp: ECC_WorldStatic 0, ECC_WorldDynamic 1, ECC_Pawn 2)
 
 constexpr uint64_t kBeginPlayMs = 2000;
 

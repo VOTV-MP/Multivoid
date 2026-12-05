@@ -205,6 +205,7 @@
 #include "coop/dev/crowbarpry_drill.h"   // [dev] a client pries a board, its crowbar judged on the host
 #include "coop/dev/clean_drill.h"  // [dev] the grime lane's clean and leaves drill arms
 #include "coop/dev/bucket_drill.h"  // [dev] a bucket's water and a bag's units are the host's: each verb judged on both peers
+#include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/walk_timer.h"
@@ -380,6 +381,7 @@ void EndSession() {
     coop::dev::printer_drill::OnDisconnect();  // [dev] back to the first step (the join arm remembers its first life)
     coop::dev::kdress_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bucket_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::ragdoll_body_drill::OnDisconnect();  // [dev] back to the first step, the auto get-up given back
     coop::dev::miner_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::fieldmask_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::body_push_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
@@ -544,6 +546,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::crowbarpry_drill::Tick(&session);  // [dev] the crowbar pry drill (a latched read when off)
     coop::dev::clean_drill::Tick(&session);  // [dev] the grime lane's clean and leaves arms (a latched enum read when off)
     coop::dev::bucket_drill::Tick(&session);  // [dev] the bucket drill (a latched enum read when off)
+    coop::dev::ragdoll_body_drill::Tick(&session);  // [dev] the fallen peer's drill (a latched enum read when off)
     coop::dev::drive_selftest::Tick();  // [dev] rack-lane e2e circles (single bool read when off; 5 s self-throttle)
     coop::dev::rack_birth_drill::Tick();  // [dev] the rack birth drill (a latched read when off)
     coop::dev::burn_revive_drill::Tick();  // [dev] the burn revive drill (a latched read when off)

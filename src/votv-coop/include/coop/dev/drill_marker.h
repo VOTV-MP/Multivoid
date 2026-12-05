@@ -29,6 +29,7 @@ enum class Tag : uint16_t {
     kClaims = 10,       // the claims drill: the lane's drop word, the verdict's end word, the flood's parts
     kPropActVerb = 11,  // the chest and hive drill: the props the host names, the asks the clients press, the host's states and verdicts
     kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it; and a joiner's armed word
+    kRagdoll = 13,     // the fallen peer's drill: the viewer's go, rise, enough and done words, the sender's get-up and stand words
     kHolidays = 14,     // the holidays drill: the host's word that the set is forced, the client's ready word, the verdict's end word
     kPropActDrill = 15, // the act drill's client-to-host step words: upright, grabbed and the verdict of a step
     kContent = 16,      // the content drill: the host's commands, the clients' reports of the object-content lane's events and the CRCs behind them

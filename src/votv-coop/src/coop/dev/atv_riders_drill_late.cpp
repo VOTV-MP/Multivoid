@@ -5,8 +5,11 @@
 
 #include "atv_riders_drill_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_seat.h"
 #include "coop/player/remote_player.h"
 
 #include "ue_wrap/core/log.h"
@@ -192,6 +195,14 @@ bool RagdollWatch(Role me, const Cur& cur) {
         return false;
     PS::Mark((who + "_flop").c_str());
 
+    // The plush display never lets go of a seated puppet (it attaches to the plush and the seat owner is not asked), so the
+    // released-for-a-fall record exists only for the body display, the default.
+    bool plush = false;
+    OnGt([&] { plush = ::coop::config::ResolveFlag(::coop::config_registry::rows::world_ragdoll_plush); });
+    if (plush)
+        UE_LOGI("atv-riders: step 8 on the %s: world.ragdoll_plush is on, so the released-for-a-fall record is not checked",
+                RoleName(me));
+
     return PollFn("the flop's stop", kEventS * 2, [&]() -> int {
         const BodyRead b = ReadBody(kSlotC);
         if (b.ragdoll) return 0;
@@ -200,6 +211,14 @@ bool RagdollWatch(Role me, const Cur& cur) {
                 return r.i3 == tag && OccBefore(r) == kSlotC && OccAfter(r) != kSlotC;
             }))
             return 0;
+        // A fall that began while the driver was still seated let go of the body at the rise (the default body style): the seat
+        // owner's "slot N released for a fall". A seat end before the flop leaves nothing to release at the rise.
+        if (!plush && !endFirst && !Find(Recs(c8, DE::kBodySeat), [&](const DE::Rec& r) {
+                return r.i0 == kSlotC && r.i1 == coop::puppet_seat::kReleasedForFall && r.i2 == tag;
+            })) {
+            Fail(8, "", "the driver fell while seated and the puppet was not released for the fall at the rise");
+            return -1;
+        }
         // The red's mechanism only leaves the body seated when the seat end arrives during the flop; after it the seat's own
         // end has released the body, so a PASS would prove nothing about the stop.
         if (redRestore && endFirst) {

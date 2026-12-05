@@ -395,6 +395,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/puppet_head_probe.cpp
     src/coop/dev/puppet_reg_probe.cpp
     src/coop/dev/pi0_selftest.cpp
+    src/coop/dev/frame_gaps.cpp
     src/coop/dev/perf_probe.cpp
     src/coop/dev/input_focus_probe.cpp
     src/coop/dev/leak_probe.cpp
@@ -570,6 +571,17 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/bucket_drill_join.cpp
     src/coop/dev/bucket_drill_alc.cpp
     src/coop/dev/bucket_drill_watch.cpp
+    src/coop/dev/ragdoll_body_drill.cpp
+    src/coop/dev/ragdoll_body_drill_asset.cpp
+    src/coop/dev/ragdoll_body_drill_cost.cpp
+    src/coop/dev/ragdoll_body_drill_drive.cpp
+    src/coop/dev/ragdoll_body_drill_hostile.cpp
+    src/coop/dev/ragdoll_body_drill_joints.cpp
+    src/coop/dev/ragdoll_body_drill_join.cpp
+    src/coop/dev/ragdoll_body_drill_push.cpp
+    src/coop/dev/ragdoll_body_drill_rounds.cpp
+    src/coop/dev/ragdoll_body_drill_stand.cpp
+    src/coop/dev/ragdoll_body_drill_view.cpp
     src/coop/dev/sound_drill.cpp
     src/coop/dev/generator_drill.cpp
     src/coop/dev/item_contents_drill.cpp

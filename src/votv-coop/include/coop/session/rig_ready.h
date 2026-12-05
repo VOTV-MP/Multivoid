@@ -19,14 +19,15 @@
 #include "coop/dev/dependency_dump.h"
 #include "coop/dev/flashlight_setup.h"
 #include "coop/dev/join_minimized_drill.h"
+#include "coop/dev/ragdoll_body_drill.h"
 #include "coop/dev/rig_verdict_selftest.h"
 #include "ue_wrap/core/log.h"
 #include "ui/imgui_overlay.h"
 
 namespace coop::rig_ready {
 
-// Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join
-// drill and the overlay, which judges its draw seams at the first of hosting, world-ready and solo-world.
+// Each milestone also reaches the dependency dump, the flashlight setup, the verdict self-test, the minimized-join drill, the ragdoll
+// body drill and the overlay, which judges its draw seams at the first of hosting, world-ready and solo-world.
 
 inline void Say(const char* milestone) {
     UE_LOGI("rig: READY %s", milestone);
@@ -34,6 +35,7 @@ inline void Say(const char* milestone) {
     coop::dev::flashlight_setup::OnMilestone(milestone);
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
     coop::dev::join_minimized_drill::OnMilestone(milestone);
+    coop::dev::ragdoll_body_drill::OnMilestone(milestone);
     ui::imgui_overlay::OnMilestone(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -42,6 +44,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::flashlight_setup::OnMilestone(milestone);
     coop::dev::rig_verdict_selftest::OnMilestone(milestone);
     coop::dev::join_minimized_drill::OnMilestone(milestone);
+    coop::dev::ragdoll_body_drill::OnMilestone(milestone);
     ui::imgui_overlay::OnMilestone(milestone);
 }
 
