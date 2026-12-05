@@ -238,7 +238,7 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
             return;
         }
         if (verdict == HC::TailVerdict::Unavailable) return Refuse(slot, w.requestId, N::bury_reason::kHand);   // the class is not loaded here, or the hand lane does not show it
-        // The hand is judged by name too; the record's other fields are client-claimed beyond class and name (kerfur_disc_carry.h:1-60, SHEET-v3 2.4's residual).
+        // The hand is judged by name too; the record's other fields are client-claimed beyond class and name (kerfur_disc_carry.h:1-60): the host builds the copy from what the client sent.
         std::wstring name;
         if (!SR::RecordName(record, name) || !NameHeld(slot, name)) return Refuse(slot, w.requestId, N::bury_reason::kHand);
     }
@@ -291,7 +291,7 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
         if (reach < 0.f) ++g_unmeasured;
         return Refuse(slot, p.requestId, N::bury_reason::kFar);
     }
-    // The overlap is the host's own to find, not the client's word: the host's copy of the ball must stand at the hole's box (M3). The 300 cm
+    // The overlap is the host's own to find, not the client's word: the host's copy of the ball must stand at the hole's box. The 300 cm
     // above bounds the claim; the box is the test.
     const DU::AtBox atBox = DU::ActorAtBox(hole, ball, kBoxTolUU);
     if (atBox != DU::AtBox::Inside) {
@@ -369,9 +369,10 @@ void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk) {
         ++g_noWorld;
         return;
     }
-    // A chunk is assembled only for a use that asked. The ask took a token of the sender's ask budget and may bring at most the chunks a
-    // record needs, so the chunk ingress is charged to that bucket; a chunk with no ask, or past its ask's allowance, is dropped before the
-    // assembler reserves or parses anything.
+    // A chunk is assembled only for a use that asked. The ask took one token of the sender's ask budget and may bring at most the chunks a
+    // record needs (CarryMaxChunks, about 150), so at the budget's 4 a second a sender can have about 600 chunks assembled and parsed a second:
+    // bounded, though not charged per chunk. A chunk with no ask, or past its ask's allowance, is dropped before the assembler reserves or
+    // parses anything.
     const auto it = std::find_if(g_waiting.begin(), g_waiting.end(),
                                  [&](const Waiting& w) { return w.slot == slot && w.requestId == chunk.blobSeq; });
     if (it == g_waiting.end() || it->chunksLeft == 0) {

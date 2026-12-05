@@ -50,7 +50,7 @@ bool ChunkAndSend(coop::net::ReliableKind kind, uint32_t seq,
     const size_t n = count < static_cast<size_t>(chunks) - first ? count : static_cast<size_t>(chunks) - first;
     if (!sendAll(chunkBuf.data() + first, static_cast<int>(n))) {
         UE_LOGW("blob_chunks: send of %zu chunks refused (kind %u, seq=%u) -- "
-                "blob will retry under a fresh seq",
+                "the caller decides whether the blob is sent again",
                 n, static_cast<unsigned>(kind), seq);
         return false;
     }

@@ -45,7 +45,7 @@ constexpr uint64_t kMinGapMs = 300;       // between one sender's granted digs
 constexpr size_t kMaxHoles = 64;          // a sender's living holes
 constexpr float kGroundTolCm = 50.f;      // how far the host's trace may meet the ground from the asked place
 constexpr uint64_t kSayMs = 10000;        // a refusal is said once per sender per this
-constexpr size_t kIntervalLogs = 32;      // the honest interval is logged for this many asks a session (M4)
+constexpr size_t kIntervalLogs = 32;      // the honest interval is logged for this many asks a session
 constexpr N::IntentBudget kAnswerBudget{4.f, 2.f};   // a sender's answers: a flood of asks is answered a few a second
 // A sender's asks, charged before anything is judged, as the miners' and the hand's lanes charge theirs: a dig is one swing's notify, and
 // the judge's own pace grants at most 3.3 a second (kMinGapMs), so an honest client's asks, refused ones included, stay under 4 a second
@@ -180,7 +180,7 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
         }
         return;
     }
-    if (g_intervalLogged < kIntervalLogs) {   // the honest interval between a sender's digs (M4)
+    if (g_intervalLogged < kIntervalLogs) {   // the honest interval between a sender's digs
         ++g_intervalLogged;
         UE_LOGI("bury: slot %u's dig ask %u arrived %lld ms after its last granted dig (the pace bound is %llu ms)", static_cast<unsigned>(slot),
                 p.requestId, sl.lastGrantMs ? static_cast<long long>(now - sl.lastGrantMs) : -1LL,

@@ -294,12 +294,14 @@ bool Take(uint32_t id, Pending& out) {
     return false;
 }
 
-// A tail the link refused after its ask went: the host drops the ask at its TTL, so the use is forgotten here and its item kept.
+// A tail the link refused after its ask went: the host drops the ask at its TTL, so the use is forgotten here, its item kept and the player
+// told the host cannot run it (a click inside that TTL is answered busy by the host, which still holds the ask).
 void OnTailRefused(uint32_t requestId) {
     Pending p;
     if (!Take(requestId, p)) return;
     ++g_linkRefused;
     UE_LOGW("bury: the link took no more of request %u's item record after its ask went -- the use is dropped and its item is kept", requestId);
+    coop::bury_dig_client::SayReason(N::bury_reason::kCannot);
 }
 
 // A use the host never answered: it holds an ask for bury_use_wire::kTailTtlMs and sends a Consumed for kConsumedOwedMs, so past both no
@@ -362,7 +364,10 @@ void SetOverlapHook(OverlapHook hook) { g_overlapHook = hook; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!g_subscribed) g_subscribed = coop::bury_hole_client::SubscribeGone(&OnHoleGone);
+    if (!g_subscribed) {
+        g_subscribed = coop::bury_hole_client::SubscribeGone(&OnHoleGone);
+        if (!g_subscribed) UE_LOGE("bury: the hole lane's end subscribers are full -- a granted fill's request is never closed by its hole's end");
+    }
     if (session && session->role() == N::Role::Client) RegisterWatches();
     else RetireWatches();
 }
@@ -412,8 +417,10 @@ bool OnRefused(const coop::bury_wire::Answer& answer) {
     ++g_refusedShown;
     UE_LOGI("bury: the host refused this client's use or fill, request %u, reason %u: the item is kept", answer.requestId,
             static_cast<unsigned>(answer.reason));
-    // A fill refused as far is a ball another player may have thrown: no hint, since this player did nothing to be told of.
-    if (!(p.fill && answer.reason == N::bury_reason::kFar)) coop::bury_dig_client::SayReason(answer.reason);
+    // A fill refused as far or dead is about a ball, which another player may have thrown or which is gone, and the hole stands: no hint,
+    // since this player did nothing to be told of.
+    if (!(p.fill && (answer.reason == N::bury_reason::kFar || answer.reason == N::bury_reason::kDead)))
+        coop::bury_dig_client::SayReason(answer.reason);
     return true;
 }
 

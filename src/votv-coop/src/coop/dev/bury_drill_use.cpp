@@ -186,7 +186,7 @@ void Hooked() {
     if (g_hooked) return;
     g_hooked = true;
     BHC::SetBornHook(&OnBorn);
-    BHC::SubscribeGone(&OnGone);
+    if (!BHC::SubscribeGone(&OnGone)) Say(RV::Outcome::Invalid, "the hole lane's end subscribers are full: the hole's end cannot be told");
     BUC::SetAnswerHook(&OnAnswer);
     BUC::SetOverlapHook(&OnOverlap);
 }
@@ -281,7 +281,7 @@ void WaitThrown() {
         if (FillAskOff()) return Say(RV::Outcome::Invalid, "the hole ended with no fill asked: the host's own overlap filled it, so the red proves nothing");
         return Say(RV::Outcome::Pass, asked ? "the hole ended after the client's Fill ask was made (the host's own overlap may have raced it: its end-of-session "
                                               "line counts which ran)"
-                                            : "the hole ended with no Fill ask made: the host's own overlap filled it (M5-new)");
+                                            : "the hole ended with no Fill ask made: the host's own overlap filled it");
     }
     void* const ball = g_ball.Get();
     if (!ball) return;   // the ball is gone: the hole's end follows it
@@ -328,6 +328,7 @@ void TickClient(Mode mode, uint64_t now) {
     if (g_step == Step::Done) return;
     g_mode = mode;
     Hooked();
+    if (g_step == Step::Done) return;   // the hooks could not all be set
     void* const me = coop::players::Registry::Get().Local();
     if (g_step == Step::WaitReady) {
         if (!me || !BHC::DrainApplied() || !coop::net_pump::HasAnnouncedWorldReady() ||
