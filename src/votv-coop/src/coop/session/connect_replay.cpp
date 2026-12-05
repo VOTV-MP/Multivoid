@@ -103,6 +103,7 @@
 #include "coop/props/butter_churn_sync.h"  // every butter churn's milk, speed and butter
 #include "coop/props/prop_switch_sync.h"  // every light's and hot plate's switch
 #include "coop/props/wire_sync.h"  // the wires made and cut, the parts on and every wire switch
+#include "coop/props/joint_sync.h"  // every weld, strut tie and glue point on a prop
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
@@ -238,6 +239,8 @@ void ConnectReplayForSlot(int slot) {
     coop::prop_switch_sync::SendJoinSnapshotForSlot(slot);
     // The wires made and cut this session, the parts their circuits light, and every wire switch.
     coop::wire_sync::SendJoinSnapshotForSlot(slot);
+    // Every weld, strut tie and glue point on a prop made this session.
+    coop::joint_sync::SendJoinSnapshotForSlot(slot);
     // Every butter churn's milk, speed and butter.
     coop::butter_churn_sync::SendJoinSnapshotForSlot(slot);
     // The desk's back plates and every transformer station's door.

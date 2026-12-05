@@ -1,4 +1,5 @@
-// coop/props/joint_sync.cpp -- see coop/props/joint_sync.h.
+// coop/props/joint_sync.cpp -- see coop/props/joint_sync.h. The watches, the client's asks, the host's words and a
+// client's copies of them; the host's judge of an ask is joint_sync_judge.cpp.
 //
 // 0.9.0n. prop_welder_C's LMB spawns a weld_C at the aim and attaches it to the aimed actor (`weld a`); its release
 // runs the weld's weld(weld_a, weld_b, weldb), which refuses (destroys itself) a pair that is one object or one tree,
@@ -10,6 +11,10 @@
 
 #include "coop/props/joint_sync.h"
 
+#include "joint_sync_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // the joint drill's red arms
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -31,19 +36,61 @@
 
 #include <windows.h>
 
+#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
 #include <unordered_map>
 #include <vector>
 
+namespace coop::joint_sync::detail {
+
+N::Session* g_session = nullptr;
+bool g_applying = false;
+Counts g_counts;
+
+bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host && g_session->connected(); }
+bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client && g_session->connected(); }
+
+namespace CR = coop::config_registry::rows;
+#define JOINT_RED(fn, row)                                              \
+    bool fn() {                                                         \
+        static const bool s = coop::config::ResolveFlag(CR::row);       \
+        return s;                                                       \
+    }
+JOINT_RED(WeldAskOff, joint_weld_ask_off)
+JOINT_RED(WeldBornOff, joint_weld_born_off)
+JOINT_RED(GstAskOff, joint_gst_ask_off)
+JOINT_RED(GstTieOff, joint_gst_tie_off)
+JOINT_RED(GlueBornOff, joint_glue_born_off)
+JOINT_RED(GlueTickOff, joint_glue_tick_off)
+JOINT_RED(JoinOff, joint_join_off)
+JOINT_RED(JudgeOff, joint_judge_off)
+#undef JOINT_RED
+
+namespace EL = coop::element;
+
+uint32_t PropEid(void* a) {
+    if (!a || !R::IsLive(a)) return 0;
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(a);
+    if (eid == EL::kInvalidId || EL::LiveActorOfType(eid, EL::ElementType::Prop) != a) return 0;
+    return static_cast<uint32_t>(eid);
+}
+void* Prop(uint32_t eid) { return eid ? EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop) : nullptr; }
+
+bool RelValid(const float (&rel)[3]) {
+    for (const float v : rel)
+        if (!std::isfinite(v) || std::fabs(v) > 10000.f) return false;
+    return true;
+}
+
+}  // namespace coop::joint_sync::detail
+
 namespace coop::joint_sync {
 namespace {
 
-namespace N  = coop::net;
-namespace R  = ue_wrap::reflection;
+using namespace detail;
 namespace E  = ue_wrap::engine;
-namespace EL = coop::element;
 namespace CR = ue_wrap::class_resolve;
 namespace HR = ue_wrap::hit_result;
 namespace sg = ue_wrap::script_gate;
@@ -57,22 +104,12 @@ UE_FACT_FN(kRowGstTie, "joint_sync", L"prop_gst_C", L"attach", Declared);
 UE_FACT_FN(kRowGlue, "joint_sync", L"prop_glue_C", L"ReceiveTick", Declared);
 constexpr int kTagWeld = 0x4A4E5431, kTagGstUp = 0x4A4E5432, kTagGstTie = 0x4A4E5433, kTagGlue = 0x4A4E5434;  // 'JNT1'..
 
-constexpr uint64_t kPendingMs = 4000;   // CLIENT: an own weld the host made no copy of within this long goes
-constexpr uint64_t kParkMs = 10000;     // a tie or glue for a prop not here yet waits this long
+constexpr size_t kMaxBorn = 4096;         // HOST: the welds, ties and points a joiner is told of
+constexpr size_t kMaxHeld = 256;          // CLIENT: words held for a prop copy not here yet
+constexpr uint64_t kEidWaitMs = 10000;    // HOST: a strut not given its eid within this long stays the host's alone
 
-N::Session* g_session = nullptr;
 bool g_watched = false, g_settled = false;
-bool g_applying = false;
-uint32_t g_welds = 0, g_ties = 0, g_glues = 0, g_refused = 0;
 
-bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host && g_session->connected(); }
-bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client && g_session->connected(); }
-
-template <class T>
-T* Field(void* o, const wchar_t* name) {
-    const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
-    return off >= 0 ? reinterpret_cast<T*>(static_cast<char*>(o) + off) : nullptr;
-}
 template <class T>
 T* Param(const sg::Call& c, const wchar_t* name) {
     const int32_t off = R::FindParamOffset(c.function, name);
@@ -80,19 +117,11 @@ T* Param(const sg::Call& c, const wchar_t* name) {
 }
 bool Is(void* o, const wchar_t* cls) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), cls); }
 
-// A prop's eid, 0 for anything else (the level, a creature, a building piece).
-uint32_t PropEid(void* a) {
-    if (!a || !R::IsLive(a)) return 0;
-    const EL::ElementId eid = EL::Registry::Get().EidForActor(a);
-    if (eid == EL::kInvalidId || EL::LiveActorOfType(eid, EL::ElementType::Prop) != a) return 0;
-    return static_cast<uint32_t>(eid);
-}
-void* Prop(uint32_t eid) { return eid ? EL::LiveActorOfType(eid, EL::ElementType::Prop) : nullptr; }
-
 void* ClassOf(const wchar_t* name) {
     const CR::Resolved r = CR::ResolveClass(name, CR::AnyFamily(), CR::Load::Immediate);
     return r.state == CR::ClassState::Found ? r.cls : nullptr;
 }
+// The weld under `key`: a message's walk, never a tick's.
 void* FindByKey(const wchar_t* cls, const std::string& key) {
     if (key.empty()) return nullptr;
     for (void* o : R::FindObjectsByClass(cls))
@@ -110,15 +139,21 @@ void CopyKey(char (&dst)[N::kWireKeyChars], const std::string& k) {
     std::memset(dst, 0, sizeof(dst));
     std::strncpy(dst, k.c_str(), sizeof(dst) - 1);
 }
+// A key off the wire, ended within its array.
+std::string KeyText(const char (&src)[N::kWireKeyChars]) { return std::string(src, strnlen(src, sizeof(src))); }
+
+template <class T>
+void Hold(std::vector<T>& held, const T& p) {
+    if (held.size() >= kMaxHeld) held.erase(held.begin());
+    held.push_back(p);
+}
+
+// A client's verb is refused where it enters and asked of the host, as MTA's server judges a client's change and sends
+// the value back when it cancels (CGame.cpp:2715-2790, Packet_CustomData); the judge is the project's own
+// (joint_sync_judge.cpp). A joiner's joints ride their own messages at its world-ready, where MTA puts an entity's state
+// in its add packet (CEntityAddPacket.cpp:178): a weld is no prop the prop lanes carry.
 
 // ---- welds ----
-
-struct Pending { uint16_t nonce; void* weld; uint64_t at; };
-std::vector<Pending> g_pending;     // CLIENT
-std::vector<void*> g_takeDown;      // CLIENT: own welds the host cannot name, taken down next tick
-uint16_t g_nonce = 0;
-struct HostWeld { void* weld = nullptr; N::WeldBornPayload p{}; };
-HostWeld g_hostWeld;                 // HOST: the weld body running now
 
 bool RunWeld(void* weld, void* a, void* b, const FVector& at) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(weld), L"weld"));
@@ -129,21 +164,25 @@ bool RunWeld(void* weld, void* a, void* b, const FVector& at) {
     return R::IsLive(weld);
 }
 
-// This peer's weld of a born weld's props: on `weld` when given (the asker's own), else a new one. Null when a prop is
-// not here or the weld refused itself.
-void* WeldHere(void* weld, uint32_t eidA, const float (&relA)[3], uint32_t eidB, const float (&relB)[3]) {
+// This peer's weld of two props at the places in their frames, made as the welder makes one. Null when a prop is not
+// here or the weld refused itself.
+void* WeldHere(uint32_t eidA, const float (&relA)[3], uint32_t eidB, const float (&relB)[3]) {
     void* const a = Prop(eidA);
     void* const b = Prop(eidB);
     FVector wa{}, wb{};
     if (!a || !b || !AF::ToWorld(a, relA, wa) || !AF::ToWorld(b, relB, wb)) return nullptr;
-    if (!weld) {
-        void* const cls = ClassOf(L"weld_C");
-        weld = cls ? E::SpawnActor(cls, wa) : nullptr;
-        if (!weld) return nullptr;
-    }
+    void* const cls = ClassOf(L"weld_C");
+    void* const weld = cls ? E::SpawnActor(cls, wa) : nullptr;
+    if (!weld) return nullptr;
     return RunWeld(weld, a, b, wb) ? weld : nullptr;
 }
 
+struct HostWeldRun { void* weld = nullptr; N::WeldBornPayload p{}; };
+HostWeldRun g_hostRun;   // HOST: the weld body running now
+uint16_t g_nonce = 0;    // CLIENT
+
+// The weld's own body. The host's runs and is sent at its end; a client's weld is taken down here and its two props and
+// places are asked of the host, whose WeldBorn makes this machine's copy as every other's.
 sg::Verdict OnWeldPre(const sg::Call& c) {
     if (g_applying || !(IsHost() || IsClient()) || !Is(c.object, L"weld_C")) return sg::Verdict::Run;
     void** pa = Param<void*>(c, L"weld_a");
@@ -155,60 +194,63 @@ sg::Verdict OnWeldPre(const sg::Call& c) {
     const bool ok = ea && eb && pw && E::TryGetActorLocation(c.object, at) && AF::ToLocal(*pa, at, relA) &&
                     AF::ToLocal(*pb, *pw, relB);
     if (IsHost()) {
-        g_hostWeld = {};
+        g_hostRun = {};
         if (ok) {
-            g_hostWeld.weld = c.object;
-            g_hostWeld.p.asker = 0xFF;
-            g_hostWeld.p.eidA = ea;
-            g_hostWeld.p.eidB = eb;
-            std::memcpy(g_hostWeld.p.relA, relA, sizeof(relA));
-            std::memcpy(g_hostWeld.p.relB, relB, sizeof(relB));
+            g_hostRun.weld = c.object;
+            g_hostRun.p.asker = 0xFF;
+            g_hostRun.p.eidA = ea;
+            g_hostRun.p.eidB = eb;
+            std::memcpy(g_hostRun.p.relA, relA, sizeof(relA));
+            std::memcpy(g_hostRun.p.relB, relB, sizeof(relB));
         }
         return sg::Verdict::Run;
     }
     if (!ok) {
-        UE_LOGW("joint_sync: CLIENT a weld of something no other player can name -- taken down");
-        g_takeDown.push_back(c.object);
-        return sg::Verdict::Cancel;
+        UE_LOGI("joint_sync: CLIENT a weld of something no other player can name -- taken down");
+    } else if (!WeldAskOff()) {
+        N::WeldAskPayload p{};
+        p.nonce = ++g_nonce;
+        p.eidA = ea;
+        p.eidB = eb;
+        std::memcpy(p.relA, relA, sizeof(relA));
+        std::memcpy(p.relB, relB, sizeof(relB));
+        if (g_session->SendReliable(N::ReliableKind::WeldAsk, &p, sizeof(p))) ++g_counts.asked;
+        UE_LOGI("joint_sync: CLIENT its weld %u of eid %u to eid %u taken down and asked of the host", p.nonce, ea, eb);
     }
-    N::WeldAskPayload p{};
-    p.nonce = ++g_nonce;
-    p.eidA = ea;
-    p.eidB = eb;
-    std::memcpy(p.relA, relA, sizeof(relA));
-    std::memcpy(p.relB, relB, sizeof(relB));
-    if (g_session->SendReliable(N::ReliableKind::WeldAsk, &p, sizeof(p))) {
-        g_pending.push_back({p.nonce, c.object, ::GetTickCount64()});
-        UE_LOGI("joint_sync: CLIENT its weld %u of eid %u to eid %u asked of the host", p.nonce, ea, eb);
-    }
+    Destroy(c.object);
     return sg::Verdict::Cancel;
 }
 
 struct Weld { void* weld; N::WeldBornPayload p; };
 std::vector<Weld> g_hostWelds;   // HOST: every weld made this session, for a joiner
 
-void SendWeld(void* weld, N::WeldBornPayload p) {
-    CopyKey(p.key, SK::AssignKey(weld, "mvweld"));
-    if (!p.key[0]) return;
-    g_session->SendReliable(N::ReliableKind::WeldBorn, &p, sizeof(p));
-    N::WeldBornPayload j = p;
-    j.asker = 0xFF;
-    g_hostWelds.push_back({weld, j});
-    if (++g_welds <= 8) UE_LOGI("joint_sync: HOST weld %s of eid %u to eid %u -- sent", p.key, p.eidA, p.eidB);
+void OnWeldPost(const sg::Call& c) {
+    if (g_applying || !IsHost() || c.object != g_hostRun.weld) return;
+    g_hostRun.weld = nullptr;
+    if (R::IsLive(c.object)) SendWeld(c.object, g_hostRun.p);
 }
 
-void OnWeldPost(const sg::Call& c) {
-    if (g_applying || !IsHost() || c.object != g_hostWeld.weld) return;
-    g_hostWeld.weld = nullptr;
-    if (R::IsLive(c.object)) SendWeld(c.object, g_hostWeld.p);
+std::vector<N::WeldBornPayload> g_heldWelds;   // CLIENT
+
+enum class Made : uint8_t { Ok, Here, NoProp, Down };
+Made MakeWeld(const N::WeldBornPayload& in) {
+    const std::string key = KeyText(in.key);
+    if (FindByKey(L"weld_C", key)) return Made::Here;   // a joiner's save holds it already
+    if (!Prop(in.eidA) || !Prop(in.eidB)) return Made::NoProp;
+    void* const w = WeldHere(in.eidA, in.relA, in.eidB, in.relB);
+    if (!w) return Made::Down;
+    SK::SetKey(w, key.c_str());
+    if (++g_counts.welds <= 8) UE_LOGI("joint_sync: CLIENT weld %s of eid %u to eid %u made", key.c_str(), in.eidA, in.eidB);
+    return Made::Ok;
 }
 
 // ---- struts ----
 
-struct Tie { void* gst; N::GstTiePayload p; bool sent; uint64_t at; };
-std::vector<Tie> g_hostTies;   // HOST: every strut tied this session
-struct Parked { N::GstTiePayload p; uint64_t at; };
-std::vector<Parked> g_parkedTies;   // CLIENT
+struct Tie { void* gst; N::GstTiePayload p; };
+std::vector<Tie> g_hostTies;   // HOST: every strut tied this session, for a joiner
+struct Unsent { void* gst; N::GstTiePayload p; uint64_t at; };
+std::vector<Unsent> g_unsent;   // HOST: ties whose strut has no eid yet
+std::vector<N::GstTiePayload> g_heldTies;   // CLIENT
 
 bool OwnHand(void* o) { return o && o == coop::hand_item::LocalHandActor(); }
 
@@ -218,6 +260,8 @@ T CompCall(void* comp, const wchar_t* fn) {
     return f.valid() && ue_wrap::Call(comp, f) ? f.Get<T>(L"ReturnValue") : T{};
 }
 
+// The strut maker's release on a client: refused, its strut asked of the host, and the release's own ends run without
+// its spawn (the maker's tick off, the ghost hidden, its player let go).
 sg::Verdict OnGstUpPre(const sg::Call& c) {
     if (g_applying || !IsClient() || !OwnHand(c.object)) return sg::Verdict::Run;
     void* const maker = c.object;
@@ -240,9 +284,10 @@ sg::Verdict OnGstUpPre(const sg::Call& c) {
     p.eidB = h.blocking ? PropEid(h.actor) : 0;
     p.fixA = fixA && *fixA ? 1 : 0;
     p.fixB = h.blocking ? 1 : 0;
-    g_session->SendReliable(N::ReliableKind::GstAsk, &p, sizeof(p));
-    UE_LOGI("joint_sync: CLIENT its strut from eid %u to eid %u asked of the host", p.eidA, p.eidB);
-    // The release's own ends, without its spawn: the maker's tick off, the ghost hidden, its player let go.
+    if (!GstAskOff()) {
+        if (g_session->SendReliable(N::ReliableKind::GstAsk, &p, sizeof(p))) ++g_counts.asked;
+        UE_LOGI("joint_sync: CLIENT its strut from eid %u to eid %u refused here and asked of the host", p.eidA, p.eidB);
+    }
     ue_wrap::ParamFrame t(R::FindDispatchFunctionCached(R::ClassOf(maker), L"SetActorTickEnabled"));
     if (t.valid() && t.Set<bool>(L"bEnabled", false)) ue_wrap::Call(maker, t);
     ue_wrap::ParamFrame v(R::FindDispatchFunctionCached(R::ClassOf(*ghost), L"SetVisibility"));
@@ -259,25 +304,47 @@ void SetTieFields(void* gst, const N::GstTiePayload& p) {
     if (FVector* l = Field<FVector>(gst, L"loc_b")) *l = FVector{p.locB[0], p.locB[1], p.locB[2]};
 }
 
-sg::Verdict OnGstTiePre(const sg::Call& c) {
+// A client's own `attach` is refused: its copy is tied by the host's word alone.
+sg::Verdict OnGstTiePre(const sg::Call&) {
     if (g_applying || !IsClient()) return sg::Verdict::Run;
-    ++g_refused;
+    ++g_counts.tickRefused;
     return sg::Verdict::Cancel;
 }
 void OnGstTiePost(const sg::Call& c) {
     if (g_applying || !IsHost() || !Is(c.object, L"prop_gst_C")) return;
-    Tie t{c.object, {}, false, ::GetTickCount64()};
+    Unsent u{c.object, {}, ::GetTickCount64()};
     void** a = Field<void*>(c.object, L"actor_a");
     void** b = Field<void*>(c.object, L"actor_b");
     bool* fa = Field<bool>(c.object, L"fix_a");
     bool* fb = Field<bool>(c.object, L"fix_b");
     FVector* lb = Field<FVector>(c.object, L"loc_b");
-    t.p.eidA = a ? PropEid(*a) : 0;
-    t.p.eidB = b ? PropEid(*b) : 0;
-    t.p.fixA = fa && *fa ? 1 : 0;
-    t.p.fixB = fb && *fb ? 1 : 0;
-    if (lb) { t.p.locB[0] = lb->X; t.p.locB[1] = lb->Y; t.p.locB[2] = lb->Z; }
-    g_hostTies.push_back(t);
+    u.p.eidA = a ? PropEid(*a) : 0;
+    u.p.eidB = b ? PropEid(*b) : 0;
+    u.p.fixA = fa && *fa ? 1 : 0;
+    u.p.fixB = fb && *fb ? 1 : 0;
+    if (lb) { u.p.locB[0] = lb->X; u.p.locB[1] = lb->Y; u.p.locB[2] = lb->Z; }
+    g_unsent.push_back(u);
+}
+
+// HOST: a strut's tie goes once the strut has its eid. The prop lane's spawn drain gives it a frame or more after its
+// `attach`, and nothing tells this lane when, so the few ties not yet sent are read here each frame.
+void SendTies() {
+    const uint64_t now = ::GetTickCount64();
+    for (size_t i = 0; i < g_unsent.size();) {
+        Unsent& u = g_unsent[i];
+        u.p.eid = R::IsLive(u.gst) ? PropEid(u.gst) : 0;
+        if (!u.p.eid && R::IsLive(u.gst) && now <= u.at + kEidWaitMs) {
+            ++i;
+            continue;
+        }
+        if (u.p.eid) {
+            if (g_hostTies.size() < kMaxBorn) g_hostTies.push_back({u.gst, u.p});
+            if (!GstTieOff()) g_session->SendReliable(N::ReliableKind::GstTie, &u.p, sizeof(u.p));
+            if (++g_counts.struts <= 8)
+                UE_LOGI("joint_sync: HOST strut eid %u tied to eid %u and eid %u -- sent", u.p.eid, u.p.eidA, u.p.eidB);
+        }
+        g_unsent.erase(g_unsent.begin() + static_cast<ptrdiff_t>(i));
+    }
 }
 
 bool TieHere(const N::GstTiePayload& p) {
@@ -289,21 +356,21 @@ bool TieHere(const N::GstTiePayload& p) {
     g_applying = true;
     ue_wrap::Call(gst, f);
     g_applying = false;
-    if (++g_ties <= 8) UE_LOGI("joint_sync: CLIENT strut eid %u tied, as the host's", p.eid);
+    if (++g_counts.struts <= 8) UE_LOGI("joint_sync: CLIENT strut eid %u tied, as the host's", p.eid);
     return true;
 }
 
 // ---- glue ----
 
 struct Point { void* actor; N::GlueBornPayload p; };
-std::vector<Point> g_points;   // HOST: every glue point on a prop this session
+std::vector<Point> g_points;   // HOST: every glue point this session (eid 0: on the level, the host's alone)
 std::unordered_map<void*, bool> g_wasGlued;   // HOST: each bottle's `glued` before its tick
-struct ParkedGlue { N::GlueBornPayload p; uint64_t at; };
-std::vector<ParkedGlue> g_parkedGlue;   // CLIENT
+std::vector<N::GlueBornPayload> g_heldGlue;   // CLIENT
 
 sg::Verdict OnGluePre(const sg::Call& c) {
     if (IsClient()) {
-        ++g_refused;
+        if (GlueTickOff()) return sg::Verdict::Run;
+        ++g_counts.tickRefused;
         return sg::Verdict::Cancel;
     }
     if (IsHost()) {
@@ -312,6 +379,9 @@ sg::Verdict OnGluePre(const sg::Call& c) {
     }
     return sg::Verdict::Run;
 }
+
+// HOST: the tick that set `glued` left one point. Nothing names it, so the points are walked here: on that edge alone,
+// never on a tick that glued nothing.
 void OnGluePost(const sg::Call& c) {
     if (!IsHost()) return;
     const bool* g = Field<bool>(c.object, L"glued");
@@ -320,7 +390,7 @@ void OnGluePost(const sg::Call& c) {
         if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
         bool known = false;
         for (const Point& q : g_points) known = known || q.actor == o;
-        if (known) continue;
+        if (known || g_points.size() >= kMaxBorn) continue;
         void** on = Field<void*>(o, L"glueda");
         const uint32_t eid = on ? PropEid(*on) : 0;
         Point pt{o, {}};
@@ -331,8 +401,8 @@ void OnGluePost(const sg::Call& c) {
         }
         pt.p.eid = eid;
         g_points.push_back(pt);
-        g_session->SendReliable(N::ReliableKind::GlueBorn, &pt.p, sizeof(pt.p));
-        if (++g_glues <= 8) UE_LOGI("joint_sync: HOST glue point on eid %u -- sent", eid);
+        if (!GlueBornOff()) g_session->SendReliable(N::ReliableKind::GlueBorn, &pt.p, sizeof(pt.p));
+        if (++g_counts.glues <= 8) UE_LOGI("joint_sync: HOST glue point on eid %u -- sent", eid);
     }
 }
 
@@ -345,13 +415,62 @@ bool GlueHere(const N::GlueBornPayload& p) {
     if (!pt) return true;
     if (void** g = Field<void*>(pt, L"glueda")) *g = on;
     if (E::FinishDeferredSpawn(pt, at, ue_wrap::FRotator{})) E::AttachActorToActorKeepWorld(pt, on, false);
-    if (++g_glues <= 8) UE_LOGI("joint_sync: CLIENT glue point on eid %u made, as the host's", p.eid);
+    if (++g_counts.glues <= 8) UE_LOGI("joint_sync: CLIENT glue point on eid %u made, as the host's", p.eid);
     return true;
 }
 
-bool g_ready[N::kMaxPeers] = {};   // HOST
+template <class T, class Fn>
+void Retry(std::vector<T>& held, Fn&& made) {
+    for (size_t i = 0; i < held.size();) {
+        if (made(held[i])) held.erase(held.begin() + static_cast<ptrdiff_t>(i));
+        else ++i;
+    }
+}
 
 }  // namespace
+
+// ---- the host's makings ----
+
+namespace detail {
+
+void* HostWeld(const N::WeldAskPayload& p) { return WeldHere(p.eidA, p.relA, p.eidB, p.relB); }
+
+void SendWeld(void* weld, const N::WeldBornPayload& in) {
+    N::WeldBornPayload p = in;
+    CopyKey(p.key, SK::AssignKey(weld, "mvweld"));
+    if (!p.key[0]) {
+        UE_LOGW("joint_sync: HOST a weld with no key -- it stays the host's alone");
+        return;
+    }
+    if (!WeldBornOff()) g_session->SendReliable(N::ReliableKind::WeldBorn, &p, sizeof(p));
+    N::WeldBornPayload j = p;
+    j.asker = 0xFF;
+    j.nonce = 0;
+    if (g_hostWelds.size() < kMaxBorn) g_hostWelds.push_back({weld, j});
+    if (++g_counts.welds <= 8) UE_LOGI("joint_sync: HOST weld %s of eid %u to eid %u -- sent", p.key, p.eidA, p.eidB);
+}
+
+bool HostStrut(const N::GstAskPayload& p) {
+    void* const cls = ClassOf(L"prop_gst_C");
+    const FVector at{p.loc[0], p.loc[1], p.loc[2]};
+    const ue_wrap::FRotator rot{p.rot[0], p.rot[1], p.rot[2]};
+    void* const gst = cls ? E::BeginDeferredSpawn(cls, at, rot) : nullptr;
+    if (!gst) return false;
+    N::GstTiePayload t{};
+    t.eidA = p.eidA;
+    t.eidB = p.eidB;
+    t.fixA = p.fixA;
+    t.fixB = p.fixB;
+    std::memcpy(t.locB, p.locB, sizeof(p.locB));
+    SetTieFields(gst, t);
+    if (!E::FinishDeferredSpawn(gst, at, rot)) return false;
+    E::SetActorScale3D(gst, FVector{p.scale[0], p.scale[1], p.scale[2]});
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gst), L"attach"));
+    if (f.valid()) ue_wrap::Call(gst, f);   // its Post files the tie
+    return R::IsLive(gst);
+}
+
+}  // namespace detail
 
 void Install(N::Session* session) {
     g_session = session;
@@ -376,158 +495,120 @@ void Tick() {
                 UE_LOGE("joint_sync: a joint watch is not live -- welds, struts and glue stay each machine's own");
         }
     }
-    const uint64_t now = ::GetTickCount64();
-    if (IsClient()) {
-        for (void* w : g_takeDown)
-            if (R::IsLive(w)) Destroy(w);
-        g_takeDown.clear();
-        for (size_t i = 0; i < g_pending.size();) {
-            if (R::IsLive(g_pending[i].weld) && now <= g_pending[i].at + kPendingMs) { ++i; continue; }
-            if (R::IsLive(g_pending[i].weld)) {
-                UE_LOGW("joint_sync: CLIENT its weld %u got no copy from the host -- taken down", g_pending[i].nonce);
-                Destroy(g_pending[i].weld);
-            }
-            g_pending.erase(g_pending.begin() + static_cast<ptrdiff_t>(i));
-        }
-        for (size_t i = 0; i < g_parkedTies.size();) {
-            if (TieHere(g_parkedTies[i].p) || now > g_parkedTies[i].at + kParkMs) g_parkedTies.erase(g_parkedTies.begin() + static_cast<ptrdiff_t>(i));
-            else ++i;
-        }
-        for (size_t i = 0; i < g_parkedGlue.size();) {
-            if (GlueHere(g_parkedGlue[i].p) || now > g_parkedGlue[i].at + kParkMs) g_parkedGlue.erase(g_parkedGlue.begin() + static_cast<ptrdiff_t>(i));
-            else ++i;
-        }
-        return;
-    }
     if (!IsHost()) return;
-    // A strut's tie goes once the strut has its eid.
-    for (size_t i = 0; i < g_hostTies.size();) {
-        Tie& t = g_hostTies[i];
-        if (!R::IsLive(t.gst)) { g_hostTies.erase(g_hostTies.begin() + static_cast<ptrdiff_t>(i)); continue; }
-        if (!t.sent) {
-            t.p.eid = PropEid(t.gst);
-            if (t.p.eid) {
-                t.sent = true;
-                g_session->SendReliable(N::ReliableKind::GstTie, &t.p, sizeof(t.p));
-                if (++g_ties <= 8) UE_LOGI("joint_sync: HOST strut eid %u tied to eid %u and eid %u -- sent", t.p.eid, t.p.eidA, t.p.eidB);
-            } else if (now > t.at + kParkMs) {
-                t.sent = true;   // never keyed: the host's alone
-            }
-        }
-        ++i;
-    }
-    for (int j = 1; j < static_cast<int>(N::kMaxPeers); ++j) {
-        const bool ready = g_session->IsSlotWorldReady(j);
-        if (ready && !g_ready[j]) {
-            size_t ties = 0, glues = 0, welds = 0;
-            for (const Weld& w : g_hostWelds)
-                if (R::IsLive(w.weld)) { g_session->SendReliableToSlot(j, N::ReliableKind::WeldBorn, &w.p, sizeof(w.p)); ++welds; }
-            for (const Tie& t : g_hostTies)
-                if (t.sent && t.p.eid) { g_session->SendReliableToSlot(j, N::ReliableKind::GstTie, &t.p, sizeof(t.p)); ++ties; }
-            for (const Point& q : g_points)
-                if (q.p.eid && R::IsLive(q.actor)) { g_session->SendReliableToSlot(j, N::ReliableKind::GlueBorn, &q.p, sizeof(q.p)); ++glues; }
-            if (ties || glues || welds)
-                UE_LOGI("joint_sync: HOST slot %d told %zu welds, %zu struts and %zu glue points", j, welds, ties, glues);
-        }
-        g_ready[j] = ready;
-    }
+    JudgeTick();
+    if (!g_unsent.empty()) SendTies();
 }
 
 void OnWeldAsk(int senderSlot, const N::WeldAskPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
-    void* const w = WeldHere(nullptr, p.eidA, p.relA, p.eidB, p.relB);
-    if (!w) {
-        UE_LOGW("joint_sync: HOST slot %d's weld %u has a prop not here, or the weld refused itself", senderSlot, p.nonce);
-        return;
-    }
-    N::WeldBornPayload b{};
-    b.asker = static_cast<uint8_t>(senderSlot);
-    b.nonce = p.nonce;
-    b.eidA = p.eidA;
-    b.eidB = p.eidB;
-    std::memcpy(b.relA, p.relA, sizeof(p.relA));
-    std::memcpy(b.relB, p.relB, sizeof(p.relB));
-    SendWeld(w, b);
+    const uint8_t slot = static_cast<uint8_t>(senderSlot);
+    if (p._pad[0] || p._pad[1] || !p.eidA || !p.eidB || p.eidA == p.eidB || !RelValid(p.relA) || !RelValid(p.relB))
+        return RefuseAtDoor(slot, Why::BadField);
+    QueueWeld(slot, p);
 }
 
-void OnWeldBorn(const N::WeldBornPayload& in) {
-    if (!IsClient()) return;
-    char key[N::kWireKeyChars];
-    std::memcpy(key, in.key, sizeof(key));
-    key[sizeof(key) - 1] = 0;
-    if (!key[0]) return;
-    void* own = nullptr;
-    if (in.asker == static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()))
-        for (size_t i = 0; i < g_pending.size(); ++i)
-            if (g_pending[i].nonce == in.nonce) {
-                own = R::IsLive(g_pending[i].weld) ? g_pending[i].weld : nullptr;
-                g_pending.erase(g_pending.begin() + static_cast<ptrdiff_t>(i));
-                break;
-            }
-    if (!own && FindByKey(L"weld_C", key)) {
-        UE_LOGI("joint_sync: CLIENT weld %s is here already", key);
+void OnWeldBorn(int senderSlot, const N::WeldBornPayload& in) {
+    if (!IsClient() || senderSlot != 0) return;
+    if ((in.asker != 0xFF && in.asker >= N::kMaxPeers) || in._pad || KeyText(in.key).empty() ||
+        KeyText(in.key).size() >= N::kWireKeyChars || !in.eidA || !in.eidB || !RelValid(in.relA) || !RelValid(in.relB))
         return;
+    const Made m = MakeWeld(in);
+    if (m == Made::Here) UE_LOGI("joint_sync: CLIENT weld %s is here already", KeyText(in.key).c_str());
+    else if (m == Made::Down) UE_LOGW("joint_sync: CLIENT weld %s -- the game's own weld refused it", KeyText(in.key).c_str());
+    else if (m == Made::NoProp) {
+        Hold(g_heldWelds, in);
+        UE_LOGI("joint_sync: CLIENT weld %s waits for a prop not here yet", KeyText(in.key).c_str());
     }
-    void* const w = WeldHere(own, in.eidA, in.relA, in.eidB, in.relB);
-    if (!w) {
-        UE_LOGW("joint_sync: CLIENT weld %s has a prop not here -- not made", key);
-        if (own) Destroy(own);
-        return;
-    }
-    SK::SetKey(w, key);
-    if (++g_welds <= 8) UE_LOGI("joint_sync: CLIENT weld %s of eid %u to eid %u made%s", key, in.eidA, in.eidB, own ? " (its own)" : "");
 }
 
 void OnGstAsk(int senderSlot, const N::GstAskPayload& p) {
     if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
-    if ((p.eidA && !Prop(p.eidA)) || (p.eidB && !Prop(p.eidB))) {
-        UE_LOGW("joint_sync: HOST slot %d's strut has an end not here -- refused", senderSlot);
+    const uint8_t slot = static_cast<uint8_t>(senderSlot);
+    bool ok = p.fixA <= 1 && p.fixB <= 1 && !p._pad[0] && !p._pad[1] && (!p.eidA || p.eidA != p.eidB);
+    for (int i = 0; i < 3; ++i)
+        ok = ok && std::isfinite(p.loc[i]) && std::isfinite(p.rot[i]) && std::isfinite(p.scale[i]) && std::isfinite(p.locB[i]) &&
+             std::fabs(p.loc[i]) <= N::kMaxCoord && std::fabs(p.locB[i]) <= N::kMaxCoord && std::fabs(p.scale[i]) <= 1000.f;
+    if (!ok) return RefuseAtDoor(slot, Why::BadField);
+    QueueGst(slot, p);
+}
+
+void OnGstTie(int senderSlot, const N::GstTiePayload& p) {
+    if (!IsClient() || senderSlot != 0 || !p.eid || p.fixA > 1 || p.fixB > 1 || p._pad[0] || p._pad[1]) return;
+    for (const float v : p.locB)
+        if (!std::isfinite(v) || std::fabs(v) > N::kMaxCoord) return;
+    if (!TieHere(p)) Hold(g_heldTies, p);
+}
+
+void OnGlueBorn(int senderSlot, const N::GlueBornPayload& p) {
+    if (!IsClient() || senderSlot != 0 || !p.eid || !RelValid(p.rel)) return;
+    if (!GlueHere(p)) Hold(g_heldGlue, p);
+}
+
+void SendJoinSnapshotForSlot(int slot) {
+    if (!IsHost() || slot <= 0 || slot >= static_cast<int>(N::kMaxPeers)) return;
+    if (JoinOff()) {
+        UE_LOGI("joint_sync: HOST joint_join_off -- joining slot %d is told no weld, strut or glue point", slot);
         return;
     }
-    void* const cls = ClassOf(L"prop_gst_C");
-    const FVector at{p.loc[0], p.loc[1], p.loc[2]};
-    const ue_wrap::FRotator rot{p.rot[0], p.rot[1], p.rot[2]};
-    void* const gst = cls ? E::BeginDeferredSpawn(cls, at, rot) : nullptr;
-    if (!gst) return;
-    N::GstTiePayload t{};
-    t.eidA = p.eidA;
-    t.eidB = p.eidB;
-    t.fixA = p.fixA;
-    t.fixB = p.fixB;
-    std::memcpy(t.locB, p.locB, sizeof(p.locB));
-    SetTieFields(gst, t);
-    if (!E::FinishDeferredSpawn(gst, at, rot)) return;
-    E::SetActorScale3D(gst, FVector{p.scale[0], p.scale[1], p.scale[2]});
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gst), L"attach"));
-    if (f.valid()) ue_wrap::Call(gst, f);   // its Post files the tie
-    UE_LOGI("joint_sync: HOST slot %d's strut from eid %u to eid %u made", senderSlot, p.eidA, p.eidB);
+    size_t welds = 0, ties = 0, glues = 0;
+    for (const Weld& w : g_hostWelds)
+        if (R::IsLive(w.weld) && g_session->SendReliableToSlot(slot, N::ReliableKind::WeldBorn, &w.p, sizeof(w.p))) ++welds;
+    for (const Tie& t : g_hostTies)
+        if (R::IsLive(t.gst) && g_session->SendReliableToSlot(slot, N::ReliableKind::GstTie, &t.p, sizeof(t.p))) ++ties;
+    for (const Point& q : g_points)
+        if (q.p.eid && R::IsLive(q.actor) && g_session->SendReliableToSlot(slot, N::ReliableKind::GlueBorn, &q.p, sizeof(q.p)))
+            ++glues;
+    UE_LOGI("joint_sync: HOST joining slot %d told %zu welds, %zu struts and %zu glue points", slot, welds, ties, glues);
 }
 
-void OnGstTie(const N::GstTiePayload& p) {
+void OnBound(uint32_t, void*) {
     if (!IsClient()) return;
-    if (!TieHere(p)) g_parkedTies.push_back({p, ::GetTickCount64()});
+    if (!g_heldWelds.empty()) Retry(g_heldWelds, [](const N::WeldBornPayload& p) { return MakeWeld(p) != Made::NoProp; });
+    if (!g_heldTies.empty()) Retry(g_heldTies, [](const N::GstTiePayload& p) { return TieHere(p); });
+    if (!g_heldGlue.empty()) Retry(g_heldGlue, [](const N::GlueBornPayload& p) { return GlueHere(p); });
 }
 
-void OnGlueBorn(const N::GlueBornPayload& p) {
-    if (!IsClient()) return;
-    if (!GlueHere(p)) g_parkedGlue.push_back({p, ::GetTickCount64()});
+Counts Read() {
+    Counts c = g_counts;
+    c.held = static_cast<uint32_t>(g_heldWelds.size() + g_heldTies.size() + g_heldGlue.size());
+    if (IsHost()) c.queued = Queued();
+    return c;
+}
+
+const char* WhyName(Why w) {
+    switch (w) {
+    case Why::Dead:       return "the sender is dead";
+    case Why::QueueFull:  return "the sender's queue is full";
+    case Why::BadField:   return "a field is out of its range";
+    case Why::NoProp:     return "a prop the ask names is not here";
+    case Why::OutOfReach: return "the place is out of the sender's reach";
+    case Why::NoPlace:    return "the prop's place does not read, so its reach cannot be measured";
+    case Why::NoMaker:    return "the sender's hand holds no strut maker";
+    case Why::NotMade:    return "the game's own weld or spawn did not make it";
+    case Why::Count:      break;
+    }
+    return "?";
 }
 
 void OnDisconnect() {
-    if (g_welds || g_ties || g_glues || g_refused)
-        UE_LOGI("joint_sync: session end -- welds %u, struts tied %u, glue points %u, refused %u", g_welds, g_ties, g_glues,
-                g_refused);
-    g_welds = g_ties = g_glues = g_refused = 0;
-    g_pending.clear();
-    g_takeDown.clear();
-    g_hostWeld = {};
+    const Counts& c = g_counts;
+    int most = 0;   // the reason most of this session's refusals gave
+    for (int w = 1; w < static_cast<int>(Why::Count); ++w)
+        if (c.why[w] > c.why[most]) most = w;
+    if (c.welds || c.struts || c.glues || c.refused || c.tickRefused)
+        UE_LOGI("joint_sync: session end -- welds %u, struts %u, glue points %u, asks refused %u (most: %s), ticks refused %u",
+                c.welds, c.struts, c.glues, c.refused, c.refused ? WhyName(static_cast<Why>(most)) : "none", c.tickRefused);
+    g_counts = Counts{};
+    g_hostRun = {};
     g_hostWelds.clear();
     g_hostTies.clear();
-    g_parkedTies.clear();
+    g_unsent.clear();
+    g_heldWelds.clear();
+    g_heldTies.clear();
+    g_heldGlue.clear();
     g_points.clear();
     g_wasGlued.clear();
-    g_parkedGlue.clear();
-    for (bool& b : g_ready) b = false;
 }
 
 }  // namespace coop::joint_sync

@@ -126,16 +126,22 @@ Each of these ties two props, and each was made on the machine of the player who
 there alone. Now (`coop/props/joint_sync`) they are the host's:
 
 - **A weld:** `weld_C.weld` (the welder's release, and the toolgun's weld tools) attaches prop A to prop B. A client's
-  weld is an ask (`WeldAsk`, both props and where the weld sits on each) that the host welds on its own copies; the
-  host's own and every asked weld go to all as `WeldBorn` with the save key, every peer welds its copies (the asker
-  its own weld actor), and a joiner is sent every weld made this session.
+  weld is taken down where it ends and asked (`WeldAsk`, both props and where the weld sits on each); the host's own
+  and every asked weld go to all as `WeldBorn` with the save key, every peer welds its copies (the asker too), and a joiner
+  is sent every weld made this session.
 - **A strut:** the strut maker's release spawns a `prop_gst_C` between two ends and ties its two constraints
-  (`attach`). A client's release is an ask (`GstAsk`, the ghost's place, turn and scale and both ends) that the host
-  makes; the strut crosses as the host's prop, and its ends go to all (`GstTie`), a joiner every strut, so each copy
-  is tied as the host's. A client's own `attach` is refused.
+  (`attach`). A client's release is refused on its copy and asked (`GstAsk`, the ghost's place, turn and scale and both
+  ends); the host makes it, the strut crosses as the host's prop, and its ends go to all (`GstTie`), a joiner every
+  strut, so each copy is tied as the host's. A client's own `attach` is refused.
 - **Glue:** a glue bottle's tick leaves a `gluePoint_C` where its nozzle touches, and two that meet tie their props. A
   client refuses the bottle's own tick; the host's points on a prop go to all (`GlueBorn`), a joiner every one. A
   point on the level stays the host's alone.
+
+The host judges a client's weld and strut per sender (`joint_sync_judge.cpp`, an IntentQueue per kind): the sender
+alive, the props it names here, the place it acts at (a weld's B, a strut's end B) within its reach, and for a strut the
+strut maker in its hand. It runs the verb inside the asker's feedback scope; a refusal is counted by reason, said once a
+while, and answered with the game's deny cue. None of these tools spends anything, so a refusal has nothing to give
+back. A word for a prop copy not bound yet (a weld, a tie, a point) waits for its bind.
 
 `[V]` (on the fork's build, a fork-only probe, three peers): slot 1 welded one pair of props, the host welded another and
 made a strut between a third. Both welds held on all three (slot 1's weld its own weld actor, keyed as the host's),
