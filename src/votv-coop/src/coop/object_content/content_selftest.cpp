@@ -35,7 +35,7 @@ struct Checker {
             ++pass;
             return;
         }
-        UE_LOGE("object_content selftest FAIL: %s", what);
+        ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "object_content selftest FAIL: %s", what);
     }
 };
 
@@ -232,18 +232,32 @@ void TestAnnounceHold(Checker& check) {
     OnObjectGone(kKind, 103);
     check(J::HeldCount() == 0 && !S::Heard(d, 0), "the death of a board drops its held copy and its row");
 
-    // The caps: copies, bytes, and the rows an announce alone makes.
+    // The caps: copies and bytes. The list says every copy it pushes out, on purpose: those lines are held, not logged, and
+    // each cap asserts that its line WAS said (the first drop at once, the rest summed into the next line after a gap).
     S::Clear();
     J::ClearHeld();
-    for (uint32_t i = 0; i < J::kHeldMax + 6; ++i) J::Hold(HostCopy(BoardKey{kKind, 200 + i}, 1, small), J::Why::WaitAnnounce);
-    check(J::HeldCount() == J::kHeldMax && !WaitsFor(BoardKey{kKind, 200}, J::Why::WaitAnnounce) &&
-              WaitsFor(BoardKey{kKind, 200 + J::kHeldMax + 5}, J::Why::WaitAnnounce),
-          "the held copies are at most kHeldMax, the oldest dropped");
-    J::ClearHeld();
-    const detail::B::BytesPtr big = std::make_shared<const detail::B::Bytes>(3u * 1024u * 1024u, uint8_t{0});
-    for (uint32_t i = 0; i < 7; ++i) J::Hold(HostCopy(BoardKey{kKind, 300 + i}, 1, big), J::Why::WaitAnnounce);
-    check(J::HeldBytes() <= J::kHeldMaxBytes && J::HeldCount() == 5 && !WaitsFor(BoardKey{kKind, 300}, J::Why::WaitAnnounce),
-          "the held copies are at most kHeldMaxBytes, the oldest dropped");
+    {
+        ue_wrap::log::Capture held;
+        const int failedBefore = check.total - check.pass;
+        for (uint32_t i = 0; i < J::kHeldMax + 6; ++i) J::Hold(HostCopy(BoardKey{kKind, 200 + i}, 1, small), J::Why::WaitAnnounce);
+        check(J::HeldCount() == J::kHeldMax && !WaitsFor(BoardKey{kKind, 200}, J::Why::WaitAnnounce) &&
+                  WaitsFor(BoardKey{kKind, 200 + J::kHeldMax + 5}, J::Why::WaitAnnounce),
+              "the held copies are at most kHeldMax, the oldest dropped");
+        check(held.Count(ue_wrap::log::Level::Warn) == 1 &&
+                  held.Holds("dropped the oldest held copy (board 00000000000000c8): the held list is at its cap") &&
+                  !held.Holds("slot"),
+              "six copies past kHeldMax are said as one line that names the oldest board and no slot");
+        J::ClearHeld();
+        held.Clear();
+        const detail::B::BytesPtr big = std::make_shared<const detail::B::Bytes>(3u * 1024u * 1024u, uint8_t{0});
+        for (uint32_t i = 0; i < 7; ++i) J::Hold(HostCopy(BoardKey{kKind, 300 + i}, 1, big), J::Why::WaitAnnounce);
+        check(J::HeldBytes() <= J::kHeldMaxBytes && J::HeldCount() == 5 && !WaitsFor(BoardKey{kKind, 300}, J::Why::WaitAnnounce),
+              "the held copies are at most kHeldMaxBytes, the oldest dropped");
+        check(held.Count(ue_wrap::log::Level::Warn) == 1 &&
+                  held.Holds("dropped the oldest held copy (board 000000000000012c): the held list is at its cap"),
+              "the byte cap says its first drop at once, as a line of its own");
+        if (check.total - check.pass != failedBefore) held.PrintHeld("object_content selftest: the held caps");
+    }
     J::ClearHeld();
     for (uint32_t i = 0; i < S::kAnnounceRowsMax + 44; ++i) S::NoteAnnounced(BoardKey{kKind, 1000 + i}, 1, kAuthor, kMe, t0 + i);
     check(S::RowCount() == S::kAnnounceRowsMax && !S::Heard(BoardKey{kKind, 1000}, 0) &&
