@@ -1,11 +1,13 @@
-// coop/dev/bury_drill_use.h -- the use half of the bury drill (coop/dev/bury_drill): the fill, fill_thrown and bury arms. The HOST digs a
-// hole with the game's own spawn once the client is world-ready, and the CLIENT walks up to its copy with the director (never a teleport),
-// takes its item into the hand and uses it on the hole the game's own way. Game thread. A bound only says INVALID.
+// coop/dev/bury_drill_use.h -- the use half of the bury drill (coop/dev/bury_drill): the fill, fill_thrown and bury arms. The CLIENT walks
+// up to a mound of the host's with the director (never a teleport), since a mound stands only on ground the dig takes, and says so; the HOST
+// then digs a hole with the game's own spawn beside that mound, within the client's reach; the client takes its item into the hand and uses it
+// on that hole the game's own way. Game thread. A bound only says INVALID.
 
 #pragma once
 
 #include <cstdint>
-#include <initializer_list>
+
+#include "ue_wrap/core/types.h"
 
 namespace coop::dev::bury_drill_use {
 
@@ -31,10 +33,27 @@ enum class Mode : uint8_t { Fill, FillThrown, Bury };
 // CLIENT, every net-pump tick with one of the arms on.
 void TickClient(Mode mode, uint64_t nowMs);
 
-// HOST: a hole of the game's own spawn on ground the dig takes, at the first of `radiiCm` (each tried on twenty-four bearings round the
-// host's player) where such ground stands within 200 cm of the player's height. False when none did. The bury drill's hole, and the
-// hostile use arm's near hole and far hole.
-bool StageHole(std::initializer_list<float> radiiCm);
+// Where the client stands: the mound it walked up to (the director, never a teleport) and its own place there. The client leaves it as a
+// peer_signal mark once its walk has arrived; the host reads it and digs.
+struct Stand {
+    ue_wrap::FVector mound{};
+    ue_wrap::FVector player{};
+};
+
+// CLIENT: leaves the mark for the host. Game thread.
+void MarkStand(const Stand& st);
+
+// HOST: the client's mark, when it has left one since this peer's drill began. False when none is there or it does not parse.
+bool ReadStand(Stand& out);
+
+// HOST: a hole of the game's own spawn beside the client's mound, at the first point of two rings (150 and 250 cm, eight bearings each) where
+// the dig's own ground trace takes the ground within 200 cm of the mound's height and the point is within the client's reach of its place.
+// False when none did. The three bury arms' hole, and the hostile use arm's near hole.
+bool StageNear(const Stand& st);
+
+// HOST: the same beside one of the host's other mounds at least 18 m from the client's (the nearest six are tried), with no reach test: a
+// hole the client cannot reach. The hostile use arm's far hole.
+bool StageFar(const Stand& st);
 
 // The session ended: both halves start over.
 void OnDisconnect();

@@ -3,7 +3,7 @@
 #include "hostile_drill_bury_use.h"
 
 #include "coop/dev/bury_drill_use.h"
-#include "coop/dev/director/director.h"
+#include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -17,6 +17,8 @@
 #include "coop/world/bury/bury_hole_host.h"
 #include "coop/world/bury/bury_use_client.h"
 
+#include "harness/autotest/peer_signal.h"
+
 #include "ue_wrap/actors/growing_plant.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
@@ -24,11 +26,11 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/world/dirthole_hole.h"
 
 #include <cmath>
 #include <cstring>
 #include <cstdio>
-#include <memory>
 #include <optional>
 #include <string>
 #include <vector>
@@ -38,7 +40,10 @@ namespace {
 
 namespace N   = coop::net;
 namespace E   = ue_wrap::engine;
-namespace DR  = coop::director;
+namespace H   = ue_wrap::dirthole_hole;
+namespace PS  = harness::autotest::peer_signal;
+namespace BDU = coop::dev::bury_drill_use;
+namespace MW  = coop::dev::bury_mound_walk;
 namespace HC  = coop::hand_carry;
 namespace BHC = coop::bury_hole_client;
 namespace BUC = coop::bury_use_client;
@@ -49,42 +54,33 @@ constexpr uint64_t kBoundMs = 300000;        // a bound only says INCONCLUSIVE
 constexpr uint64_t kLegSpacingMs = 450;      // between one answer and the next ask: under the host's answer budget (4 a second, burst 2)
 constexpr uint64_t kStageEveryMs = 1000;    // the host tries to stage a hole at most this often
 constexpr int kStageTries = 20;              // the tries per hole; past them the arm says INCONCLUSIVE
-constexpr float kWalkReachCm = 70.f;
-constexpr int kWalkDeadlineS = 300;
+constexpr float kBesideCm = 300.f;           // a hole born this close to the client's mound is the near hole (the host's rings reach 250 cm)
+constexpr float kFarHoleCm = 1000.f;         // a hole born this far from the client's mound is the far hole: past the judge's reach by a long way
 constexpr uint32_t kNoHoleId = 0x00FFFFFFu;  // a hole id the host never gave (ids count up from 1)
 constexpr uint32_t kNoBallEid = 0x00FFFFF0u; // a prop eid the host never gave
 constexpr const wchar_t* kPlushPath = L"/Game/objects/prop_eriePlush.prop_eriePlush_C";
 // Names a list_farmPlants row might carry, the first the client's table holds is the plant leg's.
 constexpr const wchar_t* kPlantRows[] = {L"carrot", L"tomato", L"potato", L"onion", L"pepper", L"corn", L"wheat", L"cabbage"};
 
-enum class Step { WaitReady, WaitHoles, Stand, Hand, Far, Dead, Class, Erie, Plant, FillDead, Done };
-
-struct Hole {
-    uint32_t id = 0;
-    ue_wrap::CachedObjRef actor;
-};
+enum class Step { WaitReady, Stand, WaitHoles, Hand, Far, Dead, Class, Erie, Plant, FillDead, Done };
 
 Step g_step = Step::WaitReady;
 bool g_hooked = false, g_handTaken = false, g_asked = false, g_hostStaged[2] = {false, false}, g_plushLoaded = false;
+bool g_hostBegun = false, g_hostStandRead = false, g_clientBegun = false, g_stood = false;
 uint64_t g_stepMs = 0, g_answerMs = 0, g_stageMs = 0;
 int g_stageTries = 0;
 bool g_hostGaveUp = false;
 uint32_t g_nearId = 0, g_farId = 0, g_expect = 0;
 uint8_t g_expectReason = 0;
-std::vector<Hole> g_holes;
-std::shared_ptr<DR::BackgroundWalk> g_walk;
+BDU::Stand g_hostStand;   // host: where the client stands, from its mark
+MW::MoundWalk g_mounds;   // client: the director's walk up to a mound of the host's, whose ground the dig takes
 SR::SaveRecord g_record;   // the brick's, as the lane captures it; each leg forges from it
-
-void CancelWalk() {
-    if (g_walk && g_walk->state.load() == 0) DR::CancelBackgroundWalk(*g_walk);
-    g_walk.reset();
-}
 
 // The family's verdict form (hostile_drill.cpp, Fail): FAIL and INCONCLUSIVE at WARN with a colon, PASS with " -- " at INFO.
 void Done(const char* marker, const char* why) {
     if (std::strcmp(marker, "PASS") == 0) UE_LOGI("[HOSTILE-DRILL] bury_use PASS -- %s", why);
     else UE_LOGW("[HOSTILE-DRILL] bury_use %s: %s", marker, why);
-    CancelWalk();
+    g_mounds.Reset();
     g_step = Step::Done;
 }
 
@@ -99,12 +95,16 @@ float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// The host's holes born here once this client has stood at its mound: the one beside the mound is the near hole, one far from it the far.
 void OnBorn(uint32_t id, void* actor) {
-    if (g_holes.size() >= 8) return;
-    Hole h;
-    h.id = id;
-    h.actor.Set(actor);
-    g_holes.push_back(h);
+    H::Hole h;
+    if (!g_stood || !H::Read(actor, h)) return;
+    const float d = Dist(h.at, g_mounds.At());
+    if (d <= kBesideCm) {
+        if (g_nearId == 0) g_nearId = id;
+    } else if (d >= kFarHoleCm && g_farId == 0) {
+        g_farId = id;
+    }
 }
 
 // The host's answer to one of this client's forged asks: the leg it ends is judged at once.
@@ -140,35 +140,17 @@ void Ask(uint32_t holeId, const SR::SaveRecord& rec, uint8_t reason) {
     if (g_expect == 0) Done("INCONCLUSIVE", "an ask was not sent");
 }
 
-bool PickHoles(void* me) {
-    ue_wrap::FVector mine{};
-    if (!E::TryGetActorLocation(me, mine)) return false;
-    float best = 0.f, worst = 0.f;
-    const Hole* nearH = nullptr;
-    const Hole* farH = nullptr;
-    for (const Hole& h : g_holes) {
-        ue_wrap::FVector at{};
-        void* const actor = h.actor.Get();
-        if (!actor || !E::TryGetActorLocation(actor, at)) continue;
-        const float d = Dist(mine, at);
-        if (!nearH || d < best) { best = d; nearH = &h; }
-        if (!farH || d > worst) { worst = d; farH = &h; }
-    }
-    if (!nearH || !farH || nearH == farH) return false;   // both holes are not told yet
-    g_nearId = nearH->id;
-    g_farId = farH->id;
-    ue_wrap::FVector at{};
-    E::TryGetActorLocation(nearH->actor.Get(), at);
-    g_walk = DR::StartBackgroundWalk(at, kWalkReachCm, kWalkDeadlineS, false, nearH->actor.Get());   // walked up to, never deleted
-    UE_LOGI("[HOSTILE-DRILL] bury_use walking to the near hole %u (%.0f cm away); the far hole %u is %.0f cm away", g_nearId, static_cast<double>(best),
-            g_farId, static_cast<double>(worst));
-    return true;
-}
-
 }  // namespace
 
 void TickHost(coop::net::Session& s) {
     if (g_hostGaveUp || !coop::bury_hole_host::WatchLive() || !s.IsSlotWorldReady(1)) return;
+    if (!g_hostBegun) {   // the client's mark is read through the rig's signal folder
+        g_hostBegun = true;
+        if (!PS::Begin("hostile-drill")) {
+            g_hostGaveUp = true;
+            return Done("INCONCLUSIVE", "VOTVCOOP_CAN_DIR is unset: the host cannot read where the client stands");
+        }
+    }
     // The client's legs begin when the host's holes are told it, so the host stages them only once what its judge reads is in place: the
     // erie plush's class (a fresh world holds none, so it is loaded here) and the farm table (which reads once the world is up).
     if (!g_plushLoaded) {
@@ -177,18 +159,22 @@ void TickHost(coop::net::Session& s) {
     }
     if (!ue_wrap::object_index::ClassByName(L"prop_eriePlush_C") || !GP::FarmRowsReadable()) return;
     if (g_hostStaged[0] && g_hostStaged[1]) return;
+    if (!g_hostStandRead) {   // the holes are dug once the client has stood up to a mound: beside it, and beside another far from it
+        g_hostStandRead = BDU::ReadStand(g_hostStand);
+        return;
+    }
     const uint64_t now = N::NowMs();
-    if (now - g_stageMs < kStageEveryMs) return;   // a failed stage is up to 72 line traces: at most one try a second
+    if (now - g_stageMs < kStageEveryMs) return;   // a failed stage is up to 96 line traces: at most one try a second
     g_stageMs = now;
     if (++g_stageTries > kStageTries) {
         g_hostGaveUp = true;
-        return Done("INCONCLUSIVE", "the host found no ground its dig takes for the arm's holes within its tries");
+        return Done("INCONCLUSIVE", "the host found no ground its dig takes beside the client's mound and a far one within its tries");
     }
     if (!g_hostStaged[0]) {
-        g_hostStaged[0] = coop::dev::bury_drill_use::StageHole({300.f, 400.f});
+        g_hostStaged[0] = BDU::StageNear(g_hostStand);
         if (g_hostStaged[0]) g_stageTries = 0;   // the bound is per hole
     } else {
-        g_hostStaged[1] = coop::dev::bury_drill_use::StageHole({3000.f, 2400.f, 1800.f});
+        g_hostStaged[1] = BDU::StageFar(g_hostStand);
     }
 }
 
@@ -199,27 +185,45 @@ void TickClient(coop::net::Session*) {
         BHC::SetBornHook(&OnBorn);
         BUC::SetAnswerHook(&OnAnswer);
     }
+    if (!g_clientBegun) {   // the mark of where this client stands is left through the rig's signal folder
+        g_clientBegun = true;
+        if (!PS::Begin("hostile-drill")) return Done("INCONCLUSIVE", "VOTVCOOP_CAN_DIR is unset: the client cannot tell the host where it stands");
+    }
     void* const me = coop::players::Registry::Get().Local();
     const uint64_t now = N::NowMs();
     if (g_step == Step::WaitReady) {
         if (!me || !BHC::DrainApplied() || !coop::net_pump::HasAnnouncedWorldReady() ||
             coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle)
             return;
-        return Go(Step::WaitHoles);
+        switch (g_mounds.Begin(me, nullptr, "hostile bury_use")) {
+        case MW::Start::Walking: return Go(Step::Stand);
+        case MW::Start::Unread: return Done("INCONCLUSIVE", "the client's mound list does not read, so no stand on ground the dig takes");
+        case MW::Start::NoMound: return Done("INCONCLUSIVE", "the client holds no mound of the host's to stand beside");
+        }
+        return;
     }
     if (now - g_stepMs > kBoundMs) return Done("INCONCLUSIVE", "a step ended on no answer within its bound");
     if (!me) return;
     switch (g_step) {
-    case Step::WaitHoles:
-        if (PickHoles(me)) Go(Step::Stand);
-        return;
     case Step::Stand: {
-        const int st = g_walk ? g_walk->state.load() : 2;
-        if (st == 0) return;
-        g_walk.reset();
-        if (st != 1) return Done("INCONCLUSIVE", "the director's walk to the near hole failed or ran out of its deadline");
-        return Go(Step::Hand);
+        switch (g_mounds.Tick()) {
+        case MW::State::Walking: return;
+        case MW::State::Moved: return Go(Step::Stand);
+        case MW::State::Exhausted: return Done("INCONCLUSIVE", "the director's walk to each mound it tried failed or ran out of its deadline");
+        case MW::State::Arrived: break;
+        }
+        BDU::Stand st;
+        st.mound = g_mounds.At();
+        if (!E::TryGetActorLocation(me, st.player)) return Done("INCONCLUSIVE", "the client's own place does not read at the mound");
+        BDU::MarkStand(st);
+        g_stood = true;
+        UE_LOGI("[HOSTILE-DRILL] bury_use the client stands beside mound id %u; the host is told to dig a near hole beside it and a far one", g_mounds.Id());
+        return Go(Step::WaitHoles);
     }
+    case Step::WaitHoles:
+        if (g_nearId == 0 || g_farId == 0) return;   // both holes are not told yet
+        UE_LOGI("[HOSTILE-DRILL] bury_use the near hole is %u and the far hole %u", g_nearId, g_farId);
+        return Go(Step::Hand);
     case Step::Hand: {
         if (!g_handTaken) {
             g_handTaken = true;
@@ -268,16 +272,17 @@ void TickClient(coop::net::Session*) {
 }
 
 void OnDisconnect() {
-    CancelWalk();
+    g_mounds.Reset();
     g_step = Step::WaitReady;
     g_hooked = g_handTaken = g_asked = g_plushLoaded = false;
+    g_hostBegun = g_hostStandRead = g_clientBegun = g_stood = false;
     g_hostStaged[0] = g_hostStaged[1] = false;
     g_stepMs = g_answerMs = g_stageMs = 0;
     g_stageTries = 0;
     g_hostGaveUp = false;
     g_nearId = g_farId = g_expect = 0;
     g_expectReason = 0;
-    g_holes.clear();
+    g_hostStand = BDU::Stand{};
     g_record = SR::SaveRecord{};
 }
 

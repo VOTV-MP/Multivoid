@@ -7,7 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/director/director.h"
+#include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -20,17 +20,21 @@
 #include "coop/world/bury/bury_hole_client.h"
 #include "coop/world/bury/bury_use_client.h"
 
+#include "harness/autotest/peer_signal.h"
+
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/dirthole_hole.h"
+#include "ue_wrap/world/dirthole_item.h"
 #include "ue_wrap/world/dirthole_use.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
-#include <memory>
+#include <cstdlib>
 #include <optional>
 #include <vector>
 
@@ -38,12 +42,14 @@ namespace coop::dev::bury_drill_use {
 namespace {
 
 namespace RV  = coop::rig_verdict;
+namespace PS  = harness::autotest::peer_signal;
 namespace H   = ue_wrap::dirthole_hole;
+namespace D   = ue_wrap::dirthole_item;
 namespace DU  = ue_wrap::dirthole_use;
 namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
 
-namespace DR  = coop::director;
+namespace MW  = coop::dev::bury_mound_walk;
 namespace HC  = coop::hand_carry;
 namespace BHC = coop::bury_hole_client;
 namespace BUC = coop::bury_use_client;
@@ -52,30 +58,29 @@ namespace DV  = coop::dev::drive_drill_verbs;
 
 constexpr const char* kTag = "bury-drill";
 constexpr uint64_t kBoundMs = 300000;      // a bound only says INVALID
-constexpr float kWalkReachCm = 70.f;       // the client stands this close to the hole it uses
-constexpr int kWalkDeadlineS = 300;
+constexpr float kBesideCm = 300.f;         // a hole born this close to the client's mound is the host's, dug for it (the rings reach 250 cm)
+constexpr const char* kStandMark = "bury_use_stand";   // the client's mark: the mound it stands at and its own place, six numbers
+constexpr float kRingsCm[] = {150.f, 250.f};   // the host's hole stands this far from the mound: outside its 40 cm reveal
+constexpr int kBearings = 8;
+constexpr float kStandReachCm = 230.f;     // the hole stands within this of the client: under the host's 300 cm reach, its puppet trailing its body
+constexpr float kFarMinCm = 1800.f;        // the hostile arm's far hole stands beside a mound at least this far from the client's
+constexpr size_t kFarCandidates = 6;       // the mounds one try of the far hole looks beside, nearest first (each is up to 16 line traces)
 constexpr float kRestCmPerS = 5.f;         // a thrown ball slower than this is at rest: its physics has settled
 constexpr uint32_t kRestTicks = 30;        // consecutive pump ticks at rest (the settle of a body, not a wait on a verdict)
 constexpr uint32_t kNoHoleId = 0x00FFFFFFu;  // a hole id the host never gave (ids count up from 1): the fill arm's barrier names it
 
-enum class Step { WaitReady, WaitHole, Walk, Hand, Aim, Act, Wait, Done };
-
-struct Hole {
-    uint32_t id = 0;
-    ue_wrap::CachedObjRef actor;
-};
+enum class Step { WaitReady, Pick, Walk, WaitHole, Hand, Aim, Act, Wait, Done };
 
 Mode g_mode = Mode::Fill;
 Step g_step = Step::WaitReady;
-bool g_hooked = false, g_handTaken = false, g_acted = false, g_goneSeen = false, g_consumed = false;
+bool g_hooked = false, g_handTaken = false, g_acted = false, g_goneSeen = false, g_consumed = false, g_stood = false;
 bool g_overlapSeen = false, g_askAnswered = false;   // fill_thrown: the thrown ball overlapped the hole here; the fill ask was refused
 uint8_t g_askReason = 0;
 uint64_t g_stepMs = 0;
 uint32_t g_target = 0, g_fillsBefore = 0, g_restTicks = 0, g_barrierId = 0;
-std::vector<Hole> g_holes;                 // the host's holes this client was told of
 ue_wrap::CachedObjRef g_targetActor, g_ball;   // g_ball: the actor that left the hand at the throw
 ue_wrap::FVector g_targetAt{};
-std::shared_ptr<DR::BackgroundWalk> g_walk;
+MW::MoundWalk g_mounds;                    // the director's walk up to a mound, whose ground the dig takes
 ue_wrap::save_record::SaveRecord g_record;   // fill: the held item's record, which the barrier ask carries
 
 const char* ArmName() { return g_mode == Mode::Fill ? "fill" : g_mode == Mode::FillThrown ? "fill_thrown" : "bury"; }
@@ -88,13 +93,8 @@ bool FillAskOff() {
     return s;
 }
 
-void CancelWalk() {
-    if (g_walk && g_walk->state.load() == 0) DR::CancelBackgroundWalk(*g_walk);
-    g_walk.reset();
-}
-
 void Say(RV::Outcome o, const char* text) {
-    CancelWalk();
+    g_mounds.Reset();
     g_step = Step::Done;
     RV::Say(kTag, o, "%s: %s", ArmName(), text);
 }
@@ -111,12 +111,13 @@ float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 
 // ---- the lane's events, told by the hooks ----
 
+// The host's hole that stands beside the mound this client stood at, once it has stood there: the hole the host dug for the arm.
 void OnBorn(uint32_t id, void* actor) {
-    if (g_holes.size() >= 8) return;
-    Hole h;
-    h.id = id;
-    h.actor.Set(actor);
-    g_holes.push_back(h);
+    H::Hole h;
+    if (!g_stood || g_target != 0 || !H::Read(actor, h) || Dist(h.at, g_mounds.At()) > kBesideCm) return;
+    g_target = id;
+    g_targetActor.Set(actor);
+    g_targetAt = h.at;
 }
 
 void OnGone(uint32_t id) {
@@ -191,37 +192,36 @@ void Hooked() {
 
 // ---- the steps ----
 
-void PickHole(void* me) {
-    ue_wrap::FVector mine{};
-    if (!E::TryGetActorLocation(me, mine)) return;
-    float best = 0.f;
-    const Hole* pick = nullptr;
-    for (const Hole& h : g_holes) {
-        ue_wrap::FVector at{};
-        void* const actor = h.actor.Get();
-        if (!actor || !E::TryGetActorLocation(actor, at)) continue;
-        const float d = Dist(mine, at);
-        if (!pick || d < best) {
-            best = d;
-            pick = &h;
-            g_targetAt = at;
-        }
+void Pick(void* me) {
+    switch (g_mounds.Begin(me, nullptr, ArmName())) {
+    case MW::Start::Walking: return Go(Step::Walk);
+    case MW::Start::Unread: return Say(RV::Outcome::Invalid, "the client's mound list does not read");
+    case MW::Start::NoMound: return Say(RV::Outcome::Invalid, "the client holds no mound to stand beside");
     }
-    if (!pick) return;
-    g_target = pick->id;
-    g_targetActor = pick->actor;
-    g_walk = DR::StartBackgroundWalk(g_targetAt, kWalkReachCm, kWalkDeadlineS, false, g_targetActor.Get());   // walked up to, never deleted
-    UE_LOGI("bury-drill: %s: walking to the host's hole %u at %.0f %.0f %.0f (%.0f cm away)", ArmName(), g_target, static_cast<double>(g_targetAt.X),
-            static_cast<double>(g_targetAt.Y), static_cast<double>(g_targetAt.Z), static_cast<double>(best));
-    Go(Step::Walk);
 }
 
-void Walk() {
-    const int st = g_walk ? g_walk->state.load() : 2;
-    if (st == 0) return;
-    g_walk.reset();
-    if (st == 1) return Go(Step::Hand);
-    Say(RV::Outcome::Invalid, "the director's walk to the hole failed or ran out of its deadline");
+// The walk ended at a mound: the client says where it stands, and the host digs its hole beside that mound within the client's reach.
+void Walk(void* me) {
+    switch (g_mounds.Tick()) {
+    case MW::State::Walking: return;
+    case MW::State::Moved: return Go(Step::Walk);
+    case MW::State::Exhausted: return Say(RV::Outcome::Invalid, "the director's walk to each mound it tried failed or ran out of its deadline");
+    case MW::State::Arrived: break;
+    }
+    Stand st;
+    st.mound = g_mounds.At();
+    if (!E::TryGetActorLocation(me, st.player)) return Say(RV::Outcome::Invalid, "the client's own place does not read at the mound");
+    MarkStand(st);
+    g_stood = true;
+    UE_LOGI("bury-drill: %s: the client stands beside mound id %u; the host is told to dig beside it", ArmName(), g_mounds.Id());
+    Go(Step::WaitHole);
+}
+
+void WaitHole() {
+    if (g_target == 0) return;
+    UE_LOGI("bury-drill: %s: the host's hole %u stands %.0f cm from the mound", ArmName(), g_target,
+            static_cast<double>(Dist(g_targetAt, g_mounds.At())));
+    Go(Step::Hand);
 }
 
 void Hand() {
@@ -300,6 +300,27 @@ void WaitThrown() {
     Say(RV::Outcome::Fail, why);
 }
 
+// A hole of the game's own spawn beside `mound`: the first of two rings (150 and 250 cm, eight bearings each) where the dig's ground trace
+// takes the ground within 200 cm of the mound's height, and, when `player` is given, within the client's reach of it.
+bool StageAround(const ue_wrap::FVector& mound, const ue_wrap::FVector* player) {
+    for (const float r : kRingsCm)
+        for (int i = 0; i < kBearings; ++i) {
+            const float a = 6.2831853f * static_cast<float>(i) / static_cast<float>(kBearings);
+            const H::GroundRead g = H::GroundAt({mound.X + r * std::cos(a), mound.Y + r * std::sin(a), mound.Z});
+            if (g.verdict != H::Ground::Takes || std::fabs(g.point.Z - mound.Z) >= 200.f) continue;
+            if (player && Dist(g.point, *player) > kStandReachCm) continue;
+            H::Hole h;
+            h.at = g.point;
+            h.matType = g.matType;
+            if (!H::Spawn(h)) continue;
+            UE_LOGI("bury-drill: the host dug a hole of its own at %.0f %.0f %.0f (%.0f cm from the mound at %.0f %.0f %.0f)",
+                    static_cast<double>(g.point.X), static_cast<double>(g.point.Y), static_cast<double>(g.point.Z), static_cast<double>(r),
+                    static_cast<double>(mound.X), static_cast<double>(mound.Y), static_cast<double>(mound.Z));
+            return true;
+        }
+    return false;
+}
+
 }  // namespace
 
 void TickClient(Mode mode, uint64_t now) {
@@ -311,13 +332,14 @@ void TickClient(Mode mode, uint64_t now) {
         if (!me || !BHC::DrainApplied() || !coop::net_pump::HasAnnouncedWorldReady() ||
             coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle)
             return;
-        return Go(Step::WaitHole);
+        return Go(Step::Pick);
     }
     if (now - g_stepMs > kBoundMs) return Say(RV::Outcome::Invalid, "a step did not end within its bound");
     if (!me) return;
     switch (g_step) {
-    case Step::WaitHole: return PickHole(me);
-    case Step::Walk: return Walk();
+    case Step::Pick: return Pick(me);
+    case Step::Walk: return Walk(me);
+    case Step::WaitHole: return WaitHole();
     case Step::Hand: return Hand();
     case Step::Aim: return Aim(me);
     case Step::Act: return Act(me);
@@ -329,34 +351,62 @@ void TickClient(Mode mode, uint64_t now) {
     }
 }
 
-bool StageHole(std::initializer_list<float> radiiCm) {
-    void* const me = coop::players::Registry::Get().Local();
-    ue_wrap::FVector at{};
-    if (!me || !E::TryGetActorLocation(me, at)) return false;
-    for (const float r : radiiCm)
-        for (int i = 0; i < 24; ++i) {
-            const float a = 6.2831853f * static_cast<float>(i) / 24.f;
-            const H::GroundRead g = H::GroundAt({at.X + r * std::cos(a), at.Y + r * std::sin(a), at.Z});
-            if (g.verdict != H::Ground::Takes || std::fabs(g.point.Z - at.Z) >= 200.f) continue;
-            H::Hole h;
-            h.at = g.point;
-            h.matType = g.matType;
-            if (!H::Spawn(h)) continue;
-            UE_LOGI("bury-drill: the host dug a hole of its own at %.0f %.0f %.0f (%.0f cm from its player)", static_cast<double>(g.point.X),
-                    static_cast<double>(g.point.Y), static_cast<double>(g.point.Z), static_cast<double>(r));
-            return true;
-        }
+void MarkStand(const Stand& st) {
+    char line[200];
+    std::snprintf(line, sizeof(line), "%.2f %.2f %.2f %.2f %.2f %.2f", static_cast<double>(st.mound.X), static_cast<double>(st.mound.Y),
+                  static_cast<double>(st.mound.Z), static_cast<double>(st.player.X), static_cast<double>(st.player.Y),
+                  static_cast<double>(st.player.Z));
+    PS::Mark(kStandMark, line);
+}
+
+bool ReadStand(Stand& out) {
+    std::string text;
+    if (!PS::Peek(kStandMark, text)) return false;
+    float v[6];
+    const char* p = text.c_str();
+    for (float& f : v) {
+        char* end = nullptr;
+        f = std::strtof(p, &end);
+        if (end == p) return false;
+        p = end;
+    }
+    while (*p == ' ') ++p;
+    if (*p != 0) return false;
+    out.mound = ue_wrap::FVector{v[0], v[1], v[2]};
+    out.player = ue_wrap::FVector{v[3], v[4], v[5]};
+    return true;
+}
+
+bool StageNear(const Stand& st) { return StageAround(st.mound, &st.player); }
+
+bool StageFar(const Stand& st) {
+    std::vector<void*> held;
+    if (!D::ReadHeld(held)) return false;
+    struct Cand {
+        ue_wrap::FVector at;
+        float dist;
+    };
+    std::vector<Cand> cands;
+    for (void* actor : held) {
+        D::Mound m;
+        if (D::ReadPartial(actor, m) != D::ReadState::Whole || m.grab) continue;
+        const float d = Dist(m.at, st.mound);
+        if (d >= kFarMinCm) cands.push_back({m.at, d});
+    }
+    std::sort(cands.begin(), cands.end(), [](const Cand& a, const Cand& b) { return a.dist < b.dist; });
+    if (cands.size() > kFarCandidates) cands.resize(kFarCandidates);
+    for (const Cand& c : cands)
+        if (StageAround(c.at, nullptr)) return true;
     return false;
 }
 
 void OnDisconnect() {
-    CancelWalk();
+    g_mounds.Reset();
     g_step = Step::WaitReady;
-    g_hooked = g_handTaken = g_acted = g_goneSeen = g_consumed = g_overlapSeen = g_askAnswered = false;
+    g_hooked = g_handTaken = g_acted = g_goneSeen = g_consumed = g_overlapSeen = g_askAnswered = g_stood = false;
     g_stepMs = 0;
     g_askReason = 0;
     g_target = g_fillsBefore = g_restTicks = g_barrierId = 0;
-    g_holes.clear();
     g_targetActor.Reset();
     g_ball.Reset();
     g_record = ue_wrap::save_record::SaveRecord{};

@@ -81,7 +81,7 @@ Arm ArmOfRow() {
     return a;
 }
 
-// The arms of the use half (coop/dev/bury_drill_use): the host digs a hole of its own, the client uses its item on it.
+// The arms of the use half (coop/dev/bury_drill_use): the client stands at a mound, the host digs a hole beside it, the client uses its item on it.
 bool IsUseArm() {
     const Arm a = ArmOfRow();
     return a == Arm::Fill || a == Arm::FillThrown || a == Arm::Bury;
@@ -597,9 +597,14 @@ void HostTick(coop::net::Session& s, uint64_t now) {
         return;
     }
     if (IsUseArm()) {
-        // The host digs its hole once its hole watch is live (a hole made before it is no BeginPlay the watch saw) and the client's world is up.
+        // The host digs its hole once its hole watch is live (a hole made before it is no BeginPlay the watch saw), the client's world is up
+        // and the client has stood up to a mound (its mark): the hole is dug beside that mound, on ground the dig takes, within its reach.
         if (!g_useHoleStaged) {
-            g_useHoleStaged = coop::bury_hole_host::WatchLive() && s.IsSlotWorldReady(1) && coop::dev::bury_drill_use::StageHole({300.f, 400.f});
+            coop::dev::bury_drill_use::Stand stand;
+            if (!coop::bury_hole_host::WatchLive() || !s.IsSlotWorldReady(1) || !coop::dev::bury_drill_use::ReadStand(stand)) return;
+            if (!coop::dev::bury_drill_use::StageNear(stand))
+                return Verdict(RV::Outcome::Invalid, "no point within 250 cm of the client's mound takes the dig and stands within the client's reach");
+            g_useHoleStaged = true;
             return;
         }
         if (ArmOfRow() != Arm::Bury) {   // fill and fill_thrown: the client decides
