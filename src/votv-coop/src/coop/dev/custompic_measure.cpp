@@ -1,5 +1,5 @@
 // coop/dev/custompic_measure.cpp -- see coop/dev/custompic_measure.h. The arm and the tick: once the host's world has settled, M1
-// (custompic_measure_capture.cpp) runs a tick at a time, then M3 (custompic_measure_apply.cpp), then the done line.
+// (custompic_measure_sources.cpp) runs a tick at a time, then M3 (custompic_measure_apply.cpp), then the done line.
 //
 // Pacing: each leg is a state machine that does one step per drill tick (one per game frame) and says when it is over; nothing
 // counts a clock but the apply leg's bound on a spawned poster's material appearing. The drill judges nothing.

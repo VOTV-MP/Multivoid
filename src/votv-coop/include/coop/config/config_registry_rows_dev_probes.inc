@@ -213,9 +213,10 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "render target as a PNG at quality 1 and 100 (sizes, byte-equality, chunk list, header), as a JPEG at quality 90 (size, "
     "segment list), the bay window's getCode bytes by their JPEG segments (fmt.jpeg.window = none found when no window is "
     "loaded), and initDraw(false) run twice on the stroked board (fmt.double_end). Ends on rig: VERDICT measure DONE, or INVALID. "
-    "custompic (the HOST alone): one game texture (the gamemode's first poster, else a built-in picture) drawn into a render "
-    "target of 512, 1024 and 2048 px on the long side and encoded by the whiteboard's capture (MEASURE cp.S<n>.bytes, .ms, "
-    ".crc, .crc2, .walk, .fits2mib), then the 1024 px bytes decoded, appended to the gamemode's posters as mv_measure0 and "
+    "custompic (the HOST alone): up to four photo-sized textures (the gamemode's first poster, then cooked photographs of 1024 "
+    "px or more on the long side) each drawn into render targets of 512 to 2048 px on the long side and encoded by the "
+    "whiteboard's capture (MEASURE cp.src<i>.S<n>.bytes, .ms_draw, .ms_encode, .crc, .crc2, .walk, .fits2mib, and "
+    "cp.src<i>.fitS, .stream), then the first source's 1024 px bytes decoded, appended to the gamemode's posters as mv_measure0 and "
     "painted on a spawned poster, the poster's tex read back (cp.apply.tex), importAssets called and the entry's fate read "
     "(cp.refresh.kept, cp.refresh.restored). A step that cannot run says cp.<step> = skipped (<why>). Ends on MEASURE "
     "cp.done = yes and rig: VERDICT custompic DONE.")

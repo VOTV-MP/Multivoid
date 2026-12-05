@@ -452,6 +452,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/custompic_measure.cpp
     src/coop/dev/custompic_measure_apply.cpp
     src/coop/dev/custompic_measure_capture.cpp
+    src/coop/dev/custompic_measure_sources.cpp
     src/coop/dev/client_model_probe.cpp
     src/coop/dev/atv_eject_drill.cpp
     src/coop/dev/atv_gate_drill.cpp

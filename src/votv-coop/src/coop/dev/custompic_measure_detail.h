@@ -27,8 +27,9 @@ struct Capture {
     bool ok = false;
     const char* why = "";
     std::vector<uint8_t> png;
-    double ms = -1.0;     // draw + render-thread flush + encode, wall time on the game thread
-    double rtMs = -1.0;   // CreateRenderTarget2D alone
+    double msDraw = -1.0;     // the texture's draw and the render-thread flush, wall time on the game thread
+    double msEncode = -1.0;   // LowEntry's encode of the target: its readback and the PNG compression
+    double rtMs = -1.0;       // CreateRenderTarget2D alone
     uint32_t crc = 0;
     int32_t w = 0, h = 0;
 };
@@ -39,9 +40,19 @@ struct Capture {
 // GetSurfaceWidth/Height); `how` names the accessor. False, `how` untouched, when none resolves or runs.
 bool TextureSize(void* tex, int32_t& w, int32_t& h, std::string& how);
 
-// One tick per call: the source found and said, then for each of 512, 1024 and 2048 two fresh captures and their facts. 0 while
-// it runs, 1 when every fact is said; `s1024` then holds the 1024 px capture (ok false when it did not run). `world` is any live
-// object of the world.
+// The render-target size for `side` px on the long side of a `srcW` x `srcH` source (square when the size is unknown).
+void TargetSize(int32_t srcW, int32_t srcH, int32_t side, int32_t& w, int32_t& h);
+// One fresh render target of `w` x `h`, `tex` drawn over it and encoded by the whiteboard's capture; false with `out.why` set
+// when a step did not run. `world` is any live object of the world.
+bool TakeCapture(void* world, void* tex, int32_t w, int32_t h, Capture& out);
+// The facts of the source's capture `a` at `side` and its second capture `b`, as `MEASURE cp.src<src>.S<side>.*`.
+void ReportSize(int src, int32_t side, const Capture& a, const Capture& b);
+
+// ---- the sources and the loop over them (custompic_measure_sources.cpp) ----
+
+// One tick per call: up to four photo-sized textures found, loaded and said, then for each, at each size, two fresh captures
+// and their facts, the step-down answer and a streaming check. 0 while it runs, 1 when every fact is said; `s1024` then holds
+// the first source's 1024 px capture (ok false when it did not run). `world` is any live object of the world.
 int StepCapture(void* world, Capture& s1024);
 
 // ---- M3 (custompic_measure_apply.cpp) ----
