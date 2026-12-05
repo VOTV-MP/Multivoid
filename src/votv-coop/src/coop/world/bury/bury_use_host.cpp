@@ -63,6 +63,7 @@ struct Slot {
     uint64_t nextSayMs = 0;
     N::IntentBucket asks;
     N::IntentBucket answers;
+    bool handSaid = false;   // the first use refused as "hand" has been said (RefuseHand)
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
@@ -148,6 +149,23 @@ void Refuse(uint8_t slot, uint32_t requestId, uint8_t reason) {
     p.requestId = requestId;
     p.reason = reason;
     g_session->SendReliableToSlot(slot, N::ReliableKind::BuryAnswer, &p, sizeof(p));
+}
+
+// A use refused as "hand": the refusal of Refuse, and, said once per sender, what the host saw. The record's class and name (the item the
+// sender says it holds), what the hand lane shows for the slot (the class and name the sender last announced), and the test that failed:
+// the class the record names, the name, or HeldWithin's window (the hand lane showed no such class within kHandLagMs of the ask).
+void RefuseHand(uint8_t slot, uint32_t requestId, const SR::SaveRecord& record, const char* test) {
+    Slot& sl = g_slots[slot];
+    if (!sl.handSaid) {
+        sl.handSaid = true;
+        std::wstring name;
+        SR::RecordName(record, name);
+        UE_LOGW("bury: slot %u's use %u refused as hand: the record names class '%ls' name '%ls'; the hand lane shows class '%ls' name '%ls'; "
+                "the test that failed: %s (HeldWithin's window %llu ms) -- said once per sender", static_cast<unsigned>(slot), requestId,
+                record.className.c_str(), name.c_str(), coop::hand_item::HeldClass(slot).c_str(), coop::hand_item::HeldName(slot).c_str(), test,
+                static_cast<unsigned long long>(HC::kHandLagMs));
+    }
+    Refuse(slot, requestId, N::bury_reason::kHand);
 }
 
 bool SendConsumed(uint8_t slot, uint32_t requestId) {
@@ -237,10 +255,10 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
             }
             return;
         }
-        if (verdict == HC::TailVerdict::Unavailable) return Refuse(slot, w.requestId, N::bury_reason::kHand);   // the class is not loaded here, or the hand lane does not show it
+        if (verdict == HC::TailVerdict::Unavailable) return RefuseHand(slot, w.requestId, record, why);   // the class is not loaded here, or the hand lane does not show it
         // The hand is judged by name too; the record's other fields are client-claimed beyond class and name (kerfur_disc_carry.h:1-60): the host builds the copy from what the client sent.
         std::wstring name;
-        if (!SR::RecordName(record, name) || !NameHeld(slot, name)) return Refuse(slot, w.requestId, N::bury_reason::kHand);
+        if (!SR::RecordName(record, name) || !NameHeld(slot, name)) return RefuseHand(slot, w.requestId, record, "the record's name is not the name the hand lane shows");
     }
     if (!puppet) return Refuse(slot, w.requestId, N::bury_reason::kFar);
 
@@ -249,7 +267,7 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
         HC::HandScope hand(slot, record);
         if (!hand.ok()) {
             ++g_scopeFailed;
-            return Refuse(slot, w.requestId, N::bury_reason::kHand);   // no copy of the item could stand in the hand: it is not carried
+            return RefuseHand(slot, w.requestId, record, "no copy of the item could stand in the hand (the puppet, the class or the name)");   // it is not carried
         }
         E::MainPlayerGrabState gs{};
         E::ReadMainPlayerGrabState(puppet, gs);
