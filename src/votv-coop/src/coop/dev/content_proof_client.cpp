@@ -50,6 +50,9 @@ void ClientCommand(coop::net::Session& s, const Ev& e) {
     case CmdEnd:
         StopNow();
         return;
+    case CmdLoad:
+        Fact("fan-out running on the host: this client may rejoin now");
+        return;
     default:
         return;
     }

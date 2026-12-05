@@ -208,15 +208,15 @@ void JoinJudge(coop::net::Session& s, const Ev& e) {
         return;
     }
     if (!j.cut) return;
+    // The order is judged at the apply, both events on the game thread: PBytes is said where a stream's bytes start on the
+    // network side, so its place in the queue says nothing about which message arrived first.
     if (e.code == HRead) { j.hHave = true; j.hCrc = e.crc; }
     else if (e.code == HOwed && e.slot == j.slot && e.k == 0) j.owed = true;
     else if (e.code == HStream && e.slot == j.slot && e.k == 0 && e.rev == j.rev) j.streamed = true;
     else if (e.code == HDrained && e.slot == j.slot) {
         if (j.owed && !j.streamed) return Fail("the joiner's send set drained and the owed board (revision %u) was never sent", j.rev);
     } else if (e.code == PMirrored && e.who == j.slot && e.aux == 0) j.mirrored = true;
-    else if (e.code == PBytes && e.who == j.slot) {
-        if (!j.mirrored) return Fail("the board's picture reached the joiner before any claim row of the host's");
-    } else if (e.code == PApplied && e.who == j.slot) {
+    else if (e.code == PApplied && e.who == j.slot) {
         if (!j.mirrored) return Fail("the board's picture reached the joiner before any claim row of the host's");
         j.applied = true;
         j.jCrc = e.crc;

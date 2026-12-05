@@ -213,7 +213,7 @@ bool IsHost() { return g_isHost; }
 
 int ClientsNeeded() {
     switch (CurrentLeg()) {
-    case Leg::Board: case Leg::Cross: case Leg::Handoff: return 2;
+    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: return 2;
     case Leg::ClaimJoin: return 0;
     default: return 1;
     }

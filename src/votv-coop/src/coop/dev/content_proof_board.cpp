@@ -30,6 +30,9 @@ namespace WBK = coop::object_content::whiteboard;
 Key g_keys[kMaxBoards] = {};
 MD::Board g_spawned[kMaxBoards];     // the host's own spawns
 ue_wrap::CachedObjRef g_pen;
+constexpr int32_t kPrimeSide = 16;   // the scratch target the pen's first draw goes to
+bool g_primed = false;
+const char* g_inkWhy = "no ink was asked";   // the call an ink's failure names, read by InkWhy
 
 struct Step {
     Op op;
@@ -48,7 +51,10 @@ float Rand01() {
 // the board's own ubergraph makes it, and the previous normal is the same one.
 bool DrawRun(void* surface, float x0, float y0, float x1, float y1, float size) {
     void* const material = WB::PenMaterialOf(g_pen.Get());
-    if (!surface || !material) return false;
+    if (!surface || !material) {
+        g_inkWhy = surface ? "the pen has no material" : "the board has no surface";
+        return false;
+    }
     float dx = x1 - x0, dy = y1 - y0;
     const float len = std::sqrt(dx * dx + dy * dy);
     if (len < 1e-3f) return true;
@@ -59,7 +65,27 @@ bool DrawRun(void* surface, float x0, float y0, float x1, float y1, float size) 
     seg.ours = true;
     seg.size = size;
     seg.st = WB::StrokeState{{x0, y0}, {x1, y1}, {-dy, dx}, {-dy, dx}};
-    return MD::DrawOneWith(surface, material, seg);
+    if (MD::DrawOneWith(surface, material, seg)) return true;
+    g_inkWhy = "an engine call of the draw did not run (the canvas did not open or close)";
+    return false;
+}
+
+// The pen material's first draw of this process goes to a 16x16 scratch target no board shows, so the ink a board takes is never
+// the material's first use (the measure's prewarm shape, content_measure_firstdraw.cpp). Once, whatever the outcome, and said.
+void PrimePen(void* surface) {
+    if (g_primed || !surface) return;
+    g_primed = true;
+    void* const material = WB::PenMaterialOf(g_pen.Get());
+    void* const rt = WB::CreateTarget(surface, kPrimeSide, kPrimeSide);
+    if (!material || !rt) return Fact("pen NOT primed: %s", material ? "no scratch target came" : "the pen has no material");
+    MD::Seg seg{};
+    seg.board = surface;
+    seg.ours = true;
+    seg.size = 2.f;
+    const float side = static_cast<float>(kPrimeSide);
+    seg.st = WB::StrokeState{{side * 0.25f, side * 0.5f}, {side * 0.75f, side * 0.5f}, {0.f, 1.f}, {0.f, 1.f}};
+    Fact("pen primed: one segment on a %dx%d scratch target (%s)", kPrimeSide, kPrimeSide,
+         MD::DrawOneOn(surface, rt, material, seg) ? "drawn" : "an engine call did not run");
 }
 
 }  // namespace
@@ -108,7 +134,9 @@ bool EnsurePen() { return g_pen.Get() != nullptr || MD::SpawnPen(g_pen); }
 
 bool PenDown(int k) {
     void* const s = SurfaceOfBoard(k);
-    return s && EnsurePen() && WB::InitDraw(s, true, g_pen.Get());
+    if (!s || !EnsurePen()) return false;
+    PrimePen(s);
+    return WB::InitDraw(s, true, g_pen.Get());
 }
 
 bool PenUp(int k) {
@@ -122,10 +150,16 @@ bool CanvasOpenOn(int k) {
     return s && WB::ReadFlags(s, canvas, active) && canvas && active;
 }
 
+const char* InkWhy() { return g_inkWhy; }
+
 bool Ink(int k, int variant) {
     void* const s = SurfaceOfBoard(k);
     int32_t w = 0, h = 0;
-    if (!s || !WB::ResolutionOf(s, w, h)) return false;
+    if (!s || !WB::ResolutionOf(s, w, h)) {
+        g_inkWhy = s ? "the board's resolution did not read" : "the board has no surface";
+        return false;
+    }
+    PrimePen(s);
     const float y = static_cast<float>(h) * (0.12f + 0.09f * static_cast<float>(variant % 9));
     return DrawRun(s, static_cast<float>(w) * 0.1f, y, static_cast<float>(w) * 0.9f, y, 6.f);
 }
@@ -133,7 +167,11 @@ bool Ink(int k, int variant) {
 bool InkMany(int k, int rows) {
     void* const s = SurfaceOfBoard(k);
     int32_t w = 0, h = 0;
-    if (!s || !WB::ResolutionOf(s, w, h)) return false;
+    if (!s || !WB::ResolutionOf(s, w, h)) {
+        g_inkWhy = s ? "the board's resolution did not read" : "the board has no surface";
+        return false;
+    }
+    PrimePen(s);
     bool ok = true;
     for (int i = 0; i < rows; ++i) {
         ok = DrawRun(s, Rand01() * static_cast<float>(w), Rand01() * static_cast<float>(h), Rand01() * static_cast<float>(w),
@@ -181,7 +219,7 @@ void RunSteps() {
         return;
     }
     case Op::Ink:
-        if (!Ink(st.k, st.variant)) Invalid("the ink on board %d did not draw", st.k);
+        if (!Ink(st.k, st.variant)) Invalid("the ink on board %d did not draw: %s", st.k, InkWhy());
         return;
     }
 }

@@ -34,7 +34,7 @@ Leg CurrentLeg();
 Arm CurrentArm();
 bool On();
 bool IsHost();
-// The clients a leg needs world-ready before it begins (the joiner of claimjoin and the share's two come later).
+// The clients a leg needs world-ready before it begins (the joiner of claimjoin comes later; the share's second client is on its first join).
 int ClientsNeeded();
 
 // ---- the words ----
@@ -48,6 +48,7 @@ enum Code : uint8_t {
     CmdArmFree,      // k: the pen goes down on the first tick after this peer hears board k's claim freed
     CmdForge,        // k, aux = Arm: send the host the picture that arm names
     CmdEnd,          // the host said its verdict: stop
+    CmdLoad,         // the share leg's fan-out runs on the host: the client says so (the rig's rejoin marker, read in its log)
     // reports of a peer (who = its slot; 0 the host's own lane)
     PKnown = 20,     // k: the board resolves here
     PVariant,        // aux: 1 when claims_ignore_end is set on this client
@@ -150,6 +151,9 @@ bool CanvasOpenOn(int k);
 // that many rows of random width instead, for a picture that does not compress to nothing.
 bool Ink(int k, int variant);
 bool InkMany(int k, int rows);
+// Why the last ink that returned false did: the call that failed. The pen is primed (one segment on a scratch target) before a
+// peer's first pen-down or ink, once, and a Fact line says how it went.
+const char* InkWhy();
 // The board read back as the game's own encoder writes it, and the CRC of any bytes.
 bool Readback(int k, std::vector<uint8_t>& png);
 uint32_t CrcOf(const uint8_t* bytes, size_t len);
