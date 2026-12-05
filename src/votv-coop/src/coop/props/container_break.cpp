@@ -30,13 +30,16 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <algorithm>
 #include <atomic>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <iterator>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace coop::props::container_break {
@@ -57,6 +60,10 @@ constexpr float kLethal = 1000000.f;   // a damage past any container's health a
 // A client's requests wait in a queue of its own: one sender's flood cannot drop another's (the nametag lane's shape).
 constexpr size_t kSlotQueue = 4;
 constexpr size_t kOutboxCap = 16;
+// A hit or a fire sent stands for the same container's repeats this long: one blow fires the impact event twice in a frame
+// or two, and the second, sent after the first left the outbox, reached a host that had already broken the container and
+// came back refused (measured, the container-gaps drill on three peers).
+constexpr auto kSentStandsFor = std::chrono::milliseconds(2000);
 // A sender's budget is our addition: MTA bounds only a join's flood (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:163).
 constexpr coop::net::IntentBudget kBreakBudget{2.0f, 1.0f};
 // The replies a sender is owed: a hostile flood loses its replies (counted), an honest client asks once per cut.
@@ -65,6 +72,7 @@ constexpr const wchar_t* kSawClass = L"prop_hacksaw_C";
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 std::vector<Payload> g_outbox;                                         // CLIENT
+std::vector<std::pair<Payload, std::chrono::steady_clock::time_point>> g_sent;   // CLIENT: hits and fires sent lately
 coop::roster_ledger::PerSlotState<std::vector<Payload>> g_inbox;       // HOST: each client's requests, in arrival order
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_budget;   // HOST: spent by every request judged
 coop::roster_ledger::PerSlotState<coop::net::IntentBucket> g_replyBudget;   // HOST: spent by every reply sent
@@ -379,6 +387,14 @@ enum class Put { Full, Fresh, Repeat };
 Put Enqueue(const Payload& p) {
     for (const Payload& q : g_outbox)
         if (SameRequest(q, p)) return Put::Repeat;
+    if (p.op == coop::net::kContainerBreakAsk && !p.sawn) {
+        const auto now = std::chrono::steady_clock::now();
+        g_sent.erase(std::remove_if(g_sent.begin(), g_sent.end(),
+                                    [&](const auto& e) { return now - e.second >= kSentStandsFor; }),
+                     g_sent.end());
+        for (const auto& e : g_sent)
+            if (SameRequest(e.first, p)) return Put::Repeat;
+    }
     if (g_outbox.size() >= kOutboxCap) return Put::Full;
     g_outbox.push_back(p);
     if (p.op == coop::net::kContainerBreakAsk) ++g_asked;
@@ -488,6 +504,7 @@ void Tick() {
     if (g_outbox.empty() || !coop::net_pump::HasAnnouncedWorldReady()) return;
     for (auto it = g_outbox.begin(); it != g_outbox.end();) {
         if (!s->SendReliable(coop::net::ReliableKind::ContainerBreakRequest, &*it, sizeof(*it))) break;
+        if (it->op == coop::net::kContainerBreakAsk && !it->sawn) g_sent.push_back({*it, std::chrono::steady_clock::now()});
         it = g_outbox.erase(it);
     }
 }
@@ -555,6 +572,7 @@ void OnDisconnect() {
     g_grantedAnswers = g_droppedImpacts = g_repliesDropped = g_outboxFull = 0;
     g_withdrawn = g_strayWithdrawals = 0;
     g_outbox.clear();
+    g_sent.clear();
     g_granted.clear();
     for (int i = 0; i < g_inbox.size(); ++i) g_inbox[i].clear();
     for (int i = 0; i < g_owed.size(); ++i) g_owed[i].clear();
