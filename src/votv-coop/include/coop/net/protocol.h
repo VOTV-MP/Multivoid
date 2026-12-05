@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 648;
+inline constexpr uint16_t kProtocolVersion = 649;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -4227,13 +4227,14 @@ namespace bury_reason {
 inline constexpr uint8_t kFar = 1;     // the place is past the sender's reach
 inline constexpr uint8_t kFast = 2;    // the sender's last dig is too near in time
 inline constexpr uint8_t kCap = 3;     // the sender's living holes are at their count
-inline constexpr uint8_t kHand = 4;    // the sender's hand has not held the tool
+inline constexpr uint8_t kHand = 4;    // the sender's hand has not held the tool, or the item a use carries (class and name)
 inline constexpr uint8_t kGround = 5;  // the ground at the place is not one the dig takes
 inline constexpr uint8_t kDead = 6;    // the hole the ask names is gone
-inline constexpr uint8_t kClass = 7;   // the item is not the class the hand held
+inline constexpr uint8_t kFilter = 7;  // the hole's own verb ran and refused the item (filterItems): the game's own hint is its text
 inline constexpr uint8_t kErie = 8;    // an erie plush has no lane here
 inline constexpr uint8_t kPlant = 9;   // a plant has no lane in a hole
-inline constexpr uint8_t kCount = 10;  // one past the last reason
+inline constexpr uint8_t kBusy = 10;   // an earlier use of the sender is still waiting to be run
+inline constexpr uint8_t kCount = 11;  // one past the last reason
 }  // namespace bury_reason
 // One refusal (BuryAnswer op 1): the request it answers, and why.
 struct BuryRefusedPayload {

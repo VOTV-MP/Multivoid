@@ -47,9 +47,13 @@ constexpr int kTagOverlap = 0x4252554F;  // 'BRUO'
 
 constexpr size_t kPendingMax = 8;        // the asks whose answer may still come
 
+// An open request. A use's entry holds the item it pledged and leaves with its own answer only; a granted fill is answered by nothing, so
+// its entry leaves when its hole ends (the host's HoleGone), or with a refusal.
 struct Pending {
-    uint32_t id = 0;
-    HC::Pledge pledge;   // a use's held item; empty for a fill
+    uint32_t id = 0;       // 0: the entry is free
+    bool fill = false;
+    uint32_t holeId = 0;   // a fill's hole
+    HC::Pledge pledge;     // a use's held item; empty for a fill
 };
 
 std::atomic<N::Session*> g_session{nullptr};
@@ -57,12 +61,12 @@ enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg[2] = {Reg::Pending, Reg::Pending};
 bool g_liveSaid = false;
 Pending g_pending[kPendingMax];
-size_t g_pendingAt = 0;
+bool g_subscribed = false;
 R::ParamOffset g_playerOff{L"player"};
 R::ParamOffset g_otherOff{L"OtherActor"};
 uint32_t g_uses = 0, g_fills = 0, g_notLocal = 0, g_emptyHand = 0, g_noCapture = 0, g_linkRefused = 0, g_noEid = 0, g_fillOff = 0;
-uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0;
-bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false;
+uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0, g_inFlight = 0, g_tableFull = 0;
+bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false, g_inFlightSaid = false, g_tableFullSaid = false;
 AnswerHook g_answerHook = nullptr;   // the hostile drill's and the bury drill's
 
 // The dev row of the bury drill's fill_thrown arm: a thrown ball's overlap asks the host nothing, resolved once.
@@ -84,10 +88,29 @@ void* ObjectParam(const sg::Call& call, R::ParamOffset& param) {
     return p;
 }
 
-void Hold(uint32_t id, HC::Pledge&& pledge) {
-    Pending& p = g_pending[g_pendingAt++ % kPendingMax];
-    p.id = id;
-    p.pledge = std::move(pledge);
+// The entry a new ask is held in: a free one, else a fill's (its loss costs a refusal's text and nothing else), never a use's: its pledge is
+// the only way the host's Consumed destroys the item this client still holds. Null when every entry holds a use.
+Pending* EntryForAsk() {
+    for (Pending& p : g_pending)
+        if (p.id == 0) return &p;
+    for (Pending& p : g_pending)
+        if (p.fill) return &p;
+    return nullptr;
+}
+
+// The ask's entry refused for want of an entry: counted and said once.
+void SayTableFull() {
+    ++g_tableFull;
+    if (g_tableFullSaid) return;
+    g_tableFullSaid = true;
+    UE_LOGW("bury: %zu uses of this client are still waiting for the host's word -- a new use or fill is not asked (counted, said once)", kPendingMax);
+}
+
+// A use's item pledged to an open request: the actor in the hand, which a second use must not ask for again.
+const Pending* UseOf(void* held) {
+    for (const Pending& p : g_pending)
+        if (p.id != 0 && !p.fill && p.pledge.actor.Is(held)) return &p;
+    return nullptr;
 }
 
 // One use sent as the lane sends it: the ask, then the record behind it on the ordered lane. The request id, or 0 when the link refused
@@ -106,7 +129,7 @@ uint32_t SendUseOf(uint32_t holeId, const ue_wrap::save_record::SaveRecord& reco
     return sent ? id : 0;
 }
 
-// One fill sent: the request id, held as an open request when the link took it, else 0.
+// One fill sent: the request id, or 0 when the link refused it.
 uint32_t SendFillOf(uint32_t holeId, uint32_t eid) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     const uint32_t id = coop::bury_dig_client::NextRequestId();
@@ -117,12 +140,8 @@ uint32_t SendFillOf(uint32_t holeId, uint32_t eid) {
     p.ballEid = eid;
     const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p));
     ++g_fills;
-    if (!sent) {
-        ++g_linkRefused;
-        return 0;
-    }
-    Hold(id, HC::Pledge{});
-    return id;
+    if (!sent) ++g_linkRefused;
+    return sent ? id : 0;
 }
 
 // The asks of the host: the use of a hole copy with the held item, and the fill by a ball.
@@ -132,6 +151,17 @@ void AskUse(uint32_t holeId) {
         ++g_emptyHand;
         return;
     }
+    if (UseOf(held)) {   // one use of an item at a time: the host's word on the first is awaited, and a second would bury it again
+        ++g_inFlight;
+        if (!g_inFlightSaid) {
+            g_inFlightSaid = true;
+            UE_LOGW("bury: this client used the item it holds on a hole again before the host answered its first use -- cancelled "
+                    "(counted, said once)");
+        }
+        return;
+    }
+    Pending* const entry = EntryForAsk();
+    if (!entry) return SayTableFull();
     std::optional<HC::Capture> cap = HC::CaptureHeld(held);
     if (!cap) {
         ++g_noCapture;
@@ -151,7 +181,9 @@ void AskUse(uint32_t holeId) {
     }
     UE_LOGI("bury: this client uses %ls '%ls' on hole %u: asked of the host as request %u", cap->pledge.cls.c_str(), cap->pledge.name.c_str(),
             holeId, id);
-    Hold(id, std::move(cap->pledge));
+    *entry = Pending{};
+    entry->id = id;
+    entry->pledge = std::move(cap->pledge);
 }
 
 void AskFill(uint32_t holeId, void* ball) {
@@ -169,8 +201,15 @@ void AskFill(uint32_t holeId, void* ball) {
         }
         return;
     }
+    Pending* const entry = EntryForAsk();
+    if (!entry) return SayTableFull();
     const uint32_t id = SendFillOf(holeId, eid);
     UE_LOGI("bury: a ball (prop %u) overlapped hole %u here: asked of the host as request %u", eid, holeId, id);
+    if (id == 0) return;
+    *entry = Pending{};
+    entry->id = id;
+    entry->fill = true;
+    entry->holeId = holeId;
 }
 
 // The hole's own verb on a copy of the host's hole: cancelled, and asked of the host.
@@ -242,15 +281,43 @@ bool Take(uint32_t id, Pending& out) {
     return false;
 }
 
+// The host's end of a hole: a fill of it that was granted is answered by nothing but this, so its open request leaves here.
+void OnHoleGone(uint32_t holeId) {
+    for (Pending& p : g_pending)
+        if (p.fill && p.holeId == holeId) p = Pending{};
+}
+
 }  // namespace
 
 uint32_t SendUse(uint32_t holeId, const ue_wrap::save_record::SaveRecord& record) {
+    Pending* const entry = EntryForAsk();
+    if (!entry) {
+        SayTableFull();
+        return 0;
+    }
     const uint32_t id = SendUseOf(holeId, record);
-    if (id != 0) Hold(id, HC::Pledge{});
+    if (id != 0) {
+        *entry = Pending{};
+        entry->id = id;
+    }
     return id;
 }
 
-uint32_t SendFill(uint32_t holeId, uint32_t ballEid) { return SendFillOf(holeId, ballEid); }
+uint32_t SendFill(uint32_t holeId, uint32_t ballEid) {
+    Pending* const entry = EntryForAsk();
+    if (!entry) {
+        SayTableFull();
+        return 0;
+    }
+    const uint32_t id = SendFillOf(holeId, ballEid);
+    if (id != 0) {
+        *entry = Pending{};
+        entry->id = id;
+        entry->fill = true;
+        entry->holeId = holeId;
+    }
+    return id;
+}
 
 uint32_t FillsAsked() { return g_fills; }
 
@@ -258,6 +325,7 @@ void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    if (!g_subscribed) g_subscribed = coop::bury_hole_client::SubscribeGone(&OnHoleGone);
     if (session && session->role() == N::Role::Client) RegisterWatches();
     else RetireWatches();
 }
@@ -305,13 +373,13 @@ void OnDisconnect() {
     if (g_uses != 0 || g_fills != 0 || g_notLocal != 0)
         UE_LOGI("bury: this session this client asked %u use(s) and %u fill(s) of the host (%u refused by the link), %u use(s) with an empty hand, "
                 "%u whose item has no record, %u caller(s) that were not its player, %u ball(s) with no host prop, %u fill(s) held back by the red, "
-                "%u consumed, %u refused, %u answer(s) of no request of its own", g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
-                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown);
+                "%u consumed, %u refused, %u answer(s) of no request of its own, %u use(s) cancelled for an item whose use was in flight, "
+                "%u ask(s) not made for want of an open-request entry", g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
+                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown, g_inFlight, g_tableFull);
     g_uses = g_fills = g_notLocal = g_emptyHand = g_noCapture = g_linkRefused = g_noEid = g_fillOff = 0;
-    g_consumed = g_refusedShown = g_unknown = 0;
-    g_notLocalSaid = g_noCaptureSaid = g_noEidSaid = false;
+    g_consumed = g_refusedShown = g_unknown = g_inFlight = g_tableFull = 0;
+    g_notLocalSaid = g_noCaptureSaid = g_noEidSaid = g_inFlightSaid = g_tableFullSaid = false;
     for (Pending& p : g_pending) p = Pending{};
-    g_pendingAt = 0;
 }
 
 }  // namespace coop::bury_use_client

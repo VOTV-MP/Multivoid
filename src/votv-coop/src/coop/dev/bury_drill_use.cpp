@@ -138,7 +138,7 @@ void Hooked() {
     if (g_hooked) return;
     g_hooked = true;
     BHC::SetBornHook(&OnBorn);
-    BHC::SetGoneHook(&OnGone);
+    BHC::SubscribeGone(&OnGone);
     BUC::SetAnswerHook(&OnAnswer);
 }
 

@@ -1873,10 +1873,6 @@ msgstr ""
 msgid "That is not available right now."
 msgstr ""
 
-#: src/coop/world/bury/bury_dig_client.cpp
-msgid "That is not the item you hold."
-msgstr ""
-
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "That item is gone."
 msgstr ""
@@ -1910,7 +1906,7 @@ msgid "That plush cannot be buried."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
-msgid "That spot is too far from you to dig."
+msgid "That spot is too far from you."
 msgstr ""
 
 #: src/coop/bug_report/report_form.cpp
@@ -2051,7 +2047,7 @@ msgid "The host does not offer that to players."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
-msgid "The host does not see a shovel or rake in your hand."
+msgid "The host does not see that item in your hand."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -2085,6 +2081,10 @@ msgstr ""
 
 #: src/ui/loading_screen.cpp
 msgid "The host is settling its world"
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "The host is still busy with your last use."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp

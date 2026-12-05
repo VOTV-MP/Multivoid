@@ -14,6 +14,7 @@
 
 #include "coop/world/bury/bury_wire.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::bury_hole_client {
@@ -31,6 +32,13 @@ void OnDisconnect();
 // of a hole names it by this id (coop/world/bury/bury_use_client). A walk of the copies: a hole's use is a click, never a tick.
 uint32_t IdOfCopy(void* actor);
 
+// The host's end of a hole copy this client held, told after the copy is destroyed (the id the host named it by): the use lane
+// clears a granted fill's open request by it, and the bury drill reads its hole's end. The table of subscribers is fixed; a subscriber
+// is added once and never removed, and a second Subscribe of the same function is a no-op. False when the table is full.
+using GoneHook = void (*)(uint32_t id);
+inline constexpr size_t kMaxGoneSubscribers = 2;
+bool SubscribeGone(GoneHook hook);
+
 // DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill_dig and the hostile drill), each called on the game thread where it says: a copy
 // spawned (the hole's id and actor), and the hole drain-done applied (the rows the host said). DigestHeld: the copies this client holds
 // that are still alive, their count and the sum of HoleHash of each one's id and place bits. FailedCopies: the rows of this world whose
@@ -40,9 +48,6 @@ using BornHook = void (*)(uint32_t id, void* actor);
 using DrainDoneHook = void (*)(uint32_t rows);
 void SetBornHook(BornHook hook);
 void SetDrainDoneHook(DrainDoneHook hook);
-// The host's end of a hole copy this client held, told after the copy is destroyed (the id the host named it by).
-using GoneHook = void (*)(uint32_t id);
-void SetGoneHook(GoneHook hook);
 void DigestHeld(uint32_t& count, uint64_t& digest);
 uint64_t HoleHash(uint32_t id, const float (&place)[3]);
 uint32_t FailedCopies();

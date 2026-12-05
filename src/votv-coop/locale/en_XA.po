@@ -1495,9 +1495,6 @@ msgstr "[[That is not a model the host can print.]]"
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
 
-msgid "That is not the item you hold."
-msgstr "[[That is not the item you hold.]]"
-
 msgid "That item is gone."
 msgstr "[[That item is gone.]]"
 
@@ -1522,8 +1519,8 @@ msgstr "[[That player is not here.]]"
 msgid "That plush cannot be buried."
 msgstr "[[That plush cannot be buried.]]"
 
-msgid "That spot is too far from you to dig."
-msgstr "[[That spot is too far from you to dig.]]"
+msgid "That spot is too far from you."
+msgstr "[[That spot is too far from you.]]"
 
 msgid "That text is too long."
 msgstr "[[That text is too long.]]"
@@ -1628,8 +1625,8 @@ msgstr "[[The host does not know that printer.]]"
 msgid "The host does not offer that to players."
 msgstr "[[The host does not offer that to players.]]"
 
-msgid "The host does not see a shovel or rake in your hand."
-msgstr "[[The host does not see a shovel or rake in your hand.]]"
+msgid "The host does not see that item in your hand."
+msgstr "[[The host does not see that item in your hand.]]"
 
 msgid "The host ended the session."
 msgstr "[[The host ended the session.]]"
@@ -1655,6 +1652,9 @@ msgstr "[[The host is printing your model.]]"
 
 msgid "The host is settling its world"
 msgstr "[[The host is settling its world]]"
+
+msgid "The host is still busy with your last use."
+msgstr "[[The host is still busy with your last use.]]"
 
 msgid "The host kicked you."
 msgstr "[[The host kicked you.]]"

@@ -128,19 +128,20 @@ uint32_t NextRequest() {
     return id;
 }
 
-// The fixed text of each reason the wire names, in the player's language.
+// The fixed text of each reason the wire names, in the player's language: one text per reason, read the same for a dig, a use and a
+// fill. A filter refusal has none: the game's own hint of the verb reached the player through the requester-feedback scope.
 const char* ReasonLine(uint8_t reason) {
     switch (reason) {
-    case N::bury_reason::kFar:    return l10n::T("That spot is too far from you to dig.");
+    case N::bury_reason::kFar:    return l10n::T("That spot is too far from you.");
     case N::bury_reason::kFast:   return l10n::T("You are digging too fast.");
     case N::bury_reason::kCap:    return l10n::T("You have dug too many holes already.");
-    case N::bury_reason::kHand:   return l10n::T("The host does not see a shovel or rake in your hand.");
+    case N::bury_reason::kHand:   return l10n::T("The host does not see that item in your hand.");
     case N::bury_reason::kGround: return l10n::T("The ground there cannot be dug.");
     case N::bury_reason::kDead:   return l10n::T("That hole is already gone.");
-    case N::bury_reason::kClass:  return l10n::T("That is not the item you hold.");
     case N::bury_reason::kErie:   return l10n::T("That plush cannot be buried.");
     case N::bury_reason::kPlant:  return l10n::T("A plant cannot be buried in a hole.");
-    default:                      return nullptr;
+    case N::bury_reason::kBusy:   return l10n::T("The host is still busy with your last use.");
+    default:                      return nullptr;   // kFilter among them
     }
 }
 

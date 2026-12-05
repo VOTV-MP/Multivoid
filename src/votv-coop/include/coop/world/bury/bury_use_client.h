@@ -4,7 +4,8 @@
 // own end is the host's word, so the verb is cancelled there and the host runs it:
 //   the use: a script-gate PRE on playerUsedOn of a hole copy cancels the call and sends BuryAsk Use naming the host's hole id, then the
 //     held item's record (coop/player/hand_carry, BuryCarry chunks) under the same request id, and keeps the pledge. Only the local
-//     player's call is asked; any other caller of a copy on a client is cancelled and counted.
+//     player's call is asked; any other caller of a copy on a client is cancelled and counted. One use of an item is in flight at a time,
+//     and the open requests are a table that never evicts a use's pledge (a use finding it full is not asked, said and counted).
 //   the thrown fill: a PRE on the hole's box overlap event cancels it on a copy; a dirtball (or a chipType 9 clump) that is a host prop
 //     the client mirrors is asked as BuryAsk Fill naming the ball's prop eid, so a ball the host's own physics does not bring to the host's
 //     hole still fills it. A ball with no host eid is counted and said.

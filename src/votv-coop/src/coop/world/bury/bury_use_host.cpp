@@ -52,7 +52,7 @@ namespace GP = ue_wrap::growing_plant;
 constexpr float kReachUU = 300.f;
 constexpr uint64_t kSayMs = 10000;       // a refusal is said once per sender per this
 constexpr uint64_t kWaitTtlMs = 10000;   // an ask waits this long for its tail (the assembler's own TTL)
-constexpr size_t kMaxWaiting = 4;        // a sender's asks that wait for their tails
+constexpr uint64_t kOwedMs = 30000;      // a Consumed the link refuses is sent again for this long
 constexpr N::IntentBudget kAnswerBudget{4.f, 2.f};   // a sender's refusals: a flood of asks is answered a few a second
 // A sender's asks, charged before anything is judged, as the dig's are: a use or a fill is one click, so an honest client's asks stay under
 // 4 a second with a burst of 6. An ask past the bucket is dropped unanswered, counted and said once.
@@ -65,7 +65,7 @@ struct Slot {
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-// A use whose tail has not completed.
+// A use whose tail has not completed. One per sender: a second use while one waits is Refused(busy).
 struct Waiting {
     uint8_t slot;
     uint32_t requestId;
@@ -74,19 +74,20 @@ struct Waiting {
 };
 std::vector<Waiting> g_waiting;
 
-// A Consumed answer the link refused: the sender's item is destroyed only on this word, so it is sent again each tick.
+// A Consumed answer the link refused: the sender's item is destroyed only on this word, so it is sent again each tick, for kOwedMs.
 struct Owed {
     uint8_t slot;
     uint32_t requestId;
+    uint64_t sinceMs;
 };
 std::vector<Owed> g_owed;
 
 N::Session* g_session = nullptr;
 uint32_t g_uses = 0, g_fills = 0, g_consumed = 0, g_filled = 0, g_orphans = 0, g_malformed = 0, g_expired = 0, g_noWorld = 0;
-uint32_t g_overBudget = 0, g_waitFull = 0, g_holeGoneAtFill = 0, g_scopeFailed = 0, g_verbFailed = 0, g_answersHeld = 0, g_feedbackLost = 0;
-uint32_t g_consumedWithheld = 0, g_unmeasured = 0;
+uint32_t g_overBudget = 0, g_holeGoneAtFill = 0, g_scopeFailed = 0, g_verbFailed = 0, g_answersHeld = 0, g_feedbackLost = 0;
+uint32_t g_consumedWithheld = 0, g_unmeasured = 0, g_owedGaveUp = 0;
 uint32_t g_refused[N::bury_reason::kCount] = {};
-bool g_overBudgetSaid = false, g_feedbackSaid = false, g_malformedSaid = false;
+bool g_overBudgetSaid = false, g_feedbackSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false;
 
 // The lane's reason for a record its rule refused (erie, plant): set by Allow inside JudgeTail, read by the caller, since a verdict of
 // hand_carry is only Ok, Malformed or Unavailable.
@@ -106,12 +107,14 @@ bool ConsumedOff() {
 
 const char* ReasonText(uint8_t r) {
     switch (r) {
-    case N::bury_reason::kFar:   return "the place is past the sender's reach";
-    case N::bury_reason::kDead:  return "the hole or the ball is gone";
-    case N::bury_reason::kClass: return "the item is not the class the sender's hand held, or the verb refused it";
-    case N::bury_reason::kErie:  return "an erie plush has no lane here";
-    case N::bury_reason::kPlant: return "a plant has no lane in a hole";
-    default:                     return "?";
+    case N::bury_reason::kFar:    return "the place is past the sender's reach";
+    case N::bury_reason::kDead:   return "the hole or the ball is gone, or the hole cannot take a use";
+    case N::bury_reason::kHand:   return "the sender's hand does not show the item the use carries (class or name)";
+    case N::bury_reason::kFilter: return "the hole's own verb refused the item";
+    case N::bury_reason::kErie:   return "an erie plush has no lane here";
+    case N::bury_reason::kPlant:  return "a plant has no lane in a hole";
+    case N::bury_reason::kBusy:   return "an earlier use of the sender is still waiting to be run";
+    default:                      return "?";
     }
 }
 
@@ -208,16 +211,16 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
             }
             return;
         }
-        if (verdict == HC::TailVerdict::Unavailable) return Refuse(slot, w.requestId, N::bury_reason::kClass);
+        if (verdict == HC::TailVerdict::Unavailable) return Refuse(slot, w.requestId, N::bury_reason::kHand);   // the class is not loaded here, or the hand lane does not show it
     }
     if (!puppet) return Refuse(slot, w.requestId, N::bury_reason::kFar);
 
-    bool consumed = false;
+    bool consumed = false, ran = false;
     {
         HC::HandScope hand(slot, record);
         if (!hand.ok()) {
             ++g_scopeFailed;
-            return Refuse(slot, w.requestId, N::bury_reason::kClass);
+            return Refuse(slot, w.requestId, N::bury_reason::kHand);   // no copy of the item could stand in the hand: it is not carried
         }
         E::MainPlayerGrabState gs{};
         E::ReadMainPlayerGrabState(puppet, gs);
@@ -231,13 +234,13 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
                 UE_LOGW("bury: a use ran before the requester-feedback seams stand -- its hint and sounds land on the host (counted, said once)");
             }
         }
-        const bool ran = DU::PlayerUsedOn(hole, puppet, gs.holdingActor);
+        ran = DU::PlayerUsedOn(hole, puppet, gs.holdingActor);
         feedback.reset();
         if (!ran) ++g_verbFailed;
         consumed = ran && hand.Consumed();
         hand.Close();   // the puppet's hand is its own again, and a copy the verb left is gone, before the answer
     }
-    if (!consumed) return Refuse(slot, w.requestId, N::bury_reason::kClass);
+    if (!consumed) return Refuse(slot, w.requestId, ran ? N::bury_reason::kFilter : N::bury_reason::kDead);
     ++g_consumed;
     if (ConsumedOff()) {   // the red arm: the item is taken here and the client is never told
         ++g_consumedWithheld;
@@ -245,7 +248,7 @@ void RunUse(const Waiting& w, const SR::SaveRecord& record) {
         return;
     }
     UE_LOGI("bury: slot %u's use %u: the hole's verb took the carried item", static_cast<unsigned>(slot), w.requestId);
-    if (!SendConsumed(slot, w.requestId)) g_owed.push_back(Owed{slot, w.requestId});
+    if (!SendConsumed(slot, w.requestId)) g_owed.push_back(Owed{slot, w.requestId, N::NowMs()});
 }
 
 // A fill: the hole's own box overlap with the host's copy of the ball.
@@ -258,7 +261,7 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
     }
     void* const ball = coop::element::LivePropActor(p.ballEid);
     if (!ball) return Refuse(slot, p.requestId, N::bury_reason::kDead);
-    if (!DU::FillsHole(ball)) return Refuse(slot, p.requestId, N::bury_reason::kClass);
+    if (!DU::FillsHole(ball)) return Refuse(slot, p.requestId, N::bury_reason::kDead);   // no ball that fills a hole: the prop the ask names is not one
     ue_wrap::FVector holeAt{}, ballAt{};
     if (!E::TryGetActorLocation(hole, holeAt) || !E::TryGetActorLocation(ball, ballAt) || Distance(holeAt, ballAt) > kReachUU)
         return Refuse(slot, p.requestId, N::bury_reason::kFar);
@@ -303,15 +306,10 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
         RunFill(slot, ask.fill);
         return;
     }
-    size_t mine = 0;
     for (const Waiting& w : g_waiting) {
         if (w.slot != slot) continue;
-        ++mine;
         if (w.requestId == ask.use.requestId) return;   // an id asked twice: the first stands
-    }
-    if (mine >= kMaxWaiting) {
-        ++g_waitFull;
-        return;
+        return Refuse(slot, ask.use.requestId, N::bury_reason::kBusy);   // one use of a sender waits at a time, never two run
     }
     g_waiting.push_back(Waiting{slot, ask.use.requestId, ask.use.holeId, now});
 }
@@ -352,7 +350,20 @@ void Tick() {
         g_expired += static_cast<uint32_t>(before - g_waiting.size());
     }
     if (g_owed.empty() || !g_session) return;
-    g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(), [](const Owed& o) { return SendConsumed(o.slot, o.requestId); }), g_owed.end());
+    const uint64_t now = N::NowMs();
+    g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(),
+                                [now](const Owed& o) {
+                                    if (now - o.sinceMs <= kOwedMs) return SendConsumed(o.slot, o.requestId);
+                                    ++g_owedGaveUp;
+                                    if (!g_owedGaveUpSaid) {
+                                        g_owedGaveUpSaid = true;
+                                        UE_LOGW("bury: the link took no Consumed of slot %u's use %u in %llu s -- given up: the host took the item "
+                                                "and that client still holds its own (counted, said once)", static_cast<unsigned>(o.slot), o.requestId,
+                                                static_cast<unsigned long long>(kOwedMs / 1000));
+                                    }
+                                    return true;
+                                }),
+                 g_owed.end());
 }
 
 void OnPeerGone(uint8_t slot) {
@@ -369,18 +380,19 @@ void OnDisconnect() {
     for (const uint32_t n : g_refused) refused += n;
     if (g_uses != 0 || g_fills != 0 || g_orphans != 0 || g_malformed != 0)
         UE_LOGI("bury: this session the host ran %u use(s) (%u consumed, %u answers withheld by the red) and %u fill(s) (%u ran, %u with the hole already "
-                "gone), refused %u (far %u, dead %u, class %u, erie %u, plant %u), %u held back from an answer, %u tail(s) that named no ask, "
-                "%u malformed, %u ask(s) whose tail never completed, %u from a sender with no world, %u dropped past the ask budget, %u past the "
-                "waiting cap, %u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u run before the feedback "
-                "seams stood", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
-                g_refused[N::bury_reason::kFar], g_refused[N::bury_reason::kDead], g_refused[N::bury_reason::kClass],
-                g_refused[N::bury_reason::kErie], g_refused[N::bury_reason::kPlant], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld,
-                g_overBudget, g_waitFull, g_unmeasured, g_scopeFailed, g_verbFailed, g_feedbackLost);
+                "gone), refused %u (far %u, dead %u, hand %u, filter %u, erie %u, plant %u, busy %u), %u held back from an answer, %u tail(s) that named no ask, "
+                "%u malformed, %u ask(s) whose tail never completed, %u from a sender with no world, %u dropped past the ask budget, "
+                "%u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u run before the feedback "
+                "seams stood, %u Consumed given up", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
+                g_refused[N::bury_reason::kFar], g_refused[N::bury_reason::kDead], g_refused[N::bury_reason::kHand],
+                g_refused[N::bury_reason::kFilter], g_refused[N::bury_reason::kErie], g_refused[N::bury_reason::kPlant],
+                g_refused[N::bury_reason::kBusy], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld, g_overBudget, g_unmeasured,
+                g_scopeFailed, g_verbFailed, g_feedbackLost, g_owedGaveUp);
     g_uses = g_fills = g_consumed = g_filled = g_orphans = g_malformed = g_expired = g_noWorld = 0;
-    g_overBudget = g_waitFull = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_feedbackLost = 0;
-    g_consumedWithheld = g_unmeasured = 0;
+    g_overBudget = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_feedbackLost = 0;
+    g_consumedWithheld = g_unmeasured = g_owedGaveUp = 0;
     for (uint32_t& n : g_refused) n = 0;
-    g_overBudgetSaid = g_feedbackSaid = g_malformedSaid = false;
+    g_overBudgetSaid = g_feedbackSaid = g_malformedSaid = g_owedGaveUpSaid = false;
     g_waiting.clear();
     g_owed.clear();
     coop::bury_use_wire::OnDisconnect();

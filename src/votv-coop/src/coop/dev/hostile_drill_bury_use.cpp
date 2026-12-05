@@ -220,7 +220,7 @@ void TickClient(coop::net::Session*) {
     case Step::Dead: return Ask(kNoHoleId, rec, N::bury_reason::kDead);
     case Step::Class:
         rec.className = L"prop_shovel_C";   // the hand holds the brick
-        return Ask(g_nearId, rec, N::bury_reason::kClass);
+        return Ask(g_nearId, rec, N::bury_reason::kHand);
     case Step::Erie:
         rec.className = L"prop_eriePlush_C";
         return Ask(g_nearId, rec, N::bury_reason::kErie);
