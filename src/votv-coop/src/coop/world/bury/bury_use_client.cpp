@@ -198,7 +198,7 @@ void AskFill(uint32_t holeId, void* ball) {
         return;
     }
     const uint32_t eid = coop::remote_prop::ResolveMirrorEidByActor(ball, true);
-    if (eid == 0) {
+    if (eid == coop::element::kInvalidId || eid == 0) {   // the resolver answers kInvalidId for "no host prop"
         ++g_noEid;
         if (!g_noEidSaid) {
             g_noEidSaid = true;
