@@ -364,6 +364,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/fireext_drill.cpp
     src/coop/dev/fireext_drill_runaway.cpp
     src/coop/dev/fireext_drill_foam.cpp
+    src/coop/dev/fireext_drill_foam_join.cpp
     src/coop/dev/level_ground.cpp
     src/coop/dev/body_push_drill.cpp
     src/coop/dev/body_push_drill_client.cpp
