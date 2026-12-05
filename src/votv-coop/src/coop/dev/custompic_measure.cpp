@@ -1,5 +1,6 @@
 // coop/dev/custompic_measure.cpp -- see coop/dev/custompic_measure.h. The arm and the tick: once the host's world has settled, M1
-// (custompic_measure_sources.cpp) runs a tick at a time, then M3 (custompic_measure_apply.cpp), then the done line.
+// (custompic_measure_sources.cpp, with its raw leg custompic_measure_raw.cpp) runs a tick at a time, then M3
+// (custompic_measure_apply.cpp), then the raw-texture search (custompic_measure_rawtex.cpp), then the done line.
 //
 // Pacing: each leg is a state machine that does one step per drill tick (one per game frame) and says when it is over; nothing
 // counts a clock but the apply leg's bound on a spawned poster's material appearing. The drill judges nothing.
@@ -30,7 +31,7 @@ namespace {
 namespace D = detail;
 namespace E = ue_wrap::engine;
 
-enum class St : uint8_t { WaitWorld, Capture, Apply, Done };
+enum class St : uint8_t { WaitWorld, Capture, Apply, RawTex, Done };
 
 St g_st = St::WaitWorld;
 bool g_off = false;           // a client, or the drill finished: nothing more to do
@@ -69,8 +70,12 @@ void Step() {
         return;
     case St::Apply:
         if (void* const world = WorldReady()) {
-            if (D::StepApply(world, g_s1024) > 0) Finish();
+            if (D::StepApply(world, g_s1024) > 0) g_st = St::RawTex;
         }
+        return;
+    case St::RawTex:
+        D::ReportRawTexture();
+        Finish();
         return;
     case St::Done:
         return;

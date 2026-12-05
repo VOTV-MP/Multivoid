@@ -183,6 +183,10 @@ void* FindClass(const wchar_t* className);
 // (object_index::ClassByName, or a CachedObjRef) rather than passed as it was kept.
 void* FindFunction(void* owningClass, const wchar_t* funcName);
 
+// Every UFunction the class itself declares (its own function list, no climb to super classes), in list order; empty for a
+// null class. The enumeration FindFunction searches by name. Bounded as it is. Game thread.
+std::vector<void*> FunctionsOf(void* owningClass);
+
 // The UFunction an instance of `cls` would DISPATCH for `funcName`: the declaration on `cls` if it
 // has one, else the nearest ancestor's. This is the question a HOOK asks, and the two differ: a
 // class that declares nothing resolves to null through FindFunction, so a seam registered that way

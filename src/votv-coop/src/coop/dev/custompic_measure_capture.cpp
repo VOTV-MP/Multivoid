@@ -133,6 +133,14 @@ bool TakeCapture(void* world, void* tex, int32_t w, int32_t h, Capture& out) {
     return true;
 }
 
+const char* WalkAnswer(const uint8_t* png, size_t len, int32_t w, int32_t h) {
+    OC::ObjectFacts facts;
+    facts.width = static_cast<uint32_t>(w);
+    facts.height = static_cast<uint32_t>(h);
+    facts.boundBytes = static_cast<uint32_t>((static_cast<uint64_t>(w) * 4u + 1u) * static_cast<uint64_t>(h) + 1024u);
+    return WalkName(OC::formats::WalkPng(png, len, facts));
+}
+
 void ReportSize(int src, int32_t side, const Capture& a, const Capture& b) {
     char key[56];
     auto K = [&](const char* tail) {
@@ -156,11 +164,7 @@ void ReportSize(int src, int32_t side, const Capture& a, const Capture& b) {
         std::snprintf(key, sizeof(key), "cp.src%d.S%d.crc2", src, side);
         Skipped(key, b.why);
     }
-    OC::ObjectFacts facts;
-    facts.width = static_cast<uint32_t>(a.w);
-    facts.height = static_cast<uint32_t>(a.h);
-    facts.boundBytes = static_cast<uint32_t>((static_cast<uint64_t>(a.w) * 4u + 1u) * static_cast<uint64_t>(a.h) + 1024u);
-    Fact(K("walk"), "%s", WalkName(OC::formats::WalkPng(a.png.data(), a.png.size(), facts)));
+    Fact(K("walk"), "%s", WalkAnswer(a.png.data(), a.png.size(), a.w, a.h));
     Fact(K("fits2mib"), "%s (%zu of %zu)", a.png.size() <= kLaneCeiling ? "yes" : "no", a.png.size(), kLaneCeiling);
 }
 

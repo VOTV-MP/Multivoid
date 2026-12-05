@@ -9,7 +9,8 @@
 // 2048 px on the long side, and at its own size when that is larger than 2048 (up to 8192), each twice on fresh targets (the second
 // CRC reads the determinism). The largest of the five that fits 1,900,000 bytes is the step-down answer (`fitS`). A last
 // capture at 512 after the loop, against the first, reads whether the texture's mips were still streaming in: the frames the
-// sources are given before the first capture are counted and said. One capture per drill tick.
+// sources are given before the first capture are counted and said. A source that read stable then runs the raw leg
+// (custompic_measure_raw.cpp) at 1024 and 2048 px; one that did not says so. One capture per drill tick.
 
 #include "custompic_measure_detail.h"
 
@@ -33,6 +34,8 @@ constexpr int32_t kBase[] = {512, 768, 1024, 1536, 2048};
 constexpr int kBaseCount = static_cast<int>(sizeof(kBase) / sizeof(kBase[0]));
 constexpr size_t kFitBytes = 1900000;       // the wire budget a picture is stepped down to
 constexpr int kStreamTicks = 60;            // drill ticks the loaded sources are given before the first capture
+constexpr int kRawBase[] = {2, 4};          // the raw leg's sizes, as indexes into kBase: 1024 and 2048
+constexpr int kRawCount = static_cast<int>(sizeof(kRawBase) / sizeof(kRawBase[0]));
 
 struct Candidate {
     const wchar_t* path;
@@ -54,7 +57,7 @@ struct Src {
     ue_wrap::GcPin pin;   // a cooked asset nothing else references
 };
 
-enum class Ph : uint8_t { Load, Stream, CapA, CapB, Next, Recheck, Done };
+enum class Ph : uint8_t { Load, Stream, CapA, CapB, Next, Recheck, Raw, Done };
 
 Ph g_ph = Ph::Load;
 Src g_src[kMaxSources];
@@ -67,6 +70,8 @@ Capture g_a;                    // the size's first capture, held until its seco
 size_t g_bytes[kBaseCount] = {};
 bool g_have512 = false;
 uint32_t g_crc512 = 0;
+bool g_stable = false;          // the current source read stable at the end of its sizes
+int g_rawK = 0;                 // the raw leg's size index within kRawBase
 
 std::string Narrow(const wchar_t* w) {
     std::string out;
@@ -173,6 +178,17 @@ void BeginSource(int i) {
     SizesOf(g_src[i]);
 }
 
+// The next source's sizes, or the end: 0 while it runs, 1 when every source is said.
+int NextSource() {
+    if (g_cur + 1 < g_n) {
+        BeginSource(g_cur + 1);
+        g_ph = Ph::CapA;
+        return 0;
+    }
+    g_ph = Ph::Done;
+    return 1;
+}
+
 }  // namespace
 
 int StepCapture(void* world, Capture& s1024) {
@@ -232,18 +248,31 @@ int StepCapture(void* world, Capture& s1024) {
         Capture again;
         int32_t w = 0, h = 0;
         TargetSize(s.w, s.h, 512, w, h);
+        g_stable = false;
         if (!g_have512) Skipped(key, "the first 512 px capture did not run");
         else if (!TakeCapture(world, s.tex, w, h, again)) Skipped(key, again.why);
-        else if (again.crc == g_crc512) Fact(key, "stable (the 512 px capture's CRC %08x at the start and the end of the source)", g_crc512);
-        else Fact(key, "changed (the 512 px capture's CRC %08x then %08x: the mips were still moving)", g_crc512, again.crc);
+        else if (again.crc == g_crc512) {
+            g_stable = true;
+            Fact(key, "stable (the 512 px capture's CRC %08x at the start and the end of the source)", g_crc512);
+        } else {
+            Fact(key, "changed (the 512 px capture's CRC %08x then %08x: the mips were still moving)", g_crc512, again.crc);
+        }
         SayFit();
-        if (g_cur + 1 < g_n) {
-            BeginSource(g_cur + 1);
-            g_ph = Ph::CapA;
+        g_rawK = 0;
+        if (g_stable) {
+            g_ph = Ph::Raw;
             return 0;
         }
-        g_ph = Ph::Done;
-        return 1;
+        std::snprintf(key, sizeof(key), "cp.src%d.raw", g_cur);
+        Skipped(key, "the stream check did not read stable, so the source's pixels are not settled");
+        return NextSource();
+    }
+    case Ph::Raw: {
+        const Src& s = g_src[g_cur];
+        const int k = kRawBase[g_rawK];
+        RawLeg(world, g_cur, s.tex, s.w, s.h, kBase[k], g_bytes[k]);
+        if (++g_rawK >= kRawCount) return NextSource();
+        return 0;
     }
     case Ph::Done:
         return 1;

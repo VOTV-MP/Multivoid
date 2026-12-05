@@ -216,9 +216,11 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "custompic (the HOST alone): up to four photo-sized textures (the gamemode's first poster, then cooked photographs of 1024 "
     "px or more on the long side) each drawn into render targets of 512 to 2048 px on the long side and encoded by the "
     "whiteboard's capture (MEASURE cp.src<i>.S<n>.bytes, .ms_draw, .ms_encode, .crc, .crc2, .walk, .fits2mib, and "
-    "cp.src<i>.fitS, .stream), then the first source's 1024 px bytes decoded, appended to the gamemode's posters as mv_measure0 and "
+    "cp.src<i>.fitS, .stream; for a stable source at 1024 and 2048 px also the raw pixel read, a miniz PNG encode on a worker "
+    "thread and its LowEntry decode: .ms_readback, .ms_miniz, .miniz_bytes, .miniz_walk, .miniz_vs_lowentry, .ms_decode), "
+    "then the first source's 1024 px bytes decoded, appended to the gamemode's posters as mv_measure0 and "
     "painted on a spawned poster, the poster's tex read back (cp.apply.tex), importAssets called and the entry's fate read "
-    "(cp.refresh.kept, cp.refresh.restored). A step that cannot run says cp.<step> = skipped (<why>). Ends on MEASURE "
+    "(cp.refresh.kept, cp.refresh.restored), and cp.rawtex names any UFUNCTION that makes a texture from raw pixels, or none. A step that cannot run says cp.<step> = skipped (<why>). Ends on MEASURE "
     "cp.done = yes and rig: VERDICT custompic DONE.")
 CFG_FLAG(content_prewarm, "content_prewarm", "dev", false, "VOTVCOOP_CONTENT_PREWARM",
     "Drill arm (content_drill=firstdraw, the client): before the first draws, one segment is drawn with each pen material onto "

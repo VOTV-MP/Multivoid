@@ -45,8 +45,25 @@ void TargetSize(int32_t srcW, int32_t srcH, int32_t side, int32_t& w, int32_t& h
 // One fresh render target of `w` x `h`, `tex` drawn over it and encoded by the whiteboard's capture; false with `out.why` set
 // when a step did not run. `world` is any live object of the world.
 bool TakeCapture(void* world, void* tex, int32_t w, int32_t h, Capture& out);
+// The strict PNG walk's answer over `png` as a picture of `w` x `h` ("ok", "grammar", "allowlist" or "dimensions"), with the
+// bound the whiteboard derives from the size.
+const char* WalkAnswer(const uint8_t* png, size_t len, int32_t w, int32_t h);
 // The facts of the source's capture `a` at `side` and its second capture `b`, as `MEASURE cp.src<src>.S<side>.*`.
 void ReportSize(int src, int32_t side, const Capture& a, const Capture& b);
+
+// ---- the raw leg (custompic_measure_raw.cpp) ----
+
+// One source at `side` px on the long side, drawn into a fresh target and read back as raw pixels on the game thread, then
+// PNG-encoded by miniz on a worker thread (the game thread waits on it, in the drill only), walked, compared with the LowEntry
+// encode's `lowBytes`, and decoded as a client would decode it. `MEASURE cp.src<src>.S<side>.{ms_readback, ms_swizzle,
+// ms_miniz, ms_miniz_wall, miniz_bytes, miniz_walk, miniz_vs_lowentry, ms_decode, decode_dims}`; a step that cannot run says so.
+void RawLeg(void* world, int src, void* tex, int32_t srcW, int32_t srcH, int32_t side, size_t lowBytes);
+
+// ---- the raw-texture search (custompic_measure_rawtex.cpp) ----
+
+// Whether any UFUNCTION of the loaded library classes makes a texture from raw pixels (a byte or colour array in, a width and
+// a height, a texture out): `cp.rawtex`, with every candidate and the near misses as lines, and the timings it owes.
+void ReportRawTexture();
 
 // ---- the sources and the loop over them (custompic_measure_sources.cpp) ----
 

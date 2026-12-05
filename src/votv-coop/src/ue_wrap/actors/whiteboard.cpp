@@ -267,20 +267,26 @@ bool EndCanvas(void* surface, const Canvas& canvas) {
            Put(f, g.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(g.krlCdo, f);
 }
 
+bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out) {
+    out.clear();
+    if (!worldContext || !rt || !Resolve1() || !R::IsLive(rt) || !g.readRaw || !Enough(g.pRaw, 3)) return false;
+    ParamFrame f(g.readRaw);
+    ue_wrap::field_io::TArrayView samples{};
+    if (!f.valid() || !Put(f, g.pRaw, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pRaw, 1, &rt, sizeof(rt)) ||
+        !Call(g.krlCdo, f) || !Take(f, g.pRaw, 2, &samples, sizeof(samples)) || samples.num < 0)
+        return false;
+    if (samples.data) out.assign(samples.data, samples.data + static_cast<size_t>(samples.num) * 4u);
+    if (samples.data) R::EngineFree(samples.data);
+    return true;
+}
+
 bool ReadImage(void* surface, Image& out, uint8_t encoding) {
     out = Image{};
     void* const rt = RtOf(surface);
     if (!rt) return false;
-    if (g.readRaw && Enough(g.pRaw, 3)) {
-        ParamFrame f(g.readRaw);
-        ue_wrap::field_io::TArrayView samples{};
-        if (f.valid() && Put(f, g.pRaw, 0, &surface, sizeof(surface)) && Put(f, g.pRaw, 1, &rt, sizeof(rt)) &&
-            Call(g.krlCdo, f) && Take(f, g.pRaw, 2, &samples, sizeof(samples)) && samples.num >= 0) {
-            out.raw = true;
-            if (samples.data) out.bytes.assign(samples.data, samples.data + static_cast<size_t>(samples.num) * 4u);
-            if (samples.data) R::EngineFree(samples.data);
-            return true;
-        }
+    if (ReadTargetRaw(surface, rt, out.bytes)) {
+        out.raw = true;
+        return true;
     }
     return EncodeBoard(surface, encoding, 1, out.bytes);
 }
