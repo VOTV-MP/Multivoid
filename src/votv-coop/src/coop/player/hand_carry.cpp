@@ -131,7 +131,12 @@ HandScope::HandScope(uint8_t slot, const SR::SaveRecord& record) : slot_(slot) {
     coop::prop_echo_suppress::MarkIncomingDestroy(actor);
     // Collision off between the begin and the finish: a collider reports its overlaps as it registers, inside the finish, and a copy born at
     // the puppet must not fire a box it stands in (a hole's) before the verb the host runs. MakeDisplay turns physics off after it.
-    E::SetActorEnableCollision(actor, false);
+    if (!E::SetActorEnableCollision(actor, false)) {
+        UE_LOGW("hand_carry[host]: the collision of slot %u's held item copy %ls could not be turned off before its finish -- the begun actor is "
+                "destroyed, silently to the peers, and the span is closed unpublished", static_cast<unsigned>(slot), record.className.c_str());
+        E::DestroyActor(actor);
+        return;
+    }
     // The name only, before Init, as the hand-item mirror stamps it.
     if (!PR::WritePropName(actor, ue_wrap::fname_utils::StringToFName(name))) {
         UE_LOGW("hand_carry[host]: the name of slot %u's held item %ls did not stamp -- the begun actor is destroyed, "

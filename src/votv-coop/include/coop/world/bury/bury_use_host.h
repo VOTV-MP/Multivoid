@@ -31,7 +31,7 @@ void Install(coop::net::Session* session);
 //   the hand lane's owed state applied first (hand_item::ApplyOwedNow), then hand_carry::JudgeTail: the record's class equals what the
 //     hand lane shows and its name the hand's name (else Refused(hand)), and the lane's rule passes it: an erie plush is Refused(erie) and a
 //     list_farmPlants row Refused(plant) (trackers ERIE-RISE-NO-LANE and PLANT-IN-HOLE), a class or row not readable yet Refused(hand).
-// A joined use waits until requester_feedback::Ready(), then hand_carry::HandScope builds the span copy in the puppet's hand and the hole's
+// A joined use waits until requester_feedback::Ready() (Refused(cannot) when those seams are refused for the process), then hand_carry::HandScope builds the span copy in the puppet's hand and the hole's
 // own playerUsedOn runs with the puppet as the player, inside requester_feedback::Scope(slot, request id). The copy destroyed answers
 // Consumed; a copy the verb left (filterItems) is
 // closed unpublished and answers Refused(filter). The buried copy, the grab mound and the hole's end are the lanes that already cross

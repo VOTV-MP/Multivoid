@@ -1978,6 +1978,10 @@ msgstr ""
 msgid "The host banned you."
 msgstr ""
 
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "The host cannot run that right now."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The host closed the connection."
 msgstr ""

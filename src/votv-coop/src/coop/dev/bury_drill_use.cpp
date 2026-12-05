@@ -137,6 +137,7 @@ const char* ReasonName(uint8_t reason) {
     case coop::net::bury_reason::kErie:   return "erie";
     case coop::net::bury_reason::kPlant:  return "plant";
     case coop::net::bury_reason::kBusy:   return "busy";
+    case coop::net::bury_reason::kCannot: return "cannot";
     default:                              return "unknown";
     }
 }

@@ -18,7 +18,7 @@ namespace prw = coop::props::prop_record_wire;
 namespace bc  = coop::blob_chunks;
 
 // A half-assembled tail is dropped after this long, swept once a second (the disc command's own TTL).
-constexpr std::chrono::seconds kAssemblyTtl{10};
+constexpr std::chrono::seconds kAssemblyTtl{kTailTtlMs / 1000};
 constexpr std::chrono::seconds kSweepEvery{1};
 // The most a blob completes to: a record's length and the record at its cap.
 constexpr size_t kMaxBlobBytes = sizeof(uint16_t) + prw::kMaxRecordBytes;

@@ -22,6 +22,12 @@ class Session;
 
 namespace coop::bury_use_wire {
 
+// The host drops an ask whose record has not completed after kTailTtlMs, and sends a Consumed the link refused again for kConsumedOwedMs; a
+// client's open use ends after both (kUseTtlMs), a bound on its resources and no verdict on the host.
+inline constexpr uint32_t kTailTtlMs = 10000;
+inline constexpr uint32_t kConsumedOwedMs = 30000;
+inline constexpr uint32_t kUseTtlMs = kTailTtlMs + kConsumedOwedMs;
+
 // CLIENT: the record shipped to the host under `requestId`, paced: its first four chunks go at once and the rest by Pump, four a tick, so a
 // record of up to 150 chunks never lands on the shared ordered lane in one tick. False when the record is past its cap or its first
 // chunks were not accepted. Game thread.

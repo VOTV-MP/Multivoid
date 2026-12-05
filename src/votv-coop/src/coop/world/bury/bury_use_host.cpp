@@ -53,9 +53,7 @@ constexpr float kReachUU = 300.f;
 // A fill's ball must stand within the hole's box widened by this: a ball's own radius and the host's copy trailing the client's throw.
 constexpr float kBoxTolUU = 25.f;
 constexpr uint64_t kSayMs = 10000;      // a refusal is said once per sender per this
-constexpr uint64_t kWaitTtlMs = 10000;   // an ask waits this long for its tail (the assembler's own TTL)
 constexpr size_t kRunsPerTick = 2;       // uses run in one tick, over every sender
-constexpr uint64_t kOwedMs = 30000;     // a Consumed the link refuses is sent again for this long
 constexpr N::IntentBudget kAnswerBudget{4.f, 2.f};   // a sender's refusals: a flood of asks is answered a few a second
 // A sender's asks, charged before anything is judged, as the dig's are: a use or a fill is one click, so an honest client's asks stay under
 // 4 a second with a burst of 6. An ask past the bucket is dropped unanswered, counted and said once.
@@ -85,7 +83,8 @@ struct Joined {
 };
 std::vector<Joined> g_joined;
 
-// A Consumed answer the link refused: the sender's item is destroyed only on this word, so it is sent again each tick, for kOwedMs.
+// A Consumed answer the link refused: the sender's item is destroyed only on this word, so it is sent again each tick, for
+// bury_use_wire::kConsumedOwedMs; an ask waits bury_use_wire::kTailTtlMs for its tail.
 struct Owed {
     uint8_t slot;
     uint32_t requestId;
@@ -125,6 +124,7 @@ const char* ReasonText(uint8_t r) {
     case N::bury_reason::kErie:   return "an erie plush has no lane here";
     case N::bury_reason::kPlant:  return "a plant has no lane in a hole";
     case N::bury_reason::kBusy:   return "an earlier use of the sender is still waiting to be run";
+    case N::bury_reason::kCannot: return "the host's requester-feedback seams are refused for this process";
     default:                      return "?";
     }
 }
@@ -310,10 +310,10 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
 // before that edge a use is held, not run.
 void RunJoined() {
     if (g_joined.empty()) return;
-    // Seams refused for this process never stand: a held use is answered busy, as the disc lane answers Unavailable, so the sender
+    // Seams refused for this process never stand: a held use is answered "cannot", as the disc lane answers Unavailable, so the sender
     // keeps its item and its pending entry ends.
     if (RF::Refused()) {
-        for (const Joined& j : g_joined) Refuse(j.w.slot, j.w.requestId, N::bury_reason::kBusy);
+        for (const Joined& j : g_joined) Refuse(j.w.slot, j.w.requestId, N::bury_reason::kCannot);
         g_joined.clear();
         return;
     }
@@ -401,12 +401,12 @@ void OnCarryChunk(uint8_t slot, const coop::net::BlobChunkPayload& chunk) {
         return;
     }
     g_joined.push_back(Joined{w, std::move(record)});
-    if (!RF::Ready()) {   // the seams are polled, not announced: RunJoined runs the use at the tick they stand, or answers busy if refused
+    if (!RF::Ready()) {   // the seams are polled, not announced: RunJoined runs the use at the tick they stand, or answers cannot if refused
         ++g_held;
         if (!g_heldSaid) {
             g_heldSaid = true;
             UE_LOGI("bury: slot %u's use %u waits: the requester-feedback seams are %s (counted, said once)", static_cast<unsigned>(slot), requestId,
-                    RF::Refused() ? "refused for this process, so it is answered busy" : "not up yet");
+                    RF::Refused() ? "refused for this process, so it is answered cannot" : "not up yet");
         }
     }
 }
@@ -417,7 +417,7 @@ void Tick() {
     if (!g_waiting.empty()) {
         const uint64_t now = N::NowMs();
         const size_t before = g_waiting.size();
-        g_waiting.erase(std::remove_if(g_waiting.begin(), g_waiting.end(), [now](const Waiting& w) { return now - w.arrivedMs > kWaitTtlMs; }),
+        g_waiting.erase(std::remove_if(g_waiting.begin(), g_waiting.end(), [now](const Waiting& w) { return now - w.arrivedMs > coop::bury_use_wire::kTailTtlMs; }),
                         g_waiting.end());
         g_expired += static_cast<uint32_t>(before - g_waiting.size());
     }
@@ -425,13 +425,13 @@ void Tick() {
     const uint64_t now = N::NowMs();
     g_owed.erase(std::remove_if(g_owed.begin(), g_owed.end(),
                                 [now](const Owed& o) {
-                                    if (now - o.sinceMs <= kOwedMs) return SendConsumed(o.slot, o.requestId);
+                                    if (now - o.sinceMs <= coop::bury_use_wire::kConsumedOwedMs) return SendConsumed(o.slot, o.requestId);
                                     ++g_owedGaveUp;
                                     if (!g_owedGaveUpSaid) {
                                         g_owedGaveUpSaid = true;
                                         UE_LOGW("bury: the link took no Consumed of slot %u's use %u in %llu s -- given up: the host took the item "
                                                 "and that client still holds its own (counted, said once)", static_cast<unsigned>(o.slot), o.requestId,
-                                                static_cast<unsigned long long>(kOwedMs / 1000));
+                                                static_cast<unsigned long long>(coop::bury_use_wire::kConsumedOwedMs / 1000));
                                     }
                                     return true;
                                 }),
@@ -460,13 +460,13 @@ void OnDisconnect() {
     for (const uint32_t n : g_refused) refused += n;
     if (g_uses != 0 || g_fills != 0 || g_orphans != 0 || g_malformed != 0)
         UE_LOGI("bury: this session the host ran %u use(s) (%u consumed, %u answers withheld by the red) and %u fill(s) (%u ran, %u with the hole already "
-                "gone), refused %u (far %u, dead %u, hand %u, filter %u, erie %u, plant %u, busy %u), %u held back from an answer, %u tail(s) that named no ask, "
+                "gone), refused %u (far %u, dead %u, hand %u, filter %u, erie %u, plant %u, busy %u, cannot %u), %u held back from an answer, %u tail(s) that named no ask, "
                 "%u malformed, %u ask(s) whose tail never completed, %u from a sender with no world, %u dropped past the ask budget, "
                 "%u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u held for the feedback "
                 "seams (%u dropped with their sender), %u Consumed given up, %u fill(s) whose hole box did not read", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
                 g_refused[N::bury_reason::kFar], g_refused[N::bury_reason::kDead], g_refused[N::bury_reason::kHand],
                 g_refused[N::bury_reason::kFilter], g_refused[N::bury_reason::kErie], g_refused[N::bury_reason::kPlant],
-                g_refused[N::bury_reason::kBusy], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld, g_overBudget, g_unmeasured,
+                g_refused[N::bury_reason::kBusy], g_refused[N::bury_reason::kCannot], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld, g_overBudget, g_unmeasured,
                 g_scopeFailed, g_verbFailed, g_held, g_heldDropped, g_owedGaveUp, g_boxUnread);
     g_uses = g_fills = g_consumed = g_filled = g_orphans = g_malformed = g_expired = g_noWorld = 0;
     g_overBudget = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_held = g_heldDropped = 0;

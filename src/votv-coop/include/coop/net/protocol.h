@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 649;
+inline constexpr uint16_t kProtocolVersion = 650;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -4234,7 +4234,8 @@ inline constexpr uint8_t kFilter = 7;  // the hole's own verb ran and refused th
 inline constexpr uint8_t kErie = 8;    // an erie plush has no lane here
 inline constexpr uint8_t kPlant = 9;   // a plant has no lane in a hole
 inline constexpr uint8_t kBusy = 10;   // an earlier use of the sender is still waiting to be run
-inline constexpr uint8_t kCount = 11;  // one past the last reason
+inline constexpr uint8_t kCannot = 11; // the host cannot run a use now and will not for this process (its requester-feedback seams are refused)
+inline constexpr uint8_t kCount = 12;  // one past the last reason
 }  // namespace bury_reason
 // One refusal (BuryAnswer op 1): the request it answers, and why.
 struct BuryRefusedPayload {

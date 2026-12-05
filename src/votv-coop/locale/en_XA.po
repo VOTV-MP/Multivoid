@@ -1574,6 +1574,9 @@ msgstr "[[The host allows %d players.]]"
 msgid "The host banned you."
 msgstr "[[The host banned you.]]"
 
+msgid "The host cannot run that right now."
+msgstr "[[The host cannot run that right now.]]"
+
 msgid "The host closed the connection."
 msgstr "[[The host closed the connection.]]"
 
