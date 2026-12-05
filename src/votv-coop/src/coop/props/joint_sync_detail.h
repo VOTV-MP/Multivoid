@@ -32,6 +32,7 @@ T* Field(void* o, const wchar_t* name) {
 }
 
 constexpr const wchar_t* kMakerClass = L"prop_gstMaker_C";
+constexpr const wchar_t* kBottleClass = L"prop_glue_C";
 
 // A prop's eid, 0 for anything else (the level, a creature, a building piece).
 uint32_t PropEid(void* a);
@@ -47,6 +48,7 @@ bool GstAskOff();
 bool GstTieOff();
 bool GlueBornOff();
 bool GlueTickOff();
+bool GlueAskOff();
 bool JoinOff();
 bool JudgeOff();
 
@@ -59,12 +61,15 @@ void* HostWeld(const N::WeldAskPayload& p);
 void SendWeld(void* weld, const N::WeldBornPayload& p);
 // HOST: a strut made as the strut maker's release makes one; false when the spawn did not stand.
 bool HostStrut(const N::GstAskPayload& p);
+// HOST: a glue point on a prop, made and sent to every peer; false when the prop is not here or the point did not stand.
+bool HostGlue(const N::GlueBornPayload& p);
 
 // ---- joint_sync_judge.cpp ----
 
 // HOST: a client's ask, its fields checked, queued behind the sender's others.
 void QueueWeld(uint8_t slot, const N::WeldAskPayload& p);
 void QueueGst(uint8_t slot, const N::GstAskPayload& p);
+void QueueGlue(uint8_t slot, const N::GlueBornPayload& p);
 // HOST: a refusal at the door, before any queue (a field out of range).
 void RefuseAtDoor(uint8_t slot, Why why);
 // HOST: each sender's queue head served. Once a frame.

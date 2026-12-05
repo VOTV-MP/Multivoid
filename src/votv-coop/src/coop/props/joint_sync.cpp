@@ -7,7 +7,8 @@
 // `fix a`) and shows its ghost; its release spawns a prop_gst_C at the ghost with actor_a, actor_b (the aim's),
 // loc_b, fix_a and fix_b set and calls its `attach`, which ties its two constraints. prop_glue_C's tick sphere-traces
 // from its nozzle and, on a new hit (`glued`), spawns a gluePoint_C there with `glueda` the hit actor, attached to it;
-// two glue points that overlap tie their actors with a constraint.
+// two glue points that overlap tie their actors with a constraint. A client's own bottle in its hand glues as the game
+// does; the point it left on a prop is taken away there and asked of the host, whose point goes to all.
 
 #include "coop/props/joint_sync.h"
 
@@ -64,6 +65,7 @@ JOINT_RED(GstAskOff, joint_gst_ask_off)
 JOINT_RED(GstTieOff, joint_gst_tie_off)
 JOINT_RED(GlueBornOff, joint_glue_born_off)
 JOINT_RED(GlueTickOff, joint_glue_tick_off)
+JOINT_RED(GlueAskOff, joint_glue_ask_off)
 JOINT_RED(JoinOff, joint_join_off)
 JOINT_RED(JudgeOff, joint_judge_off)
 #undef JOINT_RED
@@ -363,34 +365,67 @@ bool TieHere(const N::GstTiePayload& p) {
 // ---- glue ----
 
 struct Point { void* actor; N::GlueBornPayload p; };
-std::vector<Point> g_points;   // HOST: every glue point this session (eid 0: on the level, the host's alone)
-std::unordered_map<void*, bool> g_wasGlued;   // HOST: each bottle's `glued` before its tick
+// HOST: every glue point this session (eid 0: on the level, the host's alone). CLIENT: the host's points made here and
+// this player's own on the level, which its next glue does not take for new.
+std::vector<Point> g_points;
+std::unordered_map<void*, bool> g_wasGlued;   // each running bottle's `glued` before its tick
 std::vector<N::GlueBornPayload> g_heldGlue;   // CLIENT
 
+// CLIENT: a bottle in this player's own hand glues as the game does (its point is asked of the host below); every other
+// copy's tick is refused, the host's bottles being the host's.
+bool MineInHand(void* bottle) { return bottle && bottle == coop::hand_item::LocalHandActor(); }
+
 sg::Verdict OnGluePre(const sg::Call& c) {
-    if (IsClient()) {
-        if (GlueTickOff()) return sg::Verdict::Run;
+    if (IsClient() && !MineInHand(c.object) && !GlueTickOff()) {
         ++g_counts.tickRefused;
         return sg::Verdict::Cancel;
     }
-    if (IsHost()) {
+    if (IsHost() || IsClient()) {
         const bool* g = Field<bool>(c.object, L"glued");
         g_wasGlued[c.object] = g && *g;
     }
     return sg::Verdict::Run;
 }
 
-// HOST: the tick that set `glued` left one point. Nothing names it, so the points are walked here: on that edge alone,
-// never on a tick that glued nothing.
+bool Known(void* point) {
+    for (const Point& q : g_points)
+        if (q.actor == point) return true;
+    return false;
+}
+
+// CLIENT: the point this player's bottle just left on a prop is the host's: it goes, and its place is asked.
+void ClientGlued() {
+    for (void* o : R::FindObjectsByClass(L"gluePoint_C")) {
+        if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__") || Known(o)) continue;
+        void** on = Field<void*>(o, L"glueda");
+        const uint32_t eid = on ? PropEid(*on) : 0;
+        FVector at{};
+        N::GlueBornPayload p{};
+        if (!eid || !E::TryGetActorLocation(o, at) || !AF::ToLocal(*on, at, p.rel)) {
+            if (g_points.size() < kMaxBorn) g_points.push_back({o, {}});   // on the level or a creature: this player's alone
+            continue;
+        }
+        p.eid = eid;
+        Destroy(o);
+        if (GlueAskOff()) continue;
+        if (g_session->SendReliable(N::ReliableKind::GlueAsk, &p, sizeof(p))) ++g_counts.asked;
+        UE_LOGI("joint_sync: CLIENT this player's glue on eid %u taken away and asked of the host", eid);
+    }
+}
+
+// The tick that set `glued` left one point: the host's goes to all, a client's own is asked. Nothing names it, so the
+// points are walked here: on that edge alone, never on a tick that glued nothing.
 void OnGluePost(const sg::Call& c) {
-    if (!IsHost()) return;
+    if (!IsHost() && !IsClient()) return;
     const bool* g = Field<bool>(c.object, L"glued");
     if (!g || !*g || g_wasGlued[c.object]) return;
+    if (IsClient()) {
+        if (MineInHand(c.object)) ClientGlued();
+        return;
+    }
     for (void* o : R::FindObjectsByClass(L"gluePoint_C")) {
         if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
-        bool known = false;
-        for (const Point& q : g_points) known = known || q.actor == o;
-        if (known || g_points.size() >= kMaxBorn) continue;
+        if (Known(o) || g_points.size() >= kMaxBorn) continue;
         void** on = Field<void*>(o, L"glueda");
         const uint32_t eid = on ? PropEid(*on) : 0;
         Point pt{o, {}};
@@ -406,16 +441,26 @@ void OnGluePost(const sg::Call& c) {
     }
 }
 
-bool GlueHere(const N::GlueBornPayload& p) {
+// This peer's glue point on a prop at the place in its frame, as a bottle's tick makes one: null when the prop is not
+// here or the point did not stand. Filed as known, so no bottle's next glue takes it for new.
+void* PointHere(const N::GlueBornPayload& p) {
     void* const on = Prop(p.eid);
     FVector at{};
-    if (!on || !AF::ToWorld(on, p.rel, at)) return false;
+    if (!on || !AF::ToWorld(on, p.rel, at)) return nullptr;
     void* const cls = ClassOf(L"gluePoint_C");
     void* const pt = cls ? E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{}) : nullptr;
-    if (!pt) return true;
+    if (!pt) return nullptr;
     if (void** g = Field<void*>(pt, L"glueda")) *g = on;
-    if (E::FinishDeferredSpawn(pt, at, ue_wrap::FRotator{})) E::AttachActorToActorKeepWorld(pt, on, false);
-    if (++g_counts.glues <= 8) UE_LOGI("joint_sync: CLIENT glue point on eid %u made, as the host's", p.eid);
+    if (!E::FinishDeferredSpawn(pt, at, ue_wrap::FRotator{})) return nullptr;
+    E::AttachActorToActorKeepWorld(pt, on, false);
+    if (g_points.size() < kMaxBorn) g_points.push_back({pt, p});
+    return pt;
+}
+
+// CLIENT: the host's point; false only for a prop not here yet (held for its bind).
+bool GlueHere(const N::GlueBornPayload& p) {
+    if (!Prop(p.eid)) return false;
+    if (PointHere(p) && ++g_counts.glues <= 8) UE_LOGI("joint_sync: CLIENT glue point on eid %u made, as the host's", p.eid);
     return true;
 }
 
@@ -468,6 +513,13 @@ bool HostStrut(const N::GstAskPayload& p) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gst), L"attach"));
     if (f.valid()) ue_wrap::Call(gst, f);   // its Post files the tie
     return R::IsLive(gst);
+}
+
+bool HostGlue(const N::GlueBornPayload& p) {
+    if (!PointHere(p)) return false;
+    if (!GlueBornOff()) g_session->SendReliable(N::ReliableKind::GlueBorn, &p, sizeof(p));
+    if (++g_counts.glues <= 8) UE_LOGI("joint_sync: HOST glue point on eid %u made for a client -- sent", p.eid);
+    return true;
 }
 
 }  // namespace detail
@@ -545,6 +597,13 @@ void OnGlueBorn(int senderSlot, const N::GlueBornPayload& p) {
     if (!GlueHere(p)) Hold(g_heldGlue, p);
 }
 
+void OnGlueAsk(int senderSlot, const N::GlueBornPayload& p) {
+    if (!IsHost() || senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
+    const uint8_t slot = static_cast<uint8_t>(senderSlot);
+    if (!p.eid || !RelValid(p.rel)) return RefuseAtDoor(slot, Why::BadField);
+    QueueGlue(slot, p);
+}
+
 void SendJoinSnapshotForSlot(int slot) {
     if (!IsHost() || slot <= 0 || slot >= static_cast<int>(N::kMaxPeers)) return;
     if (JoinOff()) {
@@ -585,6 +644,7 @@ const char* WhyName(Why w) {
     case Why::OutOfReach: return "the place is out of the sender's reach";
     case Why::NoPlace:    return "the prop's place does not read, so its reach cannot be measured";
     case Why::NoMaker:    return "the sender's hand holds no strut maker";
+    case Why::NoBottle:   return "the sender's hand holds no glue bottle";
     case Why::NotMade:    return "the game's own weld or spawn did not make it";
     case Why::Count:      break;
     }

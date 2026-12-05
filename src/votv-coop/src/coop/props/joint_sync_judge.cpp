@@ -1,15 +1,16 @@
-// coop/props/joint_sync_judge.cpp -- the host's judge of a client's joint asks: a weld and a strut. See
+// coop/props/joint_sync_judge.cpp -- the host's judge of a client's joint asks: a weld, a strut and a glue point. See
 // coop/props/joint_sync.h.
 //
 // Each ask waits in its sender's queue (one per kind, in the sender's PerSlotState, so it clears with the occupant) and is
 // served one head a frame at the lane's budget, as coop/props/wire_sync_judge does. The judge checks the sender is alive,
 // that the props the ask names are here, and that the place it acts at lies within the sender's reach
 // (IntentTarget::ForClientIntent): a sender with no body here yet waits at its queue head, every other miss refuses. A
-// strut's ask also needs the strut maker in the sender's hand. The host runs the verb inside the asker's
-// requester-feedback scope, and its result reaches every peer by the lane's own words (WeldBorn, the strut's PropSpawn
-// and GstTie). A refusal is counted by reason, said once per sender per kRefusalSayMs, and answered with the game's
+// strut's ask also needs the strut maker in the sender's hand, a glue point's the bottle. The host runs the verb inside
+// the asker's requester-feedback scope, and its result reaches every peer by the lane's own words (WeldBorn, the strut's
+// PropSpawn and GstTie, GlueBorn). A refusal is counted by reason, said once per sender per kRefusalSayMs, and answered with the game's
 // use_deny where the asker could not foresee it. Nothing of the asker's needs putting back: its weld was taken down at
-// the gate and its strut never spawned, so the host's state (no joint) is already its copy's.
+// the gate, its strut never spawned and its glue point was taken away, so the host's state (no joint) is already its
+// copy's.
 
 #include "joint_sync_detail.h"
 
@@ -44,6 +45,8 @@ constexpr float kReachUU = 200.f;
 // A release is a few a second at the most from an honest sender: the bound is felt only by a stalled or flooding client,
 // and past it an ask waits in its queue.
 constexpr N::IntentBudget kBudget{4.0f, 4.0f};
+// A bottle pressed along a prop leaves a point at each new touch: a few a second, more in a burst.
+constexpr N::IntentBudget kGlueBudget{12.0f, 6.0f};
 constexpr size_t kMaxPending = 16;
 constexpr uint64_t kRefusalSayMs = 10000;
 
@@ -51,6 +54,7 @@ constexpr uint64_t kRefusalSayMs = 10000;
 struct Slot {
     N::IntentQueue<N::WeldAskPayload> welds;
     N::IntentQueue<N::GstAskPayload> gsts;
+    N::IntentQueue<N::GlueBornPayload> glues;
     uint64_t nextSayMs = 0;
     bool waitSaid = false;
 };
@@ -67,7 +71,8 @@ void Refuse(uint8_t slot, Why why) {
         UE_LOGW("joint_sync: HOST slot %u's ask refused -- %s (#%u this session)", static_cast<unsigned>(slot), WhyName(why),
                 g_counts.refused);
     }
-    if (why == Why::OutOfReach || why == Why::NoPlace || why == Why::NotMade || why == Why::NoProp) RF::Deny(*g_session, slot);
+    if (why == Why::OutOfReach || why == Why::NoPlace || why == Why::NotMade || why == Why::NoProp || why == Why::NoBottle)
+        RF::Deny(*g_session, slot);
 }
 
 // The reach verdict of a place the ask names: Ok, a wait (NoBody), or the refusal it is.
@@ -145,9 +150,24 @@ bool ExecuteGst(uint8_t slot, const N::GstAskPayload& p) {
     return true;
 }
 
+bool ExecuteGlue(uint8_t slot, const N::GlueBornPayload& p) {
+    if (IsDead(slot)) return Refuse(slot, Why::Dead), true;
+    if (!Prop(p.eid)) return Refuse(slot, Why::NoProp), true;
+    if (!coop::hand_item::HeldClassIsA(slot, kBottleClass) && !JudgeOff()) return Refuse(slot, Why::NoBottle), true;
+    const Reach r = PlaceReach(slot, p.eid, p.rel);
+    if (r != Reach::Ok) return r == Reach::Refused;
+    bool made = false;
+    {
+        RF::Scope scope(slot, 0);
+        made = HostGlue(p);
+    }
+    if (!made) return Refuse(slot, Why::NotMade), true;
+    return true;
+}
+
 template <class T, class Fn>
-void Serve(uint8_t slot, Slot& sl, N::IntentQueue<T>& q, Fn&& exec) {
-    q.Serve(kBudget, N::NowMs, [&](const T& p) {
+void Serve(uint8_t slot, Slot& sl, N::IntentQueue<T>& q, Fn&& exec, const N::IntentBudget& budget = kBudget) {
+    q.Serve(budget, N::NowMs, [&](const T& p) {
         if (!exec(slot, p)) return N::Served::Wait;   // a wait runs nothing: no token spent
         sl.waitSaid = false;
         return N::Served::Done;
@@ -166,11 +186,19 @@ void QueueGst(uint8_t slot, const N::GstAskPayload& p) {
     if (!g_slots[slot].gsts.Push(std::move(copy), kMaxPending)) Refuse(slot, Why::QueueFull);
 }
 
+void QueueGlue(uint8_t slot, const N::GlueBornPayload& p) {
+    N::GlueBornPayload copy = p;
+    if (!g_slots[slot].glues.Push(std::move(copy), kMaxPending)) Refuse(slot, Why::QueueFull);
+}
+
 void RefuseAtDoor(uint8_t slot, Why why) { Refuse(slot, why); }
 
 uint32_t Queued() {
     size_t n = 0;
-    for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) n += g_slots[slot].welds.size() + g_slots[slot].gsts.size();
+    for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
+        const Slot& sl = g_slots[slot];
+        n += sl.welds.size() + sl.gsts.size() + sl.glues.size();
+    }
     return static_cast<uint32_t>(n);
 }
 
@@ -179,6 +207,7 @@ void JudgeTick() {
         Slot& sl = g_slots[slot];
         Serve(slot, sl, sl.welds, ExecuteWeld);
         Serve(slot, sl, sl.gsts, ExecuteGst);
+        Serve(slot, sl, sl.glues, ExecuteGlue, kGlueBudget);
     }
 }
 

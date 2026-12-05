@@ -134,12 +134,14 @@ there alone. Now (`coop/props/joint_sync`) they are the host's:
   ends); the host makes it, the strut crosses as the host's prop, and its ends go to all (`GstTie`), a joiner every
   strut, so each copy is tied as the host's. A client's own `attach` is refused.
 - **Glue:** a glue bottle's tick leaves a `gluePoint_C` where its nozzle touches, and two that meet tie their props. A
-  client refuses the bottle's own tick; the host's points on a prop go to all (`GlueBorn`), a joiner every one. A
-  point on the level stays the host's alone.
+  client refuses the tick of every copy but the bottle in its own player's hand, which glues as the game does: a point
+  it leaves on a prop is taken away there and asked of the host (`GlueAsk`: the prop and the point's place in its
+  frame). Every point the host makes on a prop goes to all (`GlueBorn`), a joiner every one. A point on the level stays
+  its maker's alone.
 
-The host judges a client's weld and strut per sender (`joint_sync_judge.cpp`, an IntentQueue per kind): the sender
-alive, the props it names here, the place it acts at (a weld's B, a strut's end B) within its reach, and for a strut the
-strut maker in its hand. It runs the verb inside the asker's feedback scope; a refusal is counted by reason, said once a
+The host judges a client's weld, strut and glue point per sender (`joint_sync_judge.cpp`, an IntentQueue per kind): the sender
+alive, the props it names here, the place it acts at (a weld's B, a strut's end B, a glue point) within its reach, and
+the tool in its hand (the strut maker, the glue bottle). It runs the verb inside the asker's feedback scope; a refusal is counted by reason, said once a
 while, and answered with the game's deny cue. None of these tools spends anything, so a refusal has nothing to give
 back. A word for a prop copy not bound yet (a weld, a tie, a point) waits for its bind.
 

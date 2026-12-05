@@ -1,17 +1,17 @@
 // coop/props/joint_sync.h -- a weld, a strut and a glue point are the host's. Game thread.
 // Each ties two props, and each was made on the machine of the player who made it, so the props stood tied there alone:
-//   WELD  -- weld_C.weld (the welder, and the toolgun's weld tools) attaches prop A to prop B. A client's weld is taken
-//            down where it ends and asked (WeldAsk); the host judges it per sender (alive, both props here, prop B
-//            within reach) and welds. The host's own and every granted one go to all (WeldBorn) with the save key, and
-//            every peer welds its copies. A joiner is sent every weld made this session.
-//   STRUT -- the strut maker's release spawns a prop_gst_C between two ends and ties it there (`attach`). A client's
-//            release is refused on its copy and asked (GstAsk); the host judges it (alive, the maker in the sender's
-//            hand, the ends here, end B within reach) and makes the strut. The strut crosses as the host's prop, and
-//            each tie goes to all (GstTie), a joiner every one, so every copy is tied as the host's.
+//   WELD  -- weld_C.weld (the welder, the toolgun's weld tools) attaches prop A to prop B. A client's weld is taken down
+//            where it ends and asked (WeldAsk); the host judges it and welds. Every weld goes to all (WeldBorn) with its
+//            save key, a joiner every one made this session.
+//   STRUT -- the strut maker's release spawns a prop_gst_C between two ends and ties it (`attach`). A client's release is
+//            refused on its copy and asked (GstAsk); the host judges it and makes the strut, which crosses as its prop,
+//            and each tie goes to all (GstTie), a joiner every one.
 //   GLUE  -- a glue bottle's tick leaves a gluePoint where its nozzle touches; two that meet tie their props. A client
-//            refuses the bottle's own tick; the host's points on a prop go to all (GlueBorn), a joiner every one.
-// No tool here spends anything (the welder, the strut maker and the bottle keep no charge), so a refused ask has nothing
-// of the asker's to give back: its copy was never made.
+//            refuses the tick of every bottle copy but the one in its own hand, whose point on a prop is taken away and
+//            asked (GlueAsk); the host judges it and makes it. Every point on a prop goes to all (GlueBorn), a joiner
+//            every one.
+// The judge (joint_sync_judge.cpp) wants the sender alive, the props here, the place within reach and the tool in the
+// hand. No tool here spends anything, so a refused ask has nothing of the asker's to give back.
 
 #pragma once
 
@@ -37,6 +37,7 @@ void OnWeldBorn(int senderSlot, const coop::net::WeldBornPayload& p);
 void OnGstAsk(int senderSlot, const coop::net::GstAskPayload& p);
 void OnGstTie(int senderSlot, const coop::net::GstTiePayload& p);
 void OnGlueBorn(int senderSlot, const coop::net::GlueBornPayload& p);
+void OnGlueAsk(int senderSlot, const coop::net::GlueBornPayload& p);
 
 // HOST: the joiner `slot`'s world is ready: every weld, strut tie and glue point on a prop made this session.
 void SendJoinSnapshotForSlot(int slot);
@@ -52,6 +53,7 @@ enum class Why : uint8_t {
     OutOfReach,  // the place the ask acts at is out of the sender's reach
     NoPlace,     // the prop's place does not read, so its reach cannot be measured
     NoMaker,     // a strut's ask from a sender whose hand holds no strut maker
+    NoBottle,    // a glue point's ask from a sender whose hand holds no glue bottle
     NotMade,     // the game's own weld or spawn did not make it
     Count
 };
