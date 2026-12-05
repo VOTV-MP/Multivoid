@@ -20,6 +20,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdint>
+#include <cstring>
 
 namespace coop::dev::hostile_drill::bury {
 namespace {
@@ -28,10 +29,10 @@ namespace N = coop::net;
 namespace H = ue_wrap::dirthole_hole;
 namespace E = ue_wrap::engine;
 
-constexpr float kFarCm = 8000.f;            // past the reach and its pose pad by a long way
+constexpr float kFarCm = 8000.f;            // past the dig's reach by a long way
 constexpr float kAirCm = 400.f;             // above the ground, inside the reach, outside the ground trace's 100 cm
 constexpr float kSameHoleCm = 60.f;         // a hole born this close to an ask's place is that ask's
-constexpr uint64_t kCapSpacingMs = 400;     // between the asks that fill the count: past the judge's 300 ms
+constexpr uint64_t kCapSpacingMs = 400;     // the least between two asks of the fill: past the judge's 300 ms, under its ask budget
 constexpr uint32_t kCapAsks = 70;           // a bound on the fill, never reached by a judge that counts
 constexpr uint64_t kBoundMs = 300000;       // a bound only says INCONCLUSIVE
 
@@ -44,11 +45,31 @@ ue_wrap::FVector g_askAt{};       // where the newest ask asked
 uint32_t g_expect = 0;            // the request whose answer ends the step
 uint8_t g_expectReason = 0;
 uint32_t g_grants = 0;            // holes born here beside the good place since the fast step
-uint32_t g_capAsks = 0;
+uint32_t g_capAsks = 0;           // the asks of the fill the judge answered other than "too fast"
+uint32_t g_firstReq = 0;          // the fast step's first ask: a grant is silent, so any answer to it is a refusal
+bool g_inFlight = false;          // the fill's newest ask has no outcome yet (a birth here or an answer)
+uint32_t g_failedAtStep = 0;      // the hole copies this client could not make when the step began
 
+// The family's verdict form (hostile_drill.cpp, Fail): the rig matches the exact string "<arm> FAIL:", so FAIL and INCONCLUSIVE are said
+// at WARN with a colon, and only PASS with " -- " at INFO.
 void Done(const char* marker, const char* why) {
-    UE_LOGI("[HOSTILE-DRILL] bury_dig %s -- %s", marker, why);
+    if (std::strcmp(marker, "PASS") == 0) UE_LOGI("[HOSTILE-DRILL] bury_dig PASS -- %s", why);
+    else UE_LOGW("[HOSTILE-DRILL] bury_dig %s: %s", marker, why);
     g_step = Step::Done;
+}
+
+// A step that expected `want` holes born here saw g_grants. A copy this client could not make leaves the count short, which is the
+// receiving side's defect and no verdict on the judge: INCONCLUSIVE.
+void WrongCount(const char* what, uint32_t want) {
+    char why[200];
+    const uint32_t failed = coop::bury_hole_client::FailedCopies() - g_failedAtStep;
+    if (failed != 0) {
+        std::snprintf(why, sizeof(why), "%s: %u hole(s) born here, not %u, and this client could not make %u copy(ies) of the host's rows", what,
+                      g_grants, want, failed);
+        return Done("INCONCLUSIVE", why);
+    }
+    std::snprintf(why, sizeof(why), "%s: the host granted %u hole(s), not %u", what, g_grants, want);
+    Done("FAIL", why);
 }
 
 bool OwnJoinOver() {
@@ -64,6 +85,9 @@ void Go(Step s) {
     g_step = s;
     g_stepMs = coop::net::NowMs();
     g_asked = false;
+    g_inFlight = false;
+    g_firstReq = 0;
+    g_failedAtStep = coop::bury_hole_client::FailedCopies();
 }
 
 // A good place within 6 m of the player: the first of three rings, twelve bearings each, where the dig's own ground trace takes the ground.
@@ -96,7 +120,20 @@ uint32_t Send(const ue_wrap::FVector& at) {
 
 // The host's answer to one of this client's asks: the step it ends is judged at once.
 void OnAnswer(uint32_t requestId, uint8_t reason) {
-    if (g_step == Step::Done || requestId != g_expect) return;
+    if (g_step == Step::Done) return;
+    if (g_step == Step::Fast && g_firstReq != 0 && requestId == g_firstReq) {
+        char why[200];
+        std::snprintf(why, sizeof(why), "the host refused the fast step's first ask, at a place the dig takes, for reason %u: the step cannot show "
+                      "the second ask's refusal", static_cast<unsigned>(reason));
+        Done("INCONCLUSIVE", why);
+        return;
+    }
+    if (requestId != g_expect) return;
+    if (g_step == Step::Cap && reason == N::bury_reason::kFast) {   // the judge's pace was not yet over at the host: the same ask is made again
+        g_inFlight = false;
+        --g_capAsks;
+        return;
+    }
     if (reason != g_expectReason) {
         char why[160];
         std::snprintf(why, sizeof(why), "the host refused request %u for reason %u, the step needs %u", requestId,
@@ -109,21 +146,11 @@ void OnAnswer(uint32_t requestId, uint8_t reason) {
     case Step::Far: Go(Step::Ground); return;
     case Step::Ground: Go(Step::Fast); return;
     case Step::Fast:
-        if (g_grants != 1) {
-            char why[120];
-            std::snprintf(why, sizeof(why), "the fast ask was refused, and the host granted %u hole(s) beside the place, not 1", g_grants);
-            Done("FAIL", why);
-            return;
-        }
+        if (g_grants != 1) return WrongCount("the fast ask was refused", 1);
         Go(Step::Cap);
         return;
     case Step::Cap: {
-        if (g_grants != 64) {
-            char why[120];
-            std::snprintf(why, sizeof(why), "the cap refused the ask with %u hole(s) granted, not 64", g_grants);
-            Done("FAIL", why);
-            return;
-        }
+        if (g_grants != 64) return WrongCount("the cap refused the ask", 64);
         Done("PASS", "no hand, a far place, bad ground, a second dig at once and a 65th hole were each refused for their own reason");
         return;
     }
@@ -142,7 +169,10 @@ void OnBorn(uint32_t id, void* actor) {
         return;
     }
     ++g_grants;
-    if (g_step == Step::Cap && g_grants > 64) Done("FAIL", "the host granted a 65th hole: its count of living holes is not bounded");
+    if (g_step == Step::Cap) {
+        g_inFlight = false;   // the ask the fill had in flight was granted
+        if (g_grants > 64) Done("FAIL", "the host granted a 65th hole: its count of living holes is not bounded");
+    }
 }
 
 }  // namespace
@@ -202,15 +232,19 @@ void TickClient(coop::net::Session*, Arm) {
         if (g_asked) return;
         g_asked = true;
         g_grants = 0;
-        if (!Send(g_good)) return Done("INCONCLUSIVE", "the first ask was not sent");
+        g_firstReq = Send(g_good);
+        if (!g_firstReq) return Done("INCONCLUSIVE", "the first ask was not sent");
         g_expectReason = N::bury_reason::kFast;
         g_expect = Send(g_good);   // in the same tick, behind the first on the one ordered lane
         if (!g_expect) Done("INCONCLUSIVE", "the second ask was not sent");
         return;
     }
     case Step::Cap:
-        if (now - g_lastAskMs < kCapSpacingMs || g_capAsks >= kCapAsks) return;
+        // One ask at a time: the next goes when the last one's outcome is known (its hole born here, or an answer), and not sooner than
+        // the spacing, so the host's own clock of the judge's pace and its ask budget decide nothing here.
+        if (g_inFlight || now - g_lastAskMs < kCapSpacingMs || g_capAsks >= kCapAsks) return;
         ++g_capAsks;
+        g_inFlight = true;
         g_expectReason = N::bury_reason::kCap;
         g_expect = Send(g_good);
         if (!g_expect) Done("INCONCLUSIVE", "an ask of the fill was not sent");
@@ -226,6 +260,8 @@ void OnDisconnect() {
     g_stepMs = g_lastAskMs = 0;
     g_expect = 0;
     g_grants = g_capAsks = 0;
+    g_firstReq = g_failedAtStep = 0;
+    g_inFlight = false;
 }
 
 }  // namespace coop::dev::hostile_drill::bury

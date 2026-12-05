@@ -25,6 +25,10 @@ namespace coop::bury_hole_host {
 // final and said), on a client retires it. Idempotent: the pump calls it every tick.
 void Install(coop::net::Session* session);
 
+// HOST: the hole watch is live (the engine's name resolved into the gate's table); a hole made before this answers true is not seen by its
+// BeginPlay, only named at the walk Tick makes as the watch goes live. For the bury drill's staging.
+bool WatchLive();
+
 // Every net-pump tick (HOST): forgets another world's table, says once whether the hole watch is live or dead for good (as it goes live,
 // the holes that stood before it are named: a hole made earlier is not seen by its BeginPlay), subscribes the end seam until it takes,
 // and runs every draining slot's rows.

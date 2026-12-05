@@ -5,8 +5,11 @@
 //               asked of the host, which makes the hole and reveals. The client says the verdict when the three effects have applied:
 //               the host's HoleBorn (a copy of the hole beside the mound), the mound's end, and the loot prop's bind (a prop copy of
 //               the host's near the mound). Red bury_client_choke_off: the client's own hole reveals here, and the client says FAIL at
-//               that hole's BeginPlay (a loot prop born here the host never sent). A swing that lands off the mound is INVALID.
-//   join        (the holes' half) the host digs one hole itself, with the game's own spawn, before the client joins; at the client's hole
+//               the first prop a census finds that was born here after the hole's BeginPlay and was not one the host sent (the local
+//               loot); a reveal that mints none within its wait is INVALID. The host's refusal of the dig is INVALID at its answer, with
+//               its reason. A swing that lands off the mound is INVALID.
+//   join        (the holes' half) the host digs one hole itself, with the game's own spawn, once its hole watch is live and before the
+//               client joins; at the client's hole
 //               drain-done it reports how many holes it holds and a digest of their ids and places; the HOST compares them with what its
 //               drain owed at its start. Red bury_hole_drain_off: one hole is not sent.
 // Game thread.

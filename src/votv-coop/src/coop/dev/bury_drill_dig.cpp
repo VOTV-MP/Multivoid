@@ -6,20 +6,24 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/net/net_clock.h"
+#include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/bury/bury_client.h"
+#include "coop/world/bury/bury_dig_client.h"
 #include "coop/world/bury/bury_hole_client.h"
 #include "coop/world/bury/bury_hole_host.h"
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -34,6 +38,8 @@
 #include <cstdlib>
 #include <memory>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace coop::dev::bury_drill_dig {
 namespace {
@@ -44,6 +50,7 @@ namespace D  = ue_wrap::dirthole_item;
 namespace H  = ue_wrap::dirthole_hole;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
+namespace OI = ue_wrap::object_index;
 namespace DR = coop::director;
 namespace sg = ue_wrap::script_gate;
 
@@ -83,6 +90,11 @@ ue_wrap::FVector g_at{};
 std::shared_ptr<DR::BackgroundWalk> g_walk;
 DR::AimFan g_fan;
 bool g_bornOk = false, g_goneOk = false, g_lootOk = false;
+std::unordered_set<void*> g_propsBefore;   // the props the world held when the hole's body began (the red)
+std::unordered_set<void*> g_hostProps;     // the prop copies the host's rows bound here
+uint64_t g_revealMs = 0, g_nextCensusMs = 0;   // when a hole's body ran here (0: none yet), and the next census
+constexpr uint64_t kLootWaitMs = 10000;        // the red's wait for the reveal's loot: a bound only says INVALID
+constexpr uint64_t kCensusEveryMs = 250;
 
 void Say(RV::Outcome o, const char* text) {
     g_step = Step::Done;
@@ -116,6 +128,7 @@ void OnBorn(uint32_t, void* actor) {
 
 // A prop copy of the host's bound beside the mound after the swing: the loot the reveal minted on the host.
 void OnPropBound(uint32_t, void* actor) {
+    if (actor) g_hostProps.insert(actor);   // the red tells a prop the host sent from one this client minted
     ue_wrap::FVector at{};
     if (!g_swung || g_step == Step::Done || !actor || !E::TryGetActorLocation(actor, at)) return;
     const float dx = at.X - g_at.X, dy = at.Y - g_at.Y, dz = at.Z - g_at.Z;
@@ -124,10 +137,62 @@ void OnPropBound(uint32_t, void* actor) {
     CheckAll();
 }
 
-// A hole's BeginPlay ran on this client: the lane cancels every one, so this is a hole that revealed here (the red).
+// Every prop actor the world holds now (Aprop_C and its descendants).
+void CollectProps(std::unordered_set<void*>& out) {
+    std::vector<void*> classes;
+    OI::ForEachClass([](void* ctx, void* cls, void*) { if (ue_wrap::save_record::IsPropClass(cls)) static_cast<std::vector<void*>*>(ctx)->push_back(cls); },
+                     &classes);
+    for (void* cls : classes)
+        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) { static_cast<std::unordered_set<void*>*>(ctx)->insert(obj); }, &out);
+}
+
+// The red's proof. A hole's BeginPlay is the reveal, and the lane cancels every one on a client, so one that runs here is the red's own
+// hole: the props the world holds are counted before it and each census after it, and a prop that is neither one the world held before nor
+// one the host sent (OnPropBound) was minted by this client's reveal, which is the defect the red stands for. The loot may be born a
+// little after the body, so the census repeats until the bound, and a reveal that mints nothing in it is INVALID (it proves nothing).
+sg::Verdict OnHolePre(const sg::Call&) {
+    if (g_swung && g_step != Step::Done && g_step != Step::WaitReady) {
+        g_propsBefore.clear();
+        CollectProps(g_propsBefore);
+    }
+    return sg::Verdict::Run;
+}
+
+void CheckLocalLoot(uint64_t now, bool force) {
+    if (g_revealMs == 0 || g_step == Step::Done || (!force && now < g_nextCensusMs)) return;
+    g_nextCensusMs = now + kCensusEveryMs;
+    std::unordered_set<void*> after;
+    CollectProps(after);
+    for (void* prop : after)
+        if (!g_propsBefore.count(prop) && !g_hostProps.count(prop))
+            return Say(RV::Outcome::Fail, "a hole's reveal ran on the client and a prop was born here that the host never sent");
+    if (now - g_revealMs > kLootWaitMs)
+        Say(RV::Outcome::Invalid, "a hole's reveal ran on the client and no prop was born here within the wait: the red proves nothing");
+}
+
 void OnHolePost(const sg::Call&) {
-    if (g_step == Step::Done || g_step == Step::WaitReady) return;
-    Say(RV::Outcome::Fail, "a hole's BeginPlay ran on the client: its reveal made a loot prop here that the host never sent");
+    if (g_step == Step::Done || g_step == Step::WaitReady || !g_swung || g_revealMs != 0) return;
+    g_revealMs = coop::net::NowMs();
+    CheckLocalLoot(g_revealMs, true);
+}
+
+const char* ReasonName(uint8_t reason) {
+    switch (reason) {
+    case coop::net::bury_reason::kFar:    return "the place is past the reach";
+    case coop::net::bury_reason::kFast:   return "the dig is too near in time to the last";
+    case coop::net::bury_reason::kCap:    return "the count of living holes is full";
+    case coop::net::bury_reason::kHand:   return "the host's history does not show the shovel in the hand";
+    case coop::net::bury_reason::kGround: return "the host's trace does not take the ground";
+    default:                              return "a reason this arm does not name";
+    }
+}
+
+// The host refused the arm's own dig (its only ask): the event is known now, and the arm says so instead of waiting out its bound.
+void OnAnswer(uint32_t, uint8_t reason) {
+    if (!g_swung || g_step == Step::Done) return;
+    char why[160];
+    std::snprintf(why, sizeof(why), "the host refused the dig, reason %u: %s", static_cast<unsigned>(reason), ReasonName(reason));
+    Say(RV::Outcome::Invalid, why);
 }
 
 bool Hooked() {
@@ -136,6 +201,7 @@ bool Hooked() {
     done = true;
     coop::bury_hole_client::SetBornHook(&OnBorn);
     coop::bury_client::SetPropBoundHook(&OnPropBound);
+    coop::bury_dig_client::SetAnswerHook(&OnAnswer);
     return true;
 }
 
@@ -225,7 +291,8 @@ void OnClientGone(uint32_t id) {
 void TickClient(uint64_t now) {
     if (g_step == Step::Done) return;
     Hooked();
-    if (!g_watched) g_watched = sg::WatchName(kRowHoleBegin, kTagHolePost, nullptr, &OnHolePost);
+    if (!g_watched) g_watched = sg::WatchName(kRowHoleBegin, kTagHolePost, &OnHolePre, &OnHolePost);
+    CheckLocalLoot(now, false);
     void* const me = coop::players::Registry::Get().Local();
     if (g_step == Step::WaitReady) {
         if (!me || !g_drained || !coop::net_pump::HasAnnouncedWorldReady() ||
@@ -253,7 +320,9 @@ void TickClient(uint64_t now) {
 void StageHostHole() {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
-    if (g_staged || !me || !E::TryGetActorLocation(me, at)) return;
+    // The hole waits for the host's hole watch to be live: a hole born before it is no BeginPlay the watch saw, and the join arm would say
+    // "owed no hole" on that race, not on the code.
+    if (g_staged || !coop::bury_hole_host::WatchLive() || !me || !E::TryGetActorLocation(me, at)) return;
     H::Hole h;
     h.at = ue_wrap::FVector{at.X + 300.f, at.Y, at.Z - 80.f};
     g_staged = H::Spawn(h) != nullptr;
@@ -318,6 +387,9 @@ void OnDisconnect() {
     g_mound.Reset();
     g_id = 0;
     g_bornOk = g_goneOk = g_lootOk = false;
+    g_propsBefore.clear();
+    g_hostProps.clear();
+    g_revealMs = g_nextCensusMs = 0;
     g_staged = false;
     g_expectCount = 0;
     g_expectDigest = 0;

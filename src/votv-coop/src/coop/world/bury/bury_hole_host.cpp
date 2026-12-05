@@ -79,7 +79,7 @@ uint32_t g_world = 0;
 // live once the engine's name resolved into the table, and dead for good when it settled without that.
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg = Reg::Pending;
-bool g_liveSaid = false;
+bool g_live = false, g_liveSaid = false;
 bool g_endSubscribed = false;
 uint64_t g_endAskedSet = ~0ull;   // the class-set version the end seam's subscription was last asked at
 DrainHook g_drainHook = nullptr;   // the bury drill's (SetDrainHook)
@@ -217,7 +217,7 @@ void AdoptLiving() {
 void CheckWatch() {
     if (g_reg != Reg::Registered || g_liveSaid) return;
     if (sg::NameWatchLive(kRowBegin, kTagBegin)) {
-        g_liveSaid = true;
+        g_liveSaid = g_live = true;
         UE_LOGI("bury: the host's hole gate is live: a hole's BeginPlay");
         AdoptLiving();
     } else if (sg::NameWatchSettled(kRowBegin, kTagBegin)) {   // dead for good: its name resolved into a full table, or the class has no such body
@@ -308,7 +308,7 @@ void Install(coop::net::Session* session) {
     } else if (g_reg == Reg::Registered) {   // a process that joins after it hosted: its client has no use for the host's row
         sg::UnwatchName(kRowBegin, kTagBegin, nullptr, &OnBeginPost);
         g_reg = Reg::Pending;
-        g_liveSaid = false;
+        g_live = g_liveSaid = false;
     }
 }
 
@@ -355,9 +355,10 @@ void OnDisconnect() {
         UE_LOGI("bury: this session the host told %u hole(s) born and %u ended; %u susDirtHole child or unreadable owner(s) not told, %u that did not read",
                 g_born, g_ended, g_children, g_unread);
     g_born = g_ended = g_children = g_unread = 0;
-    g_liveSaid = false;   // the next hosted session names the holes that stand by then
+    g_live = g_liveSaid = false;   // the next hosted session names the holes that stand by then
 }
 
+bool WatchLive() { return g_live; }
 
 void SetDrainHook(DrainHook hook) { g_drainHook = hook; }
 

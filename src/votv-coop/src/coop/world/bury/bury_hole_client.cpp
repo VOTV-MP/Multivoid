@@ -144,6 +144,8 @@ uint64_t HoleHash(uint32_t id, const float (&place)[3]) {
     return h;
 }
 
+uint32_t FailedCopies() { return g_failed; }
+
 void SetBornHook(BornHook hook) { g_bornHook = hook; }
 
 void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
