@@ -641,6 +641,13 @@ void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
 
 void SetSweepDoneHook(SweepDoneHook hook) { g_sweepHook = hook; }
 
+bool SweepQueueHolds(void* actor) {
+    if (!actor) return false;
+    for (size_t i = g_sweepHead; i < g_sweepQueue.size(); ++i)
+        if (g_sweepQueue[i].Raw() == actor) return true;
+    return false;
+}
+
 void CountsOf(JoinCounts& out) {
     out.bound = g_bind;
     out.spawned = g_spawned;

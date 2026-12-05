@@ -71,6 +71,9 @@ struct JoinCounts {
 };
 void CountsOf(JoinCounts& out);
 
+// DEV-DRILL ONLY: whether `actor` (a live mound) is in the sweep queue the drain-done built, not yet destroyed.
+bool SweepQueueHolds(void* actor);
+
 // Divergence from MTA, whose client creates the element from the add packet the server builds for a joiner
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723 Packet_EntityAdd): the client already holds its own
 // copy of each save mound, so a create would double every one; MTA names the world a client loaded from its own game data by

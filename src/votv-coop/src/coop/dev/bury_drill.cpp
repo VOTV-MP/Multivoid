@@ -94,6 +94,7 @@ bool g_hostLive = false;       // the host's drain of slot 1 is done
 bool g_clientDrained = false;  // the client applied the host's drain-done
 bool g_nearStaged = false;     // the client moved one save-loaded mound 1 cm in the world numbered g_nearWorld (the join arm)
 uint32_t g_nearWorld = 0;
+uint64_t g_nearHash = 0;       // bury_wire::PlaceHash of the displaced mound's place before it moved: the host's twin of it stands there
 
 void Verdict(RV::Outcome outcome, const char* fmt, ...) {
     char text[300];
@@ -231,6 +232,7 @@ ue_wrap::CachedObjRef g_stage;   // kept for the probe line only: its world stam
 int32_t g_stageSerial = 0;       // the staged actor's slot serial; the verdict reads the slot by index and this serial, no world stamp
 bool g_staged = false;
 uint32_t g_stageWorld = 0;   // the world the mound was staged in: a menu world's is discarded by the load, and the stage is made again
+bool g_stageQueued = false;  // at the drain-done the staged mound stood and the lane's sweep queue held it
 
 // A place no host mound stands at: a float triple of its own.
 constexpr float kStageAt[3] = {1234.5f, -4321.25f, 90000.f};
@@ -242,6 +244,8 @@ bool StageStands() { return R::IsLiveByIndex(g_stage.Raw(), g_stage.Idx()) && R:
 // paced sweep runs is not in it. `total` is the world's mounds as they will stand once the sweep has destroyed what it queued.
 void OnClientDrainDone() {
     g_clientDrained = true;
+    if (!g_over && ArmOfRow() == Arm::Sweep && g_staged && g_stageWorld == ue_wrap::world_identity::Generation() && StageStands())
+        g_stageQueued = coop::bury_client::SweepQueueHolds(g_stage.Raw());   // the queue is built; the sweep has destroyed none yet
     if (g_over || ArmOfRow() != Arm::Join) return;
     uint32_t count = 0;
     uint64_t digest = 0;
@@ -251,16 +255,16 @@ void OnClientDrainDone() {
     std::vector<void*> held;
     D::ReadHeld(held);
     const bool displaced = g_nearStaged && g_nearWorld == ue_wrap::world_identity::Generation();
-    char line[200];
-    std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %zu %u %u %d", count, static_cast<unsigned long long>(digest), jc.bound, jc.spawned,
-                  jc.queued, jc.local, held.size() - std::min<size_t>(held.size(), jc.queued), jc.nearBound, jc.unresolved,
-                  displaced ? 1 : 0);
+    char line[240];
+    std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %zu %u %u %d %llx", count, static_cast<unsigned long long>(digest), jc.bound,
+                  jc.spawned, jc.queued, jc.local, held.size() - std::min<size_t>(held.size(), jc.queued), jc.nearBound, jc.unresolved,
+                  displaced ? 1 : 0, static_cast<unsigned long long>(displaced ? g_nearHash : 0));
     PS::Mark(kJoinReport, line);
     UE_LOGI("bury-drill: join: the client reports %s", line);
 }
 
 // CLIENT, the sweep done: the sweep arm's verdict, by the lane's own outcome. The staged mound is read by its slot, never by a
-// world-stamped ref, and the sweep must have destroyed a mound (the drain-done's swept count), else the mound went by another cause.
+// world-stamped ref, and the lane's sweep queue must have held it at the drain-done, else the mound went by another cause.
 void OnClientSweepDone() {
     if (g_over || ArmOfRow() != Arm::Sweep) return;
     if (!g_staged || g_stageWorld != ue_wrap::world_identity::Generation())
@@ -271,7 +275,8 @@ void OnClientSweepDone() {
     UE_LOGI("bury-drill: sweep: at the verdict the stage ref is stamped to world %p, the current world is %p, the slot %s the mound (swept %u)",
             g_stage.StampedWorld(), ue_wrap::world_identity::CurrentWorld(), stands ? "holds" : "no longer holds", jc.swept);
     if (stands) return Verdict(RV::Outcome::Fail, "the staged mound stands after the host's drain-done sweep (swept %u)", jc.swept);
-    if (jc.swept == 0) return Verdict(RV::Outcome::Fail, "the staged mound is gone but the sweep destroyed none: it did not go by the lane");
+    if (!g_stageQueued)
+        return Verdict(RV::Outcome::Fail, "the staged mound is gone but the sweep never queued it: it did not go by the lane (swept %u)", jc.swept);
     Verdict(RV::Outcome::Pass, "the staged mound the host has no row for was destroyed by the drain-done sweep (swept %u)", jc.swept);
 }
 
@@ -294,6 +299,7 @@ void StageSweep() {
     if (!actor) return Verdict(RV::Outcome::Invalid, "the staged mound could not be spawned");
     g_stage.Set(actor);
     g_stageSerial = R::SlotSerial(g_stage.Idx());
+    g_stageQueued = false;
     g_staged = true;
     g_stageWorld = ue_wrap::world_identity::Generation();
     UE_LOGI("bury-drill: sweep: the client staged a mound at %.1f %.1f %.1f before its world was announced (the stage ref is stamped to world %p, "
@@ -319,6 +325,8 @@ void StageNear() {
         if (!E::SetActorLocation(actor, to) || !E::TryGetActorLocation(actor, now) || std::fabs(now.X - to.X) > 0.01f) continue;
         g_nearStaged = true;
         g_nearWorld = ue_wrap::world_identity::Generation();
+        const float was[3] = {m.at.X, m.at.Y, m.at.Z};
+        g_nearHash = coop::bury_wire::PlaceHash(static_cast<uint8_t>(m.cls), was);
         UE_LOGI("bury-drill: join: the client moved a save-loaded mound of class %d 1 cm, from %.2f %.2f %.2f, before its world was announced",
                 m.cls, static_cast<double>(m.at.X), static_cast<double>(m.at.Y), static_cast<double>(m.at.Z));
         return;
@@ -330,17 +338,21 @@ void StageNear() {
 uint32_t g_joinCount = 0;
 uint64_t g_joinDigest = 0;
 bool g_joinExpected = false;
+std::vector<uint64_t> g_joinPlaces;   // the PlaceHash of each mound the drain owed, standing at the snapshot
 
 // HOST: just before slot 1's drain-done, what the drain owes the joiner: each mound still standing, by class and place bits.
 void OnHostDrain(int slot, const std::vector<uint32_t>& owed) {
     if (slot != 1) return;
     g_joinCount = 0;
     g_joinDigest = 0;
+    g_joinPlaces.clear();
     for (uint32_t id : owed) {
         D::Mound m;
         if (!D::Read(coop::bury_host::ActorOfId(id), m)) continue;
         const float place[3] = {m.at.X, m.at.Y, m.at.Z};
-        g_joinDigest += coop::bury_wire::PlaceHash(static_cast<uint8_t>(m.cls), place);
+        const uint64_t h = coop::bury_wire::PlaceHash(static_cast<uint8_t>(m.cls), place);
+        g_joinDigest += h;
+        g_joinPlaces.push_back(h);
         ++g_joinCount;
     }
     g_joinExpected = true;
@@ -351,7 +363,7 @@ void OnHostDrain(int slot, const std::vector<uint32_t>& owed) {
 
 void JudgeJoin(const std::string& text) {
     std::vector<unsigned long long> w;
-    if (!Numbers(text, {10, 16, 10, 10, 10, 10, 10, 10, 10, 10}, w)) {
+    if (!Numbers(text, {10, 16, 10, 10, 10, 10, 10, 10, 10, 10, 16}, w)) {
         Verdict(RV::Outcome::Invalid, "the client's report does not parse: %s", text.c_str());
         return;
     }
@@ -378,7 +390,12 @@ void JudgeJoin(const std::string& text) {
         Verdict(RV::Outcome::Fail, "the joiner could not resolve the name hash of %u spawned mound(s)", unresolved);
         return;
     }
-    if (nearBound == 0) {   // the mound the client moved 1 cm is a row's near match: the near pass must have bound one
+    // The mound the client moved 1 cm is a row's near match, unless the host ended its twin before the drain (no row names it then,
+    // and the lane rightly sweeps it): the near check is then skipped, said.
+    const bool twinEnded = std::find(g_joinPlaces.begin(), g_joinPlaces.end(), w[10]) == g_joinPlaces.end();
+    if (twinEnded) UE_LOGI("bury-drill: join: the host's twin of the displaced mound (place hash %llx) is not among the mounds the drain owed: its "
+                           "end is the host's, and the near check is skipped", static_cast<unsigned long long>(w[10]));
+    if (nearBound == 0 && !twinEnded) {   // the near pass must have bound one
         Verdict(RV::Outcome::Fail, "the near pass bound no row although the client held a mound 1 cm from its row's place (bound %u, spawned %u, to sweep %u)",
                 bound, spawned, queued);
         return;
@@ -560,7 +577,10 @@ void OnDisconnect() {
     g_stageWorld = 0;
     g_nearStaged = false;
     g_nearWorld = 0;
+    g_nearHash = 0;
+    g_stageQueued = false;
     g_joinExpected = false;
+    g_joinPlaces.clear();
     g_joinCount = 0;
     g_joinDigest = 0;
     g_mound.Reset();

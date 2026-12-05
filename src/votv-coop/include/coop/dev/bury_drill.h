@@ -13,10 +13,11 @@ namespace coop::dev::bury_drill {
 //   mound_cross  the host's next mound birth, applied on the client: the client reports its copy's class, place bits and name hash
 //                at that apply; the HOST compares with its actor and says the verdict at the report. Red bury_row_place_off.
 //   sweep        the client stages one extra mound before its world is announced; the CLIENT says the verdict when the drain-done's
-//                sweep is done: the mound's slot no longer holds it and the sweep destroyed one. Red bury_sweep_off.
+//                sweep is done: the lane's sweep queue held it at the drain-done and its slot no longer holds it. Red bury_sweep_off.
 //   join         the client moves one save-loaded mound 1 cm before its world is announced; at its drain-done its rows' mounds equal
 //                what the host's drain owed it (count and digest), its world will hold no more once the sweep is done, it bound one
-//                if it held any, no name hash went unresolved, and the near pass bound the moved one; the HOST says the verdict at
+//                if it held any, no name hash went unresolved, and the near pass bound the moved one (not asked, and said, when the host
+//                ended its twin); the HOST says the verdict at
 //                the report. Reds bury_drain_drop_row, bury_near_bind_off, bury_zero_bind. The host's bury_force_hash (every name
 //                crosses as its hash) and bury_force_wait (a grab row waits until the prop snapshot ends) must leave this arm and
 //                mound_cross at PASS.
