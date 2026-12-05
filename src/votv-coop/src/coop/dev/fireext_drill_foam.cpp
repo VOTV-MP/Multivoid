@@ -1,11 +1,10 @@
 // coop/dev/fireext_drill_foam.cpp -- the spray and spray_join arms of the fire extinguisher drill; see coop/dev/fireext_drill.h.
 //
-// spray, leg 1: the host spawns a paper (C1) before the client's puppet and lights it (fire is the host's: the client's copy
-// shows the host's fire and lights nothing), and the client sprays the extinguisher in its hand at it (its charge written to
-// three seconds of spray, the press through mainPlayer's input stub). The client says when its own spray ended; the host
-// decides at that line, on its mirror of the client's hand and its own C1, then on the client's hand charge against the host's
-// count, and then at the client's word that its copy of C1 went out by the host's state. Leg 2: the same with the host
-// spraying at a paper (C2) before its own pawn; the client reads its copy of C2 out, by the host's state, after the marker of the
+// spray, leg 1: the host spawns a paper (C1) before the client's puppet and lights it (fire is the host's: the client's copy shows
+// it and lights nothing), and the client sprays the extinguisher in its hand at it (its charge written to three seconds of
+// spray, the press through mainPlayer's input stub). The host decides at the client's spray-ended line, on its mirror of the
+// client's hand and its own C1, then on the hand charge against its count, then at the word that the client's copy went out by the
+// host's state. Leg 2: the same with the host spraying at a paper (C2); the client reads its copy out after the marker of the
 // host's spray end reaching it. spray_join: before any client is launched (the rig's --client-after) the host sprays and sets an extinguisher
 // (E) running away; once a joiner's world is up the host says "snapshot sent", and the joiner, whose lane delivers that line
 // after the snapshot's messages, says whether it was told both and then whether it shows both (told and not shown is a FAIL
