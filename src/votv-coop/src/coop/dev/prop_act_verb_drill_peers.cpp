@@ -23,6 +23,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 #include <memory>
 #include <string>
@@ -285,40 +286,98 @@ void SingleStep(coop::net::Session& s) {
 
 // ---- the witness: its copies against the host's words ----
 
-void WitnessData(uint32_t w) {
-    void* const prop = WhatOf(w) == kChestState ? Chest() : Hive();
+// The witness judges CONVERGENCE, not a copy at each word. A state message and the marker word behind it cross on two lanes, so a
+// word can be taken in the very batch that carries the state it follows, and a state the host has already left (the chest's gold)
+// can be applied after the word of the next. The newest word wins: the copy must END on the host's latest word of its kind.
+// PASS when the copy has applied that state and reads it. FAIL when the host's final word is told, the witness has said so
+// (kTook) and the host's answer (kSettled, sent after every state message before it) is taken, and the copy has not converged.
+// INVALID only at the bound.
+struct Told {
+    bool seen = false;
+    uint8_t flags = 0;
+    int32_t value = 0;
+};
+Told g_told[kWroteKinds];   // the host's latest word of each state kind
+bool g_final = false;       // the final word of the leg is told, and kTook is sent
+bool g_settled = false;     // the host's kSettled came
+
+bool IsConvergeArm(Arm a) { return a == Arm::Chest || a == Arm::Hive || a == Arm::Census; }
+
+void* WitnessCopyOf(uint8_t kind) { return kind == kChestState ? Chest() : Hive(); }
+
+// Whether the witness's copy of `kind` was written the host's latest word of it and reads it. `why` says what is missing.
+bool Converged(uint8_t kind, char (&why)[200]) {
+    const Told& t = g_told[kind];
+    void* const prop = WitnessCopyOf(kind);
+    uint8_t f = 0;
+    int32_t v = 0;
+    if (!prop || !ReadState(prop, f, v)) {
+        std::snprintf(why, sizeof(why), "the copy does not read");
+        return false;
+    }
+    const Wrote got = WroteOf(prop, kind);
+    if (!got.seen || got.flags != t.flags || got.value != t.value || f != t.flags || v != t.value) {
+        std::snprintf(why, sizeof(why), "the copy was %s (flags %u, value %d) and reads flags %u value %d; the host's latest word is flags %u value %d",
+                      got.seen ? "last written" : "never written", static_cast<unsigned>(got.flags), got.value, static_cast<unsigned>(f), v,
+                      static_cast<unsigned>(t.flags), t.value);
+        return false;
+    }
+    return true;
+}
+
+void WitnessData(coop::net::Session& s, uint32_t w) {
+    const uint32_t kind = WhatOf(w);
+    if (kind != kChestState && kind != kHiveState) return;
+    void* const prop = WitnessCopyOf(static_cast<uint8_t>(kind));
     uint8_t f = 0;
     int32_t v = 0;
     if (!prop || !ReadState(prop, f, v)) return Finish(RV::Outcome::Invalid, "the witness's copy of a prop does not read");
     const uint8_t hf = FlagsOf(w);
     const int32_t hv = ValueOf(w);
     const Arm arm = CurrentArm();
-    Fact("the host's word: %s flags %u value %d; this copy: flags %u value %d", WhatOf(w) == kChestState ? "chest" : "hive",
+    Fact("the host's word: %s flags %u value %d; this copy: flags %u value %d", kind == kChestState ? "chest" : "hive",
          static_cast<unsigned>(hf), hv, static_cast<unsigned>(f), v);
-    if (f != hf || v != hv)
-        return Finish(RV::Outcome::Fail, "the witness's copy (flags %u, value %d) did not take the host's state (flags %u, value %d)",
-                      static_cast<unsigned>(f), v, static_cast<unsigned>(hf), hv);
+    g_told[kind] = Told{true, hf, hv};
     const int idx = g_data++;
     if (arm == Arm::Chest) {
         if (idx == 0 && (hf & (kChestOpen | kChestGold)) != (kChestOpen | kChestGold))
-            return Finish(RV::Outcome::Fail, "the witness's chest was not open with its gold at the host's state (flags %u)", static_cast<unsigned>(hf));
-        if (idx == 1) {
-            if (hf & kChestGold) return Finish(RV::Outcome::Fail, "the witness's chest still has its gold after the host's gold");
-            Finish(RV::Outcome::Pass, "the witness's chest equals the host's after the open and the gold");
-        }
+            return Finish(RV::Outcome::Fail, "the host's chest was not open with its gold at its word (flags %u)", static_cast<unsigned>(hf));
+        if (idx == 1 && (hf & kChestGold)) return Finish(RV::Outcome::Fail, "the host's chest still has its gold after the host's gold");
     } else if (arm == Arm::Hive) {
-        if (idx == 0 && !(hf & kHiveBees)) return Finish(RV::Outcome::Fail, "the witness's copy did not take the commit: the hive has no bees");
-        if (idx == 1) {
-            if ((hf & kHiveFull) || hv != 0) return Finish(RV::Outcome::Fail, "the witness's copy did not take the honey commit: full %d honey %d", (hf & kHiveFull) ? 1 : 0, hv);
-            Finish(RV::Outcome::Pass, "the witness's hive equals the host's after the bees and the honey");
-        }
+        if (idx == 0 && !(hf & kHiveBees)) return Finish(RV::Outcome::Fail, "the host's commit did not give the hive its bees");
+        if (idx == 1 && ((hf & kHiveFull) || hv != 0))
+            return Finish(RV::Outcome::Fail, "the host's honey commit left the hive full %d honey %d", (hf & kHiveFull) ? 1 : 0, hv);
     } else if (arm == Arm::Census) {
         if (idx == 0 && hf != kChestKey) return Finish(RV::Outcome::Fail, "the host's chest was not changed (flags %u)", static_cast<unsigned>(hf));
-        if (idx == 1) {
-            if (hf != (kHiveBees | kHiveFull) || hv != 77) return Finish(RV::Outcome::Fail, "the host's hive was not changed (flags %u, honey %d)", static_cast<unsigned>(hf), hv);
-            Finish(RV::Outcome::Pass, "every state family's copy equals the host's, live, with no join between");
-        }
+        if (idx == 1 && (hf != (kHiveBees | kHiveFull) || hv != 77))
+            return Finish(RV::Outcome::Fail, "the host's hive was not changed (flags %u, honey %d)", static_cast<unsigned>(hf), hv);
     }
+    if (idx == 1) {   // the leg's final word: the host's answer to this one is the copy's readiness event
+        g_final = true;
+        g_at = Now();
+        SendWord(s, kTook);
+    }
+}
+
+// Each tick once the final word is told: PASS at convergence; FAIL at the host's answer when the copy has not converged.
+void WitnessJudge() {
+    if (!g_final) return;
+    char why[200] = {};
+    char first[200] = {};
+    bool all = true;
+    for (const uint8_t kind : {kChestState, kHiveState}) {
+        if (!g_told[kind].seen || Converged(kind, why)) continue;
+        if (all) std::memcpy(first, why, sizeof(first));
+        all = false;
+    }
+    if (all) {
+        const Arm arm = CurrentArm();
+        return Finish(RV::Outcome::Pass, "%s", arm == Arm::Chest   ? "the witness's chest equals the host's after the open and the gold"
+                                               : arm == Arm::Hive  ? "the witness's hive equals the host's after the bees and the honey"
+                                                                   : "every state family's copy equals the host's, live, with no join between");
+    }
+    if (g_settled) return Finish(RV::Outcome::Fail, "the witness's copy did not take the host's state: %s", first);
+    Late("the host never answered the witness's final word");
 }
 
 // ---- the joiner: its snapshot writes against the host's named state ----
@@ -362,6 +421,7 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
     case kRelease: g_release = true; return;
     case kGoAsk:   g_goAsk = true; return;
     case kJudge:   g_judge = true; g_data = 0; g_at = Now(); return;
+    case kSettled: g_settled = true; return;
     default: break;
     }
     if (!IsData(w)) return;
@@ -373,7 +433,7 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
         if (g_data < static_cast<int>(kPropCount)) g_expect[g_data++] = w;
         return;
     }
-    if (who == Who::Witness) WitnessData(w);
+    if (who == Who::Witness) WitnessData(s, w);
     (void)s;
 }
 
@@ -524,7 +584,8 @@ void PeerTick(coop::net::Session& s, Who who) {
         g_clocked = true;
         Go(0);
     }
-    if (CurrentArm() == Arm::Join || IsSingleArm(CurrentArm())) PAS::dev::SetOnWrite(&OnWrite);
+    if (CurrentArm() == Arm::Join || IsSingleArm(CurrentArm()) || (who == Who::Witness && IsConvergeArm(CurrentArm())))
+        PAS::dev::SetOnWrite(&OnWrite);
     uint32_t w = 0;
     while (NextWord(w)) OnWord(s, who, w);
     if (Ended()) return;
@@ -536,7 +597,10 @@ void PeerTick(coop::net::Session& s, Who who) {
         if (IsSingleArm(CurrentArm())) SingleStep(s);
         else if (CurrentArm() != Arm::Census) AskerStep(s);   // the census arm judges the witness's copies alone
     }
-    else WitnessStep(s);
+    else {
+        WitnessStep(s);
+        WitnessJudge();
+    }
 }
 
 void PeerReset() {
@@ -548,6 +612,8 @@ void PeerReset() {
     g_single = 0;
     g_step = 0;
     g_filled = g_release = g_goAsk = g_judge = false;
+    g_final = g_settled = false;
+    for (Told& t : g_told) t = Told{};
     g_data = 0;
     g_wrote.clear();
     PAR::dev::HoldCommits(false);

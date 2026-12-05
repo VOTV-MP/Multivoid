@@ -37,7 +37,9 @@ inline constexpr uint32_t kJudge = 12;         // host to joiner (join, life 2 o
 inline constexpr uint32_t kReady = 13;         // witness to host (census): both of its copies are bound
 inline constexpr uint32_t kCopyUp = 14;        // asker to host (nest, dodec): its copy is bound
 inline constexpr uint32_t kWoke = 15;          // asker to host (nest): its copy shows the host's wake, put the nest out now
-inline constexpr uint32_t kControlMax = 16;
+inline constexpr uint32_t kTook = 16;          // witness to host (chest, hive, census): it took the host's final word and is judging
+inline constexpr uint32_t kSettled = 17;       // host to witness: the host took kTook, the one answer after the state messages it sent
+inline constexpr uint32_t kControlMax = 18;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kChestState = 1, kHiveState = 2;
 inline constexpr uint32_t kNestState = 7, kDodecState = 8, kRuneState = 9;   // `what` of the new families' words: their state kinds

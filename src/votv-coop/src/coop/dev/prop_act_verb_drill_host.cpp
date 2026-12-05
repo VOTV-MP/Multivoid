@@ -252,6 +252,9 @@ void OnWord(coop::net::Session& s, uint32_t w) {
     case kWitnessAsked:
         if (CurrentArm() == Arm::Race) g_phase = 2;
         break;
+    case kTook:   // the witness took the final word: the host's answer comes after every state message it sent before
+        SendWordTo(s, kWitnessSlot, kSettled);
+        break;
     case kReady:
         if (CurrentArm() == Arm::Census) {
             SeedState(chest, kChestKey, 0);
