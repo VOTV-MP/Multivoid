@@ -15,6 +15,7 @@
 #include "ue_wrap/actors/sleep.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -423,6 +424,7 @@ WatchState Watches() {
 }
 
 bool SubscribeFactorEdge(FactorEdgeFn fn) {
+    UE_ASSERT_GAME_THREAD("sleep_rest::SubscribeFactorEdge");
     if (!fn) return false;
     for (size_t i = 0; i < g_edgeSubs.size(); ++i)
         if (g_edgeSubs[i] == fn) return true;

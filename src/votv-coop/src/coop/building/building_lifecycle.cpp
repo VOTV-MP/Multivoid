@@ -54,9 +54,10 @@ void Install(coop::net::Session* session) {
         g_listening = true;
     }
     if (!g_subscribed) {
-        EL::death_seam::Install();
-        EL::death_seam::Subscribe(EL::ElementType::Building, &OnPieceEnd);
-        g_subscribed = true;
+        if (EL::death_seam::Install()) {
+            EL::death_seam::Subscribe(EL::ElementType::Building, &OnPieceEnd);
+            g_subscribed = true;
+        }
     }
 }
 

@@ -14,6 +14,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/remote_prop.h"
 #include "ue_wrap/actors/gas_can.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 
@@ -215,6 +216,7 @@ uint32_t HoldGeneration(uint8_t slot) { return slot < coop::players::kMaxPeers ?
 uint32_t HoldIdentityGeneration(uint8_t slot) { return slot < coop::players::kMaxPeers ? g_hands[slot].identityGen : 0; }
 
 bool SubscribeHandApplied(HandAppliedFn fn) {
+    UE_ASSERT_GAME_THREAD("hand_item::SubscribeHandApplied");
     if (!fn) return false;
     for (size_t i = 0; i < g_appliedSubs.size(); ++i)
         if (g_appliedSubs[i] == fn) return true;

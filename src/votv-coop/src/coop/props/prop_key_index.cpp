@@ -633,17 +633,16 @@ void Install() {
                     SG::WatchName(kRowGetKey, kTag, nullptr, &OnPost) &&
                     SG::WatchName(kRowLoadData, kTag, nullptr, &OnPost);
     g_watchRefused = !ok;
-    g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
-    if (g_watchRefused || !g_listening) g_unavailable.store(true, std::memory_order_release);
+    OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
+    g_listening = true;
+    if (g_watchRefused) g_unavailable.store(true, std::memory_order_release);
     // [dev] key_index_refuse_install: the install reads as unable to index, the one way to see a session refused
     // (MV-J32) on a build that hooks fine. Nothing is refused in the gate or the watches themselves.
     if (coop::config::ResolveFlag(coop::config_registry::rows::key_index_refuse_install)) {
         UE_LOGW("prop_key_index: [dev] key_index_refuse_install -- this install reads as unable to index");
         g_unavailable.store(true, std::memory_order_release);
     }
-    if (g_watchRefused || !g_listening)
-        UE_LOGE("prop_key_index: install incomplete (watches %s, listener %s)", ok ? "taken" : "REFUSED",
-                g_listening ? "taken" : "REFUSED");
+    if (g_watchRefused) UE_LOGE("prop_key_index: install incomplete (watches REFUSED)");
 }
 
 void Begin() {

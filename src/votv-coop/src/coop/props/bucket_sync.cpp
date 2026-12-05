@@ -406,14 +406,14 @@ void SubscribeDeaths() {
         --g_deathRetry;
         return;
     }
-    if (coop::element::death_seam::Install() &&
-        coop::element::death_seam::Subscribe(coop::element::ElementType::Prop, &OnPropEnd)) {
+    if (coop::element::death_seam::Install()) {
+        coop::element::death_seam::Subscribe(coop::element::ElementType::Prop, &OnPropEnd);
         g_deathSubscribed = true;
         return;
     }
     if (!g_deathWarned) {
         g_deathWarned = true;
-        UE_LOGW("bucket_sync: the death seam took no subscription for props -- retried");
+        UE_LOGW("bucket_sync: the death seam did not install -- retried");
     }
     g_deathRetry = 120;
 }

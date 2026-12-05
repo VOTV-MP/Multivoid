@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
+#include "coop/net/net_clock.h"
 
 #include "ue_wrap/actors/fossilhound.h"
 #include "ue_wrap/actors/zombie.h"
@@ -255,6 +256,8 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
 // ---- The death seam ----
 
 bool g_subscribed = false;
+bool g_installWarned = false;
+uint64_t g_installRetryAtMs = 0;
 bool g_announced = false;
 bool g_notLiveSaid = false;                         // a mirror that was not live has been said
 uint32_t g_adoptedKickSkips = 0;                    // the per-viewer kicks left out for a twin whose BeginPlay ran
@@ -414,9 +417,18 @@ void Install() {
         if (!w.registered) w.registered = sg::WatchName(*w.row, w.tag, &OnGraphPre, nullptr);
         registered = registered && w.registered;
     }
-    if (!g_subscribed && EL::death_seam::Install()) {
-        EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
-        g_subscribed = true;
+    // The seam's install can fail until the engine hook is armed: said once, asked again at most once a second.
+    if (!g_subscribed && coop::net::NowMs() >= g_installRetryAtMs) {
+        if (EL::death_seam::Install()) {
+            EL::death_seam::Subscribe(EL::ElementType::Npc, &OnNpcEnd);
+            g_subscribed = true;
+        } else {
+            g_installRetryAtMs = coop::net::NowMs() + 1000;
+            if (!g_installWarned) {
+                g_installWarned = true;
+                UE_LOGW("npc_mirror_brain: the death seam did not install -- retried each second");
+            }
+        }
     }
     if (registered && g_subscribed && !g_announced) {
         g_announced = true;

@@ -4,6 +4,7 @@
 
 #include "coop/element/registry.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/actor_end_play.h"
@@ -111,6 +112,7 @@ void ClearQueues() {
 }  // namespace
 
 bool Subscribe(ElementType type, Handler handler) {
+    UE_ASSERT_GAME_THREAD("death_seam::Subscribe");
     if (!handler) return false;
     const int t = TypeIndex(type);
     for (size_t i = 0; i < g_handlers[t].size(); ++i)
@@ -121,6 +123,7 @@ bool Subscribe(ElementType type, Handler handler) {
 }
 
 bool SubscribeClass(const wchar_t* className, ClassHandler handler) {
+    UE_ASSERT_GAME_THREAD("death_seam::SubscribeClass");
     if (!className || !handler) return false;
     const R::FName name = ue_wrap::fname_utils::StringToFName(className);
     if (name.ComparisonIndex == 0 && name.Number == 0) return false;  // the engine cannot name it yet

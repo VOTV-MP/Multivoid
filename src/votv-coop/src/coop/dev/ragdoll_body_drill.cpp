@@ -261,10 +261,7 @@ void Tick(coop::net::Session* session) {
         g_started = true;
         DM::Enable();
         g_cursor = DM::Count(DM::Tag::kRagdoll);
-        if (!coop::puppet_events::AddPoseListener(&OnPose)) {
-            Invalid("the pose listener list is full");
-            return;
-        }
+        coop::puppet_events::AddPoseListener(&OnPose);
         Fact("armed: arm %s", ArmName());
     }
     Pump();

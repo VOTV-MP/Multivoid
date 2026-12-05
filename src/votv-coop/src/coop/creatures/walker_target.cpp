@@ -391,6 +391,7 @@ uint8_t TargetOf(void* walker) {
 }
 
 bool SubscribeTargetChanged(TargetChangedFn fn) {
+    UE_ASSERT_GAME_THREAD("walker_target::SubscribeTargetChanged");
     if (!fn) return false;
     for (size_t i = 0; i < g_subs.size(); ++i)
         if (g_subs[i] == fn) return false;
@@ -399,6 +400,7 @@ bool SubscribeTargetChanged(TargetChangedFn fn) {
 }
 
 bool SubscribeGraph(GraphFn fn) {
+    UE_ASSERT_GAME_THREAD("walker_target::SubscribeGraph");
     if (!fn) return false;
     for (size_t i = 0; i < g_graphSubs.size(); ++i)
         if (g_graphSubs[i] == fn) return false;

@@ -11,6 +11,7 @@
 #include "coop/interactables/atv_sync_internal.h"
 #include "coop/net/session.h"
 
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/atv.h"
 
@@ -49,6 +50,7 @@ void Announce(const Change& c) {
 }  // namespace
 
 bool OnChange(Subscriber fn) {
+    UE_ASSERT_GAME_THREAD("atv_seat_table::OnChange");
     if (!fn) return false;
     for (size_t i = 0; i < g_subscribers.size(); ++i)
         if (g_subscribers[i] == fn) return true;

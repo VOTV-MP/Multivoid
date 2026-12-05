@@ -8,6 +8,7 @@
 
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -188,6 +189,7 @@ bool RowOf(const std::wstring& key, uint8_t& target, bool& looking) {
 }
 
 bool SubscribeHunt(HuntFn fn) {
+    UE_ASSERT_GAME_THREAD("walker_state_client::SubscribeHunt");
     if (!fn) return false;
     for (size_t i = 0; i < g_subs.size(); ++i)
         if (g_subs[i] == fn) return false;
