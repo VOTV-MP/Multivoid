@@ -104,6 +104,14 @@ const PF::Family* FamilyFor(void* prop, uint8_t kind) {
     return fam && PF::InStateClasses(*fam, prop) ? fam : nullptr;
 }
 
+// The live actor an element id names, for a state of `fam`: a class family's is a Prop; an aspect's is whatever the element is (a
+// prop, a world actor), taken by the element's own type, so the aspect need not know which.
+void* ActorOf(const PF::Family& fam, uint32_t eid) {
+    if (!fam.aspect) return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+    const EL::Element* const el = EL::Registry::Get().Get(static_cast<EL::ElementId>(eid));
+    return el ? EL::LiveActorOfType(static_cast<EL::ElementId>(eid), el->GetType()) : nullptr;
+}
+
 // `prop`'s state of `fam` into `p`: false when it holds no element id or does not read.
 bool Build(void* prop, const PF::Family* fam, N::PropActStatePayload& p, bool join) {
     p = N::PropActStatePayload{};
@@ -320,11 +328,13 @@ struct Snapshot {
     int slot;
     int sent = 0;
     int failed = 0;
+    const PF::Family* aspect = nullptr;   // the aspect whose own provider is visiting; null for the class sweep
 };
 
 void SnapshotVisit(void* ctx, void* prop) {
     Snapshot& s = *static_cast<Snapshot*>(ctx);
-    const PF::Family* const fam = FamilyFor(prop, 0);   // the level kind of the class
+    if (s.aspect && (!prop || !R::IsLive(prop))) return;
+    const PF::Family* const fam = s.aspect ? s.aspect : FamilyFor(prop, 0);   // the level kind of the class, or the aspect's
     N::PropActStatePayload p{};
     if (!Build(prop, fam, p, true)) return;
     if (Send(*fam, p, s.slot)) {
@@ -347,6 +357,12 @@ void SendJoinSnapshotForSlot(int slot) {
     PF::RefreshStateClasses();
     for (size_t f = 0; f < PF::StateFamilyCount(); ++f) {
         if (PF::StateFamilyAt(f).event) continue;   // an event has no level for a joiner to take
+        if (PF::StateFamilyAt(f).aspect) {   // an aspect holds no classes: its own provider names the elements to send
+            s.aspect = &PF::StateFamilyAt(f);
+            s.aspect->snapshotVisit(&SnapshotVisit, &s);
+            s.aspect = nullptr;
+            continue;
+        }
         for (const std::wstring& cls : PF::ResolvedClassNames(PF::StateFamilyAt(f)))   // the named classes and their loaded descendants
             ue_wrap::world_instances::ForEach(cls.c_str(), &SnapshotVisit, &s);
     }
@@ -374,7 +390,7 @@ void OnState(const N::PropActStatePayload& p) {
         return;
     }
     if (p.join != 0) ++g_joinedByKind[p.kind];
-    void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
+    void* const prop = ActorOf(*fam, p.eid);
     if (Write(*fam, prop, p)) {
         if (!fam->event) g_held.erase(Key(p.eid, p.kind));   // a level written is newer than any held of its kind; an event touches none
         return;

@@ -7,7 +7,8 @@
 // by default), to every live prop of every family when a peer's world is ready (a joiner's snapshot, which plays no transition),
 // and for a prop it expressed with a state past its class's default. A client writes it through the family's own `write`, holds
 // one for a copy not bound yet and writes it at the bind. A family whose state is an EVENT (Family::event) is the exception: told
-// on every Changed, never held, never repeated to a joiner. The shape is MTA's element data: one store the host synchronises,
+// on every Changed, never held, never repeated to a joiner. A family that is an ASPECT (Family::aspect: fire) is a level of any
+// element beside its class's own family: its element is resolved by its own type, and its joiner's snapshot is its own provider's. The shape is MTA's element data: one store the host synchronises,
 // sent at the entity's add to a joiner (CEntityAddPacket.cpp:178-181), and a client's change to protected data dropped
 // (CGame.cpp:2745-2752). Game thread unless marked.
 

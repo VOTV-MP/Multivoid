@@ -130,6 +130,13 @@ struct Family {
     // A state that is an EVENT, not a level (a churn's crank): it is told on every Changed with no change test, never held for a
     // copy not bound, never told again to a joiner or in a snapshot, and its write on a client runs the BP's own effect on the copy.
     bool event = false;
+    // A state that is an ASPECT of any element, beside its class's own family (fire: a prop burns whatever its class is, and the
+    // class keeps its own level family): a level with no classes, so it never enters the class map; its element is resolved by its
+    // own type; and it sends its own snapshot, for the class sweep never reaches it. Apply::None only: a state no peer asks for.
+    bool aspect = false;
+    // HOST, an aspect's join snapshot: calls `emit(ctx, actor)` for each element the aspect holds a state for; the state engine reads
+    // the state, builds the message and sends it to the joiner's slot. Null for a family that is not an aspect.
+    void (*snapshotVisit)(void (*emit)(void* ctx, void* actor), void* ctx) = nullptr;
     // Once at the session's start, either role: the family's own declarations (the fields its state owns in the record lane).
     void (*install)() = nullptr;
 };
@@ -138,7 +145,8 @@ struct Family {
 // table holds kMaxFamilies, and an entry past it, a second entry for one byte, a second state kind, or one whose apply mode lacks
 // a pointer it needs (the judge always, but an Apply::None family has none and refuses any pointer of a verb; runVerb,
 // commitWord, applyAtCommit and aborted for AtCommit; applyAtGrant for AtGrant;
-// applyHostRun for HostRun; stateClasses, read, write and valid for a state family) is refused and said. So is a state family that
+// applyHostRun for HostRun; stateClasses, read, write and valid for a state family; read, write, valid and snapshotVisit, and no
+// classes, for an aspect) is refused and said. So is a state family that
 // names a class an earlier LEVEL family names (the same exact name; event families stand beside a level one): a class has one level
 // family and any number of event families, and the descendants
 // of the names it resolves to are its own too. `wanted` and `onReply` are HostRun's alone and `ignoresReservation` and `ignoresHold` HostRun's or AtGrant's.
@@ -149,6 +157,10 @@ public:
 inline constexpr size_t kMaxFamilies = 48;
 inline constexpr size_t kMaxStateClasses = 12;   // the class names one family may give (stateClasses or targetClasses)
 inline constexpr size_t kMaxStateBytes = coop::net::kPropActStateMaxBytes;   // the bytes of a family's state
+
+// Whether the registrar takes the entry: every pointer its apply mode or its state needs is set, and nothing a mode refuses is.
+// The registrar's own test, public for the selftest.
+bool IsComplete(const Family& family);
 
 // The entry for a wire byte, or null (the three prop verbs are not in the table).
 const Family* Find(uint8_t family);

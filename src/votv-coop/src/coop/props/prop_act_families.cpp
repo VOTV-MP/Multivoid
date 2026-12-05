@@ -91,10 +91,16 @@ const Member* FindMember(const std::vector<Member>& sorted, void* cls) {
 
 }  // namespace
 
-namespace {
-
 // The pointers a family's apply mode dereferences on the host or the client; a null one is a crash on a peer's ask.
-bool Complete(const Family& f) {
+bool IsComplete(const Family& f) {
+    if (f.aspect) {   // a state of any element with no verb: its own snapshot stands where the class sweep would
+        if (f.apply != Apply::None || f.stateKind == 0 || f.stateClasses || f.targetClasses || f.event) return false;
+        if (f.watchCount != 0 && !f.watches) return false;
+        if (!f.read || !f.write || !f.valid || !f.snapshotVisit) return false;
+        if (f.judge || f.wanted || f.ignoresReservation || f.ignoresHold || f.onReply) return false;
+        return !f.runVerb && !f.commitWord && !f.applyAtGrant && !f.applyAtCommit && !f.aborted && !f.applyHostRun;
+    }
+    if (f.snapshotVisit) return false;   // a class family's snapshot is the class sweep
     if (f.apply == Apply::None) {   // a state with no verb: everything a peer's ask or a grant would call is refused
         if (f.watchCount != 0 && !f.watches) return false;
         if (f.stateKind == 0 || !f.stateClasses || !f.stateClasses[0] || !f.read || !f.write || !f.valid) return false;
@@ -115,11 +121,9 @@ bool Complete(const Family& f) {
     return f.runVerb && f.commitWord && f.applyAtCommit && f.aborted;
 }
 
-}  // namespace
-
 Registrar::Registrar(const Family& family) {
     Table& t = Tab();
-    if (!Complete(family)) {
+    if (!IsComplete(family)) {
         const size_t names = NameCount(NamesOf(family));
         if (names > kMaxStateClasses)
             UE_LOGE("prop_act_families: family %u (%s) refused -- it names %zu classes and the cap is %zu",

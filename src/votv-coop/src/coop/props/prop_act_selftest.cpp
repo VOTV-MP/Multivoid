@@ -326,6 +326,53 @@ void RunSelftest() {
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
     check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily),
           "family: a state-only family (the wasp nest, the dodecahedron) is no verb a peer may ask");
+    // An aspect (a state of any element beside its class's own family) and the registrar's refusals of its malformed forms.
+    {
+        namespace PF = coop::prop_act_families;
+        static const wchar_t* const kClassOne[] = {L"prop_aspect_selftest_C", nullptr};
+        const auto read = [](void*, uint8_t*, uint8_t&) { return false; };
+        const auto write = [](void*, const uint8_t*, uint8_t, bool) { return false; };
+        const auto valid = [](const uint8_t*, uint8_t) { return true; };
+        const auto visit = [](void (*)(void*, void*), void*) {};
+        PF::Family classFam{};
+        classFam.id = 200;
+        classFam.name = "selftest class";
+        classFam.apply = PF::Apply::None;
+        classFam.stateKind = 200;
+        classFam.stateClasses = kClassOne;
+        classFam.read = read;
+        classFam.write = write;
+        classFam.valid = valid;
+        PF::Family aspect{};
+        aspect.id = 201;
+        aspect.name = "selftest aspect";
+        aspect.apply = PF::Apply::None;
+        aspect.stateKind = 201;
+        aspect.aspect = true;
+        aspect.read = read;
+        aspect.write = write;
+        aspect.valid = valid;
+        aspect.snapshotVisit = visit;
+        check(PF::IsComplete(classFam) && PF::IsComplete(aspect), "aspect: a class family and an aspect are each complete");
+        PF::Family beside = aspect;
+        beside.stateClasses = kClassOne;   // an aspect stands beside the class family of its element's class and names none itself
+        check(!PF::IsComplete(beside), "aspect: an aspect that names a class is refused (it never enters the class map)");
+        beside = aspect;
+        beside.snapshotVisit = nullptr;
+        check(!PF::IsComplete(beside), "aspect: an aspect with no snapshot of its own is refused (the class sweep never reaches it)");
+        beside = aspect;
+        beside.event = true;
+        check(!PF::IsComplete(beside), "aspect: an aspect is a level, never an event");
+        beside = aspect;
+        beside.apply = PF::Apply::AtGrant;
+        check(!PF::IsComplete(beside), "aspect: an aspect is state only, with no verb a peer asks");
+        beside = classFam;
+        beside.snapshotVisit = visit;
+        check(!PF::IsComplete(beside), "aspect: a class family has no snapshot of its own");
+        beside = aspect;
+        beside.read = nullptr;
+        check(!PF::IsComplete(beside), "aspect: an aspect with no read is refused");
+    }
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");
     check(H::FirstRefusal(4, Fitting()) == Tally::FitBadFamily, "refusal: an Omega verb is no prop verb");
