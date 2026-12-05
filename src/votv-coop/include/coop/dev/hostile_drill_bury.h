@@ -1,6 +1,8 @@
 // coop/dev/hostile_drill_bury.h -- the bury_dig drill arm, proving the host's judge of a client's dig refuses what it may not
 // grant, each for its own reason. Defensive testing of OUR OWN mod, per coop/dev/hostile_drill.h; nothing here ships enabled.
 //
+// The client first stands on ground the dig takes: the director walks it up to a mound of the host's (coop/dev/bury_mound_walk, as the
+// dig_reveal arm does), since a fresh game's spawn spot has no such ground within the host's reach and a mound is only ever spawned on it.
 // A joined client sends five forged kinds of BuryAsk Dig through the lane's own send, each at a place it reads from its own world, and
 // the CLIENT judges at each answer (the sender decides: the host's word is the evidence): with an empty hand (refused: hand), with
 // the shovel in hand but 80 m away (far), in the air above it (ground), at a good place twice at once (the first is granted, the second

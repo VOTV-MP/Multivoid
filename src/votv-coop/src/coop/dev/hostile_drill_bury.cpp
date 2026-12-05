@@ -2,6 +2,7 @@
 
 #include "coop/dev/hostile_drill_bury.h"
 
+#include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -28,6 +29,7 @@ namespace {
 namespace N = coop::net;
 namespace H = ue_wrap::dirthole_hole;
 namespace E = ue_wrap::engine;
+namespace MW = coop::dev::bury_mound_walk;
 
 constexpr float kFarCm = 8000.f;            // past the dig's reach by a long way
 constexpr float kAirCm = 400.f;             // above the ground, inside the reach, outside the ground trace's 100 cm
@@ -36,8 +38,9 @@ constexpr uint64_t kCapSpacingMs = 400;     // the least between two asks of the
 constexpr uint32_t kCapAsks = 70;           // a bound on the fill, never reached by a judge that counts
 constexpr uint64_t kBoundMs = 300000;       // a bound only says INCONCLUSIVE
 
-enum class Step { WaitReady, NoHand, Far, Ground, Fast, Cap, Done };
+enum class Step { WaitReady, Stand, NoHand, Far, Ground, Fast, Cap, Done };
 Step g_step = Step::WaitReady;
+MW::MoundWalk g_walk;             // the director's walk to a mound of the host's, whose ground the dig takes
 bool g_hooked = false, g_asked = false;
 uint64_t g_stepMs = 0, g_lastAskMs = 0;
 ue_wrap::FVector g_good{};        // a place the dig takes, near the player
@@ -56,6 +59,7 @@ uint32_t g_failedAtStep = 0;      // the hole copies this client could not make 
 void Done(const char* marker, const char* why) {
     if (std::strcmp(marker, "PASS") == 0) UE_LOGI("[HOSTILE-DRILL] bury_dig PASS -- %s", why);
     else UE_LOGW("[HOSTILE-DRILL] bury_dig %s: %s", marker, why);
+    g_walk.Reset();
     g_step = Step::Done;
 }
 
@@ -93,6 +97,8 @@ void Go(Step s) {
 
 // A good place within the host's reach of the player (500 cm in total, bury_dig_host): the first of two rings of 200 and 400 cm, twelve
 // bearings each, where the dig's own ground trace takes the ground within 200 cm of the player's height, so the place is under 450 cm away.
+// The player stands up to a mound of the host's first (the Stand step): a mound is only ever spawned on ground the dig takes, and the
+// client's spawn spot in a fresh game has none within the rings.
 bool PickGood(const ue_wrap::FVector& me) {
     for (float r = 200.f; r <= 400.f; r += 200.f)
         for (int i = 0; i < 12; ++i) {
@@ -213,11 +219,13 @@ void TickClient(coop::net::Session*, Arm) {
     ue_wrap::FVector at{};
     const uint64_t now = coop::net::NowMs();
     if (g_step == Step::WaitReady) {
-        if (!me || !OwnJoinOver() || !E::TryGetActorLocation(me, at)) return;
-        if (!PickGood(at)) return Done("INCONCLUSIVE", "no ground the dig takes within the host's reach of the client");
-        UE_LOGI("[HOSTILE-DRILL] bury_dig the good place is %.0f %.0f %.0f", static_cast<double>(g_good.X), static_cast<double>(g_good.Y),
-                static_cast<double>(g_good.Z));
-        return Go(Step::NoHand);
+        if (!me || !OwnJoinOver()) return;
+        switch (g_walk.Begin(me, nullptr, "hostile bury_dig")) {
+        case MW::Start::Walking: return Go(Step::Stand);
+        case MW::Start::Unread: return Done("INCONCLUSIVE", "the client's mound list does not read, so no stand on ground the dig takes");
+        case MW::Start::NoMound: return Done("INCONCLUSIVE", "the client holds no mound of the host's to stand beside");
+        }
+        return;
     }
     // A copy of the host's row this client could not make is known at once: a count short by it is the receiving side's defect and no verdict
     // on the judge, so no step waits to the bound for an answer that cannot change that.
@@ -226,6 +234,17 @@ void TickClient(coop::net::Session*, Arm) {
     if (now - g_stepMs > kBoundMs) return Done("INCONCLUSIVE", "a step ended on no answer and no hole within its bound");
     if (!me || !E::TryGetActorLocation(me, at)) return;
     switch (g_step) {
+    case Step::Stand:
+        switch (g_walk.Tick()) {
+        case MW::State::Walking: return;
+        case MW::State::Moved: return Go(Step::Stand);
+        case MW::State::Exhausted: return Done("INCONCLUSIVE", "the director's walk to each mound it tried failed or ran out of its deadline");
+        case MW::State::Arrived: break;
+        }
+        if (!PickGood(at)) return Done("INCONCLUSIVE", "no ground the dig takes within the host's reach of the client, beside a mound");
+        UE_LOGI("[HOSTILE-DRILL] bury_dig the good place is %.0f %.0f %.0f", static_cast<double>(g_good.X), static_cast<double>(g_good.Y),
+                static_cast<double>(g_good.Z));
+        return Go(Step::NoHand);
     case Step::NoHand:
         if (g_asked) return;
         if (!coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr)) return Done("INCONCLUSIVE", "the hand was not emptied");
@@ -280,6 +299,7 @@ void TickClient(coop::net::Session*, Arm) {
 }
 
 void OnDisconnect() {
+    g_walk.Reset();
     g_step = Step::WaitReady;
     g_hooked = g_asked = false;
     g_stepMs = g_lastAskMs = 0;
