@@ -167,11 +167,19 @@ void SayPinCost() {
 }
 }  // namespace
 
+// The drill is over on this peer: nothing after it runs, and the host's calendar row is put back (the verdict is said first).
+namespace {
+void End() {
+    g_ended = true;
+    CalendarRestore();
+}
+}  // namespace
+
 void Invalid(const char* why) {
     SayPinCost();
     if (coop::roster::LocalIsHost()) RV::Say(Tag().c_str(), RV::Outcome::Invalid, "%s", why);
     else UE_LOGW("[BUCKET] [C] INVALID %s", why);
-    g_ended = true;
+    End();
 }
 
 void Fail(const char* fmt, ...) {
@@ -181,18 +189,18 @@ void Fail(const char* fmt, ...) {
     va_end(ap);
     SayPinCost();
     RV::Say(Tag().c_str(), RV::Outcome::Fail, "%s", text.c_str());
-    g_ended = true;
+    End();
 }
 
 void Pass(const char* why) {
     SayPinCost();
     RV::Say(Tag().c_str(), RV::Outcome::Pass, "%s", why);
-    g_ended = true;
+    End();
 }
 
 void Finish() {
     SayPinCost();
-    g_ended = true;
+    End();
 }
 bool Ended() { return g_ended; }
 void Go() { g_stepTicks = 0; }
@@ -506,6 +514,7 @@ void ResetArms() {
 void Reset() {
     g_ended = g_armed = false;
     g_stepTicks = 0;
+    CalendarRestore();
     AimReset();
     ApproachReset();
     StageReset();

@@ -562,6 +562,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/kdress_drill_client_arms.cpp
     src/coop/dev/bucket_drill.cpp
     src/coop/dev/bucket_drill_stage.cpp
+    src/coop/dev/bucket_drill_calendar.cpp
     src/coop/dev/bucket_drill_spots.cpp
     src/coop/dev/bucket_drill_walk.cpp
     src/coop/dev/bucket_drill_verbs.cpp

@@ -149,6 +149,11 @@ int   ClientEid(int slot);                       // slots 0..kMaxPlains-1 the bu
 void  ClientReset();
 void  ClientRebind(int slot, int eid);           // a later line names another element for the slot
 
+// The calendar (bucket_drill_calendar.cpp): the host's `world.holidays` row is `none` while the stage needs liquid water (Dec 5-31 freezes it).
+// Force is idempotent and says one line; Restore puts the row back when this drill wrote it, and runs on every exit (a verdict, a disconnect).
+void CalendarForce();
+void CalendarRestore();
+
 // The host's own hold and use on a prop, as one step machine: hold, wait the hand, use, then a tail.
 struct HostUse {
     int ph = 0;
