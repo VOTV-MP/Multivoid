@@ -22,7 +22,9 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/dirthole_item.h"
 
+#include <algorithm>
 #include <atomic>
+#include <cstddef>
 #include <cstring>
 #include <unordered_map>
 #include <unordered_set>
@@ -38,6 +40,8 @@ namespace sg = ue_wrap::script_gate;
 
 // Rows per net-pump tick: grime_decal_drain's pace, so a join's mounds never cost a frame its stall.
 constexpr size_t kRowsPerTick = 100;
+// Waiting grab mounds asked again per slot per tick, after a mint: each costs a read of the mound.
+constexpr size_t kWaitingPerTick = 8;
 
 enum class State : uint8_t { Off, Draining, Live };
 enum class PendKind : uint8_t { Birth, Gone, Pulled };
@@ -56,6 +60,7 @@ struct Slot {
     size_t retryHead = 0;
     bool retried = false;          // the tick after the queue ended has come: the second pass runs
     std::vector<uint32_t> waiting; // grab mounds whose prop has no element id yet: sent when the prop lane mints it
+    size_t serveLeft = 0;          // the front of `waiting` still to be asked for the last mint
     std::vector<uint32_t> birthRetry;   // births whose fields did not all read: asked once more at the next tick, once the slot is live
     std::vector<Pend> pending;
     std::unordered_set<uint32_t> sent;
@@ -73,8 +78,9 @@ coop::net::Session* g_session = nullptr;
 Slot g_slots[N::kMaxPeers];
 std::unordered_map<uint32_t, Entry> g_byId;
 std::unordered_map<void*, uint32_t> g_byActor;   // an address as an identity; the entry's ref says whether it is still the actor
-// A lane-local u32 per mound, never reused in a session (MTA's one 16-bit element id space reuses an id after a delay,
-// reference/mtasa-blue/Shared/mods/deathmatch/logic/CIdArray.cpp:47): a never-reused id has no stale-id alias to guard.
+// A lane-local u32 per mound, never reused in a session (MTA's element ids are 17 bits, MAX_SERVER_ELEMENTS 131072 in
+// reference/mtasa-blue/Shared/sdk/Common.h:33, from a FIFO stack that hands a freed id out again only after the whole space has
+// cycled, reference/mtasa-blue/Server/mods/deathmatch/logic/CElementIDs.cpp:23-44): a never-reused id has no stale-id alias to guard.
 uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 bool g_endSubscribed = false;
@@ -243,13 +249,17 @@ void ServeBirthRetries(int slot) {
     }
 }
 
-// A slot's grab mounds that waited for their prop's element id: each is asked again, and goes when the prop has one.
+// A slot's grab mounds that waited for their prop's element id: after a mint, the ones that waited then are each asked again, at
+// most kWaitingPerTick a tick, and go when the prop has an id; one that still has none goes to the back of the list.
 void ServeWaiting(int slot) {
     Slot& sl = g_slots[slot];
-    if (sl.waiting.empty() || sl.state == State::Off) return;
+    if (sl.serveLeft == 0 || sl.state == State::Off) return;
     if (!g_session->IsSlotWorldReady(slot)) return Drop(slot, "it is not world-ready");
-    std::vector<uint32_t> still;
-    for (const uint32_t id : sl.waiting) {
+    const size_t take = std::min({kWaitingPerTick, sl.serveLeft, sl.waiting.size()});
+    const std::vector<uint32_t> asked(sl.waiting.begin(), sl.waiting.begin() + static_cast<std::ptrdiff_t>(take));
+    sl.waiting.erase(sl.waiting.begin(), sl.waiting.begin() + static_cast<std::ptrdiff_t>(take));
+    sl.serveLeft = std::min(sl.serveLeft - take, sl.waiting.size());
+    for (const uint32_t id : asked) {
         if (sl.sent.count(id)) continue;
         const Sent r = SendRow(slot, id, true);
         if (r == Sent::Refused) return Drop(slot, "a row was refused");
@@ -258,10 +268,9 @@ void ServeWaiting(int slot) {
             ++sl.rows;
             sl.bytes += sizeof(N::BuryMoundRowPayload);
         } else if (r == Sent::WaitProp) {
-            still.push_back(id);
+            sl.waiting.push_back(id);
         }
     }
-    sl.waiting.swap(still);
 }
 
 void AnnounceOp(uint8_t op, uint32_t id) {
@@ -472,7 +481,7 @@ void Install(coop::net::Session* session) {
     g_session = session;
     coop::host_spawn_watcher::RegisterFamily(&IsMoundClass, &OnBirth, &OnDrain);
     if (!g_pullWatched) g_pullWatched = sg::WatchName(kRowPullOut, kTagPullOut, &OnPullPre, &OnPullPost);
-    if (!g_mintSubscribed) {
+    if (!g_mintSubscribed && session && session->role() == N::Role::Host) {   // only a host's prop lane mints
         g_mintSubscribed = true;   // asked once: a full table is final, and said
         if (!coop::prop_element_tracker::SubscribeHostPropExpressed(&OnPropMinted))
             UE_LOGE("bury: the prop lane's subscriber table is full -- a grab mound waiting for its prop's element id is not woken");
@@ -487,7 +496,8 @@ void Tick() {
         if (g_slots[slot].state == State::Draining) DrainSlot(slot);
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) ServeBirthRetries(slot);
     if (g_minted.exchange(0, std::memory_order_acq_rel) != 0)
-        for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) ServeWaiting(slot);
+        for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) g_slots[slot].serveLeft = g_slots[slot].waiting.size();
+    for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) ServeWaiting(slot);
 }
 
 void OnResetEdge(int slot) {

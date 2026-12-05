@@ -159,9 +159,21 @@ void SyncWorld() {
 
 // The save-loaded copies this client holds: the game's own list, read once, when the first row of the drain comes. Each is found by
 // its class and the float bits of its place, and, for a row the bits do not find, by the nearest of its class within kBindRadiusCm.
+void OnPropRevealed(uint32_t eid);
+
+// A client takes a slot of the mirror layer's reveal listeners the first time it builds its index (a host never does): a grab mound
+// parked for a prop's reveal buries it then.
+void AskReveal() {
+    if (g_revealAsked) return;
+    g_revealAsked = true;
+    g_revealOk = coop::mirror_defer::OnReveal(&OnPropRevealed);
+    if (!g_revealOk) UE_LOGE("bury: the mirror layer's reveal list is full -- a grab mound's prop is buried at once, shown or not");
+}
+
 void BuildIndex() {
     if (g_indexBuilt) return;
     g_indexBuilt = true;
+    AskReveal();
     std::vector<void*> held;
     if (!D::ReadHeld(held)) {
         UE_LOGW("bury: the gamemode's mound list does not read on this client -- no row binds a save-loaded copy");
@@ -517,6 +529,7 @@ void ApplyDrainDone(uint32_t hostRows) {
 
 // The mirror layer showed a prop's copy: a mound parked for it buries it now.
 void OnPropRevealed(uint32_t eid) {
+    if (g_parkedByEid.empty()) return;   // runs once per revealed mirror of a join: nothing parked is the common case
     const auto it = g_parkedByEid.find(eid);
     if (it == g_parkedByEid.end()) return;
     const uint32_t id = it->second;
@@ -566,11 +579,6 @@ void OnMessage(const coop::bury_wire::Message& msg) {
 
 void Tick() {
     SyncWorld();
-    if (!g_revealAsked) {
-        g_revealAsked = true;
-        g_revealOk = coop::mirror_defer::OnReveal(&OnPropRevealed);
-        if (!g_revealOk) UE_LOGE("bury: the mirror layer's reveal list is full -- a grab mound's prop is buried at once, shown or not");
-    }
     // The index is the world-ready snapshot: taken at this client's announce, so what a world gains later is not in it. A host
     // never announces, so this reads one atomic there.
     if (!g_indexBuilt && coop::net_pump::HasAnnouncedWorldReady()) {

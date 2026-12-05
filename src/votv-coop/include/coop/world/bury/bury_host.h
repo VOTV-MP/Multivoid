@@ -20,7 +20,8 @@ class Session;
 
 namespace coop::bury_host {
 
-// Stores the session pointer; registers the watcher's family, and the watch on the game's pullOut. Idempotent. Game thread.
+// Stores the session pointer; registers the watcher's family and the watch on the game's pullOut, and on a host takes a slot of the
+// prop lane's mint subscribers. Idempotent. Game thread.
 void Install(coop::net::Session* session);
 
 // Every net-pump tick (HOST): forgets another world's table, subscribes the end seam until it takes, and runs every draining
@@ -33,8 +34,9 @@ void Install(coop::net::Session* session);
 // send is refused, is OFF again until its next edge.
 //
 // MTA's server sends a joiner every element it holds in one add packet, built by CMapManager::SendMapInformation
-// (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195), then the changes; the transport splits it and the client
-// shows its progress (CPacketHandler.cpp:2686-2701). A drain spans frames, so the lane queues what happens meanwhile; its pace is
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195), then the changes; its net layer splits it into parts and
+// the client's handler for the parts shows the progress (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2682-2702). A drain
+// spans frames, so the lane queues what happens meanwhile; its pace is
 // grime_decal_drain's (our reliable
 // datagram carries 228 bytes, and a join's thousand rows in one frame would cost it).
 void Tick();
