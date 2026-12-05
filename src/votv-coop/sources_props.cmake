@@ -140,4 +140,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/container_truth.cpp
     src/coop/props/container_view_close.cpp
     src/coop/props/container_writer_watch.cpp
+    src/coop/props/hand_verb_deny.cpp
+    src/coop/props/photo_sync.cpp
+    src/coop/props/tape_sync.cpp
 )

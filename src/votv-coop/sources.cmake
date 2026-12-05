@@ -90,8 +90,6 @@ set(VOTVCOOP_SOURCES
     src/coop/world/flyover_sync.cpp
     src/coop/world/sirenpost_sync.cpp
     src/coop/world/wanderer_sync.cpp
-    src/coop/props/photo_sync.cpp
-    src/coop/props/tape_sync.cpp
     src/coop/world/sound_relay.cpp
     src/coop/world/sound_catalog.cpp
     src/coop/world/sound_judge.cpp

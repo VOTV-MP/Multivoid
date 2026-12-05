@@ -349,35 +349,72 @@ bool HandlePropDriveEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::TapeAsk: {
-        // CLIENT->HOST (coop/props/tape_sync). Exact length.
+        // CLIENT->HOST (coop/props/tape_sync): exact length, a client's slot, the prop and the ask's number named.
         net::TapeAskPayload p{};
-        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p) || msg.senderPeerSlot <= 0 ||
+            msg.senderPeerSlot >= static_cast<int>(net::kMaxPeers)) {
             UE_LOGW("event_feed: a tape ask the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.tape == 0 || p.prop == 0) {
-            UE_LOGW("event_feed: a tape ask malformed -- dropping");
+        if (p.prop == 0 || p.seq == 0) {
+            UE_LOGW("event_feed: a tape ask malformed from slot %d -- dropping", msg.senderPeerSlot);
             break;
         }
         ::coop::tape_sync::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::TapeState: {
-        // HOST->the asker (coop/props/tape_sync). Exact length.
+        // HOST->a client (coop/props/tape_sync): exact length, from the host, every field in its range.
         net::TapeStatePayload p{};
-        if (session.role() == net::Role::Host || msg.payloadLen != sizeof(p)) {
+        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p) || msg.senderPeerSlot != 0) {
             UE_LOGW("event_feed: a tape answer the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
             break;
         }
         std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.tape == 0 || p.result < net::kTapeMended || p.result > net::kTapeRefused) {
+        if (p.prop == 0 || p.result < net::kTapeMended || p.result > net::kTapeRefused || p.slot >= net::kMaxPeers ||
+            !std::isfinite(p.health) || p.health < 0.f || p.health > 1.0e7f || (p.seq == 0 && p.result != net::kTapeMended) ||
+            p.pad[0] != 0 || p.pad[1] != 0) {
             UE_LOGW("event_feed: a tape answer malformed -- dropping");
             break;
         }
         ::coop::tape_sync::OnState(p);
+        break;
+    }
+    case net::ReliableKind::PhotoAsk: {
+        // CLIENT->HOST (coop/props/photo_sync): exact length, a client's slot, the ask's number named.
+        net::PhotoAskPayload p{};
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p) || msg.senderPeerSlot <= 0 ||
+            msg.senderPeerSlot >= static_cast<int>(net::kMaxPeers)) {
+            UE_LOGW("event_feed: a print ask the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.seq == 0) {
+            UE_LOGW("event_feed: a print ask malformed from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        ::coop::photo_sync::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::PhotoGrant: {
+        // HOST->the asker (coop/props/photo_sync): exact length, from the host, a known result.
+        net::PhotoGrantPayload p{};
+        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(p) || msg.senderPeerSlot != 0) {
+            UE_LOGW("event_feed: a print answer the wrong way or of %zu bytes from slot %d -- dropping",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.seq == 0 || (p.result != net::kPhotoGranted && p.result != net::kPhotoRefused) || p.pad[0] != 0 ||
+            p.pad[1] != 0 || p.pad[2] != 0) {
+            UE_LOGW("event_feed: a print answer malformed -- dropping");
+            break;
+        }
+        ::coop::photo_sync::OnGrant(p);
         break;
     }
     case net::ReliableKind::FloodState:

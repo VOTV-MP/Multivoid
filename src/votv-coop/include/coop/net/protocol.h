@@ -1530,15 +1530,22 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
-    // Both ways, chunked (BlobChunkPayload), a picture in parts (coop/props/photo_sync): CLIENT->HOST op 1, this
-    // client's camera print, its capture; HOST->ALL op 2, a printed photo's picture with its index in the host's save,
-    // naming the printer when a client's print filed it. Never relayed; not pre-world.
+    // Both ways, chunked (BlobChunkPayload), a picture in parts (coop/props/photo_sync): CLIENT->HOST op 1, the capture of
+    // a print the host granted (PhotoGrant), its id the ask's; HOST->ALL op 2, a printed photo's picture with its index in
+    // the host's save, naming the printer when a client's print filed it. Never relayed; not pre-world.
     PhotoImage = 334,
-    // CLIENT->HOST: this client's tape click on a prop (coop/props/tape_sync). Never relayed. TapeAskPayload.
+    // CLIENT->HOST: this client's tape click on a prop with the tape in its hand (coop/props/tape_sync). Never relayed.
+    // TapeAskPayload.
     TapeAsk = 335,
-    // HOST->the asker: the host's answer to a tape click: mended, at full or refused, and the tape's uses left. Never
-    // relayed. TapeStatePayload.
+    // HOST->ALL: a repair's result, the prop's health on the host and the repairer; HOST->the asker: the answer to its
+    // click, mended, at full or refused. Never relayed. TapeStatePayload.
     TapeState = 336,
+    // CLIENT->HOST: this client's printer camera printed (coop/props/photo_sync): may it file a print? Its makePhoto is
+    // cancelled until the answer, so its paper stays in its pocket on a refusal. Never relayed. PhotoAskPayload.
+    PhotoAsk = 410,
+    // HOST->the asker: the print granted (the capture is to follow as PhotoImage op 1) or refused. Never relayed.
+    // PhotoGrantPayload.
+    PhotoGrant = 411,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2551,25 +2558,42 @@ struct PropSwitchPayload {
 };
 static_assert(sizeof(PropSwitchPayload) == 8, "PropSwitchPayload must be 8 bytes");
 
-// A client's tape click (TapeAsk): the tape's element id and the prop's it names.
+// A client's tape click (TapeAsk): the prop the tape in its hand names, and the ask's number.
 struct TapeAskPayload {
-    uint32_t tape;
     uint32_t prop;
+    uint32_t seq;  // the asker's, echoed in the answer
 };
 static_assert(sizeof(TapeAskPayload) == 8, "TapeAskPayload must be 8 bytes");
 
-// The host's answer (TapeState): the click's result and the tape's uses after it.
-inline constexpr uint8_t kTapeMended  = 1;  // the host's prop is at full again; one use taken
-inline constexpr uint8_t kTapeFine    = 2;  // the host's prop was at full; no use taken
-inline constexpr uint8_t kTapeRefused = 3;  // no tape, no prop or not in reach
+// A repair's result (TapeState): the prop's health on the host after it, and who repaired.
+inline constexpr uint8_t kTapeMended  = 1;  // the host's prop is at full again
+inline constexpr uint8_t kTapeFine    = 2;  // the host's prop was at full already (to the asker alone)
+inline constexpr uint8_t kTapeRefused = 3;  // refused, with the host's health of the prop (to the asker alone)
 struct TapeStatePayload {
-    uint32_t tape;
     uint32_t prop;
-    int32_t  uses;
+    uint32_t seq;     // the asker's ask, 0 for a result sent to every client
+    float    health;  // the prop's health on the host, finite and 0 or more
+    uint8_t  result;
+    uint8_t  slot;    // the repairer's slot (0 the host), whose hand's tape sounds
+    uint8_t  pad[2];  // zero
+};
+static_assert(sizeof(TapeStatePayload) == 16, "TapeStatePayload must be 16 bytes");
+
+// A client's print (PhotoAsk): the ask's number, which its capture's PhotoImage id carries once granted.
+struct PhotoAskPayload {
+    uint32_t seq;
+};
+static_assert(sizeof(PhotoAskPayload) == 4, "PhotoAskPayload must be 4 bytes");
+
+// The host's answer (PhotoGrant).
+inline constexpr uint8_t kPhotoGranted = 1;  // the host holds a filing for the capture with this id
+inline constexpr uint8_t kPhotoRefused = 2;  // no print: the paper stays in the asker's pocket
+struct PhotoGrantPayload {
+    uint32_t seq;
     uint8_t  result;
     uint8_t  pad[3];  // zero
 };
-static_assert(sizeof(TapeStatePayload) == 16, "TapeStatePayload must be 16 bytes");
+static_assert(sizeof(PhotoGrantPayload) == 8, "PhotoGrantPayload must be 8 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
