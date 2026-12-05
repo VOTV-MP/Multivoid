@@ -451,9 +451,9 @@ copies armed, the client's not, and the host's turn leaves puffballs on both.
 A world food takes the first shape (`coop/props/prop_food_sync`). Its tick rolls temperature and spoilage and, at the
 ends of the range, spawns a burnt or frozen copy and destroys itself, so a client's copy is refused its tick at the
 script gate (`coop/props/food_tick_gate`: `prop_food_C.ReceiveTick` and the five subclasses that declare their own, a
-switch on the actor's tick being undone by the food's `init` and the coffee cup's BeginPlay) and takes the host's
-temperature, ripeness and uses, sent when they move, and the two poison fields a bite reads (written only by an MRE's
-`spawn`, on the content it poisons; every FoodState carries them, so a content's birth, a change and a join all deliver them
+switch on the actor's tick being undone by the food's `init` and the coffee cup's BeginPlay; the beer's tick, its spill,
+has the same row, which the wine, declaring no ReceiveTick under the beer, inherits [V]) and takes the host's
+temperature, ripeness and uses, sent when they move, and the two poison fields a bite reads (written only by an MRE's `spawn`, on the content it poisons; every FoodState carries them, so a content's birth, a change and a join all deliver them
 and the SP save record, which holds none, is not their carrier). A client's bite runs on its copy, for its own hunger and effects, and goes to the host as `FoodBite`; the host
 judges it within 400 uu of the sender's body (the door's and the coffee's reach) and takes at most one bite per 200 ms
 from a slot, and its count answers. A bite it refuses changes nothing there and is answered with the food's own

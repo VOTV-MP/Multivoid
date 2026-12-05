@@ -172,6 +172,28 @@ void StepAwaitCopy(const Row& row, void* /*player*/, uint64_t now) {
         return;
 }
 
+void StepHoldTilt(const Row& row) {
+    // Polled every tick: a tick of the hung mirror's own that ran is decided at once. Enough refused ticks, none ran, is
+    // the PASS; the bound that runs out first only says INVALID.
+    bool done = false;
+    if (const char* why = SnackTiltHold(g_mirror.Get(), &done)) {
+        if (const char* bound = InvalidText(why)) ClientInvalid(row, bound);
+        else ClientFail(row, why);
+        return;
+    }
+    if (done) {
+        const std::string what = "the hung mirror's own tick was refused " + std::to_string(SnackTiltRefusals()) +
+                                 " times and none ran";
+        ClientPass(row, what.c_str());
+        return;
+    }
+    if (CExpired(kHoldBoundMs)) {
+        SnackRestoreTilt();
+        ClientInvalid(row, "the hung mirror's tick was refused only " + std::to_string(SnackTiltRefusals()) +
+                               " times in the bound");
+    }
+}
+
 uint32_t g_intentsBefore = 0;
 
 namespace {

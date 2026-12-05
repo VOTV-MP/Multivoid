@@ -587,12 +587,17 @@ const char* SpawnTarget(const Row& row, float extraCm, void** out) {
     if (!npc && !cls) return "the target's class did not load";
     // A step's first target (extraCm 0) searches the whole fan and keeps its direction; the pair's second reads it.
     const bool second = extraCm > 0.f && g_fanDir >= 0;
+    // A row that must stand clear of the client's body (the mirror-spill arm) names its one distance, never a nearer one.
+    const float oneAhead[] = {row.snack ? row.snack->aheadCm : 0.f};
+    const bool fixedAhead = oneAhead[0] > 0.f;
+    const float* const aheads = fixedAhead ? oneAhead : kAheadCm;
+    const int aheadCount = fixedAhead ? 1 : static_cast<int>(sizeof(kAheadCm) / sizeof(kAheadCm[0]));
     for (int i = second ? g_fanDir : 0; i < (second ? g_fanDir + 1 : kFanCount); ++i) {
         const float rad = kFanDeg[i] * (3.14159265f / 180.f);
         const float dx = (fwd.X * std::cos(rad) - fwd.Y * std::sin(rad)) / len;
         const float dy = (fwd.X * std::sin(rad) + fwd.Y * std::cos(rad)) / len;
-        for (const float base : kAheadCm) {
-            const float ahead = base + extraCm;
+        for (int a = 0; a < aheadCount; ++a) {
+            const float ahead = aheads[a] + extraCm;
             const float x = at.X + dx * ahead, y = at.Y + dy * ahead;
             float floorZ = 0.f;
             void* p = nullptr;
@@ -618,7 +623,7 @@ const char* SpawnTarget(const Row& row, float extraCm, void** out) {
     static const char* const kMiss[] = {"floor", "trace did not run", "no hit", "starts inside geometry"};
     DP::FloorMiss facing = DP::FloorMiss::None, own = DP::FloorMiss::None;
     float z = 0.f;
-    DP::FloorAt(player, at.X + fwd.X / len * kAheadCm[0], at.Y + fwd.Y / len * kAheadCm[0], at.Z,
+    DP::FloorAt(player, at.X + fwd.X / len * aheads[0], at.Y + fwd.Y / len * aheads[0], at.Z,
                 kFloorDownCm,
                 kMinColumnCm, &z, &facing);
     DP::FloorAt(player, at.X, at.Y, at.Z, kFloorDownCm, kMinColumnCm, &z, &own);

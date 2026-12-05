@@ -56,6 +56,7 @@ inline constexpr uint64_t kPollEveryMs = 200;   // a chat walk, a few times a se
 inline constexpr float kReachCm = 120.f;       // the client's stop beside the mirror
 inline constexpr int kWalkDeadlineS = 60;      // the director's own bound on the walk
 inline constexpr float kPairGapCm = 60.f;      // a pair's second prop, further along the spawn line
+inline constexpr float kClearOfPushCm = 250.f; // the mirror-spill arm: the client's least distance from the mirror (push reach 150)
 
 // Bounds: each ends a step that did not get its line or its count, and says INVALID: the run measured nothing, which is no verdict on the lane.
 inline constexpr uint64_t kReadyBoundMs = 120000;   // CLIENT: a step's start to the host's ready line
@@ -89,14 +90,14 @@ enum class Verb : uint8_t { Pocket, Hold, Use, Soap, Drop };
 // unmeasured).
 // Unpacked: Gone, and the contents the host's unpack rolled (its births, named by prop_act_host's capture) have reached
 // this client as mirrors (an MRE's open, a first aid kit's unpack).
-// Snack arms (prop_act_drill_snack.cpp): Applied is the use that leaves the snack on both copies with the host's count;
-// Ended the last use (the snack is gone here and one wrapper, the host's, stands); Respawn the client's copy ending
-// while the host's lives, whose birth the host sends again.
+// Snack arms (prop_act_drill_snack.cpp): Applied leaves the snack on both copies with the host's count; Ended is the
+// last use (gone here, one wrapper, the host's, stands); Respawn the client's copy ending while the host's lives, whose
+// birth is sent again; Unspilled the mirror hung upside down, its own tick refused and none ran (no request).
 // Dropped (Verb::Drop): the hand is empty and the drop's intent went to the host. Converted (prop_act_drill_convert.cpp):
 // Unpacked's end for a raw food or the notepad, whose conversion the host runs: its contents line, mirrors and count.
 // Exploded (the bomb box): the host runs the use, its explosion reaches this client and the prop is destroyed; nothing is made.
 enum class Ends : uint8_t { Inventory, Hand, Gone, Stays, Unchecked, NativeGone, Refused, Taken, Unpacked, Applied, Ended,
-                            Respawn, Converted, Dropped, Exploded };
+                            Respawn, Converted, Dropped, Exploded, Unspilled };
 
 // The ends whose step waits for the host's contents line (the births the host's own run of the act made).
 inline bool SaysContents(Ends e) { return e == Ends::Unpacked || e == Ends::Converted; }
@@ -111,6 +112,7 @@ struct SnackArm {
     bool    opens;        // the act opens a closed beer
     bool    cancelHost;   // HOST prep: with a reservation held for the client, the host's own action 4 is cancelled
     bool    spill;        // HOST prep: the beer is tilted until its own tick spills a use, then set upright
+    float   aheadCm = 0.f;   // HOST spawn: this far ahead of slot 1's puppet and no nearer; 0 keeps the default distances
 };
 
 // Who makes a step's target: the host, on the floor in front of the client's puppet (HostTwo: a second one beside it;
@@ -246,7 +248,14 @@ std::string SnackSettledHead(const Row& row);
 std::string SnackCopyNow(void* mirror);   // "uses <n> open <0|1>" of this client's copy, for a FAIL line
 void SnackHostMarker(const Row& row, coop::element::ElementId eid, const Baseline& base);   // HOST, each poll in AwaitDone
 void SnackStepReset();
-void SnackRestoreTilt();   // HOST: a tilted beer is put back as it was (the phase ended, or a bound ran out mid-tilt)
+void SnackRestoreTilt();   // a tilted beer is put back as it was (the phase ended, or a bound ran out mid-tilt)
+// CLIENT, the "mirror spill" arm: Begin hangs the mirror upside down and starts counting the gate's refusals of it and its ticks that ran (null
+// when done, else why not); Hold, polled, is null while it holds, with `*done` once the refusals are enough and none ran; a FAIL
+// text at the first tick that ran, or one with the prefix "INVALID: " (InvalidText) when it measured nothing. Both put the pose
+// back on every end (and log the mirror's uses once). Refusals is the count.
+const char* SnackTiltHoldBegin(void* mirror, const std::string& tail);
+const char* SnackTiltHold(void* mirror, bool* done);
+uint64_t SnackTiltRefusals();
 const char* SnackHeldVerdict(void* held, const std::string& tail);
 bool SnackMirrorHoldsReady(void* mirror, const std::string& tail);   // CLIENT: the mirror's uses and open are the line's
 

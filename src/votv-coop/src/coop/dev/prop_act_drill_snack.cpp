@@ -1,7 +1,8 @@
 // coop/dev/prop_act_drill_snack.cpp -- the act drill's phase `snack`: a client uses a world snack through the host. Each
 // arm is one snack on the honest phase's step machine: the host spawns it, writes its copy through its record and
-// publishes it, and says it ready with the copy's uses and open; the client acts (action 4 on its mirror, or the hold
-// of it) and judges its own copies; the host judges its counters and its copy. See coop/dev/prop_act_drill.h.
+// publishes it, and says it ready with the copy's uses and open; the client acts (action 4 on its mirror, the hold
+// of it, or its mirror hung upside down) and judges its own copies; the host judges its counters and its copy. See
+// coop/dev/prop_act_drill.h.
 
 #include "coop/dev/prop_act_drill.h"
 
@@ -10,6 +11,7 @@
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_hold.h"
+#include "coop/props/food_tick_gate.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/snack_act.h"
 
@@ -50,6 +52,10 @@ constexpr const wchar_t* kWine  = L"/Game/objects/prop_snack_wine.prop_snack_win
 constexpr float kWrapperRadiusCm = 300.f;      // a snack's wrapper is born at its place
 constexpr uint64_t kSpillBoundMs = 60000;      // HOST: the tilted beer to a spilled use
 constexpr float kTiltPitch = 100.f;            // past upside-down by 10 deg, where the spill's weight is sin(10 deg) a frame
+constexpr float kMirrorSpillAheadCm = 300.f;   // the mirror-spill arm's beer, clear of the client's body push (150 cm)
+constexpr float kHoldPitch = 180.f;           // CLIENT: the mirror upside down, its spill's weight 1
+constexpr float kDownCos25 = 0.9063f;          // cos 25 deg: the up vector this close to down is still the hold's pose
+constexpr uint64_t kQuietRefusals = 10;        // CLIENT: refused ticks of the hung mirror, none ran, that pass
 constexpr uint16_t kReserveId = 0xFFF0;        // the host's own reservation for the client's slot (the cancel arm)
 constexpr uint8_t kEatAction = 4;
 
@@ -129,6 +135,7 @@ const SnackArm kArms[] = {
     /* 7 last beer  */ { 1,  1, -1, false, true,  false, false, false},
     /* 8 last wine  */ { 1,  1, -1, false, true,  false, false, false},
     /* 9 spill hold */ { 8,  1, -1, false, false, false, false, true},
+    /*10 mirror spill*/{ 8,  1, -1, false, false, false, false, false, kMirrorSpillAheadCm},
 };
 
 template <class T>
@@ -189,10 +196,16 @@ struct Tilt {
     ue_wrap::CachedObjRef actor;
     FRotator rot{};
     FVector at{};
+    bool simulating = true;   // the root's physics as it was before the pin, put back by the restore
+    bool collision = true;    // the actor's collision flag as it was before the pin, put back by the restore
     bool on = false;
     int samples = 0;   // host polls still to log the beer's state after the restore
 };
 Tilt g_tilt;
+uint64_t g_endRefusals = 0;   // the gate's refusals of the hold, read as it ended
+uint64_t g_endRan = 0;        // the gate's ticks of the hold that ran, read as it ended
+bool g_holding = false;       // the mirror-spill hold is on: its end says the mirror's uses once
+int32_t g_holdUses = 0;       // the host's published uses, from its ready line (for the fact line)
 
 // AActor::GetActorEnableCollision of the beer, 1 or 0; -1 when it could not be read.
 int ReadCollision(void* beer) {
@@ -210,26 +223,39 @@ void SampleBeer(const char* when) {
     FVector at{}, lin{}, ang{};
     E::TryGetActorLocation(beer, at);
     E::GetActorRootPhysicsVelocity(beer, lin, ang);
-    UE_LOGI("%s host snack: beer %s: z=%.1f (recorded %.1f) collision=%d simulating=%d speed=%.0f cm/s", kTag, when, at.Z,
+    UE_LOGI("%s snack: beer %s: z=%.1f (recorded %.1f) collision=%d simulating=%d speed=%.0f cm/s", kTag, when, at.Z,
             g_tilt.at.Z, ReadCollision(beer), E::IsActorRootSimulatingPhysics(beer) ? 1 : 0,
             std::sqrt(lin.X * lin.X + lin.Y * lin.Y + lin.Z * lin.Z));
 }
 
-// Puts the beer back as it was: the recorded pose first (rotation and place, physics still off), the actor's collision on
-// (UPrimitiveComponent::SetSimulatePhysics changes the simulation only and the pin never touched collision, so this
-// is made certain and not assumed), then physics, then its velocity zeroed so nothing the body carried out of the pin
-// moves it. Its state is logged before and after, and on the polls that follow (SnackHostMarker).
+// Puts the beer back as it was: the recorded pose first (rotation and place, physics still off), the actor's collision as
+// recorded (UPrimitiveComponent::SetSimulatePhysics changes the simulation only and the pin never touched collision, so
+// the recorded flag is written back and not assumed), then physics, then its velocity zeroed so nothing the body carried
+// out of the pin moves it. Its state is logged before and after, and on the polls that follow (SnackHostMarker). The
+// hold's refusal count is kept for the verdict text and the gate stops counting the actor.
 void RestoreTilt() {
     if (!g_tilt.on) return;
     g_tilt.on = false;
+    g_endRefusals = coop::food_tick_gate::RefusalsOfCounted();
+    g_endRan = coop::food_tick_gate::RanOfCounted();
+    coop::food_tick_gate::CountRefusalsOf(nullptr);
     void* const beer = g_tilt.actor.Get();
+    if (g_holding) {
+        g_holding = false;
+        int32_t uses = -1;
+        bool open = false;
+        if (beer) SN::ReadSnackState(beer, uses, open);
+        UE_LOGI("%s client snack: the hung mirror's uses %d (the host published %d) after %llu ticks refused and %llu ran",
+                kTag, uses, g_holdUses, static_cast<unsigned long long>(g_endRefusals),
+                static_cast<unsigned long long>(g_endRan));
+    }
     if (!beer) return;
     SampleBeer("pinned, before the restore");
     const bool posed = E::SetActorRotation(beer, g_tilt.rot) && E::SetActorLocation(beer, g_tilt.at);
-    E::SetActorEnableCollision(beer, true);
-    const bool simulating = E::SetActorSimulatePhysics(beer, true);
+    E::SetActorEnableCollision(beer, g_tilt.collision);
+    const bool simulating = E::SetActorSimulatePhysics(beer, g_tilt.simulating);
     E::SetActorRootPhysicsVelocity(beer, FVector{}, FVector{});
-    if (!posed || !simulating) UE_LOGW("%s host snack: the tilted beer could not be put back as it was", kTag);
+    if (!posed || !simulating) UE_LOGW("%s snack: the tilted beer could not be put back as it was", kTag);
     SampleBeer("right after the restore");
     g_tilt.samples = 5;
 }
@@ -239,19 +265,30 @@ const char* TiltFailed(const char* why) {
     return why;
 }
 
+// The pose before the tilt is recorded, the physics stopped and the place pinned, and the beer turned to `pitch` at its yaw
+// with no roll. Null when done, else why not (the pose is put back first).
+const char* TiltActor(void* actor, float pitch) {
+    FRotator rot{};
+    if (!E::TryGetActorRotation(actor, rot)) return "the beer's state could not be read";
+    const int collision = ReadCollision(actor);
+    if (collision < 0) return "the beer's collision could not be read";
+    g_tilt.actor.Set(actor);
+    g_tilt.collision = collision == 1;
+    g_tilt.rot = rot;
+    E::TryGetActorLocation(actor, g_tilt.at);
+    g_tilt.simulating = E::IsActorRootSimulatingPhysics(actor);
+    g_tilt.on = true;
+    FRotator tilt{pitch, rot.Yaw, 0.f};
+    if (!E::SetActorSimulatePhysics(actor, false)) return TiltFailed("the beer's physics could not be stopped for the tilt");
+    return E::SetActorRotation(actor, tilt) ? nullptr : TiltFailed("the beer could not be tilted");
+}
+
 const char* TiltUntilSpilled(void* actor, uint64_t sinceMs, bool* done) {
     int32_t uses = 0;
     bool open = false;
     if (sinceMs == 0) {
-        FRotator rot{};
-        if (!SN::ReadSnackState(actor, uses, open) || !E::TryGetActorRotation(actor, rot)) return "the beer's state could not be read";
-        g_tilt.actor.Set(actor);
-        g_tilt.rot = rot;
-        E::TryGetActorLocation(actor, g_tilt.at);
-        g_tilt.on = true;
-        FRotator tilt{kTiltPitch, rot.Yaw, 0.f};
-        if (!E::SetActorSimulatePhysics(actor, false)) return TiltFailed("the beer's physics could not be stopped for the tilt");
-        return E::SetActorRotation(actor, tilt) ? nullptr : TiltFailed("the beer could not be tilted");
+        if (!SN::ReadSnackState(actor, uses, open)) return "the beer's state could not be read";
+        return TiltActor(actor, kTiltPitch);
     }
     if (!SN::ReadSnackState(actor, uses, open)) return TiltFailed("the beer's state could not be read");
     if (uses < g_spillStart) {
@@ -305,9 +342,22 @@ bool ParseTail(const std::string& rest, int32_t* uses, bool* open) {
     return true;
 }
 
+// The mirror-spill arm, CLIENT. The mirror is turned upside down (pitch 180: its spill's weight is 1, so a tick that ran
+// spends a use at once) with the host's copy upright and its uses published, and its own tick must not run: the food tick
+// gate refuses it and counts the refusals of this actor and the ticks of it that ran. Each poll (SnackTiltHold): a tick
+// that RAN on the copy is the FAIL (its uses are no evidence: the host's own spill, published, lowers them rightly), an
+// up vector no longer down is INVALID (something rewrote the pose), and kQuietRefusals refusals with none ran are the
+// PASS. The pose is put back on every end, and the end logs the mirror's uses once.
+std::string g_holdWhy;    // the FAIL text, which names the counts
+
+const char* HoldEnded(const char* why) {
+    RestoreTilt();
+    return why;
+}
+
 template <size_t I>
-constexpr Row ArmRow(const char* name, const wchar_t* path, const wchar_t* leaf, Verb verb, Ends ends) {
-    return Row{name, path, leaf, verb, ends, &SetupArm<I>, Target::Host, true, false, nullptr, nullptr, false,
+constexpr Row ArmRow(const char* name, const wchar_t* path, const wchar_t* leaf, Verb verb, Ends ends, bool asks = true) {
+    return Row{name, path, leaf, verb, ends, &SetupArm<I>, Target::Host, asks, !asks, nullptr, nullptr, false,
                PAH::Tally::kCount, &PrepArm<I>, &kArms[I]};
 }
 
@@ -322,6 +372,7 @@ const Row kRows[] = {
     ArmRow<7>("last beer",    kBeer,  L"prop_snack_beer_C",   Verb::Use,  Ends::Ended),
     ArmRow<8>("last wine",    kWine,  L"prop_snack_wine_C",   Verb::Use,  Ends::Ended),
     ArmRow<9>("spilled hold", kBeer,  L"prop_snack_beer_C",   Verb::Hold, Ends::Hand),
+    ArmRow<10>("mirror spill", kBeer, L"prop_snack_beer_C",   Verb::Hold, Ends::Unspilled, false),
 };
 
 // The host's verdict: the counters the arm must have moved, the host's own copy, and for a last use the host's one
@@ -329,6 +380,24 @@ const Row kRows[] = {
 Judged JudgeSnack(const Row& row, EL::ElementId eid, const Baseline& base, std::string* why) {
     const SnackArm& a = *row.snack;
     void* const host = EL::LivePropActor(eid);
+    if (row.ends == Ends::Unspilled) {
+        // The verdict on the mirror's tick is the client's and this judge runs after it. The beer stands 300 cm from the
+        // client, clear of the body push (body_push.cpp kTouchCm), so the client's tilt never reaches the host's copy: the
+        // host's beer is live and still at its ready uses.
+        int32_t uses = 0;
+        bool open = false;
+        if (!host || !SN::ReadSnackState(host, uses, open)) {
+            *why = "the host's beer is gone or unread after a client's mirror hung upside down";
+            return Judged::Fail;
+        }
+        if (uses != g_readyUses) {
+            *why = "the host's beer spilled: the client's tilt reached the host's copy (uses " + std::to_string(g_readyUses) +
+                   " -> " + std::to_string(uses) + ")";
+            return Judged::Fail;
+        }
+        *why = "the host's beer is live at its ready uses " + std::to_string(uses) + " (the client judged its mirror's tick)";
+        return Judged::Pass;
+    }
     if (row.verb == Verb::Hold) {
         const uint32_t destroys = Since(PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::Destroy), base.destroys);
         if (destroys != 1 || host) {
@@ -418,6 +487,40 @@ void SnackStepReset() {
 }
 
 void SnackRestoreTilt() { RestoreTilt(); }
+
+const char* SnackTiltHoldBegin(void* mirror, const std::string& tail) {
+    int32_t readyUses = 0, uses = 0;
+    bool readyOpen = false, open = false;
+    if (!ParseTail(tail, &readyUses, &readyOpen)) return "the host's ready line carried no uses and open";
+    if (!SN::ReadSnackState(mirror, uses, open) || uses != readyUses)
+        return "the mirror's uses could not be read as the host's";
+    if (const char* why = TiltActor(mirror, kHoldPitch)) return why;
+    g_holdUses = readyUses;
+    g_holding = true;
+    g_endRefusals = 0;
+    g_endRan = 0;
+    coop::food_tick_gate::CountRefusalsOf(mirror);
+    return nullptr;
+}
+
+const char* SnackTiltHold(void* mirror, bool* done) {
+    if (!mirror) return HoldEnded("INVALID: the mirror is gone (the host's spill may have ended its beer)");
+    if (const uint64_t ran = coop::food_tick_gate::RanOfCounted()) {
+        g_holdWhy = "a client's beer ran its own spill tick (" + std::to_string(ran) + " ran, " +
+                    std::to_string(coop::food_tick_gate::RefusalsOfCounted()) + " refused)";
+        return HoldEnded(g_holdWhy.c_str());
+    }
+    const FVector up = E::GetActorUpVector(mirror);
+    if (up.X == 0.f && up.Y == 0.f && up.Z == 0.f) return HoldEnded("INVALID: the mirror's up vector could not be read");
+    if (-up.Z < kDownCos25) return HoldEnded("INVALID: the mirror's pose was rewritten: its up vector no longer points down");
+    if (coop::food_tick_gate::RefusalsOfCounted() >= kQuietRefusals) {
+        RestoreTilt();
+        *done = true;
+    }
+    return nullptr;
+}
+
+uint64_t SnackTiltRefusals() { return g_tilt.on ? coop::food_tick_gate::RefusalsOfCounted() : g_endRefusals; }
 
 // HOST, each poll while it waits for the client: once the host has processed the act (its commit counted, its copy
 // applied, published or ended, its wrapper expressed) it says `settled`, once. The line rides the lobby chat, which is

@@ -31,6 +31,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <cstring>
@@ -144,6 +145,29 @@ void ClientAct(const Row& row, void* player) {
             ClientFail(row, why);
             return;
         }
+    }
+    // The mirror-spill arm asks nothing: the mirror is hung upside down and its own tick is judged (StepHoldTilt).
+    if (row.ends == Ends::Unspilled) {
+        // Within body-push reach of the mirror, the client's own tilt is claimed by the game's push and carried to the host.
+        FVector me{}, there{};
+        if (!E::TryGetActorLocation(player, me) || !E::TryGetActorLocation(mirror, there)) {
+            ClientFail(row, "the client's or the mirror's place could not be read");
+            return;
+        }
+        const float dx = me.X - there.X, dy = me.Y - there.Y, dz = me.Z - there.Z;
+        const float cm = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (cm < kClearOfPushCm) {
+            ClientInvalid(row, "the client stands within body-push reach (" + std::to_string(static_cast<int>(cm)) + " cm)");
+            return;
+        }
+        if (const char* why = SnackTiltHoldBegin(mirror, g_readyRest)) {
+            ClientFail(row, why);
+            return;
+        }
+        UE_LOGI("%s c%d %s %s: the mirror hangs upside down, its own tick must be refused", kTag, kClientSlot,
+                PhaseName().c_str(), row.name);
+        CEnter(CStep::HoldTilt);
+        return;
     }
     // A snack arm with a full eater is fed to the top, so the game's addFood reports full and the use spends nothing.
     const bool fullEater = row.snack && row.snack->full;
@@ -550,6 +574,11 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
             CEnter(CStep::Fill);
             return;
         }
+        // The mirror-spill arm tilts from where the client stands: it must not touch the beer (a body push claims it).
+        if (row.ends == Ends::Unspilled) {
+            CEnter(CStep::AwaitGather);
+            return;
+        }
         BeginWalk(row, mirror);
         return;
     }
@@ -673,6 +702,9 @@ void ClientTick(coop::net::Session* s, const Phase& ph) {
     case CStep::AwaitBlast:
         StepAwaitBlast(row, player, now);
         return;
+    case CStep::HoldTilt:
+        StepHoldTilt(row);
+        return;
     case CStep::AwaitCopy:
         StepAwaitCopy(row, player, now);
         return;
@@ -741,6 +773,7 @@ void ClientReset() {
     g_freshContents = 0;
     g_poisonBefore = 0;
     g_readyRest.clear();
+    SnackRestoreTilt();   // a mirror hung for the mirror-spill arm is put back as it was
 }
 
 }  // namespace detail

@@ -149,8 +149,8 @@ CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart
     "client leaves holding a reservation and a newcomer takes its slot (with --rejoin); edge: the windows; snack: a "
     "client's use of world snacks (a sip, a full eater, a beer's open and sip, the host's own use cancelled for a "
     "reservation, a client copy that ends while the host's lives, the last use of a chips, a beer and a wine, the hold "
-    "of a spilled beer); convert: a client's use of the Arirals' bomb box, each raw food and the lantern prank's notepad is "
-    "run on the host, and "
+    "of a spilled beer, a mirrored beer hung upside down that must not spill); convert: a client's use of the Arirals' "
+    "bomb box, each raw food and the lantern prank's notepad is run on the host, and "
     "with --rejoin a joiner then sees what the host made (its verdict is the joiner's). Lines tagged [ACT-DRILL]; the "
     "host's PASS line ends the other phases.")
 CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OFF",
@@ -158,8 +158,8 @@ CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OF
     "4 on a world snack is not asked of the host, so the copies' uses diverge and the phase must FAIL.")
 CFG_FLAG(beer_tick_gate_off, "beer_tick_gate_off", "dev", false, "VOTVCOOP_BEER_TICK_GATE_OFF",
     "Developer red arm of the act drill's snack phase (CLIENT): never set. The beer's row of the food tick gate lets a "
-    "peer copy's own tick run, so a mirrored beer turned upside down spills its own uses and the mirror-spill arm must "
-    "FAIL at the first tick of its hold.")
+    "peer copy's own tick run, so a mirrored beer turned upside down runs its own spill tick and the mirror-spill arm "
+    "must FAIL at the first tick of its hold that ran.")
 CFG_FLAG(prop_act_convert_off, "prop_act_convert_off", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_OFF",
     "Developer red arm of the act drill's convert phase: never set (HOST). 1 makes the host skip running the conversion of "
     "the bomb box, a raw food or the notepad a client uses, so the phase must FAIL at its first step, the bomb box, with "

@@ -53,6 +53,9 @@ constexpr int kTagBase = 0x46540000;   // 'FT', then the row
 // frame. Game thread, as the gate's callbacks are.
 std::uint64_t g_refused[kRowCount] = {};
 std::uint64_t g_ran = 0;
+void* g_countedActor = nullptr;            // the drill's actor, whose refusals are counted apart
+std::uint64_t g_countedRefusals = 0;
+std::uint64_t g_countedRan = 0;            // the ticks of that actor that ran against the rule
 
 // The rule (coop/props/mirror_gate): a client's own held food keeps its tick (FoodHand: the holder's food is its own); the
 // other peers' copies never run theirs.
@@ -70,6 +73,7 @@ SG::Verdict OnRowPre(const SG::Call& call) {
     if (row < 0 || row >= kRowCount) return SG::Verdict::Run;
     if (kRows[row].row == &kRowBeerTick && BeerGateOff()) return SG::Verdict::Run;
     const std::uint64_t n = ++g_refused[row];
+    if (call.object == g_countedActor) ++g_countedRefusals;
     if ((n & (n - 1)) == 0)
         UE_LOGI("food_tick_gate[%s]: refuse %p (call #%llu) -- the host runs the foods", kRows[row].tag, call.object,
                 static_cast<unsigned long long>(n));
@@ -78,7 +82,9 @@ SG::Verdict OnRowPre(const SG::Call& call) {
 
 // The gate skips the post of a cancelled body, so this counts the food ticks that ran against the rule.
 void OnPost(const SG::Call& call) {
-    if (Refuses(call.object)) ++g_ran;
+    if (!Refuses(call.object)) return;
+    ++g_ran;
+    if (call.object == g_countedActor) ++g_countedRan;
 }
 
 std::atomic<bool> g_watched{false};
@@ -107,7 +113,18 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(c.refused), static_cast<unsigned long long>(c.ran));
     for (std::uint64_t& n : g_refused) n = 0;
     g_ran = 0;
+    CountRefusalsOf(nullptr);
 }
+
+void CountRefusalsOf(void* actor) {
+    g_countedActor = actor;
+    g_countedRefusals = 0;
+    g_countedRan = 0;
+}
+
+std::uint64_t RefusalsOfCounted() { return g_countedRefusals; }
+
+std::uint64_t RanOfCounted() { return g_countedRan; }
 
 Counts GetCounts() {
     Counts c;
