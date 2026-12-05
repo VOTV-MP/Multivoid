@@ -365,7 +365,14 @@ void HoldWait() {
 // the hole within its reach, carrying it.
 void Hand() {
     void* const held = HC::LocalHeld();
-    if (!coop::hand_item::OwnAnnounced(ItemClass()) || !held) return;
+    if (!held) return;
+    // The hand lane announces only a prop_C descendant. A clump (prop_dirtball_C, a garbageClump AActor) is carried by the trash lane and has
+    // nothing to announce: fill_thrown goes on, since the host's fill ask reads no hand; the fill arm's use is judged against the hand lane.
+    if (ue_wrap::prop::IsDescendantOfProp(held)) {
+        if (!coop::hand_item::OwnAnnounced(ItemClass())) return;
+    } else if (g_mode == Mode::Fill) {
+        return Say(RV::Outcome::Invalid, "a held clump is not a hand-carry item: the use-by-hand fill of a dirtball is an open lane question");
+    }
     if (g_mode == Mode::Fill) {   // the barrier ask at the hole's end carries this item's record
         std::optional<HC::Capture> cap = HC::CaptureHeld(held);
         if (!cap) return Say(RV::Outcome::Invalid, "the held dirtball has no record the lane would send");

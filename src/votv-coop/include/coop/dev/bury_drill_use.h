@@ -2,7 +2,8 @@
 // up to a mound of the host's with the director (never a teleport), since a mound stands only on ground the dig takes, and says so; the HOST
 // then digs a hole with the game's own spawn beside that mound, within the client's reach, and spawns the arm's item 150 to 250 cm from
 // where the client stands; the client walks to the item with the director, takes it with the game's own hold the way a player gets one, waits
-// for its hand lane's announce, walks back to its stand, and uses it on that hole the game's own way. Game thread. A bound only says
+// for its hand lane's announce (only a prop_C has one: a clump has none, and the fill arm says INVALID for it), walks back to its stand, and
+// uses it on that hole the game's own way. Game thread. A bound only says
 // INVALID. The client's half is coop/dev/bury_drill_use.cpp, the host's coop/dev/bury_drill_use_host.cpp.
 
 #pragma once
