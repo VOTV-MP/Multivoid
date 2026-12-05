@@ -101,6 +101,7 @@ SweepDoneHook g_sweepHook = nullptr;
 IndexHook g_indexHook = nullptr;
 AppliedHook g_appliedHook = nullptr;
 PropBoundHook g_propBoundHook = nullptr;
+ParkLostHook g_parkLostHook = nullptr;
 
 // The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
 bool PlaceOff() {
@@ -621,6 +622,8 @@ void SetAppliedHook(AppliedHook hook) { g_appliedHook = hook; }
 
 void SetPropBoundHook(PropBoundHook hook) { g_propBoundHook = hook; }
 
+void SetParkLostHook(ParkLostHook hook) { g_parkLostHook = hook; }
+
 bool SweepQueueHolds(void* actor) {
     if (!actor) return false;
     for (size_t i = g_sweepHead; i < g_sweepQueue.size(); ++i)
@@ -656,6 +659,7 @@ void OnPropSnapshotComplete() {
         ++g_waitedAtSnapshot;
         UE_LOGW("bury: the host's prop snapshot ended and mound id %u still waits for its prop (eid %u); a prop that binds later "
                 "still takes it (counted)", kv.first, b.propEid);
+        if (g_parkLostHook) g_parkLostHook(kv.first, b.propEid);
     }
 }
 

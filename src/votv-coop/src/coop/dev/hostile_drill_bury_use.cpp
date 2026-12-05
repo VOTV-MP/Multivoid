@@ -21,6 +21,7 @@
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -46,6 +47,8 @@ namespace GP  = ue_wrap::growing_plant;
 
 constexpr uint64_t kBoundMs = 300000;        // a bound only says INCONCLUSIVE
 constexpr uint64_t kLegSpacingMs = 450;      // between one answer and the next ask: under the host's answer budget (4 a second, burst 2)
+constexpr uint64_t kStageEveryMs = 1000;    // the host tries to stage a hole at most this often
+constexpr int kStageTries = 20;              // the tries per hole; past them the arm says INCONCLUSIVE
 constexpr float kWalkReachCm = 70.f;
 constexpr int kWalkDeadlineS = 300;
 constexpr uint32_t kNoHoleId = 0x00FFFFFFu;  // a hole id the host never gave (ids count up from 1)
@@ -63,7 +66,9 @@ struct Hole {
 
 Step g_step = Step::WaitReady;
 bool g_hooked = false, g_handTaken = false, g_asked = false, g_hostStaged[2] = {false, false}, g_plushLoaded = false;
-uint64_t g_stepMs = 0, g_answerMs = 0;
+uint64_t g_stepMs = 0, g_answerMs = 0, g_stageMs = 0;
+int g_stageTries = 0;
+bool g_hostGaveUp = false;
 uint32_t g_nearId = 0, g_farId = 0, g_expect = 0;
 uint8_t g_expectReason = 0;
 std::vector<Hole> g_holes;
@@ -163,10 +168,28 @@ bool PickHoles(void* me) {
 }  // namespace
 
 void TickHost(coop::net::Session& s) {
-    if (!coop::bury_hole_host::WatchLive() || !s.IsSlotWorldReady(1)) return;
-    if (!g_plushLoaded) g_plushLoaded = ue_wrap::asset_load::LoadObjectByPath(kPlushPath) != nullptr;   // the plush's class is loaded here, as a fresh world holds none
-    if (!g_hostStaged[0]) g_hostStaged[0] = coop::dev::bury_drill_use::StageHole({300.f, 400.f});
-    if (g_hostStaged[0] && !g_hostStaged[1]) g_hostStaged[1] = coop::dev::bury_drill_use::StageHole({3000.f, 2400.f, 1800.f});
+    if (g_hostGaveUp || !coop::bury_hole_host::WatchLive() || !s.IsSlotWorldReady(1)) return;
+    // The client's legs begin when the host's holes are told it, so the host stages them only once what its judge reads is in place: the
+    // erie plush's class (a fresh world holds none, so it is loaded here) and the farm table (which reads once the world is up).
+    if (!g_plushLoaded) {
+        g_plushLoaded = ue_wrap::asset_load::LoadObjectByPath(kPlushPath) != nullptr;
+        return;
+    }
+    if (!ue_wrap::object_index::ClassByName(L"prop_eriePlush_C") || !GP::FarmRowsReadable()) return;
+    if (g_hostStaged[0] && g_hostStaged[1]) return;
+    const uint64_t now = N::NowMs();
+    if (now - g_stageMs < kStageEveryMs) return;   // a failed stage is up to 72 line traces: at most one try a second
+    g_stageMs = now;
+    if (++g_stageTries > kStageTries) {
+        g_hostGaveUp = true;
+        return Done("INCONCLUSIVE", "the host found no ground its dig takes for the arm's holes within its tries");
+    }
+    if (!g_hostStaged[0]) {
+        g_hostStaged[0] = coop::dev::bury_drill_use::StageHole({300.f, 400.f});
+        if (g_hostStaged[0]) g_stageTries = 0;   // the bound is per hole
+    } else {
+        g_hostStaged[1] = coop::dev::bury_drill_use::StageHole({3000.f, 2400.f, 1800.f});
+    }
 }
 
 void TickClient(coop::net::Session*) {
@@ -249,7 +272,9 @@ void OnDisconnect() {
     g_step = Step::WaitReady;
     g_hooked = g_handTaken = g_asked = g_plushLoaded = false;
     g_hostStaged[0] = g_hostStaged[1] = false;
-    g_stepMs = g_answerMs = 0;
+    g_stepMs = g_answerMs = g_stageMs = 0;
+    g_stageTries = 0;
+    g_hostGaveUp = false;
     g_nearId = g_farId = g_expect = 0;
     g_expectReason = 0;
     g_holes.clear();

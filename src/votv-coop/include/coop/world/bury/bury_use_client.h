@@ -55,5 +55,8 @@ uint32_t SendFill(uint32_t holeId, uint32_t ballEid);
 uint32_t FillsAsked();
 using AnswerHook = void (*)(uint32_t requestId, bool consumed, uint8_t reason);
 void SetAnswerHook(AnswerHook hook);
+// A hook told of each overlap of a ball with a hole copy this client's box PRE saw, before the ask is made (the hole's id, the ball's actor).
+using OverlapHook = void (*)(uint32_t holeId, void* ball);
+void SetOverlapHook(OverlapHook hook);
 
 }  // namespace coop::bury_use_client

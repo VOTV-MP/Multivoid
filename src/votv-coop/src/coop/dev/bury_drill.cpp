@@ -555,10 +555,16 @@ void OnClientGone(uint32_t id, uint32_t propEid) {
     if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientGone(id);
     if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || !g_hiddenSent || id != g_cliId || g_over) return;
     void* const prop = coop::element::LivePropActor(propEid);
-    if (!prop) return Verdict(RV::Outcome::Invalid, "the prop copy of eid %u is not on the client at the mound's end", propEid);
+    if (!prop) return Verdict(RV::Outcome::Fail, "the prop copy of eid %u is not on the client at the mound's end: the buried copy never crossed", propEid);
     const int hidden = ReadFlag(prop, L"bHidden"), collision = ReadFlag(prop, L"bActorEnableCollision");
     if (hidden == 0 && collision == 1) return Verdict(RV::Outcome::Pass, "the prop copy is shown and its collision is on at the mound's end");
     Verdict(RV::Outcome::Fail, "at the mound's end the prop copy reads hidden=%d collision=%d", hidden, collision);
+}
+
+// CLIENT: the lane's park of a grab mound ended with its prop absent (the prop drain's end): the prop never crossed.
+void OnClientParkLost(uint32_t id, uint32_t propEid) {
+    if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || g_over) return;
+    Verdict(RV::Outcome::Fail, "the grab mound %u's prop (eid %u) never arrived: the prop drain ended with the mound still parked for it", id, propEid);
 }
 
 // ---- the tick ----------------------------------------------------------------------------------------------------------------------
@@ -575,6 +581,7 @@ void SetHooks(bool host) {
         coop::bury_client::SetRowHook(&OnClientRow);
         coop::bury_client::SetBuriedHook(&OnClientBuried);
         coop::bury_client::SetGoneHook(&OnClientGone);
+        coop::bury_client::SetParkLostHook(&OnClientParkLost);
         coop::bury_client::SetDrainDoneHook(&OnClientDrainDone);
         coop::bury_client::SetSweepDoneHook(&OnClientSweepDone);
         coop::bury_client::SetIndexHook(&OnClientIndex);

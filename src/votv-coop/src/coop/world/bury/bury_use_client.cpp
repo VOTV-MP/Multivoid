@@ -69,6 +69,7 @@ uint32_t g_uses = 0, g_fills = 0, g_notLocal = 0, g_emptyHand = 0, g_noCapture =
 uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0, g_inFlight = 0, g_tableFull = 0, g_pledgeGone = 0;
 bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false, g_inFlightSaid = false, g_tableFullSaid = false;
 AnswerHook g_answerHook = nullptr;   // the hostile drill's and the bury drill's
+OverlapHook g_overlapHook = nullptr;   // the bury drill's fill_thrown arm
 
 // The dev row of the bury drill's fill_thrown arm: a thrown ball's overlap asks the host nothing, resolved once.
 bool FillAskOff() {
@@ -244,6 +245,7 @@ sg::Verdict OnOverlapPre(const sg::Call& call) {
     if (!DU::FillsHole(other)) return sg::Verdict::Run;   // the body does nothing for any other actor
     const uint32_t holeId = coop::bury_hole_client::IdOfCopy(call.object);
     if (holeId == 0) return sg::Verdict::Run;
+    if (g_overlapHook) g_overlapHook(holeId, other);
     AskFill(holeId, other);
     return sg::Verdict::Cancel;
 }
@@ -337,6 +339,8 @@ uint32_t SendFill(uint32_t holeId, uint32_t ballEid) {
 uint32_t FillsAsked() { return g_fills; }
 
 void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }
+
+void SetOverlapHook(OverlapHook hook) { g_overlapHook = hook; }
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);

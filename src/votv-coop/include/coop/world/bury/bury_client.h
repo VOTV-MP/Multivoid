@@ -59,6 +59,7 @@ using SweepDoneHook = void (*)();
 using IndexHook = void (*)();
 using AppliedHook = void (*)(uint32_t count, uint64_t digest);
 using PropBoundHook = void (*)(uint32_t eid, void* actor);
+using ParkLostHook = void (*)(uint32_t id, uint32_t propEid);   // the park of a grab mound ended with its prop absent (the prop drain's end)
 void SetRowHook(RowHook hook);
 void SetBuriedHook(BuriedHook hook);
 void SetGoneHook(GoneHook hook);
@@ -67,6 +68,7 @@ void SetSweepDoneHook(SweepDoneHook hook);
 void SetIndexHook(IndexHook hook);
 void SetAppliedHook(AppliedHook hook);
 void SetPropBoundHook(PropBoundHook hook);   // a prop copy of the host's bound (the dig_reveal arm's loot)
+void SetParkLostHook(ParkLostHook hook);
 
 // DEV-DRILL ONLY: the mounds this client holds for the host's rows (bound save-loaded copies and spawned ones, live now): their
 // count and the sum of bury_wire::PlaceHash of each row's own place, so a copy the near pass bound stands in the sum at the place
