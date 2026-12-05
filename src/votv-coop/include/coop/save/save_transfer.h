@@ -93,6 +93,10 @@ void SetSentObserver(SentFn fn);
 // Begin is in the transport (the total is known at the handover). A null fn: none.
 using BeginFn = void (*)(int slot, uint32_t totalBytes);
 void SetBeginObserver(BeginFn fn);
+
+// [dev] The bytes of `peerSlot`'s Save the host has handed to the transport so far, read from the stream's handle (the beacon's
+// own number); -1 when no Save stream is handed over for the slot. Host, game thread.
+int64_t SentBytesFor(int peerSlot);
 }  // namespace dev
 
 // Client side.

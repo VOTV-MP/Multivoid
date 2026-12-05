@@ -61,6 +61,10 @@ CFG_FLAG(content_dense_boards, "content_dense_boards", "dev", false, "VOTVCOOP_C
 CFG_FLAG(content_budget_off, "content_budget_off", "dev", false, "VOTVCOOP_CONTENT_BUDGET_OFF",
     "Developer red arm of the share leg (the HOST): never set. The lane runs unbudgeted: no picture waits for the egress budget, and "
     "the leg says FAIL when the joiner's Save runs past the 20% rule under the fan-out.")
+CFG_FLAG(content_share_measure, "content_share_measure", "dev", false, "VOTVCOOP_CONTENT_SHARE_MEASURE",
+    "Developer knob of the share leg (the HOST): the leg does not fail at the rejoin's 1.2x deadline. It says a Fact line every 10 s "
+    "while the rejoin's Save streams (the ms since its begin and the bytes sent so far), and at the Save's end the full ratio as "
+    "`MEASURE share.ratio`, then the leg's usual verdict. Off: the deadline fails the leg.")
 CFG_INT(content_hold_claim_rows_ms, "content_hold_claim_rows_ms", "dev", 0, 0, 60000, "VOTVCOOP_CONTENT_HOLD_CLAIM_ROWS_MS",
     "Developer knob of the cross leg (the CLIENTS, read when the lane installs): a verdict row of the claims base for a whiteboard "
     "key (`wb_`) waits this many ms before this client's mirror applies it, so two pen-downs that go out together meet the host "

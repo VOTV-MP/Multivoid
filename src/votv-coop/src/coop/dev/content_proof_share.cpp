@@ -5,10 +5,13 @@
 // the 20% rule of the sheet (section 7): the rejoin's rate of bytes over milliseconds within 1.2 times the first join's, which
 // the lane's egress budget keeps (content_budget.cpp); with content_dense_boards the boards are noise at the PNG bound, and
 // with content_budget_off (the red) the lane is unbudgeted and the leg says FAIL, at the rejoin's 1.2x deadline when its Save is
-// still streaming then, else at its end. It says INVALID when no fan-out stream ran against the rejoin's Save.
+// still streaming then, else at its end. It says INVALID when no fan-out stream ran against the rejoin's Save. With
+// content_share_measure the deadline does not fail the leg: a progress line every 10 s, then the `MEASURE share.ratio` line.
 
 #include "content_proof_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/object_content/kinds/whiteboard.h"
@@ -26,6 +29,7 @@ constexpr int kBoards = 4;
 constexpr int kInkRows = 300;            // rows of random width inked on each board, so its picture does not compress to nothing
 constexpr uint64_t kBumpEveryMs = 2200;  // past the lane's two seconds between two fan-outs of a board
 constexpr double kRule = 1.2;            // the join's rate within 20% of the join alone
+constexpr uint64_t kProgressEveryMs = 10000;   // content_share_measure: the progress line's period
 
 struct Sent {
     bool have = false;
@@ -56,6 +60,7 @@ struct State {
     bool cut = false;
     bool beginSaid = false;   // the rejoin's begin Fact line is printed
     double deadlineMs = 0;    // the rejoin's Save must have ended this long after its begin
+    uint64_t nextProgress = 0;   // content_share_measure: when the next progress line is due
     Sent base;             // the joiner's first Save, with no fan-out running
 };
 State g_sh;
@@ -80,6 +85,7 @@ void ShareEvent(const Ev& e) {
 
 void ShareTick(coop::net::Session& sess) {
     State& s = g_sh;
+    static const bool measure = coop::config::ResolveFlag(coop::config_registry::rows::content_share_measure);
     switch (s.st) {
     case 0: {
         const Sent a = g_sent[kJoiner];
@@ -118,6 +124,16 @@ void ShareTick(coop::net::Session& sess) {
                 Fact("the rejoin's Save begins: %u bytes, its 1.2x deadline %.0f ms after the begin", g.bytes, s.deadlineMs);
             }
             const uint64_t since = Now() - g.at;
+            if (measure) {
+                // content_share_measure: no deadline, a progress line every kProgressEveryMs until the Save's end.
+                if (Now() >= s.nextProgress) {
+                    s.nextProgress = Now() + kProgressEveryMs;
+                    Fact("the rejoin's Save streams: %llu ms after its begin, %lld of %u bytes sent",
+                         static_cast<unsigned long long>(since), static_cast<long long>(coop::save_transfer::dev::SentBytesFor(kJoiner)),
+                         g.bytes);
+                }
+                return;
+            }
             if (static_cast<double>(since) > s.deadlineMs)
                 Fail("share: the 20%% rule is broken: the rejoin's Save of %u bytes is still streaming %llu ms after its begin, "
                      "past its 1.2x deadline of %.0f ms", g.bytes, static_cast<unsigned long long>(since), s.deadlineMs);
@@ -130,6 +146,9 @@ void ShareTick(coop::net::Session& sess) {
         const double loaded = static_cast<double>(b.ms) / static_cast<double>(b.bytes);
         const double ratio = loaded / alone;
         const char* const word = ratio <= kRule ? "holds" : "is broken";
+        if (measure)
+            Fact("MEASURE share.ratio = %.2f (alone %lld ms for %u B, loaded %lld ms for %u B, fan-out streams %d)", ratio,
+                 static_cast<long long>(a.ms), a.bytes, static_cast<long long>(b.ms), b.bytes, s.streams);
         if (ratio <= kRule)
             Pass("share: the 20%% rule %s: ratio %.2f (alone %lld ms for %u B, with %d fan-out streams %lld ms for %u B)",
                  word, ratio, static_cast<long long>(a.ms), a.bytes, s.streams, static_cast<long long>(b.ms), b.bytes);

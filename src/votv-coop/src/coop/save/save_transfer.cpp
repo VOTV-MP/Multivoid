@@ -295,6 +295,12 @@ uint32_t HostSlotSerial() { return g_hostSlotSerial.load(std::memory_order_acqui
 namespace dev {
 void SetSentObserver(SentFn fn) { g_sentObserver = fn; }
 void SetBeginObserver(BeginFn fn) { g_beginObserver = fn; }
+
+int64_t SentBytesFor(int peerSlot) {
+    if (peerSlot < 1 || peerSlot >= coop::net::kMaxPeers || !g_host[peerSlot].handle.Valid()) return -1;
+    const B::SendStatus st = B::Status(g_host[peerSlot].handle);
+    return static_cast<int64_t>(st.sentBytes < st.totalBytes ? st.sentBytes : st.totalBytes);
+}
 }  // namespace dev
 
 void Install(coop::net::Session* session) {
