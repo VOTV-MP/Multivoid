@@ -6,6 +6,7 @@
 #include "coop/interactables/device_occupancy.h"  // RegisterFreeRev, AnnounceRev: the claims base's revision seams
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/object_content/kinds/whiteboard.h"
 #include "coop/player/players_registry.h"  // LocalPeerId: whose free it is
 #include "coop/player/roster_ledger.h"     // OccupiedCount: the peers a fan-out goes to
 #include "content_detail.h"                // co-located: the lane's own calls
@@ -54,6 +55,7 @@ void OnWorldChange() noexcept {
     detail::budget::Clear();
     detail::join::ClearHeld();
     detail::send::Clear();
+    whiteboard::OnWorldChange();
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) detail::join::ClearSlot(slot);
 }
 
@@ -88,6 +90,7 @@ bool IsHost() {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!detail::sink::Register()) UE_LOGE("object_content: the Picture type did not register -- no picture can cross");
+    whiteboard::Install();
     coop::device_occupancy::RegisterFreeRev(&OnFreeRev);
     if (!ue_wrap::save_to_slot_hook::AddWritten(&OnWorldSaveWritten))
         UE_LOGE("object_content: the save-written list is full -- a stale join is owed every board changed this session");
@@ -97,6 +100,7 @@ void Tick() {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     EnsureListeners();
+    whiteboard::Tick();
     const uint64_t now = coop::net::NowMs();
     detail::sink::DrainStrikes();
     detail::sink::FlushTally(now);

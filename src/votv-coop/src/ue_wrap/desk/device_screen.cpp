@@ -222,16 +222,6 @@ std::wstring SatKey(void* panel) {
     return key;
 }
 
-std::wstring PropKey(const wchar_t* prefix, void* prop) {
-    const std::wstring propKey = ue_wrap::prop::GetKeyString(prop);
-    if (propKey.empty() || propKey == L"None") return {};   // None is the FName of a prop with no Key
-    uint64_t h = 1469598103934665603ull;
-    for (wchar_t ch : propKey) { h ^= static_cast<uint16_t>(ch); h *= 1099511628211ull; }
-    wchar_t key[32]{};
-    swprintf_s(key, L"%ls%016llx", prefix, static_cast<unsigned long long>(h));
-    return key;
-}
-
 // Resolve the owning actor of a per-instance widget by matching the device's
 // widget backref field over the (few) live instances. Edge-rate only (claim
 // classification), never per-tick.
@@ -255,6 +245,16 @@ struct SavedAim {
 SavedAim g_saved;
 
 }  // namespace
+
+std::wstring PropKey(const wchar_t* prefix, void* prop) {
+    const std::wstring propKey = ue_wrap::prop::GetKeyString(prop);
+    if (propKey.empty() || propKey == L"None") return {};   // None is the FName of a prop with no Key
+    uint64_t h = 1469598103934665603ull;
+    for (wchar_t ch : propKey) { h ^= static_cast<uint16_t>(ch); h *= 1099511628211ull; }
+    wchar_t key[32]{};
+    swprintf_s(key, L"%ls%016llx", prefix, static_cast<unsigned long long>(h));
+    return key;
+}
 
 bool EnsureResolved() {
     ResolvePass();

@@ -656,6 +656,9 @@ msgstr "[[Filter by name]]"
 msgid "Finding a route to %s"
 msgstr "[[Finding a route to %s]]"
 
+msgid "Finish saving your other board first."
+msgstr "[[Finish saving your other board first.]]"
+
 msgid "Free camera"
 msgstr "[[Free camera]]"
 
@@ -1304,6 +1307,9 @@ msgstr "[[Snow]]"
 msgid "Someone else has that item."
 msgstr "[[Someone else has that item.]]"
 
+msgid "Someone else is drawing on this board."
+msgstr "[[Someone else is drawing on this board.]]"
+
 msgid "Something was sent before the identity was proved."
 msgstr "[[Something was sent before the identity was proved.]]"
 
@@ -1654,6 +1660,9 @@ msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, 
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
 msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on.]]"
+
+msgid "This board is still being saved."
+msgstr "[[This board is still being saved.]]"
 
 msgid "This key holds your body skin -- if the winning value is not the one you expect, keep the other line."
 msgstr "[[This key holds your body skin -- if the winning value is not the one you expect, keep the other line.]]"

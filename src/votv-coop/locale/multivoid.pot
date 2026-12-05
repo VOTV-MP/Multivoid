@@ -824,6 +824,10 @@ msgstr ""
 msgid "Finding a route to %s"
 msgstr ""
 
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Finish saving your other board first."
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Free camera"
 msgstr ""
@@ -1626,6 +1630,10 @@ msgstr ""
 msgid "Someone else has that item."
 msgstr ""
 
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Someone else is drawing on this board."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "Something was sent before the identity was proved."
 msgstr ""
@@ -2085,6 +2093,10 @@ msgstr ""
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
+msgstr ""
+
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "This board is still being saved."
 msgstr ""
 
 #: src/ui/config_review_panel.cpp

@@ -14,6 +14,7 @@
 
 #include "ue_wrap/core/field_io.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
@@ -85,6 +86,17 @@ bool ReadImage(void* surface, Image& out, uint8_t encoding);
 // The board's render target through LowEntry's TextureRenderTarget2DToBytes with a given format byte and quality (1 = PNG and
 // 2 = JPEG by the measure drill's reading). False when the call is absent or did not run.
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out);
+
+// How DrawImage ended. Unavailable: a function it needs did not resolve. NoCanvas: no render target, or its canvas did not
+// open (the board is untouched). NoDecode: the engine's decoder returned no texture, or the call faulted. DrawFailed: the
+// canvas opened and the draw did not run.
+enum class DrawResult : uint8_t { Drawn, Unavailable, NoCanvas, NoDecode, DrawFailed };
+
+// Decodes a PNG with LowEntry's BytesToImage and draws it over the whole render target of `surface`, `width` x `height`
+// pixels, in one canvas (K2_DrawTexture, opaque blend: the picture replaces what the target held). The decoded texture is
+// referenced by nothing afterwards and goes to the next garbage collection. A fault inside the engine's decoder is
+// absorbed by the ProcessEvent firewall and answered NoDecode. Game thread.
+DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height);
 
 // KismetRenderingLibrary's FlushRenderingCommands, called when the class exposes it as a UFunction; false when it does not.
 bool FlushRenderThread();

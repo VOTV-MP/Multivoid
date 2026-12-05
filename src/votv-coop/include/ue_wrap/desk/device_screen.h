@@ -50,6 +50,10 @@ void* ReadActiveInterface(void* player);
 // Empty for any other widget (prop inventory / texture picker are NOT devices).
 std::wstring ClassifyWidgetClaimKey(void* widget);
 
+// The claim key of a keyed prop under `prefix` ("note_", "draw_", "wb_"): the prefix and 16 hex digits of the FNV-1a of
+// the prop's Key string. Empty for a null prop, a prop with no Key and one whose Key is None. Game thread.
+std::wstring PropKey(const wchar_t* prefix, void* prop);
+
 // Classify an AIMED ACTOR into the claim key its E-press would enter (the
 // deny-gate side): analogDScreenTest_C -> "desk", panel_SATconsole_C ->
 // "sat_<hash of its name>", panel_radar_C -> "radar", panel_reactor_C -> "reactor", laptop_C /

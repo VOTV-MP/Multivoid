@@ -271,6 +271,9 @@ set(VOTVCOOP_SOURCES
     src/coop/object_content/content_sink.cpp
     src/coop/object_content/content_state.cpp
     src/coop/object_content/formats/png.cpp
+    src/coop/object_content/kinds/whiteboard.cpp
+    src/coop/object_content/kinds/whiteboard_index.cpp
+    src/coop/object_content/kinds/whiteboard_lane.cpp
     src/coop/session/session_join.cpp
     src/coop/session/session_manager.cpp
     src/coop/session/join_beacon.cpp

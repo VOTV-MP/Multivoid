@@ -33,7 +33,8 @@ struct Table {
     void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr, *transformPoint = nullptr;
     void *begin = nullptr, *end = nullptr, *draw = nullptr, *readRaw = nullptr, *toBytes = nullptr;
     void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr, *createRt = nullptr;
-    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes, pCreate;
+    void *toImage = nullptr, *drawTex = nullptr;
+    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes, pCreate, pImage, pDrawTex;
     bool failed = false;
 };
 Table g;
@@ -79,7 +80,9 @@ bool Resolve1() {
         g.createRt = R::FindFunction(krl, L"CreateRenderTarget2D");
     }
     if (canvas) g.draw = R::FindFunction(canvas, L"K2_DrawMaterialTriangle");
+    if (canvas) g.drawTex = R::FindFunction(canvas, L"K2_DrawTexture");
     if (le) g.toBytes = R::FindFunction(le, L"TextureRenderTarget2DToBytes");
+    if (le) g.toImage = R::FindFunction(le, L"BytesToImage");
     if (g.initDraw) g.pInit = R::FunctionParams(g.initDraw);
     if (g.makeTris) g.pMake = R::FunctionParams(g.makeTris);
     if (g.lineTrace) g.pTrace = R::FunctionParams(g.lineTrace);
@@ -90,6 +93,8 @@ bool Resolve1() {
     if (g.readRaw) g.pRaw = R::FunctionParams(g.readRaw);
     if (g.toBytes) g.pBytes = R::FunctionParams(g.toBytes);
     if (g.createRt) g.pCreate = R::FunctionParams(g.createRt);
+    if (g.toImage) g.pImage = R::FunctionParams(g.toImage);
+    if (g.drawTex) g.pDrawTex = R::FunctionParams(g.drawTex);
     const bool ok = g.offSurface >= 0 && g.offRt >= 0 && g.offPlane >= 0 && g.offRes >= 0 && g.offLast >= 0 &&
                     g.offPoint >= 0 && g.offVec1 >= 0 && g.offVec2 >= 0 && g.offMat >= 0 && g.krlCdo && g.initDraw &&
                     g.makeTris && g.lineTrace && g.transformPoint && g.offCanvas >= 0 && g.activeOff >= 0 && Enough(g.pTrace, 2) && Enough(g.pXform, 2) && g.begin && g.end && g.draw && Enough(g.pInit, 2) && Enough(g.pMake, 2) &&
@@ -294,6 +299,46 @@ bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uin
     if (bytes.data) out.assign(bytes.data, bytes.data + static_cast<size_t>(bytes.num));
     if (bytes.data) R::EngineFree(bytes.data);
     return true;
+}
+
+DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t width, int32_t height) {
+    if (!Resolve1() || !g.toImage || !g.drawTex || !g.leCdo || !Enough(g.pImage, 4) || !Enough(g.pDrawTex, 9) || !surface ||
+        !R::IsLive(surface) || !bytes || len == 0 || len > static_cast<size_t>(INT32_MAX))
+        return DrawResult::Unavailable;
+    void* const rt = RtOf(surface);
+    if (!rt) return DrawResult::NoCanvas;
+    // LowEntry's ELowEntryImageFormat: PNG is 1 (the format the board's own encoder writes, TextureRenderTarget2DToBytes).
+    const uint8_t png = 1;
+    const int32_t index = 0;
+    const int32_t length = static_cast<int32_t>(len);
+    // The array is ours and the call only reads it: a view of the caller's bytes, never freed by the engine.
+    const ue_wrap::field_io::TArrayView array{const_cast<uint8_t*>(bytes), length, length};
+    ParamFrame decode(g.toImage);
+    if (!decode.valid() || !Put(decode, g.pImage, 0, &array, sizeof(array)) || !Put(decode, g.pImage, 1, &png, 1) ||
+        !Put(decode, g.pImage, 2, &index, sizeof(index)) || !Put(decode, g.pImage, 3, &length, sizeof(length)) ||
+        !Call(g.leCdo, decode))
+        return DrawResult::NoDecode;
+    void* const texture = decode.Get<void*>(L"ReturnValue");
+    if (!texture || !R::IsLive(texture)) return DrawResult::NoDecode;
+    Canvas canvas;
+    if (!BeginCanvasOn(surface, rt, canvas)) return DrawResult::NoCanvas;
+    // The arguments of the game's own picture draws (prop_paper_drawable, d_window): the whole target, the texture's whole
+    // area, white, no rotation; the blend is opaque so the target takes the picture's pixels as they are.
+    const float origin[2] = {0.f, 0.f};
+    const float size[2] = {static_cast<float>(width), static_cast<float>(height)};
+    const float unit[2] = {1.f, 1.f};
+    const float white[4] = {1.f, 1.f, 1.f, 1.f};
+    const uint8_t opaque = 0;
+    const float rotation = 0.f;
+    const float pivot[2] = {0.5f, 0.5f};
+    ParamFrame f(g.drawTex);
+    const bool drawn = f.valid() && Put(f, g.pDrawTex, 0, &texture, sizeof(texture)) && Put(f, g.pDrawTex, 1, origin, sizeof(origin)) &&
+                       Put(f, g.pDrawTex, 2, size, sizeof(size)) && Put(f, g.pDrawTex, 3, origin, sizeof(origin)) &&
+                       Put(f, g.pDrawTex, 4, unit, sizeof(unit)) && Put(f, g.pDrawTex, 5, white, sizeof(white)) &&
+                       Put(f, g.pDrawTex, 6, &opaque, 1) && Put(f, g.pDrawTex, 7, &rotation, sizeof(rotation)) &&
+                       Put(f, g.pDrawTex, 8, pivot, sizeof(pivot)) && Call(canvas.canvas, f);
+    EndCanvas(surface, canvas);  // the canvas opened is always closed
+    return drawn ? DrawResult::Drawn : DrawResult::DrawFailed;
 }
 
 bool FlushRenderThread() {
