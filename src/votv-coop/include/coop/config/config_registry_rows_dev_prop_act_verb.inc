@@ -57,3 +57,13 @@ CFG_ENUM(pd_measure, "pd_measure", "dev", "off", "off|nest|bottle|skull|bench", 
     "a lethal impactDamage. skull: a non-lethal fireDamage, then ignite(60) unless fire alone birthed the wendigo, then a lethal "
     "fireDamage if it is still there. bench: a lethal impactDamage on a plain prop, the control. The run ends at the host's "
     "`[PD-MEASURE] <tag> MEASURED` line; only a client that never binds the prop says `rig: VERDICT pd-measure INVALID`.")
+CFG_ENUM(crate_measure, "crate_measure", "dev", "off", "off|host|client", "VOTVCOOP_CRATE_MEASURE",
+    "Measure (the host and the first client, the same value; no verdict): the arir crate's alarm run alone. The host spawns "
+    "`prop_arirContainer_v2_C` 3 m before its player and the client binds its copy. host: the host calls the crate's ubergraph at "
+    "entry 1955 (the alarm leg, no player read) on its own copy and logs `[CRATE-MEASURE]` lines: each entry the graph reaches with "
+    "the `alarm` field, every actor born in the first 2 s (class, place), the alarm cue's IsActive at 0.2 s and 11 s, the host's "
+    "control rotation before and 0.5 s after (a change is the jerk), and `host MEASURED alarm=<a> born=<n> jerk=<0|1> off_at=<s>`. "
+    "client: the client is walked to its copy by the director and presses the game's own actionOptionIndex, and logs the entries "
+    "its copy's graph runs, its own control rotation and its births, ending `client MEASURED entries=<list> jerk=<0|1> born=<n>`. "
+    "The run ends at that line; only a copy that never binds says `rig: VERDICT crate-measure INVALID`. Not with "
+    "prop_act_verb_drill or pd_measure: all three read the marker tag kPropActVerb.")
