@@ -24,12 +24,13 @@ namespace coop::bury_client {
 // in is parked until that prop's copy is applied, and then the game's own buryItem is called once with it. An end destroys the
 // bound copy. A pull-out replays the reveal's prop part on the copy (pullOut, the hole's own setPropProps, digUp); the end
 // follows on the same ordered lane. An op naming an id the client never bound is dropped and counted.
-// The drain-done sweeps every local mound no row took (a save-loaded mound the host no longer has), unless more than half of the
-// client's own were left unbound: that is a bind-key mismatch, and nothing is destroyed.
+// The drain-done places the held rows (100 a tick), then sweeps every local mound no row took (a save-loaded mound the host no
+// longer has), unless more than half of the client's own were left unbound: that is a bind-key mismatch, and nothing is destroyed.
 void OnMessage(const coop::bury_wire::Message& msg);
 
 // Every net-pump tick (CLIENT): forgets another world's table, takes the index of the save-loaded copies at this client's announce,
-// buries the props bound since the last tick, and destroys 100 swept copies.
+// buries the props bound since the last tick, places up to 100 rows held for the drain-done (the sweep starts after the last), and
+// destroys 100 swept copies.
 void Tick();
 
 // remote_prop::RegisterPropMirror bound `actor` as the prop of element `eid`: a mound parked for it buries it at the next tick, or at

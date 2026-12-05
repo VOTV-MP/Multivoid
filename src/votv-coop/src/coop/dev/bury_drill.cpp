@@ -89,6 +89,7 @@ const char* ArmName(Arm a) {
 
 bool g_started = false, g_over = false, g_hooked = false;
 uint64_t g_nextPoll = 0, g_liveMs = 0, g_readyMs = 0;   // g_readyMs: the client's world was announced
+uint64_t g_waitMs = 0;   // the host first saw slot 1 world-ready while the forced wait held its drain-done
 bool g_hostLive = false;       // the host's drain of slot 1 is done
 bool g_clientDrained = false;  // the client applied the host's drain-done
 bool g_nearStaged = false;     // the client moved one save-loaded mound 1 cm in the world numbered g_nearWorld (the join arm)
@@ -485,6 +486,14 @@ void HostTick(coop::net::Session& s, uint64_t now) {
     }
     // The forcing row bury_force_wait needs a grab mound on the host before the joiner's drain: the pulled arm's own staging.
     if (ArmOfRow() == Arm::Join && ForceWaitRow() && !g_pulledStaged && !g_hostLive) return StagePulled();
+    // The forced wait ends at the prop lane's bracket: a drain-done that does not go within the bound after the slot is world-ready
+    // says INVALID (the hold never ended), never PASS or FAIL.
+    if (ArmOfRow() == Arm::Join && ForceWaitRow() && g_pulledStaged && !g_hostLive && s.IsSlotWorldReady(1)) {
+        if (g_waitMs == 0) g_waitMs = now;
+        if (now - g_waitMs > kBoundMs)
+            return Verdict(RV::Outcome::Invalid, "the host's drain-done never went within %llu s of the slot being world-ready",
+                           static_cast<unsigned long long>(kBoundMs / 1000));
+    }
     if (!g_hostLive || !s.IsSlotWorldReady(1)) return;
     if (now - g_liveMs > kBoundMs) return Verdict(RV::Outcome::Invalid, "no report from the client within %llu s of the drain",
                                                   static_cast<unsigned long long>(kBoundMs / 1000));
@@ -541,7 +550,7 @@ void Tick(coop::net::Session* s) {
 void OnDisconnect() {
     g_started = g_over = g_hooked = false;
     g_hostLive = g_clientDrained = false;
-    g_nextPoll = g_liveMs = g_readyMs = 0;
+    g_nextPoll = g_liveMs = g_readyMs = g_waitMs = 0;
     g_expectN = 0;
     for (Expect& e : g_expect) e = Expect{};
     g_reported = false;

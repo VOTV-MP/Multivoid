@@ -72,6 +72,10 @@ struct Deferred {
 };
 std::vector<Deferred> g_deferred;
 std::unordered_map<uint32_t, size_t> g_deferredAt;   // row id -> its index in g_deferred
+size_t g_deferredHead = 0;                           // the rows before it are placed
+bool g_drainPending = false;                         // the drain-done is applied, its held rows are still being placed
+uint32_t g_drainHostRows = 0;
+constexpr size_t kPlacePerTick = 100;
 uint32_t g_endedBeforeBind = 0;                      // deferred rows the host ended before the drain-done: never made
 size_t g_indexTotal = 0;      // the copies the index began with
 bool g_indexBuilt = false;
@@ -139,6 +143,8 @@ void SyncWorld() {
     for (auto& list : g_unbound) list.clear();
     g_deferred.clear();
     g_deferredAt.clear();
+    g_deferredHead = 0;
+    g_drainPending = false;
     g_endedBeforeBind = 0;
     g_indexTotal = 0;
     g_indexBuilt = false;
@@ -466,28 +472,47 @@ void DrainSweep() {
     if (g_sweepHook) g_sweepHook();
 }
 
-// The rows held for the drain-done: each takes the near pass's copy or is spawned, and a pull-out the host sent meanwhile is replayed
-// on it. Every row's exact match was taken as it arrived, so a copy here is one no row names by its place.
-void ResolveDeferred() {
-    if (g_deferred.empty()) return;
-    std::vector<Deferred> rows;
-    rows.swap(g_deferred);
-    g_deferredAt.clear();
-    ListUnbound();
-    for (const Deferred& d : rows) {
+// The rows held for the drain-done: each takes the near pass's copy or is spawned (up to kPlacePerTick of them a tick, as the sweep
+// is paced), and a pull-out the host sent meanwhile is replayed on it. Every row's exact match was taken as it arrived, so a copy
+// here is one no row names by its place. A row leaves g_deferredAt as it is placed, so an end or a pull-out of its id then finds its
+// bound copy. True when none is left.
+bool PlaceDeferred() {
+    size_t placed = 0;
+    while (g_deferredHead < g_deferred.size() && placed < kPlacePerTick) {
+        const Deferred d = g_deferred[g_deferredHead++];
+        g_deferredAt.erase(d.row.id);
         if (d.gone) {
             ++g_endedBeforeBind;
             continue;
         }
         Place(d.row, true);
+        ++placed;
         if (d.pulled) ApplyPulled(d.row.id);
+    }
+    if (g_deferredHead < g_deferred.size()) return false;
+    g_deferred.clear();
+    g_deferredAt.clear();
+    g_deferredHead = 0;
+    return true;
+}
+
+void FinishDrainDone();
+
+// The drain-done: the held rows are placed (paced), then the sweep of every local mound no row took (100 a tick), unless most of
+// this client's own were left over. A row that arrives while the placing runs joins it.
+void ApplyDrainDone(uint32_t hostRows) {
+    BuildIndex();
+    if (!g_deferred.empty()) ListUnbound();
+    g_drainPending = true;
+    g_drainHostRows = hostRows;
+    if (PlaceDeferred()) {
+        g_drainPending = false;
+        FinishDrainDone();
     }
 }
 
-// The sweep: every local mound no row took ends (100 a tick), unless most of this client's own were left over.
-void ApplyDrainDone(uint32_t hostRows) {
-    BuildIndex();
-    ResolveDeferred();
+void FinishDrainDone() {
+    const uint32_t hostRows = g_drainHostRows;
     std::vector<void*> left;
     for (Held& h : g_held)
         if (!h.taken)
@@ -588,7 +613,12 @@ void Tick() {
         if (gm && coop::net_pump::IsInAnnouncedWorld(gm)) BuildIndex();
     }
     if (!g_propReady.empty()) DrainPropReady();
-    DrainSweep();
+    if (g_drainPending && PlaceDeferred()) {   // the sweep starts in the call that spends the last held row
+        g_drainPending = false;
+        FinishDrainDone();
+        return;
+    }
+    if (!g_drainPending) DrainSweep();
 }
 
 void OnPropBound(uint32_t eid, void* actor) {
