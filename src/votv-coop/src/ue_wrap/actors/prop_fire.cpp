@@ -114,6 +114,11 @@ bool PropBurning(void* prop) {
     return (*(static_cast<const uint8_t*>(flame) + byteOff) & mask) != 0;
 }
 
+bool IsFlammableComponent(void* obj) {
+    void* const cls = obj ? reflection::ClassOf(obj) : nullptr;
+    return cls && reflection::NameEquals(reflection::NameOf(cls), L"comp_flammable_C");
+}
+
 void* FlammableOwner(void* component) {
     static reflection::InstanceOffset kOwner{L"owner"};
     const int32_t off = component ? kOwner.Of(component) : -1;

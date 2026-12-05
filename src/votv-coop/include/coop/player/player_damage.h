@@ -9,8 +9,8 @@
 // on every machine, whoever the caller is. On the host, a cancelled `addDamage` or `punch` whose caller
 // is a creature of a parked family (coop/creatures/creature_hit.h) is delivered to the puppet's peer
 // (coop/player/player_hit.h), which runs the same verb on its own player; so is a cancelled `addDamage` or `ignite`
-// whose caller is a cremator, as a CrematorHit (coop/player/cremator_hit.h), and the host does not earn the cremator
-// achievement for a puppet's burn.
+// whose caller is a cremator, or an `ignite` whose caller is a fire's flammable component (the host's fire reaching the body),
+// as a CrematorHit (coop/player/cremator_hit.h), and the host does not earn the cremator achievement for a puppet's burn.
 
 #pragma once
 
@@ -41,6 +41,10 @@ uint32_t RefusedAchievements();
 // [dev], for the drill alone. The hits delivered to a peer: every call of player_hit::Deliver this
 // watch made. Any thread.
 uint32_t DeliveredCount();
+
+// [dev], for the drill alone. The ignites on a peer's puppet whose caller was a fire's flammable and that were delivered to its
+// owner as a CrematorHit. Any thread.
+uint32_t FireHitsDelivered();
 
 // [dev], for the drill alone. On a client, the calls of addDamage or punch on this machine's own player
 // whose caller was a creature of a parked family and that player_hit's apply did not make: a mirror

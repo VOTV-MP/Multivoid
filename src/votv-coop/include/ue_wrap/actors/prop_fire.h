@@ -30,6 +30,9 @@ bool HasOwnFlame(void* prop);
 // (HasOwnFlame) that field. False for a prop whose flame is gone or that declares none. Game thread.
 bool PropBurning(void* prop);
 
+// Whether `obj` is a flammable component (comp_flammable_C), by its class's name. Game thread.
+bool IsFlammableComponent(void* obj);
+
 // The actor a flammable component (comp_flammable_C) burns, its `owner`; null when the component has none. Game thread.
 void* FlammableOwner(void* component);
 

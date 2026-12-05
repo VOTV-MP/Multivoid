@@ -27,10 +27,10 @@ struct CrematorHitPayload;
 namespace coop::cremator_hit {
 
 // Host: send a cremator's hit to peer `slot` (a client's slot, 1 and up). `key` is the cremator's lane key,
-// `verb` a kCrematorHitVerb*, `igniteSeconds` is the ignite verb's fuel and is not read for damage. One reliable send
-// per hit, never coalesced. True when the hit was handed to the session's send; false when nothing was sent (an empty
-// or over-long key, a bad slot, or the session refused: a slot that is not world-ready, a full backlog), each counted
-// and said once per reason. Game thread.
+// `verb` a kCrematorHitVerb*, `igniteSeconds` is the ignite verb's fuel and is not read for damage. A fire's ignite has no
+// cremator and sends an empty `key`; a damage needs one. One reliable send per hit, never coalesced. True when the hit was
+// handed to the session's send; false when nothing was sent (an over-long key, an empty one for a damage, a bad slot, or the
+// session refused: a slot that is not world-ready, a full backlog), each counted and said once per reason. Game thread.
 bool Deliver(coop::net::Session& session, uint8_t slot, const std::wstring& key, uint8_t verb, float igniteSeconds);
 
 // Client: the wire, checked by the dispatcher for its role, sender, size, verb and key length. A non-finite or

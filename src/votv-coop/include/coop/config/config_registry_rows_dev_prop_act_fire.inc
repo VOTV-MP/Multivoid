@@ -6,3 +6,7 @@ CFG_FLAG(fire_client_runs_on, "fire_client_runs_on", "dev", false, "VOTVCOOP_FIR
     "Developer red arm of the fire drill's fire arm (the CLIENT): never set. A client's copy of a burning prop runs its own fire "
     "(the flammable's tick, spread, ignite and extinguish are not cancelled), so the drill must say FAIL at the first copy tick or "
     "spread that runs.")
+CFG_FLAG(fire_player_off, "fire_player_off", "dev", false, "VOTVCOOP_FIRE_PLAYER_OFF",
+    "Developer red arm of the fire drill's fireplayer arm (the HOST): never set. The host's fire that reaches a client's puppet is "
+    "not delivered to that client (its ignite is refused on the puppet and no hit is sent), so the client's own player never burns "
+    "and the drill must say FAIL (the host's fire reached the puppet and no hit was delivered to its owner).")

@@ -1428,7 +1428,8 @@ enum class ReliableKind : uint16_t {
     CrematorIntent = 227,
     // HOST->OWNER: a cremator on the host hurt this peer's puppet, and the peer's own machine applies it to its own
     // player. Verb 0 is the machine's damage call (the owner decides the amount: the Blueprint's own split on its
-    // health), verb 1 its ignite (igniteSeconds, clamped by the receiver). The key is the cremator's lane key, which
+    // health), verb 1 its ignite (igniteSeconds, clamped by the receiver); a fire on the host that reaches the puppet sends the ignite
+    // too, with an empty key. The key is the cremator's lane key, which
     // the owner's copy resolves. Host-authored: a client's copy is refused at the host's receive edge; sent to one
     // slot, never relayed; Default lane, not pre-world. Late join: none, a hit is an act and the machine hits again
     // each second. PROVISIONAL number, final at landing. CrematorHitPayload.
