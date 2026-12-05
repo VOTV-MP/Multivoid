@@ -497,6 +497,7 @@ set(VOTVCOOP_SOURCES
     src/coop/commands/command_sync.cpp
     src/harness/harness.cpp
     src/harness/session_runtime.cpp
+    src/harness/session_selftests.cpp
     src/harness/join_leave.cpp
     src/harness/pump.cpp
     src/harness/world_boot.cpp

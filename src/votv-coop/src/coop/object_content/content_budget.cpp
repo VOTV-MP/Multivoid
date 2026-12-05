@@ -9,6 +9,9 @@
 // quarter of what is left: a picture charged to them keeps them busy for the time it takes at that quarter, so a board's
 // fan-out interval scales with its bytes times the peers it goes to. Delivery, not a paced rate, because delivery cannot
 // exceed the uplink and stays honest under any send-rate law (SendRateControl::GoodputSumBps). Game thread.
+//
+// Divergence from MTA, which rates each connection on its own (CLatentSendQueue.cpp:66-75): ours shares the host's uplink, the
+// real bottleneck, measured as one GNS token bucket per process.
 #include "coop/object_content/content_detail.h"
 
 #include "coop/object_content/content_dev.h"   // Red().budgetOff

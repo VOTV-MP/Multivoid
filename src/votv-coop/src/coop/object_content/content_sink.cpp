@@ -61,6 +61,8 @@ Strike StrikeOf(FormatResult r) {
     }
 }
 
+// Three strikes end a client, where MTA ends the connection at the first receive error (CLatentReceiver.cpp:48-56): an honest
+// encoder never errs, and three keeps one bad frame from costing a player the session.
 constexpr int kStrikesToKick = 3;
 // The decode failures of a walk that passed that are free in one person's host session: an honest encoder's output never
 // fails the engine's decoder, so five bound what a hostile sender can make the host's decoder read.
@@ -156,7 +158,8 @@ struct Validated {
 
 // What a refused or failed picture of a client's is answered with: the host's own picture of the object, in the sender's
 // send set (a peer keeps no picture of its own to revert to, and reads nothing back at its pen-down), charged to the
-// sender's own share of the budget.
+// sender's own share of the budget. MTA sends the refused writer the server's value alone, at once (CGame.cpp:2774-2790);
+// ours is a queued stream under the lane's budget, one at a time per peer.
 void AnswerWithBoard(int slot, BoardKey b) {
     if (slot >= 1) join::Enqueue(slot, b, slot, true);
 }
@@ -326,7 +329,8 @@ Applied ApplyCopy(const Copy& c) {
     // The host's copy waits for the host's announce of its revision: a bulk stream reaches this peer before the reliable
     // inbox, so the claim rows the host sent ahead of the picture may not be mirrored yet, and the announce travels behind
     // them on the ordered Default lane. Every apply of a held copy passes here too. A kind with no claim key is never
-    // announced and applies on receipt.
+    // announced and applies on receipt. MTA sends element data inline in its one ordered join stream (CGame.cpp:1371-1500), so
+    // nothing arrives early; ours orders by the Default lane's announce.
     if (c.src < 0 && (!a || Announces(*a)) && !state::Heard(c.board, c.rev)) return Applied::WaitAnnounce;
     void* const obj = a ? a->resolve(c.board.key) : nullptr;
     if (!obj) return Applied::WaitNoObject;

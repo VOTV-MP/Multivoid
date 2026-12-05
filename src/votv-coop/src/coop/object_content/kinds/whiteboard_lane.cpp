@@ -309,7 +309,8 @@ void WbEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t reason) {
 }
 
 // HOST: the claims base ended, refused or lost a peer's claim of a board: the host's picture of the board goes to that peer, so
-// whatever it drew over the host's value is pushed back (the claims base calls this after the verdict is queued).
+// whatever it drew over the host's value is pushed back (the claims base calls this after the verdict is queued). MTA's
+// push-back is the same shape (CGame.cpp:2774-2790), sent at once; ours is queued under the budget.
 void WbHostVerdict(const wchar_t* claimKey, uint8_t slot, uint8_t, uint8_t) {
     Key key = 0;
     if (!ParseClaimKey(claimKey, key)) return;

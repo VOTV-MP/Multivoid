@@ -153,6 +153,7 @@ void Cache(BoardKey b, B::BytesPtr bytes, uint32_t rev, uint64_t nowMs) {
     x.lastCaptureMs = nowMs;
 }
 
+// The fan-out leaves the author out, as MTA's relay of an element-data write leaves its source player out (CGame.cpp:2766-2768).
 void MarkChanged(BoardKey b, int author) {
     Board& x = g_boards[b];
     x.dirty = true;
@@ -223,6 +224,8 @@ void Settle(BoardKey b) {
     it->second.applied = it->second.announced;
 }
 
+// Divergence from MTA, whose server takes an element-data write last-write-wins and checks no version (CGame.cpp:2715-2790):
+// the host numbers each picture, and a pen-down waits for the host's copy of the newest one.
 bool GateBlocked(BoardKey b, uint64_t nowMs, int peers) {
     if (dev::Red().revOff) return false;   // the drill's red (never set in play): no pen-down waits for the host's copy
     const auto it = g_boards.find(b);

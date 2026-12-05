@@ -4,6 +4,8 @@
 // one stream at a time, the next on the previous one's End, a newer entry of the same object replacing a queued one. A
 // joiner's set is filled at its world-ready from the revisions newer than its save's snapshot; a change fans out into every
 // ready peer's set; a refused picture is answered by putting the host's own into the sender's.
+// Announce-before-apply is ours: MTA orders everything in one stream (CGame.cpp:1371-1500, element data inline), ours orders by the
+// Default lane, which the announce rides.
 // CLIENT: a copy that cannot land yet is HELD -- its object has not been born, a local canvas is open on it, or the host has
 // not yet announced its revision here (the claim rows it sent before the announce are then mirrored: Default is ordered) --
 // at most kHeldMax of them and kHeldMaxBytes, and lands when the object's birth is announced, its kind learns its key, the

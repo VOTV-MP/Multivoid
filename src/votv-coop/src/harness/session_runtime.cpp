@@ -11,17 +11,11 @@
 #include "ue_wrap/core/walk_timer.h"
 #include "harness/join_leave.h"
 #include "harness/pump.h"
+#include "harness/session_selftests.h"
 #include "harness/world_boot.h"
 
-#include "coop/atomic_file/atomic_file.h"
-#include "coop/bug_report/report_core.h"
-#include "coop/build_trust/build_trust.h"
-#include "coop/commands/commands_selftest.h"
-#include "coop/comms/chat_rate.h"
-#include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
 #include "coop/creatures/npc_sync.h"
-#include "coop/creatures/walker_target_rule.h"
 #include "coop/dev/dev_gate.h"
 #include "coop/dev/force_weather.h"
 #include "coop/dev/hotbar_icon_probe.h"
@@ -36,41 +30,18 @@
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/seen_players.h"
 #include "coop/net/session.h"
-#include "coop/element/intent_authority.h"
-#include "coop/element/portable_identity.h"
-#include "coop/element/quiescence_drain.h"
-#include "coop/net/connect_history.h"
-#include "coop/net/intent_queue.h"
-#include "coop/net/latest_wins.h"
-#include "coop/net/lobby_password.h"
-#include "coop/net/lobby_proof.h"
-#include "coop/net/peer_admission.h"
-#include "coop/net/peer_identity.h"
-#include "coop/net/stream_slot.h"
-#include "coop/net/apply_pause.h"
-#include "coop/net/bulk/bulk_selftest.h"
-#include "coop/object_content/content.h"
 #include "coop/permissions/permission_host.h"
-#include "coop/permissions/permissions_selftest.h"
-#include "coop/player/hand_history.h"
 #include "coop/player/movement_ledger.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster.h"
-#include "coop/player/stat_orders_wire.h"
-#include "coop/props/container_birth.h"
-#include "coop/props/container_park.h"
-#include "coop/props/container_act_host.h"
-#include "coop/creatures/kerfur_command_wire.h"
-#include "coop/props/prop_act_host.h"
 #include "coop/props/prop_lifecycle.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/trash_morph_gate.h"
 #include "coop/save/save_guard.h"
 #include "coop/save/save_transfer.h"
-#include "coop/session/boot_selftests.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
@@ -83,7 +54,6 @@
 #include "coop/server_profile/server_profile.h"
 #include "coop/session/subsystems.h"
 #include "coop/session/teleport_client.h"
-#include "coop/world/explosion_recipe.h"
 #include "coop/props/food_tick_gate.h"
 #include "coop/world/plant_gate.h"
 #include "coop/props/fireext_thrust_sync.h"
@@ -209,116 +179,8 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     // Rows are per session (a stale anchor across a restart would read as a teleport); the call
     // also runs the ledger's un-gated arithmetic self-test.
     coop::movement_ledger::OnSessionStart();
-    // The intent authorizer's un-gated arithmetic self-test (coop/element/intent_authority.h): pure
-    // math, microseconds, impossible to switch off, because a wrong reach verdict does not crash,
-    // it refuses a real player or authorises the map.
-    coop::element::RunSelftest();
-    // The portable-identity hash's un-gated self-test (coop/element/portable_identity.h), on pinned
-    // vectors: the lane rests on two machines computing the same 19 characters from one string, and
-    // a hash that depended on wchar_t's width would make every peer agree with itself and nobody
-    // else.
-    coop::element::RunSelfTest();
-    // The durable identity's crypto self-test: SHA-256 and Ed25519 against published vectors, each
-    // with a tamper arm, plus the decision this module exports (a signature verifies against its
-    // own identity and no other). Un-gated: a verifier that accepts everything reads as working.
-    coop::net::peer_identity::RunSelftest();
-    // And the lobby announce proof built on its signatures: the blob and the signature against the vector the
-    // master's tests share, a flipped bit and a proof for another master refused, then a round trip through
-    // our own loaded key. Un-gated: a proof the master rejects does not crash, it unlists the host.
-    coop::net::lobby_proof::RunSelftest();
-    // And the admission decision built on it; its arms are the ones no LAN drill can stage: a proof
-    // replayed in the wrong direction, aimed at a third party, or for a stale nonce.
-    coop::net::peer_admission::RunSelftest();
-    // And the end-reason table every close names a code from: ids unique and in their family,
-    // and a code surviving the trip through the transport's end reason.
-    coop::net::end_reason::RunSelftest();
-    // And the per-source history behind the connection cap and the password-guess bound: a count
-    // that refuses, a refusal that lifts, a window that slides, a full table that refuses nobody.
-    coop::net::connect_history::RunSelftest();
-    // And the receive edge's bound on what each client sends: a burst, its refill, the latch, a new connection's full
-    // bucket, the streams apart, a rate of 0. Its numbers are rows, so the arithmetic is what a selftest can hold.
-    coop::net::ReceiveBudget::RunSelftest();
-    // And the host's pace on a client's display changes: a first change at once, a debt past the burst paid at a
-    // refill and only when owed, a newer value while one is owed, a withdrawal.
-    coop::net::LatestWins::RunSelftest();
-    // And a client's queued intents: the cap's refusal, no token serving nothing, a Done leaving and a Wait keeping its
-    // head with the token back, a value-initialised instance.
-    coop::net::RunIntentQueueSelftest();
-    // And a take or use of a shared prop: the host's judge and the order it reads in, the reply a verdict sends, the
-    // commit's rows and the client's reply decision, each from a stated input.
-    coop::prop_act_host::RunSelftest();
-    // And a container act: the codec and its hostile blobs, one record's hash, the record lookup, the holds, the host's
-    // judge and the order it reads in, the commit's rows and the client's reply decision, each from a stated input.
-    coop::props::container_act_host::RunSelftest();
-    // And a kerfur command's bytes: a forged blob reaches the host only from a hostile client, so each way a blob is
-    // refused (a stray flag, a stray byte, a record on the wrong command, one past the cap, a lying chunk header) and the
-    // disc record's bound are asserted here, line by line.
-    coop::kerfur_command_wire::RunSelftest();
-    // And the deferred-destroy table's retire rule: a destroy naming an element leaves with a spawn of
-    // that element only, a key-only destroy with a spawn of its key, a None or empty key with nothing.
-    coop::element::quiescence_drain::RunDestroyDeferSelftest();
-    // And a client's chat rate, Source's two tiers: the interval, a burst's debt, the slowed refill, tier 2's long run
-    // and both floors, each row from a stated state -- arithmetic no honest run reaches.
-    coop::chat_rate::RunChatRateSelftest();
-    // And the walker's target rule (keep, lose, acquire, fall back): no honest run reads the players with another one nearer.
-    coop::walker_target::RunSelftest();
-    // And the commands' line splitter, target resolver, registry and dispatcher: a resolver that
-    // picks the wrong player kicks the wrong player, and a wrong pick reads as working until then.
-    coop::commands::RunSelftest();
-    // And the bug report's redactor, form check and the printed forms it rests on: a redactor that
-    // misses a shape leaves a stranger's address in a file a player sends, and nothing else notices.
-    coop::bug_report::RunSelftest();
-    // And the order / query wire an admin's commands will ride: a length or a float taken on trust
-    // faults the host on a client's bytes, and a token table that answers the wrong slot answers an
-    // order nobody sent.
-    coop::stat_orders::RunSelftest();
-    // And the build's own type: a parser that accepts a bent line, or a verifier that trusts an
-    // unknown key, makes a fork read as official.
-    coop::build_trust::RunSelftest();
-    // And the per-slot hand history: a ring that forgets a held class early, or keeps one forever,
-    // answers "held it within N ms" wrongly in both directions, and no honest run notices.
-    coop::hand_history::RunSelftest();
-    // And the explosion recipes: a source whose numbers are off, or a pill level left unclamped, blasts
-    // with parameters its Blueprint never uses, and no honest run notices.
-    coop::explosion_recipe::RunSelftest();
-    // And the newest-wins latch every received stream keeps: no LAN run reorders a datagram, so the
-    // batch that arrives behind one already taken is refused here, on pinned sequences.
-    coop::net::stream_slot::RunSelftest();
-    // And the set of lanes that pause the receive loop: no honest run raises a pause, so its raise and
-    // lower counting once each, and its word edges, are proved here on pinned kinds.
-    coop::net::apply_pause::RunSelftest();
-    // And the bulk transfer: its record machine, the id and chunk rules, deflate and the worker, driven on pinned
-    // streams with a sink that counts -- no honest run sends a stream an honest sender never would.
-    coop::net::bulk::RunSelftest();
-    // And the picture lane's pure parts: the PNG structure walk on pinned bytes, and the revision tables the host numbers.
-    coop::object_content::RunSelftest();
-    // And the chat line's one shaping, which decides what the whole lobby records: a line of only
-    // separators, a space between two of them, a cap landing mid-character -- none of which a typed
-    // drill line reaches.
-    coop::chat_sync::RunChatLineSelftest();
-    // And the lobby password inside it: if the salt were ignored, every locked lobby would open to
-    // one table, and the only visible difference is that joins keep succeeding. The negatives are
-    // the test: one password under two host keys must not collide, an empty password must refuse to
-    // derive, a tag must not verify against another nonce.
-    coop::net::lobby_password::RunSelftest();
-    // And the permission model: a resolution that answers wrong reads as working until a player is
-    // refused or let in.
-    coop::permissions::RunSelftest();
-    // And the readiness pen, whose cap has never fired in a run: every park a measured join
-    // produced was host-authored, and those are deliberately not capped.
-    coop::props::container_park::RunSelftest();
-    // And the transfer of a thrown container, whose cap, departure and deadline no run reaches.
-    coop::props::container_birth::RunSelftest();
-    // And the server id rule: a nickname or a hand-typed name never names a folder outside
-    // multivoid_servers, and a wrong rule writes somewhere else without crashing.
-    coop::server_profile::RunSelftest();
-    // And the ban file's codec, the address rule and the address index: a record read wrong is a
-    // player let in or a file never rewritten, and neither shows until someone rejoins.
-    coop::ban_list::RunSelftest();
-    // And the one file writer: a write that is not whole is a lost ini, ban or key.
-    coop::atomic_file::RunSelftest();
-    // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
-    coop::boot_selftests::RunOnce();
+    // The un-gated selftests of the modules no LAN drill stages (harness/session_selftests.h).
+    harness::session_selftests::RunAll();
     // Reset net_pump's edge detectors, so a Stop/Start on one process carries no stale "was
     // connected" or "was holding" entries into the new session.
     coop::net_pump::OnSessionStart();
