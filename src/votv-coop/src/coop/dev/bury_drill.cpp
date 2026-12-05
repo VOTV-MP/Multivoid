@@ -493,6 +493,7 @@ ue_wrap::FVector g_moundAt{};
 bool g_pulledStaged = false, g_holeMade = false, g_useHoleStaged = false;
 uint32_t g_cliId = 0;
 bool g_hiddenSent = false;
+ue_wrap::CachedObjRef g_stagedHole;   // the use arms: the hole the host dug beside the client's mound
 
 int ReadFlag(void* actor, const wchar_t* name) {
     int32_t off = -1;
@@ -609,12 +610,18 @@ void HostTick(coop::net::Session& s, uint64_t now) {
         if (!g_useHoleStaged) {
             coop::dev::bury_drill_use::Stand stand;
             if (!coop::bury_hole_host::WatchLive() || !s.IsSlotWorldReady(1) || !coop::dev::bury_drill_use::ReadStand(stand)) return;
-            if (!coop::dev::bury_drill_use::StageNear(stand))
+            void* const hole = coop::dev::bury_drill_use::StageNear(stand);
+            if (!hole)
                 return Verdict(RV::Outcome::Invalid, "no point within 250 cm of the client's mound takes the dig and stands within the client's reach");
+            g_stagedHole.Set(hole);
             g_useHoleStaged = true;
             return;
         }
-        if (ArmOfRow() != Arm::Bury) {   // fill and fill_thrown: the client decides
+        if (ArmOfRow() == Arm::FillThrown) {   // the client decides, on this host's mark that its own copy of the ball rests beside the standing hole
+            if (coop::dev::bury_drill_use::HostWatchThrown(g_stagedHole.Get())) g_over = true;
+            return;
+        }
+        if (ArmOfRow() != Arm::Bury) {   // fill: the client decides
             g_over = true;
             return;
         }
@@ -733,6 +740,7 @@ void OnDisconnect() {
     coop::dev::bury_drill_use::OnDisconnect();
     g_cliId = 0;
     g_grabId = 0;
+    g_stagedHole.Reset();
 }
 
 }  // namespace coop::dev::bury_drill

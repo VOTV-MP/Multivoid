@@ -14,6 +14,7 @@
 #include "coop/player/hand_carry.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
@@ -25,8 +26,10 @@
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/world/dirthole_hole.h"
 #include "ue_wrap/world/dirthole_item.h"
 #include "ue_wrap/world/dirthole_use.h"
@@ -36,6 +39,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <optional>
+#include <string>
 #include <vector>
 
 namespace coop::dev::bury_drill_use {
@@ -48,6 +52,7 @@ namespace D   = ue_wrap::dirthole_item;
 namespace DU  = ue_wrap::dirthole_use;
 namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
+namespace OI  = ue_wrap::object_index;
 
 namespace MW  = coop::dev::bury_mound_walk;
 namespace HC  = coop::hand_carry;
@@ -59,6 +64,10 @@ namespace DV  = coop::dev::drive_drill_verbs;
 constexpr const char* kTag = "bury-drill";
 constexpr uint64_t kBoundMs = 300000;      // a bound only says INVALID
 constexpr float kBesideCm = 300.f;         // a hole born this close to the client's mound is the host's, dug for it (the rings reach 250 cm)
+constexpr const char* kThrownMark = "bury_fill_thrown";          // the client's: the ball has left its hand
+constexpr const char* kHostRestMark = "bury_fill_host_rest";     // the host's: its copy of the ball rests beside the standing hole
+constexpr uint32_t kHostRestPolls = 8;     // consecutive host polls (250 ms each) a copy of the ball is at rest: a physics settle, no verdict clock
+constexpr float kBallNearHoleCm = 600.f;   // the host's copy of the thrown ball is the dirtball nearest the hole within this
 constexpr const char* kStandMark = "bury_use_stand";   // the client's mark: the mound it stands at and its own place, six numbers
 constexpr float kRingsCm[] = {150.f, 250.f};   // the host's hole stands this far from the mound: outside its 40 cm reveal
 constexpr int kBearings = 8;
@@ -248,6 +257,7 @@ void Aim(void* me) {
     g_ball.Set(HC::LocalHeld());   // the actor that leaves the hand at the throw is the thrown ball
     g_fillsBefore = BUC::FillsAsked();
     if (!DV::Throw(me)) return Say(RV::Outcome::Invalid, "throwHoldingProp did not run");
+    PS::Mark(kThrownMark);   // the host starts watching its own copy of the ball
     UE_LOGI("bury-drill: fill_thrown: the client threw its dirtball at hole %u (the fill ask is %s)", g_target, FillAskOff() ? "off by the red" : "on");
     g_acted = true;
     Go(Step::Wait);
@@ -273,8 +283,9 @@ void WaitFill() {
 }
 
 // fill_thrown: the hole's end is the PASS (or INVALID under the red), the client's own overlap PRE on the hole copy is the hit that happened,
-// and the thrown ball at rest after that hit beside a standing hole, with the ask path answered (refused, or never made), is the FAIL. No
-// overlap ever is a throw that missed, never a FAIL.
+// and the HOST's mark that its own copy of the ball rests beside the still standing hole (HostWatchThrown) is the FAIL: the host's own
+// overlap and its answer to the ask have both had their say by then. The client's ball at rest with no overlap is a throw that missed,
+// never a FAIL.
 void WaitThrown() {
     if (g_goneSeen) {
         const bool asked = BUC::FillsAsked() > g_fillsBefore;
@@ -283,6 +294,16 @@ void WaitThrown() {
                                               "line counts which ran)"
                                             : "the hole ended with no Fill ask made: the host's own overlap filled it");
     }
+    std::string mark;
+    if (g_overlapSeen && PS::Peek(kHostRestMark, mark)) {
+        const bool asked = BUC::FillsAsked() > g_fillsBefore;
+        char ask[80];
+        if (g_askAnswered) std::snprintf(ask, sizeof(ask), "the host refused the Fill ask as %s", ReasonName(g_askReason));
+        else std::snprintf(ask, sizeof(ask), "%s", asked ? "the Fill ask was made and got no answer" : "no Fill ask was made");
+        char why[260];
+        std::snprintf(why, sizeof(why), "the thrown ball overlapped the hole here and the host's own copy of it rests beside the standing hole: %s and its own overlap did not fill it", ask);
+        return Say(RV::Outcome::Fail, why);
+    }
     void* const ball = g_ball.Get();
     if (!ball) return;   // the ball is gone: the hole's end follows it
     const ue_wrap::FVector v = E::GetActorVelocity(ball);
@@ -290,20 +311,11 @@ void WaitThrown() {
     g_restTicks = slow ? g_restTicks + 1 : 0;
     if (g_restTicks < kRestTicks) return;
     if (!g_overlapSeen) return Say(RV::Outcome::Invalid, "the thrown ball came to rest and never overlapped the hole copy here: the throw missed");
-    const bool asked = BUC::FillsAsked() > g_fillsBefore;
-    if (asked && !g_askAnswered) return;   // a granted ask answers by the hole's end: it is awaited
-    char why[200];
-    if (g_askAnswered)
-        std::snprintf(why, sizeof(why), "the thrown ball overlapped the hole and rests, the hole stands: the host refused the Fill ask as %s and its own overlap did not fill it",
-                      ReasonName(g_askReason));
-    else
-        std::snprintf(why, sizeof(why), "the thrown ball overlapped the hole and rests, the hole stands: no Fill ask was made and the host's own overlap did not fill it");
-    Say(RV::Outcome::Fail, why);
 }
 
 // A hole of the game's own spawn beside `mound`: the first of two rings (150 and 250 cm, eight bearings each) where the dig's ground trace
 // takes the ground within 200 cm of the mound's height, and, when `player` is given, within the client's reach of it.
-bool StageAround(const ue_wrap::FVector& mound, const ue_wrap::FVector* player) {
+void* StageAround(const ue_wrap::FVector& mound, const ue_wrap::FVector* player) {
     for (const float r : kRingsCm)
         for (int i = 0; i < kBearings; ++i) {
             const float a = 6.2831853f * static_cast<float>(i) / static_cast<float>(kBearings);
@@ -313,16 +325,67 @@ bool StageAround(const ue_wrap::FVector& mound, const ue_wrap::FVector* player) 
             H::Hole h;
             h.at = g.point;
             h.matType = g.matType;
-            if (!H::Spawn(h)) continue;
+            void* const hole = H::Spawn(h);
+            if (!hole) continue;
             UE_LOGI("bury-drill: the host dug a hole of its own at %.0f %.0f %.0f (%.0f cm from the mound at %.0f %.0f %.0f)",
                     static_cast<double>(g.point.X), static_cast<double>(g.point.Y), static_cast<double>(g.point.Z), static_cast<double>(r),
                     static_cast<double>(mound.X), static_cast<double>(mound.Y), static_cast<double>(mound.Z));
-            return true;
+            return hole;
         }
-    return false;
+    return nullptr;
 }
 
+// One instance of the dirtball class the host holds, as a ball a hole's box takes, nearest to `at` within kBallNearHoleCm; the puppet's
+// own hand-held display is not a thrown ball.
+struct BallPick {
+    ue_wrap::FVector at;
+    void* skip;
+    void* best;
+    float bestDist;
+};
+
+uint32_t g_hostRest = 0;
+bool g_thrownSeen = false, g_hostRestMarked = false;
+
 }  // namespace
+
+bool HostWatchThrown(void* hole) {
+    if (g_hostRestMarked) return true;
+    if (!hole) return true;   // the hole has ended: the client's own end decides
+    if (!g_thrownSeen) {
+        std::string unused;
+        if (!PS::Peek(kThrownMark, unused)) return false;
+        g_thrownSeen = true;
+    }
+    ue_wrap::FVector holeAt{};
+    void* const cls = OI::ClassByName(L"prop_dirtball_C");
+    if (!cls || !E::TryGetActorLocation(hole, holeAt)) return false;
+    BallPick pick{holeAt, nullptr, nullptr, kBallNearHoleCm};
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+    E::MainPlayerGrabState gs{};
+    if (rp && rp->valid() && E::ReadMainPlayerGrabState(rp->GetActor(), gs)) pick.skip = gs.holdingActor;
+    OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
+        BallPick& p = *static_cast<BallPick*>(ctx);
+        ue_wrap::FVector at{};
+        if (obj == p.skip || R::NameStartsWith(R::NameOf(obj), L"Default__") || !E::TryGetActorLocation(obj, at)) return;
+        const float d = Dist(at, p.at);
+        if (d < p.bestDist) {
+            p.bestDist = d;
+            p.best = obj;
+        }
+    }, &pick);
+    if (!pick.best) {
+        g_hostRest = 0;
+        return false;
+    }
+    const ue_wrap::FVector v = E::GetActorVelocity(pick.best);
+    g_hostRest = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) < kRestCmPerS ? g_hostRest + 1 : 0;
+    if (g_hostRest < kHostRestPolls) return false;
+    g_hostRestMarked = true;
+    PS::Mark(kHostRestMark);
+    UE_LOGI("bury-drill: fill_thrown: the host's copy of the thrown ball rests %.0f cm from its hole and the hole stands", static_cast<double>(pick.bestDist));
+    return true;
+}
 
 void TickClient(Mode mode, uint64_t now) {
     if (g_step == Step::Done) return;
@@ -379,7 +442,7 @@ bool ReadStand(Stand& out) {
     return true;
 }
 
-bool StageNear(const Stand& st) { return StageAround(st.mound, &st.player); }
+void* StageNear(const Stand& st) { return StageAround(st.mound, &st.player); }
 
 bool StageFar(const Stand& st) {
     std::vector<void*> held;
@@ -409,6 +472,8 @@ void OnDisconnect() {
     g_stepMs = 0;
     g_askReason = 0;
     g_target = g_fillsBefore = g_restTicks = g_barrierId = 0;
+    g_hostRest = 0;
+    g_thrownSeen = g_hostRestMarked = false;
     g_targetActor.Reset();
     g_ball.Reset();
     g_record = ue_wrap::save_record::SaveRecord{};

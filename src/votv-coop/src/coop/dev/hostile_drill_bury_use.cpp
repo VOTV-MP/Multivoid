@@ -171,7 +171,7 @@ void TickHost(coop::net::Session& s) {
         return Done("INCONCLUSIVE", "the host found no ground its dig takes beside the client's mound and a far one within its tries");
     }
     if (!g_hostStaged[0]) {
-        g_hostStaged[0] = BDU::StageNear(g_hostStand);
+        g_hostStaged[0] = BDU::StageNear(g_hostStand) != nullptr;
         if (g_hostStaged[0]) g_stageTries = 0;   // the bound is per hole
     } else {
         g_hostStaged[1] = BDU::StageFar(g_hostStand);

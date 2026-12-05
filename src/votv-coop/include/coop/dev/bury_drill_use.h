@@ -22,8 +22,8 @@ namespace coop::dev::bury_drill_use {
 //               overlap is cancelled and asks the host (BuryAsk Fill) when the thrown ball is a host prop it mirrors; the host's own
 //               overlap may fill it first. PASS when the hole's end applies, said with whether the ask was made. The hit is the client's
 //               own overlap of the actor that left the hand; no overlap before the ball rests is INVALID (a missed throw). FAIL when the
-//               ball overlapped, rests, the hole stands and the ask path has answered (refused, or never made). Red bury_fill_ask_off:
-//               no ask; the end by the host's own physics is INVALID (the red proves nothing), the rest after an overlap is the FAIL.
+//               ball overlapped here and the HOST says (a mark, HostWatchThrown) that its own copy of the ball rests beside the standing hole.
+//               Red bury_fill_ask_off: no ask; the end by the host's own physics is INVALID (the red proves nothing), the host's mark is the FAIL.
 enum class Mode : uint8_t { Fill, FillThrown, Bury };
 
 // bury: a brick in the hand, used on the hole. The host's burial (the copy, the grab mound, buryItem) crosses as the prop lane's and a
@@ -48,12 +48,18 @@ bool ReadStand(Stand& out);
 
 // HOST: a hole of the game's own spawn beside the client's mound, at the first point of two rings (150 and 250 cm, eight bearings each) where
 // the dig's own ground trace takes the ground within 200 cm of the mound's height and the point is within the client's reach of its place.
-// False when none did. The three bury arms' hole, and the hostile use arm's near hole.
-bool StageNear(const Stand& st);
+// Null when none did. The three bury arms' hole, and the hostile use arm's near hole.
+// The fill_thrown arm watches the hole returned.
+void* StageNear(const Stand& st);
 
 // HOST: the same beside one of the host's other mounds at least 18 m from the client's (the nearest six are tried), with no reach test: a
 // hole the client cannot reach. The hostile use arm's far hole.
 bool StageFar(const Stand& st);
+
+// HOST, every drill poll of the fill_thrown arm once its hole stands: after the client's throw mark, the host's own dirtball nearest the hole
+// (not the puppet's hand display) at rest for eight polls with `hole` still standing leaves the mark the client FAILs on. True once the mark is
+// left or `hole` (null: it ended) is gone, so the host has nothing more to say.
+bool HostWatchThrown(void* hole);
 
 // The session ended: both halves start over.
 void OnDisconnect();
