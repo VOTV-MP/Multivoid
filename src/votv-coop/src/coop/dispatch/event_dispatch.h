@@ -110,6 +110,12 @@ bool HandleKerfurCommandEvent(net::Session& session,
 bool HandleShotsEvent(net::Session& session,
                       const net::Session::ReliableMessage& msg);
 
+// Bury family: the host's buried-item mounds (BuryState), host to clients. The case checks the role and the sender here
+// (coop/world/bury/bury_wire is the receive boundary: the op, the length and every field) and counts what it drops; the
+// receiver behind it is coop/world/bury/bury_client.
+bool HandleBuryEvent(net::Session& session,
+                     const net::Session::ReliableMessage& msg);
+
 // Economy family: the delivery order with its queue, the coin gun's sale and collect, the laptop
 // upgrade purchase and the point sack. OrderRequest, CoinGunSell and CoinCollect check the slot here
 // and leave the role gate to the module they call; UpgradeIntent and PointSackRedeem check role()==Host

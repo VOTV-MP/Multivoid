@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 356;
+inline constexpr uint16_t kProtocolVersion = 643;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1754,6 +1754,11 @@ enum class ReliableKind : uint16_t {
     // edge; the client may sweep the decals the host no longer holds (coop/interactables/grime_decal_client). Never relayed;
     // not pre-world. DecalDrainDonePayload.
     DecalDrainDone = 380,
+    // HOST->CLIENT: the host's buried-item mounds (coop/world/bury): one mound's row (its lane-local id, class, place, name and
+    // the buried prop's eid), its end, its pull-out, and the end of a joiner's drain of every mound the host holds. The first
+    // byte of the payload is the op (bury_op); BuryMoundRowPayload, BuryMoundIdPayload, BuryDrainDonePayload. Never relayed;
+    // not pre-world. Late join: the drain is the join's answer, a row per held mound, then the drain-done.
+    BuryState = 381,
     // HOST->CLIENTS: a hosted effect's look (coop/shots/shot_effect.h): the host made an effect row's effect on the prop
     // `targetEid` (the zero-g gun's floating component), and the prop's component exists only where it is added, so each peer
     // adds its look to its own copy: the row, the shooter's slot, the shot's number and the prop's element id. Host authored: a
@@ -4078,6 +4083,52 @@ struct DecalDrainDonePayload {
     uint16_t unminted;
 };
 static_assert(sizeof(DecalDrainDonePayload) == 4, "DecalDrainDonePayload must be 4 bytes");
+
+// BuryState's ops (the payload's first byte). 0 is no op.
+namespace bury_op {
+inline constexpr uint8_t kMoundRow = 1;        // a mound the host holds: its id, class, place, name, and the buried prop's eid
+inline constexpr uint8_t kMoundGone = 2;       // the mound ended on the host
+inline constexpr uint8_t kMoundPulled = 3;     // the host's mound gave up the prop buried in it (before its MoundGone)
+inline constexpr uint8_t kMoundDrainDone = 4;  // the last row of a joiner's drain
+}  // namespace bury_op
+// The mound classes a row names, by index: dirthole_item_C, dirthole_item_3am_C, dirthole_item_goreSlither_C.
+inline constexpr uint8_t kBuryClassCount = 3;
+// BuryMoundRowPayload's flags.
+inline constexpr uint8_t kBuryFlagGrab = 0x01;      // a player-buried prop: `propEid` names it
+inline constexpr uint8_t kBuryFlagShowItem = 0x02;  // the buried prop stays shown
+inline constexpr uint8_t kBuryFlagsMask = kBuryFlagGrab | kBuryFlagShowItem;
+// The most bytes of a mound's `name` (the FName of the item the spawner picked) a row carries; a longer name is not sent.
+inline constexpr uint8_t kBuryNameMax = 48;
+// One mound (BuryState op 1). `id` is the host's lane-local id, never reused in a session. `place` and `yaw` are the actor's
+// location and yaw; `time` and `s` the mound's life and age as the host holds them. `propEid` is the prop eid of a grab
+// mound's buried prop (0 otherwise). `name`: nameLen bytes of ASCII, zero past them.
+struct BuryMoundRowPayload {
+    uint8_t  op;                  // 1  -- bury_op::kMoundRow
+    uint8_t  cls;                 // 1  -- the class index, below kBuryClassCount
+    uint8_t  flags;               // 1  -- kBuryFlag*
+    uint16_t pad;                 // 2  -- zero
+    uint32_t id;                  // 4  -- the lane-local id, non-zero
+    float    place[3];            // 12 -- the actor's location
+    float    yaw;                 // 4  -- the actor's yaw
+    float    time;                // 4  -- the mound's life
+    float    s;                   // 4  -- the mound's age
+    uint32_t propEid;             // 4  -- a grab mound's buried prop, non-zero then
+    uint8_t  nameLen;             // 1  -- the bytes of `name` in use, at most kBuryNameMax
+    char     name[kBuryNameMax];  // 48 -- the item's name
+};
+static_assert(sizeof(BuryMoundRowPayload) == 86, "BuryMoundRowPayload must be 86 bytes");
+// A mound's end or pull-out (BuryState op 2, op 3): the op and the id.
+struct BuryMoundIdPayload {
+    uint8_t  op;  // 1 -- bury_op::kMoundGone or kMoundPulled
+    uint32_t id;  // 4 -- the lane-local id
+};
+static_assert(sizeof(BuryMoundIdPayload) == 5, "BuryMoundIdPayload must be 5 bytes");
+// The last row of a joiner's drain (BuryState op 4): `rows` MoundRows were sent in it.
+struct BuryDrainDonePayload {
+    uint8_t  op;    // 1 -- bury_op::kMoundDrainDone
+    uint32_t rows;  // 4 -- the rows sent
+};
+static_assert(sizeof(BuryDrainDonePayload) == 5, "BuryDrainDonePayload must be 5 bytes");
 
 // The payload of the keyed monotone-decreasing window dirt scalar (WindowCleanState): the window's Key, the value, and
 // adopt: 0 applies the minimum of local and wire, 1 (a host snapshot, trusted from slot 0 only) writes the value as is.

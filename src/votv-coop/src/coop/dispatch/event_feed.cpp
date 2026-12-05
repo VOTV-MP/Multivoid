@@ -488,6 +488,7 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleAtvPartEvent(session, msg)) break;
             if (HandleKerfurCommandEvent(session, msg)) break;
             if (HandleShotsEvent(session, msg)) break;
+            if (HandleBuryEvent(session, msg)) break;
             if (HandleEconomyEvent(session, msg, localPlayer)) break;
             if (HandlePropDriveEvent(session, msg)) break;
             if (HandlePropDeviceEvent(session, msg)) break;

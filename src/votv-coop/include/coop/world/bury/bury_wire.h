@@ -1,0 +1,36 @@
+// coop/world/bury/bury_wire.h -- the receive boundary of BuryState: the role, the sender, the op, the length and every field of
+// the payload, before any lane holds it. The dispatcher (coop/dispatch/event_dispatch_bury) asks it first, so a row it refuses
+// creates no state. Every refusal is counted by sender slot and said once per window (coop/net/refusal_tally.h).
+// Gameplay layer (principle 7): no engine reads, wire values only. Game thread.
+
+#pragma once
+
+#include "coop/net/protocol.h"
+
+#include <cstddef>
+#include <cstdint>
+
+namespace coop::bury_wire {
+
+// One admitted BuryState message: `op` says which member holds it (row for kMoundRow, id for kMoundGone and kMoundPulled,
+// rows for kMoundDrainDone).
+struct Message {
+    uint8_t op = 0;
+    coop::net::BuryMoundRowPayload row{};
+    uint32_t id = 0;
+    uint32_t rows = 0;
+};
+
+// Reads `payload` (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not a client,
+// the sender is not the host, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a class
+// index past kBuryClassCount, flags past kBuryFlagsMask, a place not finite or past the world bound, a name longer than
+// kBuryNameMax or with a byte that is not printable ASCII or a byte past its length that is not zero, a grab row whose prop eid
+// is 0, an id of 0.
+bool Admit(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Message& out);
+
+
+// Closes a window of refusals past its span; called every net-pump tick. Clear says an open window's sum now (the session's end).
+void Flush();
+void Clear();
+
+}  // namespace coop::bury_wire

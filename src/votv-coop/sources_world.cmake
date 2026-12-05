@@ -94,4 +94,8 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/email_sync.cpp
     src/coop/world/skele_chair_sync.cpp
     src/coop/world/fridge_knock_sync.cpp
+    src/coop/world/bury/bury_client.cpp
+    src/coop/world/bury/bury_sync.cpp
+    src/coop/world/bury/bury_wire.cpp
+    src/coop/dispatch/event_dispatch_bury.cpp
 )

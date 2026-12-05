@@ -326,6 +326,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ShotCue:
     case ReliableKind::DecalBind:
     case ReliableKind::DecalDrainDone:
+    case ReliableKind::BuryState:
     case ReliableKind::ShotEffect:
         return ClientAuthorship::Host;
     }
