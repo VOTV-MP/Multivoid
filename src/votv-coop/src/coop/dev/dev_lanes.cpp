@@ -145,6 +145,7 @@
 #include "coop/dev/sound_drill.h"   // [dev] the sound relay's drill: a melee hit, the vent knock, and sounds the host must refuse
 #include "coop/dev/blackfog_probe.h"   // [dev] the host rolls a black fog, logged on both
 #include "coop/dev/event_cue_drill.h"   // [dev] the host-only world events' drill: each event the EventCue lane shows a client
+#include "coop/dev/photo_tape_drill.h"   // [dev] a printed photo's picture and a tape's repair are the host's
 #include "coop/dev/puppet_gravgun_drill.h"   // [dev] a puppet's gravity gun component ticks nowhere but its owner's machine
 #include "coop/dev/native_spawn_probe.h"  // [dev] every allowlisted creature a Blueprint graph spawns here
 #include "coop/dev/hand_record_drill.h"  // [dev] a held item's record on the other players' mirrors of that hand, judged by the host
@@ -282,6 +283,7 @@ void EndSession() {
     coop::dev::atv_health_drill::OnDisconnect();  // [dev] the phases and the walk belong to one session
     coop::dev::atv_eject_drill::OnDisconnect();  // [dev] the phases and the walk belong to one session
     coop::dev::atv_part_drill::OnDisconnect();  // [dev] back to the first step, the spawned ATV forgotten
+    coop::dev::photo_tape_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::drill_chat::Reset();  // [dev] the queued lines and the talk budget belong to one session
     coop::dev::fall_drill::OnDisconnect();  // [dev] the drop belongs to one session
     coop::dev::remover_drill::OnDisconnect();  // [dev] the props and the toolgun belong to one session
@@ -534,6 +536,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::sound_drill::Tick(&session);  // [dev] the sound relay's drill (a latched read when off)
     coop::dev::blackfog_probe::Tick(&session);  // [dev] the black fog (a latched read when off)
     coop::dev::event_cue_drill::Tick(&session);  // [dev] the host-only world events' drill (a latched enum read when off)
+    coop::dev::photo_tape_drill::Tick(&session);  // [dev] the printer camera and tape drill (a latched enum read when off)
     coop::dev::puppet_gravgun_drill::Tick(&session);  // [dev] the puppet gravity gun drill (a latched read when off)
     coop::dev::death_seam_census::Tick();  // [dev] every element end the death seam announces (latched read when off)
     coop::dev::damage_probe::Tick();  // [dev] every player damage verb call: whose body, source, caller (latched read when off)

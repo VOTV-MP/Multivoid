@@ -532,6 +532,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/event_cue_drill.cpp
     src/coop/dev/event_cue_drill_arms.cpp
     src/coop/dev/puppet_gravgun_drill.cpp
+    src/coop/dev/photo_tape_drill.cpp
+    src/coop/dev/photo_tape_drill_client.cpp
+    src/coop/dev/photo_tape_drill_host.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
