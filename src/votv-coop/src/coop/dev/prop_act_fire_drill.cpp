@@ -37,6 +37,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/hit_result.h"
 
 #include <windows.h>
 
@@ -88,6 +89,11 @@ const char* TagOf(Arm a) {
 }
 
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
+// The fireask arm's prop: the lighter calls ignite(10) only on a hit whose physical material lib.isFlammable lists, and a box's
+// is not (the lighter on the host's box lit nothing). The paper is the prop the foam drill lights.
+constexpr const wchar_t* kPaperPath = L"/Game/objects/prop_paper.prop_paper_C";
+// A burning paper is ended by its own fire damage in about 2 s: its physicsImpact health is raised, as the foam drill does.
+constexpr float kPaperHealth = 100000.f;
 constexpr const wchar_t* kBottlePath = L"/Game/objects/prop_bombBottle.prop_bombBottle_C";
 constexpr const wchar_t* kFirePath = L"/Game/objects/fire.fire_C";
 constexpr const wchar_t* kLighterCls = L"prop_lighter_C";
@@ -275,13 +281,22 @@ void* HostAnchor() {
     return coop::players::Registry::Get().Local();
 }
 
-const wchar_t* HostPath() { return CurrentArm() == Arm::FireC ? kBottlePath : CurrentArm() == Arm::FirePlayer ? kFirePath : kBoxPath; }
+const wchar_t* HostPath() {
+    switch (CurrentArm()) {
+    case Arm::FireC:      return kBottlePath;
+    case Arm::FirePlayer: return kFirePath;
+    case Arm::FireAsk:    return kPaperPath;
+    default:              return kBoxPath;
+    }
+}
 
 void HostSpawn() {
     void* const anchor = HostAnchor();
     if (!anchor) return void(Late(g_hAt, "the anchor body never appeared"));
     void* const prop = SpawnAt(HostPath(), anchor, kAheadCm);
     if (!prop) return Finish(RV::Outcome::Invalid, "the arm's prop could not be spawned");
+    if (CurrentArm() == Arm::FireAsk && !F::WriteImpactHealth(prop, kPaperHealth))
+        return Finish(RV::Outcome::Invalid, "the paper's physicsImpact health could not be raised");
     g_prop.Set(prop);
     HGo(HSt::WaitEid);
 }
@@ -389,9 +404,9 @@ void HostRunPolls() {
         const PFA::Counters c = PFA::GetCounters();
         if (RefusedTotal(c) > g_refusedBase) return Finish(RV::Outcome::Fail, "the host refused the client's light");
         if (g_phase == 0 && c.performed[1] > g_performedBase) {
-            if (!F::PropBurning(prop)) return Finish(RV::Outcome::Fail, "the host ran the client's light and its box does not burn");
+            if (!F::PropBurning(prop)) return Finish(RV::Outcome::Fail, "the host ran the client's light and its paper does not burn");
             HoldFire(prop);
-            Fact("the host ran the client's light: its box burns");
+            Fact("the host ran the client's light: its paper burns");
             g_phase = 1;
         } else if (g_phase == 0) {
             Late(g_hAt, "the client's light never reached the host");
@@ -542,12 +557,12 @@ void ClientFirePlayer() {
     Late(g_cAt, "the client's own player never burned");
 }
 
-// The client's lighter on the host's box, as fire_ignite_drill does it for the rocket: take a lighter, hold it open, turn the trace
+// The client's lighter on the host's paper, as fire_ignite_drill does it for the rocket: take a lighter, hold it open, turn the trace
 // onto the copy and press the lighter's own left click.
 void ClientAsk() {
     void* const copy = Copy();
     void* const player = coop::players::Registry::Get().Local();
-    if (!copy || !player) return void(Late(g_cAt, "the host's box never had a copy here"));
+    if (!copy || !player) return void(Late(g_cAt, "the host's paper never had a copy here"));
     const PFA::Counters now = PFA::GetCounters();
     if (now.notAnnounced + now.pendingDead + now.unspawned + now.askOff > g_ask0.notAnnounced + g_ask0.pendingDead + g_ask0.unspawned + g_ask0.askOff)
         return Finish(RV::Outcome::Fail, "the client's light was dropped before it was sent");
@@ -584,6 +599,11 @@ void ClientAsk() {
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(lighter), L"playerHandUse_LMB"));
         if (!f.valid() || !f.Set<void*>(L"player", player) || !ue_wrap::Call(lighter, f))
             return Finish(RV::Outcome::Invalid, "the lighter's left click could not be pressed");
+        // The lighter reads this very hitResult (prop_lighter.cpp:113-170), the one ReadMainPlayerHitActor read above.
+        ue_wrap::hit_result::Hit hit;
+        if (!ue_wrap::hit_result::ReadField(player, L"hitResult", &hit) || !hit.physMaterial)
+            return Finish(RV::Outcome::Invalid, "the trace on the copy carries no physical material, so the lighter lights nothing");
+        Fact("the lighter's trace on the copy: physical material %ls", R::ToString(R::NameOf(hit.physMaterial)).c_str());
         Fact("the client lit its lighter on the copy");
         if (PFA::GetCounters().playerRefused <= g_ask0.playerRefused)
             return Finish(RV::Outcome::Fail, "the lighter's light on the copy was not taken as the player's own (it ran on the copy)");
@@ -593,7 +613,7 @@ void ClientAsk() {
     case AskSt::Watch:
         if (g_litWritten) {
             if (!F::PropBurning(copy)) return Finish(RV::Outcome::Fail, "the host's fire was written onto the copy and the copy does not burn");
-            return Finish(RV::Outcome::Pass, "the client's light was asked of the host, its box burns there, and the copy shows it");
+            return Finish(RV::Outcome::Pass, "the client's light was asked of the host, its paper burns there, and the copy shows it");
         }
         Late(g_askAt, "the host's fire never reached the copy after the client's light");
         return;

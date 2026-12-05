@@ -7,7 +7,7 @@
 //                 fire_client_runs_on.
 //   firec      -- a bomb bottle broken on the host: the client's fire_C mirror has the host's extent, size and rate. Red fire_birth_off.
 //   fireplayer -- the host's fire reaches the client's puppet: the client's own player burns. Red fire_player_off.
-//   fireask    -- the client's lighter on a box: the host's copy burns and the client's copy shows it. Red fire_ask_off.
+//   fireask    -- the client's lighter on a paper: the host's copy burns and the client's copy shows it. Red fire_ask_off.
 //   firejoin   -- a joiner sees a fire the host lit before its cut. Red prop_act_snapshot_off.
 
 #pragma once

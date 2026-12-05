@@ -25,7 +25,7 @@ CFG_ENUM(prop_act_fire_drill, "prop_act_fire_drill", "dev", "off", "off|fire|fir
     "host puts the box out and the copy reads out: rig: VERDICT actfire-fire. firec: a bomb bottle broken on the host mints "
     "ground fires and the client's fire_C mirror has the host's extent, size and rate and is lit: actfire-firec. fireplayer: "
     "the host arms a ground fire at the client's puppet and the client's own player burns: actfire-fireplayer. fireask: "
-    "the client's lighter on a box the host spawned before its puppet is asked of the host, whose copy burns, and the client's "
+    "the client's lighter on a paper the host spawned before its puppet is asked of the host, whose copy burns, and the client's "
     "copy shows it: actfire-fireask. firejoin: the host lights a box before the joiner's cut and the joiner's copy takes the "
     "fire in the snapshot: actfire-firejoin. Reds: fire_client_runs_on (fire), fire_birth_off (firec), fire_player_off "
     "(fireplayer), fire_ask_off (fireask), prop_act_snapshot_off (firejoin).")
