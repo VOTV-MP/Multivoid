@@ -1,0 +1,34 @@
+// coop/props/prop_act_fire.h -- fire is the host's: a burning element's fire runs on the host's copy alone, and every peer's
+// copy shows it.
+//
+// 0.9.0n comp_flammable_C is the fire of an element: `ignite_s(fuel)` starts it (sound, `isBurning`, the burning emitter, a spread
+// timer and a tick), its tick burns fuel and calls `extinguish` at 0, `spreadFire` damages the owner and ignites neighbours by
+// roll, and `extinguish` ends it and destroys the component. Each peer ran its own. Now the host's copy is the one writer:
+// a peer's copy that carries an element runs none of the four (their PREs cancel the body), and shows the host's fire through
+// the state engine (coop/props/prop_act_state; the fire aspect, kind 10). A copy with no element (a toilet's fire, a chip pile's,
+// a player's own) keeps its local fire: a named gap. MTA: the server sets an element on fire and broadcasts it
+// (CStaticFunctionDefinitions.cpp:970, CElementRPCs.cpp:861). Game thread.
+
+#pragma once
+
+namespace coop::prop_act_fire {
+
+// What this peer has done this session, which the [dev] fire drill reads for its events. A read.
+struct Counts {
+    unsigned tickCancelled = 0;         // CLIENT: a copy's own fire tick cancelled
+    unsigned spreadCancelled = 0;       // CLIENT: a copy's own spread cancelled
+    unsigned igniteCancelled = 0;       // CLIENT: a copy's own `ignite_s` cancelled
+    unsigned extinguishCancelled = 0;   // CLIENT: a copy's own `extinguish` cancelled
+};
+Counts Read();
+
+// Registers the watches once for the process. Idempotent; called every load tick.
+void Install();
+
+// Settles the watches: said once, live or dead. Every gameplay tick.
+void Tick();
+
+// Session end: the counts say themselves when any moved, then go.
+void OnDisconnect();
+
+}  // namespace coop::prop_act_fire
