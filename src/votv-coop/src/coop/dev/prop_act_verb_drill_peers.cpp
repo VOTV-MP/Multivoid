@@ -12,11 +12,13 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_nest.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/actors/miner.h"
 #include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -32,24 +34,28 @@ namespace PAR = coop::prop_act_request;
 namespace PAS = coop::prop_act_state;
 namespace E   = ue_wrap::engine;
 namespace IS  = coop::cheats::item_spawn;
+namespace R   = ue_wrap::reflection;
 
 namespace {
 
-uint32_t g_chestEid = 0, g_hiveEid = 0;
+uint32_t g_eid[kPropCount] = {};   // the element ids the host named, by Prop
+size_t g_eidWords = 0;             // the id words read so far: they come in the order PropsOf names them
+int g_single = 0;                  // the nest, dodecahedron and rune arms: the host's data words judged so far
 int g_step = 0;
 bool g_clocked = false;
 uint64_t g_at = 0;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 bool g_filled = false, g_release = false, g_goAsk = false;   // the host's controls, as they arrive
 int g_data = 0;                                              // the data words read, for the witness; the joiner's two
-uint32_t g_expect[2] = {};                                   // the join arm: the host's state of the chest and the hive
+uint32_t g_expect[kPropCount] = {};                          // the join arm: the host's state of each prop, in PropsOf's order
 bool g_judge = false;                                        // the join arm: the host's judge word came
 struct Wrote {
     bool seen = false;
     uint8_t flags = 0;
     int32_t value = 0;
 };
-Wrote g_wrote[3];   // the join arm: the last snapshot write onto each kind's copy, by state kind
+constexpr size_t kWroteKinds = 10;   // the state kinds the drill reads: 1, 2 and 7..9
+Wrote g_wrote[kWroteKinds];   // the last write onto each kind's copy, by state kind (the join arm's: snapshots only)
 
 void Go(int step) {
     g_step = step;
@@ -62,11 +68,15 @@ bool Late(const char* why) {
     return true;
 }
 
-void* Chest() { return g_chestEid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_chestEid)) : nullptr; }
-void* Hive() { return g_hiveEid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_hiveEid)) : nullptr; }
+void* CopyOf(Prop p) {
+    const uint32_t eid = g_eid[static_cast<size_t>(p)];
+    return eid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(eid)) : nullptr;
+}
+void* Chest() { return CopyOf(Prop::Chest); }
+void* Hive() { return CopyOf(Prop::Hive); }
 
 void OnWrite(void* /*prop*/, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
-    if (!join || kind >= 3) return;
+    if (kind >= kWroteKinds || (CurrentArm() == Arm::Join && !join)) return;
     Wrote w{true, 0, 0};
     Decode(bytes, len, w.flags, w.value);
     g_wrote[kind] = w;
@@ -129,6 +139,124 @@ bool PressUse(void* hive) {
 }
 
 
+// ---- the nest, dodecahedron and rune arms: the asker judges its one copy at each of the host's data words ----
+
+void* SingleCopy() {
+    const Arm a = CurrentArm();
+    return CopyOf(a == Arm::Nest ? Prop::Nest : a == Arm::Dodec ? Prop::Dodec : Prop::Rune);
+}
+
+// A component the prop's object property names, or null while it is none or not live.
+void* ComponentOf(void* prop, const wchar_t* field) {
+    const int32_t off = prop ? R::FindPropertyOffset(R::ClassOf(prop), field) : -1;
+    void* const c = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(prop) + off) : nullptr;
+    return c && R::IsLive(c) ? c : nullptr;
+}
+
+// Whether the component is active, as the engine's own `IsActive` reads it; false when it did not read.
+bool CompActive(void* comp, bool& on) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive"));
+    if (!f.valid() || !ue_wrap::Call(comp, f)) return false;
+    on = f.Get<bool>(L"ReturnValue");
+    return true;
+}
+
+// The prop's own body called on this copy by name, with one bool argument when `param` is named: the call the game's own graph
+// would make, which the family's PRE must cancel.
+bool CallBody(void* o, const wchar_t* fn, const wchar_t* param, bool value) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(o), fn));
+    return f.valid() && (!param || f.Set<bool>(param, value)) && ue_wrap::Call(o, f);
+}
+
+// The host's state word for the one prop: the copy must have been WRITTEN with that state (the state message is behind us on the one
+// stream) and read it; then the arm's own leg, and the verdict at the last one.
+void SingleData(coop::net::Session& s, uint32_t w) {
+    const Arm arm = CurrentArm();
+    void* const prop = SingleCopy();
+    const uint32_t kind = WhatOf(w);
+    const uint8_t hf = FlagsOf(w);
+    uint8_t f = 0;
+    int32_t v = 0;
+    if (!prop || kind >= kWroteKinds || !ReadState(prop, f, v)) return Finish(RV::Outcome::Invalid, "the asker's copy does not read");
+    Wrote& got = g_wrote[kind];
+    Fact("the host's word: state %u; this copy reads %u (a write of the host's state was %s)", static_cast<unsigned>(hf),
+         static_cast<unsigned>(f), got.seen ? "applied" : "never applied");
+    if (!got.seen || got.flags != hf || f != hf)
+        return Finish(RV::Outcome::Fail, "the host's state is %u and the asker's copy was %s (it reads %u): the state did not reach the copy",
+                      static_cast<unsigned>(hf), got.seen ? "written another state" : "never written", static_cast<unsigned>(f));
+    got.seen = false;   // consumed: the next word needs its own write
+    const int idx = g_single++;
+    if (arm == Arm::Nest) {
+        void* const cloud = ComponentOf(prop, L"ParticleSystem");
+        bool on = false;
+        if (!cloud || !CompActive(cloud, on)) return Finish(RV::Outcome::Invalid, "the nest's cloud does not read");
+        if (on != (hf != 0))
+            return Finish(RV::Outcome::Fail, "the nest's copy took state %u and its cloud is %s", static_cast<unsigned>(hf), on ? "on" : "off");
+        if (idx == 0) {
+            SendWord(s, kWoke);   // the host puts the nest out; its word is the next
+            return;
+        }
+        // The copy's own hit: the PRE cancels it, so the copy stays as the host left it and the cancel is counted.
+        const uint32_t before = coop::prop_act_nest::Read().nestCancelled;
+        if (!CallBody(prop, L"hitted", nullptr, false)) return Finish(RV::Outcome::Invalid, "the client's own hitted could not be called");
+        uint8_t af = 0;
+        int32_t av = 0;
+        if (!ReadState(prop, af, av)) return Finish(RV::Outcome::Invalid, "the nest's copy does not read after its own hit");
+        if (af != 0) return Finish(RV::Outcome::Fail, "the client's own hit woke its copy: its hitted was not cancelled");
+        if (coop::prop_act_nest::Read().nestCancelled == before)
+            return Finish(RV::Outcome::Invalid, "the client's own hitted was neither cancelled nor did it wake the copy");
+        Finish(RV::Outcome::Pass, "the host's wake and soak reached the copy with its cloud, and the copy's own hit was cancelled");
+    } else if (arm == Arm::Dodec) {
+        void* const glow = ComponentOf(prop, L"eff_doohickey");
+        bool on = false;
+        if (!glow || !CompActive(glow, on)) return Finish(RV::Outcome::Invalid, "the dodecahedron's glow does not read");
+        if (!on) return Finish(RV::Outcome::Fail, "the dodecahedron's copy took the host's active state and its glow is off");
+        if (E::IsActorTickEnabled(prop)) return Finish(RV::Outcome::Fail, "the dodecahedron's copy ticks: its tick is the host's alone");
+        const uint32_t before = coop::prop_act_nest::Read().dodecCancelled;
+        if (!CallBody(prop, L"activate", L"isActive", true)) return Finish(RV::Outcome::Invalid, "the client's own activate could not be called");
+        if (coop::prop_act_nest::Read().dodecCancelled == before)
+            return Finish(RV::Outcome::Fail, "the client's own activate was not cancelled: its body ran on the copy");
+        if (E::IsActorTickEnabled(prop)) return Finish(RV::Outcome::Fail, "the copy's own activate enabled its tick");
+        Finish(RV::Outcome::Pass, "the host's wake reached the copy with its glow and no tick, and the copy's own activate was cancelled");
+    } else {
+        Finish(RV::Outcome::Pass, "the client's grab ran on the host's rune: it reads inactive on the host and on the asker's copy");
+    }
+}
+
+// The asker's steps: the nest and the dodecahedron say their copy is bound and wait for the host's words; the rune's copy is walked
+// to by the director and grabbed by the game's own verb, asked of the host.
+void SingleStep(coop::net::Session& s) {
+    const Arm arm = CurrentArm();
+    void* const prop = SingleCopy();
+    uint8_t f = 0;
+    int32_t v = 0;
+    switch (g_step) {
+    case 0:
+        if (!prop || !ReadState(prop, f, v)) return void(Late("the prop's copy never appeared"));
+        if (arm == Arm::Rune) {
+            if (f != kNestAwake) return void(Late("the rune's copy never took the host's active state"));
+            if (!Walk(prop)) return Finish(RV::Outcome::Invalid, "the walk did not start");
+            Go(1);
+        } else {
+            SendWord(s, kCopyUp);
+            Go(2);
+        }
+        return;
+    case 1: {
+        const int ws = WalkState();
+        if (ws == 2) return Finish(RV::Outcome::Invalid, "the walk did not arrive");
+        if (ws != 1) return;
+        if (!PressOpenOrGold(prop, 4)) return Finish(RV::Outcome::Invalid, "the grab could not be pressed on the rune's copy");
+        SendWord(s, kAskedOpen);
+        Go(2);
+        return;
+    }
+    default:   // the host's words end it
+        Late("the host's word never came");
+        return;
+    }
+}
+
 // ---- the witness: its copies against the host's words ----
 
 void WitnessData(uint32_t w) {
@@ -170,27 +298,37 @@ void WitnessData(uint32_t w) {
 // ---- the joiner: its snapshot writes against the host's named state ----
 
 void JoinerJudge() {
-    if (g_data < 2 || !Chest() || !Hive()) {
-        Late("the joiner never had the host's words and both of its copies");
+    constexpr const char* kName[kPropCount] = {"chest", "hive", "nest", "dodecahedron", "rune"};
+    bool copies = true;
+    for (size_t i = 0; i < kPropCount; ++i) copies = copies && CopyOf(static_cast<Prop>(i)) != nullptr;
+    if (g_data < static_cast<int>(kPropCount) || !copies) {
+        Late("the joiner never had the host's words and all of its copies");
         return;
     }
-    const uint32_t w[2] = {g_expect[0], g_expect[1]};
-    for (int i = 0; i < 2; ++i) {
-        const Wrote& got = g_wrote[IsData(w[i]) ? WhatOf(w[i]) : 0];
-        if (!got.seen) return Finish(RV::Outcome::Fail, "the joiner's %s took no snapshot of the host's state", i == 0 ? "chest" : "hive");
-        if (got.flags != FlagsOf(w[i]) || got.value != ValueOf(w[i]))
+    for (size_t i = 0; i < kPropCount; ++i) {
+        const uint32_t w = g_expect[i];
+        const Wrote& got = g_wrote[IsData(w) ? WhatOf(w) : 0];
+        if (!got.seen) return Finish(RV::Outcome::Fail, "the joiner's %s took no snapshot of the host's state", kName[i]);
+        if (got.flags != FlagsOf(w) || got.value != ValueOf(w))
             return Finish(RV::Outcome::Fail, "the joiner's %s snapshot (flags %u, value %d) is not the host's (flags %u, value %d)",
-                          i == 0 ? "chest" : "hive", static_cast<unsigned>(got.flags), got.value, static_cast<unsigned>(FlagsOf(w[i])), ValueOf(w[i]));
+                          kName[i], static_cast<unsigned>(got.flags), got.value, static_cast<unsigned>(FlagsOf(w)), ValueOf(w));
+        // The new families' copies are read back too: the write landed on the copy.
+        uint8_t f = 0;
+        int32_t v = 0;
+        if (i >= static_cast<size_t>(Prop::Nest) && (!ReadState(CopyOf(static_cast<Prop>(i)), f, v) || f != FlagsOf(w)))
+            return Finish(RV::Outcome::Fail, "the joiner's %s copy reads state %u after its snapshot, not the host's %u", kName[i],
+                          static_cast<unsigned>(f), static_cast<unsigned>(FlagsOf(w)));
     }
-    Finish(RV::Outcome::Pass, "the joiner's chest and hive took the host's exact state in the snapshot");
+    Finish(RV::Outcome::Pass, "the joiner's chest, hive, nest, dodecahedron and rune took the host's exact state in the snapshot");
 }
 
 // ---- the words ----
 
 void OnWord(coop::net::Session& s, Who who, uint32_t w) {
-    if (!IsData(w) && w > kControlMax) {   // an element id: the chest's first, the hive's second
-        if (!g_chestEid) g_chestEid = w;
-        else if (!g_hiveEid) g_hiveEid = w;
+    if (!IsData(w) && w > kControlMax) {   // an element id: the arm's props in the order PropsOf names them
+        Prop props[kPropCount];
+        const size_t n = PropsOf(CurrentArm(), props);
+        if (g_eidWords < n) g_eid[static_cast<size_t>(props[g_eidWords++])] = w;
         return;
     }
     switch (w) {
@@ -201,8 +339,12 @@ void OnWord(coop::net::Session& s, Who who, uint32_t w) {
     default: break;
     }
     if (!IsData(w)) return;
+    if (IsSingleArm(CurrentArm())) {
+        SingleData(s, w);
+        return;
+    }
     if (CurrentArm() == Arm::Join && g_judge) {
-        if (g_data < 2) g_expect[g_data++] = w;
+        if (g_data < static_cast<int>(kPropCount)) g_expect[g_data++] = w;
         return;
     }
     if (who == Who::Witness) WitnessData(w);
@@ -342,7 +484,7 @@ void PeerTick(coop::net::Session& s, Who who) {
         g_clocked = true;
         Go(0);
     }
-    if (CurrentArm() == Arm::Join) PAS::dev::SetOnWrite(&OnWrite);
+    if (CurrentArm() == Arm::Join || IsSingleArm(CurrentArm())) PAS::dev::SetOnWrite(&OnWrite);
     uint32_t w = 0;
     while (NextWord(w)) OnWord(s, who, w);
     if (Ended()) return;
@@ -351,7 +493,8 @@ void PeerTick(coop::net::Session& s, Who who) {
         return;
     }
     if (who == Who::Asker) {
-        if (CurrentArm() != Arm::Census) AskerStep(s);   // the census arm judges the witness's copies alone
+        if (IsSingleArm(CurrentArm())) SingleStep(s);
+        else if (CurrentArm() != Arm::Census) AskerStep(s);   // the census arm judges the witness's copies alone
     }
     else WitnessStep(s);
 }
@@ -360,7 +503,9 @@ void PeerReset() {
     g_clocked = false;
     if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
-    g_chestEid = g_hiveEid = 0;
+    for (uint32_t& e : g_eid) e = 0;
+    g_eidWords = 0;
+    g_single = 0;
     g_step = 0;
     g_filled = g_release = g_goAsk = g_judge = false;
     g_data = 0;

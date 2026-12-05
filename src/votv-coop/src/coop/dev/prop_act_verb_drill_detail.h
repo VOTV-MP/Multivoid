@@ -6,21 +6,23 @@
 
 #include "coop/session/rig_verdict.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
 
 namespace coop::dev::prop_act_verb_drill::detail {
 
-enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join };
+enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join, Nest, Dodec, Rune };
 enum class Who : uint8_t { Host, Asker, Witness };
 
 inline constexpr uint8_t kAskerSlot = 1, kWitnessSlot = 2;
 
-// The words of the DevDrillMarker lane (tag kPropActVerb). The host's first two words are the chest's and the hive's element ids; a
-// control word is below kControlMax; a data word has the high bit: kData | what << 24 | flags << 16 | value & 0xFFFF, `what` 1 for
-// the chest's state and 2 for the hive's.
-inline constexpr uint32_t kAskedOpen = 1;      // asker to host: its open was pressed, and asked unless the red let it run
+// The words of the DevDrillMarker lane (tag kPropActVerb). The host's first words are its props' element ids (the chest's and the
+// hive's, or the one prop's of the nest, dodecahedron and rune arms); a control word is below kControlMax; a data word has the
+// high bit: kData | what << 24 | flags << 16 | value & 0xFFFF, `what` the state kind (1 the chest's, 2 the hive's, 7 the nest's,
+// 8 the dodecahedron's, 9 the rune's).
+inline constexpr uint32_t kAskedOpen = 1;      // asker to host: its open (the rune arm: its grab) was pressed, and asked unless the red let it run
 inline constexpr uint32_t kAskedGold = 2;      // asker to host: its gold was pressed
 inline constexpr uint32_t kAskedBees = 3;      // asker to host: its bees were pressed
 inline constexpr uint32_t kAskedHoney = 4;     // asker to host: its honey was pressed
@@ -33,9 +35,20 @@ inline constexpr uint32_t kForged = 10;        // asker to host (far): the forge
 inline constexpr uint32_t kEnded = 11;         // either peer: it said its verdict, the other stops
 inline constexpr uint32_t kJudge = 12;         // host to joiner (join, life 2 on): the data words that follow are the state to find
 inline constexpr uint32_t kReady = 13;         // witness to host (census): both of its copies are bound
+inline constexpr uint32_t kCopyUp = 14;        // asker to host (nest, dodec): its copy is bound
+inline constexpr uint32_t kWoke = 15;          // asker to host (nest): its copy shows the host's wake, put the nest out now
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kChestState = 1, kHiveState = 2;
+inline constexpr uint32_t kNestState = 7, kDodecState = 8, kRuneState = 9;   // `what` of the new families' words: their state kinds
+
+// The props the arms spawn. An arm's props are named in the order PropsOf gives: the host's element id words, and the join arm's
+// judge words. The nest, dodecahedron and rune arms spawn one each, and their verdict is the asker's, at the host's data word.
+enum class Prop : uint8_t { Chest, Hive, Nest, Dodec, Rune };
+inline constexpr size_t kPropCount = 5;
+inline constexpr uint32_t kStateOf[kPropCount] = {kChestState, kHiveState, kNestState, kDodecState, kRuneState};
+inline constexpr uint8_t kNestAwake = 1;                          // the nest's and the rune's one byte
+inline constexpr uint8_t kDodecActive = 1;                         // the dodecahedron's one byte, isActive
 
 inline constexpr uint8_t kChestKey = 1, kChestOpen = 2, kChestGold = 4;   // PropActState flags of the chest
 inline constexpr uint8_t kHiveBees = 1, kHiveFull = 2;                    // and of the hive
@@ -56,6 +69,10 @@ constexpr int32_t ValueOf(uint32_t w) { return static_cast<int32_t>(w & 0xFFFFu)
 
 // ---- prop_act_verb_drill.cpp ----
 void Tick(coop::net::Session* session);
+// The props `arm` spawns, in order; how many.
+size_t PropsOf(Arm arm, Prop (&out)[kPropCount]);
+// The nest, dodecahedron and rune arms: one prop, no witness, and the asker judges at the host's data word.
+bool IsSingleArm(Arm arm);
 void Reset();   // a session's end: the verdict latch and the words read start over
 Arm CurrentArm();
 Who WhoAmI();

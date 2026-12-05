@@ -29,7 +29,7 @@ CFG_FLAG(prop_act_client_writers_on, "prop_act_client_writers_on", "dev", false,
     "Developer red arm of the verb drill's nest and dodecahedron legs (the CLIENT): never set. A client's copy of a wasp nest or a "
     "dodecahedron runs the bodies that write the host's state (the nest's hitted and enterWater, the dodecahedron's activate), so "
     "its own call wakes it and the drill must say FAIL (the client's own call was not cancelled).")
-CFG_ENUM(prop_act_verb_drill,"prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join", "VOTVCOOP_PROP_ACT_VERB_DRILL",
+CFG_ENUM(prop_act_verb_drill, "prop_act_verb_drill", "dev", "off", "off|chest|hive|race|far|census|join|nest|dodec|rune", "VOTVCOOP_PROP_ACT_VERB_DRILL",
     "Drill (the host and BOTH clients, the same value; run with the rig's --observer, the join arm with --rejoin): a treasure "
     "chest's and a bee box's verbs and state are the host's, on prop_act. The host spawns a chest and a bee box ahead of its "
     "player; the first client (the asker) is walked to them by the director and presses the game's own verbs, the second (the "
@@ -39,6 +39,12 @@ CFG_ENUM(prop_act_verb_drill,"prop_act_verb_drill", "dev", "off", "off|chest|hiv
     "asker's grant is kept unanswered while the witness asks the same hive: refused as reserved, the grant run once: "
     "actverb-race. far: the asker, 2000 cm away, asks for an open: refused for reach, the lid shut: actverb-far. census: the "
     "host changes each state family's prop once and the witness's copies equal its own, live: actverb-census. join: the host "
-    "opens the chest and fills the hive before the joiner's cut, and the joiner's copies take its exact state in the snapshot: "
-    "actverb-join. Reds: prop_act_hostrun_pre_off (chest), prop_act_commit_off (hive), prop_act_grant_twice (race), "
-    "prop_act_reach_off (far), prop_act_state_off (census), prop_act_snapshot_off (join).")
+    "opens the chest and fills the hive before the joiner's cut, and the joiner's copies take its exact state in the snapshot, "
+    "the nest, the dodecahedron (woken) and the rune included: actverb-join. nest, dodec and rune "
+    "(the asker alone, no witness): the host spawns one prop; nest: the host's own hitted wakes it and the asker's copy takes "
+    "state 1 with its cloud on, the host's enterWater puts it out and the copy takes 0, and the asker's own hitted is cancelled "
+    "on its copy: actverb-nest. dodec: the host's activate wakes it and the copy takes state 1 with its glow on and its tick "
+    "off, and the asker's own activate is cancelled: actverb-dodec. rune: the host seeds it active, the asker grabs it at the "
+    "director's stand, the host's rune reads inactive and the copy takes 0: actverb-rune. Reds: prop_act_hostrun_pre_off "
+    "(chest, rune), prop_act_commit_off (hive), prop_act_grant_twice (race), prop_act_reach_off (far), prop_act_state_off "
+    "(census, nest, dodec), prop_act_snapshot_off (join), prop_act_client_writers_on (nest, dodec).")

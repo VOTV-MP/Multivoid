@@ -55,6 +55,9 @@ const char* TagOf(Arm arm) {
     case Arm::Far:    return "actverb-far";
     case Arm::Census: return "actverb-census";
     case Arm::Join:   return "actverb-join";
+    case Arm::Nest:   return "actverb-nest";
+    case Arm::Dodec:  return "actverb-dodec";
+    case Arm::Rune:   return "actverb-rune";
     default:          return "actverb";
     }
 }
@@ -65,9 +68,33 @@ Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::prop_act_verb_drill);
         return v == "chest" ? Arm::Chest : v == "hive" ? Arm::Hive : v == "race" ? Arm::Race : v == "far" ? Arm::Far
-             : v == "census" ? Arm::Census : v == "join" ? Arm::Join : Arm::Off;
+             : v == "census" ? Arm::Census : v == "join" ? Arm::Join : v == "nest" ? Arm::Nest : v == "dodec" ? Arm::Dodec
+             : v == "rune" ? Arm::Rune : Arm::Off;
     }();
     return arm;
+}
+
+bool IsSingleArm(Arm arm) { return arm == Arm::Nest || arm == Arm::Dodec || arm == Arm::Rune; }
+
+size_t PropsOf(Arm arm, Prop (&out)[kPropCount]) {
+    size_t n = 0;
+    switch (arm) {
+    case Arm::Nest:  out[n++] = Prop::Nest; break;
+    case Arm::Dodec: out[n++] = Prop::Dodec; break;
+    case Arm::Rune:  out[n++] = Prop::Rune; break;
+    case Arm::Join:
+        out[n++] = Prop::Chest;
+        out[n++] = Prop::Hive;
+        out[n++] = Prop::Nest;
+        out[n++] = Prop::Dodec;
+        out[n++] = Prop::Rune;
+        break;
+    default:
+        out[n++] = Prop::Chest;
+        out[n++] = Prop::Hive;
+        break;
+    }
+    return n;
 }
 
 // The role is the SESSION's: its role() is known as soon as the session exists, where the roster's own-host flag is false on the host's first
@@ -78,10 +105,10 @@ Who WhoAmI() {
 }
 
 // The arms with a second client: the witness's copy is what they judge. The far arm has the asker alone; the join arm's joiner is the
-// first client.
+// first client; the nest, dodecahedron and rune arms have the asker alone, who judges at the host's data word.
 bool NeedsWitness() {
     const Arm a = CurrentArm();
-    return a != Arm::Far && a != Arm::Join;
+    return a != Arm::Far && a != Arm::Join && !IsSingleArm(a);
 }
 
 uint64_t Now() { return ::GetTickCount64(); }
