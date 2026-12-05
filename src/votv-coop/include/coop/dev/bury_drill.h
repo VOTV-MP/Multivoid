@@ -12,14 +12,15 @@ namespace coop::dev::bury_drill {
 // row that must turn its verdict:
 //   mound_cross  the host's next mound birth, applied on the client: the client reports its copy's class, place bits and name hash
 //                at that apply; the HOST compares with its actor and says the verdict at the report. Red bury_row_place_off.
-//   sweep        the client stages one extra mound before its world is announced, where the host has none; the CLIENT says the
-//                verdict at the host's drain-done: the mound must be gone. Red bury_sweep_off.
-//   join         the client's bound plus spawned mounds, counted and hashed by (class, place bits) at its drain-done, equal what
-//                the host's drain owed it, its whole world holds no more, and a client that held save-loaded mounds bound one; the
-//                HOST says the verdict at the client's report. Red bury_drain_drop_row.
-//   pulled       the host buries a prop with the game's own path and, once the client holds the mound and has hidden its prop
-//                copy, spawns a dirthole_C on it; the CLIENT says the verdict at its mound's end: the prop copy is shown and its
-//                collision is on. Red bury_pulled_off.
+//   sweep        the client stages one extra mound before its world is announced; the CLIENT says the verdict when the drain-done's
+//                sweep is done: the mound's slot no longer holds it and the sweep destroyed one. Red bury_sweep_off.
+//   join         the client moves one save-loaded mound 1 cm before its world is announced; at its drain-done its rows' mounds equal
+//                what the host's drain owed it (count and digest), its world will hold no more once the sweep is done, it bound one
+//                if it held any, no name hash went unresolved, and the near pass bound the moved one; the HOST says the verdict at
+//                the report. Reds bury_drain_drop_row, bury_near_bind_off, bury_zero_bind. The host's bury_force_hash (every name
+//                crosses as its hash) must leave this arm and mound_cross at PASS.
+//   pulled       the host buries a prop and, once the client has hidden its copy, spawns a dirthole_C on the mound; the CLIENT says
+//                the verdict at the mound's end: the copy is shown, its collision on. Red bury_pulled_off.
 void Tick(coop::net::Session* s);
 
 // The session ended: the arm starts over for a rejoin's peers.

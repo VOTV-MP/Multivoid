@@ -44,6 +44,8 @@ struct Bound {
     bool propHere = false;    // the prop's copy is bound and waits for its reveal: not a lost prop
     bool pulled = false;      // the host pulled it out while parked: the prop is never buried
     bool saidParked = false;
+    uint8_t cls = 0;          // the row's class and place: what the drill's digest hashes, wherever the copy stands
+    float at[3] = {};
 };
 
 std::unordered_map<uint32_t, Bound> g_bound;
@@ -94,6 +96,7 @@ RowHook g_rowHook = nullptr;
 BuriedHook g_buriedHook = nullptr;
 GoneHook g_goneHook = nullptr;
 DrainDoneHook g_drainHook = nullptr;
+SweepDoneHook g_sweepHook = nullptr;
 
 // The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
 bool PlaceOff() {
@@ -102,6 +105,14 @@ bool PlaceOff() {
 }
 bool SweepOff() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_sweep_off);
+    return s;
+}
+bool NearOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_near_bind_off);
+    return s;
+}
+bool ZeroBind() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_zero_bind);
     return s;
 }
 
@@ -172,6 +183,7 @@ void BuildIndex() {
 // The copy standing at the exact place bits of a row, unbound; null when there is none. The first pass of the bind: every row runs
 // it as it arrives.
 void* TakeExact(int cls, const ue_wrap::FVector& at) {
+    if (ZeroBind()) return nullptr;   // the red arm: no row binds a copy
     const auto it = g_byPlace.find(KeyOf(cls, at));
     if (it == g_byPlace.end()) return nullptr;
     while (!it->second.empty()) {
@@ -206,7 +218,7 @@ void ListUnbound() {
 // (a copy that holds a buried prop is not a plain mound's, and two mounds that lie close are told apart by what they hold). A
 // copy whose grab or name does not read is not taken: the row spawns instead. Null when there is none.
 void* TakeNear(const N::BuryMoundRowPayload& row) {
-    if (g_untaken[row.cls] == 0) return nullptr;
+    if (ZeroBind() || NearOff() || g_untaken[row.cls] == 0) return nullptr;   // the red arms: the near pass binds nothing
     const bool grab = (row.flags & N::kBuryFlagGrab) != 0;
     const uint64_t wantHash = NameHashOfRow(row);
     const ue_wrap::FVector at{row.place[0], row.place[1], row.place[2]};
@@ -310,6 +322,8 @@ D::Mound MoundOf(const N::BuryMoundRowPayload& row) {
 void Settle(const N::BuryMoundRowPayload& row, const D::Mound& m, void* actor, bool spawned) {
     Bound b;
     b.actor.Set(actor);
+    b.cls = row.cls;
+    std::memcpy(b.at, row.place, sizeof(b.at));
     g_bound[row.id] = b;
     // A save-loaded copy holds its buried prop by the game's own load (its intComs path finds the prop within 5 cm); a copy the lane
     // made holds none until the prop's copy is here.
@@ -421,7 +435,7 @@ void FinishSweep() {
     UE_LOGI("bury: sweep done: %u mound(s) destroyed", g_swept);
 }
 
-// Destroys up to kSweepPerTick of the queued copies; when the queue is spent, the sweep is done and the drill's hook is told.
+// Destroys up to kSweepPerTick of the queued copies; when the queue is spent, the sweep is done and the drill's sweep hook is told.
 void DrainSweep() {
     if (g_sweepHead >= g_sweepQueue.size()) return;
     const size_t end = std::min(g_sweepQueue.size(), g_sweepHead + kSweepPerTick);
@@ -435,7 +449,7 @@ void DrainSweep() {
     FinishSweep();
     g_sweepQueue.clear();
     g_sweepHead = 0;
-    if (g_drainHook) g_drainHook();
+    if (g_sweepHook) g_sweepHook();
 }
 
 // The rows held for the drain-done: each takes the near pass's copy or is spawned, and a pull-out the host sent meanwhile is replayed
@@ -493,8 +507,9 @@ void ApplyDrainDone(uint32_t hostRows) {
         UE_LOGW("bury: the valve held the sweep: more than half of this client's own mounds (%zu of %zu) found no row, so none is "
                 "destroyed and the world holds two of each", left.size(), g_indexTotal);
     if (g_snapshotDone) OnPropSnapshotComplete();
+    if (g_drainHook) g_drainHook();
     if (g_sweepQueue.empty()) {   // nothing to destroy: the sweep is done at once
-        if (g_drainHook) g_drainHook();
+        if (g_sweepHook) g_sweepHook();
         return;
     }
     DrainSweep();
@@ -584,23 +599,24 @@ void SetGoneHook(GoneHook hook) { g_goneHook = hook; }
 
 void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
 
+void SetSweepDoneHook(SweepDoneHook hook) { g_sweepHook = hook; }
+
 void CountsOf(JoinCounts& out) {
     out.bound = g_bind;
     out.spawned = g_spawned;
     out.swept = g_swept;
+    out.queued = static_cast<uint32_t>(g_sweepQueue.size());
     out.local = static_cast<uint32_t>(g_indexTotal);
+    out.nearBound = g_bindNear;
+    out.unresolved = g_nameUnresolved;
 }
 
 void DigestBound(uint32_t& count, uint64_t& digest) {
     count = 0;
     digest = 0;
     for (const auto& kv : g_bound) {
-        void* const actor = kv.second.actor.Get();
-        const int cls = D::ClassIndexOf(actor);
-        ue_wrap::FVector at{};
-        if (cls < 0 || !E::TryGetActorLocation(actor, at)) continue;
-        const float place[3] = {at.X, at.Y, at.Z};
-        digest += coop::bury_wire::PlaceHash(static_cast<uint8_t>(cls), place);
+        if (!kv.second.actor.Get()) continue;
+        digest += coop::bury_wire::PlaceHash(kv.second.cls, kv.second.at);
         ++count;
     }
 }

@@ -271,9 +271,11 @@ CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pul
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "
     "copy's class, place bits and name hash and the HOST says 'rig: VERDICT bury-drill PASS|FAIL' at that report (red "
     "bury_row_place_off). sweep -- before its world is announced the client stages one extra dirthole_item_C where the host has none; "
-    "at the host's drain-done it must be gone, and the CLIENT says the verdict there (red bury_sweep_off). join -- the joiner's "
-    "bound plus spawned mounds must equal the host's snapshot at the drain's start: the client reports their count and a hash of "
-    "(class, place bits) at its drain-done, and the host says the verdict at that report (red bury_drain_drop_row). pulled -- the "
+    "once the host's drain-done sweep is done it must be gone and the sweep must have destroyed a mound, and the CLIENT says the "
+    "verdict there (red bury_sweep_off). join -- before its world is announced the client moves one save-loaded mound 1 cm; the "
+    "joiner's bound plus spawned mounds must equal the host's snapshot at the drain's start: the client reports their count and a "
+    "hash of (class, place bits) of the rows, the rows bound, the near binds and its world's mounds, all at its drain-done, and "
+    "the host says the verdict at that report (reds bury_drain_drop_row, bury_near_bind_off, bury_zero_bind). pulled -- the "
     "host buries a prop with the game's own path; once the client holds the mound and has hidden its prop copy, the host spawns a "
     "dirthole_C on the mound; at its mound's end the CLIENT says whether its prop copy is shown with its collision on (red "
     "bury_pulled_off). It MUTATES the world.")
@@ -289,3 +291,14 @@ CFG_FLAG(bury_drain_drop_row, "bury_drain_drop_row", "dev", false, "VOTVCOOP_BUR
 CFG_FLAG(bury_pulled_off, "bury_pulled_off", "dev", false, "VOTVCOOP_BURY_PULLED_OFF",
     "Developer red arm of the bury drill's pulled arm: never set; the host. The pull-out of the host's mound is not sent (its "
     "end still is), so the client's prop copy stays hidden and the client must say 'rig: VERDICT bury-drill FAIL' at the mound's end.")
+CFG_FLAG(bury_near_bind_off, "bury_near_bind_off", "dev", false, "VOTVCOOP_BURY_NEAR_BIND_OFF",
+    "Developer red arm of the bury drill's join arm: never set; the client. The near pass binds no copy, so the mound the drill "
+    "moved 1 cm before the announce is swept and re-made instead of bound, and the host must say 'rig: VERDICT bury-drill FAIL' at "
+    "the client's report (no row was bound by the near pass).")
+CFG_FLAG(bury_zero_bind, "bury_zero_bind", "dev", false, "VOTVCOOP_BURY_ZERO_BIND",
+    "Developer red arm of the bury drill's join arm: never set; the client. No row binds a save-loaded copy (neither pass), so "
+    "every row spawns, and the host must say 'rig: VERDICT bury-drill FAIL' at the client's report (it held mounds and bound none).")
+CFG_FLAG(bury_force_hash, "bury_force_hash", "dev", false, "VOTVCOOP_BURY_FORCE_HASH",
+    "Developer forcing row of the bury drill: never set; the host. Every mound's name crosses as its hash, so the client resolves "
+    "each spawned copy's name against the spawner's loot table; with the join and mound_cross arms it must still PASS (a name the "
+    "client cannot resolve FAILs them).")

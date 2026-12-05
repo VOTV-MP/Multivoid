@@ -105,6 +105,10 @@ bool PulledOff() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_pulled_off);
     return s;
 }
+bool ForceHash() {   // the forcing row: every name crosses as its hash
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_force_hash);
+    return s;
+}
 
 bool SlotOk(int slot) { return slot >= 1 && slot < static_cast<int>(N::kMaxPeers); }
 bool OnHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
@@ -167,7 +171,7 @@ Sent SendRow(int slot, uint32_t id, bool final) {
     if (state == D::ReadState::Partial && g_partialRows++ == 0)
         UE_LOGW("bury: a mound's fields 0x%02x did not read twice: its row crosses with their defaults (counted)", m.unread);
     if (m.nameAscii && m.name.size() > g_longestName) g_longestName = m.name.size();
-    const bool plainName = m.nameAscii && !m.name.empty() && m.name.size() <= N::kBuryNameMax;
+    const bool plainName = m.nameAscii && !m.name.empty() && m.name.size() <= N::kBuryNameMax && !ForceHash();
     if (!plainName && g_overName++ == 0)
         UE_LOGW("bury: a mound's name crosses as its hash (%zu printable bytes, the wire's bound is %u; counted)", m.name.size(),
                 static_cast<unsigned>(N::kBuryNameMax));
