@@ -1,4 +1,5 @@
-// coop/props/prop_act_nest.cpp -- the wasp nest (family 18) of prop_act's registry: its wake is the host's state.
+// coop/props/prop_act_nest.cpp -- the wasp nest (family 18) and the dodecahedron (family 19) of prop_act's registry: what wakes
+// each is the host's state.
 //
 // 0.9.0n prop_waspnest_C: `hitted` (a hit, a dig, a physics damage) sets `active`, shows its swarm cloud (`ParticleSystem`) and
 // buzz (`wasps_Cue`) and starts a loop that mints a waspSwarm_C while player 0 is near; `enterWater` clears `active` and turns
@@ -8,6 +9,14 @@
 // loop of its own, since the swarms are the host's (they cross on the world-actor lane). `loadData` writes `active` from the
 // record, so the field is declared owned elsewhere on every peer; a joiner takes the host's level in its snapshot, with no
 // transition. A client's own hit wakes nothing until the host's authority over a client's hit is built.
+//
+// 0.9.0n prop_dodec_C: fire damage that adds up past 300 runs `activate(true)`, which sets `isActive`, enables its tick and starts
+// its glow (`eff_doohickey`); the tick lifts it (forces on its mesh), then `startFire` arms a timer whose `fire` mints a
+// doohickeyLazer_C, and when the shots are spent the tick fades its light (`PointLight`) and runs `activate(false)`. The host's
+// copy is the one writer (a client's PRE cancels `activate`, which a fire's damage reaches) and its tick is the host's alone: a
+// client's copy keeps its tick off, takes the glow and, once spent, the light's fade end, and the lasers are the host's (they cross
+// on the world-actor lane). Its state is a three-value level, so a joiner sees the same light: 0 dormant (never woken: the class
+// default light), 1 active, 2 spent (woken, then shut down: the light at the fade's end).
 // Prior art for the shape: MTA's element data, set on the server and broadcast on change (CGame.cpp:2768).
 
 #include "coop/config/config.h"
@@ -21,6 +30,7 @@
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_record_claims.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -50,11 +60,23 @@ constexpr const wchar_t* kNestClasses[] = {kNest, nullptr};
 constexpr const char* kHittedDead = "a client's wasp nest wakes on its own hit and the host's wake is told to no client";
 constexpr const char* kWaterDead = "a client's wasp nest is put out by its own water and the host's is told to no client";
 
-Counts g_counts;
-bool g_nestSaid = false;
+UE_FACT_FN(kRowActivate, "prop_act_nest", L"prop_dodec_C", L"activate", Declared);
+constexpr int kTagActivate = 0x50444F01;   // "PDO" 1
 
-R::BoolOffset s_active(L"active");
+constexpr const wchar_t* kDodec = L"prop_dodec_C";
+constexpr const wchar_t* kDodecClasses[] = {kDodec, nullptr};
+constexpr const char* kActivateDead = "a client's dodecahedron is woken by its own fire damage and the host's is told to no client";
+
+// The dodecahedron's state is `isActive`. Its light's class default intensity is 0 and the shutdown fade (the BP's label 1511,
+// 1500 * power^2) ends at 0 too, so a woken and shut-down copy and a never-woken one look the same: the byte is two values.
+constexpr float kFadeEnd = 0.0f;
+
+Counts g_counts;
+bool g_nestSaid = false, g_dodecSaid = false;
+
+R::BoolOffset s_active(L"active"), s_isActive(L"isActive");
 R::InstanceOffset s_cloud(L"ParticleSystem"), s_cue(L"wasps_Cue");
+R::InstanceOffset s_glow(L"eff_doohickey"), s_light(L"PointLight");
 
 // The red of the verb drill's own-call legs (prop_act_client_writers_on), read once: a client's copy runs the bodies that write the
 // host's states, so the drill's nest and dodecahedron legs must say FAIL.
@@ -118,6 +140,36 @@ bool WriteNest(void* prop, const uint8_t* buf, uint8_t len, bool /*join*/) {
 
 bool ValidNest(const uint8_t* buf, uint8_t len) { return len == 1 && buf[0] <= 1; }
 
+bool SetIntensity(void* light, float v) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(light), L"SetIntensity"));
+    return f.valid() && f.Set<float>(L"NewIntensity", v) && ue_wrap::Call(light, f);
+}
+
+bool ReadDodec(void* prop, uint8_t* buf, uint8_t& len) {
+    bool active = false;
+    if (!ReadFlag(prop, s_isActive, active)) return false;
+    buf[0] = active ? 1 : 0;
+    len = 1;
+    return true;
+}
+
+// CLIENT: the host's state onto this copy. `isActive` and the glow follow it, and a false write puts the light at the fade's end
+// (0), a joiner's included. The tick is never touched: it lifts the dodecahedron, runs the fade and arms `startFire`, whose laser is
+// the host's. The collision follows `flameBase`, not `isActive`, so it is left to the game.
+bool WriteDodec(void* prop, const uint8_t* buf, uint8_t len, bool /*join*/) {
+    if (len != 1) return false;
+    void* const glow = ComponentOf(prop, s_glow);
+    void* const light = ComponentOf(prop, s_light);
+    if (!glow || !light) return false;
+    const bool on = buf[0] != 0;
+    WriteFlag(prop, s_isActive, on);
+    bool ok = CC::SetActive(glow, on, false);
+    if (!on) ok = SetIntensity(light, kFadeEnd) && ok;
+    return ok;
+}
+
+bool ValidDodec(const uint8_t* buf, uint8_t len) { return len == 1 && buf[0] <= 1; }
+
 // ---- the watches ----
 
 // CLIENT: the bodies that write `active` are the host's: a client's copy runs neither, whatever reaches it (a hit, a dig, a
@@ -128,6 +180,17 @@ sg::Verdict PreNest(const sg::Call& c) {
     if (!g_nestSaid) {
         g_nestSaid = true;
         UE_LOGI("prop_act_nest: CLIENT a wasp nest's own wake or soak is cancelled (the host's nest writes `active`; said once)");
+    }
+    return sg::Verdict::Cancel;
+}
+
+// CLIENT: `activate` is the host's: a fire's damage reaches it on a copy as well, and a copy that woke itself would run the tick.
+sg::Verdict PreDodec(const sg::Call& c) {
+    if (!IsClient() || !c.object || WritersOn()) return sg::Verdict::Run;
+    ++g_counts.dodecCancelled;
+    if (!g_dodecSaid) {
+        g_dodecSaid = true;
+        UE_LOGI("prop_act_nest: CLIENT a dodecahedron's own `activate` is cancelled (the host's writes `isActive`; said once)");
     }
     return sg::Verdict::Cancel;
 }
@@ -152,19 +215,21 @@ void Install() {
 void OnDisconnect() {
     g_counts = Counts{};
     g_nestSaid = false;
+    g_dodecSaid = false;
 }
 
-const PF::WatchDef kWatches[] = {{kRowHitted, kTagHitted, &PreNest, "wasp nest wake", kHittedDead, &PostChanged},
-                                 {kRowWater, kTagWater, &PreNest, "wasp nest soak", kWaterDead, &PostChanged}};
+const PF::WatchDef kNestWatches[] = {{kRowHitted, kTagHitted, &PreNest, "wasp nest wake", kHittedDead, &PostChanged},
+                                     {kRowWater, kTagWater, &PreNest, "wasp nest soak", kWaterDead, &PostChanged}};
+const PF::WatchDef kDodecWatches[] = {{kRowActivate, kTagActivate, &PreDodec, "dodecahedron activate", kActivateDead, &PostChanged}};
 
-const PF::Family kFamily = {
+const PF::Family kNestFamily = {
     .id = static_cast<uint8_t>(N::PropActFamily::WaspNest),
     .name = "wasp nest",
     .target = EL::ElementType::Prop,
     .apply = PF::Apply::None,
-    .watches = kWatches,
+    .watches = kNestWatches,
     .watchCount = 2,
-    .onDisconnect = &OnDisconnect,
+    .onDisconnect = &OnDisconnect,   // the one reset of this file's counts, for both families
     .stateKind = kNestKind,
     .stateClasses = kNestClasses,
     .read = &ReadNest,
@@ -172,7 +237,22 @@ const PF::Family kFamily = {
     .valid = &ValidNest,
     .install = &Install,
 };
-const PF::Registrar kRegister(kFamily);
+const PF::Registrar kRegisterNest(kNestFamily);
+
+const PF::Family kDodecFamily = {
+    .id = static_cast<uint8_t>(N::PropActFamily::Dodec),
+    .name = "dodecahedron",
+    .target = EL::ElementType::Prop,
+    .apply = PF::Apply::None,
+    .watches = kDodecWatches,
+    .watchCount = 1,
+    .stateKind = kDodecKind,
+    .stateClasses = kDodecClasses,
+    .read = &ReadDodec,
+    .write = &WriteDodec,
+    .valid = &ValidDodec,
+};
+const PF::Registrar kRegisterDodec(kDodecFamily);
 
 }  // namespace
 

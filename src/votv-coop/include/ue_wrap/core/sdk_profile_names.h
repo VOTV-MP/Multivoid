@@ -177,6 +177,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // kExSpawnSourceClasses lets the Func-thunk drain reach
                                    // world_actor_sync::HostEnrollExSpawn, which allocates the eid.
     L"waspSwarm_C",                // a wasp nest's swarm, minted by the nest's loop (prop_waspnest_C)
+    L"doohickeyLazer_C",           // a woken dodecahedron's laser, minted by its shot timer (prop_dodec_C)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

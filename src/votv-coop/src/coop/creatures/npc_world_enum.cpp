@@ -173,8 +173,11 @@ constexpr const wchar_t* kSuperFogOutputs[] = {L"HoelUfo_C", nullptr};
 constexpr const wchar_t* kSignalScreenOutputs[] = {L"ufo_trifo_C", nullptr};
 // A wasp nest's loop mints its swarms; the nest's client copy never runs it (coop/props/prop_act_nest).
 constexpr const wchar_t* kWaspNestOutputs[] = {L"waspSwarm_C", nullptr};
+// A woken dodecahedron's shot timer mints its lasers; its client copy never runs the tick that arms it.
+constexpr const wchar_t* kDodecOutputs[] = {L"doohickeyLazer_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
+    {L"prop_dodec_C",            kDodecOutputs},      // a woken dodecahedron's lasers
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain
     {L"ticker_wispSpawner_C",    nullptr},          // the ambient sky wisps
