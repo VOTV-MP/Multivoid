@@ -113,6 +113,12 @@ UE_FACT_FN(kRowUfoMidasGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_mid
 UE_FACT_FN(kRowTickerBodyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerBody", Declared);
 UE_FACT_FN(kRowTickerFunguyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerFunguy", Declared);
 UE_FACT_FN(kRowGenImpostorPropsMaster, "spawn_authority", L"impostorPropsMaster_C", L"gen", Declared);
+UE_FACT_FN(kRowMicrowaveWendSkull, "spawn_authority", L"prop_wendSkull_C", L"microwave", Declared);
+UE_FACT_FN(kRowAttemptExplodePuffball, "spawn_authority", L"prop_puffballMature_C", L"attemptExplode", Declared);
+UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
+UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries.
 struct Row {
@@ -231,6 +237,20 @@ constexpr Row kRows[] = {
     // The Mimic: the level's impostor master mints a prop_impostor_C at a random map point on its looping timer's
     // handler. The host's crosses as a prop.
     {&kRowGenImpostorPropsMaster,         "impostorPropsMaster.gen"},
+    // The wend skull's `microwave` rolls its ignite, whose wendigo and ten cross on the world-actor lane (its ignite is the fire
+    // lane's). A mature puffball rolls its own burst on a timer (attemptExplode), and its burst's begin play throws spores; the
+    // host's burst and spores cross on the world-actor lane, so a client's copy rolls and throws none.
+    {&kRowMicrowaveWendSkull,             "wendSkull.microwave"},
+    {&kRowAttemptExplodePuffball,         "puffballMature.attemptExplode"},
+    {&kRowBeginPlayPuffBurst,             "puffballExplosion.ReceiveBeginPlay"},
+    // The host's minted bodies are inert on a client's mirror where they act on the shared world. A dodecahedron's laser shoots at
+    // its begin play and every 0.05 s after: it damages whatever it hits, pushes physics bodies and bounces itself. A wendussy
+    // mints a totem every 30 s (spawnTotem) and, when it vanishes in view, a wendigoDreamer (disappear), all of which cross from
+    // the host. Its scare, its owner (player 0) and its camera reads stay the local player's own. A wasp swarm only chases and
+    // stings player 0, the local player, and the dreamer and spore bodies hold no other world effect, so they run.
+    {&kRowBeginPlayLaser,                 "doohickeyLazer.ReceiveBeginPlay"},
+    {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
+    {&kRowDisappearWendussy,              "wendussy.disappear"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.

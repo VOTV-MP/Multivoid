@@ -178,6 +178,10 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // world_actor_sync::HostEnrollExSpawn, which allocates the eid.
     L"waspSwarm_C",                // a wasp nest's swarm, minted by the nest's loop (prop_waspnest_C)
     L"doohickeyLazer_C",           // a woken dodecahedron's laser, minted by its shot timer (prop_dodec_C)
+    L"wendigoDreamer_C",           // the wend skull's wendigo, minted by its ignite (prop_wendSkull_C)
+    L"wendussy_C",                 // and its ten
+    L"puffballExplosion_C",        // a mature puffball's burst, minted by its break (prop_puffballMature_C)
+    L"mushroomSpore_C",            // and the spores the burst throws
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
