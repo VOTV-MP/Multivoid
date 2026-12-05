@@ -46,7 +46,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CraftAsk:
     case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on
-    case ReliableKind::VendingAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::PrintAsk:
@@ -293,7 +292,6 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::RoombaState:
     case ReliableKind::PropActState:
     case ReliableKind::CraftRecipe:
-    case ReliableKind::VendingState:
     case ReliableKind::CrematorFuel:
     case ReliableKind::CoverState:
     case ReliableKind::FireExtState:

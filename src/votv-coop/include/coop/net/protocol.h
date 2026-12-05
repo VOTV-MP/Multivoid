@@ -137,7 +137,7 @@ enum class MsgType : uint8_t {
 inline constexpr size_t kReliableKindSpace = 1024;
 
 // Payload kinds carried inside a Reliable message. A retired value is never reused: 16, 17, 21,
-// 22, 24, 26, 29, 43, 44, 71, 138, 188, 306, 307, 308 and 309 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
+// 22, 24, 26, 29, 43, 44, 71, 138, 188, 306, 307, 308, 309, 317 and 318 stay unassigned; 32 and 128 are reserved. Two bytes on the wire
 // (ReliableHeader::kind), so a kind may take any value below kReliableKindSpace. The first kind at or past 256
 // ships with a kProtocolVersion bump: an older build reads only the low byte.
 enum class ReliableKind : uint16_t {
@@ -1548,14 +1548,6 @@ enum class ReliableKind : uint16_t {
     // (coop/props/detector_sync): the hit, its normal, the strength and whether anything was found. Not pre-world.
     // DetectorPulsePayload.
     DetectorPulse = 356,
-    // CLIENT->HOST a vending machine's coin put in, buy or change (coop/props/vending_sync): the host judges it and runs
-    // its own machine's verb, whose coins and items the prop lanes carry. Never relayed; not pre-world. VendingAskPayload.
-    VendingAsk = 317,
-
-    // HOST->ALL a vending machine's balance and stock (coop/props/vending_sync), when either changes (a joiner's comes with its record);
-    // HOST->ASKER its answer to a coin (granted or refused). Not pre-world. VendingStatePayload.
-    VendingState = 318,
-
     // HOST->ALL: a cremator's fuel, its fuel valve and whether its nozzle stands in a can (coop/interactables/cremator_fuel),
     // sent when the machine's own updPour, pourOut or burning tick changed one past a step, or a burn ended; to a joiner, every cremator. A
     // can the pour filled travels as its own record (prop_save_data), not here. Never relayed; not pre-world.
@@ -2675,9 +2667,9 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level) and the family's own bytes of state, `len` of them (a chest's one byte of flags; a hive's flags
-// byte and its honey; a switch's on byte and its level byte; a churn's crank one byte, its level the milk as a float and a butter
-// byte). The wire carries
+// butter churn's crank, 5 its level, 6 a vending machine) and the family's own bytes of state, `len` of them (a chest's one byte of
+// flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a churn's crank one byte, its level the milk as a
+// float and a butter byte; a vending machine's balance as an int32, a count byte and that many int16 stocks). The wire carries
 // the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's snapshot, which plays
 // no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid` demands its exact length.
 inline constexpr uint8_t kPropActStateMaxBytes = 200;
@@ -2707,32 +2699,6 @@ struct DetectorPulsePayload {
     uint8_t _pad[2];
 };
 static_assert(sizeof(DetectorPulsePayload) == 20, "DetectorPulsePayload must be 20 bytes");
-
-// coin, the name it holds (`pmoney_...`; the host ignores it and judges the hand lane's own record of the hand), for a
-// buy, the item looked at.
-struct VendingAskPayload {
-    uint32_t eid;
-    uint8_t op;
-    uint8_t _pad[3];
-    char name[40];
-};
-static_assert(sizeof(VendingAskPayload) == 48, "VendingAskPayload must be 48 bytes");
-
-// A vending machine's state (VendingState): its element id, balance and the stock of each of its items in order. `granted`
-// is 0 for a state told to everyone; to the asker alone, 1 says the host took the coin it asked about (the balance and stock
-// are the machine's after it) and 2 says the host refused it (the balance and stock are not filled).
-inline constexpr int kVendingMaxItems = 32;
-inline constexpr uint8_t kVendingGranted = 1;
-inline constexpr uint8_t kVendingRefused = 2;
-struct VendingStatePayload {
-    uint32_t eid;
-    int32_t balance;
-    uint8_t count;
-    uint8_t granted;
-    uint8_t _pad[2];
-    int32_t amounts[kVendingMaxItems];
-};
-static_assert(sizeof(VendingStatePayload) == 140, "VendingStatePayload must be 140 bytes");
 
 // A cremator's fuel, valve and nozzle (CrematorFuel), named by the cremator lane's key.
 struct CrematorFuelPayload {
@@ -3685,11 +3651,13 @@ inline constexpr uint8_t kPropActVerbBytes = 28;
 // state in `verb`: byte 0 on (0 or 1), byte 1 the hot plate's heat level (0..4), the rest zero; the spotlight's head names its
 // tripod's element id. The ChurnCrank family (a butter churn's crank, which the host runs on its own copy) carries op 1 in the first
 // byte of `verb`; the ChurnPour family (a held milk carton poured on a churn, the churn's butter taken: the asker's copy replays the
-// verb, the host spends the carton at the commit) carries op 1 pour, 2 take. Dead is the answer to an asker the host holds as dead,
-// for every verb.
+// verb, the host spends the carton at the commit) carries op 1 pour, 2 take. The Vending family (a vending machine's coin, buy and
+// change, which the host runs on its own copy) carries the op in the first byte of `verb`: 1 a coin (bytes 1..4 a number of the
+// asker's own, which its answer carries back; the host reads the coin from the hand lane), 2 a buy (the item's name, NUL-padded,
+// in bytes 1..27), 3 change. Dead is the answer to an asker the host holds as dead, for every verb.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
                                      BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13,
-                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16 };
+                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16, Vending = 17 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

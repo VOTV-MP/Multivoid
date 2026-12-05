@@ -27,8 +27,8 @@ enum class Tag : uint16_t {
     kVending = 8,      // the vending drill: the machine and coin the host names, the reds it says, the client's legs
     kCrematorFuel = 9, // the cremator fuel drill: the machine or can the host names, what it holds, the client's press and forged records
     kClaims = 10,       // the claims drill: the lane's drop word, the verdict's end word, the flood's parts
-    kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it; and a joiner's armed word
     kPropActVerb = 11,  // the chest and hive drill: the props the host names, the asks the clients press, the host's states and verdicts
+    kGrime = 12,       // the grime twin drill: a client's strokes, sent behind its asks (kGrimeStrokes); the host's judge fences on it; and a joiner's armed word
     kHolidays = 14,     // the holidays drill: the host's word that the set is forced, the client's ready word, the verdict's end word
     kPropActDrill = 15, // the act drill's client-to-host step words: upright, grabbed and the verdict of a step
     kCount = 16,

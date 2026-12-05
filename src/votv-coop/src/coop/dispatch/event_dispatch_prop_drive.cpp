@@ -36,7 +36,6 @@
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/props/craft_sync.h"
-#include "coop/props/vending_sync.h"
 #include "coop/props/chip_scrap_sync.h"
 #include "coop/world/sus_hole_intent.h"
 #include "ue_wrap/core/log.h"
@@ -299,28 +298,6 @@ bool HandlePropDriveEvent(net::Session& session,
         std::memcpy(&p, msg.payload, sizeof(p));
         p.result[sizeof(p.result) - 1] = 0;
         ::coop::craft_sync::OnAsk(msg.senderPeerSlot, p);
-        break;
-    }
-    case net::ReliableKind::VendingAsk: {
-        // CLIENT->HOST a vending machine's coin, buy or change (coop/props/vending_sync).
-        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::VendingAskPayload)) {
-            UE_LOGW("event_feed: a vending ask the wrong way or of %zu bytes from slot %d -- dropping",
-                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
-            break;
-        }
-        net::VendingAskPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        p.name[sizeof(p.name) - 1] = 0;
-        ::coop::vending_sync::OnAsk(msg.senderPeerSlot, p);
-        break;
-    }
-    case net::ReliableKind::VendingState: {
-        // HOST->ALL a vending machine's balance and stock (coop/props/vending_sync).
-        if (session.role() != net::Role::Client || msg.payloadLen != sizeof(net::VendingStatePayload)) break;
-        net::VendingStatePayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.count > net::kVendingMaxItems) break;
-        ::coop::vending_sync::OnState(p);
         break;
     }
     case net::ReliableKind::CrematorFuel: {

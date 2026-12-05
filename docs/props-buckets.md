@@ -193,35 +193,32 @@ Not checked on the rig: the real shovel montage (the drill's `useShovel` plays n
 
 ## A vending machine
 
-A vending machine (`prop_vending_C`, and the soda machine) keeps its balance and each item's stock in its own fields. A
-coin (`pmoney_`) used on it adds to the balance, action 4 buys the item the player looks at, and action 7 drops the
-balance back as coins. Each ran on the machine that did it, so every player had a different balance and stock, and a
-client's coins and purchases were its own. Now (`coop/props/vending_sync`):
+A vending machine (`prop_vending_C`, and the soda machine below it) keeps its balance and each item's stock in its own fields.
+A coin (`pmoney_`) used on it adds to the balance, action 4 buys the item the player looks at, and action 7 drops the balance
+back as coins. Each ran on the machine that did it, so every player had a different balance and stock, and a client's coins and
+purchases were its own. Now the machine is one family of prop_act's registry (`coop/props/prop_act_vending`, family 17):
 
-- **Client:** its coin, buy and change are always cancelled and asked of the host (`VendingAsk`), and its own copy runs
-  none of them. A coin stays in the asker's hand until the host answers: the host's grant (`VendingState`, `granted` 1)
-  destroys the asked coin wherever it is now, in hand or dropped, and a refusal (`granted` 2) leaves it. The same coin
-  asked twice while its first ask is open is one ask. A buy or change shows the game's own hint, which the host's copy
-  raises inside the asker's requester-feedback scope. Its restock timer is refused. A state for a copy not bound yet
-  waits for the bind.
-- **Host:** checks each ask (a vending machine, the sender within 4 m, three a second, a coin by the hand lane's own
-  record of the sender's hand, a buy's item in the machine's list) and runs its own machine's verb. The coins and items
-  that verb drops sync through the prop lanes. It reads the balance and stock where the game changes them (the
-  machine's ubergraph, except its tick entry, and `loadData`) and names them (`VendingState`) when they differ from what
-  the clients were told, and a client writes them and redraws the item boxes. A joiner's machine state (balance and stock)
-  comes with the machine's save record, which the generic prop record lane (`prop_save_data`) carries for a class no lane
-  claims; this lane sends no replay of its own. A client's own record of a machine (`PropSaveDataIntent`) is refused by a
-  record gate (`vending_record_gate`) and answered with the host's row, so a client cannot set a machine's balance.
+- **Client:** its coin, buy and change are cancelled where they enter and asked of the host (`PropActRequest`, the op in the first
+  byte of the verb, a buy's item name after it). A coin stays in the asker's hand until the host answers: a grant destroys the
+  asked coin wherever it is now, in hand or dropped, and a refusal leaves it, an answer that comes late included (the ask carries a
+  number of its own, which the answer brings back). The same coin asked twice while its first ask is open is one ask. A buy or
+  change shows the game's own hint, which the host's copy raises inside the asker's requester-feedback scope. Its restock
+  timer is refused.
+- **Host:** judges each ask (the prop's class, the sender's reach, a coin by the hand lane's own record of the sender's hand, a buy's
+  item in the machine's list) and runs the machine's own verb on its copy. The coins and items that verb drops sync through the prop
+  lanes. The balance and the stock are one state kind (`PropActState`, kind 6: the balance as an int32 and the stock of each item as
+  an int16), told to every client where the game changes them (the machine's ubergraph, except its tick entry, and `loadData`) and
+  to a joiner in the state snapshot; a client writes them and redraws the item boxes, and holds a state for a copy whose stock list
+  is not the host's size until it is bound or its own `loadData` has run.
+- **The record:** the prop record lane (`prop_save_data`) covers a vending machine, which no other lane claims. The balance
+  (`ints[2][0]`) and the stock (`ints[4]`, as many items as the class's default object holds, read at the install: seven for both machines) are declared the state kind's alone, so a record
+  never writes them on any peer. The prices and items stay the record's, and a client's own record of a machine is refused whole by
+  a record gate (`vending_record_gate`) and answered with the host's row and the host's state, so a client cannot set a machine's
+  balance, stock or prices, nor the restock fields the record also carries.
 
-The coin is judged at the level of a prop in a player's hand (its holder's own, `mirror_gate.h`): a coin
-is a plain `prop_C` with no hand record, so the host cannot know which coin a client holds, and a client that states a
-false hand can have a coin counted. This lane is not money-safe; exact coin authority is the money-authority work's.
-`[?]` until the vending drill has run on the rig.
-
-Measured on the rig before this change (the first version of the lane, which destroyed the coin at the ask and read each machine on a sweep; `[?]` for this change): slot 1 put in three 5 coins
-(the host's balance went 5, 10, 15), bought chips (balance 5, stock 140 to 139) and took its change (one coin). The
-chips and the coin dropped on the host and appeared on both clients. Every peer showed the same balance and stock,
-including the client that joined after.
+The coin is judged at the level of a prop in a player's hand (its holder's own, `mirror_gate.h`): a coin is a plain `prop_C` with
+no hand record, so the host cannot know which coin a client holds, and a client that states a false hand can have a coin counted.
+This family is not money-safe; exact coin authority is the money-authority work's. `[?]` until the vending drill has run on the rig.
 
 ## A dropped item
 

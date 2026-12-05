@@ -21,7 +21,6 @@
 #include "coop/world/daily_task_sync.h"  // OnClientWorldReady: a task kept from the world left behind
 #include "coop/props/prop_key_index.h"     // CanAnswer at the world-ready gate
 #include "coop/props/join_membership_sweep.h"  // OnClientWorldReadyResetSweep
-#include "coop/props/vending_sync.h"  // OnClientWorldReady: the machine states held
 #include "coop/props/prop_act_state.h"  // OnClientWorldReady: the prop states held
 #include "coop/props/roomba_sync.h"  // OnClientWorldReady: the cleaners bound and the states held
 #include "coop/session/rig_ready.h"
@@ -228,7 +227,6 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::dev::building_join_drill::NoteWorldReady();  // [dev] the rejoined client reads what the host lost (a latched read when off)
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
                 coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
-                coop::vending_sync::OnClientWorldReady();  // the machine states held and the coins asked in the old world go
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::element::bind_wait::Clear("the world changed");  // the messages held for the old world's binds
                 coop::props::bracket_position_wait::Reset();  // and the spawns a bracket of the old world kept

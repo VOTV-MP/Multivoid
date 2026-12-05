@@ -1,5 +1,5 @@
 // coop/dev/vending_drill_host.cpp -- the host's steps of the vending drill: it stands a machine, powers it and writes its fixture,
-// spawns a coin, names both to the client, says in a marker when a red arm withheld a grant or a change, and in the join arm
+// spawns a coin, names both to the client, says in a marker when a red arm withheld a grant or refused a coin, and in the join arm
 // tells the joiner the machine's balance and stock once its world is whole. See coop/dev/vending_drill.h.
 
 #include "vending_drill_detail.h"
@@ -9,7 +9,8 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_snapshot.h"
-#include "coop/props/vending_sync.h"
+#include "coop/props/prop_act_state.h"
+#include "coop/props/prop_act_vending.h"
 #include "coop/save/join_window_baseline.h"
 
 #include "coffee_drill_detail.h"  // co-located private header: SpawnProp (a prop of a class, named by a row)
@@ -27,7 +28,7 @@ namespace coop::dev::vending_drill::detail {
 
 namespace CD = coop::dev::coffee_drill::detail;
 namespace DM = coop::dev::drill_marker;
-namespace VS = coop::vending_sync;
+namespace VS = coop::prop_act_vending;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
@@ -39,8 +40,7 @@ HS g_h = HS::Start;
 ue_wrap::CachedObjRef g_machine, g_coin;
 uint32_t g_machineEid = 0, g_coinEid = 0;
 uint64_t g_stepAt = 0;
-bool g_grantSaid = false, g_stateSaid = false, g_refusedSaid = false;
-uint32_t g_withheldBase = 0;
+bool g_grantSaid = false, g_refusedSaid = false;
 bool g_legsDone = false;
 enum class JS { WaitLeave, WaitPeer, WaitWhole };
 bool g_captured = false;   // the host cut the joiner's world (join_capture::TakeAtCut), after the first life's legs
@@ -79,9 +79,9 @@ void SpawnMachine() {
     Go(HS::WaitMachine);
 }
 
-// The join arm's machine is one the level places, which the host's save carries: the machine nearest the host's player. A machine
-// the drill spawned reaches a joiner through the prop lane's snapshot and its record, not through the save, so it cannot isolate
-// the record lane's delivery.
+// The join arm's machine is one the level places, which the host's save carries: the machine nearest the host's player. A machine the
+// drill spawned reaches a joiner through the prop lane's snapshot, not through the save, so it could not tell the save's numbers from
+// the snapshot's.
 struct Nearest {
     ue_wrap::FVector from;
     void* best = nullptr;
@@ -124,7 +124,7 @@ void SpawnCoin(void* machine) {
 }
 
 // The machine's own function powers it (the cord's call, with no cord), then one item gets its stock and price. The fixture is
-// written here and named by the lane's seam, as the game's own change would have been.
+// written here and told by the family's seam, as the game's own change would have been.
 bool Fixture(void* m, MachineView& view) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(m), L"cordPlugged"));
     if (!f.valid() || !ue_wrap::Call(m, f)) {
@@ -157,27 +157,21 @@ bool Fixture(void* m, MachineView& view) {
     prices.data[kItem] = kPrice;
     *reinterpret_cast<int32_t*>(base + ob) = 0;
     if (!VS::dev::PublishNow(m) || !ReadMachine(m, view)) {
-        Invalid("the fixture was not named to the client");
+        Invalid("the fixture was not told to the client");
         return false;
     }
-    Fact("machine fixture: powered, %d items, item %d stock %d price %d, balance %d -- named to the client", view.items, kItem, view.stock,
+    Fact("machine fixture: powered, %d items, item %d stock %d price %d, balance %d -- told to the client", view.items, kItem, view.stock,
          view.price, view.balance);
     return true;
 }
 
-// What the lane's red arms said on the host: a marker per fact, once.
+// What the family's red arms said on the host: a marker per fact, once.
 void SayWithheld(coop::net::Session& s) {
     const VS::Counts c = VS::Read();
     if (!g_grantSaid && c.grantsWithheld > 0) {
         g_grantSaid = true;
         DM::SendToSlot(s, 1, DM::Tag::kVending, kGrantWithheld);
-        Fact("grant withheld: the balance rose and no grant was sent -- told the client");
-    }
-    if (!PeerSaid(kBuying)) g_withheldBase = c.statesWithheld;
-    else if (!g_stateSaid && c.statesWithheld > g_withheldBase) {
-        g_stateSaid = true;
-        DM::SendToSlot(s, 1, DM::Tag::kVending, kStateWithheld);
-        Fact("the buy's change was not told to any client (withheld %u) -- told the client", c.statesWithheld);
+        Fact("grant withheld: the balance rose and the coin was answered as refused -- told the client");
     }
     if (!g_refusedSaid && c.refused > 0) {
         g_refusedSaid = true;
@@ -189,22 +183,23 @@ void SayWithheld(coop::net::Session& s) {
 }
 
 // The machine changed after the joiner's world was cut, through its OWN verb: playerUsedOn with a coin name and no held object, as
-// the host runs a client's coin. The balance rises inside the machine's ubergraph, so the lane's POST broadcasts it at once (the
-// pre-world gate drops that for a joiner still loading, and only the machine's record can bring it). False when the verb did not
-// run or the lane sent no state for it.
+// the host runs a client's coin. The balance rises inside the machine's ubergraph, so the family's POST tells the state at once (a
+// joiner still loading is not told: it is sent the snapshot at its world-ready edge). False when the verb did not run or no state
+// was told for it.
 bool ChangeMachine(void* m) {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(m), L"playerUsedOn"));
-    const uint32_t sent = VS::Read().statesSent;
+    const uint32_t told = coop::prop_act_state::Read().changes;
     if (!me || !f.valid() || !f.Set<void*>(L"player", me) ||
         !f.Set<R::FName>(L"holdPropName", ue_wrap::fname_utils::StringToFName(kJoinCoin)) || !ue_wrap::Call(m, f))
         return false;
-    return VS::Read().statesSent > sent;
+    return coop::prop_act_state::Read().changes > told;
 }
 
-// The recordgate arm's verdict, at the host's own refusal: the client's forged record of its copy (a balance of kForgedBalance) is
-// refused by the vending record gate and the host's machine keeps its balance; with the gate off it lands. The client's marker
-// follows its record on the one ordered lane, so by the marker the host has judged the record.
+// The recordgate arm's verdict, at the host's own refusal: the client's forged record of its copy (a balance and a price of 999) is
+// refused by the vending record gate and the host's machine keeps both; with the gate off the price lands (the balance is the state
+// kind's, which keeps the host's own either way, so the price is the field the gate alone protects). The client's marker follows its
+// record on the one ordered lane, so by the marker the host has judged the record.
 void JudgeRecordGate() {
     static uint64_t seenAt = 0;
     if (!PeerSaid(kForged)) {
@@ -215,10 +210,11 @@ void JudgeRecordGate() {
     MachineView v;
     if (!ReadMachine(g_machine.Get(), v)) return Invalid("the machine left the host's world");
     const VS::Counts c = VS::Read();
+    if (v.price == kForgedPrice) return Fail("the forged price landed on the host (records refused %u, taken %u)", c.recordsRefused, c.recordsTaken);
     if (v.balance == kForgedBalance) return Fail("the forged balance landed on the host (records refused %u, taken %u)", c.recordsRefused, c.recordsTaken);
     if (c.recordsRefused > 0) {
-        Fact("the record gate refused %u record(s); the host's machine holds balance %d", c.recordsRefused, v.balance);
-        return Pass("the host refused the client's forged record of the machine and its balance stayed");
+        Fact("the record gate refused %u record(s); the host's machine holds balance %d and price %d", c.recordsRefused, v.balance, v.price);
+        return Pass("the host refused the client's forged record of the machine and its price and balance stayed");
     }
     if (Now() - seenAt > kBoundMs) Invalid("the forged record was neither refused by the gate nor applied (see the host's record lane lines)");
 }
@@ -379,7 +375,7 @@ void HostOnDisconnect() {
     g_machine.Reset();
     g_coin.Reset();
     g_machineEid = g_coinEid = 0;
-    g_grantSaid = g_stateSaid = g_refusedSaid = false;
+    g_grantSaid = g_refusedSaid = false;
 }
 
 }  // namespace coop::dev::vending_drill::detail

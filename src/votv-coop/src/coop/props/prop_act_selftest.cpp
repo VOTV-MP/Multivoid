@@ -6,6 +6,7 @@
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_omega.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_vending.h"
 #include "coop/props/snack_act.h"
 
 #include "ue_wrap/core/log.h"
@@ -42,7 +43,7 @@ constexpr uint8_t kPocket = static_cast<uint8_t>(coop::net::PropActFamily::Pocke
 constexpr uint8_t kUse = static_cast<uint8_t>(coop::net::PropActFamily::Use);
 constexpr uint8_t kHold = static_cast<uint8_t>(coop::net::PropActFamily::Hold);
 // The last wire byte of the family enum: the registry holds a family for every byte up to it, and none past it.
-constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::ChurnPour);
+constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::Vending);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -311,7 +312,7 @@ void RunSelftest() {
     check(H::KnownFamily(1) && H::KnownFamily(2) && H::KnownFamily(3), "family: 1..3 are verbs");
     check(H::KnownFamily(4) && H::KnownFamily(5), "family: 4 and 5 are the Omega verbs");
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
-    check(H::KnownFamily(kLastFamily - 1) && H::KnownFamily(kLastFamily), "family: the churn's crank and its pour and take are verbs");
+    check(H::KnownFamily(kLastFamily - 1) && H::KnownFamily(kLastFamily), "family: the churn's pour and take and the vending machine are verbs");
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");
@@ -323,6 +324,33 @@ void RunSelftest() {
         check(!H::KnownFamily(bad), "family: a byte outside 1..the last family is no verb");
         check(H::FirstRefusal(bad, Fitting()) == Tally::FitBadFamily,
               "refusal: a fitting trait set does not rescue a bad verb");
+    }
+
+    // The vending family's verbs as the client builds them: each of the three is a shape its host judge takes, a coin keeps its number
+    // whatever name is at hand (the item name once overwrote it), and a verb of the wrong shape is refused.
+    {
+        namespace V = coop::prop_act_vending::internal;
+        char coin[coop::net::kPropActVerbBytes], buy[coop::net::kPropActVerbBytes], change[coop::net::kPropActVerbBytes];
+        V::MakeVerb(V::kOpCoin, L"pmoney_c_1", 0x04030201u, coin);
+        V::MakeVerb(V::kOpBuy, L"sn_chips_0", 0, buy);
+        V::MakeVerb(V::kOpChange, L"", 0, change);
+        check(V::VerbFits(coin) && V::VerbFits(buy) && V::VerbFits(change), "vending: a coin, a buy and a change verb are each a shape the judge takes");
+        check(coin[1] == 1 && coin[2] == 2 && coin[3] == 3 && coin[4] == 4, "vending: a coin's verb carries its number, not the name at hand");
+        check(std::strcmp(buy + 1, "sn_chips_0") == 0, "vending: a buy's verb carries the item's name");
+        char bad[coop::net::kPropActVerbBytes];
+        std::memcpy(bad, buy, sizeof(bad));
+        bad[0] = static_cast<char>(V::kOpCoin);
+        check(!V::VerbFits(bad), "vending: a coin's verb that names more than a coin is refused");
+        std::memcpy(bad, buy, sizeof(bad));
+        bad[0] = static_cast<char>(V::kOpChange);
+        check(!V::VerbFits(bad), "vending: a change's verb that names more than the op is refused");
+        std::memcpy(bad, coin, sizeof(bad));
+        bad[0] = static_cast<char>(V::kOpBuy);
+        bad[1] = 0;
+        check(!V::VerbFits(bad), "vending: a buy's verb that names no item is refused");
+        std::memcpy(bad, coin, sizeof(bad));
+        bad[0] = 9;
+        check(!V::VerbFits(bad), "vending: an op past the three is refused");
     }
 
     // ReplyFor: Wait sends nothing; every other verdict sends one reply with its reason.

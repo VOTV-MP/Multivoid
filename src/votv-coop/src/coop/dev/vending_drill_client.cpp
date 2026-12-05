@@ -13,7 +13,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/props/prop_save_data.h"
-#include "coop/props/vending_sync.h"
+#include "coop/props/prop_act_vending.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 
@@ -35,7 +35,7 @@
 namespace coop::dev::vending_drill::detail {
 
 namespace DM  = coop::dev::drill_marker;
-namespace VS  = coop::vending_sync;
+namespace VS  = coop::prop_act_vending;
 namespace HB  = coop::hand_item;
 namespace drill_hand = coop::dev::drill_hand;
 namespace E   = ue_wrap::engine;
@@ -48,7 +48,6 @@ CSt g_c = CSt::WaitReady;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_machineEid = 0, g_coinEid = 0;
 uint64_t g_stepAt = 0;
-uint64_t g_grantAt = 0;   // when the coin's grant was first seen applied, for the buy's pacing
 bool g_joiner = false;   // the host's words say this client joined a machine already stood and used: it needs no coin
 ue_wrap::CachedObjRef g_coin;   // the hand actor the use put in the machine
 VS::Counts g_before;
@@ -72,7 +71,7 @@ bool MayStart() {
 void* Machine() { return coop::element::LivePropActor(static_cast<coop::element::ElementId>(g_machineEid)); }
 
 // What each vending machine of this world held when first seen, before this client announced its world ready: the world as the
-// save carried it, before the prop record lane's record of the machine can have reached it.
+// save carried it, before the host's state of the machine can have reached it.
 struct Seen {
     ue_wrap::CachedObjRef actor;
     MachineView view;
@@ -105,7 +104,7 @@ void SnapshotSeen() {
 }
 
 // The joiner's verdict, at the host's word: the host changed the machine after this world was cut, so the numbers first seen (the
-// save's) must differ from the host's, and the copy must show the host's once the machine's record has landed.
+// save's) must differ from the host's, and the copy must show the host's once the state snapshot has landed.
 void JudgeJoiner() {
     void* const m = Machine();
     MachineView v;
@@ -128,28 +127,37 @@ void JudgeJoiner() {
          first->view.stock, loaded ? runs : 0u, loaded ? restored : -1);
     if (first->view.balance == balance && first->view.stock == stock)
         return Invalid("the save carried the change: the copy as first seen already shows the post-change numbers");
-    // The host's change is made after the cut and its live state is dropped for a loading joiner: the copy shows it at its bind
-    // when the prop record lane brings the machine's record (this lane sends no replay of its own).
+    // The host's change is made after the cut and its live state is not told to a loading joiner: the copy shows it when the state
+    // snapshot, sent at the joiner's world-ready edge, lands (the balance and the stock are the state kind's alone).
     if (v.balance == balance && v.stock == stock) Pass("the joiner's copy shows the host's change made after its cut");
     else if (v.balance == first->view.balance && v.stock == first->view.stock) Fail("the joiner's copy kept the save's numbers");
     else Fail("the copy differs: balance %d (host %d), stock %d (host %d)", v.balance, balance, v.stock, stock);
     Go(CSt::Finished);
 }
 
-// The recordgate arm: this client's copy of the machine is given a balance of kForgedBalance and its save record is sent to the host
-// as the client's own claim (PropSaveDataIntent), which the host's vending record gate must refuse. The host judges; its verdict
-// reaches this peer as the end word.
+// The recordgate arm: this client's copy of the machine is given a balance of kForgedBalance and its item's a price of kForgedPrice, and
+// its save record is sent to the host as the client's own claim (PropSaveDataIntent), which the host's vending record gate must refuse.
+// The host judges; its verdict reaches this peer as the end word.
 void ForgeRecord(coop::net::Session& s) {
     void* const m = Machine();
     const std::wstring key = m ? ue_wrap::prop::GetKeyString(m) : std::wstring();
     const int32_t ob = m ? R::FindPropertyOffset(R::ClassOf(m), L"balance") : -1;
-    if (!m || key.empty() || ob < 0) {
+    const int32_t op = m ? R::FindPropertyOffset(R::ClassOf(m), L"retarget_prices") : -1;
+    if (!m || key.empty() || ob < 0 || op < 0) {
         Late("the client's copy of the machine has no mirror or no key yet", kBoundMs);
         return;
     }
+    struct IntArr {
+        int32_t* data;
+        int32_t num, max;
+    };
+    const IntArr& prices = *reinterpret_cast<const IntArr*>(static_cast<const char*>(m) + op);
+    if (kItem >= prices.num || !prices.data) return Invalid("the copy's price list is empty or short");
     *reinterpret_cast<int32_t*>(static_cast<char*>(m) + ob) = kForgedBalance;
+    prices.data[kItem] = kForgedPrice;
     const bool sent = coop::prop_save_data::Publish(&s, m, key);
-    Fact("the copy's balance was set to %d and its record of '%ls' sent to the host (sent=%d)", kForgedBalance, key.c_str(), sent ? 1 : 0);
+    Fact("the copy's balance was set to %d and item %d's price to %d, and its record of '%ls' sent to the host (sent=%d)", kForgedBalance,
+         kItem, kForgedPrice, key.c_str(), sent ? 1 : 0);
     if (!sent) return Invalid("the forged record was not sent (the record lane refused it)");
     DM::Send(s, DM::Tag::kVending, kForged);
     Go(CSt::Finished);
@@ -198,13 +206,12 @@ void UseCoin(void* me) {
     if (!ReadMachine(m, g_viewBefore)) return Invalid("the machine's copy does not read");
     g_before = VS::Read();
     g_coin.Set(hand);
-    g_grantAt = 0;
     if (!ue_wrap::prop_use::CallPlayerUsedOn(m, me, nullptr, at, nullptr, hand, held)) return Invalid("playerUsedOn did not run on the mirror");
     Fact("used the held coin '%ls' on the machine (balance %d, stock %d before)", name.c_str(), g_viewBefore.balance, g_viewBefore.stock);
     Go(CSt::WaitAnswer);
 }
 
-void StartBuy(coop::net::Session& s, void* me) {
+void StartBuy(void* me) {
     void* const m = Machine();
     ue_wrap::FVector at{};
     const int32_t oi = m ? R::FindPropertyOffset(R::ClassOf(m), L"retarget_items") : -1;
@@ -223,23 +230,27 @@ void StartBuy(coop::net::Session& s, void* me) {
     static_cast<uint8_t*>(m)[bOff] = static_cast<uint8_t>(static_cast<uint8_t*>(m)[bOff] | bMask);
     if (!ReadMachine(m, g_viewBefore)) return Invalid("the machine's copy does not read");
     g_before = VS::Read();
-    DM::Send(s, DM::Tag::kVending, kBuying);
     if (!ue_wrap::prop_use::CallActionOptionIndex(m, me, nullptr, at, 4, nullptr)) return Invalid("actionOptionIndex did not run on the mirror");
     Fact("bought item %d (balance %d, stock %d before)", kItem, g_viewBefore.balance, g_viewBefore.stock);
     Go(CSt::BuyWait);
 }
 
-// The host's answer to the coin, at the moment this peer applied it.
-void JudgeAnswer(coop::net::Session& s, void* me) {
+// The host's answer to the coin, at the moment this peer applied it. The state of the coin came ahead of its answer on the one
+// ordered lane, so the copy read here is the host's. A refusal is told apart by the host's marker, which follows it.
+void JudgeAnswer(void* me) {
     const VS::Counts c = VS::Read();
     const bool kept = g_coin.Get() != nullptr;
     MachineView v;
-    if (PeerSaid(kGrantWithheld)) {
-        if (kept) return Fail("the coin stayed in hand: the host raised the balance and sent no grant");
-        return Invalid("the host withheld the grant and the coin is gone");
-    }
     if (c.refusalsHeard > g_before.refusalsHeard) {
-        if (CurrentArm() != Arm::Refused) return Invalid("the host refused the coin (see its log)");
+        if (PeerSaid(kGrantWithheld)) {
+            if (kept) return Fail("the coin stayed in hand: the host raised the balance and did not grant it");
+            return Invalid("the host withheld the grant and the coin is gone");
+        }
+        if (CurrentArm() != Arm::Refused) {
+            if (PeerSaid(kRefusedNoRise) || PeerSaid(kRefusedOther)) return Invalid("the host refused the coin (see its log)");
+            Late("the host never said why it refused the coin", kBoundMs);
+            return;
+        }
         if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
         static bool said = false;
         if (!said) Fact("the host's refusal applied: the coin is %s, the balance %d (was %d)", kept ? "in hand" : "gone", v.balance, g_viewBefore.balance);
@@ -255,43 +266,38 @@ void JudgeAnswer(coop::net::Session& s, void* me) {
     }
     if (c.grantsApplied > g_before.grantsApplied) {
         if (CurrentArm() == Arm::Refused) return Fail("the host took a coin whose name the machine does not know");
-        if (!g_grantAt) {
-            if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
-            Fact("the grant applied: the coin is %s, the copy's balance %d, the grant's %d", kept ? "in hand" : "gone", v.balance, c.lastGrantBalance);
-            if (kept) return Fail("the coin stayed in hand after the grant");
-            if (v.balance != c.lastGrantBalance || c.lastGrantBalance != g_viewBefore.balance + kCoinValue)
-                return Fail("the balance is %d, the grant's %d, a coin of %d on %d", v.balance, c.lastGrantBalance, kCoinValue, g_viewBefore.balance);
-            if (CurrentArm() == Arm::Coin) return Pass("the grant destroyed the asked coin and the copy's balance is the grant's");
-            g_grantAt = Now();
+        if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
+        Fact("the grant applied: the coin is %s, the copy's balance %d, at the grant %d", kept ? "in hand" : "gone", v.balance, c.lastGrantBalance);
+        if (kept) return Fail("the coin stayed in hand after the grant");
+        if (CurrentArm() == Arm::Coin) {
+            if (v.balance != c.lastGrantBalance || v.balance != g_viewBefore.balance + kCoinValue)
+                return Fail("the balance is %d, at the grant %d, a coin of %d on %d", v.balance, c.lastGrantBalance, kCoinValue, g_viewBefore.balance);
+            return Pass("the grant destroyed the asked coin and the copy's balance is the host's");
         }
-        // Pacing, not a readiness wait: a player's second press comes a moment after the first, and the host's ask gap (three a
-        // second per sender) refuses one that follows within it. The buy is sent that gap and a margin after the grant applied.
-        if (Now() - g_grantAt < kAskGapMs) return;
-        StartBuy(s, me);
+        StartBuy(me);   // the buy arm: the buy is judged against the copy as the coin's state left it
         return;
     }
     Late("the host never answered the coin", kBoundMs);
 }
 
-// The host's state of the buy, at the moment this peer applied it: stock and balance each fell by one buy's worth.
+// The host's answer to the buy, at the moment this peer applied it. The state of the buy came ahead of its answer, so the copy's stock
+// and balance have each fallen by one buy's worth, or the host's state did not reach it.
 void JudgeBuy() {
-    if (PeerSaid(kStateWithheld)) return Fail("the buy's state never came: the copy still shows stock %d", g_viewBefore.stock);
     const VS::Counts c = VS::Read();
-    if (c.applied <= g_before.applied) {
-        Late("the host's state of the buy never came", kBoundMs);
+    if (c.answered <= g_before.answered) {
+        Late("the host never answered the buy", kBoundMs);
         return;
     }
+    if (!c.lastGranted) return Invalid("the host refused the buy (see its log)");
     MachineView v;
     if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
-    if (v.stock == g_viewBefore.stock || v.balance == g_viewBefore.balance) {   // a state of another change: the buy's is still due
-        Late("the host's state of the buy never came", kBoundMs);
-        return;
-    }
-    Fact("the buy's state applied: balance %d (was %d), stock %d (was %d)", v.balance, g_viewBefore.balance, v.stock, g_viewBefore.stock);
+    Fact("the buy answered: balance %d (was %d), stock %d (was %d)", v.balance, g_viewBefore.balance, v.stock, g_viewBefore.stock);
     if (v.stock != g_viewBefore.stock - 1 || v.balance != g_viewBefore.balance - kPrice)
-        return Fail("balance %d (want %d), stock %d (want %d)", v.balance, g_viewBefore.balance - kPrice, v.stock, g_viewBefore.stock - 1);
+        return Fail("the buy's state is not on the copy: balance %d (want %d), stock %d (want %d)", v.balance, g_viewBefore.balance - kPrice, v.stock,
+                    g_viewBefore.stock - 1);
     Pass("the buy's state reached the copy: stock and balance fell by one buy");
 }
+
 
 }  // namespace
 
@@ -369,7 +375,7 @@ void ClientTick(coop::net::Session& s) {
         UseCoin(me);
         return;
     case CSt::WaitAnswer:
-        JudgeAnswer(s, me);
+        JudgeAnswer(me);
         return;
     case CSt::BuyWait:
         JudgeBuy();
