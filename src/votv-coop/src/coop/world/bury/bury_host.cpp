@@ -56,6 +56,7 @@ struct Slot {
     size_t retryHead = 0;
     bool retried = false;          // the tick after the queue ended has come: the second pass runs
     std::vector<uint32_t> waiting; // grab mounds whose prop has no element id yet: sent when the prop lane mints it
+    std::vector<uint32_t> birthRetry;   // births whose fields did not all read: asked once more at the next tick, once the slot is live
     std::vector<Pend> pending;
     std::unordered_set<uint32_t> sent;
     uint32_t rows = 0, bytes = 0, ticks = 0;
@@ -213,9 +214,27 @@ void AnnounceBirth(uint32_t id) {
         if (!g_session->IsSlotWorldReady(slot)) { Drop(slot, "it is not world-ready"); continue; }
         if (sl.state == State::Draining) { sl.pending.push_back({PendKind::Birth, id}); continue; }
         if (sl.sent.count(id)) continue;
-        const Sent r = SendRow(slot, id, true);
+        const Sent r = SendRow(slot, id, false);
         if (r == Sent::Refused) Drop(slot, "a row was refused");
         else if (r == Sent::Sent) sl.sent.insert(id);
+        else if (r == Sent::WaitProp) sl.waiting.push_back(id);
+        else if (r == Sent::Retry) sl.birthRetry.push_back(id);
+    }
+}
+
+// A slot's births whose fields did not all read: each is asked once more, and the second read is final (an unread field goes with
+// its default, counted), as a snapshot's rows are.
+void ServeBirthRetries(int slot) {
+    Slot& sl = g_slots[slot];
+    if (sl.birthRetry.empty() || sl.state != State::Live) return;
+    if (!g_session->IsSlotWorldReady(slot)) return Drop(slot, "it is not world-ready");
+    std::vector<uint32_t> ids;
+    ids.swap(sl.birthRetry);
+    for (const uint32_t id : ids) {
+        if (sl.sent.count(id)) continue;
+        const Sent r = SendRow(slot, id, true);
+        if (r == Sent::Refused) return Drop(slot, "a row was refused");
+        if (r == Sent::Sent) sl.sent.insert(id);
         else if (r == Sent::WaitProp) sl.waiting.push_back(id);
     }
 }
@@ -419,7 +438,10 @@ void DrainSlot(int slot) {
     sl.head = sl.retryHead = 0;
     for (const Pend& p : sl.pending) {
         if (p.kind == PendKind::Birth) {
-            if (!sl.sent.count(p.id) && !Account(slot, sl, p.id, SendRow(slot, p.id, true))) return;
+            if (sl.sent.count(p.id)) continue;
+            const Sent r = SendRow(slot, p.id, false);
+            if (r == Sent::Retry) sl.birthRetry.push_back(p.id);   // asked again once the slot is live
+            else if (!Account(slot, sl, p.id, r)) return;
         } else if (sl.sent.count(p.id)) {
             const uint8_t op = p.kind == PendKind::Gone ? N::bury_op::kMoundGone : N::bury_op::kMoundPulled;
             if (!SendOp(slot, op, p.id)) return Drop(slot, "an end was refused");
@@ -459,6 +481,7 @@ void Tick() {
     if (!g_endSubscribed && DS::Install()) g_endSubscribed = DS::SubscribeClass(L"dirthole_item_C", &OnMoundEnd);
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
         if (g_slots[slot].state == State::Draining) DrainSlot(slot);
+    for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) ServeBirthRetries(slot);
     if (g_minted.exchange(0, std::memory_order_acq_rel) != 0)
         for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) ServeWaiting(slot);
 }

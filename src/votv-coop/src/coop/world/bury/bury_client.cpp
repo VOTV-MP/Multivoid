@@ -140,6 +140,7 @@ void SyncWorld() {
     g_sweepHead = 0;
     g_items.clear();
     g_itemsRead = g_itemsSaid = g_nameSaid = false;
+    D::ForgetFailedLoads();
     g_firstRowMs = 0;
     g_unknownSaid = g_failSaid = false;
     g_afterDrain = false;

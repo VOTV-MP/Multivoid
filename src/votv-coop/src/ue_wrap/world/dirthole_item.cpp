@@ -3,6 +3,7 @@
 #include "ue_wrap/world/dirthole_item.h"
 
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/object_index.h"
@@ -236,11 +237,31 @@ bool ReadHeld(std::vector<void*>& out) {
     return true;
 }
 
+namespace {
+ue_wrap::CachedObjRef g_cls[kClassCount];   // the class each index resolved to (a class outlives worlds)
+bool g_loadFailed[kClassCount] = {};        // the path load of a class failed: not asked again until ForgetFailedLoads
+
+// A class kept already, else one the index resolves by name; one the level has not loaded (the 3am and goreSlither mounds are rare)
+// loads by its path, once per class: a burst of rows of one class dispatches one load, and a load that failed is not repeated.
+void* ClassFor(int index) {
+    if (index < 0 || index >= kClassCount) return nullptr;
+    if (void* kept = g_cls[index].Get()) return kept;
+    void* cls = OI::ClassByName(kClassNames[index]);
+    if (!cls && !g_loadFailed[index]) {
+        cls = ue_wrap::asset_load::LoadObjectByPath(kClassPaths[index]);
+        if (!cls) g_loadFailed[index] = true;
+    }
+    if (cls) g_cls[index].Set(cls);
+    return cls;
+}
+}  // namespace
+
+void ForgetFailedLoads() {
+    for (bool& failed : g_loadFailed) failed = false;
+}
+
 void* Spawn(const Mound& m) {
-    const wchar_t* const clsName = ClassName(m.cls);
-    // A class loaded already resolves by name; one the level has not loaded (the 3am and goreSlither mounds are rare) loads by its path.
-    void* cls = clsName ? OI::ClassByName(clsName) : nullptr;
-    if (!cls && clsName) cls = ue_wrap::asset_load::LoadObjectByPath(kClassPaths[m.cls]);
+    void* const cls = ClassFor(m.cls);
     if (!cls) return nullptr;
     const ue_wrap::FRotator rot{0.f, m.yaw, 0.f};
     void* const actor = E::BeginDeferredSpawn(cls, m.at, rot);

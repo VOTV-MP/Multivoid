@@ -82,6 +82,9 @@ bool ReadHeld(std::vector<void*>& out);
 // `showItem` written before its BeginPlay runs. Null when the class does not resolve or the spawn fails. Game thread.
 void* Spawn(const Mound& m);
 
+// A class whose path load failed is not loaded again by Spawn until this: the caller says so when its world changes. Game thread.
+void ForgetFailedLoads();
+
 // The game's own functions on a mound: buryItem(prop) (hides `prop` and sets `ac`; the game guards nothing, so the caller calls it
 // once per mound) and pullOut() (shows `ac` again). And digUp() on a prop. False when the function does not resolve or
 // dispatch. Game thread.

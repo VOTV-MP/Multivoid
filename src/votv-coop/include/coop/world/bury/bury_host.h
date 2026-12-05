@@ -6,7 +6,7 @@
 // table is keyed by actor and deduped. A mound's end comes from the engine's own end of play (death_seam::SubscribeClass), and
 // its pull-out from the game's own pullOut, watched at the script gate. The wire is BuryState (bury_wire is its receive
 // boundary). Every mound gets a row: a name the row cannot carry crosses as its hash; a field that did not read is asked again at
-// the next drain tick and then crosses as its default (counted); a grab mound whose prop has no element id yet waits, and is sent
+// the next tick (a drain's row, or a birth) and then crosses as its default (counted); a grab mound whose prop has no element id yet waits, and is sent
 // when the prop lane mints it (prop_element_tracker::SubscribeHostPropExpressed). Gameplay layer (principle 7); game thread.
 
 #pragma once
