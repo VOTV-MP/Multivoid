@@ -40,11 +40,14 @@ uint32_t RevisionOfClaim(const wchar_t* claimKey) {
     return impl::ParseClaimKey(claimKey, key) ? RevisionOf(kKind, key) : 0;
 }
 
-// A key names a board this peer holds, keyed and drawn.
-bool ValidateClaim(const wchar_t* claimKey) {
+// A key names a board this peer holds, keyed and drawn, and the claimant's player stands within reach of it (the host's
+// published view of that player: the same judgement as a picture's admit).
+bool ValidateClaim(const wchar_t* claimKey, uint8_t slot) {
     Key key = 0;
-    return impl::ParseClaimKey(claimKey, key) && impl::SurfaceOfKey(key) != nullptr;
+    return impl::ParseClaimKey(claimKey, key) && impl::SurfaceOfKey(key) != nullptr && impl::Reaches(slot, key);
 }
+
+bool Reaches(int slot, Key key) { return impl::Reaches(slot, key); }
 
 // ---- the adapter ----
 
@@ -100,6 +103,7 @@ void Install() {
     a.name = "whiteboard";
     a.directions = coop::net::bulk::kHostToClient | coop::net::bulk::kClientToHost;
     a.facts = &Facts;
+    a.reaches = &Reaches;
     a.format = &formats::WalkPng;
     a.resolve = &Resolve;
     a.mayWrite = &MayWrite;
@@ -130,10 +134,13 @@ void Install() {
     impl::InstallLane();
 }
 
-void Tick() {
+void Tick(uint64_t nowMs) {
     impl::IndexTick();
+    impl::ReachTick(nowMs);
     impl::LaneTick();
 }
+
+void SelfTest(const std::function<void(bool, const char*)>& check) { impl::ReachSelfTest(check); }
 
 void OnWorldChange() { impl::ForgetAll(); }
 

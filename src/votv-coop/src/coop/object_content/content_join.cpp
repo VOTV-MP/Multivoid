@@ -31,12 +31,18 @@ constexpr size_t kSetMax = 256;
 
 struct Entry {
     BoardKey board;
-    int      src = -1;   // the slot whose change this is, for the budget's slot share
+    int      src = -1;          // the slot whose change this is, for the budget's slot share
+    bool     pushBack = false;  // the answer to that slot's own refused picture or claim: its share only, no board hold
+    bool     said = false;      // the failed announce of this entry has been said
 };
+
+// The least gap between two tries of a slot whose announce could not be sent.
+constexpr uint64_t kAnnounceRetryMs = 1000;
 
 struct PeerSet {
     std::deque<Entry> queue;
     B::Handle         inflight;   // the stream on its way; one at a time
+    uint64_t          retryAtMs = 0;   // a failed announce: not before this time
 };
 PeerSet g_sets[coop::players::kMaxPeers];
 
@@ -95,7 +101,7 @@ void OnEnd(int slot, B::Handle h, const B::SendStatus& st) {
 
 }  // namespace
 
-void Enqueue(int slot, BoardKey b, int src) {
+void Enqueue(int slot, BoardKey b, int src, bool pushBack) {
     if (slot < 1 || slot >= coop::players::kMaxPeers || !IsHost()) return;
     const Adapter* const a = Find(b.kind);
     ObjectFacts f;
@@ -104,10 +110,11 @@ void Enqueue(int slot, BoardKey b, int src) {
     for (Entry& e : ps.queue) {
         if (!(e.board == b)) continue;
         e.src = src;  // a newer revision replaces the queued one: the entry names the object, the bytes come at send time
+        e.pushBack = pushBack;
         return;
     }
     if (ps.queue.size() >= kSetMax) ps.queue.pop_front();
-    ps.queue.push_back(Entry{b, src});
+    ps.queue.push_back(Entry{b, src, pushBack, false});
 }
 
 void FanOut(BoardKey b, int except, int src) {
@@ -122,13 +129,15 @@ void Pump(uint64_t nowMs) {
     if (!s) return;
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
         PeerSet& ps = g_sets[slot];
-        if (ps.queue.empty() || ps.inflight.Valid() || !s->IsSlotWorldReady(slot)) continue;
+        if (ps.queue.empty() || ps.inflight.Valid() || nowMs < ps.retryAtMs || !s->IsSlotWorldReady(slot)) continue;
         for (auto it = ps.queue.begin(); it != ps.queue.end();) {
-            // A picture is streamed together with the host's announce of its revision, which the peer waits for before it applies:
-            // a board with no claim key cannot be announced, so its picture is not sent.
+            // A picture of a kind with a claim key is streamed together with the host's announce of its revision, which the
+            // peer waits for before it applies: an object whose key the kind cannot name cannot be announced, so its picture is
+            // not sent. A kind with no claim key is streamed unannounced and applies on receipt.
             const Adapter* const a = Find(it->board.kind);
+            const bool announced = a && Announces(*a);
             wchar_t claimKey[48];
-            if (!a || !a->claimKeyOf || !a->claimKeyOf(it->board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) {
+            if (!a || (announced && !a->claimKeyOf(it->board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0])))) {
                 UE_LOGW("object_content: board %016llx of kind %u has no claim key: its picture is not sent to slot %d",
                         static_cast<unsigned long long>(it->board.key), static_cast<unsigned>(it->board.kind), slot);
                 it = ps.queue.erase(it);
@@ -150,14 +159,19 @@ void Pump(uint64_t nowMs) {
             // The announce goes after the stream is valid (an invalid one is asked again, and an announce first would repeat),
             // on the Default lane behind every claim row queued for the slot before it. Every stream to a peer passes here:
             // the live fan-out, a push-back, the join seed, a re-seed, the answer to a failed picture. The stream is never
-            // left without its announce: the peer would hold the picture for nothing.
-            if (!coop::device_occupancy::AnnounceRev(slot, claimKey, pic.rev)) {
+            // left without its announce: the peer would hold the picture for nothing. A failed announce is asked again at
+            // most once a second, and said once per entry.
+            if (announced && !coop::device_occupancy::AnnounceRev(slot, claimKey, pic.rev)) {
                 B::Cancel(h);
-                UE_LOGW("object_content: the announce of board %016llx (revision %u) to slot %d was not sent: its stream is "
-                        "cancelled and asked again", static_cast<unsigned long long>(it->board.key), pic.rev, slot);
+                ps.retryAtMs = nowMs + kAnnounceRetryMs;
+                if (!it->said) {
+                    it->said = true;
+                    UE_LOGW("object_content: the announce of board %016llx (revision %u) to slot %d was not sent: its stream is "
+                            "cancelled and asked again", static_cast<unsigned long long>(it->board.key), pic.rev, slot);
+                }
                 break;
             }
-            budget::Spend(nowMs, it->board, it->src, pic.bytes->size());
+            budget::Spend(nowMs, it->board, it->src, pic.bytes->size(), !it->pushBack);
             dev::Event out(dev::Seen::StreamOut, it->board.kind, it->board.key, slot, pic.rev);
             out.bytes = pic.bytes->data();
             out.len = pic.bytes->size();
@@ -306,10 +320,13 @@ void OnPeerWorldReady(int slot) {
     for (const detail::state::Owed& o : owed) {
         const Adapter* const a = Find(o.board.kind);
         wchar_t claimKey[48];
-        if (!a || !a->claimKeyOf(o.board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) continue;
-        // The revision first, so the joiner's pen-down waits for the copy; then the copy (whose own stream announces again, which
-        // is what the joiner's apply waits for: this one only starts the gate before the stream does).
-        coop::device_occupancy::AnnounceRev(slot, claimKey, o.rev);
+        if (!a) continue;
+        if (Announces(*a)) {
+            if (!a->claimKeyOf(o.board.key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) continue;
+            // The revision first, so the joiner's pen-down waits for the copy; then the copy (whose own stream announces again,
+            // which is what the joiner's apply waits for: this one only starts the gate before the stream does).
+            coop::device_occupancy::AnnounceRev(slot, claimKey, o.rev);
+        }
         dev::Note(dev::Event(dev::Seen::Owed, o.board.kind, o.board.key, slot, o.rev));
         // The drill's red (never set in play): the joiner is told of the revision and is sent no copy.
         if (!dev::Red().joinOff) detail::join::Enqueue(slot, o.board, -1);
@@ -334,7 +351,7 @@ void OnPeerLeft(int slot) {
     detail::state::ForgetSnapshot(slot);
 }
 
-void QueueBoardTo(int slot, Kind kind, Key key) { detail::join::Enqueue(slot, detail::BoardKey{kind, key}, -1); }
+void QueueBoardTo(int slot, Kind kind, Key key) { detail::join::Enqueue(slot, detail::BoardKey{kind, key}, slot, true); }
 
 void OnCanvasClosed(Kind kind, Key key) { detail::join::CanvasClosed(detail::BoardKey{kind, key}); }
 

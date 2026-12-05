@@ -105,8 +105,8 @@ void Tick() {
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s) return;
     EnsureListeners();
-    whiteboard::Tick();
     const uint64_t now = coop::net::NowMs();
+    whiteboard::Tick(now);
     detail::sink::DrainStrikes();
     detail::sink::FlushTally(now);
     detail::send::Tick(now);
@@ -128,7 +128,11 @@ void Tick() {
     detail::join::Pump(now);
 }
 
-void OnDisconnect() { OnWorldChange(); }
+// The session ended: the tables of the world go, and so do the counts a client earned in it.
+void OnDisconnect() {
+    OnWorldChange();
+    detail::sink::ForgetStrikeCounts();
+}
 
 uint32_t RevisionOf(Kind kind, Key key) { return detail::state::Revision(detail::BoardKey{kind, key}); }
 

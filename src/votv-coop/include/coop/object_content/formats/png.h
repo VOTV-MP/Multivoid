@@ -18,7 +18,7 @@ namespace coop::object_content::formats {
 // chunk's length within the bytes that remain (compared before any add, so a 32-bit length cannot wrap) and its CRC right.
 // Grammar: bytes that are not that structure at all. AllowList: a well-formed piece the pinned layout does not allow (an
 // ancillary or second IHDR chunk, another bit depth, an interlaced image, IDAT past the bound). Dimensions: the IHDR's size
-// is not `facts.width` x `facts.height`.
+// is not `facts.width` x `facts.height`; facts of 0 x 0 are a size this peer does not know, and the size is not compared.
 FormatResult WalkPng(const uint8_t* bytes, size_t len, const ObjectFacts& facts);
 
 }  // namespace coop::object_content::formats

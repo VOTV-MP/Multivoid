@@ -19,7 +19,7 @@ int  g_order[kMaxKinds] = {};
 
 bool Valid(const Adapter& a) {
     return a.kind < kMaxKinds && a.directions != 0 && (a.directions & ~(coop::net::bulk::kHostToClient | coop::net::bulk::kClientToHost)) == 0 &&
-           a.facts && a.format && a.resolve && a.capture && a.apply && a.claimKeyOf && a.parseClaimKey;
+           a.facts && a.format && a.resolve && a.capture && a.apply && (a.claimKeyOf == nullptr) == (a.parseClaimKey == nullptr);
 }
 
 }  // namespace
@@ -51,7 +51,7 @@ const Adapter* ForClaimKey(const wchar_t* claimKey, Key& key) {
     if (!claimKey) return nullptr;
     for (int i = 0; i < g_count; ++i) {
         const Adapter& a = g_slots[g_order[i]].adapter;
-        if (a.parseClaimKey(claimKey, key)) return &a;
+        if (a.parseClaimKey && a.parseClaimKey(claimKey, key)) return &a;
     }
     return nullptr;
 }

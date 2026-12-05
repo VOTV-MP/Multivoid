@@ -109,9 +109,10 @@ LaneId RegisterLane(const char* name, EndFn end, uint32_t keepMaxMs);
 
 enum class ClaimResult : uint8_t { Granted, Busy };
 // Claim `key` for `driver`. Busy: this peer's table names another holder (`*holder` gets it), or the host refused the
-// claim at once (`*holder` stays 0xFF). A claim on a key this peer already holds adds the driver to its record. A
-// client's claim is optimistic: the host's verdict arrives later and, when it is a loss, ends the record.
-ClaimResult Claim(const wchar_t* key, Driver driver, uint8_t* holder = nullptr);
+// claim at once (`*holder` stays 0xFF, and `*refusal` gets the claim_refusal::k* code; a client's claim is refused later,
+// by an op 4, and ends its record). A claim on a key this peer already holds adds the driver to its record. A client's claim
+// is optimistic: the host's verdict arrives later and, when it is a loss, ends the record.
+ClaimResult Claim(const wchar_t* key, Driver driver, uint8_t* holder = nullptr, uint8_t* refusal = nullptr);
 // Remove `driver` from the record of `key`; with none left the claim ends: the release goes out and ClaimEnded fires.
 void Drop(const wchar_t* key, Driver driver);
 
@@ -137,9 +138,10 @@ void RegisterFreeRev(FreeRevFn fn);
 // it. Not the host's own slot, and nothing on a client. True when the send took it; false when no word was sent. Game thread.
 bool AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev);
 
-// HOST: the lane that owns the keys beginning with `prefix` hears each verdict the host sends that ends or refuses a claim
-// of such a key: `op` is claim_op::kEnded (3, the host ended the claim after its bound; `slot` is the holder it ended) or
-// claim_op::kRefused (4, the host refused `slot`'s claim; `reason` is the claim_refusal::k* code, 0 for an ended one). Called
+// HOST: the lane that owns the keys beginning with `prefix` hears each verdict the host sends that ends, refuses or loses a
+// claim of such a key: `op` is claim_op::kEnded (3, the host ended the claim after its bound; `slot` is the holder it ended),
+// claim_op::kRefused (4, the host refused `slot`'s claim; `reason` is the claim_refusal::k* code, 0 for an ended one) or
+// claim_op::kClaim (1, `slot`'s claim lost the race to the holder; `reason` 0). Called
 // on the game thread AFTER the verdict is queued, so what the hook queues for `slot` goes out behind the verdict. One fn per
 // prefix, looked up by the key's prefix: a second fn for a registered prefix is refused. Registered once on either role (a
 // client never sends a verdict, so its hook never fires).

@@ -320,8 +320,9 @@ LaneId RegisterLane(const char* name, EndFn end, uint32_t keepMaxMs) {
     return static_cast<LaneId>(g_lanes.size() - 1);
 }
 
-ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut) {
+ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut, uint8_t* refusalOut) {
     if (holderOut) *holderOut = 0xFF;
+    if (refusalOut) *refusalOut = coop::net::claim_refusal::kNone;
     const std::wstring key = keyW ? keyW : L"";
     auto* s = ActiveSession();
     if (!s || key.empty() || d.bit > kMaxLanes || (IsLane(d) && LaneOf(d) >= g_lanes.size()))
@@ -345,6 +346,7 @@ ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut) {
             if (g.refusal != coop::net::claim_refusal::kNone)
                 UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(g.refusal));
             if (holderOut) *holderOut = g.holder;
+            if (refusalOut) *refusalOut = g.refusal;
             return ClaimResult::Busy;
         }
         rec.gen = claim_table::GenOf(key);

@@ -551,7 +551,7 @@ bool WorldTakenFor(int peerSlot) {
 
 bool SaveStreaming() {
     for (const HostStream& hs : g_host)
-        if (hs.handle.Valid()) return true;
+        if (hs.handle.Valid() && !hs.sentSaid) return true;
     return false;
 }
 

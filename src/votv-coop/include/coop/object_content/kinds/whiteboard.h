@@ -1,13 +1,17 @@
 // coop/object_content/kinds/whiteboard.h -- the whiteboard kind of the object-content lane: a board's picture is the same on
 // every peer, judged by the host, and one writer holds a board at a time (a lane claim, `wb_<hash of the prop's key>`).
 //
-// The kind is four files: whiteboard.cpp (the adapter the lane calls), whiteboard_index.cpp (the boards of this world by
-// their key), whiteboard_lane.cpp (the claim and the pen: what a pen-down, a pen-up and the host's end of a claim do) and
-// whiteboard_detail.h (what those files share).
+// The kind is five files: whiteboard.cpp (the adapter the lane calls), whiteboard_index.cpp (the boards of this world by
+// their key), whiteboard_reach.cpp (who stands within reach of a board, by the host's published view), whiteboard_lane.cpp
+// (the claim and the pen: what a pen-down, a pen-up and the host's end of a claim do) and whiteboard_detail.h (what those
+// files share).
 
 #pragma once
 
 #include "coop/object_content/content_adapter.h"
+
+#include <cstdint>
+#include <functional>
 
 namespace coop::object_content::whiteboard {
 
@@ -18,8 +22,11 @@ inline constexpr Kind kKind = 1;
 void Install();
 
 // Each game tick, from the lane's Tick: the object-index listener and its seed, the boards whose key or resolution was not
-// yet known, the watches on the board's own functions, the boards that died.
-void Tick();
+// yet known, the watches on the board's own functions, the boards that died, and (host) the view of who stands near a board.
+void Tick(uint64_t nowMs);
+
+// The kind's pure cases, run by the lane's boot selftest: `check(ok, what)` is called once per case.
+void SelfTest(const std::function<void(bool, const char*)>& check);
 
 // The world the boards named is gone: the claims this lane held are dropped from its tables.
 void OnWorldChange();

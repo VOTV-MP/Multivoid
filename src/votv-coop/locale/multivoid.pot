@@ -2490,6 +2490,10 @@ msgstr ""
 msgid "You can't see that from there"
 msgstr ""
 
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "You cannot draw on this board from here."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "You were sent to the crematorium."
 msgstr ""
@@ -2567,6 +2571,10 @@ msgstr ""
 
 #: src/ui/cheat_access_pane.cpp
 msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
+msgstr ""
+
+#: src/coop/object_content/kinds/whiteboard_lane.cpp
+msgid "Your turn on this board has ended."
 msgstr ""
 
 #: src/coop/save/save_transfer.cpp

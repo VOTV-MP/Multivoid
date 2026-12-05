@@ -312,7 +312,7 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
                 r.refusal = coop::net::claim_refusal::kUnknownClass;
                 return r;
             }
-            if (cls.validate && !cls.validate(key.c_str())) {
+            if (cls.validate && !cls.validate(key.c_str(), slot)) {
                 r.refusal = coop::net::claim_refusal::kUnknownClass;
                 return r;
             }
@@ -527,11 +527,12 @@ void OnHostClaim(coop::net::Session* s, const coop::net::DeviceClaimPayload& p, 
             Refuse(s, senderSlot, key, g.refusal);
         } else {
             // Held by someone else: a point-to-point loss notice to the requester only (the
-            // table is unchanged for everyone else).
+            // table is unchanged for everyone else), and the key's lane hears the loser's verdict.
             UE_LOGI("device_occupancy: HOST denies '%ls' to slot %u (held by %u)",
                     key.c_str(), static_cast<unsigned>(senderSlot),
                     static_cast<unsigned>(g.holder));
             SendTo(s, senderSlot, key, g.holder, coop::net::claim_op::kClaim, g.holderGen, 0);
+            NoteHostVerdict(key, senderSlot, coop::net::claim_op::kClaim, 0);
         }
     } else if (claim_table::Holder(key) == senderSlot) {
         UE_LOGI("device_occupancy: slot %u released '%ls'",

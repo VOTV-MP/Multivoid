@@ -9,7 +9,6 @@
 // quarter of what is left: a picture charged to them keeps them busy for the time it takes at that quarter, so a board's
 // fan-out interval scales with its bytes times the peers it goes to. Delivery, not a paced rate, because delivery cannot
 // exceed the uplink and stays honest under any send-rate law (SendRateControl::GoodputSumBps). Game thread.
-
 #include "coop/object_content/content_detail.h"
 
 #include "coop/object_content/content_dev.h"   // Red().budgetOff
@@ -87,12 +86,14 @@ bool Allows(uint64_t nowMs, BoardKey b, int src, size_t bytes) {
     return static_cast<int64_t>(g_windowBytes + bytes) * 1000 <= cap * static_cast<int64_t>(kWindowMs);
 }
 
-void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes) {
+void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes, bool markBoard) {
     if (dev::Red().budgetOff) return;
     const int64_t quarter = std::max<int64_t>(1, Bps(nowMs) / 4);
     const uint64_t holdMs = static_cast<uint64_t>(bytes) * 1000 / static_cast<uint64_t>(quarter);
-    uint64_t& board = g_boardBusy[b];
-    board = std::max(board, nowMs) + holdMs;
+    if (markBoard) {
+        uint64_t& board = g_boardBusy[b];
+        board = std::max(board, nowMs) + holdMs;
+    }
     uint64_t& slot = g_slotBusy[SlotIndex(src)];
     slot = std::max(slot, nowMs) + holdMs;
     g_window.push_back(Charge{nowMs, bytes});

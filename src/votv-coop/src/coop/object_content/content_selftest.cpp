@@ -1,18 +1,21 @@
 // coop/object_content/content_selftest.cpp -- the un-gated selftest of the object-content lane's pure parts, run once per
 // process (shape: coop/net/bulk/bulk_selftest.cpp): the PNG structure walk on pinned bytes, the revision tables the
-// host numbers and a client gates on, and the client's held list (a copy waits for the host's announce). The parts that
-// need a session, an object or a link are the drill's.
+// host numbers and a client gates on, the client's held list (a copy waits for the host's announce), what a stream is admitted
+// against, the counts a client earns and the whiteboard's reach. The parts that need a session, an object or a link are the
+// drill's.
 
 #include "coop/object_content/content_detail.h"
 
 #include "coop/net/crc32.h"
 #include "coop/net/net_clock.h"
 #include "coop/object_content/formats/png.h"
+#include "coop/object_content/kinds/whiteboard.h"
 #include "ue_wrap/core/log.h"
 
 #include <cstring>
 #include <memory>
 #include <mutex>
+#include <string>
 
 namespace coop::object_content {
 namespace {
@@ -107,6 +110,14 @@ void TestPngWalk(Checker& check) {
     const Bytes junk(64, 0x41);
     check(walk(junk) == FormatResult::Grammar, "bytes that are not a PNG are refused");
     check(formats::WalkPng(nullptr, 0, facts) == FormatResult::Grammar, "no bytes are refused");
+    // An object this peer has not published: no size to hold the picture to, the layout still held.
+    ObjectFacts unknown;
+    unknown.boundBytes = kCeilingBytes;
+    check(formats::WalkPng(good.data(), good.size(), unknown) == FormatResult::Ok, "a picture of an object of no known size passes on its structure");
+    const Bytes other = Png(Ihdr(100, 50), {idat, iend});
+    check(formats::WalkPng(other.data(), other.size(), unknown) == FormatResult::Ok, "and whatever its own size is");
+    const Bytes deep = Png(Ihdr(486, 268, 16), {idat, iend});
+    check(formats::WalkPng(deep.data(), deep.size(), unknown) == FormatResult::AllowList, "an object of no known size still holds it to the layout");
 }
 
 void TestRevisions(Checker& check) {
@@ -241,6 +252,53 @@ void TestAnnounceHold(Checker& check) {
     S::Clear();
 }
 
+bool NoFacts(Key, ObjectFacts&) { return false; }
+bool BoardFacts(Key, ObjectFacts& out) {
+    out.width = 486;
+    out.height = 268;
+    out.boundBytes = 522284;
+    return true;
+}
+bool KeyString(Key, wchar_t*, size_t) { return false; }
+
+void TestAdmitFacts(Checker& check) {
+    Adapter none, has;
+    none.facts = &NoFacts;
+    has.facts = &BoardFacts;
+    ObjectFacts f;
+    check(!detail::sink::AdmitFacts(true, none, 1, f), "the host refuses a stream for an object it has none of");
+    check(detail::sink::AdmitFacts(false, none, 1, f) && f.width == 0 && f.height == 0 && f.boundBytes == kCeilingBytes,
+          "a client admits the host's picture of an object it has not published, under the ceiling and with no size");
+    check(detail::sink::AdmitFacts(true, has, 1, f) && f.width == 486 && f.height == 268 && f.boundBytes == 522284,
+          "a host admits an object it holds under that object's own facts");
+    check(detail::sink::AdmitFacts(false, has, 1, f) && f.width == 486 && f.boundBytes == 522284,
+          "a client admits an object it has published under that object's own facts");
+    Adapter keyed, keyless;
+    keyed.claimKeyOf = &KeyString;
+    check(Announces(keyed) && !Announces(keyless), "only a kind with a claim key has an announce to wait for");
+}
+
+void TestStrikeCounts(Checker& check) {
+    namespace K = detail::sink;
+    K::ForgetStrikeCounts();
+    K::StrikeCountsKeyed("guid-a", 1).strikes = 2;
+    K::StrikeCountsKeyed("guid-a", 1).decodeFails = 3;
+    check(K::StrikeCountsKeyed("guid-a", 5).strikes == 2 && K::StrikeCountsKeyed("guid-a", 5).decodeFails == 3,
+          "a person's counts follow it to another slot: a reconnect does not start them again");
+    check(K::StrikeCountsKeyed("guid-b", 1).strikes == 0, "another person starts clean");
+    K::StrikeCountsKeyed("", 7).strikes = 1;
+    check(K::StrikeCountsKeyed("", 7).strikes == 1 && K::StrikeCountsKeyed("", 8).strikes == 0,
+          "a peer with no proved guid is counted by its slot's life");
+    for (int i = 0; i < 300; ++i) K::StrikeCountsKeyed("filler-" + std::to_string(i), 1);
+    check(&K::StrikeCountsKeyed("one-too-many", 9) == &K::StrikeCountsKeyed("", 9),
+          "past the table's cap a new person is counted by its slot's life");
+    K::StrikeCountsKeyed("", 7) = detail::sink::StrikeCounts{};   // the slot's life counts are not the test's to leave behind
+    K::StrikeCountsKeyed("", 9) = detail::sink::StrikeCounts{};
+    K::ForgetStrikeCounts();
+    check(K::StrikeCountsKeyed("guid-a", 1).strikes == 0, "the session's end forgets every person's counts");
+    K::ForgetStrikeCounts();
+}
+
 void TestBudgetFractions(Checker& check) {
     constexpr int64_t kLink = 6 * 1024 * 1024;
     check(Bg::CapBps(kLink, false) == kLink / 2, "the lane's cap is half the delivery while no Save streams");
@@ -260,6 +318,9 @@ bool RunSelftestBody() {
     TestPngWalk(check);
     TestRevisions(check);
     TestAnnounceHold(check);
+    TestAdmitFacts(check);
+    TestStrikeCounts(check);
+    whiteboard::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestBudgetFractions(check);
     if (check.pass == check.total) {
         UE_LOGI("object_content selftest: ALL PASS (%d checks)", check.total);

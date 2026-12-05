@@ -93,7 +93,7 @@ uint8_t MySlot() { return coop::players::Registry::Get().LocalPeerId(); }
 
 // ---- what the player is told ----
 
-enum class Say : uint8_t { SomeoneElse, OtherBoard, Saving, Cooldown };
+enum class Say : uint8_t { SomeoneElse, OtherBoard, Saving, Cooldown, NotHere, TurnEnded };
 
 const char* TextOf(Say what) {
     switch (what) {
@@ -101,6 +101,8 @@ const char* TextOf(Say what) {
     case Say::OtherBoard:  return l10n::T("Finish saving your other board first.");
     case Say::Saving:      return l10n::T("This board is still being saved.");
     case Say::Cooldown:    return l10n::T("Wait a moment before drawing on this board again.");
+    case Say::NotHere:     return l10n::T("You cannot draw on this board from here.");
+    case Say::TurnEnded:   return l10n::T("Your turn on this board has ended.");
     }
     return nullptr;
 }
@@ -125,7 +127,9 @@ void SayBusy(uint8_t holder) {
     coop::peer_action_feed::AnnounceDirect(holder, coop::peer_action_feed::Action::UsingDevice, L"the whiteboard");
 }
 
-// The host's op 4 reason (claim_refusal::k*) said to the player; 0 is a lost race or a bound end: busy.
+// The host's op 4 reason (claim_refusal::k*) said to the player. 0 is a lost race (the table names the holder: busy) or
+// the host's bound end of this peer's own claim (the table names none: its turn ended). The class's validator refusing the
+// board (kUnknownClass) is a board the host does not hold or that this player stands too far from.
 void SayRefusal(const wchar_t* claimKey, uint8_t reason) {
     namespace CR = coop::net::claim_refusal;
     switch (reason) {
@@ -134,11 +138,18 @@ void SayRefusal(const wchar_t* claimKey, uint8_t reason) {
         SayHint(Say::OtherBoard);
         return;
     case CR::kCooldown:
+    case CR::kRate:
         SayHint(Say::Cooldown);
         return;
-    default:
-        SayBusy(DO::HolderOf(claimKey));
+    case CR::kUnknownClass:
+        SayHint(Say::NotHere);
         return;
+    default: {
+        const uint8_t holder = DO::HolderOf(claimKey);
+        if (holder == 0xFF) SayHint(Say::TurnEnded);
+        else SayBusy(holder);
+        return;
+    }
     }
 }
 
@@ -172,7 +183,8 @@ void StrokeBegan(void* surface, Key key) {
     wchar_t claimKey[kClaimKeyCap];
     if (!ClaimKeyOf(key, claimKey, kClaimKeyCap)) return;
     uint8_t holder = 0xFF;
-    if (DO::Claim(claimKey, DO::LaneDriver(g_lane), &holder) == DO::ClaimResult::Granted) {
+    uint8_t refusal = 0;
+    if (DO::Claim(claimKey, DO::LaneDriver(g_lane), &holder, &refusal) == DO::ClaimResult::Granted) {
         Held* h = FindHeld(key);
         if (!h) {
             g_held.push_back(Held{key, false, false});
@@ -192,6 +204,7 @@ void StrokeBegan(void* surface, Key key) {
             static_cast<unsigned long long>(key), static_cast<unsigned>(holder));
     dev::Note(dev::Event(dev::Seen::PenForced, kKind, key, -1, 0, dev::kForceBusy, holder));
     if (holder != 0xFF) SayBusy(holder);
+    else if (refusal != 0) SayRefusal(claimKey, refusal);   // the host's own claim, refused by its classes: the same words
     else SayHint(Say::OtherBoard);
 }
 
@@ -295,7 +308,7 @@ void WbEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t reason) {
     }
 }
 
-// HOST: the claims base ended or refused a peer's claim of a board: the host's picture of the board goes to that peer, so
+// HOST: the claims base ended, refused or lost a peer's claim of a board: the host's picture of the board goes to that peer, so
 // whatever it drew over the host's value is pushed back (the claims base calls this after the verdict is queued).
 void WbHostVerdict(const wchar_t* claimKey, uint8_t slot, uint8_t, uint8_t) {
     Key key = 0;

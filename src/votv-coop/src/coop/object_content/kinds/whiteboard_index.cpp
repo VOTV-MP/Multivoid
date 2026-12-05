@@ -41,6 +41,7 @@ struct Board {
     Key                   key = 0;             // 0: the prop has no key yet
     int32_t               w = 0, h = 0;        // 0: makeRT has not run
     bool                  published = false;
+    bool                  dupSaid = false;     // another board holds this key: said once, not at every re-read
 };
 
 std::vector<Board> g_boards;   // a few: the base's boards and what a player carries
@@ -91,8 +92,9 @@ void OnDeleted(void*, void* obj, void*, int32_t) {
     for (size_t i = 0; i < g_boards.size(); ++i) {
         Board& b = g_boards[i];
         if (b.rawProp != obj && b.surface.Raw() != obj) continue;
-        if (b.key != 0) g_gone.push_back(b.key);
+        // Only a published board owns its key in the lane's tables: an unpublished twin of one dying leaves the live one's state.
         if (b.published) {
+            g_gone.push_back(b.key);
             std::lock_guard<std::mutex> lk(g_pubMu);
             g_pub.erase(std::remove_if(g_pub.begin(), g_pub.end(), [&](const Pub& p) { return p.key == b.key; }), g_pub.end());
         }
@@ -132,14 +134,17 @@ bool Resolve(Board& b) {
     if (ready && !b.published) {
         for (const Board& o : g_boards)
             if (&o != &b && o.published && o.key == b.key) {
-                UE_LOGW("object_content: two whiteboards hold the key %016llx -- the second is not synced",
-                        static_cast<unsigned long long>(b.key));
+                if (!b.dupSaid)
+                    UE_LOGW("object_content: two whiteboards hold the key %016llx -- the second is not synced",
+                            static_cast<unsigned long long>(b.key));
+                b.dupSaid = true;
                 return false;
             }
         b.published = true;
         std::lock_guard<std::mutex> lk(g_pubMu);
         g_pub.push_back(Pub{b.key, static_cast<uint32_t>(b.w), static_cast<uint32_t>(b.h)});
         UE_LOGI("object_content: whiteboard %016llx known (%d x %d)", static_cast<unsigned long long>(b.key), b.w, b.h);
+        NoteReachStale();   // the host's view of who stands near it is read at the next tick
         // A copy held for this board, which had no listed object under its key, can land now.
         coop::object_content::OnObjectKnown(kKind, b.key);
     }
@@ -262,6 +267,11 @@ bool FactsOf(Key key, ObjectFacts& out) {
 bool OwnsClass(void* cls) {
     RefreshClasses();
     return cls && (cls == g_propCls || cls == g_surfaceCls);
+}
+
+void PublishedProps(std::vector<std::pair<Key, void*>>& out) {
+    for (const Board& b : g_boards)
+        if (b.published && b.prop.Get()) out.emplace_back(b.key, b.prop.Get());
 }
 
 bool TakeGone(Key& out) {

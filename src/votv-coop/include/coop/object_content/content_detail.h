@@ -19,6 +19,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <functional>
+#include <string>
 #include <vector>
 
 namespace coop::object_content::detail {
@@ -131,9 +132,11 @@ int64_t FloorBps(bool saveStreaming);
 // The lane's host egress bound, bytes a second: CapBps of what the host's links deliver together, less the lane's own
 // bytes of the last two seconds, floored so a quiet session can start.
 int64_t Bps(uint64_t nowMs);
-// Whether a picture of `bytes` of the board, from author `src`, may start now; and the charge once it has.
+// Whether a picture of `bytes` of the board, from author `src`, may start now; and the charge once it has. A push-back (the
+// host's board sent to the one peer whose picture or claim it refused) is charged to that peer's own share and does not
+// mark the board busy: it is a repair to one peer, not a fan-out the board's other peers wait behind.
 bool Allows(uint64_t nowMs, BoardKey b, int src, size_t bytes);
-void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes);
+void Spend(uint64_t nowMs, BoardKey b, int src, size_t bytes, bool markBoard);
 // The least gap between two fan-outs of a board of `bytes` to `peers` peers.
 uint64_t FanoutIntervalMs(uint64_t nowMs, size_t bytes, int peers);
 void Clear();
@@ -143,8 +146,9 @@ void Clear();
 // ---- content_join ----
 namespace join {
 
-// HOST: the board's picture to `slot`, in its send set (a newer entry of the same board replaces a queued one).
-void Enqueue(int slot, BoardKey b, int src);
+// HOST: the board's picture to `slot`, in its send set (a newer entry of the same board replaces a queued one). `src` is the
+// slot whose share of the budget it is charged to; `pushBack` marks the answer to that slot's own refused picture or claim.
+void Enqueue(int slot, BoardKey b, int src, bool pushBack = false);
 // HOST: to every slot ready for it but `except`.
 void FanOut(BoardKey b, int except, int src);
 void Pump(uint64_t nowMs);
@@ -200,6 +204,19 @@ bool Register();
 // Strikes found off the game thread are queued; the game thread counts them and ends a client at the third.
 void DrainStrikes();
 void FlushTally(uint64_t nowMs);
+// The facts a stream is admitted against: the object's own when this peer has published it. A CLIENT's copy of the host's
+// picture of an object it has not published yet is admitted all the same, under the hard ceiling and with no size (0 x 0): the
+// copy is held until the object is there. False: the host has no such object, which refuses the stream.
+bool AdmitFacts(bool host, const Adapter& a, Key key, ObjectFacts& out);
+// What a client has earned, kept per PERSON for the host session (the proved guid; a peer with none is kept by its occupancy's
+// life), so a reconnect does not reset the count: the strikes counted, and the decode failures of a walk that passed.
+struct StrikeCounts {
+    uint8_t strikes = 0;
+    uint8_t decodeFails = 0;
+};
+StrikeCounts& StrikeCountsKeyed(const std::string& guid, int slot);
+// The session ended: the counts of every person go.
+void ForgetStrikeCounts();
 // Applies `c` to its object now. Done: applied. Refused: not applied, and not to be (the answer to the author is owed).
 // Wait*: it cannot yet, and says why (WaitAnnounce: a host's copy whose revision the host has not announced here).
 enum class Applied : uint8_t { Done, Refused, WaitNoObject, WaitCanvas, WaitAnnounce };

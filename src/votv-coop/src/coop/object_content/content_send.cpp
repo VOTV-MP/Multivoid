@@ -20,6 +20,7 @@ struct Armed {
     BoardKey b;
     uint64_t dueMs = 0;
     int      framesLeft = -1;  // -1: the debounce has not ended; then the frames the settle still waits
+    bool     retried = false;  // the capture failed once and is being tried again: a second failure ends the write
 };
 std::vector<Armed> g_armed;                                         // a few at most: one per board this peer is writing
 std::unordered_set<BoardKey, BoardKeyHash> g_inFlight;              // pictures on their way to the host
@@ -28,16 +29,18 @@ void Tell(const Adapter* a, Key key, bool applied) {
     if (a && a->hooks.onSendEnd) a->hooks.onSendEnd(key, applied);
 }
 
-// The settle is over: the object's picture is read and goes to the host.
-void Finish(BoardKey b, uint64_t nowMs) {
+// The settle is over: the object's picture is read and goes to the host. False: the capture gave nothing and is to be tried once
+// more next tick (`retried` says it was): the write is not told as ended, so the kind keeps what it holds for it.
+bool Finish(BoardKey b, uint64_t nowMs, bool retried) {
     const Adapter* const a = Find(b.kind);
     void* const obj = a ? a->resolve(b.key) : nullptr;
     B::Bytes bytes;
     if (!obj || !a->capture(obj, bytes) || bytes.empty()) {
-        UE_LOGW("object_content: the picture of kind %u was not read back (no object, or the capture gave nothing) -- nothing sent",
+        if (!retried) return false;
+        UE_LOGW("object_content: the picture of kind %u was not read back twice (no object, or the capture gave nothing) -- nothing sent",
                 static_cast<unsigned>(b.kind));
         Tell(a, b.key, false);
-        return;
+        return true;
     }
     dev::Event captured(dev::Seen::Captured, b.kind, b.key);
     captured.bytes = bytes.data();
@@ -57,7 +60,7 @@ void Finish(BoardKey b, uint64_t nowMs) {
         dev::Note(applied);
         dev::Note(dev::Event(dev::Seen::SendEnded, b.kind, b.key, 0, rev, 1));
         Tell(a, b.key, true);
-        return;
+        return true;
     }
     g_inFlight.insert(b);
     const B::Handle h = SendTo(0, b, 0, std::move(picture), [b](B::Handle, const B::SendStatus& st) {
@@ -70,6 +73,7 @@ void Finish(BoardKey b, uint64_t nowMs) {
         g_inFlight.erase(b);
         Tell(a, b.key, false);
     }
+    return true;
 }
 
 }  // namespace
@@ -108,8 +112,10 @@ void Tick(uint64_t nowMs) {
             continue;
         }
         const BoardKey fired = a.b;
+        const bool retried = a.retried;
         g_armed.erase(g_armed.begin() + static_cast<std::ptrdiff_t>(i));  // before Finish: its hook may arm again
-        Finish(fired, nowMs);
+        // A capture that gave nothing is tried once more on the next tick, the write still armed (so the kind keeps its claim).
+        if (!Finish(fired, nowMs, retried)) g_armed.push_back(Armed{fired, 0, 1, true});
     }
 }
 
@@ -127,6 +133,7 @@ void ArmWrite(Kind kind, Key key, bool immediate) {
         if (!(a.b == b)) continue;
         a.dueMs = due;
         a.framesLeft = -1;
+        a.retried = false;
         return;
     }
     detail::send::g_armed.push_back(detail::send::Armed{b, due, -1});

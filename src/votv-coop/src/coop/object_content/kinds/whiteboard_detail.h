@@ -5,15 +5,20 @@
 #pragma once
 
 #include "coop/object_content/content_adapter.h"
+#include "ue_wrap/core/types.h"
 
 #include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <utility>
+#include <vector>
 
 namespace coop::object_content::whiteboard::impl {
 
 // The claim key is "wb_" and the 16 hex digits of the prop key's hash (ue_wrap::device_screen::PropKey): 19 characters.
 inline constexpr size_t kClaimKeyCap = 24;
-// The most a board's picture may be on the wire, whatever its resolution: the sheet's hard ceiling.
-inline constexpr uint32_t kCeilingBytes = 2u << 20;
+// How far from a board a client's player may be to claim it or draw on it: 8 m, the replaced sync's own reach.
+inline constexpr float kReachCm = 800.f;
 // The framing a PNG adds to its rows: signature, IHDR, IEND and the chunk headers.
 inline constexpr uint32_t kFramingBytes = 1024;
 
@@ -35,9 +40,26 @@ bool OwnsClass(void* cls);
 // The key of a board that died since the last call, for the lane to drop its driver; false when none.
 bool TakeGone(Key& out);
 
+// The prop actor of every published board, with its key. Game thread.
+void PublishedProps(std::vector<std::pair<Key, void*>>& out);
+
 // The claim key string of a board key and back.
 bool ClaimKeyOf(Key key, wchar_t* out, size_t cap);
 bool ParseClaimKey(const wchar_t* claimKey, Key& key);
+
+// ---- whiteboard_reach: who stands near a board (the host's published view) ----
+
+// Whether a player at `body` is within kReachCm of a board at `board`; a place the view does not hold (null) is out of reach.
+bool WithinReach(const ue_wrap::FVector* body, const ue_wrap::FVector* board);
+// HOST, each tick: the view of where each client's player and each board stand, read again every 250 ms while a client is in
+// the world, and at the next tick after a board becomes known.
+void ReachTick(uint64_t nowMs);
+void NoteReachStale();
+// Any thread: whether `slot`'s player, in the host's view, is within reach of the board `key` names. The host's own slot always
+// is; a player or board the view does not hold is not.
+bool Reaches(int slot, Key key);
+// The pure cases of the above, for the lane's boot selftest.
+void ReachSelfTest(const std::function<void(bool, const char*)>& check);
 
 // ---- whiteboard_lane: the claim and the pen ----
 

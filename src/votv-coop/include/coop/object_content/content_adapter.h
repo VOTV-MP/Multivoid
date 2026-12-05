@@ -21,9 +21,14 @@ using Key = uint64_t;    // the meta's object key: the wire form of the object's
 
 inline constexpr int kMaxKinds = 8;
 
+// The most a picture may be on the wire whatever its object's own bound, in either direction: the lane's hard ceiling.
+inline constexpr uint32_t kCeilingBytes = 2u << 20;
+
 // What the game thread publishes about an object while it exists, for the threads that may not read the engine: its
 // resolution, and the most bytes a picture of it may be on the wire (a kind derives that from the resolution, the
-// derivation beside the kind's constant).
+// derivation beside the kind's constant). A width and height of 0 is a size this peer does not know: a client's copy of
+// the host's picture of an object it has not published yet, admitted under the hard ceiling (kCeilingBytes); the walk then
+// checks the structure and not the size.
 struct ObjectFacts {
     uint32_t width = 0;
     uint32_t height = 0;
@@ -76,12 +81,17 @@ struct Adapter {
     // Decodes the bytes and draws them into the object, inside the ProcessEvent firewall.
     ApplyOutcome (*apply)(void* obj, const uint8_t* bytes, size_t len) = nullptr;
     // The claims base's key string of the object, and back: the lane asks the claim table, and announces to joiners,
-    // by that string. parseClaimKey false for a key that is not this kind's.
+    // by that string. parseClaimKey false for a key that is not this kind's. Both or neither: a kind with no claim key
+    // (a photo, a window) is streamed with no announce and applied on receipt.
     bool (*claimKeyOf)(Key key, wchar_t* out, size_t cap) = nullptr;
     bool (*parseClaimKey)(const wchar_t* claimKey, Key& key) = nullptr;
 
     Hooks hooks;
 };
+
+// Whether the host's picture of this kind is announced to a peer, which waits for the announce before it applies: only a
+// kind with a claim key has one to announce by.
+inline bool Announces(const Adapter& a) { return a.claimKeyOf != nullptr; }
 
 // The registered adapters. Written at boot (each kind's Install), read from the net thread, the worker and the game
 // thread: an entry is published with a release store once filled and never changes after.

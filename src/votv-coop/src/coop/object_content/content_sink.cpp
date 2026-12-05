@@ -8,7 +8,8 @@
 //
 // STRIKES (found on any thread, counted on the game thread, three end the client with MV-H39): a grammar or allow-list
 // violation, a size that is not the object's, a meta that is not canonical, an unknown kind, and the fifth and every later
-// decode failure of a walk that passed. FREE (tallied only): everything an honest player can cause.
+// decode failure of a walk that passed. FREE (tallied only): everything an honest player can cause. The counts are kept per
+// person for the host session (its proved guid), so a reconnect does not start them again.
 
 #include "coop/object_content/content_detail.h"
 
@@ -21,11 +22,12 @@
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
-#include "coop/player/roster_ledger.h"  // PerSlotState: the counts are of one occupant's life
+#include "coop/player/roster_ledger.h"  // PerSlotState: the counts of a peer with no proved identity are of its occupant's life
 #include "ue_wrap/core/log.h"
 
 #include <memory>
 #include <mutex>
+#include <string>
 #include <unordered_map>
 
 namespace coop::object_content {
@@ -60,11 +62,11 @@ Strike StrikeOf(FormatResult r) {
 }
 
 constexpr int kStrikesToKick = 3;
-// The decode failures of a walk that passed that are free in one occupant's life: an honest encoder's output never fails
-// the engine's decoder, so five bound what a hostile sender can make the host's decoder read.
+// The decode failures of a walk that passed that are free in one person's host session: an honest encoder's output never
+// fails the engine's decoder, so five bound what a hostile sender can make the host's decoder read.
 constexpr int kFreeDecodeFailures = 4;
-// What a client may send the host at most, whatever the object's own bound: the sheet's hard ceiling.
-constexpr uint32_t kClientCeilingBytes = 2u << 20;
+// The people the counts are kept for (those that ever struck or failed a decode); a full table counts the rest by life.
+constexpr size_t kStrikePeopleMax = 256;
 // A client's budget of pictures and of picture bytes on the host.
 constexpr coop::net::IntentBudget kPictureBudget{8.0f, 4.0f};
 constexpr coop::net::IntentBudget kByteBudget{2.0f * 1024 * 1024, 512.0f * 1024};
@@ -81,8 +83,13 @@ struct StrikeItem {
 std::mutex              g_strikeMu;
 std::vector<StrikeItem> g_strikeQueue;
 
-coop::roster_ledger::PerSlotState<uint8_t> g_strikes;       // per occupant: the strikes counted
-coop::roster_ledger::PerSlotState<uint8_t> g_decodeFails;   // per occupant: the decode failures counted
+std::unordered_map<std::string, StrikeCounts>   g_byGuid;   // game thread: per proved guid, the host session's life
+coop::roster_ledger::PerSlotState<StrikeCounts> g_byLife;   // no proved guid, or a full table: the occupant's life
+
+// The counts of the person `slot` holds now.
+StrikeCounts& CountsOf(coop::net::Session& s, int slot) {
+    return StrikeCountsKeyed(s.ProvedGuidForSlotWithToken(slot, coop::roster_ledger::Get(slot).bornGeneration), slot);
+}
 
 // Any thread. The generation is the slot's occupancy at the stream's Begin: a count for a life that ended is dropped.
 void PushStrike(int slot, uint32_t gen, Strike why) {
@@ -148,9 +155,10 @@ struct Validated {
 };
 
 // What a refused or failed picture of a client's is answered with: the host's own picture of the object, in the sender's
-// send set (a peer keeps no picture of its own to revert to, and reads nothing back at its pen-down).
+// send set (a peer keeps no picture of its own to revert to, and reads nothing back at its pen-down), charged to the
+// sender's own share of the budget.
 void AnswerWithBoard(int slot, BoardKey b) {
-    if (slot >= 1) join::Enqueue(slot, b, -1);
+    if (slot >= 1) join::Enqueue(slot, b, slot, true);
 }
 
 // A copy has ended in one of the ways that are not its applying.
@@ -166,9 +174,12 @@ void AfterDecodeFailed(const Copy& c) {
         state::Settle(c.board);
         return;
     }
-    uint8_t& n = g_decodeFails[c.src];
-    if (n < 255) ++n;
-    if (n > kFreeDecodeFailures) PushStrike(c.src, c.gen, Strike::DecodeFailures);
+    coop::net::Session* const s = Sess();
+    if (s) {
+        uint8_t& n = CountsOf(*s, c.src).decodeFails;
+        if (n < 255) ++n;
+        if (n > kFreeDecodeFailures) PushStrike(c.src, c.gen, Strike::DecodeFailures);
+    }
     AnswerWithBoard(c.src, c.board);
 }
 
@@ -199,8 +210,8 @@ public:
             return B::Reason::SinkRefused;
         }
         ObjectFacts facts;
-        if (!a->facts(m.key, facts)) return B::Reason::SinkRefused;  // an object this peer has none of
-        const uint32_t bound = host && facts.boundBytes > kClientCeilingBytes ? kClientCeilingBytes : facts.boundBytes;
+        if (!AdmitFacts(host, *a, m.key, facts)) return B::Reason::SinkRefused;  // an object this host has none of
+        const uint32_t bound = host && facts.boundBytes > kCeilingBytes ? kCeilingBytes : facts.boundBytes;
         if (ref.totalBytes > bound) return B::Reason::Bound;
         if (host) {
             if (!TakeBuckets(ref.slot, gen, ref.totalBytes)) return B::Reason::Busy;
@@ -252,7 +263,8 @@ public:
         case Applied::WaitCanvas:   join::Hold(c, join::Why::CanvasOpen); return true;
         case Applied::WaitAnnounce: join::Hold(c, join::Why::WaitAnnounce); return true;
         case Applied::WaitNoObject:
-            // A client's object may not be born yet; the host has none, and nothing will bring one.
+            // A client's object may not be born yet (the stream was admitted for it all the same: AdmitFacts); the host has
+            // none, and nothing will bring one.
             if (IsHost()) {
                 Refused(ref.slot, "a picture of an object this host has none of");
                 return false;
@@ -290,12 +302,32 @@ PictureSink g_sink;
 
 bool Register() { return B::RegisterType(B::PictureSpec(&g_sink)); }
 
+bool AdmitFacts(bool host, const Adapter& a, Key key, ObjectFacts& out) {
+    if (a.facts(key, out)) return true;
+    if (host) return false;
+    out = ObjectFacts{};
+    out.boundBytes = kCeilingBytes;
+    return true;
+}
+
+StrikeCounts& StrikeCountsKeyed(const std::string& guid, int slot) {
+    if (!guid.empty()) {
+        const auto it = g_byGuid.find(guid);
+        if (it != g_byGuid.end()) return it->second;
+        if (g_byGuid.size() < kStrikePeopleMax) return g_byGuid[guid];
+    }
+    return g_byLife[slot];
+}
+
+void ForgetStrikeCounts() { g_byGuid.clear(); }
+
 Applied ApplyCopy(const Copy& c) {
+    const Adapter* const a = Find(c.board.kind);
     // The host's copy waits for the host's announce of its revision: a bulk stream reaches this peer before the reliable
     // inbox, so the claim rows the host sent ahead of the picture may not be mirrored yet, and the announce travels behind
-    // them on the ordered Default lane. Every apply of a held copy passes here too.
-    if (c.src < 0 && !state::Heard(c.board, c.rev)) return Applied::WaitAnnounce;
-    const Adapter* const a = Find(c.board.kind);
+    // them on the ordered Default lane. Every apply of a held copy passes here too. A kind with no claim key is never
+    // announced and applies on receipt.
+    if (c.src < 0 && (!a || Announces(*a)) && !state::Heard(c.board, c.rev)) return Applied::WaitAnnounce;
     void* const obj = a ? a->resolve(c.board.key) : nullptr;
     if (!obj) return Applied::WaitNoObject;
     if (c.src >= 0) {
@@ -357,7 +389,7 @@ void DrainStrikes() {
     if (!s || !IsHost()) return;
     for (const StrikeItem& it : take) {
         if (it.slot < 1 || it.slot >= coop::players::kMaxPeers || s->peerGenerationForSlot(it.slot) != it.gen) continue;
-        uint8_t& n = g_strikes[it.slot];
+        uint8_t& n = CountsOf(*s, it.slot).strikes;
         if (n < 255) ++n;
         UE_LOGW("object_content: slot %d earned strike %u of %d (%s)", it.slot, static_cast<unsigned>(n), kStrikesToKick,
                 StrikeName(it.why));

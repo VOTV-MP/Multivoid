@@ -23,9 +23,9 @@ namespace coop::claim_classes {
 // A class's revision provider: the revision of the object `key` names, asked of the HOST when it frees a row of the class
 // (the free carries it on the wire). Game thread; it must not call back into the claim table.
 using RevisionFn = uint32_t (*)(const wchar_t* key);
-// A class's validator: false when `key` names nothing the class can hold. The HOST asks it in a grant, before the row
-// changes. Game thread; it must not call back into the claim table.
-using ValidateFn = bool (*)(const wchar_t* key);
+// A class's validator: false when `key` names nothing the class can hold, or nothing `slot` (the claimant) may hold. The HOST
+// asks it in a grant, before the row changes. Game thread; it must not call back into the claim table.
+using ValidateFn = bool (*)(const wchar_t* key, uint8_t slot);
 
 enum class Match : uint8_t {
     Exact,    // the key is the word

@@ -20,12 +20,13 @@ uint32_t Be32(const uint8_t* p) {
 
 bool IsType(const uint8_t* type, const char (&name)[5]) { return std::memcmp(type, name, 4) == 0; }
 
-// The IHDR's data: the pinned layout, then the object's size.
+// The IHDR's data: the pinned layout, then the object's size (unless this peer has none to hold it to: 0 x 0).
 FormatResult CheckHeader(const uint8_t* d, const ObjectFacts& facts) {
     const uint32_t w = Be32(d), h = Be32(d + 4);
     const uint8_t depth = d[8], colour = d[9], compression = d[10], filter = d[11], interlace = d[12];
     if (depth != 8 || colour != 6 || compression != 0 || filter != 0 || interlace != 0) return FormatResult::AllowList;
-    if (w != facts.width || h != facts.height) return FormatResult::Dimensions;
+    const bool sizeKnown = facts.width != 0 || facts.height != 0;
+    if (sizeKnown && (w != facts.width || h != facts.height)) return FormatResult::Dimensions;
     return FormatResult::Ok;
 }
 

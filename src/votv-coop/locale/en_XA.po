@@ -1967,6 +1967,9 @@ msgstr "[[You can't do that with this item.]]"
 msgid "You can't see that from there"
 msgstr "[[You can't see that from there]]"
 
+msgid "You cannot draw on this board from here."
+msgstr "[[You cannot draw on this board from here.]]"
+
 msgid "You were sent to the crematorium."
 msgstr "[[You were sent to the crematorium.]]"
 
@@ -2026,6 +2029,9 @@ msgstr "[[Your player id %s]]"
 
 msgid "Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone."
 msgstr "[[Your players now see Items, Economy and Events under Player tools. Each use is a request you check and run: it is logged on your machine and shown in your chat. Players are offered only the safe events and no explosives; story events and anything that moves players stay yours alone.]]"
+
+msgid "Your turn on this board has ended."
+msgstr "[[Your turn on this board has ended.]]"
 
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."
