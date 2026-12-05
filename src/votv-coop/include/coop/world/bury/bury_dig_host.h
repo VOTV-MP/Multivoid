@@ -2,10 +2,10 @@
 // asked the host for it (coop/world/bury/bury_dig_client); the ask names the hole's class, matType and place. The host makes the hole
 // itself, at its own trace's hit, at the game's dig scale of 1 and in the rotation the game's dig derives from the ground's normal and
 // the digger's forward vector, so its BeginPlay (the reveal) runs here and its loot is the prop pipeline's, only when the ask passes,
-// in this order:
+// in this order (an ask past the sender's ask budget, 4 a second, never reaches it: counted, said once, dropped unanswered):
 //   the sender's hand: the hold it announced ahead of the ask is applied first (hand_item::ApplyOwedNow), then its history must show
 //     prop_shovel_C for a plain hole, prop_rake_C for a rake's, within the hand lane's pace (hand_carry::kHandLagMs);
-//   the place within 500 cm of the sender's puppet (coop/element/intent_authority: its reach, and its pose pad);
+//   the place within 500 cm in total of the sender's puppet (the game's own reach is 200 cm; no pose pad is added);
 //   at least 300 ms since that sender's last granted dig;
 //   fewer than 64 living holes of that sender's digs;
 //   the ground at the place, traced again here by the dig's own conditions (ue_wrap/world/dirthole_hole GroundAt), with the hit near the
