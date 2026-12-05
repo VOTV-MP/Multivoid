@@ -2,20 +2,280 @@
 
 #include "coop/world/bury/bury_client.h"
 
+#include "coop/element/registry.h"
+#include "coop/interactables/grime_decal_wire.h"
+#include "coop/net/net_clock.h"
+#include "coop/world/bury/bury_apply_latch.h"
+
+#include "ue_wrap/actors/prop_flags.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/world_identity.h"
+#include "ue_wrap/world/dirthole_item.h"
+
+#include <cstring>
+#include <unordered_map>
+#include <vector>
 
 namespace coop::bury_client {
 namespace {
 
 namespace N = coop::net;
+namespace D = ue_wrap::dirthole_item;
+namespace E = ue_wrap::engine;
+using Key     = coop::grime_decal_wire::PlaceKey;
+using KeyHash = coop::grime_decal_wire::PlaceKeyHash;
 
-uint32_t g_heard[N::bury_op::kMoundDrainDone + 1] = {};
+// A mound the host named, as this client holds it: the copy, and for a grab mound the prop it waits for.
+struct Bound {
+    ue_wrap::CachedObjRef actor;
+    uint32_t propEid = 0;     // a grab mound the lane made: its prop's element id
+    bool parked = false;      // waiting for that prop's copy
+    bool pulled = false;      // the host pulled it out while parked: the prop is never buried
+    bool saidParked = false;
+};
+
+std::unordered_map<uint32_t, Bound> g_bound;
+std::unordered_map<uint32_t, uint32_t> g_parkedByEid;   // prop eid -> mound id
+std::unordered_map<Key, std::vector<ue_wrap::CachedObjRef>, KeyHash> g_unbound;   // the save-loaded copies no row has taken
+size_t g_indexTotal = 0;      // the copies the index began with
+bool g_indexBuilt = false;
+bool g_snapshotDone = false;  // the host's prop snapshot ended in this world
+uint32_t g_world = 0;
+uint32_t g_rows = 0, g_bind = 0, g_spawned = 0, g_spawnFailed = 0, g_dupRows = 0, g_unknownOps = 0, g_buried = 0;
+uint32_t g_pulled = 0, g_pullNoProp = 0, g_lostProp = 0;
+uint64_t g_firstRowMs = 0;
+bool g_unknownSaid = false, g_failSaid = false;
+
+uint32_t BitsOf(float f) {
+    uint32_t b;
+    std::memcpy(&b, &f, sizeof(b));
+    return b;
+}
+
+Key KeyOf(int cls, const ue_wrap::FVector& at) {
+    return Key{static_cast<uint32_t>(cls), BitsOf(at.X), BitsOf(at.Y), BitsOf(at.Z)};
+}
+
+// Another world's table is forgotten.
+void SyncWorld() {
+    const uint32_t gen = ue_wrap::world_identity::Generation();
+    if (gen == g_world) return;
+    g_world = gen;
+    g_bound.clear();
+    g_parkedByEid.clear();
+    g_unbound.clear();
+    g_indexTotal = 0;
+    g_indexBuilt = false;
+    g_snapshotDone = false;
+    g_rows = g_bind = g_spawned = g_spawnFailed = g_dupRows = g_unknownOps = g_buried = 0;
+    g_pulled = g_pullNoProp = g_lostProp = 0;
+    g_firstRowMs = 0;
+    g_unknownSaid = g_failSaid = false;
+}
+
+// The save-loaded copies this client holds, by place: the game's own list, read once, when the first row of the drain comes.
+void BuildIndex() {
+    if (g_indexBuilt) return;
+    g_indexBuilt = true;
+    std::vector<void*> held;
+    if (!D::ReadHeld(held)) {
+        UE_LOGW("bury: the gamemode's mound list does not read on this client -- no row binds a save-loaded copy");
+        return;
+    }
+    for (void* actor : held) {
+        const int cls = D::ClassIndexOf(actor);
+        ue_wrap::FVector at{};
+        if (cls < 0 || !E::TryGetActorLocation(actor, at)) continue;
+        ue_wrap::CachedObjRef ref;
+        ref.Set(actor);
+        g_unbound[KeyOf(cls, at)].push_back(ref);
+        ++g_indexTotal;
+    }
+}
+
+void* TakeUnbound(const Key& key) {
+    const auto it = g_unbound.find(key);
+    if (it == g_unbound.end()) return nullptr;
+    while (!it->second.empty()) {
+        const ue_wrap::CachedObjRef ref = it->second.back();
+        it->second.pop_back();
+        if (void* actor = ref.Get()) return actor;
+    }
+    return nullptr;
+}
+
+// The game's own buryItem, once, with the prop's copy.
+void Bury(uint32_t id, void* prop) {
+    const auto it = g_bound.find(id);
+    if (it == g_bound.end()) return;
+    Bound& b = it->second;
+    b.parked = false;
+    g_parkedByEid.erase(b.propEid);
+    void* const mound = b.actor.Get();
+    if (!mound || b.pulled) return;
+    if (D::BuryItem(mound, prop)) ++g_buried;
+    else UE_LOGW("bury: the game's buryItem did not dispatch on mound id %u", id);
+}
+
+void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
+    if (g_bound.count(row.id)) {
+        ++g_dupRows;
+        return;
+    }
+    BuildIndex();
+    if (g_rows++ == 0) g_firstRowMs = N::NowMs();
+    D::Mound m;
+    m.cls = row.cls;
+    m.at = ue_wrap::FVector{row.place[0], row.place[1], row.place[2]};
+    m.yaw = row.yaw;
+    m.name.assign(row.name, row.nameLen);
+    m.time = row.time;
+    m.s = row.s;
+    m.grab = (row.flags & N::kBuryFlagGrab) != 0;
+    m.showItem = (row.flags & N::kBuryFlagShowItem) != 0;
+    void* actor = TakeUnbound(KeyOf(row.cls, m.at));
+    const bool spawned = actor == nullptr;
+    if (spawned) {
+        coop::bury_apply_latch::Scope latch;
+        actor = D::Spawn(m);
+        if (!actor) {
+            ++g_spawnFailed;
+            if (!g_failSaid) {
+                g_failSaid = true;
+                UE_LOGW("bury: a mound row could not be made here (class %d, id %u; said once, the rest are counted)", row.cls,
+                        row.id);
+            }
+            return;
+        }
+        ++g_spawned;
+    } else {
+        ++g_bind;
+    }
+    Bound b;
+    b.actor.Set(actor);
+    g_bound[row.id] = b;
+    // A save-loaded copy holds its buried prop by the game's own load (its intComs path finds the prop within 5 cm); a copy the lane
+    // made holds none until the prop's copy is here.
+    if (spawned && m.grab) {
+        Bound& mine = g_bound[row.id];
+        mine.propEid = row.propEid;
+        if (void* prop = coop::element::LivePropActor(row.propEid)) {
+            Bury(row.id, prop);
+        } else {
+            mine.parked = true;
+            g_parkedByEid[row.propEid] = row.id;
+        }
+    }
+}
+
+void ApplyGone(uint32_t id) {
+    const auto it = g_bound.find(id);
+    if (it == g_bound.end()) return;
+    coop::bury_apply_latch::Scope latch;
+    if (void* mound = it->second.actor.Get()) E::DestroyActor(mound);
+    if (it->second.parked) g_parkedByEid.erase(it->second.propEid);
+    g_bound.erase(it);
+}
+
+// The reveal's prop part, on the copy: pullOut, the hole's own setPropProps(false x4) (dirthole.cpp:558; pullOut itself holds
+// none), then digUp.
+void ApplyPulled(uint32_t id) {
+    const auto it = g_bound.find(id);
+    if (it == g_bound.end()) return;
+    Bound& b = it->second;
+    if (b.parked) {
+        b.pulled = true;   // its prop is not here yet, so the copy never buries it
+        return;
+    }
+    void* const mound = b.actor.Get();
+    void* const ac = mound ? D::AcOf(mound) : nullptr;
+    if (!ac) {
+        ++g_pullNoProp;
+        return;
+    }
+    D::PullOut(mound);
+    ue_wrap::prop::CallSetPropProps(ac, false, false, false, false);
+    D::DigUp(ac);
+    ++g_pulled;
+}
+
+// The sweep: every local mound no row took ends, unless most of this client's own were left over.
+void ApplyDrainDone(uint32_t hostRows) {
+    BuildIndex();
+    std::vector<void*> left;
+    for (auto& kv : g_unbound)
+        for (const ue_wrap::CachedObjRef& ref : kv.second)
+            if (void* actor = ref.Get()) left.push_back(actor);
+    uint32_t swept = 0;
+    const bool valve = g_indexTotal > 0 && left.size() * 2 > g_indexTotal;
+    if (!valve) {
+        coop::bury_apply_latch::Scope latch;
+        for (void* actor : left) {
+            E::DestroyActor(actor);
+            ++swept;
+        }
+    }
+    g_unbound.clear();
+    UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
+            "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u%s",
+            hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
+            static_cast<unsigned>(g_rows * sizeof(N::BuryMoundRowPayload)),
+            static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(), swept,
+            g_buried, g_pulled, g_pullNoProp, g_lostProp,
+            valve ? " (the valve: more than half of this client's own mounds found no row, so none is destroyed)" : "");
+    if (g_snapshotDone) OnPropSnapshotComplete();
+}
 
 }  // namespace
 
 void OnMessage(const coop::bury_wire::Message& msg) {
-    if (msg.op >= sizeof(g_heard) / sizeof(g_heard[0])) return;
-    if (g_heard[msg.op]++ == 0) UE_LOGI("bury: first mound message of op %u heard (id %u)", static_cast<unsigned>(msg.op), msg.id);
+    SyncWorld();
+    switch (msg.op) {
+    case N::bury_op::kMoundRow:
+        ApplyRow(msg.row);
+        return;
+    case N::bury_op::kMoundDrainDone:
+        ApplyDrainDone(msg.rows);
+        return;
+    default:
+        break;
+    }
+    // An end or a pull-out: for an id this client never bound, a counted drop (a row that could not be made, or one of another world).
+    if (!g_bound.count(msg.id)) {
+        ++g_unknownOps;
+        if (!g_unknownSaid) {
+            g_unknownSaid = true;
+            UE_LOGW("bury: a mound op %u names id %u, which this client never bound -- dropped (said once, the rest are counted)",
+                    static_cast<unsigned>(msg.op), msg.id);
+        }
+        return;
+    }
+    if (msg.op == N::bury_op::kMoundGone) ApplyGone(msg.id);
+    else ApplyPulled(msg.id);
+}
+
+void Tick() { SyncWorld(); }
+
+void OnPropBound(uint32_t eid, void* actor) {
+    if (g_parkedByEid.empty()) return;
+    const auto it = g_parkedByEid.find(eid);
+    if (it == g_parkedByEid.end()) return;
+    Bury(it->second, actor);
+}
+
+void OnPropSnapshotComplete() {
+    g_snapshotDone = true;
+    for (auto& kv : g_bound) {
+        Bound& b = kv.second;
+        if (!b.parked || b.saidParked) continue;
+        b.saidParked = true;
+        ++g_lostProp;
+        UE_LOGW("bury: the host's prop snapshot ended and mound id %u still waits for its prop (eid %u): the prop lane lost it "
+                "(counted; the copy stays parked)", kv.first, b.propEid);
+    }
 }
 
 }  // namespace coop::bury_client

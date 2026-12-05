@@ -23,6 +23,7 @@
 #include "coop/interactables/interactable_sync.h"
 #include "ui/join_curtain.h"  // the curtain: Show at SnapshotBegin, dismiss at Complete
 #include "coop/session/join_progress.h"
+#include "coop/world/bury/bury_client.h"  // OnPropSnapshotComplete: a grab mound still waiting for its prop is said
 #include "coop/element/mirror_defer.h"  // deferred hide, armed at Begin and revealed at the lift
 #include "coop/net/session.h"
 #include "coop/element/bind_wait.h"  // Pump: the replay of the messages held for a bind that has since taken
@@ -410,6 +411,7 @@ void Update(net::Session& session, void* localPlayer) {
             // Every spawn that waited for the bracket's end is matched nearest first and bound here: before the
             // parks re-stamp, the lift and the claim sweep, so a twin it adopts is claimed and never revealed late.
             coop::props::bracket_position_wait::DrainAtComplete(localPlayer);
+            coop::bury_client::OnPropSnapshotComplete();  // the prop drain ended: a grab mound still parked for its prop is said and counted
             // The bracket closed: every PropSpawn it carried was dispatched above. Parks re-stamp,
             // and their TTL runs from here as a leak guard.
             coop::props::container_contents_sync::NoteJoinSnapshotBracket(false);

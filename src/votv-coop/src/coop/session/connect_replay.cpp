@@ -112,6 +112,7 @@
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/world/ground_hose_sync.h"
 #include "coop/interactables/grime_decal_drain.h"
+#include "coop/world/bury/bury_host.h"  // the host's mounds
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
@@ -285,6 +286,7 @@ void ConnectReplayForSlot(int slot) {
     coop::chat_sync::QueueConnectBroadcastForSlot(slot);
     coop::spill_sync::QueueConnectBroadcastForSlot(slot);  // every live spill again
     coop::grime_decal_drain::OnResetEdge(slot);  // and the slot's drain of every grime decal's bind begins, behind the words above (a re-announce is this edge again)
+    coop::bury_host::OnResetEdge(slot);  // and the slot's drain of every mound the host holds begins (a re-announce is this edge again)
     coop::ground_hose_sync::QueueConnectBroadcastForSlot(slot);  // every hose again
     coop::vent_crawler_sync::QueueConnectBroadcastForSlot(slot);  // the vent crawl's state, when one began in this world
     coop::desk_short_sync::SendCurrentToSlot(slot);  // the base computer, when the host's is shorting at this ready edge

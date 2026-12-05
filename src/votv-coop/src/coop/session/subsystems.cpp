@@ -130,6 +130,7 @@
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/grime_decal_drain.h"
+#include "coop/world/bury/bury_host.h"  // the host's mounds: a leaver's rows
 #include "coop/world/bury/bury_sync.h"  // the host's mounds
 #include "coop/interactables/grime_sync.h"
 #include "coop/interactables/interactable_sync.h"
@@ -505,6 +506,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::subsystems::power::OnPeerLeft(static_cast<uint8_t>(slot));  // and its panel presses, generator ops and tower ops
     coop::spill_sync::OnPeerLeft(slot);  // and its spill, mark and wipe budgets
     coop::grime_decal_drain::OnPeerLeft(slot);  // and the decal binds it held
+    coop::bury_host::OnPeerLeft(slot);  // and the mound rows it was sent
     coop::voice_chat::OnDisconnectSlot(slot);  // drop the leaver's voice channel + icon state
     coop::puppet_hide::Forget(static_cast<uint8_t>(slot));  // the reasons its copy was hidden for end with it
     coop::puppet_seat::Forget(static_cast<uint8_t>(slot));  // and the seat its body was held on
