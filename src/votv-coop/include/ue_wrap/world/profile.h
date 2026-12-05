@@ -39,6 +39,13 @@ bool AddStat(std::wstring_view name, int32_t n);
 // (mainGamemode.cpp:1757-1765). False when `name` is not bound or a member does not resolve. Game thread.
 bool KeybindDisplayName(const wchar_t* name, std::wstring& out);
 
+// save_main.settings' autoGetup, the setting the game copies into every player's AutoRagdollGetup each time it applies the
+// settings (lib_C::setSettings, mainGamemode at a load and at a viewport change; mainPlayer.cpp:3986). A write here is memory
+// only: it holds against a re-copy and is never saved by us, so a caller that wrote it gives the value back. False when there
+// is no profile or a member does not resolve (said once). Game thread.
+bool ReadSettingsAutoGetup(bool& on);
+bool SetSettingsAutoGetup(bool on);
+
 // save_main_C::progressAchievement(name, popup = true, autosave), which lib_C's own entry forwards to:
 // the achievement progresses on this machine's profile, with its popup. False when it does not resolve.
 // Game thread.

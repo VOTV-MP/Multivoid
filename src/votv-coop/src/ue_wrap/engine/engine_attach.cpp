@@ -34,6 +34,8 @@ void* g_getLinFn  = nullptr;  // PrimitiveComponent::GetPhysicsLinearVelocity
 void* g_getAngFn  = nullptr;  // PrimitiveComponent::GetPhysicsAngularVelocityInDegrees
 void* g_setCollFn = nullptr;  // PrimitiveComponent::SetCollisionEnabled
 void* g_getCollFn = nullptr;  // PrimitiveComponent::GetCollisionEnabled
+void* g_getObjTypeFn = nullptr;  // PrimitiveComponent::GetCollisionObjectType
+void* g_setObjTypeFn = nullptr;  // PrimitiveComponent::SetCollisionObjectType
 void* g_setNotifyHitFn = nullptr;  // PrimitiveComponent::SetNotifyRigidBodyCollision
 void* g_isAwakeFn = nullptr;  // PrimitiveComponent::IsAnyRigidBodyAwake
 void* g_getMatFn  = nullptr;  // PrimitiveComponent::GetMaterial
@@ -163,6 +165,24 @@ int GetComponentCollisionEnabled(void* component) {
     ParamFrame f(fn);
     if (!f.valid() || !Call(component, f)) return -1;
     return static_cast<int>(f.Get<uint8_t>(L"ReturnValue"));
+}
+
+int GetComponentCollisionObjectType(void* component) {
+    if (!IsPrimitiveComponent(component)) return -1;
+    void* fn = PrimFn(&g_getObjTypeFn, L"GetCollisionObjectType");
+    if (!fn) { UE_LOGW("engine: GetCollisionObjectType unresolved"); return -1; }
+    ParamFrame f(fn);
+    if (!f.valid() || !Call(component, f)) return -1;
+    return static_cast<int>(f.Get<uint8_t>(L"ReturnValue"));
+}
+
+bool SetComponentCollisionObjectType(void* component, uint8_t channel) {
+    if (!IsPrimitiveComponent(component)) return false;
+    void* fn = PrimFn(&g_setObjTypeFn, L"SetCollisionObjectType");
+    if (!fn) { UE_LOGW("engine: SetCollisionObjectType unresolved"); return false; }
+    ParamFrame f(fn);
+    f.Set<uint8_t>(L"Channel", channel);
+    return Call(component, f);
 }
 
 bool SetActorRootNotifyRigidBodyCollision(void* actor, bool notify) {

@@ -6,6 +6,7 @@
 
 #pragma once
 
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 
 #include <vector>
@@ -21,6 +22,9 @@ bool GetLowestBoneWorldZ(void* skelMeshComp, float& outZ);
 // anchoring to the component transform when the bone is missing. False only on resolution failure.
 // Game thread.
 bool GetBoneWorldLocationByName(void* skelMeshComp, const wchar_t* boneName, FVector& outLoc);
+
+// The same read with the bone's FName already interned (InternBoneName, engine_skel_physics.h): no name lookup per call.
+bool GetBoneWorldLocation(void* skelMeshComp, const reflection::FName& bone, FVector& outLoc);
 
 // World rotation of a bone or socket (GetSocketRotation); false if not found. Game thread.
 bool GetBoneWorldRotationByName(void* skelMeshComp, const wchar_t* boneName, FRotator& outRot);

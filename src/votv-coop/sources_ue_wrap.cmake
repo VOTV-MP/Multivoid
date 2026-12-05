@@ -75,6 +75,8 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/scs_rig.cpp
     src/ue_wrap/engine/engine_playerragdoll.cpp
     src/ue_wrap/engine/engine_attach.cpp
+    src/ue_wrap/engine/engine_physics_asset.cpp
+    src/ue_wrap/engine/engine_skel_physics.cpp
     src/ue_wrap/devices/door.cpp
     src/ue_wrap/devices/cord.cpp
     src/ue_wrap/devices/base_window.cpp
@@ -159,6 +161,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/engine_physics.cpp
     src/ue_wrap/engine/world_identity.cpp
     src/ue_wrap/engine/engine_nav.cpp
+    src/ue_wrap/engine/engine_cvar.cpp
     src/ue_wrap/engine/engine_widget.cpp
     src/ue_wrap/engine/umg_build.cpp
     src/ue_wrap/engine/save_browser.cpp

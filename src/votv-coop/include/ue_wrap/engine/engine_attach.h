@@ -77,6 +77,14 @@ int GetActorRootCollisionEnabled(void* actor);
 int GetComponentCollisionEnabled(void* component);
 bool SetComponentCollisionEnabled(void* component, uint8_t collisionType);
 
+// UPrimitiveComponent::GetCollisionObjectType, the ECollisionChannel the component answers as (0 WorldStatic, 1 WorldDynamic,
+// 2 Pawn, 3 Visibility, 4 Camera, 5 PhysicsBody...); -1 for anything that is not a live primitive component or when the call did not run.
+int GetComponentCollisionObjectType(void* component);
+
+// UPrimitiveComponent::SetCollisionObjectType (Engine.hpp:17390, param `Channel`): the channel the component answers as. The
+// component's responses are kept; false for anything that is not a live primitive component or when the call did not run.
+bool SetComponentCollisionObjectType(void* component, uint8_t channel);
+
 // `actor`'s OWN primitive components, root first: the root and every component below it in the attach tree, at any
 // depth, that the actor owns (OuterOf == actor). A component another actor owns (an attached actor's) is neither
 // listed nor descended. Up to `max` into `out`; returns the count, 0 for a dead actor or a root that is not a
