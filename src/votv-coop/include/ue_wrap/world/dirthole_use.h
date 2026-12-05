@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ue_wrap::dirthole_use {
 
 // Whether `actor` is what a hole's box overlap ends the hole on (the overlap branch of dirthole.cpp's ubergraph): a prop_dirtball_C, or a garbage clump of chipType
@@ -16,6 +18,13 @@ bool FillsHole(void* actor);
 // mainPlayer_C::useSelectedAction minus the trace. True when the call was made (the body's own refusal, the filterItems hint, is not an
 // error); false for a hole, a player or a class that does not resolve. Game thread.
 bool PlayerUsedOn(void* hole, void* player, void* holdObject);
+
+// Whether `actor` stands at `hole`'s box (its component `Box`, a UBoxComponent: dirthole.cpp:9): the actor's location within the sphere
+// round the box's world centre whose radius is the length of the box's scaled half-extent (GetScaledBoxExtent) plus `toleranceUU`. The
+// sphere holds the box in every orientation, so a tilted hole's box never refuses an actor inside it. Unknown when the box, its extent or
+// either location does not read. Game thread.
+enum class AtBox : uint8_t { Unknown, Outside, Inside };
+AtBox ActorAtBox(void* hole, void* actor, float toleranceUU);
 
 // `hole`'s box begin-overlap event with `otherActor` as the overlapping actor (the other component, the sweep and the body index empty).
 // True when the call was made. Game thread.

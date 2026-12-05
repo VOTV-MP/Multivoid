@@ -50,7 +50,9 @@ namespace GP = ue_wrap::growing_plant;
 // The reach of a use or a fill: 300 cm IN TOTAL from the sender's puppet, no pose pad on top (the game's own use reach is
 // mainPlayer.armLength, 200 cm; the rest allows the host's copy of the sender to trail its body, as the dig's reach does).
 constexpr float kReachUU = 300.f;
-constexpr uint64_t kSayMs = 10000;       // a refusal is said once per sender per this
+// A fill's ball must stand within the hole's box widened by this: a ball's own radius and the host's copy trailing the client's throw.
+constexpr float kBoxTolUU = 50.f;
+constexpr uint64_t kSayMs = 10000;      // a refusal is said once per sender per this
 constexpr uint64_t kWaitTtlMs = 10000;   // an ask waits this long for its tail (the assembler's own TTL)
 constexpr uint64_t kOwedMs = 30000;      // a Consumed the link refuses is sent again for this long
 constexpr N::IntentBudget kAnswerBudget{4.f, 2.f};   // a sender's refusals: a flood of asks is answered a few a second
@@ -92,7 +94,7 @@ std::vector<Owed> g_owed;
 N::Session* g_session = nullptr;
 uint32_t g_uses = 0, g_fills = 0, g_consumed = 0, g_filled = 0, g_orphans = 0, g_malformed = 0, g_expired = 0, g_noWorld = 0;
 uint32_t g_overBudget = 0, g_holeGoneAtFill = 0, g_scopeFailed = 0, g_verbFailed = 0, g_answersHeld = 0, g_held = 0;
-uint32_t g_consumedWithheld = 0, g_unmeasured = 0, g_owedGaveUp = 0, g_heldDropped = 0;
+uint32_t g_consumedWithheld = 0, g_unmeasured = 0, g_owedGaveUp = 0, g_heldDropped = 0, g_boxUnread = 0;
 uint32_t g_refused[N::bury_reason::kCount] = {};
 bool g_overBudgetSaid = false, g_heldSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false;
 
@@ -287,6 +289,13 @@ void RunFill(uint8_t slot, const N::BuryFillAskPayload& p) {
         if (reach < 0.f) ++g_unmeasured;
         return Refuse(slot, p.requestId, N::bury_reason::kFar);
     }
+    // The overlap is the host's own to find, not the client's word: the host's copy of the ball must stand at the hole's box (M3). The 300 cm
+    // above bounds the claim; the box is the test.
+    const DU::AtBox atBox = DU::ActorAtBox(hole, ball, kBoxTolUU);
+    if (atBox != DU::AtBox::Inside) {
+        if (atBox == DU::AtBox::Unknown) ++g_boxUnread;
+        return Refuse(slot, p.requestId, N::bury_reason::kFar);
+    }
     if (!DU::BoxOverlap(hole, ball)) {
         ++g_verbFailed;
         return;
@@ -425,14 +434,14 @@ void OnDisconnect() {
                 "gone), refused %u (far %u, dead %u, hand %u, filter %u, erie %u, plant %u, busy %u), %u held back from an answer, %u tail(s) that named no ask, "
                 "%u malformed, %u ask(s) whose tail never completed, %u from a sender with no world, %u dropped past the ask budget, "
                 "%u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u held for the feedback "
-                "seams (%u dropped with their sender), %u Consumed given up", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
+                "seams (%u dropped with their sender), %u Consumed given up, %u fill(s) whose hole box did not read", g_uses, g_consumed, g_consumedWithheld, g_fills, g_filled, g_holeGoneAtFill, refused,
                 g_refused[N::bury_reason::kFar], g_refused[N::bury_reason::kDead], g_refused[N::bury_reason::kHand],
                 g_refused[N::bury_reason::kFilter], g_refused[N::bury_reason::kErie], g_refused[N::bury_reason::kPlant],
                 g_refused[N::bury_reason::kBusy], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld, g_overBudget, g_unmeasured,
-                g_scopeFailed, g_verbFailed, g_held, g_heldDropped, g_owedGaveUp);
+                g_scopeFailed, g_verbFailed, g_held, g_heldDropped, g_owedGaveUp, g_boxUnread);
     g_uses = g_fills = g_consumed = g_filled = g_orphans = g_malformed = g_expired = g_noWorld = 0;
     g_overBudget = g_holeGoneAtFill = g_scopeFailed = g_verbFailed = g_answersHeld = g_held = g_heldDropped = 0;
-    g_consumedWithheld = g_unmeasured = g_owedGaveUp = 0;
+    g_consumedWithheld = g_unmeasured = g_owedGaveUp = g_boxUnread = 0;
     for (uint32_t& n : g_refused) n = 0;
     g_overBudgetSaid = g_heldSaid = g_malformedSaid = g_owedGaveUpSaid = false;
     g_waiting.clear();

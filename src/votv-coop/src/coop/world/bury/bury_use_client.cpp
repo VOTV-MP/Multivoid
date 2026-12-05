@@ -53,6 +53,7 @@ struct Pending {
     uint32_t id = 0;       // 0: the entry is free
     bool fill = false;
     uint32_t holeId = 0;   // a fill's hole
+    ue_wrap::CachedObjRef ball;   // a fill's ball: one overlap of a ball and a hole asks once, while its request is open
     HC::Pledge pledge;     // a use's held item; empty for a fill
 };
 
@@ -201,6 +202,8 @@ void AskFill(uint32_t holeId, void* ball) {
         }
         return;
     }
+    for (const Pending& open : g_pending)
+        if (open.fill && open.holeId == holeId && open.ball.Is(ball)) return;   // this ball's overlap of this hole is already asked
     Pending* const entry = EntryForAsk();
     if (!entry) return SayTableFull();
     const uint32_t id = SendFillOf(holeId, eid);
@@ -213,6 +216,7 @@ void AskFill(uint32_t holeId, void* ball) {
     entry->id = id;
     entry->fill = true;
     entry->holeId = holeId;
+    entry->ball.Set(ball);
 }
 
 // The hole's own verb on a copy of the host's hole: cancelled, and asked of the host.
