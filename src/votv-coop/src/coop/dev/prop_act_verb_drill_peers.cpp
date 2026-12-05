@@ -26,6 +26,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace coop::dev::prop_act_verb_drill::detail {
 
@@ -55,7 +56,22 @@ struct Wrote {
     int32_t value = 0;
 };
 constexpr size_t kWroteKinds = 10;   // the state kinds the drill reads: 1, 2 and 7..9
-Wrote g_wrote[kWroteKinds];   // the last write onto each kind's copy, by state kind (the join arm's: snapshots only)
+struct WroteAt {
+    void* prop;
+    uint8_t kind;
+    Wrote w;
+};
+// The last write onto each COPY, by (copy, state kind), from the arm's start and before the host's words name the eids: a world has
+// several copies of one kind (the join writes them all), so a table by kind alone holds the last copy written, not the host's.
+// The join arm's records are the snapshot's alone.
+std::vector<WroteAt> g_wrote;
+
+Wrote& WroteOf(void* prop, uint8_t kind) {
+    for (WroteAt& e : g_wrote)
+        if (e.prop == prop && e.kind == kind) return e.w;
+    g_wrote.push_back({prop, kind, Wrote{}});
+    return g_wrote.back().w;
+}
 
 void Go(int step) {
     g_step = step;
@@ -75,11 +91,11 @@ void* CopyOf(Prop p) {
 void* Chest() { return CopyOf(Prop::Chest); }
 void* Hive() { return CopyOf(Prop::Hive); }
 
-void OnWrite(void* /*prop*/, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
+void OnWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool join) {
     if (kind >= kWroteKinds || (CurrentArm() == Arm::Join && !join)) return;
     Wrote w{true, 0, 0};
     Decode(bytes, len, w.flags, w.value);
-    g_wrote[kind] = w;
+    WroteOf(prop, kind) = w;
 }
 
 bool Walk(void* to) {
@@ -178,7 +194,7 @@ void SingleData(coop::net::Session& s, uint32_t w) {
     uint8_t f = 0;
     int32_t v = 0;
     if (!prop || kind >= kWroteKinds || !ReadState(prop, f, v)) return Finish(RV::Outcome::Invalid, "the asker's copy does not read");
-    Wrote& got = g_wrote[kind];
+    Wrote& got = WroteOf(prop, static_cast<uint8_t>(kind));
     Fact("the host's word: state %u; this copy reads %u (a write of the host's state was %s)", static_cast<unsigned>(hf),
          static_cast<unsigned>(f), got.seen ? "applied" : "never applied");
     if (!got.seen || got.flags != hf || f != hf)
@@ -307,7 +323,7 @@ void JoinerJudge() {
     }
     for (size_t i = 0; i < kPropCount; ++i) {
         const uint32_t w = g_expect[i];
-        const Wrote& got = g_wrote[IsData(w) ? WhatOf(w) : 0];
+        const Wrote& got = WroteOf(CopyOf(static_cast<Prop>(i)), static_cast<uint8_t>(IsData(w) ? WhatOf(w) : 0));
         if (!got.seen) return Finish(RV::Outcome::Fail, "the joiner's %s took no snapshot of the host's state", kName[i]);
         if (got.flags != FlagsOf(w) || got.value != ValueOf(w))
             return Finish(RV::Outcome::Fail, "the joiner's %s snapshot (flags %u, value %d) is not the host's (flags %u, value %d)",
@@ -509,7 +525,7 @@ void PeerReset() {
     g_step = 0;
     g_filled = g_release = g_goAsk = g_judge = false;
     g_data = 0;
-    for (Wrote& w : g_wrote) w = Wrote{};
+    g_wrote.clear();
     PAR::dev::HoldCommits(false);
 }
 
