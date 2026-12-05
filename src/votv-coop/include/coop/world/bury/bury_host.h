@@ -30,15 +30,14 @@ void Install(coop::net::Session* session);
 // A slot is OFF until its world-ready edge. From the edge it is DRAINING: the held list is snapshotted into ids, and 100 rows go
 // out a tick; a birth, an end or a pull-out meanwhile is queued, and applied after the last row: a birth of an id not sent yet is
 // sent once, an end or pull-out of an id the slot was never sent is dropped (the client would hold an id it never bound). Then
-// MoundDrainDone, and the slot is LIVE: every later birth, end and pull-out goes to it at once. A slot that leaves, or whose
-// send is refused, is OFF again until its next edge.
+// MoundDrainDone, held while a grab mound of the snapshot waits for its prop's element id, until the prop lane's snapshot for the
+// slot is complete (its SnapshotComplete went out; a row still waiting then is counted as a give-up), and the slot is LIVE:
+// every later birth, end and pull-out goes to it at once. A slot that leaves, or whose send is refused, is OFF until its next edge.
 //
-// MTA's server sends a joiner every element it holds in one add packet, built by CMapManager::SendMapInformation
-// (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195), then the changes; its net layer splits it into parts and
-// the client's handler for the parts shows the progress (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2682-2702). A drain
-// spans frames, so the lane queues what happens meanwhile; its pace is
-// grime_decal_drain's (our reliable
-// datagram carries 228 bytes, and a join's thousand rows in one frame would cost it).
+// MTA's server sends a joiner every element in one add packet (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195),
+// then the changes; its net layer splits it and the client's handler shows the progress
+// (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2682-2702). A drain spans frames, so the lane queues what
+// happens meanwhile; its pace is grime_decal_drain's (the reliable datagram carries 228 bytes).
 void Tick();
 
 // The slot's world-ready edge: its table of what it was sent is cleared, and it starts to drain. Called by the connect replay.

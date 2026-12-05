@@ -12,6 +12,7 @@
 #include "coop/net/session.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_element_tracker.h"
+#include "coop/props/prop_snapshot.h"
 #include "coop/world/bury/bury_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -92,6 +93,8 @@ uint32_t g_partialRows = 0;                    // rows sent with a field unread 
 uint32_t g_streamedOut = 0;                     // mounds that ended by their level streaming out
 bool g_streamSaid = false;
 uint32_t g_unplaced = 0;                       // mounds whose class reads and place does not: no row can be made
+uint32_t g_waitGaveUp = 0;                     // grab rows still waiting for their prop's element id when the prop snapshot ended
+uint32_t g_forceWaitId = 0;                    // the grab row the forcing row holds (0: none yet)
 std::atomic<uint32_t> g_minted{0};             // the prop lane's mints since the last tick (its callback may run on any thread)
 
 UE_FACT_FN(kRowPullOut, "bury", L"dirthole_item_C", L"pullOut", Declared);
@@ -109,6 +112,10 @@ bool DropFirstRow() {
 }
 bool PulledOff() {
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_pulled_off);
+    return s;
+}
+bool ForceWait() {   // the forcing row: the first grab row waits for its prop until the slot's prop snapshot ends
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_force_wait);
     return s;
 }
 bool ForceHash() {   // the forcing row: every name crosses as its hash
@@ -193,6 +200,11 @@ Sent SendRow(int slot, uint32_t id, bool final) {
     row.time = m.time;
     row.s = m.s;
     if (m.grab) {
+        if (ForceWait() && (g_forceWaitId == 0 || g_forceWaitId == id) && !coop::prop_snapshot::IsBracketClosed(slot)) {
+            if (g_forceWaitId == 0) UE_LOGI("bury: bury_force_wait holds the grab row of mound id %u until slot %d's prop snapshot ends", id, slot);
+            g_forceWaitId = id;
+            return Sent::WaitProp;
+        }
         void* const ac = D::AcOf(actor);
         const coop::element::ElementId eid = ac ? coop::element::Registry::Get().EidForActor(ac) : coop::element::kInvalidId;
         if (eid == coop::element::kInvalidId || eid == 0) {
@@ -411,6 +423,24 @@ bool Account(int slot, Slot& sl, uint32_t id, Sent r) {
     return true;
 }
 
+// The wait of a draining slot's drain-done ends at the event that the prop lane's snapshot for the slot is complete (its
+// SnapshotComplete went out): every grab row still waiting is asked once more, and one that still has no prop element id is said and
+// counted as a give-up (its client copy is swept at the drain-done; the row is still sent if the prop is minted later). False while
+// the snapshot runs, or when the slot was dropped by the ask.
+bool WaitEnded(int slot) {
+    Slot& sl = g_slots[slot];
+    if (!coop::prop_snapshot::IsBracketClosed(slot)) return false;
+    sl.serveLeft = sl.waiting.size();
+    while (sl.serveLeft != 0 && sl.state == State::Draining) ServeWaiting(slot);
+    if (sl.state != State::Draining) return false;
+    if (!sl.waiting.empty()) {
+        g_waitGaveUp += static_cast<uint32_t>(sl.waiting.size());
+        UE_LOGW("bury: slot %d's prop snapshot ended and %zu grab mound(s) still wait for their prop's element id: the drain-done goes "
+                "without them (counted)", slot, sl.waiting.size());
+    }
+    return true;
+}
+
 // One slot's drain: up to kRowsPerTick ids of its snapshot (each one examined counts, sent or not), the ids whose fields did not
 // all read once more at the next tick, then what happened since, then the drain-done and LIVE.
 void DrainSlot(int slot) {
@@ -440,6 +470,8 @@ void DrainSlot(int slot) {
         if (!sl.sent.count(id) && !Account(slot, sl, id, SendRow(slot, id, true))) return;
     }
     if (sl.retryHead < sl.retry.size()) return;
+    // A grab mound that waits for its prop's mint has a copy on the joiner that the drain-done would sweep: the drain-done waits.
+    if (!sl.waiting.empty() && !WaitEnded(slot)) return;
     if (g_drainHook) {
         std::vector<uint32_t> owed = sl.queue;
         for (const Pend& p : sl.pending)
@@ -466,8 +498,8 @@ void DrainSlot(int slot) {
     if (!g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &done, sizeof(done)))
         return Drop(slot, "the drain-done was refused");
     UE_LOGI("bury: drain-done slot=%d rows=%u bytes=%u ticks=%u ms=%llu longestName=%zu overName=%u noPropEid=%u waiting=%zu "
-            "partial=%u unplaced=%u", slot, sl.rows, sl.bytes, sl.ticks, static_cast<unsigned long long>(N::NowMs() - sl.edgeMs),
-            g_longestName, g_overName, g_noPropEid, sl.waiting.size(), g_partialRows, g_unplaced);
+            "gaveUp=%u partial=%u unplaced=%u", slot, sl.rows, sl.bytes, sl.ticks, static_cast<unsigned long long>(N::NowMs() - sl.edgeMs),
+            g_longestName, g_overName, g_noPropEid, sl.waiting.size(), g_waitGaveUp, g_partialRows, g_unplaced);
     sl.state = State::Live;
 }
 
@@ -507,6 +539,7 @@ void OnResetEdge(int slot) {
     sl = Slot{};
     sl.state = State::Draining;
     sl.edgeMs = N::NowMs();
+    g_forceWaitId = 0;   // the forcing row holds one grab row per drain
     std::vector<void*> held;
     if (!D::ReadHeld(held)) {
         UE_LOGW("bury: slot %d's reset edge could not read the gamemode's mound list -- its drain sends no row", slot);

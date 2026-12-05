@@ -18,7 +18,8 @@ namespace coop::dev::bury_drill {
 //                what the host's drain owed it (count and digest), its world will hold no more once the sweep is done, it bound one
 //                if it held any, no name hash went unresolved, and the near pass bound the moved one; the HOST says the verdict at
 //                the report. Reds bury_drain_drop_row, bury_near_bind_off, bury_zero_bind. The host's bury_force_hash (every name
-//                crosses as its hash) must leave this arm and mound_cross at PASS.
+//                crosses as its hash) and bury_force_wait (a grab row waits until the prop snapshot ends) must leave this arm and
+//                mound_cross at PASS.
 //   pulled       the host buries a prop and, once the client has hidden its copy, spawns a dirthole_C on the mound; the CLIENT says
 //                the verdict at the mound's end: the copy is shown, its collision on. Red bury_pulled_off.
 void Tick(coop::net::Session* s);

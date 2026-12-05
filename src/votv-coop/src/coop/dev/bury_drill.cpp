@@ -72,6 +72,11 @@ Arm ArmOfRow() {
     return a;
 }
 
+bool ForceWaitRow() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_force_wait);
+    return s;
+}
+
 const char* ArmName(Arm a) {
     switch (a) {
     case Arm::MoundCross: return "mound_cross";
@@ -478,6 +483,8 @@ void HostTick(coop::net::Session& s, uint64_t now) {
         g_over = true;
         return;
     }
+    // The forcing row bury_force_wait needs a grab mound on the host before the joiner's drain: the pulled arm's own staging.
+    if (ArmOfRow() == Arm::Join && ForceWaitRow() && !g_pulledStaged && !g_hostLive) return StagePulled();
     if (!g_hostLive || !s.IsSlotWorldReady(1)) return;
     if (now - g_liveMs > kBoundMs) return Verdict(RV::Outcome::Invalid, "no report from the client within %llu s of the drain",
                                                   static_cast<unsigned long long>(kBoundMs / 1000));
