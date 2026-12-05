@@ -237,8 +237,9 @@ void OnUsedPost(const sg::Call&) {
 
 // device_occupancy tells the lane when its driver's claim ends or is asked to end. The state of the claim is not
 // reset here on a Lost or Closed: ClaimEnded is told when the claim is over, by whatever route, and resets it.
-void NotebookEnd(const wchar_t* key, coop::device_occupancy::EndCause cause) {
+void NotebookEnd(const wchar_t* key, coop::device_occupancy::EndCause cause, uint8_t reason) {
     using coop::device_occupancy::EndCause;
+    (void)reason;  // the host's reason byte is for the lanes that show a refusal; the notebook does not
     if (cause == EndCause::Requested) {
         // The editor's text went with the quit that ran before this. The claim stays until the host has answered
         // the publish, or the keep bound; with no answer owed it goes at once.

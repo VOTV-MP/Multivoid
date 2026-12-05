@@ -91,7 +91,8 @@ const char* CauseName(DO::EndCause c) {
 
 // The lane's end: the host's request is answered with the lane's own drop (the answer the host waits for), everything else
 // ends the lane's hold of the key.
-void OnLaneEnd(const wchar_t* key, DO::EndCause cause) {
+void OnLaneEnd(const wchar_t* key, DO::EndCause cause, uint8_t reason) {
+    (void)reason;  // the drill's lane judges the cause, not the host's reason byte
     Fact("the lane 'drill' is told %s for '%ls'", CauseName(cause), key);
     if (cause == DO::EndCause::Requested) {
         if (CurrentLeg() == Leg::Bound) {

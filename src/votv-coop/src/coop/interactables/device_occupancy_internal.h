@@ -32,8 +32,12 @@ std::wstring ConsoleKey(std::wstring key);
 enum class LoseWhy : uint8_t { Race, EndedByHost, Refused };
 // The local claim `key` is lost (a verdict, not this peer's choice): its record ends, its lanes are told Lost, and
 // the interface driver takes the deny exit with `why`'s chat line. `holder` names the slot that holds the device
-// (0xFF: none). No record for `key`: nothing happens.
-void Lose(const std::wstring& key, LoseWhy why, uint8_t holder);
+// (0xFF: none); `reason` is the host's op 3/4 reason byte, handed to the lanes' EndFns (0: none). No record for `key`:
+// nothing happens.
+void Lose(const std::wstring& key, LoseWhy why, uint8_t holder, uint8_t reason = 0);
+// CLIENT: a free of a key whose class has a revision provider reached this peer (the host's op 0 or op 3, or its
+// announce): the registered FreeRevFns are told. Not called for a class with no provider.
+void NoteFreeRev(const std::wstring& key, uint32_t rev, uint8_t endingSlot);
 // The host asked this peer to end the claim `key`: the interface is closed without a click or a ClaimEnded (a
 // notebook's open text is committed first), the lanes are told Requested, and the interface's own falling edge
 // Drops it. No record for `key`: nothing happens.
@@ -57,10 +61,11 @@ struct GrantResult {
 };
 // HOST: write the row of `key` for `slot` (a re-grant to the holder keeps the row) and, connected, broadcast it. A
 // new row is held to the key's class (claim_classes): refused for a key of no class, within the cooldown after the
-// host ended this peer's claim of it, past the class's cap, past the peer's 16 rows.
+// host asked this peer to end its claim of it, past the class's cap, past the peer's 16 rows.
 GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause);
-// HOST: erase the row of `key` and, connected, broadcast the release (the bound's end: the ended verdict, op 3,
-// and a cooldown marker for the class). False: no row.
+// HOST: erase the row of `key` and, connected, broadcast the release (the bound's end: the ended verdict, op 3). The
+// free carries the revision of the key's class provider. A cooldown marker for the class follows an end the host asked
+// for: the bound's end, and the holder's release after the end request. False: no row.
 bool End(coop::net::Session* s, const std::wstring& key, EndWhy why);
 // HOST: ask the holder of `key` to end its claim (op 2 for the row's generation); the host's own claim ends on the spot.
 void RequestEnd(coop::net::Session* s, const std::wstring& key);
@@ -84,7 +89,10 @@ bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder);
 // CLIENT: the host's verdict names `slot` the holder of `key` (with the grant's `gen`), or frees it.
 void MirrorSet(const std::wstring& key, uint8_t slot, uint8_t gen);
 void MirrorFree(const std::wstring& key, uint8_t slot);
-void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen);
+// `rev`: the revision a free of a class with a provider carries (HOST, ops 0 and 3); zero otherwise.
+void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen, uint32_t rev = 0);
+// HOST: one op 0 to `toSlot` with the slot kAnnounceNoHolder and `rev` (AnnounceRev).
+void SendAnnounce(coop::net::Session* s, int toSlot, const std::wstring& key, uint32_t rev);
 // Close the window of the refusals of what a client sent that no client may send (call it from the tick).
 void FlushTally();
 void Clear();

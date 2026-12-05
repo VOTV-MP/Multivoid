@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 347;
+inline constexpr uint16_t kProtocolVersion = 348;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -3298,6 +3298,9 @@ static_assert(sizeof(KeypadIntentPayload) <= 256 - 20 - 8,
 //   2 end      host to the holder: end the claim `gen` (the holder answers with a release, or the host ends it)
 //   3 ended    host to all: the claim `gen` of `slot` was ended by the host; its holder loses it
 //   4 refused  host to the asker alone, never a row of a table: the claim was refused for `reason`
+// `rev` is the board revision the host's class provider (claim_classes::Rule::revisionOf) names for the key: it rides an
+// op 0 or op 3 free of a key whose class has a provider and is zero otherwise; the host ignores a client's `rev`.
+// An op 0 whose `slot` is kAnnounceNoHolder is the host's announce of a revision (no row ends, `slot` holds nothing).
 // A client may send ops 0 and 1 only. `gen` rises per key on every grant of the host, wrapping 255 to 1 (0 = none);
 // a holder obeys an op 2 or 3 only for the generation of its own claim.
 namespace claim_op {
@@ -3312,7 +3315,7 @@ namespace claim_refusal {
 inline constexpr uint8_t kNone = 0;
 inline constexpr uint8_t kClassCap = 1;      // the key's class lets a peer hold this many
 inline constexpr uint8_t kRowCap = 2;        // the peer holds as many keys as a slot may
-inline constexpr uint8_t kCooldown = 3;      // the host ended this peer's claim of the key a moment ago
+inline constexpr uint8_t kCooldown = 3;      // the host asked this peer to end its claim of the key a moment ago
 inline constexpr uint8_t kUnknownClass = 4;  // no class registered for the key
 inline constexpr uint8_t kRate = 5;          // the peer claims faster than its budget
 }  // namespace claim_refusal
@@ -3322,8 +3325,11 @@ struct DeviceClaimPayload {
     uint8_t  op;         // 1  -- claim_op::k*
     uint8_t  gen;        // 1  -- the host's grant generation of the key (ops 1, 2, 3); zero otherwise
     uint8_t  reason;     // 1  -- claim_refusal::k* (op 4 only); zero otherwise
+    uint32_t rev;        // 4  -- the class provider's revision of the key (ops 0 and 3, host to all); zero otherwise
 };
-static_assert(sizeof(DeviceClaimPayload) == 36, "DeviceClaimPayload must be 36 bytes");
+// The `slot` of the host's announce of a revision (op 0): no peer holds anything; 0xFF stays "no slot".
+inline constexpr uint8_t kAnnounceNoHolder = 0xFE;
+static_assert(sizeof(DeviceClaimPayload) == 40, "DeviceClaimPayload must be 40 bytes");
 static_assert(sizeof(DeviceClaimPayload) <= 256 - 20 - 8,
               "DeviceClaimPayload must fit in one reliable datagram");
 

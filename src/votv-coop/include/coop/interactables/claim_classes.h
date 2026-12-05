@@ -20,6 +20,13 @@
 
 namespace coop::claim_classes {
 
+// A class's revision provider: the revision of the object `key` names, asked of the HOST when it frees a row of the class
+// (the free carries it on the wire). Game thread; it must not call back into the claim table.
+using RevisionFn = uint32_t (*)(const wchar_t* key);
+// A class's validator: false when `key` names nothing the class can hold. The HOST asks it in a grant, before the row
+// changes. Game thread; it must not call back into the claim table.
+using ValidateFn = bool (*)(const wchar_t* key);
+
 enum class Match : uint8_t {
     Exact,    // the key is the word
     Prefix,   // the key starts with the word and an underscore
@@ -36,7 +43,11 @@ struct Rule {
     // (CUnoccupiedVehicleSync.cpp:59-81): MTA revokes at once; a claim
     // here guards an open screen or a write in flight, so the holder is asked first and has this long to end it.
     uint32_t endBoundSec = kDefaultEndBoundSec;
-    uint32_t cooldownSec = 0;      // the host refuses the peer the key this long after it ended its row; 0 = no refusal
+    // The host refuses the peer the key this long after the host asked it to end its row (the row ended on the request
+    // or at its bound); 0 = no refusal.
+    uint32_t cooldownSec = 0;
+    RevisionFn revisionOf = nullptr;   // the free of a row of this class carries its revision; null = zero
+    ValidateFn validate = nullptr;     // a grant of a key it refuses is refused as an unknown class; null = no check
 };
 
 // Add the rule, or replace the rule of the same word and match.

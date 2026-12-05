@@ -153,13 +153,14 @@ void FollowOccupant(coop::net::Session* s, uint8_t slot) {
 
 // A message of the table to one peer.
 void SendTo(coop::net::Session* s, int toSlot, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen,
-            uint8_t reason) {
+            uint8_t reason, uint32_t rev = 0) {
     coop::net::DeviceClaimPayload p{};
     WireKeyFromString(key, p.key);
     p.slot = slot;
     p.op = op;
     p.gen = gen;
     p.reason = reason;
+    p.rev = rev;
     s->SendReliableToSlot(toSlot, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
 }
 
@@ -251,17 +252,22 @@ bool BusyByOther(const std::wstring& key, uint8_t mySlot, uint8_t* holder) {
     return it->second.slot != mySlot;
 }
 
-void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen) {
+void SendClaim(coop::net::Session* s, const std::wstring& key, uint8_t slot, uint8_t op, uint8_t gen, uint32_t rev) {
     coop::net::DeviceClaimPayload p{};
     WireKeyFromString(key, p.key);
     p.slot = slot;
     p.op = op;
     p.gen = gen;
+    p.rev = rev;
     if (s->role() == coop::net::Role::Host) {
         s->SendReliable(coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));  // broadcast
     } else {
         s->SendReliableToSlot(0, coop::net::ReliableKind::DeviceClaim, &p, sizeof(p));
     }
+}
+
+void SendAnnounce(coop::net::Session* s, int toSlot, const std::wstring& key, uint32_t rev) {
+    SendTo(s, toSlot, key, coop::net::kAnnounceNoHolder, coop::net::claim_op::kRelease, 0, 0, rev);
 }
 
 GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, GrantCause cause) {
@@ -282,8 +288,8 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
             // follows an End, takes the next generation.
             gen = it->second.gen;
         } else {
-            // A new row: the refusals, in this order -- a key of no class, the cooldown after the host ended this
-            // peer's claim of it, the class's cap, the peer's cap of rows.
+            // A new row: the refusals, in this order -- a key of no class or one its class's validator refuses, the
+            // cooldown after the host asked this peer to end its claim of it, the class's cap, the peer's cap of rows.
             const auto now = Clock::now();
             const uint32_t peerGen = s ? s->peerGenerationForSlot(slot) : 0;
             // The drill's red arms (each never set in play): the check they name is skipped.
@@ -292,6 +298,10 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
             static const bool rowCapOff = coop::config::ResolveFlag(coop::config_registry::rows::claims_rowcap_off);
             CC::Rule cls;
             if (!CC::Lookup(key, &cls) && !refuseOff) {
+                r.refusal = coop::net::claim_refusal::kUnknownClass;
+                return r;
+            }
+            if (cls.validate && !cls.validate(key.c_str())) {
                 r.refusal = coop::net::claim_refusal::kUnknownClass;
                 return r;
             }
@@ -346,7 +356,9 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
         const auto now = Clock::now();
         auto gen = g_lastGen.find(key);
         if (gen != g_lastGen.end()) gen->second.endedAt = now;
-        if (why == EndWhy::Bound && row.cls.cooldownSec != 0) {
+        // An end the host asked for: the holder's release after the request, or the bound's end.
+        const bool asked = why == EndWhy::Bound || (why == EndWhy::Release && row.endPending);
+        if (asked && row.cls.cooldownSec != 0) {
             // The peer is refused the key for the class's cooldown.
             Marker m;
             m.key = key;
@@ -357,6 +369,8 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
         }
     }
     UE_LOGI("claims: %ls -> free", key.c_str());
+    // The class's revision of the key rides the free; asked outside the lock, as a provider may read the table.
+    const uint32_t rev = row.cls.revisionOf ? row.cls.revisionOf(key.c_str()) : 0;
     if (why == EndWhy::Bound) {
         // The holder did not answer its end request: the host ends the claim and tells everyone. Divergence from MTA
         // (CUnoccupiedVehicleSync.cpp:59-81, StopSync): MTA revokes at once; the holder
@@ -364,11 +378,11 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
         UE_LOGI("claims: ended '%ls' gen %u for slot %u -- no release %u s after the end request", key.c_str(),
                 static_cast<unsigned>(row.gen), static_cast<unsigned>(row.slot),
                 static_cast<unsigned>(row.cls.endBoundSec));
-        if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kEnded, row.gen);
+        if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kEnded, row.gen, rev);
         Note(dev::Seen::EndedByBound, key, row.slot, row.gen, 0);
         return true;
     }
-    if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kRelease, 0);
+    if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kRelease, 0, rev);
     Note(dev::Seen::Freed, key, row.slot, row.gen, 0);
     return true;
 }
@@ -413,6 +427,7 @@ void HostTick(coop::net::Session* s) {
     for (const Act& a : acts) {
         if (a.ask) {
             RequestEnd(s, a.key);
+            Note(dev::Seen::CapFired, a.key, a.slot, a.gen, 0);
             continue;
         }
         if (!boundOff) End(s, a.key, EndWhy::Bound);
@@ -510,6 +525,13 @@ void OnHostClaim(coop::net::Session* s, const coop::net::DeviceClaimPayload& p, 
     }
 }
 
+// CLIENT: a free of `key` (an op 0 or 3, or the host's announce) is told to the registered FreeRevFns when the key's class
+// has a revision provider; for a class without one the rev is zero and nobody keeps it.
+void HearRev(const std::wstring& key, uint32_t rev, uint8_t endingSlot) {
+    CC::Rule cls;
+    if (CC::Lookup(key, &cls) && cls.revisionOf) NoteFreeRev(key, rev, endingSlot);
+}
+
 // CLIENT: mirror the host's verdicts.
 void OnClientVerdict(const coop::net::DeviceClaimPayload& p, const std::wstring& key, uint8_t senderSlot) {
     // The client mirrors the host's verdicts. Trust-gated to the host (slot 0): claims are never
@@ -523,6 +545,7 @@ void OnClientVerdict(const coop::net::DeviceClaimPayload& p, const std::wstring&
     switch (p.op) {
     case coop::net::claim_op::kClaim:
         claim_table::MirrorSet(key, p.slot, p.gen);
+        claim_table::Note(dev::Seen::MirroredHere, key, p.slot, p.gen, 0);
         if (p.slot == mySlot) {
             NoteGrant(key, p.gen);  // the echo of this peer's own claim: the grant's generation
             claim_table::Note(dev::Seen::Echoed, key, p.slot, p.gen, 0);
@@ -532,8 +555,12 @@ void OnClientVerdict(const coop::net::DeviceClaimPayload& p, const std::wstring&
         }
         break;
     case coop::net::claim_op::kRelease:
-        claim_table::MirrorFree(key, p.slot);
-        claim_table::Note(dev::Seen::FreedHere, key, p.slot, 0, 0);
+        // The host's announce of a revision is no row's end: the mirror is untouched and FreedHere does not fire.
+        if (p.slot != coop::net::kAnnounceNoHolder) {
+            claim_table::MirrorFree(key, p.slot);
+            claim_table::Note(dev::Seen::FreedHere, key, p.slot, 0, 0);
+        }
+        HearRev(key, p.rev, p.slot);
         break;
     case coop::net::claim_op::kEndRequest: {
         // The host asks the holder to end the claim of that generation; a claim of another generation is not the
@@ -548,9 +575,10 @@ void OnClientVerdict(const coop::net::DeviceClaimPayload& p, const std::wstring&
     }
     case coop::net::claim_op::kEnded:
         claim_table::MirrorFree(key, p.slot);
+        HearRev(key, p.rev, p.slot);
         if (p.slot == mySlot && GenIs(key, p.gen)) {
             claim_table::Note(dev::Seen::EndedHere, key, p.slot, p.gen, 0);
-            Lose(key, LoseWhy::EndedByHost, 0xFF);
+            Lose(key, LoseWhy::EndedByHost, 0xFF, p.reason);
         }
         break;
     case coop::net::claim_op::kRefused:
@@ -568,6 +596,12 @@ void OnReliable(const coop::net::DeviceClaimPayload& p, uint8_t senderSlot) {
     if (!s) return;
     const std::wstring key = StringFromWireKey(p.key);
     if (key.empty()) return;
+
+    // The announce of a revision is the host's alone, on either role's receive edge.
+    if (p.op == coop::net::claim_op::kRelease && p.slot == coop::net::kAnnounceNoHolder && senderSlot != 0) {
+        g_malformed.Note(senderSlot, "an announce only the host sends", coop::net::RefusalTally::Clock::now());
+        return;
+    }
 
     if (s->role() == coop::net::Role::Host) {
         // A client may send a claim or a release; the other ops are the host's.

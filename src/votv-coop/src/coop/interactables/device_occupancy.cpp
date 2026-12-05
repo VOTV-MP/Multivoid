@@ -89,10 +89,14 @@ void FireClaimEnded(const std::wstring& key) {
     for (ClaimEndedFn fn : g_claimEnded) fn(key.c_str());
 }
 
-// Each lane that holds a driver in `drivers` is told `cause`; an EndFn may Drop, so the mask is a copy.
-void TellLanes(uint16_t drivers, const std::wstring& key, EndCause cause) {
+// The lanes told of a free that carries a revision (RegisterFreeRev).
+std::vector<FreeRevFn> g_freeRev;
+
+// Each lane that holds a driver in `drivers` is told `cause` and the host's `reason` byte (0: none); an EndFn may Drop,
+// so the mask is a copy.
+void TellLanes(uint16_t drivers, const std::wstring& key, EndCause cause, uint8_t reason = 0) {
     for (size_t id = 0; id < g_lanes.size(); ++id)
-        if ((drivers & (1u << (1 + id))) && g_lanes[id].end) g_lanes[id].end(key.c_str(), cause);
+        if ((drivers & (1u << (1 + id))) && g_lanes[id].end) g_lanes[id].end(key.c_str(), cause, reason);
 }
 
 // Remove the record of `key`; the drivers it held (0 when it was not there).
@@ -171,7 +175,7 @@ void ScanLanes() {
     for (const Due& d : due) {
         Lane& lane = g_lanes[d.lane];
         ++lane.stats.droppedByBound;
-        if (lane.end) lane.end(d.key.c_str(), EndCause::Expired);
+        if (lane.end) lane.end(d.key.c_str(), EndCause::Expired, 0);
         DropDriver(d.key, LaneDriver(d.lane), true);
     }
 }
@@ -362,7 +366,7 @@ void Drop(const wchar_t* key, Driver d) {
     if (key) DropDriver(key, d, false);
 }
 
-void Lose(const std::wstring& keyIn, LoseWhy why, uint8_t holder) {
+void Lose(const std::wstring& keyIn, LoseWhy why, uint8_t holder, uint8_t reason) {
     const std::wstring key = keyIn;  // the caller's may be the record's own
     const Record* found = FindRecord(key);
     if (!found) return;
@@ -370,7 +374,7 @@ void Lose(const std::wstring& keyIn, LoseWhy why, uint8_t holder) {
     const uint16_t drivers = TakeRecord(key);
     const bool onInterface = (drivers & Mask(kInterface)) != 0;
     if (g_ifaceKey == key) g_ifaceKey.clear();
-    TellLanes(drivers, key, EndCause::Lost);
+    TellLanes(drivers, key, EndCause::Lost, reason);
     FireClaimEnded(key);
     if (!onInterface) return;
     void* local = coop::players::Registry::Get().Local();
@@ -422,7 +426,7 @@ void Refused(const std::wstring& key, uint8_t reason) {
     if (!r || r->gen != 0) return;
     UE_LOGI("claims: refused '%ls' -- %s", key.c_str(), claim_table::RefusalName(reason));
     claim_table::Note(dev::Seen::RefusedHere, key, 0xFF, 0, reason);
-    Lose(key, LoseWhy::Refused, 0xFF);
+    Lose(key, LoseWhy::Refused, 0xFF, reason);
 }
 
 void Install(coop::net::Session* session) {
@@ -517,6 +521,24 @@ void RegisterClaimEnded(ClaimEndedFn fn) {
     for (ClaimEndedFn f : g_claimEnded)
         if (f == fn) return;
     g_claimEnded.push_back(fn);
+}
+
+void RegisterFreeRev(FreeRevFn fn) {
+    if (!fn) return;
+    for (FreeRevFn f : g_freeRev)
+        if (f == fn) return;
+    g_freeRev.push_back(fn);
+}
+
+void NoteFreeRev(const std::wstring& key, uint32_t rev, uint8_t endingSlot) {
+    for (FreeRevFn fn : g_freeRev) fn(key.c_str(), rev, endingSlot);
+}
+
+void AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev) {
+    auto* s = ActiveSession();
+    if (!s || !key || s->role() != coop::net::Role::Host || !s->connected()) return;
+    if (peerSlot < 1 || peerSlot >= coop::net::kMaxPeers) return;   // a client's slot: never the host's own
+    claim_table::SendAnnounce(s, peerSlot, key, rev);
 }
 
 bool LocalHolds(const wchar_t* key) {
