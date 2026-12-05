@@ -154,6 +154,13 @@ bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, A
         if (out.fill.holeId == 0) return Refuse(slot, "a fill ask with no hole id");
         if (out.fill.ballEid == 0) return Refuse(slot, "a fill ask with no ball eid");
         return true;
+    case N::bury_ask_op::kUseCarried:
+        if (len != sizeof(N::BuryUseCarriedAskPayload)) return Refuse(slot, "a carried use ask whose length is not an ask's");
+        std::memcpy(&out.useCarried, payload, sizeof(out.useCarried));
+        if (out.useCarried.requestId == 0) return Refuse(slot, "a carried use ask with no request id");
+        if (out.useCarried.holeId == 0) return Refuse(slot, "a carried use ask with no hole id");
+        if (out.useCarried.eid == 0) return Refuse(slot, "a carried use ask with no eid");
+        return true;
     default:
         return Refuse(slot, "a bury ask of an op nobody knows");
     }

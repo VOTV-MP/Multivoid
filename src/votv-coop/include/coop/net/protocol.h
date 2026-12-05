@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 650;
+inline constexpr uint16_t kProtocolVersion = 651;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1767,8 +1767,10 @@ enum class ReliableKind : uint16_t {
     // is the effect, and no answer is sent. A use: the hole a client's player used its held item on, by the host's hole id and a
     // request id; the item's record follows as BuryCarry chunks under the same request id, and the host runs the hole's own verb with
     // a copy of it in the puppet's hand. A fill: a thrown dirtball that overlapped a hole copy on the client, by the hole id and the
-    // ball's prop eid; the host runs the hole's own overlap with its copy of the ball. The first byte of the payload is the op
-    // (bury_ask_op); BuryDigAskPayload, BuryUseAskPayload, BuryFillAskPayload. Never relayed; not pre-world. Late join: none, an ask
+    // ball's prop eid; the host runs the hole's own overlap with its copy of the ball. A use with a held dirtball: the hole by id and
+    // the held ball's prop eid, with no record behind it; the host runs the hole's own verb with its own ball in the puppet's hand. The
+    // first byte of the payload is the op (bury_ask_op); BuryDigAskPayload, BuryUseAskPayload, BuryFillAskPayload,
+    // BuryUseCarriedAskPayload. Never relayed; not pre-world. Late join: none, an ask
     // is an act; the holes it made reach a joiner as the drain's HoleBorn rows.
     BuryAsk = 382,
     // HOST->CLIENT: the host's answer to one BuryAsk, by its request id: a refusal and its reason (bury_reason), which the client says
@@ -4186,6 +4188,7 @@ namespace bury_ask_op {
 inline constexpr uint8_t kDig = 1;   // a client's own game made a hole for its shovel or rake: the host judges it and makes the hole
 inline constexpr uint8_t kUse = 2;   // a client's player used its held item on a hole: the host runs the hole's own verb with a copy of it
 inline constexpr uint8_t kFill = 3;  // a thrown dirtball overlapped a hole copy on the client: the host runs the hole's own overlap
+inline constexpr uint8_t kUseCarried = 4;  // a client's player used a held dirtball on a hole: the host runs the hole's verb with its own ball
 }  // namespace bury_ask_op
 // A client's dig (BuryAsk op 1). `requestId` is the client's, non-zero, and the answer to this ask names it. The class, the matType
 // and the place are what the client's own game made, read from its hole: the host judges them against its own trace of the ground. The
@@ -4216,6 +4219,15 @@ struct BuryFillAskPayload {
     uint32_t ballEid;    // 4 -- non-zero
 };
 static_assert(sizeof(BuryFillAskPayload) == 13, "BuryFillAskPayload must be 13 bytes");
+// A client's use of a hole with a held dirtball (BuryAsk op 4): the hole by id and the held ball by the prop eid the client's copy of it
+// mirrors. A dirtball is no prop_C, so no record follows: the host's own ball is the item.
+struct BuryUseCarriedAskPayload {
+    uint8_t  op;         // 1 -- bury_ask_op::kUseCarried
+    uint32_t requestId;  // 4 -- non-zero
+    uint32_t holeId;     // 4 -- non-zero
+    uint32_t eid;        // 4 -- non-zero
+};
+static_assert(sizeof(BuryUseCarriedAskPayload) == 13, "BuryUseCarriedAskPayload must be 13 bytes");
 
 // BuryAnswer's ops (the payload's first byte). 0 is no op.
 namespace bury_answer_op {

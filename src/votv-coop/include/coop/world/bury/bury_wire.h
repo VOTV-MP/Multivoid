@@ -28,18 +28,19 @@ inline bool IsHoleOp(uint8_t op) {
     return op == coop::net::bury_op::kHoleBorn || op == coop::net::bury_op::kHoleGone || op == coop::net::bury_op::kHoleDrainDone;
 }
 
-// One admitted BuryAsk: its op, and the payload of that op (dig for kDig, use for kUse, fill for kFill).
+// One admitted BuryAsk: its op, and the payload of that op (dig for kDig, use for kUse, fill for kFill, useCarried for kUseCarried).
 struct Ask {
     uint8_t op = 0;
     coop::net::BuryDigAskPayload dig{};
     coop::net::BuryUseAskPayload use{};
     coop::net::BuryFillAskPayload fill{};
+    coop::net::BuryUseCarriedAskPayload useCarried{};
 };
 
 // Reads a BuryAsk (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not the host, the
 // sender is not a client's slot, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a
 // request id of 0, a class index past kBuryHoleClassCount, a matType past kBuryMatTypeCount, padding set, a place not finite or past
-// the world bound; a use or fill naming hole id 0, a fill naming ball eid 0.
+// the world bound; a use, fill or carried use naming hole id 0, a fill or carried use naming eid 0.
 bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Ask& out);
 
 // One admitted BuryAnswer: a refusal (with its reason) or a consumed item, naming the ask it answers.
