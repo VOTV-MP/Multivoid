@@ -204,11 +204,19 @@ void SingleData(coop::net::Session& s, uint32_t w) {
     const int idx = g_single++;
     if (arm == Arm::Nest) {
         LogNestCloud(prop, "after the host's state word");
+        // On: the cloud and the cue are both active. Off: the copy's own `active` field reads 0 and the cue is off, the game's own
+        // deactivation; a particle component keeps IsActive until its live particles finish (the host's own nest reads the same right
+        // after its enterWater), so the cloud's IsActive is a fact line and not judged off.
         void* const cloud = ComponentOf(prop, L"ParticleSystem");
-        bool on = false;
-        if (!cloud || !CompActive(cloud, on)) return Finish(RV::Outcome::Invalid, "the nest's cloud does not read");
-        if (on != (hf != 0))
-            return Finish(RV::Outcome::Fail, "the nest's copy took state %u and its cloud is %s", static_cast<unsigned>(hf), on ? "on" : "off");
+        void* const cue = ComponentOf(prop, L"wasps_Cue");
+        bool on = false, cueOn = false;
+        if (!cloud || !cue || !CompActive(cloud, on) || !CompActive(cue, cueOn))
+            return Finish(RV::Outcome::Invalid, "the nest's cloud or cue does not read");
+        Fact("the nest's copy took state %u (active field %u): cloud IsActive=%d cue IsActive=%d", static_cast<unsigned>(hf),
+             static_cast<unsigned>(f), on ? 1 : 0, cueOn ? 1 : 0);
+        if (hf != 0 ? !(on && cueOn) : (f != 0 || cueOn))
+            return Finish(RV::Outcome::Fail, "the nest's copy took state %u and its active field is %u, cloud %s, cue %s", static_cast<unsigned>(hf),
+                          static_cast<unsigned>(f), on ? "on" : "off", cueOn ? "on" : "off");
         if (idx == 0) {
             SendWord(s, kWoke);   // the host puts the nest out; its word is the next
             return;
