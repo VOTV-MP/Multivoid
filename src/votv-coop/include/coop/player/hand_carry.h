@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "coop/player/hand_item.h"  // kHandBudget
+
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 
@@ -21,6 +23,11 @@
 #include <string>
 
 namespace coop::hand_carry {
+
+// The grace the hand lane's history is asked with by every host judge of a client's held item (the disc's tail, a dig's tool): one
+// refill of the lane's own budget (hand_item::kHandBudget), the longest the newest hand state waits for its token. A hold that ended up
+// to this long before the request arrived still counts. A take the lane has not applied yet is not in the history at all.
+inline constexpr uint64_t kHandLagMs = static_cast<uint64_t>(1000.0f / coop::hand_item::kHandBudget.perSecond);
 
 // ---- CLIENT ---------------------------------------------------------------------------------------------------
 

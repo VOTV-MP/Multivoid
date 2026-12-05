@@ -5,6 +5,7 @@
 #include "coop/net/session.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld: a client's own world load runs natively
 #include "coop/world/bury/bury_apply_latch.h"
+#include "coop/world/bury/bury_dig_client.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -70,6 +71,8 @@ sg::Verdict OnBeginPre(const sg::Call& call) {
         Refused(kChild, cls);
         return sg::Verdict::Cancel;
     }
+    // The local player's own dig is asked of the host before its hole is destroyed: the hole is read here, while it stands.
+    coop::bury_dig_client::OnClientHole(call.object);
     Refused(kOther, cls);
     ue_wrap::CachedObjRef ref;
     ref.Set(call.object);

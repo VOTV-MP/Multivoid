@@ -8,6 +8,10 @@
 
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+
 namespace ue_wrap::dirthole_hole {
 
 // The classes a hole row names, by index (coop::net::kBuryHoleClassCount of them): 0 dirthole_C, 1 dirthole_rake_C.
@@ -19,5 +23,36 @@ const wchar_t* ClassName(int index);
 // The index of `actor`'s class, matched by the class's own name; -1 for null, or for a class that is not one of the two (a subclass of
 // dirthole_C the lane has no index for included). No allocation. Game thread.
 int ClassIndexOf(void* actor);
+
+// A hole as an ask carries it: its class, where it stands, its rotation, its scale (the actor's X scale: the dig makes 1, a funguy's is
+// uniform 0.5 to 1.5, a zombie's is 2 by 2 by 1) and its matType.
+struct Hole {
+    int cls = 0;
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    float scale = 1.f;
+    int matType = 0;
+};
+
+// The hole as it stands now. False for a null or dead actor, a class that is not one of the two, or a place or rotation that does not
+// read (`out` is then unspecified); a matType that does not read is 0. Game thread.
+bool Read(void* hole, Hole& out);
+
+// A hole of `h`'s class made as the game's dig makes one: spawned deferred at its place, rotation and scale (X, Y and Z alike), its
+// `matType` written before its BeginPlay runs. Null when the class does not resolve or the spawn fails. Game thread.
+void* Spawn(const Hole& h);
+
+// What the dig's own branch finds at a place (mainPlayer.cpp's dig notify, prop_rake.cpp's use): the ground the dig takes is a hit of a
+// static object that does not simulate physics, whose physical material is sand, dirt, gravel or grass. `Unreadable` when the trace
+// did not run (no world, the trace's layout does not resolve); `Refused` for a hit that is not such ground, or no hit.
+enum class Ground : uint8_t { Unreadable, Refused, Takes };
+struct GroundRead {
+    Ground verdict = Ground::Unreadable;
+    int matType = 0;               // the game's own pick: sand 2, gravel 1, else 0 (only when it Takes)
+    ue_wrap::FVector point{};      // where the trace met the ground (only when it Takes)
+};
+
+// The dig's ground at `place`: a line of 100 cm either way of it over the static objects. Game thread.
+GroundRead GroundAt(const ue_wrap::FVector& place);
 
 }  // namespace ue_wrap::dirthole_hole

@@ -448,6 +448,10 @@ msgstr ""
 msgid "A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin."
 msgstr ""
 
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "A plant cannot be buried in a hole."
+msgstr ""
+
 #: src/coop/session/player_handshake_version.cpp
 msgid "A player"
 msgstr ""
@@ -1849,6 +1853,10 @@ msgstr ""
 msgid "That container is too far away."
 msgstr ""
 
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "That hole is already gone."
+msgstr ""
+
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
 msgid "That is being held"
 msgstr ""
@@ -1863,6 +1871,10 @@ msgstr ""
 
 #: src/coop/world/cover_sync.cpp
 msgid "That is not available right now."
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "That is not the item you hold."
 msgstr ""
 
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
@@ -1891,6 +1903,14 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "That player is not here."
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "That plush cannot be buried."
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "That spot is too far from you to dig."
 msgstr ""
 
 #: src/coop/bug_report/report_form.cpp
@@ -1947,6 +1967,10 @@ msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 msgid "The game's spawn menu (Q) in story mode"
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "The ground there cannot be dug."
 msgstr ""
 
 #: src/ui/end_reason_dialog.cpp
@@ -2024,6 +2048,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "The host does not offer that to players."
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "The host does not see a shovel or rake in your hand."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -2561,6 +2589,10 @@ msgstr ""
 msgid "You are banned from this server."
 msgstr ""
 
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "You are digging too fast."
+msgstr ""
+
 #: src/coop/props/prop_tool_flags.cpp
 msgid "You are not holding a toolgun"
 msgstr ""
@@ -2595,6 +2627,10 @@ msgstr ""
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
 msgid "You can't see that from there"
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
+msgid "You have dug too many holes already."
 msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp

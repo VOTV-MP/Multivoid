@@ -365,6 +365,9 @@ msgstr "[[A newer connection with your identity replaced this one.]]"
 msgid "A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin."
 msgstr "[[A pak that carries no skin (another mod's) is dropped from this list once the game has been asked -- it is not a skin.]]"
 
+msgid "A plant cannot be buried in a hole."
+msgstr "[[A plant cannot be buried in a hole.]]"
+
 msgid "A player"
 msgstr "[[A player]]"
 
@@ -1477,6 +1480,9 @@ msgstr "[[That container is locked.]]"
 msgid "That container is too far away."
 msgstr "[[That container is too far away.]]"
 
+msgid "That hole is already gone."
+msgstr "[[That hole is already gone.]]"
+
 msgid "That is being held"
 msgstr "[[That is being held]]"
 
@@ -1488,6 +1494,9 @@ msgstr "[[That is not a model the host can print.]]"
 
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
+
+msgid "That is not the item you hold."
+msgstr "[[That is not the item you hold.]]"
 
 msgid "That item is gone."
 msgstr "[[That item is gone.]]"
@@ -1509,6 +1518,12 @@ msgstr "[[That line is too long.]]"
 
 msgid "That player is not here."
 msgstr "[[That player is not here.]]"
+
+msgid "That plush cannot be buried."
+msgstr "[[That plush cannot be buried.]]"
+
+msgid "That spot is too far from you to dig."
+msgstr "[[That spot is too far from you to dig.]]"
 
 msgid "That text is too long."
 msgstr "[[That text is too long.]]"
@@ -1551,6 +1566,9 @@ msgstr "[[The game's own key list could not be read.]]"
 
 msgid "The game's spawn menu (Q) in story mode"
 msgstr "[[The game's spawn menu (Q) in story mode]]"
+
+msgid "The ground there cannot be dug."
+msgstr "[[The ground there cannot be dug.]]"
 
 #, c-format
 msgid "The host allows %d players."
@@ -1609,6 +1627,9 @@ msgstr "[[The host does not know that printer.]]"
 
 msgid "The host does not offer that to players."
 msgstr "[[The host does not offer that to players.]]"
+
+msgid "The host does not see a shovel or rake in your hand."
+msgstr "[[The host does not see a shovel or rake in your hand.]]"
 
 msgid "The host ended the session."
 msgstr "[[The host ended the session.]]"
@@ -2022,6 +2043,9 @@ msgstr "[[Wrong password.]]"
 msgid "You are banned from this server."
 msgstr "[[You are banned from this server.]]"
 
+msgid "You are digging too fast."
+msgstr "[[You are digging too fast.]]"
+
 msgid "You are not holding a toolgun"
 msgstr "[[You are not holding a toolgun]]"
 
@@ -2048,6 +2072,9 @@ msgstr "[[You can't do that with this item.]]"
 
 msgid "You can't see that from there"
 msgstr "[[You can't see that from there]]"
+
+msgid "You have dug too many holes already."
+msgstr "[[You have dug too many holes already.]]"
 
 msgid "You cannot draw on this board from here."
 msgstr "[[You cannot draw on this board from here.]]"
