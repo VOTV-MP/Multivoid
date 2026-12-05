@@ -92,6 +92,13 @@ void FireClaimEnded(const std::wstring& key) {
 // The lanes told of a free that carries a revision (RegisterFreeRev).
 std::vector<FreeRevFn> g_freeRev;
 
+// The lane told of the host's end or refusal of a claim of a key of its prefix (RegisterHostVerdict): one per prefix.
+struct VerdictLane {
+    std::wstring prefix;
+    HostVerdictFn fn;
+};
+std::vector<VerdictLane> g_hostVerdict;
+
 // Each lane that holds a driver in `drivers` is told `cause` and the host's `reason` byte (0: none); an EndFn may Drop,
 // so the mask is a copy.
 void TellLanes(uint16_t drivers, const std::wstring& key, EndCause cause, uint8_t reason = 0) {
@@ -532,6 +539,28 @@ void RegisterFreeRev(FreeRevFn fn) {
 
 void NoteFreeRev(const std::wstring& key, uint32_t rev, uint8_t endingSlot) {
     for (FreeRevFn fn : g_freeRev) fn(key.c_str(), rev, endingSlot);
+}
+
+void RegisterHostVerdict(const wchar_t* prefix, HostVerdictFn fn) {
+    if (!prefix || !*prefix || !fn) return;
+    for (const VerdictLane& v : g_hostVerdict) {
+        if (v.prefix != prefix) continue;
+        if (v.fn != fn) UE_LOGE("device_occupancy: the prefix '%ls' already has a host-verdict hook -- the second is refused", prefix);
+        return;
+    }
+    if (g_hostVerdict.size() >= static_cast<size_t>(kMaxLanes)) {
+        UE_LOGE("device_occupancy: no host-verdict slot left for the prefix '%ls'", prefix);
+        return;
+    }
+    g_hostVerdict.push_back(VerdictLane{prefix, fn});
+}
+
+void NoteHostVerdict(const std::wstring& key, uint8_t slot, uint8_t op, uint8_t reason) {
+    for (const VerdictLane& v : g_hostVerdict) {
+        if (key.compare(0, v.prefix.size(), v.prefix) != 0) continue;
+        v.fn(key.c_str(), slot, op, reason);
+        return;
+    }
 }
 
 void AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev) {

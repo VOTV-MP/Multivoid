@@ -176,6 +176,7 @@ void Refuse(coop::net::Session* s, uint8_t senderSlot, const std::wstring& key, 
         return;
     }
     SendTo(s, senderSlot, key, senderSlot, coop::net::claim_op::kRefused, 0, reason);
+    NoteHostVerdict(key, senderSlot, coop::net::claim_op::kRefused, reason);
 }
 
 }  // namespace
@@ -378,7 +379,10 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
         UE_LOGI("claims: ended '%ls' gen %u for slot %u -- no release %u s after the end request", key.c_str(),
                 static_cast<unsigned>(row.gen), static_cast<unsigned>(row.slot),
                 static_cast<unsigned>(row.cls.endBoundSec));
-        if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kEnded, row.gen, rev);
+        if (s && s->connected()) {
+            SendClaim(s, key, row.slot, coop::net::claim_op::kEnded, row.gen, rev);
+            NoteHostVerdict(key, row.slot, coop::net::claim_op::kEnded, 0);
+        }
         Note(dev::Seen::EndedByBound, key, row.slot, row.gen, 0);
         return true;
     }

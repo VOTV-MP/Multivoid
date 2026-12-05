@@ -282,11 +282,20 @@ void WbEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t reason) {
     }
 }
 
+// HOST: the claims base ended or refused a peer's claim of a board: the host's picture of the board goes to that peer, so
+// whatever it drew over the host's value is pushed back (the claims base calls this after the verdict is queued).
+void WbHostVerdict(const wchar_t* claimKey, uint8_t slot, uint8_t, uint8_t) {
+    Key key = 0;
+    if (!ParseClaimKey(claimKey, key)) return;
+    coop::object_content::QueueBoardTo(slot, kKind, key);
+}
+
 }  // namespace
 
 void InstallLane() {
     g_lane = DO::RegisterLane("whiteboard", &WbEnd, kKeepMaxMs);
     if (g_lane == DO::kNoLane) UE_LOGE("object_content: the lane 'whiteboard' did not register -- no board can be claimed");
+    DO::RegisterHostVerdict(L"wb_", &WbHostVerdict);
 }
 
 void LaneTick() {

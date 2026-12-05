@@ -137,6 +137,15 @@ void RegisterFreeRev(FreeRevFn fn);
 // it. Not the host's own slot, and nothing on a client. Game thread.
 void AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev);
 
+// HOST: the lane that owns the keys beginning with `prefix` hears each verdict the host sends that ends or refuses a claim
+// of such a key: `op` is claim_op::kEnded (3, the host ended the claim after its bound; `slot` is the holder it ended) or
+// claim_op::kRefused (4, the host refused `slot`'s claim; `reason` is the claim_refusal::k* code, 0 for an ended one). Called
+// on the game thread AFTER the verdict is queued, so what the hook queues for `slot` goes out behind the verdict. One fn per
+// prefix, looked up by the key's prefix: a second fn for a registered prefix is refused. Registered once on either role (a
+// client never sends a verdict, so its hook never fires).
+using HostVerdictFn = void (*)(const wchar_t* key, uint8_t slot, uint8_t op, uint8_t reason);
+void RegisterHostVerdict(const wchar_t* prefix, HostVerdictFn fn);
+
 namespace dev {
 LaneStats LaneStatsOf(const char* lane);
 

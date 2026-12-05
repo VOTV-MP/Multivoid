@@ -38,6 +38,9 @@ void Lose(const std::wstring& key, LoseWhy why, uint8_t holder, uint8_t reason =
 // CLIENT: a free of a key whose class has a revision provider reached this peer (the host's op 0 or op 3, or its
 // announce): the registered FreeRevFns are told. Not called for a class with no provider.
 void NoteFreeRev(const std::wstring& key, uint32_t rev, uint8_t endingSlot);
+// HOST: the verdict `op` (claim_op::kEnded or kRefused) was queued to `slot` for `key`: the lane registered for the key's
+// prefix (RegisterHostVerdict) is told, after the queueing. No lane for the prefix: nothing happens.
+void NoteHostVerdict(const std::wstring& key, uint8_t slot, uint8_t op, uint8_t reason);
 // The host asked this peer to end the claim `key`: the interface is closed without a click or a ClaimEnded (a
 // notebook's open text is committed first), the lanes are told Requested, and the interface's own falling edge
 // Drops it. No record for `key`: nothing happens.
