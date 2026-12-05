@@ -58,6 +58,9 @@ void ReportSize(int src, int32_t side, const Capture& a, const Capture& b);
 // encode's `lowBytes`, and decoded as a client would decode it. `MEASURE cp.src<src>.S<side>.{ms_readback, ms_swizzle,
 // ms_miniz, ms_miniz_wall, miniz_bytes, miniz_walk, miniz_vs_lowentry, ms_decode, decode_dims}`; a step that cannot run says so.
 void RawLeg(void* world, int src, void* tex, int32_t srcW, int32_t srcH, int32_t side, size_t lowBytes);
+// Whether the raw leg has run the first source's 1024 px miniz PNG through the raw-texture timing (`cp.rawtex.{source,
+// ms_inflate, ms_rawtex, dims}`: inflated on a worker, then made a texture by LowEntry's PixelsToTexture2D).
+bool RawTexMeasured();
 
 // ---- the raw-texture search (custompic_measure_rawtex.cpp) ----
 

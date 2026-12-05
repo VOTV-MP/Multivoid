@@ -53,6 +53,13 @@ int32_t FindPropertyOffset(void* owningClass, const wchar_t* propName);
 bool PropertyOffsetAndClass(void* owningStruct, const wchar_t* propName, int32_t& outOffset,
                             std::wstring& outClassName);
 
+// The element type of an ARRAY property (a class's or a function's parameter): the property class of its inner field
+// ("ByteProperty", "StructProperty", ...) and, for a struct element, the struct's name ("Color" for FColor, "LinearColor").
+// FArrayProperty::Inner sits in the same first payload slot as FStructProperty::Struct, so this reads the slot the struct
+// calibration found and is false until that calibration has run (any struct property read before it does it at boot), when
+// the property is not found, or when the slot does not hold a field. Reads under SEH. Game thread.
+bool ArrayElementType(void* owningStruct, const wchar_t* propName, std::wstring& elementClass, std::wstring& structName);
+
 // A property's offset on the class of the instance it is asked with, for a wrapper that holds an
 // instance rather than a class by name: the instance's class is loaded by construction, so nothing
 // waits on a class to load. Kept per class object, held by its slot and serial as a weak pointer

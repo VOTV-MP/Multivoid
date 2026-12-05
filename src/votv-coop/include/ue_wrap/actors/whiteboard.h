@@ -83,10 +83,19 @@ bool EndCanvas(void* surface, const Canvas& canvas);
 // The target's pixels. False when no readback resolves; `Image::raw` says which one answered. `encoding` is the LowEntry
 // format byte the encoded readback is asked for (the game's own TextureToString passes 1).
 bool ReadImage(void* surface, Image& out, uint8_t encoding);
-// The raw readback of any render target: KismetRenderingLibrary::ReadRenderTargetRaw into `out` as FColor pixels, four bytes
-// each in memory order B, G, R, A (ReadImage's `raw` case, which calls this). False when the call is absent, refused or
-// did not run. `worldContext` is any live object of the world.
-bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out);
+// KismetRenderingLibrary::ReadRenderTargetRaw of any render target into `out` as FColor pixels (ReadImage's `raw` case, which
+// calls this). This game build's KismetRenderingLibrary has no such function (its readers are ReadRenderTargetPixel,
+// ReadRenderTargetRawPixel and the UV forms, one pixel a call), so it answers false and `*why`, when given, says which step
+// ended it. `worldContext` is any live object of the world.
+bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out, const char** why = nullptr);
+// The whole render target as pixels in one call: LowEntry's TextureRenderTarget2DToPixels, its parameters found by their
+// property classes (a render target in, an FColor array out, the size in int outputs when it has them, checked against
+// the array's element struct). `out` is the FColor bytes in memory order B, G, R, A, `width` x `height` read from the call's
+// own int outputs (0 when it has none). False with `*why` set, one reason per ending, when a step did not run.
+bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32_t& height, const char** why = nullptr);
+// LowEntry's PixelsToTexture2D: a texture made from `width` x `height` FColor pixels (B, G, R, A in memory), `bgra` read and
+// not kept. Null with `*why` set when a step did not run. The texture is referenced by nothing afterwards.
+void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why = nullptr);
 // The board's render target through LowEntry's TextureRenderTarget2DToBytes with a given format byte and quality (1 = PNG and
 // 2 = JPEG by the measure drill's reading). False when the call is absent or did not run.
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out);

@@ -7,9 +7,9 @@
 // An INPUT is a parameter with neither the out nor the return flag, or one that is `const` (a const array passed by
 // reference carries the out flag too); an OUTPUT is a return value or a non-const out parameter. A CANDIDATE takes an array
 // in, makes an object, and names a width and a height among its parameters. Near misses (an array in, an object out, no
-// width and height: the compressed-bytes importers) are lines of their own, so a reader can see what was looked at. An
-// object property's own class and an array's element type are not read, so a candidate is named and not called: its
-// timing is said skipped with that reason.
+// width and height: the compressed-bytes importers) are lines of their own, so a reader can see what was looked at. A
+// candidate's timing is the raw leg's (custompic_measure_raw.cpp), by a hand-written call of LowEntry's PixelsToTexture2D;
+// this file says it skipped only when that leg never ran.
 
 #include "custompic_measure_detail.h"
 
@@ -113,9 +113,13 @@ void ReportRawTexture() {
     }
     if (!first.empty()) Fact("cp.rawtex", "%s (%d candidate(s))", first.c_str(), cands);
     else Fact("cp.rawtex", "none (%zu functions read on %zu library and texture classes; %d near miss(es) are the Notes above)", functions, classes, misses);
-    const char* const why = first.empty() ? "no raw-texture function exists" : "a candidate exists but its array element type is not readable here, so it needs a hand-written call";
-    Skipped("cp.rawtex.ms_rawtex", why);
-    Skipped("cp.rawtex.ms_inflate", why);
+    // The timings are the raw leg's (custompic_measure_raw.cpp), said when the first stable source reached its 1024 px step.
+    if (!RawTexMeasured()) {
+        const char* const why = first.empty() ? "no raw-texture function exists" : "no stable source reached the 1024 px raw leg";
+        Skipped("cp.rawtex.ms_inflate", why);
+        Skipped("cp.rawtex.ms_rawtex", why);
+        Skipped("cp.rawtex.dims", why);
+    }
 }
 
 }  // namespace coop::dev::custompic_measure::detail

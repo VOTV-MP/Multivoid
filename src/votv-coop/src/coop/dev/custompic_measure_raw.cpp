@@ -2,15 +2,16 @@
 // thread would cost, and what a client pays to decode the result.
 //
 // A source is drawn into a fresh render target and the render thread flushed. The game thread then reads the target's pixels
-// alone (`ue_wrap::whiteboard_draw::ReadTargetRaw`, KismetRenderingLibrary::ReadRenderTargetRaw, the call the whiteboard
-// measure drill's pixel readback makes), timed apart from any encode. A worker thread swaps the FColor bytes (B, G, R, A) to
+// alone (`ue_wrap::whiteboard_draw::ReadTargetPixels`: LowEntry's TextureRenderTarget2DToPixels, since this game build's
+// KismetRenderingLibrary has no ReadRenderTargetRaw), timed apart from any encode. A worker thread swaps the FColor bytes (B, G, R, A) to
 // RGBA and encodes them with miniz's `tdefl_write_image_to_png_file_in_memory` (vendored miniz, deflate level 6, four
 // channels): miniz writes the signature, IHDR, one IDAT and IEND, which is the layout the strict walk allows. The worker is a
 // std::thread of the drill's own, started and joined per encode: the tree's one worker (the bulk transfer's) is private to
 // the session's bulk hub and takes only typed receive and send jobs. The game thread joins it in the drill only, and the
 // time inside the thread is said apart from the game thread's wall time around the thread's whole life. The PNG is walked
 // by the whiteboard lane's strict walk, compared in bytes with LowEntry's encode of the same size, and decoded by LowEntry's
-// BytesToImage on the game thread as a client would.
+// BytesToImage on the game thread as a client would. The first source's 1024 px PNG is then inflated on a worker and made a texture
+// by LowEntry's PixelsToTexture2D (the raw-texture timing).
 
 #include "custompic_measure_detail.h"
 
@@ -67,7 +68,77 @@ void Work(Job* j) {
     j->msMiniz = (t2 - t1) * 1000.0;
 }
 
+// The raw-texture leg's worker: a PNG inflated to pixels (miniz inflate and the PNG's scanline un-filtering, the strict
+// reader the whiteboard measure drill already has) and the RGBA bytes swapped to the FColor order PixelsToTexture2D takes.
+struct InflateJob {
+    const std::vector<uint8_t>* png = nullptr;
+    coop::dev::content_measure::detail::Rgba rgba;
+    std::vector<uint8_t> bgra;
+    const char* why = "";
+    double msInflate = 0.0;
+    double msSwap = 0.0;
+    bool ok = false;
+};
+
+void InflateWork(InflateJob* j) {
+    const double t0 = NowSec();
+    j->ok = coop::dev::content_measure::detail::DecodePng(*j->png, j->rgba, j->why);
+    const double t1 = NowSec();
+    if (j->ok) {
+        j->bgra.resize(j->rgba.px.size());
+        for (size_t i = 0; i + 3 < j->bgra.size(); i += 4) {
+            j->bgra[i] = j->rgba.px[i + 2];
+            j->bgra[i + 1] = j->rgba.px[i + 1];
+            j->bgra[i + 2] = j->rgba.px[i];
+            j->bgra[i + 3] = j->rgba.px[i + 3];
+        }
+    }
+    const double t2 = NowSec();
+    j->msInflate = (t1 - t0) * 1000.0;
+    j->msSwap = (t2 - t1) * 1000.0;
+}
+
+bool g_rawtexMeasured = false;   // the first source's 1024 px miniz PNG has been through the raw-texture leg
+
+// The first source's 1024 px miniz PNG inflated on a worker, then made a texture by LowEntry's PixelsToTexture2D on the game
+// thread: `cp.rawtex.{source, ms_inflate, ms_rawtex, dims}`.
+void RawTexLeg(int src, const std::vector<uint8_t>& png) {
+    g_rawtexMeasured = true;
+    InflateJob job;
+    job.png = &png;
+    {
+        std::thread worker(InflateWork, &job);
+        worker.join();
+    }
+    if (!job.ok) {
+        Skipped("cp.rawtex.ms_inflate", job.why);
+        Skipped("cp.rawtex.ms_rawtex", "the miniz PNG did not inflate, so there are no pixels to make a texture from");
+        Skipped("cp.rawtex.dims", "no texture was made");
+        return;
+    }
+    Fact("cp.rawtex.source", "source %d, the 1024 px miniz PNG, %dx%d", src, job.rgba.w, job.rgba.h);
+    Fact("cp.rawtex.ms_inflate", "%.1f (miniz inflate and PNG un-filtering on a worker; the RGBA to BGRA swap %.1f ms more)",
+         job.msInflate, job.msSwap);
+    const char* why = "";
+    const double t0 = NowSec();
+    void* const tex = ue_wrap::whiteboard_draw::PixelsToTexture(job.bgra.data(), job.rgba.w, job.rgba.h, &why);
+    const double t1 = NowSec();
+    if (!tex) {
+        Skipped("cp.rawtex.ms_rawtex", why);
+        Skipped("cp.rawtex.dims", "no texture was made");
+        return;
+    }
+    Fact("cp.rawtex.ms_rawtex", "%.1f (LowEntry PixelsToTexture2D, game thread, %zu bytes of FColor)", (t1 - t0) * 1000.0,
+         job.bgra.size());
+    int32_t dw = 0, dh = 0;
+    std::string how;
+    if (TextureSize(tex, dw, dh, how)) Fact("cp.rawtex.dims", "%dx%d (%s; %s)", dw, dh, how.c_str(), dw == job.rgba.w && dh == job.rgba.h ? "as inflated" : "NOT as inflated");
+    else Skipped("cp.rawtex.dims", "no size accessor resolved on the made texture");
+}
+
 }  // namespace
+
+bool RawTexMeasured() { return g_rawtexMeasured; }
 
 void RawLeg(void* world, int src, void* tex, int32_t srcW, int32_t srcH, int32_t side, size_t lowBytes) {
     char key[64];
@@ -84,15 +155,23 @@ void RawLeg(void* world, int src, void* tex, int32_t srcW, int32_t srcH, int32_t
     }
     WB::FlushRenderThread();
     std::vector<uint8_t> px;
+    int32_t pw = 0, ph = 0;
+    const char* why = "";
     const double r0 = NowSec();
-    const bool read = WB::ReadTargetRaw(world, rt, px);
+    const bool read = WB::ReadTargetPixels(rt, px, pw, ph, &why);
     const double r1 = NowSec();
-    if (!read || px.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 4u) {
-        Skipped(K("ms_readback"), read ? "the readback is not w*h pixels" : "ReadRenderTargetRaw did not run");
+    if (!read) {
+        Skipped(K("ms_readback"), why);
         return;
     }
-    Fact(K("ms_readback"), "%.1f (ReadRenderTargetRaw, %zu bytes of FColor, the render thread flushed before)", (r1 - r0) * 1000.0,
-         px.size());
+    if (px.size() != static_cast<size_t>(w) * static_cast<size_t>(h) * 4u) {
+        char buf[120];
+        std::snprintf(buf, sizeof(buf), "the readback is %zu bytes (the call says %dx%d), not %dx%d FColor", px.size(), pw, ph, w, h);
+        Skipped(K("ms_readback"), buf);
+        return;
+    }
+    Fact(K("ms_readback"), "%.1f (LowEntry TextureRenderTarget2DToPixels, %zu bytes of FColor, the render thread flushed before)",
+         (r1 - r0) * 1000.0, px.size());
 
     Job job;
     job.bgra = &px;
@@ -115,6 +194,7 @@ void RawLeg(void* world, int src, void* tex, int32_t srcW, int32_t srcH, int32_t
     Fact(K("miniz_walk"), "%s", WalkAnswer(job.png.data(), job.png.size(), w, h));
     if (lowBytes > 0) Fact(K("miniz_vs_lowentry"), "%.2f (%zu against LowEntry's %zu)", static_cast<double>(job.png.size()) / lowBytes, job.png.size(), lowBytes);
     else Skipped(K("miniz_vs_lowentry"), "LowEntry's encode of this size did not run");
+    if (side == 1024 && !g_rawtexMeasured) RawTexLeg(src, job.png);
 
     const double d0 = NowSec();
     void* const decoded = WB::DecodeImage(job.png.data(), job.png.size());

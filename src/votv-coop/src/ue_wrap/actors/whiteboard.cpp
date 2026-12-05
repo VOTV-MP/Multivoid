@@ -14,6 +14,8 @@
 #include "ue_wrap/core/reflection_props.h"
 
 #include <cstring>
+#include <cwctype>
+#include <string>
 
 namespace ue_wrap::whiteboard_draw {
 namespace {
@@ -36,6 +38,14 @@ struct Table {
     void *toImage = nullptr, *drawTex = nullptr;
     Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes, pCreate, pImage, pDrawTex;
     bool failed = false;
+    // LowEntry's pixel functions, resolved on first use (ResolvePixelFns): each one's parameter offsets, found by property class.
+    struct PixelFn {
+        bool tried = false;
+        const char* why = nullptr;   // null once resolved
+        void* fn = nullptr;
+        int32_t obj = -1, arr = -1, w = -1, h = -1, ret = -1;
+        bool arrOut = false;
+    } toPixels, fromPixels;
 };
 Table g;
 
@@ -135,6 +145,62 @@ bool ReadField(void* obj, int32_t off, T& out) {
     if (!obj || off < 0 || !R::IsLive(obj)) return false;
     std::memcpy(&out, static_cast<const uint8_t*>(obj) + off, sizeof(T));
     return true;
+}
+
+constexpr uint64_t kCpfConst = 0x2, kCpfOut = 0x100, kCpfReturn = 0x400;
+
+// A parameter is an output when it is the return value or a non-const out parameter: a const array passed by reference
+// carries the out flag too.
+bool IsOutput(uint64_t flags) { return (flags & kCpfReturn) || ((flags & kCpfOut) && !(flags & kCpfConst)); }
+
+bool FrameHas(ParamFrame& f, int32_t off, size_t n) {
+    return off >= 0 && f.data() && off + static_cast<int32_t>(n) <= f.FrameSize();
+}
+
+bool NameHas(const std::wstring& name, const wchar_t* part) {
+    std::wstring lower;
+    for (const wchar_t c : name) lower += static_cast<wchar_t>(std::towlower(c));
+    return lower.find(part) != std::wstring::npos;
+}
+
+// One of LowEntry's pixel functions, its parameters found by property class (an object, an int named width or height, an array
+// whose element struct is FColor), once. Null when it is usable, else the reason it is not. `arrayOut`: the array is an
+// output (pixels read from a target) and not an input (pixels made into a texture).
+const char* ResolvePixelFn(Table::PixelFn& pf, const wchar_t* name, bool arrayOut) {
+    if (pf.tried) return pf.why;
+    pf.tried = true;
+    void* const le = R::FindClass(L"LowEntryExtendedStandardLibrary");
+    if (!le || !g.leCdo) return pf.why = "LowEntryExtendedStandardLibrary is not loaded";
+    pf.fn = R::FindFunction(le, name);
+    if (!pf.fn) return pf.why = "LowEntry declares no such function";
+    for (const R::ParamInfo& p : R::FunctionParams(pf.fn)) {
+        int32_t off = -1;
+        std::wstring cls;
+        R::PropertyOffsetAndClass(pf.fn, p.name.c_str(), off, cls);
+        const bool out = IsOutput(p.flags);
+        if (cls == L"ObjectProperty") {
+            (out ? pf.ret : pf.obj) = p.offset;
+        } else if (cls == L"IntProperty") {
+            if (NameHas(p.name, L"width")) pf.w = p.offset;
+            if (NameHas(p.name, L"height")) pf.h = p.offset;
+        } else if (cls == L"ArrayProperty") {
+            std::wstring element, structName;
+            if (!R::ArrayElementType(pf.fn, p.name.c_str(), element, structName))
+                return pf.why = "the pixel array's element type is not readable (the struct slot is not calibrated, or the slot holds no field)";
+            if (structName != L"Color") return pf.why = "the pixel array's elements are not FColor";
+            pf.arr = p.offset;
+            pf.arrOut = out;
+        }
+    }
+    if (pf.arr < 0) return pf.why = "it has no array parameter";
+    if (pf.arrOut != arrayOut) return pf.why = arrayOut ? "its pixel array is an input" : "its pixel array is an output";
+    if (arrayOut && pf.obj < 0) return pf.why = "it takes no object (a render target)";
+    if (!arrayOut && (pf.w < 0 || pf.h < 0 || pf.ret < 0)) return pf.why = "it lacks a width, a height or a returned texture";
+    return nullptr;
+}
+
+void Why(const char** why, const char* text) {
+    if (why) *why = text;
 }
 
 }  // namespace
@@ -267,17 +333,73 @@ bool EndCanvas(void* surface, const Canvas& canvas) {
            Put(f, g.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(g.krlCdo, f);
 }
 
-bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out) {
+bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out, const char** why) {
     out.clear();
-    if (!worldContext || !rt || !Resolve1() || !R::IsLive(rt) || !g.readRaw || !Enough(g.pRaw, 3)) return false;
+    if (!worldContext || !rt) return Why(why, "no world context or no render target"), false;
+    if (!Resolve1()) return Why(why, "the whiteboard class table does not resolve"), false;
+    if (!R::IsLive(rt)) return Why(why, "the render target is not live"), false;
+    if (!g.readRaw) return Why(why, "KismetRenderingLibrary declares no ReadRenderTargetRaw in this build"), false;
+    if (!Enough(g.pRaw, 3)) return Why(why, "ReadRenderTargetRaw has fewer than three parameters"), false;
     ParamFrame f(g.readRaw);
     ue_wrap::field_io::TArrayView samples{};
-    if (!f.valid() || !Put(f, g.pRaw, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pRaw, 1, &rt, sizeof(rt)) ||
-        !Call(g.krlCdo, f) || !Take(f, g.pRaw, 2, &samples, sizeof(samples)) || samples.num < 0)
-        return false;
+    if (!f.valid()) return Why(why, "no parameter frame for ReadRenderTargetRaw"), false;
+    if (!Put(f, g.pRaw, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pRaw, 1, &rt, sizeof(rt)))
+        return Why(why, "ReadRenderTargetRaw's world context and target do not fit its frame"), false;
+    if (!Call(g.krlCdo, f)) return Why(why, "ReadRenderTargetRaw did not run (the ProcessEvent firewall absorbed it)"), false;
+    if (!Take(f, g.pRaw, 2, &samples, sizeof(samples)) || samples.num < 0)
+        return Why(why, "ReadRenderTargetRaw's sample array did not read back"), false;
     if (samples.data) out.assign(samples.data, samples.data + static_cast<size_t>(samples.num) * 4u);
     if (samples.data) R::EngineFree(samples.data);
     return true;
+}
+
+bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32_t& height, const char** why) {
+    out.clear();
+    width = height = 0;
+    if (!rt) return Why(why, "no render target"), false;
+    if (!Resolve1()) return Why(why, "the whiteboard class table does not resolve"), false;
+    if (!R::IsLive(rt)) return Why(why, "the render target is not live"), false;
+    if (const char* const reason = ResolvePixelFn(g.toPixels, L"TextureRenderTarget2DToPixels", true)) return Why(why, reason), false;
+    const Table::PixelFn& pf = g.toPixels;
+    ParamFrame f(pf.fn);
+    if (!f.valid() || !FrameHas(f, pf.obj, sizeof(rt))) return Why(why, "TextureRenderTarget2DToPixels has no usable parameter frame"), false;
+    std::memcpy(Bytes(f) + pf.obj, &rt, sizeof(rt));
+    if (!Call(g.leCdo, f)) return Why(why, "TextureRenderTarget2DToPixels did not run (the ProcessEvent firewall absorbed it)"), false;
+    ue_wrap::field_io::TArrayView pixels{};
+    if (!FrameHas(f, pf.arr, sizeof(pixels))) return Why(why, "TextureRenderTarget2DToPixels's pixel array is outside its frame"), false;
+    std::memcpy(&pixels, Bytes(f) + pf.arr, sizeof(pixels));
+    int32_t size[2] = {0, 0};
+    if (pf.w >= 0 && FrameHas(f, pf.w, sizeof(int32_t))) std::memcpy(&size[0], Bytes(f) + pf.w, sizeof(int32_t));
+    if (pf.h >= 0 && FrameHas(f, pf.h, sizeof(int32_t))) std::memcpy(&size[1], Bytes(f) + pf.h, sizeof(int32_t));
+    if (pixels.num < 0 || (pixels.num > 0 && !pixels.data)) return Why(why, "TextureRenderTarget2DToPixels returned a bad pixel array"), false;
+    if (pixels.num > 0) out.assign(pixels.data, pixels.data + static_cast<size_t>(pixels.num) * 4u);
+    if (pixels.data) R::EngineFree(pixels.data);
+    if (out.empty()) return Why(why, "TextureRenderTarget2DToPixels returned no pixels"), false;
+    width = size[0];
+    height = size[1];
+    return true;
+}
+
+void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why) {
+    if (!bgra || width <= 0 || height <= 0) return Why(why, "no pixels or no size"), nullptr;
+    if (!Resolve1()) return Why(why, "the whiteboard class table does not resolve"), nullptr;
+    if (const char* const reason = ResolvePixelFn(g.fromPixels, L"PixelsToTexture2D", false)) return Why(why, reason), nullptr;
+    const Table::PixelFn& pf = g.fromPixels;
+    // The array is ours and the call only reads it: a view of the caller's pixels, never freed by the engine.
+    const int32_t count = width * height;
+    const ue_wrap::field_io::TArrayView array{const_cast<uint8_t*>(bgra), count, count};
+    ParamFrame f(pf.fn);
+    if (!f.valid() || !FrameHas(f, pf.w, sizeof(width)) || !FrameHas(f, pf.h, sizeof(height)) || !FrameHas(f, pf.arr, sizeof(array)))
+        return Why(why, "PixelsToTexture2D has no usable parameter frame"), nullptr;
+    std::memcpy(Bytes(f) + pf.w, &width, sizeof(width));
+    std::memcpy(Bytes(f) + pf.h, &height, sizeof(height));
+    std::memcpy(Bytes(f) + pf.arr, &array, sizeof(array));
+    if (!Call(g.leCdo, f)) return Why(why, "PixelsToTexture2D did not run (the ProcessEvent firewall absorbed it)"), nullptr;
+    void* texture = nullptr;
+    if (!FrameHas(f, pf.ret, sizeof(texture))) return Why(why, "PixelsToTexture2D's returned texture is outside its frame"), nullptr;
+    std::memcpy(&texture, Bytes(f) + pf.ret, sizeof(texture));
+    if (!texture || !R::IsLive(texture)) return Why(why, "PixelsToTexture2D returned no texture"), nullptr;
+    return texture;
 }
 
 bool ReadImage(void* surface, Image& out, uint8_t encoding) {

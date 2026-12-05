@@ -278,6 +278,29 @@ bool PropertyOffsetAndClass(void* owningStruct, const wchar_t* propName, int32_t
     return true;
 }
 
+bool ArrayElementType(void* owningStruct, const wchar_t* propName, std::wstring& elementClass, std::wstring& structName) {
+    elementClass.clear();
+    structName.clear();
+    uint8_t* const field = FindPropertyField(owningStruct, propName);
+    if (!field || g_structPropSlot < 0) return false;
+    uint8_t* inner = nullptr;
+    uint8_t* fieldClass = nullptr;
+    FName className{};
+    if (!SafeReadBytes(field + g_structPropSlot, &inner, sizeof(inner)) || !PlausibleHeapPtr(inner) ||
+        !SafeReadBytes(inner + O::FField_ClassPrivate, &fieldClass, sizeof(fieldClass)) || !PlausibleHeapPtr(fieldClass) ||
+        !SafeReadBytes(fieldClass + O::FFieldClass_Name, &className, sizeof(className)))
+        return false;
+    elementClass = ToString(className);
+    if (elementClass.size() < 8 || elementClass.compare(elementClass.size() - 8, 8, L"Property") != 0) {
+        elementClass.clear();   // the slot did not hold a field
+        return false;
+    }
+    void* st = nullptr;
+    if (elementClass == L"StructProperty" && SafeReadBytes(inner + g_structPropSlot, &st, sizeof(st)) && LooksLikeScriptStruct(st))
+        structName = ToString(NameOf(st));
+    return true;
+}
+
 void* PropertyEnum(void* owningStruct, const wchar_t* propName) {
     uint8_t* field = FindPropertyField(owningStruct, propName);
     if (!field) return nullptr;
