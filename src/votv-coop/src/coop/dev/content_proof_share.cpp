@@ -2,12 +2,11 @@
 // fan-out costs a joiner's Save, on ONE client's two joins. Client 2's first join has no fan-out running (its Save is the baseline);
 // the host then inks four boards and moves their revisions every couple of seconds, and tells client 2, which says so in its own
 // log (the rig's rejoin marker); the rig kills it and relaunches it, and its REJOIN's Save runs under the fan-out. The verdict is
-// the 20% rule of the sheet (section 7): the rejoin's rate of bytes over milliseconds within 1.2 times the first join's. It
-// prints the share constant it ran with (bulk_share.h), and says INVALID when no fan-out stream ran against the rejoin's Save.
+// the 20% rule of the sheet (section 7): the rejoin's rate of bytes over milliseconds within 1.2 times the first join's, which
+// the lane's egress budget keeps (content_budget.cpp). It says INVALID when no fan-out stream ran against the rejoin's Save.
 
 #include "content_proof_detail.h"
 
-#include "coop/net/bulk/bulk_share.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/object_content/kinds/whiteboard.h"
@@ -99,13 +98,11 @@ void ShareTick(coop::net::Session& sess) {
         const double ratio = loaded / alone;
         const char* const word = ratio <= kRule ? "holds" : "is broken";
         if (ratio <= kRule)
-            Pass("share: the 20%% rule %s: ratio %.2f (alone %lld ms for %u B, with %d fan-out streams %lld ms for %u B); picture share constant %.2f",
-                 word, ratio, static_cast<long long>(a.ms), a.bytes, s.streams, static_cast<long long>(b.ms), b.bytes,
-                 coop::net::bulk::kPictureShareOfDelivery);
+            Pass("share: the 20%% rule %s: ratio %.2f (alone %lld ms for %u B, with %d fan-out streams %lld ms for %u B)",
+                 word, ratio, static_cast<long long>(a.ms), a.bytes, s.streams, static_cast<long long>(b.ms), b.bytes);
         else
-            Fail("share: the 20%% rule %s: ratio %.2f (alone %lld ms for %u B, with %d fan-out streams %lld ms for %u B); picture share constant %.2f",
-                 word, ratio, static_cast<long long>(a.ms), a.bytes, s.streams, static_cast<long long>(b.ms), b.bytes,
-                 coop::net::bulk::kPictureShareOfDelivery);
+            Fail("share: the 20%% rule %s: ratio %.2f (alone %lld ms for %u B, with %d fan-out streams %lld ms for %u B)",
+                 word, ratio, static_cast<long long>(a.ms), a.bytes, s.streams, static_cast<long long>(b.ms), b.bytes);
         return;
     }
     }

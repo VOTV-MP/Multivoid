@@ -89,8 +89,6 @@ void Session::BulkHub::Start(Session& s) {
             if (conn != 0 && self->IsSlotWorldReady(slot)) out.push_back(bulk::Peer{conn, slot, host});
         }
     };
-    // What the peer's link delivers, for the Save's share of the other connections (bulk_share.h).
-    tx.goodputBps = [self](const bulk::Peer& p) { return self->LinkGoodputBps(p.slot); };
     tx.violation = [this, self](const bulk::Peer& p, bulk::Violation v, const char* what) {
         Violation(*self, p.slot, p.connection, v == bulk::Violation::Flood, what);
     };

@@ -713,7 +713,6 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/bulk/bulk_log.cpp
     src/coop/net/bulk/bulk_types.cpp
     src/coop/net/bulk/picture_type.cpp
-    src/coop/net/bulk/bulk_share.cpp
     src/coop/net/bulk/bulk_receive.cpp
     src/coop/net/bulk/bulk_receive_drain.cpp
     src/coop/net/bulk/bulk_send.cpp

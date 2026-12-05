@@ -366,11 +366,6 @@ SendRateControl::Published SendRateControl::PublishedFor(int slot) const {
     return out;
 }
 
-int64_t SendRateControl::GoodputBps(int slot) const {
-    if (slot < 0 || slot >= kSlots) return 0;
-    return slots_[slot].pubGoodputBps.load(std::memory_order_relaxed);
-}
-
 int64_t SendRateControl::GoodputSumBps() const {
     int64_t sum = 0;
     for (int i = 0; i < kSlots; ++i) sum += slots_[i].pubGoodputBps.load(std::memory_order_relaxed);

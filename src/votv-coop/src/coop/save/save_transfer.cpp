@@ -540,6 +540,12 @@ bool WorldTakenFor(int peerSlot) {
     return peerSlot >= 1 && peerSlot < coop::net::kMaxPeers && g_worldTaken[peerSlot];
 }
 
+bool SaveStreaming() {
+    for (const HostStream& hs : g_host)
+        if (hs.handle.Valid()) return true;
+    return false;
+}
+
 uint32_t WorldCapturesFor(int peerSlot) {
     return peerSlot >= 1 && peerSlot < coop::net::kMaxPeers ? g_worldCaptures[peerSlot] : 0;
 }

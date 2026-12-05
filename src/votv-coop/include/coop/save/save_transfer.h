@@ -73,6 +73,11 @@ void CancelForSlot(int peerSlot);
 // replays at its world-ready. False again when the slot leaves. Host, game thread.
 bool WorldTakenFor(int peerSlot);
 
+// Whether any joiner's Save stream is in flight: handed to the bulk sender and not yet ended (the joiner's End, a cancel
+// or a refusal). The object-content lane's egress budget narrows to a sixth of the delivery while it is true. Host, game
+// thread.
+bool SaveStreaming();
+
 // How many world captures the host has begun for `peerSlot` since the process started. Never reset: a reader
 // that holds the count of an earlier occupant's capture waits for a larger one to name the next capture
 // itself, which WorldTakenFor cannot do while the slot's old flag still stands. Host, game thread.

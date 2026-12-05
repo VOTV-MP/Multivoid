@@ -176,11 +176,9 @@ public:
     };
     Published PublishedFor(int slot) const;
 
-    // What this slot's link DELIVERED per second over its last kGoodputSamples samples (about two seconds), reliable bytes
-    // only, from the published `deliveredBytes`: a delivery measurement, so it holds under any send-rate law. 0 until the
-    // window holds two samples, and again after the slot's teardown. Any thread.
-    int64_t GoodputBps(int slot) const;
-    // The sum of GoodputBps over every slot: what the host's links deliver together. Any thread.
+    // What the host's links DELIVER together per second, each over its last kGoodputSamples samples (about two seconds),
+    // reliable bytes only, from the published `deliveredBytes`: a delivery measurement, so it holds under any send-rate
+    // law. A link adds 0 until its window holds two samples, and again after its teardown. Any thread.
     int64_t GoodputSumBps() const;
     static constexpr int kGoodputSamples = 20;
 

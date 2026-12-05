@@ -54,9 +54,6 @@ CFG_FLAG(content_structure_off, "content_structure_off", "dev", false, "VOTVCOOP
 CFG_FLAG(content_strike_off, "content_strike_off", "dev", false, "VOTVCOOP_CONTENT_STRIKE_OFF",
     "Developer red arm of the hostile_wb arm grammar (the HOST): never set. Three strikes do not end the client, and the leg says "
     "FAIL on the picture of its that applies after them.")
-CFG_FLAG(bulk_share_off, "bulk_share_off", "dev", false, "VOTVCOOP_BULK_SHARE_OFF",
-    "Developer red arm of the share leg (the HOST): never set. A Save streaming to one connection does not hold the Picture "
-    "streams of the others to their share, and the leg says FAIL when the join's rate falls past the 20% rule.")
 CFG_INT(content_hold_claim_rows_ms, "content_hold_claim_rows_ms", "dev", 0, 0, 60000, "VOTVCOOP_CONTENT_HOLD_CLAIM_ROWS_MS",
     "Developer knob of the cross leg (the CLIENTS, read when the lane installs): a verdict row of the claims base for a whiteboard "
     "key (`wb_`) waits this many ms before this client's mirror applies it, so two pen-downs that go out together meet the host "

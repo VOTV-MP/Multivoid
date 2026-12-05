@@ -121,7 +121,14 @@ void Clear();
 // ---- content_budget ----
 namespace budget {
 
-// The lane's host egress bound, bytes a second: half of what the host's links deliver together, less the lane's own
+// The lane's fraction of the links' delivery: half, or one sixth while a joiner's Save streams (a Save that keeps 5/6 of
+// the link takes 1 / (5/6) = 1.2 times as long: the joiner's 20%).
+inline constexpr int64_t kIdleDivisor = 2;
+inline constexpr int64_t kSaveStreamingDivisor = 6;
+int64_t CapBps(int64_t goodputSumBps, bool saveStreaming);
+// The floor under it, in the same proportion: a quiet session can start, and a Save in flight is not handed over to it.
+int64_t FloorBps(bool saveStreaming);
+// The lane's host egress bound, bytes a second: CapBps of what the host's links deliver together, less the lane's own
 // bytes of the last two seconds, floored so a quiet session can start.
 int64_t Bps(uint64_t nowMs);
 // Whether a picture of `bytes` of the board, from author `src`, may start now; and the charge once it has.

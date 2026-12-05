@@ -197,7 +197,7 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "revision gate: the next writer waits for the host's copy, the author is not held, a copy that fails opens the gate), cap (the "
     "host's wb_cap_sec ends a claim: the holder's picture applies and its re-claim is refused in the cooldown; with "
     "claims_ignore_end on the client the bound ends it), share (a join's Save with and without a board fan-out: the 20% rule), "
-    "hostile_wb (content_hostile names the arm). The reds are the content_*_off rows and bulk_share_off. The measure modes: "
+    "hostile_wb (content_hostile names the arm). The reds are the content_*_off rows. The measure modes: "
     "measure (the HOST alone, a fresh world; a client does nothing): the host spawns whiteboards and a pen around its "
     "camera, strokes some by the game's own path (initDraw, the camera swept over the board so the board's tick draws), "
     "replays the recorded segments on others through its own canvas, and prints one MEASURE <fact> = <value> line per finding: "

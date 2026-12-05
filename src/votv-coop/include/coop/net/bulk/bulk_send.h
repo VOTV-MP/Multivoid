@@ -14,7 +14,6 @@
 #pragma once
 
 #include "coop/net/bulk/bulk_dev.h"
-#include "coop/net/bulk/bulk_share.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/bulk_worker.h"
 
@@ -113,9 +112,6 @@ public:
         std::function<bool(const Peer&, size_t payloadBytes)> admits;
         // Every peer a stream may go to now (SendToReady).
         std::function<void(std::vector<Peer>&)> readyPeers;
-        // What the peer's link measurably delivers per second (0 when none yet): the Picture streams of other connections
-        // are held to a share of it while a Save streams (bulk_share.h). Optional.
-        std::function<int64_t(const Peer&)> goodputBps;
         // A Begin the transport accepted (the save's fake-link origin is stamped here); optional.
         std::function<void(const Peer&, TypeId, uint32_t id)> beginSent;
         // The other side's End named no stream of ours: a client's is a violation, a host's is logged.
@@ -207,7 +203,6 @@ private:
     bool HeldNow_(Entry& e);
     bool SendBegin_(Conn& c, Entry& e, uint64_t nowMs);
     bool SendChunk_(Conn& c, Entry& e, uint64_t nowMs);
-    bool SaveStreamingElsewhere_(const Conn& c) const;
     void FlushFires_();
     void RingPush_(Handle h, const SendStatus& st);
 
@@ -217,7 +212,6 @@ private:
     bool                devOptions_ = false;
     bool                misbehave_ = false;
     DevReds             reds_;
-    Share               share_;
 
     uint32_t                                            nextHandle_ = 1;
     uint32_t                                            nextGroup_ = 1;
