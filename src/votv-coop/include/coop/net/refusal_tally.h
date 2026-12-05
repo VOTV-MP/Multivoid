@@ -24,7 +24,10 @@ public:
     // `lane` names the lane in every line ("signal_sync"); a static string.
     explicit RefusalTally(const char* lane) : lane_(lane) {}
 
-    // One refusal of a row from `slot`, for the reason `why` (a static string).
+    // The sender byte of a refusal no sender caused (a bulk Begin dropped before any peer is named): its lines say no slot.
+    static constexpr std::uint8_t kNoSender = 255;
+
+    // One refusal of a row from `slot` (or kNoSender), for the reason `why` (a static string).
     void Note(std::uint8_t slot, const char* why, Clock::time_point now);
     // Closes a window past its span: the burst's summed line, if more than its first refusal came.
     // Cheap when no window is open; call it from the lane's tick.

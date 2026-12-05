@@ -17,8 +17,8 @@ namespace {
 constexpr char kStreamAppliedLine[] = "bulk: stream %u type %u slot %d applied (%u B, crc 0x%08X)";
 constexpr char kStreamEndedLine[] = "bulk: stream %u type %u slot %d ended: %s (%u B)";
 
-// The refusal tally's sender byte: a slot, or 255 for none.
-std::uint8_t SenderOf(int slot) { return static_cast<std::uint8_t>(slot < 0 ? 255 : slot); }
+// The refusal tally's sender byte: a slot, or none (its line names no slot).
+std::uint8_t SenderOf(int slot) { return static_cast<std::uint8_t>(slot < 0 ? RefusalTally::kNoSender : slot); }
 
 }  // namespace
 

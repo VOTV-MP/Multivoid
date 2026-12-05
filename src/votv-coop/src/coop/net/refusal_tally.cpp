@@ -20,6 +20,13 @@ void BySender(const std::uint32_t (&perSlot)[RefusalTally::kSlots], char (&out)[
     }
 }
 
+// "slot 3", or "no sender" for a refusal no peer caused.
+const char* Who(std::uint8_t slot, char (&out)[16]) {
+    if (slot == RefusalTally::kNoSender) return "no sender";
+    std::snprintf(out, sizeof(out), "slot %u", static_cast<unsigned>(slot));
+    return out;
+}
+
 }  // namespace
 
 void RefusalTally::Note(std::uint8_t slot, const char* why, Clock::time_point now) {
@@ -31,7 +38,8 @@ void RefusalTally::Note(std::uint8_t slot, const char* why, Clock::time_point no
         return;
     }
     Flush(now);
-    UE_LOGW("%s: refused a row from slot %u -- %s", lane_, static_cast<unsigned>(slot), why);
+    char who[16];
+    UE_LOGW("%s: refused a row from %s -- %s", lane_, Who(slot, who), why);
     open_ = true;
     openedAt_ = now;
     more_ = 0;
@@ -41,10 +49,10 @@ void RefusalTally::Note(std::uint8_t slot, const char* why, Clock::time_point no
 void RefusalTally::Flush(Clock::time_point now) {
     if (!open_ || now - openedAt_ < kWindow) return;
     if (more_ > 0) {
-        char by[160];
+        char by[160], who[16];
         BySender(perSlot_, by);
-        UE_LOGW("%s: refused %u more row(s) in the %lld s after it (%s) -- the last from slot %u: %s",
-            lane_, more_, static_cast<long long>(kWindow.count()), by, static_cast<unsigned>(lastSlot_), lastWhy_);
+        UE_LOGW("%s: refused %u more row(s) in the %lld s after it (%s) -- the last from %s: %s",
+            lane_, more_, static_cast<long long>(kWindow.count()), by, Who(lastSlot_, who), lastWhy_);
     }
     open_ = false;
     more_ = 0;
@@ -53,10 +61,10 @@ void RefusalTally::Flush(Clock::time_point now) {
 void RefusalTally::Clear() {
     // The session ends: an open window's sum is said now, since no later tick will close it.
     if (open_ && more_ > 0) {
-        char by[160];
+        char by[160], who[16];
         BySender(perSlot_, by);
-        UE_LOGW("%s: refused %u more row(s) before the session ended (%s) -- the last from slot %u: %s",
-            lane_, more_, by, static_cast<unsigned>(lastSlot_), lastWhy_);
+        UE_LOGW("%s: refused %u more row(s) before the session ended (%s) -- the last from %s: %s",
+            lane_, more_, by, Who(lastSlot_, who), lastWhy_);
     }
     open_ = false;
     more_ = 0;
