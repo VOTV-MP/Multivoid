@@ -575,6 +575,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_smokedetec_c", L"alarm", L"prop_smokedetec_c.alarm", 0xa8e5c532be8faa23ull, 0xa8a87f6eb31ee180ull},
     {L"prop_smokedetec_c", L"check", L"prop_smokedetec_c.check", 0x6a2d5d90ab51fa2dull, 0x249b324724dd76a2ull},
     {L"prop_snack_beer_c", L"actionoptionindex", L"prop_snack_beer_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x39c245d6a8bbb6bdull},
+    {L"prop_snack_beer_c", L"receivetick", L"prop_snack_beer_c.receivetick", 0x6082ffdfa2cda429ull, 0x264f2109af7a5d50ull},
     {L"prop_snack_c", L"actionoptionindex", L"prop_snack_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xdf08a31feec2afc6ull},
     {L"prop_spotlight_c", L"initspotlight", L"prop_spotlight_c.initspotlight", 0x6a2d5d90ab51fa2dull, 0x3ed0f089804c625aull},
     {L"prop_spotlighthead_c", L"togglelight", L"prop_spotlighthead_c.togglelight", 0x6a2d5d90ab51fa2dull, 0x5d19d9e935187286ull},
