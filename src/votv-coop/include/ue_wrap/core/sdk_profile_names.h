@@ -182,6 +182,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"wendussy_C",                 // and its ten
     L"puffballExplosion_C",        // a mature puffball's burst, minted by its break (prop_puffballMature_C)
     L"mushroomSpore_C",            // and the spores the burst throws
+    L"fire_C",                     // a ground fire: a bomb bottle's break mints two (prop_bombBottle_C), a lit cigarette in a bed one
+                                   // (cig_C); its box, size and rate ride the birth blob (coop/world/world_actor_fire)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

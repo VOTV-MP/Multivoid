@@ -4,9 +4,10 @@
 // 0.9.0n comp_flammable_C is the fire of an element: `ignite_s(fuel)` starts it (sound, `isBurning`, the burning emitter, a spread
 // timer and a tick), its tick burns fuel and calls `extinguish` at 0, `spreadFire` damages the owner and ignites neighbours by
 // roll, and `extinguish` ends it and destroys the component. Each peer ran its own. Now the host's copy is the one writer:
-// a peer's copy that carries an element runs none of the four (their PREs cancel the body), and shows the host's fire through
-// the state engine (coop/props/prop_act_state; the fire aspect, kind 10). A copy with no element (a toilet's fire, a chip pile's,
-// a player's own) keeps its local fire: a named gap. MTA: the server sets an element on fire and broadcasts it
+// a peer's copy of a Prop element or a ground fire (fire_C) runs none of the four (their PREs cancel the body), and shows the
+// host's fire through the state engine (coop/props/prop_act_state; the fire aspect, kind 10) or the world-actor lane. Any other
+// owner (an NPC, a kerfur, a building, a decal, a toilet, a chip pile, eriePlush, a player) keeps its local fire: a named gap, as on
+// main. MTA: the server sets an element on fire and broadcasts it
 // (CStaticFunctionDefinitions.cpp:970, CElementRPCs.cpp:861). Game thread.
 
 #pragma once

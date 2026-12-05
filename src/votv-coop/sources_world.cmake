@@ -61,6 +61,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/ambient_fixture_sync.cpp
     src/coop/world/world_actor_sync.cpp
     src/coop/world/world_actor_mirror.cpp
+    src/coop/world/world_actor_fire.cpp
     src/coop/world/world_actor_connect.cpp
     src/coop/world/vent_crawler_sync.cpp
     src/coop/world/cover_sync.cpp

@@ -8,6 +8,7 @@
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/world/spawn_authority.h"
+#include "coop/world/world_actor_fire.h"
 
 #include "ue_wrap/actors/prop_fire.h"
 #include "ue_wrap/core/log.h"
@@ -52,20 +53,27 @@ bool ClientRunsOn() {
     return s;
 }
 
-// The element the component's owner carries, or none: one pointer read, then the registry's reverse.
-bool OwnerCarriesElement(void* comp) {
+// Whether the component's owner is one whose fire the host carries: a Prop element (the fire aspect) or a ground fire (fire_C, which
+// the world-actor lane births and destroys). One pointer read, then the registry's reverse. Any other owner (an NPC, a kerfur, a
+// building, a decal, the toilet, the chip pile, eriePlush, a player) keeps the game's own local fire: no lane carries it.
+bool OwnerCarriesFire(void* comp) {
     const int32_t off = comp ? s_owner.Of(comp) : -1;
     void* const owner = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(comp) + off) : nullptr;
-    return owner && EL::Registry::Get().EidForActor(owner) != EL::kInvalidId;
+    if (!owner) return false;
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(owner);
+    const EL::Element* const el = eid != EL::kInvalidId ? EL::Registry::Get().Get(eid) : nullptr;
+    if (!el) return false;
+    if (el->GetType() == EL::ElementType::Prop) return true;
+    return el->GetType() == EL::ElementType::WorldActor && coop::world_actor_fire::IsFireClass(R::ClassOf(owner));
 }
 
 int g_applying = 0;   // the aspect's own write is running: the owner's ignite or extinguishFire reaches the component
 
-// CLIENT: a copy of the host's element runs no fire of its own, except inside the aspect's write: the role is tested first, since
-// the tick's PRE fires per burning component each interval. A component whose owner has no element (a toilet, a chip pile) is the
-// game's own, a named gap.
+// CLIENT: a copy of the host's prop or ground fire runs no fire of its own, except inside the aspect's write: the role is tested
+// first, since the tick's PRE fires per burning component each interval. A component whose owner is neither (a toilet, a chip pile,
+// an NPC, a decal, a player) is the game's own, a named gap.
 sg::Verdict PrePeer(const sg::Call& c, unsigned& count, bool& said, const char* what) {
-    if (g_applying > 0 || !coop::spawn_authority::IsActiveClientSession() || ClientRunsOn() || !OwnerCarriesElement(c.object))
+    if (g_applying > 0 || !coop::spawn_authority::IsActiveClientSession() || !OwnerCarriesFire(c.object))
         return sg::Verdict::Run;
     ++count;
     if (!said) {

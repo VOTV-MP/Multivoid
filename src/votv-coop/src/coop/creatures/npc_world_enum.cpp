@@ -180,7 +180,12 @@ constexpr const wchar_t* kDodecOutputs[] = {L"doohickeyLazer_C", nullptr};
 constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_C", nullptr};
 constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
 constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
+// A bomb bottle's break mints two ground fires; a lit cigarette left burning in a bed mints one. A client's bottle copy is refused that
+// body (coop/world/spawn_authority); a client's own cigarette keeps its own fire, as an owner with no element does.
+constexpr const wchar_t* kFireOutputs[] = {L"fire_C", nullptr};
 constexpr ExSpawnSource kExSpawnSources[] = {
+    {L"prop_bombBottle_C",       kFireOutputs},       // a bomb bottle's ground fires
+    {L"cig_C",                   kFireOutputs},       // a cigarette's fire in the bed
     {L"prop_waspnest_C",         kWaspNestOutputs},   // a wasp nest's swarms
     {L"prop_dodec_C",            kDodecOutputs},      // a woken dodecahedron's lasers
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo

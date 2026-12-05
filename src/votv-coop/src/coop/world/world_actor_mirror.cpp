@@ -12,6 +12,7 @@
 
 #include "coop/element/identity_create.h"  // the single WorldActor mirror create funnel
 #include "coop/items/coingun_sync.h"
+#include "coop/world/world_actor_fire.h"  // the ground fire's birth vars
 #include "coop/element/bind_wait.h"       // GiveUp: a spawn cancelled while its class loads
 #include "coop/element/class_load_wait.h"  // ParkSpawn / Cancel: a spawn waiting on its class load
 #include "coop/element/mirror_managers.h"  // WaMirrors
@@ -227,6 +228,12 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
             std::memcpy(&pts, payload.birth, sizeof(pts));
             coop::coingun_sync::SeedCoinMirror(spawned, pts);
         }
+    }
+    // A ground fire's BeginPlay sizes its box and its flame from the vars its spawner set in this window; the host's are in the blob.
+    if (classW == L"fire_C" && payload.birthLen != 0 &&
+        !coop::world_actor_fire::SeedBirth(spawned, payload.birth, payload.birthLen)) {
+        UE_LOGW("world-actor[client OnSpawn]: fire_C eid=%u birthLen=%u refused (not the fire's blob, or a value out of bounds) -- "
+                "the mirror is born with the class defaults", payload.elementId, payload.birthLen);
     }
     {
         ParamFrame finish(sp.finishSpawnFn);

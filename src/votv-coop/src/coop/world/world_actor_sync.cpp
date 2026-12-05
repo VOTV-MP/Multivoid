@@ -17,6 +17,7 @@
 #include "coop/creatures/piramid_sync.h"  // the piramid heading
 
 #include "coop/items/coingun_sync.h"   // the coin birth value
+#include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -132,6 +133,15 @@ bool IsAllowlistedClassNameW(const std::wstring& nm) {
 // connect snapshot, which the repair path re-fires per slot.
 void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor) {
     p.birthLen = 0;
+    if (actor && coop::world_actor_fire::IsFireClass(cls)) {   // a ground fire: its box, its size and its rate
+        static_assert(coop::world_actor_fire::kBirthBytes <= sizeof(p.birth), "the fire's birth vars must fit the blob");
+        if (coop::world_actor_fire::ReadBirth(actor, p.birth))
+            p.birthLen = static_cast<uint8_t>(coop::world_actor_fire::kBirthBytes);
+        else
+            UE_LOGW("world-actor: fire_C eid=%u -- its spawn vars are UNREADABLE, sending no birth content. The mirror will be born "
+                    "at the class defaults; this is a reflection failure, not an absent value.", p.elementId);
+        return;
+    }
     if (!actor || !coop::coingun_sync::IsCoinClass(cls)) return;
     const int32_t pts = coop::coingun_sync::ReadCoinPoints(actor);
     if (pts < 0) {
