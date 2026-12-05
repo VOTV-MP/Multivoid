@@ -6,10 +6,10 @@
 
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/session/net_pump.h"
 
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"
 
 namespace coop::dev::content_proof::detail {
 namespace {
@@ -40,7 +40,10 @@ bool Late(uint64_t boundMs, const char* why) {
 bool WorldReady() {
     void* const me = coop::players::Registry::Get().Local();
     ue_wrap::FVector at{};
-    return me && coop::net_pump::IsWorldSettled() && ue_wrap::engine::TryGetActorLocation(me, at);
+    // The HOST's world: a gameplay map with its local player placed. `net_pump::IsWorldSettled` is the CLIENT's announce
+    // (`net_pump_world_ready.cpp`: set only when !isHost) and stays false on the host for ever.
+    return me && ue_wrap::world_identity::CurrentWorldKind() == ue_wrap::world_identity::WorldKind::Gameplay &&
+           ue_wrap::engine::TryGetActorLocation(me, at);
 }
 
 bool KnownEverywhere() {
