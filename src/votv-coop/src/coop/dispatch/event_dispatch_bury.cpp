@@ -1,7 +1,8 @@
 // coop/dispatch/event_dispatch_bury.cpp -- the buried-item mounds and the holes dug in them: BuryState (host to clients), handed to
 // coop::bury_client (mounds) and coop::bury_hole_client (holes), BuryAsk (a client's dig, to the host), handed to
-// coop::bury_dig_host, and BuryAnswer (the host's refusal, to a client), handed to coop::bury_dig_client. This is the receive
-// boundary of the three kinds: the role, the sender, the length and every field are checked by coop::bury_wire before any lane
+// coop::bury_dig_host and coop::bury_use_host, BuryAnswer (the host's refusal or consumed item, to a client), handed to coop::bury_dig_client and
+// coop::bury_use_client, and BuryCarry (the held item of a use, to the host), handed to coop::bury_use_host. This is the receive
+// boundary of the four kinds: the role, the sender, the length and every field are checked by coop::bury_wire before any lane
 // holds the message, and each refusal is counted there. The switch below is the family's membership declaration; nothing
 // re-lists it. Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
@@ -11,6 +12,8 @@
 #include "coop/world/bury/bury_hole_client.h"
 #include "coop/world/bury/bury_dig_client.h"
 #include "coop/world/bury/bury_dig_host.h"
+#include "coop/world/bury/bury_use_client.h"
+#include "coop/world/bury/bury_use_host.h"
 #include "coop/world/bury/bury_wire.h"
 
 namespace coop::event_feed {
@@ -30,15 +33,27 @@ bool HandleBuryEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::BuryAsk: {
-        // CLIENT->HOST: a client's dig. Never relayed. coop::bury_dig_host judges it.
+        // CLIENT->HOST: a client's dig, use of a hole, or fill. Never relayed. A dig is judged by coop::bury_dig_host, a use or a fill
+        // by coop::bury_use_host.
         coop::bury_wire::Ask a;
-        if (coop::bury_wire::AdmitAsk(msg.payload, msg.payloadLen, slot, hostRole, a)) coop::bury_dig_host::OnAsk(slot, a);
+        if (!coop::bury_wire::AdmitAsk(msg.payload, msg.payloadLen, slot, hostRole, a)) break;
+        if (a.op == net::bury_ask_op::kDig) coop::bury_dig_host::OnAsk(slot, a);
+        else coop::bury_use_host::OnAsk(slot, a);
         break;
     }
     case net::ReliableKind::BuryAnswer: {
-        // HOST->CLIENT: the host's refusal of one ask. Never relayed. coop::bury_dig_client says its text.
+        // HOST->CLIENT: the host's answer to one ask. Never relayed. A refusal's text is said by coop::bury_dig_client; a consumed item
+        // is coop::bury_use_client's.
         coop::bury_wire::Answer a;
-        if (coop::bury_wire::AdmitAnswer(msg.payload, msg.payloadLen, slot, hostRole, a)) coop::bury_dig_client::OnAnswer(a);
+        if (!coop::bury_wire::AdmitAnswer(msg.payload, msg.payloadLen, slot, hostRole, a)) break;
+        if (a.op == net::bury_answer_op::kConsumed) coop::bury_use_client::OnConsumed(a.requestId);
+        else coop::bury_dig_client::OnAnswer(a);
+        break;
+    }
+    case net::ReliableKind::BuryCarry: {
+        // CLIENT->HOST: one chunk of the held item's record of a use. Never relayed. coop::bury_use_host joins it to its ask.
+        net::BlobChunkPayload chunk{};
+        if (coop::bury_wire::AdmitCarryChunk(msg.payload, msg.payloadLen, slot, hostRole, chunk)) coop::bury_use_host::OnCarryChunk(slot, chunk);
         break;
     }
     default:

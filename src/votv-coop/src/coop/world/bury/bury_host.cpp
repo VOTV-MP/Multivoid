@@ -14,6 +14,7 @@
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/world/bury/bury_hole_host.h"
+#include "coop/world/bury/bury_use_host.h"
 #include "coop/world/bury/bury_wire.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -561,6 +562,7 @@ void OnPeerLeft(int slot) {
     if (!SlotOk(slot)) return;
     g_slots[slot] = Slot{};
     coop::bury_hole_host::OnPeerLeft(slot);
+    coop::bury_use_host::OnPeerGone(static_cast<uint8_t>(slot));   // and a use it had asked or half sent
 }
 
 void SetBirthHook(BirthHook hook) { g_birthHook = hook; }

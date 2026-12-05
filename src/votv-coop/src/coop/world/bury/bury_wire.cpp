@@ -4,6 +4,7 @@
 
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/refusal_tally.h"
+#include "coop/props/prop_record_wire.h"
 #include "coop/text/utf8_codec.h"
 
 #include <cmath>
@@ -140,9 +141,40 @@ bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, A
         if (out.dig.requestId == 0) return Refuse(slot, "a dig ask with no request id");
         if (const char* why = HoleFieldsRefusal(out.dig.cls, out.dig.matType, out.dig.pad, out.dig.place)) return Refuse(slot, why);
         return true;
+    case N::bury_ask_op::kUse:
+        if (len != sizeof(N::BuryUseAskPayload)) return Refuse(slot, "a use ask whose length is not an ask's");
+        std::memcpy(&out.use, payload, sizeof(out.use));
+        if (out.use.requestId == 0) return Refuse(slot, "a use ask with no request id");
+        if (out.use.holeId == 0) return Refuse(slot, "a use ask with no hole id");
+        return true;
+    case N::bury_ask_op::kFill:
+        if (len != sizeof(N::BuryFillAskPayload)) return Refuse(slot, "a fill ask whose length is not an ask's");
+        std::memcpy(&out.fill, payload, sizeof(out.fill));
+        if (out.fill.requestId == 0) return Refuse(slot, "a fill ask with no request id");
+        if (out.fill.holeId == 0) return Refuse(slot, "a fill ask with no hole id");
+        if (out.fill.ballEid == 0) return Refuse(slot, "a fill ask with no ball eid");
+        return true;
     default:
         return Refuse(slot, "a bury ask of an op nobody knows");
     }
+}
+
+size_t CarryMaxChunks() {
+    constexpr size_t kChunk = sizeof(N::BlobChunkPayload::data);
+    constexpr size_t kMaxBlob = sizeof(uint16_t) + coop::props::prop_record_wire::kMaxRecordBytes;
+    return (kMaxBlob + kChunk - 1) / kChunk;
+}
+
+bool AdmitCarryChunk(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, N::BlobChunkPayload& out) {
+    if (!hostRole) return Refuse(slot, "a bury carry chunk received on a client");
+    if (slot == 0 || slot >= coop::players::kMaxPeers) return Refuse(slot, "a bury carry chunk that is not from a client's slot");
+    if (!payload || len != sizeof(N::BlobChunkPayload)) return Refuse(slot, "a bury carry chunk whose length is not a chunk's");
+    std::memcpy(&out, payload, sizeof(out));
+    if (out.blobSeq == 0) return Refuse(slot, "a bury carry chunk naming no request");
+    if (out.chunks == 0 || out.chunks > CarryMaxChunks()) return Refuse(slot, "a bury carry chunk declaring no chunk or more than a record needs");
+    if (out.chunkIdx >= out.chunks) return Refuse(slot, "a bury carry chunk whose index is past its count");
+    if (out.chunkLen > sizeof(out.data)) return Refuse(slot, "a bury carry chunk using more than its data");
+    return true;
 }
 
 bool AdmitAnswer(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Answer& out) {
@@ -160,6 +192,14 @@ bool AdmitAnswer(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole
         if (p.reason == 0 || p.reason >= N::bury_reason::kCount) return Refuse(slot, "a bury refusal of a reason nobody names");
         out.requestId = p.requestId;
         out.reason = p.reason;
+        return true;
+    }
+    case N::bury_answer_op::kConsumed: {
+        if (len != sizeof(N::BuryConsumedPayload)) return Refuse(slot, "a bury consumed answer whose length is not its op's");
+        N::BuryConsumedPayload p{};
+        std::memcpy(&p, payload, sizeof(p));
+        if (p.requestId == 0) return Refuse(slot, "a bury consumed answer with no request id");
+        out.requestId = p.requestId;
         return true;
     }
     default:

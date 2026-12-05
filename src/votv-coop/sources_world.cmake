@@ -102,6 +102,9 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/bury/bury_hole_choke.cpp
     src/coop/world/bury/bury_hole_client.cpp
     src/coop/world/bury/bury_hole_host.cpp
+    src/coop/world/bury/bury_use_client.cpp
+    src/coop/world/bury/bury_use_host.cpp
+    src/coop/world/bury/bury_use_wire.cpp
     src/coop/world/bury/bury_sync.cpp
     src/coop/world/bury/bury_wire.cpp
     src/coop/dispatch/event_dispatch_bury.cpp

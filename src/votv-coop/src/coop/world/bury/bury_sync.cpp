@@ -10,6 +10,8 @@
 #include "coop/world/bury/bury_hole_client.h"
 #include "coop/world/bury/bury_hole_host.h"
 #include "coop/world/bury/bury_host.h"
+#include "coop/world/bury/bury_use_client.h"
+#include "coop/world/bury/bury_use_host.h"
 #include "coop/world/bury/bury_wire.h"
 
 namespace coop::bury_sync {
@@ -21,6 +23,7 @@ void Install(coop::net::Session* session) {
     coop::bury_dig_host::Install(session);
     coop::bury_host::Install(session);
     coop::bury_hole_host::Install(session);
+    coop::bury_use_host::Install(session);
 }
 
 void Tick() {
@@ -30,6 +33,7 @@ void Tick() {
     coop::bury_dig_client::Tick();
     coop::bury_host::Tick();
     coop::bury_hole_host::Tick();
+    coop::bury_use_host::Tick();
     coop::bury_client::Tick();
     coop::bury_hole_client::Tick();
 }
@@ -42,6 +46,8 @@ void OnDisconnect() {
     coop::bury_host::OnDisconnect();
     coop::bury_hole_host::OnDisconnect();
     coop::bury_hole_client::OnDisconnect();
+    coop::bury_use_host::OnDisconnect();
+    coop::bury_use_client::OnDisconnect();
     coop::bury_wire::Clear();   // an open window of refusals is said now
 }
 

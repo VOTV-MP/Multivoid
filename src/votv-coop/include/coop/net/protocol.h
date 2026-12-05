@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 647;
+inline constexpr uint16_t kProtocolVersion = 648;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1761,16 +1761,26 @@ enum class ReliableKind : uint16_t {
     // BuryDrainDonePayload. Never relayed; not pre-world. Late join: the drain is the join's answer, a row per held mound and its
     // drain-done, then a row per living hole and its drain-done.
     BuryState = 381,
-    // CLIENT->HOST: a client's dig (coop/world/bury): the hole its own game made for its own shovel or rake, named by its class,
-    // its matType and its place, under a request id an answer names. The host judges it (the hand, the reach, the pace, the count,
-    // the ground) and, on a grant, makes the hole itself from its own trace of the ground: the host's hole is the effect, and no
-    // answer is sent. The first byte of the payload is the op (bury_ask_op); BuryDigAskPayload. Never relayed; not pre-world. Late join:
-    // none, a dig is an act; the holes it made reach a joiner as the drain's HoleBorn rows.
+    // CLIENT->HOST: a client's dig, use of a hole, or fill (coop/world/bury). A dig: the hole its own game made for its own shovel or
+    // rake, named by its class, its matType and its place, under a request id an answer names; the host judges it (the hand, the
+    // reach, the pace, the count, the ground) and, on a grant, makes the hole itself from its own trace of the ground: the host's hole
+    // is the effect, and no answer is sent. A use: the hole a client's player used its held item on, by the host's hole id and a
+    // request id; the item's record follows as BuryCarry chunks under the same request id, and the host runs the hole's own verb with
+    // a copy of it in the puppet's hand. A fill: a thrown dirtball that overlapped a hole copy on the client, by the hole id and the
+    // ball's prop eid; the host runs the hole's own overlap with its copy of the ball. The first byte of the payload is the op
+    // (bury_ask_op); BuryDigAskPayload, BuryUseAskPayload, BuryFillAskPayload. Never relayed; not pre-world. Late join: none, an ask
+    // is an act; the holes it made reach a joiner as the drain's HoleBorn rows.
     BuryAsk = 382,
-    // HOST->CLIENT: the host's refusal of one BuryAsk, by its request id and a reason (bury_reason); the client says the reason's
-    // fixed text. The first byte of the payload is the op (bury_answer_op); BuryRefusedPayload. Never relayed; not pre-world.
+    // HOST->CLIENT: the host's answer to one BuryAsk, by its request id: a refusal and its reason (bury_reason), which the client says
+    // as fixed text, or that the hole's verb took the held item (consumed), on which the client destroys the item it pledged. The
+    // first byte of the payload is the op (bury_answer_op); BuryRefusedPayload, BuryConsumedPayload. Never relayed; not pre-world.
     // Late join: none, an answer names a request of this session.
     BuryAnswer = 383,
+    // CLIENT->HOST: the held item's record of one BuryAsk Use, as BlobChunkPayload chunks (coop/world/bury/bury_use_wire): the blob is
+    // one prop record in coop/props/prop_record_wire's form, and blobSeq is the Use ask's request id, which joins the tail to its ask on
+    // the host. Ordered after its ask on the Default lane. Never relayed; not pre-world. Late join: none, a tail names an ask of this
+    // session.
+    BuryCarry = 384,
     // HOST->CLIENTS: a hosted effect's look (coop/shots/shot_effect.h): the host made an effect row's effect on the prop
     // `targetEid` (the zero-g gun's floating component), and the prop's component exists only where it is added, so each peer
     // adds its look to its own copy: the row, the shooter's slot, the shot's number and the prop's element id. Host authored: a
@@ -4173,7 +4183,9 @@ static_assert(sizeof(BuryHoleBornPayload) == 49, "BuryHoleBornPayload must be 49
 
 // BuryAsk's ops (the payload's first byte). 0 is no op.
 namespace bury_ask_op {
-inline constexpr uint8_t kDig = 1;  // a client's own game made a hole for its shovel or rake: the host judges it and makes the hole
+inline constexpr uint8_t kDig = 1;   // a client's own game made a hole for its shovel or rake: the host judges it and makes the hole
+inline constexpr uint8_t kUse = 2;   // a client's player used its held item on a hole: the host runs the hole's own verb with a copy of it
+inline constexpr uint8_t kFill = 3;  // a thrown dirtball overlapped a hole copy on the client: the host runs the hole's own overlap
 }  // namespace bury_ask_op
 // A client's dig (BuryAsk op 1). `requestId` is the client's, non-zero, and the answer to this ask names it. The class, the matType
 // and the place are what the client's own game made, read from its hole: the host judges them against its own trace of the ground. The
@@ -4188,10 +4200,27 @@ struct BuryDigAskPayload {
     float    place[3];   // 12 -- the hole's location
 };
 static_assert(sizeof(BuryDigAskPayload) == 21, "BuryDigAskPayload must be 21 bytes");
+// A client's use of a hole (BuryAsk op 2). `holeId` is the host's lane-local hole id the client's copy was made for. The held item's record
+// follows as BuryCarry chunks whose blobSeq is `requestId`.
+struct BuryUseAskPayload {
+    uint8_t  op;         // 1 -- bury_ask_op::kUse
+    uint32_t requestId;  // 4 -- non-zero
+    uint32_t holeId;     // 4 -- non-zero
+};
+static_assert(sizeof(BuryUseAskPayload) == 9, "BuryUseAskPayload must be 9 bytes");
+// A client's fill (BuryAsk op 3): the hole by id and the ball by the prop eid the client's copy of the ball mirrors.
+struct BuryFillAskPayload {
+    uint8_t  op;         // 1 -- bury_ask_op::kFill
+    uint32_t requestId;  // 4 -- non-zero
+    uint32_t holeId;     // 4 -- non-zero
+    uint32_t ballEid;    // 4 -- non-zero
+};
+static_assert(sizeof(BuryFillAskPayload) == 13, "BuryFillAskPayload must be 13 bytes");
 
 // BuryAnswer's ops (the payload's first byte). 0 is no op.
 namespace bury_answer_op {
-inline constexpr uint8_t kRefused = 1;  // the host did not do what the ask named
+inline constexpr uint8_t kRefused = 1;   // the host did not do what the ask named
+inline constexpr uint8_t kConsumed = 2;  // the hole's verb took the held item the ask carried: the client destroys the item it pledged
 }  // namespace bury_answer_op
 // Why the host refused (BuryRefusedPayload.reason); the client says a fixed text for each. 0 is no reason.
 namespace bury_reason {
@@ -4213,6 +4242,12 @@ struct BuryRefusedPayload {
     uint8_t  reason;     // 1 -- a bury_reason below kCount, not 0
 };
 static_assert(sizeof(BuryRefusedPayload) == 6, "BuryRefusedPayload must be 6 bytes");
+// One consumed item (BuryAnswer op 2): the request whose carried item the hole's verb took.
+struct BuryConsumedPayload {
+    uint8_t  op;         // 1 -- bury_answer_op::kConsumed
+    uint32_t requestId;  // 4 -- the ask's, non-zero
+};
+static_assert(sizeof(BuryConsumedPayload) == 5, "BuryConsumedPayload must be 5 bytes");
 
 // The payload of the keyed monotone-decreasing window dirt scalar (WindowCleanState): the window's Key, the value, and
 // adopt: 0 applies the minimum of local and wire, 1 (a host snapshot, trusted from slot 0 only) writes the value as is.

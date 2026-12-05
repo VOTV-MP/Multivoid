@@ -28,28 +28,39 @@ inline bool IsHoleOp(uint8_t op) {
     return op == coop::net::bury_op::kHoleBorn || op == coop::net::bury_op::kHoleGone || op == coop::net::bury_op::kHoleDrainDone;
 }
 
-// One admitted BuryAsk: its op, and for kDig the payload.
+// One admitted BuryAsk: its op, and the payload of that op (dig for kDig, use for kUse, fill for kFill).
 struct Ask {
     uint8_t op = 0;
     coop::net::BuryDigAskPayload dig{};
+    coop::net::BuryUseAskPayload use{};
+    coop::net::BuryFillAskPayload fill{};
 };
 
 // Reads a BuryAsk (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not the host, the
 // sender is not a client's slot, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a
 // request id of 0, a class index past kBuryHoleClassCount, a matType past kBuryMatTypeCount, padding set, a place not finite or past
-// the world bound.
+// the world bound; a use or fill naming hole id 0, a fill naming ball eid 0.
 bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Ask& out);
 
-// One admitted BuryAnswer: a refusal, naming the ask it answers.
+// One admitted BuryAnswer: a refusal (with its reason) or a consumed item, naming the ask it answers.
 struct Answer {
     uint8_t op = 0;
     uint32_t requestId = 0;
-    uint8_t reason = 0;
+    uint8_t reason = 0;   // kRefused only
 };
 
 // Reads a BuryAnswer into `out`. False, with the refusal counted, when the receiver is not a client, the sender is not the host, the op
-// is unknown, the length is not the op's, the request id is 0, or the reason is 0 or past bury_reason::kCount.
+// is unknown, the length is not the op's, the request id is 0, or (a refusal) the reason is 0 or past bury_reason::kCount.
 bool AdmitAnswer(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Answer& out);
+
+// The chunks a held item's record completes to, at most: a record is at most prop_record_wire::kMaxRecordBytes behind its u16 length,
+// at the transport's chunk size. A header that declares more is refused before any assembler reserves for it.
+size_t CarryMaxChunks();
+
+// Reads one BuryCarry chunk (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not the
+// host, the sender is not a client's slot, the length is not a chunk's, the blob sequence (the ask's request id) is 0, the declared chunk
+// count is 0 or past CarryMaxChunks, the index is past the count, or the used length is past the chunk's data.
+bool AdmitCarryChunk(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, coop::net::BlobChunkPayload& out);
 
 // Reads `payload` (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not a client,
 // the sender is not the host, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a class

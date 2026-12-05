@@ -91,6 +91,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PlayerInventoryBlob:
     case ReliableKind::KerfurCommand:
     case ReliableKind::BuryAsk:           // a client's dig: the host judges it and makes the hole
+    case ReliableKind::BuryCarry:         // the held item of a client's use of a hole: the host judges it with the ask
     case ReliableKind::GrabIntent:
     case ReliableKind::ThrowIntent:
     case ReliableKind::SkinChange:

@@ -123,6 +123,8 @@ inline Lane LaneForKind(ReliableKind k) {
     // announced ahead of the ask before it judges the hand. The answer rides with the state it answers.
     case ReliableKind::BuryAsk:        return Lane::Default;
     case ReliableKind::BuryAnswer:     return Lane::Default;
+    // The held item of a use rides behind its ask on the same ordered lane, so the host has the ask when the tail completes.
+    case ReliableKind::BuryCarry:      return Lane::Default;
     default:                           return Lane::Default;
     }
 }
@@ -163,7 +165,8 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     case ReliableKind::WindowStroke:      // presser-authored
     // GrimeState is not relayable: a client's fall is an ask the host judges (grime_judge), and the host sends it on itself.
     // BuryState is not relayable: the host holds the mounds and the holes and sends every row itself; a client authors none.
-    // BuryAsk is not relayable either: a dig is an ask the host judges, and the host makes the hole itself; BuryAnswer is the host's.
+    // BuryAsk is not relayable either: a dig, a use or a fill is an ask the host judges and runs itself; BuryAnswer is the host's, and
+    // BuryCarry (the held item of a use) is a client's word for the host alone.
     case ReliableKind::TrashPileState:    // symmetric
     case ReliableKind::FireflySpawn:      // each peer spawns near its own camera and shares
     case ReliableKind::OwnerEntitySpawn:  // each peer owns its stalker; every peer must see it
