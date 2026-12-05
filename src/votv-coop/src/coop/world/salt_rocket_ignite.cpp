@@ -11,6 +11,7 @@
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
 #include "coop/player/hand_item.h"
+#include "coop/props/prop_act_fire.h"
 #include "coop/world/spawn_authority.h"
 
 #include "ue_wrap/actors/prop.h"
@@ -144,6 +145,7 @@ sg::Verdict OnToolPre(const sg::Call& c) {
 // On an active client session the rocket's two light verbs do not run: the host performs the light. A refusal the
 // local player's own lighter or torch verb caused is queued for the host; any other is a world fire on this client.
 sg::Verdict OnRocketPre(const sg::Call& c) {
+    if (coop::prop_act_fire::Applying()) return sg::Verdict::Run;   // the fire aspect lighting a copy of the host's burning rocket
     if (!coop::spawn_authority::IsActiveClientSession()) return sg::Verdict::Run;
     const bool ignite = c.tag == kTagIgnite;
     if (ignite && !detail::IsRocket(c.object)) return sg::Verdict::Run;

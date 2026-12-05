@@ -5,15 +5,21 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
+#include "coop/props/prop_act_state.h"
+#include "coop/props/prop_element_tracker.h"
 #include "coop/world/spawn_authority.h"
 
+#include "ue_wrap/actors/prop_fire.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <atomic>
 #include <cstdint>
+#include <mutex>
+#include <vector>
 
 namespace coop::prop_act_fire {
 namespace {
@@ -26,8 +32,10 @@ UE_FACT_FN(kRowTick, "prop_act_fire", L"comp_flammable_C", L"ReceiveTick", Decla
 UE_FACT_FN(kRowSpread, "prop_act_fire", L"comp_flammable_C", L"spreadFire", Declared);
 UE_FACT_FN(kRowIgniteS, "prop_act_fire", L"comp_flammable_C", L"ignite_s", Declared);
 UE_FACT_FN(kRowExtinguish, "prop_act_fire", L"comp_flammable_C", L"extinguish", Declared);
+// The torch's own light: its `burning` is written, then `upd` shows it (ignite and extinguishFire both end there).
+UE_FACT_FN(kRowTorchUpd, "prop_act_fire", L"prop_torch_C", L"upd", Declared);
 
-constexpr int kTagTick = 0x50414601, kTagSpread = 0x50414602, kTagIgniteS = 0x50414603, kTagExtinguish = 0x50414604;   // "PAF" 1..4
+constexpr int kTagTick = 0x50414601, kTagSpread = 0x50414602, kTagIgniteS = 0x50414603, kTagExtinguish = 0x50414604, kTagTorchUpd = 0x50414605;   // "PAF" 1..5
 
 Counts g_counts;
 bool g_said[4] = {};
@@ -51,10 +59,14 @@ bool OwnerCarriesElement(void* comp) {
     return owner && EL::Registry::Get().EidForActor(owner) != EL::kInvalidId;
 }
 
-// CLIENT: a copy of the host's element runs no fire of its own: the role is tested first, since the tick's PRE fires per burning
-// component each interval. A component whose owner has no element (a toilet, a chip pile) is the game's own, a named gap.
+int g_applying = 0;   // the aspect's own write is running: the owner's ignite or extinguishFire reaches the component
+
+// CLIENT: a copy of the host's element runs no fire of its own, except inside the aspect's write: the role is tested first, since
+// the tick's PRE fires per burning component each interval. A component whose owner has no element (a toilet, a chip pile) is the
+// game's own, a named gap.
 sg::Verdict PrePeer(const sg::Call& c, unsigned& count, bool& said, const char* what) {
-    if (!coop::spawn_authority::IsActiveClientSession() || ClientRunsOn() || !OwnerCarriesElement(c.object)) return sg::Verdict::Run;
+    if (g_applying > 0 || !coop::spawn_authority::IsActiveClientSession() || ClientRunsOn() || !OwnerCarriesElement(c.object))
+        return sg::Verdict::Run;
     ++count;
     if (!said) {
         said = true;
@@ -68,16 +80,63 @@ sg::Verdict PreSpread(const sg::Call& c) { return PrePeer(c, g_counts.spreadCanc
 sg::Verdict PreIgniteS(const sg::Call& c) { return PrePeer(c, g_counts.igniteCancelled, g_said[2], "ignite"); }
 sg::Verdict PreExtinguish(const sg::Call& c) { return PrePeer(c, g_counts.extinguishCancelled, g_said[3], "extinguish"); }
 
+// HOST: a flammable lit or put out whose owner is a prop element: the state engine tells every client when the fire differs from what
+// it last told (the component's own `isBurning`, 0 once it is gone).
+void PostFlammable(const sg::Call& c) {
+    void* const owner = ue_wrap::prop::FlammableOwner(c.object);
+    if (IsPropElement(owner)) coop::prop_act_state::Changed(owner, kFireKind);
+}
+
+// HOST: a torch's `burning` changed (`upd` follows each write): the aspect tells it, as a flame component's would.
+void PostTorch(const sg::Call& c) {
+    if (IsPropElement(c.object)) coop::prop_act_state::Changed(c.object, kFireKind);
+}
+
+// ---- the host's births: a prop that was lit before its element existed is told once ----
+
+std::mutex g_bornMutex;
+std::vector<uint32_t> g_born;    // filled by the callback under the mutex
+std::vector<uint32_t> g_taken;   // the game thread's copy: swapped with g_born, so both keep their capacity
+std::atomic<size_t> g_bornPending{0};
+bool g_bornSubscribed = false;
+
+// MarkPropElement's callback, which may run off the game thread (its own comment: "this can run on a worker"): the eid is queued and
+// nothing else is read here, since the fire is read on the game thread. A prop's `ignite_s` POST tells nothing while the prop has no
+// element, so this is the one place its fire is found. The queue grows and is drained whole, so no birth is dropped.
+void OnExpressed(void* /*actor*/, EL::ElementId eid) {
+    std::lock_guard<std::mutex> lk(g_bornMutex);
+    g_born.push_back(static_cast<uint32_t>(eid));
+    g_bornPending.store(g_born.size(), std::memory_order_release);
+}
+
+// HOST (Changed is a no-op elsewhere): each prop born since the last tick that already burns is told.
+void DrainBorn() {
+    if (g_bornPending.load(std::memory_order_acquire) == 0) return;
+    {
+        std::lock_guard<std::mutex> lk(g_bornMutex);
+        g_taken.swap(g_born);
+        g_born.clear();
+        g_bornPending.store(0, std::memory_order_release);
+    }
+    for (const uint32_t eid : g_taken) {
+        void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+        if (prop && ue_wrap::prop::PropBurning(prop)) coop::prop_act_state::Changed(prop, kFireKind);
+    }
+    g_taken.clear();
+}
+
 struct WatchDef {
     const ue_wrap::facts::Function* row;
     int tag;
     sg::PreFn pre;
+    sg::PostFn post;
 };
 constexpr WatchDef kWatches[] = {
-    {&kRowTick, kTagTick, &PreTick},
-    {&kRowSpread, kTagSpread, &PreSpread},
-    {&kRowIgniteS, kTagIgniteS, &PreIgniteS},
-    {&kRowExtinguish, kTagExtinguish, &PreExtinguish},
+    {&kRowTick, kTagTick, &PreTick, nullptr},
+    {&kRowSpread, kTagSpread, &PreSpread, nullptr},
+    {&kRowIgniteS, kTagIgniteS, &PreIgniteS, &PostFlammable},
+    {&kRowExtinguish, kTagExtinguish, &PreExtinguish, &PostFlammable},
+    {&kRowTorchUpd, kTagTorchUpd, nullptr, &PostTorch},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
@@ -85,11 +144,24 @@ constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[
 
 Counts Read() { return g_counts; }
 
+bool IsPropElement(void* actor) {
+    const EL::ElementId eid = actor ? EL::Registry::Get().EidForActor(actor) : EL::kInvalidId;
+    const EL::Element* const el = eid != EL::kInvalidId ? EL::Registry::Get().Get(eid) : nullptr;
+    return el && el->GetType() == EL::ElementType::Prop;
+}
+
+bool Applying() { return g_applying > 0; }
+ApplyScope::ApplyScope() { ++g_applying; }
+ApplyScope::~ApplyScope() { --g_applying; }
+
 void Install() {
     if (g_registered) return;
     g_registered = true;
+    g_bornSubscribed = coop::prop_element_tracker::SubscribeHostPropExpressed(&OnExpressed);
+    if (!g_bornSubscribed)
+        UE_LOGE("prop_act_fire: the prop lane's subscriber table is full -- a prop that burns before its element exists is told at its next change");
     for (const WatchDef& w : kWatches)
-        if (!sg::WatchName(*w.row, w.tag, w.pre, nullptr)) {
+        if (!sg::WatchName(*w.row, w.tag, w.pre, w.post)) {
             ++g_refused;
             UE_LOGE("prop_act_fire: the script-body gate refused the watch on %ls::%ls -- a peer's copy of that fire stays its own",
                     w.row->Class() ? w.row->Class() : L"*", w.row->Name());
@@ -97,6 +169,7 @@ void Install() {
 }
 
 void Tick() {
+    DrainBorn();
     if (g_settled || !g_registered) return;
     sg::ResolvePendingNames();
     int live = 0, settled = 0;
@@ -107,7 +180,7 @@ void Tick() {
     // A refused watch is settled dead: it has no table entry, so it is neither live nor settled there.
     if (live == kWatchCount) {
         g_settled = true;
-        UE_LOGI("prop_act_fire: the fire watches are live (the flammable's tick, spread, ignite and extinguish)");
+        UE_LOGI("prop_act_fire: the fire watches are live (the flammable's tick, spread, ignite and extinguish, the torch's upd)");
     } else if (settled + g_refused == kWatchCount) {
         g_settled = true;
         UE_LOGE("prop_act_fire: %d of %d fire watches are dead and %d were refused -- a peer's copy runs that part of its own fire",
@@ -121,6 +194,9 @@ void OnDisconnect() {
                 g_counts.spreadCancelled, g_counts.igniteCancelled, g_counts.extinguishCancelled);
     g_counts = Counts{};
     for (bool& said : g_said) said = false;
+    std::lock_guard<std::mutex> lk(g_bornMutex);
+    g_born.clear();
+    g_bornPending.store(0, std::memory_order_release);
 }
 
 }  // namespace coop::prop_act_fire

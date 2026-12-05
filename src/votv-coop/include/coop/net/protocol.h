@@ -3674,11 +3674,11 @@ inline constexpr uint8_t kPropActVerbBytes = 28;
 // change, which the host runs on its own copy) carries the op in the first byte of `verb`: 1 a coin (bytes 1..4 a number of the
 // asker's own, which its answer carries back; the host reads the coin from the hand lane), 2 a buy (the item's name, NUL-padded,
 // in bytes 1..27), 3 change. The Rune family (a rune's grab, which the host runs on its own copy) carries an all-zero `verb`. The
-// WaspNest and Dodec families have no verb: they are state only (the host's own game wakes them), so a request naming either is
-// refused as an unknown family. Dead is the answer to an asker the host holds as dead, for every verb.
+// WaspNest, Dodec and Fire families have no verb: they are state only (the host's own game wakes them or sets them alight), so a request naming any is
+// refused as an unknown family. Fire is an aspect of any burning prop (its state kind 10, one byte). Dead is the answer to an asker the host holds as dead, for every verb.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
                                      BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13,
-                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16, Vending = 17, WaspNest = 18, Dodec = 19, Rune = 20 };
+                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16, Vending = 17, WaspNest = 18, Dodec = 19, Rune = 20, Fire = 21 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

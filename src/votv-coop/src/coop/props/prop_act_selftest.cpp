@@ -49,6 +49,7 @@ constexpr uint8_t kLastFamily = static_cast<uint8_t>(coop::net::PropActFamily::R
 constexpr uint8_t kVendingFamily = static_cast<uint8_t>(coop::net::PropActFamily::Vending);
 constexpr uint8_t kNestFamily = static_cast<uint8_t>(coop::net::PropActFamily::WaspNest);
 constexpr uint8_t kDodecFamily = static_cast<uint8_t>(coop::net::PropActFamily::Dodec);
+constexpr uint8_t kFireFamily = static_cast<uint8_t>(coop::net::PropActFamily::Fire);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -324,8 +325,8 @@ void RunSelftest() {
     for (uint8_t id = static_cast<uint8_t>(coop::net::PropActFamily::Chest); id <= kLastFamily; ++id)
         check(coop::prop_act_families::Find(id) != nullptr, "family: every family from the chest to the rune is registered");
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
-    check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily),
-          "family: a state-only family (the wasp nest, the dodecahedron) is no verb a peer may ask");
+    check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily) && !H::KnownFamily(kFireFamily),
+          "family: a state-only family (the wasp nest, the dodecahedron, the fire aspect) is no verb a peer may ask");
     // An aspect (a state of any element beside its class's own family) and the registrar's refusals of its malformed forms.
     {
         namespace PF = coop::prop_act_families;
@@ -372,6 +373,25 @@ void RunSelftest() {
         beside = aspect;
         beside.read = nullptr;
         check(!PF::IsComplete(beside), "aspect: an aspect with no read is refused");
+    }
+    // The registered table: an aspect stands beside the class families (fire beside a prop's own family) and never enters the class
+    // map. Covered without a world: each state family is found by its byte and by its kind, an aspect names no class, resolves to
+    // none, holds no event and carries its own snapshot, and the fire aspect is registered. Not covered here (it needs a live
+    // element): the state engine's resolve of an aspect's actor by the element's own type, a Prop or a WorldActor, which the fire
+    // drill's `fire` and `firec` arms read on a client.
+    {
+        namespace PF = coop::prop_act_families;
+        bool found = true, aspectsOwn = true, fire = false;
+        for (size_t i = 0; i < PF::StateFamilyCount(); ++i) {
+            const PF::Family& f = PF::StateFamilyAt(i);
+            if (PF::FindState(f.stateKind) != &f || PF::Find(f.id) != &f) found = false;
+            if (!f.aspect) continue;
+            if (f.stateClasses || f.event || !f.snapshotVisit || !PF::ResolvedClassNames(f).empty()) aspectsOwn = false;
+            if (f.id == kFireFamily) fire = true;
+        }
+        check(found, "aspect: every state family is found by its byte and by its kind, an aspect beside the class families");
+        check(aspectsOwn, "aspect: every registered aspect names no class, holds no event and carries its own snapshot");
+        check(fire, "aspect: the fire aspect is registered");
     }
     check(H::IsPropFamily(3) && !H::IsPropFamily(4) && !H::IsPropFamily(5) && !H::IsPropFamily(0),
           "family: the prop census judges 1..3 only");

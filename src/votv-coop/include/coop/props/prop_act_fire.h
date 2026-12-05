@@ -11,7 +11,26 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::prop_act_fire {
+
+// The wire kind of the fire aspect (PropActState): one byte, burning.
+inline constexpr uint8_t kFireKind = 10;
+
+// The write latch: the aspect's own write of the host's fire onto a copy runs the owner's ignite or extinguishFire inside this
+// scope, and the copy's own-fire cancels let those calls through while it is open. Game thread.
+bool Applying();
+// Whether `actor` is bound to a Prop element: the only owners the fire aspect carries (a world actor's fire is its own, and a
+// player's burning is each player's own).
+bool IsPropElement(void* actor);
+class ApplyScope {
+public:
+    ApplyScope();
+    ~ApplyScope();
+    ApplyScope(const ApplyScope&) = delete;
+    ApplyScope& operator=(const ApplyScope&) = delete;
+};
 
 // What this peer has done this session, which the [dev] fire drill reads for its events. A read.
 struct Counts {
