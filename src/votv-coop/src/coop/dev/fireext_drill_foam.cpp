@@ -1,11 +1,12 @@
 // coop/dev/fireext_drill_foam.cpp -- the spray and spray_join arms of the fire extinguisher drill; see coop/dev/fireext_drill.h.
 //
-// spray, leg 1: the host spawns a paper (C1) before the client's puppet, each peer lights its own copy, and the client
-// sprays the extinguisher in its hand at it (its charge written to three seconds of spray, the press through mainPlayer's
-// input stub). The client says when its own spray ended, with its own C1 read; the host decides at that line, on its mirror
-// of the client's hand and its own C1, and then on the client's hand charge against the host's count. Leg 2: the same with
-// the host spraying at a paper (C2) before its own pawn; the client reads its copy of C2 at the marker of the host's spray end
-// reaching it. spray_join: before any client is launched (the rig's --client-after) the host sprays and sets an extinguisher
+// spray, leg 1: the host spawns a paper (C1) before the client's puppet and lights it (fire is the host's: the client's copy
+// shows the host's fire and lights nothing), and the client sprays the extinguisher in its hand at it (its charge written to
+// three seconds of spray, the press through mainPlayer's input stub). The client says when its own spray ended; the host
+// decides at that line, on its mirror of the client's hand and its own C1, then on the client's hand charge against the host's
+// count, and then at the client's word that its copy of C1 went out by the host's state. Leg 2: the same with the host
+// spraying at a paper (C2) before its own pawn; the client reads its copy of C2 out, by the host's state, after the marker of the
+// host's spray end reaching it. spray_join: before any client is launched (the rig's --client-after) the host sprays and sets an extinguisher
 // (E) running away; once a joiner's world is up the host says "snapshot sent", and the joiner, whose lane delivers that line
 // after the snapshot's messages, says whether it was told both and then whether it shows both (told and not shown is a FAIL
 // at that read), and the end of the spray.
@@ -30,6 +31,8 @@
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/fireext_sync.h"
+#include "coop/props/prop_act_fire.h"
+#include "coop/props/prop_act_state.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/join_progress.h"
@@ -87,7 +90,7 @@ constexpr uint64_t kLocalBoundMs = 120000;   // a step that waits on this peer's
 constexpr uint64_t kPeerBoundMs  = 480000;   // a step that waits on the other peer or a join, INVALID only
 
 const std::string kS1 = "fxs c1 ", kSEnd1 = "fxs end1 ", kSCharge = "fxs ch ", kS2 = "fxs c2 ", kSLit2 = "fxs c2lit",
-                  kSOut2 = "fxs c2out ";
+                  kSOut2 = "fxs c2out ", kSOut1 = "fxs c1out";
 const std::string kJSnap = "fxj snapshot sent ", kJSaw = "fxj saw", kJMiss = "fxj miss ", kJNoShow = "fxj noshow ",
                   kJEnded = "fxj ended ";
 
@@ -241,7 +244,17 @@ bool AtRest(ue_wrap::CachedObjRef& ref, uint32_t& eid, bool host) {
     return false;
 }
 
-// This peer's own copy of the paper lit and read burning. False while it waits.
+// CLIENT: this peer's copy of the host's paper reads burning: the host lit it, and its fire reached the copy as the fire aspect (a
+// client lights nothing of its own). False while it waits.
+bool CopyBurns(ue_wrap::CachedObjRef& ref) {
+    void* const c = ref.Get();
+    if (!c) { Invalid("a paper died before its copy read burning"); return false; }
+    if (Burning(c) == 1) return true;
+    Late(kLocalBoundMs, "the host's fire never reached this client's copy of a paper");
+    return false;
+}
+
+// The HOST's own copy of the paper lit and read burning. False while it waits.
 bool PaperBurns(ue_wrap::CachedObjRef& ref, Fire& fire, uint32_t eid) {
     void* const c = ref.Get();
     if (!c) { Invalid("a paper died before it read burning"); return false; }
@@ -308,8 +321,8 @@ bool SprayEnded(void* me, void* target) {
 // spray
 // ===================================================================================================================
 
-enum class SH { Start, C1Settle, C1Lit, WaitEnd1, WaitCharge1, C2Settle, C2Lit, WaitC2Lit, Take, Spraying, WaitC2Out };
-enum class SC { WaitC1, C1Settle, C1Lit, Take, Spraying, WaitMarker1, WaitC2, C2Settle, C2Lit, WaitMarker2, Done };
+enum class SH { Start, C1Settle, C1Lit, WaitEnd1, WaitCharge1, WaitC1Out, C2Settle, C2Lit, WaitC2Lit, Take, Spraying, WaitC2Out };
+enum class SC { WaitC1, C1Settle, C1Lit, Take, Spraying, WaitMarker1, WaitOut1, WaitC2, C2Settle, C2Lit, WaitMarker2, Done };
 SH g_sh = SH::Start;
 SC g_sc = SC::WaitC1;
 ue_wrap::CachedObjRef g_c1, g_c2;
@@ -320,6 +333,22 @@ bool g_sprayTold = false;       // the host: the client's spray has been told on
 bool g_c1OutSaid = false;
 bool g_took = false;
 uint32_t g_armSeq = 0;          // the marker count when a wait for a marker began
+bool g_hooked = false;          // the client: its write watch on the fire aspect is set
+
+// CLIENT: the host's end of a fire (the aspect's burning 0) applied onto one of this client's papers, and whether the copy still read
+// burning when it had been: that apply is the edge the verdict is decided at.
+bool g_c1OutApplied = false, g_c1StillBurns = false, g_c2OutApplied = false, g_c2StillBurns = false;
+
+void OnFireWrite(void* prop, uint8_t kind, const uint8_t* bytes, uint8_t len, bool /*join*/) {
+    if (kind != coop::prop_act_fire::kFireKind || len != 1 || bytes[0] != 0) return;
+    if (prop == g_c1.Get()) {
+        g_c1OutApplied = true;
+        g_c1StillBurns = Burning(prop) != 0;
+    } else if (prop == g_c2.Get()) {
+        g_c2OutApplied = true;
+        g_c2StillBurns = Burning(prop) != 0;
+    }
+}
 
 void SHGo(SH s) {
     g_sh = s;
@@ -378,10 +407,8 @@ void SprayHost(coop::net::Session& s) {
         } else if (Burning(c) != 0) {
             Verdict(RV::Outcome::Fail, "the host's C1 still burned when the client's spray ended (%.1f s since it was lit): "
                     "no ray reached it from the client's mirror", BurnedS(g_fire1));
-        } else if (rest != "0") {
-            Verdict(RV::Outcome::Fail, "the client's own C1 still burned when its own spray ended");
         } else {
-            Fact("leg 1: the host's C1 is out and the client's own is out");
+            Fact("leg 1: the host's C1 is out; the client's copy follows the host's state");
             SHGo(SH::WaitCharge1);
         }
         return;
@@ -399,11 +426,20 @@ void SprayHost(coop::net::Session& s) {
             return;
         }
         Fact("leg 1: the client's hand charge %.4f and the host's count %.4f agree", said, count);
+        SHGo(SH::WaitC1Out);
+        return;
+    }
+    case SH::WaitC1Out:
+        // The client's copy of C1 goes out when the host's end of the fire reaches it (the host's state), not by a ray of its own.
+        if (!DC::SeenHas(kSOut1)) {
+            Late(kPeerBoundMs, "the host's end of C1's fire never reached the client's copy");
+            return;
+        }
+        Fact("leg 1: the client's copy of C1 is out by the host's state");
         g_c2.Set(SpawnTarget(me, kPaperCls, kPaperPath, kTargetCm));
         if (!g_c2.Get()) return Invalid("the world refused the second paper's spawn before the host");
         SHGo(SH::C2Settle);
         return;
-    }
     case SH::C2Settle:
         if (AtRest(g_c2, g_eid2, true)) SHGo(SH::C2Lit);
         return;
@@ -446,6 +482,10 @@ void SprayHost(coop::net::Session& s) {
 void SprayClient() {
     void* const me = Local();
     if (!me || !ClientMayStart()) return;
+    if (!g_hooked) {
+        g_hooked = true;
+        coop::prop_act_state::dev::SetOnWrite(&OnFireWrite);
+    }
     const uint8_t own = coop::players::Registry::Get().LocalPeerId();
     double eid = 0.0;
     switch (g_sc) {
@@ -461,7 +501,7 @@ void SprayClient() {
         if (AtRest(g_c1, g_eid1, false)) SCGo(SC::C1Lit);
         return;
     case SC::C1Lit:
-        if (PaperBurns(g_c1, g_fire1, g_eid1)) SCGo(SC::Take);
+        if (CopyBurns(g_c1)) SCGo(SC::Take);
         return;
     case SC::Take:
         if (!g_took) {
@@ -473,9 +513,9 @@ void SprayClient() {
         return;
     case SC::Spraying: {
         if (!SprayEnded(me, g_c1.Get())) return;
-        const int burning = g_c1.Get() ? Burning(g_c1.Get()) : -1;
-        Fact("this client's C1 reads burning=%d at the end of its spray", burning);
-        DC::Say(kSEnd1 + (burning == 0 ? "0" : "1"));
+        Fact("this client's spray ended; its C1 copy reads burning=%d (it goes out by the host's state)",
+             g_c1.Get() ? Burning(g_c1.Get()) : -1);
+        DC::Say(kSEnd1 + std::string("-"));
         SCGo(SC::WaitMarker1);
         return;
     }
@@ -489,9 +529,20 @@ void SprayClient() {
         std::snprintf(line, sizeof(line), "%.4f", a.charge);
         DC::Say(kSCharge + line);
         Fact("the host's spray end reached this hand: charge %.4f", a.charge);
-        SCGo(SC::WaitC2);
+        SCGo(SC::WaitOut1);
         return;
     }
+    case SC::WaitOut1:
+        // The copy goes out when the host's end of the fire reaches it: the host's ray is the extinguish. Decided at that apply.
+        if (!g_c1OutApplied) {
+            Late(kPeerBoundMs, "the host's end of C1's fire never reached this client's copy");
+            return;
+        }
+        if (g_c1StillBurns) return Verdict(RV::Outcome::Fail, "the host's end of C1's fire was applied and this client's copy still burns");
+        Fact("this client's C1 copy reads out by the host's state");
+        DC::Say(kSOut1);
+        SCGo(SC::WaitC2);
+        return;
     case SC::WaitC2:
         if (!NumberAfter(kS2, eid)) {
             Late(kPeerBoundMs, "the host's C2 line never came");
@@ -504,7 +555,7 @@ void SprayClient() {
         if (AtRest(g_c2, g_eid2, false)) SCGo(SC::C2Lit);
         return;
     case SC::C2Lit:
-        if (!PaperBurns(g_c2, g_fire2, g_eid2)) return;
+        if (!CopyBurns(g_c2)) return;
         g_armSeq = FS::LastSprayApplied(0).seq;
         DC::Say(kSLit2);
         SCGo(SC::WaitMarker2);
@@ -515,9 +566,14 @@ void SprayClient() {
             Late(kPeerBoundMs, "the host's spray end never reached this client's mirror of its hand");
             return;
         }
-        const int burning = g_c2.Get() ? Burning(g_c2.Get()) : -1;
-        Fact("the host's spray end reached this client: its C2 reads burning=%d. SPRAY DONE", burning);
-        DC::Say(kSOut2 + (burning == 0 ? "0" : "1"));
+        // The host's end of the fire is its own state message, which may follow the spray's end: decided at its apply onto the copy.
+        if (!g_c2OutApplied) {
+            Late(kPeerBoundMs, "the host's end of C2's fire never reached this client's copy");
+            return;
+        }
+        if (g_c2StillBurns) return Verdict(RV::Outcome::Fail, "the host's end of C2's fire was applied and this client's copy still burns");
+        Fact("the host's spray end reached this client: its C2 reads out by the host's state. SPRAY DONE");
+        DC::Say(kSOut2 + std::string("0"));
         SCGo(SC::Done);
         return;
     }
@@ -780,6 +836,9 @@ void FoamReset() {
     g_eid1 = g_eid2 = 0;
     g_mirrorFired = g_sprayTold = g_c1OutSaid = g_sawFiring = g_took = g_heldSaid = g_damaged = g_pressed = false;
     g_armSeq = g_sawSeq = 0;
+    g_c1OutApplied = g_c1StillBurns = g_c2OutApplied = g_c2StillBurns = false;
+    if (g_hooked) coop::prop_act_state::dev::SetOnWrite(nullptr);
+    g_hooked = false;
     for (bool& r : g_prevReady) r = false;
 }
 

@@ -8,10 +8,11 @@
 // event. A client's damage to its copy asks the host (op 3, AskRunaway): the host judges the sender's budget, reach and
 // the copy and runs the game's own verb, and the thrust lane says the thrust to every peer (op 0).
 //
-// TRANSITIONAL until fire itself is the host's: fire runs on every peer separately, so each peer's own ray is how its fire goes out.
-// Every peer casts the game's ray from its mirror of the sprayer's hand, from the puppet's synced eye along its synced
-// aim, each frame the spray is on (CastRays); an explicit start and end never run the mirror's tick. Once fire is
-// the host's, that change deletes the casts of a non-host peer (CastRays there, and the sprayer's own tick ray on a client).
+// Fire is the host's (coop/props/prop_act_fire), so the HOST casts the game's ray from its mirror of the sprayer's hand, from the
+// puppet's synced eye along its synced aim, each frame the spray is on (CastRays; an explicit start and end never run the
+// mirror's tick); a client casts no mirror ray, and a client's copy of a prop's fire goes out when the host's does. The sprayer's
+// own `extinguishRay` still runs on a client: it does nothing to a carried fire (the copy's own extinguish is cancelled) and is the
+// only extinguisher of one the host does not carry (an NPC, a kerfur, a building, a decal, the toilet, the chip pile, eriePlush).
 #pragma once
 
 #include <cstdint>
