@@ -42,11 +42,21 @@ struct Bound {
 
 std::unordered_map<uint32_t, Bound> g_bound;
 std::unordered_map<uint32_t, uint32_t> g_parkedByEid;   // prop eid -> mound id
-std::unordered_map<Key, std::vector<ue_wrap::CachedObjRef>, KeyHash> g_unbound;   // the save-loaded copies no row has taken
+// A save-loaded copy, as the index holds it: no row has taken it while `taken` is false.
+struct Held {
+    ue_wrap::CachedObjRef ref;
+    ue_wrap::FVector at{};
+    int cls = 0;
+    bool taken = false;
+};
+std::vector<Held> g_held;
+std::unordered_map<Key, std::vector<size_t>, KeyHash> g_byPlace;   // g_held's indexes by exact place bits
+constexpr float kBindRadiusCm = 2.f;   // a row with no exact place binds the nearest unbound copy of its class within this
 size_t g_indexTotal = 0;      // the copies the index began with
 bool g_indexBuilt = false;
 bool g_snapshotDone = false;  // the host's prop snapshot ended in this world
 uint32_t g_world = 0;
+uint32_t g_bindNear = 0;   // rows bound by the radius, with no exact place
 uint32_t g_rows = 0, g_bind = 0, g_spawned = 0, g_spawnFailed = 0, g_dupRows = 0, g_unknownOps = 0, g_buried = 0;
 uint32_t g_pulled = 0, g_pullNoProp = 0, g_lostProp = 0;
 uint32_t g_nameUnresolved = 0;   // spawned copies made with no name: the row's name hash named none of the spawner's items
@@ -87,10 +97,12 @@ void SyncWorld() {
     g_world = gen;
     g_bound.clear();
     g_parkedByEid.clear();
-    g_unbound.clear();
+    g_held.clear();
+    g_byPlace.clear();
     g_indexTotal = 0;
     g_indexBuilt = false;
     g_snapshotDone = false;
+    g_bindNear = 0;
     g_rows = g_bind = g_spawned = g_spawnFailed = g_dupRows = g_unknownOps = g_buried = 0;
     g_pulled = g_pullNoProp = g_lostProp = g_nameUnresolved = 0;
     g_items.clear();
@@ -100,7 +112,8 @@ void SyncWorld() {
     g_afterDrain = false;
 }
 
-// The save-loaded copies this client holds, by place: the game's own list, read once, when the first row of the drain comes.
+// The save-loaded copies this client holds: the game's own list, read once, when the first row of the drain comes. Each is found by
+// its class and the float bits of its place, and, for a row the bits do not find, by the nearest of its class within kBindRadiusCm.
 void BuildIndex() {
     if (g_indexBuilt) return;
     g_indexBuilt = true;
@@ -111,24 +124,46 @@ void BuildIndex() {
     }
     for (void* actor : held) {
         const int cls = D::ClassIndexOf(actor);
-        ue_wrap::FVector at{};
-        if (cls < 0 || !E::TryGetActorLocation(actor, at)) continue;
-        ue_wrap::CachedObjRef ref;
-        ref.Set(actor);
-        g_unbound[KeyOf(cls, at)].push_back(ref);
-        ++g_indexTotal;
+        Held h;
+        if (cls < 0 || !E::TryGetActorLocation(actor, h.at)) continue;
+        h.cls = cls;
+        h.ref.Set(actor);
+        g_byPlace[KeyOf(cls, h.at)].push_back(g_held.size());
+        g_held.push_back(h);
     }
+    g_indexTotal = g_held.size();
 }
 
-void* TakeUnbound(const Key& key) {
-    const auto it = g_unbound.find(key);
-    if (it == g_unbound.end()) return nullptr;
-    while (!it->second.empty()) {
-        const ue_wrap::CachedObjRef ref = it->second.back();
-        it->second.pop_back();
-        if (void* actor = ref.Get()) return actor;
+// The copy a row binds: the one at its exact place bits, else the nearest unbound one of its class within kBindRadiusCm. Null when
+// there is none.
+void* TakeUnbound(int cls, const ue_wrap::FVector& at) {
+    const auto it = g_byPlace.find(KeyOf(cls, at));
+    if (it != g_byPlace.end()) {
+        while (!it->second.empty()) {
+            Held& h = g_held[it->second.back()];
+            it->second.pop_back();
+            if (h.taken) continue;
+            if (void* actor = h.ref.Get()) {
+                h.taken = true;
+                return actor;
+            }
+        }
     }
-    return nullptr;
+    Held* best = nullptr;
+    float bestSq = kBindRadiusCm * kBindRadiusCm;
+    for (Held& h : g_held) {
+        if (h.taken || h.cls != cls) continue;
+        const float dx = h.at.X - at.X, dy = h.at.Y - at.Y, dz = h.at.Z - at.Z;
+        const float sq = dx * dx + dy * dy + dz * dz;
+        if (sq <= bestSq && h.ref.Alive()) {
+            bestSq = sq;
+            best = &h;
+        }
+    }
+    if (!best) return nullptr;
+    best->taken = true;
+    ++g_bindNear;
+    return best->ref.Get();
 }
 
 // The game's own buryItem, once, with the prop's copy.
@@ -185,7 +220,7 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     m.s = row.s;
     m.grab = (row.flags & N::kBuryFlagGrab) != 0;
     m.showItem = (row.flags & N::kBuryFlagShowItem) != 0;
-    void* actor = TakeUnbound(KeyOf(row.cls, m.at));
+    void* actor = TakeUnbound(row.cls, m.at);
     const bool spawned = actor == nullptr;
     if (spawned) {
         coop::bury_apply_latch::Scope latch;
@@ -259,9 +294,9 @@ void ApplyPulled(uint32_t id) {
 void ApplyDrainDone(uint32_t hostRows) {
     BuildIndex();
     std::vector<void*> left;
-    for (auto& kv : g_unbound)
-        for (const ue_wrap::CachedObjRef& ref : kv.second)
-            if (void* actor = ref.Get()) left.push_back(actor);
+    for (Held& h : g_held)
+        if (!h.taken)
+            if (void* actor = h.ref.Get()) left.push_back(actor);
     uint32_t swept = 0;
     const bool valve = g_indexTotal > 0 && left.size() * 2 > g_indexTotal;
     const bool off = SweepOff();   // the red arm: nothing is destroyed
@@ -272,15 +307,18 @@ void ApplyDrainDone(uint32_t hostRows) {
             ++swept;
         }
     }
-    g_unbound.clear();
+    g_held.clear();
+    g_byPlace.clear();
     g_afterDrain = true;
     UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
-            "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u nameUnresolved=%u%s",
+            "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u nameUnresolved=%u nearBound=%u",
             hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
             static_cast<unsigned>(g_rows * sizeof(N::BuryMoundRowPayload)),
             static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(), swept,
-            g_buried, g_pulled, g_pullNoProp, g_lostProp, g_nameUnresolved,
-            valve ? " (the valve: more than half of this client's own mounds found no row, so none is destroyed)" : "");
+            g_buried, g_pulled, g_pullNoProp, g_lostProp, g_nameUnresolved, g_bindNear);
+    if (valve)
+        UE_LOGW("bury: the valve held the sweep: more than half of this client's own mounds (%zu of %zu) found no row, so none is "
+                "destroyed and the world holds two of each", left.size(), g_indexTotal);
     if (g_drainHook) g_drainHook();
     if (g_snapshotDone) OnPropSnapshotComplete();
 }
