@@ -86,7 +86,7 @@ constexpr size_t kSweepPerTick = 100;
 bool g_revealAsked = false, g_revealOk = false;
 uint32_t g_nameUnresolved = 0;   // spawned copies made with no name: the row's name hash named none of the spawner's items
 std::vector<D::ItemName> g_items;   // the spawner's item names, read once per world, when a hash row needs them
-bool g_itemsRead = false, g_nameSaid = false;
+bool g_itemsRead = false, g_itemsSaid = false, g_nameSaid = false;
 uint64_t g_firstRowMs = 0;
 bool g_unknownSaid = false, g_failSaid = false;
 bool g_afterDrain = false;   // the drain-done was applied in this world
@@ -139,7 +139,7 @@ void SyncWorld() {
     g_sweepQueue.clear();
     g_sweepHead = 0;
     g_items.clear();
-    g_itemsRead = g_nameSaid = false;
+    g_itemsRead = g_itemsSaid = g_nameSaid = false;
     g_firstRowMs = 0;
     g_unknownSaid = g_failSaid = false;
     g_afterDrain = false;
@@ -264,14 +264,20 @@ void BuryWhenShown(uint32_t id, uint32_t eid, void* prop) {
     Bury(id, prop);
 }
 
-// A spawned copy's name, from a row that carries its hash: the spawner's own item names, hashed as the host hashed its own. The
-// copy is made either way; a hash that names none is said and counted, and the copy is made with no name.
+// A spawned copy's name, from a row that carries its hash: the spawner's own table of names (its loot and every area's items),
+// hashed as the host hashed its own. The copy is made either way; a hash that names none is said and counted, and the copy is
+// made with no name. The table is read once per world, after a read succeeds; a read that fails is asked again at the next hash row.
+// No row crosses as a hash on the rig's save (its longest name is 21 bytes of the wire's 48), so this path runs only under the dev
+// forcing row; a player-buried item's name is not in the table and resolves only if it is also a loot name.
 std::string ResolveName(const N::BuryMoundRowPayload& row) {
     uint64_t hash = 0;
     if (coop::bury_wire::NameHashOf(row, &hash) && hash != 0) {
         if (!g_itemsRead) {
-            g_itemsRead = true;
-            if (!D::ReadItemNames(g_items)) UE_LOGW("bury: the spawner's item names do not read on this client");
+            g_itemsRead = D::ReadItemNames(g_items);
+            if (!g_itemsRead && !g_itemsSaid) {
+                g_itemsSaid = true;
+                UE_LOGW("bury: the spawner's item names do not read on this client (asked again at the next hash row)");
+            }
         }
         for (const D::ItemName& item : g_items)
             if (item.hash == hash) return item.name;

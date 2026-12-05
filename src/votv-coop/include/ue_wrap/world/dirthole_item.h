@@ -62,8 +62,9 @@ bool Read(void* mound, Mound& out);
 // FNV-1a 64 over `name` encoded as UTF-8. Any thread.
 uint64_t HashName(const std::wstring& name);
 
-// The item names the level's spawners hold (`items` of every live undergroundGarbageSpawner_C: the names its last roll picked
-// from), with their hashes; those that are printable ASCII. False when no spawner or no array reads. Game thread.
+// The item names the level's spawners draw a mound's name from, with their hashes; those that are printable ASCII: the `loot` map's
+// keys of every live undergroundGarbageSpawner_C, and the `items` keys of every area in the gamemode's `allBuriedItemAreas` (the
+// table prepareItems builds a roll from, whatever place the last roll was at). False when no spawner's map reads. Game thread.
 struct ItemName {
     uint64_t hash;
     std::string name;

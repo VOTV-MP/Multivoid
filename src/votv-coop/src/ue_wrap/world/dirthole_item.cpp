@@ -170,8 +170,30 @@ ReadState ReadPartial(void* mound, Mound& out) {
 bool Read(void* mound, Mound& out) { return ReadPartial(mound, out) == ReadState::Whole && out.nameAscii; }
 
 namespace {
-R::InstanceOffset g_itemsOff{L"items"};
+R::InstanceOffset g_lootOff{L"loot"};                 // the spawner's TMap<FName, float>
+R::InstanceOffset g_areasOff{L"allBuriedItemAreas"};  // the gamemode's TArray of buried-item areas
+R::InstanceOffset g_areaItemsOff{L"items"};           // an area's TMap<FName, float>
 constexpr int32_t kMaxItems = 4096;
+
+// The keys of a TMap<FName, float> property: the map is a TSparseArray whose head {data, num, max} sits at the property, each element
+// a TSetElement {FName key, float value, int32 hashNext, int32 hashIndex} of 20 bytes. The 20 is the size of the engine's 4.27
+// TSetElement<TPair<FName, float>>, not read from this build (the table walk of ue_wrap/engine/data_table is measured for an 8-byte
+// value); a cooked default map no entry was removed from has no free slot in it.
+constexpr int32_t kMapElemStride = 20;
+bool AddMapNames(void* obj, R::InstanceOffset& off, std::vector<ItemName>& out) {
+    struct { uint8_t* data; int32_t num, max; } arr{};
+    if (!ReadAt(obj, off, arr) || arr.num < 0 || arr.num > kMaxItems || (arr.num > 0 && !arr.data)) return false;
+    for (int32_t i = 0; i < arr.num; ++i) {
+        R::FName key{};
+        std::memcpy(&key, arr.data + static_cast<size_t>(i) * kMapElemStride, sizeof(key));
+        const std::wstring wide = R::ToString(key);
+        bool ascii = !wide.empty() && wide.size() <= kMaxName;
+        for (wchar_t c : wide)
+            if (c < 0x20 || c > 0x7e) ascii = false;
+        if (ascii) out.push_back({HashName(wide), std::string(wide.begin(), wide.end())});
+    }
+    return true;
+}
 }  // namespace
 
 bool ReadItemNames(std::vector<ItemName>& out) {
@@ -179,22 +201,21 @@ bool ReadItemNames(std::vector<ItemName>& out) {
     OI::DrainAll();
     void* const cls = OI::ClassByName(L"undergroundGarbageSpawner_C");
     if (!cls) return false;
+    // The table a roll draws from: the spawner's `loot` plus the `items` of the buried-item area the roll's place lies in
+    // (prepareItems), so every area's.
     struct Ctx { std::vector<ItemName>* out; bool any; } ctx{&out, false};
     OI::ForEachInstance(cls, [](void* p, void* o, int32_t) {
         auto* x = static_cast<Ctx*>(p);
         if (!o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) return;
-        struct { R::FName* data; int32_t num, max; } arr{};
-        if (!ReadAt(o, g_itemsOff, arr) || arr.num < 0 || arr.num > kMaxItems || (arr.num > 0 && !arr.data)) return;
-        x->any = true;
-        for (int32_t i = 0; i < arr.num; ++i) {
-            const std::wstring wide = R::ToString(arr.data[i]);
-            bool ascii = !wide.empty() && wide.size() <= kMaxName;
-            for (wchar_t c : wide)
-                if (c < 0x20 || c > 0x7e) ascii = false;
-            if (ascii) x->out->push_back({HashName(wide), std::string(wide.begin(), wide.end())});
-        }
+        if (AddMapNames(o, g_lootOff, *x->out)) x->any = true;
     }, &ctx);
-    return ctx.any;
+    if (!ctx.any) return false;
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    struct { void** data; int32_t num, max; } areas{};
+    if (ReadAt(gm, g_areasOff, areas) && areas.num > 0 && areas.num <= kMaxItems && areas.data)
+        for (int32_t i = 0; i < areas.num; ++i)
+            if (areas.data[i] && R::IsLive(areas.data[i])) AddMapNames(areas.data[i], g_areaItemsOff, out);
+    return true;
 }
 
 void* AcOf(void* mound) {
