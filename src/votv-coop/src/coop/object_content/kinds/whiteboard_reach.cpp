@@ -12,6 +12,7 @@
 #include "whiteboard_detail.h"
 
 #include "coop/net/session.h"
+#include "coop/object_content/content_dev.h"
 #include "coop/object_content/content_detail.h"  // IsHost, Sess
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -95,7 +96,7 @@ void ReachTick(uint64_t nowMs) {
     Publish(bodies, g_scratch);
 }
 
-bool Reaches(int slot, Key key) {
+bool ViewReaches(int slot, Key key) {
     if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
     if (slot == 0) return true;
     std::lock_guard<std::mutex> lk(g_mu);
@@ -103,6 +104,11 @@ bool Reaches(int slot, Key key) {
     for (const BoardAt& b : g_boardAt)
         if (b.key == key) return WithinReach(body.known ? &body.at : nullptr, &b.at);
     return false;
+}
+
+bool Reaches(int slot, Key key) {
+    if (dev::Red().reachOff) return true;   // the drill's red (never set in play): every client is within reach
+    return ViewReaches(slot, key);
 }
 
 void ReachSelfTest(const std::function<void(bool, const char*)>& check) {
@@ -119,13 +125,13 @@ void ReachSelfTest(const std::function<void(bool, const char*)>& check) {
     BodyAt bodies[coop::players::kMaxPeers];
     bodies[kSlot].known = true;
     Publish(bodies, boards);
-    check(Reaches(kSlot, kBoard), "a client in the host's view within reach of a known board reaches it");
-    check(!Reaches(kNoBody, kBoard), "a client the view has no place for does not");
-    check(!Reaches(kSlot, kOther), "a board the view does not hold is out of reach");
-    check(Reaches(0, kOther), "the host's own slot is never judged");
+    check(ViewReaches(kSlot, kBoard), "a client in the host's view within reach of a known board reaches it");
+    check(!ViewReaches(kNoBody, kBoard), "a client the view has no place for does not");
+    check(!ViewReaches(kSlot, kOther), "a board the view does not hold is out of reach");
+    check(ViewReaches(0, kOther), "the host's own slot is never judged");
     boards[0].at = ue_wrap::FVector{900.f, 0.f, 0.f};
     Publish(bodies, boards);
-    check(!Reaches(kSlot, kBoard), "a board that has moved out of reach is out of reach");
+    check(!ViewReaches(kSlot, kBoard), "a board that has moved out of reach is out of reach");
     Publish(nullptr, std::vector<BoardAt>{});   // the view is the host's to refill: the test leaves none
     g_stale = true;
 }

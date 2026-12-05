@@ -7,8 +7,15 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/shelter_spot.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
+#include "coop/session/teleport_client.h"
+
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <cmath>
 
 namespace coop::dev::content_proof::detail {
 namespace {
@@ -17,6 +24,10 @@ bool g_named[kMaxBoards] = {};     // the host named the board's key
 bool g_known[kMaxBoards] = {};     // and it resolves here: PKnown was said
 bool g_armed[kMaxBoards] = {};     // the pen goes down at the next free of the board's claim
 bool g_variantSaid = false;
+// CmdFar: where the teleport was aimed, until the body reads there.
+constexpr float kLandedCm = 150.f;
+bool g_farPending = false;
+ue_wrap::FVector g_farAt{};
 
 }  // namespace
 
@@ -53,6 +64,9 @@ void ClientCommand(coop::net::Session& s, const Ev& e) {
     case CmdLoad:
         Fact("fan-out running on the host: this client may rejoin now");
         return;
+    case CmdFar:
+        ClientGoFar(s);
+        return;
     default:
         return;
     }
@@ -68,8 +82,41 @@ void ClientOwnEvent(coop::net::Session& s, const Ev& e) {
     if (e.code >= PKnown && e.code <= PCopyHeld) Report(s, e);
 }
 
+// The game's own teleport onto the base bed's stand, the spot the death revive and the director's stage put a player at (a
+// NavMesh floor clear of the capsule, 770 m of forest from the KPP gate where a fresh game's boards stand). Never a raw
+// TeleportTo onto a computed offset.
+void ClientGoFar(coop::net::Session&) {
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me) return Invalid("no local player to move");
+    const coop::shelter_spot::Target bed = coop::shelter_spot::Choose(me);
+    if (bed.kind != coop::shelter_spot::Kind::Bed)
+        return Invalid("no base bed to stand at (the stand chosen was %s): the client cannot be put far from the boards",
+                       coop::shelter_spot::KindName(bed.kind));
+    g_farAt = ue_wrap::FVector{bed.x, bed.y, bed.z};
+    if (!coop::teleport_client::ApplyLocally({bed.x, bed.y, bed.z, 0.f, 0.f, 0.f}))
+        return Invalid("the game's teleport to the base bed reported failure");
+    g_farPending = true;
+    Fact("teleporting to the base bed (%.0f, %.0f, %.0f), far from the boards", static_cast<double>(bed.x),
+         static_cast<double>(bed.y), static_cast<double>(bed.z));
+}
+
+// The teleport call reports the call, not the landing: the body is read until it stands at the stand (nothing announces it).
+void ClientFarTick(coop::net::Session& s) {
+    if (!g_farPending) return;
+    void* const me = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    if (!me || !ue_wrap::engine::TryGetActorLocation(me, at)) return;
+    if (std::hypot(at.X - g_farAt.X, at.Y - g_farAt.Y) > kLandedCm) return;
+    g_farPending = false;
+    Ev moved;
+    moved.code = PMoved;
+    Report(s, moved);
+    Fact("stands at the base bed");
+}
+
 void ClientTick(coop::net::Session& s) {
     ForgeTick(s);
+    ClientFarTick(s);
     if (!coop::net_pump::HasAnnouncedWorldReady() ||
         coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle ||
         coop::players::Registry::Get().LocalPeerId() == 0xFF)
@@ -95,6 +142,7 @@ void ClientTick(coop::net::Session& s) {
 void ClientOnDisconnect() {
     for (int k = 0; k < kMaxBoards; ++k) g_named[k] = g_known[k] = g_armed[k] = false;
     g_variantSaid = false;
+    g_farPending = false;
 }
 
 }  // namespace coop::dev::content_proof::detail

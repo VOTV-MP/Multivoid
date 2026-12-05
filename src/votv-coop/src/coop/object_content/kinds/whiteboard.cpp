@@ -149,6 +149,7 @@ void* SurfaceOf(Key key) { return impl::SurfaceOfKey(key); }
 bool KeyOf(void* surface, Key& out) { return impl::KeyOfSurface(surface, out); }
 bool ClaimKeyOf(Key key, wchar_t* out, size_t cap) { return impl::ClaimKeyOf(key, out, cap); }
 bool ParseClaimKey(const wchar_t* claimKey, Key& key) { return impl::ParseClaimKey(claimKey, key); }
+bool InView(int slot, Key key) { return impl::ViewReaches(slot, key); }
 }  // namespace drill
 
 }  // namespace coop::object_content::whiteboard

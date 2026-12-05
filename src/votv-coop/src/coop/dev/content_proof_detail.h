@@ -30,7 +30,7 @@ inline constexpr uint64_t kJoinBoundMs = 900000;
 inline constexpr int kSettleFrames = 5;
 
 enum class Leg : uint8_t { Off, Board, Claim, Cross, ClaimJoin, Handoff, Cap, Share, Hostile };
-enum class Arm : uint8_t { Off, NonHolder, Ihdr, Interlace, Trailing, Ancillary, Grammar, SecondBoard, Decode, Revoked };
+enum class Arm : uint8_t { Off, NonHolder, Ihdr, Interlace, Trailing, Ancillary, Grammar, SecondBoard, Decode, Revoked, Reach };
 Leg CurrentLeg();
 Arm CurrentArm();
 bool On();
@@ -50,6 +50,7 @@ enum Code : uint8_t {
     CmdForge,        // k, aux = Arm: send the host the picture that arm names
     CmdEnd,          // the host said its verdict: stop
     CmdLoad,         // the share leg's fan-out runs on the host: the client says so (the rig's rejoin marker, read in its log)
+    CmdFar,          // the client goes to the base bed, far from the boards (the game's teleport), and says PMoved when it stands there
     // reports of a peer (who = its slot; 0 the host's own lane)
     PKnown = 20,     // k: the board resolves here
     PVariant,        // aux: 1 when claims_ignore_end is set on this client
@@ -66,11 +67,12 @@ enum Code : uint8_t {
     PEndedHere,      // k: the host ended this peer's claim after its bound
     PRefusedHere,    // k, aux: the host refused this peer's claim for that reason
     PUpDone,         // k, aux: a pen-up ran; 1 when the lane armed a picture
-    PForgeEnd,       // aux: a forged send ended; rev: 1 when the host applied it
+    PForgeEnd,       // aux: the bulk transfer's reason the forged send ended for; rev: 1 when the host applied it
     PInvalid,        // this client cannot go on (its own [CONTENT-DRILL] line says why)
     PCopyEnded,      // k: a copy of the host's picture ended without applying (its gate is settled)
     PRowHeld,        // k: a claim row of board k was held back from this peer's mirror (content_hold_claim_rows_ms took)
     PCopyHeld,       // k: the host's picture of board k was held back from its apply (content_hold_copy_ms took)
+    PMoved,          // this client stands at the bed anchor now (CmdFar done)
     // events of the host's own (who = 0)
     HApplied = 50,   // k, rev, slot = author, crc: the host applied a picture and read its board back after the settle
     HRead,           // k, rev = the judge's tag, crc: a read of the host's board the judge asked for
@@ -171,7 +173,7 @@ void ClearSteps();
 
 // ---- the hostile bytes (content_proof_forge.cpp) ----
 
-// The picture `arm` sends from a valid capture `base`: the valid bytes themselves for NonHolder and Revoked.
+// The picture `arm` sends from a valid capture `base`: the valid bytes themselves for NonHolder, Revoked and Reach.
 std::vector<uint8_t> Forged(Arm arm, const std::vector<uint8_t>& base);
 
 // ---- the legs ----
@@ -182,7 +184,12 @@ void LegsReset();
 void HostileBegin(coop::net::Session& s);
 void HostileJudge(coop::net::Session& s, const Ev& e);
 void HostileReset();
+// The host's tick of the reach arm: the lane's view of the moved client is waited on, then the claim is tried.
+void HostileTick(coop::net::Session& s);
 void ClientForge(coop::net::Session& s, int k, Arm arm);
+// CLIENT: CmdFar. The game's own teleport onto the base bed's checked stand; ClientFarTick says PMoved once the body reads there.
+void ClientGoFar(coop::net::Session& s);
+void ClientFarTick(coop::net::Session& s);
 // The client sends its forged pictures one at a time, the next on the previous one's end.
 void ForgeTick(coop::net::Session& s);
 // A client's own lane event: reported to the host, and the pen-down an armed board waits for.

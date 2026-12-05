@@ -71,6 +71,7 @@ struct Reds {
     bool holderOff = false;       // HOST: the writer rule is not asked
     bool capOff = false;          // HOST: the whiteboard class has no age cap
     bool onePerSlotOff = false;   // HOST: the whiteboard class has no cap of rows a peer holds
+    bool reachOff = false;        // HOST: the whiteboard's reach judge says every client is within reach
     bool revOff = false;          // CLIENT: no pen-down waits for the host's copy
     bool gateOpenOff = false;     // CLIENT: a copy that ended without applying does not open the gate
     bool relayRaw = false;        // CLIENT: the picture sent has its image data in two chunks; HOST: the client's bytes are sent on
@@ -101,9 +102,10 @@ void ClearHeldCopies();
 
 // This peer sends `bytes` as the picture of the object `key` of `kind` to `slot` (0 the host), the meta carrying `metaRev`, the
 // way the lane's own sender does and with no claim, no capture and no judgement of its own. `onEnd(true)` when the receiver
-// applied it, `onEnd(false)` for any other end. False when no sender is up. Raw by design: the host's announce of the revision
+// applied it, `onEnd(false, reason)` for any other end, `reason` the bulk transfer's own number for it (0 when applied). False
+// when no sender is up. Raw by design: the host's announce of the revision
 // that the lane's own sender adds is not sent (a drill that needs it calls HostAnnounce).
-bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t> bytes, std::function<void(bool)> onEnd);
+bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t> bytes, std::function<void(bool, uint8_t)> onEnd);
 // HOST: tell `slot` the host's revision of the object is `rev` (a free that ends no row), as it does a joiner.
 bool HostAnnounce(int slot, Kind kind, Key key, uint32_t rev);
 // HOST: the object's revision moves as if a picture had been applied, and its fan-out to every ready peer is owed.

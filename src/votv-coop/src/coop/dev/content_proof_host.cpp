@@ -5,16 +5,19 @@
 #include "content_proof_detail.h"
 
 #include "coop/net/session.h"
+#include "coop/object_content/kinds/whiteboard.h"
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/world_identity.h"
 
+#include <cstdio>
+
 namespace coop::dev::content_proof::detail {
 namespace {
 
-enum class St : uint8_t { WaitWorld, WaitPeers, WaitBoards, WaitKnown, Run };
+enum class St : uint8_t { WaitWorld, WaitPeers, WaitBoards, WaitKnown, WaitNear, Run };
 St g_st = St::WaitWorld;
 uint64_t g_stepAt = 0;
 bool g_known[coop::players::kMaxPeers][kMaxBoards] = {};
@@ -57,6 +60,25 @@ bool KnownEverywhere(int n) {
 
 void SendKeyOf(coop::net::Session& s, int k) {
     for (int slot = 1; slot <= ClientsNeeded(); ++slot) SendKey(s, slot, k, KeyOfBoard(k));
+}
+
+// The legs whose clients claim a board or send a picture to it, and so must stand within the whiteboard's reach (8 m) of it:
+// the share's clients only receive, and the claimjoin's joiner is placed by its own join.
+bool ClientsReach() { return CurrentLeg() != Leg::Share && CurrentLeg() != Leg::ClaimJoin; }
+
+// Every client that claims or draws stands within reach of every board, as the host's lane sees it (the view its claim
+// validator and its picture admit judge by). The boards ring the host's camera at 1.5 m, and a fresh game places a joiner at the
+// host's own start point, so this holds on arrival; a run that starts elsewhere says so here instead of failing a rule it never
+// reached. Names the first client and board that do not.
+bool NearEverywhere(int& slotOut, int& boardOut) {
+    for (int slot = 1; slot <= ClientsNeeded(); ++slot)
+        for (int k = 0; k < BoardsWanted(); ++k)
+            if (!coop::object_content::whiteboard::drill::InView(slot, KeyOfBoard(k))) {
+                slotOut = slot;
+                boardOut = k;
+                return false;
+            }
+    return true;
 }
 
 }  // namespace
@@ -116,12 +138,26 @@ void HostTick(coop::net::Session& s) {
             g_stepAt = Now();
         }
         if (g_keysSent >= BoardsWanted() && KnownEverywhere(BoardsWanted()) && (ClientsNeeded() == 0 || g_variantSeen)) {
-            Go(St::Run);
-            LegsBegin(s);
+            Go(St::WaitNear);
         } else {
             Late(kBoundMs, "a client never resolved the boards");
         }
         return;
+    case St::WaitNear: {
+        // The lane's view of where a client stands is read again every 250 ms and nothing announces its change, so it is read
+        // here each tick until it holds every client within reach.
+        int slot = 0, board = 0;
+        if (!ClientsReach() || NearEverywhere(slot, board)) {
+            Go(St::Run);
+            LegsBegin(s);
+            return;
+        }
+        char why[160];
+        std::snprintf(why, sizeof(why), "client %d never stood within 8 m of board %d in the host's view (the boards ring the host)", slot,
+                      board);
+        Late(kBoundMs, why);
+        return;
+    }
     case St::Run:
         return;
     }

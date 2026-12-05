@@ -6,6 +6,7 @@
 #include "content_proof_detail.h"
 
 #include "coop/interactables/device_occupancy.h"
+#include "coop/net/bulk/bulk_wire.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
@@ -27,6 +28,7 @@ struct State {
     int st = 0;
     int strikes = 0, decodeRefused = 0;
     bool refused = false, freed = false;
+    bool moved = false, claimRefused = false;   // reach: the client stands at the bed; its claim was refused by the validator
 };
 State g_h;
 
@@ -52,6 +54,7 @@ const char* NameOf(Arm arm) {
     case Arm::SecondBoard: return "secondboard";
     case Arm::Decode: return "decode";
     case Arm::Revoked: return "revoked";
+    case Arm::Reach: return "reach";
     default: return "?";
     }
 }
@@ -62,14 +65,27 @@ std::vector<std::vector<uint8_t>> g_queue;
 size_t g_next = 0;
 int g_board = 0;
 bool g_inFlight = false, g_ended = false;
-uint32_t g_endedOk = 0;
+uint32_t g_endedOk = 0, g_endedReason = 0;
 
 }  // namespace
 
 void HostileBegin(coop::net::Session& s) {
     Fact("hostile arm '%s'", NameOf(CurrentArm()));
     if (CurrentArm() == Arm::NonHolder) SendCmd(s, kClient, CmdForge, 0, static_cast<uint32_t>(Arm::NonHolder));
+    else if (CurrentArm() == Arm::Reach) SendCmd(s, kClient, CmdFar, 0);
     else SendCmd(s, kClient, CmdDown, 0);
+}
+
+// The reach arm: the client is far (it says so) and the lane's own view has it far (the claim validator and the picture's admit
+// judge by that view, refreshed every 250 ms and announced by nothing, so it is read each tick); only then is the claim tried,
+// and a claim judged against a stale near view is never what the leg measures.
+void HostileTick(coop::net::Session& s) {
+    State& h = g_h;
+    if (CurrentArm() != Arm::Reach || !h.moved || h.st != 0) return;
+    if (WBK::drill::InView(kClient, KeyOfBoard(0))) return;
+    h.st = 1;
+    Fact("reach: the lane's view has the client more than 8 m from the board; its claim is tried");
+    SendCmd(s, kClient, CmdDown, 0);
 }
 
 void HostileJudge(coop::net::Session& s, const Ev& e) {
@@ -127,6 +143,30 @@ void HostileJudge(coop::net::Session& s, const Ev& e) {
                 Fail("secondboard: the second claim was refused for the reason %u, not the class cap", e.aux);
         }
         return;
+    case Arm::Reach:
+        if (e.code == PMoved && e.who == kClient) {
+            h.moved = true;
+        } else if (granted) {
+            Fail("reach: the claim of a board more than 8 m from its player was granted");
+        } else if (e.code == CRefused && e.slot == kClient && e.k == 0) {
+            if (e.aux != coop::net::claim_refusal::kUnknownClass)
+                return Fail("reach: the far claim was refused for the reason %u, not the class validator's (unknown class)", e.aux);
+            h.claimRefused = true;
+            SendCmd(s, kClient, CmdForge, 0, static_cast<uint32_t>(arm));
+        } else if (e.code == HRefused && e.slot == kClient) {
+            // A refusal at the apply (the writer rule, the object) is a picture the admit let through.
+            Fail("reach: the far client's picture passed the admit and was refused at the apply (code %u)", e.aux);
+        } else if (e.code == HStruck && e.slot == kClient) {
+            Fail("reach: the far client's picture earned a strike (code %u): a refusal by reach is no strike", e.aux);
+        } else if (e.code == PForgeEnd && e.who == kClient) {
+            if (!h.claimRefused) return Fail("reach: the picture was sent before the claim was refused");
+            if (e.rev == 1) return Fail("reach: the host applied the far client's picture");
+            if (e.aux != static_cast<uint32_t>(coop::net::bulk::Reason::SinkRefused))
+                return Fail("reach: the far picture ended for the bulk reason %u, not the sink's refusal", e.aux);
+            Pass("reach: a client more than 8 m from the board had its claim refused by the class validator (unknown class) and its "
+                 "picture refused at the admit, and nothing was applied");
+        }
+        return;
     case Arm::Revoked:
         if (granted && h.st == 0) {
             h.st = 1;
@@ -157,7 +197,7 @@ void ClientForge(coop::net::Session&, int k, Arm arm) {
     g_next = 0;
     g_board = k;
     g_inFlight = g_ended = false;
-    g_endedOk = 0;
+    g_endedOk = g_endedReason = 0;
     if (arm == Arm::Grammar) {
         // Three that are not a PNG, then a valid one: the host's third strike must end this client before that one applies.
         for (int i = 0; i < 3; ++i) g_queue.push_back(Forged(arm, base));
@@ -176,7 +216,7 @@ void ForgeTick(coop::net::Session& s) {
         g_inFlight = false;
         Ev done;
         done.code = PForgeEnd;
-        done.aux = static_cast<uint32_t>(g_next);
+        done.aux = g_endedReason;
         done.rev = g_endedOk;
         Report(s, done);
     }
@@ -184,8 +224,9 @@ void ForgeTick(coop::net::Session& s) {
     g_ended = false;
     g_inFlight = true;
     const size_t at = g_next++;
-    if (!OCD::SendRaw(0, WBK::kKind, KeyOfBoard(g_board), 0, g_queue[at], [](bool ok) {
+    if (!OCD::SendRaw(0, WBK::kKind, KeyOfBoard(g_board), 0, g_queue[at], [](bool ok, uint8_t reason) {
             g_endedOk = ok ? 1u : 0u;
+            g_endedReason = reason;
             g_ended = true;
         }))
         Invalid("the sender is not up for the forged picture");

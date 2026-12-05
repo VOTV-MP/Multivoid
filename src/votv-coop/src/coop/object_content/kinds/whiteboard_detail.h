@@ -56,8 +56,10 @@ bool WithinReach(const ue_wrap::FVector* body, const ue_wrap::FVector* board);
 void ReachTick(uint64_t nowMs);
 void NoteReachStale();
 // Any thread: whether `slot`'s player, in the host's view, is within reach of the board `key` names. The host's own slot always
-// is; a player or board the view does not hold is not.
+// is; a player or board the view does not hold is not. The drill's red (content_reach_off) makes it true for every client.
 bool Reaches(int slot, Key key);
+// The same judgement of the view alone, the red not asked: what the drill waits on to know the lane's view has caught up.
+bool ViewReaches(int slot, Key key);
 // The pure cases of the above, for the lane's boot selftest.
 void ReachSelfTest(const std::function<void(bool, const char*)>& check);
 

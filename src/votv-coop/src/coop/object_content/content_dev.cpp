@@ -126,6 +126,7 @@ const Reds& Red() {
         r.holderOff = coop::config::ResolveFlag(coop::config_registry::rows::content_holder_off);
         r.capOff = coop::config::ResolveFlag(coop::config_registry::rows::content_cap_off);
         r.onePerSlotOff = coop::config::ResolveFlag(coop::config_registry::rows::content_one_per_slot_off);
+        r.reachOff = coop::config::ResolveFlag(coop::config_registry::rows::content_reach_off);
         r.revOff = coop::config::ResolveFlag(coop::config_registry::rows::content_rev_off);
         r.gateOpenOff = coop::config::ResolveFlag(coop::config_registry::rows::content_gate_open_off);
         r.relayRaw = coop::config::ResolveFlag(coop::config_registry::rows::content_relay_raw);
@@ -139,12 +140,12 @@ const Reds& Red() {
     return reds;
 }
 
-bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t> bytes, std::function<void(bool)> onEnd) {
+bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t> bytes, std::function<void(bool, uint8_t)> onEnd) {
     namespace B = coop::net::bulk;
     auto picture = std::make_shared<const B::Bytes>(std::move(bytes));
     const B::Handle h = detail::send::SendTo(slot, detail::BoardKey{kind, key}, metaRev, std::move(picture),
                                              [onEnd](B::Handle, const B::SendStatus& st) {
-                                                 if (onEnd) onEnd(st.state == B::SendState::Done);
+                                                 if (onEnd) onEnd(st.state == B::SendState::Done, static_cast<uint8_t>(st.reason));
                                              });
     return h.Valid();
 }

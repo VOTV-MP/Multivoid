@@ -203,7 +203,8 @@ Arm CurrentArm() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::content_hostile);
         return v == "nonholder" ? Arm::NonHolder : v == "ihdr" ? Arm::Ihdr : v == "interlace" ? Arm::Interlace
              : v == "trailing" ? Arm::Trailing : v == "ancillary" ? Arm::Ancillary : v == "grammar" ? Arm::Grammar
-             : v == "secondboard" ? Arm::SecondBoard : v == "decode" ? Arm::Decode : v == "revoked" ? Arm::Revoked : Arm::Off;
+             : v == "secondboard" ? Arm::SecondBoard : v == "decode" ? Arm::Decode : v == "revoked" ? Arm::Revoked
+             : v == "reach" ? Arm::Reach : Arm::Off;
     }();
     return arm;
 }

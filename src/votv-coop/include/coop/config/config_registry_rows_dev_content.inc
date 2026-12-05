@@ -5,14 +5,16 @@
 // lane fail at an event the leg that judges that rule waits for, and that leg says FAIL.
 
 CFG_ENUM(content_hostile, "content_hostile", "dev", "off",
-    "off|nonholder|ihdr|interlace|trailing|ancillary|grammar|secondboard|decode|revoked", "VOTVCOOP_CONTENT_HOSTILE",
+    "off|nonholder|ihdr|interlace|trailing|ancillary|grammar|secondboard|decode|revoked|reach", "VOTVCOOP_CONTENT_HOSTILE",
     "Arm of content_drill=hostile_wb (BOTH peers, the same value; one client; each arm is its own life): what the client sends "
     "the host and what the host must do. nonholder: a valid picture from a peer holding no claim is refused as not the writer and "
     "the host's board is sent back. ihdr: a picture whose header names another resolution than the board's is a strike. "
     "interlace: an interlaced PNG is a strike. trailing: bytes after the last chunk are a strike. ancillary: a chunk the game's "
     "encoder never writes is a strike. grammar: three pictures that are not a PNG end the client (MV-H39). secondboard: a claim "
     "of a second board is refused by the claim class. decode: five pictures that pass the structure walk and fail to decode, the "
-    "fifth a strike. revoked: a picture sent after the host ended the holder's claim is refused as not the writer.")
+    "fifth a strike. revoked: a picture sent after the host ended the holder's claim is refused as not the writer. reach: the "
+    "client is moved to the base bed, more than 8 m from the board, and claims it and sends its picture: the claim is refused by the "
+    "class's validator (reason unknown class) and the picture at the admit, as out of reach.")
 CFG_INT(wb_cap_sec, "wb_cap_sec", "dev", 0, 0, 3600, "VOTVCOOP_WB_CAP_SEC",
     "Developer knob of the content drill's cap leg (the HOST, read at boot): the whiteboard class's age cap in seconds, in place "
     "of the product's 300. 0: the product's number.")
@@ -34,6 +36,9 @@ CFG_FLAG(content_cap_off, "content_cap_off", "dev", false, "VOTVCOOP_CONTENT_CAP
 CFG_FLAG(content_one_per_slot_off, "content_one_per_slot_off", "dev", false, "VOTVCOOP_CONTENT_ONE_PER_SLOT_OFF",
     "Developer red arm of the hostile_wb arm secondboard (the HOST): never set. A peer may hold several boards, and the leg says "
     "FAIL on the second board's grant.")
+CFG_FLAG(content_reach_off, "content_reach_off", "dev", false, "VOTVCOOP_CONTENT_REACH_OFF",
+    "Developer red arm of the hostile_wb arm reach (the HOST): never set. The whiteboard's reach judge says every client is "
+    "within reach, and the leg says FAIL when the far client's claim is granted.")
 CFG_FLAG(content_rev_off, "content_rev_off", "dev", false, "VOTVCOOP_CONTENT_REV_OFF",
     "Developer red arm of the handoff leg (the CLIENTS): never set. A pen-down is not held back while the host's copy of the "
     "board is owed, and the leg says FAIL on the pen-down that ran before the copy applied.")

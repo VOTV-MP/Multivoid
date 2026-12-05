@@ -439,6 +439,7 @@ void HostLegJudge(coop::net::Session& s, const Ev& e) {
 // seconds have passed since the grant. It decides nothing: the verdict is the host's apply of that picture with no request before it.
 void LegsTick(coop::net::Session& s) {
     if (CurrentLeg() == Leg::Share) return ShareTick(s);
+    if (CurrentLeg() == Leg::Hostile) return HostileTick(s);
     if (CurrentLeg() != Leg::Cap) return;
     CapState& c = g_cp;
     if (c.grants == 0 || c.capSeen || c.stimulus || Now() < c.stimulusAt) return;

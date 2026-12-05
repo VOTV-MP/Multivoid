@@ -33,11 +33,13 @@ void OnWorldChange();
 
 namespace drill {
 // [dev] What the content drill reads of the boards: the drawing surface a key names (null when this peer has none), the key a
-// surface is known by (false for a board with no prop key), and the claim key string of a board key.
+// surface is known by (false for a board with no prop key), the claim key string of a board key, and whether the host's
+// published view puts `slot`'s player within reach of the board (the reach red not asked).
 void* SurfaceOf(Key key);
 bool KeyOf(void* surface, Key& out);
 bool ClaimKeyOf(Key key, wchar_t* out, size_t cap);
 bool ParseClaimKey(const wchar_t* claimKey, Key& key);
+bool InView(int slot, Key key);
 }  // namespace drill
 
 }  // namespace coop::object_content::whiteboard
