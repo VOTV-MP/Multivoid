@@ -16,6 +16,8 @@
 
 #include "coop/world/bury/bury_wire.h"
 
+#include "ue_wrap/actors/save_record.h"
+
 #include <cstdint>
 
 namespace coop::net {
@@ -41,5 +43,15 @@ bool OnRefused(const coop::bury_wire::Answer& answer);
 
 // The session's end: says the counts, and forgets them and the open requests.
 void OnDisconnect();
+
+// DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill_use, and the hostile drill, coop/dev/hostile_drill_bury_use), game thread: a use
+// of the hole `holeId` with `record` as its carried item, and a fill of it by the prop `ballEid`, each sent as the lane sends its own and
+// held as an open request (no pledge): the request id, or 0 when the link refused it. The count of fills this session asked, the lane's
+// own included. A hook told of each admitted answer to this client's use or fill, before the lane acts on it.
+uint32_t SendUse(uint32_t holeId, const ue_wrap::save_record::SaveRecord& record);
+uint32_t SendFill(uint32_t holeId, uint32_t ballEid);
+uint32_t FillsAsked();
+using AnswerHook = void (*)(uint32_t requestId, bool consumed, uint8_t reason);
+void SetAnswerHook(AnswerHook hook);
 
 }  // namespace coop::bury_use_client

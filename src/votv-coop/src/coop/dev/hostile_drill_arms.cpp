@@ -73,7 +73,7 @@ Arm ArmOf() {
              : v == "dingus_report"          ? Arm::Dingus
              : v == "kdress_ask"             ? Arm::Kdress
              : v == "bucket_ask"             ? Arm::Bucket
-             : v == "bury_dig"               ? Arm::Bury
+             : v == "bury_dig" || v == "bury_use" ? Arm::Bury
                                           : Arm::Off;
     }();
     return a;
@@ -277,6 +277,7 @@ bool TickFamilyHost(coop::net::Session* s) {
     const dingus::Arm dingusArm = DingusArmOf();
     const kdress::Arm kdressArm = KdressArmOf();
     const bucket::Arm bucketArm = BucketArmOf();
+    const bury::Arm buryArm = BuryArmOf();
     const chat::Arm chatArm = ArmOf() == Arm::ChatIllFormed ? chat::Arm::ChatIllFormed
                             : ArmOf() == Arm::ChatFlood     ? chat::Arm::ChatFlood
                                                             : chat::Arm::None;
@@ -289,6 +290,7 @@ bool TickFamilyHost(coop::net::Session* s) {
     else if (dingusArm != dingus::Arm::None) dingus::TickHostJudge(s, dingusArm);
     else if (kdressArm != kdress::Arm::None) kdress::TickHostJudge(s, kdressArm);
     else if (bucketArm != bucket::Arm::None) bucket::TickHostJudge(s, bucketArm);
+    else if (buryArm != bury::Arm::None)     bury::TickHost(*s, buryArm);
     else if (IsWalkArm())                    walk::TickHostJudge(s, WalkArmOf());  // host counts its own walks
     else if (handArm != hand::Arm::None)     hand::TickHostJudge(s, handArm);
     else if (latestArm != latest::Arm::None) latest::TickHostJudge(s, latestArm);

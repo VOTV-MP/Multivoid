@@ -37,6 +37,7 @@ std::unordered_map<uint32_t, Copy> g_copies;
 std::unordered_set<uint32_t> g_expiredIds;   // rows refused for having no life left: the host was sent that id, so its end is not a stranger's
 BornHook g_bornHook = nullptr;
 DrainDoneHook g_drainHook = nullptr;
+GoneHook g_goneHook = nullptr;
 uint32_t g_world = 0;
 uint32_t g_rows = 0, g_dup = 0, g_expired = 0, g_failed = 0, g_gone = 0, g_unknown = 0;
 bool g_unknownSaid = false, g_failSaid = false;
@@ -110,6 +111,7 @@ void ApplyGone(uint32_t id) {
         return;
     }
     if (void* actor = it->second.actor.Get()) E::DestroyActor(actor);
+    if (g_goneHook) g_goneHook(id);
     g_copies.erase(it);
     ++g_gone;
 }
@@ -160,6 +162,8 @@ bool DrainApplied() { return g_drainApplied; }
 void SetBornHook(BornHook hook) { g_bornHook = hook; }
 
 void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
+
+void SetGoneHook(GoneHook hook) { g_goneHook = hook; }
 
 void DigestHeld(uint32_t& count, uint64_t& digest) {
     count = 0;

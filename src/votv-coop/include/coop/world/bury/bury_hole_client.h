@@ -40,6 +40,9 @@ using BornHook = void (*)(uint32_t id, void* actor);
 using DrainDoneHook = void (*)(uint32_t rows);
 void SetBornHook(BornHook hook);
 void SetDrainDoneHook(DrainDoneHook hook);
+// The host's end of a hole copy this client held, told after the copy is destroyed (the id the host named it by).
+using GoneHook = void (*)(uint32_t id);
+void SetGoneHook(GoneHook hook);
 void DigestHeld(uint32_t& count, uint64_t& digest);
 uint64_t HoleHash(uint32_t id, const float (&place)[3]);
 uint32_t FailedCopies();

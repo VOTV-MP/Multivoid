@@ -266,7 +266,7 @@ CFG_FLAG(bury_probe, "bury_probe", "dev", false, "VOTVCOOP_BURY_PROBE",
     "SphereOverlapActors (radius 50, Pawn, class mainPlayer_C) at each puppet finds it. Reads only, nothing on the wire. "
     "Lines tagged bury-probe; the host says 'rig: VERDICT bury-probe DONE' once the spawner, the susDirtHole, two mounds "
     "and two overlap lines are said, or 'rig: VERDICT bury-probe INVALID -- <what is missing>' 300 s after its world-ready.")
-CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal", "VOTVCOOP_BURY_DRILL",
+CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal|fill|fill_thrown|bury", "VOTVCOOP_BURY_DRILL",
     "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "
     "copy's class, place bits and name hash and the HOST says 'rig: VERDICT bury-drill PASS|FAIL' at that report (red "
@@ -283,7 +283,12 @@ CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pul
     "bury_pulled_off). dig_reveal -- the CLIENT walks to a mound of the host's with its director, takes a shovel and swings at it; the "
     "dig is asked of the host, and the client says PASS when the host's hole is told, the mound has ended and the host's loot prop is "
     "bound here (red bury_client_choke_off). The join arm also judges the holes: the host digs one itself before the client joins, and at "
-    "its hole drain-done the client reports its holes' count and digest to the host (red bury_hole_drain_off). It MUTATES the world.")
+    "its hole drain-done the client reports its holes' count and digest to the host (red bury_hole_drain_off). fill / fill_thrown / bury -- the host "
+    "digs a hole once the client is world-ready; the client walks to its copy with its director, takes a dirtball (a brick for bury) into "
+    "its hand and uses it on the hole (fill_thrown: throws it with throwHoldingProp), which the host runs for it. fill says PASS when the "
+    "hole has ended here and the dirtball is gone from the hand (red bury_consumed_off); fill_thrown when the hole has ended, naming "
+    "which path ended it (red bury_fill_ask_off); bury continues as pulled does, from the client's hidden prop copy to the mound's end "
+    "(red bury_pulled_off). It MUTATES the world.")
 CFG_FLAG(bury_row_place_off, "bury_row_place_off", "dev", false, "VOTVCOOP_BURY_ROW_PLACE_OFF",
     "Developer red arm of the bury drill's mound_cross arm: never set; the client. A mound copy the lane spawns for a row stands "
     "50 cm off the row's place, so the host's compare of the report must say 'rig: VERDICT bury-drill FAIL'.")
@@ -321,9 +326,9 @@ CFG_FLAG(bury_hole_drain_off, "bury_hole_drain_off", "dev", false, "VOTVCOOP_BUR
     "joiner holds one hole fewer than the drain owed and the host must say 'rig: VERDICT bury-drill FAIL' at the client's report.")
 CFG_FLAG(bury_fill_ask_off, "bury_fill_ask_off", "dev", false, "VOTVCOOP_BURY_FILL_ASK_OFF",
     "Developer red arm of the bury drill's fill_thrown arm: never set; the client. A thrown dirtball that overlaps a hole copy asks the "
-    "host for nothing (the client's overlap is still cancelled), so the hole fills only if the host's own physics did it; if it did not, "
-    "the arm says 'rig: VERDICT bury-drill FAIL' at the host's HoleGone, and if it did the arm says INVALID, naming that the host's own "
-    "overlap fills it.")
+    "host for nothing (the client's overlap is still cancelled), so the hole ends only if the host's own physics ends it. The arm says "
+    "'rig: VERDICT bury-drill FAIL' when the thrown ball rests at the hole and it stands, and INVALID when it ends, naming that the "
+    "host's own overlap fills it.")
 CFG_FLAG(bury_consumed_off, "bury_consumed_off", "dev", false, "VOTVCOOP_BURY_CONSUMED_OFF",
     "Developer red arm of the bury drill's fill arm: never set; the host. The host runs a client's use of a hole and takes the carried item, "
     "but never answers Consumed, so the hole ends on both peers while the client's hand still holds its dirtball, and the client says "

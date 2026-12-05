@@ -109,6 +109,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hostile_drill_kdress_host.cpp
     src/coop/dev/hostile_drill_bucket.cpp
     src/coop/dev/hostile_drill_bury.cpp
+    src/coop/dev/hostile_drill_bury_use.cpp
     src/coop/dev/hostile_drill_atv.cpp
     src/coop/dev/hostile_drill_atv_client.cpp
     src/coop/dev/hostile_drill_atv_host.cpp
@@ -608,6 +609,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/blackfog_probe.cpp
     src/coop/dev/bury_drill.cpp
     src/coop/dev/bury_drill_dig.cpp
+    src/coop/dev/bury_drill_use.cpp
     src/coop/dev/bury_mound_walk.cpp
     src/coop/dev/bury_probe.cpp
     src/coop/dev/event_cue_drill.cpp

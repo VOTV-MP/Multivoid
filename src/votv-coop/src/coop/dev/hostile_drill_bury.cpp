@@ -2,6 +2,8 @@
 
 #include "coop/dev/hostile_drill_bury.h"
 
+#include "hostile_drill_bury_use.h"   // the use arm (src/coop/dev)
+
 #include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/net/net_clock.h"
@@ -203,11 +205,16 @@ void OnBorn(uint32_t id, void* actor) {
 
 }  // namespace
 
-Arm ArmOf(const std::string& value) { return value == "bury_dig" ? Arm::BuryDig : Arm::None; }
+Arm ArmOf(const std::string& value) { return value == "bury_dig" ? Arm::BuryDig : value == "bury_use" ? Arm::BuryUse : Arm::None; }
 
-const char* ArmName(Arm a) { return a == Arm::BuryDig ? "bury_dig" : "off"; }
+const char* ArmName(Arm a) { return a == Arm::BuryDig ? "bury_dig" : a == Arm::BuryUse ? "bury_use" : "off"; }
 
-void TickClient(coop::net::Session*, Arm) {
+void TickHost(coop::net::Session& s, Arm a) {
+    if (a == Arm::BuryUse) coop::dev::hostile_drill::bury_use::TickHost(s);
+}
+
+void TickClient(coop::net::Session* s, Arm a) {
+    if (a == Arm::BuryUse) return coop::dev::hostile_drill::bury_use::TickClient(s);
     if (g_step == Step::Done) return;
     if (!g_hooked) {
         g_hooked = true;
@@ -299,6 +306,7 @@ void TickClient(coop::net::Session*, Arm) {
 }
 
 void OnDisconnect() {
+    coop::dev::hostile_drill::bury_use::OnDisconnect();
     g_walk.Reset();
     g_step = Step::WaitReady;
     g_hooked = g_asked = false;

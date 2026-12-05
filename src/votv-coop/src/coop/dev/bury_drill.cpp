@@ -6,6 +6,7 @@
 
 #include "coop/dev/bury_drill.h"
 #include "coop/dev/bury_drill_dig.h"
+#include "coop/dev/bury_drill_use.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -62,7 +63,7 @@ constexpr const char* kJoinReport = "bury_join_report";
 constexpr const char* kPulledHidden = "bury_pulled_hidden";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal };
+enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Fill, FillThrown, Bury };
 
 Arm ArmOfRow() {
     static const Arm a = [] {
@@ -72,9 +73,18 @@ Arm ArmOfRow() {
         if (v == "join") return Arm::Join;
         if (v == "pulled") return Arm::Pulled;
         if (v == "dig_reveal") return Arm::DigReveal;
+        if (v == "fill") return Arm::Fill;
+        if (v == "fill_thrown") return Arm::FillThrown;
+        if (v == "bury") return Arm::Bury;
         return Arm::Off;
     }();
     return a;
+}
+
+// The arms of the use half (coop/dev/bury_drill_use): the host digs a hole of its own, the client uses its item on it.
+bool IsUseArm() {
+    const Arm a = ArmOfRow();
+    return a == Arm::Fill || a == Arm::FillThrown || a == Arm::Bury;
 }
 
 bool ForceWaitRow() {
@@ -89,6 +99,9 @@ const char* ArmName(Arm a) {
     case Arm::Join: return "join";
     case Arm::Pulled: return "pulled";
     case Arm::DigReveal: return "dig_reveal";
+    case Arm::Fill: return "fill";
+    case Arm::FillThrown: return "fill_thrown";
+    case Arm::Bury: return "bury";
     default: return "off";
     }
 }
@@ -169,10 +182,13 @@ Expect g_expect[kExpectRing];
 size_t g_expectN = 0;
 bool g_reported = false;
 
+void CaptureBuryMound(void* actor, const D::Mound& m);
+
 // HOST: every birth the lane tells of, as the host's own actor stands before its row is sent.
 void OnHostBirth(uint32_t id, void* actor) {
     D::Mound m;
     if (!D::Read(actor, m)) return;
+    CaptureBuryMound(actor, m);
     Expect& e = g_expect[g_expectN++ % kExpectRing];
     e.id = id;
     e.cls = m.cls;
@@ -469,7 +485,7 @@ void JudgeJoin(const std::string& text) {
 
 ue_wrap::CachedObjRef g_mound;
 ue_wrap::FVector g_moundAt{};
-bool g_pulledStaged = false, g_holeMade = false;
+bool g_pulledStaged = false, g_holeMade = false, g_useHoleStaged = false;
 uint32_t g_cliId = 0;
 bool g_hiddenSent = false;
 
@@ -505,6 +521,15 @@ void StagePulled() {
             static_cast<double>(at.Y), static_cast<double>(at.Z));
 }
 
+// HOST (bury arm): the first grab mound the lane tells of is the burial the client's use made, its place the host's hole's.
+void CaptureBuryMound(void* actor, const D::Mound& m) {
+    if (ArmOfRow() != Arm::Bury || !m.grab || g_mound.Alive()) return;
+    g_mound.Set(actor);
+    g_moundAt = m.at;
+    UE_LOGI("bury-drill: bury: the host buried the client's item in a grab mound at %.0f %.0f %.0f", static_cast<double>(m.at.X),
+            static_cast<double>(m.at.Y), static_cast<double>(m.at.Z));
+}
+
 // HOST: the client holds the mound and has hidden its prop copy: the host's own reveal, a dirthole_C on the mound.
 void MakeHole() {
     void* cls = OI::ClassByName(L"dirthole_C");
@@ -519,7 +544,7 @@ void MakeHole() {
 // CLIENT: the game's buryItem was done with the prop's copy: it must read hidden, and the host is told.
 void OnClientBuried(uint32_t id, uint32_t propEid, void* prop) {
     (void)propEid;
-    if (ArmOfRow() != Arm::Pulled || g_hiddenSent || g_over) return;
+    if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || g_hiddenSent || g_over) return;
     g_cliId = id;
     g_hiddenSent = true;
     PS::Mark(kPulledHidden, ReadFlag(prop, L"bHidden") == 1 ? "hidden" : "visible");
@@ -528,7 +553,7 @@ void OnClientBuried(uint32_t id, uint32_t propEid, void* prop) {
 // CLIENT: the mound's end: the prop copy it held must be shown, its collision on.
 void OnClientGone(uint32_t id, uint32_t propEid) {
     if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientGone(id);
-    if (ArmOfRow() != Arm::Pulled || !g_hiddenSent || id != g_cliId || g_over) return;
+    if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || !g_hiddenSent || id != g_cliId || g_over) return;
     void* const prop = coop::element::LivePropActor(propEid);
     if (!prop) return Verdict(RV::Outcome::Invalid, "the prop copy of eid %u is not on the client at the mound's end", propEid);
     const int hidden = ReadFlag(prop, L"bHidden"), collision = ReadFlag(prop, L"bActorEnableCollision");
@@ -563,6 +588,24 @@ void HostTick(coop::net::Session& s, uint64_t now) {
     if (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::DigReveal) {   // the client decides; the host has nothing to say
         g_over = true;
         return;
+    }
+    if (IsUseArm()) {
+        // The host digs its hole once its hole watch is live (a hole made before it is no BeginPlay the watch saw) and the client's world is up.
+        if (!g_useHoleStaged) {
+            g_useHoleStaged = coop::bury_hole_host::WatchLive() && s.IsSlotWorldReady(1) && coop::dev::bury_drill_use::StageHole({300.f, 400.f});
+            return;
+        }
+        if (ArmOfRow() != Arm::Bury) {   // fill and fill_thrown: the client decides
+            g_over = true;
+            return;
+        }
+        // bury: the client's burial is the host's grab mound; once the client has hidden its prop copy the host digs the mound up.
+        std::string text;
+        if (g_holeMade || !g_mound.Alive() || !PS::Peek(kPulledHidden, text)) return;
+        if (text != "hidden") return Verdict(RV::Outcome::Fail, "the client's prop copy is not hidden at its buryItem (%s)", text.c_str());
+        if (ReadFlag(D::AcOf(g_mound.Get()), L"bHidden") != 1)
+            return Verdict(RV::Outcome::Fail, "the client's prop copy is hidden but the host's own prop is not, at the host's buryItem");
+        return MakeHole();
     }
     // The forcing row bury_force_wait needs a grab mound on the host before the joiner's drain: the pulled arm's own staging.
     if (ArmOfRow() == Arm::Join && ForceWaitRow() && !g_pulledStaged && !g_hostLive) return StagePulled();
@@ -609,7 +652,7 @@ void HostTick(coop::net::Session& s, uint64_t now) {
 
 void ClientTick(uint64_t now) {
     if (g_readyMs == 0 && coop::net_pump::HasAnnouncedWorldReady()) g_readyMs = now;
-    if (g_readyMs != 0 && now - g_readyMs > kBoundMs && (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::Pulled))   // a bound only says INVALID
+    if (g_readyMs != 0 && now - g_readyMs > kBoundMs && (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::Pulled || ArmOfRow() == Arm::Bury))   // a bound only says INVALID
         Verdict(RV::Outcome::Invalid, "no verdict within %llu s of the client's world being announced", static_cast<unsigned long long>(kBoundMs / 1000));
     if (g_clientDrained && g_liveMs == 0) g_liveMs = now;
     if (g_clientDrained && now - g_liveMs > kBoundMs && ArmOfRow() == Arm::MoundCross && !g_reported)
@@ -632,6 +675,10 @@ void Tick(coop::net::Session* s) {
     const uint64_t now = coop::net::NowMs();
     if (!host) ClientTick(now);
     if (!host && ArmOfRow() == Arm::DigReveal) coop::dev::bury_drill_dig::TickClient(now);
+    if (!host && IsUseArm())
+        coop::dev::bury_drill_use::TickClient(ArmOfRow() == Arm::Fill ? coop::dev::bury_drill_use::Mode::Fill
+                                              : ArmOfRow() == Arm::FillThrown ? coop::dev::bury_drill_use::Mode::FillThrown
+                                                                              : coop::dev::bury_drill_use::Mode::Bury, now);
     if (!Due(now)) return;
     if (host) HostTick(*s, now);
 }
@@ -660,10 +707,11 @@ void OnDisconnect() {
     g_appliedCount = 0;
     g_appliedDigest = 0;
     g_mound.Reset();
-    g_pulledStaged = g_holeMade = g_hiddenSent = false;
+    g_pulledStaged = g_holeMade = g_hiddenSent = g_useHoleStaged = false;
     g_moundPassed = false;
     g_moundText[0] = 0;
     coop::dev::bury_drill_dig::OnDisconnect();
+    coop::dev::bury_drill_use::OnDisconnect();
     g_cliId = 0;
 }
 

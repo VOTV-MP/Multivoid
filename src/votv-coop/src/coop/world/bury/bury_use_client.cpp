@@ -14,6 +14,7 @@
 #include "coop/world/bury/bury_hole_client.h"
 #include "coop/world/bury/bury_use_wire.h"
 
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -62,6 +63,7 @@ R::ParamOffset g_otherOff{L"OtherActor"};
 uint32_t g_uses = 0, g_fills = 0, g_notLocal = 0, g_emptyHand = 0, g_noCapture = 0, g_linkRefused = 0, g_noEid = 0, g_fillOff = 0;
 uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0;
 bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false;
+AnswerHook g_answerHook = nullptr;   // the hostile drill's and the bury drill's
 
 // The dev row of the bury drill's fill_thrown arm: a thrown ball's overlap asks the host nothing, resolved once.
 bool FillAskOff() {
@@ -88,9 +90,43 @@ void Hold(uint32_t id, HC::Pledge&& pledge) {
     p.pledge = std::move(pledge);
 }
 
+// One use sent as the lane sends it: the ask, then the record behind it on the ordered lane. The request id, or 0 when the link refused
+// either (the host then holds an ask whose tail never completes, which it drops at its TTL).
+uint32_t SendUseOf(uint32_t holeId, const ue_wrap::save_record::SaveRecord& record) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    const uint32_t id = coop::bury_dig_client::NextRequestId();
+    N::BuryUseAskPayload p{};
+    p.op = N::bury_ask_op::kUse;
+    p.requestId = id;
+    p.holeId = holeId;
+    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p)) &&
+                      coop::bury_use_wire::Send(s, id, record);
+    ++g_uses;
+    if (!sent) ++g_linkRefused;
+    return sent ? id : 0;
+}
+
+// One fill sent: the request id, held as an open request when the link took it, else 0.
+uint32_t SendFillOf(uint32_t holeId, uint32_t eid) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    const uint32_t id = coop::bury_dig_client::NextRequestId();
+    N::BuryFillAskPayload p{};
+    p.op = N::bury_ask_op::kFill;
+    p.requestId = id;
+    p.holeId = holeId;
+    p.ballEid = eid;
+    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p));
+    ++g_fills;
+    if (!sent) {
+        ++g_linkRefused;
+        return 0;
+    }
+    Hold(id, HC::Pledge{});
+    return id;
+}
+
 // The asks of the host: the use of a hole copy with the held item, and the fill by a ball.
 void AskUse(uint32_t holeId) {
-    N::Session* const s = g_session.load(std::memory_order_acquire);
     void* const held = HC::LocalHeld();
     if (!held || !R::IsLive(held)) {   // the game's own verb returns at once on an empty hand
         ++g_emptyHand;
@@ -106,19 +142,11 @@ void AskUse(uint32_t holeId) {
         }
         return;
     }
-    const uint32_t id = coop::bury_dig_client::NextRequestId();
-    N::BuryUseAskPayload p{};
-    p.op = N::bury_ask_op::kUse;
-    p.requestId = id;
-    p.holeId = holeId;
     // The ask rides the ordered lane ahead of its tail, so the host has the ask when the record completes.
-    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p)) &&
-                      coop::bury_use_wire::Send(s, id, cap->record);
-    ++g_uses;
-    if (!sent) {
-        ++g_linkRefused;
-        UE_LOGW("bury: this client's use of hole %u with %ls '%ls' was not sent whole (request %u): its item is kept", holeId,
-                cap->pledge.cls.c_str(), cap->pledge.name.c_str(), id);
+    const uint32_t id = SendUseOf(holeId, cap->record);
+    if (id == 0) {
+        UE_LOGW("bury: this client's use of hole %u with %ls '%ls' was not sent whole: its item is kept", holeId, cap->pledge.cls.c_str(),
+                cap->pledge.name.c_str());
         return;
     }
     UE_LOGI("bury: this client uses %ls '%ls' on hole %u: asked of the host as request %u", cap->pledge.cls.c_str(), cap->pledge.name.c_str(),
@@ -131,7 +159,6 @@ void AskFill(uint32_t holeId, void* ball) {
         ++g_fillOff;
         return;
     }
-    N::Session* const s = g_session.load(std::memory_order_acquire);
     const uint32_t eid = coop::remote_prop::ResolveMirrorEidByActor(ball, true);
     if (eid == 0) {
         ++g_noEid;
@@ -142,17 +169,8 @@ void AskFill(uint32_t holeId, void* ball) {
         }
         return;
     }
-    const uint32_t id = coop::bury_dig_client::NextRequestId();
-    N::BuryFillAskPayload p{};
-    p.op = N::bury_ask_op::kFill;
-    p.requestId = id;
-    p.holeId = holeId;
-    p.ballEid = eid;
-    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p));
-    ++g_fills;
-    if (!sent) ++g_linkRefused;
-    UE_LOGI("bury: a ball (prop %u) overlapped hole %u here: asked of the host as request %u (sent=%d)", eid, holeId, id, sent ? 1 : 0);
-    if (sent) Hold(id, HC::Pledge{});
+    const uint32_t id = SendFillOf(holeId, eid);
+    UE_LOGI("bury: a ball (prop %u) overlapped hole %u here: asked of the host as request %u", eid, holeId, id);
 }
 
 // The hole's own verb on a copy of the host's hole: cancelled, and asked of the host.
@@ -226,6 +244,18 @@ bool Take(uint32_t id, Pending& out) {
 
 }  // namespace
 
+uint32_t SendUse(uint32_t holeId, const ue_wrap::save_record::SaveRecord& record) {
+    const uint32_t id = SendUseOf(holeId, record);
+    if (id != 0) Hold(id, HC::Pledge{});
+    return id;
+}
+
+uint32_t SendFill(uint32_t holeId, uint32_t ballEid) { return SendFillOf(holeId, ballEid); }
+
+uint32_t FillsAsked() { return g_fills; }
+
+void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }
+
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (session && session->role() == N::Role::Client) RegisterWatches();
@@ -245,6 +275,7 @@ void Tick() {
 }
 
 void OnConsumed(uint32_t requestId) {
+    if (g_answerHook) g_answerHook(requestId, true, 0);
     Pending p;
     if (!Take(requestId, p)) {
         if (g_unknown++ == 0)
@@ -260,6 +291,7 @@ void OnConsumed(uint32_t requestId) {
 }
 
 bool OnRefused(const coop::bury_wire::Answer& answer) {
+    if (g_answerHook) g_answerHook(answer.requestId, false, answer.reason);
     Pending p;
     if (!Take(answer.requestId, p)) return false;
     ++g_refusedShown;

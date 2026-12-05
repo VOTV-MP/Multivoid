@@ -21,7 +21,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::hostile_drill::bury {
 
-enum class Arm { None, BuryDig };
+enum class Arm { None, BuryDig, BuryUse };
 
 // The arm a config value names; None for a value that is not ours.
 Arm ArmOf(const std::string& value);
@@ -31,6 +31,9 @@ const char* ArmName(Arm a);
 
 // Client (sender and judge), game thread: once this peer's own join is over, the five steps, each ended by the host's answer.
 void TickClient(coop::net::Session* s, Arm a);
+
+// Host, game thread, every pump tick: the bury_use arm's holes (the bury_dig arm has none to stage).
+void TickHost(coop::net::Session& s, Arm a);
 
 // Back to the un-armed state (disconnect / re-arm).
 void OnDisconnect();
