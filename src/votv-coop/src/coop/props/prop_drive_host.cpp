@@ -367,6 +367,19 @@ bool BodyAsleepForEnd(void* actor) {
     return true;
 }
 
+bool RestsForEnd(void* actor, uint64_t stillMs) {
+    if (BodyAsleepForEnd(actor)) return true;
+    if (stillMs < coop::prop_drive_rules::kAwakeRestMs) return false;
+    static std::vector<std::wstring> sSaid;
+    const std::wstring cls = R::ClassNameOf(actor);
+    if (std::find(sSaid.begin(), sSaid.end(), cls) == sSaid.end()) {
+        sSaid.push_back(cls);
+        UE_LOGI("prop_drive_host: %ls rest awake: still %llu ms and its body still awake", cls.c_str(),
+                static_cast<unsigned long long>(stillMs));
+    }
+    return true;
+}
+
 bool IsDriven(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::IsDriven");
     return actor && Find(actor) != nullptr;
@@ -603,8 +616,9 @@ static void Tick(coop::net::Session& s) {
                 continue;
             }
             // A coast ends when the body has stood still AND is asleep, as a client author's does (prop_syncer_client
-            // StepSyncing): a body that keeps creeping keeps streaming. An unread pose still ends at the last pose sent.
-            if (!d.claimed && poseRead && !BodyAsleepForEnd(actor)) {
+            // StepSyncing): a body that keeps creeping keeps streaming, and one the engine keeps awake while it stands still
+            // ends at kAwakeRestMs. An unread pose still ends at the last pose sent.
+            if (!d.claimed && poseRead && !RestsForEnd(actor, now - d.lastMoveMs)) {
                 d.nextProbeMs = now + kRestProbeMs;
                 continue;
             }
