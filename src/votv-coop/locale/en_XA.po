@@ -646,6 +646,9 @@ msgstr "[[Everything scales with the screen automatically; this is your extra zo
 msgid "Exchanging identities with the host"
 msgstr "[[Exchanging identities with the host]]"
 
+msgid "Fallen players fall as the plush Kel"
+msgstr "[[Fallen players fall as the plush Kel]]"
+
 msgid "Files that will be included"
 msgstr "[[Files that will be included]]"
 
@@ -949,6 +952,9 @@ msgstr ""
 
 msgid "Off by default; persists across sessions."
 msgstr "[[Off by default; persists across sessions.]]"
+
+msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
+msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall.]]"
 
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"

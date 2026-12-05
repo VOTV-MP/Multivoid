@@ -54,7 +54,8 @@ float OffsetDegrees(float fromDeg, float toDeg) {
     return d;
 }
 
-// The riders drill's red `ragdoll_restore_off`: the two ragdoll stops tell the seat owner nothing.
+// The riders drill's red `ragdoll_restore_off`: the ragdoll stops (the end, a death under the display, a failed or timed-out
+// rise) tell the seat owner nothing.
 bool RagdollRestoreOff() {
     static const bool off = coop::dev::atv_riders_arm::Is("ragdoll_restore_off");
     return off;
@@ -94,6 +95,9 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     internalIdx_ = -1;
     ResetBurning();   // a new body owes no flame state to the one before it
     ForgetBase();     // nor a base: a world change leaves the old body invalid with no Destroy
+    // Nor a fall: the display's latches reset, so a peer whose bit is still set is a rising edge at its next pose and rises
+    // again on this puppet as a late join.
+    ragdoll_.TeardownForDestroy();
     // Registry::Local() first (controller-filtered: the genuine local, not a puppet, which is also
     // a mainPlayer_C); FindObjectByClass as the fallback during the splash and pre-possession
     // window, where no controller is attached and no puppet exists yet. Without it Spawn failed
@@ -245,14 +249,6 @@ bool RemotePlayer::valid() const {
     return actor_ != nullptr && R::IsLiveByIndex(actor_, internalIdx_);
 }
 
-bool RemotePlayer::OwnsBody(void* actor) const {
-    if (!actor) return false;
-    if (actor_ == actor) return true;
-    // The ragdoll body is cleared only on the next drive, so a recycled address must not read as a body.
-    void* const body = ragdoll_.Body();
-    return body == actor && R::IsLiveByIndex(body, ragdoll_.BodyIdx());
-}
-
 void RemotePlayer::SetVitals(float health01, float food01, float sleep01) {
     // Edge-detect a health drop before overwriting health_ and arm the hurt flash; kHurtEpsilon is
     // over one wire quantisation step, so dequantisation jitter at a steady health never trips it,
@@ -283,13 +279,13 @@ void RemotePlayer::SetTargetPose(const coop::net::PoseSnapshot& snap) {
               coop::net::DequantizeUnitFraction(snap.foodFrac),
               coop::net::DequantizeUnitFraction(snap.sleepFrac));
 
-    // The ragdoll display, edge-detected off the streamed bit (RagdollDisplay owns the lifecycle);
-    // a stop re-bases the presentation yaw on the wire truth, since its Update was skipped during
+    // The ragdoll display, edge-detected off the streamed bit (PeerRagdoll owns the lifecycle);
+    // an end re-bases the presentation yaw on the wire truth, since its Update was skipped during
     // the flop.
     if (ragdoll_.OnWireBit((snap.stateBits & coop::net::kStateBitRagdoll) != 0,
                            actor_, internalIdx_)) {
         bodyYaw_.Reset(curYaw_);
-        if (!RagdollRestoreOff()) coop::puppet_seat::OnBodyChanged(slot_);  // the display's attachment is gone: a stored seat is applied
+        NoteRagdollStopped();
     }
 
     ShowBurning((snap.stateBits & coop::net::kStateBitBurning) != 0);
@@ -428,8 +424,8 @@ void RemotePlayer::Tick() {
     if (wantFlash != hurtFlashActive_) {
         hurtFlashActive_ = wantFlash;
         // The nameplate reads IsHurtFlashing() and flashes red; the body swaps to the hurt material
-        // on the rising edge and restores on the falling one. The kel mesh stays visible while
-        // ragdolled (pelvis-attached to the invisible ragdoll body), so the flash composes with it.
+        // on the rising edge and restores on the falling one. Under a body fall the Mesh is the fallen
+        // body and shows the swap; under the plush the kel meshes are hidden, so only the nameplate flashes.
         // PROBE (hurt_flash_gc_probe): slot 0's material class before the flash, a collection forced inside
         // it, and the class after the restore -- a skin material the collection took shows as a changed class.
         static const bool sHfg = coop::config::ResolveFlag(::coop::config_registry::rows::hurt_flash_gc_probe);
@@ -449,13 +445,6 @@ void RemotePlayer::Tick() {
         }
         if (!wantFlash) hurtFlashEndMs_ = 0;
     }
-}
-
-void RemotePlayer::SetRagdollPose(const coop::net::RagdollPoseSnapshot& snap) {
-    // The ragdoll physics stream (remote_player_ragdoll.h slaves the velocity onto the visible
-    // body); applied to a live body it marks dirty, so ApplyToEngine keeps running its ragdoll
-    // head.
-    if (ragdoll_.SetPose(snap)) dirty_ = true;
 }
 
 void RemotePlayer::ShowBurning(bool burning) {
@@ -491,11 +480,12 @@ void RemotePlayer::ReleaseHurtFlash() {
 
 void RemotePlayer::Destroy() {
     ReleaseHurtFlash();  // first: a puppet whose body already went still holds the flash's pins
+    // The plush display is a separate actor that would outlive the puppet as an orphan: torn down first, with its latches,
+    // and also for a puppet whose body already went (a world change), so a respawn starts un-ragdolled.
+    ragdoll_.TeardownForDestroy();
     if (!actor_) return;
     ResetBurning();
-    // The AnimInstance dies with the actor, so no field cleanup. The ragdoll display body is a
-    // separate actor that would outlive the puppet as an orphan: torn down first, with its latches.
-    ragdoll_.TeardownForDestroy();
+    // The AnimInstance dies with the actor, so no field cleanup.
     // The skin effect rig's face actor is a separate world actor too.
     coop::skin_effects::OnBodyDestroyed(actor_);
     // IsLiveByIndex: if the puppet was GC-freed and its address recycled, plain IsLive would pass
@@ -525,8 +515,14 @@ void RemotePlayer::ApplySkin(const std::string& skinName) {
     }
     // dr_kel needs the pristine baseline; a custom skin resolves its own mesh.
     void* nativeMesh = coop::local_body::NativeBodyMesh();
-    if (coop::client_model::ApplySkinToBody(actor_, skinName, nativeMesh))
+    if (coop::client_model::ApplySkinToBody(actor_, skinName, nativeMesh)) {
         appliedSkin_ = skinName;
+        ragdoll_.OnSkinChanged(actor_);
+    }
+}
+
+void RemotePlayer::NoteRagdollStopped() {
+    if (!RagdollRestoreOff()) coop::puppet_seat::OnBodyChanged(slot_);  // the display's attachment is gone: a stored seat is applied
 }
 
 void RemotePlayer::OnSeatReleased() {
@@ -535,19 +531,19 @@ void RemotePlayer::OnSeatReleased() {
 }
 
 void RemotePlayer::ApplyToEngine() {
-    // While ragdolled the puppet is pelvis-attached to the visible flop body (its own meshes
-    // hidden), so the engine syncs its transform and a SetActorLocation would fight the attachment;
-    // curPos_ keeps tracking the wire meanwhile, so the first post-recover apply resumes from the
-    // owner's pose. StoppedNow means the body died under us (a level-transition GC): re-base the
-    // yaw and fall through.
+    // While a fall is shown the pose drive writes nothing: under the plush the puppet is pelvis-attached to
+    // it (its own meshes hidden), so the engine syncs its transform and a SetActorLocation would fight the
+    // attachment; under a body the follow places the puppet's actor. curPos_ keeps tracking the wire
+    // meanwhile, so the first post-recover apply resumes from the owner's pose. StoppedNow means the
+    // display died under us (a level-transition GC): re-base the yaw and fall through.
     switch (ragdoll_.DriveAttached(actor_, internalIdx_)) {
-    case RagdollDisplay::Drive::Attached:
+    case PeerRagdoll::Drive::Attached:
         return;
-    case RagdollDisplay::Drive::StoppedNow:
+    case PeerRagdoll::Drive::StoppedNow:
         bodyYaw_.Reset(curYaw_);
-        if (!RagdollRestoreOff()) coop::puppet_seat::OnBodyChanged(slot_);
+        NoteRagdollStopped();
         break;
-    case RagdollDisplay::Drive::Inactive:
+    case PeerRagdoll::Drive::Inactive:
         break;
     }
 
@@ -711,28 +707,6 @@ ue_wrap::FVector RemotePlayer::GetSyncedAimDirection() const {
 
 ue_wrap::FVector RemotePlayer::GetLatestAimDirection() const {
     return AimForward(targetYaw_, targetHeadYawDelta_, targetPitch_);
-}
-
-// The head bone of whatever mesh renders the peer right now: the visible flop body while ragdolled (the kel meshes are
-// hidden and the actor rides the pelvis attach, which is why a pivot anchor went wild in a flop), else the visible skin
-// mesh (the native kel, the built-in skins and the converted client models all carry a head bone). One
-// GetSocketLocation dispatch. False when no bone reads.
-bool RemotePlayer::TryReadHeadBone(ue_wrap::FVector& raw) const {
-    raw = {};
-    if (!valid()) return false;
-    bool haveBone = false;
-    if (ragdoll_.Active()) {
-        void* body = ragdoll_.Body();
-        if (body && R::IsLiveByIndex(body, ragdoll_.BodyIdx())) {
-            if (void* mesh = E::GetRagdollBodyMesh(body))
-                haveBone = E::GetBoneWorldLocationByName(mesh, L"head", raw);
-        }
-    } else {
-        void* mesh = Pup::GetSkeletalMeshComponent(actor_);
-        if (mesh && R::IsLive(mesh))
-            haveBone = E::GetBoneWorldLocationByName(mesh, L"head", raw);
-    }
-    return haveBone;
 }
 
 bool RemotePlayer::TryGetEyePosition(ue_wrap::FVector& out) const {

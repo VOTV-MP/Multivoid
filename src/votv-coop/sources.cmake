@@ -30,7 +30,10 @@ set(VOTVCOOP_SOURCES
     src/coop/player/pose_bases.cpp
     src/coop/player/puppet_seat.cpp
     src/coop/player/remote_player_based.cpp
-    src/coop/player/remote_player_ragdoll.cpp
+    src/coop/player/peer_ragdoll.cpp
+    src/coop/player/peer_ragdoll_follow.cpp
+    src/coop/player/remote_player_ragdoll_seams.cpp
+    src/coop/player/peer_ragdoll_asset.cpp
     src/coop/player/client_model.cpp
     src/coop/player/skin_effects.cpp
     src/coop/player/skin_registry.cpp
@@ -300,6 +303,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/world_event_subsystems.cpp
     src/coop/session/world_ready_answer.cpp
     src/coop/player/local_streams.cpp
+    src/coop/player/local_streams_ragdoll.cpp
     src/coop/interactables/device_occupancy.cpp
     src/coop/interactables/claim_table.cpp
     src/coop/interactables/desk_fsm_hold.cpp
@@ -687,6 +691,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/link_kind.cpp
     src/coop/net/session_relay.cpp
     src/coop/net/origin_context.cpp
+    src/coop/net/ragdoll_pose_clamp.cpp
     src/coop/net/stream_refusals.cpp
     src/coop/net/stream_slot_selftest.cpp
     src/coop/net/apply_pause_selftest.cpp

@@ -318,6 +318,12 @@ CFG_ENUM(world_sleep_speedup, "world.sleep_speedup", "world", "everyone", "host|
     "normal speed."))
 CFG_ROWFLAGS(world_sleep_speedup, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_sleep_speedup, L10N_MARK("Time speeds up while sleeping"))
+// Source's FCVAR_REPLICATED shape (ragdoll_shared.cpp:711-713): the host's value is every client's; read at each fall's start.
+CFG_FLAG(world_ragdoll_plush, "world.ragdoll_plush", "world", false, "VOTVCOOP_WORLD_RAGDOLL_PLUSH",
+    L10N_MARK("Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from "
+    "the next fall."))
+CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players fall as the plush Kel"))
 CFG_FLAG(net_allow_player_cheats, "net.allow_player_cheats", "net", false, "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger "
     "events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its "

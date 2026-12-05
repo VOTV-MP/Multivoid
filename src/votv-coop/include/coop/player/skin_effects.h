@@ -42,7 +42,7 @@ void Apply(void* bodyActor, const std::string& skinName);
 void OnBodyDestroyed(void* bodyActor);
 
 // Hide/show the rig's scene components -- the ragdoll flop hides the kel
-// meshes (remote_player_ragdoll), and floating sparks/light over a hidden
+// meshes (peer_ragdoll, plush style), and floating sparks/light over a hidden
 // body give the trick away. Audio keeps playing (the peer is still there).
 void SetRigVisible(void* bodyActor, bool visible);
 

@@ -86,7 +86,9 @@ void* AttachTargetOf(int slot, void*& actorOut) {
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
     void* const actor = rp ? rp->GetActor() : nullptr;
     if (!actor || !R::IsLive(actor)) return nullptr;
-    void* const mesh = ue_wrap::puppet::GetSkeletalMeshComponent(actor);
+    // A body fall hides the skin mesh and simulates the puppet's own Mesh, whose head is where the speaker is.
+    void* mesh = rp->OwnFallenMesh();
+    if (!mesh) mesh = ue_wrap::puppet::GetSkeletalMeshComponent(actor);
     if (!mesh || !R::IsLive(mesh)) return nullptr;
     actorOut = actor;
     return mesh;

@@ -10,7 +10,6 @@
 #include "coop/session/local_grants.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 
 #include <atomic>
@@ -21,7 +20,6 @@
 namespace coop::dev::ragdoll_bone_overlay {
 
 namespace E = ue_wrap::engine;
-namespace R = ue_wrap::reflection;
 
 namespace {
 
@@ -114,7 +112,7 @@ void Update() {
     }
 
     // Collect the ACTIVE ragdoll meshes: the local native ragdoll (non-null exactly while
-    // ragdolled -- the C key / faint / trip) + every remote peer's mirror body.
+    // ragdolled -- the C key / faint / trip) + every fallen peer's body (its own Mesh, or the plush).
     struct Target { void* mesh; uint8_t kind; };
     Target targets[coop::players::kMaxPeers + 1];
     int nTargets = 0;
@@ -123,10 +121,7 @@ void Update() {
     int remoteBodies = 0;
     for (int slot = 0; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {
         coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
-        if (!rp.IsRagdollDisplayed()) continue;
-        void* body = rp.RagdollBody();
-        if (!body || !R::IsLiveByIndex(body, rp.RagdollBodyIdx())) continue;
-        if (void* mesh = E::GetRagdollBodyMesh(body)) {
+        if (void* mesh = rp.FlopComponent()) {  // null unless the fall is shown
             targets[nTargets++] = {mesh, 1};
             ++remoteBodies;
         }

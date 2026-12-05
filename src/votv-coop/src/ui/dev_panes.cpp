@@ -84,7 +84,7 @@ void RenderRagdollBones() {
     ImGui::SameLine();
     ImGui::TextDisabled("(lines between every bone of an ACTIVE ragdoll body)");
     ImGui::TextDisabled("The native ragdoll (C key / faint / trip) is an invisible separate actor;");
-    ImGui::TextDisabled("orange = your own ragdoll, cyan = a remote peer's mirror body.");
+    ImGui::TextDisabled("orange = your own ragdoll, cyan = a fallen peer's body (its own Mesh, or the plush).");
 }
 
 }  // namespace ui::dev_panes

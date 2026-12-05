@@ -811,6 +811,10 @@ msgstr ""
 msgid "Exchanging identities with the host"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Fallen players fall as the plush Kel"
+msgstr ""
+
 #: src/ui/bug_report_pane.cpp
 msgid "Files that will be included"
 msgstr ""
@@ -1194,6 +1198,10 @@ msgstr ""
 
 #: src/ui/net_stats_panel.cpp
 msgid "Off by default; persists across sessions."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Off: a fallen player falls in their own body. On: as the plush Kel, the single-player look. Applies from the next fall."
 msgstr ""
 
 #: src/ui/admin_panel.cpp

@@ -188,9 +188,11 @@ void DriveTick(coop::net::Session& session, bool worldReadyAnnounced) {
     }
     // Per-slot ragdoll PELVIS-physics drive. Decoupled from the pose stream above, so a momentary
     // pose-packet gap cannot stall the ragdoll velocity feed. Only FRESH packets apply -- the
-    // puppet's mirror body integrates between them. SetRagdollPose applies the velocity to the
-    // body and stamps the streamed pelvis rotation for the next Tick's ApplyToEngine. Runs BEFORE
-    // the Tick loop so the velocity is set before the same-frame ApplyToEngine reads the body.
+    // displayed fall integrates between them, and a packet is never delivered twice, so the first
+    // one after the wire bit's edge completes the rise. SetRagdollPose then drives the display
+    // (the plush's velocity, or the body's follow). Runs AFTER the pose loop above (the edge is
+    // seen first) and BEFORE the Tick loop, so the display is driven before the same-frame
+    // ApplyToEngine.
     for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
         if (!g_puppets[slot].valid()) continue;
         coop::net::RagdollPoseSnapshot rdoll;

@@ -76,10 +76,10 @@ Drill `coop/dev/basedmove_drill`; red `basedmove_base_off`. `[?]`
 ### Ragdoll and faint
 
 A state bit says the sender is ragdolled: fainted, knocked out or dropped on purpose, not dead.
-The receiver spawns the game's own plushie ragdoll body, hides the puppet's meshes for the flop,
-and slaves the body's pelvis velocity to the streamed ragdoll pose so the flop tracks the sender;
-the puppet stays attached as the anchor for the nameplate and the recovery hand-off
-(`coop/player/remote_player_ragdoll`).
+The receiver shows the fall in one of two displays (`coop/player/peer_ragdoll`), chosen at the bit's rising edge from the host's setting `world.ragdoll_plush` and kept to the fall's end. Off, the default: the puppet's own mesh is detached and simulates on the game's kerfur physics asset, corrected in memory (`coop/player/peer_ragdoll_asset`), pulled toward the sender's streamed pelvis, and placed over it when it lies farther than the warp row (`ragdoll_follow_warp_cm`) from it. A puppet carried by an ATV seat is let go at the rise and seated again at the end. A skin change during a fall needs no second rise: the engine keeps every physics body of the mesh simulating through the swap, and the physics asset is corrected in place. The body is a physics-body type that blocks WorldStatic and WorldDynamic and ignores every other channel, pawns included (the plush's own table also blocks custom channels, which held a body above the ground in a field run), so it pushes nobody by contact: the push a player standing in its way feels, on that player's own screen, is the fallen puppet's capsule, which keeps colliding during the fall as it does under the plush display. `[?]`
+On: the game's own plushie ragdoll body is spawned at that pelvis, the puppet's meshes are hidden and its pelvis velocity is slaved to the streamed pose; the puppet stays attached as the anchor for the nameplate and the recovery hand-off.
+The rise completes on the first ragdoll pose after the edge; none within 2 s leaves the puppet standing, said once. The body's rise is placed by its cause. A joiner's first pose of a puppet already carries the bit: the puppet stands at a placeholder, so its mesh is moved onto the streamed pelvis with its feet just above that pelvis's height. A rise after a standing pose is live: the puppet is where the sender stood and the mesh keeps its height; only a puppet over 150 cm behind is moved, in XY. `[?]`
+The receive check scales a pose's velocity down, keeping the pose, when its linear velocity is over 5000 cm/s or its angular velocity is over 3600 deg/s: both are bounds on what a viewer writes into PhysX, not the engine's own ceiling (the game raises that to 7.2 million deg/s).
 
 ### What the player holds and toggles
 
@@ -541,7 +541,7 @@ is mirrored by the balance lane; an event is broadcast by the event watch.
 | Kind | Direction | Carries |
 |---|---|---|
 | `PoseSnapshot` (stream) | each peer | position, yaw, pitch, head delta, speed, state bits, three vitals, and the mover the player stands on (a base id and the offset from it; the host checks the claim) |
-| `RagdollPose` (stream) | each peer, while ragdolled | pelvis transform and velocity |
+| `RagdollPose` (stream) | each peer, while ragdolled | pelvis transform and velocity; a velocity over its cap is scaled down to it and the pose kept |
 | `Join`, `RosterRow` | each peer; the host | identity, nickname, skin, preferences; who occupies each slot |
 | `SkinChange`, `NameplateChange`, `NickColorChange` | each peer, relayed | the three preferences |
 | `HandRecord` | each peer to the host; the host to all | a held item's own save record, chunked, for its hand mirrors |
@@ -581,7 +581,7 @@ dead peer through the ragdoll bit of its next pose. A joiner who holds a counted
 
 | Concept | Files |
 |---|---|
-| the remote player and its engine actor | `coop/player/remote_player`, `coop/player/remote_player_ragdoll`, `ue_wrap/actors/puppet` |
+| the remote player and its engine actor | `coop/player/remote_player`, `coop/player/peer_ragdoll`, `ue_wrap/actors/puppet` |
 | the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |

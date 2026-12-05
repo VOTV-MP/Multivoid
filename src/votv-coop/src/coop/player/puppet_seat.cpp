@@ -131,7 +131,7 @@ void Apply(int slot) {
         return;
     }
     if (s.seatedBody != body) s.seatedBody = s.atvAttached = nullptr;  // a new body starts from the engine's own state
-    if (p->IsRagdollDisplayed()) return;  // both ragdoll stops call OnBodyChanged
+    if (p->IsRagdollDisplayed()) return;  // every ragdoll stop (the end, a death under it, a failed or timed-out rise) calls OnBodyChanged
     if (s.hasTarget) Seat(slot, s, *p, body);
     else if (s.seatedBody == body) Release(slot, s, *p, body);
 }
@@ -186,6 +186,29 @@ void OnBodyChanged(uint8_t slot) {
     UE_ASSERT_GAME_THREAD("puppet_seat::OnBodyChanged");
     if (slot >= kSlots) return;
     Apply(slot);
+}
+
+// A body fall detaches the puppet's Mesh and lets it simulate, which a body still carried by an ATV (or any other attach
+// parent) would fight: the actor is let go keeping its world transform and its collision comes back. seatedBody stays, with
+// atvAttached cleared (HoldsBody false), so the fall's end finds the body detached: a stored target is seated again through
+// the parent-is-not-the-ATV branch of Seat, and a target that went meanwhile is released by Release.
+void ReleaseForFall(uint8_t slot) {
+    UE_ASSERT_GAME_THREAD("puppet_seat::ReleaseForFall");
+    if (slot >= kSlots) return;
+    SlotState& s = g_slots[slot];
+    coop::RemotePlayer* p = coop::players::Registry::Get().Puppet(slot);
+    void* body = (p && p->valid()) ? p->actor() : nullptr;
+    if (!body) return;
+    void* parent = nullptr;
+    const bool parented = E::GetAttachParentActor(body, parent) && parent;
+    const bool held = s.seatedBody == body && s.atvAttached;
+    if (!parented && !held) return;
+    if (parented) E::DetachActorFromParent(body);
+    E::SetActorEnableCollision(body, true);
+    s.atvAttached = nullptr;
+    UE_LOGI("puppet_seat: slot %d released for a fall (%s%s)", slot, parented ? "detached" : "already detached",
+            held ? ", seat held" : "");
+    Notify(slot, kReleasedForFall, s.seatedKey, body, nullptr);
 }
 
 bool HoldsBody(uint8_t slot) {

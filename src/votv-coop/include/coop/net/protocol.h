@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 348;
+inline constexpr uint16_t kProtocolVersion = 349;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2071,8 +2071,10 @@ inline constexpr int kPropDrivePoseDatagramMax =
     kMaxPropDriveBatchEntries * static_cast<int>(sizeof(PropDriveRow));
 
 // A ragdolling player's pelvis: world location and rotation, linear and angular velocity, read off
-// the sender's own ragdoll actor and sent unreliably while ragdolled. The receiver writes the
-// velocities onto its mirror body's pelvis each packet and drives the puppet's rotation from it.
+// the sender's own ragdoll actor and sent unreliably while ragdolled. The receiver places a fallen peer's
+// display from the location (where a plush spawns, where a body is placed) and follows it; the linear
+// velocity drives both displays, the angular one only the plush's pelvis. The rotation is not read (its
+// removal is a wire change of its own).
 struct RagdollPoseSnapshot {
     float x, y, z;                    // pelvis world location (cm)
     float pitch, yaw, roll;           // pelvis world rotation (deg)
@@ -2080,6 +2082,15 @@ struct RagdollPoseSnapshot {
     float angVelX, angVelY, angVelZ;  // pelvis angular velocity (deg/s)
 };
 static_assert(sizeof(RagdollPoseSnapshot) == 48, "RagdollPoseSnapshot must be 48 bytes");
+
+// The receive caps of a ragdoll pose's velocities: a vector over either is scaled down to it and the pose kept
+// (coop/net/ragdoll_pose_clamp.h), since both are written into PhysX.
+// Linear, cm/s: well past any fall a pelvis survives.
+inline constexpr float kMaxRagdollLinVelCms = 5000.f;
+// Angular, deg/s: a display bound on the most spin a viewer writes into its PhysX, not the engine's ceiling. The game sets
+// UPhysicsSettings::MaxAngularVelocity to 7.2e6 deg/s (read live on the rig), so the engine gives no limit of its own.
+// The bound is proved by the ragdoll drill: every honest arm fails when a pose of its falls was scaled down to a cap.
+inline constexpr float kMaxRagdollAngVelDeg = 3600.f;
 
 struct RagdollPosePacket {
     PacketHeader        header;  // 20

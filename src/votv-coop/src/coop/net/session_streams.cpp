@@ -14,6 +14,7 @@
 //     npc/worldactor/trashcarry batch stamps, whose Serialize* bodies live in their own TUs
 // The BATCH channels (npc, worldactor, trashcarry, voice) keep their own TUs.
 
+#include "coop/net/ragdoll_pose_clamp.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
 
@@ -267,9 +268,9 @@ void Session::StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
         std::memcpy(&pkt, data, sizeof(pkt));
         // Trust-boundary sanitize (same shape as PropPose): reject NaN/Inf and
         // out-of-bounds before storing -- a velocity write of a poisoned value
-        // would corrupt the receiver's PhysX state. Velocities are unbounded in
-        // principle but a finite + sane-magnitude check rejects garbage; the
-        // rotation goes onto SetActorRotation so it must be a finite FRotator.
+        // would corrupt the receiver's PhysX state. The velocities are capped
+        // below (both displays write them into PhysX); the rotation is not
+        // read by either display, but stays range-checked as it always was.
         const float vals[12] = {pkt.pose.x, pkt.pose.y, pkt.pose.z,
                                 pkt.pose.pitch, pkt.pose.yaw, pkt.pose.roll,
                                 pkt.pose.linVelX, pkt.pose.linVelY, pkt.pose.linVelZ,
@@ -286,6 +287,9 @@ void Session::StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
         if (std::fabs(pkt.pose.pitch) > 180.f ||
             std::fabs(pkt.pose.yaw)   > 180.f ||
             std::fabs(pkt.pose.roll)  > 180.f) return;
+        // The velocity caps: the two values a displayed fall writes into PhysX are scaled down to them, the pose kept. The relay
+        // below forwards the datagram as it came, and each receiving peer clamps its own copy here.
+        ragdoll_pose_clamp::Apply(routeSlot, pkt.pose);
         {
             std::lock_guard<std::mutex> lk(remoteMutex_);
             if (!occupancyAccepted(type)) break;

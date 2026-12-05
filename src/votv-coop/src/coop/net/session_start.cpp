@@ -15,6 +15,7 @@
 #include "coop/net/master_slots.h"       // an empty relay is the chosen master's
 #include "coop/net/peer_admission.h"
 #include "coop/net/peer_identity.h"
+#include "coop/net/ragdoll_pose_clamp.h"
 #include "coop/net/session_serial.h"
 #include "session_bulk.h"                // co-located: the bulk hub Start builds and Stop parks
 #include "coop/text/case_fold.h"
@@ -131,6 +132,7 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
     cfg_ = cfg;
     hooks_ = hooks;
     net_stats::ResetSession();  // a new session's traffic totals start at zero
+    coop::net::ragdoll_pose_clamp::ResetSession();  // its clamp counters and said-once slots too
     // The measured-rate controller, unless the drill has pinned a fixed rate -- that knob is an
     // instrument, and an instrument that the controller overrides measures the controller.
     {
@@ -613,6 +615,10 @@ void Session::DoStop_() {
     UE_LOGI("net: session stopped (sent=%llu recv=%llu)",
             static_cast<unsigned long long>(net_stats::PacketsSent()),
             static_cast<unsigned long long>(net_stats::PacketsRecv()));
+    using ragdoll_pose_clamp::Cap;
+    const uint32_t linClamped = ragdoll_pose_clamp::Clamped(Cap::Linear), angClamped = ragdoll_pose_clamp::Clamped(Cap::Angular);
+    if (linClamped != 0 || angClamped != 0)
+        UE_LOGW("net: ragdoll poses scaled down to a velocity cap this session: %u linear, %u angular", linClamped, angClamped);
 }
 
 }  // namespace coop::net
