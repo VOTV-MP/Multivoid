@@ -4101,10 +4101,9 @@ inline constexpr uint8_t kBuryFlagsMask = kBuryFlagGrab | kBuryFlagShowItem | kB
 // The most bytes of a mound's `name` (the FName of the item the spawner picked) a row carries. A name that is longer, not printable
 // ASCII or unreadable crosses as its FNV-1a 64 hash over the UTF-8 name (0 for an unreadable one), as 16 lowercase hex digits, with
 // kBuryFlagNameHash set; the client resolves it against the spawner's table of names. MTA sends an element's name whole, in a
-// bitstream with no fixed row (reference/mtasa-blue/Server/mods/deathmatch/logic/CMapManager.cpp:195, a name at most
-// MAX_ELEMENT_NAME_LENGTH, reference/mtasa-blue/Shared/sdk/Common.h:30); a fixed 228-byte row cannot, so a name it cannot carry is
-// named by a hash both peers resolve against their own data, as Source names a spray by the CRC of its file, which the client
-// resolves against its own files (reference/source-sdk-2013/src/game/client/c_te_playerdecal.cpp:164-172).
+// bitstream with no fixed row (a name at most MAX_ELEMENT_NAME_LENGTH, reference/mtasa-blue/Shared/sdk/Common.h:30); a fixed 228-byte row
+// cannot, so a name it cannot carry is named by a hash both peers resolve against their own data, as Source names a spray by the CRC
+// of its file, which the client resolves against its own files (reference/source-sdk-2013/src/game/client/c_te_playerdecal.cpp:164-185).
 inline constexpr uint8_t kBuryNameMax = 48;
 inline constexpr uint8_t kBuryNameHashLen = 16;
 // One mound (BuryState op 1). `id` is the host's lane-local id, never reused in a session. `place` and `yaw` are the actor's

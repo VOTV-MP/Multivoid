@@ -80,8 +80,9 @@ Slot g_slots[N::kMaxPeers];
 std::unordered_map<uint32_t, Entry> g_byId;
 std::unordered_map<void*, uint32_t> g_byActor;   // an address as an identity; the entry's ref says whether it is still the actor
 // A lane-local u32 per mound, never reused in a session (MTA's element ids are 17 bits, MAX_SERVER_ELEMENTS 131072 in
-// reference/mtasa-blue/Shared/sdk/Common.h:33, from a FIFO stack that hands a freed id out again only after the whole space has
-// cycled, reference/mtasa-blue/Server/mods/deathmatch/logic/CElementIDs.cpp:23-44): a never-reused id has no stale-id alias to guard.
+// reference/mtasa-blue/Shared/sdk/Common.h:33, from a FIFO stack -- CStack, reference/mtasa-blue/Shared/sdk/SharedUtil.Misc.h:914-960,
+// push_front and pop_back, which CElementIDs.cpp:23-44 pops and pushes -- that hands a freed id out again only after the whole space
+// has cycled): a never-reused id has no stale-id alias to guard.
 uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 bool g_endSubscribed = false;
