@@ -5,7 +5,7 @@
 
 #include "bulk_receive_detail.h"  // co-located
 
-#include "coop/net/bulk/bulk_log.h"
+#include "ue_wrap/core/log.h"
 
 #include <utility>
 #include <vector>
@@ -58,8 +58,8 @@ void BulkReceiver::Finish_(OutboxEntry& e, Result* finished) {
             try {
                 e.spec->sink->Aborted(e.ref, e.why, finished);
             } catch (...) {
-                BULK_LOGE("bulk: stream %u type %u -- the sink's Aborted threw; the stream ends anyway", e.ref.id,
-                          static_cast<unsigned>(e.ref.type));
+                UE_LOGE("bulk: stream %u type %u -- the sink's Aborted threw; the stream ends anyway", e.ref.id,
+                        static_cast<unsigned>(e.ref.type));
             }
         }
         // An applied stream is said once, at INFO: a peer's applied streams are bounded by its flood bucket (8 Begins
@@ -67,12 +67,12 @@ void BulkReceiver::Finish_(OutboxEntry& e, Result* finished) {
         if (e.refusal)
             tally_.Note(SenderOf(e.ref.slot), ReasonName(e.why), RefusalTally::Clock::now());
         else if (e.why == Reason::Applied)
-            BULK_LOGI(kStreamAppliedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, e.bytes, e.crc);
+            UE_LOGI(kStreamAppliedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, e.bytes, e.crc);
         else if (e.ref.type != kTypeSave)
             endTally_.Note(SenderOf(e.ref.slot), ReasonName(e.why), RefusalTally::Clock::now());
         else
-            BULK_LOGI(kStreamEndedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, ReasonName(e.why),
-                      e.bytes);
+            UE_LOGI(kStreamEndedLine, e.ref.id, static_cast<unsigned>(e.ref.type), e.ref.slot, ReasonName(e.why),
+                    e.bytes);
         ReleaseCharge_(e.peer.connection, e.charge);
         worker_.Discard(std::move(e.dead));
     }
@@ -154,8 +154,8 @@ void BulkReceiver::DrainResults_() {
             try {
                 applied = spec->sink->Apply(e.ref, p.outcome.result);
             } catch (...) {
-                BULK_LOGE("bulk: stream %u type %u -- the sink's Apply threw; the stream ends sink-refused", e.ref.id,
-                          static_cast<unsigned>(e.ref.type));
+                UE_LOGE("bulk: stream %u type %u -- the sink's Apply threw; the stream ends sink-refused", e.ref.id,
+                        static_cast<unsigned>(e.ref.type));
                 e.spec = spec;
             }
             if (!applied) {

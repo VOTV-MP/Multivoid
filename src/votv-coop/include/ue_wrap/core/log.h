@@ -13,6 +13,8 @@
 #pragma once
 
 #include <cstdarg>
+#include <cstddef>
+#include <deque>
 #include <string>
 #include <string_view>
 
@@ -20,14 +22,46 @@ namespace ue_wrap::log {
 
 enum class Level { Info, Warn, Error };
 
-// printf-style (ANSI). Use %ls for wide strings (FName text is wide).
+// printf-style (ANSI). Use %ls for wide strings (FName text is wide). Held instead of written while a Capture is alive
+// on the calling thread.
 void Write(Level level, const char* fmt, ...);
-// Write over a va_list, for a door that adds a step of its own and must not pre-format: the line is formatted here, in
-// the UTF-8 locale, so %ls is right whatever the process locale is.
-void WriteV(Level level, const char* fmt, va_list args);
-// The line Write would format, as a string, for a door that holds its lines instead of writing them (the bulk
-// transfer's selftest capture). A line the formatter cannot finish is its format string with a marker.
-std::string FormatV(const char* fmt, va_list args);
+// The same line, written even while a Capture is alive on this thread: a selftest's own verdict (a failed check), which
+// the capture must never hold.
+void WriteUncaptured(Level level, const char* fmt, ...);
+
+// A boot selftest drives refusals, replays and aborts on purpose, and the module under test says so on every one: those
+// lines are no finding of the run, and in the process log they read as a production fault on every peer of every run.
+// While a Capture is alive, every line the calling thread's Write (and so UE_LOG*) gets is held instead of written, never
+// reaching the file or the sink: counted by level, and the last kHeldLines kept. A selftest asserts that the line it
+// provoked WAS produced (Count, Holds), and a failing one calls PrintHeld. Clear starts a scenario.
+//
+// THREAD: the calling thread only (a thread_local), so another thread's real lines, a net or worker thread's, are
+// never swallowed; the cost on every log call is one TLS read. A selftest whose lines come from a thread of its own
+// holds them where they are made. Capture and use it on one thread. A Capture made while another is alive on the thread
+// takes the lines until it ends, and the older one gets them again after.
+class Capture {
+public:
+    static constexpr size_t kHeldLines = 20;
+
+    Capture();
+    ~Capture();
+    Capture(const Capture&) = delete;
+    Capture& operator=(const Capture&) = delete;
+
+    void Clear();
+    int Count(Level level) const;
+    // Whether a kept line contains `text`.
+    bool Holds(const char* text) const;
+    // Writes the kept lines at ERROR under a heading (uncaptured), which a failing scenario calls.
+    void PrintHeld(const char* heading) const;
+
+private:
+    friend void Write(Level level, const char* fmt, ...);
+
+    Capture* previous_;
+    int counts_[3] = {};                 // per Level, since the last Clear
+    std::deque<std::string> held_;       // the last kHeldLines lines
+};
 
 // Optional log SINK: a callback that receives every formatted line (level + the message
 // body, WITHOUT the "[ts] [TAG] " prefix) in addition to the file write. The in-game

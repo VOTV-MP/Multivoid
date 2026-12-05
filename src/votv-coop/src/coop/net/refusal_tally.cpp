@@ -31,7 +31,7 @@ void RefusalTally::Note(std::uint8_t slot, const char* why, Clock::time_point no
         return;
     }
     Flush(now);
-    writer_(ue_wrap::log::Level::Warn, "%s: refused a row from slot %u -- %s", lane_, static_cast<unsigned>(slot), why);
+    UE_LOGW("%s: refused a row from slot %u -- %s", lane_, static_cast<unsigned>(slot), why);
     open_ = true;
     openedAt_ = now;
     more_ = 0;
@@ -43,8 +43,8 @@ void RefusalTally::Flush(Clock::time_point now) {
     if (more_ > 0) {
         char by[160];
         BySender(perSlot_, by);
-        writer_(ue_wrap::log::Level::Warn, "%s: refused %u more row(s) in the %lld s after it (%s) -- the last from slot %u: %s",
-                lane_, more_, static_cast<long long>(kWindow.count()), by, static_cast<unsigned>(lastSlot_), lastWhy_);
+        UE_LOGW("%s: refused %u more row(s) in the %lld s after it (%s) -- the last from slot %u: %s",
+            lane_, more_, static_cast<long long>(kWindow.count()), by, static_cast<unsigned>(lastSlot_), lastWhy_);
     }
     open_ = false;
     more_ = 0;
@@ -55,8 +55,8 @@ void RefusalTally::Clear() {
     if (open_ && more_ > 0) {
         char by[160];
         BySender(perSlot_, by);
-        writer_(ue_wrap::log::Level::Warn, "%s: refused %u more row(s) before the session ended (%s) -- the last from slot %u: %s",
-                lane_, more_, by, static_cast<unsigned>(lastSlot_), lastWhy_);
+        UE_LOGW("%s: refused %u more row(s) before the session ended (%s) -- the last from slot %u: %s",
+            lane_, more_, by, static_cast<unsigned>(lastSlot_), lastWhy_);
     }
     open_ = false;
     more_ = 0;

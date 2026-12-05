@@ -14,7 +14,6 @@
 #include "coop/object_content/content_detail.h"
 
 #include "coop/object_content/content_dev.h"
-#include "coop/net/bulk/bulk_log.h"
 #include "coop/net/bulk/picture_type.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/intent_bucket.h"
@@ -236,8 +235,8 @@ public:
         if (fr != FormatResult::Ok) {
             // On a client the walk is a crash guard on the host's own bytes, never a policy bound.
             if (IsHost()) PushStrike(ref.slot, rec.gen, StrikeOf(fr));
-            BULK_LOGW("object_content: a picture of kind %u from slot %d failed its structure walk (%s)",
-                      static_cast<unsigned>(rec.board.kind), ref.slot, FormatName(fr));
+            UE_LOGW("object_content: a picture of kind %u from slot %d failed its structure walk (%s)",
+                    static_cast<unsigned>(rec.board.kind), ref.slot, FormatName(fr));
             return {};
         }
         auto v = std::make_shared<Validated>();

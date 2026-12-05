@@ -4,7 +4,7 @@
 
 #include "bulk_receive_detail.h"  // co-located
 
-#include "coop/net/bulk/bulk_log.h"
+#include "ue_wrap/core/log.h"
 
 #include <cstdio>
 #include <cstring>
@@ -393,14 +393,14 @@ void BulkReceiver::Say_(const Pending& pend) {
     switch (pend.said) {
     case Pending::Said::None: break;
     case Pending::Said::HostChunkAbove:
-        BULK_LOGW(kHostChunkAboveLine, pend.id, static_cast<unsigned long long>(pend.highWater));
+        UE_LOGW(kHostChunkAboveLine, pend.id, static_cast<unsigned long long>(pend.highWater));
         break;
     case Pending::Said::Stale:
-        BULK_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count);
+        UE_LOGI(kStaleChunkLine, pend.slot, pend.id, pend.count);
         Events().lastStaleId.store(pend.id, std::memory_order_release);
         Events().staleChunks.fetch_add(1, std::memory_order_acq_rel);
         break;
-    case Pending::Said::InboxFull: BULK_LOGW(kInboxFullLine, pend.connection); break;
+    case Pending::Said::InboxFull: UE_LOGW(kInboxFullLine, pend.connection); break;
     }
 }
 
@@ -499,7 +499,7 @@ void BulkReceiver::OnDisconnect(uint32_t connection) {
     }
     SayCounts_(counts);
     for (OutboxEntry& e : closing) Finish_(e, nullptr);
-    if (had || receiving + validating > 0) BULK_LOGI(kConnDroppedLine, connection, receiving, validating);
+    if (had || receiving + validating > 0) UE_LOGI(kConnDroppedLine, connection, receiving, validating);
 }
 
 void BulkReceiver::NoteWorldChange() {

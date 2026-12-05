@@ -7,7 +7,6 @@
 
 #include "save_receive.h"  // co-located
 
-#include "coop/net/bulk/bulk_log.h"
 #include "ue_wrap/core/log.h"
 
 #include <cstring>
@@ -18,6 +17,7 @@ namespace coop::save_transfer {
 namespace {
 
 namespace B = coop::net::bulk;
+using Capture = ue_wrap::log::Capture;
 
 struct Checker {
     int pass = 0;
@@ -28,7 +28,7 @@ struct Checker {
             ++pass;
             return;
         }
-        UE_LOGE("save_transfer selftest FAIL: %s", what);
+        ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "save_transfer selftest FAIL: %s", what);
     }
 };
 
@@ -63,7 +63,7 @@ void TestFirstSaveRefused(Checker& check) {
     check(GetClientState() == ClientState::Idle, "a refusal at an unarmed client leaves it Idle");
 }
 
-void TestSecondSaveRefused(Checker& check, B::LogCapture& held) {
+void TestSecondSaveRefused(Checker& check, Capture& held) {
     B::Sink& sink = SaveSink();
     ClientArm();
     const B::StreamRef first = RefOf(1), second = RefOf(2);
@@ -82,7 +82,7 @@ void TestSecondSaveRefused(Checker& check, B::LogCapture& held) {
 
 // A flood of refused Begins costs the sink a lock and a compare: no line and no state change beyond the one the first
 // refusal of an arm owes (the join's failure, once).
-void TestRefusalsAreQuiet(Checker& check, B::LogCapture& held) {
+void TestRefusalsAreQuiet(Checker& check, Capture& held) {
     B::Sink& sink = SaveSink();
     const B::StreamRef unarmed = RefOf(11);
     held.Clear();
@@ -156,7 +156,7 @@ namespace {
 bool RunSelftestBody() {
     Checker check;
     {
-        B::LogCapture held;
+        Capture held;
         auto scenario = [&](const char* name, auto run) {
             held.Clear();
             const int failedBefore = check.total - check.pass;

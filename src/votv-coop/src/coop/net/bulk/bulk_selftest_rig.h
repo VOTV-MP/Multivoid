@@ -47,7 +47,7 @@ struct Checker {
             ++pass;
             return;
         }
-        UE_LOGE("bulk selftest FAIL: %s", what);
+        ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "bulk selftest FAIL: %s", what);
     }
 };
 

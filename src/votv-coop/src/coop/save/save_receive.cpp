@@ -1,14 +1,14 @@
 // coop/save/save_receive.cpp -- the client's end of the Save stream: the Save type's sink (the net thread admits, the
 // bulk worker stages, the game thread writes the slot), the client state the join loop polls, this instance's slot
-// name and the boot sweep of crash leftovers. The host's end is coop/save/save_transfer.cpp. Every line goes through the
-// bulk transfer's log door: the sink runs inside it, and the save_transfer selftest holds its refusals there.
+// name and the boot sweep of crash leftovers. The host's end is coop/save/save_transfer.cpp. The save_transfer selftest
+// drives the sink's refusals on its own thread, inside an ue_wrap::log::Capture.
 
 #include "save_receive.h"  // co-located
 
 #include "coop/save/save_transfer.h"  // the public calls this file defines
 
 #include "coop/atomic_file/atomic_file.h"
-#include "coop/net/bulk/bulk_log.h"
+#include "ue_wrap/core/log.h"
 #include "coop/net/bulk/bulk_receive.h"  // ReceiveProgress, the join bar's bytes
 #include "coop/net/fake_link_steps.h"    // the `begin` origin of net.fakelink_steps
 #include "coop/net/session.h"
@@ -116,7 +116,7 @@ public:
         size_t blobLen = raw.size();
         if (m.sidecarBytes > 0) {
             if (m.sidecarBytes > raw.size()) {
-                BULK_LOGE("save_transfer: sidecarBytes=%u exceeds blob %zu -- failing", m.sidecarBytes, raw.size());
+                UE_LOGE("save_transfer: sidecarBytes=%u exceeds blob %zu -- failing", m.sidecarBytes, raw.size());
                 return {};
             }
             size_t consumed = 0;
@@ -125,8 +125,8 @@ public:
                 coop::save_identity_map::LogReceivedMap(r->map);
                 r->hasMap = true;
             } else {
-                BULK_LOGE("save_transfer: identity sidecar parse failed (sidecarBytes=%u consumed=%zu) -- map "
-                          "ignored (stripping the bytes anyway; the .sav blob follows)", m.sidecarBytes, consumed);
+                UE_LOGE("save_transfer: identity sidecar parse failed (sidecarBytes=%u consumed=%zu) -- map "
+                        "ignored (stripping the bytes anyway; the .sav blob follows)", m.sidecarBytes, consumed);
             }
             blobStart = raw.data() + m.sidecarBytes;
             blobLen = raw.size() - m.sidecarBytes;
@@ -137,7 +137,7 @@ public:
             r->stage, std::string_view(reinterpret_cast<const char*>(blobStart), blobLen),
             atomic_file::Mode::Replace, atomic_file::Sync::Cached);
         if (!wr.ok()) {
-            BULK_LOGE("save_transfer: staging '%ls' failed (%s)", r->stage.c_str(), atomic_file::Describe(wr).c_str());
+            UE_LOGE("save_transfer: staging '%ls' failed (%s)", r->stage.c_str(), atomic_file::Describe(wr).c_str());
             return {};
         }
         return B::Result{true, std::move(r)};
@@ -157,21 +157,21 @@ public:
             ownArm = r && IsAdmitted_(ref) && g_cliState == ClientState::Receiving;
             if (ownArm && r->empty) {
                 g_cliState = ClientState::NoSaveAvailable;
-                BULK_LOGW("save_transfer: host reports no save available -- falling back to a fresh world "
-                          "in the host's mode %u", static_cast<unsigned>(g_cliGameMode));
+                UE_LOGW("save_transfer: host reports no save available -- falling back to a fresh world "
+                        "in the host's mode %u", static_cast<unsigned>(g_cliGameMode));
                 return true;
             }
             beganAt = g_cliBeginAt;
         }
         if (!ownArm) {
-            BULK_LOGE("save_transfer: stream %u reached Apply with no arm of its own -- failing", ref.id);
+            UE_LOGE("save_transfer: stream %u reached Apply with no arm of its own -- failing", ref.id);
             if (r && !r->empty) DeleteFileLogged(r->stage);
             return false;  // the arm's state is not this stream's to change
         }
         dst = coop::save_guard::SaveGamesDir() / (CoopSlotFileNameNoExt_() + L".sav");
         const atomic_file::Result cr = atomic_file::Commit(r->stage, dst, atomic_file::Mode::Replace);
         if (!cr.ok()) {
-            BULK_LOGE("save_transfer: slot write of '%ls' failed (%s)", dst.c_str(), atomic_file::Describe(cr).c_str());
+            UE_LOGE("save_transfer: slot write of '%ls' failed (%s)", dst.c_str(), atomic_file::Describe(cr).c_str());
             DeleteFileLogged(r->stage);
             std::lock_guard<std::mutex> lk(g_cliMu);
             g_cliState = ClientState::Failed;
@@ -185,12 +185,12 @@ public:
             g_cliTotal = r->totalBytes;
             g_cliState = ClientState::ReadySlotWritten;
         }
-        BULK_LOGI("save_transfer: host save written as '%ls' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
-                  "-- ready to load", dst.c_str(), static_cast<size_t>(r->totalBytes - r->sidecarBytes), r->totalBytes,
-                  r->sidecarBytes);
-        BULK_LOGI("save_transfer: received %zu bytes in %lld ms", static_cast<size_t>(r->totalBytes),
-                  static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
-                      std::chrono::steady_clock::now() - beganAt).count()));
+        UE_LOGI("save_transfer: host save written as '%ls' (%zu blob bytes [%u stream - %u sidecar], crc ok) "
+                "-- ready to load", dst.c_str(), static_cast<size_t>(r->totalBytes - r->sidecarBytes), r->totalBytes,
+                r->sidecarBytes);
+        UE_LOGI("save_transfer: received %zu bytes in %lld ms", static_cast<size_t>(r->totalBytes),
+                static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                    std::chrono::steady_clock::now() - beganAt).count()));
         return true;
     }
 
@@ -214,17 +214,17 @@ public:
                                  g_cliRefusal.id == ref.id;
         const char* detail = why == B::Reason::SinkRefused && refusedHere ? g_cliRefusal.why : B::ReasonName(why);
         if (!g_cliArmed) {
-            BULK_LOGW("save_transfer: a Save stream (%u) ended without a write (%s) -- this arm's own state is kept",
-                      ref.id, detail);
+            UE_LOGW("save_transfer: a Save stream (%u) ended without a write (%s) -- this arm's own state is kept",
+                    ref.id, detail);
             return;
         }
         if (why == B::Reason::Leaving) {
-            BULK_LOGW("save_transfer: the link or the session ended under the Save stream (%u) -- the state is kept for "
-                      "the close notice", ref.id);
+            UE_LOGW("save_transfer: the link or the session ended under the Save stream (%u) -- the state is kept for "
+                    "the close notice", ref.id);
             return;
         }
         g_cliState = ClientState::Failed;
-        BULK_LOGE("save_transfer: the host's world did not arrive (stream %u: %s) -- failing", ref.id, detail);
+        UE_LOGE("save_transfer: the host's world did not arrive (stream %u: %s) -- failing", ref.id, detail);
     }
 };
 SaveSinkImpl g_saveSink;
@@ -237,7 +237,7 @@ void SetClientSession(coop::net::Session* session) { g_session = session; }
 
 void DeleteFileLogged(const fs::path& p) {
     std::error_code ec;
-    if (fs::remove(p, ec)) BULK_LOGI("save_transfer: deleted '%ls'", p.c_str());
+    if (fs::remove(p, ec)) UE_LOGI("save_transfer: deleted '%ls'", p.c_str());
 }
 
 std::wstring CoopSlotName() { return CoopSlotFileNameNoExt_(); }
@@ -252,7 +252,7 @@ void ClientArm() {
     g_cliGameMode = 0;
     g_cliAdmitted = AdmittedStream{};
     g_cliRefusal = Refusal{};
-    BULK_LOGI("save_transfer: client ARMED (menu-mode join -- will request the host save)");
+    UE_LOGI("save_transfer: client ARMED (menu-mode join -- will request the host save)");
 }
 
 void ClientNoteConnected() {
@@ -260,7 +260,7 @@ void ClientNoteConnected() {
     if (!g_cliArmed || g_cliRequested || !g_session) return;
     g_cliRequested = true;
     g_session->SendReliableToSlot(0, coop::net::ReliableKind::SaveTransferRequest, nullptr, 0);
-    BULK_LOGI("save_transfer: SaveTransferRequest sent to host");
+    UE_LOGI("save_transfer: SaveTransferRequest sent to host");
 }
 
 ClientState GetClientState() {

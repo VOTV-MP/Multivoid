@@ -15,7 +15,7 @@
 #pragma once
 
 #include "coop/net/bulk/bulk_dev.h"
-#include "coop/net/bulk/bulk_log.h"
+#include "ue_wrap/core/log.h"
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/bulk_worker.h"
 #include "coop/net/intent_bucket.h"
@@ -184,9 +184,9 @@ private:
     std::deque<Inbound>                                   inbox_;
     // Game thread only (Finish_, SayCounts_, Tick): the Begin refusals and the full outbox, the ends of every type but the
     // Save's, and a host's malformed messages, each in a window of its own so none hides another.
-    RefusalTally                                          tally_{"bulk", &Log};
-    RefusalTally                                          endTally_{"bulk stream end", &Log};
-    RefusalTally                                          malformedTally_{"bulk host malformed", &Log};
+    RefusalTally                                          tally_{"bulk"};
+    RefusalTally                                          endTally_{"bulk stream end"};
+    RefusalTally                                          malformedTally_{"bulk host malformed"};
     uint32_t                                              gen_ = 1;  // the receiver's world generation
     uint32_t                                              staleTotal_ = 0;
 };
