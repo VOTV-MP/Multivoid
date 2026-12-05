@@ -28,9 +28,8 @@ namespace coop::garbage_sync {
 // cleaner's BeginPlay on a client, so the host's rolls are the only ones -- named at the class
 // that DECLARES it, so every variant cancels and no leaf silently resolves to nothing.
 // tool_garbageSpawner is deliberately let through, being a per-shot player action, per principle 6.
-// The underground spawner is NOT gated: it mints only dirthole_item_C, which is outside the sync
-// universe, so suppressing it deleted the client's per-peer loot mounds with no host replacement --
-// dirtholes are per-peer local by doctrine.
+// The underground spawner is not this guard's: it mints only dirthole_item_C, whose mounds are the host's
+// (coop/world/bury), so its timer is refused on a client by coop/world/bury/bury_choke.
 void Install();
 
 // Session pointer carrier. Mirrors the prop_lifecycle::SetSession pattern
