@@ -11,6 +11,7 @@
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace ue_wrap::dirthole_hole {
 
@@ -41,6 +42,10 @@ bool Read(void* hole, Hole& out);
 // A hole of `h`'s class made as the game's dig makes one: spawned deferred at its place, rotation and scale, its
 // `matType` written before its BeginPlay runs. Null when the class does not resolve or the spawn fails. Game thread.
 void* Spawn(const Hole& h);
+
+// Every live hole of the two classes the world holds now, appended to `out` (exactly those classes: a subclass with no index is not
+// listed). A class that is not loaded holds none and is not loaded here. Game thread.
+void LiveHoles(std::vector<void*>& out);
 
 // A class whose path load failed is not loaded again by Spawn until this: the caller says so when its world changes. Game thread.
 void ForgetFailedLoads();

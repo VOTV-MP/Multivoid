@@ -79,7 +79,11 @@ sg::Verdict OnBeginPre(const sg::Call& call) {
         Refused(kChild, cls);
         return sg::Verdict::Cancel;
     }
-    // The local player's own dig is asked of the host before its hole is destroyed: the hole is read here, while it stands.
+    // The local player's own dig is asked of the host before its hole is destroyed: the hole is read here, while it stands. It is
+    // destroyed and not kept as a prediction, the inverse of Source's rule of predicted effects
+    // (reference/source-sdk-2013/src/game/server/recipientfilter.cpp:288-304): the hole's BeginPlay IS the reveal, so keeping the actor
+    // means running it, and its loot must be the host's. The host's hole reaches this client a round trip later, as it does every peer;
+    // an ask the host refuses leaves no hole, and its reason is shown as a hint.
     coop::bury_dig_client::OnClientHole(call.object);
     Refused(kOther, cls);
     ue_wrap::CachedObjRef ref;

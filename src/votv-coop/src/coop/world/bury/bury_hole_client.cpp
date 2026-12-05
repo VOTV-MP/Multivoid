@@ -15,6 +15,7 @@
 #include <cstring>
 #include <initializer_list>
 #include <unordered_map>
+#include <unordered_set>
 
 namespace coop::bury_hole_client {
 namespace {
@@ -33,6 +34,7 @@ struct Copy {
 };
 
 std::unordered_map<uint32_t, Copy> g_copies;
+std::unordered_set<uint32_t> g_expiredIds;   // rows refused for having no life left: the host was sent that id, so its end is not a stranger's
 BornHook g_bornHook = nullptr;
 DrainDoneHook g_drainHook = nullptr;
 uint32_t g_world = 0;
@@ -45,6 +47,7 @@ void SyncWorld() {
     if (gen == g_world) return;
     g_world = gen;
     g_copies.clear();
+    g_expiredIds.clear();
     g_rows = g_dup = g_expired = g_failed = g_gone = g_unknown = 0;
     g_unknownSaid = g_failSaid = false;
     H::ForgetFailedLoads();
@@ -58,6 +61,7 @@ void ApplyBorn(const N::BuryHoleBornPayload& row) {
     const float life = kLifeSeconds - row.age;
     if (!(life > 0.f)) {   // the host's hole has no life left: its end is on its way
         ++g_expired;
+        g_expiredIds.insert(row.id);
         return;
     }
     H::Hole h;
@@ -79,6 +83,10 @@ void ApplyBorn(const N::BuryHoleBornPayload& row) {
         }
         return;
     }
+    // MTA's client ends an element only on the server's remove
+    // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:4298); this copy also keeps the hole's own life, a cosmetic
+    // actor that ends by itself when the host's does, so a slot whose drain was dropped (no more ends sent) never keeps a hole past its
+    // time. HoleGone meets it as a dead actor and is tolerated.
     E::SetActorLifeSpan(actor, life);
     Copy c;
     c.actor.Set(actor);
@@ -90,7 +98,9 @@ void ApplyBorn(const N::BuryHoleBornPayload& row) {
 
 void ApplyGone(uint32_t id) {
     const auto it = g_copies.find(id);
-    if (it == g_copies.end()) {   // an id this client never held: a row that could not be made, or one of another world
+    if (it == g_copies.end()) {
+        if (g_expiredIds.erase(id) != 0) return;   // a row refused as expired, whose end the host sends all the same: counted at the row
+        // an id this client never held: a row that could not be made, or one of another world
         ++g_unknown;
         if (!g_unknownSaid) {
             g_unknownSaid = true;
@@ -153,6 +163,7 @@ void OnDisconnect() {
         UE_LOGI("bury: this session this client made %u hole copy(ies) for the host's rows and ended %u (%u dup, %u failed, %u unknown end(s))", g_rows,
                 g_gone, g_dup, g_failed, g_unknown);
     g_copies.clear();
+    g_expiredIds.clear();
     g_rows = g_dup = g_expired = g_failed = g_gone = g_unknown = 0;
     g_unknownSaid = g_failSaid = false;
 }

@@ -11,6 +11,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -74,7 +75,13 @@ std::unordered_map<void*, uint32_t> g_byActor;   // an address as an identity; t
 // A lane-local u32 per hole, never reused in a session (the mounds' ids are a space of their own: the ops tell them apart).
 uint32_t g_nextId = 1;
 uint32_t g_world = 0;
-bool g_endSubscribed = false, g_watched = false;
+// The POST watch on a hole's BeginPlay: pending until asked, registered, or refused by the gate's full table (final, said once). It is
+// live once the engine's name resolved into the table, and dead for good when it settled without that.
+enum class Reg : uint8_t { Pending, Registered, Refused };
+Reg g_reg = Reg::Pending;
+bool g_liveSaid = false;
+bool g_endSubscribed = false;
+uint64_t g_endAskedSet = ~0ull;   // the class-set version the end seam's subscription was last asked at
 DrainHook g_drainHook = nullptr;   // the bury drill's (SetDrainHook)
 bool g_rowDropped = false;         // the red arm dropped its one row
 
@@ -152,37 +159,72 @@ void Announce(PendKind kind, uint32_t id) {
     }
 }
 
-// A hole's BeginPlay has run, on the host: its reveal is done, and the hole is named and told. A susDirtHole's child is not told (the
-// fixture lane owns it), and a hole whose owner does not read is not told either, since it cannot be proved not to be one.
-void OnBeginPost(const sg::Call& call) {
-    if (!OnHost() || !call.object) return;
-    SyncWorld();
+// A hole the host's world holds is named and told. A susDirtHole's child is not told (the fixture lane owns it), and a hole whose owner
+// does not read is not told either, since it cannot be proved not to be one. A hole met again is left as it is; a hole met at an
+// address where another one stood, whose end was not heard yet, ends that one first.
+void Meet(void* hole) {
     bool readable = false;
-    const bool child = E::IsChildActor(call.object, readable);
+    const bool child = E::IsChildActor(hole, readable);
     if (child || !readable) {
         ++g_children;
         return;
     }
-    const auto known = g_byActor.find(call.object);
+    const auto known = g_byActor.find(hole);
     if (known != g_byActor.end()) {
         const auto old = g_byId.find(known->second);
-        if (old != g_byId.end() && old->second.ref.Raw() == call.object && old->second.ref.Alive()) return;   // the same hole again
-        if (old != g_byId.end()) g_byId.erase(old);   // another hole stood at this address: its end was not heard
+        if (old != g_byId.end() && old->second.ref.Raw() == hole && old->second.ref.Alive()) return;   // the same hole again
+        if (old != g_byId.end()) {
+            ++g_ended;
+            Announce(PendKind::Gone, known->second);   // the slots that were sent the old hole hear its end before the new one's row
+            g_byId.erase(old);
+        }
         g_byActor.erase(known);
     }
     Entry e;
-    if (!H::Read(call.object, e.hole)) {
+    if (!H::Read(hole, e.hole)) {
         if (g_unread++ == 0) UE_LOGW("bury: a host hole's fields do not read: it is not told to any client (counted, said once)");
         return;
     }
-    e.ref.Set(call.object);
+    e.ref.Set(hole);
     e.serial = ue_wrap::reflection::SlotSerial(e.ref.Idx());
     e.bornMs = N::NowMs();
     const uint32_t id = g_nextId++;
     g_byId[id] = e;
-    g_byActor[call.object] = id;
+    g_byActor[hole] = id;
     ++g_born;
     Announce(PendKind::Birth, id);
+}
+
+// A hole's BeginPlay has run, on the host: its reveal is done, and the hole is named and told.
+void OnBeginPost(const sg::Call& call) {
+    if (!OnHost() || !call.object) return;
+    SyncWorld();
+    Meet(call.object);
+}
+
+// The holes that stood before the watch went live (one dug in solo play before the session opened has up to its 300 s left) never ran a
+// BeginPlay the watch saw: the world's living holes are walked once, as the watch goes live, and named. A hole's age is not read, so a
+// copy is aged from this meeting; its end still comes from the end seam as HoleGone.
+void AdoptLiving() {
+    std::vector<void*> holes;
+    H::LiveHoles(holes);
+    const uint32_t before = g_born;
+    for (void* hole : holes) Meet(hole);
+    UE_LOGI("bury: the host's hole watch is live; %zu hole(s) stand in the world, %u of them named now", holes.size(), g_born - before);
+}
+
+// The watch's own state, once: live (the engine's name resolved into the gate's table) or dead for good.
+void CheckWatch() {
+    if (g_reg != Reg::Registered || g_liveSaid) return;
+    if (sg::NameWatchLive(kRowBegin, kTagBegin)) {
+        g_liveSaid = true;
+        UE_LOGI("bury: the host's hole gate is live: a hole's BeginPlay");
+        AdoptLiving();
+    } else if (sg::NameWatchSettled(kRowBegin, kTagBegin)) {   // dead for good: its name resolved into a full table, or the class has no such body
+        g_liveSaid = true;
+        UE_LOGE("bury: the host's hole gate is dead (resolved into a full table, or dirthole_C declares no ReceiveBeginPlay) -- the host tells no "
+                "hole to any client");
+    }
 }
 
 // A hole ended: told to the slots that were sent its row, and forgotten.
@@ -255,17 +297,34 @@ void DrainSlot(int slot) {
 void Install(coop::net::Session* session) {
     g_session = session;
     if (session && session->role() == N::Role::Host) {
-        if (!g_watched) g_watched = sg::WatchName(kRowBegin, kTagBegin, nullptr, &OnBeginPost);
-    } else if (g_watched) {   // a process that joins after it hosted: its client has no use for the host's row
+        if (g_reg != Reg::Pending) return;
+        if (sg::WatchName(kRowBegin, kTagBegin, nullptr, &OnBeginPost)) {
+            g_reg = Reg::Registered;
+            return;
+        }
+        g_reg = Reg::Refused;   // a full gate table is final: not asked again, said once
+        UE_LOGE("bury: the script-body gate refused the watch on '%ls' of '%ls' -- for the rest of this process the host tells no hole to any "
+                "client", kRowBegin.Name(), kRowBegin.Class());
+    } else if (g_reg == Reg::Registered) {   // a process that joins after it hosted: its client has no use for the host's row
         sg::UnwatchName(kRowBegin, kTagBegin, nullptr, &OnBeginPost);
-        g_watched = false;
+        g_reg = Reg::Pending;
+        g_liveSaid = false;
     }
 }
 
 void Tick() {
     if (!OnHost()) return;
     SyncWorld();
-    if (!g_endSubscribed && DS::Install()) g_endSubscribed = DS::SubscribeClass(L"dirthole_C", &OnHoleEnd);
+    CheckWatch();
+    // The end seam's subscription is asked again only when the class set moved (the name may resolve with a class's first instance), and a
+    // table that is full is therefore warned of once per such move, never once per tick.
+    if (!g_endSubscribed && DS::Install()) {
+        const uint64_t set = ue_wrap::object_index::ClassSetVersion();
+        if (set != g_endAskedSet) {
+            g_endAskedSet = set;
+            g_endSubscribed = DS::SubscribeClass(L"dirthole_C", &OnHoleEnd);
+        }
+    }
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot)
         if (g_slots[slot].state == State::Draining) DrainSlot(slot);
 }
@@ -296,7 +355,9 @@ void OnDisconnect() {
         UE_LOGI("bury: this session the host told %u hole(s) born and %u ended; %u susDirtHole child or unreadable owner(s) not told, %u that did not read",
                 g_born, g_ended, g_children, g_unread);
     g_born = g_ended = g_children = g_unread = 0;
+    g_liveSaid = false;   // the next hosted session names the holes that stand by then
 }
+
 
 void SetDrainHook(DrainHook hook) { g_drainHook = hook; }
 

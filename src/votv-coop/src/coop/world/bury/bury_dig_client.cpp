@@ -49,7 +49,8 @@ Reg g_reg[2] = {Reg::Pending, Reg::Pending};
 bool g_liveSaid = false;
 R::FName g_nameDig{}, g_nameClean{};
 bool g_namesMade = false;
-int32_t g_off[2] = {-1, -1};            // the notify's NotifyName parameter in each body's frame
+constexpr int32_t kOffUnasked = -1, kOffMissing = -2;
+int32_t g_off[2] = {kOffUnasked, kOffUnasked};   // the notify's NotifyName parameter in each body's frame
 bool g_offSaid = false;
 uint32_t g_nextRequest = 1;
 uint32_t g_pending[kPendingMax] = {};
@@ -66,7 +67,10 @@ bool Same(const R::FName& a, const R::FName& b) { return a.ComparisonIndex == b.
 
 // Whether the notify the body was called for is the dig's own name.
 bool NotifyIs(const sg::Call& call, int which, const R::FName& want) {
-    if (g_off[which] < 0) g_off[which] = R::FindParamOffset(call.function, L"NotifyName");
+    if (g_off[which] == kOffUnasked) {   // asked once per body: a parameter that is not there now is not there on the next notify either
+        const int32_t off = R::FindParamOffset(call.function, L"NotifyName");
+        g_off[which] = off >= 0 ? off : kOffMissing;
+    }
     if (g_off[which] < 0 || !call.locals) {
         if (!g_offSaid) {
             g_offSaid = true;

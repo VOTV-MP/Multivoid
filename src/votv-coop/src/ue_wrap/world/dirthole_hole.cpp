@@ -123,6 +123,14 @@ void* Spawn(const Hole& h) {
     return E::FinishDeferredSpawn(actor, h.at, h.rot, &h.scale) ? actor : nullptr;
 }
 
+void LiveHoles(std::vector<void*>& out) {
+    for (int i = 0; i < kClassCount; ++i) {
+        void* const cls = OI::ClassByName(kClassNames[i]);
+        if (!cls) continue;
+        OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &out);
+    }
+}
+
 void ForgetFailedLoads() {
     for (bool& failed : g_loadFailed) failed = false;
 }

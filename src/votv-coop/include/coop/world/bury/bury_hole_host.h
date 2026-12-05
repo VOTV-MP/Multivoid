@@ -21,11 +21,13 @@ class Session;
 
 namespace coop::bury_hole_host {
 
-// Stores the session pointer; on a host registers the POST watch on a hole's BeginPlay, on a client retires it. Idempotent: the pump
-// calls it every tick.
+// Stores the session pointer; on a host registers the POST watch on a hole's BeginPlay (asked once: a refusal by the gate's full table is
+// final and said), on a client retires it. Idempotent: the pump calls it every tick.
 void Install(coop::net::Session* session);
 
-// Every net-pump tick (HOST): forgets another world's table, subscribes the end seam until it takes, and runs every draining slot's rows.
+// Every net-pump tick (HOST): forgets another world's table, says once whether the hole watch is live or dead for good (as it goes live,
+// the holes that stood before it are named: a hole made earlier is not seen by its BeginPlay), subscribes the end seam until it takes,
+// and runs every draining slot's rows.
 //
 // A slot is OFF until its mounds' drain-done. From then it is DRAINING: every living hole is snapshotted into ids, and 100 rows go out a
 // tick; a birth or an end meanwhile is queued, and applied after the last row: a birth of an id not sent yet is sent once, an end of an
