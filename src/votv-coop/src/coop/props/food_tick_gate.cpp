@@ -2,6 +2,8 @@
 
 #include "coop/props/food_tick_gate.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/props/mirror_gate.h"
 
 #include "ue_wrap/core/log.h"
@@ -17,16 +19,19 @@ namespace {
 
 namespace SG = ue_wrap::script_gate;
 
-// Every prop_food_C class that declares its own ReceiveTick, from the Blueprint dumps: the base, the cooking food
-// (the egg under it declares none), the fish under it, the dingus, the coffee cup and the blue brain cheese (whose tick
-// rolls a gore slither's spawn by the player). The other subclasses declare none and run the base's body, which the
-// first row covers.
+// Every class of the foods and the snacks that declares its own ReceiveTick, from the Blueprint dumps. The foods
+// (prop_food_C): the base, the cooking food (the egg under it declares none), the fish under it, the dingus, the coffee
+// cup and the blue brain cheese (whose tick rolls a gore slither's spawn by the player). The other food subclasses
+// declare none and run the base's body, which the first row covers. The snacks (prop_snack_C, eaten through `eat` like a
+// food): only the beer declares a tick, its spill, and the wine under it inherits that body; prop_snack_C itself and
+// the other snack classes declare none.
 UE_FACT_FN(kRowFoodTick, "food_tick_gate", L"prop_food_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowCookingFoodTick, "food_tick_gate", L"prop_cookingFood_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowFishTick, "food_tick_gate", L"prop_fish_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowDingusTick, "food_tick_gate", L"prop_dingus_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowCoffeeCupTick, "food_tick_gate", L"prop_food_coffeeCup_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowBrainCheeseTick, "food_tick_gate", L"prop_food_blueBrainCheese_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowBeerTick, "food_tick_gate", L"prop_snack_beer_C", L"ReceiveTick", Declared);
 
 struct RowDef {
     const ue_wrap::facts::Function* row;
@@ -39,6 +44,7 @@ constexpr RowDef kRows[] = {
     {&kRowDingusTick,     "dingus.ReceiveTick"},
     {&kRowCoffeeCupTick,  "coffeeCup.ReceiveTick"},
     {&kRowBrainCheeseTick, "blueBrainCheese.ReceiveTick"},
+    {&kRowBeerTick,       "snackBeer.ReceiveTick"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x46540000;   // 'FT', then the row
@@ -52,10 +58,17 @@ std::uint64_t g_ran = 0;
 // other peers' copies never run theirs.
 bool Refuses(void* food) { return coop::mirror_gate::IsPeerCopy(food); }
 
+// Dev red arm (never set): the beer's row lets its tick run, so a client's copy spills on its own.
+bool BeerGateOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::beer_tick_gate_off);
+    return off;
+}
+
 SG::Verdict OnRowPre(const SG::Call& call) {
     if (!Refuses(call.object)) return SG::Verdict::Run;
     const int row = call.tag - kTagBase;
     if (row < 0 || row >= kRowCount) return SG::Verdict::Run;
+    if (kRows[row].row == &kRowBeerTick && BeerGateOff()) return SG::Verdict::Run;
     const std::uint64_t n = ++g_refused[row];
     if ((n & (n - 1)) == 0)
         UE_LOGI("food_tick_gate[%s]: refuse %p (call #%llu) -- the host runs the foods", kRows[row].tag, call.object,

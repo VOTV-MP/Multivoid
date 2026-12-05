@@ -156,6 +156,10 @@ CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart
 CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OFF",
     "Developer red arm of the act drill's snack phase: never set. The snack family is routed native: a client's action "
     "4 on a world snack is not asked of the host, so the copies' uses diverge and the phase must FAIL.")
+CFG_FLAG(beer_tick_gate_off, "beer_tick_gate_off", "dev", false, "VOTVCOOP_BEER_TICK_GATE_OFF",
+    "Developer red arm of the act drill's snack phase (CLIENT): never set. The beer's row of the food tick gate lets a "
+    "peer copy's own tick run, so a mirrored beer turned upside down spills its own uses and the mirror-spill arm must "
+    "FAIL at the first tick of its hold.")
 CFG_FLAG(prop_act_convert_off, "prop_act_convert_off", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_OFF",
     "Developer red arm of the act drill's convert phase: never set (HOST). 1 makes the host skip running the conversion of "
     "the bomb box, a raw food or the notepad a client uses, so the phase must FAIL at its first step, the bomb box, with "
