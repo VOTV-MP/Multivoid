@@ -51,7 +51,7 @@ namespace GP = ue_wrap::growing_plant;
 // mainPlayer.armLength, 200 cm; the rest allows the host's copy of the sender to trail its body, as the dig's reach does).
 constexpr float kReachUU = 300.f;
 // A fill's ball must stand within the hole's box widened by this: a ball's own radius and the host's copy trailing the client's throw.
-constexpr float kBoxTolUU = 50.f;
+constexpr float kBoxTolUU = 25.f;
 constexpr uint64_t kSayMs = 10000;      // a refusal is said once per sender per this
 constexpr uint64_t kWaitTtlMs = 10000;   // an ask waits this long for its tail (the assembler's own TTL)
 constexpr size_t kRunsPerTick = 2;       // uses run in one tick, over every sender

@@ -48,10 +48,22 @@ AtBox ActorAtBox(void* hole, void* actor, float toleranceUU) {
     if (!f.valid() || !ue_wrap::Call(box, f)) return AtBox::Unknown;
     const ue_wrap::FVector half = f.Get<ue_wrap::FVector>(L"ReturnValue");
     ue_wrap::FVector centre{}, at{};
-    if (!ue_wrap::engine::TryGetComponentLocation(box, centre) || !ue_wrap::engine::TryGetActorLocation(actor, at)) return AtBox::Unknown;
-    const float radius = std::sqrt(half.X * half.X + half.Y * half.Y + half.Z * half.Z) + toleranceUU;
+    ue_wrap::FRotator rot{};
+    if (!ue_wrap::engine::TryGetComponentLocation(box, centre) || !ue_wrap::engine::TryGetActorLocation(actor, at) ||
+        !ue_wrap::engine::TryGetComponentWorldRotation(box, rot))
+        return AtBox::Unknown;
+    // The actor's offset from the box's centre in the box's own axes (the engine's FRotationMatrix columns: forward, right, up), each
+    // compared with the box's half-extent on that axis.
+    constexpr float kDegToRad = 3.14159265358979f / 180.f;
+    const float sp = std::sin(rot.Pitch * kDegToRad), cp = std::cos(rot.Pitch * kDegToRad);
+    const float sy = std::sin(rot.Yaw * kDegToRad), cy = std::cos(rot.Yaw * kDegToRad);
+    const float sr = std::sin(rot.Roll * kDegToRad), cr = std::cos(rot.Roll * kDegToRad);
     const float dx = at.X - centre.X, dy = at.Y - centre.Y, dz = at.Z - centre.Z;
-    return dx * dx + dy * dy + dz * dz <= radius * radius ? AtBox::Inside : AtBox::Outside;
+    const float lx = dx * (cp * cy) + dy * (cp * sy) + dz * sp;
+    const float ly = dx * (sr * sp * cy - cr * sy) + dy * (sr * sp * sy + cr * cy) - dz * (sr * cp);
+    const float lz = -dx * (cr * sp * cy + sr * sy) + dy * (cy * sr - cr * sp * sy) + dz * (cr * cp);
+    const bool inside = std::fabs(lx) <= half.X + toleranceUU && std::fabs(ly) <= half.Y + toleranceUU && std::fabs(lz) <= half.Z + toleranceUU;
+    return inside ? AtBox::Inside : AtBox::Outside;
 }
 
 bool PlayerUsedOn(void* hole, void* player, void* holdObject) {

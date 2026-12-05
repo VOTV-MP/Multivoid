@@ -19,10 +19,10 @@ bool FillsHole(void* actor);
 // error); false for a hole, a player or a class that does not resolve. Game thread.
 bool PlayerUsedOn(void* hole, void* player, void* holdObject);
 
-// Whether `actor` stands at `hole`'s box (its component `Box`, a UBoxComponent: dirthole.cpp:9): the actor's location within the sphere
-// round the box's world centre whose radius is the length of the box's scaled half-extent (GetScaledBoxExtent) plus `toleranceUU`. The
-// sphere holds the box in every orientation, so a tilted hole's box never refuses an actor inside it. Unknown when the box, its extent or
-// either location does not read. Game thread.
+// Whether `actor` stands at `hole`'s box (its component `Box`, a UBoxComponent: dirthole.cpp:9): the actor's location, taken into the
+// box's own axes by its world rotation (K2_GetComponentRotation) about its world centre, within the box's scaled half-extent
+// (GetScaledBoxExtent) plus `toleranceUU` on each axis. A tilted hole's box is tested as it stands. Unknown when the box, its extent, its
+// rotation or either location does not read. Game thread.
 enum class AtBox : uint8_t { Unknown, Outside, Inside };
 AtBox ActorAtBox(void* hole, void* actor, float toleranceUU);
 
