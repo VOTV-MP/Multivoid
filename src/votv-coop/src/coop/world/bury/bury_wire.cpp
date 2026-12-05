@@ -2,6 +2,7 @@
 
 #include "coop/world/bury/bury_wire.h"
 
+#include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/refusal_tally.h"
 
 #include <cmath>
@@ -75,6 +76,12 @@ bool Admit(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, Mess
     default:
         return Refuse(slot, "a mound message of an op nobody knows");
     }
+}
+
+uint64_t PlaceHash(uint8_t cls, const float (&place)[3]) {
+    uint32_t bits[3];
+    std::memcpy(bits, place, sizeof(bits));
+    return coop::grime_decal_wire::PlaceKeyHash{}(coop::grime_decal_wire::PlaceKey{cls, bits[0], bits[1], bits[2]});
 }
 
 void Flush() { g_refusals.Flush(N::RefusalTally::Clock::now()); }

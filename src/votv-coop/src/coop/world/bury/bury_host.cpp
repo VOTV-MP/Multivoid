@@ -2,6 +2,8 @@
 
 #include "coop/world/bury/bury_host.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -72,6 +74,20 @@ uint32_t g_noPropEid = 0;                      // grab mounds whose prop has no 
 UE_FACT_FN(kRowPullOut, "bury", L"dirthole_item_C", L"pullOut", Declared);
 constexpr int kTagPullOut = 0x4252504F;  // 'BRPO'
 bool g_pullWatched = false;
+
+BirthHook g_birthHook = nullptr;   // the bury drill's (SetBirthHook)
+DrainHook g_drainHook = nullptr;   // the bury drill's (SetDrainHook)
+bool g_rowDropped = false;         // the red arm dropped its one row
+
+// The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
+bool DropFirstRow() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_drain_drop_row);
+    return s;
+}
+bool PulledOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_pulled_off);
+    return s;
+}
 
 bool SlotOk(int slot) { return slot >= 1 && slot < static_cast<int>(N::kMaxPeers); }
 bool OnHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
@@ -210,7 +226,9 @@ void OnDrain(coop::net::Session*) {
         void* const actor = ref.Get();
         if (!actor) continue;
         const uint32_t id = Meet(actor);
-        if (id != 0) AnnounceBirth(id);
+        if (id == 0) continue;
+        if (g_birthHook) g_birthHook(id, actor);
+        AnnounceBirth(id);
     }
 }
 
@@ -252,7 +270,7 @@ void OnPullPost(const sg::Call& call) {
         --g_pullDepth;
         if (!held) return;
         const auto at = g_byActor.find(call.object);
-        if (at != g_byActor.end()) AnnounceOp(N::bury_op::kMoundPulled, at->second);
+        if (at != g_byActor.end() && !PulledOff()) AnnounceOp(N::bury_op::kMoundPulled, at->second);   // the red arm sends no pull-out
         return;
     }
 }
@@ -266,6 +284,11 @@ void DrainSlot(int slot) {
     while (n < kRowsPerTick && sl.head < sl.queue.size()) {
         const uint32_t id = sl.queue[sl.head++];
         if (sl.sent.count(id)) continue;
+        if (DropFirstRow() && !g_rowDropped) {   // the red arm: the first row of the first drain is never sent
+            g_rowDropped = true;
+            UE_LOGI("bury: the drain of slot %d drops the row of mound id %u (bury_drain_drop_row)", slot, id);
+            continue;
+        }
         const Sent r = SendRow(slot, id);
         if (r == Sent::Refused) return Drop(slot, "a row was refused");
         if (r == Sent::Skipped) continue;
@@ -275,6 +298,12 @@ void DrainSlot(int slot) {
         ++n;
     }
     if (sl.head < sl.queue.size()) return;
+    if (g_drainHook) {
+        std::vector<uint32_t> owed = sl.queue;
+        for (const Pend& p : sl.pending)
+            if (p.kind == PendKind::Birth) owed.push_back(p.id);
+        g_drainHook(slot, owed);
+    }
     sl.queue.clear();
     sl.head = 0;
     for (const Pend& p : sl.pending) {
@@ -336,6 +365,15 @@ void OnResetEdge(int slot) {
 
 void OnPeerLeft(int slot) {
     if (SlotOk(slot)) g_slots[slot] = Slot{};
+}
+
+void SetBirthHook(BirthHook hook) { g_birthHook = hook; }
+
+void SetDrainHook(DrainHook hook) { g_drainHook = hook; }
+
+void* ActorOfId(uint32_t id) {
+    const auto it = g_byId.find(id);
+    return it == g_byId.end() ? nullptr : it->second.ref.Get();
 }
 
 }  // namespace coop::bury_host

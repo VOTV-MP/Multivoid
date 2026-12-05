@@ -36,6 +36,23 @@ void OnPropBound(uint32_t eid, void* actor);
 // The host's prop snapshot ended (SnapshotComplete): a mound still parked for a prop is said and counted, never patched. Game thread.
 void OnPropSnapshotComplete();
 
+// DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill), each called on the game thread where it says, and none a lane's own:
+// a row applied (its id, the copy, and whether the drain-done had already been applied); the game's buryItem done with a prop's copy
+// (the mound's id, the prop's eid, the copy); a mound's end, before its copy is destroyed (the id, and the prop eid it waited for,
+// 0 for a save-loaded copy); the drain-done applied, after the sweep.
+using RowHook = void (*)(uint32_t id, void* actor, bool afterDrain);
+using BuriedHook = void (*)(uint32_t id, uint32_t propEid, void* prop);
+using GoneHook = void (*)(uint32_t id, uint32_t propEid);
+using DrainDoneHook = void (*)();
+void SetRowHook(RowHook hook);
+void SetBuriedHook(BuriedHook hook);
+void SetGoneHook(GoneHook hook);
+void SetDrainDoneHook(DrainDoneHook hook);
+
+// DEV-DRILL ONLY: the mounds this client holds for the host's rows (bound save-loaded copies and spawned ones, live now): their
+// count and the sum of bury_wire::PlaceHash of each.
+void DigestBound(uint32_t& count, uint64_t& digest);
+
 // Divergence from MTA, whose client creates the element from the add packet the server builds for a joiner
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:2723 Packet_EntityAdd): the client already holds its own
 // copy of each save mound, so a create would double every one; MTA names the world a client loaded from its own game data by

@@ -605,6 +605,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/item_contents_drill_hand.cpp
     src/coop/dev/item_contents_drill_refile.cpp
     src/coop/dev/blackfog_probe.cpp
+    src/coop/dev/bury_drill.cpp
     src/coop/dev/bury_probe.cpp
     src/coop/dev/event_cue_drill.cpp
     src/coop/dev/event_cue_drill_arms.cpp

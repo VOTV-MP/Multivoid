@@ -9,6 +9,9 @@
 
 #pragma once
 
+#include <cstdint>
+#include <vector>
+
 namespace coop::net {
 class Session;
 }  // namespace coop::net
@@ -35,5 +38,14 @@ void OnResetEdge(int slot);
 
 // The slot left: it holds nothing.
 void OnPeerLeft(int slot);
+
+// DEV-DRILL ONLY (the bury drill, coop/dev/bury_drill): a birth the family drain met, called with its id and actor before the row
+// goes to any slot; a slot's drain, called just before its drain-done with the ids the drain owes it (its snapshot and the
+// births queued meanwhile); and the live actor of an id, or null. Game thread.
+using BirthHook = void (*)(uint32_t id, void* actor);
+using DrainHook = void (*)(int slot, const std::vector<uint32_t>& owed);
+void SetBirthHook(BirthHook hook);
+void SetDrainHook(DrainHook hook);
+void* ActorOfId(uint32_t id);
 
 }  // namespace coop::bury_host

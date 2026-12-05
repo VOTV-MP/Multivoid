@@ -2,6 +2,8 @@
 
 #include "coop/world/bury/bury_client.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/net_clock.h"
@@ -48,6 +50,21 @@ uint32_t g_rows = 0, g_bind = 0, g_spawned = 0, g_spawnFailed = 0, g_dupRows = 0
 uint32_t g_pulled = 0, g_pullNoProp = 0, g_lostProp = 0;
 uint64_t g_firstRowMs = 0;
 bool g_unknownSaid = false, g_failSaid = false;
+bool g_afterDrain = false;   // the drain-done was applied in this world
+RowHook g_rowHook = nullptr;
+BuriedHook g_buriedHook = nullptr;
+GoneHook g_goneHook = nullptr;
+DrainDoneHook g_drainHook = nullptr;
+
+// The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
+bool PlaceOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_row_place_off);
+    return s;
+}
+bool SweepOff() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_sweep_off);
+    return s;
+}
 
 uint32_t BitsOf(float f) {
     uint32_t b;
@@ -74,6 +91,7 @@ void SyncWorld() {
     g_pulled = g_pullNoProp = g_lostProp = 0;
     g_firstRowMs = 0;
     g_unknownSaid = g_failSaid = false;
+    g_afterDrain = false;
 }
 
 // The save-loaded copies this client holds, by place: the game's own list, read once, when the first row of the drain comes.
@@ -116,7 +134,10 @@ void Bury(uint32_t id, void* prop) {
     g_parkedByEid.erase(b.propEid);
     void* const mound = b.actor.Get();
     if (!mound || b.pulled) return;
-    if (D::BuryItem(mound, prop)) ++g_buried;
+    if (D::BuryItem(mound, prop)) {
+        ++g_buried;
+        if (g_buriedHook) g_buriedHook(id, b.propEid, prop);
+    }
     else UE_LOGW("bury: the game's buryItem did not dispatch on mound id %u", id);
 }
 
@@ -140,6 +161,7 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
     const bool spawned = actor == nullptr;
     if (spawned) {
         coop::bury_apply_latch::Scope latch;
+        if (PlaceOff()) m.at.X += 50.f;   // the red arm: the copy stands 50 cm off the row's place
         actor = D::Spawn(m);
         if (!actor) {
             ++g_spawnFailed;
@@ -169,12 +191,14 @@ void ApplyRow(const coop::net::BuryMoundRowPayload& row) {
             g_parkedByEid[row.propEid] = row.id;
         }
     }
+    if (g_rowHook) g_rowHook(row.id, actor, g_afterDrain);
 }
 
 void ApplyGone(uint32_t id) {
     const auto it = g_bound.find(id);
     if (it == g_bound.end()) return;
     coop::bury_apply_latch::Scope latch;
+    if (g_goneHook) g_goneHook(id, it->second.propEid);
     if (void* mound = it->second.actor.Get()) E::DestroyActor(mound);
     if (it->second.parked) g_parkedByEid.erase(it->second.propEid);
     g_bound.erase(it);
@@ -211,7 +235,8 @@ void ApplyDrainDone(uint32_t hostRows) {
             if (void* actor = ref.Get()) left.push_back(actor);
     uint32_t swept = 0;
     const bool valve = g_indexTotal > 0 && left.size() * 2 > g_indexTotal;
-    if (!valve) {
+    const bool off = SweepOff();   // the red arm: nothing is destroyed
+    if (!valve && !off) {
         coop::bury_apply_latch::Scope latch;
         for (void* actor : left) {
             E::DestroyActor(actor);
@@ -219,6 +244,7 @@ void ApplyDrainDone(uint32_t hostRows) {
         }
     }
     g_unbound.clear();
+    g_afterDrain = true;
     UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
             "unbound=%zu swept=%u buried=%u pulled=%u pullNoProp=%u lostProp=%u%s",
             hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
@@ -226,6 +252,7 @@ void ApplyDrainDone(uint32_t hostRows) {
             static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(), swept,
             g_buried, g_pulled, g_pullNoProp, g_lostProp,
             valve ? " (the valve: more than half of this client's own mounds found no row, so none is destroyed)" : "");
+    if (g_drainHook) g_drainHook();
     if (g_snapshotDone) OnPropSnapshotComplete();
 }
 
@@ -264,6 +291,28 @@ void OnPropBound(uint32_t eid, void* actor) {
     const auto it = g_parkedByEid.find(eid);
     if (it == g_parkedByEid.end()) return;
     Bury(it->second, actor);
+}
+
+void SetRowHook(RowHook hook) { g_rowHook = hook; }
+
+void SetBuriedHook(BuriedHook hook) { g_buriedHook = hook; }
+
+void SetGoneHook(GoneHook hook) { g_goneHook = hook; }
+
+void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
+
+void DigestBound(uint32_t& count, uint64_t& digest) {
+    count = 0;
+    digest = 0;
+    for (const auto& kv : g_bound) {
+        void* const actor = kv.second.actor.Get();
+        const int cls = D::ClassIndexOf(actor);
+        ue_wrap::FVector at{};
+        if (cls < 0 || !E::TryGetActorLocation(actor, at)) continue;
+        const float place[3] = {at.X, at.Y, at.Z};
+        digest += coop::bury_wire::PlaceHash(static_cast<uint8_t>(cls), place);
+        ++count;
+    }
 }
 
 void OnPropSnapshotComplete() {

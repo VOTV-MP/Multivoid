@@ -266,3 +266,26 @@ CFG_FLAG(bury_probe, "bury_probe", "dev", false, "VOTVCOOP_BURY_PROBE",
     "SphereOverlapActors (radius 50, Pawn, class mainPlayer_C) at each puppet finds it. Reads only, nothing on the wire. "
     "Lines tagged bury-probe; the host says 'rig: VERDICT bury-probe DONE' once the spawner, the susDirtHole, two mounds "
     "and two overlap lines are said, or 'rig: VERDICT bury-probe INVALID -- <what is missing>' 300 s after its world-ready.")
+CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled", "VOTVCOOP_BURY_DRILL",
+    "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
+    "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "
+    "copy's class, place bits and name hash and the HOST says 'rig: VERDICT bury-drill PASS|FAIL' at that report (red "
+    "bury_row_place_off). sweep -- before its world is announced the client stages one extra dirthole_item_C where the host has none; "
+    "at the host's drain-done it must be gone, and the CLIENT says the verdict there (red bury_sweep_off). join -- the joiner's "
+    "bound plus spawned mounds must equal the host's snapshot at the drain's start: the client reports their count and a hash of "
+    "(class, place bits) at its drain-done, and the host says the verdict at that report (red bury_drain_drop_row). pulled -- the "
+    "host buries a prop with the game's own path; once the client holds the mound and has hidden its prop copy, the host spawns a "
+    "dirthole_C on the mound; at its mound's end the CLIENT says whether its prop copy is shown with its collision on (red "
+    "bury_pulled_off). It MUTATES the world.")
+CFG_FLAG(bury_row_place_off, "bury_row_place_off", "dev", false, "VOTVCOOP_BURY_ROW_PLACE_OFF",
+    "Developer red arm of the bury drill's mound_cross arm: never set; the client. A mound copy the lane spawns for a row stands "
+    "50 cm off the row's place, so the host's compare of the report must say 'rig: VERDICT bury-drill FAIL'.")
+CFG_FLAG(bury_sweep_off, "bury_sweep_off", "dev", false, "VOTVCOOP_BURY_SWEEP_OFF",
+    "Developer red arm of the bury drill's sweep arm: never set; the client. The drain-done destroys no unbound local mound, so the "
+    "staged mound stands and the client must say 'rig: VERDICT bury-drill FAIL' at the drain-done.")
+CFG_FLAG(bury_drain_drop_row, "bury_drain_drop_row", "dev", false, "VOTVCOOP_BURY_DRAIN_DROP_ROW",
+    "Developer red arm of the bury drill's join arm: never set; the host. The first row of a slot's drain is not sent, so the "
+    "joiner holds one mound fewer than the snapshot and the host must say 'rig: VERDICT bury-drill FAIL' at the client's report.")
+CFG_FLAG(bury_pulled_off, "bury_pulled_off", "dev", false, "VOTVCOOP_BURY_PULLED_OFF",
+    "Developer red arm of the bury drill's pulled arm: never set; the host. The pull-out of the host's mound is not sent (its "
+    "end still is), so the client's prop copy stays hidden and the client must say 'rig: VERDICT bury-drill FAIL' at the mound's end.")

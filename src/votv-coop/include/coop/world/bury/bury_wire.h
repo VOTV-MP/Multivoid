@@ -29,6 +29,10 @@ struct Message {
 bool Admit(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Message& out);
 
 
+// A mound's place key as a hash: its class index and the float bits of its location, as grime_decal_wire::PlaceKey names a decal. The
+// bind key of a client's row, and the term the bury drill sums into a digest of the mounds a peer holds.
+uint64_t PlaceHash(uint8_t cls, const float (&place)[3]);
+
 // Closes a window of refusals past its span; called every net-pump tick. Clear says an open window's sum now (the session's end).
 void Flush();
 void Clear();
