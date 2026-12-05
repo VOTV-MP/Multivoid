@@ -81,10 +81,19 @@ Arm ArmOfRow() {
     return a;
 }
 
-// The arms of the use half (coop/dev/bury_drill_use): the client stands at a mound, the host digs a hole beside it, the client uses its item on it.
+// The arms of the use half (coop/dev/bury_drill_use): the client stands at a mound, the host digs a hole beside it and spawns an item, the client
+// takes that item as a player does and uses it on the hole.
 bool IsUseArm() {
     const Arm a = ArmOfRow();
     return a == Arm::Fill || a == Arm::FillThrown || a == Arm::Bury;
+}
+
+// The use half's arm of the row, for the three use arms (the others never ask).
+coop::dev::bury_drill_use::Mode UseModeOfRow() {
+    const Arm a = ArmOfRow();
+    return a == Arm::Fill ? coop::dev::bury_drill_use::Mode::Fill
+         : a == Arm::FillThrown ? coop::dev::bury_drill_use::Mode::FillThrown
+                                : coop::dev::bury_drill_use::Mode::Bury;
 }
 
 bool ForceWaitRow() {
@@ -617,12 +626,14 @@ void HostTick(coop::net::Session& s, uint64_t now) {
             g_useHoleStaged = true;
             return;
         }
+        // The item the client takes into its hand, spawned for every use arm once the hole stands: the client walks to it, takes it, and walks
+        // back to its stand before it uses it.
+        using coop::dev::bury_drill_use::HostItem;
+        const HostItem offer = coop::dev::bury_drill_use::HostOfferItem(UseModeOfRow());
+        if (offer == HostItem::NoSpot) return Verdict(RV::Outcome::Invalid, "no point round the client's stand took the host's item (the log names what refused each point)");
+        if (offer == HostItem::Lost) return Verdict(RV::Outcome::Invalid, "the host's item for the client did not spawn or is gone (the log names which)");
+        if (offer == HostItem::Wait) return;
         if (ArmOfRow() == Arm::FillThrown) {   // the client decides, on this host's mark that its own copy of the ball rests beside the standing hole
-            using coop::dev::bury_drill_use::HostBall;
-            const HostBall offer = coop::dev::bury_drill_use::HostOfferBall();   // the dirtball the client picks up and throws
-            if (offer == HostBall::NoSpot) return Verdict(RV::Outcome::Invalid, "no point round the client's place is clear of every hole for the dirtball");
-            if (offer == HostBall::Lost) return Verdict(RV::Outcome::Invalid, "the host's dirtball for the client did not spawn or is gone");
-            if (offer == HostBall::Wait) return;
             if (coop::dev::bury_drill_use::HostWatchThrown(g_stagedHole.Get())) g_over = true;
             return;
         }
@@ -707,9 +718,7 @@ void Tick(coop::net::Session* s) {
     if (!host) ClientTick(now);
     if (!host && ArmOfRow() == Arm::DigReveal) coop::dev::bury_drill_dig::TickClient(now);
     if (!host && IsUseArm())
-        coop::dev::bury_drill_use::TickClient(ArmOfRow() == Arm::Fill ? coop::dev::bury_drill_use::Mode::Fill
-                                              : ArmOfRow() == Arm::FillThrown ? coop::dev::bury_drill_use::Mode::FillThrown
-                                                                              : coop::dev::bury_drill_use::Mode::Bury, now);
+        coop::dev::bury_drill_use::TickClient(UseModeOfRow(), now);
     if (!Due(now)) return;
     if (host) HostTick(*s, now);
 }

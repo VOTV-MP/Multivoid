@@ -1,8 +1,9 @@
 // coop/dev/bury_drill_use.h -- the use half of the bury drill (coop/dev/bury_drill): the fill, fill_thrown and bury arms. The CLIENT walks
 // up to a mound of the host's with the director (never a teleport), since a mound stands only on ground the dig takes, and says so; the HOST
-// then digs a hole with the game's own spawn beside that mound, within the client's reach; the client takes its item into the hand and uses it
-// on that hole the game's own way. Game thread. A bound only says INVALID. The client's half is coop/dev/bury_drill_use.cpp, the host's
-// coop/dev/bury_drill_use_host.cpp.
+// then digs a hole with the game's own spawn beside that mound, within the client's reach, and spawns the arm's item 150 to 250 cm from
+// where the client stands; the client walks to the item with the director, takes it with the game's own hold the way a player gets one, waits
+// for its hand lane's announce, walks back to its stand, and uses it on that hole the game's own way. Game thread. A bound only says
+// INVALID. The client's half is coop/dev/bury_drill_use.cpp, the host's coop/dev/bury_drill_use_host.cpp.
 
 #pragma once
 
@@ -20,7 +21,7 @@ namespace coop::dev::bury_drill_use {
 //               is still there, or no Consumed came. A refusal of the real use is INVALID, naming its reason. Red bury_consumed_off:
 //               the host takes the item and never answers.
 //   fill_thrown a dirtball thrown into the hole copy with the game's own throwHoldingProp, the camera turned to the hole. The ball is a
-//               host prop (HostOfferBall) that the client takes into its hand with the game's own pickup, never a carry-only item. The client's
+//               host prop (HostOfferItem) that the client walks to and takes with the game's own hold, never a carry-only item. The client's
 //               overlap is cancelled and asks the host (BuryAsk Fill) when the thrown ball is a host prop it mirrors; the host's own
 //               overlap may fill it first. PASS when the hole's end applies, said with whether the ask was made. The hit is the client's
 //               own overlap of the actor that left the hand; no overlap before the ball rests is INVALID (a missed throw). FAIL when the
@@ -28,9 +29,10 @@ namespace coop::dev::bury_drill_use {
 //               Red bury_fill_ask_off: no ask; the end by the host's own physics is INVALID (the red proves nothing), the host's mark is the FAIL.
 enum class Mode : uint8_t { Fill, FillThrown, Bury };
 
-// bury: a brick in the hand, used on the hole. The host's burial (the copy, the grab mound, buryItem) crosses as the prop lane's and a
-// MoundRow, and bury_drill's own pulled arm continues: the client reports its prop copy hidden, the host digs the mound up with the game's
-// own spawn, and the client's verdict is the copy shown with its collision on at the mound's end.
+// bury: a paper (an ordinary world prop the hole's filterItems lets through), taken as the other arms' items are, used on the hole. The
+// host's burial (the copy, the grab mound, buryItem) crosses as the prop lane's and a MoundRow, and bury_drill's own pulled arm continues:
+// the client reports its prop copy hidden, the host digs the mound up with the game's own spawn, and the client's verdict is the copy shown
+// with its collision on at the mound's end.
 
 // CLIENT, every net-pump tick with one of the arms on.
 void TickClient(Mode mode, uint64_t nowMs);
@@ -63,12 +65,13 @@ bool StageFar(const Stand& st);
 // left or `hole` (null: it ended) is gone, so the host has nothing more to say.
 bool HostWatchThrown(void* hole);
 
-// HOST, every drill poll of the fill_thrown arm once its hole stands: spawns the dirtball the client throws, on ground the dig takes round the
-// client's place and more than 300 cm from every hole, and, once the prop lane has given it an element id, marks that id for the client,
-// which takes the ball into its hand with the game's own pickup. Wait: not yet (the client's mark, the class, the id); Offered: the id is
-// marked; NoSpot: no point of the rings is clear of every hole; Lost: the ball is gone or did not spawn.
-enum class HostBall : uint8_t { Wait, Offered, NoSpot, Lost };
-HostBall HostOfferBall();
+// HOST, every drill poll of every use arm once its hole stands: spawns the item the client takes into its hand, on ground the dig takes
+// 150 to 250 cm from the client's stand and more than 300 cm from every living hole (a dirtball for the fills, a paper for the bury arm), and,
+// once the prop lane has given it an element id, marks that id for the client, which walks to it with the director and takes it with the
+// game's own hold. Wait: not yet (the client's mark, the id); Offered: the id is marked; NoSpot: no point of the rings took the item (the log
+// says what refused each point); Lost: the class does not resolve, the item did not spawn, or it is gone before it was named (the log says which).
+enum class HostItem : uint8_t { Wait, Offered, NoSpot, Lost };
+HostItem HostOfferItem(Mode mode);
 
 // The session ended: both halves start over.
 void OnDisconnect();

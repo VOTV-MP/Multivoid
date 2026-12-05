@@ -9,7 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/bury_mound_walk.h"
-#include "coop/dev/drill_hand.h"
+#include "coop/dev/director/director.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -26,6 +26,7 @@
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -38,6 +39,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <optional>
 #include <string>
 
@@ -57,9 +59,10 @@ namespace BHC = coop::bury_hole_client;
 namespace BUC = coop::bury_use_client;
 namespace BD  = coop::dev::build_probe::detail;
 namespace DV  = coop::dev::drive_drill_verbs;
+namespace DR  = coop::director;
 
 using detail::Dist;
-using detail::kBallMark;
+using detail::kItemMark;
 using detail::kHostRestMark;
 using detail::kRestCmPerS;
 using detail::kStandMark;
@@ -71,9 +74,12 @@ constexpr float kBesideCm = 300.f;         // a hole born this close to the clie
 constexpr uint32_t kRestTicks = 30;        // consecutive pump ticks at rest (the settle of a body, not a wait on a verdict)
 constexpr uint32_t kNoHoleId = 0x00FFFFFFu;  // a hole id the host never gave (ids count up from 1): the fill arm's barrier names it
 
-constexpr float kBallStillCm = 1.f;                // the mirror moved less than this between two ticks: its fall has settled
+constexpr float kItemStillCm = 1.f;                // the mirror moved less than this between two ticks: its fall has settled
+constexpr float kItemReachCm = 70.f;               // the director stops this far from the item: a hand's reach
+constexpr float kBackReachCm = 50.f;               // and this far from the stand: the host's reach to the hole is 300 cm and its puppet trails the body
+constexpr int kItemWalkDeadlineS = 120;            // a walk of a few metres; a bound only says INVALID
 
-enum class Step { WaitReady, Pick, Walk, WaitHole, Ball, HoldWait, Hand, Aim, Act, Wait, Done };
+enum class Step { WaitReady, Pick, Walk, WaitHole, Item, Fetch, HoldWait, Hand, Return, Aim, Act, Wait, Done };
 
 const char* StepName(Step s) {
     switch (s) {
@@ -81,9 +87,11 @@ const char* StepName(Step s) {
     case Step::Pick:      return "Pick";
     case Step::Walk:      return "Walk";
     case Step::WaitHole:  return "WaitHole";
-    case Step::Ball:      return "Ball";
+    case Step::Item:      return "Item";
+    case Step::Fetch:     return "Fetch";
     case Step::HoldWait:  return "HoldWait";
     case Step::Hand:      return "Hand";
+    case Step::Return:    return "Return";
     case Step::Aim:       return "Aim";
     case Step::Act:       return "Act";
     case Step::Wait:      return "Wait";
@@ -94,22 +102,23 @@ const char* StepName(Step s) {
 
 Mode g_mode = Mode::Fill;
 Step g_step = Step::WaitReady;
-bool g_hooked = false, g_handTaken = false, g_acted = false, g_goneSeen = false, g_consumed = false, g_stood = false;
+bool g_hooked = false, g_acted = false, g_goneSeen = false, g_consumed = false, g_stood = false;
 bool g_overlapSeen = false, g_askAnswered = false;   // fill_thrown: the thrown ball overlapped the hole here; the fill ask was refused
 uint8_t g_askReason = 0;
 uint64_t g_stepMs = 0;
-uint32_t g_target = 0, g_fillsBefore = 0, g_restTicks = 0, g_barrierId = 0, g_ballEid = 0;
+uint32_t g_target = 0, g_fillsBefore = 0, g_restTicks = 0, g_barrierId = 0, g_itemEid = 0;
 uint32_t g_ownIds[8] = {};                 // the request ids of the asks this arm caused (the lane's use and fill asks); an answer to any other is not the arm's
 size_t g_ownCount = 0;
-ue_wrap::FVector g_ballLast{};             // the client's mirror of the host's dirtball, as it stood at the last tick
+ue_wrap::FVector g_itemLast{};             // the client's mirror of the host's item, as it stood at the last tick
+ue_wrap::FVector g_stand{};                // where the client stood beside the mound: the walk back ends there
+std::shared_ptr<DR::BackgroundWalk> g_walk;   // the director's walk to the item, or back to the stand
 ue_wrap::CachedObjRef g_targetActor, g_ball;   // g_ball: the actor that left the hand at the throw
 ue_wrap::FVector g_targetAt{};
 MW::MoundWalk g_mounds;                    // the director's walk up to a mound, whose ground the dig takes
 ue_wrap::save_record::SaveRecord g_record;   // fill: the held item's record, which the barrier ask carries
 
 const char* ArmName() { return g_mode == Mode::Fill ? "fill" : g_mode == Mode::FillThrown ? "fill_thrown" : "bury"; }
-const wchar_t* ItemRow() { return g_mode == Mode::Bury ? L"brick" : L"dirtball"; }
-const wchar_t* ItemClass() { return g_mode == Mode::Bury ? L"prop_C" : L"prop_dirtball_C"; }
+const wchar_t* ItemClass() { return g_mode == Mode::Bury ? L"prop_paper_C" : L"prop_dirtball_C"; }
 
 // The dev row of the fill_thrown arm's red: the client asks the host for no fill, resolved once.
 bool FillAskOff() {
@@ -122,9 +131,16 @@ uint64_t InStepMs() {
     return g_stepMs != 0 && now >= g_stepMs ? now - g_stepMs : 0;
 }
 
+// Ends the director's walk in flight, if any: the verdict, or the session's end, leaves no walker running.
+void CancelWalk() {
+    if (g_walk && g_walk->state.load() == 0) DR::CancelBackgroundWalk(*g_walk);
+    g_walk.reset();
+}
+
 void Say(RV::Outcome o, const char* text) {
     UE_LOGI("bury-drill: %s: step %s ended after %llu ms: the verdict", ArmName(), StepName(g_step), static_cast<unsigned long long>(InStepMs()));
     g_mounds.Reset();
+    CancelWalk();
     g_step = Step::Done;
     RV::Say(kTag, o, "%s: %s", ArmName(), text);
 }
@@ -262,6 +278,7 @@ void Walk(void* me) {
     Stand st;
     st.mound = g_mounds.At();
     if (!E::TryGetActorLocation(me, st.player)) return Say(RV::Outcome::Invalid, "the client's own place does not read at the mound");
+    g_stand = st.player;
     MarkStand(st);
     g_stood = true;
     UE_LOGI("bury-drill: %s: the client stands beside mound id %u; the host is told to dig beside it", ArmName(), g_mounds.Id());
@@ -272,56 +289,99 @@ void WaitHole() {
     if (g_target == 0) return;
     UE_LOGI("bury-drill: %s: the host's hole %u stands %.0f cm from the mound", ArmName(), g_target,
             static_cast<double>(Dist(g_targetAt, g_mounds.At())));
-    Go(g_mode == Mode::FillThrown ? Step::Ball : Step::Hand);
+    Go(Step::Item);
 }
 
-// fill_thrown: the ball the client throws is a host prop, taken into the hand by the game's own pickup (mainPlayer's Hold Object, which a
-// mirror asks of the host) the way a player picks one up. The host spawns a dirtball clear of every hole and marks its element id; the
-// client waits for its mirror to settle, then picks it up.
-void WaitBall(void* me) {
-    if (g_ballEid == 0) {
+// The director's walks of this half: to the item, and back to the stand. State 0 walks, 1 arrived, 2 failed or ran out of its deadline.
+enum class Walked { Walking, Arrived, Failed };
+
+// `carry` keeps what the hand holds: the way back runs with the item in the hand, which the walk-to set's ClearHand would drop.
+void StartWalk(const ue_wrap::FVector& to, float reachCm, bool carry, void* through) {
+    CancelWalk();
+    g_walk = DR::StartBackgroundWalk(to, reachCm, kItemWalkDeadlineS, carry, through);
+}
+
+Walked PollWalk() {
+    const int st = g_walk ? g_walk->state.load() : 2;
+    if (st == 0) return Walked::Walking;
+    g_walk.reset();
+    return st == 1 ? Walked::Arrived : Walked::Failed;
+}
+
+// The item is a host prop the client takes the way a player gets one: the host spawns it clear of every hole and marks its element id; the
+// client waits for its mirror to settle, and walks to it with the director.
+void WaitItem(void* me) {
+    if (g_itemEid == 0) {
         std::string text;
-        if (!PS::Peek(kBallMark, text)) return;
+        if (!PS::Peek(kItemMark, text)) return;
         char* end = nullptr;
         const unsigned long eid = std::strtoul(text.c_str(), &end, 10);
-        if (end == text.c_str() || eid == 0 || eid == coop::element::kInvalidId) return Say(RV::Outcome::Invalid, "the host's ball mark does not read");
-        g_ballEid = static_cast<uint32_t>(eid);
-        g_ballLast = ue_wrap::FVector{};
+        if (end == text.c_str() || eid == 0 || eid == coop::element::kInvalidId) return Say(RV::Outcome::Invalid, "the host's item mark does not read");
+        g_itemEid = static_cast<uint32_t>(eid);
+        g_itemLast = ue_wrap::FVector{};
         g_restTicks = 0;
     }
-    void* const ball = coop::element::LivePropActor(g_ballEid);
+    void* const item = coop::element::LivePropActor(g_itemEid);
     ue_wrap::FVector at{};
-    if (!ball || !E::TryGetActorLocation(ball, at)) return;   // its mirror is not here yet
-    const bool still = Dist(at, g_ballLast) < kBallStillCm && !coop::prop_drive_stream::IsParked(ball);
-    g_ballLast = at;
+    if (!item || !E::TryGetActorLocation(item, at)) return;   // its mirror is not here yet
+    const bool still = Dist(at, g_itemLast) < kItemStillCm && !coop::prop_drive_stream::IsParked(item);
+    g_itemLast = at;
     g_restTicks = still ? g_restTicks + 1 : 0;
     if (g_restTicks < kRestTicks) return;
     g_restTicks = 0;
+    ue_wrap::FVector mine{};
+    const double away = E::TryGetActorLocation(me, mine) ? static_cast<double>(Dist(mine, at)) : -1.0;
+    StartWalk(at, kItemReachCm, false, item);   // walked up to, never deleted
+    UE_LOGI("bury-drill: %s: the client walks to the host's item (prop %u) at %.0f %.0f %.0f, %.0f cm away", ArmName(), g_itemEid,
+            static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), away);
+    Go(Step::Fetch);
+}
+
+// The walk reached the item: the game's own hold takes it (mainPlayer's Hold Object, which a mirror asks of the host).
+void Fetch(void* me) {
+    switch (PollWalk()) {
+    case Walked::Walking: return;
+    case Walked::Failed: return Say(RV::Outcome::Invalid, "the director's walk to the host's item failed or ran out of its deadline");
+    case Walked::Arrived: break;
+    }
+    void* const item = coop::element::LivePropActor(g_itemEid);
+    if (!item) return Say(RV::Outcome::Invalid, "the host's item is gone from the client before its pickup");
     // A mirror's hold is asked of the host and ends a round trip after the call: the call itself answers false with the act pending.
-    if (!DV::Hold(me, ball) && coop::prop_act_request::dev::PendingId() == 0)
-        return Say(RV::Outcome::Invalid, "the game's own pickup did not take the host's dirtball");
-    UE_LOGI("bury-drill: fill_thrown: the client picks up the host's dirtball (prop %u) with the game's own hold", g_ballEid);
-    g_handTaken = true;
+    if (!DV::Hold(me, item) && coop::prop_act_request::dev::PendingId() == 0)
+        return Say(RV::Outcome::Invalid, "the game's own pickup did not take the host's item");
+    UE_LOGI("bury-drill: %s: the client took the host's item (prop %u) with the game's own hold", ArmName(), g_itemEid);
     Go(Step::HoldWait);
 }
 
 void HoldWait() {
     if (coop::prop_act_request::dev::PendingId() != 0) return;
+    void* const held = HC::LocalHeld();
+    UE_LOGI("bury-drill: %s: the hold is granted: the hand holds %ls, %s the hand lane takes (a prop_C descendant)", ArmName(),
+            held && R::IsLive(held) ? R::ClassNameOf(held).c_str() : L"nothing", ue_wrap::prop::IsDescendantOfProp(held) ? "one" : "not one");
     Go(Step::Hand);
 }
 
+// The item is in the hand and the hand lane has told the host (the hold goes to the host ahead of the ask): the client walks back to its stand,
+// the hole within its reach, carrying it.
 void Hand() {
-    if (!g_handTaken) {
-        g_handTaken = true;
-        if (!coop::dev::drill_hand::TakeIntoHandNow(ItemRow(), ItemClass())) Say(RV::Outcome::Invalid, "the item did not come into the hand");
-        return;
-    }
     void* const held = HC::LocalHeld();
-    if (!coop::hand_item::OwnAnnounced(ItemClass()) || !held) return;   // the hold goes to the host ahead of the ask
+    if (!coop::hand_item::OwnAnnounced(ItemClass()) || !held) return;
     if (g_mode == Mode::Fill) {   // the barrier ask at the hole's end carries this item's record
         std::optional<HC::Capture> cap = HC::CaptureHeld(held);
         if (!cap) return Say(RV::Outcome::Invalid, "the held dirtball has no record the lane would send");
         g_record = cap->record;
+    }
+    StartWalk(g_stand, kBackReachCm, true, nullptr);
+    UE_LOGI("bury-drill: %s: the client walks back to its stand at %.0f %.0f %.0f with the item in its hand", ArmName(), static_cast<double>(g_stand.X),
+            static_cast<double>(g_stand.Y), static_cast<double>(g_stand.Z));
+    Go(Step::Return);
+}
+
+void Return() {
+    switch (PollWalk()) {
+    case Walked::Walking: return;
+    case Walked::Failed: return Say(RV::Outcome::Invalid, "the director's walk back to the stand failed or ran out of its deadline");
+    case Walked::Arrived: break;
     }
     Go(g_mode == Mode::FillThrown ? Step::Aim : Step::Act);
 }
@@ -411,9 +471,11 @@ void TickClient(Mode mode, uint64_t now) {
     case Step::Pick: return Pick(me);
     case Step::Walk: return Walk(me);
     case Step::WaitHole: return WaitHole();
-    case Step::Ball: return WaitBall(me);
+    case Step::Item: return WaitItem(me);
+    case Step::Fetch: return Fetch(me);
     case Step::HoldWait: return HoldWait();
     case Step::Hand: return Hand();
+    case Step::Return: return Return();
     case Step::Aim: return Aim(me);
     case Step::Act: return Act(me);
     case Step::Wait:
@@ -434,13 +496,14 @@ void MarkStand(const Stand& st) {
 
 void OnDisconnect() {
     g_mounds.Reset();
+    CancelWalk();
     g_step = Step::WaitReady;
-    g_hooked = g_handTaken = g_acted = g_goneSeen = g_consumed = g_overlapSeen = g_askAnswered = g_stood = false;
+    g_hooked = g_acted = g_goneSeen = g_consumed = g_overlapSeen = g_askAnswered = g_stood = false;
     g_stepMs = 0;
     g_askReason = 0;
-    g_target = g_fillsBefore = g_restTicks = g_barrierId = g_ballEid = 0;
+    g_target = g_fillsBefore = g_restTicks = g_barrierId = g_itemEid = 0;
     g_ownCount = 0;
-    g_ballLast = ue_wrap::FVector{};
+    g_itemLast = g_stand = ue_wrap::FVector{};
     detail::ResetHost();
     g_targetActor.Reset();
     g_ball.Reset();

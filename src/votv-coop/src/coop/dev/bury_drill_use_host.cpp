@@ -1,22 +1,25 @@
 // coop/dev/bury_drill_use_host.cpp -- the HOST half of the bury use arms (see coop/dev/bury_drill_use.h): the hole beside the client's
-// mound, the dirtball the client takes, and the watch of the fill_thrown arm. The client half is coop/dev/bury_drill_use.cpp.
+// mound, the item the client takes (a dirtball, or a paper for the bury arm), and the watch of the fill_thrown arm. The client half is coop/dev/bury_drill_use.cpp.
 
 #include "coop/dev/bury_drill_use.h"
 
 #include "bury_drill_use_detail.h"
 
 #include "coop/element/registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/dirthole_hole.h"
 #include "ue_wrap/world/dirthole_item.h"
 
@@ -38,7 +41,7 @@ namespace R  = ue_wrap::reflection;
 namespace OI = ue_wrap::object_index;
 
 using detail::Dist;
-using detail::kBallMark;
+using detail::kItemMark;
 using detail::kHostRestMark;
 using detail::kRestCmPerS;
 using detail::kStandMark;
@@ -51,9 +54,9 @@ constexpr int kBearings = 8;
 constexpr float kStandReachCm = 230.f;     // the hole stands within this of the client: under the host's 300 cm reach, its puppet trailing its body
 constexpr float kFarMinCm = 1800.f;        // the hostile arm's far hole stands beside a mound at least this far from the client's
 constexpr size_t kFarCandidates = 6;       // the mounds one try of the far hole looks beside, nearest first (each is up to 16 line traces)
-constexpr float kBallRingsCm[] = {350.f, 450.f};   // the host's dirtball lies this far from the client's place, on a ring of kBearings
-constexpr float kBallFromHoleCm = 300.f;           // and more than this from every hole, so it overlaps none
-constexpr float kBallLiftCm = 40.f;                // the drop above the ground the ball is spawned at
+constexpr float kItemRingsCm[] = {150.f, 250.f};   // the host's item lies this far from the client's stand, on a ring of kBearings: within a short walk
+constexpr float kItemFromHoleCm = 300.f;           // and more than this from every living hole, so it overlaps none
+constexpr float kItemLiftCm = 40.f;                // the drop above the ground the item is spawned at
 
 // A hole of the game's own spawn beside `mound`: the first of two rings (150 and 250 cm, eight bearings each) where the dig's ground trace
 // takes the ground within 200 cm of the mound's height, and, when `player` is given, within the client's reach of it.
@@ -88,57 +91,124 @@ struct BallPick {
 
 uint32_t g_hostRest = 0;
 bool g_thrownSeen = false, g_hostRestMarked = false;
-bool g_ballOffered = false, g_ballMarked = false;   // the host spawned the client's dirtball; its element id is marked
-ue_wrap::CachedObjRef g_offeredBall;
+bool g_itemOffered = false, g_itemMarked = false;   // the host spawned the client's item; its element id is marked
+uint64_t g_itemSpawnMs = 0;
+ue_wrap::CachedObjRef g_offeredItem;
 
-// A spot for the client's dirtball on a ring round the client's place: ground the dig takes (a spawn there falls to rest), and more than
-// kBallFromHoleCm from every hole the world holds, the staged one and any older one, so the ball overlaps none. False when no point has both.
-bool BallSpot(const Stand& st, ue_wrap::FVector& out) {
+// What the arm's item is: the fills take a dirtball; the bury arm takes a paper, an ordinary world prop (class prop_paper_C, name paper) that
+// dirthole.cpp's filterItems does not block (it blocks prop_shovel_C, prop_goldenIngot_C and prop_rune_1_C) and that is no erie plush or farm row.
+struct ItemKind {
+    const wchar_t* cls;
+    const wchar_t* path;
+};
+
+ItemKind KindOf(Mode mode) {
+    if (mode == Mode::Bury) return {L"prop_paper_C", L"/Game/objects/prop_paper.prop_paper_C"};
+    return {L"prop_dirtball_C", L"/Game/objects/prop_dirtball.prop_dirtball_C"};
+}
+
+// Why the rings gave no point, said when none did: each of the points was refused by one test, the first it failed.
+struct SpotRefusals {
+    int points = 0, ground = 0, level = 0, nearHole = 0;
+    size_t holes = 0;
+};
+
+// A spot for the client's item on a ring round its stand: ground the dig takes (a spawn there falls to rest), within 200 cm of the stand's
+// height, and more than kItemFromHoleCm from every living hole, the staged one and any older one, so the item overlaps none. `ringCm` and
+// `holeCm` (the nearest hole's distance) are set for the point taken. False when no point has all three; `why` then says what refused each.
+bool ItemSpot(const Stand& st, ue_wrap::FVector& out, float& ringCm, float& holeCm, SpotRefusals& why) {
     std::vector<void*> holes;
     H::LiveHoles(holes);
-    for (const float r : kBallRingsCm)
+    why.holes = holes.size();
+    for (const float r : kItemRingsCm)
         for (int i = 0; i < kBearings; ++i) {
+            ++why.points;
             const float a = 6.2831853f * static_cast<float>(i) / static_cast<float>(kBearings);
             const H::GroundRead g = H::GroundAt({st.player.X + r * std::cos(a), st.player.Y + r * std::sin(a), st.player.Z});
-            if (g.verdict != H::Ground::Takes || std::fabs(g.point.Z - st.player.Z) >= 200.f) continue;
-            bool clear = true;
+            if (g.verdict != H::Ground::Takes) {
+                ++why.ground;
+                continue;
+            }
+            if (std::fabs(g.point.Z - st.player.Z) >= 200.f) {
+                ++why.level;
+                continue;
+            }
+            float nearest = 1.0e9f;
             for (void* hole : holes) {
                 H::Hole h;
-                if (H::Read(hole, h) && Dist(h.at, g.point) <= kBallFromHoleCm) clear = false;
+                if (H::Read(hole, h)) nearest = (std::min)(nearest, Dist(h.at, g.point));
             }
-            if (!clear) continue;
-            out = {g.point.X, g.point.Y, g.point.Z + kBallLiftCm};
+            if (nearest <= kItemFromHoleCm) {
+                ++why.nearHole;
+                continue;
+            }
+            out = {g.point.X, g.point.Y, g.point.Z + kItemLiftCm};
+            ringCm = r;
+            holeCm = nearest;
             return true;
         }
     return false;
 }
 
+// The item that was spawned is gone before it was named: its slot, its world and its age, so the cause reads from the log.
+void SayItemLost(const wchar_t* cls) {
+    const bool slotLive = R::IsLiveByIndex(g_offeredItem.Raw(), g_offeredItem.Idx());
+    void* const stamped = g_offeredItem.StampedWorld();
+    const bool sameWorld = !stamped || stamped == ue_wrap::world_identity::CurrentWorld();
+    UE_LOGW("bury-drill: the host's %ls, spawned %llu ms ago, is gone before it was named: its object slot is %s, its world is %s", cls,
+            static_cast<unsigned long long>(coop::net::NowMs() - g_itemSpawnMs), slotLive ? "still live (the serial or the world moved)" : "no longer live",
+            sameWorld ? "the current one" : "no longer the current one");
+}
+
 }  // namespace
 
-HostBall HostOfferBall() {
-    if (g_ballMarked) return HostBall::Offered;
-    if (g_ballOffered && !g_offeredBall.Alive()) return HostBall::Lost;
-    if (!g_ballOffered) {
-        Stand st;
-        void* const cls = OI::ClassByName(L"prop_dirtball_C");
-        if (!cls || !ReadStand(st)) return HostBall::Wait;
-        ue_wrap::FVector at{};
-        if (!BallSpot(st, at)) return HostBall::NoSpot;
-        void* const ball = E::SpawnActor(cls, at);
-        if (!ball) return HostBall::Lost;
-        g_offeredBall.Set(ball);
-        g_ballOffered = true;
-        UE_LOGI("bury-drill: fill_thrown: the host spawned a dirtball at %.0f %.0f %.0f, more than %.0f cm from every hole, for the client to pick up",
-                static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(kBallFromHoleCm));
-        return HostBall::Wait;
+HostItem HostOfferItem(Mode mode) {
+    if (g_itemMarked) return HostItem::Offered;
+    const ItemKind kind = KindOf(mode);
+    if (g_itemOffered && !g_offeredItem.Alive()) {
+        SayItemLost(kind.cls);
+        return HostItem::Lost;
     }
-    void* const ac = g_offeredBall.Get();
+    if (!g_itemOffered) {
+        Stand st;
+        if (!ReadStand(st)) return HostItem::Wait;
+        void* cls = OI::ClassByName(kind.cls);
+        if (!cls) cls = ue_wrap::asset_load::LoadObjectByPath(kind.path);
+        if (!cls) {
+            UE_LOGW("bury-drill: the host's item class %ls does not resolve by name or by path %ls", kind.cls, kind.path);
+            return HostItem::Lost;
+        }
+        ue_wrap::FVector at{};
+        float ringCm = 0.f, holeCm = 0.f;
+        SpotRefusals why;
+        if (!ItemSpot(st, at, ringCm, holeCm, why)) {
+            UE_LOGW("bury-drill: no point of the rings (%.0f and %.0f cm) round the client's stand took the %ls: of %d points, %d refused by the dig's ground "
+                    "trace, %d off the stand's height by 200 cm or more, %d within %.0f cm of a living hole (%zu hole(s) stand)",
+                    static_cast<double>(kItemRingsCm[0]), static_cast<double>(kItemRingsCm[1]), kind.cls, why.points, why.ground, why.level,
+                    why.nearHole, static_cast<double>(kItemFromHoleCm), why.holes);
+            return HostItem::NoSpot;
+        }
+        void* const item = E::SpawnActor(cls, at);
+        if (!item) {
+            UE_LOGW("bury-drill: SpawnActor of %ls at %.0f %.0f %.0f returned no actor", kind.cls, static_cast<double>(at.X), static_cast<double>(at.Y),
+                    static_cast<double>(at.Z));
+            return HostItem::Lost;
+        }
+        g_offeredItem.Set(item);
+        g_itemOffered = true;
+        g_itemSpawnMs = coop::net::NowMs();
+        UE_LOGI("bury-drill: the host spawned a %ls at %.0f %.0f %.0f, %.0f cm from the client's stand and %.0f cm from the nearest hole, for the client to take",
+                kind.cls, static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(ringCm),
+                static_cast<double>(holeCm));
+        return HostItem::Wait;
+    }
+    void* const ac = g_offeredItem.Get();
     const coop::element::ElementId eid = ac ? coop::element::Registry::Get().EidForActor(ac) : coop::element::kInvalidId;
-    if (eid == coop::element::kInvalidId || eid == 0) return HostBall::Wait;   // the prop lane has not minted its element id yet
-    PS::Mark(kBallMark, std::to_string(eid));
-    g_ballMarked = true;
-    UE_LOGI("bury-drill: fill_thrown: the host's dirtball is prop %u: named to the client", static_cast<uint32_t>(eid));
-    return HostBall::Offered;
+    if (eid == coop::element::kInvalidId || eid == 0) return HostItem::Wait;   // the prop lane has not minted its element id yet
+    PS::Mark(kItemMark, std::to_string(eid));
+    g_itemMarked = true;
+    UE_LOGI("bury-drill: the host's %ls is prop %u: named to the client", kind.cls, static_cast<uint32_t>(eid));
+    return HostItem::Offered;
 }
 
 bool HostWatchThrown(void* hole) {
@@ -224,8 +294,9 @@ namespace detail {
 
 void ResetHost() {
     g_hostRest = 0;
-    g_ballOffered = g_ballMarked = false;
-    g_offeredBall.Reset();
+    g_itemOffered = g_itemMarked = false;
+    g_itemSpawnMs = 0;
+    g_offeredItem.Reset();
     g_thrownSeen = g_hostRestMarked = false;
 }
 
