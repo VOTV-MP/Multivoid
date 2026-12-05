@@ -98,6 +98,7 @@ BuriedHook g_buriedHook = nullptr;
 GoneHook g_goneHook = nullptr;
 DrainDoneHook g_drainHook = nullptr;
 SweepDoneHook g_sweepHook = nullptr;
+IndexHook g_indexHook = nullptr;
 
 // The dev rows of the bury drill, each a one-condition mutation at its seam, resolved once.
 bool PlaceOff() {
@@ -175,6 +176,7 @@ void BuildIndex() {
     if (g_indexBuilt) return;
     g_indexBuilt = true;
     AskReveal();
+    if (g_indexHook) g_indexHook();   // the bury drill's: it stages what the index must read, then the list is read
     std::vector<void*> held;
     if (!D::ReadHeld(held)) {
         UE_LOGW("bury: the gamemode's mound list does not read on this client -- no row binds a save-loaded copy");
@@ -598,6 +600,8 @@ void SetGoneHook(GoneHook hook) { g_goneHook = hook; }
 void SetDrainDoneHook(DrainDoneHook hook) { g_drainHook = hook; }
 
 void SetSweepDoneHook(SweepDoneHook hook) { g_sweepHook = hook; }
+
+void SetIndexHook(IndexHook hook) { g_indexHook = hook; }
 
 bool SweepQueueHolds(void* actor) {
     if (!actor) return false;

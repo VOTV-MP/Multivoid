@@ -14,6 +14,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
+#include "coop/world/bury/bury_apply_latch.h"
 #include "coop/world/bury/bury_client.h"
 #include "coop/world/bury/bury_host.h"
 #include "coop/world/bury/bury_wire.h"
@@ -240,8 +241,18 @@ bool StageStands() { return R::IsLiveByIndex(g_stage.Raw(), g_stage.Idx()) && R:
 // paced sweep runs is not in it. `total` is the world's mounds as they will stand once the sweep has destroyed what it queued.
 void OnClientDrainDone() {
     g_clientDrained = true;
-    if (!g_over && ArmOfRow() == Arm::Sweep && g_staged && g_stageWorld == ue_wrap::world_identity::Generation() && StageStands())
+    if (!g_over && ArmOfRow() == Arm::Sweep && g_staged && g_stageWorld == ue_wrap::world_identity::Generation()) {
+        if (!StageStands()) {   // nothing of the lane destroys a copy before its sweep: another cause moved the staging
+            Verdict(RV::Outcome::Invalid, "the staged mound %p was gone at the drain-done, before the sweep destroyed any: another cause took it",
+                    g_stage.Raw());
+            return;
+        }
         g_stageQueued = coop::bury_client::SweepQueueHolds(g_stage.Raw());   // the queue is built; the sweep has destroyed none yet
+        coop::bury_client::JoinCounts jc;
+        coop::bury_client::CountsOf(jc);
+        UE_LOGI("bury-drill: sweep: the sweep queue (%u) %s the staged mound %p at the drain-done", jc.queued,
+                g_stageQueued ? "holds" : "does not hold", g_stage.Raw());
+    }
     if (g_over || ArmOfRow() != Arm::Join) return;
     uint32_t count = 0;
     uint64_t digest = 0;
@@ -264,7 +275,7 @@ void OnClientDrainDone() {
 void OnClientSweepDone() {
     if (g_over || ArmOfRow() != Arm::Sweep) return;
     if (!g_staged || g_stageWorld != ue_wrap::world_identity::Generation())
-        return Verdict(RV::Outcome::Invalid, "no mound was staged in this world before it was announced");
+        return Verdict(RV::Outcome::Invalid, "no mound was staged in this world at its index build");
     coop::bury_client::JoinCounts jc;
     coop::bury_client::CountsOf(jc);
     const bool stands = StageStands();
@@ -276,42 +287,47 @@ void OnClientSweepDone() {
     Verdict(RV::Outcome::Pass, "the staged mound the host has no row for was destroyed by the drain-done sweep (swept %u)", jc.swept);
 }
 
-// CLIENT, before its world is announced: one extra dirthole_item_C where the host has none.
+// CLIENT (sweep arm), the place index about to read the game's mound list: one extra dirthole_item_C where the host has none. It is
+// made here, at the announce, so nothing earlier (the client's restore of the host's save) can move it; the lane's apply latch is open
+// because the client's choke lets no other mound be minted once the world is announced. The slot is read back at once: a staging that
+// does not stand is INVALID, never judged.
 void StageSweep() {
-    if (g_over) return;
     if (g_staged && g_stageWorld != ue_wrap::world_identity::Generation()) {   // the world changed under the stage: a menu world's
         g_staged = false;
         g_stage.Reset();
     }
     if (g_staged) return;
-    if (coop::net_pump::HasAnnouncedWorldReady()) return Verdict(RV::Outcome::Invalid, "the world was announced before a mound was staged");
-    std::vector<void*> held;
-    if (!D::ReadHeld(held)) return;   // the world is not up yet
     D::Mound m;
     m.cls = 0;
     m.at = ue_wrap::FVector{kStageAt[0], kStageAt[1], kStageAt[2]};
     m.name = L"bury_sweep_stage";
-    void* actor = D::Spawn(m);
+    void* actor = nullptr;
+    {
+        coop::bury_apply_latch::Scope latch;
+        actor = D::Spawn(m);
+    }
     if (!actor) return Verdict(RV::Outcome::Invalid, "the staged mound could not be spawned");
     g_stage.Set(actor);
     g_stageSerial = R::SlotSerial(g_stage.Idx());
     g_stageQueued = false;
     g_staged = true;
     g_stageWorld = ue_wrap::world_identity::Generation();
-    UE_LOGI("bury-drill: sweep: the client staged a mound at %.1f %.1f %.1f before its world was announced (the stage ref is stamped to world %p, "
-            "the current world is %p)", static_cast<double>(kStageAt[0]), static_cast<double>(kStageAt[1]), static_cast<double>(kStageAt[2]),
+    if (!StageStands())
+        return Verdict(RV::Outcome::Invalid, "the staged mound %p does not stand at the index build (slot %d, serial %d, was %d)", actor,
+                       static_cast<int>(g_stage.Idx()), static_cast<int>(R::SlotSerial(g_stage.Idx())), static_cast<int>(g_stageSerial));
+    UE_LOGI("bury-drill: sweep: the client staged a mound %p at %.1f %.1f %.1f at its index build (the stage ref is stamped to world %p, "
+            "the current world is %p)", actor, static_cast<double>(kStageAt[0]), static_cast<double>(kStageAt[1]), static_cast<double>(kStageAt[2]),
             g_stage.StampedWorld(), ue_wrap::world_identity::CurrentWorld());
 }
 
-// CLIENT (join arm), before its world is announced: one save-loaded mound moved 1 cm, so the row that names it finds no copy at its
-// place and only the near pass can bind it.
+// CLIENT (join arm), the place index about to read the game's mound list: one save-loaded mound moved 1 cm, so the row that names it
+// finds no copy at its place and only the near pass can bind it. Made here, at the announce, so nothing earlier can undo it, and read
+// back at once: no mound that takes the move and reads 1 cm off is INVALID, never judged. The place it stands at is the probe line.
 void StageNear() {
-    if (g_over) return;
     if (g_nearStaged && g_nearWorld != ue_wrap::world_identity::Generation()) g_nearStaged = false;   // a menu world's
     if (g_nearStaged) return;
-    if (coop::net_pump::HasAnnouncedWorldReady()) return Verdict(RV::Outcome::Invalid, "the world was announced before a mound was displaced");
     std::vector<void*> held;
-    if (!D::ReadHeld(held) || held.empty()) return;   // the world is not up yet
+    if (!D::ReadHeld(held)) return Verdict(RV::Outcome::Invalid, "the gamemode's mound list does not read at the index build");
     for (void* actor : held) {
         D::Mound m;
         if (D::ReadPartial(actor, m) != D::ReadState::Whole || m.grab) continue;
@@ -323,10 +339,20 @@ void StageNear() {
         g_nearWorld = ue_wrap::world_identity::Generation();
         const float was[3] = {m.at.X, m.at.Y, m.at.Z};
         g_nearHash = coop::bury_wire::PlaceHash(static_cast<uint8_t>(m.cls), was);
-        UE_LOGI("bury-drill: join: the client moved a save-loaded mound of class %d 1 cm, from %.2f %.2f %.2f, before its world was announced",
-                m.cls, static_cast<double>(m.at.X), static_cast<double>(m.at.Y), static_cast<double>(m.at.Z));
+        UE_LOGI("bury-drill: join: the client moved a save-loaded mound of class %d 1 cm, from %.2f %.2f %.2f; it stands at %.2f %.2f %.2f "
+                "at the index build (twin place hash %llx)", m.cls, static_cast<double>(m.at.X), static_cast<double>(m.at.Y),
+                static_cast<double>(m.at.Z), static_cast<double>(now.X), static_cast<double>(now.Y), static_cast<double>(now.Z),
+                static_cast<unsigned long long>(g_nearHash));
         return;
     }
+    Verdict(RV::Outcome::Invalid, "none of the %zu save-loaded mound(s) took a 1 cm move and read back at the index build", held.size());
+}
+
+// CLIENT, the place index about to read the game's mound list (bury_client::SetIndexHook): the arm's staging is made here.
+void OnClientIndex() {
+    if (g_over) return;
+    if (ArmOfRow() == Arm::Sweep) StageSweep();
+    else if (ArmOfRow() == Arm::Join) StageNear();
 }
 
 // ---- join (the host decides) -------------------------------------------------------------------------------------------------------
@@ -335,16 +361,25 @@ uint32_t g_joinCount = 0;
 uint64_t g_joinDigest = 0;
 bool g_joinExpected = false;
 std::vector<uint64_t> g_joinPlaces;   // the PlaceHash of each mound the drain owed, standing at the snapshot
+uint32_t g_joinUnread = 0;            // the owed mounds still standing whose read was not whole: their place is not in g_joinPlaces
+size_t g_joinOwed = 0;
 
 // HOST: just before slot 1's drain-done, what the drain owes the joiner: each mound still standing, by class and place bits.
 void OnHostDrain(int slot, const std::vector<uint32_t>& owed) {
     if (slot != 1) return;
     g_joinCount = 0;
     g_joinDigest = 0;
+    g_joinUnread = 0;
+    g_joinOwed = owed.size();
     g_joinPlaces.clear();
     for (uint32_t id : owed) {
         D::Mound m;
-        if (!D::Read(coop::bury_host::ActorOfId(id), m)) continue;
+        const D::ReadState state = D::ReadPartial(coop::bury_host::ActorOfId(id), m);
+        if (state == D::ReadState::Gone) continue;   // the host ended it
+        if (state != D::ReadState::Whole) {          // it stands and does not read whole: whether it is a twin is not known
+            ++g_joinUnread;
+            continue;
+        }
         const float place[3] = {m.at.X, m.at.Y, m.at.Z};
         const uint64_t h = coop::bury_wire::PlaceHash(static_cast<uint8_t>(m.cls), place);
         g_joinDigest += h;
@@ -368,7 +403,7 @@ void JudgeJoin(const std::string& text) {
     const unsigned bound = static_cast<unsigned>(w[2]), spawned = static_cast<unsigned>(w[3]), queued = static_cast<unsigned>(w[4]);
     const unsigned local = static_cast<unsigned>(w[5]), total = static_cast<unsigned>(w[6]), nearBound = static_cast<unsigned>(w[7]);
     if (w[8] == 0) {
-        Verdict(RV::Outcome::Invalid, "the client moved no save-loaded mound 1 cm before its world was announced");
+        Verdict(RV::Outcome::Invalid, "the client displaced no save-loaded mound 1 cm at its index build");
         return;
     }
     if (count != g_joinCount || digest != g_joinDigest) {
@@ -382,8 +417,14 @@ void JudgeJoin(const std::string& text) {
         return;
     }
     // The mound the client moved 1 cm is a row's near match, unless the host ended its twin before the drain (no row names it then,
-    // and the lane rightly sweeps it): the near check is then skipped, said.
+    // and the lane rightly sweeps it): the near check is then skipped, said. A mound of the drain the host could not read whole may be
+    // that twin: its absence is then unknown, and the arm says INVALID, never a skip.
     const bool twinEnded = std::find(g_joinPlaces.begin(), g_joinPlaces.end(), w[9]) == g_joinPlaces.end();
+    if (twinEnded && g_joinUnread > 0) {
+        Verdict(RV::Outcome::Invalid, "the host could not read %u of the %zu mound(s) its drain owed whole, so whether it kept the twin of the "
+                "displaced mound (place hash %llx) is unknown", g_joinUnread, g_joinOwed, static_cast<unsigned long long>(w[9]));
+        return;
+    }
     if (twinEnded) UE_LOGI("bury-drill: join: the host's twin of the displaced mound (place hash %llx) is not among the mounds the drain owed: its "
                            "end is the host's, and the near check is skipped", static_cast<unsigned long long>(w[9]));
     if (nearBound == 0 && !twinEnded) {   // the near pass must have bound one
@@ -484,6 +525,7 @@ void SetHooks(bool host) {
         coop::bury_client::SetGoneHook(&OnClientGone);
         coop::bury_client::SetDrainDoneHook(&OnClientDrainDone);
         coop::bury_client::SetSweepDoneHook(&OnClientSweepDone);
+        coop::bury_client::SetIndexHook(&OnClientIndex);
     }
 }
 
@@ -526,8 +568,6 @@ void HostTick(coop::net::Session& s, uint64_t now) {
 }
 
 void ClientTick(uint64_t now) {
-    if (ArmOfRow() == Arm::Sweep) StageSweep();
-    if (ArmOfRow() == Arm::Join) StageNear();
     if (g_readyMs == 0 && coop::net_pump::HasAnnouncedWorldReady()) g_readyMs = now;
     if (g_readyMs != 0 && now - g_readyMs > kBoundMs && (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::Pulled))   // a bound only says INVALID
         Verdict(RV::Outcome::Invalid, "no verdict within %llu s of the client's world being announced", static_cast<unsigned long long>(kBoundMs / 1000));
@@ -572,6 +612,8 @@ void OnDisconnect() {
     g_stageQueued = false;
     g_joinExpected = false;
     g_joinPlaces.clear();
+    g_joinUnread = 0;
+    g_joinOwed = 0;
     g_joinCount = 0;
     g_joinDigest = 0;
     g_mound.Reset();
