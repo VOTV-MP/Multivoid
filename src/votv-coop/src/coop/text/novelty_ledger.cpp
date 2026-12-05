@@ -127,7 +127,7 @@ bool RunNoveltyLedgerSelftest() {
     auto ok = [&](bool cond, const char* what) {
         ++total;
         if (cond) ++pass;
-        else UE_LOGE("novelty ledger selftest: FAIL -- %s", what);
+        else ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "novelty ledger selftest: FAIL -- %s", what);
     };
 
     const int budget = Budget();
@@ -150,8 +150,17 @@ bool RunNoveltyLedgerSelftest() {
     // If the repertoire cannot even supply budget+1 codepoints the check is
     // untestable, and saying so is the honest outcome -- not a silent pass.
     ok(distinct > budget, "the repertoire can supply a burst larger than the budget");
-    ok(distinct > budget && !AdmitRemoteText(1, burst),
-       "a burst past the budget is refused whole");
+    // The refusal says so in a WARN, on purpose: the line is held, not logged, and asserted.
+    {
+        ue_wrap::log::Capture held;
+        const int failedBefore = total - pass;
+        ok(distinct > budget && !AdmitRemoteText(1, burst),
+           "a burst past the budget is refused whole");
+        ok(distinct <= budget || (held.Count(ue_wrap::log::Level::Warn) == 1 &&
+                                  held.Holds("REFUSED a text field from slot 1 -- it would introduce")),
+           "the refusal of the burst is said once, in one WARN that names the slot");
+        if (total - pass != failedBefore) held.PrintHeld("novelty ledger selftest: the burst");
+    }
 
     // MONOTONE: the same text a second time costs nothing, so a peer that says the
     // same word twice is never throttled for it.
