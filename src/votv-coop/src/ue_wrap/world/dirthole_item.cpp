@@ -41,7 +41,6 @@ bool MakeNames() {
 }
 
 constexpr int32_t kMaxHeld = 65536;   // a corrupt TArray count never drives a runaway loop
-constexpr size_t kMaxName = 255;
 
 // A property's offset is cached for ONE class, so each of the three mound classes keeps its own: a list that alternates them
 // re-walks no class's properties.
@@ -107,38 +106,6 @@ int ClassIndexOfClass(void* cls) {
 
 int ClassIndexOf(void* actor) { return actor ? ClassIndexOfClass(R::ClassOf(actor)) : -1; }
 
-uint64_t HashName(const std::wstring& name) {
-    constexpr uint64_t kPrime = 1099511628211ull;
-    uint64_t h = 1469598103934665603ull;
-    auto put = [&](uint32_t b) { h = (h ^ b) * kPrime; };
-    for (size_t i = 0; i < name.size(); ++i) {
-        uint32_t c = static_cast<uint16_t>(name[i]);
-        if (c >= 0xD800 && c <= 0xDBFF && i + 1 < name.size()) {   // a surrogate pair is one code point
-            const uint32_t lo = static_cast<uint16_t>(name[i + 1]);
-            if (lo >= 0xDC00 && lo <= 0xDFFF) {
-                c = 0x10000 + ((c - 0xD800) << 10) + (lo - 0xDC00);
-                ++i;
-            }
-        }
-        if (c < 0x80) {
-            put(c);
-        } else if (c < 0x800) {
-            put(0xC0 | (c >> 6));
-            put(0x80 | (c & 0x3F));
-        } else if (c < 0x10000) {
-            put(0xE0 | (c >> 12));
-            put(0x80 | ((c >> 6) & 0x3F));
-            put(0x80 | (c & 0x3F));
-        } else {
-            put(0xF0 | (c >> 18));
-            put(0x80 | ((c >> 12) & 0x3F));
-            put(0x80 | ((c >> 6) & 0x3F));
-            put(0x80 | (c & 0x3F));
-        }
-    }
-    return h;
-}
-
 ReadState ReadPartial(void* mound, Mound& out) {
     if (!mound || !R::IsLive(mound)) return ReadState::Gone;
     const int cls = ClassIndexOf(mound);
@@ -151,16 +118,8 @@ ReadState ReadPartial(void* mound, Mound& out) {
     else out.unread |= kUnreadYaw;
     R::FName name{};
     const std::wstring wide = ReadAt(mound, g_off[cls].name, name) ? R::ToString(name) : std::wstring();
-    if (wide.empty()) {
-        out.unread |= kUnreadName;
-    } else {
-        out.nameHash = HashName(wide);
-        out.nameAscii = wide.size() <= kMaxName;
-        for (wchar_t c : wide)
-            if (c < 0x20 || c > 0x7e) out.nameAscii = false;
-        if (out.nameAscii)
-            for (wchar_t c : wide) out.name.push_back(static_cast<char>(c));
-    }
+    if (wide.empty()) out.unread |= kUnreadName;
+    else out.name = wide;
     if (!ReadAt(mound, g_off[cls].time, out.time)) out.unread |= kUnreadTime;
     if (!ReadAt(mound, g_off[cls].s, out.s)) out.unread |= kUnreadS;
     if (!ReadBool(mound, g_off[cls].grab, out.grab)) out.unread |= kUnreadGrab;
@@ -168,115 +127,7 @@ ReadState ReadPartial(void* mound, Mound& out) {
     return out.unread == 0 ? ReadState::Whole : ReadState::Partial;
 }
 
-bool Read(void* mound, Mound& out) { return ReadPartial(mound, out) == ReadState::Whole && out.nameAscii; }
-
-namespace {
-R::InstanceOffset g_lootOff{L"loot"};                 // the spawner's TMap<FName, float>
-R::InstanceOffset g_areasOff{L"allBuriedItemAreas"};  // the gamemode's TArray of buried-item areas
-R::InstanceOffset g_areaItemsOff{L"items"};           // an area's TMap<FName, float>
-constexpr int32_t kMaxItems = 4096;
-// A name's index in the engine's name table is below 2^28 (the plausibility bound ReadFNameAt of ue_wrap/actors/save_record keeps); it
-// is never 0 (NAME_None) nor negative, which is what a free slot's list links or a wrong stride read as.
-constexpr int32_t kMaxNameIndex = 0x0FFFFFFF;
-
-// The keys of a TMap<FName, float> property: the map is a TSparseArray whose head {data, num, max} sits at the property, each element
-// a TSetElement {TPair<FName, float> (12 bytes), int32 hashNext, int32 hashIndex}. The 20 is the size of the engine's 4.27
-// TSetElement<TPair<FName, float>>, not read from this build (the table walk of ue_wrap/engine/data_table is measured for an 8-byte
-// value); a cooked default map no entry was removed from has no free slot in it.
-struct MapElem {
-    R::FName key;
-    float value;
-    int32_t hashNext, hashIndex;
-};
-static_assert(sizeof(R::FName) + sizeof(float) == 12, "the TPair<FName, float> of the loot maps is 12 bytes");
-static_assert(sizeof(MapElem) == 20, "TSetElement<TPair<FName, float>> is 20 bytes");
-
-// A refused read says why (`why`, the first reason kept): the head is not plausible, or a key's name index lies outside the name table.
-// A refused map adds no name to `out`, so a wrong layout leaves the table unread and never reaches the engine's name render.
-bool AddMapNames(void* obj, R::InstanceOffset& off, std::vector<ItemName>& out, const char*& why) {
-    struct { uint8_t* data; int32_t num, max; } arr{};
-    if (!ReadAt(obj, off, arr)) {
-        if (!why) why = "a name map's property does not resolve";
-        return false;
-    }
-    if (arr.num < 0 || arr.num > arr.max || arr.num > kMaxItems || (arr.num > 0 && !arr.data)) {
-        if (!why) why = "a name map's head is not plausible (a count past its allocation or past 4096)";
-        return false;
-    }
-    std::vector<ItemName> names;
-    for (int32_t i = 0; i < arr.num; ++i) {
-        MapElem e{};
-        std::memcpy(&e, arr.data + static_cast<size_t>(i) * sizeof(MapElem), sizeof(e));
-        if (e.key.ComparisonIndex <= 0 || e.key.ComparisonIndex > kMaxNameIndex || e.key.Number < 0) {
-            if (!why) why = "a name map's key lies outside the name table (a layout that is not the one assumed)";
-            return false;
-        }
-        const std::wstring wide = R::ToString(e.key);
-        bool ascii = !wide.empty() && wide.size() <= kMaxName;
-        for (wchar_t c : wide)
-            if (c < 0x20 || c > 0x7e) ascii = false;
-        if (ascii) names.push_back({HashName(wide), std::string(wide.begin(), wide.end())});
-    }
-    out.insert(out.end(), names.begin(), names.end());
-    return true;
-}
-}  // namespace
-
-bool ReadItemNames(std::vector<ItemName>& out, const char** whyOut) {
-    out.clear();
-    const char* why = nullptr;
-    auto fail = [&](bool keepNames) {
-        if (!keepNames) out.clear();
-        if (whyOut) *whyOut = why;
-        return false;
-    };
-    OI::DrainAll();
-    void* const cls = OI::ClassByName(L"undergroundGarbageSpawner_C");
-    if (!cls) {
-        why = "the spawner class is not loaded";
-        return fail(false);
-    }
-    // The table a roll draws from: the spawner's `loot` plus the `items` of the buried-item area the roll's place lies in
-    // (prepareItems), so every area's.
-    struct Ctx { std::vector<ItemName>* out; const char** why; bool any, refused; } ctx{&out, &why, false, false};
-    OI::ForEachInstance(cls, [](void* p, void* o, int32_t) {
-        auto* x = static_cast<Ctx*>(p);
-        if (x->refused || !o || !R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) return;
-        if (AddMapNames(o, g_lootOff, *x->out, *x->why)) x->any = true;
-        else x->refused = true;
-    }, &ctx);
-    if (ctx.refused) return fail(false);
-    if (!ctx.any) {
-        why = "no live spawner's loot map";
-        return fail(false);
-    }
-    // The areas are the table's other half: a read with none, or with an area that is gone, is a partial table (the spawner's names
-    // are kept, the read is not complete, so the caller asks again).
-    void* const gm = ue_wrap::world_singleton::Gamemode();
-    struct { void** data; int32_t num, max; } areas{};
-    if (!ReadAt(gm, g_areasOff, areas) || areas.num < 0 || areas.num > areas.max || areas.num > kMaxItems ||
-        (areas.num > 0 && !areas.data)) {
-        why = "the gamemode's area array does not read";
-        return fail(true);
-    }
-    if (areas.num == 0) {
-        why = "the gamemode holds no buried-item area yet";
-        return fail(true);
-    }
-    bool partial = false;
-    for (int32_t i = 0; i < areas.num; ++i) {
-        if (!areas.data[i] || !R::IsLive(areas.data[i])) {
-            partial = true;
-            continue;
-        }
-        if (!AddMapNames(areas.data[i], g_areaItemsOff, out, why)) return fail(false);
-    }
-    if (partial) {
-        why = "an area of the gamemode's array is not live";
-        return fail(true);
-    }
-    return true;
-}
+bool Read(void* mound, Mound& out) { return ReadPartial(mound, out) == ReadState::Whole; }
 
 void* AcOf(void* mound) {
     void* ac = nullptr;
@@ -325,7 +176,7 @@ void* Spawn(const Mound& m) {
     const ue_wrap::FRotator rot{0.f, m.yaw, 0.f};
     void* const actor = E::BeginDeferredSpawn(cls, m.at, rot);
     if (!actor) return nullptr;
-    const R::FName fname = ue_wrap::fname_utils::StringToFName(std::wstring(m.name.begin(), m.name.end()));
+    const R::FName fname = ue_wrap::fname_utils::StringToFName(m.name);
     if (!WriteAt(actor, g_off[m.cls].name, fname) || !WriteAt(actor, g_off[m.cls].time, m.time) || !WriteAt(actor, g_off[m.cls].s, m.s) ||
         !WriteBool(actor, g_off[m.cls].grab, m.grab) || !WriteBool(actor, g_off[m.cls].showItem, m.showItem)) {
         if (E::FinishDeferredSpawn(actor, m.at, rot)) E::DestroyActor(actor);   // a begun actor is finished, then ended: never left half made

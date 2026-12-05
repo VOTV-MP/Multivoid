@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 644;
+inline constexpr uint16_t kProtocolVersion = 645;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -4096,20 +4096,16 @@ inline constexpr uint8_t kBuryClassCount = 3;
 // BuryMoundRowPayload's flags.
 inline constexpr uint8_t kBuryFlagGrab = 0x01;      // a player-buried prop: `propEid` names it
 inline constexpr uint8_t kBuryFlagShowItem = 0x02;  // the buried prop stays shown
-inline constexpr uint8_t kBuryFlagNameHash = 0x04;  // `name` is the 16 hex digits of the name's hash, not the name (kBuryNameHashLen)
-inline constexpr uint8_t kBuryFlagsMask = kBuryFlagGrab | kBuryFlagShowItem | kBuryFlagNameHash;
-// The most bytes of a mound's `name` (the FName of the item the spawner picked) a row carries. A name that is longer, not printable
-// ASCII or unreadable crosses as its FNV-1a 64 hash over the UTF-8 name (0 for an unreadable one), as 16 lowercase hex digits, with
-// kBuryFlagNameHash set; the client resolves it against the spawner's table of names. MTA sends an element's name whole, in a
-// bitstream with no fixed row (a name at most MAX_ELEMENT_NAME_LENGTH, reference/mtasa-blue/Shared/sdk/Common.h:30); a fixed 228-byte row
-// cannot, so a name it cannot carry is named by a hash both peers resolve against their own data, as Source names a spray by the CRC
-// of its file, which the client resolves against its own files (reference/source-sdk-2013/src/game/client/c_te_playerdecal.cpp:164-185).
-inline constexpr uint8_t kBuryNameMax = 48;
-inline constexpr uint8_t kBuryNameHashLen = 16;
+// 0x04 was the hash-name flag of an earlier build and is never reused.
+inline constexpr uint8_t kBuryFlagsMask = kBuryFlagGrab | kBuryFlagShowItem;
+// The most bytes of a mound's `name` (the FName of the item the spawner picked, UTF-8) a row carries. The longest name met on the
+// rig's save is 21 bytes over 263 mounds; a name past it crosses cut at a UTF-8 boundary, counted and said by the host. MTA sends an
+// element's name whole, in a bitstream with no fixed row (a name at most MAX_ELEMENT_NAME_LENGTH, reference/mtasa-blue/Shared/sdk/
+// Common.h:30); a fixed row carries a fixed bound.
+inline constexpr uint8_t kBuryNameMax = 64;
 // One mound (BuryState op 1). `id` is the host's lane-local id, never reused in a session. `place` and `yaw` are the actor's
 // location and yaw; `time` and `s` the mound's life and age as the host holds them. `propEid` is the prop eid of a grab
-// mound's buried prop (0 otherwise). `name`: nameLen bytes of printable ASCII (a subset of UTF-8), or, when flags has
-// kBuryFlagNameHash, the 16 hex digits of the name's hash; zero past them.
+// mound's buried prop (0 otherwise). `name`: nameLen bytes of well-formed UTF-8 (0 for a name that did not read), zero past them.
 struct BuryMoundRowPayload {
     uint8_t  op;                  // 1  -- bury_op::kMoundRow
     uint8_t  cls;                 // 1  -- the class index, below kBuryClassCount
@@ -4122,9 +4118,9 @@ struct BuryMoundRowPayload {
     float    s;                   // 4  -- the mound's age
     uint32_t propEid;             // 4  -- a grab mound's buried prop, non-zero then
     uint8_t  nameLen;             // 1  -- the bytes of `name` in use, at most kBuryNameMax
-    char     name[kBuryNameMax];  // 48 -- the item's name (UTF-8, printable ASCII), or its hash's 16 hex digits with the flag
+    char     name[kBuryNameMax];  // 64 -- the item's name, UTF-8
 };
-static_assert(sizeof(BuryMoundRowPayload) == 86, "BuryMoundRowPayload must be 86 bytes");
+static_assert(sizeof(BuryMoundRowPayload) == 102, "BuryMoundRowPayload must be 102 bytes");
 // A mound's end or pull-out (BuryState op 2, op 3): the op and the id.
 struct BuryMoundIdPayload {
     uint8_t  op;  // 1 -- bury_op::kMoundGone or kMoundPulled

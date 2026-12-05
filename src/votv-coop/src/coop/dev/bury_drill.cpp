@@ -118,9 +118,9 @@ float FloatOf(uint32_t bits) {
     return f;
 }
 
-uint64_t NameHash(const std::string& s) {
+uint64_t NameHash(const std::wstring& s) {
     uint64_t h = 1469598103934665603ull;
-    for (char c : s) h = (h ^ static_cast<unsigned char>(c)) * 1099511628211ull;
+    for (wchar_t c : s) h = (h ^ static_cast<uint16_t>(c)) * 1099511628211ull;
     return h;
 }
 
@@ -182,10 +182,6 @@ void OnClientRow(uint32_t id, void* actor, bool afterDrain) {
     D::Mound m;
     if (!D::Read(actor, m)) {
         g_reported = true;
-        coop::bury_client::JoinCounts jc;
-        coop::bury_client::CountsOf(jc);
-        if (jc.unresolved != 0)   // a copy made with no name: the row's name hash named none of the client's
-            return Verdict(RV::Outcome::Fail, "the client could not resolve the name hash of mound id %u: its copy has no name", id);
         Verdict(RV::Outcome::Fail, "the lane's own copy of mound id %u does not read on the client", id);
         return;
     }
@@ -256,8 +252,8 @@ void OnClientDrainDone() {
     D::ReadHeld(held);
     const bool displaced = g_nearStaged && g_nearWorld == ue_wrap::world_identity::Generation();
     char line[240];
-    std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %zu %u %u %d %llx", count, static_cast<unsigned long long>(digest), jc.bound,
-                  jc.spawned, jc.queued, jc.local, held.size() - std::min<size_t>(held.size(), jc.queued), jc.nearBound, jc.unresolved,
+    std::snprintf(line, sizeof(line), "%u %llx %u %u %u %u %zu %u %d %llx", count, static_cast<unsigned long long>(digest), jc.bound,
+                  jc.spawned, jc.queued, jc.local, held.size() - std::min<size_t>(held.size(), jc.queued), jc.nearBound,
                   displaced ? 1 : 0, static_cast<unsigned long long>(displaced ? g_nearHash : 0));
     PS::Mark(kJoinReport, line);
     UE_LOGI("bury-drill: join: the client reports %s", line);
@@ -294,7 +290,7 @@ void StageSweep() {
     D::Mound m;
     m.cls = 0;
     m.at = ue_wrap::FVector{kStageAt[0], kStageAt[1], kStageAt[2]};
-    m.name = "bury_sweep_stage";
+    m.name = L"bury_sweep_stage";
     void* actor = D::Spawn(m);
     if (!actor) return Verdict(RV::Outcome::Invalid, "the staged mound could not be spawned");
     g_stage.Set(actor);
@@ -363,7 +359,7 @@ void OnHostDrain(int slot, const std::vector<uint32_t>& owed) {
 
 void JudgeJoin(const std::string& text) {
     std::vector<unsigned long long> w;
-    if (!Numbers(text, {10, 16, 10, 10, 10, 10, 10, 10, 10, 10, 16}, w)) {
+    if (!Numbers(text, {10, 16, 10, 10, 10, 10, 10, 10, 10, 16}, w)) {
         Verdict(RV::Outcome::Invalid, "the client's report does not parse: %s", text.c_str());
         return;
     }
@@ -371,8 +367,7 @@ void JudgeJoin(const std::string& text) {
     const unsigned long long digest = w[1];
     const unsigned bound = static_cast<unsigned>(w[2]), spawned = static_cast<unsigned>(w[3]), queued = static_cast<unsigned>(w[4]);
     const unsigned local = static_cast<unsigned>(w[5]), total = static_cast<unsigned>(w[6]), nearBound = static_cast<unsigned>(w[7]);
-    const unsigned unresolved = static_cast<unsigned>(w[8]);
-    if (w[9] == 0) {
+    if (w[8] == 0) {
         Verdict(RV::Outcome::Invalid, "the client moved no save-loaded mound 1 cm before its world was announced");
         return;
     }
@@ -386,15 +381,11 @@ void JudgeJoin(const std::string& text) {
                 local, spawned, queued);
         return;
     }
-    if (unresolved != 0) {   // a row's name hash named none of the client's names
-        Verdict(RV::Outcome::Fail, "the joiner could not resolve the name hash of %u spawned mound(s)", unresolved);
-        return;
-    }
     // The mound the client moved 1 cm is a row's near match, unless the host ended its twin before the drain (no row names it then,
     // and the lane rightly sweeps it): the near check is then skipped, said.
-    const bool twinEnded = std::find(g_joinPlaces.begin(), g_joinPlaces.end(), w[10]) == g_joinPlaces.end();
+    const bool twinEnded = std::find(g_joinPlaces.begin(), g_joinPlaces.end(), w[9]) == g_joinPlaces.end();
     if (twinEnded) UE_LOGI("bury-drill: join: the host's twin of the displaced mound (place hash %llx) is not among the mounds the drain owed: its "
-                           "end is the host's, and the near check is skipped", static_cast<unsigned long long>(w[10]));
+                           "end is the host's, and the near check is skipped", static_cast<unsigned long long>(w[9]));
     if (nearBound == 0 && !twinEnded) {   // the near pass must have bound one
         Verdict(RV::Outcome::Fail, "the near pass bound no row although the client held a mound 1 cm from its row's place (bound %u, spawned %u, to sweep %u)",
                 bound, spawned, queued);
@@ -437,7 +428,7 @@ void StagePulled() {
     D::Mound m;
     m.cls = 0;
     m.at = at;
-    m.name = "bury_pulled_stage";
+    m.name = L"bury_pulled_stage";
     m.grab = true;
     void* const mound = prop ? D::Spawn(m) : nullptr;
     if (!mound || !D::BuryItem(mound, prop)) return Verdict(RV::Outcome::Invalid, "the prop and its grab mound could not be staged");

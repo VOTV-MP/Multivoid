@@ -9,6 +9,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace coop::bury_wire {
 
@@ -24,16 +25,18 @@ struct Message {
 // Reads `payload` (`len` bytes, from `senderSlot`) into `out`. False, with the refusal counted, when the receiver is not a client,
 // the sender is not the host, the op is unknown, the length is not the op's, or a field is outside what the game can hold: a class
 // index past kBuryClassCount, flags past kBuryFlagsMask, a place not finite or past the world bound, a yaw past 360 either way, a
-// time or age outside 0 to 1e6, a name longer than
-// kBuryNameMax or with a byte that is not printable ASCII or a byte past its length that is not zero, a grab row whose prop eid
-// is 0, a hash row whose name is not 16 hex digits, an id of 0.
+// time or age outside 0 to 1e6, a name longer than kBuryNameMax, not well-formed UTF-8, holding a NUL, or with a byte past its length
+// that is not zero, a grab row whose prop eid is 0, an id of 0.
 bool Admit(const uint8_t* payload, size_t len, uint8_t senderSlot, bool hostRole, Message& out);
 
+// A row's name as the engine's wide string (empty for nameLen 0), into `*out` (which may be null: a test). False when the name field
+// is not well-formed UTF-8 or holds a NUL. Admit has refused such a row, so a client's decode of an admitted row succeeds.
+bool NameOf(const coop::net::BuryMoundRowPayload& row, std::wstring* out);
 
-// A row whose name crosses as a hash (kBuryFlagNameHash): the 16 lowercase hex digits in `name`, read into `*out` (which may be
-// null: a test). False when the name field is not exactly those. SetNameHash writes them and sets the flag.
-bool NameHashOf(const coop::net::BuryMoundRowPayload& row, uint64_t* out);
-void SetNameHash(coop::net::BuryMoundRowPayload& row, uint64_t hash);
+// A mound's name as a row carries it: its UTF-8, cut at a character boundary to kBuryNameMax bytes when longer (`*fullBytes`, when
+// given, is the length before the cut). The host writes it, and the client's near pass compares a copy's name through it, so a
+// cut name still matches its mound.
+std::string WireName(const std::wstring& name, size_t* fullBytes);
 
 // A mound's place key as a hash: its class index and the float bits of its location, as grime_decal_wire::PlaceKey names a decal. The
 // bind key of a client's row, and the term the bury drill sums into a digest of the mounds a peer holds.

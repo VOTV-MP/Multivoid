@@ -64,10 +64,9 @@ void SetSweepDoneHook(SweepDoneHook hook);
 void DigestBound(uint32_t& count, uint64_t& digest);
 
 // DEV-DRILL ONLY: this world's counts of the rows bound (exact or near), the copies spawned, the local copies the sweep destroyed
-// (`swept`) and has queued (`queued`), the save-loaded copies held when the first row came, the rows the near pass bound, and the
-// spawned copies made with no name because a row's name hash named none.
+// (`swept`) and has queued (`queued`), the save-loaded copies held when the first row came, and the rows the near pass bound.
 struct JoinCounts {
-    uint32_t bound = 0, spawned = 0, swept = 0, queued = 0, local = 0, nearBound = 0, unresolved = 0;
+    uint32_t bound = 0, spawned = 0, swept = 0, queued = 0, local = 0, nearBound = 0;
 };
 void CountsOf(JoinCounts& out);
 

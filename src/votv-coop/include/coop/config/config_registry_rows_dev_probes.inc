@@ -303,7 +303,3 @@ CFG_FLAG(bury_force_wait, "bury_force_wait", "dev", false, "VOTVCOOP_BURY_FORCE_
     "before the client joins, and that grab row waits for its prop (as if the prop had no element id) until the prop lane's "
     "snapshot for the slot ends; the drain-done is held meanwhile, the row is sent at that event and the arm must still PASS "
     "(a grab mound the drain-done swept FAILs it). The host logs 'bury: bury_force_wait holds the grab row'.")
-CFG_FLAG(bury_force_hash, "bury_force_hash", "dev", false, "VOTVCOOP_BURY_FORCE_HASH",
-    "Developer forcing row of the bury drill: never set; the host. Every mound's name crosses as its hash, so the client resolves "
-    "each spawned copy's name against the spawner's loot table; with the join and mound_cross arms it must still PASS (a name the "
-    "client cannot resolve FAILs them).")

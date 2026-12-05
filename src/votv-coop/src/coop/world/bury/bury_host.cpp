@@ -27,6 +27,7 @@
 #include <atomic>
 #include <cstddef>
 #include <cstring>
+#include <string>
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -87,8 +88,8 @@ uint32_t g_nextId = 1;
 uint32_t g_world = 0;
 bool g_endSubscribed = false;
 std::vector<ue_wrap::CachedObjRef> g_births;   // the family's births since the last drain: their own bodies had not finished
-size_t g_longestName = 0;                      // the longest printable name met (the wire carries kBuryNameMax; a longer one crosses as a hash)
-uint32_t g_overName = 0;                       // rows whose name crossed as a hash: past the wire's bound, not printable ASCII, or unread
+size_t g_longestName = 0;                      // the longest name met, in UTF-8 bytes before any cut (the wire carries kBuryNameMax)
+uint32_t g_truncated = 0;                      // rows whose name crossed cut at a character boundary, this session: it was past the wire's bound
 uint32_t g_noPropEid = 0;                      // grab mounds whose prop had no element id at a row: queued until the prop lane mints it
 uint32_t g_partialRows = 0;                    // rows sent with a field unread (it crosses as its default)
 uint32_t g_streamedOut = 0;                     // mounds that ended by their level streaming out
@@ -117,10 +118,6 @@ bool PulledOff() {
 }
 bool ForceWait() {   // the forcing row: the first grab row waits for its prop until the slot's prop snapshot ends
     static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_force_wait);
-    return s;
-}
-bool ForceHash() {   // the forcing row: every name crosses as its hash
-    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_force_hash);
     return s;
 }
 
@@ -166,8 +163,8 @@ uint32_t Meet(void* actor) {
 enum class Sent : uint8_t { Sent, Ended, Retry, WaitProp, Refused };
 
 // One mound's row to `slot`, read from the actor as it stands now. A row is made for every mound the host holds: a field that did
-// not read asks for a second pass (Retry) and, on the pass that is `final`, goes with the field's default; a name the row cannot
-// carry crosses as its hash; a grab mound whose prop has no element id yet waits for the prop lane to mint it (WaitProp). A mound
+// not read asks for a second pass (Retry) and, on the pass that is `final`, goes with the field's default; a name past the row's bound
+// crosses cut at a character boundary; a grab mound whose prop has no element id yet waits for the prop lane to mint it (WaitProp). A mound
 // that ended crosses nothing (Ended); one whose class reads and place does not is said and counted, since no row can name it.
 Sent SendRow(int slot, uint32_t id, bool final) {
     const auto it = g_byId.find(id);
@@ -184,11 +181,6 @@ Sent SendRow(int slot, uint32_t id, bool final) {
     }
     if (state == D::ReadState::Partial && g_partialRows++ == 0)
         UE_LOGW("bury: a mound's fields 0x%02x did not read twice: its row crosses with their defaults (counted)", m.unread);
-    if (m.nameAscii && m.name.size() > g_longestName) g_longestName = m.name.size();
-    const bool plainName = m.nameAscii && !m.name.empty() && m.name.size() <= N::kBuryNameMax && !ForceHash();
-    if (!plainName && g_overName++ == 0)
-        UE_LOGW("bury: a mound's name crosses as its hash (%zu printable bytes, the wire's bound is %u; counted)", m.name.size(),
-                static_cast<unsigned>(N::kBuryNameMax));
     N::BuryMoundRowPayload row{};
     row.op = N::bury_op::kMoundRow;
     row.cls = static_cast<uint8_t>(m.cls);
@@ -215,12 +207,14 @@ Sent SendRow(int slot, uint32_t id, bool final) {
         }
         row.propEid = eid;
     }
-    if (plainName) {
-        row.nameLen = static_cast<uint8_t>(m.name.size());
-        std::memcpy(row.name, m.name.data(), m.name.size());
-    } else {
-        coop::bury_wire::SetNameHash(row, m.nameHash);
-    }
+    size_t fullBytes = 0;
+    const std::string name = coop::bury_wire::WireName(m.name, &fullBytes);
+    if (fullBytes > g_longestName) g_longestName = fullBytes;
+    if (fullBytes > N::kBuryNameMax && g_truncated++ == 0)
+        UE_LOGW("bury: a mound's name is %zu bytes, past the wire's %u: it crosses cut at a character boundary (counted, said once a session)",
+                fullBytes, static_cast<unsigned>(N::kBuryNameMax));
+    row.nameLen = static_cast<uint8_t>(name.size());
+    std::memcpy(row.name, name.data(), name.size());
     return g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &row, sizeof(row)) ? Sent::Sent : Sent::Refused;
 }
 
@@ -498,9 +492,9 @@ void DrainSlot(int slot) {
     N::BuryDrainDonePayload done{N::bury_op::kMoundDrainDone, sl.rows};
     if (!g_session->SendReliableToSlot(slot, N::ReliableKind::BuryState, &done, sizeof(done)))
         return Drop(slot, "the drain-done was refused");
-    UE_LOGI("bury: drain-done slot=%d rows=%u bytes=%u ticks=%u ms=%llu longestName=%zu overName=%u noPropEid=%u waiting=%zu "
+    UE_LOGI("bury: drain-done slot=%d rows=%u bytes=%u ticks=%u ms=%llu longestName=%zu truncated=%u noPropEid=%u waiting=%zu "
             "gaveUp=%u partial=%u unplaced=%u", slot, sl.rows, sl.bytes, sl.ticks, static_cast<unsigned long long>(N::NowMs() - sl.edgeMs),
-            g_longestName, g_overName, g_noPropEid, sl.waiting.size(), g_waitGaveUp, g_partialRows, g_unplaced);
+            g_longestName, g_truncated, g_noPropEid, sl.waiting.size(), g_waitGaveUp, g_partialRows, g_unplaced);
     sl.state = State::Live;
 }
 
@@ -553,6 +547,7 @@ void OnResetEdge(int slot) {
 void OnDisconnect() {
     if (g_streamedOut != 0) UE_LOGI("bury: this session, %u host mound(s) ended by their level streaming out", g_streamedOut);
     g_streamedOut = 0;
+    g_truncated = 0;
     g_streamSaid = false;
 }
 

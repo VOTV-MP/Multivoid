@@ -90,9 +90,6 @@ std::vector<ue_wrap::CachedObjRef> g_sweepQueue;   // the local copies no row to
 size_t g_sweepHead = 0;
 constexpr size_t kSweepPerTick = 100;
 bool g_revealAsked = false, g_revealOk = false;
-uint32_t g_nameUnresolved = 0;   // spawned copies made with no name: the row's name hash named none of the spawner's items
-std::vector<D::ItemName> g_items;   // the spawner's item names, read once per world, when a hash row needs them
-bool g_itemsRead = false, g_itemsSaid = false, g_nameSaid = false;
 uint64_t g_firstRowMs = 0;
 bool g_unknownSaid = false, g_failSaid = false;
 bool g_afterDrain = false;   // the drain-done was applied in this world
@@ -151,12 +148,10 @@ void SyncWorld() {
     g_snapshotDone = false;
     g_bindNear = g_swept = 0;
     g_rows = g_bind = g_spawned = g_spawnFailed = g_dupRows = g_unknownOps = g_buried = 0;
-    g_pulled = g_pullNoProp = g_waitedAtSnapshot = g_nameUnresolved = 0;
+    g_pulled = g_pullNoProp = g_waitedAtSnapshot = 0;
     g_propReady.clear();
     g_sweepQueue.clear();
     g_sweepHead = 0;
-    g_items.clear();
-    g_itemsRead = g_itemsSaid = g_nameSaid = false;
     D::ForgetFailedLoads();
     g_firstRowMs = 0;
     g_unknownSaid = g_failSaid = false;
@@ -217,14 +212,6 @@ void* TakeExact(int cls, const ue_wrap::FVector& at) {
     return nullptr;
 }
 
-// The row's name as a hash, to compare with a copy's own: the hash a hash row carries, else the hash of the plain name; 0 when it
-// is unknown (an unread name crossed as 0).
-uint64_t NameHashOfRow(const N::BuryMoundRowPayload& row) {
-    uint64_t hash = 0;
-    if ((row.flags & N::kBuryFlagNameHash) != 0) return coop::bury_wire::NameHashOf(row, &hash) ? hash : 0;
-    return D::HashName(std::wstring(row.name, row.name + row.nameLen));
-}
-
 // The near pass's candidate lists: the copies no row took, by class, built once when the drain-done starts the pass.
 void ListUnbound() {
     for (auto& list : g_unbound) list.clear();
@@ -238,7 +225,7 @@ void ListUnbound() {
 void* TakeNear(const N::BuryMoundRowPayload& row) {
     if (ZeroBind() || NearOff() || g_untaken[row.cls] == 0) return nullptr;   // the red arms: the near pass binds nothing
     const bool grab = (row.flags & N::kBuryFlagGrab) != 0;
-    const uint64_t wantHash = NameHashOfRow(row);
+    const std::string want(row.name, row.nameLen);   // empty: the host could not read the name, so none is tested
     const ue_wrap::FVector at{row.place[0], row.place[1], row.place[2]};
     Held* best = nullptr;
     float bestSq = kBindRadiusCm * kBindRadiusCm;
@@ -253,7 +240,7 @@ void* TakeNear(const N::BuryMoundRowPayload& row) {
         D::Mound copy;
         D::ReadPartial(actor, copy);
         if ((copy.unread & (D::kUnreadGrab | D::kUnreadName)) != 0 || copy.grab != grab) continue;
-        if (wantHash != 0 && copy.nameHash != wantHash) continue;
+        if (!want.empty() && coop::bury_wire::WireName(copy.name, nullptr) != want) continue;
         bestSq = sq;
         best = &h;
     }
@@ -295,42 +282,13 @@ void BuryWhenShown(uint32_t id, uint32_t eid, void* prop) {
     Bury(id, prop);
 }
 
-// A spawned copy's name, from a row that carries its hash: the spawner's own table of names (its loot and every area's items),
-// hashed as the host hashed its own. The copy is made either way; a hash that names none is said and counted, and the copy is
-// made with no name. The table is read once per world, after a read succeeds; a read that fails is asked again at the next hash row.
-// No row crosses as a hash on the rig's save (its longest name is 21 bytes of the wire's 48), so this path runs only under the dev
-// forcing row; a player-buried item's name is not in the table and resolves only if it is also a loot name.
-std::string ResolveName(const N::BuryMoundRowPayload& row) {
-    uint64_t hash = 0;
-    if (coop::bury_wire::NameHashOf(row, &hash) && hash != 0) {
-        if (!g_itemsRead) {
-            const char* why = nullptr;
-            g_itemsRead = D::ReadItemNames(g_items, &why);
-            if (!g_itemsRead && !g_itemsSaid) {
-                g_itemsSaid = true;
-                UE_LOGW("bury: the spawner's item names do not read whole on this client: %s (asked again at the next hash row)",
-                        why ? why : "unknown");
-            }
-        }
-        for (const D::ItemName& item : g_items)
-            if (item.hash == hash) return item.name;
-    }
-    ++g_nameUnresolved;
-    if (!g_nameSaid) {
-        g_nameSaid = true;
-        UE_LOGW("bury: mound id %u's name hash %016llx names none of the spawner's %zu items: its copy is made with no name (counted)",
-                row.id, static_cast<unsigned long long>(hash), g_items.size());
-    }
-    return std::string();
-}
-
-// A row's mound as the wrapper makes one; a hash row's name is resolved at the spawn.
+// A row's mound as the wrapper makes one.
 D::Mound MoundOf(const N::BuryMoundRowPayload& row) {
     D::Mound m;
     m.cls = row.cls;
     m.at = ue_wrap::FVector{row.place[0], row.place[1], row.place[2]};
     m.yaw = row.yaw;
-    if ((row.flags & N::kBuryFlagNameHash) == 0) m.name.assign(row.name, row.nameLen);
+    if (!coop::bury_wire::NameOf(row, &m.name)) m.name.clear();   // Admit refused a name it cannot decode: this is the empty name
     m.time = row.time;
     m.s = row.s;
     m.grab = (row.flags & N::kBuryFlagGrab) != 0;
@@ -368,7 +326,6 @@ void Place(const N::BuryMoundRowPayload& row, bool near) {
     const bool spawned = actor == nullptr;
     if (spawned) {
         if (PlaceOff()) m.at.X += 50.f;   // the red arm: the copy stands 50 cm off the row's place
-        if ((row.flags & N::kBuryFlagNameHash) != 0) m.name = ResolveName(row);
         {
             coop::bury_apply_latch::Scope latch;   // the copy this lane makes passes the choke; nothing else does
             actor = D::Spawn(m);
@@ -535,12 +492,12 @@ void FinishDrainDone() {
     for (auto& list : g_unbound) list.clear();
     g_afterDrain = true;
     UE_LOGI("bury: drain-done rows=%u applied=%u bound=%u spawned=%u failed=%u dup=%u unknownOps=%u bytes=%u ms=%llu local=%zu "
-            "unbound=%zu sweepQueued=%zu buried=%u pulled=%u pullNoProp=%u waitedAtSnapshot=%u waiting=%zu nameUnresolved=%u "
+            "unbound=%zu sweepQueued=%zu buried=%u pulled=%u pullNoProp=%u waitedAtSnapshot=%u waiting=%zu "
             "nearBound=%u endedBeforeBind=%u",
             hostRows, g_rows, g_bind, g_spawned, g_spawnFailed, g_dupRows, g_unknownOps,
             static_cast<unsigned>(g_rows * sizeof(N::BuryMoundRowPayload)),
             static_cast<unsigned long long>(g_firstRowMs ? N::NowMs() - g_firstRowMs : 0), g_indexTotal, left.size(),
-            g_sweepQueue.size(), g_buried, g_pulled, g_pullNoProp, g_waitedAtSnapshot, g_parkedByEid.size(), g_nameUnresolved,
+            g_sweepQueue.size(), g_buried, g_pulled, g_pullNoProp, g_waitedAtSnapshot, g_parkedByEid.size(),
             g_bindNear, g_endedBeforeBind);
     if (valve)
         UE_LOGW("bury: the valve held the sweep: more than half of this client's own mounds (%zu of %zu) found no row, so none is "
@@ -655,7 +612,6 @@ void CountsOf(JoinCounts& out) {
     out.queued = static_cast<uint32_t>(g_sweepQueue.size());
     out.local = static_cast<uint32_t>(g_indexTotal);
     out.nearBound = g_bindNear;
-    out.unresolved = g_nameUnresolved;
 }
 
 void DigestBound(uint32_t& count, uint64_t& digest) {
