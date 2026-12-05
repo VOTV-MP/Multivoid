@@ -3,6 +3,7 @@
 // verdict sends, the commit's rows and the client's reply decision, each from a stated input -- states no honest run
 // lines up.
 
+#include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_omega.h"
 #include "coop/props/prop_act_request.h"
@@ -318,6 +319,10 @@ void RunSelftest() {
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
     check(H::KnownFamily(kVendingFamily - 1) && H::KnownFamily(kVendingFamily), "family: the churn's pour and take and the vending machine are verbs");
     check(H::KnownFamily(kLastFamily), "family: the rune's grab is a verb");
+    // A family whose entry the registrar refused is silently absent (a pointer null, a cap passed): every one of the state and host-run
+    // families, the chest to the rune, must be in the table.
+    for (uint8_t id = static_cast<uint8_t>(coop::net::PropActFamily::Chest); id <= kLastFamily; ++id)
+        check(coop::prop_act_families::Find(id) != nullptr, "family: every family from the chest to the rune is registered");
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
     check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily),
           "family: a state-only family (the wasp nest, the dodecahedron) is no verb a peer may ask");

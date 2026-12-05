@@ -120,8 +120,13 @@ bool Complete(const Family& f) {
 Registrar::Registrar(const Family& family) {
     Table& t = Tab();
     if (!Complete(family)) {
-        UE_LOGE("prop_act_families: family %u (%s) refused -- a pointer its apply mode or its state needs is null",
-                static_cast<unsigned>(family.id), family.name);
+        const size_t names = NameCount(NamesOf(family));
+        if (names > kMaxStateClasses)
+            UE_LOGE("prop_act_families: family %u (%s) refused -- it names %zu classes and the cap is %zu",
+                    static_cast<unsigned>(family.id), family.name, names, kMaxStateClasses);
+        else
+            UE_LOGE("prop_act_families: family %u (%s) refused -- a pointer its apply mode or its state needs is null",
+                    static_cast<unsigned>(family.id), family.name);
         return;
     }
     if (t.count >= kMaxFamilies || Find(family.id)) {

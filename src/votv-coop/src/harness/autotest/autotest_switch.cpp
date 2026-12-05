@@ -1,7 +1,7 @@
 // harness/autotest/autotest_switch.cpp -- TEST-ONLY: a light's and the hot plate's switch are the host's
 // (coop/props/prop_act_switch, a family of prop_act). A verdict is decided by an event; a bound passing with none is INVALID. Armed by
 // switch_drill on both peers (VOTVCOOP_CAN_DIR); the host drops a desk lamp, a floor lamp, a wall light, a spotlight head,
-// a hot plate, a beacon and a spotlight tripod by the game's own spawn, in a row in front of itself.
+// a hot plate, a beacon, a spotlight tripod and an arir lamp by the game's own spawn, in a row in front of itself.
 //   press   The client walks to each prop with the director and presses its switch by the prop's own verb, the one the use
 //         key ends in (the plate's switch, then its heat level; the tripod head's "use" by name). The family cancels the
 //         press on the client's copy and asks the host: the copy must not change and the press must be asked once (FAIL

@@ -5,7 +5,7 @@
 
 CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join|smoke|toggle|level|bindquiet", "VOTVCOOP_SWITCH_DRILL",
     "Drill, a light's and the hot plate's switch; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. press: the host "
-    "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon and a spotlight tripod by "
+    "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon, a spotlight tripod and an arir lamp by "
     "the game's own spawn; the client walks to each with the director and presses its switch by the prop's own verb "
     "(the action menu's number, the tripod head's \"use\", the plate's switch and then its heat level). A press is "
     "cancelled on the client's copy and asked of the host (the Switch family of prop_act): after each the host must "

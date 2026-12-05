@@ -147,7 +147,7 @@ public:
     explicit Registrar(const Family& family);
 };
 inline constexpr size_t kMaxFamilies = 48;
-inline constexpr size_t kMaxStateClasses = 8;   // the class names one family may give (stateClasses or targetClasses)
+inline constexpr size_t kMaxStateClasses = 12;   // the class names one family may give (stateClasses or targetClasses)
 inline constexpr size_t kMaxStateBytes = coop::net::kPropActStateMaxBytes;   // the bytes of a family's state
 
 // The entry for a wire byte, or null (the three prop verbs are not in the table).

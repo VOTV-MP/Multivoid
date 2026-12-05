@@ -18,7 +18,9 @@ child actor, its `lighhead`, which names the tripod back as its `tripod`, and it
 `toggleLight`. The beacon (`prop_beacon_C`) sets `isActive` through `open`, which its action and its right click both
 call and which also lights its radar point. The smoke detector (`prop_smokeDetec_C`) sets `isActive` through
 `alarm(activate)`: its once-a-second timer runs `check`, which sounds it when `checkFire` finds a fire in its sphere,
-and its action 5 silences it. No lane carried any of these, so each peer's press was its own.
+and its action 5 silences it. The arir lamp (`prop_arirLamp_C`) flips `opened` in its action 4 and runs `open`, which plays its
+timeline toward `opened` (it slides open or shut); its `inst` snaps the timeline there. No lane carried any of these, so each
+peer's press was its own.
 
 ## How it works
 
@@ -29,7 +31,8 @@ The host tells each change through the state engine (`PropActState`, `coop/props
 differs from what the clients were last told. A client's press is cancelled where it enters (the action menu's function,
 the lamps' right click, the head's `toggleLight`, the beacon's `open`) and asked of the host (`PropActRequest`) as the
 state it wants, so nothing of it runs on the copy until the host's state comes back; a second press before the answer
-asks for the state past the first, and the newest ask's answer is the one taken. The host queues a sender's asks (8 at
+asks for the state past the first, and the newest ask's answer is the one taken. The arir lamp's copy takes a live state through
+`open` (the slide plays) and a joiner's through `inst` (the snap), and its press plays no click `[?]`. The host queues a sender's asks (8 at
 most, 4 a second) and judges each: the player is not dead, the prop's element is live, and the
 sender's body, once it has taken a pose, is within the use trace's 2 m of the prop's bounds plus the allowance for a
 lagging pose. It then switches its own copy through the prop's own body (the fields written and `upd` run, or
@@ -42,7 +45,7 @@ and said once, never run on the copy alone. A client takes a state through the s
 body, and holds the newest state per prop whose copy is not bound yet, or whose body did nothing, until it is taken: the
 tripod's head is made in `initSpotlight`, whose end writes the state held for the tripod, and a beacon that did not take
 a state is offered it again at its next `open` and then for five seconds at a quarter second `[?]`. The desk lamp's, floor
-lamp's, wall lights', spotlight head's, tripod's and beacon's save records carry the switch too, at the first bool of their
+lamp's, wall lights', spotlight head's, tripod's, beacon's and arir lamp's save records carry the switch too, at the first bool of their
 own level; the family declares that bit as its own on every peer, so a record never writes it (the rest of each record,
 the desk lamp's neck aim and the tripod's angle, is the record lane's). The hot plate's record carries no switch. The
 shape is MTA's: the server judges a client's change to a synced element and sends the authoritative value back.

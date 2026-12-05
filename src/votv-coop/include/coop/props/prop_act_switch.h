@@ -1,5 +1,5 @@
-// coop/props/prop_act_switch.h -- a store light's, the hot plate's, the beacon's and the smoke detector's switch, as a family of
-// prop_act (coop/props/prop_act_families): the host's.
+// coop/props/prop_act_switch.h -- a store light's, the hot plate's, the beacon's, the smoke detector's and the arir lamp's switch,
+// as a family of prop_act (coop/props/prop_act_families): the host's.
 //
 // A client's press of such a switch is cancelled where the player's verb enters and asked of the host as a WANTED state (on, and
 // the hot plate's heat level): the host judges the sender's reach, the prop's own conditions and, for the smoke alarm, that a

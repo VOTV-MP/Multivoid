@@ -48,6 +48,7 @@ inline constexpr Cast kCast[] = {
     {L"prop_cookingPad_C", "hot plate", L"active", true, false, false},
     {L"prop_beacon_C", "beacon", L"isActive", false, false, false},
     {L"prop_spotlight_C", "spotlight tripod", L"active", false, true, true},
+    {L"prop_arirLamp_C", "arir lamp", L"opened", false, false, false},
 };
 inline constexpr size_t kCastCount = sizeof(kCast) / sizeof(kCast[0]);
 
@@ -68,6 +69,7 @@ inline constexpr Press kPresses[] = {
     {4, 5, false, "the hot plate's heat level"},
     {5, 4, false, "the beacon's switch"},
     {6, 0, true, "the spotlight tripod's use"},
+    {7, 4, false, "the arir lamp's switch"},
 };
 inline constexpr size_t kPressCount = sizeof(kPresses) / sizeof(kPresses[0]);
 inline constexpr uint8_t kStepAction = 5;   // the hot plate's heat level step (its action 8 is its switch)
