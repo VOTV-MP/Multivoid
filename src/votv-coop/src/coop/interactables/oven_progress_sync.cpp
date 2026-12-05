@@ -215,8 +215,7 @@ void Install(coop::net::Session* session) {
     if (!u || !b)
         UE_LOGE("oven_progress: a watch was refused (screen upd=%d oven begin=%d)", u ? 1 : 0, b ? 1 : 0);
     IS::SetOvenIndexedListener(&OnOvenIndexed);
-    if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "oven_progress_sync"))
-        UE_LOGE("oven_progress: the world-change list is full -- parked masks are dropped at the session's end only");
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
 
 void Tick() {

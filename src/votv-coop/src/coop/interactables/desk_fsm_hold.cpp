@@ -148,8 +148,7 @@ void ResetOnDisconnect() {
 }
 
 void InstallLifeListener() {
-    if (!coop::puppet_events::AddLifeListener(&OnPuppetLife))
-        UE_LOGW("device_occupancy: the life listener list is full -- a client that dies mid-ping keeps the desk");
+    coop::puppet_events::AddLifeListener(&OnPuppetLife);
 }
 
 }  // namespace desk_fsm_hold

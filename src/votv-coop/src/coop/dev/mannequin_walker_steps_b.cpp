@@ -165,11 +165,12 @@ bool HostLoss(void* b) {
     });
     if (!alive) return Invalid("walker B ended before the client left: its end would send the target-lost notice");
     if (target != kClientSlot) return Invalid("walker B no longer hunts the client when it leaves: the leave edge has nothing to end");
-    bool subscribed = true;
-    OnGameThread([&] {
-        if (!g_lossSubscribed) g_lossSubscribed = subscribed = WT::SubscribeTargetChanged(&OnTargetChanged);
+    OnGameThread([] {
+        if (!g_lossSubscribed) {
+            g_lossSubscribed = true;
+            WT::SubscribeTargetChanged(&OnTargetChanged);
+        }
     });
-    if (!subscribed) return Invalid("the target module's subscriber table is full: the walker's target loss cannot be heard");
     g_lostNotices.store(0, std::memory_order_relaxed);
     g_watched.store(b, std::memory_order_relaxed);
     PS::Mark("loss_go");

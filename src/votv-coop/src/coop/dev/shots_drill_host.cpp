@@ -432,12 +432,8 @@ void HostTick(coop::net::Session& s, const Spec& sp) {
         DC::SeenHas(WatcherReadyLine(sp));  // arms the chat history before the watcher speaks
     }
     if (sp.show == Show::Prop && !h.subscribed) {
-        h.subscribed = coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
-        if (!h.subscribed) {
-            Invalid("host", sp, "the accepted-birth subscriber table is full");
-            Finish();
-            return;
-        }
+        coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
+        h.subscribed = true;
     }
     switch (h.phase) {
     case HP::Guard: {

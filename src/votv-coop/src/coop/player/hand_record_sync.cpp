@@ -555,9 +555,7 @@ size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 
 void Install(coop::net::Session* session) {
     g_session = session;
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("hand_record: the hand lane's subscriber table is full -- a record waiting for its hand state is "
-                "judged at the next tick instead");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
     if (g_reg != Reg::Pending) return;
     g_reg = sg::WatchName(kRowUpdateHold, kTag, nullptr, &OnUpdateHoldPost) ? Reg::Registered : Reg::Refused;
 }

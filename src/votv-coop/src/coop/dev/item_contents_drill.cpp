@@ -127,10 +127,7 @@ bool HostJoinLeg(const std::wstring& canKey) {
 void RunHost() {
     const Arm arm = ArmNow();
     // Every arm: the client's profile as it arrives is kept (the amend check) and its gas can keys are logged (the key path).
-    if (!WatchRawProfiles()) {
-        End(RV::Outcome::Invalid, "the profile-arrival table is full, the client's profiles cannot be watched");
-        return;
-    }
+    WatchRawProfiles();
     switch (arm) {
     case Arm::Carried:   HostCarried();   return;
     case Arm::ForgeKey:  HostForgeKey();  return;

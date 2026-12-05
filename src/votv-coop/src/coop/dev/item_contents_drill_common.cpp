@@ -181,10 +181,8 @@ void OnRawProfile(uint8_t, const std::string& guid, coop::player_profile_store::
 }
 }  // namespace
 
-bool WatchRawProfiles() {
-    bool ok = false;
-    OnGT([&] { ok = coop::player_inventory_sync::SubscribeProfileArrived(&OnRawProfile); });
-    return ok;
+void WatchRawProfiles() {
+    OnGT([] { coop::player_inventory_sync::SubscribeProfileArrived(&OnRawProfile); });
 }
 
 bool StoredAmount(const std::wstring& key, float& amount, bool& roundTrips, const char** why, bool* rawSeen) {

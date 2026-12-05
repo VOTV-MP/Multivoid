@@ -302,15 +302,11 @@ bool Amend(const std::string& guid, std::vector<uint8_t>& blob) {
 void InstallSeams(N::Session*) {
     if (g_registered) return;
     g_registered = true;
-    if (!coop::remote_prop::SubscribeJudgedDestroy(&OnJudgedDestroy))
-        UE_LOGE("item_contents: the judged-destroy table is full -- a take of a counted item seeds nothing");
-    if (!coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted))
-        UE_LOGE("item_contents: the birth table is full -- a drop's count is not written into the host's copy");
-    if (!coop::player_inventory_sync::SubscribeProfileArrived(&OnProfileArrived))
-        UE_LOGE("item_contents: the profile table is full -- a joiner's items seed nothing");
+    coop::remote_prop::SubscribeJudgedDestroy(&OnJudgedDestroy);
+    coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
+    coop::player_inventory_sync::SubscribeProfileArrived(&OnProfileArrived);
     if (!PS::SetAmender(&Amend)) UE_LOGE("item_contents: the profile store refused the amender -- its blobs keep the client's numbers");
-    if (!PS::SubscribeWorldChanged(&OnWorldChanged))
-        UE_LOGE("item_contents: the store's world-change table is full -- entries outlive the world they belong to");
+    PS::SubscribeWorldChanged(&OnWorldChanged);
     for (const wchar_t* cls : {L"prop_gascan_C", L"prop_cementBag_C", L"prop_concreteBucket_C"}) {
         coop::prop_record_gates::RegisterIntentRecordGate(cls, &Judge);
         // The content field of each counted class is the host's in every record a client sends: the host keeps its own number

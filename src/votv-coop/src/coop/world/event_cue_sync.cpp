@@ -117,7 +117,6 @@ struct Born { void* psc; int32_t index; };
 std::vector<Born> g_born;                 // game thread: filled by the listener, emptied by DrainBorn
 void* g_pscClass = nullptr;
 bool g_listening = false;
-bool g_listenRefused = false;
 R::FName g_cueNames[kCueCount] = {};      // a born cue's template name, resolved once
 bool g_cueNamesResolved = false;
 
@@ -199,15 +198,11 @@ void OnBornCreated(void*, void* obj, void* cls, int32_t index) {
 }
 
 void EnsureBornListener() {
-    if (g_listening || g_listenRefused) return;
+    if (g_listening) return;
     if (!g_pscClass) g_pscClass = ue_wrap::object_index::ClassByName(L"ParticleSystemComponent");
     if (!g_pscClass) return;
-    g_listening = ue_wrap::object_index::AddListener(
-        ue_wrap::object_index::Listener{ nullptr, &OnBornCreated, nullptr });
-    if (!g_listening) {
-        g_listenRefused = true;
-        UE_LOGE("event_cue: the object index has no free listener slot -- born cues are not sent");
-    }
+    ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{ nullptr, &OnBornCreated, nullptr });
+    g_listening = true;
 }
 
 // HOST, each pump tick: the components born since the last one, each a born cue's emitter or not. With no

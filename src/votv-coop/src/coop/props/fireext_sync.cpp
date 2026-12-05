@@ -556,9 +556,7 @@ void OnSprayAsk(uint8_t s, const N::FireExtPayload& p) {
 
 void Install(coop::net::Session* session) {
     g_session = session;
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("fireext_sync: the hand lane's subscriber table is full -- a hold that stops being an extinguisher does not end "
-                "its spray");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
     if (g_watched) return;
     g_watched = true;
     const bool f = sg::WatchName(kRowFire, kTagFire, nullptr, &OnFirePost);

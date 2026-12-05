@@ -561,8 +561,7 @@ void Install() {
     static bool subscribed = false;
     if (subscribed) return;
     subscribed = true;
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("atv_host: the hand lane's subscriber table is full -- a request parked for its hand state is not released");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
 }
 
 void OnSlotReady(int slot) {

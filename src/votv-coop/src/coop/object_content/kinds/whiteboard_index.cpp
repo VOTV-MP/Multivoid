@@ -49,7 +49,6 @@ std::vector<Key>   g_gone;     // keys of boards that died, for the lane
 bool               g_dirty = true;
 uint64_t           g_lastVersion = 0;
 bool               g_listening = false;
-bool               g_listenRefused = false;
 bool               g_seeded = false;
 
 // The classes, looked up again when the class set moves.
@@ -204,11 +203,9 @@ bool ParseClaimKey(const wchar_t* claimKey, Key& key) {
 
 void IndexTick() {
     RefreshClasses();
-    if (!g_listening && !g_listenRefused) {
-        g_listening = OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
-        g_listenRefused = !g_listening;
-        if (g_listenRefused)
-            UE_LOGE("object_content: the object index has no free listener slot -- no whiteboard can be keyed");
+    if (!g_listening) {
+        OI::AddListener(OI::Listener{nullptr, &OnCreated, &OnDeleted});
+        g_listening = true;
     }
     // The listener hears births from its registration on; boards listed before it are read once, when the class is there.
     if (g_listening && !g_seeded && g_propCls) {

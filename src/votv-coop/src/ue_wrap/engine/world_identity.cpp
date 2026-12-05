@@ -264,13 +264,12 @@ void* CurrentWorld() {
 
 uint32_t Generation() { return g_generation.load(std::memory_order_relaxed); }
 
-bool AddWorldChangeListener(WorldChangeFn fn, const char* who) {
+bool AddWorldChangeListener(WorldChangeFn fn) {
     UE_ASSERT_GAME_THREAD("world_identity::AddWorldChangeListener");
     if (!fn) return false;
     for (size_t i = 0; i < g_listeners.size(); ++i)
         if (g_listeners[i] == fn) return true;
     g_listeners.push_back(fn);
-    UE_LOGI("world_identity: world-change listener %zu registered by %s", g_listeners.size(), who ? who : "?");
     return true;
 }
 

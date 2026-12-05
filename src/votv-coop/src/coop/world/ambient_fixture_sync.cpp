@@ -629,13 +629,9 @@ void OnWorldChange() noexcept {
 void Install(coop::net::Session* session) {
     g_session.store(session);
     static bool s_listening = false;  // a latched one-time registration
-    static bool s_said = false;       // a refusal is said once, not per pump tick
     if (s_listening) return;
-    s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "ambient_fixture_sync");
-    if (!s_listening && !s_said) {
-        s_said = true;
-        UE_LOGE("ambient_fixture_sync: the world-change list is full -- a host's kept fixtures outlive their world");
-    }
+    s_listening = true;
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
 
 void Tick() {

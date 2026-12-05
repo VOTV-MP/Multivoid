@@ -362,9 +362,8 @@ void Tick(coop::net::Session* session) {
     DM::Enable();  // before the readiness gate: a marker can be the first thing a joiner receives
     const bool host = coop::roster::LocalIsHost();
     static bool subscribed = false;
-    if (host && arm == Arm::DentJoin && !std::exchange(subscribed, true) &&
-        !coop::net_pump::SubscribeSlotDeparted(&OnSlotDeparted))
-        UE_LOGW("[DOOR-DRILL] host: the slot-departed table is full -- the join leg cannot see the first life leave");
+    if (host && arm == Arm::DentJoin && !std::exchange(subscribed, true))
+        coop::net_pump::SubscribeSlotDeparted(&OnSlotDeparted);
     if (host && g_phase == Phase::Sent) return HostTick(*session, arm);  // the join leg needs no peer ready: it waits for one
     if (!door_drill::detail::PeerIsReady(*session)) return;
     if (host) HostTick(*session, arm);

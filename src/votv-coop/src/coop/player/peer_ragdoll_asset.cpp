@@ -262,7 +262,7 @@ void Boot() {
     static bool done = false;
     if (done) return;
     done = true;
-    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "peer_ragdoll_asset");
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     HoldRows();
 }
 

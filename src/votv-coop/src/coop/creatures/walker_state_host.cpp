@@ -151,11 +151,8 @@ void Install(coop::net::Session& session) {
     g_session = &session;
     if (g_subscribed) return;
     g_subscribed = true;
-    const bool target = WT::SubscribeTargetChanged(&OnTargetChanged);
-    const bool graph = WT::SubscribeGraph(&OnGraph);
-    if (!target || !graph)
-        UE_LOGE("walker_state_host: the target module's subscriber table is full (target %d, graph %d) -- a copy is not told its "
-                "walker's state", target ? 1 : 0, graph ? 1 : 0);
+    WT::SubscribeTargetChanged(&OnTargetChanged);
+    WT::SubscribeGraph(&OnGraph);
 }
 
 void SendJoinStateToSlot(int slot) {

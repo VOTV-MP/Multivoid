@@ -68,10 +68,9 @@ uint32_t Generation();
 // that belongs to one world and must forget it at once, where Generation is a poll. It runs with the refresh's
 // re-entrancy brake held, so it may call into the engine but must not wait on the world being resolved. A plain
 // function, not a closure, and it must not throw (noexcept: a throw would skip the other listeners of this edge, whose
-// refresh clock has already moved on); any number, none removed. Registering one twice is one entry. `who` names
-// the registrant in the one Info line its registration logs. False only for a null function. Game thread.
+// refresh clock has already moved on); any number, none removed. Registering one twice is one entry. False only for a null function. Game thread.
 using WorldChangeFn = void (*)() noexcept;
-bool AddWorldChangeListener(WorldChangeFn fn, const char* who);
+bool AddWorldChangeListener(WorldChangeFn fn);
 
 // True when the reflection lookups this module needs could not be resolved (a recook renamed
 // the owning-world, player-controller or local-players property, or either of the two classes

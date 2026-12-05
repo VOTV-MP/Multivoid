@@ -171,8 +171,7 @@ void Install(coop::net::Session* session) {
     if (!g_watchTaken) UE_LOGE("ground_hose: the script gate refused a watch on the hose -- a hose a player lays reaches no one");
     if (!ue_wrap::actor_end_play::AddSink(&OnEndPlay))
         UE_LOGE("ground_hose: the end-of-play sink table is full -- a hose taken up reaches no one");
-    if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "ground_hose_sync"))
-        UE_LOGE("ground_hose: the world-change list is full -- a hose of the last world is held in the next");
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
 
 void Tick() {

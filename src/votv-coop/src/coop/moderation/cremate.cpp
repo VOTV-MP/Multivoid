@@ -467,11 +467,9 @@ Result Start(const Order& order, ReplyFn reply, LogFn log) {
 void Install(coop::net::Session* session) {
     UE_ASSERT_GAME_THREAD("moderation::cremate::Install");
     g_session.store(session, std::memory_order_release);
-    // The fixed listener lists are small: a full one would leave the verb deaf, so it is said.
-    const bool added = coop::puppet_events::AddLifeListener(&OnLife) &&
-                       coop::puppet_events::AddPoseListener(&OnPose) &&
-                       coop::cremator_state::AddHostRunListener(&OnHostRun);
-    if (!added) UE_LOGW("cremate: a listener list is full -- the /cremate verb cannot see every event of a trip");
+    coop::puppet_events::AddLifeListener(&OnLife);
+    coop::puppet_events::AddPoseListener(&OnPose);
+    coop::cremator_state::AddHostRunListener(&OnHostRun);
 }
 
 void Tick() {

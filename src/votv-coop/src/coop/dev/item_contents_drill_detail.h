@@ -70,8 +70,8 @@ float GeneratorFuel(const std::wstring& key);
 // The host's count of the client's item, or false when the host holds none.
 bool CountOf(const std::wstring& key, float& value, coop::item_contents::Source& source);
 // HOST: keep the client's newest profile as it arrived (the bytes the store keeps, before the amender), for StoredAmount's check.
-// Called before the profile it must see is sent. False when the arrival table is full.
-bool WatchRawProfiles();
+// Called before the profile it must see is sent.
+void WatchRawProfiles();
 // The client's profile as the store holds it for a returning player: the amount of the record that names `key`; `roundTrips`
 // says whether the profile the client sent (the raw bytes WatchRawProfiles kept) rewrites byte for byte (the amender's own
 // check, true when none was seen; `rawSeen` says whether one was, and the amount read never waits on it). False, with `why`

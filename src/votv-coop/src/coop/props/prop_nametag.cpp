@@ -597,8 +597,7 @@ void PruneTagged() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!coop::hand_item::SubscribeHandApplied(&OnHandApplied))
-        UE_LOGE("prop_nametag: the hand lane's subscriber table is full -- a request waiting for its hand state is not released");
+    coop::hand_item::SubscribeHandApplied(&OnHandApplied);
 }
 
 void Tick() {

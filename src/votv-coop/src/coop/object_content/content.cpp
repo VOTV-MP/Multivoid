@@ -64,17 +64,13 @@ void OnWorldChange() noexcept {
 }
 
 void EnsureListeners() {
-    // A full list is final: one line, and no retry per tick.
-    static bool birthRefused = false, worldRefused = false;
-    if (!g_birthListening && !birthRefused) {
-        g_birthListening = ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{nullptr, &OnBorn, nullptr});
-        birthRefused = !g_birthListening;
-        if (birthRefused)
-            UE_LOGE("object_content: the object index has no free listener slot -- a copy held for its object's birth is never applied");
+    if (!g_birthListening) {
+        ue_wrap::object_index::AddListener(ue_wrap::object_index::Listener{nullptr, &OnBorn, nullptr});
+        g_birthListening = true;
     }
-    if (!g_worldListening && !worldRefused) {
-        g_worldListening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "object_content");
-        worldRefused = !g_worldListening;  // the registry says its own line
+    if (!g_worldListening) {
+        ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+        g_worldListening = true;
     }
 }
 

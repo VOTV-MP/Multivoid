@@ -163,8 +163,8 @@ namespace detail {
 void ListenForWorldChange() {
     static bool s_listening = false;
     if (s_listening) return;
-    s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange, "world_actor_connect");
-    if (!s_listening) UE_LOGE("world-actor: the world-change list is full -- host elements end with their actor's death only");
+    s_listening = true;
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
 
 }  // namespace detail
