@@ -21,4 +21,8 @@ void Tick() {
     coop::bury_client::Tick();
 }
 
+void OnDisconnect() {
+    coop::bury_choke::OnDisconnect();
+}
+
 }  // namespace coop::bury_sync

@@ -77,6 +77,7 @@
 #include "coop/items/item_contents.h"  // the host's count of the items a player owns
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/world/plant_gate.h"  // the plant bodies a client refuses: its counts end with the session
+#include "coop/world/bury/bury_sync.h"  // the bury lane's refused mints end with the session
 #include "coop/interactables/woodchipper_gate.h"  // the chipper bodies a client refuses: its counts end with the session
 #include "coop/world/plant_sync.h"
 #include "coop/world/media_device_sync.h"
@@ -234,6 +235,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sound_relay::OnDisconnect();
     coop::desk_short_sync::OnDisconnect();
     coop::plant_gate::OnDisconnect();  // say the refused counts, start the next session from zero
+    coop::bury_sync::OnDisconnect();  // a client's refused mound mints: said, and started again from zero
     coop::woodchipper_gate::OnDisconnect();  // say the refused ticks and the asks, start the next session from zero
     coop::plant_sync::OnDisconnect();
     coop::media_device_sync::OnDisconnect();

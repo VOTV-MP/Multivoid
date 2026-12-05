@@ -22,9 +22,13 @@ class Session;
 
 namespace coop::bury_choke {
 
-// Stores the session pointer, forgets the last session's counts, and registers the four watches (each goes live once the game
-// thread resolves its names). Called at the session's start, from the load window on.
+// Stores the session pointer and, on a client, registers the four watches (each goes live once the game thread resolves its
+// names); on a host they are not registered, and are retired if an earlier client session left them. Idempotent: the pump calls it
+// every tick, from the load window on, and it resets no count and no queue.
 void Install(coop::net::Session* session);
+
+// The session's end: says the refused counts, and forgets them, the said-latches and the copies awaiting a destroy.
+void OnDisconnect();
 
 // Every net-pump tick: resolves the watches' names until they settle, and destroys the copies a cancelled BeginPlay left.
 void Tick();

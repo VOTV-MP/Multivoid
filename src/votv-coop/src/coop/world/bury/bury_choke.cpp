@@ -118,15 +118,38 @@ void RegisterWatches() {
     }
 }
 
+// A process that hosts after it joined: its host has no use for the client's rows, so the gate does not run them on every mound's
+// tick. A watch the gate refused stays refused.
+void RetireWatches() {
+    for (int i = 0; i < kRowCount; ++i) {
+        if (g_reg[i] != Reg::Registered) continue;
+        sg::UnwatchName(*kWatches[i].row, kWatches[i].tag, kWatches[i].pre, nullptr);
+        g_reg[i] = Reg::Pending;
+        g_settled = false;
+    }
+}
+
 }  // namespace
 
+// Idempotent: the pump calls it every tick, so it stores the session and puts the watches in the role's state, nothing else. The
+// counts and the said-latches belong to the session and end with it (OnDisconnect); the destroy queue is Tick's.
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    if (session && session->role() == coop::net::Role::Client) RegisterWatches();
+    else RetireWatches();
+}
+
+void OnDisconnect() {
+    uint64_t total = 0;
+    for (const uint64_t n : g_refused) total += n;
+    if (total != 0)
+        UE_LOGI("bury: this session refused %llu begin(s), %llu tick(s), %llu goreSlither tick(s) and %llu spawner timer(s) on a client",
+                static_cast<unsigned long long>(g_refused[kBegin]), static_cast<unsigned long long>(g_refused[kTickRow]),
+                static_cast<unsigned long long>(g_refused[kSlitherRow]), static_cast<unsigned long long>(g_refused[kTimerRow]));
     for (uint64_t& n : g_refused) n = 0;
     for (auto& row : g_said)
         for (bool& said : row) said = false;
     g_destroyNext.clear();
-    RegisterWatches();
 }
 
 void Tick() {
@@ -137,7 +160,7 @@ void Tick() {
         for (const ue_wrap::CachedObjRef& ref : now)
             if (ref.Alive()) ue_wrap::engine::DestroyActor(ref.Get());
     }
-    if (g_settled) return;
+    if (g_settled || !OnClient()) return;
     int live = 0, pending = 0;
     for (int i = 0; i < kRowCount; ++i) {
         if (g_reg[i] == Reg::Pending) ++pending;
