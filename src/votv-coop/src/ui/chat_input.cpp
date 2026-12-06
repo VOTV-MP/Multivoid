@@ -4,9 +4,11 @@
 
 #include "l10n/l10n.h"
 
+#include "coop/commands/command_complete.h"
+#include "coop/commands/command_sync.h"
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_sync.h"
-#include "coop/commands/command_sync.h"
+#include "coop/player/roster.h"
 #include "ui/fonts.h"
 #include "ui/scale.h"
 
@@ -16,7 +18,9 @@
 #include <atomic>
 #include <cstring>
 #include <deque>
+#include <memory>
 #include <string>
+#include <vector>
 
 namespace ui::chat_input {
 namespace {
@@ -25,28 +29,156 @@ std::atomic<bool> g_open{false};
 char g_buf[204] = {};          // render-thread only (matches ChatMessagePayload.text + NUL)
 bool g_focusPending = false;   // focus the field on the first frame after Open
 
-// Up/Down send-history recall, the chat-imgui-samp shape: the last
-// kHistoryMax sent lines, newest LAST. g_histPos = -1 means "live" (not browsing);
-// entering history stashes the live text so Down past the newest restores it.
-// Render thread only (the InputText callback + Render run there).
 constexpr size_t kHistoryMax = 16;
 std::deque<std::string> g_history;
 int g_histPos = -1;
 std::string g_liveStash;
 
-int HistoryCallback(ImGuiInputTextCallbackData* data) {
-    if (data->EventFlag != ImGuiInputTextFlags_CallbackHistory || g_history.empty()) return 0;
+int g_cursorByte = 0;
+int g_selIdx = 0;
+coop::commands::CompletionResult g_comp;
+std::string g_lastCompText;
+int g_lastCompCursor = -1;
+
+bool g_applyPending = false;
+size_t g_applyFrom = 0;
+size_t g_applyLen = 0;
+std::string g_applyText;
+
+bool g_cycling = false;
+size_t g_cycleAnchor = 0;
+size_t g_cycleLen = 0;
+coop::commands::CompletionResult g_cycleComp;
+
+void ResetCompletion() {
+    g_selIdx = 0;
+    g_comp = {};
+    g_lastCompText.clear();
+    g_lastCompCursor = -1;
+    g_applyPending = false;
+    g_cycling = false;
+}
+
+void QueueInsert(const coop::commands::CompletionResult& comp, int idx, bool isTabCycle) {
+    if (idx < 0 || idx >= static_cast<int>(comp.candidates.size())) return;
+    const auto& cand = comp.candidates[static_cast<size_t>(idx)];
+    const bool single = (comp.candidates.size() == 1);
+    std::string text = cand.insertText;
+    if (cand.appendSpace && (!isTabCycle || single)) text.push_back(' ');
+
+    if (isTabCycle && !single) {
+        if (!g_cycling) {
+            g_cycleComp = comp;
+            g_cycleAnchor = 1 + comp.replaceFrom;
+            g_cycleLen = comp.replaceLen;
+            g_cycling = true;
+        }
+        g_applyFrom = g_cycleAnchor;
+        g_applyLen = g_cycleLen;
+        g_cycleLen = text.size();
+    } else {
+        g_cycling = false;
+        g_applyFrom = 1 + comp.replaceFrom;
+        g_applyLen = comp.replaceLen;
+    }
+    g_applyText = std::move(text);
+    g_applyPending = true;
+    g_focusPending = true;
+}
+
+void RefreshCompletion(const char* buf, int cursorPos) {
+    if (buf[0] != '/') {
+        ResetCompletion();
+        return;
+    }
+    const int clampedCursor = std::clamp(cursorPos, 1, static_cast<int>(std::strlen(buf)));
+    const std::string afterSlash(buf + 1, static_cast<size_t>(clampedCursor - 1));
+    if (afterSlash == g_lastCompText && clampedCursor == g_lastCompCursor) return;
+    g_lastCompText = afterSlash;
+    g_lastCompCursor = clampedCursor;
+
+    const auto catalog = coop::command_sync::CompletionSnapshot();
+    if (!catalog) { g_comp = {}; return; }
+
+    coop::roster::Snapshot rs;
+    coop::roster::GetSnapshot(rs);
+    std::vector<coop::commands::PlayerHint> players;
+    players.reserve(static_cast<size_t>(std::max(0, rs.count)));
+    for (int i = 0; i < rs.count; ++i) {
+        if (!rs.rows[i].connected) continue;
+        players.push_back(coop::commands::PlayerHint{rs.rows[i].nick, rs.rows[i].playerNo});
+    }
+    const bool isOp = coop::roster::LocalIsHost() || !rs.inSession;
+    g_comp = coop::commands::CompleteCommandLine(*catalog, afterSlash, isOp, players);
+    g_selIdx = 0;
+}
+
+void ApplyPendingTo(ImGuiInputTextCallbackData* data) {
+    if (!g_applyPending) return;
+    g_applyPending = false;
+    const int from = std::clamp(static_cast<int>(g_applyFrom), 0, data->BufTextLen);
+    const int delLen = std::clamp(static_cast<int>(g_applyLen), 0, data->BufTextLen - from);
+    data->DeleteChars(from, delLen);
+    data->InsertChars(from, g_applyText.c_str());
+    data->SelectionStart = data->SelectionEnd = data->CursorPos;
+    g_cursorByte = data->CursorPos;
+    if (!g_cycling) RefreshCompletion(data->Buf, data->CursorPos);
+}
+
+int InputCallback(ImGuiInputTextCallbackData* data) {
+    if (data->EventFlag == ImGuiInputTextFlags_CallbackAlways) {
+        g_cursorByte = data->CursorPos;
+        ApplyPendingTo(data);
+        return 0;
+    }
+
+    if (data->EventFlag == ImGuiInputTextFlags_CallbackEdit) {
+        g_cycling = false;
+        g_histPos = -1;
+        g_cursorByte = data->CursorPos;
+        RefreshCompletion(data->Buf, data->CursorPos);
+        return 0;
+    }
+
+    if (data->EventFlag == ImGuiInputTextFlags_CallbackCompletion) {
+        if (data->Buf[0] != '/') return 0;
+        if (!g_cycling) RefreshCompletion(data->Buf, data->CursorPos);
+        const auto& src = g_cycling ? g_cycleComp : g_comp;
+        if (src.candidates.empty()) return 0;
+        if (g_cycling) {
+            const int n = static_cast<int>(src.candidates.size());
+            const int dir = ImGui::GetIO().KeyShift ? -1 : 1;
+            g_selIdx = (g_selIdx + dir + n) % n;
+        }
+        QueueInsert(src, g_selIdx, true);
+        ApplyPendingTo(data);
+        return 0;
+    }
+
+    if (data->EventFlag != ImGuiInputTextFlags_CallbackHistory) return 0;
+
+    if (g_histPos < 0 && data->Buf[0] == '/' && !g_comp.candidates.empty()) {
+        const int n = static_cast<int>(g_comp.candidates.size());
+        if (data->EventKey == ImGuiKey_UpArrow) g_selIdx = (g_selIdx - 1 + n) % n;
+        else if (data->EventKey == ImGuiKey_DownArrow) g_selIdx = (g_selIdx + 1) % n;
+        g_cycling = false;
+        return 0;
+    }
+
+    if (g_history.empty()) return 0;
     const int last = static_cast<int>(g_history.size()) - 1;
     if (data->EventKey == ImGuiKey_UpArrow) {
         if (g_histPos < 0) { g_liveStash = data->Buf; g_histPos = last; }
         else if (g_histPos > 0) --g_histPos;
     } else if (data->EventKey == ImGuiKey_DownArrow) {
-        if (g_histPos < 0) return 0;      // already live
+        if (g_histPos < 0) return 0;
         if (g_histPos < last) ++g_histPos;
-        else {                             // past the newest -> restore the stash
+        else {
             data->DeleteChars(0, data->BufTextLen);
             data->InsertChars(0, g_liveStash.c_str());
             g_histPos = -1;
+            g_cycling = false;
+            RefreshCompletion(data->Buf, data->CursorPos);
             return 0;
         }
     } else {
@@ -54,22 +186,71 @@ int HistoryCallback(ImGuiInputTextCallbackData* data) {
     }
     data->DeleteChars(0, data->BufTextLen);
     data->InsertChars(0, g_history[static_cast<size_t>(g_histPos)].c_str());
+    g_cycling = false;
+    RefreshCompletion(data->Buf, data->CursorPos);
     return 0;
+}
+
+void DrawCompletionPopup(float x, float y, float colW) {
+    if (g_buf[0] != '/') return;
+    const auto& viewComp = g_cycling ? g_cycleComp : g_comp;
+    if (viewComp.candidates.empty() && viewComp.usageLine.empty()) return;
+
+    using ui::scale::S;
+    ImGui::SetNextWindowPos(ImVec2(x, y), ImGuiCond_Always);
+    ImGui::SetNextWindowSizeConstraints(ImVec2(colW, 0.f), ImVec2(colW, S(240.f)));
+    ImGui::SetNextWindowBgAlpha(0.82f);
+    const ImGuiWindowFlags pflags =
+        ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
+        ImGuiWindowFlags_NoSavedSettings | ImGuiWindowFlags_AlwaysAutoResize |
+        ImGuiWindowFlags_NoFocusOnAppearing | ImGuiWindowFlags_NoNav |
+        ImGuiWindowFlags_NoBringToFrontOnFocus;
+
+    if (ImGui::Begin("##coop_chat_complete", nullptr, pflags)) {
+        if (!viewComp.usageLine.empty()) {
+            ImGui::TextColored(ImVec4(0.55f, 0.85f, 1.f, 1.f), "%s", viewComp.usageLine.c_str());
+            if (!viewComp.usageDesc.empty()) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("- %s", viewComp.usageDesc.c_str());
+            }
+            if (!viewComp.candidates.empty()) ImGui::Separator();
+        }
+        constexpr int kMaxShown = 8;
+        const int total = static_cast<int>(viewComp.candidates.size());
+        const int start = (g_selIdx >= kMaxShown) ? (g_selIdx - kMaxShown + 1) : 0;
+        const int end = std::min(total, start + kMaxShown);
+        for (int i = start; i < end; ++i) {
+            const auto& c = viewComp.candidates[static_cast<size_t>(i)];
+            const bool selected = (i == g_selIdx);
+            ImGui::PushID(i);
+            if (ImGui::Selectable(c.displayText.c_str(), selected,
+                                  ImGuiSelectableFlags_AllowOverlap)) {
+                g_selIdx = i;
+                QueueInsert(viewComp, i, false);
+            }
+            if (!c.hint.empty()) {
+                ImGui::SameLine();
+                ImGui::TextDisabled("  %s", c.hint.c_str());
+            }
+            ImGui::PopID();
+        }
+        if (total > kMaxShown)
+            ImGui::TextDisabled("  ... (%d/%d, Tab)", g_selIdx + 1, total);
+    }
+    ImGui::End();
 }
 
 }  // namespace
 
 bool IsOpen() { return g_open.load(std::memory_order_relaxed); }
 
-// Open/Close are reached from THREE threads -- the WndProc T and ESC edges, the
-// render-thread Enter-submit, and the render-thread SEH unlatch -- so the store is
-// told through SetChatOpen, which writes atomics only and never the line deques.
-// That flag is what suspends the TTL clock (a reader must not watch the history
-// expire under them) and what makes the store publish the retained tier at all.
 void Open() {
     g_buf[0] = '\0';
     g_focusPending = true;
     g_histPos = -1;
+    g_cursorByte = 0;
+    ResetCompletion();
+    (void)coop::command_sync::CompletionSnapshot();
     g_open.store(true, std::memory_order_relaxed);
     coop::chat_feed::SetChatOpen(true);
 }
@@ -78,14 +259,13 @@ void Close() {
     g_open.store(false, std::memory_order_relaxed);
     g_buf[0] = '\0';
     g_histPos = -1;
+    g_cursorByte = 0;
+    ResetCompletion();
     coop::chat_feed::SetChatOpen(false);
 }
 
 void Render() {
     if (!IsOpen()) return;
-    // ESC -> close WITHOUT sending. The WndProc also closes on ESC before the
-    // capture-swallow (so the game pause menu opens normally); this in-frame
-    // check is the belt-and-braces for paths where the keydown reached ImGui.
     if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) { Close(); return; }
 
     ImFont* chatFont = ui::fonts::FontFor(ui::fonts::Role::Chat);
@@ -94,36 +274,33 @@ void Render() {
     const ImGuiIO& io = ImGui::GetIO();
     using ui::scale::S;
     const float pad = S(14.f);
-    // Sit just under the chat feed (the feed's bottom edge is at 0.5 of the
-    // screen height -- ui/hud.cpp DrawChat kBottomFrac).
-    ImGui::SetNextWindowPos(ImVec2(pad, io.DisplaySize.y * 0.5f + S(6.f)),
-                            ImGuiCond_Always, ImVec2(0.f, 0.f));
+    const float inputY = io.DisplaySize.y * 0.5f + S(6.f);
+    const float colW = std::min(io.DisplaySize.x * 0.42f, S(640.f));
+
+    ImGui::SetNextWindowPos(ImVec2(pad, inputY), ImGuiCond_Always, ImVec2(0.f, 0.f));
     ImGui::SetNextWindowBgAlpha(0.55f);
     const ImGuiWindowFlags flags =
         ImGuiWindowFlags_NoTitleBar | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove |
         ImGuiWindowFlags_NoScrollbar | ImGuiWindowFlags_NoSavedSettings |
         ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoNav;
+    float popupY = inputY + S(32.f);
     if (ImGui::Begin("##coop_chat_input", nullptr, flags)) {
         ImGui::TextDisabled("%s", l10n::T("say:"));
         ImGui::SameLine();
-        // The chat COLUMN owns one width: the input bar matches the feed's word-wrap width (ui/hud.cpp
-        // DrawChat wrapW) so the bar sits exactly under the messages instead of striping most of the
-        // screen. The field takes what is left of the column after the "say:" prefix.
-        const float colW = std::min(io.DisplaySize.x * 0.42f, S(640.f));
         const float fieldW = colW - ImGui::GetCursorPosX();
         ImGui::SetNextItemWidth(fieldW > S(160.f) ? fieldW : S(160.f));
         if (g_focusPending) { ImGui::SetKeyboardFocusHere(); g_focusPending = false; }
-        // The key hints live in the field's PLACEHOLDER (visible while empty)
-        // instead of a trailing label -- zero width cost, same discoverability.
         const bool submitted = ImGui::InputTextWithHint(
             "##chatline", l10n::T("Enter = send, Esc = close, Up/Down = history"),
             g_buf, sizeof(g_buf),
-            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory,
-            &HistoryCallback);
+            ImGuiInputTextFlags_EnterReturnsTrue | ImGuiInputTextFlags_CallbackHistory |
+                ImGuiInputTextFlags_CallbackCompletion | ImGuiInputTextFlags_CallbackEdit |
+                ImGuiInputTextFlags_CallbackAlways,
+            &InputCallback);
+        if (g_buf[0] == '/' && !g_cycling) RefreshCompletion(g_buf, g_cursorByte);
+        popupY = ImGui::GetWindowPos().y + ImGui::GetWindowSize().y + S(4.f);
         if (submitted) {
             if (g_buf[0] != '\0') {
-                // A line that begins with `/` is a command, not chat: the text after the slash goes
-                // to the commands' transport, which runs it on the host.
                 if (g_buf[0] == '/')
                     coop::command_sync::Submit(std::string(g_buf + 1));
                 else
@@ -137,6 +314,8 @@ void Render() {
         }
     }
     ImGui::End();
+
+    if (IsOpen()) DrawCompletionPopup(pad, popupY, colW);
 
     if (chatFont) ImGui::PopFont();
 }
