@@ -22,7 +22,7 @@ namespace coop::dev::bury_drill {
 //                (a grab row waits until the prop snapshot ends) must leave this arm and mound_cross at PASS.
 //   pulled       the host buries a prop and, once the client has hidden its copy, spawns a dirthole_C on the mound; the CLIENT says
 //                the verdict at the mound's end: the copy is shown, its collision on. Red bury_pulled_off.
-// The dig_reveal arm and the join arm's holes are in bury_drill_dig.h.
+// Other arms: dig_reveal and the join holes (bury_drill_dig.h); the use arms (bury_drill_use.h); throw_measure, no verdict (bury_drill_throw.h).
 void Tick(coop::net::Session* s);
 
 // The session ended: the arm starts over for a rejoin's peers.

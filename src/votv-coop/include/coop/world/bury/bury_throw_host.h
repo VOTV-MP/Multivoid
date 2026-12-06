@@ -15,6 +15,8 @@
 
 #include "coop/world/bury/bury_wire.h"
 
+#include "ue_wrap/core/types.h"
+
 #include <cstdint>
 
 namespace coop::net {
@@ -31,5 +33,10 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask);
 
 // The session's end: says what this session judged, and forgets it.
 void OnDisconnect();
+
+// DEV-DRILL ONLY (the bury drill's throw_measure arm, coop/dev/bury_drill_throw), game thread: a hook told of each throw granted, with the
+// sender's slot, the request id, the host's ball, the place it was spawned at and the velocity it was given.
+using GrantHook = void (*)(uint8_t slot, uint32_t requestId, void* ball, const ue_wrap::FVector& at, const ue_wrap::FVector& vel);
+void SetGrantHook(GrantHook hook);
 
 }  // namespace coop::bury_throw_host

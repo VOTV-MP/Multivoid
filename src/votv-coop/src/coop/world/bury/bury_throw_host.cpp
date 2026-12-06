@@ -46,6 +46,7 @@ uint32_t g_asks = 0, g_granted = 0, g_noWorld = 0, g_overBudget = 0, g_spawnFail
 uint32_t g_refused[N::bury_reason::kCount] = {};
 uint32_t g_answersHeld = 0;
 bool g_overBudgetSaid = false;
+GrantHook g_grantHook = nullptr;
 
 const char* ReasonText(uint8_t r) {
     switch (r) {
@@ -133,6 +134,7 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
                 static_cast<unsigned>(slot), p.requestId, ball);
     }
     ++g_granted;
+    if (g_grantHook) g_grantHook(slot, p.requestId, ball, at, vel);
     UE_LOGI("bury: slot %u's throw ask %u granted: the host's dirtball %p at %.0f %.0f %.0f, %.0f cm from the sender, speed %.0f cm/s", static_cast<unsigned>(slot),
             p.requestId, ball, static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(reach),
             std::sqrt(static_cast<double>(vel.X) * vel.X + static_cast<double>(vel.Y) * vel.Y + static_cast<double>(vel.Z) * vel.Z));
@@ -152,5 +154,7 @@ void OnDisconnect() {
     g_overBudgetSaid = false;
     g_session = nullptr;
 }
+
+void SetGrantHook(GrantHook hook) { g_grantHook = hook; }
 
 }  // namespace coop::bury_throw_host

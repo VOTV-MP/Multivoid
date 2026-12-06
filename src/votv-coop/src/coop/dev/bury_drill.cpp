@@ -6,6 +6,8 @@
 
 #include "coop/dev/bury_drill.h"
 #include "coop/dev/bury_drill_dig.h"
+#include "coop/dev/bury_drill_throw.h"
+#include "bury_drill_use_detail.h"   // the marks the use half's two peers share (src/coop/dev)
 #include "coop/dev/bury_drill_use.h"
 
 #include "coop/config/config.h"
@@ -14,6 +16,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/trash_channel.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/bury/bury_apply_latch.h"
@@ -63,7 +66,7 @@ constexpr const char* kJoinReport = "bury_join_report";
 constexpr const char* kPulledHidden = "bury_pulled_hidden";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Fill, FillThrown, Bury };
+enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Fill, FillThrown, Bury, ThrowMeasure, PileFill };
 
 Arm ArmOfRow() {
     static const Arm a = [] {
@@ -76,6 +79,8 @@ Arm ArmOfRow() {
         if (v == "fill") return Arm::Fill;
         if (v == "fill_thrown") return Arm::FillThrown;
         if (v == "bury") return Arm::Bury;
+        if (v == "throw_measure") return Arm::ThrowMeasure;
+        if (v == "pile_fill") return Arm::PileFill;
         return Arm::Off;
     }();
     return a;
@@ -85,15 +90,22 @@ Arm ArmOfRow() {
 // takes that item as a player does and uses it on the hole.
 bool IsUseArm() {
     const Arm a = ArmOfRow();
-    return a == Arm::Fill || a == Arm::FillThrown || a == Arm::Bury;
+    return a == Arm::Fill || a == Arm::FillThrown || a == Arm::Bury || a == Arm::PileFill;
 }
 
-// The use half's arm of the row, for the three use arms (the others never ask).
+// The use half's arm of the row, for the four use arms (the others never ask).
 coop::dev::bury_drill_use::Mode UseModeOfRow() {
     const Arm a = ArmOfRow();
     return a == Arm::Fill ? coop::dev::bury_drill_use::Mode::Fill
          : a == Arm::FillThrown ? coop::dev::bury_drill_use::Mode::FillThrown
+         : a == Arm::PileFill ? coop::dev::bury_drill_use::Mode::PileFill
                                 : coop::dev::bury_drill_use::Mode::Bury;
+}
+
+// The arms whose client half is the dig's (coop/dev/bury_drill_dig): the dig_reveal arm, and the throw_measure arm, which digs first.
+bool IsDigArm() {
+    const Arm a = ArmOfRow();
+    return a == Arm::DigReveal || a == Arm::ThrowMeasure;
 }
 
 bool ForceWaitRow() {
@@ -111,6 +123,8 @@ const char* ArmName(Arm a) {
     case Arm::Fill: return "fill";
     case Arm::FillThrown: return "fill_thrown";
     case Arm::Bury: return "bury";
+    case Arm::ThrowMeasure: return "throw_measure";
+    case Arm::PileFill: return "pile_fill";
     default: return "off";
     }
 }
@@ -210,7 +224,7 @@ void OnHostBirth(uint32_t id, void* actor) {
 
 // CLIENT: the first row applied after the drain-done is the host's next birth: this copy is reported.
 void OnClientRow(uint32_t id, void* actor, bool afterDrain) {
-    if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientRow(id, actor);
+    if (IsDigArm()) return coop::dev::bury_drill_dig::OnClientRow(id, actor);
     if ((ArmOfRow() == Arm::Pulled || ArmOfRow() == Arm::Bury) && afterDrain && g_grabId == 0) {   // the arm's own grab mound is its first after the drain
         D::Mound m;
         if (D::ReadPartial(actor, m) != D::ReadState::Gone && m.grab) g_grabId = id;
@@ -288,7 +302,7 @@ void OnClientApplied(uint32_t count, uint64_t digest) {
 // queued, less the rows applied since the message (a live birth is not the drain's).
 void OnClientDrainDone() {
     g_clientDrained = true;
-    if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientDrainDone();
+    if (IsDigArm()) return coop::dev::bury_drill_dig::OnClientDrainDone();
     if (!g_over && ArmOfRow() == Arm::Sweep && g_staged && g_stageWorld == ue_wrap::world_identity::Generation()) {
         if (!StageStands()) {   // nothing of the lane destroys a copy before its sweep: another cause moved the staging
             Verdict(RV::Outcome::Invalid, "the staged mound %p was gone at the drain-done, before the sweep destroyed any: another cause took it",
@@ -567,7 +581,7 @@ void OnClientBuried(uint32_t id, uint32_t propEid, void* prop) {
 
 // CLIENT: the mound's end: the prop copy it held must be shown, its collision on.
 void OnClientGone(uint32_t id, uint32_t propEid) {
-    if (ArmOfRow() == Arm::DigReveal) return coop::dev::bury_drill_dig::OnClientGone(id);
+    if (IsDigArm()) return coop::dev::bury_drill_dig::OnClientGone(id);
     if ((ArmOfRow() != Arm::Pulled && ArmOfRow() != Arm::Bury) || !g_hiddenSent || id != g_cliId || g_over) return;
     void* const prop = coop::element::LivePropActor(propEid);
     if (!prop) return Verdict(RV::Outcome::Fail, "the prop copy of eid %u is not on the client at the mound's end: the buried copy never crossed", propEid);
@@ -609,6 +623,10 @@ void SetHooks(bool host) {
 
 void HostTick(coop::net::Session& s, uint64_t now) {
     if (ArmOfRow() == Arm::Join && !coop::dev::bury_drill_dig::HostHoleStaged() && !g_hostLive) return coop::dev::bury_drill_dig::StageHostHole();
+    if (ArmOfRow() == Arm::ThrowMeasure) {   // the client says the measure; the host measures the ball and marks where it ended
+        if (coop::dev::bury_drill_throw::TickHost(now)) g_over = true;
+        return;
+    }
     if (ArmOfRow() == Arm::Sweep || ArmOfRow() == Arm::DigReveal) {   // the client decides; the host has nothing to say
         g_over = true;
         return;
@@ -633,6 +651,13 @@ void HostTick(coop::net::Session& s, uint64_t now) {
         if (offer == HostItem::NoSpot) return Verdict(RV::Outcome::Invalid, "no point round the client's stand took the host's item (the log names what refused each point)");
         if (offer == HostItem::Lost) return Verdict(RV::Outcome::Invalid, "the host's item for the client did not spawn or is gone (the log names which)");
         if (offer == HostItem::Wait) return;
+        if (ArmOfRow() == Arm::PileFill) {   // the client decides; the host marks the throw its red denied
+            if (coop::trash_channel::DevThrowRefusals() != 0) {
+                PS::Mark(coop::dev::bury_drill_use::detail::kPileRefusedMark);
+                g_over = true;
+            }
+            return;
+        }
         if (ArmOfRow() == Arm::FillThrown) {   // the client decides, on this host's mark that its own copy of the ball rests beside the standing hole
             if (coop::dev::bury_drill_use::HostWatchThrown(g_stagedHole.Get())) g_over = true;
             return;
@@ -716,7 +741,7 @@ void Tick(coop::net::Session* s) {
     SetHooks(host);
     const uint64_t now = coop::net::NowMs();
     if (!host) ClientTick(now);
-    if (!host && ArmOfRow() == Arm::DigReveal) coop::dev::bury_drill_dig::TickClient(now);
+    if (!host && IsDigArm()) coop::dev::bury_drill_dig::TickClient(now, ArmOfRow() == Arm::ThrowMeasure);
     if (!host && IsUseArm())
         coop::dev::bury_drill_use::TickClient(UseModeOfRow(), now);
     if (!Due(now)) return;
@@ -751,6 +776,7 @@ void OnDisconnect() {
     g_moundPassed = false;
     g_moundText[0] = 0;
     coop::dev::bury_drill_dig::OnDisconnect();
+    coop::dev::bury_drill_throw::OnDisconnect();
     coop::dev::bury_drill_use::OnDisconnect();
     g_cliId = 0;
     g_grabId = 0;

@@ -10,12 +10,14 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/director/input_stub.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/player/hand_carry.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/trash_channel.h"   // ClientCarryEid: the grab is confirmed by the carry toggle
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_drive_stream.h"
 #include "coop/session/join_progress.h"
@@ -67,6 +69,12 @@ using detail::kStandMark;
 using detail::kThrownMark;
 
 constexpr const char* kTag = "bury-drill";
+
+// The pile_fill arm's presses, the game's own input events: the use press grabs the pile the player looks at (the client's intercept sends the grab
+// to the host), and the fire press throws the clump carried, along the camera (the intercept sends the hard throw).
+DR::InputStub g_usePress{L"InpActEvt_use_K2Node_InputActionEvent_41"};
+DR::InputStub g_firePress{L"InpActEvt_fire_K2Node_InputActionEvent_58"};
+using detail::kPileRefusedMark;
 constexpr uint64_t kBoundMs = 300000;      // a bound only says INVALID
 constexpr float kBesideCm = 300.f;         // a hole born this close to the client's mound is the host's, dug for it (the rings reach 250 cm)
 constexpr uint32_t kRestTicks = 30;        // consecutive pump ticks at rest (the settle of a body, not a wait on a verdict)
@@ -114,7 +122,7 @@ ue_wrap::CachedObjRef g_targetActor, g_ball;   // g_ball: the actor that left th
 ue_wrap::FVector g_targetAt{};
 MW::MoundWalk g_mounds;                    // the director's walk up to a mound, whose ground the dig takes
 
-const char* ArmName() { return g_mode == Mode::Fill ? "fill" : g_mode == Mode::FillThrown ? "fill_thrown" : "bury"; }
+const char* ArmName() { return g_mode == Mode::Fill ? "fill" : g_mode == Mode::FillThrown ? "fill_thrown" : g_mode == Mode::PileFill ? "pile_fill" : "bury"; }
 const wchar_t* ItemClass() { return g_mode == Mode::Bury ? L"prop_paper_C" : L"prop_dirtball_C"; }
 
 // The dev row of the fill_thrown arm's red: the client asks the host for no fill, resolved once.
@@ -343,6 +351,12 @@ void Fetch(void* me) {
     }
     void* const item = coop::element::LivePropActor(g_itemEid);
     if (!item) return Say(RV::Outcome::Invalid, "the host's item is gone from the client before its pickup");
+    if (g_mode == Mode::PileFill) {   // a pile is grabbed by the use key: the looked-at actor is the pile, and the client's intercept asks the host
+        E::WriteMainPlayerLookAtActor(me, item);
+        if (!DR::PressInputEvent(me, g_usePress)) return Say(RV::Outcome::Invalid, "the use press through the input stub did not run");
+        UE_LOGI("bury-drill: pile_fill: the client pressed use on the host's pile (prop %u)", g_itemEid);
+        return Go(Step::HoldWait);
+    }
     // A mirror's hold is asked of the host and ends a round trip after the call: the call itself answers false with the act pending.
     if (!DV::Hold(me, item) && coop::prop_act_request::dev::PendingId() == 0)
         return Say(RV::Outcome::Invalid, "the game's own pickup did not take the host's item");
@@ -351,6 +365,12 @@ void Fetch(void* me) {
 }
 
 void HoldWait() {
+    if (g_mode == Mode::PileFill) {   // the host's grant is the carry toggle the client's intercept keeps (a refusal leaves it unset: the bound says INVALID)
+        const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
+        if (carry == coop::element::kInvalidId) return;
+        UE_LOGI("bury-drill: pile_fill: the host granted the grab: the client carries prop %u", static_cast<uint32_t>(carry));
+        return Go(Step::Hand);
+    }
     if (coop::prop_act_request::dev::PendingId() != 0) return;
     void* const held = HC::LocalHeld();
     UE_LOGI("bury-drill: %s: the hold is granted: the hand holds %ls, %s the hand lane takes (a prop_C descendant)", ArmName(),
@@ -361,6 +381,12 @@ void HoldWait() {
 // The item is in the hand and the hand lane has told the host (the hold goes to the host ahead of the ask): the client walks back to its stand,
 // the hole within its reach, carrying it.
 void Hand() {
+    if (g_mode == Mode::PileFill) {   // the clump is the host's, in its puppet's hand: the client's own hand holds nothing, and the walk keeps the carry
+        StartWalk(g_stand, kBackReachCm, true, nullptr);
+        UE_LOGI("bury-drill: pile_fill: the client walks back to its stand at %.0f %.0f %.0f carrying the clump", static_cast<double>(g_stand.X),
+                static_cast<double>(g_stand.Y), static_cast<double>(g_stand.Z));
+        return Go(Step::Return);
+    }
     void* const held = HC::LocalHeld();
     if (!held) return;
     // The hand lane announces only a prop_C descendant. A dirtball (prop_dirtball_C, a garbageClump AActor) has nothing to announce: the fill
@@ -382,13 +408,19 @@ void Return() {
     case Walked::Failed: return Say(RV::Outcome::Invalid, "the director's walk back to the stand failed or ran out of its deadline");
     case Walked::Arrived: break;
     }
-    Go(g_mode == Mode::FillThrown ? Step::Aim : Step::Act);
+    Go(g_mode == Mode::FillThrown || g_mode == Mode::PileFill ? Step::Aim : Step::Act);
 }
 
 void Aim(void* me) {
     if (!g_targetActor.Alive()) return Say(RV::Outcome::Invalid, "the hole is gone before the throw");
     BD::FaceTowards(me, g_targetAt);
     if (!BD::ViewOn(g_targetAt)) return;
+    if (g_mode == Mode::PileFill) {   // the fire press while carrying: the client's intercept asks the host for a hard throw along the camera
+        g_acted = true;
+        if (!DR::PressInputEvent(me, g_firePress)) return Say(RV::Outcome::Invalid, "the fire press through the input stub did not run");
+        UE_LOGI("bury-drill: pile_fill: the client threw the carried clump at hole %u with the fire press", g_target);
+        return Go(Step::Wait);
+    }
     g_ball.Set(HC::LocalHeld());   // the actor that leaves the hand at the throw is the thrown ball
     g_fillsBefore = BUC::FillsAsked();
     g_acted = true;   // the throw's own asks (OnAsk) count from here, since the ball's overlap can come inside the call
@@ -416,6 +448,16 @@ void WaitFill() {
     g_barrierId = BUC::SendUseCarried(kNoHoleId, g_itemEid);
     if (g_barrierId == 0) return Say(RV::Outcome::Invalid, "the barrier ask was not sent");
     AddOwnAsk(g_barrierId);
+}
+
+// pile_fill: the hole's end on both peers is the PASS, and the host's mark that its denial row refused the throw, with the hole standing, is the
+// FAIL (the red): both are events, the host's answer to the throw being its mark or the hole's end. A throw that misses ends neither, and the
+// arm's bound says INVALID.
+void WaitPile() {
+    std::string mark;
+    if (PS::Peek(kPileRefusedMark, mark))
+        return Say(RV::Outcome::Fail, "the host refused the client's throw of the carried clump and the hole stands");
+    if (g_goneSeen) return Say(RV::Outcome::Pass, "the client's thrown clump ended the hole on both peers by the host's overlap");
 }
 
 // fill_thrown: the hole's end is the PASS (or INVALID under the red), the client's own overlap PRE on the hole copy is the hit that happened,
@@ -480,6 +522,7 @@ void TickClient(Mode mode, uint64_t now) {
     case Step::Wait:
         if (g_mode == Mode::Fill) return WaitFill();
         if (g_mode == Mode::FillThrown) return WaitThrown();
+        if (g_mode == Mode::PileFill) return WaitPile();
         return;   // bury: bury_drill's pulled continuation says the verdict at the mound's end
     default: return;
     }

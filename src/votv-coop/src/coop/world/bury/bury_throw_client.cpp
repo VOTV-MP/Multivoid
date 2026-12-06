@@ -45,6 +45,8 @@ uint32_t g_pending[kPendingMax] = {};
 size_t g_pendingAt = 0;
 uint32_t g_taken = 0, g_asked = 0, g_linkRefused = 0, g_unread = 0, g_redHeld = 0, g_answered = 0;
 bool g_unreadSaid = false;
+ThrowHook g_throwHook = nullptr;
+AnswerHook g_answerHook = nullptr;
 
 // The dev row of the bury drill's shovel_fill arm: a throw asks the host for nothing (the game's own call is still cancelled), resolved once.
 bool ThrowAskOff() {
@@ -105,11 +107,20 @@ sg::Verdict OnThrowPre(const sg::Call& call) {
             UE_LOGW("bury: this client's shovel throw did not read (its shovel component, its transform or NewVel) -- the throw is cancelled and "
                     "not asked of the host (counted, said once)");
         }
+        if (g_throwHook) {
+            const float none[3] = {};
+            g_throwHook(0, none, none);
+        }
         return sg::Verdict::Cancel;
     }
     std::memcpy(vel, call.locals + velAt, sizeof(vel));
+    uint32_t id = 0;
     if (ThrowAskOff()) ++g_redHeld;
-    else Send(load, vel);
+    else id = Send(load, vel);
+    if (g_throwHook) {
+        const float place[3] = {load.place.X, load.place.Y, load.place.Z};
+        g_throwHook(id, place, vel);
+    }
     return sg::Verdict::Cancel;
 }
 
@@ -152,6 +163,7 @@ void Tick() {
 }
 
 bool OnRefused(const coop::bury_wire::Answer& answer) {
+    if (g_answerHook) g_answerHook(answer.requestId, answer.reason);
     for (uint32_t& id : g_pending)
         if (id == answer.requestId) {
             id = 0;
@@ -172,5 +184,9 @@ void OnDisconnect() {
     for (uint32_t& id : g_pending) id = 0;
     g_pendingAt = 0;
 }
+
+void SetThrowHook(ThrowHook hook) { g_throwHook = hook; }
+
+void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }
 
 }  // namespace coop::bury_throw_client

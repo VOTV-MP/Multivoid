@@ -2,6 +2,7 @@
 
 #include "coop/dev/bury_drill_dig.h"
 
+#include "coop/dev/bury_drill_throw.h"
 #include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/director/aim_fan.h"
 #include "coop/dev/drill_hand.h"
@@ -90,13 +91,17 @@ void Go(Step s) {
     g_stepMs = coop::net::NowMs();
 }
 
+bool g_measure = false;   // the throw_measure arm: the dig is its first half, and it says nothing of its own
+
 void CheckAll() {
+    if (g_measure) return;
     if (g_bornOk && g_goneOk && g_lootOk && g_step != Step::Done)
         Say(RV::Outcome::Pass, "the client's dig made the host's hole beside the mound, ended the mound and brought the host's loot prop here");
 }
 
 // The hole of the host's that this client was told of, beside the mound it dug on.
 void OnBorn(uint32_t, void* actor) {
+    if (g_measure) coop::dev::bury_drill_throw::OnHoleBorn();
     H::Hole h;
     if (!g_swung || g_step == Step::Done || !H::Read(actor, h)) return;
     const ue_wrap::FVector& mound = g_walk.At();
@@ -226,12 +231,8 @@ void Aim(void* me) {
 // The shovel's own use, as the use key runs it.
 void Swing(void* me) {
     if (!coop::hand_item::OwnAnnounced(L"prop_shovel_C")) return;   // the hold goes to the host ahead of the ask
-    void* const hand = coop::hand_item::LocalHandActor();
-    void* const fn = hand ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    if (!fn || !f.valid() || !f.Set<void*>(L"player", me)) return Say(RV::Outcome::Invalid, "the shovel's playerHandUse_RMB did not resolve");
     g_swung = true;
-    if (!ue_wrap::Call(hand, f)) return Say(RV::Outcome::Invalid, "the shovel's use was refused");
+    if (!SwingShovel(me)) return Say(RV::Outcome::Invalid, "the shovel's playerHandUse_RMB did not resolve or its use was refused");
     UE_LOGI("bury-drill: dig_reveal: swung at mound id %u", g_walk.Id());
     Go(Step::Wait);
 }
@@ -245,6 +246,13 @@ bool g_expectSet = false;
 
 }  // namespace
 
+bool SwingShovel(void* me) {
+    void* const hand = coop::hand_item::LocalHandActor();
+    void* const fn = hand ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(hand, f);
+}
+
 void OnClientDrainDone() { g_drained = true; }
 
 void OnClientRow(uint32_t id, void* actor) { g_idOf[actor] = id; }
@@ -255,7 +263,8 @@ void OnClientGone(uint32_t id) {
     CheckAll();
 }
 
-void TickClient(uint64_t now) {
+void TickClient(uint64_t now, bool measure) {
+    g_measure = measure;
     if (g_step == Step::Done) return;
     Hooked();
     if (!g_watched) g_watched = sg::WatchName(kRowHoleBegin, kTagHolePost, &OnHolePre, &OnHolePost);
@@ -269,7 +278,7 @@ void TickClient(uint64_t now) {
     }
     if (now - g_stepMs > kBoundMs) {
         g_walk.Reset();
-        return Say(RV::Outcome::Invalid, "the dig's three effects did not all apply within the bound of the step");
+        return Say(RV::Outcome::Invalid, g_measure ? "the measure did not end within the bound of the step" : "the dig's three effects did not all apply within the bound of the step");
     }
     if (!me) return;
     switch (g_step) {
@@ -280,6 +289,9 @@ void TickClient(uint64_t now) {
         return Go(Step::Aim);
     case Step::Aim: return Aim(me);
     case Step::Swing: return Swing(me);
+    case Step::Wait:   // the measure arm takes over once the host has made the first hole: the client's shovel then holds dirt
+        if (g_measure && g_bornOk) coop::dev::bury_drill_throw::TickClient(me, now);
+        return;
     default: return;
     }
 }

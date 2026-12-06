@@ -12,6 +12,7 @@
 
 #include "harness/autotest/peer_signal.h"
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -97,6 +98,8 @@ ue_wrap::CachedObjRef g_offeredItem;
 
 // What the arm's item is: the fills take a dirtball; the bury arm takes a paper, an ordinary world prop (class prop_paper_C, name paper) that
 // dirthole.cpp's filterItems does not block (it blocks prop_shovel_C, prop_goldenIngot_C and prop_rune_1_C) and that is no erie plush or farm row.
+constexpr uint8_t kDirtChipType = 9;   // the chip pile type whose clump fills a hole by its box overlap (dirthole.cpp:590-625)
+
 struct ItemKind {
     const wchar_t* cls;
     const wchar_t* path;
@@ -104,6 +107,7 @@ struct ItemKind {
 
 ItemKind KindOf(Mode mode) {
     if (mode == Mode::Bury) return {L"prop_paper_C", L"/Game/objects/prop_paper.prop_paper_C"};
+    if (mode == Mode::PileFill) return {L"actorChipPile_C", L"/Game/objects/actorChipPile.actorChipPile_C"};
     return {L"prop_dirtball_C", L"/Game/objects/prop_dirtball.prop_dirtball_C"};
 }
 
@@ -194,6 +198,7 @@ HostItem HostOfferItem(Mode mode) {
                     static_cast<double>(at.Z));
             return HostItem::Lost;
         }
+        if (mode == Mode::PileFill) ue_wrap::prop::SetChipTypeAndRebuild(item, kDirtChipType);   // a spawn runs init with chipType 0: the pile is made a dirt pile
         g_offeredItem.Set(item);
         g_itemOffered = true;
         g_itemSpawnMs = coop::net::NowMs();

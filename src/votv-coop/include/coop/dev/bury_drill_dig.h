@@ -34,8 +34,13 @@ void OnClientDrainDone();
 void OnClientRow(uint32_t id, void* actor);
 void OnClientGone(uint32_t id);
 
-// Every net-pump tick on the client with the arm on.
-void TickClient(uint64_t nowMs);
+// Every net-pump tick on the client with the arm on. `measure`: the throw_measure arm, whose first half this is (it hands over to
+// coop/dev/bury_drill_throw once the host's hole is born, and says no verdict of its own).
+void TickClient(uint64_t nowMs, bool measure);
+
+// The shovel's own use, as the use key runs it (the hand's playerHandUse_RMB with `me` as the player): false when it does not resolve or
+// the call is refused. The throw_measure arm (coop/dev/bury_drill_throw) swings the same way for its second swing. Game thread.
+bool SwingShovel(void* me);
 
 // ---- join, the holes' half ----
 

@@ -609,6 +609,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/blackfog_probe.cpp
     src/coop/dev/bury_drill.cpp
     src/coop/dev/bury_drill_dig.cpp
+    src/coop/dev/bury_drill_throw.cpp
     src/coop/dev/bury_drill_use.cpp
     src/coop/dev/bury_drill_use_host.cpp
     src/coop/dev/bury_mound_walk.cpp

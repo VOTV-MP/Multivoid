@@ -28,7 +28,15 @@ namespace coop::dev::bury_drill_use {
 //               own overlap of the actor that left the hand; no overlap before the ball rests is INVALID (a missed throw). FAIL when the
 //               ball overlapped here and the HOST says (a mark, HostWatchThrown) that its own copy of the ball rests beside the standing hole.
 //               Red bury_fill_ask_off: no ask; the end by the host's own physics is INVALID (the red proves nothing), the host's mark is the FAIL.
-enum class Mode : uint8_t { Fill, FillThrown, Bury };
+
+enum class Mode : uint8_t { Fill, FillThrown, Bury, PileFill };
+
+// pile_fill   a chipType 9 chip pile the host spawns 150 to 250 cm from the client's stand, clear of every hole. The client walks to it with the
+//             director, takes it with the game's own use key (a looked-at pile and the use input event: its intercept asks the host for the
+//             grab), waits for the carry toggle the host's grant sets, walks back to its stand carrying the clump, turns to the hole and
+//             throws with the game's own fire input. PASS when the hole has ended on both peers, by the host's overlap of the thrown clump.
+//             Red bury_trash_throw_refuse (host): the host denies the throw; the host marks it and the client says FAIL with the hole standing.
+//             A throw that misses ends neither and the arm's bound says INVALID.
 
 // bury: a paper (an ordinary world prop the hole's filterItems lets through), taken as the other arms' items are, used on the hole. The
 // host's burial (the copy, the grab mound, buryItem) crosses as the prop lane's and a MoundRow, and bury_drill's own pulled arm continues:

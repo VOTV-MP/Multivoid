@@ -98,6 +98,9 @@ void OnGrabRefused(uint32_t eid, uint8_t reason, uint16_t reqId);
 // Client: the trash eid this player carries, or the invalid id. The use-press toggle reads it.
 coop::element::ElementId ClientCarryEid();
 
+// Host, dev: how many throws of a carried clump the dev row bury_trash_throw_refuse denied this process (the bury drill's pile_fill red reads it).
+uint32_t DevThrowRefusals();
+
 // Host: `senderSlot` disconnected. Every clump it holds is let go where it is (OnHolderGone).
 void OnGrabHolderLeft(coop::net::Session& s, uint8_t senderSlot);
 

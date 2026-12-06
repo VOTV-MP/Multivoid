@@ -10,6 +10,8 @@
 
 #include "trash_channel_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/intent_authority.h"   // may this sender name this pile
@@ -431,9 +433,25 @@ void OnHolderGone(coop::net::Session& s, coop::element::ElementId E) {
     }
 }
 
+namespace {
+uint32_t g_devThrowRefusals = 0;
+// The dev row of the bury drill's pile_fill red: every client's throw is denied as a stale one is, resolved once.
+bool DevRefuseThrows() {
+    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_trash_throw_refuse);
+    return s;
+}
+}  // namespace
+
+uint32_t DevThrowRefusals() { return g_devThrowRefusals; }
+
 void OnThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode,
                    const ue_wrap::FVector& camFwd, uint8_t senderSlot) {
     if (eid == 0u || eid == coop::element::kInvalidId) return;
+    if (DevRefuseThrows()) {
+        ++g_devThrowRefusals;
+        UE_LOGI("[THROW-INTENT] DENIED eid=%u slot=%u -- bury_trash_throw_refuse (the clump stays in the hold)", eid, senderSlot);
+        return;
+    }
     // The gate: the sender must currently hold this eid; otherwise a stale or forged throw, denied.
     auto held = g_heldBy.find(eid);
     if (held == g_heldBy.end() || held->second != senderSlot) {

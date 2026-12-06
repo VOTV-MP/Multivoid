@@ -266,7 +266,7 @@ CFG_FLAG(bury_probe, "bury_probe", "dev", false, "VOTVCOOP_BURY_PROBE",
     "SphereOverlapActors (radius 50, Pawn, class mainPlayer_C) at each puppet finds it. Reads only, nothing on the wire. "
     "Lines tagged bury-probe; the host says 'rig: VERDICT bury-probe DONE' once the spawner, the susDirtHole, two mounds "
     "and two overlap lines are said, or 'rig: VERDICT bury-probe INVALID -- <what is missing>' 300 s after its world-ready.")
-CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal|fill|fill_thrown|bury", "VOTVCOOP_BURY_DRILL",
+CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pulled|dig_reveal|fill|fill_thrown|bury|throw_measure|pile_fill", "VOTVCOOP_BURY_DRILL",
     "Drill, the host's mounds (coop/world/bury), TWO peers (the host and one client, mp.py --clients 1), VOTVCOOP_CAN_DIR on both, "
     "this row on BOTH. mound_cross -- after both peers are world-ready the host takes its next mound birth; the client reports its "
     "copy's class, place bits and name hash and the HOST says 'rig: VERDICT bury-drill PASS|FAIL' at that report (red "
@@ -288,7 +288,7 @@ CFG_ENUM(bury_drill, "bury_drill", "dev", "off", "off|mound_cross|sweep|join|pul
     "its hand and uses it on the hole (fill_thrown: throws it with throwHoldingProp), which the host runs for it. fill says PASS when the "
     "hole has ended here and the dirtball is gone from the hand (red bury_consumed_off); fill_thrown when the hole has ended, naming "
     "which path ended it (red bury_fill_ask_off); bury continues as pulled does, from the client's hidden prop copy to the mound's end "
-    "(red bury_pulled_off). It MUTATES the world.")
+    "(red bury_pulled_off). throw_measure -- NO VERDICT: the client digs on a mound, then swings at a point the dig takes nothing from and the host spawns the ball its shovel threw; the client logs the notify order, NewVel, the answer, the ball's birth and rest and whether a second hole came, ending on the line 'throw_measure: measured:' or INVALID. pile_fill -- the host spawns a chipType 9 pile by the client's stand beside a hole; the client takes it with the game's grab and throws it at the hole with the game's fire press; PASS at the hole's end (red bury_trash_throw_refuse). It MUTATES the world.")
 CFG_FLAG(bury_row_place_off, "bury_row_place_off", "dev", false, "VOTVCOOP_BURY_ROW_PLACE_OFF",
     "Developer red arm of the bury drill's mound_cross arm: never set; the client. A mound copy the lane spawns for a row stands "
     "50 cm off the row's place, so the host's compare of the report must say 'rig: VERDICT bury-drill FAIL'.")
@@ -333,6 +333,10 @@ CFG_FLAG(bury_throw_ask_off, "bury_throw_ask_off", "dev", false, "VOTVCOOP_BURY_
     "Developer red arm of the bury drill's shovel_fill arm: never set; the client. A throw of the dirt on the client's shovel is still "
     "cancelled and its shovel is still emptied by the game's own caller, but the host is asked for nothing, so no dirtball is born on "
     "the host. The arm says 'rig: VERDICT bury-drill FAIL' at the throw's send.")
+CFG_FLAG(bury_trash_throw_refuse, "bury_trash_throw_refuse", "dev", false, "VOTVCOOP_BURY_TRASH_THROW_REFUSE",
+    "Developer red arm of the bury drill's pile_fill arm: never set; the host. The host denies every client's throw of a carried trash "
+    "clump as it denies one from a sender that does not hold the clump (the clump stays in the hold), so the hole stands and the "
+    "client says 'rig: VERDICT bury-drill FAIL' at the host's mark of the refused throw.")
 CFG_FLAG(bury_consumed_off, "bury_consumed_off", "dev", false, "VOTVCOOP_BURY_CONSUMED_OFF",
     "Developer red arm of the bury drill's fill arm: never set; the host. The host runs a client's use of a hole and takes the carried item, "
     "but never answers Consumed, so the hole ends on both peers while the client's hand still holds its dirtball, and the client says "

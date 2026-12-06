@@ -34,4 +34,12 @@ bool OnRefused(const coop::bury_wire::Answer& answer);
 // The session's end: says the counts, and forgets them and the open requests.
 void OnDisconnect();
 
+// DEV-DRILL ONLY (the bury drill's throw_measure arm, coop/dev/bury_drill_throw), game thread: a hook told of each throw the PRE took, right
+// after the send, with the request id (0 when the red held the ask back, the link refused it or the throw did not read), the shovel
+// component's place and NewVel; and a hook told of each admitted refusal of a throw of this client's.
+using ThrowHook = void (*)(uint32_t requestId, const float (&place)[3], const float (&vel)[3]);
+void SetThrowHook(ThrowHook hook);
+using AnswerHook = void (*)(uint32_t requestId, uint8_t reason);
+void SetAnswerHook(AnswerHook hook);
+
 }  // namespace coop::bury_throw_client
