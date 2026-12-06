@@ -4,7 +4,7 @@
 // which pushes the presser's leg (entry 2216) and reaches 2070: `if (!alarm)` the alarm leg 1955 runs inline. 1955 sets `alarm`, births an
 // arirSlapper_C (or the treehouse's tank shooter), and after Delay(0.1) the cue goes on (entry 1863); after Delay(10) entry 15 clears
 // `alarm`, turns the cue off and plays the stop sound. The presser's leg (sparks, the camera's jerk, dropGrabObject, the punch, through the
-// resumes 1066 and 1561) is the presser's own. Measured alone (PD-MAP WP2c-0): the host's call of 1955 is the alarm and nothing of the
+// resumes 1066 and 1561) is the presser's own. Run alone (measured on the rig): the host's call of 1955 is the alarm and nothing of the
 // user; a client that cancels its 2269 and calls 2216 gets the presser's leg and nothing of the alarm.
 // So a client's press is split: its 2269 is cancelled at the gate and the host is asked to run 1955 (Apply::HostRun), and the stub's
 // POST then runs 2216 on the copy, the presser's leg being the client's. The alarm is the host's state (kind 11, one byte): the host's POST
@@ -166,8 +166,8 @@ void PostGraph(const sg::Call& c) {
     if (entry == kVerbEntry || entry == kAlarmEntry || entry == kClearEntry) coop::prop_act_state::Changed(c.object);
 }
 
-// CLIENT: the stub returned with its graph call cancelled: the presser's leg runs on the copy, from the frame the stub filled, as the
-// measure's client did after its press returned.
+// CLIENT: the stub returned with its graph call cancelled: the presser's leg runs on the copy, from the frame the stub filled, once the
+// press has returned (the shape measured with the alarm leg and the presser's leg each run alone).
 void PostAction(const sg::Call& c) {
     if (!c.object || g_marked.Raw() != c.object) return;
     void* const crate = g_marked.Get();
