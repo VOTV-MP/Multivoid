@@ -233,7 +233,7 @@ void TestAnnounceHold(Checker& check) {
     check(J::HeldCount() == 0 && !S::Heard(d, 0), "the death of a board drops its held copy and its row");
 
     // The caps: copies and bytes. The list says every copy it pushes out, on purpose: those lines are held, not logged, and
-    // each cap asserts that its line WAS said (the first drop at once, the rest summed into the next line after a gap).
+    // each cap asserts that its line WAS said (the first drop at once, the rest summed when the held list is cleared).
     S::Clear();
     J::ClearHeld();
     {
@@ -244,18 +244,23 @@ void TestAnnounceHold(Checker& check) {
                   WaitsFor(BoardKey{kKind, 200 + J::kHeldMax + 5}, J::Why::WaitAnnounce),
               "the held copies are at most kHeldMax, the oldest dropped");
         check(held.Count(ue_wrap::log::Level::Warn) == 1 &&
-                  held.Holds("dropped the oldest held copy (board 00000000000000c8): the held list is at its cap") &&
-                  !held.Holds("slot"),
-              "six copies past kHeldMax are said as one line that names the oldest board and no slot");
+                  held.Holds("object_content: dropped the oldest held copy: the held list is at its cap") && !held.Holds("slot"),
+              "the first copy past kHeldMax is said at once, with no slot");
         J::ClearHeld();
+        check(held.Count(ue_wrap::log::Level::Warn) == 2 &&
+                  held.Holds("5 more before the session ended (no sender x5) -- the last: dropped the oldest held copy"),
+              "the five after it are summed into one line when the list is cleared");
         held.Clear();
         const detail::B::BytesPtr big = std::make_shared<const detail::B::Bytes>(3u * 1024u * 1024u, uint8_t{0});
         for (uint32_t i = 0; i < 7; ++i) J::Hold(HostCopy(BoardKey{kKind, 300 + i}, 1, big), J::Why::WaitAnnounce);
         check(J::HeldBytes() <= J::kHeldMaxBytes && J::HeldCount() == 5 && !WaitsFor(BoardKey{kKind, 300}, J::Why::WaitAnnounce),
               "the held copies are at most kHeldMaxBytes, the oldest dropped");
         check(held.Count(ue_wrap::log::Level::Warn) == 1 &&
-                  held.Holds("dropped the oldest held copy (board 000000000000012c): the held list is at its cap"),
+                  held.Holds("object_content: dropped the oldest held copy: the held list is at its cap"),
               "the byte cap says its first drop at once, as a line of its own");
+        J::ClearHeld();
+        check(held.Count(ue_wrap::log::Level::Warn) == 2 && held.Holds("1 more before the session ended (no sender x1)"),
+              "the one after it is summed into one line when the list is cleared");
         if (check.total - check.pass != failedBefore) held.PrintHeld("object_content selftest: the held caps");
     }
     J::ClearHeld();

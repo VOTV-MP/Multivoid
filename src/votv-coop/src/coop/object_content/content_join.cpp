@@ -17,6 +17,7 @@
 
 #include "coop/interactables/device_occupancy.h"  // AnnounceRev: the host's word of a revision to a peer
 #include "coop/net/net_clock.h"
+#include "coop/net/refusal_tally.h"
 #include "coop/object_content/content_dev.h"
 #include "coop/player/slot_count.h"  // kMaxPeers
 #include "coop/net/session.h"
@@ -57,24 +58,10 @@ std::vector<Held> g_held;       // oldest first
 bool              g_birth = false;
 bool              g_announce = false;   // an announce of a held copy's board was heard since the last tick
 
-// A copy pushed out of the held list by its cap. No peer's row is refused here: the list's own bound dropped it, so the
-// line names the board and no slot. The first drop is said at once and the rest as a count in the next line after the
-// gap, so a host that floods the list cannot make the log the cost.
-constexpr uint64_t kCapSayGapMs = 10'000;
-bool               g_capSaid = false;
-uint64_t           g_capSaidAtMs = 0;
-uint32_t           g_capDropped = 0;   // drops since the last line said
-
-void SayCapDrop(BoardKey board) {
-    ++g_capDropped;
-    const uint64_t now = coop::net::NowMs();
-    if (g_capSaid && now - g_capSaidAtMs < kCapSayGapMs) return;
-    UE_LOGW("object_content: dropped the oldest held copy (board %016llx): the held list is at its cap (%u dropped since "
-            "the last line)", static_cast<unsigned long long>(board.key), g_capDropped);
-    g_capSaid = true;
-    g_capSaidAtMs = now;
-    g_capDropped = 0;
-}
+// The copies the held list pushes out at its cap. No peer's row is refused here: the list's own bound dropped one, so
+// the tally has no sender for it. The first drop is said at once, the rest summed by the tick's Flush and the
+// session's Clear.
+coop::net::RefusalTally g_capTally{"object_content"};
 
 // A copy held for an announce or for a board's death leaves the list; `settle` says whether its end opens the pen-down gate
 // (a copy superseded by a newer announce keeps the gate shut: the newer copy is coming).
@@ -228,7 +215,8 @@ void Hold(const Copy& c, Why why) {
                 static_cast<unsigned long long>(c.board.key), c.rev);
     while (g_held.size() > 1 && (g_held.size() > kHeldMax || HeldBytes() > kHeldMaxBytes)) {
         state::Settle(g_held.front().copy.board);
-        SayCapDrop(g_held.front().copy.board);
+        g_capTally.Note(coop::net::RefusalTally::kNoSender, "dropped the oldest held copy: the held list is at its cap",
+                        coop::net::RefusalTally::Clock::now());
         g_held.erase(g_held.begin());
     }
 }
@@ -282,6 +270,7 @@ void NoteAnnounce(BoardKey b) {
 }
 
 void TickHeld(uint64_t nowMs) {
+    g_capTally.Flush(coop::net::RefusalTally::Clock::now());
     const bool birth = g_birth;
     const bool announce = g_announce;
     g_birth = false;
@@ -330,8 +319,7 @@ void ClearHeld() {
     g_held.clear();
     g_birth = false;
     g_announce = false;
-    g_capSaid = false;
-    g_capDropped = 0;
+    g_capTally.Clear();
 }
 
 }  // namespace detail::join
