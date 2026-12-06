@@ -94,6 +94,9 @@ void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const 
 // made again from the object's pixels and settings (the Filter set on a texture PixelsToTexture made takes effect here). False
 // when the texture is not live or the function did not run.
 bool TextureUpdateResource(void* texture);
+// The texture's Filter set to TF_Nearest, as importAssets does on each texture it loads (the picture is then drawn texel by
+// texel, with no smoothing). Takes effect at the next TextureUpdateResource. False when the texture is not live or has no Filter.
+bool TextureSetFilterNearest(void* texture);
 // The board's render target through LowEntry's TextureRenderTarget2DToBytes with a given format byte and quality (1 = PNG and
 // 2 = JPEG by the measure drill's reading). False when the call is absent or did not run.
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out);

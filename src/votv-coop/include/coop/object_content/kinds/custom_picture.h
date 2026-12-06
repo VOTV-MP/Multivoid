@@ -19,6 +19,12 @@ namespace coop::object_content::custom_picture {
 // The kind's number in the picture meta.
 inline constexpr Kind kKind = 4;
 
+// Once at boot, from the lane's Install: the adapter. A host sends this kind nothing and a client admits only what it asked for.
+void Install();
+
+// Each game tick, from the lane's Tick: the refusals the net thread counted are said, once per window.
+void Tick(uint64_t nowMs);
+
 // The kind's pure cases, run by the lane's boot selftest: `check(ok, what)` is called once per case.
 void SelfTest(const std::function<void(bool, const char*)>& check);
 

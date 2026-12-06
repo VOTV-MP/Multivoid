@@ -80,6 +80,9 @@ struct Hooks {
     // Game thread: the picture this peer sent for `key` reached its end. `applied` is the host's verdict (the host's own
     // picture, applied where it was drawn, is applied). The kind drops what it held for the send.
     void (*onSendEnd)(Key key, bool applied) = nullptr;
+    // Game thread: a stream admitted with an `expected` id ended without applying (its bytes failed their walk, or the link
+    // ended it). The kind ends the ask that admitted it.
+    void (*onStreamFailed)(Key key, const Expected& expected) = nullptr;
 };
 
 struct Adapter {
@@ -113,7 +116,8 @@ struct Adapter {
     bool (*ownsClass)(void* cls) = nullptr;
     // Whether a local canvas is open on the object: a copy never opens another while one is (a nested canvas breaks the board); null = no.
     bool (*canvasOpen)(void* obj) = nullptr;
-    // The object's picture as the game's own encoder writes it (the LowEntry encode of its render target); false: none.
+    // The object's picture as the game's own encoder writes it (the LowEntry encode of its render target); false: none. Null: the
+    // lane never sends this kind's pictures from an object (the kind sends its own).
     bool (*capture)(void* obj, coop::net::bulk::Bytes& out) = nullptr;
     // Decodes the bytes (or takes what the format decoded) and draws them into the object, inside the ProcessEvent firewall.
     ApplyOutcome (*apply)(void* obj, const Landing& in) = nullptr;

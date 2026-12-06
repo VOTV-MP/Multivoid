@@ -35,7 +35,7 @@ bool Finish(BoardKey b, uint64_t nowMs, bool retried) {
     const Adapter* const a = Find(b.kind);
     void* const obj = a ? a->resolve(b.key) : nullptr;
     B::Bytes bytes;
-    if (!obj || !a->capture(obj, bytes) || bytes.empty()) {
+    if (!obj || !a->capture || !a->capture(obj, bytes) || bytes.empty()) {
         if (!retried) return false;
         UE_LOGW("object_content: the picture of kind %u was not read back twice (no object, or the capture gave nothing) -- nothing sent",
                 static_cast<unsigned>(b.kind));

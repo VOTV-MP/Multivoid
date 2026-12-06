@@ -293,7 +293,11 @@ public:
     // picture that did not apply is answered with the host's board; a copy of the host's that did not apply opens the gate.
     void Aborted(const B::StreamRef& ref, B::Reason why, B::Result*) override {
         Rec rec;
-        TakeRec(ref, rec, true);
+        if (TakeRec(ref, rec, true) && rec.expected.set) {
+            // A stream admitted for an ask that ended without landing: the kind ends the ask.
+            const Adapter* const a = Find(rec.board.kind);
+            if (a && a->hooks.onStreamFailed) a->hooks.onStreamFailed(rec.board.key, rec.expected);
+        }
         B::PictureMeta m;
         if (!B::DecodePictureMeta(ref.meta, m)) return;
         const BoardKey b{m.kind, m.key};
@@ -375,8 +379,8 @@ Applied ApplyCopy(const Copy& c) {
             state::MarkChanged(c.board, c.src);
             // The drill's red on the host (never set in play): the client's bytes are the board's copy, not a re-encode.
             if (dev::Red().relayRaw) state::Cache(c.board, c.bytes, rev, coop::net::NowMs());
-        } else {
-            state::NoteApplied(c.board, c.rev);
+        } else if (Announces(*a)) {
+            state::NoteApplied(c.board, c.rev);   // only an announced kind has a revision to be at
         }
         dev::Event applied(dev::Seen::Applied, c.board.kind, c.board.key, c.src, rev);
         applied.bytes = c.bytes->data();

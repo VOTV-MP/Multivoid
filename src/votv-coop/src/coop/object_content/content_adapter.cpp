@@ -19,7 +19,7 @@ int  g_order[kMaxKinds] = {};
 
 bool Valid(const Adapter& a) {
     return a.kind < kMaxKinds && a.directions != 0 && (a.directions & ~(coop::net::bulk::kHostToClient | coop::net::bulk::kClientToHost)) == 0 &&
-           a.facts && a.format && a.resolve && a.capture && a.apply && (a.claimKeyOf == nullptr) == (a.parseClaimKey == nullptr);
+           a.facts && a.format && a.resolve && a.apply && (a.claimKeyOf == nullptr) == (a.parseClaimKey == nullptr);
 }
 
 }  // namespace

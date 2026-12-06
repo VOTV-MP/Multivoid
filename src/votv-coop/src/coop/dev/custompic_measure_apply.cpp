@@ -136,12 +136,8 @@ int Decode(const Capture& s1024) {
     std::string how;
     if (!TextureSize(tex, w, h, how)) how = "the PNG's own size (no size accessor resolved)";
     else how += " on the decoded texture";
-    int32_t filterOff = R::FindPropertyOffset(R::ClassOf(tex), L"Filter");
-    if (filterOff >= 0) {
-        uint8_t before = 0, nearest = 0;
-        std::memcpy(&before, static_cast<const uint8_t*>(tex) + filterOff, 1);
-        std::memcpy(static_cast<uint8_t*>(tex) + filterOff, &nearest, 1);
-        Fact("cp.decode.filter", "was %u, set to 0 (TF_Nearest, as importAssets does)", before);
+    if (WB::TextureSetFilterNearest(tex)) {
+        Fact("cp.decode.filter", "set to 0 (TF_Nearest, as importAssets does)");
     } else {
         Skipped("cp.decode.filter", "the decoded texture has no Filter property");
     }

@@ -134,7 +134,7 @@ Got Capture(BoardKey b, uint64_t nowMs, Picture& out) {
         return Got::Soon;
     void* const obj = a->resolve(b.key);
     B::Bytes bytes;
-    if (!obj || !a->capture(obj, bytes) || bytes.empty()) return Got::NoObject;
+    if (!obj || !a->capture || !a->capture(obj, bytes) || bytes.empty()) return Got::NoObject;
     Board& x = g_boards[b];  // an entry exists only for an object that resolved
     x.cache = std::make_shared<const B::Bytes>(std::move(bytes));
     x.cacheRev = x.rev;

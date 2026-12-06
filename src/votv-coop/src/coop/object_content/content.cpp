@@ -93,6 +93,7 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (!detail::sink::Register()) UE_LOGE("object_content: the Picture type did not register -- no picture can cross");
     whiteboard::Install();
+    custom_picture::Install();
     dev::InstallHolds();
     coop::device_occupancy::RegisterFreeRev(&OnFreeRev);
     if (!ue_wrap::save_to_slot_hook::AddWritten(&OnWorldSaveWritten))
@@ -105,6 +106,7 @@ void Tick() {
     EnsureListeners();
     const uint64_t now = coop::net::NowMs();
     whiteboard::Tick(now);
+    custom_picture::Tick(now);
     detail::sink::DrainStrikes();
     detail::sink::FlushTally(now);
     detail::send::Tick(now);

@@ -392,6 +392,15 @@ bool TextureUpdateResource(void* texture) {
     return fn && f.valid() && Call(texture, f);
 }
 
+bool TextureSetFilterNearest(void* texture) {
+    if (!texture || !R::IsLive(texture)) return false;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(texture), L"Filter");
+    if (off < 0) return false;
+    const uint8_t nearest = 0;   // TF_Nearest, the first of TextureFilter (a byte enum)
+    std::memcpy(static_cast<uint8_t*>(texture) + off, &nearest, sizeof(nearest));
+    return true;
+}
+
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out) {
     out.clear();
     return EncodeTarget(RtOf(surface), format, quality, out);
