@@ -474,6 +474,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"printedobject_c", L"actionoptionindex", L"printedobject_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xa160e2afbdbe020aull},
     {L"printedobject_c", L"load", L"printedobject_c.load", 0x2f25c0b6553982baull, 0xf81e9616089cd432ull},
     {L"printedobject_c", L"loadfromprinter", L"printedobject_c.loadfromprinter", 0x65af99d1a46b0320ull, 0xfe121ae80c4fa6f4ull},
+    {L"prop_arircontainer_v2_c", L"executeubergraph_prop_arircontainer_v2", L"prop_arircontainer_v2_c.executeubergraph_prop_arircontainer_v2", 0xd3c93c9d2749b427ull, 0xcd4d1894462ab511ull},
     {L"prop_arirlamp_c", L"open", L"prop_arirlamp_c.open", 0x6a2d5d90ab51fa2dull, 0x9143df525990b362ull},
     {L"prop_balloon_c", L"setnail", L"prop_balloon_c.setnail", 0xbb43f6d54b25abbfull, 0x432c3a4600fd9a43ull},
     {L"prop_beacon_c", L"open", L"prop_beacon_c.open", 0x9225a0602d9a2017ull, 0xcf479aa9b0460cf6ull},
