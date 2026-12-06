@@ -51,6 +51,7 @@ inline constexpr const char* kSectionOrder[] = {
     "ui",      // fonts, scale, panels
     "voice",   // devices, gates, volumes
     "world",   // the session's world, the host's to set: the backrooms
+    "content", // what this client takes of the custom content a host offers
     "dev",    // dev/test flags -- deliberately last, out of casual sight
 };
 inline constexpr size_t kSectionCount = sizeof(kSectionOrder) / sizeof(kSectionOrder[0]);

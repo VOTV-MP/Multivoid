@@ -272,6 +272,9 @@ SetResult SetValue(const config_registry::FloatRow& row, const char* value) {
 SetResult SetValue(const config_registry::EnumRow& row, const char* value) {
     return internal::SetValueAt(internal::LiveIniPath(), row.row, value);
 }
+SetResult SetValue(const config_registry::FailClosedEnumRow& row, const char* value) {
+    return internal::SetValueAt(internal::LiveIniPath(), row.row, value);
+}
 SetResult SetValue(const config_registry::StringRow& row, const char* value) {
     return internal::SetValueAt(internal::LiveIniPath(), row.row, value);
 }
@@ -286,6 +289,9 @@ SetResult ResetValue(const config_registry::FloatRow& row) {
     return internal::ResetValueAt(internal::LiveIniPath(), row.row);
 }
 SetResult ResetValue(const config_registry::EnumRow& row) {
+    return internal::ResetValueAt(internal::LiveIniPath(), row.row);
+}
+SetResult ResetValue(const config_registry::FailClosedEnumRow& row) {
     return internal::ResetValueAt(internal::LiveIniPath(), row.row);
 }
 SetResult ResetValue(const config_registry::StringRow& row) {
@@ -311,6 +317,9 @@ void Subscribe(const config_registry::FloatRow& row, void (*onChange)()) {
     AddSubscriber(row.row, onChange);
 }
 void Subscribe(const config_registry::EnumRow& row, void (*onChange)()) {
+    AddSubscriber(row.row, onChange);
+}
+void Subscribe(const config_registry::FailClosedEnumRow& row, void (*onChange)()) {
     AddSubscriber(row.row, onChange);
 }
 void Subscribe(const config_registry::StringRow& row, void (*onChange)()) {

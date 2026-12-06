@@ -273,6 +273,10 @@ int SelftestRuntimeLayer(void (*drain)(), bool (*onNotifyThread)()) {
                std::string(reg::RowLabel(reg::rows::voice_distance_cm.row)) == "Voice range");
     expect("no label on a dev row", reg::RowLabel(P.row) == nullptr);
     expect("live mark", reg::IsLive(reg::rows::voice_distance_cm.row) && !reg::IsLive(P.row));
+    // The fail-closed content row is a live local pref: it has a label, follows a set, and is not a server row.
+    expect("the fail-closed content row is labelled, live and local",
+           reg::RowLabel(reg::rows::content_custom.row) != nullptr && reg::IsLive(reg::rows::content_custom.row) &&
+               reg::rows::content_custom.row->failClosed && !reg::IsServerScope(reg::rows::content_custom.row));
     // 12: a by-name setter refuses a null row, a pointer outside the table and a local row before it
     // writes anything. The Saved path is not here: a server row's set changes live state.
     {

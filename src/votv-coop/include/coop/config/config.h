@@ -67,6 +67,9 @@ SetResult SetValue(const config_registry::FlagRow& row, const char* value);
 SetResult SetValue(const config_registry::IntRow& row, const char* value);
 SetResult SetValue(const config_registry::FloatRow& row, const char* value);
 SetResult SetValue(const config_registry::EnumRow& row, const char* value);
+// A fail-closed enum (CFG_ENUM_FAILCLOSED) is set, reset and subscribed like any enum; only its READ differs
+// (ResolveFailClosed), so a live row of that kind follows a set the same way.
+SetResult SetValue(const config_registry::FailClosedEnumRow& row, const char* value);
 SetResult SetValue(const config_registry::StringRow& row, const char* value);
 
 // A server-scope row's value for THIS session only, on the host: the session layer takes it and the row's
@@ -91,6 +94,7 @@ SetResult ResetValue(const config_registry::FlagRow& row);
 SetResult ResetValue(const config_registry::IntRow& row);
 SetResult ResetValue(const config_registry::FloatRow& row);
 SetResult ResetValue(const config_registry::EnumRow& row);
+SetResult ResetValue(const config_registry::FailClosedEnumRow& row);
 SetResult ResetValue(const config_registry::StringRow& row);
 
 // A server setting named by a person (Source finds a cvar by its name): exactly SetValue /
@@ -113,6 +117,7 @@ void Subscribe(const config_registry::FlagRow& row, void (*onChange)());
 void Subscribe(const config_registry::IntRow& row, void (*onChange)());
 void Subscribe(const config_registry::FloatRow& row, void (*onChange)());
 void Subscribe(const config_registry::EnumRow& row, void (*onChange)());
+void Subscribe(const config_registry::FailClosedEnumRow& row, void (*onChange)());
 void Subscribe(const config_registry::StringRow& row, void (*onChange)());
 // Follow every REPLICATED server-scope row with one function: the session module's sender. Any
 // thread, once, at boot.

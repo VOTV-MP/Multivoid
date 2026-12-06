@@ -609,6 +609,9 @@ msgstr "[[Creature]]"
 msgid "Custom amount"
 msgstr "[[Custom amount]]"
 
+msgid "Custom content"
+msgstr "[[Custom content]]"
+
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"
 

@@ -767,6 +767,10 @@ msgstr ""
 msgid "Custom amount"
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Custom content"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Custom nickname color"
 msgstr ""

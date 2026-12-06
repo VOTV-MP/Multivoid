@@ -354,6 +354,16 @@ CFG_FLAG(voice_through_game, "voice.through_game", "voice", true, "VOTVCOOP_VOIC
     "Play other players' voices through the game's own sound (on, the default): the game's video camera records them and each voice "
     "comes from where its player stands. Off, the voices go to the output device chosen in the voice panel instead.")
 
+// The [content] section: this client's own say over what the host's custom content does here. A local pref, live.
+// Fail-closed: a value that is neither a token nor readable governs as "fetch nothing and show nothing".
+CFG_ENUM_FAILCLOSED(content_custom, "content.custom", "content", "ask", "ask|all|cached|off", "VOTVCOOP_CONTENT_CUSTOM",
+    "Custom content from the host (pictures, printed models): ask = a window on joining decides, per server; all = "
+    "download and show everything; cached = show only what this machine already holds; off = none. The host serves its "
+    "own content whatever this says. Any other value, or a multivoid.ini that cannot be read, fetches and shows "
+    "nothing until it is fixed.")
+CFG_ROWFLAGS(content_custom, kRowLive)
+CFG_LABEL(content_custom, L10N_MARK("Custom content"))
+
 // The [dev] section, its own file: it grows with every drill, and the rows above are the product's.
 #include "coop/config/config_registry_rows_dev.inc"
 // The item-spawn drill's rows: their own file, one concept (the dev file above is at its size cap).
