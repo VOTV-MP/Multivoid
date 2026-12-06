@@ -30,4 +30,9 @@ bool PreOff() {
     return s;
 }
 
+bool ClientWritersOn() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_client_writers_on);
+    return s;
+}
+
 }  // namespace coop::prop_act_run

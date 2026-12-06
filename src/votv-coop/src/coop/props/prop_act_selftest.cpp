@@ -50,6 +50,7 @@ constexpr uint8_t kVendingFamily = static_cast<uint8_t>(coop::net::PropActFamily
 constexpr uint8_t kNestFamily = static_cast<uint8_t>(coop::net::PropActFamily::WaspNest);
 constexpr uint8_t kDodecFamily = static_cast<uint8_t>(coop::net::PropActFamily::Dodec);
 constexpr uint8_t kFireFamily = static_cast<uint8_t>(coop::net::PropActFamily::Fire);
+constexpr uint8_t kCrateFamily = static_cast<uint8_t>(coop::net::PropActFamily::Crate);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -325,6 +326,10 @@ void RunSelftest() {
     for (uint8_t id = static_cast<uint8_t>(coop::net::PropActFamily::Chest); id <= kLastFamily; ++id)
         check(coop::prop_act_families::Find(id) != nullptr, "family: every family from the chest to the rune is registered");
     check(!H::KnownFamily(kLastFamily + 1), "family: the byte past the last family is no verb");
+    // The two families past the rune: the fire aspect (state only) and the arir crate's alarm (a host-run verb) are in the table too.
+    check(coop::prop_act_families::Find(kFireFamily) != nullptr && coop::prop_act_families::Find(kCrateFamily) != nullptr,
+          "family: the fire aspect and the arir crate are registered");
+    check(H::KnownFamily(kCrateFamily), "family: the arir crate's alarm is a verb");
     check(!H::KnownFamily(kNestFamily) && !H::KnownFamily(kDodecFamily) && !H::KnownFamily(kFireFamily),
           "family: a state-only family (the wasp nest, the dodecahedron, the fire aspect) is no verb a peer may ask");
     // An aspect (a state of any element beside its class's own family) and the registrar's refusals of its malformed forms.

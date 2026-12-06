@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 350;
+inline constexpr uint16_t kProtocolVersion = 351;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -2679,10 +2679,10 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune) and the family's own bytes of
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm) and the family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
-// that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte).
+// that many int16 stocks; a nest's active byte; a dodecahedron's isActive byte; a rune's active byte; a crate's alarm byte).
 // The wire carries the 8 bytes before `bytes` and `len` bytes after them (the ShotReport shape). `join` is 1 for a joiner's
 // snapshot, which plays no transition. `pad` is zero, and a receiver refuses a message that sets it; the family's own `valid`
 // demands its exact length.
@@ -3676,10 +3676,13 @@ inline constexpr uint8_t kPropActVerbBytes = 28;
 // asker's own, which its answer carries back; the host reads the coin from the hand lane), 2 a buy (the item's name, NUL-padded,
 // in bytes 1..27), 3 change. The Rune family (a rune's grab, which the host runs on its own copy) carries an all-zero `verb`. The
 // WaspNest, Dodec and Fire families have no verb: they are state only (the host's own game wakes them or sets them alight), so a request naming any is
-// refused as an unknown family. Fire is an aspect of any burning prop (its state kind 10, one byte). Dead is the answer to an asker the host holds as dead, for every verb.
+// refused as an unknown family. Fire is an aspect of any burning prop (its state kind 10, one byte). The Crate family (the arir crate's
+// alarm, which the host runs on its own copy) carries an all-zero `verb` and its state kind 11, one byte: `alarm`. Dead is the answer to
+// an asker the host holds as dead, for every verb.
 enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
                                      BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11, Chest = 12, Hive = 13,
-                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16, Vending = 17, WaspNest = 18, Dodec = 19, Rune = 20, Fire = 21 };
+                                     Switch = 14, ChurnCrank = 15, ChurnPour = 16, Vending = 17, WaspNest = 18, Dodec = 19, Rune = 20, Fire = 21,
+                                     Crate = 22 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

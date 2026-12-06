@@ -10,14 +10,13 @@
 // host's, on the world-actor lane. A client's own hit wakes nothing until the host's authority over a client's hit is built.
 // Prior art for the shape: MTA's element data, set on the server and broadcast on change (CGame.cpp:2768).
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_nest.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_record_claims.h"
 
@@ -41,6 +40,7 @@ namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 namespace RQ = coop::prop_act_request;
 namespace PF = coop::prop_act_families;
+namespace RU = coop::prop_act_run;
 namespace CC = ue_wrap::component_calls;
 
 UE_FACT_FN(kRowHitted, "prop_act_nest", L"prop_waspnest_C", L"hitted", Declared);
@@ -76,13 +76,6 @@ std::unordered_set<uintptr_t> g_writeSeen;   // the (nest, value) pairs whose wr
 R::BoolOffset s_active(L"active"), s_isActive(L"isActive");
 R::InstanceOffset s_cloud(L"ParticleSystem"), s_cue(L"wasps_Cue");
 R::InstanceOffset s_glow(L"eff_doohickey"), s_light(L"PointLight");
-
-// The red of the verb drill's own-call legs (prop_act_client_writers_on), read once: a client's copy runs the bodies that write the
-// host's states, so the drill's nest and dodecahedron legs must say FAIL.
-bool WritersOn() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_client_writers_on);
-    return s;
-}
 
 bool ReadFlag(void* o, R::BoolOffset& f, bool& on) {
     int32_t off = -1;
@@ -197,7 +190,7 @@ bool ValidDodec(const uint8_t* buf, uint8_t len) { return len == 1 && buf[0] <= 
 // CLIENT: the bodies that write `active` are the host's: a client's copy runs neither, whatever reaches it (a hit, a dig, a
 // physics damage, a water volume's overlap).
 sg::Verdict PreNest(const sg::Call& c) {
-    if (!PeerCopy(c.object) || WritersOn()) return sg::Verdict::Run;
+    if (!PeerCopy(c.object) || RU::ClientWritersOn()) return sg::Verdict::Run;
     ++g_counts.nestCancelled;
     if (!g_nestSaid) {
         g_nestSaid = true;
@@ -214,7 +207,7 @@ bool g_loopSaid = false;   // said once a process: the loop's resumes are many
 // keeps is the begin play's presentation: it is shown here, just before the cancel, from the copy's current `active` -- the
 // moment the game itself activates the pair, after the components are registered. A false `active` leaves them as they are.
 sg::Verdict PreNestGraph(const sg::Call& c) {
-    if (!c.object || WritersOn()) return sg::Verdict::Run;
+    if (!c.object || RU::ClientWritersOn()) return sg::Verdict::Run;
     const int32_t entry = g_graphEntry.Of(c);
     if (entry != kLoopEntry && entry != kBeginEntry) return sg::Verdict::Run;
     if (!PeerCopy(c.object)) return sg::Verdict::Run;
@@ -233,7 +226,7 @@ sg::Verdict PreNestGraph(const sg::Call& c) {
 
 // CLIENT: `activate` is the host's: a fire's damage reaches it on a copy as well, and a copy that woke itself would run the tick.
 sg::Verdict PreDodec(const sg::Call& c) {
-    if (!PeerCopy(c.object) || WritersOn()) return sg::Verdict::Run;
+    if (!PeerCopy(c.object) || RU::ClientWritersOn()) return sg::Verdict::Run;
     ++g_counts.dodecCancelled;
     if (!g_dodecSaid) {
         g_dodecSaid = true;

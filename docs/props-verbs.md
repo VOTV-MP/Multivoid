@@ -86,4 +86,5 @@ change then reaches it live.
 | the state engine: told states, snapshot, held states, births | `coop/props/prop_act_state` |
 | the chest family | `coop/props/prop_act_chest.cpp` |
 | the hive family | `coop/props/prop_act_hive.cpp` |
+| the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
