@@ -145,4 +145,17 @@ int32_t FindInArrayField(const void* base, int32_t off, const void* element, int
     return -1;
 }
 
+bool RemoveAtArrayField(void* base, int32_t off, int32_t index, int32_t elemSize) {
+    if (!base || off < 0 || elemSize <= 0) return false;
+    auto* view = reinterpret_cast<TArrayView*>(reinterpret_cast<uint8_t*>(base) + off);
+    if (view->num < 0 || (view->num > 0 && !view->data) || view->num > (1 << 20)) return false;
+    if (index < 0 || index >= view->num) return false;
+    const size_t stride = static_cast<size_t>(elemSize);
+    uint8_t* const at = view->data + static_cast<size_t>(index) * stride;
+    const size_t after = static_cast<size_t>(view->num - index - 1) * stride;
+    if (after) std::memmove(at, at + stride, after);
+    view->num -= 1;
+    return true;
+}
+
 }  // namespace ue_wrap::field_io

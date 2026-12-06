@@ -6,8 +6,14 @@
 
 namespace coop::object_content::custom_picture {
 
-void SelfTest(const std::function<void(bool, const char*)>& check) { want::SelfTest(check); }
+void SelfTest(const std::function<void(bool, const char*)>& check) {
+    want::SelfTest(check);
+    store::SelfTest(check);
+}
 
-void OnWorldChange() { want::Clear(); }
+void OnWorldChange() {
+    want::Clear();
+    store::Clear();
+}
 
 }  // namespace coop::object_content::custom_picture

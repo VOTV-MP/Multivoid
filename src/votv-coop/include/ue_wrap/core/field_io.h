@@ -40,5 +40,8 @@ bool WriteInt32ArrayField(void* base, int32_t off, const std::vector<int32_t>& i
 bool AppendToArrayField(void* base, int32_t off, const void* element, int32_t elemSize);
 // The first index whose element equals `element` byte for byte, or -1; `outNum`, when set, receives the live count.
 int32_t FindInArrayField(const void* base, int32_t off, const void* element, int32_t elemSize, int32_t* outNum = nullptr);
+// Remove the element at `index`: the ones after it move down one, the count falls by one, the buffer stays (a plain element
+// needs no destructor). False (array intact) on a bad offset, size or an index outside the array.
+bool RemoveAtArrayField(void* base, int32_t off, int32_t index, int32_t elemSize);
 
 }  // namespace ue_wrap::field_io

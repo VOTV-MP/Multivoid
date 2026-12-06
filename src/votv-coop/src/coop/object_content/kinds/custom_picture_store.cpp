@@ -1,0 +1,232 @@
+// coop/object_content/kinds/custom_picture_store.cpp -- the textures a client holds for the host's custom pictures (see
+// coop/object_content/kinds/custom_picture.h): rooted against collection for as long as they are held, listed in the game
+// mode's picture lists under `mv_<16 hex of the id>`, and re-listed after the game's own refresh clears the lists.
+//
+// A held texture is the picture of one id. At most kMaxHeld are held (4 MiB each at the largest side); when one more is wanted
+// the oldest that no piece references goes, off the lists first and then unrooted, and when every one is referenced the new id
+// is refused. A refused id is remembered (a tombstone, at most kMaxTombstones) and never asked for again this session.
+//
+// The root is ue_wrap::GcPin, held BY VALUE in each entry: erasing the entry unroots the texture whatever path erased it.
+
+#include "custom_picture_detail.h"
+
+#include "ue_wrap/actors/main_gamemode_pictures.h"
+#include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/gc_pin.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/script_gate.h"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace coop::object_content::custom_picture::store {
+namespace {
+
+namespace MGP = ue_wrap::main_gamemode_pictures;
+namespace R = ue_wrap::reflection;
+namespace SG = ue_wrap::script_gate;
+
+// The tag of the importAssets watch ('CPST').
+constexpr int kTag = 0x43505354;
+
+struct Held {
+    Id          id{};
+    ue_wrap::GcPin pin;
+    void*       texture = nullptr;
+    R::FName    name{};
+    uint8_t     lists = 0;   // bit i: the list MGP::List(i) holds this entry
+};
+
+std::vector<Held> g_held;     // oldest first
+std::vector<Id>   g_stones;   // oldest first
+ReferencedFn      g_referenced = nullptr;
+bool              g_watched = false;
+
+Held* Find(const Id& id) {
+    for (Held& h : g_held)
+        if (h.id == id) return &h;
+    return nullptr;
+}
+
+// The name a client lists the picture under: "mv_" and the 16 hex digits of the id's first 8 bytes.
+std::wstring NameText(const Id& id) {
+    static const wchar_t kHex[] = L"0123456789abcdef";
+    std::wstring s = L"mv_";
+    const Key prefix = PrefixOf(id);
+    for (int shift = 60; shift >= 0; shift -= 4) s += kHex[(prefix >> shift) & 0xF];
+    return s;
+}
+
+// What making room for one more entry did.
+enum class Room : uint8_t { Roomy, Evicted, Full };
+
+// Pure. With kMaxHeld held, the oldest entry no piece references is moved into `evicted` and erased; with every one
+// referenced nothing changes.
+Room MakeRoom(std::vector<Held>& held, ReferencedFn referenced, Held& evicted) {
+    if (held.size() < kMaxHeld) return Room::Roomy;
+    for (auto it = held.begin(); it != held.end(); ++it) {
+        if (referenced && referenced(it->id)) continue;
+        evicted = std::move(*it);
+        held.erase(it);
+        return Room::Evicted;
+    }
+    return Room::Full;
+}
+
+// Pure. `id` joins the tombstones unless it is one; past kMaxTombstones the oldest is forgotten.
+void PushStone(std::vector<Id>& stones, const Id& id) {
+    if (std::find(stones.begin(), stones.end(), id) != stones.end()) return;
+    if (stones.size() >= kMaxTombstones) stones.erase(stones.begin());
+    stones.push_back(id);
+}
+
+// An evicted entry goes off every list it was on; its pin releases when the entry is destroyed.
+void TakeOffLists(const Held& h) {
+    for (size_t i = 0; i < MGP::kListCount; ++i)
+        if ((h.lists & (1u << i)) != 0) MGP::Remove(static_cast<MGP::List>(i), h.name);
+}
+
+// POST of mainGamemode_C::importAssets: the game cleared every list and refilled it from the player's own folders, which
+// dropped every entry this store appended. A piece painted from now on finds its `mv_` name again.
+void OnImportAssetsPost(const SG::Call&) {
+    int relisted = 0, failed = 0;
+    for (const Held& h : g_held) {
+        for (size_t i = 0; i < MGP::kListCount; ++i) {
+            if ((h.lists & (1u << i)) == 0) continue;
+            const MGP::List list = static_cast<MGP::List>(i);
+            if (MGP::FindName(list, h.name) >= 0) continue;
+            if (MGP::Append(list, h.texture, h.name)) ++relisted;
+            else ++failed;
+        }
+    }
+    if (relisted != 0 || failed != 0)
+        UE_LOGI("custom_picture: importAssets cleared the lists; %d entries listed again, %d could not be", relisted, failed);
+}
+
+void EnsureWatch() {
+    if (g_watched) return;
+    g_watched = SG::WatchName(MGP::ImportAssetsRow(), kTag, nullptr, &OnImportAssetsPost);
+    if (!g_watched) UE_LOGE("custom_picture: the watch on importAssets was refused -- a refresh of the picture lists drops every picture");
+    SG::ResolvePendingNames();
+}
+
+}  // namespace
+
+Took Take(const Id& id, void* texture) {
+    if (Find(id)) return Took::Present;
+    Held entry;
+    entry.id = id;
+    entry.texture = texture;
+    entry.name = ue_wrap::fname_utils::StringToFName(NameText(id));
+    if (entry.name.ComparisonIndex == 0 || !entry.pin.Pin(texture)) {
+        UE_LOGW("custom_picture: a picture could not be held (its name or its root did not resolve) -- refused for the session");
+        PushStone(g_stones, id);
+        return Took::Failed;
+    }
+    Held evicted;
+    const Room room = MakeRoom(g_held, g_referenced, evicted);
+    if (room == Room::Full) {
+        UE_LOGW("custom_picture: all %u pictures held are shown by a piece -- a new one is refused for the session",
+                static_cast<unsigned>(kMaxHeld));
+        PushStone(g_stones, id);
+        return Took::Full;   // `entry` goes out of scope: its pin releases
+    }
+    if (room == Room::Evicted) TakeOffLists(evicted);   // `evicted` goes out of scope: its pin releases
+    g_held.push_back(std::move(entry));
+    EnsureWatch();
+    return Took::Held;
+}
+
+bool Has(const Id& id) { return Find(id) != nullptr; }
+
+bool Enlist(const Id& id, MGP::List list) {
+    Held* const h = Find(id);
+    if (!h) return false;
+    if (MGP::FindName(list, h->name) < 0 && !MGP::Append(list, h->texture, h->name)) return false;
+    h->lists |= static_cast<uint8_t>(1u << static_cast<size_t>(list));
+    return true;
+}
+
+void Refuse(const Id& id) { PushStone(g_stones, id); }
+
+bool Refused(const Id& id) { return std::find(g_stones.begin(), g_stones.end(), id) != g_stones.end(); }
+
+void SetReferencedProbe(ReferencedFn fn) { g_referenced = fn; }
+
+size_t HeldCount() { return g_held.size(); }
+
+void Clear() {
+    g_held.clear();
+    g_stones.clear();
+}
+
+// ---- the boot selftest: the rules of eviction and of the tombstones, on entries that hold no engine object ----
+
+namespace {
+
+std::vector<Id> g_selfReferenced;
+
+bool SelfReferenced(const Id& id) { return std::find(g_selfReferenced.begin(), g_selfReferenced.end(), id) != g_selfReferenced.end(); }
+
+Id SelfId(size_t n) {
+    Id id{};
+    id[0] = static_cast<uint8_t>(n);
+    id[1] = static_cast<uint8_t>(n >> 8);
+    return id;
+}
+
+std::vector<Held> SelfFull() {
+    std::vector<Held> v;
+    for (size_t i = 0; i < kMaxHeld; ++i) {
+        Held h;
+        h.id = SelfId(i);
+        v.push_back(std::move(h));
+    }
+    return v;
+}
+
+}  // namespace
+
+void SelfTest(const std::function<void(bool, const char*)>& check) {
+    Held out;
+    std::vector<Held> v = SelfFull();
+    g_selfReferenced.clear();
+    v.pop_back();
+    check(MakeRoom(v, &SelfReferenced, out) == Room::Roomy && v.size() == kMaxHeld - 1, "a store under its bound makes room for one more");
+
+    v = SelfFull();
+    check(MakeRoom(v, &SelfReferenced, out) == Room::Evicted && out.id == SelfId(0) && v.size() == kMaxHeld - 1 && v.front().id == SelfId(1),
+          "a full store evicts the oldest id when none is referenced");
+
+    v = SelfFull();
+    g_selfReferenced = {SelfId(0), SelfId(1)};
+    check(MakeRoom(v, &SelfReferenced, out) == Room::Evicted && out.id == SelfId(2) && v.size() == kMaxHeld - 1,
+          "the oldest ids a piece references are passed over: the oldest unreferenced one goes");
+
+    v = SelfFull();
+    g_selfReferenced.clear();
+    for (size_t i = 0; i < kMaxHeld; ++i) g_selfReferenced.push_back(SelfId(i));
+    check(MakeRoom(v, &SelfReferenced, out) == Room::Full && v.size() == kMaxHeld && v.front().id == SelfId(0),
+          "when every id is referenced the new one is refused and nothing is evicted");
+
+    v = SelfFull();
+    check(MakeRoom(v, nullptr, out) == Room::Evicted && out.id == SelfId(0), "with no reference probe nothing is referenced");
+
+    std::vector<Id> stones;
+    for (size_t i = 0; i < kMaxTombstones; ++i) PushStone(stones, SelfId(i));
+    PushStone(stones, SelfId(3));
+    check(stones.size() == kMaxTombstones, "a refused id is remembered once");
+    PushStone(stones, SelfId(1000));
+    check(stones.size() == kMaxTombstones && stones.front() == SelfId(1) && stones.back() == SelfId(1000) &&
+              std::find(stones.begin(), stones.end(), SelfId(0)) == stones.end(),
+          "past the bound the oldest tombstone is forgotten");
+
+    check(NameText(SelfId(0x0102)).size() == 19 && NameText(SelfId(0x0102)).compare(0, 3, L"mv_") == 0 &&
+              NameText(SelfId(0x0102)).compare(3, 4, L"0201") == 0,
+          "a picture is listed as mv_ and the 16 hex digits of its id's first 8 bytes");
+    g_selfReferenced.clear();
+}
+
+}  // namespace coop::object_content::custom_picture::store

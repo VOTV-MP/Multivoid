@@ -80,6 +80,17 @@ bool Append(List list, void* texture, R::FName name) {
     return false;
 }
 
+bool Remove(List list, R::FName name) {
+    Arrays a;
+    if (!Resolve(list, a)) return false;
+    if (ViewAt(a.gm, a.textures)->num != ViewAt(a.gm, a.names)->num) return false;
+    const int32_t i = FIO::FindInArrayField(a.gm, a.names, &name, static_cast<int32_t>(sizeof(name)));
+    if (i < 0) return false;
+    // Both arrays hold plain elements and agree in length, so the second removal cannot fail where the first did not.
+    return FIO::RemoveAtArrayField(a.gm, a.textures, i, static_cast<int32_t>(sizeof(void*))) &&
+           FIO::RemoveAtArrayField(a.gm, a.names, i, static_cast<int32_t>(sizeof(name)));
+}
+
 const facts::Function& ImportAssetsRow() { return kRowImportAssets; }
 
 }  // namespace ue_wrap::main_gamemode_pictures

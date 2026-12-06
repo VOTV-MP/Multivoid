@@ -43,6 +43,11 @@ int32_t FindName(List list, reflection::FName name);
 // caller keeps `texture` alive: the array holds a raw pointer the collector does not follow.
 bool Append(List list, void* texture, reflection::FName name);
 
+// The entry `name` names, texture and name both, off the list: the entries after it move down, so the two arrays stay one
+// list. False, with the list untouched, when the list does not resolve, holds a different number of names than textures, or
+// holds no such name. The array held a raw pointer the collector does not follow: the caller lets the texture go only after.
+bool Remove(List list, reflection::FName name);
+
 // The game mode's importAssets, as a fingerprint row: a watch on it (script_gate) sees the clear-and-refill on every route
 // (the settings' refresh button, the BeginPlay chain).
 const facts::Function& ImportAssetsRow();

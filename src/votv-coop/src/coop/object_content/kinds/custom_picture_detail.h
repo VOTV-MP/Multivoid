@@ -5,6 +5,7 @@
 #pragma once
 
 #include "coop/object_content/content_adapter.h"
+#include "ue_wrap/actors/main_gamemode_pictures.h"
 
 #include <array>
 #include <cstddef>
@@ -68,5 +69,51 @@ uint32_t TakeRefused();
 void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace want
+
+// ---- custom_picture_store: the textures a client holds ----
+namespace store {
+
+// The most ids held at once (4 MiB each at the largest side, 128 MiB in all), and the most refused ids remembered.
+inline constexpr size_t kMaxHeld = 32;
+inline constexpr size_t kMaxTombstones = 64;
+
+enum class Took : uint8_t {
+    Held,      // the texture is rooted and held under its id
+    Present,   // the id is held already: nothing changed (the append is idempotent by the full id)
+    Full,      // all kMaxHeld ids are referenced by a piece: the id is refused
+    Failed,    // the texture could not be rooted or its name made: the id is refused
+};
+
+// The made texture `texture` of the picture `id` is rooted against collection and held: the oldest held id no piece
+// references is evicted (off the lists, then unrooted) when kMaxHeld are held. Refused ids (Full, Failed) are tombstoned.
+// Game thread.
+Took Take(const Id& id, void* texture);
+
+bool Has(const Id& id);
+
+// The held picture is listed in `list`: its texture and its `mv_<16 hex>` name are appended to the game mode's arrays, unless
+// they are there (idempotent), and listed again after every importAssets, which clears them. False when the id is not held
+// or the append did not land.
+bool Enlist(const Id& id, ue_wrap::main_gamemode_pictures::List list);
+
+// An id whose bytes failed or could not be held is refused for the session; at most kMaxTombstones are remembered, the
+// oldest forgotten first.
+void Refuse(const Id& id);
+bool Refused(const Id& id);
+
+// Whether a piece references the id (the paint gate's index): an id none does is evictable. With no probe set nothing is
+// referenced.
+using ReferencedFn = bool (*)(const Id& id);
+void SetReferencedProbe(ReferencedFn fn);
+
+size_t HeldCount();
+
+// A world change: every held picture is unrooted and dropped and the tombstones go. The game mode that listed them goes
+// with the world, so the lists are not touched.
+void Clear();
+
+void SelfTest(const std::function<void(bool, const char*)>& check);
+
+}  // namespace store
 
 }  // namespace coop::object_content::custom_picture
