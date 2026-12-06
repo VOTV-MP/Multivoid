@@ -58,16 +58,23 @@ Bytes Chunk(const char (&type)[5], const Bytes& data) {
     return b;
 }
 
-Bytes Ihdr(uint32_t w, uint32_t h, uint8_t depth = 8, uint8_t colour = 6, uint8_t interlace = 0) {
+// The IHDR's 13 data bytes, with the compression and filter methods the PNG specification fixes at 0 as arguments.
+Bytes IhdrData(uint32_t w, uint32_t h, uint8_t depth = 8, uint8_t colour = 6, uint8_t interlace = 0, uint8_t compression = 0,
+               uint8_t filter = 0) {
     Bytes d;
     Be32(d, w);
     Be32(d, h);
     d.push_back(depth);
     d.push_back(colour);
-    d.push_back(0);
-    d.push_back(0);
+    d.push_back(compression);
+    d.push_back(filter);
     d.push_back(interlace);
-    return Chunk("IHDR", d);
+    return d;
+}
+
+Bytes Ihdr(uint32_t w, uint32_t h, uint8_t depth = 8, uint8_t colour = 6, uint8_t interlace = 0, uint8_t compression = 0,
+           uint8_t filter = 0) {
+    return Chunk("IHDR", IhdrData(w, h, depth, colour, interlace, compression, filter));
 }
 
 void Append(Bytes& to, const Bytes& more) { to.insert(to.end(), more.begin(), more.end()); }
@@ -203,6 +210,17 @@ void TestPngDecode(Checker& check) {
     check(decode(Png(Ihdr(5, 5, 16), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header, "another bit depth is refused");
     check(decode(Png(Ihdr(5, 5, 8, 2), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header, "another colour type is refused");
     check(decode(Png(Ihdr(5, 5, 8, 6, 1), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header, "an interlaced picture is refused");
+    check(decode(Png(Ihdr(5, 5, 8, 6, 0, 1), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header,
+          "a compression method other than 0 is refused");
+    check(decode(Png(Ihdr(5, 5, 8, 6, 0, 0, 1), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header,
+          "a filter method other than 0 is refused");
+    Bytes shortHeader = IhdrData(5, 5), longHeader = IhdrData(5, 5);
+    shortHeader.pop_back();
+    longHeader.push_back(0);
+    check(decode(Png(Chunk("IHDR", shortHeader), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Grammar,
+          "an IHDR of 12 bytes is refused");
+    check(decode(Png(Chunk("IHDR", longHeader), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Grammar,
+          "an IHDR of 14 bytes is refused");
 
     // The output bound is the header's: 5 rows of 21 bytes is 105. A stream of 8 MiB of zeros is a bomb, and one byte over is long.
     check(decode(PngOfStream(1024, 1024, Zlib(Bytes(8u << 20, 0)))) == R::Bomb, "a stream that inflates far past the header's size is refused");
@@ -220,6 +238,21 @@ void TestPngDecode(Checker& check) {
     Bytes trailing = stream;
     trailing.push_back(0);
     check(decode(PngOfStream(5, 5, trailing)) == R::Trailing, "a byte after the zlib stream is refused");
+    // A stream that stops where more is owed is the inflater's own failure (it is never told more input will come).
+    check(decode(PngOfStream(5, 5, Bytes(stream.begin(), stream.begin() + static_cast<std::ptrdiff_t>(stream.size() / 2)))) == R::Zlib,
+          "a stream cut in the middle is refused");
+    check(decode(PngOfStream(5, 5, Bytes(stream.begin(), stream.end() - 4))) == R::Zlib, "a stream cut before its Adler-32 is refused");
+    check(decode(PngOfStream(5, 5, Bytes(1, stream[0]))) == R::Zlib, "a stream of one byte is refused before any output exists");
+    Bytes preset = stream;
+    preset[1] |= 0x20;
+    check(decode(PngOfStream(5, 5, preset)) == R::Zlib, "a zlib header that names a preset dictionary is refused");
+
+    // The image data may arrive in several IDAT chunks, an empty one among them: one zlib stream across all of them.
+    const std::ptrdiff_t half = static_cast<std::ptrdiff_t>(stream.size() / 2);
+    const Bytes firstHalf(stream.begin(), stream.begin() + half), secondHalf(stream.begin() + half, stream.end());
+    const Bytes severalIdat = Png(Ihdr(5, 5), {Chunk("IDAT", firstHalf), Chunk("IDAT", {}), Chunk("IDAT", secondHalf), Chunk("IEND", {})});
+    check(D::Decode(severalIdat.data(), severalIdat.size(), got) == R::None && got.rgba == pic,
+          "a stream across several IDAT chunks, an empty one among them, decodes to the picture");
 
     const Bytes good = PngOfStream(5, 5, stream);
     Bytes afterEnd = good;

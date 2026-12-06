@@ -38,12 +38,13 @@ inline constexpr size_t kMaxWants = 256;
 enum class Added : uint8_t {
     New,        // the ask is held now
     Known,      // this id is already asked for, or its bytes are on their way
-    Collides,   // another id with the same first 8 bytes is held: the stream's key could not tell them apart
+    Refused,    // this id is held already, or refused for the session: it is never asked for
+    Collides,   // another id with the same first 8 bytes is asked for, held or refused: the key could not tell them apart
     Full,       // kMaxWants asks are held
 };
 
 // An ask for `id`, whose bytes the host announced as `bytes` long. A client asks for an id once; the ask ends at End, at a
-// world change, or never (an ask the host never answers is held until the world goes).
+// world change, or never (an ask the host never answers is held until the world goes). Game thread (it reads the store).
 Added Add(const Id& id, uint32_t bytes);
 
 // NET THREAD, under the receiver's table lock (no log, no engine object): whether a stream tagged `key`, `totalBytes` long,
@@ -73,15 +74,16 @@ void SelfTest(const std::function<void(bool, const char*)>& check);
 // ---- custom_picture_store: the textures a client holds ----
 namespace store {
 
-// The most ids held at once (4 MiB each at the largest side, 128 MiB in all), and the most refused ids remembered.
+// The most ids held at once (4 MiB each at the largest side, 128 MiB in all), and the most refused ids remembered: the
+// PictureId row cap, so no refused id is forgotten while a row can still name it.
 inline constexpr size_t kMaxHeld = 32;
-inline constexpr size_t kMaxTombstones = 64;
+inline constexpr size_t kMaxTombstones = 256;
 
 enum class Took : uint8_t {
     Held,      // the texture is rooted and held under its id
     Present,   // the id is held already: nothing changed (the append is idempotent by the full id)
     Full,      // all kMaxHeld ids are referenced by a piece: the id is refused
-    Failed,    // the texture could not be rooted or its name made: the id is refused
+    Failed,    // the texture could not be rooted or its name made, or another held or refused id shares its name: refused
 };
 
 // The made texture `texture` of the picture `id` is rooted against collection and held: the oldest held id no piece
@@ -90,6 +92,11 @@ enum class Took : uint8_t {
 Took Take(const Id& id, void* texture);
 
 bool Has(const Id& id);
+
+// How an id stands against what is held and refused: Held and Refused are that very id; Collides is another id, held or
+// refused, with the same first 8 bytes (the `mv_` name and the stream's key could not tell the two apart).
+enum class Standing : uint8_t { Free, Held, Refused, Collides };
+Standing StandingOf(const Id& id);
 
 // The held picture is listed in `list`: its texture and its `mv_<16 hex>` name are appended to the game mode's arrays, unless
 // they are there (idempotent), and listed again after every importAssets, which clears them. False when the id is not held

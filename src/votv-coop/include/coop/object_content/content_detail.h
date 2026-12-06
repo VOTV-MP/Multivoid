@@ -44,8 +44,8 @@ struct BoardKeyHash {
 struct Copy {
     BoardKey      board;
     uint32_t      rev = 0;
-    B::BytesPtr   bytes;
-    DecodedPtr    decoded;   // what the kind's format decoded off the game thread (null for a kind that decodes at the apply)
+    B::BytesPtr   bytes;     // the wire bytes; null when the kind's format decoded them (then `decoded` is all the apply reads)
+    DecodedPtr    decoded;  // what the kind's format decoded off the game thread (null for a kind that decodes at the apply)
     Expected      expected;  // what the stream was admitted for (unset for a kind with no content name)
     int           src = -1;
     uint32_t      gen = 0;

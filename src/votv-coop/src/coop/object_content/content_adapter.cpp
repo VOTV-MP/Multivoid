@@ -19,7 +19,10 @@ int  g_order[kMaxKinds] = {};
 
 bool Valid(const Adapter& a) {
     return a.kind < kMaxKinds && a.directions != 0 && (a.directions & ~(coop::net::bulk::kHostToClient | coop::net::bulk::kClientToHost)) == 0 &&
-           a.facts && a.format && a.resolve && a.apply && (a.claimKeyOf == nullptr) == (a.parseClaimKey == nullptr);
+           a.facts && a.format && a.resolve && a.apply && (a.claimKeyOf == nullptr) == (a.parseClaimKey == nullptr) &&
+           // An object's picture is read back by `capture`; only a kind the host alone sends from its own bytes, with no
+           // claim key to announce by, has none.
+           (a.capture != nullptr || (a.claimKeyOf == nullptr && a.directions == coop::net::bulk::kHostToClient));
 }
 
 }  // namespace

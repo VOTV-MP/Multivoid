@@ -249,7 +249,8 @@ public:
             return {};
         }
         auto v = std::make_shared<Validated>();
-        v->bytes = std::make_shared<const B::Bytes>(raw);
+        // A kind that decoded off the game thread reads its pixels and never these bytes: no second copy of them rides along.
+        if (!decoded) v->bytes = std::make_shared<const B::Bytes>(raw);
         v->decoded = std::move(decoded);
         return B::Result{true, std::move(v)};
     }
@@ -367,8 +368,8 @@ Applied ApplyCopy(const Copy& c) {
     // An Apply never opens a canvas while a local one is open on the object: it waits, and lands when that one closes.
     if (a->canvasOpen && a->canvasOpen(obj)) return Applied::WaitCanvas;
     Landing landing;
-    landing.bytes = c.bytes->data();
-    landing.len = c.bytes->size();
+    landing.bytes = c.bytes ? c.bytes->data() : nullptr;   // null for a picture the format decoded: the kind reads `decoded`
+    landing.len = c.bytes ? c.bytes->size() : 0;
     landing.decoded = c.decoded.get();
     landing.expected = &c.expected;
     switch (a->apply(obj, landing)) {
@@ -383,8 +384,8 @@ Applied ApplyCopy(const Copy& c) {
             state::NoteApplied(c.board, c.rev);   // only an announced kind has a revision to be at
         }
         dev::Event applied(dev::Seen::Applied, c.board.kind, c.board.key, c.src, rev);
-        applied.bytes = c.bytes->data();
-        applied.len = c.bytes->size();
+        applied.bytes = landing.bytes;
+        applied.len = landing.len;
         dev::Note(applied);
         return Applied::Done;
     }

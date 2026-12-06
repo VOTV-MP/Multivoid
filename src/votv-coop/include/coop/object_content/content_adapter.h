@@ -116,8 +116,8 @@ struct Adapter {
     bool (*ownsClass)(void* cls) = nullptr;
     // Whether a local canvas is open on the object: a copy never opens another while one is (a nested canvas breaks the board); null = no.
     bool (*canvasOpen)(void* obj) = nullptr;
-    // The object's picture as the game's own encoder writes it (the LowEntry encode of its render target); false: none. Null: the
-    // lane never sends this kind's pictures from an object (the kind sends its own).
+    // The object's picture as the game's own encoder writes it (the LowEntry encode of its render target); false: none. Null only for a
+    // kind with no claim key that is sent host to client alone (the kind sends its own pictures); an announced kind has one.
     bool (*capture)(void* obj, coop::net::bulk::Bytes& out) = nullptr;
     // Decodes the bytes (or takes what the format decoded) and draws them into the object, inside the ProcessEvent firewall.
     ApplyOutcome (*apply)(void* obj, const Landing& in) = nullptr;

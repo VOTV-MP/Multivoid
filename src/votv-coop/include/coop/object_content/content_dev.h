@@ -106,9 +106,11 @@ void ClearHeldCopies();
 // when no sender is up. Raw by design: the host's announce of the revision
 // that the lane's own sender adds is not sent (a drill that needs it calls HostAnnounce).
 bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t> bytes, std::function<void(bool, uint8_t)> onEnd);
-// HOST: tell `slot` the host's revision of the object is `rev` (a free that ends no row), as it does a joiner.
+// HOST: tell `slot` the host's revision of the object is `rev` (a free that ends no row), as it does a joiner. False for a kind
+// with no claim key.
 bool HostAnnounce(int slot, Kind kind, Key key, uint32_t rev);
-// HOST: the object's revision moves as if a picture had been applied, and its fan-out to every ready peer is owed.
+// HOST: the object's revision moves as if a picture had been applied, and its fan-out to every ready peer is owed. 0 for a kind
+// with no claim key.
 uint32_t ForceBump(Kind kind, Key key);
 // A PNG with its first image-data chunk cut into two; the bytes unchanged when it has none.
 std::vector<uint8_t> SplitIdat(const std::vector<uint8_t>& png);

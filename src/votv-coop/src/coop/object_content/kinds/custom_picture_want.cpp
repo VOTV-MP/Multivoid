@@ -31,8 +31,12 @@ std::atomic<uint32_t>                        g_refused{0};
 }  // namespace
 
 Added Add(const Id& id, uint32_t bytes) {
+    // The store is the game thread's alone: asked before the net thread's lock is taken.
+    const store::Standing standing = store::StandingOf(id);
     std::lock_guard<std::mutex> lk(g_mu);
     if (g_asks.find(id) != g_asks.end()) return Added::Known;
+    if (standing == store::Standing::Held || standing == store::Standing::Refused) return Added::Refused;
+    if (standing == store::Standing::Collides) return Added::Collides;
     if (g_byPrefix.find(PrefixOf(id)) != g_byPrefix.end()) return Added::Collides;
     if (g_asks.size() >= kMaxWants) return Added::Full;
     g_asks[id] = Ask{bytes, false};
@@ -130,6 +134,15 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(Add(a, 500) == Added::New, "the new world asks again");
     End(a, before);
     check(Count() == 1, "the end of a past world's stream ends nothing of this one's");
+    Clear();
+
+    // An id the store refused is never asked for again, nor is another id of the same name.
+    store::Clear();
+    store::Refuse(a);
+    check(Add(a, 500) == Added::Refused && Count() == 0, "an id refused for the session is never asked for again");
+    check(Add(twin, 500) == Added::Collides && Count() == 0, "an id sharing a refused id's name is not asked for");
+    check(Add(b, 500) == Added::New, "an id nothing names is asked for");
+    store::Clear();
     Clear();
 
     for (size_t i = 0; i < kMaxWants; ++i) {

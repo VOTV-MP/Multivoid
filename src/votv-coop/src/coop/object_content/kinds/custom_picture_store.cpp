@@ -75,6 +75,19 @@ Room MakeRoom(std::vector<Held>& held, ReferencedFn referenced, Held& evicted) {
     return Room::Full;
 }
 
+// Pure. `id` against the held entries and the tombstones: the very id first, then another with its first 8 bytes.
+Standing Stand(const std::vector<Held>& held, const std::vector<Id>& stones, const Id& id) {
+    for (const Held& h : held)
+        if (h.id == id) return Standing::Held;
+    if (std::find(stones.begin(), stones.end(), id) != stones.end()) return Standing::Refused;
+    const Key prefix = PrefixOf(id);
+    for (const Held& h : held)
+        if (PrefixOf(h.id) == prefix) return Standing::Collides;
+    for (const Id& stone : stones)
+        if (PrefixOf(stone) == prefix) return Standing::Collides;
+    return Standing::Free;
+}
+
 // Pure. `id` joins the tombstones unless it is one; past kMaxTombstones the oldest is forgotten.
 void PushStone(std::vector<Id>& stones, const Id& id) {
     if (std::find(stones.begin(), stones.end(), id) != stones.end()) return;
@@ -116,6 +129,11 @@ void EnsureWatch() {
 
 Took Take(const Id& id, void* texture) {
     if (Find(id)) return Took::Present;
+    if (Stand(g_held, g_stones, id) == Standing::Collides) {
+        UE_LOGW("custom_picture: a picture shares its name with another the host named -- refused for the session");
+        PushStone(g_stones, id);
+        return Took::Failed;
+    }
     Held entry;
     entry.id = id;
     entry.texture = texture;
@@ -140,6 +158,8 @@ Took Take(const Id& id, void* texture) {
 }
 
 bool Has(const Id& id) { return Find(id) != nullptr; }
+
+Standing StandingOf(const Id& id) { return Stand(g_held, g_stones, id); }
 
 bool Enlist(const Id& id, MGP::List list) {
     Held* const h = Find(id);
@@ -222,6 +242,24 @@ void SelfTest(const std::function<void(bool, const char*)>& check) {
     check(stones.size() == kMaxTombstones && stones.front() == SelfId(1) && stones.back() == SelfId(1000) &&
               std::find(stones.begin(), stones.end(), SelfId(0)) == stones.end(),
           "past the bound the oldest tombstone is forgotten");
+
+    // An id stands against the held and the refused by its full id, and by the name its first 8 bytes make.
+    v = SelfFull();
+    Id twin = SelfId(3);
+    twin[31] = 9;   // the same first 8 bytes, another id
+    std::vector<Id> none, refused = {SelfId(500)};
+    Id refusedTwin = SelfId(500);
+    refusedTwin[31] = 9;
+    check(Stand(v, none, SelfId(3)) == Standing::Held && Stand(v, none, SelfId(700)) == Standing::Free,
+          "an id held is Held, and one nothing names is Free");
+    check(Stand(v, none, twin) == Standing::Collides, "an id whose first 8 bytes a held id has is a collision");
+    check(Stand(v, refused, SelfId(500)) == Standing::Refused && Stand(v, refused, refusedTwin) == Standing::Collides &&
+              Stand(v, refused, SelfId(501)) == Standing::Free,
+          "a refused id is Refused, its twin by prefix collides, and another id is Free");
+    stones.clear();
+    for (size_t i = 0; i < kMaxTombstones; ++i) PushStone(stones, SelfId(i));
+    check(stones.size() == kMaxTombstones && Stand(std::vector<Held>(), stones, SelfId(0)) == Standing::Refused,
+          "as many refused ids are remembered as a row can name: the first is still refused");
 
     check(NameText(SelfId(0x0102)).size() == 19 && NameText(SelfId(0x0102)).compare(0, 3, L"mv_") == 0 &&
               NameText(SelfId(0x0102)).compare(3, 4, L"0201") == 0,

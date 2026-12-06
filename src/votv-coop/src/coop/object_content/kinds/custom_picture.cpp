@@ -10,11 +10,11 @@
 #include "coop/object_content/kinds/custom_picture.h"
 #include "custom_picture_detail.h"
 
-#include "../../net/identity_crypto.h"  // the one SHA-256 the mod uses (co-located with the net library; nothing public wraps it)
 #include "coop/net/bulk/bulk_types.h"
 #include "coop/net/bulk/picture_encode.h"
 #include "coop/net/crc32.h"
 #include "coop/net/refusal_tally.h"
+#include "coop/net/sha256.h"
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
 #include "ue_wrap/actors/whiteboard.h"
@@ -34,6 +34,8 @@ namespace PD = formats::png_decode;
 constexpr size_t kIhdrWidthAt = 16;
 
 coop::net::RefusalTally g_tally{"custom_picture"};   // game thread
+uint32_t g_owed = 0;                                 // game thread: refusals taken from the want table, not yet told
+constexpr uint32_t kNotesPerTick = 64;
 
 // The store is the object a picture lands on: one, always there.
 char g_store = 0;
@@ -83,7 +85,7 @@ FormatResult Format(Key key, const uint8_t* bytes, size_t len, const ObjectFacts
     const uint32_t w = Be32(bytes + kIhdrWidthAt), h = Be32(bytes + kIhdrWidthAt + 4);
     if (w < 1 || h < 1 || w > PD::kMaxSide || h > PD::kMaxSide) return Reject(FormatResult::Dimensions, "a side outside 1 to 1024");
     uint8_t digest[kIdBytes];
-    if (!coop::net::identity_crypto::Sha256(bytes, len, digest)) return Reject(FormatResult::Grammar, "the hash did not run");
+    if (!coop::net::Sha256(bytes, len, digest)) return Reject(FormatResult::Grammar, "the hash did not run");
     if (std::memcmp(digest, expected.id, kIdBytes) != 0) return Reject(FormatResult::Grammar, "the bytes do not hash to the id asked for");
     PD::Image image;
     const PD::Refusal why = PD::Decode(bytes, len, image);
@@ -117,16 +119,23 @@ ApplyOutcome Land(const Id& id, const Decoded& d) {
     return ApplyOutcome::Refused;
 }
 
+// The ask a stream consumed ends when its apply does, whichever way it leaves (a return, or an exception unwinding): a consumed
+// ask never outlives its stream. End is a no-op for a world that has gone since.
+struct EndsAsk {
+    const Id&      id;
+    const uint32_t generation;
+    ~EndsAsk() { want::End(id, generation); }
+};
+
 ApplyOutcome Apply(void*, const Landing& in) {
-    if (!in.expected || !in.expected->set || !in.decoded || in.decoded->width <= 0 || in.decoded->height <= 0 ||
+    if (!in.expected || !in.expected->set) return ApplyOutcome::Refused;   // no ask of this peer's: nothing was consumed
+    const Id id = IdOf(*in.expected);
+    const EndsAsk ends{id, in.expected->generation};
+    if (!in.decoded || in.decoded->width <= 0 || in.decoded->height <= 0 ||
         in.decoded->pixels.size() != static_cast<size_t>(in.decoded->width) * static_cast<size_t>(in.decoded->height) * 4)
         return ApplyOutcome::Refused;
-    const uint32_t generation = in.expected->generation;
-    if (!want::Current(generation)) return ApplyOutcome::Refused;   // admitted in a world that has gone since
-    const Id id = IdOf(*in.expected);
-    const ApplyOutcome outcome = Land(id, *in.decoded);
-    want::End(id, generation);
-    return outcome;
+    if (!want::Current(ends.generation)) return ApplyOutcome::Refused;   // admitted in a world that has gone since
+    return Land(id, *in.decoded);
 }
 
 // The stream ended without landing: the id is refused for the session and the ask is over.
@@ -156,7 +165,12 @@ void Install() {
 
 void Tick(uint64_t) {
     const auto now = coop::net::RefusalTally::Clock::now();
-    for (uint32_t n = want::TakeRefused(); n != 0; --n) g_tally.Note(0, "a picture stream no ask of this peer's answers", now);
+    // The refusals since the last tick are summed into `g_owed` and told at most kNotesPerTick a tick: a flood of Begins costs
+    // the game thread a bounded loop, and the tally's window sums what it is told.
+    const uint32_t refused = want::TakeRefused();
+    g_owed = refused > UINT32_MAX - g_owed ? UINT32_MAX : g_owed + refused;
+    for (uint32_t n = std::min(g_owed, kNotesPerTick); n != 0; --n, --g_owed)
+        g_tally.Note(0, "a picture stream no ask of this peer's answers", now);
     g_tally.Flush(now);
 }
 
@@ -176,6 +190,25 @@ void Be32Into(uint8_t* p, uint32_t v) {
     p[1] = static_cast<uint8_t>(v >> 16);
     p[2] = static_cast<uint8_t>(v >> 8);
     p[3] = static_cast<uint8_t>(v);
+}
+
+// `png` with the last byte of its last IDAT (the Adler-32's) changed and that chunk's CRC made again: it still passes the walk.
+Bytes WithBrokenAdler(const Bytes& png) {
+    Bytes out = png;
+    size_t pos = 8, lastData = 0, lastLen = 0;   // past the 8-byte signature
+    while (out.size() - pos >= 12) {
+        const uint32_t len = Be32(out.data() + pos);
+        if (len > out.size() - pos - 12) break;
+        if (std::memcmp(out.data() + pos + 4, "IDAT", 4) == 0) {
+            lastData = pos + 8;
+            lastLen = len;
+        }
+        pos += 12 + static_cast<size_t>(len);
+    }
+    if (lastLen == 0) return out;
+    out[lastData + lastLen - 1] ^= 1;
+    Be32Into(out.data() + lastData + lastLen, coop::net::Crc32(out.data() + lastData - 4, 4 + lastLen));
+    return out;
 }
 
 void TestFormat(const std::function<void(bool, const char*)>& check) {
@@ -225,7 +258,26 @@ void TestFormat(const std::function<void(bool, const char*)>& check) {
 
     Bytes cut(png.begin(), png.end() - 5);
     check(Format(key, cut.data(), cut.size(), facts, ask, none) == FormatResult::Grammar && !none, "a picture cut short is refused");
-    check(held.Count(ue_wrap::log::Level::Warn) == 5, "each of the five refusals said its rule once");
+    // Bytes that pass the walk and hash to the id asked for, and still do not decode: the decode's own reason is told, and the
+    // kind's result is the grammar's.
+    const Bytes broken = WithBrokenAdler(png);
+    Expected brokenAsk;
+    brokenAsk.set = true;
+    check(coop::net::Sha256(broken.data(), broken.size(), brokenAsk.id), "the hash of the picture with a broken Adler-32 is taken");
+    check(Format(PrefixOf(IdOf(brokenAsk)), broken.data(), broken.size(), facts, brokenAsk, none) == FormatResult::Grammar && !none &&
+              held.Holds("Adler-32"),
+          "bytes that pass the walk and the hash but do not decode are refused with the decode's reason, and nothing is landed");
+
+    // What each reason the decode gives becomes at the kind's format.
+    check(ResultOf(PD::Refusal::Header) == FormatResult::AllowList, "a header outside the layout is an allow-list refusal");
+    check(ResultOf(PD::Refusal::Size) == FormatResult::Dimensions, "a side outside 1 to 1024 is a dimensions refusal");
+    bool restAreGrammar = true;
+    for (const PD::Refusal r : {PD::Refusal::Signature, PD::Refusal::Grammar, PD::Refusal::Zlib, PD::Refusal::Adler, PD::Refusal::Bomb,
+                                PD::Refusal::Short, PD::Refusal::Trailing, PD::Refusal::Filter, PD::Refusal::Memory})
+        restAreGrammar = restAreGrammar && ResultOf(r) == FormatResult::Grammar;
+    check(restAreGrammar, "every other reason the decode gives is a grammar refusal");
+
+    check(held.Count(ue_wrap::log::Level::Warn) == 6, "each of the six refusals said its rule once");
 }
 
 }  // namespace

@@ -24,6 +24,14 @@ uint32_t Be32(const uint8_t* p) {
 
 bool IsType(const uint8_t* type, const char (&name)[5]) { return std::memcmp(type, name, 4) == 0; }
 
+// Two bytes of header whose check bits divide by 31, no preset dictionary, and the deflate method (RFC 1950 section 2.2); the
+// same three tests miniz makes (tinfl_decompress, TINFL_FLAG_PARSE_ZLIB_HEADER).
+bool ZlibHeaderOk(const std::vector<uint8_t>& stream) {
+    if (stream.size() < 2) return false;
+    const unsigned cmf = stream[0], flg = stream[1];
+    return (cmf * 256 + flg) % 31 == 0 && (flg & 0x20) == 0 && (cmf & 0x0F) == 8;
+}
+
 int Paeth(int a, int b, int c) {
     const int p = a + b - c;
     const int pa = std::abs(p - a), pb = std::abs(p - b), pc = std::abs(p - c);
@@ -118,6 +126,8 @@ Refusal Decode(const uint8_t* png, size_t len, Image& out) {
         // on each row: more output than that is refused where it would be written.
         const size_t stride = static_cast<size_t>(w) * kBytesPerPixel;
         const size_t rawBytes = static_cast<size_t>(h) * (1 + stride);
+        // The zlib header is judged before the output buffer (up to 4 MiB, zero-filled) exists: the inflater's own rule for it.
+        if (!ZlibHeaderOk(idat)) return Refusal::Zlib;
         std::vector<uint8_t> raw(rawBytes);
         tinfl_decompressor inflater;
         tinfl_init(&inflater);

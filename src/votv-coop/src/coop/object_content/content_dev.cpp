@@ -153,13 +153,14 @@ bool SendRaw(int slot, Kind kind, Key key, uint32_t metaRev, std::vector<uint8_t
 bool HostAnnounce(int slot, Kind kind, Key key, uint32_t rev) {
     const Adapter* const a = Find(kind);
     wchar_t claimKey[48];
-    if (!detail::IsHost() || !a || !a->claimKeyOf(key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) return false;
+    if (!detail::IsHost() || !a || !Announces(*a) || !a->claimKeyOf(key, claimKey, sizeof(claimKey) / sizeof(claimKey[0]))) return false;
     coop::device_occupancy::AnnounceRev(slot, claimKey, rev);
     return true;
 }
 
 uint32_t ForceBump(Kind kind, Key key) {
-    if (!detail::IsHost()) return 0;
+    const Adapter* const a = Find(kind);
+    if (!detail::IsHost() || !a || !Announces(*a)) return 0;   // a kind with no claim key has no revision to announce
     const detail::BoardKey b{kind, key};
     const uint32_t rev = detail::state::Bump(b);
     detail::state::MarkChanged(b, -1);
