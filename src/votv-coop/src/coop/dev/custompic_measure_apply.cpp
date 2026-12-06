@@ -13,6 +13,7 @@
 #include "custompic_measure_detail.h"
 
 #include "ue_wrap/actors/main_gamemode_pictures.h"
+#include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -36,6 +37,7 @@ namespace WB = ue_wrap::whiteboard_draw;
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 namespace MGP = ue_wrap::main_gamemode_pictures;
+namespace PP = ue_wrap::picture_pieces;
 
 constexpr float kDegToRad = 3.14159265358979f / 180.f;
 constexpr float kAheadCm = 200.f;                 // the poster stands this far in front of the camera
@@ -54,7 +56,7 @@ uint64_t g_since = 0;
 ue_wrap::GcPin g_pin;           // the decoded texture
 ue_wrap::CachedObjRef g_poster;
 R::FName g_name{};
-int32_t g_offFilename = -1, g_offDynmat = -1;
+int32_t g_offDynmat = -1;
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -107,9 +109,7 @@ void SayTex(const char* fact, void* mat) {
 // poster_C::setPoster by the dispatch an instance of its class would make (poster_c_C declares none of its own).
 bool Paint() {
     void* const poster = g_poster.Get();
-    void* const fn = poster ? R::FindDispatchFunction(R::ClassOf(poster), L"setPoster", nullptr) : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && ue_wrap::Call(poster, f);
+    return poster && PP::Paint(poster, PP::Piece::Poster);
 }
 
 // The texture and then the name onto the end of the gamemode's `posters` and `filenames_posters`.
@@ -178,9 +178,8 @@ int Spawn() {
     if (!poster) return Abort("SpawnActor of poster_c_C returned no actor");
     g_poster.Set(poster);
     g_offDynmat = R::FindPropertyOffset(R::ClassOf(poster), L"dynmat");
-    g_offFilename = R::FindPropertyOffset(R::ClassOf(poster), L"filename");
     Fact("cp.apply.poster", "poster_c_C spawned %.0f uu in front of the camera (%s)", kAheadCm, how);
-    if (g_offDynmat < 0 || g_offFilename < 0) return Abort("poster_C has no dynmat or filename property");
+    if (g_offDynmat < 0) return Abort("poster_C has no dynmat property");
     g_since = Now();
     g_ph = Ph::WaitMat;
     return 0;
@@ -206,7 +205,15 @@ int Apply() {
     void* const mat = Material();
     SayTex("cp.apply.tex_before", mat);
     if (!AppendBoth()) return Abort("the append to the gamemode's lists failed");
-    std::memcpy(static_cast<uint8_t*>(g_poster.Get()) + g_offFilename, &g_name, sizeof(g_name));
+    void* const poster = g_poster.Get();
+    if (!PP::WriteFilename(poster, g_name)) return Abort("the poster's `filename` did not resolve as a picture piece's");
+    PP::Piece piece = PP::Piece::Poster;
+    MGP::List list = MGP::List::Posters;
+    if (PP::PieceOf(poster, piece) && PP::ListOf(poster, piece, list))
+        Fact("cp.apply.piece", "reads the %s list, its custom flag is %s", list == MGP::List::Posters ? "`posters`" : "NOT the posters",
+             PP::TakesCustom(poster, piece) ? "set" : "NOT set");
+    else
+        Skipped("cp.apply.piece", "the poster is not one of the picture pieces, or reads no list");
     const bool painted = Paint();
     Fact("cp.apply.painted", "%s", painted ? "setPoster ran" : "setPoster did not run");
     if (painted) SayTex("cp.apply.tex", mat);
@@ -275,7 +282,6 @@ int Gate() {
 PosterInfo ThePoster() {
     PosterInfo p;
     p.actor = g_poster.Alive() ? g_poster.Get() : nullptr;
-    p.offFilename = g_offFilename;
     p.appended = g_pin.Raw();
     p.name = g_name;
     return p;

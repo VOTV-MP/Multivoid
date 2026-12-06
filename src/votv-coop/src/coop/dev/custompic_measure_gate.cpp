@@ -16,6 +16,7 @@
 
 #include "custompic_measure_detail.h"
 
+#include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
@@ -29,13 +30,12 @@
 #include <string>
 #include <vector>
 
-UE_FACT_FN(kRowSetPoster, "dev.custompic_measure", L"poster_C", L"setPoster", Declared);
-
 namespace coop::dev::custompic_measure::detail {
 namespace {
 
 namespace SG = ue_wrap::script_gate;
 namespace R = ue_wrap::reflection;
+namespace PP = ue_wrap::picture_pieces;
 
 constexpr int kTag = 0x4347;   // the watch's tag ("CG"): only this drill registers it
 constexpr const char* kOwed[] = {"cp.gate.control.tex", "cp.gate.cancel.tex", "cp.gate.cancel.bproute", "cp.gate.swap.tex",
@@ -47,7 +47,6 @@ enum class Ph : uint8_t { Install, Settle, Run, Done };
 Ph g_ph = Ph::Install;
 Mode g_mode = Mode::Off;
 void* g_target = nullptr;            // the spawned poster: the watch acts on no other object
-int32_t g_offFilename = -1;
 R::FName g_swapName{};               // the name the body is shown under SWAP: the appended texture's
 std::vector<R::FName> g_saved;       // the names PRE replaced, innermost last
 int g_pre = 0, g_post = 0, g_cancels = 0;
@@ -68,17 +67,8 @@ std::string Narrow(const std::wstring& w) {
 
 std::string NameText(const R::FName& n) { return Narrow(R::ToString(n)); }
 
-bool ReadName(void* actor, R::FName& out) {
-    if (!actor || g_offFilename < 0 || !R::IsLive(actor)) return false;
-    std::memcpy(&out, static_cast<const uint8_t*>(actor) + g_offFilename, sizeof(out));
-    return true;
-}
-
-bool WriteName(void* actor, const R::FName& in) {
-    if (!actor || g_offFilename < 0 || !R::IsLive(actor)) return false;
-    std::memcpy(static_cast<uint8_t*>(actor) + g_offFilename, &in, sizeof(in));
-    return true;
-}
+// The row the watch is on: poster_C's paint function, the picture pieces' own row.
+const ue_wrap::facts::Function& Row() { return PP::PaintRow(PP::Piece::Poster); }
 
 SG::Verdict OnPre(const SG::Call& c) {
     if (c.object != g_target || g_mode == Mode::Off) return SG::Verdict::Run;
@@ -90,9 +80,9 @@ SG::Verdict OnPre(const SG::Call& c) {
         return SG::Verdict::Cancel;
     }
     R::FName cur{};
-    if (ReadName(c.object, cur)) {
+    if (PP::ReadFilename(c.object, cur)) {
         g_saved.push_back(cur);
-        WriteName(c.object, g_swapName);
+        PP::WriteFilename(c.object, g_swapName);
     }
     return SG::Verdict::Run;
 }
@@ -101,9 +91,9 @@ void OnPost(const SG::Call& c) {
     if (c.object != g_target || g_mode != Mode::Swap) return;
     ++g_post;
     R::FName cur{};
-    if (ReadName(c.object, cur)) g_bodySaw = NameText(cur);
+    if (PP::ReadFilename(c.object, cur)) g_bodySaw = NameText(cur);
     if (!g_saved.empty()) {
-        WriteName(c.object, g_saved.back());
+        PP::WriteFilename(c.object, g_saved.back());
         g_saved.pop_back();
     }
     if (g_reenter) {
@@ -134,23 +124,23 @@ bool BlueprintRoute(void* actor, const R::FName& name) {
 void Cancel(const PosterInfo& p, const R::FName& unlisted, const R::FName& unlisted2) {
     // The body alone: no watch mode, a name no list holds.
     g_mode = Mode::Off;
-    WriteName(p.actor, unlisted);
+    PP::WriteFilename(p.actor, unlisted);
     PosterPaint();
     void* tex = nullptr;
     Fact("cp.gate.control.tex", "%s (the body alone, a name no list holds: what the cancel is saved from)",
          PosterTex(tex) ? TexClass(tex) : "UNMEASURABLE");
-    WriteName(p.actor, p.name);
+    PP::WriteFilename(p.actor, p.name);
     PosterPaint();   // the appended texture back on the material
 
     g_mode = Mode::Cancel;
     const int cancels0 = g_cancels;
-    WriteName(p.actor, unlisted);
+    PP::WriteFilename(p.actor, unlisted);
     const bool ran = PosterPaint();
     Fact("cp.gate.cancel.tex", "%s (setPoster %s, %d cancel(s))", Against(p).c_str(), ran ? "ran" : "did not run", g_cancels - cancels0);
 
     // The Blueprint route, with the texture put back first so a cancel is a thing that can be read.
     g_mode = Mode::Off;
-    WriteName(p.actor, p.name);
+    PP::WriteFilename(p.actor, p.name);
     PosterPaint();
     g_mode = Mode::Cancel;
     g_sawCall = false;
@@ -161,7 +151,7 @@ void Cancel(const PosterInfo& p, const R::FName& unlisted, const R::FName& unlis
         return;
     }
     R::FName after{};
-    ReadName(p.actor, after);
+    PP::ReadFilename(p.actor, after);
     Fact("cp.gate.cancel.bproute", "%s (%d cancel(s); `filename` after is %s)", Against(p).c_str(), g_cancels - cancels1,
          NameText(after).c_str());
     if (!g_sawCall) Fact("cp.gate.cancel.bproute_caller", "none (the gate never saw setPoster on this route)");
@@ -174,11 +164,11 @@ void Swap(const PosterInfo& p, const R::FName& host) {
     g_swapName = p.name;
     g_saved.clear();
     PosterClearTex();
-    WriteName(p.actor, host);
+    PP::WriteFilename(p.actor, host);
     const int pre0 = g_pre, post0 = g_post;
     const bool ran = PosterPaint();
     R::FName after{};
-    ReadName(p.actor, after);
+    PP::ReadFilename(p.actor, after);
     void* tex = nullptr;
     Fact("cp.gate.swap.tex", "%s (setPoster %s, %d PRE, %d POST; the body saw `filename` = %s)",
          PosterTex(tex) ? TexClass(tex) : "UNMEASURABLE", ran ? "ran" : "did not run", g_pre - pre0, g_post - post0,
@@ -191,14 +181,14 @@ void Reenter(const PosterInfo& p, const R::FName& host) {
     g_swapName = p.name;
     g_saved.clear();
     PosterClearTex();
-    WriteName(p.actor, host);
+    PP::WriteFilename(p.actor, host);
     g_innerRan = false;
     g_reenter = true;
     const int pre0 = g_pre, post0 = g_post;
     const bool ran = PosterPaint();
     g_reenter = false;
     R::FName after{};
-    ReadName(p.actor, after);
+    PP::ReadFilename(p.actor, after);
     void* tex = nullptr;
     const bool read = PosterTex(tex);
     std::string broke;
@@ -216,12 +206,11 @@ void Reenter(const PosterInfo& p, const R::FName& host) {
 
 void Legs() {
     const PosterInfo p = ThePoster();
-    if (!p.actor || !p.appended || p.offFilename < 0 || p.name.ComparisonIndex == 0) {
+    if (!p.actor || !p.appended || p.name.ComparisonIndex == 0) {
         SkipGate("M3 left no poster painted from the appended texture");
         return;
     }
     g_target = p.actor;
-    g_offFilename = p.offFilename;
     const R::FName unlisted = MakeName(L"cp_gate_unlisted.png"), unlisted2 = MakeName(L"cp_gate_unlisted2.png"),
                    host = MakeName(L"host_name.png");
     if (unlisted.ComparisonIndex == 0 || unlisted2.ComparisonIndex == 0 || host.ComparisonIndex == 0) {
@@ -235,7 +224,7 @@ void Legs() {
 }
 
 void Release() {
-    if (g_registered) SG::UnwatchName(kRowSetPoster, kTag, &OnPre, &OnPost);
+    if (g_registered) SG::UnwatchName(Row(), kTag, &OnPre, &OnPost);
     g_registered = false;
     if (g_held) SG::Release("custompic gate");
     g_held = false;
@@ -253,7 +242,7 @@ int StepGate() {
     case Ph::Install:
         SG::Acquire("custompic gate");
         g_held = true;
-        g_registered = SG::WatchName(kRowSetPoster, kTag, &OnPre, &OnPost);
+        g_registered = SG::WatchName(Row(), kTag, &OnPre, &OnPost);
         SG::ResolvePendingNames();
         g_since = ::GetTickCount64();
         if (!g_registered) {
@@ -266,10 +255,10 @@ int StepGate() {
         return 0;
     case Ph::Settle:
         SG::ResolvePendingNames();
-        if (!SG::NameWatchSettled(kRowSetPoster, kTag)) {
+        if (!SG::NameWatchSettled(Row(), kTag)) {
             if (::GetTickCount64() - g_since <= kWaitMs) return 0;
             SkipGate("the watch on poster_C::setPoster did not settle within 30 s");
-        } else if (!SG::NameWatchLive(kRowSetPoster, kTag)) {
+        } else if (!SG::NameWatchLive(Row(), kTag)) {
             SkipGate("the watch on poster_C::setPoster settled dead (the gate logged why)");
         } else {
             g_ph = Ph::Run;

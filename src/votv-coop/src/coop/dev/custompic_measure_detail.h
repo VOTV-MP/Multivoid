@@ -84,11 +84,10 @@ int StepCapture(void* world, Capture& s1024);
 // same poster (custompic_measure_gate.cpp). 0 while it runs, 1 when every fact is said.
 int StepApply(void* world, const Capture& s1024);
 
-// The spawned poster as the gate leg needs it: the actor, where its `filename` sits, the texture appended for it and the name
-// the lists hold it under. The helpers read and paint the same poster M3 painted.
+// The spawned poster as the gate leg needs it: the actor, the texture appended for it and the name the lists hold it under.
+// The helpers read and paint the same poster M3 painted.
 struct PosterInfo {
     void* actor = nullptr;
-    int32_t offFilename = -1;
     void* appended = nullptr;
     ue_wrap::reflection::FName name{};
 };
