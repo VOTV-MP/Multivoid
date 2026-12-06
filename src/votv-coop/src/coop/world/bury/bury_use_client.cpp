@@ -414,6 +414,22 @@ uint32_t SendFill(uint32_t holeId, uint32_t ballEid) {
     return id;
 }
 
+uint32_t SendUseCarried(uint32_t holeId, uint32_t eid) {
+    Pending* const entry = EntryForAsk();
+    if (!entry) {
+        SayTableFull();
+        return 0;
+    }
+    const uint32_t id = SendUseCarriedOf(holeId, eid);
+    if (id != 0) {
+        *entry = Pending{};
+        entry->id = id;
+        entry->sentMs = N::NowMs();
+        entry->carried = true;
+    }
+    return id;
+}
+
 uint32_t FillsAsked() { return g_fills; }
 
 void SetAnswerHook(AnswerHook hook) { g_answerHook = hook; }

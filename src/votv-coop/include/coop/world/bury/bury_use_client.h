@@ -52,6 +52,8 @@ void OnDisconnect();
 // own included. A hook told of each admitted answer to this client's use or fill, before the lane acts on it.
 uint32_t SendUse(uint32_t holeId, const ue_wrap::save_record::SaveRecord& record);
 uint32_t SendFill(uint32_t holeId, uint32_t ballEid);
+// The same for a use with a held dirtball, by the ball's prop eid: the bury drill's barrier ask of the hole the host never gave.
+uint32_t SendUseCarried(uint32_t holeId, uint32_t eid);
 uint32_t FillsAsked();
 using AnswerHook = void (*)(uint32_t requestId, bool consumed, uint8_t reason);
 void SetAnswerHook(AnswerHook hook);

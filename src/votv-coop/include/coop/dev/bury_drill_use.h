@@ -16,11 +16,11 @@ namespace coop::dev::bury_drill_use {
 
 // The arms:
 //   fill        a dirtball in the hand, the hole's own playerUsedOn (the call mainPlayer makes on what it looks at). The verb is asked of the
-//               host (BuryAsk Use, the item's record behind it), which runs it with a copy in the puppet's hand. At the hole's end here
-//               the arm asks a use of a hole the host never gave: the host's answer to it follows its Consumed on the ordered lane, and
-//               is the point where the hand is judged. PASS when the dirtball is gone from the hand (the host's Consumed); FAIL when it
-//               is still there, or no Consumed came. A refusal of the real use is INVALID, naming its reason. Red bury_consumed_off:
-//               the host takes the item and never answers.
+//               host (BuryAsk UseCarried, no record), which runs it with its own ball in the puppet's hand. At the hole's end the arm
+//               asks the same of a hole the host never gave: its answer follows the host's Consumed on the ordered lane, and is the
+//               point where the hand is judged. PASS when the dirtball is gone from the hand and the host said Consumed; FAIL when it
+//               is still there, or no Consumed came. A refusal of the real use is INVALID, naming its reason (hand: no drive of the
+//               client moves the ball on the host). Red bury_consumed_off: the host takes the ball and never answers.
 //   fill_thrown a dirtball thrown into the hole copy with the game's own throwHoldingProp, the camera turned to the hole. The ball is a
 //               host prop (HostOfferItem) that the client walks to and takes with the game's own hold, never a carry-only item. The client's
 //               overlap is cancelled and asks the host (BuryAsk Fill) when the thrown ball is a host prop it mirrors; the host's own

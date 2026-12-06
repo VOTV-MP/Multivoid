@@ -27,7 +27,6 @@
 #include "harness/autotest/peer_signal.h"
 
 #include "ue_wrap/actors/prop.h"
-#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -40,7 +39,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
-#include <optional>
 #include <string>
 
 namespace coop::dev::bury_drill_use {
@@ -115,7 +113,6 @@ std::shared_ptr<DR::BackgroundWalk> g_walk;   // the director's walk to the item
 ue_wrap::CachedObjRef g_targetActor, g_ball;   // g_ball: the actor that left the hand at the throw
 ue_wrap::FVector g_targetAt{};
 MW::MoundWalk g_mounds;                    // the director's walk up to a mound, whose ground the dig takes
-ue_wrap::save_record::SaveRecord g_record;   // fill: the held item's record, which the barrier ask carries
 
 const char* ArmName() { return g_mode == Mode::Fill ? "fill" : g_mode == Mode::FillThrown ? "fill_thrown" : "bury"; }
 const wchar_t* ItemClass() { return g_mode == Mode::Bury ? L"prop_paper_C" : L"prop_dirtball_C"; }
@@ -201,8 +198,8 @@ const char* ReasonName(uint8_t reason) {
 void JudgeFill() {
     void* const held = HC::LocalHeld();
     const bool inHand = held && R::IsLive(held);
-    if (g_consumed && !inHand) return Say(RV::Outcome::Pass, "the hole ended on both peers and the dirtball is gone from the client's hand (the host's Consumed)");
-    if (inHand) return Say(RV::Outcome::Fail, "the hole ended and the dirtball is still in the client's hand when the host's next answer came: its Consumed did not destroy it");
+    if (g_consumed && !inHand) return Say(RV::Outcome::Pass, "the hole ended on both peers, the host said Consumed and the dirtball is gone from the client's hand");
+    if (inHand) return Say(RV::Outcome::Fail, "the hole ended and the dirtball is still in the client's hand when the host's next answer came: the host's destroy of its ball did not reach it");
     Say(RV::Outcome::Fail, "the hole ended and the hand is empty, but no Consumed came before the host's next answer");
 }
 
@@ -366,17 +363,12 @@ void HoldWait() {
 void Hand() {
     void* const held = HC::LocalHeld();
     if (!held) return;
-    // The hand lane announces only a prop_C descendant. A clump (prop_dirtball_C, a garbageClump AActor) is carried by the trash lane and has
-    // nothing to announce: fill_thrown goes on, since the host's fill ask reads no hand; the fill arm's use is judged against the hand lane.
+    // The hand lane announces only a prop_C descendant. A dirtball (prop_dirtball_C, a garbageClump AActor) has nothing to announce: the fill
+    // arm's use of it is the lane's UseCarried ask, which names the ball by its prop eid and carries no record, and fill_thrown's ask reads no hand.
     if (ue_wrap::prop::IsDescendantOfProp(held)) {
         if (!coop::hand_item::OwnAnnounced(ItemClass())) return;
-    } else if (g_mode == Mode::Fill) {
-        return Say(RV::Outcome::Invalid, "a held clump is not a hand-carry item: the use-by-hand fill of a dirtball is an open lane question");
-    }
-    if (g_mode == Mode::Fill) {   // the barrier ask at the hole's end carries this item's record
-        std::optional<HC::Capture> cap = HC::CaptureHeld(held);
-        if (!cap) return Say(RV::Outcome::Invalid, "the held dirtball has no record the lane would send");
-        g_record = cap->record;
+    } else if (g_mode == Mode::Fill && !DU::IsDirtball(held)) {
+        return Say(RV::Outcome::Invalid, "the held actor is neither a hand-carry item nor a dirtball the hole's verb takes");
     }
     StartWalk(g_stand, kBackReachCm, true, nullptr);
     UE_LOGI("bury-drill: %s: the client walks back to its stand at %.0f %.0f %.0f with the item in its hand", ArmName(), static_cast<double>(g_stand.X),
@@ -421,7 +413,7 @@ void Act(void* me) {
 // answered after that Consumed, so its answer (OnAnswer) is the point after which the hand cannot change: no tick count stands in for it.
 void WaitFill() {
     if (!g_goneSeen || g_barrierId != 0) return;
-    g_barrierId = BUC::SendUse(kNoHoleId, g_record);
+    g_barrierId = BUC::SendUseCarried(kNoHoleId, g_itemEid);
     if (g_barrierId == 0) return Say(RV::Outcome::Invalid, "the barrier ask was not sent");
     AddOwnAsk(g_barrierId);
 }
@@ -514,7 +506,6 @@ void OnDisconnect() {
     detail::ResetHost();
     g_targetActor.Reset();
     g_ball.Reset();
-    g_record = ue_wrap::save_record::SaveRecord{};
 }
 
 }  // namespace coop::dev::bury_drill_use
