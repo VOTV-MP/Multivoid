@@ -352,5 +352,7 @@ void TestSenderFaults(Checker& check);
 void TestMisbehaviour(Checker& check);
 void TestThreaded(Checker& check);
 void TestCoalesce(Checker& check);
+// The encode job's scenario (bulk_selftest_encode.cpp).
+void TestEncode(Checker& check);
 
 }  // namespace coop::net::bulk::selftest

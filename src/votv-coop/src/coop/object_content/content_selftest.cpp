@@ -6,6 +6,7 @@
 
 #include "coop/object_content/content_detail.h"
 
+#include "coop/net/bulk/picture_encode.h"
 #include "coop/net/crc32.h"
 #include "coop/net/net_clock.h"
 #include "coop/object_content/formats/png.h"
@@ -229,6 +230,37 @@ void TestPngDecode(Checker& check) {
           "a chunk other than IDAT is refused");
     check(decode(Bytes(64, 0x41)) == R::Signature, "bytes that are not a PNG are refused");
     check(D::Decode(nullptr, 0, got) == R::Signature && got.rgba.empty(), "no bytes are refused and leave nothing");
+}
+
+// The host's encode and the client's decode meet: what the worker makes passes the walk and decodes to the pixels it was given.
+void TestEncodeMeetsDecode(Checker& check) {
+    constexpr int32_t kW = 40, kH = 30;
+    coop::net::bulk::EncodeJob job;
+    job.width = kW;
+    job.height = kH;
+    job.pixels.resize(static_cast<size_t>(kW) * kH * 4);
+    uint32_t s = 4242;
+    for (uint8_t& b : job.pixels) {
+        s = s * 1664525u + 1013904223u;
+        b = static_cast<uint8_t>(s >> 24);
+    }
+    const coop::net::bulk::EncodeResult made = coop::net::bulk::ProcessEncode(job);
+    check(made.Ok() && made.png, "a 40 x 30 picture is encoded");
+    if (!made.Ok() || !made.png) return;
+    ObjectFacts facts;
+    facts.width = static_cast<uint32_t>(kW);
+    facts.height = static_cast<uint32_t>(kH);
+    facts.boundBytes = static_cast<uint32_t>(coop::net::bulk::kEncodeMaxBytes);
+    check(formats::WalkPng(made.png->data(), made.png->size(), facts) == FormatResult::Ok, "the encoded PNG passes the strict walk");
+    formats::png_decode::Image img;
+    check(formats::png_decode::Decode(made.png->data(), made.png->size(), img) == formats::png_decode::Refusal::None &&
+              img.width == kW && img.height == kH,
+          "the encoded PNG decodes at its own size");
+    bool same = img.rgba.size() == job.pixels.size();
+    for (size_t i = 0; same && i + 4 <= img.rgba.size(); i += 4)
+        same = img.rgba[i] == job.pixels[i + 2] && img.rgba[i + 1] == job.pixels[i + 1] && img.rgba[i + 2] == job.pixels[i] &&
+               img.rgba[i + 3] == job.pixels[i + 3];
+    check(same, "the decode gives back the readback's pixels, the blue and red swapped to RGBA");
 }
 
 void TestRevisions(Checker& check) {
@@ -459,6 +491,7 @@ bool RunSelftestBody() {
     Checker check;
     TestPngWalk(check);
     TestPngDecode(check);
+    TestEncodeMeetsDecode(check);
     TestRevisions(check);
     TestAnnounceHold(check);
     TestAdmitFacts(check);

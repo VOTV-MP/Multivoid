@@ -4,9 +4,10 @@
 // the raw bytes, then the type's Validate. A SEND job takes a whole stream before its Begin: the CRC, and the
 // deflate (miniz level 1) when the type allows it and the deflated form is worth sending.
 //
-// Two queues: receive jobs first (lowest priority number first, FIFO within one, so the Save goes before a
-// Picture), then send jobs the same way. Each queue is bounded by the open streams (one per type per connection each
-// way). A job catches every exception: bad_alloc is Busy, anything else a sink refusal. The Session owns the worker:
+// Three queues: receive jobs first (lowest priority number first, FIFO within one, so the Save goes before a
+// Picture), then send jobs the same way, then ENCODE jobs (coop/net/bulk/picture_encode.h), which run only when no
+// receive, send or discard waits. Receive and send are bounded by the open streams (one per type per connection
+// each way). A job catches every exception: bad_alloc is Busy, anything else a sink refusal. The Session owns the worker:
 // Start in Session::Start, Stop in Session::Stop. Stop sets the stop flag, wakes the thread and JOINS it: the running
 // job finishes, queued jobs do not run and are destroyed there; the receiver and sender then end the streams those
 // jobs stood for (their EndAll). No bulk object may be destroyed before the worker is stopped: a finishing job calls
@@ -15,6 +16,7 @@
 #pragma once
 
 #include "coop/net/bulk/bulk_types.h"
+#include "coop/net/bulk/picture_encode.h"
 
 #include <atomic>
 #include <condition_variable>
@@ -83,6 +85,10 @@ public:
 
     void SubmitReceive(ReceiveJob&& job);
     void SubmitSend(SendJob&& job);
+    // An encode job: it waits behind every receive and send job. Its result is posted for the game thread to take.
+    void SubmitEncode(EncodeJob&& job);
+    // The oldest finished encode result, false when none: the game thread drains it each tick. Stop drops the ones not taken.
+    bool TakeEncoded(EncodeResult& out);
     // A large buffer to free off the caller's thread (the game thread's tick, the net thread): taken only when it is at
     // least kDiscardMinBytes and the worker is running; otherwise it stays with the caller.
     void Discard(Bytes&& buffer);
@@ -91,7 +97,7 @@ public:
     // never started (the selftest drives the record machine with it, so each result lands at a fixed moment).
     bool RunOne();
 
-    // Jobs queued or running (a buffer to discard is not a job).
+    // Jobs queued or running, encode jobs included (a buffer to discard and a result not yet taken are not jobs).
     size_t Pending() const;
 
 private:
@@ -103,6 +109,8 @@ private:
     std::condition_variable cv_;
     std::deque<ReceiveJob>  receive_;
     std::deque<SendJob>     send_;
+    std::deque<EncodeJob>   encode_;
+    std::deque<EncodeResult> encoded_;
     std::deque<Bytes>       garbage_;
     std::thread             thread_;
     bool                    stop_ = false;

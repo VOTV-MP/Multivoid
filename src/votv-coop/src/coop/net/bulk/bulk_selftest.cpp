@@ -607,6 +607,7 @@ bool RunSelftestBody() {
         Scenario(held, check, "bulk selftest: threaded", TestThreaded);
         Scenario(held, check, "bulk selftest: coalesce", TestCoalesce);
         Scenario(held, check, "bulk selftest: picture type", TestPictureType);
+        Scenario(held, check, "bulk selftest: picture encode", TestEncode);
     }
     const long long ms = std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - started).count();
     if (check.pass == check.total) {

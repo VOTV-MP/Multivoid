@@ -741,8 +741,10 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/bulk/bulk_receive_drain.cpp
     src/coop/net/bulk/bulk_send.cpp
     src/coop/net/bulk/bulk_worker.cpp
+    src/coop/net/bulk/picture_encode.cpp
     src/coop/net/bulk/bulk_selftest.cpp
     src/coop/net/bulk/bulk_selftest_send.cpp
+    src/coop/net/bulk/bulk_selftest_encode.cpp
     src/coop/net/session_voice.cpp
     src/coop/net/join_wire.cpp
     src/ue_wrap/core/log.cpp
