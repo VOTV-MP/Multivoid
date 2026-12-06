@@ -4,7 +4,10 @@
 // joins an ask to its tail by (slot, request id), judges, and runs the game's own body. A fill is judged at its ask: the hole already gone
 // is counted and unanswered (the host's own physics filled it first); a ball eid naming no living prop is Refused(dead), a prop that does not
 // fill a hole Refused(dead), a ball more than 300 cm from the hole or from the puppet Refused(far); on a pass the hole's own box overlap
-// runs with the host's copy of the ball. Gameplay layer (principle 7); game thread.
+// runs with the host's copy of the ball. A use with a held dirtball (UseCarried: the hole id and the ball's prop eid, no tail) is judged in
+// a use's order, with the ball a living prop_dirtball_C and remote_prop::IsDrivenBy(ball, sender) the hand test (Refused(hand), said once
+// with what the drive table shows); it runs with the ball as the puppet's holding_actor, restored on every path, and the ball gone answers
+// Consumed, its end reaching the client as the prop lane's. Gameplay layer (principle 7); game thread.
 
 #pragma once
 

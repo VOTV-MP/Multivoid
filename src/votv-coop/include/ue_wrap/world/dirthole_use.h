@@ -9,6 +9,11 @@
 
 namespace ue_wrap::dirthole_use {
 
+// Whether `actor` is a prop_dirtball_C (or of a class below it): the one actor the hole's own verb fills it with when the player holds it
+// (dirthole.cpp:696 casts the held actor to that class). A garbageClump of chipType 9, which a dirt pile's grab yields, is not one: it
+// fills a hole through the box overlap alone. False for null. Game thread.
+bool IsDirtball(void* actor);
+
 // Whether `actor` is what a hole's box overlap ends the hole on (the overlap branch of dirthole.cpp's ubergraph): a prop_dirtball_C, or a garbage clump of chipType
 // 9. False for null, and for an actor of any other class. Game thread.
 bool FillsHole(void* actor);

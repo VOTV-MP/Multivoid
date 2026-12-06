@@ -55,8 +55,9 @@ struct Pending {
     uint32_t id = 0;       // 0: the entry is free
     uint64_t sentMs = 0;   // a use's: when it was asked
     bool fill = false;
+    bool carried = false;  // a use with a held dirtball: no item pledged, the ball is the host's and its end crosses by the prop lane
     uint32_t holeId = 0;   // a fill's hole
-    ue_wrap::CachedObjRef ball;   // a fill's ball: one overlap of a ball and a hole asks once, while its request is open
+    ue_wrap::CachedObjRef ball;   // a fill's ball (one overlap of a ball and a hole asks once, while its request is open); a carried use's
     HC::Pledge pledge;     // a use's held item; empty for a fill
 };
 
@@ -70,7 +71,9 @@ R::ParamOffset g_playerOff{L"player"};
 R::ParamOffset g_otherOff{L"OtherActor"};
 uint32_t g_uses = 0, g_fills = 0, g_notLocal = 0, g_emptyHand = 0, g_noCapture = 0, g_linkRefused = 0, g_noEid = 0, g_fillOff = 0;
 uint32_t g_consumed = 0, g_refusedShown = 0, g_unknown = 0, g_inFlight = 0, g_tableFull = 0, g_pledgeGone = 0, g_ttlDropped = 0;
+uint32_t g_carriedUses = 0, g_carriedNoEid = 0;
 bool g_notLocalSaid = false, g_noCaptureSaid = false, g_noEidSaid = false, g_inFlightSaid = false, g_tableFullSaid = false;
+bool g_carriedNoEidSaid = false;
 AnswerHook g_answerHook = nullptr;   // the hostile drill's and the bury drill's
 OverlapHook g_overlapHook = nullptr;   // the bury drill's fill_thrown arm
 AskHook g_askHook = nullptr;   // the bury drill: the ids of the asks it caused
@@ -112,10 +115,10 @@ void SayTableFull() {
     UE_LOGW("bury: %zu uses of this client are still waiting for the host's word -- a new use or fill is not asked (counted, said once)", kPendingMax);
 }
 
-// A use's item pledged to an open request: the actor in the hand, which a second use must not ask for again.
+// A use's item pledged to an open request: the actor in the hand, which a second use must not ask for again (a carried use's is its ball).
 const Pending* UseOf(void* held) {
     for (const Pending& p : g_pending)
-        if (p.id != 0 && !p.fill && p.pledge.actor.Is(held)) return &p;
+        if (p.id != 0 && !p.fill && (p.carried ? p.ball.Is(held) : p.pledge.actor.Is(held))) return &p;
     return nullptr;
 }
 
@@ -150,6 +153,54 @@ uint32_t SendFillOf(uint32_t holeId, uint32_t eid) {
     return sent ? id : 0;
 }
 
+// One use with a held dirtball sent: the request id, or 0 when the link refused it. No record follows: the host's own ball is the item.
+uint32_t SendUseCarriedOf(uint32_t holeId, uint32_t eid) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    const uint32_t id = coop::bury_dig_client::NextRequestId();
+    N::BuryUseCarriedAskPayload p{};
+    p.op = N::bury_ask_op::kUseCarried;
+    p.requestId = id;
+    p.holeId = holeId;
+    p.eid = eid;
+    const bool sent = s && s->connected() && s->SendReliableToSlot(0, N::ReliableKind::BuryAsk, &p, sizeof(p));
+    ++g_carriedUses;
+    if (!sent) ++g_linkRefused;
+    return sent ? id : 0;
+}
+
+// The use of a hole copy with a held dirtball, a host prop this client mirrors and holds by the game's own hold: the ask names the ball
+// by its prop eid, and the host runs the hole's verb with its own ball in the puppet's hand.
+void AskUseCarried(uint32_t holeId, void* held) {
+    if (UseOf(held)) {   // one use of a ball at a time: the host's word on the first is awaited
+        ++g_inFlight;
+        return;
+    }
+    const uint32_t eid = coop::remote_prop::ResolveMirrorEidByActor(held, true);
+    if (eid == coop::element::kInvalidId || eid == 0) {   // the resolver answers kInvalidId for "no host prop"
+        ++g_carriedNoEid;
+        if (!g_carriedNoEidSaid) {
+            g_carriedNoEidSaid = true;
+            UE_LOGW("bury: the dirtball held for hole %u's use is no host prop this client mirrors -- the use is not asked (counted, said once)",
+                    holeId);
+        }
+        return;
+    }
+    Pending* const entry = EntryForAsk();
+    if (!entry) return SayTableFull();
+    const uint32_t id = SendUseCarriedOf(holeId, eid);
+    if (id == 0) {
+        UE_LOGW("bury: this client's use of hole %u with the held dirtball (prop %u) was not sent: the link took no ask", holeId, eid);
+        return;
+    }
+    UE_LOGI("bury: this client uses the held dirtball (prop %u) on hole %u: asked of the host as request %u", eid, holeId, id);
+    *entry = Pending{};
+    entry->id = id;
+    entry->sentMs = N::NowMs();
+    entry->carried = true;
+    entry->ball.Set(held);
+    if (g_askHook) g_askHook(id, holeId, nullptr);
+}
+
 // The asks of the host: the use of a hole copy with the held item, and the fill by a ball.
 void AskUse(uint32_t holeId) {
     void* const held = HC::LocalHeld();
@@ -157,6 +208,7 @@ void AskUse(uint32_t holeId) {
         ++g_emptyHand;
         return;
     }
+    if (DU::IsDirtball(held)) return AskUseCarried(holeId, held);   // a clump is no prop_C: it has no record to send
     if (UseOf(held)) {   // one use of an item at a time: the host's word on the first is awaited, and a second would bury it again
         ++g_inFlight;
         if (!g_inFlightSaid) {
@@ -227,7 +279,10 @@ void AskFill(uint32_t holeId, void* ball) {
     if (g_askHook) g_askHook(id, holeId, ball);
 }
 
-// The hole's own verb on a copy of the host's hole: cancelled, and asked of the host.
+// The hole's own verb on a copy of the host's hole: cancelled, and asked of the host. A clump carried by the trash channel (a dirt pile's
+// grab, a prop_garbageClump_C of chipType 9) is not asked here: the verb fills a hole only with a held prop_dirtball_C (dirthole.cpp:696),
+// so that clump fills through the box overlap (OnOverlapPre) and the Fill ask. The trash lane also takes the use press as a throw while
+// a clump is carried (trash_use_intercept.cpp:132-148), so this PRE does not fire for it.
 sg::Verdict OnUsedPre(const sg::Call& call) {
     if (!OnClient() || !call.object || !coop::net_pump::IsInAnnouncedWorld(call.object)) return sg::Verdict::Run;
     const uint32_t holeId = coop::bury_hole_client::IdOfCopy(call.object);
@@ -405,6 +460,10 @@ void OnConsumed(uint32_t requestId) {
         if (g_unknown++ == 0) UE_LOGW("bury: the host answered request %u as consumed, which was a fill, with no item -- dropped (counted, said once)", requestId);
         return;
     }
+    if (p.carried) {   // the ball is the host's own: its end reaches this client as the prop lane's destroy, which lets the hold go
+        ++g_consumed;
+        return;
+    }
     if (!p.pledge.actor.Get()) {   // the item pledged is already gone from this client: nothing is left to destroy
         if (g_pledgeGone++ == 0)
             UE_LOGW("bury: the host answered request %u as consumed, and the item this client pledged to it is already gone (used up or destroyed in "
@@ -430,16 +489,19 @@ bool OnRefused(const coop::bury_wire::Answer& answer) {
 }
 
 void OnDisconnect() {
-    if (g_uses != 0 || g_fills != 0 || g_notLocal != 0 || g_ttlDropped != 0)
+    if (g_uses != 0 || g_fills != 0 || g_notLocal != 0 || g_ttlDropped != 0 || g_carriedUses != 0 || g_carriedNoEid != 0)
         UE_LOGI("bury: this session this client asked %u use(s) and %u fill(s) of the host (%u refused by the link), %u use(s) with an empty hand, "
                 "%u whose item has no record, %u caller(s) that were not its player, %u ball(s) with no host prop, %u fill(s) held back by the red, "
                 "%u consumed, %u refused, %u answer(s) of no request of its own, %u use(s) cancelled for an item whose use was in flight, "
                 "%u ask(s) not made for want of an open-request entry, %u consumed whose pledged item was already gone, %u use(s) the host never "
-                "answered, freed at their time limit", g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
-                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown, g_inFlight, g_tableFull, g_pledgeGone, g_ttlDropped);
+                "answered, freed at their time limit; %u use(s) with a held dirtball asked, %u of them not asked for want of a host prop",
+                g_uses, g_fills, g_linkRefused, g_emptyHand, g_noCapture,
+                g_notLocal, g_noEid, g_fillOff, g_consumed, g_refusedShown, g_unknown, g_inFlight, g_tableFull, g_pledgeGone, g_ttlDropped,
+                g_carriedUses, g_carriedNoEid);
     g_uses = g_fills = g_notLocal = g_emptyHand = g_noCapture = g_linkRefused = g_noEid = g_fillOff = 0;
     g_consumed = g_refusedShown = g_unknown = g_inFlight = g_tableFull = g_pledgeGone = g_ttlDropped = 0;
-    g_notLocalSaid = g_noCaptureSaid = g_noEidSaid = g_inFlightSaid = g_tableFullSaid = false;
+    g_carriedUses = g_carriedNoEid = 0;
+    g_notLocalSaid = g_noCaptureSaid = g_noEidSaid = g_inFlightSaid = g_tableFullSaid = g_carriedNoEidSaid = false;
     for (Pending& p : g_pending) p = Pending{};
 }
 

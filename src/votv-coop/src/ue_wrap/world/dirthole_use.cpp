@@ -30,11 +30,15 @@ void* BodyOf(void* hole, const wchar_t* name) {
 
 }  // namespace
 
-bool FillsHole(void* actor) {
+bool IsDirtball(void* actor) {
     if (!actor || !PR::IsGarbageClump(actor)) return false;
     void* const dirtball = OI::ClassByName(L"prop_dirtball_C");
-    if (dirtball && PR::WalksToBase(R::ClassOf(actor), dirtball)) return true;
-    return PR::GetChipType(actor) == kChipTypeDirt;
+    return dirtball && PR::WalksToBase(R::ClassOf(actor), dirtball);
+}
+
+bool FillsHole(void* actor) {
+    if (IsDirtball(actor)) return true;
+    return actor && PR::IsGarbageClump(actor) && PR::GetChipType(actor) == kChipTypeDirt;
 }
 
 AtBox ActorAtBox(void* hole, void* actor, float toleranceUU) {

@@ -94,6 +94,13 @@ bool IsDrivenBy(void* actor, int slot) {
     return g_drives[slot].actor == actor;
 }
 
+void* DrivenActorOf(int slot) {
+    UE_ASSERT_GAME_THREAD("remote_prop::DrivenActorOf");
+    if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return nullptr;
+    void* const actor = g_drives[slot].actor;
+    return actor && R::IsLive(actor) ? actor : nullptr;
+}
+
 void* CarriedActorOfClassA(int slot, const wchar_t* base) {
     UE_ASSERT_GAME_THREAD("remote_prop::CarriedActorOfClassA");
     if (!base || slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return nullptr;

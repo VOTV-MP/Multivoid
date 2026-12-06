@@ -1,18 +1,18 @@
 // coop/world/bury/bury_use_client.h -- a client's use of a hole is an ask of the host, with its hand's item. A hole's own verb
-// (dirthole_C::playerUsedOn) fills it with a dirtball and buries any other item in it, reading the player's held actor and ending in
-// the destroy of that actor and of the hole. On a client the hole is a copy of the host's (coop/world/bury/bury_hole_client), whose
-// own end is the host's word, so the verb is cancelled there and the host runs it:
+// (dirthole_C::playerUsedOn) fills it with a dirtball and buries any other item in it, reading the player's held actor. On a client
+// the hole is a copy of the host's (coop/world/bury/bury_hole_client), whose end is the host's word, so the host runs the verb:
 //   the use: a script-gate PRE on playerUsedOn of a hole copy cancels the call and sends BuryAsk Use naming the host's hole id, then the
 //     held item's record (coop/player/hand_carry, BuryCarry chunks) under the same request id, and keeps the pledge. Only the local
 //     player's call is asked; any other caller of a copy on a client is cancelled and counted. One use of an item is in flight at a time,
 //     and the open requests are a table that never evicts a use's pledge (a use finding it full is not asked, said and counted).
+//     A held prop_dirtball_C (no record) is asked as UseCarried: the hole and the ball's prop eid; the host runs the verb with its own ball.
 //   the thrown fill: a PRE on the hole's box overlap event cancels it on a copy; a dirtball (or a chipType 9 clump) that is a host prop
 //     the client mirrors is asked as BuryAsk Fill naming the ball's prop eid, so a ball the host's own physics does not bring to the host's
 //     hole still fills it, once per ball and hole while its request is open. A ball with no host eid is counted and said.
 // The host answers Consumed (the verb took the item: the client destroys the item it pledged through the game's destroy, if its hand
 // still holds it) or Refused (the reason's fixed text is shown, none for a filter refusal, whose game hint already came through the
-// requester's scope, nor for a fill refused as far; the client keeps its item). The item's burial, the grab mound and the
-// hole's end reach this client as the host's own props, mounds and HoleGone. Gameplay layer (principle 7); game thread.
+// requester's scope, nor for a fill refused as far; the client keeps its item). The burial, the grab mound and the hole's end reach
+// this client as the host's own props, mounds and HoleGone. Gameplay layer (principle 7); game thread.
 
 #pragma once
 

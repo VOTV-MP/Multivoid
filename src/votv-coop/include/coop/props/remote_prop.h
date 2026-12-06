@@ -91,6 +91,9 @@ int DrivingSlotOf(void* actor, int except = -1);
 // Game thread.
 bool IsDrivenBy(void* actor, int slot);
 
+// The live actor the drive of `slot` moves, or null when it has none (a diagnostic: what the table shows for a slot). Game thread.
+void* DrivenActorOf(int slot);
+
 // Whether `slot` carries, by its grab's drive here, a prop of the class named `base` or of one that descends from it: a
 // heavy prop (a big gas can) goes no hotbar hand and is carried by the grab alone, so a host judging what a client pours
 // with asks this beside hand_item::HeldClassIsA. Game thread only.
