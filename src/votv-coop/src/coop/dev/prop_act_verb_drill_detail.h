@@ -13,7 +13,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::prop_act_verb_drill::detail {
 
-enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join, Nest, Dodec, Rune };
+enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join, Nest, Dodec, Rune, Crate };
 enum class Who : uint8_t { Host, Asker, Witness };
 
 inline constexpr uint8_t kAskerSlot = 1, kWitnessSlot = 2;
@@ -21,7 +21,7 @@ inline constexpr uint8_t kAskerSlot = 1, kWitnessSlot = 2;
 // The words of the DevDrillMarker lane (tag kPropActVerb). The host's first words are its props' element ids (the chest's and the
 // hive's, or the one prop's of the nest, dodecahedron and rune arms); a control word is below kControlMax; a data word has the
 // high bit: kData | what << 24 | flags << 16 | value & 0xFFFF, `what` the state kind (1 the chest's, 2 the hive's, 7 the nest's,
-// 8 the dodecahedron's, 9 the rune's).
+// 8 the dodecahedron's, 9 the rune's, 11 the crate's).
 inline constexpr uint32_t kAskedOpen = 1;      // asker to host: its open (the rune arm: its grab) was pressed, and asked unless the red let it run
 inline constexpr uint32_t kAskedGold = 2;      // asker to host: its gold was pressed
 inline constexpr uint32_t kAskedBees = 3;      // asker to host: its bees were pressed
@@ -43,12 +43,14 @@ inline constexpr uint32_t kControlMax = 18;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kChestState = 1, kHiveState = 2;
 inline constexpr uint32_t kNestState = 7, kDodecState = 8, kRuneState = 9;   // `what` of the new families' words: their state kinds
+inline constexpr uint32_t kCrateState = 11;                                  // the crate's: its own arm, and the join arm's sixth prop
+inline constexpr const wchar_t* kCratePath = L"/Game/objects/prop_arirContainer_v2.prop_arirContainer_v2_C";
 
 // The props the arms spawn. An arm's props are named in the order PropsOf gives: the host's element id words, and the join arm's
 // judge words. The nest, dodecahedron and rune arms spawn one each, and their verdict is the asker's, at the host's data word.
-enum class Prop : uint8_t { Chest, Hive, Nest, Dodec, Rune };
-inline constexpr size_t kPropCount = 5;
-inline constexpr uint32_t kStateOf[kPropCount] = {kChestState, kHiveState, kNestState, kDodecState, kRuneState};
+enum class Prop : uint8_t { Chest, Hive, Nest, Dodec, Rune, Crate };
+inline constexpr size_t kPropCount = 6;
+inline constexpr uint32_t kStateOf[kPropCount] = {kChestState, kHiveState, kNestState, kDodecState, kRuneState, kCrateState};
 inline constexpr uint8_t kNestAwake = 1;                          // the nest's and the rune's one byte
 inline constexpr uint8_t kDodecActive = 1;                         // the dodecahedron's one byte, isActive
 
@@ -110,5 +112,11 @@ void HostReset();
 // ---- prop_act_verb_drill_peers.cpp ----
 void PeerTick(coop::net::Session& s, Who who);
 void PeerReset();
+// ---- prop_act_verb_drill_crate.cpp: the crate arm, whole (the host spawns its one crate, the asker presses it) ----
+void CrateHostTick(coop::net::Session& s);
+void CrateAskerTick(coop::net::Session& s);
+void CrateReset();   // a session's end, either role
+// A crate copy's alarm cue and its stop sound, each as the engine's IsActive reads it; false when either does not read.
+bool CrateAudio(void* copy, bool& cueOn, bool& stopOn);
 
 }  // namespace coop::dev::prop_act_verb_drill::detail

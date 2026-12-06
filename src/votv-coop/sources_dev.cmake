@@ -615,6 +615,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_verb_drill.cpp
     src/coop/dev/prop_act_verb_drill_host.cpp
     src/coop/dev/prop_act_verb_drill_peers.cpp
+    src/coop/dev/prop_act_verb_drill_crate.cpp
     src/coop/dev/prop_act_fire_drill.cpp
     src/coop/dev/pd_measure.cpp
     src/coop/dev/crate_measure.cpp

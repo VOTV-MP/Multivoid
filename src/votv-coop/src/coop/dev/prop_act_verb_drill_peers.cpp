@@ -56,7 +56,7 @@ struct Wrote {
     uint8_t flags = 0;
     int32_t value = 0;
 };
-constexpr size_t kWroteKinds = 10;   // the state kinds the drill reads: 1, 2 and 7..9
+constexpr size_t kWroteKinds = 12;   // the state kinds the drill reads: 1, 2, 7..9 and 11
 struct WroteAt {
     void* prop;
     uint8_t kind;
@@ -383,7 +383,7 @@ void WitnessJudge() {
 // ---- the joiner: its snapshot writes against the host's named state ----
 
 void JoinerJudge() {
-    constexpr const char* kName[kPropCount] = {"chest", "hive", "nest", "dodecahedron", "rune"};
+    constexpr const char* kName[kPropCount] = {"chest", "hive", "nest", "dodecahedron", "rune", "crate"};
     bool copies = true;
     for (size_t i = 0; i < kPropCount; ++i) copies = copies && CopyOf(static_cast<Prop>(i)) != nullptr;
     if (g_data < static_cast<int>(kPropCount) || !copies) {
@@ -404,7 +404,13 @@ void JoinerJudge() {
             return Finish(RV::Outcome::Fail, "the joiner's %s copy reads state %u after its snapshot, not the host's %u", kName[i],
                           static_cast<unsigned>(f), static_cast<unsigned>(FlagsOf(w)));
     }
-    Finish(RV::Outcome::Pass, "the joiner's chest, hive, nest, dodecahedron and rune took the host's exact state in the snapshot");
+    // A joiner mid-alarm takes the alarm with its cue on and no stop sound (the stop sound is the clear's, which it did not see).
+    bool cueOn = false, stopOn = false;
+    if (!CrateAudio(CopyOf(Prop::Crate), cueOn, stopOn)) return Finish(RV::Outcome::Invalid, "the joiner's crate cue or stop sound does not read");
+    if (!cueOn || stopOn)
+        return Finish(RV::Outcome::Fail, "the joiner's crate took the host's alarm and its cue reads %s and its stop sound %s (want on, off)",
+                      cueOn ? "on" : "off", stopOn ? "on" : "off");
+    Finish(RV::Outcome::Pass, "the joiner's chest, hive, nest, dodecahedron, rune and crate took the host's exact state in the snapshot");
 }
 
 // ---- the words ----
@@ -580,6 +586,7 @@ void LogNestCloud(void* nest, const char* when) {
 }
 
 void PeerTick(coop::net::Session& s, Who who) {
+    if (CurrentArm() == Arm::Crate) return CrateAskerTick(s);
     if (!g_clocked) {   // a bound counts from the session's start, never from zero
         g_clocked = true;
         Go(0);

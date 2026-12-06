@@ -58,6 +58,7 @@ const char* TagOf(Arm arm) {
     case Arm::Nest:   return "actverb-nest";
     case Arm::Dodec:  return "actverb-dodec";
     case Arm::Rune:   return "actverb-rune";
+    case Arm::Crate:  return "actverb-crate";
     default:          return "actverb";
     }
 }
@@ -69,7 +70,7 @@ Arm CurrentArm() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::prop_act_verb_drill);
         return v == "chest" ? Arm::Chest : v == "hive" ? Arm::Hive : v == "race" ? Arm::Race : v == "far" ? Arm::Far
              : v == "census" ? Arm::Census : v == "join" ? Arm::Join : v == "nest" ? Arm::Nest : v == "dodec" ? Arm::Dodec
-             : v == "rune" ? Arm::Rune : Arm::Off;
+             : v == "rune" ? Arm::Rune : v == "crate" ? Arm::Crate : Arm::Off;
     }();
     return arm;
 }
@@ -82,12 +83,14 @@ size_t PropsOf(Arm arm, Prop (&out)[kPropCount]) {
     case Arm::Nest:  out[n++] = Prop::Nest; break;
     case Arm::Dodec: out[n++] = Prop::Dodec; break;
     case Arm::Rune:  out[n++] = Prop::Rune; break;
+    case Arm::Crate: break;   // its one crate is its own file's: the Prop table and the join arm's loop stay as they were
     case Arm::Join:
         out[n++] = Prop::Chest;
         out[n++] = Prop::Hive;
         out[n++] = Prop::Nest;
         out[n++] = Prop::Dodec;
         out[n++] = Prop::Rune;
+        out[n++] = Prop::Crate;
         break;
     default:
         out[n++] = Prop::Chest;
@@ -105,10 +108,10 @@ Who WhoAmI() {
 }
 
 // The arms with a second client: the witness's copy is what they judge. The far arm has the asker alone; the join arm's joiner is the
-// first client; the nest, dodecahedron and rune arms have the asker alone, who judges at the host's data word.
+// first client; the nest, dodecahedron and rune arms have the asker alone, who judges at the host's data word, and so has the crate arm.
 bool NeedsWitness() {
     const Arm a = CurrentArm();
-    return a != Arm::Far && a != Arm::Join && !IsSingleArm(a);
+    return a != Arm::Far && a != Arm::Join && a != Arm::Crate && !IsSingleArm(a);
 }
 
 uint64_t Now() { return ::GetTickCount64(); }
@@ -220,6 +223,7 @@ void OnDisconnect() {
     if (detail::CurrentArm() == detail::Arm::Off) return;
     if (detail::WhoAmI() == detail::Who::Host) detail::HostReset();
     else detail::PeerReset();
+    detail::CrateReset();
     detail::Reset();
 }
 

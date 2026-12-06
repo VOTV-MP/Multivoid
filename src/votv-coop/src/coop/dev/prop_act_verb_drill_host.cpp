@@ -34,12 +34,13 @@ constexpr const wchar_t* kHivePath = L"/Game/objects/prop_beebox.prop_beebox_C";
 constexpr const wchar_t* kNestPath = L"/Game/objects/prop_waspnest.prop_waspnest_C";
 constexpr const wchar_t* kDodecPath = L"/Game/objects/prop_dodec.prop_dodec_C";
 constexpr const wchar_t* kRunePath = L"/Game/objects/prop_rune.prop_rune_C";
+// the crate's path is kCratePath, in the detail header: its arm spawns it too
 constexpr float kAheadCm = 150.f, kApartCm = 120.f;
 
 enum class St : uint8_t { WaitPeers, Spawn, WaitEids, Run };
 St g_st = St::WaitPeers;
 uint64_t g_at = 0;
-ue_wrap::CachedObjRef g_chest, g_hive, g_nest, g_dodec, g_rune;
+ue_wrap::CachedObjRef g_chest, g_hive, g_nest, g_dodec, g_rune, g_arir;
 
 ue_wrap::CachedObjRef& RefOf(Prop p) {
     switch (p) {
@@ -47,7 +48,8 @@ ue_wrap::CachedObjRef& RefOf(Prop p) {
     case Prop::Hive:  return g_hive;
     case Prop::Nest:  return g_nest;
     case Prop::Dodec: return g_dodec;
-    default:          return g_rune;
+    case Prop::Rune:  return g_rune;
+    default:          return g_arir;
     }
 }
 
@@ -57,7 +59,8 @@ const wchar_t* PathOf(Prop p) {
     case Prop::Hive:  return kHivePath;
     case Prop::Nest:  return kNestPath;
     case Prop::Dodec: return kDodecPath;
-    default:          return kRunePath;
+    case Prop::Rune:  return kRunePath;
+    default:          return kCratePath;
     }
 }
 coop::net::Session* g_s = nullptr;
@@ -179,6 +182,7 @@ void Setup(coop::net::Session& s) {
         SeedState(g_nest.Get(), kNestAwake, 0);
         SeedState(g_dodec.Get(), kDodecActive, 0);
         SeedState(g_rune.Get(), kNestAwake, 0);
+        SeedState(g_arir.Get(), 1, 0);   // the crate alarm up: a joiner takes the cue on and no stop sound
     }
     PAH::dev::SetOnHostRun(&OnRan);
     g_commitBase = PAH::CommitsOf(kAskerSlot, PAH::internal::CommitStep::FamilyApply);
@@ -341,6 +345,7 @@ void* Spawn(const wchar_t* path, float ahead, float aside) {
 
 void HostTick(coop::net::Session& s) {
     g_s = &s;
+    if (CurrentArm() == Arm::Crate) return CrateHostTick(s);
     if (CurrentArm() == Arm::Join) JoinLife(s);
     uint32_t w = 0;
     while (NextWord(w)) OnWord(s, w);
