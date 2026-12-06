@@ -46,19 +46,30 @@ it through the family's own `write`: a live open runs the chest's own `open()`, 
 fields the state owns of each class's save record are declared owned on every peer (`coop/props/prop_record_claims`), so no
 record writes them. A refusal the host decides reaches the asker as a hint with the line and the game's refusal cue, sent ahead of the reply; the asker's own chat line shows only when that hint did not come.
 
+## Ghezra/Multivoid's families
+
+Ghezra/Multivoid carried about forty more props on a lane of its own (#312-#349), with its own judge and a 250 ms host sweep
+of every swept prop. They come over as prop_act families, each a file of `coop/props/` with an entry in the registry, a byte
+from 201 on (clear of upstream's) and, where the prop keeps state, a state kind of the same number whose six bytes
+(`coop/props/prop_act_kit`) are the prop's class in its family's list, a flags byte and an int32. No sweep reads them: the
+host's bodies that move a state are watched and tell it, and a joiner takes it in the snapshot. `prop_act_kit` holds what the
+families share: a field or component by name, a family's ask (its op in the first byte of the verb word, its argument after
+it), the reply's count for the drill, and the six-byte state.
+
 ## Who owns what
 
 | State | Owner |
 |---|---|
 | a chest's `hasKey`, `opened`, `hasGold` and a hive's `hasBees`, `full`, `honey` | the host; the state kind is their only writer on every peer |
 | a hive reserved for a grant | the host, until its holder commits, aborts or leaves |
+| a Ghezra/Multivoid family's state (a flag, a count) | the host; the family's state kind is its writer on every client |
 | the item a grant takes (the bees, the jar) | its holder's hand, spent on the host at the commit |
 
 ## Wire messages
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey) |
+| `PropActRequest` | a client to the host | family 12 or 13, the prop's element id, the op in the first byte of the verb word (1 open, 2 gold, 3 bees, 4 honey); a Ghezra/Multivoid family's byte (201 on), its op and its argument |
 | `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit |
 | `PropActState` | the host to all, or to one asker | the prop's element id, its family's kind, its own bytes of state (at most 200: the chest's one byte of flags, the hive's flags and honey), and whether it is a joiner's snapshot |
 
@@ -88,3 +99,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit` |
+| their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |
