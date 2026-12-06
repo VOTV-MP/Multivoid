@@ -32,6 +32,17 @@ inline constexpr float kRawLaunchCmS = kLightestThrowCmS + kPawnTermsInLaunch * 
 // A release's, a drop intent's launch speed (cm/s).
 inline constexpr float kMaxLaunchSpeedCmS = kRawLaunchCmS * kMargin;
 
+// A shovel's thrown dirt (mainPlayer.cpp:2362-2380) leaves at the sum of the actor's forward * 25, the weapon's up * 100, the
+// weapon component's offset from the actor * 5, and the pawn's own velocity. The offset's reach is a DESIGN value, the arm's
+// default length of 200 cm (mainPlayer.cpp:33), not a measurement: the shovel drill logs the speeds it sees to settle it.
+inline constexpr float kShovelForwardCmS = 25.f;
+inline constexpr float kShovelUpCmS = 100.f;
+inline constexpr float kShovelOffsetGain = 5.f;
+inline constexpr float kShovelOffsetReachCm = 200.f;
+// The ceiling of that sum with the pawn at its top speed, and the margin: 2550 cm/s.
+inline constexpr float kMaxShovelThrowCmS =
+    (kShovelForwardCmS + kShovelUpCmS + kShovelOffsetGain * kShovelOffsetReachCm + kPawnTopSpeedCmS) * kMargin;
+
 // The longest release-to-rest the proof measured, in seconds (a joiner-seeded throw on loopback: 5.378 s); gravity over
 // it adds to the launch ceiling, and the 20 percent margin on the sum covers a longer flight.
 inline constexpr float kLongestFlightS = 5.378f;

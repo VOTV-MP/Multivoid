@@ -4,6 +4,7 @@
 
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/net/refusal_tally.h"
+#include "coop/net/throw_bounds.h"
 #include "coop/props/prop_record_wire.h"
 #include "coop/text/utf8_codec.h"
 
@@ -54,6 +55,14 @@ bool RotationOk(const float (&v)[3]) {
     for (float c : v)
         if (!std::isfinite(c) || std::fabs(c) > kMaxYaw) return false;
     return true;
+}
+
+// A shovel throw's velocity: finite, and within the game's own formula at its ceilings (throw_bounds).
+bool VelocityOk(const float (&v)[3]) {
+    for (const float c : v)
+        if (!std::isfinite(c)) return false;
+    const double mag = std::sqrt(static_cast<double>(v[0]) * v[0] + static_cast<double>(v[1]) * v[1] + static_cast<double>(v[2]) * v[2]);
+    return mag <= static_cast<double>(coop::net::throw_bounds::kMaxShovelThrowCmS);
 }
 
 // A hole's fields shared by a HoleBorn and a dig: the class and matType indices, padding and place. The refusal or null.
@@ -160,6 +169,14 @@ bool AdmitAsk(const uint8_t* payload, size_t len, uint8_t slot, bool hostRole, A
         if (out.useCarried.requestId == 0) return Refuse(slot, "a carried use ask with no request id");
         if (out.useCarried.holeId == 0) return Refuse(slot, "a carried use ask with no hole id");
         if (out.useCarried.eid == 0) return Refuse(slot, "a carried use ask with no eid");
+        return true;
+    case N::bury_ask_op::kThrow:
+        if (len != sizeof(N::BuryThrowAskPayload)) return Refuse(slot, "a throw ask whose length is not an ask's");
+        std::memcpy(&out.throwAsk, payload, sizeof(out.throwAsk));
+        if (out.throwAsk.requestId == 0) return Refuse(slot, "a throw ask with no request id");
+        if (!PlaceOk(out.throwAsk.place)) return Refuse(slot, "a throw ask whose place is not finite or past the world bound");
+        if (!RotationOk(out.throwAsk.rot)) return Refuse(slot, "a throw ask whose rotation is not finite or past a full turn either way");
+        if (!VelocityOk(out.throwAsk.vel)) return Refuse(slot, "a throw ask whose velocity is not finite or past the shovel's bound");
         return true;
     default:
         return Refuse(slot, "a bury ask of an op nobody knows");

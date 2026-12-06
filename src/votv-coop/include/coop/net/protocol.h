@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 651;
+inline constexpr uint16_t kProtocolVersion = 652;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1768,9 +1768,11 @@ enum class ReliableKind : uint16_t {
     // request id; the item's record follows as BuryCarry chunks under the same request id, and the host runs the hole's own verb with
     // a copy of it in the puppet's hand. A fill: a thrown dirtball that overlapped a hole copy on the client, by the hole id and the
     // ball's prop eid; the host runs the hole's own overlap with its copy of the ball. A use with a held dirtball: the hole by id and
-    // the held ball's prop eid, with no record behind it; the host runs the hole's own verb with its own ball in the puppet's hand. The
+    // the held ball's prop eid, with no record behind it; the host runs the hole's own verb with its own ball in the puppet's hand. A
+    // throw: the dirt a client's shovel holds, thrown by the game's own throwShovelItem, which the client cancels; the ask carries the
+    // spawn transform and the velocity the game computed, and the host spawns the dirtball itself. The
     // first byte of the payload is the op (bury_ask_op); BuryDigAskPayload, BuryUseAskPayload, BuryFillAskPayload,
-    // BuryUseCarriedAskPayload. Never relayed; not pre-world. Late join: none, an ask
+    // BuryUseCarriedAskPayload, BuryThrowAskPayload. Never relayed; not pre-world. Late join: none, an ask
     // is an act; the holes it made reach a joiner as the drain's HoleBorn rows.
     BuryAsk = 382,
     // HOST->CLIENT: the host's answer to one BuryAsk, by its request id: a refusal and its reason (bury_reason), which the client says
@@ -4189,6 +4191,7 @@ inline constexpr uint8_t kDig = 1;   // a client's own game made a hole for its 
 inline constexpr uint8_t kUse = 2;   // a client's player used its held item on a hole: the host runs the hole's own verb with a copy of it
 inline constexpr uint8_t kFill = 3;  // a thrown dirtball overlapped a hole copy on the client: the host runs the hole's own overlap
 inline constexpr uint8_t kUseCarried = 4;  // a client's player used a held dirtball on a hole: the host runs the hole's verb with its own ball
+inline constexpr uint8_t kThrow = 5;       // a client's shovel threw the dirt it holds: the host judges it and spawns the dirtball
 }  // namespace bury_ask_op
 // A client's dig (BuryAsk op 1). `requestId` is the client's, non-zero, and the answer to this ask names it. The class, the matType
 // and the place are what the client's own game made, read from its hole: the host judges them against its own trace of the ground. The
@@ -4228,6 +4231,17 @@ struct BuryUseCarriedAskPayload {
     uint32_t eid;        // 4 -- non-zero
 };
 static_assert(sizeof(BuryUseCarriedAskPayload) == 13, "BuryUseCarriedAskPayload must be 13 bytes");
+// A client's shovel throw (BuryAsk op 5): the transform the game's throwShovelItem spawns the dirtball at (the shovel's dirt component in
+// the world: its place and rotation, in degrees; the scale is 1) and the velocity it sets on the ball (mainPlayer.cpp:2362-2380,
+// :17024-17048). The host spawns the ball itself, so no ball eid rides the ask.
+struct BuryThrowAskPayload {
+    uint8_t  op;         // 1  -- bury_ask_op::kThrow
+    uint32_t requestId;  // 4  -- non-zero
+    float    place[3];   // 12 -- finite, within kMaxCoord
+    float    rot[3];     // 12 -- pitch, yaw, roll: finite, each within a full turn either way
+    float    vel[3];     // 12 -- finite, at most throw_bounds::kMaxShovelThrowCmS in magnitude
+};
+static_assert(sizeof(BuryThrowAskPayload) == 41, "BuryThrowAskPayload must be 41 bytes");
 
 // BuryAnswer's ops (the payload's first byte). 0 is no op.
 namespace bury_answer_op {
@@ -4247,7 +4261,8 @@ inline constexpr uint8_t kErie = 8;    // an erie plush has no lane here
 inline constexpr uint8_t kPlant = 9;   // a plant has no lane in a hole
 inline constexpr uint8_t kBusy = 10;   // an earlier use of the sender is still waiting to be run
 inline constexpr uint8_t kCannot = 11; // the host cannot run a use now and will not for this process (its requester-feedback seams are refused)
-inline constexpr uint8_t kCount = 12;  // one past the last reason
+inline constexpr uint8_t kNoDirt = 12; // the sender's shovel holds no dirt the host knows of (no dig of it was granted since its last throw)
+inline constexpr uint8_t kCount = 13;  // one past the last reason
 }  // namespace bury_reason
 // One refusal (BuryAnswer op 1): the request it answers, and why.
 struct BuryRefusedPayload {
