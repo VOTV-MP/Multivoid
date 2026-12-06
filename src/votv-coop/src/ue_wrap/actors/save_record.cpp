@@ -350,7 +350,10 @@ uint64_t g_nextPropTryMs = 0;
 // The verbs are cached because a lookup reads the class's function list, rendering each name it
 // passes: uncached, every capture and every apply paid that, at join-drain rates.
 struct ClassVerbs { void* getData = nullptr; void* loadData = nullptr; bool overrides = false;
-                    bool conventionChecked = false; };
+                    bool conventionChecked = false;
+                    bool baseOnly = false;   // a prop class with no getData declared below Aprop_C: its record is the base's alone;
+                                             // the convention check never moves it (it moves `overrides`)
+};
 std::unordered_map<void*, ClassVerbs> g_verbs;
 
 uint64_t NowMs() {
@@ -398,6 +401,7 @@ const ClassVerbs* VerbsFor(void* cls) {
         // rides the prop spawn row (class, key, name, the saved bools, the transform).
         for (void* c = cls; c && c != g_propCls; c = R::SuperStructOf(c))
             if (R::FindFunction(c, L"getData")) { v.overrides = true; break; }
+        v.baseOnly = !v.overrides;
     }
     return &(g_verbs[cls] = v);
 }
@@ -499,6 +503,11 @@ void SpliceGroups(std::vector<V>& dst, const std::vector<V>& src) {
 bool OverridesGetData(void* cls) {
     const ClassVerbs* v = VerbsFor(cls);
     return v && v->overrides;
+}
+
+bool HasBaseRecordOnly(void* cls) {
+    const ClassVerbs* v = VerbsFor(cls);
+    return v && v->baseOnly;
 }
 
 bool CaptureRecord(void* actor, SaveRecord& out) {

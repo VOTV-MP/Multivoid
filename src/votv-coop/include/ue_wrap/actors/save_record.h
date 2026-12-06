@@ -202,6 +202,12 @@ bool ClassesReady(const SaveRecord& r, ClassLoad load, const class_resolve::Fami
 // the first time VOTV adds a save-backed prop. False for a non-prop or an unresolvable class.
 bool OverridesGetData(void* cls);
 
+// True when `cls` is Aprop_C or below it and declares no `getData` of its own below Aprop_C: its record is the base's alone,
+// and every field of that rides the prop's spawn row, so there is no leaf state for ApplyRecord to apply (it refuses such a
+// class). Unlike OverridesGetData it never turns false by the splice-convention check. False for a non-prop or an
+// unresolvable class.
+bool HasBaseRecordOnly(void* cls);
+
 // Capture `actor`'s save record as the actor itself serializes it. False when `getData` does not
 // resolve or the call fails.
 // An actor's own record as the payload that carries it to another peer is the pair Relay, Moddy's
