@@ -61,6 +61,10 @@ it), the reply's count for the drill, and the six-byte state.
   pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light and a pizza's lid and slices.
 - **Kitchen** (`prop_act_kitchen`, 209, HostRun, a wanted state): a microwave's timer and start, a mini oven's dial and
   switch, a grill's fire put out and lit; the grill's lid and coals are the Consume family's.
+- **Consume** (`prop_act_consume`, 205, AtCommit): a client's own use that feeds or hands it something and spends a count:
+  a vaccine's shot, a pizza's bite, a pie's slice, a shrimp, a gamer yogurt, a disc box's take and put, a gas can's fill
+  from a Firetank tank, a grill's lid and coals. The asker's copy replays the use and commits whether the count moved;
+  the host spends it.
 
 ## Who owns what
 
@@ -105,5 +109,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |

@@ -3691,7 +3691,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      Stock = 203,
                                      // Kitchen (a microwave's, a mini oven's or a grill's control, asked as the state it wants,
                                      // coop/props/prop_act_kitchen).
-                                     Kitchen = 209 };
+                                     Kitchen = 209,
+                                     // Consume (a client's own use that spends a count, replayed on its copy and committed,
+                                     // coop/props/prop_act_consume) takes no argument.
+                                     Consume = 205 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

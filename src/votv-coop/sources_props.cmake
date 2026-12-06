@@ -23,6 +23,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_rune.cpp
     src/coop/props/prop_act_crate.cpp
     src/coop/props/prop_act_kit.cpp
+    src/coop/props/prop_act_consume.cpp
     src/coop/props/prop_act_kitchen.cpp
     src/coop/props/prop_act_stock.cpp
     src/coop/props/prop_act_hive.cpp
