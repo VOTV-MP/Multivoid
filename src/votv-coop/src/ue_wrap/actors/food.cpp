@@ -85,13 +85,6 @@ void* ReadObjectField(int32_t off, void* actor) {
     return value && R::IsLive(value) ? value : nullptr;
 }
 
-bool ComponentActive(void* component) {
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(component), L"IsActive");
-    if (!fn) return false;
-    ParamFrame f(fn);
-    return f.valid() && Call(component, f) && f.Get<bool>(L"ReturnValue");
-}
-
 bool FrozenField(const ClassInfo& info, void* actor, uint8_t*& byte, uint8_t& mask) {
     if (info.frozenOff < 0 || !info.frozenMask) return false;
     byte = static_cast<uint8_t*>(actor) + info.frozenOff;
@@ -180,7 +173,9 @@ bool PaintLooks(void* actor) {
     const float celsius = now.temperature - kKelvinToCelsius;
     if (void* steam = ReadObjectField(info.steam, actor)) {
         const bool want = celsius > kSteamAboveCelsius;
-        if (ComponentActive(steam) != want) {
+        bool steaming = false;
+        component_calls::IsActive(steam, steaming);
+        if (steaming != want) {
             if (void* fn = R::FindDispatchFunctionCached(R::ClassOf(steam), L"SetActive")) {
                 ParamFrame f(fn);
                 if (f.valid() && f.Set<bool>(L"bNewActive", want) && f.Set<bool>(L"bReset", true)) Call(steam, f);
@@ -205,7 +200,7 @@ bool ReadLooks(void* actor, bool& steam, bool& frozen) {
     uint8_t* byte = nullptr;
     uint8_t mask = 0;
     if (!component || !FrozenField(info, actor, byte, mask)) return false;
-    steam = ComponentActive(component);
+    component_calls::IsActive(component, steam);
     frozen = (*byte & mask) != 0;
     return true;
 }

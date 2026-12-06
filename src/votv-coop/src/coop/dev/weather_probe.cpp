@@ -7,7 +7,7 @@
 #include "coop/net/session.h"
 #include "coop/world/weather_rain.h"
 #include "coop/world/weather_sync.h"
-#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/world/directionalwind.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -22,27 +22,6 @@ namespace {
 
 namespace P = ue_wrap::profile;
 namespace R = ue_wrap::reflection;
-
-// [probe] eff_rain particle active-state read (UActorComponent::IsActive).
-// Used by the gated weather probe to settle the load-bearing rain unknown:
-// is the eff_rain UParticleSystemComponent ACTIVE on the HOST (rendering rain)
-// but INACTIVE on the CLIENT after ApplyFromHost? If host=1/client=0 the fix is
-// a direct Activate(); if both=1 the miss is the per-tick rainStrength parameter
-// drive, not Activate. Reflection UFunction -- no offset guess. Game thread.
-void* g_isActiveFn = nullptr;
-bool ReadComponentIsActive(void* comp, bool* outOk) {
-    if (outOk) *outOk = false;
-    if (!comp || !R::IsLive(comp)) return false;
-    if (!g_isActiveFn) {
-        if (void* c = R::FindClass(L"ActorComponent"))
-            g_isActiveFn = R::FindFunction(c, L"IsActive");
-    }
-    if (!g_isActiveFn) return false;
-    ue_wrap::ParamFrame f(g_isActiveFn);
-    if (!ue_wrap::Call(comp, f)) return false;
-    if (outOk) *outOk = true;
-    return f.Get<bool>(L"ReturnValue");
-}
 
 }  // namespace
 
@@ -71,8 +50,11 @@ void Tick(coop::net::Session* session) {
                 void*       rollFog   = *reinterpret_cast<void**>(b + P::off::AdaynightCycle_fogEventObject);
                 const float finalFog  = *reinterpret_cast<float*>(b + P::off::AdaynightCycle_finalFogDensity);
                 const bool  permFog   = *reinterpret_cast<bool*>(b + P::off::AdaynightCycle_permanentFog);
-                bool ok = false;
-                const bool active = ReadComponentIsActive(effRain, &ok);
+                // [probe] eff_rain particle active-state: is the UParticleSystemComponent ACTIVE on the HOST (rendering rain)
+                // but INACTIVE on the CLIENT after ApplyFromHost? host=1/client=0 is an Activate question; both=1 is the
+                // per-tick rainStrength parameter drive.
+                bool active = false;
+                const bool ok = effRain && R::IsLive(effRain) && ue_wrap::component_calls::IsActive(effRain, active);
                 auto* s = session;
                 const char* role = (s && s->role() == coop::net::Role::Host) ? "HOST" : "CLIENT";
                 UE_LOGI("[probe weather] role=%s rollFogActor=%p finalFogDensity=%.4f permanentFog=%d "

@@ -22,6 +22,7 @@
 #include "ue_wrap/actors/woodchipper.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -252,7 +253,11 @@ bool Near(float a, float b) { return std::fabs(a - b) < kSameEps; }
 void* QuietKnockAudio() { return PartOf(FirstOf(L"fridgeGlow_C"), L"audio_knockObscure"); }
 
 // A chipper's chip loop is on: the component chippingSnd(true) activates.
-int ChipLoopActive(void* chipper) { return BoolOf(PartOf(chipper, L"woodchipper_chipLoop"), L"bIsActive"); }
+int ChipLoopActive(void* chipper) {
+    bool on = false;
+    if (!ue_wrap::component_calls::IsActive(PartOf(chipper, L"woodchipper_chipLoop"), on)) return -1;
+    return on ? 1 : 0;
+}
 
 // mainGamemode_C::photo at the local player, with the flash: what a camera's click calls on its taker's machine.
 bool TakePhoto() {

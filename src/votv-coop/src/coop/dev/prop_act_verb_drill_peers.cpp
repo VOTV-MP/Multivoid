@@ -19,6 +19,7 @@
 #include "ue_wrap/actors/miner.h"
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -37,6 +38,7 @@ namespace PAS = coop::prop_act_state;
 namespace E   = ue_wrap::engine;
 namespace IS  = coop::cheats::item_spawn;
 namespace R   = ue_wrap::reflection;
+namespace CC  = ue_wrap::component_calls;
 
 namespace {
 
@@ -170,14 +172,6 @@ void* ComponentOf(void* prop, const wchar_t* field) {
     return c && R::IsLive(c) ? c : nullptr;
 }
 
-// Whether the component is active, as the engine's own `IsActive` reads it; false when it did not read.
-bool CompActive(void* comp, bool& on) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive"));
-    if (!f.valid() || !ue_wrap::Call(comp, f)) return false;
-    on = f.Get<bool>(L"ReturnValue");
-    return true;
-}
-
 // The prop's own body called on this copy by name, with one bool argument when `param` is named: the call the game's own graph
 // would make, which the family's PRE must cancel.
 bool CallBody(void* o, const wchar_t* fn, const wchar_t* param, bool value) {
@@ -212,7 +206,7 @@ void SingleData(coop::net::Session& s, uint32_t w) {
         void* const cloud = ComponentOf(prop, L"ParticleSystem");
         void* const cue = ComponentOf(prop, L"wasps_Cue");
         bool on = false, cueOn = false;
-        if (!cloud || !cue || !CompActive(cloud, on) || !CompActive(cue, cueOn))
+        if (!cloud || !cue || !CC::IsActive(cloud, on) || !CC::IsActive(cue, cueOn))
             return Finish(RV::Outcome::Invalid, "the nest's cloud or cue does not read");
         Fact("the nest's copy took state %u (active field %u): cloud IsActive=%d cue IsActive=%d", static_cast<unsigned>(hf),
              static_cast<unsigned>(f), on ? 1 : 0, cueOn ? 1 : 0);
@@ -236,7 +230,7 @@ void SingleData(coop::net::Session& s, uint32_t w) {
     } else if (arm == Arm::Dodec) {
         void* const glow = ComponentOf(prop, L"eff_doohickey");
         bool on = false;
-        if (!glow || !CompActive(glow, on)) return Finish(RV::Outcome::Invalid, "the dodecahedron's glow does not read");
+        if (!glow || !CC::IsActive(glow, on)) return Finish(RV::Outcome::Invalid, "the dodecahedron's glow does not read");
         if (!on) return Finish(RV::Outcome::Fail, "the dodecahedron's copy took the host's active state and its glow is off");
         if (E::IsActorTickEnabled(prop)) return Finish(RV::Outcome::Fail, "the dodecahedron's copy ticks: its tick is the host's alone");
         const uint32_t before = coop::prop_act_nest::Read().dodecCancelled;
@@ -575,7 +569,7 @@ void LogNestCloud(void* nest, const char* when) {
     void* const cloud = ComponentOf(nest, L"ParticleSystem");
     void* const cue = ComponentOf(nest, L"wasps_Cue");
     bool cloudOn = false, cueOn = false;
-    const bool read = cloud && cue && CompActive(cloud, cloudOn) && CompActive(cue, cueOn);
+    const bool read = cloud && cue && CC::IsActive(cloud, cloudOn) && CC::IsActive(cue, cueOn);
     static R::BoolOffset s_deactivated(L"bWasDeactivated");
     int32_t off = -1;
     uint8_t mask = 0;

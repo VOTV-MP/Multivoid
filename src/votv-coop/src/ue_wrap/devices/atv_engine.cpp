@@ -85,11 +85,7 @@ bool DriveSound(void* atv, bool on) {
 
 bool ReadEngineComponentActive(void* atv, EngineComponent c, bool& active) {
     void* const comp = atv && R::IsLive(atv) ? EnginePart(atv, c) : nullptr;
-    void* const fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive") : nullptr;
-    ParamFrame p(fn);
-    if (!fn || !p.valid() || !Call(comp, p)) return false;
-    active = p.Get<bool>(L"ReturnValue");
-    return true;
+    return component_calls::IsActive(comp, active);
 }
 
 }  // namespace ue_wrap::atv

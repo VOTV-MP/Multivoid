@@ -17,6 +17,7 @@
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -109,10 +110,7 @@ bool ComponentActive(void* crate, R::InstanceOffset& field, bool& on) {
     const int32_t off = crate ? field.Of(crate) : -1;
     void* const comp = off >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(crate) + off) : nullptr;
     if (!comp || !R::IsLive(comp)) return false;
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive"));
-    if (!f.valid() || !ue_wrap::Call(comp, f)) return false;
-    on = f.Get<bool>(L"ReturnValue");
-    return true;
+    return ue_wrap::component_calls::IsActive(comp, on);
 }
 
 R::InstanceOffset s_cueField(L"arirCrateAlarm"), s_stopField(L"arirCrateAlarm_s");

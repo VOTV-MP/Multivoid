@@ -3,6 +3,7 @@
 #include "ue_wrap/desk/dish.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/kismet_timer.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
@@ -43,7 +44,6 @@ int32_t g_offRelRot = -1;       // USceneComponent::RelativeRotation (raw READ o
 void* g_setRelRotFn = nullptr;  // USceneComponent::K2_SetRelativeRotation
 void* g_activateFn = nullptr;   // UActorComponent::Activate(bool bReset)
 void* g_deactivateFn = nullptr; // UActorComponent::Deactivate()
-void* g_isActiveFn = nullptr;   // UActorComponent::IsActive() -> bool
 
 std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
@@ -92,17 +92,16 @@ void ResolvePass() {
             if (!g_setRelRotFn) g_setRelRotFn = R::FindFunction(sc, L"K2_SetRelativeRotation");
         }
     }
-    if (!g_activateFn || !g_deactivateFn || !g_isActiveFn) {
+    if (!g_activateFn || !g_deactivateFn) {
         if (void* ac = R::FindClass(L"ActorComponent")) {
             if (!g_activateFn) g_activateFn = R::FindFunction(ac, L"Activate");
             if (!g_deactivateFn) g_deactivateFn = R::FindFunction(ac, L"Deactivate");
-            if (!g_isActiveFn) g_isActiveFn = R::FindFunction(ac, L"IsActive");
         }
     }
     const bool l4 = g_offActiveDishes >= 0 && g_offAxisY >= 0 && g_offAxisZ >= 0 &&
                     g_offMoveCue >= 0 && g_offCue >= 0 && g_offCalibration >= 0 &&
                     g_offTechName >= 0 && g_offRelRot >= 0 && g_setRelRotFn &&
-                    g_activateFn && g_deactivateFn && g_isActiveFn && kismet_timer::Resolved();
+                    g_activateFn && g_deactivateFn && kismet_timer::Resolved();
     if (l4 && !g_l4Resolved) {
         g_l4Resolved = true;
         UE_LOGI("dish: L4 surface resolved (axes=0x%X/0x%X cues=0x%X/0x%X activeDishes=0x%X "
@@ -156,19 +155,6 @@ bool SetRelRot(void* comp, const ue_wrap::FRotator& rot) {
     f.Set<bool>(L"bSweep", false);
     f.Set<bool>(L"bTeleport", true);
     return ue_wrap::Call(comp, f);  // SweepHitResult out param zero-filled by the frame
-}
-
-// Reflected UActorComponent::IsActive() on one cue; ok=false on a failed read.
-bool CueIsActive(void* cue, bool& ok) {
-    ok = false;
-    if (!cue || !g_isActiveFn) return false;
-    ue_wrap::ParamFrame f(g_isActiveFn);
-    if (!f.valid()) return false;
-    if (!ue_wrap::Call(cue, f)) return false;
-    bool active = false;
-    if (!f.GetRaw(L"ReturnValue", &active, sizeof(active))) return false;
-    ok = true;
-    return active;
 }
 
 // One live instance of a singleton ticker class, CACHED like Gamemode(): pointer plus
@@ -401,9 +387,8 @@ void ReadCues(int32_t index, bool& hum, bool& motor) {
     if (!g_l4Resolved) return;
     void* d = DishByIndex(index);
     if (!d) return;
-    bool ok = false;
-    hum = CueIsActive(ComponentAt(d, g_offCue), ok) && ok;
-    motor = CueIsActive(ComponentAt(d, g_offMoveCue), ok) && ok;
+    component_calls::IsActive(ComponentAt(d, g_offCue), hum);
+    component_calls::IsActive(ComponentAt(d, g_offMoveCue), motor);
 }
 
 bool AnyCueActive(int32_t index, bool& ok) {
@@ -411,11 +396,11 @@ bool AnyCueActive(int32_t index, bool& ok) {
     if (!g_l4Resolved) return false;
     void* d = DishByIndex(index);
     if (!d) return false;
-    bool ok1 = false, ok2 = false;
-    const bool a1 = CueIsActive(ComponentAt(d, g_offMoveCue), ok1);
-    const bool a2 = CueIsActive(ComponentAt(d, g_offCue), ok2);
+    bool a1 = false, a2 = false;
+    const bool ok1 = component_calls::IsActive(ComponentAt(d, g_offMoveCue), a1);
+    const bool ok2 = component_calls::IsActive(ComponentAt(d, g_offCue), a2);
     ok = ok1 || ok2;
-    return (ok1 && a1) || (ok2 && a2);
+    return a1 || a2;
 }
 
 bool ReadActiveDish(int32_t index, bool& out) {

@@ -117,14 +117,6 @@ bool ShowCloud(void* cloud, void* cue, bool on) {
     return cloudOk && cueOk;
 }
 
-// Whether the component is active, as the engine's own `IsActive` reads it; false when it did not read.
-bool CompActive(void* comp, bool& on) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive"));
-    if (!f.valid() || !ue_wrap::Call(comp, f)) return false;
-    on = f.Get<bool>(L"ReturnValue");
-    return true;
-}
-
 bool ReadNest(void* prop, uint8_t* buf, uint8_t& len) {
     bool on = false;
     if (!ReadFlag(prop, s_active, on)) return false;
@@ -146,7 +138,7 @@ bool WriteNest(void* prop, const uint8_t* buf, uint8_t len, bool /*join*/) {
     const bool ok = ShowCloud(cloud, cue, on);
     if (g_writeSeen.insert(reinterpret_cast<uintptr_t>(prop) | (on ? 1u : 0u)).second) {   // an actor is 8-aligned: bit 0 is free
         bool cloudOn = false, cueOn = false;
-        const bool read = CompActive(cloud, cloudOn) && CompActive(cue, cueOn);
+        const bool read = CC::IsActive(cloud, cloudOn) && CC::IsActive(cue, cueOn);
         UE_LOGI("prop_act_nest: CLIENT nest %p written active=%d: cloud IsActive=%d cue IsActive=%d read=%d (once per copy and value)",
                 prop, on ? 1 : 0, cloudOn ? 1 : 0, cueOn ? 1 : 0, read ? 1 : 0);
     }

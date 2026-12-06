@@ -5,7 +5,9 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/ftext_utils.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
 
 namespace ue_wrap::component_calls {
@@ -67,6 +69,29 @@ bool SetActive(void* comp, bool value, bool reset) {
     f.Set<bool>(L"bNewActive", value);
     f.Set<bool>(L"bReset", reset);
     return ue_wrap::Call(comp, f);
+}
+
+bool IsActive(void* comp, bool& active) {
+    active = false;
+    if (!comp) return false;
+    // Game thread only: the latches below are plain statics.
+    static int32_t sOff = -1;
+    static uint8_t sMask = 0;
+    static bool sSaid = false;
+    if (sOff < 0) {
+        void* const cls = R::FindClass(L"ActorComponent");
+        if (!cls || !R::FindBoolProperty(cls, L"bIsActive", sOff, sMask)) {
+            sOff = -1;
+            if (!sSaid) {
+                sSaid = true;
+                UE_LOGW("component_calls: UActorComponent::bIsActive did not resolve -- every component activity read is "
+                        "unavailable (retried on each read, said once)");
+            }
+            return false;
+        }
+    }
+    active = (*(static_cast<const uint8_t*>(comp) + sOff) & sMask) != 0;
+    return true;
 }
 
 bool SetVolumeMultiplier(void* comp, float mult) {

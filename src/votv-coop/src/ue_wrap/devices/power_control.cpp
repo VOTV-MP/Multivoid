@@ -108,14 +108,6 @@ void* ObjectField(void* obj, const wchar_t* name) {
 // The hum: an AmbientSound actor, whose root, and the component the panel switches, is its AudioComponent.
 void* HumComponent(void* p) { return ObjectField(ObjectField(p, L"serversSound"), L"AudioComponent"); }
 
-bool ComponentActive(void* comp, bool& active) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!comp || !R::FindBoolProperty(R::ClassOf(comp), L"bIsActive", off, mask)) return false;
-    active = (*(reinterpret_cast<const uint8_t*>(comp) + off) & mask) != 0;
-    return true;
-}
-
 bool CallVerb(void* p, const wchar_t* verb) {
     return p && g_resolved.load(std::memory_order_acquire) && component_calls::CallParamlessNamed(p, verb);
 }
@@ -302,12 +294,12 @@ bool ReadServers(void* p, ServerState& out) {
     out = ServerState{};
     for (void* sv : servers) {
         bool on = false;
-        if (!ComponentActive(ObjectField(sv, L"server_loop"), on)) continue;
+        if (!component_calls::IsActive(ObjectField(sv, L"server_loop"), on)) continue;
         ++out.total;
         if (on) ++out.active;
     }
     bool hum = false;
-    if (ComponentActive(HumComponent(p), hum)) out.hum = hum ? 1 : 0;
+    if (component_calls::IsActive(HumComponent(p), hum)) out.hum = hum ? 1 : 0;
     return true;
 }
 

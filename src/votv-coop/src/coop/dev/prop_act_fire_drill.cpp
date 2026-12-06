@@ -31,6 +31,7 @@
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -190,17 +191,10 @@ bool WriteVector(void* o, const wchar_t* field, float x, float y, float z) {
     return true;
 }
 
-bool CompActive(void* comp, bool& on) {
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(comp), L"IsActive"));
-    if (!f.valid() || !ue_wrap::Call(comp, f)) return false;
-    on = f.Get<bool>(L"ReturnValue");
-    return true;
-}
-
 // The prop's flame particle as the engine reads it: false when there is no flame component or particle, or it did not read.
 bool FlameParticleActive(void* prop, bool& on) {
     void* const particle = ObjectField(ObjectField(prop, L"flameBase"), L"particle");
-    return particle && CompActive(particle, on);
+    return particle && ue_wrap::component_calls::IsActive(particle, on);
 }
 
 bool CallBody(void* o, const wchar_t* fn) {
