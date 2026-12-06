@@ -22,6 +22,8 @@
 #pragma warning(pop)
 
 #include <cstring>
+#include <mutex>
+#include <string>
 
 namespace coop::net::peer_admission {
 
@@ -138,6 +140,16 @@ struct ClientRow {
     std::string drill;
 };
 ClientRow g_client;
+
+// The proved host's rendered key, the one thing a second thread reads (ProvedHostKey): built once where `proved` is
+// set, behind its own mutex, which guards this string and nothing else.
+std::mutex  g_provedKeyMu;
+std::string g_provedKey;
+
+void PublishProvedKey(const std::string& key) {
+    std::lock_guard<std::mutex> lk(g_provedKeyMu);
+    g_provedKey = key;
+}
 
 }  // namespace
 
@@ -386,12 +398,21 @@ HostResult HostOnPendingReliable(Session& session, int pendIdx, uint32_t hConn,
     }
 }
 
-void ClientReset() { g_client = ClientRow{}; }
+void ClientReset() {
+    g_client = ClientRow{};
+    PublishProvedKey({});
+}
 
 bool ClientProvedHost() { return g_client.open && g_client.proved; }
 
+std::string ProvedHostKey() {
+    std::lock_guard<std::mutex> lk(g_provedKeyMu);
+    return g_provedKey;
+}
+
 bool ClientOnConnected(Session& session, uint32_t hConn) {
     g_client = ClientRow{};
+    PublishProvedKey({});
     if (peer_identity::LocalIdentityString().empty()) {
         UE_LOGE("peer_admission: no local identity -- cannot open the exchange");
         return false;
@@ -583,6 +604,7 @@ bool ClientOnReliable(Session& session, uint32_t hConn, ReliableKind kind,
         return true;
     }
     g_client.proved = true;
+    PublishProvedKey(peer_identity::FingerprintOf(g_client.hostPub));
     UE_LOGI("peer_admission: host identity VERIFIED (guid %s) -- proof sent, awaiting "
             "the seat",
             peer_identity::GuidForPublicKey(g_client.hostPub).c_str());

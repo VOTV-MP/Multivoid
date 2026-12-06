@@ -76,6 +76,11 @@ bool PublicKeyFromIdentityString(const std::string& identity, PubKey& out);
 // a weak nonce.
 bool RandomBytes(void* out, size_t len);
 
+// The rendered identity of any public key: "gen:" and its 64 lowercase hex digits, the form
+// LocalIdentityString holds for our own key and PublicKeyFromIdentityString reads back. One builder
+// for the local key and for a host's, so no second spelling of a key exists. Pure.
+std::string FingerprintOf(const PubKey& pub);
+
 // The canonical short form of any identity (a hash prefix of the public key, 32 lowercase hex
 // chars), used by the host to name a remote peer's stored rows. Pure; empty if the key is not
 // plausible.

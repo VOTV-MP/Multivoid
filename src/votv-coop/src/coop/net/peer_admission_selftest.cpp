@@ -65,6 +65,16 @@ bool RunSelftest() {
     }
     check(pkA != pkB, "the two synthetic counterparties are the SAME -- the "
                       "third-party arm below would prove nothing");
+    // The host key a client keeps: the rendered form of a key reads back to that key, and nothing is published before
+    // a proof (the first run of this selftest is a session start, before any exchange).
+    {
+        const std::string rendered = peer_identity::FingerprintOf(pkA);
+        PubKey back{};
+        check(rendered.size() == 68 && peer_identity::PublicKeyFromIdentityString(rendered, back) && back == pkA,
+              "a key's rendered identity does not read back to the key");
+        check(rendered != peer_identity::FingerprintOf(pkB), "two keys rendered to one identity");
+        check(ProvedHostKey().empty(), "a host key is published before any proof");
+    }
     const PubKey& mine = peer_identity::LocalPublicKey();
     uint8_t nonce1[kAuthNonceBytes]{}, nonce2[kAuthNonceBytes]{};
     check(peer_identity::RandomBytes(nonce1, sizeof(nonce1)) &&

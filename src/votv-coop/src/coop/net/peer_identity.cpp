@@ -105,7 +105,7 @@ bool Load() {
     // SteamNetworkingIdentityRender because Load() runs at boot, long before GNS is initialised;
     // the format is fixed at `steamnetworkingsockets_shared.cpp:234-247` and ParseString
     // round-trips it at `:335-357`.
-    g_identityString = "gen:" + ToHex(g_pub.data(), g_pub.size());
+    g_identityString = FingerprintOf(g_pub);
     identity_key_file::Conclude(found, g_priv, g_guid, g_identityString);
     g_loaded = true;
     return true;
@@ -128,6 +128,8 @@ bool PublicKeyFromIdentityString(const std::string& identity, PubKey& out) {
     if (identity.compare(0, kPrefixLen, kPrefix) != 0) return false;
     return FromHex(identity.substr(kPrefixLen), out.data(), out.size());
 }
+
+std::string FingerprintOf(const PubKey& pub) { return "gen:" + ToHex(pub.data(), pub.size()); }
 
 std::string GuidForPublicKey(const PubKey& pub) {
     uint8_t digest[32];

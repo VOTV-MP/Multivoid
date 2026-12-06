@@ -90,8 +90,15 @@ bool ClientOnReliable(Session& session, uint32_t hConn, ReliableKind kind,
 // is refused unless this is true, else a host that skipped the challenge could seat us.
 bool ClientProvedHost();
 
-// Client: forget the exchange (session stop or link closed). Everything in this module runs on
-// the net thread with no lock: both park edges, the pending drain and the client's status
+// Client: the host's identity as "gen:<64 hex>" once its proof of that key is verified and ours is sent, else empty.
+// The one value here another thread reads: the exchange runs on the net thread with no lock, and the game thread's
+// content policy keys its remembered answers by this string, so it is published into a snapshot behind a mutex of its
+// own and copied out. It holds the key the socket presented, proved by signature; on a lane that advertises no identity
+// (LAN, plain UDP) it is the key of whoever answered, which is trust on first use.
+std::string ProvedHostKey();
+
+// Client: forget the exchange (session stop or link closed), the published key with it. Everything in this module
+// but that snapshot runs on the net thread with no lock: both park edges, the pending drain and the client's status
 // callback; it touches no engine object, so it runs while a joining client has no world. A
 // caller must be on the net thread or run after it is joined, which is why the session stop
 // calls this after joining the net thread.
