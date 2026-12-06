@@ -2,7 +2,7 @@
 
 #include "coop/dev/bury_drill_throw.h"
 
-#include "coop/dev/bury_drill_dig.h"
+#include "coop/element/death_seam.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"
@@ -15,17 +15,20 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/dirthole_hole.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace coop::dev::bury_drill_throw {
 namespace {
@@ -34,16 +37,20 @@ namespace RV  = coop::rig_verdict;
 namespace PS  = harness::autotest::peer_signal;
 namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
+namespace OI  = ue_wrap::object_index;
+namespace H   = ue_wrap::dirthole_hole;
+namespace DS  = coop::element::death_seam;
 namespace sg  = ue_wrap::script_gate;
 namespace BTC = coop::bury_throw_client;
 namespace BTH = coop::bury_throw_host;
 
 constexpr const char* kTag = "bury-drill";
-constexpr const char* kRestMark = "bury_throw_rest";   // the host's: where its ball was born and where it came to rest, as one line
-constexpr float kSkyPitchDeg = 70.f;                    // the camera looks this far above the horizon: the dig's trace finds no ground
-constexpr float kSkyReachedDeg = 45.f;                  // the camera has turned this far: the swing may start
+constexpr const char* kRestMark = "bury_throw_rest";   // the host's: where its ball was born, where it ended, and how, as one line
 constexpr float kRestCmPerS = 5.f;                      // a ball slower than this is at rest
 constexpr int kRestPolls = 8;                           // consecutive host polls at rest (the settle of a body, not a wait on a verdict)
+constexpr uint32_t kEndTicks = 2;                       // an end within this many pump ticks of the ball's (about a frame each) is "with" it
+constexpr uint32_t kSettleTicks = kEndTicks + 1;        // the ticks the host waits after the ball's end for the ends that go with it
+constexpr float kPileNearCm = 100.f;                    // a chip pile this near the ball's last place is the ball's
 constexpr size_t kNotifyMax = 12;
 
 // The dig montage's notify body, watched on the local player for the order of the swing's notifies (the lane's own watch of it is
@@ -51,9 +58,14 @@ constexpr size_t kNotifyMax = 12;
 UE_FACT_FN(kRowNotify, "bury_drill", L"mainPlayer_C", L"OnNotifyBegin_810D1C624C726801D77BDDB22791052F", Declared);
 constexpr int kTagNotify = 0x4244544E;   // 'BDTN'
 
+float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
 // ---- client ----
 
-enum class Phase : uint8_t { Start, Aim, Swing, Wait, Done };
+enum class Phase : uint8_t { Start, Wait, Done };
 Phase g_phase = Phase::Start;
 bool g_hooked = false, g_watched = false;
 R::ParamOffset g_nameOff{L"NotifyName"};
@@ -66,14 +78,6 @@ uint8_t g_refusedReason = 0;
 uint32_t g_requestId = 0;
 float g_place[3] = {}, g_vel[3] = {};
 uint32_t g_holesAfter = 0;
-
-// mainPlayer's `animation` bool: true from the swing's montage start to its "end" notify (mainPlayer.cpp:2398, :2447, :2452).
-bool Swinging(void* me) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(me), L"animation", off, mask)) return false;
-    return (static_cast<const uint8_t*>(me)[off] & mask) != 0;
-}
 
 void Say(RV::Outcome o, const char* text) {
     g_phase = Phase::Done;
@@ -112,15 +116,6 @@ void OnAnswer(uint32_t requestId, uint8_t reason) {
     g_refusedReason = reason;
 }
 
-void Hook() {
-    if (!g_hooked) {
-        g_hooked = true;
-        BTC::SetThrowHook(&OnThrow);
-        BTC::SetAnswerHook(&OnAnswer);
-    }
-    if (!g_watched) g_watched = sg::WatchName(kRowNotify, kTagNotify, &OnNotifyPre, nullptr);
-}
-
 void SayMeasured(const std::string& host) {
     std::string order;
     for (size_t i = 0; i < g_notifyCount; ++i) {
@@ -129,11 +124,10 @@ void SayMeasured(const std::string& host) {
         order += one;
     }
     const double mag = std::sqrt(static_cast<double>(g_vel[0]) * g_vel[0] + static_cast<double>(g_vel[1]) * g_vel[1] + static_cast<double>(g_vel[2]) * g_vel[2]);
-    UE_LOGI("bury-drill: throw_measure: measured: notifies [%s]; the throw %u from %.0f %.0f %.0f with NewVel %.0f %.0f %.0f (%.0f cm/s); second hole %s; "
-            "the host's ball: %s",
+    UE_LOGI("bury-drill: throw_measure: measured: notifies [%s]; the throw %u from %.0f %.0f %.0f with NewVel %.0f %.0f %.0f (%.0f cm/s); holes born "
+            "after the swing %u (the dig's own is one); the host's ball: %s",
             order.c_str(), g_requestId, static_cast<double>(g_place[0]), static_cast<double>(g_place[1]), static_cast<double>(g_place[2]),
-            static_cast<double>(g_vel[0]), static_cast<double>(g_vel[1]), static_cast<double>(g_vel[2]), mag, g_holesAfter != 0 ? "YES" : "no",
-            host.c_str());
+            static_cast<double>(g_vel[0]), static_cast<double>(g_vel[1]), static_cast<double>(g_vel[2]), mag, g_holesAfter, host.c_str());
     g_phase = Phase::Done;
 }
 
@@ -141,81 +135,200 @@ void SayMeasured(const std::string& host) {
 
 ue_wrap::CachedObjRef g_ball;
 ue_wrap::FVector g_born{}, g_last{};
-bool g_hostHooked = false, g_marked = false;
+bool g_hostHooked = false, g_marked = false, g_ballSubscribed = false, g_holeSubscribed = false;
 int g_restPolls = 0, g_polls = 0;
 uint8_t g_slot = 0;
+uint32_t g_ticks = 0;                    // net-pump ticks (PumpHost); the unit an end is placed in
+bool g_ballEnded = false, g_ballStreamed = false, g_goneNoted = false;
+uint32_t g_endTick = 0, g_goneTick = 0;
+void* g_pile = nullptr;                  // the chip pile new since the grant nearest the ball's last place, within kPileNearCm
+float g_pileCm = 0.f;
+uint32_t g_pilesNear = 0;
+
+struct HolePlace { void* actor; ue_wrap::FVector at; };
+std::vector<HolePlace> g_holes;          // the dirtholes standing at the last poll
+struct HoleEnd { void* actor; uint32_t tick; bool placed; ue_wrap::FVector at; };
+std::vector<HoleEnd> g_holeEnds;         // the dirtholes that ended since the grant
+std::vector<void*> g_pilesBefore;        // the actorChipPile_C actors standing at the grant
+
+void CollectPiles(std::vector<void*>& out) {
+    out.clear();
+    void* const cls = OI::ClassByName(L"actorChipPile_C");
+    if (!cls) return;
+    OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
+        if (!R::NameStartsWith(R::NameOf(obj), L"Default__")) static_cast<std::vector<void*>*>(ctx)->push_back(obj);
+    }, &out);
+}
+
+void SnapshotHoles() {
+    g_holes.clear();
+    std::vector<void*> live;
+    H::LiveHoles(live);
+    for (void* const hole : live) {
+        H::Hole h;
+        if (H::Read(hole, h)) g_holes.push_back({hole, h.at});
+    }
+}
+
+// The chip piles standing now that were not standing at the grant, nearest `from` within kPileNearCm: the ball's own conversion spawns its
+// pile and ends itself in one run of its graph, so a pile new since the grant at the ball's last place is that conversion.
+void ScanPiles(const ue_wrap::FVector& from) {
+    struct Ctx { const std::vector<void*>* before; const ue_wrap::FVector* from; void* best; float bestCm; uint32_t count; } ctx{&g_pilesBefore, &from, nullptr, kPileNearCm, 0};
+    void* const cls = OI::ClassByName(L"actorChipPile_C");
+    if (!cls) return;
+    OI::ForEachInstance(cls, [](void* p, void* obj, int32_t) {
+        Ctx& c = *static_cast<Ctx*>(p);
+        if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+        if (std::find(c.before->begin(), c.before->end(), obj) != c.before->end()) return;
+        ue_wrap::FVector at{};
+        if (!E::TryGetActorLocation(obj, at)) return;
+        const float d = Dist(at, *c.from);
+        if (d > kPileNearCm) return;
+        ++c.count;
+        if (d < c.bestCm) {
+            c.bestCm = d;
+            c.best = obj;
+        }
+    }, &ctx);
+    g_pile = ctx.best;
+    g_pileCm = ctx.bestCm;
+    g_pilesNear = ctx.count;
+}
 
 void OnGrant(uint8_t slot, uint32_t requestId, void* ball, const ue_wrap::FVector& at, const ue_wrap::FVector& vel) {
     if (g_ball.Alive()) return;   // one throw is measured
     g_ball.Set(ball);
     g_slot = slot;
     g_born = g_last = at;
-    UE_LOGI("bury-drill: throw_measure: the host granted request %u: ball %p born at %.0f %.0f %.0f with %.0f %.0f %.0f", requestId, ball,
-            static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z), static_cast<double>(vel.X), static_cast<double>(vel.Y),
-            static_cast<double>(vel.Z));
+    CollectPiles(g_pilesBefore);
+    SnapshotHoles();
+    g_holeEnds.clear();
+    UE_LOGI("bury-drill: throw_measure: the host granted request %u: ball %p born at %.0f %.0f %.0f with %.0f %.0f %.0f (%zu chip pile(s) and %zu "
+            "hole(s) stand)", requestId, ball, static_cast<double>(at.X), static_cast<double>(at.Y), static_cast<double>(at.Z),
+            static_cast<double>(vel.X), static_cast<double>(vel.Y), static_cast<double>(vel.Z), g_pilesBefore.size(), g_holes.size());
 }
 
-void MarkRest(const char* how) {
+// The engine's end of the ball (death_seam: the actor's EndPlay, destroyed or streamed out). The pile its conversion spawned stands by now.
+void OnBallEnd(const DS::ActorEnd& end) {
+    if (g_ballEnded || !g_ball.Raw() || end.actor != g_ball.Raw() || end.actorIndex != g_ball.Idx()) return;
+    g_ballEnded = true;
+    g_ballStreamed = end.streamedOut;
+    g_endTick = g_ticks;
+    ScanPiles(g_last);
+}
+
+void OnHoleEnd(const DS::ActorEnd& end) {
+    if (g_slot == 0 || g_marked) return;
+    HoleEnd e{end.actor, g_ticks, false, {}};
+    for (const HolePlace& h : g_holes)
+        if (h.actor == end.actor) {
+            e.placed = true;
+            e.at = h.at;
+        }
+    g_holeEnds.push_back(e);
+}
+
+// The two end subscriptions, asked again each poll until each takes (a class name the engine cannot resolve yet answers false).
+void Subscribe() {
+    if (!g_ballSubscribed) g_ballSubscribed = DS::Install() && DS::SubscribeClass(L"prop_dirtball_C", &OnBallEnd);
+    if (!g_holeSubscribed) g_holeSubscribed = DS::Install() && DS::SubscribeClass(L"dirthole_C", &OnHoleEnd);
+}
+
+// How the ball ended, said for the mark: the end of play the engine told, the dirtholes that ended with it, the chip pile new beside it.
+std::string CauseText(bool ballGone) {
+    char buf[420];
+    std::string out;
+    if (g_ballEnded) {
+        std::snprintf(buf, sizeof(buf), "the engine's end of play: %s, told at pump tick %u", g_ballStreamed ? "streamed out" : "destroyed", g_endTick);
+    } else if (ballGone) {
+        std::snprintf(buf, sizeof(buf), "the ball is gone and the end seam told no end of it (subscribed: ball %s, hole %s)",
+                      g_ballSubscribed ? "yes" : "no", g_holeSubscribed ? "yes" : "no");
+    } else {
+        std::snprintf(buf, sizeof(buf), "no end: the ball came to rest and still stands");
+    }
+    out = buf;
+    if (!g_ballEnded) return out;
+    int withBall = 0;
+    for (const HoleEnd& h : g_holeEnds) {
+        const int apart = static_cast<int>(h.tick) - static_cast<int>(g_endTick);
+        if (apart < -static_cast<int>(kEndTicks) || apart > static_cast<int>(kEndTicks)) continue;
+        ++withBall;
+        if (h.placed)
+            std::snprintf(buf, sizeof(buf), "; dirthole_C %p ended %d tick(s) from it, at %.0f %.0f %.0f, %.0f cm from the ball's last place", h.actor, apart,
+                          static_cast<double>(h.at.X), static_cast<double>(h.at.Y), static_cast<double>(h.at.Z), static_cast<double>(Dist(h.at, g_last)));
+        else
+            std::snprintf(buf, sizeof(buf), "; dirthole_C %p ended %d tick(s) from it, not among the holes standing at the last poll", h.actor, apart);
+        out += buf;
+    }
+    if (withBall == 0) out += "; no dirthole_C ended within two ticks of it";
+    if (g_pile)
+        std::snprintf(buf, sizeof(buf), "; actorChipPile_C %p, new since the grant, stands %.0f cm from its last place (%u such within %.0f cm)", g_pile,
+                      static_cast<double>(g_pileCm), g_pilesNear, static_cast<double>(kPileNearCm));
+    else
+        std::snprintf(buf, sizeof(buf), "; no actorChipPile_C new since the grant stands within %.0f cm of its last place", static_cast<double>(kPileNearCm));
+    out += buf;
+    return out;
+}
+
+void MarkRest(const char* how, const std::string& cause) {
     ue_wrap::FVector thrower{};
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(g_slot);
     const bool read = rp && rp->valid() && E::TryGetActorLocation(rp->GetActor(), thrower);
     const float dx = g_last.X - thrower.X, dy = g_last.Y - thrower.Y, dz = g_last.Z - thrower.Z;
-    char line[400];
-    std::snprintf(line, sizeof(line),
+    char head[480];
+    std::snprintf(head, sizeof(head),
                   "born %.0f %.0f %.0f; %s at %.0f %.0f %.0f after %d polls; thrower %.0f %.0f %.0f%s; from the thrower %.0f %.0f %.0f (%.0f cm, %.0f cm horizontal)",
                   static_cast<double>(g_born.X), static_cast<double>(g_born.Y), static_cast<double>(g_born.Z), how, static_cast<double>(g_last.X),
                   static_cast<double>(g_last.Y), static_cast<double>(g_last.Z), g_polls, static_cast<double>(thrower.X), static_cast<double>(thrower.Y),
                   static_cast<double>(thrower.Z), read ? "" : " (unread)", static_cast<double>(dx), static_cast<double>(dy), static_cast<double>(dz),
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy + static_cast<double>(dz) * dz),
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy));
-    UE_LOGI("bury-drill: throw_measure: the host's ball: %s", line);
+    const std::string line = std::string(head) + "; " + cause;
+    UE_LOGI("bury-drill: throw_measure: the host's ball: %s", line.c_str());
     PS::Mark(kRestMark, line);
     g_marked = true;
 }
 
 }  // namespace
 
-void TickClient(void* me, uint64_t) {
-    if (g_phase == Phase::Done) return;
-    if (g_phase == Phase::Start) {
-        g_phase = Phase::Aim;
-        Hook();
+bool Arm() {
+    if (g_phase == Phase::Wait) return true;
+    if (g_phase == Phase::Done) return false;
+    if (!g_hooked) {
+        g_hooked = true;
+        BTC::SetThrowHook(&OnThrow);
+        BTC::SetAnswerHook(&OnAnswer);
     }
-    if (!g_watched) Hook();   // the name watch registers once the gate is up
-    if (g_phase == Phase::Aim && Swinging(me)) return;   // the first swing's montage is still playing: its remaining notifies are not the second swing's
-    const ue_wrap::FRotator cam = E::GetCameraRotation();
-    if (g_phase == Phase::Aim || g_phase == Phase::Wait) E::SetControlRotation(E::GetController(me), ue_wrap::FRotator{kSkyPitchDeg, cam.Yaw, 0.f});
-    switch (g_phase) {
-    case Phase::Aim:
-        if (cam.Pitch < kSkyReachedDeg) return;
-        g_phase = Phase::Swing;
-        return;
-    case Phase::Swing:
-        if (!g_watched || !sg::NameWatchLive(kRowNotify, kTagNotify)) return;
-        g_swingMs = coop::net::NowMs();
-        g_phase = Phase::Wait;   // the notify watch reads from the swing on
-        if (!coop::dev::bury_drill_dig::SwingShovel(me)) return Say(RV::Outcome::Invalid, "the second swing did not run");
-        UE_LOGI("bury-drill: throw_measure: the client swings at the sky, its shovel loaded by the first dig");
-        return;
-    case Phase::Wait: {
-        if (g_refused) {
-            char why[120];
-            std::snprintf(why, sizeof(why), "the host refused the throw, request %u, reason %u", g_requestId, static_cast<unsigned>(g_refusedReason));
-            return Say(RV::Outcome::Invalid, why);
-        }
-        if (g_endSeen && !g_throwSeen) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
-        if (g_throwSeen && g_requestId == 0) return Say(RV::Outcome::Invalid, "the throw was taken and not asked of the host (the red, or a read that failed)");
-        std::string host;
-        if (g_throwSeen && PS::Peek(kRestMark, host)) SayMeasured(host);
-        return;
+    if (!g_watched) g_watched = sg::WatchName(kRowNotify, kTagNotify, &OnNotifyPre, nullptr);
+    if (!g_watched || !sg::NameWatchLive(kRowNotify, kTagNotify)) return false;
+    g_swingMs = coop::net::NowMs();
+    g_phase = Phase::Wait;   // the notify watch and the throw hook read from the swing on
+    UE_LOGI("bury-drill: throw_measure: the client's dig swing is the throw: hooks live before it");
+    return true;
+}
+
+void TickClient() {
+    if (g_phase != Phase::Wait) return;
+    if (g_refused) {
+        char why[120];
+        std::snprintf(why, sizeof(why), "the host refused the throw, request %u, reason %u", g_requestId, static_cast<unsigned>(g_refusedReason));
+        return Say(RV::Outcome::Invalid, why);
     }
-    default:
-        return;
-    }
+    if (g_endSeen && !g_throwSeen) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
+    if (g_throwSeen && g_requestId == 0) return Say(RV::Outcome::Invalid, "the throw was taken and not asked of the host (the red, or a read that failed)");
+    std::string host;
+    if (g_throwSeen && PS::Peek(kRestMark, host)) SayMeasured(host);
 }
 
 void OnHoleBorn() {
     if (g_phase == Phase::Wait) ++g_holesAfter;
+}
+
+void PumpHost() {
+    ++g_ticks;
+    if (g_slot == 0 || g_marked || !g_ball.Alive()) return;
+    ue_wrap::FVector at{};
+    if (E::TryGetActorLocation(g_ball.Get(), at)) g_last = at;   // the last place the ball was read standing: an end is placed there
 }
 
 bool TickHost(uint64_t) {
@@ -223,24 +336,31 @@ bool TickHost(uint64_t) {
         g_hostHooked = true;
         BTH::SetGrantHook(&OnGrant);
     }
+    Subscribe();
     if (g_marked) return true;
     if (g_slot == 0 && !g_ball.Alive()) return false;
     void* const ball = g_ball.Get();
-    if (!ball) {   // the ball ended (a clump that lands may turn into a pile): its last place is where it was seen
-        MarkRest("ended (the actor is gone)");
+    if (!ball) {   // the ball ended (a clump that lands turns into a pile): the ends that go with it are told within a few ticks
+        if (!g_ballEnded && !g_goneNoted) {
+            g_goneNoted = true;
+            g_goneTick = g_ticks;
+        }
+        if (g_ticks - (g_ballEnded ? g_endTick : g_goneTick) < kSettleTicks) return false;
+        MarkRest("ended (the actor is gone)", CauseText(true));
         return true;
     }
     ue_wrap::FVector at{};
     if (!E::TryGetActorLocation(ball, at)) return false;
     ++g_polls;
     g_last = at;
+    SnapshotHoles();
     const ue_wrap::FVector v = E::GetActorVelocity(ball);
     const double speed = std::sqrt(static_cast<double>(v.X) * v.X + static_cast<double>(v.Y) * v.Y + static_cast<double>(v.Z) * v.Z);
     UE_LOGI("bury-drill: throw_measure: host poll %d: ball at %.0f %.0f %.0f, %.0f cm/s", g_polls, static_cast<double>(at.X), static_cast<double>(at.Y),
             static_cast<double>(at.Z), speed);
     g_restPolls = speed < kRestCmPerS ? g_restPolls + 1 : 0;
     if (g_restPolls < kRestPolls) return false;
-    MarkRest("at rest");
+    MarkRest("at rest", CauseText(false));
     return true;
 }
 
@@ -259,6 +379,15 @@ void OnDisconnect() {
     g_marked = false;
     g_restPolls = g_polls = 0;
     g_slot = 0;
+    g_ticks = 0;
+    g_ballEnded = g_ballStreamed = g_goneNoted = false;
+    g_endTick = g_goneTick = 0;
+    g_pile = nullptr;
+    g_pileCm = 0.f;
+    g_pilesNear = 0;
+    g_holes.clear();
+    g_holeEnds.clear();
+    g_pilesBefore.clear();
 }
 
 }  // namespace coop::dev::bury_drill_throw

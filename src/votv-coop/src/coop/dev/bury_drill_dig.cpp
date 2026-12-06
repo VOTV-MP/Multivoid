@@ -91,7 +91,7 @@ void Go(Step s) {
     g_stepMs = coop::net::NowMs();
 }
 
-bool g_measure = false;   // the throw_measure arm: the dig is its first half, and it says nothing of its own
+bool g_measure = false;   // the throw_measure arm: the dig swing is the throw it measures, and the dig says nothing of its own
 
 void CheckAll() {
     if (g_measure) return;
@@ -228,9 +228,19 @@ void Aim(void* me) {
     if (st == DR::AimFan::State::Aimed) Go(Step::Swing);
 }
 
+// The shovel's own use, as the use key runs it (the hand's playerHandUse_RMB with `me` as the player): false when it does not resolve or
+// the call is refused.
+bool SwingShovel(void* me) {
+    void* const hand = coop::hand_item::LocalHandActor();
+    void* const fn = hand ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(hand, f);
+}
+
 // The shovel's own use, as the use key runs it.
 void Swing(void* me) {
     if (!coop::hand_item::OwnAnnounced(L"prop_shovel_C")) return;   // the hold goes to the host ahead of the ask
+    if (g_measure && !coop::dev::bury_drill_throw::Arm()) return;   // the throw_measure arm's hooks are live before the swing, which is the throw
     g_swung = true;
     if (!SwingShovel(me)) return Say(RV::Outcome::Invalid, "the shovel's playerHandUse_RMB did not resolve or its use was refused");
     UE_LOGI("bury-drill: dig_reveal: swung at mound id %u", g_walk.Id());
@@ -245,13 +255,6 @@ uint64_t g_expectDigest = 0;
 bool g_expectSet = false;
 
 }  // namespace
-
-bool SwingShovel(void* me) {
-    void* const hand = coop::hand_item::LocalHandActor();
-    void* const fn = hand ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(hand, f);
-}
 
 void OnClientDrainDone() { g_drained = true; }
 
@@ -289,8 +292,8 @@ void TickClient(uint64_t now, bool measure) {
         return Go(Step::Aim);
     case Step::Aim: return Aim(me);
     case Step::Swing: return Swing(me);
-    case Step::Wait:   // the measure arm takes over once the host has made the first hole: the client's shovel then holds dirt
-        if (g_measure && g_bornOk) coop::dev::bury_drill_throw::TickClient(me, now);
+    case Step::Wait:   // the measure arm reads the swing's throw: the game's dig swing throws the dirt it loaded
+        if (g_measure) coop::dev::bury_drill_throw::TickClient();
         return;
     default: return;
     }

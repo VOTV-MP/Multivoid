@@ -724,6 +724,7 @@ void Tick(coop::net::Session* s) {
     const uint64_t now = coop::net::NowMs();
     if (!host) ClientTick(now);
     if (!host && IsDigArm()) coop::dev::bury_drill_dig::TickClient(now, ArmOfRow() == Arm::ThrowMeasure);
+    if (host && ArmOfRow() == Arm::ThrowMeasure) coop::dev::bury_drill_throw::PumpHost();   // the throw_measure arm places the ball's end in pump ticks
     if (!host && IsUseArm())
         coop::dev::bury_drill_use::TickClient(UseModeOfRow(), now);
     if (!Due(now)) return;

@@ -1,11 +1,13 @@
 // coop/dev/bury_drill_throw.h -- the throw_measure arm of the bury drill (coop/dev/bury_drill). It judges nothing: the lane's shovel throw
 // (coop/world/bury/bury_throw_client, bury_throw_host) is built on facts about the game's swing that nobody has measured, and this arm
-// measures them. The CLIENT digs on a host mound exactly as the dig_reveal arm does (coop/dev/bury_drill_dig hands over once the host's
-// hole is born, so the client's shovel holds dirt), then turns its camera to the sky, where the dig's own trace finds nothing to dig, and
-// swings again. It logs, with the time of each: the notifies of the swing in their order ("dig" and "dirt" among them), the throw's NewVel
-// and its magnitude, the host's answer (a refusal ends the arm INVALID, with its reason), and whether the host's ball and a second hole
-// were born; the HOST logs the ball's place at its birth and at every poll, and says where it came to rest (or was ended) relative to the
-// thrower, as a mark the client reads. The arm ends on the client's line 'throw_measure: measured:' or INVALID. Game thread.
+// measures them. The CLIENT digs on a host mound exactly as the dig_reveal arm does (coop/dev/bury_drill_dig), and that dig swing is the
+// throw: the game's swing digs and then calls throwShovelItem on the dirt the dig loaded. So the arm hooks before the swing, and logs, with
+// the time of each: the notifies of the swing in their order ("dig" and "dirt" among them), the throw's NewVel and its magnitude, the host's
+// answer (a refusal ends the arm INVALID, with its reason), and how many holes of the host's were born after the swing (the dig's own is
+// one). The HOST logs the ball's place at its birth and at every poll, and says how its ball ended, as a mark the client reads: the end of
+// play the engine reported (destroyed, or streamed out), whether a dirthole_C ended within two pump ticks of it and which, and whether a
+// chip pile new since the grant stands within 100 cm of the ball's last place. The arm ends on the client's line 'throw_measure:
+// measured:' or INVALID. Game thread.
 
 #pragma once
 
@@ -13,14 +15,21 @@
 
 namespace coop::dev::bury_drill_throw {
 
-// CLIENT, every tick the dig arm hands over (the shovel holds dirt): the sky-aimed swing and the wait for the host's mark.
-void TickClient(void* me, uint64_t nowMs);
+// CLIENT, the dig arm's Swing step, before the swing: sets the lane's throw and answer hooks and the notify watch, and, once the watch is
+// live, starts the measure and answers true; the swing follows in the same call. False until then.
+bool Arm();
 
-// CLIENT: a hole of the host's was born here (any), told by the dig arm's hook; one born after the throw's swing is a second hole.
+// CLIENT, every tick the dig arm waits on its swing: the measure's verdicts of INVALID and the line 'measured:'.
+void TickClient();
+
+// CLIENT: a hole of the host's was born here (any), told by the dig arm's hook; one born after the swing is counted.
 void OnHoleBorn();
 
-// HOST, every drill poll: the ball's birth and rest. True once the mark of its end is left.
+// HOST, every drill poll: the ball's birth, its place and its end. True once the mark of its end is left.
 bool TickHost(uint64_t nowMs);
+
+// HOST, every net-pump tick with the arm on: the count of ticks the ends are placed in, and the ball's place while it stands.
+void PumpHost();
 
 // The session ended: both halves start over.
 void OnDisconnect();

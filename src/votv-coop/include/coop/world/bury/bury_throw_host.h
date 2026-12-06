@@ -11,6 +11,10 @@
 // and answered with BuryAnswer Refused(reason); a grant is not answered: the host's dirtball is the effect, and it reaches the other
 // peers by the prop lane's steady census like any host actor of its class. Gameplay layer (principle 7); game thread.
 
+// Mid-join: a ball in flight is a garbageClump born with no identity (trash_collect_sync.cpp:178-186), so a joiner gets it as any clump:
+// the capture walk mints its eid (prop_element_tracker.cpp:426-445, :478) and the drain sends its PropSpawn and clump generation
+// (prop_snapshot.cpp:446-447), or the incremental PropSpawn (:629-630) after the snapshot. Its flight is not streamed.
+
 #pragma once
 
 #include "coop/world/bury/bury_wire.h"
