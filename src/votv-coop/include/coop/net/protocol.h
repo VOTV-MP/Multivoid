@@ -3704,7 +3704,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      UsedOn = 26, TorchTake = 28,
                                      // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack,
                                      // coop/props/prop_act_hostact) carries its kind in verb[0], 1..4, and no state kind.
-                                     HostAction = 27 };
+                                     HostAction = 27,
+                                     // Gadget (a tripod's turn, a table clock's alarm, coop/props/prop_act_gadget) carries the
+                                     // state it wants after its op.
+                                     Gadget = 204 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

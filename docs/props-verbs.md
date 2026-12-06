@@ -84,6 +84,9 @@ it), the reply's count for the drill, and the six-byte state.
   prop's own action 4 with the asker's body, so what it makes is the host's and reaches every player, and the count moves on
   the host alone (the stock carries it). A brick stack's brick is spawned at its socket for the asker to pick up: the host
   cannot put an item in a client's hands. Its op is the kind (1..4).
+- **Gadget** (`prop_act_gadget`, 204, HostRun, a wanted state): a camcorder tripod's angles (each turn asked as the angles
+  it leaves) and a table clock's alarm (its menu's setting and its switch); and a Lambert's heal, kept to each machine's
+  own player.
 
 ## Who owns what
 
@@ -128,5 +131,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |
