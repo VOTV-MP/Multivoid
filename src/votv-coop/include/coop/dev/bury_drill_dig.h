@@ -38,6 +38,10 @@ void OnClientGone(uint32_t id);
 // coop/dev/bury_drill_throw before it (the dig swing throws) and read by it while it waits, and this arm says no verdict of its own.
 void TickClient(uint64_t nowMs, bool measure);
 
+// The shovel's own use, as the use key runs it (the hand's playerHandUse_RMB with `me` as the player): false when it does not resolve or
+// the call is refused. The dig arm swings with it, and so does the shovel_fill arm (coop/dev/bury_drill_use). Game thread.
+bool SwingShovel(void* me);
+
 // ---- join, the holes' half ----
 
 // HOST: one hole made by the game's own spawn, once, before any client joins; whether it was.

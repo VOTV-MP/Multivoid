@@ -46,6 +46,7 @@ namespace BTH = coop::bury_throw_host;
 
 constexpr const char* kTag = "bury-drill";
 constexpr const char* kRestMark = "bury_throw_rest";   // the host's: where its ball was born, where it ended, and how, as one line
+constexpr const char* kBornMark = "bury_throw_born";   // the host's: its ball was born (a throw was granted)
 constexpr float kRestCmPerS = 5.f;                      // a ball slower than this is at rest
 constexpr int kRestPolls = 8;                           // consecutive host polls at rest (the settle of a body, not a wait on a verdict)
 constexpr uint32_t kEndTicks = 2;                       // an end within this many pump ticks of the ball's (about a frame each) is "with" it
@@ -144,6 +145,8 @@ uint32_t g_endTick = 0, g_goneTick = 0;
 void* g_pile = nullptr;                  // the chip pile new since the grant nearest the ball's last place, within kPileNearCm
 float g_pileCm = 0.f;
 uint32_t g_pilesNear = 0;
+ue_wrap::CachedObjRef g_target;           // the shovel_fill arm's hole: the one the thrown dirt is aimed into
+ue_wrap::FVector g_targetAt{};
 
 struct HolePlace { void* actor; ue_wrap::FVector at; };
 std::vector<HolePlace> g_holes;          // the dirtholes standing at the last poll
@@ -200,6 +203,7 @@ void OnGrant(uint8_t slot, uint32_t requestId, void* ball, const ue_wrap::FVecto
     g_ball.Set(ball);
     g_slot = slot;
     g_born = g_last = at;
+    PS::Mark(kBornMark);
     CollectPiles(g_pilesBefore);
     SnapshotHoles();
     g_holeEnds.clear();
@@ -270,6 +274,26 @@ std::string CauseText(bool ballGone) {
     return out;
 }
 
+// The shovel_fill arm's target hole at the ball's end: whether it ended with the ball, and how far the ball's last place is from it. The
+// closing token is what the client reads (EndMark); a ball that never ended leaves the hole standing.
+constexpr const char* kTargetEndedTok = " [target-ended]";
+constexpr const char* kTargetStandsTok = " [target-stands]";
+
+std::string TargetText() {
+    if (!g_target.Raw()) return std::string();
+    bool ended = false;
+    if (g_ballEnded)
+        for (const HoleEnd& h : g_holeEnds) {
+            const int apart = static_cast<int>(h.tick) - static_cast<int>(g_endTick);
+            if (h.actor == g_target.Raw() && apart >= -static_cast<int>(kEndTicks) && apart <= static_cast<int>(kEndTicks)) ended = true;
+        }
+    const ue_wrap::FVector d{g_last.X - g_targetAt.X, g_last.Y - g_targetAt.Y, 0.f};
+    char buf[200];
+    std::snprintf(buf, sizeof(buf), "; target hole %p %s, %.0f cm horizontal from the ball's last place", g_target.Raw(), ended ? "ended with it" : "stands",
+                  std::sqrt(static_cast<double>(d.X) * d.X + static_cast<double>(d.Y) * d.Y));
+    return std::string(buf) + (ended ? kTargetEndedTok : kTargetStandsTok);
+}
+
 void MarkRest(const char* how, const std::string& cause) {
     ue_wrap::FVector thrower{};
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(g_slot);
@@ -283,7 +307,7 @@ void MarkRest(const char* how, const std::string& cause) {
                   static_cast<double>(thrower.Z), read ? "" : " (unread)", static_cast<double>(dx), static_cast<double>(dy), static_cast<double>(dz),
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy + static_cast<double>(dz) * dz),
                   std::sqrt(static_cast<double>(dx) * dx + static_cast<double>(dy) * dy));
-    const std::string line = std::string(head) + "; " + cause;
+    const std::string line = std::string(head) + "; " + cause + TargetText();
     UE_LOGI("bury-drill: throw_measure: the host's ball: %s", line.c_str());
     PS::Mark(kRestMark, line);
     g_marked = true;
@@ -322,6 +346,32 @@ void TickClient() {
 
 void OnHoleBorn() {
     if (g_phase == Phase::Wait) ++g_holesAfter;
+}
+
+bool ThrowSeen() { return g_throwSeen; }
+
+uint32_t ThrowRequestId() { return g_requestId; }
+
+bool ThrowRefused(uint8_t& reason) {
+    reason = g_refusedReason;
+    return g_refused;
+}
+
+bool BallBorn() {
+    std::string unused;
+    return PS::Peek(kBornMark, unused);
+}
+
+bool EndMark(bool& targetEnded, std::string& text) {
+    if (!PS::Peek(kRestMark, text)) return false;
+    targetEnded = text.find(kTargetEndedTok) != std::string::npos;
+    return true;
+}
+
+void SetTargetHole(void* hole) {
+    g_target.Set(hole);
+    H::Hole h;
+    if (hole && H::Read(hole, h)) g_targetAt = h.at;
 }
 
 void PumpHost() {
@@ -385,6 +435,8 @@ void OnDisconnect() {
     g_pile = nullptr;
     g_pileCm = 0.f;
     g_pilesNear = 0;
+    g_target.Reset();
+    g_targetAt = ue_wrap::FVector{};
     g_holes.clear();
     g_holeEnds.clear();
     g_pilesBefore.clear();

@@ -66,7 +66,7 @@ constexpr const char* kJoinReport = "bury_join_report";
 constexpr const char* kPulledHidden = "bury_pulled_hidden";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Bury, ThrowMeasure, PileFill };
+enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Bury, ThrowMeasure, ShovelFill, PileFill };
 
 Arm ArmOfRow() {
     static const Arm a = [] {
@@ -78,6 +78,7 @@ Arm ArmOfRow() {
         if (v == "dig_reveal") return Arm::DigReveal;
         if (v == "bury") return Arm::Bury;
         if (v == "throw_measure") return Arm::ThrowMeasure;
+        if (v == "shovel_fill") return Arm::ShovelFill;
         if (v == "pile_fill") return Arm::PileFill;
         return Arm::Off;
     }();
@@ -88,12 +89,15 @@ Arm ArmOfRow() {
 // takes that item as a player does and uses it on the hole.
 bool IsUseArm() {
     const Arm a = ArmOfRow();
-    return a == Arm::Bury || a == Arm::PileFill;
+    return a == Arm::Bury || a == Arm::PileFill || a == Arm::ShovelFill;
 }
 
-// The use half's arm of the row, for the two use arms (the others never ask).
+// The use half's arm of the row, for the three use arms (the others never ask).
 coop::dev::bury_drill_use::Mode UseModeOfRow() {
-    return ArmOfRow() == Arm::PileFill ? coop::dev::bury_drill_use::Mode::PileFill : coop::dev::bury_drill_use::Mode::Bury;
+    const Arm a = ArmOfRow();
+    return a == Arm::PileFill ? coop::dev::bury_drill_use::Mode::PileFill
+         : a == Arm::ShovelFill ? coop::dev::bury_drill_use::Mode::ShovelFill
+                                : coop::dev::bury_drill_use::Mode::Bury;
 }
 
 // The arms whose client half is the dig's (coop/dev/bury_drill_dig): the dig_reveal arm, and the throw_measure arm, which digs first.
@@ -116,6 +120,7 @@ const char* ArmName(Arm a) {
     case Arm::DigReveal: return "dig_reveal";
     case Arm::Bury: return "bury";
     case Arm::ThrowMeasure: return "throw_measure";
+    case Arm::ShovelFill: return "shovel_fill";
     case Arm::PileFill: return "pile_fill";
     default: return "off";
     }
@@ -631,7 +636,12 @@ void HostTick(coop::net::Session& s, uint64_t now) {
             void* const hole = coop::dev::bury_drill_use::StageNear(stand);
             if (!hole)
                 return Verdict(RV::Outcome::Invalid, "no point within 250 cm of the client's mound takes the dig and stands within the client's reach");
+            if (ArmOfRow() == Arm::ShovelFill) coop::dev::bury_drill_throw::SetTargetHole(hole);   // the hole the thrown dirt is aimed into
             g_useHoleStaged = true;
+            return;
+        }
+        if (ArmOfRow() == Arm::ShovelFill) {   // no item: the client's dig swing throws; the host measures its ball and marks where it ended
+            if (coop::dev::bury_drill_throw::TickHost(now)) g_over = true;
             return;
         }
         // The item the client takes into its hand, spawned for every use arm once the hole stands: the client walks to it, takes it, and walks
@@ -724,7 +734,7 @@ void Tick(coop::net::Session* s) {
     const uint64_t now = coop::net::NowMs();
     if (!host) ClientTick(now);
     if (!host && IsDigArm()) coop::dev::bury_drill_dig::TickClient(now, ArmOfRow() == Arm::ThrowMeasure);
-    if (host && ArmOfRow() == Arm::ThrowMeasure) coop::dev::bury_drill_throw::PumpHost();   // the throw_measure arm places the ball's end in pump ticks
+    if (host && (ArmOfRow() == Arm::ThrowMeasure || ArmOfRow() == Arm::ShovelFill)) coop::dev::bury_drill_throw::PumpHost();   // these arms place the ball's end in pump ticks
     if (!host && IsUseArm())
         coop::dev::bury_drill_use::TickClient(UseModeOfRow(), now);
     if (!Due(now)) return;

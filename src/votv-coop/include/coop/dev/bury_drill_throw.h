@@ -12,6 +12,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::dev::bury_drill_throw {
 
@@ -24,6 +25,17 @@ void TickClient();
 
 // CLIENT: a hole of the host's was born here (any), told by the dig arm's hook; one born after the swing is counted.
 void OnHoleBorn();
+
+// The shovel_fill arm (coop/dev/bury_drill_use) reads the same measure. CLIENT, after Arm(): whether the throw was taken, its request id
+// (0: not asked), and whether the host refused it (with the reason); whether the host left its born mark (it granted the throw and its ball
+// stands); and the host's end mark, with whether the target hole ended with the ball (`targetEnded`). HOST: names the hole the dirt is aimed
+// into, so the end line says whether it ended with the ball.
+bool ThrowSeen();
+uint32_t ThrowRequestId();
+bool ThrowRefused(uint8_t& reason);
+bool BallBorn();
+bool EndMark(bool& targetEnded, std::string& text);
+void SetTargetHole(void* hole);
 
 // HOST, every drill poll: the ball's birth, its place and its end. True once the mark of its end is left.
 bool TickHost(uint64_t nowMs);

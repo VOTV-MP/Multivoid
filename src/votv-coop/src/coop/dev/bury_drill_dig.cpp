@@ -228,15 +228,6 @@ void Aim(void* me) {
     if (st == DR::AimFan::State::Aimed) Go(Step::Swing);
 }
 
-// The shovel's own use, as the use key runs it (the hand's playerHandUse_RMB with `me` as the player): false when it does not resolve or
-// the call is refused.
-bool SwingShovel(void* me) {
-    void* const hand = coop::hand_item::LocalHandActor();
-    void* const fn = hand ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(hand, f);
-}
-
 // The shovel's own use, as the use key runs it.
 void Swing(void* me) {
     if (!coop::hand_item::OwnAnnounced(L"prop_shovel_C")) return;   // the hold goes to the host ahead of the ask
@@ -255,6 +246,13 @@ uint64_t g_expectDigest = 0;
 bool g_expectSet = false;
 
 }  // namespace
+
+bool SwingShovel(void* me) {
+    void* const hand = coop::hand_item::LocalHandActor();
+    void* const fn = hand ? R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_RMB") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(hand, f);
+}
 
 void OnClientDrainDone() { g_drained = true; }
 
