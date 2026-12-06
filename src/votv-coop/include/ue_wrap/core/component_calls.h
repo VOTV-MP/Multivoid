@@ -15,8 +15,8 @@ bool SetText(void* textBlock, const wchar_t* text);
 // UAudioComponent::SetSound(USoundBase*).
 bool SetSound(void* comp, void* sound);
 
-// UActorComponent::Activate(bReset=true).
-bool Activate(void* comp);
+// UActorComponent::Activate(bReset): a cue restarts from the top by default; a caller whose original call left bReset false passes false.
+bool Activate(void* comp, bool reset = true);
 
 // UActorComponent::SetActive(bNewActive, bReset), resolved on the component's class through the dispatch cache,
 // which climbs to UActorComponent, where the function is declared.

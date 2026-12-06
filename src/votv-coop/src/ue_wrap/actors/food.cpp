@@ -176,10 +176,7 @@ bool PaintLooks(void* actor) {
         bool steaming = false;
         component_calls::IsActive(steam, steaming);
         if (steaming != want) {
-            if (void* fn = R::FindDispatchFunctionCached(R::ClassOf(steam), L"SetActive")) {
-                ParamFrame f(fn);
-                if (f.valid() && f.Set<bool>(L"bNewActive", want) && f.Set<bool>(L"bReset", true)) Call(steam, f);
-            }
+            component_calls::SetActive(steam, want, true);
         }
     }
     uint8_t* byte = nullptr;

@@ -51,13 +51,13 @@ bool SetSound(void* comp, void* sound) {
     return ue_wrap::Call(comp, f);
 }
 
-bool Activate(void* comp) {
+bool Activate(void* comp, bool reset) {
     // Declared on UActorComponent, which no component class a caller holds is.
     void* fn = comp ? R::FindDispatchFunctionCached(R::ClassOf(comp), L"Activate") : nullptr;
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     if (!f.valid()) return false;
-    f.Set<bool>(L"bReset", true);
+    f.Set<bool>(L"bReset", reset);
     return ue_wrap::Call(comp, f);
 }
 

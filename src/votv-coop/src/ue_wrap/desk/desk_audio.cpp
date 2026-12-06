@@ -38,9 +38,6 @@ bool    g_offsetsResolved = false;
 
 void*   g_playFn = nullptr;       // AudioComponent:Play(StartTime)
 void*   g_setSoundFn = nullptr;   // AudioComponent:SetSound(NewSound)
-void*   g_setActiveFn = nullptr;  // ActorComponent:SetActive(bNewActive, bReset)
-void*   g_activateFn = nullptr;   // ActorComponent:Activate(bReset)
-void*   g_deactivateFn = nullptr; // ActorComponent:Deactivate() -- the deck stop edge
 int32_t g_sigOff = -1;            // signalSound ObjectProperty -- NOT in the wire table
 int32_t g_soundOff = -1;          // AudioComponent::Sound (USoundBase*)
 
@@ -111,34 +108,26 @@ bool EnsureResolved() {
             all = all && g_compOff[i] >= 0;
         }
         void* audioCls = R::FindClass(L"AudioComponent");
-        void* actorCompCls = R::FindClass(L"ActorComponent");
         if (audioCls) {
             if (!g_playFn)     g_playFn = R::FindFunction(audioCls, L"Play");
             if (!g_setSoundFn) g_setSoundFn = R::FindFunction(audioCls, L"SetSound");
             if (g_soundOff < 0) g_soundOff = R::FindPropertyOffset(audioCls, L"Sound");
         }
-        if (actorCompCls) {
-            if (!g_setActiveFn) g_setActiveFn = R::FindFunction(actorCompCls, L"SetActive");
-            if (!g_activateFn)  g_activateFn = R::FindFunction(actorCompCls, L"Activate");
-            if (!g_deactivateFn) g_deactivateFn = R::FindFunction(actorCompCls, L"Deactivate");
-        }
         if (g_sigOff < 0) g_sigOff = R::FindPropertyOffset(g_deskCls, L"signalSound");
-        if (!all || !g_playFn || !g_setSoundFn || !g_setActiveFn || !g_activateFn ||
-            !g_deactivateFn || g_soundOff < 0 || g_sigOff < 0) {
+        if (!all || !g_playFn || !g_setSoundFn || g_soundOff < 0 || g_sigOff < 0) {
             static bool s_warned = false;  // log-once: a permanently-renamed
             if (!s_warned) {               // property (game recook) must not spam 1 Hz
                 s_warned = true;
-                UE_LOGW("desk_audio: resolve incomplete (offs=%d play=%d setSound=%d setActive=%d "
-                        "activate=%d deactivate=%d sound=%d sig=%d) -- backoff retry (log-once)",
-                        all ? 1 : 0, g_playFn ? 1 : 0, g_setSoundFn ? 1 : 0, g_setActiveFn ? 1 : 0,
-                        g_activateFn ? 1 : 0, g_deactivateFn ? 1 : 0, g_soundOff >= 0 ? 1 : 0,
+                UE_LOGW("desk_audio: resolve incomplete (offs=%d play=%d setSound=%d sound=%d sig=%d) -- "
+                        "backoff retry (log-once)",
+                        all ? 1 : 0, g_playFn ? 1 : 0, g_setSoundFn ? 1 : 0, g_soundOff >= 0 ? 1 : 0,
                         g_sigOff >= 0 ? 1 : 0);
             }
             return false;
         }
         g_offsetsResolved = true;
         UE_LOGI("desk_audio: class-level resolve complete (%d comp offsets + signalSound@0x%X + "
-                "Sound@0x%X + 5 UFunctions)",
+                "Sound@0x%X + 2 UFunctions)",
                 kCompCount, g_sigOff, g_soundOff);
     }
 
@@ -159,16 +148,8 @@ bool IsSignalSound(void* comp) {
 bool SelfTestSignalSound(bool on) {
     if (!g_compsValid || !g_sigComp) return false;
     if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
-    if (on) {
-        if (!g_activateFn) return false;
-        ue_wrap::ParamFrame f(g_activateFn);
-        if (!f.valid()) return false;
-        f.Set<bool>(L"bReset", true);  // the measured playSignal operand shape
-        return ue_wrap::Call(g_sigComp, f);
-    }
-    if (!g_deactivateFn) return false;
-    ue_wrap::ParamFrame f(g_deactivateFn);
-    return f.valid() && ue_wrap::Call(g_sigComp, f);
+    if (on) return component_calls::Activate(g_sigComp, true);   // bReset=true: the measured playSignal operand shape
+    return component_calls::CallParamlessNamed(g_sigComp, L"Deactivate");
 }
 
 int IndexOfComp(void* comp) {
@@ -245,16 +226,12 @@ bool ReplayPlay(int compIdx, const char* cueName) {
 }
 
 bool ReplaySetActive(int compIdx, bool on) {
-    if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid || !g_setActiveFn) return false;
+    if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
     if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
-    ue_wrap::ParamFrame f(g_setActiveFn);
-    if (!f.valid()) return false;
     // ALL measured native ON sites use reset semantics (corrds_loop SetActive(x, true);
     // pingLoop Activate(true)), and the engine ignores bReset on a deactivate, so the mapping is
     // static and costs no wire bit.
-    f.Set<bool>(L"bNewActive", on);
-    f.Set<bool>(L"bReset", on);
-    return ue_wrap::Call(g_comps[compIdx], f);
+    return component_calls::SetActive(g_comps[compIdx], on, on);
 }
 
 bool LendAttenuation(int fromIdx, int toIdx) {
@@ -275,12 +252,9 @@ bool LendAttenuation(int fromIdx, int toIdx) {
 }
 
 bool ReplayActivate(int compIdx) {
-    if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid || !g_activateFn) return false;
+    if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
     if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
-    ue_wrap::ParamFrame f(g_activateFn);
-    if (!f.valid()) return false;
-    f.Set<bool>(L"bReset", true);
-    return ue_wrap::Call(g_comps[compIdx], f);
+    return component_calls::Activate(g_comps[compIdx], true);
 }
 
 void ResetCache() {

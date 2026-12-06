@@ -193,7 +193,7 @@ void SetPitch(Mirror& m, float speedCmPerSec) {
 // The mirror's end: the sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
 void EndMirror(Mirror& m) {
     if (R::IsLiveByIndex(m.printer, m.idx)) {
-        if (m.loop) CallNoArgs(m.loop, L"Deactivate");
+        if (m.loop) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
         Put<uint8_t>(m.printer, L"active", 0);
         Put<uint8_t>(m.printer, L"canPrint", 0);
         if (void* const mesh = Comp(m.printer, L"mesh")) CallNoArgs(mesh, L"ClearAllMeshSections");
@@ -428,7 +428,7 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
                 m.mids.push_back(mid);
             }
             Put<uint8_t>(printer, L"active", 1);
-            if (m.loop) CallNoArgs(m.loop, L"Activate");
+            if (m.loop) ue_wrap::component_calls::Activate(m.loop, false);
         }
     }
     if (p.flags & N::kPrinterJobResumed) {
@@ -463,7 +463,7 @@ void OnJobEnd(const coop::net::PrinterJobEndPayload& p) {
         return;
     }
     // The job is over, so its sound is: only the printing model is held until the object's PrintedState settles here.
-    if (m.loop && R::IsLiveByIndex(m.printer, m.idx)) CallNoArgs(m.loop, L"Deactivate");
+    if (m.loop && R::IsLiveByIndex(m.printer, m.idx)) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
     m.ending = true;
     m.product = p.productEid;
 }

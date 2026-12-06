@@ -42,8 +42,6 @@ int32_t g_offHashcode = -1;     // Adish_C::hashcode (FString), outside the L4 s
 // is exact-owner, no SuperStruct climb).
 int32_t g_offRelRot = -1;       // USceneComponent::RelativeRotation (raw READ ok)
 void* g_setRelRotFn = nullptr;  // USceneComponent::K2_SetRelativeRotation
-void* g_activateFn = nullptr;   // UActorComponent::Activate(bool bReset)
-void* g_deactivateFn = nullptr; // UActorComponent::Deactivate()
 
 std::chrono::steady_clock::time_point g_nextResolve{};
 bool g_coreResolved = false;
@@ -92,16 +90,10 @@ void ResolvePass() {
             if (!g_setRelRotFn) g_setRelRotFn = R::FindFunction(sc, L"K2_SetRelativeRotation");
         }
     }
-    if (!g_activateFn || !g_deactivateFn) {
-        if (void* ac = R::FindClass(L"ActorComponent")) {
-            if (!g_activateFn) g_activateFn = R::FindFunction(ac, L"Activate");
-            if (!g_deactivateFn) g_deactivateFn = R::FindFunction(ac, L"Deactivate");
-        }
-    }
     const bool l4 = g_offActiveDishes >= 0 && g_offAxisY >= 0 && g_offAxisZ >= 0 &&
                     g_offMoveCue >= 0 && g_offCue >= 0 && g_offCalibration >= 0 &&
                     g_offTechName >= 0 && g_offRelRot >= 0 && g_setRelRotFn &&
-                    g_activateFn && g_deactivateFn && kismet_timer::Resolved();
+                    kismet_timer::Resolved();
     if (l4 && !g_l4Resolved) {
         g_l4Resolved = true;
         UE_LOGI("dish: L4 surface resolved (axes=0x%X/0x%X cues=0x%X/0x%X activeDishes=0x%X "
@@ -301,8 +293,8 @@ bool DeactivateCues(int32_t index) {
     void* d = DishByIndex(index);
     if (!d) return false;
     bool ok = true;
-    if (void* c = ComponentAt(d, g_offMoveCue)) ok &= CallNoArg(c, g_deactivateFn);
-    if (void* c = ComponentAt(d, g_offCue)) ok &= CallNoArg(c, g_deactivateFn);
+    if (void* c = ComponentAt(d, g_offMoveCue)) ok &= component_calls::CallParamlessNamed(c, L"Deactivate");
+    if (void* c = ComponentAt(d, g_offCue)) ok &= component_calls::CallParamlessNamed(c, L"Deactivate");
     return ok;
 }
 
@@ -311,12 +303,7 @@ namespace {
 constexpr float kSlewVolume = 1.5f;  // startMove's own
 
 bool ActivateAt(void* d, int32_t off) {
-    void* c = ComponentAt(d, off);
-    if (!c || !g_activateFn) return false;
-    ue_wrap::ParamFrame f(g_activateFn);
-    if (!f.valid()) return false;
-    f.Set<bool>(L"bReset", true);
-    return ue_wrap::Call(c, f);
+    return component_calls::Activate(ComponentAt(d, off), true);
 }
 
 void SetVolumeAt(void* d, int32_t off, float volume) {
@@ -344,7 +331,7 @@ bool SetMotor(int32_t index, bool on) {
     if (!d) return false;
     if (on) return ActivateAt(d, g_offMoveCue);
     void* c = ComponentAt(d, g_offMoveCue);
-    return c && CallNoArg(c, g_deactivateFn);
+    return c && component_calls::CallParamlessNamed(c, L"Deactivate");
 }
 
 bool PlayAxisStop(int32_t index) {
@@ -368,7 +355,7 @@ bool PlayStopAndEndHum(int32_t index) {
     if (!d) return false;
     const bool played = ActivateAt(d, g_offStop);
     void* c = ComponentAt(d, g_offCue);
-    return (c && CallNoArg(c, g_deactivateFn)) && played;
+    return (c && component_calls::CallParamlessNamed(c, L"Deactivate")) && played;
 }
 
 float FadeSeconds(int32_t index) {
