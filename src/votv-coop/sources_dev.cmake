@@ -620,6 +620,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_port_drill.cpp
     src/coop/dev/prop_act_port_drill_host.cpp
     src/coop/dev/prop_act_port_drill_peers.cpp
+    src/coop/dev/prop_act_port_drill_kitchen.cpp
     src/coop/dev/prop_act_port_drill_stock.cpp
     src/coop/dev/pd_measure.cpp
 )
