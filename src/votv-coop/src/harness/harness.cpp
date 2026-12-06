@@ -52,6 +52,7 @@
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/comms/peer_action_feed.h"
+#include "coop/content_policy/policy.h"
 #include "coop/player/roster.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/net/session.h"
@@ -586,6 +587,7 @@ void Start() {
     coop::nameplate::SubscribeRow();
     coop::nick_color::SubscribeRow();
     coop::peer_action_feed::SubscribeRow();
+    coop::content_policy::Init();  // the servers this client answered for, and the row that decides what it takes of their content
     ui::net_stats_panel::SubscribeRow();
     ui::scale::SubscribeRow();
     ui::fonts::SubscribeRows();

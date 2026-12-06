@@ -129,6 +129,7 @@
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
 #include "coop/save/save_transfer.h"
 #include "coop/object_content/content.h"  // the object-content lane
+#include "coop/content_policy/policy.h"  // what this client takes of a host's custom content
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/grime_decal_drain.h"
 #include "coop/world/bury/bury_host.h"  // the host's mounds: a leaver's rows
@@ -445,6 +446,7 @@ void Install(coop::net::Session& session) {
 void ClientConnectEdge(coop::net::Session& session) {
     coop::item_activate::QueueConnectBroadcastForSlot(0);
     coop::save_transfer::ClientNoteConnected();
+    coop::content_policy::OnClientConnected();  // this process is a client now: the host's proved key is read, the gates follow its answers
     // The host always has a world: open our send gate toward it immediately (the gate exists for
     // host-to-joiner traffic).
     session.MarkSlotWorldReady(0, true);
