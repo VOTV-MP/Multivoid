@@ -43,7 +43,7 @@ constexpr const wchar_t* kPosterName = L"mv_measure0";
 constexpr const char* kOwed[] = {"cp.S1024.texbytes", "cp.apply.tex", "cp.refresh.kept", "cp.refresh.restored"};
 constexpr int kOwedCount = static_cast<int>(sizeof(kOwed) / sizeof(kOwed[0]));
 
-enum class Ph : uint8_t { Decode, Spawn, WaitMat, Apply, Refresh, Settle, Restore, Done };
+enum class Ph : uint8_t { Decode, Spawn, WaitMat, Apply, Refresh, Settle, Restore, Gate, Done };
 
 Ph g_ph = Ph::Decode;
 int g_owed = 0;                 // the first owed fact not yet said
@@ -63,6 +63,7 @@ void Said(int owed) { g_owed = owed + 1; }
 int Abort(const char* why) {
     for (int i = g_owed; i < kOwedCount; ++i) Skipped(kOwed[i], why);
     g_owed = kOwedCount;
+    if (g_ph != Ph::Gate) SkipGate(why);
     if (g_poster.Alive()) E::DestroyActor(g_poster.Get());
     g_poster.Reset();
     g_ph = Ph::Done;
@@ -270,6 +271,18 @@ int Restore() {
     if (!Paint()) return Abort("setPoster did not run after the refresh");
     SayTex("cp.refresh.restored", Material());
     Said(3);
+    g_ph = Ph::Gate;
+    return 0;
+}
+
+// The paint gate's legs, on this poster; the poster goes when they are said.
+int Gate() {
+    if (!g_poster.Alive()) {
+        SkipGate("the spawned poster is gone");
+        g_ph = Ph::Done;
+        return 1;
+    }
+    if (StepGate() == 0) return 0;
     if (g_poster.Alive()) E::DestroyActor(g_poster.Get());
     g_poster.Reset();
     g_ph = Ph::Done;
@@ -277,6 +290,35 @@ int Restore() {
 }
 
 }  // namespace
+
+PosterInfo ThePoster() {
+    PosterInfo p;
+    p.actor = g_poster.Alive() ? g_poster.Get() : nullptr;
+    p.offFilename = g_offFilename;
+    p.appended = g_pin.Raw();
+    p.name = g_name;
+    return p;
+}
+
+bool PosterPaint() { return Paint(); }
+
+bool PosterTex(void*& tex) { return ReadTex(Material(), tex); }
+
+bool PosterClearTex() {
+    void* const mat = Material();
+    void* const cls = R::FindClass(L"MaterialInstanceDynamic");
+    void* const fn = cls ? R::FindFunction(cls, L"SetTextureParameterValue") : nullptr;
+    if (!fn || !mat || !ue_wrap::fname_utils::Resolved()) return false;
+    const std::vector<R::ParamInfo> ps = R::FunctionParams(fn);
+    const R::FName tex = ue_wrap::fname_utils::StringToFName(L"tex");
+    ue_wrap::ParamFrame f(fn);
+    if (ps.empty() || !f.valid() || !f.data() || ps[0].offset < 0 || ps[0].offset + static_cast<int32_t>(sizeof(tex)) > f.FrameSize())
+        return false;
+    std::memcpy(static_cast<uint8_t*>(f.data()) + ps[0].offset, &tex, sizeof(tex));   // the value parameter stays null
+    return ue_wrap::Call(mat, f);
+}
+
+const char* TexClass(void* tex) { return Classify(tex); }
 
 int StepApply(void* world, const Capture& s1024) {
     (void)world;
@@ -288,6 +330,7 @@ int StepApply(void* world, const Capture& s1024) {
     case Ph::Refresh: return Refresh();
     case Ph::Settle: return Settle();
     case Ph::Restore: return Restore();
+    case Ph::Gate: return Gate();
     case Ph::Done: return 1;
     }
     return 1;

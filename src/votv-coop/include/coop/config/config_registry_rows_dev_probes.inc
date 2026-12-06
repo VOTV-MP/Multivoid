@@ -220,7 +220,7 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "thread and its LowEntry decode: .ms_readback, .ms_miniz, .miniz_bytes, .miniz_walk, .miniz_vs_lowentry, .ms_decode), "
     "then the first source's 1024 px bytes decoded, appended to the gamemode's posters as mv_measure0 and "
     "painted on a spawned poster, the poster's tex read back (cp.apply.tex), importAssets called and the entry's fate read "
-    "(cp.refresh.kept, cp.refresh.restored), and cp.rawtex names any UFUNCTION that makes a texture from raw pixels, or none. A step that cannot run says cp.<step> = skipped (<why>). Ends on MEASURE "
+    "(cp.refresh.kept, cp.refresh.restored), then on that poster a script_gate watch on poster_C::setPoster is read as a cancel, a name swap and a repaint from its POST (cp.gate.*), and cp.rawtex names any UFUNCTION that makes a texture from raw pixels, or none. A step that cannot run says cp.<step> = skipped (<why>). Ends on MEASURE "
     "cp.done = yes and rig: VERDICT custompic DONE.")
 CFG_FLAG(content_prewarm, "content_prewarm", "dev", false, "VOTVCOOP_CONTENT_PREWARM",
     "Drill arm (content_drill=firstdraw, the client): before the first draws, one segment is drawn with each pen material onto "

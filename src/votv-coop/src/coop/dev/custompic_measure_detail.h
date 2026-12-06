@@ -6,6 +6,8 @@
 
 #include "content_measure_detail.h"
 
+#include "ue_wrap/core/reflection.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -78,7 +80,32 @@ int StepCapture(void* world, Capture& s1024);
 // ---- M3 (custompic_measure_apply.cpp) ----
 
 // One tick per call: the 1024 px bytes decoded, appended to the gamemode's `posters` under `mv_measure0`, a spawned poster
-// painted from it and read back, then importAssets, the re-append and the second paint. 0 while it runs, 1 when every fact is said.
+// painted from it and read back, then importAssets, the re-append and the second paint, then the paint gate's two routes on the
+// same poster (custompic_measure_gate.cpp). 0 while it runs, 1 when every fact is said.
 int StepApply(void* world, const Capture& s1024);
+
+// The spawned poster as the gate leg needs it: the actor, where its `filename` sits, the texture appended for it and the name
+// the lists hold it under. The helpers read and paint the same poster M3 painted.
+struct PosterInfo {
+    void* actor = nullptr;
+    int32_t offFilename = -1;
+    void* appended = nullptr;
+    ue_wrap::reflection::FName name{};
+};
+PosterInfo ThePoster();
+bool PosterPaint();                  // poster_C::setPoster, by the dispatch an instance of its class makes
+bool PosterTex(void*& tex);          // the material's "tex" parameter; false when the engine call did not run
+bool PosterClearTex();               // "tex" set to null, so the next paint's effect is the only thing it can show
+const char* TexClass(void* tex);     // "appended" (the pinned texture), "other" or "null"
+
+// ---- the paint gate's two routes (custompic_measure_gate.cpp) ----
+
+// One tick per call, on the spawned poster painted from `mv_measure0`: a script_gate watch on poster_C::setPoster is
+// registered and settles, then the CANCEL route (a call through ProcessEvent and a call the poster's own Blueprint makes), the
+// SWAP route (the host's name in `filename`, the appended name for the body only) and a repaint from inside the POST are read.
+// 0 while it runs, 1 when every fact is said and the watch is given back.
+int StepGate();
+// Every gate fact says skipped with `why`: M3 ended before it reached the gate.
+void SkipGate(const char* why);
 
 }  // namespace coop::dev::custompic_measure::detail
