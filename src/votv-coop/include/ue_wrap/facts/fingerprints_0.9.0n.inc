@@ -2,10 +2,12 @@
 // mod's capture on that build (docs/bytecode-fingerprint.md); do not edit. Included by the census.
 inline constexpr const char* kRefBuild = "0.9.0n";
 inline constexpr RefFn kRefFns[] = {
+    {L"altar_c", L"check", L"altar_c.check", 0x6a2d5d90ab51fa2dull, 0xa2c96b2d550b481cull},
     {L"animblueprint_kerfuromega_kelheadless_c", L"blueprintupdateanimation", L"animblueprint_kerfuromega_kelheadless_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x6deb0b10d29f3b75ull},
     {L"animblueprint_kerfuromega_regular_c", L"blueprintupdateanimation", L"animblueprint_kerfuromega_regular_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x2250f6e374f73414ull},
     {L"animblueprint_kerfuromega_skerfuro_c", L"blueprintupdateanimation", L"animblueprint_kerfuromega_skerfuro_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x043f72b999157c31ull},
     {L"antibreather_low_test_skeleton_animblueprint_c", L"blueprintupdateanimation", L"antibreather_low_test_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf5ec444407b73527ull},
+    {L"atv_c", L"alarm", L"atv_c.alarm", 0x6a2d5d90ab51fa2dull, 0xc1fe1bbe5b3c47edull},
     {L"beacon_skeleton_animblueprint_c", L"blueprintupdateanimation", L"beacon_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xd65da5f81aa4b765ull},
     {L"deersk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deersk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xace20bbd0bb7f351ull},
     {L"deerzombsk_skeleton_animblueprint_c", L"blueprintupdateanimation", L"deerzombsk_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa79fd56b6089193dull},
@@ -25,6 +27,9 @@ inline constexpr RefFn kRefFns[] = {
     {L"marsstruct_test1_skeleton_animblueprint_c", L"blueprintupdateanimation", L"marsstruct_test1_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x0ffc590698427747ull},
     {L"mmann_rigg_skeleton_animblueprint_c", L"blueprintupdateanimation", L"mmann_rigg_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xe4ee9b42fe7fe767ull},
     {L"piramid_sk_prot_skeleton_animblueprint_c", L"blueprintupdateanimation", L"piramid_sk_prot_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x967dd224b19e6260ull},
+    {L"prop_easteregg_bunnyown_c", L"eaten", L"prop_easteregg_bunnyown_c.eaten", 0x5de5f12d89a97b5eull, 0xb6a0cc3947c1b1b7ull},
+    {L"prop_food_banana_c", L"eaten", L"prop_food_banana_c.eaten", 0x5de5f12d89a97b5eull, 0x149fdb27245bfba8ull},
+    {L"prop_foodbox_c", L"eaten", L"prop_foodbox_c.eaten", 0x5de5f12d89a97b5eull, 0xdae47060dc0e35c5ull},
     {L"rufus_skeleton_animblueprint_c", L"blueprintupdateanimation", L"rufus_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf4ab9b5d37adac21ull},
     {L"shitduende_rigged_skeleton_animblueprint_c", L"blueprintupdateanimation", L"shitduende_rigged_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x13309a9ea9590d69ull},
     {L"tentacleball_prot_skeleton_animblueprint1_c", L"blueprintupdateanimation", L"tentacleball_prot_skeleton_animblueprint1_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf253073b0390594dull},

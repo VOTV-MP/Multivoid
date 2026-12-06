@@ -56,6 +56,10 @@ host's bodies that move a state are watched and tell it, and a joiner takes it i
 families share: a field or component by name, a family's ask (its op in the first byte of the verb word, its argument after
 it), the reply's count for the drill, and the six-byte state.
 
+- **Self** (`prop_act_self`, 208, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
+  as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
+  the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check.
+
 ## Who owns what
 
 | State | Owner |
@@ -99,5 +103,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_self` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |
