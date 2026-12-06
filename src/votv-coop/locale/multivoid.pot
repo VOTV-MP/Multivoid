@@ -2051,6 +2051,10 @@ msgid "The host does not offer that to players."
 msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
+msgid "The host does not see dirt on your shovel."
+msgstr ""
+
+#: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host does not see that item in your hand."
 msgstr ""
 

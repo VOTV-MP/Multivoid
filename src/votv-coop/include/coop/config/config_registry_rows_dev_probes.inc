@@ -329,6 +329,10 @@ CFG_FLAG(bury_fill_ask_off, "bury_fill_ask_off", "dev", false, "VOTVCOOP_BURY_FI
     "host for nothing (the client's overlap is still cancelled), so the hole ends only if the host's own physics ends it. The arm says "
     "'rig: VERDICT bury-drill FAIL' when the thrown ball rests at the hole and it stands, and INVALID when it ends, naming that the "
     "host's own overlap fills it.")
+CFG_FLAG(bury_throw_ask_off, "bury_throw_ask_off", "dev", false, "VOTVCOOP_BURY_THROW_ASK_OFF",
+    "Developer red arm of the bury drill's shovel_fill arm: never set; the client. A throw of the dirt on the client's shovel is still "
+    "cancelled and its shovel is still emptied by the game's own caller, but the host is asked for nothing, so no dirtball is born on "
+    "the host. The arm says 'rig: VERDICT bury-drill FAIL' at the throw's send.")
 CFG_FLAG(bury_consumed_off, "bury_consumed_off", "dev", false, "VOTVCOOP_BURY_CONSUMED_OFF",
     "Developer red arm of the bury drill's fill arm: never set; the host. The host runs a client's use of a hole and takes the carried item, "
     "but never answers Consumed, so the hole ends on both peers while the client's hand still holds its dirtball, and the client says "

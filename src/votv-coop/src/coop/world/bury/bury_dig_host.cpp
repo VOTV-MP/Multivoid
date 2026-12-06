@@ -58,6 +58,7 @@ struct Slot {
     N::IntentBucket asks;
     N::IntentBucket answers;
     std::vector<ue_wrap::CachedObjRef> holes;   // the holes this sender's digs made
+    bool shovelDirt = false;             // a shovel dig of this sender was granted since its last throw: its shovel holds dirt (mainPlayer.cpp:2430)
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
@@ -157,6 +158,13 @@ uint8_t Judge(uint8_t slot, const N::BuryDigAskPayload& p, uint64_t now, H::Grou
 
 float SenderDistance(uint8_t slot, const ue_wrap::FVector& at) { return ReachDistance(slot, at); }
 
+bool TakeShovelDirt(uint8_t slot) {
+    bool& dirt = g_slots[slot].shovelDirt;
+    const bool had = dirt;
+    dirt = false;
+    return had;
+}
+
 void Install(coop::net::Session* session) { g_session = session; }
 
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
@@ -233,6 +241,7 @@ void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask) {
     }
     ++g_granted;
     sl.lastGrantMs = now;
+    if (p.cls == 0) sl.shovelDirt = true;   // the game's dig loads the shovel with dirt after the hole; the rake's does not
     ue_wrap::CachedObjRef ref;
     ref.Set(hole);
     sl.holes.push_back(ref);

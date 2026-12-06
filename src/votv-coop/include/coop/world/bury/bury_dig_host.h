@@ -44,6 +44,10 @@ void Install(coop::net::Session* session);
 // body to measure from. The reach of the dig, and of a use of a hole (coop/world/bury/bury_use_host).
 float SenderDistance(uint8_t slot, const ue_wrap::FVector& at);
 
+// Whether client slot `slot`'s shovel holds dirt as the host knows it: a shovel dig of the slot was granted since its last throw. Reading
+// it spends it, since the sender's game empties its shovel after every throw (the throw's judge, coop/world/bury/bury_throw_host).
+bool TakeShovelDirt(uint8_t slot);
+
 // One admitted BuryAsk from client slot `slot` (HOST).
 void OnAsk(uint8_t slot, const coop::bury_wire::Ask& ask);
 

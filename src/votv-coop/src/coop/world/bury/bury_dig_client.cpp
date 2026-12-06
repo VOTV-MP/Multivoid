@@ -142,6 +142,7 @@ const char* ReasonLine(uint8_t reason) {
     case N::bury_reason::kPlant:  return l10n::T("A plant cannot be buried in a hole.");
     case N::bury_reason::kBusy:   return l10n::T("The host is still busy with your last use.");
     case N::bury_reason::kCannot: return l10n::T("The host cannot run that right now.");
+    case N::bury_reason::kNoDirt: return l10n::T("The host does not see dirt on your shovel.");
     default:                      return nullptr;   // kFilter among them
     }
 }

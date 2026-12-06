@@ -1628,6 +1628,9 @@ msgstr "[[The host does not know that printer.]]"
 msgid "The host does not offer that to players."
 msgstr "[[The host does not offer that to players.]]"
 
+msgid "The host does not see dirt on your shovel."
+msgstr "[[The host does not see dirt on your shovel.]]"
+
 msgid "The host does not see that item in your hand."
 msgstr "[[The host does not see that item in your hand.]]"
 
