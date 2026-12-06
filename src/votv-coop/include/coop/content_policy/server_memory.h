@@ -38,6 +38,12 @@ void Load();
 // This server's remembered answer for a kind; Unasked when the server or the kind is not in the table.
 Answer Remembered(const std::string& hostKey, Kind kind);
 
+// Remembers the answers that are not Unasked under `hostKey`, merging them into the line the server already has, and
+// rewrites the file whole. `nick` is the host's displayed nick: it is filtered and capped here, so a `|`, a control
+// character or a long nick never reaches the file as it came. False when the key is not a host key (nothing is
+// written) or the file could not be written (the table in memory holds the answer for this run).
+bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]);
+
 size_t Count();
 
 // The un-gated boot selftest of the pure parts (grammar, caps, merge, nick filter), over crafted lines. Once per

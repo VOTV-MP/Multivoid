@@ -54,6 +54,13 @@ msgstr ""
 msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "%1$s -- %2$llu file, %3$s"
+msgid_plural "%1$s -- %2$llu files, %3$s"
+msgstr[0] ""
+msgstr[1] ""
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
@@ -446,6 +453,11 @@ msgid ""
 "Works for host and clients. Saved to multivoid.ini (ui.netstats)."
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+#, c-format
+msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 msgid "A new game can take a moment to load"
 msgstr ""
@@ -820,6 +832,10 @@ msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "Download"
+msgstr ""
+
 #: src/ui/loading_screen.cpp
 msgid "Downloading the host's world"
 msgstr ""
@@ -992,6 +1008,10 @@ msgstr ""
 msgid "Keep line %1$d: %2$s"
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content."
+msgstr ""
+
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Kerfur commands are not available right now."
 msgstr ""
@@ -1091,6 +1111,10 @@ msgstr ""
 
 #: src/ui/voice_panel.cpp
 msgid "Microphone"
+msgstr ""
+
+#: src/ui/hud.cpp
+msgid "More custom content is offered -- Settings > Custom content"
 msgstr ""
 
 #: src/ui/player_tools_pane.cpp
@@ -1269,6 +1293,10 @@ msgstr ""
 msgid "Not enough space."
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "Not now"
+msgstr ""
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Not ready to place this yet."
 msgstr ""
@@ -1283,6 +1311,10 @@ msgstr ""
 
 #: src/coop/props/remover_request.cpp
 msgid "Not removable right now"
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr ""
 
 #: src/ui/cheat_world_pane.cpp
@@ -1377,6 +1409,10 @@ msgstr ""
 
 #: src/ui/cheat_items_pane.cpp
 msgid "Pick an item from the list."
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
@@ -1522,6 +1558,10 @@ msgstr ""
 msgid "Release toast"
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "Remember for this server"
+msgstr ""
+
 #: src/coop/dispatch/event_feed.cpp src/ui/admin_panel.cpp src/ui/cheat_player_picker.cpp src/ui/scoreboard.cpp src/ui/voice_panel_players.cpp
 msgid "Remote player"
 msgstr ""
@@ -1660,6 +1700,10 @@ msgstr ""
 
 #: src/ui/dev_menu.cpp
 msgid "Server settings"
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "Server:"
 msgstr ""
 
 #: src/ui/net_stats_panel.cpp
@@ -2241,6 +2285,10 @@ msgstr ""
 msgid "Their identity is not proved yet."
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; more that arrive later follow your choice."
+msgstr ""
+
 #: src/ui/game_build_dialog.cpp
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
@@ -2314,6 +2362,10 @@ msgstr ""
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr ""
 
+#: src/ui/content_offer_dialog.cpp
+msgid "This server has custom content"
+msgstr ""
+
 #: src/ui/server_settings_pane.cpp
 msgid "This server has no settings to change here."
 msgstr ""
@@ -2332,6 +2384,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
+msgstr ""
+
+#: src/ui/content_offer_dialog.cpp
+msgid "This server's identity is not known, so an answer cannot be remembered."
 msgstr ""
 
 #: src/ui/voice_panel.cpp

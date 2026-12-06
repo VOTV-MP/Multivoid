@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/content_policy/offer.h"
 #include "coop/content_policy/server_memory.h"
 #include "coop/net/peer_admission.h"
 #include "ue_wrap/core/log.h"
@@ -116,8 +117,8 @@ bool MayShow(Kind kind) { return (g_published[static_cast<size_t>(kind)].load(st
 void OnChange(void (*onChange)(Kind)) { g_listeners.push_back(onChange); }
 
 void Init() {
-    static const bool kSelftestOk = RunSelftest();
-    (void)kSelftestOk;
+    RunSelftest();  // each logs its own verdict, and each runs once
+    offer::RunSelftest();
     server_memory::Load();
     config::Subscribe(config_registry::rows::content_custom, &OnRowChanged);
     OnRowChanged();
@@ -129,6 +130,27 @@ void OnClientConnected() {
     if (g_hostKey.empty())
         UE_LOGW("content_policy: the host's key is not proved yet -- no remembered answer applies to this session");
     Publish();
+}
+
+bool Asking() { return g_client && g_mode == Mode::Ask; }
+
+std::string HostKey() { return g_hostKey; }
+
+bool Unasked(Kind kind) {
+    const size_t i = static_cast<size_t>(kind);
+    return server_memory::Remembered(g_hostKey, kind) == Answer::Unasked && g_session[i] == Answer::Unasked;
+}
+
+bool ApplyAnswer(const std::string& hostKey, const std::string& nick, const Answer (&choices)[kKindCount],
+                 bool remember) {
+    if (!g_client || hostKey != g_hostKey) return false;
+    for (size_t i = 0; i < kKindCount; ++i)
+        if (choices[i] != Answer::Unasked) g_session[i] = choices[i];
+    // An empty key is no memory: Remember refuses it, and the answer still holds for this session.
+    if (remember && !server_memory::Remember(hostKey, nick, choices))
+        UE_LOGW("content_policy: the answer is kept for this session only");
+    Publish();
+    return true;
 }
 
 void OnDisconnect() {

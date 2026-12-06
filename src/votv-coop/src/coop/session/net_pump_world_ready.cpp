@@ -5,6 +5,7 @@
 #include "coop/session/net_pump.h"
 #include "net_pump_world_ready_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/content_policy/offer.h"  // OnWorldReady: the custom-content window's first event
 #include "coop/dev/announce_hold.h"  // the pre-announce drill arms hold this client's announce
 #include "coop/session/join_progress.h"
 #include "coop/net/fake_link_steps.h"  // NoteOrigin: the joiner's `wr` origin
@@ -230,6 +231,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
                 coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
                 coop::custom_picture_sync::OnClientWorldReady();  // the picture names held for the old world go
+                coop::content_policy::offer::OnWorldReady();  // one of the three events that open the custom-content window
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::peer_ragdoll_asset::PrepareForSession();  // the fallen peer's body asset: loaded, checked, patched and pinned for this world
                 coop::element::bind_wait::Clear("the world changed");  // the messages held for the old world's binds

@@ -84,6 +84,7 @@
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/save/save_transfer.h"
 #include "coop/object_content/content.h"  // the object-content lane
+#include "coop/content_policy/offer.h"   // what a host offers, and the window about it
 #include "coop/content_policy/policy.h"  // what this client takes of a host's custom content
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/interactable_sync.h"
@@ -336,6 +337,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::save_transfer::OnDisconnect();
     coop::object_content::OnDisconnect();  // the picture lane's tables
     coop::content_policy::OnDisconnect();  // the host's key and this session's answers go; the gates open for a process that serves its own
+    coop::content_policy::offer::OnDisconnect();  // what the host offered, and the window about it
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();

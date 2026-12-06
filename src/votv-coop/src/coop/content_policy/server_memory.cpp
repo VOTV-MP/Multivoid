@@ -2,6 +2,7 @@
 
 #include "coop/content_policy/server_memory.h"
 
+#include "coop/atomic_file/atomic_file.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
@@ -10,6 +11,7 @@
 #include <cstddef>
 #include <cstdio>
 #include <cstdlib>
+#include <ctime>
 #include <filesystem>
 #include <fstream>
 #include <string>
@@ -44,6 +46,7 @@ struct Report {
 };
 
 std::vector<Row> g_rows;   // game thread only
+bool             g_noFolderNoted = false;
 
 bool IsLowerHex(char c) { return (c >= '0' && c <= '9') || (c >= 'a' && c <= 'f'); }
 
@@ -221,6 +224,34 @@ fs::path FilePath() {
     return fs::path(dir) / kFileName;
 }
 
+std::string Today() {
+    const std::time_t now = std::time(nullptr);
+    std::tm tm{};
+    localtime_s(&tm, &now);
+    char buf[16];
+    std::snprintf(buf, sizeof(buf), "%04d-%02d-%02d", tm.tm_year + 1900, tm.tm_mon + 1, tm.tm_mday);
+    return buf;
+}
+
+// The whole file from memory, so disk equals memory. Cached rather than flushed: it is a click's write on the game
+// thread, and a kill before the cache drains costs one more question, never a cut file (the move is one step).
+bool WriteFile() {
+    const fs::path path = FilePath();
+    if (path.empty()) {
+        if (!g_noFolderNoted) {
+            g_noFolderNoted = true;
+            UE_LOGW("content_policy: the mod has no data folder -- the servers you answer for are not kept past this run");
+        }
+        return false;
+    }
+    const atomic_file::Result r = atomic_file::Write(path, Serialize(g_rows), atomic_file::Mode::Replace,
+                                                     atomic_file::Sync::Cached);
+    if (!r.ok())
+        UE_LOGW("content_policy: could not write '%ls' (%s) -- the answer holds for this run only", path.c_str(),
+                atomic_file::Describe(r).c_str());
+    return r.ok();
+}
+
 }  // namespace
 
 bool IsHostKey(const std::string& key) {
@@ -261,6 +292,12 @@ Answer Remembered(const std::string& hostKey, Kind kind) {
     if (static_cast<size_t>(kind) >= kKindCount) return Answer::Unasked;
     const Row* r = Find(g_rows, hostKey);
     return r ? r->answers[static_cast<size_t>(kind)] : Answer::Unasked;
+}
+
+bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]) {
+    if (!IsHostKey(hostKey)) return false;
+    ApplyRemember(g_rows, hostKey, CleanNick(nick), answers, Today());
+    return WriteFile();
 }
 
 size_t Count() { return g_rows.size(); }

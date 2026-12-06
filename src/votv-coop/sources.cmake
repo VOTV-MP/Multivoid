@@ -286,6 +286,7 @@ set(VOTVCOOP_SOURCES
     src/coop/object_content/kinds/whiteboard_index.cpp
     src/coop/object_content/kinds/whiteboard_lane.cpp
     src/coop/object_content/kinds/whiteboard_reach.cpp
+    src/coop/content_policy/offer.cpp
     src/coop/content_policy/policy.cpp
     src/coop/content_policy/server_memory.cpp
     src/coop/session/session_join.cpp
@@ -451,6 +452,7 @@ set(VOTVCOOP_SOURCES
     src/ui/server_browser_selftest.cpp
     src/ui/boot_warning_dialog.cpp
     src/ui/game_build_dialog.cpp
+    src/ui/content_offer_dialog.cpp
     src/ui/config_review_panel.cpp
     src/ui/end_reason_dialog.cpp
     src/ui/menu_sfx.cpp

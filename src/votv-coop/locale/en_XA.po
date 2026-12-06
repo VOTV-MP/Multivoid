@@ -49,6 +49,12 @@ msgid "%1$s (last %2$llu KB of %3$llu KB)"
 msgstr "[[%1$s (last %2$llu KB of %3$llu KB)]]"
 
 #, c-format
+msgid "%1$s -- %2$llu file, %3$s"
+msgid_plural "%1$s -- %2$llu files, %3$s"
+msgstr[0] "[[%1$s -- %2$llu file, %3$s]]"
+msgstr[1] "[[%1$s -- %2$llu files, %3$s]]"
+
+#, c-format
 msgid "%1$s -- UPDATE AVAILABLE: %2$s"
 msgstr "[[%1$s -- UPDATE AVAILABLE: %2$s]]"
 
@@ -364,6 +370,10 @@ msgstr ""
 "this session, packets/s, peers + ping, and a 60 s rate graph.\n"
 "Works for host and clients. Saved to multivoid.ini (ui.netstats).]]"
 
+#, c-format
+msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
+msgstr "[[A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it.]]"
+
 msgid "A new game can take a moment to load"
 msgstr "[[A new game can take a moment to load]]"
 
@@ -652,6 +662,9 @@ msgid_plural "Down:  %1$s now,  %2$s total,  %3$llu packets"
 msgstr[0] "[[Down:  %1$s now,  %2$s total,  %3$llu packet]]"
 msgstr[1] "[[Down:  %1$s now,  %2$s total,  %3$llu packets]]"
 
+msgid "Download"
+msgstr "[[Download]]"
+
 msgid "Downloading the host's world"
 msgstr "[[Downloading the host's world]]"
 
@@ -790,6 +803,9 @@ msgstr "[[Joining %s]]"
 msgid "Keep line %1$d: %2$s"
 msgstr "[[Keep line %1$d: %2$s]]"
 
+msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content."
+msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content.]]"
+
 msgid "Kerfur commands are not available right now."
 msgstr "[[Kerfur commands are not available right now.]]"
 
@@ -869,6 +885,9 @@ msgstr "[[Mic muted]]"
 
 msgid "Microphone"
 msgstr "[[Microphone]]"
+
+msgid "More custom content is offered -- Settings > Custom content"
+msgstr "[[More custom content is offered -- Settings > Custom content]]"
 
 msgid "Move"
 msgstr "[[Move]]"
@@ -1004,6 +1023,9 @@ msgstr "[[Not connected to the host.]]"
 msgid "Not enough space."
 msgstr "[[Not enough space.]]"
 
+msgid "Not now"
+msgstr "[[Not now]]"
+
 msgid "Not ready to place this yet."
 msgstr "[[Not ready to place this yet.]]"
 
@@ -1015,6 +1037,9 @@ msgstr "[[Not ready yet, try again in a moment.]]"
 
 msgid "Not removable right now"
 msgstr "[[Not removable right now]]"
+
+msgid "Nothing is downloaded until you choose. These are the server's own files."
+msgstr "[[Nothing is downloaded until you choose. These are the server's own files.]]"
 
 #, c-format
 msgid "Now: day %1$d, %2$02d:%3$02d"
@@ -1089,6 +1114,9 @@ msgstr "[[Pick a server from the list first.]]"
 
 msgid "Pick an item from the list."
 msgstr "[[Pick an item from the list.]]"
+
+msgid "Pictures (posters, rugs, flags, paintings)"
+msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 
 msgid "Ping"
 msgstr "[[Ping]]"
@@ -1200,6 +1228,9 @@ msgstr "[[Relay]]"
 
 msgid "Release toast"
 msgstr "[[Release toast]]"
+
+msgid "Remember for this server"
+msgstr "[[Remember for this server]]"
 
 msgid "Remote player"
 msgstr "[[Remote player]]"
@@ -1324,6 +1355,9 @@ msgstr "[[Server setting changed: %1$s is now %2$s.]]"
 
 msgid "Server settings"
 msgstr "[[Server settings]]"
+
+msgid "Server:"
+msgstr "[[Server:]]"
 
 msgid "Session"
 msgstr "[[Session]]"
@@ -1772,6 +1806,9 @@ msgstr "[[The world clock is not available yet -- enter a world.]]"
 msgid "Their identity is not proved yet."
 msgstr "[[Their identity is not proved yet.]]"
 
+msgid "These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; more that arrive later follow your choice."
+msgstr "[[These are the host's own files. At most 32 pictures are taken, each of at most 1.9 MB; more that arrive later follow your choice.]]"
+
 #, c-format
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version."
 msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, a newer version.]]"
@@ -1833,6 +1870,9 @@ msgstr ""
 msgid "This server admits only the official Multivoid build. Install the official release (the whole zip)."
 msgstr "[[This server admits only the official Multivoid build. Install the official release (the whole zip).]]"
 
+msgid "This server has custom content"
+msgstr "[[This server has custom content]]"
+
 msgid "This server has no settings to change here."
 msgstr "[[This server has no settings to change here.]]"
 
@@ -1847,6 +1887,9 @@ msgstr "[[This server needs a password.]]"
 
 msgid "This server runs a modified (unofficial) Multivoid build and admits only modified builds."
 msgstr "[[This server runs a modified (unofficial) Multivoid build and admits only modified builds.]]"
+
+msgid "This server's identity is not known, so an answer cannot be remembered."
+msgstr "[[This server's identity is not known, so an answer cannot be remembered.]]"
 
 msgid "Threshold"
 msgstr "[[Threshold]]"

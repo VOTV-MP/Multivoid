@@ -93,6 +93,7 @@ ALLOWLIST = [
     "src/ui/chat_input.cpp",
     "src/ui/config_review_panel.cpp",
     "src/ui/console.cpp",
+    "src/ui/content_offer_dialog.cpp",
     "src/ui/dev_menu.cpp",
     "src/ui/end_reason_dialog.cpp",
     "src/ui/fonts.cpp",

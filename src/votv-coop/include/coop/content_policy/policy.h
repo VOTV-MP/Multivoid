@@ -13,6 +13,9 @@
 #pragma once
 
 #include "coop/content_policy/content_kind.h"
+#include "coop/content_policy/server_memory.h"
+
+#include <string>
 
 namespace coop::content_policy {
 
@@ -37,6 +40,18 @@ void Init();
 // answer go, and the gates open again for a process that serves its own content.
 void OnClientConnected();
 void OnDisconnect();
+
+// What the offer asks (game thread): this process is a client and content.custom is `ask`; the host's proved key ("" when
+// none); and whether this host has no answer for a kind, neither remembered nor given this session.
+bool Asking();
+std::string HostKey();
+bool Unasked(Kind kind);
+
+// The window's answer (game thread): `choices` holds Yes or No for each kind the window offered and Unasked for the
+// rest, and `remember` also writes them to server_memory under the host's key. False, and nothing changed, when
+// `hostKey` is not the host connected now (a reconnect between the window and the click).
+bool ApplyAnswer(const std::string& hostKey, const std::string& nick,
+                 const server_memory::Answer (&choices)[kKindCount], bool remember);
 
 // The un-gated boot selftest of the truth table and the publish step. Once per process; a later call returns the first
 // verdict silently.

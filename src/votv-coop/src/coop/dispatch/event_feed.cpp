@@ -14,6 +14,7 @@
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"  // ResolveFlag, ReadEnv
+#include "coop/content_policy/offer.h"  // OnJoined: the custom-content window's event
 #include "coop/element/registry.h"           // kInvalidId, for the drill
 #include "coop/props/prop_element_tracker.h"  // GetPropElementIdForActor, for the drill
 #include "coop/session/world_load_episode.h"  // NoteReconcileBegin and Complete at the bracket edges
@@ -408,6 +409,7 @@ void Update(net::Session& session, void* localPlayer) {
                     static_cast<size_t>(msg.payloadLen) - sizeof(net::SnapshotEndPayload));
             }
             coop::join_progress::Complete();
+            coop::content_policy::offer::OnJoined();  // the join cover is up no more: the custom-content window may open
             // Every spawn that waited for the bracket's end is matched nearest first and bound here: before the
             // parks re-stamp, the lift and the claim sweep, so a twin it adopts is claimed and never revealed late.
             coop::props::bracket_position_wait::DrainAtComplete(localPlayer);
