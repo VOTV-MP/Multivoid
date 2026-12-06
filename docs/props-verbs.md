@@ -107,6 +107,9 @@ it), the reply's count for the drill, and the six-byte state.
   were eaten, so the hand's last; one leftover to each hold). A leftover naming a world food is refused unless that food is live
   on the host, or the host's own eat commit ended it for that slot (the last four are kept), of that kind and within reach of
   the asker.
+- **Curio** (`prop_act_curio`, 201, HostRun): an obelisk's waking at a step into its box and its freeing by a hook's pull
+  past 350; a sky piece's capture, a water toy's flight; a sauce's pour, a varg's coal and water, a furfur altar's slots and
+  waking (the host's bodies alone, refused on a client's copy); a ritual knife's blood.
 
 ## Who owns what
 
@@ -151,5 +154,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch`, `prop_act_self` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch`, `prop_act_self`, `prop_act_curio` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |

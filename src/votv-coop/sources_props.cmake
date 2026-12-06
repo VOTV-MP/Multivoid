@@ -34,6 +34,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_gadget.cpp
     src/coop/props/prop_act_touch.cpp
     src/coop/props/prop_act_self.cpp
+    src/coop/props/prop_act_curio.cpp
     src/coop/props/prop_act_hive.cpp
     src/coop/props/prop_act_switch.cpp
     src/coop/props/prop_act_lines.cpp
