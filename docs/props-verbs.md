@@ -87,6 +87,9 @@ it), the reply's count for the drill, and the six-byte state.
 - **Gadget** (`prop_act_gadget`, 204, HostRun, a wanted state): a camcorder tripod's angles (each turn asked as the angles
   it leaves) and a table clock's alarm (its menu's setting and its switch); and a Lambert's heal, kept to each machine's
   own player.
+- **Touch** (`prop_act_touch`, 206, HostRun): a spatula's flip, a Tio's hit, a spooky pumpkin's take, a food's slice, a
+  safe's opening; and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
+  an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops, the time clock's speed).
 
 ## Who owns what
 
@@ -131,5 +134,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |

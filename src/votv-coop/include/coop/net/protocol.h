@@ -3707,7 +3707,9 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      HostAction = 27,
                                      // Gadget (a tripod's turn, a table clock's alarm, coop/props/prop_act_gadget) carries the
                                      // state it wants after its op.
-                                     Gadget = 204 };
+                                     Gadget = 204,
+                                     // Touch (a press on a prop of no state family, coop/props/prop_act_touch) takes no argument.
+                                     Touch = 206 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
