@@ -7,6 +7,8 @@
 
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
+#include "coop/props/prop_element_tracker.h"
+#include "coop/props/prop_snapshot.h"
 
 #include "harness/autotest/peer_signal.h"
 
@@ -178,7 +180,13 @@ HostItem HostOfferItem(Mode mode) {
                     static_cast<double>(at.Z));
             return HostItem::Lost;
         }
-        if (mode == Mode::PileFill) ue_wrap::prop::SetChipTypeAndRebuild(item, kDirtChipType);   // a spawn runs init with chipType 0: the pile is made a dirt pile
+        if (mode == Mode::PileFill) {
+            ue_wrap::prop::SetChipTypeAndRebuild(item, kDirtChipType);   // a spawn runs init with chipType 0: the pile is made a dirt pile
+            // A pile born outside the grab and the broom has no identity at its birth and the prop lane sends a client nothing of it until a re-seed:
+            // the host enrols it and sends its PropSpawn as the express seam does, so the client holds a copy to walk to.
+            coop::prop_element_tracker::MarkPropElement(item, std::wstring(), R::ClassNameOf(item), coop::prop_element_tracker::EnrollSource::kExpressSeam);
+            coop::prop_snapshot::ExpressIncrementalSpawn(item);
+        }
         g_offeredItem.Set(item);
         g_itemOffered = true;
         g_itemSpawnMs = coop::net::NowMs();
