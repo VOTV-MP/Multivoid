@@ -7,19 +7,21 @@
 // gamemode's importAssets is called (the settings' refresh button's call): the name's presence in the list, and what the
 // poster's material still holds without a repaint, are read after kSettleFrames drill ticks; the entry is re-appended, the
 // poster repainted and read again. The decoded texture is pinned for the drill's life: the lists hold the only other reference.
-// Seams: ue_wrap/actors/whiteboard (DecodeImage), ue_wrap/core/field_io (the array append), fname_utils, reflection, asset_load.
+// Seams: ue_wrap/actors/whiteboard (DecodeImage), ue_wrap/actors/main_gamemode_pictures (the lists), fname_utils, reflection,
+// asset_load.
 
 #include "custompic_measure_detail.h"
 
+#include "ue_wrap/actors/main_gamemode_pictures.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
-#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <windows.h>
 
@@ -33,7 +35,7 @@ namespace {
 namespace WB = ue_wrap::whiteboard_draw;
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
-namespace FIO = ue_wrap::field_io;
+namespace MGP = ue_wrap::main_gamemode_pictures;
 
 constexpr float kDegToRad = 3.14159265358979f / 180.f;
 constexpr float kAheadCm = 200.f;                 // the poster stands this far in front of the camera
@@ -51,9 +53,8 @@ int g_wait = 0;
 uint64_t g_since = 0;
 ue_wrap::GcPin g_pin;           // the decoded texture
 ue_wrap::CachedObjRef g_poster;
-ue_wrap::CachedObjRef g_gm;
 R::FName g_name{};
-int32_t g_offPosters = -1, g_offNames = -1, g_offFilename = -1, g_offDynmat = -1;
+int32_t g_offFilename = -1, g_offDynmat = -1;
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -111,20 +112,18 @@ bool Paint() {
     return fn && f.valid() && ue_wrap::Call(poster, f);
 }
 
-// The name and then the texture onto the end of the gamemode's two lists, so the index the game finds the name at is the index
-// of the texture.
-bool AppendBoth(void* gm) {
-    void* const tex = g_pin.Raw();
-    return FIO::AppendToArrayField(gm, g_offNames, &g_name, static_cast<int32_t>(sizeof(g_name))) &&
-           FIO::AppendToArrayField(gm, g_offPosters, &tex, static_cast<int32_t>(sizeof(tex)));
+// The texture and then the name onto the end of the gamemode's `posters` and `filenames_posters`.
+bool AppendBoth() { return MGP::Append(MGP::List::Posters, g_pin.Raw(), g_name); }
+
+bool ListCounts(int32_t& posters, int32_t& names) {
+    MGP::Counts c;
+    const bool ok = MGP::CountsOf(MGP::List::Posters, c);
+    posters = c.textures;
+    names = c.names;
+    return ok;
 }
 
-void ListCounts(void* gm, int32_t& posters, int32_t& names) {
-    const FIO::TArrayView* const p = reinterpret_cast<const FIO::TArrayView*>(static_cast<const uint8_t*>(gm) + g_offPosters);
-    const FIO::TArrayView* const n = reinterpret_cast<const FIO::TArrayView*>(static_cast<const uint8_t*>(gm) + g_offNames);
-    posters = p->num;
-    names = n->num;
-}
+bool NameListed() { return MGP::FindName(MGP::List::Posters, g_name) >= 0; }
 
 // ---- the phases ----------------------------------------------------------------------------------------------------------
 
@@ -197,30 +196,16 @@ int WaitMat() {
     return 0;
 }
 
-bool FindGamemode(void*& gm) {
-    gm = g_gm.Get();
-    if (gm && g_gm.Alive()) return true;
-    gm = R::FindObjectByClass(L"mainGamemode_C");
-    if (!gm || !R::IsLive(gm)) return false;
-    g_gm.Set(gm);
-    void* const cls = R::ClassOf(gm);
-    g_offPosters = R::FindPropertyOffset(cls, L"posters");
-    g_offNames = R::FindPropertyOffset(cls, L"filenames_posters");
-    return g_offPosters >= 0 && g_offNames >= 0;
-}
-
 int Apply() {
-    void* gm = nullptr;
-    if (!FindGamemode(gm)) return Abort("no mainGamemode_C with `posters` and `filenames_posters`");
+    int32_t np = 0, nn = 0;
+    if (!ListCounts(np, nn)) return Abort("no mainGamemode_C with `posters` and `filenames_posters`");
     if (!ue_wrap::fname_utils::Resolved()) return Abort("the string library's Conv_StringToName is not resolved");
     g_name = ue_wrap::fname_utils::StringToFName(kPosterName);
     if (g_name.ComparisonIndex == 0) return Abort("the name mv_measure0 could not be made an FName");
-    int32_t np = 0, nn = 0;
-    ListCounts(gm, np, nn);
     Fact("cp.apply.lists", "posters %d, filenames_posters %d before the append%s", np, nn, np == nn ? "" : " (NOT aligned)");
     void* const mat = Material();
     SayTex("cp.apply.tex_before", mat);
-    if (!AppendBoth(gm)) return Abort("the append to the gamemode's lists failed");
+    if (!AppendBoth()) return Abort("the append to the gamemode's lists failed");
     std::memcpy(static_cast<uint8_t*>(g_poster.Get()) + g_offFilename, &g_name, sizeof(g_name));
     const bool painted = Paint();
     Fact("cp.apply.painted", "%s", painted ? "setPoster ran" : "setPoster did not run");
@@ -232,9 +217,9 @@ int Apply() {
 }
 
 int Refresh() {
-    void* gm = nullptr;
-    if (!FindGamemode(gm)) return Abort("the gamemode is gone");
-    void* const fn = R::FindDispatchFunction(R::ClassOf(gm), L"importAssets", nullptr);
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    if (!gm) return Abort("the gamemode is gone");
+    void* const fn = ue_wrap::facts::Resolve(MGP::ImportAssetsRow()).Fn();
     ue_wrap::ParamFrame f(fn);
     const bool ran = fn && f.valid() && ue_wrap::Call(gm, f);
     Fact("cp.refresh.called", "%s", ran ? "yes" : "no (not resolved, or the ProcessEvent firewall absorbed it)");
@@ -247,12 +232,9 @@ int Refresh() {
 
 int Settle() {
     if (++g_wait <= kSettleFrames) return 0;
-    void* gm = nullptr;
-    if (!FindGamemode(gm)) return Abort("the gamemode is gone");
     int32_t np = 0, nn = 0;
-    ListCounts(gm, np, nn);
-    const int32_t at = FIO::FindInArrayField(gm, g_offNames, &g_name, static_cast<int32_t>(sizeof(g_name)));
-    Fact("cp.refresh.kept", "%s", at >= 0 ? "yes" : "no");
+    if (!ListCounts(np, nn)) return Abort("the gamemode is gone");
+    Fact("cp.refresh.kept", "%s", NameListed() ? "yes" : "no");
     Said(2);
     Fact("cp.refresh.lists", "posters %d, filenames_posters %d after the refresh", np, nn);
     SayTex("cp.refresh.tex_unrepainted", Material());
@@ -261,10 +243,9 @@ int Settle() {
 }
 
 int Restore() {
-    void* gm = nullptr;
-    if (!FindGamemode(gm)) return Abort("the gamemode is gone");
-    if (FIO::FindInArrayField(gm, g_offNames, &g_name, static_cast<int32_t>(sizeof(g_name))) < 0) {
-        if (!AppendBoth(gm)) return Abort("the re-append to the gamemode's lists failed");
+    if (!ue_wrap::world_singleton::Gamemode()) return Abort("the gamemode is gone");
+    if (!NameListed()) {
+        if (!AppendBoth()) return Abort("the re-append to the gamemode's lists failed");
     } else {
         Note("restore: the name survived the refresh, nothing to re-append");
     }
