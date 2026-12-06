@@ -56,6 +56,10 @@ host's bodies that move a state are watched and tell it, and a joiner takes it i
 families share: a field or component by name, a family's ask (its op in the first byte of the verb word, its argument after
 it), the reply's count for the drill, and the six-byte state.
 
+- **Curio** (`prop_act_curio`, 201, HostRun): an obelisk's waking at a step into its box and its freeing by a hook's pull
+  past 350; a sky piece's capture, a water toy's flight; a sauce's pour, a varg's coal and water, a furfur altar's slots and
+  waking (the host's bodies alone, refused on a client's copy); a ritual knife's blood.
+
 ## Who owns what
 
 | State | Owner |
@@ -99,5 +103,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_curio` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |
