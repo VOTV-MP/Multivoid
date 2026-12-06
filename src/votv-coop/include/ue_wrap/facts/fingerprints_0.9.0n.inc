@@ -407,6 +407,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"mainplayer_c", L"receivebeginplay", L"mainplayer_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xdbe4817d5ef6ae24ull},
     {L"mainplayer_c", L"simulatedrop", L"mainplayer_c.simulatedrop", 0x65c3968b7533cf2aull, 0x688e9c697094bdd3ull},
     {L"mainplayer_c", L"throwshit", L"mainplayer_c.throwshit", 0xb0d2feba9a6d77d8ull, 0xc01be8c58510e205ull},
+    {L"mainplayer_c", L"throwshovelitem", L"mainplayer_c.throwshovelitem", 0x0d4943dfc9461709ull, 0xb209d2bdc48700d1ull},
     {L"mainplayer_c", L"timerholdflashlight", L"mainplayer_c.timerholdflashlight", 0x6a2d5d90ab51fa2dull, 0x760d7e465c2c5551ull},
     {L"mainplayer_c", L"trygetnail", L"mainplayer_c.trygetnail", 0x10e77ff456fad998ull, 0xa5a5f0b8dc335bb8ull},
     {L"mainplayer_c", L"updateflashlight", L"mainplayer_c.updateflashlight", 0x6a2d5d90ab51fa2dull, 0x730f5fa3202142acull},
