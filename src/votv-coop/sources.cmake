@@ -463,6 +463,7 @@ set(VOTVCOOP_SOURCES
     src/coop/server_profile/server_profile.cpp
     src/coop/server_profile/server_profile_selftest.cpp
     src/coop/commands/command_line.cpp
+    src/coop/commands/command_complete.cpp
     src/coop/commands/command_targets.cpp
     src/coop/commands/command_registry.cpp
     src/coop/commands/command_dispatcher.cpp

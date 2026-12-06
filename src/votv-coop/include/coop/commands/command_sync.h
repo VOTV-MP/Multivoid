@@ -11,11 +11,13 @@
 
 #pragma once
 
+#include "coop/commands/command_complete.h"
 #include "coop/commands/command_registry.h"
 #include "coop/commands/command_targets.h"
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -33,6 +35,10 @@ void Install(coop::net::Session* s);
 // process with or without a session (solo play dispatches too). The verbs of later lanes register
 // into it. Game thread.
 coop::commands::Registry& Commands();
+
+// Thread-safe snapshot of the command tree for render-thread autocomplete. Null until the
+// game thread builds it; calling this triggers an async build if none exists yet.
+std::shared_ptr<const coop::commands::CompletionCatalog> CompletionSnapshot();
 
 // The text after a chat line's `/`. Any thread (the chat input calls it on the render thread); it
 // posts to the game thread, where a line longer than a CommandRequest carries is refused on every

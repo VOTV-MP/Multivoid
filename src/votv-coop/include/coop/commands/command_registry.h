@@ -156,6 +156,9 @@ public:
     // Every spec with a handler, depth-first: roots by name, sub-verbs in registration order.
     std::vector<const CommandSpec*> AllVerbs() const;
 
+    // Read-only access to registered root specs (for completion snapshot building).
+    const std::vector<std::unique_ptr<CommandSpec>>& Roots() const { return roots_; }
+
     const NodeDecl* FindNode(std::string_view node) const;
 
     // Calls `fn` for every declared node (commands', qualifiers' and DeclareNode's) in name order.
