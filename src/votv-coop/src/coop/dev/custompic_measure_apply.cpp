@@ -47,7 +47,7 @@ constexpr const wchar_t* kPosterName = L"mv_measure0";
 constexpr const char* kOwed[] = {"cp.S1024.texbytes", "cp.apply.tex", "cp.refresh.kept", "cp.refresh.restored"};
 constexpr int kOwedCount = static_cast<int>(sizeof(kOwed) / sizeof(kOwed[0]));
 
-enum class Ph : uint8_t { Decode, Spawn, WaitMat, Apply, Refresh, Settle, Restore, Gate, Done };
+enum class Ph : uint8_t { Decode, Spawn, WaitMat, Apply, Refresh, Settle, Restore, Defaults, Gate, Done };
 
 Ph g_ph = Ph::Decode;
 int g_owed = 0;                 // the first owed fact not yet said
@@ -66,6 +66,7 @@ void Said(int owed) { g_owed = owed + 1; }
 int Abort(const char* why) {
     for (int i = g_owed; i < kOwedCount; ++i) Skipped(kOwed[i], why);
     g_owed = kOwedCount;
+    if (g_ph < Ph::Defaults) SkipDefaults(why);
     if (g_ph != Ph::Gate) SkipGate(why);
     if (g_poster.Alive()) E::DestroyActor(g_poster.Get());
     g_poster.Reset();
@@ -248,7 +249,18 @@ int Restore() {
     if (!Paint()) return Abort("setPoster did not run after the refresh");
     SayTex("cp.refresh.restored", Material());
     Said(3);
-    g_ph = Ph::Gate;
+    g_ph = Ph::Defaults;
+    return 0;
+}
+
+// The default-picture leg (custompic_measure_defaults.cpp), on this poster and a spawned instance of each other piece class.
+int Defaults(void* world) {
+    if (!g_poster.Alive()) {
+        SkipDefaults("the spawned poster is gone");
+        g_ph = Ph::Gate;
+        return 0;
+    }
+    if (StepDefaults(world) != 0) g_ph = Ph::Gate;
     return 0;
 }
 
@@ -278,6 +290,10 @@ PosterInfo ThePoster() {
 
 bool PosterPaint() { return Paint(); }
 
+void* PosterMaterial() { return Material(); }
+
+bool MaterialTex(void* mat, void*& tex) { return ReadTex(mat, tex); }
+
 bool PosterTex(void*& tex) { return ReadTex(Material(), tex); }
 
 bool PosterClearTex() {
@@ -297,7 +313,6 @@ bool PosterClearTex() {
 const char* TexClass(void* tex) { return Classify(tex); }
 
 int StepApply(void* world, const Capture& s1024) {
-    (void)world;
     switch (g_ph) {
     case Ph::Decode: return Decode(s1024);
     case Ph::Spawn: return Spawn();
@@ -306,6 +321,7 @@ int StepApply(void* world, const Capture& s1024) {
     case Ph::Refresh: return Refresh();
     case Ph::Settle: return Settle();
     case Ph::Restore: return Restore();
+    case Ph::Defaults: return Defaults(world);
     case Ph::Gate: return Gate();
     case Ph::Done: return 1;
     }

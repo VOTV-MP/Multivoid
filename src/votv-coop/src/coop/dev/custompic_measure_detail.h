@@ -96,6 +96,18 @@ bool PosterPaint();                  // poster_C::setPoster, by the dispatch an 
 bool PosterTex(void*& tex);          // the material's "tex" parameter; false when the engine call did not run
 bool PosterClearTex();               // "tex" set to null, so the next paint's effect is the only thing it can show
 const char* TexClass(void* tex);     // "appended" (the pinned texture), "other" or "null"
+void* PosterMaterial();              // the poster's dynamic material, or null
+bool MaterialTex(void* mat, void*& tex);   // a dynamic material's "tex" through K2_GetTextureParameterValue; false when it did not run
+
+// ---- the default-picture leg (custompic_measure_defaults.cpp) ----
+
+// One tick per call, after M3's restore: each piece class's default "tex" (its dynamic material's PARENT's, read through a fresh
+// dynamic material made from it) as `cp.default.<class>`, then on the poster the default written back over its host picture
+// (`cp.default.hide`) and a null written (`cp.default.null`); the poster is repainted from `mv_measure0` after. 0 while it runs,
+// 1 when every fact is said and the spawned pieces are gone. `world` is any live object of the world.
+int StepDefaults(void* world);
+// Every default fact not yet said says skipped with `why`: M3 ended before it reached the leg.
+void SkipDefaults(const char* why);
 
 // ---- the paint gate's two routes (custompic_measure_gate.cpp) ----
 

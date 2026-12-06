@@ -8,7 +8,9 @@
 // M3: the first source's 1024 px bytes decoded as a client would decode them, appended to
 // the gamemode's `posters` under a name of ours, a spawned custom poster told that name and made to paint, its material's
 // "tex" read back; then the gamemode's importAssets called, the list read again, the entry re-appended and the poster
-// repainted, then a script_gate watch on setPoster read as a cancel, a name swap and a repaint from its POST (cp.gate.*).
+// repainted, then each piece class's default picture (its material's parent's "tex") read and written back over the poster's
+// host picture (cp.default.*), then a script_gate watch on setPoster read as a cancel, a name swap and a repaint from its POST
+// (cp.gate.*).
 // It judges nothing: it ends on `MEASURE cp.done = yes` and `rig: VERDICT custompic DONE`; a step that cannot run says
 // `MEASURE cp.<step> = skipped (<why>)`. Nothing crosses the wire.
 
