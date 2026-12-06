@@ -9,9 +9,13 @@
 #include "coop/net/crc32.h"
 #include "coop/net/net_clock.h"
 #include "coop/object_content/formats/png.h"
+#include "coop/object_content/formats/png_decode.h"
 #include "coop/object_content/kinds/whiteboard.h"
 #include "ue_wrap/core/log.h"
 
+#include "miniz.h"
+
+#include <cstdlib>
 #include <cstring>
 #include <memory>
 #include <mutex>
@@ -118,6 +122,113 @@ void TestPngWalk(Checker& check) {
     check(formats::WalkPng(other.data(), other.size(), unknown) == FormatResult::Ok, "and whatever its own size is");
     const Bytes deep = Png(Ihdr(486, 268, 16), {idat, iend});
     check(formats::WalkPng(deep.data(), deep.size(), unknown) == FormatResult::AllowList, "an object of no known size still holds it to the layout");
+}
+
+// ---- the bounded decode (formats/png_decode) ----
+
+Bytes Zlib(const Bytes& raw) {
+    mz_ulong n = mz_compressBound(static_cast<mz_ulong>(raw.size()));
+    Bytes out(n);
+    if (mz_compress2(out.data(), &n, raw.data(), static_cast<mz_ulong>(raw.size()), 6) != MZ_OK) return {};
+    out.resize(n);
+    return out;
+}
+
+// A PNG of `w` x `h` whose one IDAT is `stream`.
+Bytes PngOfStream(uint32_t w, uint32_t h, const Bytes& stream) {
+    return Png(Ihdr(w, h), {Chunk("IDAT", stream), Chunk("IEND", {})});
+}
+
+// `rgba` (w x h) as scanlines, each filtered by its own entry of `types`, by the PNG specification's forward filters.
+Bytes FilterRows(const Bytes& rgba, uint32_t w, uint32_t h, const std::vector<uint8_t>& types) {
+    const size_t stride = static_cast<size_t>(w) * 4;
+    Bytes out;
+    for (uint32_t y = 0; y < h; ++y) {
+        out.push_back(types[y]);
+        for (size_t i = 0; i < stride; ++i) {
+            const int cur = rgba[y * stride + i];
+            const int a = i >= 4 ? rgba[y * stride + i - 4] : 0;
+            const int b = y ? rgba[(y - 1) * stride + i] : 0;
+            const int c = (y && i >= 4) ? rgba[(y - 1) * stride + i - 4] : 0;
+            int pred = 0;
+            switch (types[y]) {
+            case 1: pred = a; break;
+            case 2: pred = b; break;
+            case 3: pred = (a + b) / 2; break;
+            case 4: {
+                const int p = a + b - c, pa = std::abs(p - a), pb = std::abs(p - b), pc = std::abs(p - c);
+                pred = (pa <= pb && pa <= pc) ? a : (pb <= pc ? b : c);
+                break;
+            }
+            default: break;
+            }
+            out.push_back(static_cast<uint8_t>(cur - pred));
+        }
+    }
+    return out;
+}
+
+void TestPngDecode(Checker& check) {
+    namespace D = formats::png_decode;
+    using R = D::Refusal;
+    auto decode = [](const Bytes& b) {
+        D::Image img;
+        return D::Decode(b.data(), b.size(), img);
+    };
+
+    // Every scanline filter, undone: each row of this picture is filtered differently.
+    Bytes pic(5 * 5 * 4);
+    uint32_t s = 99;
+    for (uint8_t& b : pic) {
+        s = s * 1664525u + 1013904223u;
+        b = static_cast<uint8_t>(s >> 24);
+    }
+    D::Image got;
+    const Bytes filtered = PngOfStream(5, 5, Zlib(FilterRows(pic, 5, 5, {0, 1, 2, 3, 4})));
+    check(D::Decode(filtered.data(), filtered.size(), got) == R::None && got.width == 5 && got.height == 5 && got.rgba == pic,
+          "a picture of all five scanline filters decodes to its own pixels");
+
+    const Bytes rows = FilterRows(pic, 5, 5, {0, 0, 0, 0, 0});
+    check(decode(PngOfStream(5, 5, Zlib(rows))) == R::None, "the plain picture decodes");
+    Bytes badFilter = rows;
+    badFilter[2 * (1 + 20)] = 5;
+    check(decode(PngOfStream(5, 5, Zlib(badFilter))) == R::Filter, "a filter byte over 4 is refused");
+
+    check(decode(Png(Ihdr(0, 5), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Size, "an IHDR of width 0 is refused");
+    check(decode(Png(Ihdr(5, 0), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Size, "an IHDR of height 0 is refused");
+    check(decode(Png(Ihdr(1025, 5), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Size, "an IHDR of width over 1024 is refused");
+    check(decode(Png(Ihdr(5, 1025), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Size, "an IHDR of height over 1024 is refused");
+    check(decode(Png(Ihdr(5, 5, 16), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header, "another bit depth is refused");
+    check(decode(Png(Ihdr(5, 5, 8, 2), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header, "another colour type is refused");
+    check(decode(Png(Ihdr(5, 5, 8, 6, 1), {Chunk("IDAT", Zlib(rows)), Chunk("IEND", {})})) == R::Header, "an interlaced picture is refused");
+
+    // The output bound is the header's: 5 rows of 21 bytes is 105. A stream of 8 MiB of zeros is a bomb, and one byte over is long.
+    check(decode(PngOfStream(1024, 1024, Zlib(Bytes(8u << 20, 0)))) == R::Bomb, "a stream that inflates far past the header's size is refused");
+    check(decode(PngOfStream(5, 5, Zlib(Bytes(5 * 21 + 1, 0)))) == R::Bomb, "a stream one byte past the header's size is refused");
+    check(decode(PngOfStream(5, 5, Zlib(Bytes(5 * 21 - 1, 0)))) == R::Short, "a stream one byte short of the header's size is refused");
+    check(decode(PngOfStream(5, 5, Zlib(Bytes()))) == R::Short, "a stream of nothing is refused");
+
+    Bytes stream = Zlib(rows);
+    Bytes wrongAdler = stream;
+    wrongAdler.back() ^= 0x01;
+    check(decode(PngOfStream(5, 5, wrongAdler)) == R::Adler, "a wrong Adler-32 is refused");
+    Bytes wrongHeader = stream;
+    wrongHeader[0] ^= 0xFF;
+    check(decode(PngOfStream(5, 5, wrongHeader)) == R::Zlib, "a wrong zlib header is refused");
+    Bytes trailing = stream;
+    trailing.push_back(0);
+    check(decode(PngOfStream(5, 5, trailing)) == R::Trailing, "a byte after the zlib stream is refused");
+
+    const Bytes good = PngOfStream(5, 5, stream);
+    Bytes afterEnd = good;
+    afterEnd.push_back(0);
+    check(decode(afterEnd) == R::Grammar, "a byte after IEND is refused");
+    check(decode(Bytes(good.begin(), good.end() - 3)) == R::Grammar, "a picture cut short is refused");
+    check(decode(Png(Ihdr(5, 5), {Chunk("IEND", {})})) == R::Grammar, "a picture with no image data is refused");
+    check(decode(Png(Ihdr(5, 5), {Chunk("tEXt", Bytes(4, 0x41)), Chunk("IDAT", stream), Chunk("IEND", {})})) == R::Grammar,
+          "a chunk other than IDAT is refused");
+    check(decode(Bytes(64, 0x41)) == R::Signature, "bytes that are not a PNG are refused");
+    check(D::Decode(nullptr, 0, got) == R::Signature && got.rgba.empty(), "no bytes are refused and leave nothing");
 }
 
 void TestRevisions(Checker& check) {
@@ -347,6 +458,7 @@ void TestBudgetFractions(Checker& check) {
 bool RunSelftestBody() {
     Checker check;
     TestPngWalk(check);
+    TestPngDecode(check);
     TestRevisions(check);
     TestAnnounceHold(check);
     TestAdmitFacts(check);

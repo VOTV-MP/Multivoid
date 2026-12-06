@@ -15,6 +15,7 @@
 
 #include "custompic_measure_detail.h"
 
+#include "coop/object_content/formats/png_decode.h"
 #include "ue_wrap/actors/whiteboard.h"
 
 #include "miniz.h"
@@ -68,11 +69,11 @@ void Work(Job* j) {
     j->msMiniz = (t2 - t1) * 1000.0;
 }
 
-// The raw-texture leg's worker: a PNG inflated to pixels (miniz inflate and the PNG's scanline un-filtering, the strict
-// reader the whiteboard measure drill already has) and the RGBA bytes swapped to the FColor order PixelsToTexture2D takes.
+// The raw-texture leg's worker: a PNG decoded to pixels by the bounded decode the receive path uses (miniz inflate and the PNG's
+// scanline un-filtering) and the RGBA bytes swapped to the FColor order PixelsToTexture2D takes.
 struct InflateJob {
     const std::vector<uint8_t>* png = nullptr;
-    coop::dev::content_measure::detail::Rgba rgba;
+    coop::object_content::formats::png_decode::Image rgba;
     std::vector<uint8_t> bgra;
     const char* why = "";
     double msInflate = 0.0;
@@ -82,15 +83,18 @@ struct InflateJob {
 
 void InflateWork(InflateJob* j) {
     const double t0 = NowSec();
-    j->ok = coop::dev::content_measure::detail::DecodePng(*j->png, j->rgba, j->why);
+    namespace PD = coop::object_content::formats::png_decode;
+    const PD::Refusal refused = PD::Decode(j->png->data(), j->png->size(), j->rgba);
+    j->ok = refused == PD::Refusal::None;
+    if (!j->ok) j->why = PD::RefusalName(refused);
     const double t1 = NowSec();
     if (j->ok) {
-        j->bgra.resize(j->rgba.px.size());
+        j->bgra.resize(j->rgba.rgba.size());
         for (size_t i = 0; i + 3 < j->bgra.size(); i += 4) {
-            j->bgra[i] = j->rgba.px[i + 2];
-            j->bgra[i + 1] = j->rgba.px[i + 1];
-            j->bgra[i + 2] = j->rgba.px[i];
-            j->bgra[i + 3] = j->rgba.px[i + 3];
+            j->bgra[i] = j->rgba.rgba[i + 2];
+            j->bgra[i + 1] = j->rgba.rgba[i + 1];
+            j->bgra[i + 2] = j->rgba.rgba[i];
+            j->bgra[i + 3] = j->rgba.rgba[i + 3];
         }
     }
     const double t2 = NowSec();
@@ -116,12 +120,12 @@ void RawTexLeg(int src, const std::vector<uint8_t>& png) {
         Skipped("cp.rawtex.dims", "no texture was made");
         return;
     }
-    Fact("cp.rawtex.source", "source %d, the 1024 px miniz PNG, %dx%d", src, job.rgba.w, job.rgba.h);
+    Fact("cp.rawtex.source", "source %d, the 1024 px miniz PNG, %dx%d", src, job.rgba.width, job.rgba.height);
     Fact("cp.rawtex.ms_inflate", "%.1f (miniz inflate and PNG un-filtering on a worker; the RGBA to BGRA swap %.1f ms more)",
          job.msInflate, job.msSwap);
     const char* why = "";
     const double t0 = NowSec();
-    void* const tex = ue_wrap::whiteboard_draw::PixelsToTexture(job.bgra.data(), job.rgba.w, job.rgba.h, &why);
+    void* const tex = ue_wrap::whiteboard_draw::PixelsToTexture(job.bgra.data(), job.rgba.width, job.rgba.height, &why);
     const double t1 = NowSec();
     if (!tex) {
         Skipped("cp.rawtex.ms_rawtex", why);
@@ -132,7 +136,7 @@ void RawTexLeg(int src, const std::vector<uint8_t>& png) {
          job.bgra.size());
     int32_t dw = 0, dh = 0;
     std::string how;
-    if (TextureSize(tex, dw, dh, how)) Fact("cp.rawtex.dims", "%dx%d (%s; %s)", dw, dh, how.c_str(), dw == job.rgba.w && dh == job.rgba.h ? "as inflated" : "NOT as inflated");
+    if (TextureSize(tex, dw, dh, how)) Fact("cp.rawtex.dims", "%dx%d (%s; %s)", dw, dh, how.c_str(), dw == job.rgba.width && dh == job.rgba.height ? "as inflated" : "NOT as inflated");
     else Skipped("cp.rawtex.dims", "no size accessor resolved on the made texture");
 }
 

@@ -88,14 +88,8 @@ bool ReplaySharedCanvas(void* board, void* pen, const std::vector<Seg>& segs, bo
 
 // ---- the pixels (content_measure_pixels.cpp) ----
 
-struct Rgba {
-    int w = 0, h = 0;
-    std::vector<uint8_t> px;   // w * h * 4, RGBA, rows top to bottom
-};
 // "png", "jpeg", "bmp" or "unknown", from the file's first bytes.
 const char* EncodingOf(const std::vector<uint8_t>& file);
-// A PNG (8-bit, colour type 2 or 6, no interlacing) decoded to RGBA; false with `why` set when it is anything else.
-bool DecodePng(const std::vector<uint8_t>& file, Rgba& out, const char*& why);
 // Two readbacks compared pixel by pixel (an encoded one decoded first): `px` pixels differ in some channel, by `maxDelta`
 // at most. `ok` false means they could not be compared, and `why` says so.
 struct PixelDiff {

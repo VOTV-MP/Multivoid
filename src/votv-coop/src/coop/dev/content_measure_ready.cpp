@@ -16,6 +16,7 @@
 
 #include "content_measure_detail.h"
 
+#include "coop/object_content/formats/png_decode.h"
 #include "ue_wrap/core/safe_read.h"
 #include "ue_wrap/core/sig_scan.h"
 
@@ -146,18 +147,19 @@ bool Draw(void* surface, void* pen, const char*& why) {
 }
 
 void BlankFact() {
-    Rgba dec;
-    const char* why = "";
-    if (!DecodePng(g_blank.bytes, dec, why)) {
-        Fact("wb.fresh_blank_read", "UNMEASURABLE (%s)", why);
+    namespace PD = coop::object_content::formats::png_decode;
+    PD::Image dec;
+    const PD::Refusal refused = PD::Decode(g_blank.bytes.data(), g_blank.bytes.size(), dec);
+    if (refused != PD::Refusal::None) {
+        Fact("wb.fresh_blank_read", "UNMEASURABLE (%s)", PD::RefusalName(refused));
         return;
     }
-    const uint8_t* const px = dec.px.data();
-    const size_t n = dec.px.size();
+    const uint8_t* const px = dec.rgba.data();
+    const size_t n = dec.rgba.size();
     int64_t differ = 0;
     for (size_t i = 4; i + 4 <= n; i += 4)
         if (px[i] != px[0] || px[i + 1] != px[1] || px[i + 2] != px[2] || px[i + 3] != px[3]) ++differ;
-    Fact("wb.fresh_blank_read", "%dx%d, %zu pixels, first pixel %02X %02X %02X %02X, %lld differ from it", dec.w, dec.h, n / 4,
+    Fact("wb.fresh_blank_read", "%dx%d, %zu pixels, first pixel %02X %02X %02X %02X, %lld differ from it", dec.width, dec.height, n / 4,
          px[0], px[1], px[2], px[3], static_cast<long long>(differ));
 }
 
