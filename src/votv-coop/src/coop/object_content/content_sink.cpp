@@ -217,12 +217,15 @@ public:
         if (!AdmitFacts(host, *a, m.key, facts)) return B::Reason::SinkRefused;  // an object this host has none of
         const uint32_t bound = host && facts.boundBytes > kCeilingBytes ? kCeilingBytes : facts.boundBytes;
         if (ref.totalBytes > bound) return B::Reason::Bound;
+        // A kind this peer is only sent what it asked for decides here which ask the stream answers; nobody earns a strike.
+        Expected expected;
+        if (a->admit && !a->admit(m.key, ref.totalBytes, expected)) return B::Reason::SinkRefused;
         if (host) {
             if (!TakeBuckets(ref.slot, gen, ref.totalBytes)) return B::Reason::Busy;
             if (a->reaches && !a->reaches(ref.slot, m.key)) return B::Reason::SinkRefused;
         }
         std::lock_guard<std::mutex> lk(g_recMu);
-        g_recs[RecKey(ref)] = Rec{gen, BoardKey{m.kind, m.key}, m.revision, facts};
+        g_recs[RecKey(ref)] = Rec{gen, BoardKey{m.kind, m.key}, m.revision, facts, expected};
         return B::kAdmitted;
     }
 

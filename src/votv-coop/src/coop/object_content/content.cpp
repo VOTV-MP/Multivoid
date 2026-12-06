@@ -7,6 +7,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/object_content/content_dev.h"
+#include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/whiteboard.h"
 #include "coop/player/players_registry.h"  // LocalPeerId: whose free it is
 #include "coop/player/roster_ledger.h"     // OccupiedCount: the peers a fan-out goes to
@@ -60,6 +61,7 @@ void OnWorldChange() noexcept {
     dev::ClearHeldCopies();
     detail::send::Clear();
     whiteboard::OnWorldChange();
+    custom_picture::OnWorldChange();
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) detail::join::ClearSlot(slot);
 }
 

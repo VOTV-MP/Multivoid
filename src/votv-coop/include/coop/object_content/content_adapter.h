@@ -52,8 +52,9 @@ inline constexpr size_t kIdBytes = 32;
 // What a kind that names its pictures by their content expects of a stream: the id the stream's bytes must hash to. Attached
 // to the stream when it is admitted and handed to the kind's format and apply; `set` is false for a kind with no such name.
 struct Expected {
-    bool    set = false;
-    uint8_t id[kIdBytes] = {};
+    bool     set = false;
+    uint8_t  id[kIdBytes] = {};
+    uint32_t generation = 0;   // the kind's own stamp of the ask the stream answers, compared by the kind at the apply
 };
 
 // A picture a kind's format decoded on the worker, so that the game thread only makes the object of it: `pixels` is
@@ -91,6 +92,10 @@ struct Adapter {
     bool (*facts)(Key key, ObjectFacts& out) = nullptr;
     // Whether `slot` could have reached the object, by the host's published view of that player; null = always.
     bool (*reaches)(int slot, Key key) = nullptr;
+    // The net thread, under the receiver's table lock (no log, no engine object, no call back into the transfer): whether a
+    // stream of `key`, `totalBytes` long, is one this peer asked for, and what it asked for (`expected`). False refuses the
+    // stream, with no strike. Null = every stream of the kind is admitted by its bound and its direction alone.
+    bool (*admit)(Key key, uint32_t totalBytes, Expected& expected) = nullptr;
     // The structure walk of a picture's bytes (the worker, on every role; on a client a crash guard). `key` and `expected` are
     // what the stream was admitted for; a kind that decodes off the game thread returns the picture in `decoded`.
     FormatResult (*format)(Key key, const uint8_t* bytes, size_t len, const ObjectFacts& facts, const Expected& expected,

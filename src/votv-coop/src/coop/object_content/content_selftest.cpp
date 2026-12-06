@@ -11,6 +11,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/object_content/formats/png.h"
 #include "coop/object_content/formats/png_decode.h"
+#include "coop/object_content/kinds/custom_picture.h"
 #include "coop/object_content/kinds/whiteboard.h"
 #include "ue_wrap/core/log.h"
 
@@ -497,6 +498,7 @@ bool RunSelftestBody() {
     TestAdmitFacts(check);
     TestStrikeCounts(check);
     whiteboard::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
+    custom_picture::SelfTest([&check](bool ok, const char* what) { check(ok, what); });
     TestBudgetFractions(check);
     if (check.pass == check.total) {
         UE_LOGI("object_content selftest: ALL PASS (%d checks)", check.total);
