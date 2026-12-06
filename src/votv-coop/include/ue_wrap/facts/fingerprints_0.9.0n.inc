@@ -475,6 +475,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"piramid2_c", L"seewisps", L"piramid2_c.seewisps", 0x6a2d5d90ab51fa2dull, 0x68a248837b0b1336ull},
     {L"poster_c", L"actionoptionindex", L"poster_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x029cb46e61653547ull},
     {L"poster_c", L"intcoms_texturepickerapply", L"poster_c.intcoms_texturepickerapply", 0x9cae09fff7d3c9f8ull, 0xfd1caa5b979b7123ull},
+    {L"poster_c", L"setposter", L"poster_c.setposter", 0x6a2d5d90ab51fa2dull, 0xb4e895a1b259b5e1ull},
     {L"powercontrol_c", L"actionoptionindex", L"powercontrol_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xa1f80a7cceae7c17ull},
     {L"powercontrol_c", L"buttonsvisibility", L"powercontrol_c.buttonsvisibility", 0x6a2d5d90ab51fa2dull, 0x556edc15a595c5f1ull},
     {L"powercontrol_c", L"solar", L"powercontrol_c.solar", 0x6a2d5d90ab51fa2dull, 0xa0b90de1c32f8bf1ull},
