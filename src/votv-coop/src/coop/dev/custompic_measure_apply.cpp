@@ -145,14 +145,7 @@ int Decode(const Capture& s1024) {
     } else {
         Skipped("cp.decode.filter", "the decoded texture has no Filter property");
     }
-    void* const texCls = R::FindClass(L"Texture");
-    void* const update = texCls ? R::FindFunction(texCls, L"UpdateResource") : nullptr;
-    if (!update) {
-        Skipped("cp.decode.update_resource", "UTexture has no reflected UpdateResource");
-    } else {
-        ue_wrap::ParamFrame f(update);
-        Fact("cp.decode.update_resource", "%s", f.valid() && ue_wrap::Call(tex, f) ? "ran" : "did not run");
-    }
+    Fact("cp.decode.update_resource", "%s", WB::TextureUpdateResource(tex) ? "ran" : "did not run");
     Fact("cp.S1024.texbytes", "%lld (%dx%d x 4: BGRA8 and no mips assumed, not read; the size from %s)",
          static_cast<long long>(w) * h * 4, w, h, how.c_str());
     Said(0);

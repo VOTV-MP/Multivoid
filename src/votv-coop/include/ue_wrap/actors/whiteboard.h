@@ -34,10 +34,8 @@ struct Canvas {
     std::vector<uint8_t> context;
 };
 
-// A render target read back: with `raw` the FColor pixels (four bytes each, `bytes` holds them all), else the game's
-// LowEntry encoding of the target (an image file, which the caller decodes).
+// A render target read back: the game's LowEntry encoding of the target, an image file the caller decodes.
 struct Image {
-    bool raw = false;
     std::vector<uint8_t> bytes;
 };
 
@@ -80,14 +78,10 @@ void* CreateTarget(void* worldContext, int32_t width, int32_t height);
 bool DrawTris(const Canvas& canvas, void* material, const ue_wrap::field_io::TArrayView& tris);
 bool EndCanvas(void* surface, const Canvas& canvas);
 
-// The target's pixels. False when no readback resolves; `Image::raw` says which one answered. `encoding` is the LowEntry
-// format byte the encoded readback is asked for (the game's own TextureToString passes 1).
+// The board's render target as the image file LowEntry encodes it (EncodeBoard, quality 1). False when the call is absent or
+// did not run. `encoding` is the LowEntry format byte it is asked for (the game's own TextureToString passes 1). This game
+// build's KismetRenderingLibrary has no ReadRenderTargetRaw, so ReadTargetPixels below is the one raw read.
 bool ReadImage(void* surface, Image& out, uint8_t encoding);
-// KismetRenderingLibrary::ReadRenderTargetRaw of any render target into `out` as FColor pixels (ReadImage's `raw` case, which
-// calls this). This game build's KismetRenderingLibrary has no such function (its readers are ReadRenderTargetPixel,
-// ReadRenderTargetRawPixel and the UV forms, one pixel a call), so it answers false and `*why`, when given, says which step
-// ended it. `worldContext` is any live object of the world.
-bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out, const char** why = nullptr);
 // The whole render target as pixels in one call: LowEntry's TextureRenderTarget2DToPixels, its parameters found by their
 // property classes (a render target in, an FColor array out, the size in int outputs when it has them, checked against
 // the array's element struct). `out` is the FColor bytes in memory order B, G, R, A, `width` x `height` read from the call's
@@ -96,6 +90,10 @@ bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32
 // LowEntry's PixelsToTexture2D: a texture made from `width` x `height` FColor pixels (B, G, R, A in memory), `bgra` read and
 // not kept. Null with `*why` set when a step did not run. The texture is referenced by nothing afterwards.
 void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const char** why = nullptr);
+// UTexture::UpdateResource on `texture`, as the game's importAssets calls it on each texture it loads: the render resource is
+// made again from the object's pixels and settings (the Filter set on a texture PixelsToTexture made takes effect here). False
+// when the texture is not live or the function did not run.
+bool TextureUpdateResource(void* texture);
 // The board's render target through LowEntry's TextureRenderTarget2DToBytes with a given format byte and quality (1 = PNG and
 // 2 = JPEG by the measure drill's reading). False when the call is absent or did not run.
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out);

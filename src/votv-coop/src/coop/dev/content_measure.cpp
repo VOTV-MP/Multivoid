@@ -176,8 +176,8 @@ bool Read(Board& b, WB::Image& into) {
     std::string seen;
     for (const uint8_t enc : {uint8_t{1}, uint8_t{0}, uint8_t{2}, uint8_t{3}}) {
         if (!WB::ReadImage(surface, into, enc)) break;
-        const char* const kind = into.raw ? "raw" : D::EncodingOf(into.bytes);
-        if (into.raw || std::strcmp(kind, "png") == 0) {
+        const char* const kind = D::EncodingOf(into.bytes);
+        if (std::strcmp(kind, "png") == 0) {
             g_encoding = enc;
             char buf[80];
             std::snprintf(buf, sizeof(buf), "format %d (%s)", static_cast<int>(enc), kind);

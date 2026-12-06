@@ -33,10 +33,10 @@ struct Table {
     int32_t activeOff = -1;
     uint8_t activeMask = 0;
     void *initDraw = nullptr, *makeTris = nullptr, *lineTrace = nullptr, *transformPoint = nullptr;
-    void *begin = nullptr, *end = nullptr, *draw = nullptr, *readRaw = nullptr, *toBytes = nullptr;
+    void *begin = nullptr, *end = nullptr, *draw = nullptr, *toBytes = nullptr;
     void *krlCdo = nullptr, *leCdo = nullptr, *flush = nullptr, *createRt = nullptr;
     void *toImage = nullptr, *drawTex = nullptr;
-    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pRaw, pBytes, pCreate, pImage, pDrawTex;
+    Params pInit, pMake, pTrace, pXform, pBegin, pEnd, pDraw, pBytes, pCreate, pImage, pDrawTex;
     bool failed = false;
     // LowEntry's pixel functions, resolved on first use (ResolvePixelFns): each one's parameter offsets, found by property class.
     struct PixelFn {
@@ -51,7 +51,7 @@ Table g;
 
 bool Enough(const Params& p, size_t n) { return p.size() >= n; }
 
-// Resolve everything the surface needs; the readbacks are optional (ReadImage says which one answered).
+// Resolve everything the surface needs; LowEntry's encode and image functions are optional (each caller checks its own).
 bool Resolve1() {
     void* const wb = OI::ClassByName(L"whiteboard_C");
     void* const prop = OI::ClassByName(L"prop_whiteboard_C");
@@ -85,7 +85,6 @@ bool Resolve1() {
     if (krl) {
         g.begin = R::FindFunction(krl, L"BeginDrawCanvasToRenderTarget");
         g.end = R::FindFunction(krl, L"EndDrawCanvasToRenderTarget");
-        g.readRaw = R::FindFunction(krl, L"ReadRenderTargetRaw");
         g.flush = R::FindFunction(krl, L"FlushRenderingCommands");
         g.createRt = R::FindFunction(krl, L"CreateRenderTarget2D");
     }
@@ -100,7 +99,6 @@ bool Resolve1() {
     if (g.begin) g.pBegin = R::FunctionParams(g.begin);
     if (g.end) g.pEnd = R::FunctionParams(g.end);
     if (g.draw) g.pDraw = R::FunctionParams(g.draw);
-    if (g.readRaw) g.pRaw = R::FunctionParams(g.readRaw);
     if (g.toBytes) g.pBytes = R::FunctionParams(g.toBytes);
     if (g.createRt) g.pCreate = R::FunctionParams(g.createRt);
     if (g.toImage) g.pImage = R::FunctionParams(g.toImage);
@@ -118,7 +116,7 @@ bool Resolve1() {
                 g.end ? 1 : 0, g.draw ? 1 : 0);
         return false;
     }
-    UE_LOGI("whiteboard_draw: resolved (readRaw=%s toBytes=%s)", g.readRaw ? "yes" : "no", g.toBytes ? "yes" : "no");
+    UE_LOGI("whiteboard_draw: resolved (toBytes=%s)", g.toBytes ? "yes" : "no");
     return true;
 }
 
@@ -333,26 +331,6 @@ bool EndCanvas(void* surface, const Canvas& canvas) {
            Put(f, g.pEnd, 1, canvas.context.data(), canvas.context.size()) && Call(g.krlCdo, f);
 }
 
-bool ReadTargetRaw(void* worldContext, void* rt, std::vector<uint8_t>& out, const char** why) {
-    out.clear();
-    if (!worldContext || !rt) return Why(why, "no world context or no render target"), false;
-    if (!Resolve1()) return Why(why, "the whiteboard class table does not resolve"), false;
-    if (!R::IsLive(rt)) return Why(why, "the render target is not live"), false;
-    if (!g.readRaw) return Why(why, "KismetRenderingLibrary declares no ReadRenderTargetRaw in this build"), false;
-    if (!Enough(g.pRaw, 3)) return Why(why, "ReadRenderTargetRaw has fewer than three parameters"), false;
-    ParamFrame f(g.readRaw);
-    ue_wrap::field_io::TArrayView samples{};
-    if (!f.valid()) return Why(why, "no parameter frame for ReadRenderTargetRaw"), false;
-    if (!Put(f, g.pRaw, 0, &worldContext, sizeof(worldContext)) || !Put(f, g.pRaw, 1, &rt, sizeof(rt)))
-        return Why(why, "ReadRenderTargetRaw's world context and target do not fit its frame"), false;
-    if (!Call(g.krlCdo, f)) return Why(why, "ReadRenderTargetRaw did not run (the ProcessEvent firewall absorbed it)"), false;
-    if (!Take(f, g.pRaw, 2, &samples, sizeof(samples)) || samples.num < 0)
-        return Why(why, "ReadRenderTargetRaw's sample array did not read back"), false;
-    if (samples.data) out.assign(samples.data, samples.data + static_cast<size_t>(samples.num) * 4u);
-    if (samples.data) R::EngineFree(samples.data);
-    return true;
-}
-
 bool ReadTargetPixels(void* rt, std::vector<uint8_t>& out, int32_t& width, int32_t& height, const char** why) {
     out.clear();
     width = height = 0;
@@ -404,13 +382,14 @@ void* PixelsToTexture(const uint8_t* bgra, int32_t width, int32_t height, const 
 
 bool ReadImage(void* surface, Image& out, uint8_t encoding) {
     out = Image{};
-    void* const rt = RtOf(surface);
-    if (!rt) return false;
-    if (ReadTargetRaw(surface, rt, out.bytes)) {
-        out.raw = true;
-        return true;
-    }
-    return EncodeBoard(surface, encoding, 1, out.bytes);
+    return RtOf(surface) && EncodeBoard(surface, encoding, 1, out.bytes);
+}
+
+bool TextureUpdateResource(void* texture) {
+    if (!texture || !R::IsLive(texture)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(texture), L"UpdateResource");
+    ParamFrame f(fn);
+    return fn && f.valid() && Call(texture, f);
 }
 
 bool EncodeBoard(void* surface, uint8_t format, int32_t quality, std::vector<uint8_t>& out) {

@@ -147,24 +147,18 @@ bool Draw(void* surface, void* pen, const char*& why) {
 
 void BlankFact() {
     Rgba dec;
-    const uint8_t* px = g_blank.bytes.data();
-    size_t n = g_blank.bytes.size();
-    char size[48] = "";
-    if (!g_blank.raw) {
-        const char* why = "";
-        if (!DecodePng(g_blank.bytes, dec, why)) {
-            Fact("wb.fresh_blank_read", "UNMEASURABLE (%s)", why);
-            return;
-        }
-        px = dec.px.data();
-        n = dec.px.size();
-        std::snprintf(size, sizeof(size), "%dx%d, ", dec.w, dec.h);
+    const char* why = "";
+    if (!DecodePng(g_blank.bytes, dec, why)) {
+        Fact("wb.fresh_blank_read", "UNMEASURABLE (%s)", why);
+        return;
     }
+    const uint8_t* const px = dec.px.data();
+    const size_t n = dec.px.size();
     int64_t differ = 0;
     for (size_t i = 4; i + 4 <= n; i += 4)
         if (px[i] != px[0] || px[i + 1] != px[1] || px[i + 2] != px[2] || px[i + 3] != px[3]) ++differ;
-    Fact("wb.fresh_blank_read", "%s%s%zu pixels, first pixel %02X %02X %02X %02X, %lld differ from it", g_blank.raw ? "raw, " : "",
-         size, n / 4, px[0], px[1], px[2], px[3], static_cast<long long>(differ));
+    Fact("wb.fresh_blank_read", "%dx%d, %zu pixels, first pixel %02X %02X %02X %02X, %lld differ from it", dec.w, dec.h, n / 4,
+         px[0], px[1], px[2], px[3], static_cast<long long>(differ));
 }
 
 // The slot that is a vtable pointer on every inked board, with a value of its own per board; -1 and `why` otherwise.

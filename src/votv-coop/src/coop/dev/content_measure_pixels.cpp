@@ -111,20 +111,11 @@ bool DecodePng(const std::vector<uint8_t>& file, Rgba& out, const char*& why) {
 PixelDiff Compare(const ue_wrap::whiteboard_draw::Image& a, const ue_wrap::whiteboard_draw::Image& b) {
     PixelDiff r;
     if (a.bytes.empty() || b.bytes.empty()) { r.why = "no render-target readback resolves"; return r; }
-    if (a.raw != b.raw) { r.why = "one readback is raw and the other encoded"; return r; }
     Rgba da, db;
-    const uint8_t *pa = a.bytes.data(), *pb = b.bytes.data();
-    size_t n = a.bytes.size();
-    if (!a.raw) {
-        if (!DecodePng(a.bytes, da, r.why) || !DecodePng(b.bytes, db, r.why)) return r;
-        if (da.w != db.w || da.h != db.h) { r.why = "the two readbacks are not the same size"; return r; }
-        pa = da.px.data();
-        pb = db.px.data();
-        n = da.px.size();
-    } else if (a.bytes.size() != b.bytes.size()) {
-        r.why = "the two readbacks are not the same size";
-        return r;
-    }
+    if (!DecodePng(a.bytes, da, r.why) || !DecodePng(b.bytes, db, r.why)) return r;
+    if (da.w != db.w || da.h != db.h) { r.why = "the two readbacks are not the same size"; return r; }
+    const uint8_t *pa = da.px.data(), *pb = db.px.data();
+    const size_t n = da.px.size();
     for (size_t i = 0; i + 4 <= n; i += 4) {
         bool differs = false;
         for (size_t c = 0; c < 4; ++c) {
