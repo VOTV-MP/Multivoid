@@ -9,7 +9,7 @@
 // and setTex finds it in filenames_flags. Each saves `filename` in its record's strings. A client's pick is refused where the apply
 // enters and asked of the host, as MTA's server judges a client's change and sends the value back when it cancels
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2715-2790, Packet_CustomData); the judge is the project's
-// own (a per-sender IntentQueue, IntentTarget::Resolve), as coop/props/prop_switch_sync.
+// own (a per-sender IntentQueue, IntentTarget::Resolve), as coop/props/prop_act_switch.
 
 #include "coop/props/custom_picture_sync.h"
 
