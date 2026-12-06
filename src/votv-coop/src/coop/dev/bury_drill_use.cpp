@@ -4,10 +4,8 @@
 
 #include "build_probe_detail.h"   // FaceTowards, ViewOn (src/coop/dev)
 #include "bury_drill_use_detail.h"   // the marks and Dist both halves use (src/coop/dev)
-#include "drive_drill_verbs.h"    // Throw (src/coop/dev)
+#include "drive_drill_verbs.h"    // Hold (src/coop/dev)
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/dev/bury_mound_walk.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/input_stub.h"
@@ -37,7 +35,6 @@
 #include "ue_wrap/world/dirthole_hole.h"
 #include "ue_wrap/world/dirthole_use.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -63,10 +60,7 @@ namespace DR  = coop::director;
 
 using detail::Dist;
 using detail::kItemMark;
-using detail::kHostRestMark;
-using detail::kRestCmPerS;
 using detail::kStandMark;
-using detail::kThrownMark;
 
 constexpr const char* kTag = "bury-drill";
 
@@ -78,7 +72,6 @@ using detail::kPileRefusedMark;
 constexpr uint64_t kBoundMs = 300000;      // a bound only says INVALID
 constexpr float kBesideCm = 300.f;         // a hole born this close to the client's mound is the host's, dug for it (the rings reach 250 cm)
 constexpr uint32_t kRestTicks = 30;        // consecutive pump ticks at rest (the settle of a body, not a wait on a verdict)
-constexpr uint32_t kNoHoleId = 0x00FFFFFFu;  // a hole id the host never gave (ids count up from 1): the fill arm's barrier names it
 
 constexpr float kItemStillCm = 1.f;                // the mirror moved less than this between two ticks: its fall has settled
 constexpr float kItemReachCm = 70.f;               // the director stops this far from the item: a hand's reach
@@ -106,30 +99,21 @@ const char* StepName(Step s) {
     return "?";
 }
 
-Mode g_mode = Mode::Fill;
+Mode g_mode = Mode::Bury;
 Step g_step = Step::WaitReady;
-bool g_hooked = false, g_acted = false, g_goneSeen = false, g_consumed = false, g_stood = false;
-bool g_overlapSeen = false, g_askAnswered = false;   // fill_thrown: the thrown ball overlapped the hole here; the fill ask was refused
-uint8_t g_askReason = 0;
+bool g_hooked = false, g_acted = false, g_goneSeen = false, g_stood = false;
 uint64_t g_stepMs = 0;
-uint32_t g_target = 0, g_fillsBefore = 0, g_restTicks = 0, g_barrierId = 0, g_itemEid = 0;
-uint32_t g_ownIds[8] = {};                 // the request ids of the asks this arm caused (the lane's use and fill asks); an answer to any other is not the arm's
+uint32_t g_target = 0, g_restTicks = 0, g_itemEid = 0;
+uint32_t g_ownIds[8] = {};                 // the request ids of the asks this arm caused (the lane's use asks); an answer to any other is not the arm's
 size_t g_ownCount = 0;
 ue_wrap::FVector g_itemLast{};             // the client's mirror of the host's item, as it stood at the last tick
 ue_wrap::FVector g_stand{};                // where the client stood beside the mound: the walk back ends there
 std::shared_ptr<DR::BackgroundWalk> g_walk;   // the director's walk to the item, or back to the stand
-ue_wrap::CachedObjRef g_targetActor, g_ball;   // g_ball: the actor that left the hand at the throw
+ue_wrap::CachedObjRef g_targetActor;
 ue_wrap::FVector g_targetAt{};
 MW::MoundWalk g_mounds;                    // the director's walk up to a mound, whose ground the dig takes
 
-const char* ArmName() { return g_mode == Mode::Fill ? "fill" : g_mode == Mode::FillThrown ? "fill_thrown" : g_mode == Mode::PileFill ? "pile_fill" : "bury"; }
-const wchar_t* ItemClass() { return g_mode == Mode::Bury ? L"prop_paper_C" : L"prop_dirtball_C"; }
-
-// The dev row of the fill_thrown arm's red: the client asks the host for no fill, resolved once.
-bool FillAskOff() {
-    static const bool s = ::coop::config::ResolveFlag(::coop::config_registry::rows::bury_fill_ask_off);
-    return s;
-}
+const char* ArmName() { return g_mode == Mode::PileFill ? "pile_fill" : "bury"; }
 
 uint64_t InStepMs() {
     const uint64_t now = coop::net::NowMs();
@@ -202,52 +186,22 @@ const char* ReasonName(uint8_t reason) {
     }
 }
 
-// fill: the host's Consumed comes on the ordered lane before the answer to the barrier ask, so by that answer the hand is what it will be.
-void JudgeFill() {
-    void* const held = HC::LocalHeld();
-    const bool inHand = held && R::IsLive(held);
-    if (g_consumed && !inHand) return Say(RV::Outcome::Pass, "the hole ended on both peers, the host said Consumed and the dirtball is gone from the client's hand");
-    if (inHand) return Say(RV::Outcome::Fail, "the hole ended and the dirtball is still in the client's hand when the host's next answer came: the host's destroy of its ball did not reach it");
-    Say(RV::Outcome::Fail, "the hole ended and the hand is empty, but no Consumed came before the host's next answer");
-}
-
+// The host's answer to one of this client's asks: a refusal of the arm's own use ends it INVALID, and its Consumed is not the verdict (the bury
+// arm's is bury_drill's pulled continuation, at the mound's end).
 void OnAnswer(uint32_t requestId, bool consumed, uint8_t reason) {
     if (g_step == Step::Done) return;
-    if (!IsOwnAsk(requestId)) {   // an ask the arm did not cause (a ball overlapping a hole copy on its own) is not the arm's to judge
+    if (!IsOwnAsk(requestId)) {   // an ask the arm did not cause is not the arm's to judge
         UE_LOGI("bury-drill: %s: the host's answer to request %u is not one of this arm's own asks: ignored", ArmName(), requestId);
         return;
     }
-    if (consumed) {
-        g_consumed = true;
-        return;
-    }
-    if (g_barrierId != 0 && requestId == g_barrierId) {
-        if (reason != coop::net::bury_reason::kDead) {
-            char why[120];
-            std::snprintf(why, sizeof(why), "the barrier ask of a hole the host never gave was refused as %s, not dead", ReasonName(reason));
-            return Say(RV::Outcome::Invalid, why);
-        }
-        return JudgeFill();
-    }
-    if (g_mode == Mode::FillThrown) {   // the ask path has answered: the verdict is the hole's end, or the ball at rest beside a standing hole
-        g_askAnswered = true;
-        g_askReason = reason;
-        return;
-    }
+    if (consumed) return;
     char why[160];
     std::snprintf(why, sizeof(why), "the host refused this client's use of the hole as %s: the arm's staging is not what the host takes", ReasonName(reason));
     Say(RV::Outcome::Invalid, why);
 }
 
-// fill_thrown: the thrown ball overlapped the hole copy here, the hit that happened (the client's own box PRE).
-void OnOverlap(uint32_t holeId, void* ball) {
-    if (g_mode != Mode::FillThrown || !g_acted || holeId != g_target || g_overlapSeen || !g_ball.Is(ball)) return;
-    g_overlapSeen = true;
-    UE_LOGI("bury-drill: fill_thrown: the thrown ball overlapped hole %u here", holeId);
-}
-
-// The lane sent an ask: the arm's own when its Act or Throw step is the cause, which is after g_acted is set and on its hole.
-void OnAsk(uint32_t requestId, uint32_t holeId, void* /*ball*/) {
+// The lane sent an ask: the arm's own when its Act step is the cause, which is after g_acted is set and on its hole.
+void OnAsk(uint32_t requestId, uint32_t holeId) {
     if (!g_acted || holeId != g_target) return;
     AddOwnAsk(requestId);
 }
@@ -259,7 +213,6 @@ void Hooked() {
     BHC::SetBornHook(&OnBorn);
     if (!BHC::SubscribeGone(&OnGone)) Say(RV::Outcome::Invalid, "the hole lane's end subscribers are full: the hole's end cannot be told");
     BUC::SetAnswerHook(&OnAnswer);
-    BUC::SetOverlapHook(&OnOverlap);
 }
 
 // ---- the steps ----
@@ -389,13 +342,8 @@ void Hand() {
     }
     void* const held = HC::LocalHeld();
     if (!held) return;
-    // The hand lane announces only a prop_C descendant. A dirtball (prop_dirtball_C, a garbageClump AActor) has nothing to announce: the fill
-    // arm's use of it is the lane's UseCarried ask, which names the ball by its prop eid and carries no record, and fill_thrown's ask reads no hand.
-    if (ue_wrap::prop::IsDescendantOfProp(held)) {
-        if (!coop::hand_item::OwnAnnounced(ItemClass())) return;
-    } else if (g_mode == Mode::Fill && !DU::IsDirtball(held)) {
-        return Say(RV::Outcome::Invalid, "the held actor is neither a hand-carry item nor a dirtball the hole's verb takes");
-    }
+    // The hand lane announces only a prop_C descendant.
+    if (ue_wrap::prop::IsDescendantOfProp(held) && !coop::hand_item::OwnAnnounced(L"prop_paper_C")) return;
     StartWalk(g_stand, kBackReachCm, true, nullptr);
     UE_LOGI("bury-drill: %s: the client walks back to its stand at %.0f %.0f %.0f with the item in its hand", ArmName(), static_cast<double>(g_stand.X),
             static_cast<double>(g_stand.Y), static_cast<double>(g_stand.Z));
@@ -408,25 +356,17 @@ void Return() {
     case Walked::Failed: return Say(RV::Outcome::Invalid, "the director's walk back to the stand failed or ran out of its deadline");
     case Walked::Arrived: break;
     }
-    Go(g_mode == Mode::FillThrown || g_mode == Mode::PileFill ? Step::Aim : Step::Act);
+    Go(g_mode == Mode::PileFill ? Step::Aim : Step::Act);
 }
 
+// pile_fill: the fire press while carrying: the client's intercept asks the host for a hard throw along the camera.
 void Aim(void* me) {
     if (!g_targetActor.Alive()) return Say(RV::Outcome::Invalid, "the hole is gone before the throw");
     BD::FaceTowards(me, g_targetAt);
     if (!BD::ViewOn(g_targetAt)) return;
-    if (g_mode == Mode::PileFill) {   // the fire press while carrying: the client's intercept asks the host for a hard throw along the camera
-        g_acted = true;
-        if (!DR::PressInputEvent(me, g_firePress)) return Say(RV::Outcome::Invalid, "the fire press through the input stub did not run");
-        UE_LOGI("bury-drill: pile_fill: the client threw the carried clump at hole %u with the fire press", g_target);
-        return Go(Step::Wait);
-    }
-    g_ball.Set(HC::LocalHeld());   // the actor that leaves the hand at the throw is the thrown ball
-    g_fillsBefore = BUC::FillsAsked();
-    g_acted = true;   // the throw's own asks (OnAsk) count from here, since the ball's overlap can come inside the call
-    if (!DV::Throw(me)) return Say(RV::Outcome::Invalid, "throwHoldingProp did not run");
-    PS::Mark(kThrownMark);   // the host starts watching its own copy of the ball
-    UE_LOGI("bury-drill: fill_thrown: the client threw its dirtball at hole %u (the fill ask is %s)", g_target, FillAskOff() ? "off by the red" : "on");
+    g_acted = true;
+    if (!DR::PressInputEvent(me, g_firePress)) return Say(RV::Outcome::Invalid, "the fire press through the input stub did not run");
+    UE_LOGI("bury-drill: pile_fill: the client threw the carried clump at hole %u with the fire press", g_target);
     Go(Step::Wait);
 }
 
@@ -441,15 +381,6 @@ void Act(void* me) {
     Go(Step::Wait);
 }
 
-// fill: the hole's end is the cue, and the host's Consumed rides the ordered lane right behind it. An ask for a hole the host never gave is
-// answered after that Consumed, so its answer (OnAnswer) is the point after which the hand cannot change: no tick count stands in for it.
-void WaitFill() {
-    if (!g_goneSeen || g_barrierId != 0) return;
-    g_barrierId = BUC::SendUseCarried(kNoHoleId, g_itemEid);
-    if (g_barrierId == 0) return Say(RV::Outcome::Invalid, "the barrier ask was not sent");
-    AddOwnAsk(g_barrierId);
-}
-
 // pile_fill: the hole's end on both peers is the PASS, and the host's mark that its denial row refused the throw, with the hole standing, is the
 // FAIL (the red): both are events, the host's answer to the throw being its mark or the hole's end. A throw that misses ends neither, and the
 // arm's bound says INVALID.
@@ -459,38 +390,6 @@ void WaitPile() {
         return Say(RV::Outcome::Fail, "the host refused the client's throw of the carried clump and the hole stands");
     if (g_goneSeen) return Say(RV::Outcome::Pass, "the client's thrown clump ended the hole on both peers by the host's overlap");
 }
-
-// fill_thrown: the hole's end is the PASS (or INVALID under the red), the client's own overlap PRE on the hole copy is the hit that happened,
-// and the HOST's mark that its own copy of the ball rests beside the still standing hole (HostWatchThrown) is the FAIL: the host's own
-// overlap and its answer to the ask have both had their say by then. The client's ball at rest with no overlap is a throw that missed,
-// never a FAIL.
-void WaitThrown() {
-    if (g_goneSeen) {
-        const bool asked = BUC::FillsAsked() > g_fillsBefore;
-        if (FillAskOff()) return Say(RV::Outcome::Invalid, "the hole ended with no fill asked: the host's own overlap filled it, so the red proves nothing");
-        return Say(RV::Outcome::Pass, asked ? "the hole ended after the client's Fill ask was made (the host's own overlap may have raced it: its end-of-session "
-                                              "line counts which ran)"
-                                            : "the hole ended with no Fill ask made: the host's own overlap filled it");
-    }
-    std::string mark;
-    if (g_overlapSeen && PS::Peek(kHostRestMark, mark)) {
-        const bool asked = BUC::FillsAsked() > g_fillsBefore;
-        char ask[80];
-        if (g_askAnswered) std::snprintf(ask, sizeof(ask), "the host refused the Fill ask as %s", ReasonName(g_askReason));
-        else std::snprintf(ask, sizeof(ask), "%s", asked ? "the Fill ask was made and got no answer" : "no Fill ask was made");
-        char why[260];
-        std::snprintf(why, sizeof(why), "the thrown ball overlapped the hole here and the host's own copy of it rests beside the standing hole: %s and its own overlap did not fill it", ask);
-        return Say(RV::Outcome::Fail, why);
-    }
-    void* const ball = g_ball.Get();
-    if (!ball) return;   // the ball is gone: the hole's end follows it
-    const ue_wrap::FVector v = E::GetActorVelocity(ball);
-    const bool slow = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) < kRestCmPerS;
-    g_restTicks = slow ? g_restTicks + 1 : 0;
-    if (g_restTicks < kRestTicks) return;
-    if (!g_overlapSeen) return Say(RV::Outcome::Invalid, "the thrown ball came to rest and never overlapped the hole copy here: the throw missed");
-}
-
 
 }  // namespace
 
@@ -520,8 +419,6 @@ void TickClient(Mode mode, uint64_t now) {
     case Step::Aim: return Aim(me);
     case Step::Act: return Act(me);
     case Step::Wait:
-        if (g_mode == Mode::Fill) return WaitFill();
-        if (g_mode == Mode::FillThrown) return WaitThrown();
         if (g_mode == Mode::PileFill) return WaitPile();
         return;   // bury: bury_drill's pulled continuation says the verdict at the mound's end
     default: return;
@@ -540,15 +437,13 @@ void OnDisconnect() {
     g_mounds.Reset();
     CancelWalk();
     g_step = Step::WaitReady;
-    g_hooked = g_acted = g_goneSeen = g_consumed = g_overlapSeen = g_askAnswered = g_stood = false;
+    g_hooked = g_acted = g_goneSeen = g_stood = false;
     g_stepMs = 0;
-    g_askReason = 0;
-    g_target = g_fillsBefore = g_restTicks = g_barrierId = g_itemEid = 0;
+    g_target = g_restTicks = g_itemEid = 0;
     g_ownCount = 0;
     g_itemLast = g_stand = ue_wrap::FVector{};
     detail::ResetHost();
     g_targetActor.Reset();
-    g_ball.Reset();
 }
 
 }  // namespace coop::dev::bury_drill_use

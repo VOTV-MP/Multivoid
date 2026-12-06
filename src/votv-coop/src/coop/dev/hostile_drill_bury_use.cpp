@@ -57,12 +57,11 @@ constexpr int kStageTries = 20;              // the tries per hole; past them th
 constexpr float kBesideCm = 300.f;           // a hole born this close to the client's mound is the near hole (the host's rings reach 250 cm)
 constexpr float kFarHoleCm = 1000.f;         // a hole born this far from the client's mound is the far hole: past the judge's reach by a long way
 constexpr uint32_t kNoHoleId = 0x00FFFFFFu;  // a hole id the host never gave (ids count up from 1)
-constexpr uint32_t kNoBallEid = 0x00FFFFF0u; // a prop eid the host never gave
 constexpr const wchar_t* kPlushPath = L"/Game/objects/prop_eriePlush.prop_eriePlush_C";
 // Names a list_farmPlants row might carry, the first the client's table holds is the plant leg's.
 constexpr const wchar_t* kPlantRows[] = {L"carrot", L"tomato", L"potato", L"onion", L"pepper", L"corn", L"wheat", L"cabbage"};
 
-enum class Step { WaitReady, Stand, WaitHoles, Hand, Far, Dead, Class, Erie, Plant, FillDead, Done };
+enum class Step { WaitReady, Stand, WaitHoles, Hand, Far, Dead, Class, Erie, Plant, Done };
 
 Step g_step = Step::WaitReady;
 bool g_hooked = false, g_handTaken = false, g_asked = false, g_hostStaged[2] = {false, false}, g_plushLoaded = false;
@@ -124,9 +123,8 @@ void OnAnswer(uint32_t requestId, bool consumed, uint8_t reason) {
     case Step::Dead: return Go(Step::Class);
     case Step::Class: return Go(Step::Erie);
     case Step::Erie: return Go(Step::Plant);
-    case Step::Plant: return Go(Step::FillDead);
-    case Step::FillDead:
-        return Done("PASS", "a far hole, a dead hole id, a class that is not the hand's, an erie plush, a plant row and a dead ball were each refused "
+    case Step::Plant:
+        return Done("PASS", "a far hole, a dead hole id, a class that is not the hand's, an erie plush and a plant row were each refused "
                             "for their own reason");
     default: return;
     }
@@ -261,12 +259,6 @@ void TickClient(coop::net::Session*) {
         rec.names[0][0] = row;
         return Ask(g_nearId, rec, N::bury_reason::kPlant);
     }
-    case Step::FillDead:
-        g_asked = true;
-        g_expectReason = N::bury_reason::kDead;
-        g_expect = BUC::SendFill(g_nearId, kNoBallEid);
-        if (g_expect == 0) Done("INCONCLUSIVE", "the fill was not sent");
-        return;
     default: return;
     }
 }

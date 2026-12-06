@@ -32,9 +32,9 @@ void OnDisconnect();
 // of a hole names it by this id (coop/world/bury/bury_use_client). A walk of the copies: a hole's use is a click, never a tick.
 uint32_t IdOfCopy(void* actor);
 
-// The host's end of a hole copy this client held, told after the copy is destroyed (the id the host named it by): the use lane
-// clears a granted fill's open request by it, and the bury drill reads its hole's end. The table of subscribers is fixed; a subscriber
-// is added once and never removed, and a second Subscribe of the same function is a no-op. False when the table is full.
+// The host's end of a hole copy this client held, told after the copy is destroyed (the id the host named it by): the bury drill reads its
+// hole's end by it. The table of subscribers is fixed; a subscriber is added once and never removed, and a second Subscribe of the same
+// function is a no-op. False when the table is full.
 using GoneHook = void (*)(uint32_t id);
 inline constexpr size_t kMaxGoneSubscribers = 2;
 bool SubscribeGone(GoneHook hook);

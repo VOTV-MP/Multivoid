@@ -1,13 +1,8 @@
 // coop/world/bury/bury_use_host.h -- the host runs a hole's own verb for a client. A client's use of a hole (BuryAsk Use) names the host's
-// hole id and carries the held item's record as BuryCarry chunks under the ask's request id (coop/world/bury/bury_use_wire); a fill (BuryAsk
-// Fill) names a hole and a ball by its prop eid. The receive boundary (coop/world/bury/bury_wire) has admitted the bytes; this module
-// joins an ask to its tail by (slot, request id), judges, and runs the game's own body. A fill is judged at its ask: the hole already gone
-// is counted and unanswered (the host's own physics filled it first); a ball eid naming no living prop is Refused(dead), a prop that does not
-// fill a hole Refused(dead), a ball more than 300 cm from the hole or from the puppet Refused(far); on a pass the hole's own box overlap
-// runs with the host's copy of the ball. A use with a held dirtball (UseCarried: the hole id and the ball's prop eid, no tail) is judged in
-// a use's order, with the ball a living prop_dirtball_C and remote_prop::IsDrivenBy(ball, sender) the hand test (Refused(hand), said once
-// with what the drive table shows); it runs with the ball as the puppet's holding_actor, restored on every path, and the ball gone answers
-// Consumed, its end reaching the client as the prop lane's. Gameplay layer (principle 7); game thread.
+// hole id and carries the held item's record as BuryCarry chunks under the ask's request id (coop/world/bury/bury_use_wire). The receive
+// boundary (coop/world/bury/bury_wire) has admitted the bytes; this module joins an ask to its tail by (slot, request id), judges, and runs
+// the game's own body. A ball a client throws meets the host's hole by the host's own physics: no ask names it. Gameplay layer
+// (principle 7); game thread.
 
 #pragma once
 
@@ -25,7 +20,7 @@ namespace coop::bury_use_host {
 // Stores the session pointer (the judge and its answers read it).
 void Install(coop::net::Session* session);
 
-// One admitted BuryAsk Use or Fill from client slot `slot` (HOST). A use is judged when its tail completes, in this order (an ask past the
+// One admitted BuryAsk Use from client slot `slot` (HOST). A use is judged when its tail completes, in this order (an ask past the
 // sender's ask budget never reaches it: counted, said once, dropped unanswered; a tail naming no ask, a tail that does not parse, and an ask
 // whose tail does not complete within the assembly's TTL are dropped and counted, unanswered). One use of a sender waits at a time: a
 // second ask of the same sender while one waits is Refused(busy) and never runs. When the tail completes:

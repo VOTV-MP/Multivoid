@@ -66,7 +66,7 @@ constexpr const char* kJoinReport = "bury_join_report";
 constexpr const char* kPulledHidden = "bury_pulled_hidden";
 constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
-enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Fill, FillThrown, Bury, ThrowMeasure, PileFill };
+enum class Arm : uint8_t { Off, MoundCross, Sweep, Join, Pulled, DigReveal, Bury, ThrowMeasure, PileFill };
 
 Arm ArmOfRow() {
     static const Arm a = [] {
@@ -76,8 +76,6 @@ Arm ArmOfRow() {
         if (v == "join") return Arm::Join;
         if (v == "pulled") return Arm::Pulled;
         if (v == "dig_reveal") return Arm::DigReveal;
-        if (v == "fill") return Arm::Fill;
-        if (v == "fill_thrown") return Arm::FillThrown;
         if (v == "bury") return Arm::Bury;
         if (v == "throw_measure") return Arm::ThrowMeasure;
         if (v == "pile_fill") return Arm::PileFill;
@@ -90,16 +88,12 @@ Arm ArmOfRow() {
 // takes that item as a player does and uses it on the hole.
 bool IsUseArm() {
     const Arm a = ArmOfRow();
-    return a == Arm::Fill || a == Arm::FillThrown || a == Arm::Bury || a == Arm::PileFill;
+    return a == Arm::Bury || a == Arm::PileFill;
 }
 
-// The use half's arm of the row, for the four use arms (the others never ask).
+// The use half's arm of the row, for the two use arms (the others never ask).
 coop::dev::bury_drill_use::Mode UseModeOfRow() {
-    const Arm a = ArmOfRow();
-    return a == Arm::Fill ? coop::dev::bury_drill_use::Mode::Fill
-         : a == Arm::FillThrown ? coop::dev::bury_drill_use::Mode::FillThrown
-         : a == Arm::PileFill ? coop::dev::bury_drill_use::Mode::PileFill
-                                : coop::dev::bury_drill_use::Mode::Bury;
+    return ArmOfRow() == Arm::PileFill ? coop::dev::bury_drill_use::Mode::PileFill : coop::dev::bury_drill_use::Mode::Bury;
 }
 
 // The arms whose client half is the dig's (coop/dev/bury_drill_dig): the dig_reveal arm, and the throw_measure arm, which digs first.
@@ -120,8 +114,6 @@ const char* ArmName(Arm a) {
     case Arm::Join: return "join";
     case Arm::Pulled: return "pulled";
     case Arm::DigReveal: return "dig_reveal";
-    case Arm::Fill: return "fill";
-    case Arm::FillThrown: return "fill_thrown";
     case Arm::Bury: return "bury";
     case Arm::ThrowMeasure: return "throw_measure";
     case Arm::PileFill: return "pile_fill";
@@ -516,7 +508,6 @@ ue_wrap::FVector g_moundAt{};
 bool g_pulledStaged = false, g_holeMade = false, g_useHoleStaged = false;
 uint32_t g_cliId = 0;
 bool g_hiddenSent = false;
-ue_wrap::CachedObjRef g_stagedHole;   // the use arms: the hole the host dug beside the client's mound
 
 int ReadFlag(void* actor, const wchar_t* name) {
     int32_t off = -1;
@@ -640,7 +631,6 @@ void HostTick(coop::net::Session& s, uint64_t now) {
             void* const hole = coop::dev::bury_drill_use::StageNear(stand);
             if (!hole)
                 return Verdict(RV::Outcome::Invalid, "no point within 250 cm of the client's mound takes the dig and stands within the client's reach");
-            g_stagedHole.Set(hole);
             g_useHoleStaged = true;
             return;
         }
@@ -656,14 +646,6 @@ void HostTick(coop::net::Session& s, uint64_t now) {
                 PS::Mark(coop::dev::bury_drill_use::detail::kPileRefusedMark);
                 g_over = true;
             }
-            return;
-        }
-        if (ArmOfRow() == Arm::FillThrown) {   // the client decides, on this host's mark that its own copy of the ball rests beside the standing hole
-            if (coop::dev::bury_drill_use::HostWatchThrown(g_stagedHole.Get())) g_over = true;
-            return;
-        }
-        if (ArmOfRow() != Arm::Bury) {   // fill: the client decides
-            g_over = true;
             return;
         }
         // bury: the client's burial is the host's grab mound; once the client has hidden its prop copy the host digs the mound up.
@@ -780,7 +762,6 @@ void OnDisconnect() {
     coop::dev::bury_drill_use::OnDisconnect();
     g_cliId = 0;
     g_grabId = 0;
-    g_stagedHole.Reset();
 }
 
 }  // namespace coop::dev::bury_drill

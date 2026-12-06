@@ -175,8 +175,7 @@ up its item, and the buried item goes. A hole has no save. Before, the host's bu
   hole, whose reveal runs there and whose item crosses on the prop lanes.
 - **Holes**. The host names each of its holes to every client (`DigHole`, and to a joiner when its world is ready), and
   names its going. A client shows a copy. A dirt ball touching a copy is refused, since the host's ball fills the
-  host's hole. If a client's player fills a copy by hand, the fill goes to the host, which fills its own hole when that
-  player is within 10 m. Otherwise the copy comes back.
+  host's hole. A client's use of a copy with a held dirt ball is refused too and asks the host nothing `[?]`.
 - **Detector** (`coop/props/detector_sync`). `comp_metalDetector_C::checkRadius` runs every 0.25 s while the detector is
   on. It traces 5 m along the detector's own forward vector, finds the closest buried item within 25 m of the hit that
   lies ahead of the hit along that vector, and sets the strength (`powr`) and the beep interval (`maxt`). It then shows

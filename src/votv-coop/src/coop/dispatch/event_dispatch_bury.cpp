@@ -35,8 +35,8 @@ bool HandleBuryEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::BuryAsk: {
-        // CLIENT->HOST: a client's dig, use of a hole, fill, or shovel throw. Never relayed. A dig is judged by coop::bury_dig_host, a
-        // throw by coop::bury_throw_host, a use or a fill by coop::bury_use_host.
+        // CLIENT->HOST: a client's dig, use of a hole, or shovel throw. Never relayed. A dig is judged by coop::bury_dig_host, a
+        // throw by coop::bury_throw_host, a use by coop::bury_use_host.
         coop::bury_wire::Ask a;
         if (!coop::bury_wire::AdmitAsk(msg.payload, msg.payloadLen, slot, hostRole, a)) break;
         if (a.op == net::bury_ask_op::kDig) coop::bury_dig_host::OnAsk(slot, a);

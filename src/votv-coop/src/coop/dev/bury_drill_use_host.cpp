@@ -1,5 +1,5 @@
 // coop/dev/bury_drill_use_host.cpp -- the HOST half of the bury use arms (see coop/dev/bury_drill_use.h): the hole beside the client's
-// mound, the item the client takes (a dirtball, or a paper for the bury arm), and the watch of the fill_thrown arm. The client half is coop/dev/bury_drill_use.cpp.
+// mound, and the item the client takes (a paper for the bury arm, a chip pile for pile_fill). The client half is coop/dev/bury_drill_use.cpp.
 
 #include "coop/dev/bury_drill_use.h"
 
@@ -7,8 +7,6 @@
 
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 
 #include "harness/autotest/peer_signal.h"
 
@@ -19,7 +17,6 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/dirthole_hole.h"
 #include "ue_wrap/world/dirthole_item.h"
@@ -43,13 +40,8 @@ namespace OI = ue_wrap::object_index;
 
 using detail::Dist;
 using detail::kItemMark;
-using detail::kHostRestMark;
-using detail::kRestCmPerS;
 using detail::kStandMark;
-using detail::kThrownMark;
 
-constexpr uint32_t kHostRestPolls = 8;     // consecutive host polls (250 ms each) a copy of the ball is at rest: a physics settle, no verdict clock
-constexpr float kBallNearHoleCm = 600.f;   // the host's copy of the thrown ball is the dirtball nearest the hole within this
 constexpr float kRingsCm[] = {150.f, 250.f};   // the host's hole stands this far from the mound: outside its 40 cm reveal
 constexpr int kBearings = 8;
 constexpr float kStandReachCm = 230.f;     // the hole stands within this of the client: under the host's 300 cm reach, its puppet trailing its body
@@ -81,22 +73,11 @@ void* StageAround(const ue_wrap::FVector& mound, const ue_wrap::FVector* player)
     return nullptr;
 }
 
-// One instance of the dirtball class the host holds, as a ball a hole's box takes, nearest to `at` within kBallNearHoleCm; the puppet's
-// own hand-held display is not a thrown ball.
-struct BallPick {
-    ue_wrap::FVector at;
-    void* skip;
-    void* best;
-    float bestDist;
-};
-
-uint32_t g_hostRest = 0;
-bool g_thrownSeen = false, g_hostRestMarked = false;
 bool g_itemOffered = false, g_itemMarked = false;   // the host spawned the client's item; its element id is marked
 uint64_t g_itemSpawnMs = 0;
 ue_wrap::CachedObjRef g_offeredItem;
 
-// What the arm's item is: the fills take a dirtball; the bury arm takes a paper, an ordinary world prop (class prop_paper_C, name paper) that
+// What the arm's item is: the bury arm takes a paper, an ordinary world prop (class prop_paper_C, name paper) that
 // dirthole.cpp's filterItems does not block (it blocks prop_shovel_C, prop_goldenIngot_C and prop_rune_1_C) and that is no erie plush or farm row.
 constexpr uint8_t kDirtChipType = 9;   // the chip pile type whose clump fills a hole by its box overlap (dirthole.cpp:590-625)
 
@@ -106,9 +87,8 @@ struct ItemKind {
 };
 
 ItemKind KindOf(Mode mode) {
-    if (mode == Mode::Bury) return {L"prop_paper_C", L"/Game/objects/prop_paper.prop_paper_C"};
     if (mode == Mode::PileFill) return {L"actorChipPile_C", L"/Game/objects/actorChipPile.actorChipPile_C"};
-    return {L"prop_dirtball_C", L"/Game/objects/prop_dirtball.prop_dirtball_C"};
+    return {L"prop_paper_C", L"/Game/objects/prop_paper.prop_paper_C"};
 }
 
 // Why the rings gave no point, said when none did: each of the points was refused by one test, the first it failed.
@@ -216,44 +196,6 @@ HostItem HostOfferItem(Mode mode) {
     return HostItem::Offered;
 }
 
-bool HostWatchThrown(void* hole) {
-    if (g_hostRestMarked) return true;
-    if (!hole) return true;   // the hole has ended: the client's own end decides
-    if (!g_thrownSeen) {
-        std::string unused;
-        if (!PS::Peek(kThrownMark, unused)) return false;
-        g_thrownSeen = true;
-    }
-    ue_wrap::FVector holeAt{};
-    void* const cls = OI::ClassByName(L"prop_dirtball_C");
-    if (!cls || !E::TryGetActorLocation(hole, holeAt)) return false;
-    BallPick pick{holeAt, nullptr, nullptr, kBallNearHoleCm};
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
-    E::MainPlayerGrabState gs{};
-    if (rp && rp->valid() && E::ReadMainPlayerGrabState(rp->GetActor(), gs)) pick.skip = gs.holdingActor;
-    OI::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
-        BallPick& p = *static_cast<BallPick*>(ctx);
-        ue_wrap::FVector at{};
-        if (obj == p.skip || R::NameStartsWith(R::NameOf(obj), L"Default__") || !E::TryGetActorLocation(obj, at)) return;
-        const float d = Dist(at, p.at);
-        if (d < p.bestDist) {
-            p.bestDist = d;
-            p.best = obj;
-        }
-    }, &pick);
-    if (!pick.best) {
-        g_hostRest = 0;
-        return false;
-    }
-    const ue_wrap::FVector v = E::GetActorVelocity(pick.best);
-    g_hostRest = std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) < kRestCmPerS ? g_hostRest + 1 : 0;
-    if (g_hostRest < kHostRestPolls) return false;
-    g_hostRestMarked = true;
-    PS::Mark(kHostRestMark);
-    UE_LOGI("bury-drill: fill_thrown: the host's copy of the thrown ball rests %.0f cm from its hole and the hole stands", static_cast<double>(pick.bestDist));
-    return true;
-}
-
 bool ReadStand(Stand& out) {
     std::string text;
     if (!PS::Peek(kStandMark, text)) return false;
@@ -298,11 +240,9 @@ bool StageFar(const Stand& st) {
 namespace detail {
 
 void ResetHost() {
-    g_hostRest = 0;
     g_itemOffered = g_itemMarked = false;
     g_itemSpawnMs = 0;
     g_offeredItem.Reset();
-    g_thrownSeen = g_hostRestMarked = false;
 }
 
 }  // namespace detail
