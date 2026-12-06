@@ -55,6 +55,7 @@ ALLOWLIST = [
     "src/coop/commands/command_complete.cpp",
     "src/coop/commands/command_sync.cpp",
     "src/coop/comms/peer_action_feed.cpp",
+    "src/coop/content_policy/transfer_hud.cpp",
     "src/coop/creatures/kerfur_command_answer.cpp",
     "src/coop/dev/event_trigger.cpp",
     "src/coop/dispatch/event_feed.cpp",

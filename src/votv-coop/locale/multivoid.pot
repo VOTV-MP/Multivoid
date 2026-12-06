@@ -39,6 +39,16 @@ msgid ""
 "Can wreck a save: Ctrl+click to trigger."
 msgstr ""
 
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
+msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
+msgstr ""
+
+#: src/coop/content_policy/transfer_hud.cpp
+#, c-format
+msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
+msgstr ""
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%1$s (%2$d hidden)"
@@ -554,8 +564,16 @@ msgstr ""
 msgid "As a client you see only what the host allows you."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "Ask me when I join a server"
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Asked the host..."
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -695,6 +713,10 @@ msgstr ""
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "Content"
+msgstr ""
+
 #: src/ui/game_build_dialog.cpp
 msgid "Continue anyway"
 msgstr ""
@@ -779,8 +801,12 @@ msgstr ""
 msgid "Custom amount"
 msgstr ""
 
-#: include/coop/config/config_registry_rows.inc
+#: include/coop/config/config_registry_rows.inc src/ui/dev_menu.cpp
 msgid "Custom content"
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Custom content from this server..."
 msgstr ""
 
 #: src/ui/dev_menu.cpp
@@ -821,6 +847,10 @@ msgstr ""
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "Don't show custom content"
+msgstr ""
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
 msgstr ""
@@ -834,6 +864,14 @@ msgstr[1] ""
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Download"
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Download and show"
+msgstr ""
+
+#: src/coop/content_policy/transfer_hud.cpp
+msgid "Downloading custom content:"
 msgstr ""
 
 #: src/ui/loading_screen.cpp
@@ -931,6 +969,14 @@ msgstr ""
 msgid "Finish saving your other board first."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "Forget every server you answered for? You will be asked again on each."
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Forget remembered servers"
+msgstr ""
+
 #: src/ui/player_tools_pane.cpp
 msgid "Free camera"
 msgstr ""
@@ -1006,6 +1052,10 @@ msgstr ""
 #: src/ui/config_review_panel.cpp
 #, c-format
 msgid "Keep line %1$d: %2$s"
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Keep them"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -1415,6 +1465,14 @@ msgstr ""
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid ""
+"Pictures and printed models a server's host made. Ask: a window on joining lists\n"
+"what the server offers, by kind; nothing downloads before you choose.\n"
+"Saved to multivoid.ini (content.custom). The host sees its own content\n"
+"whatever this says."
+msgstr ""
+
 #: src/ui/admin_panel.cpp src/ui/scoreboard.cpp
 msgid "Ping"
 msgstr ""
@@ -1750,6 +1808,10 @@ msgstr ""
 
 #: src/ui/net_stats_panel.cpp
 msgid "Show network stats overlay"
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Show only what I already have"
 msgstr ""
 
 #: src/ui/server_browser_native.cpp
@@ -2257,6 +2319,10 @@ msgstr ""
 msgid "The report could not be made."
 msgstr ""
 
+#: src/ui/dev_menu.cpp
+msgid "The saved value cannot be read -- pick one"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
 msgstr ""
@@ -2669,6 +2735,10 @@ msgstr ""
 
 #: src/coop/net/end_reason.cpp
 msgid "Wrong password."
+msgstr ""
+
+#: src/ui/dev_menu.cpp
+msgid "Yes, forget them"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -3170,6 +3240,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "picnic signal (forceObjects)"
+msgstr ""
+
+#: src/coop/content_policy/transfer_hud.cpp
+msgid "pictures"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp

@@ -12,6 +12,7 @@
 #include <array>
 #include <atomic>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -101,6 +102,15 @@ void Run() {
 }
 
 }  // namespace
+
+std::string BytesText(uint64_t bytes) {
+    char buf[32];
+    if (bytes < 1024ull * 1024ull)
+        std::snprintf(buf, sizeof(buf), "%llu KB", static_cast<unsigned long long>((bytes + 1023) / 1024));
+    else
+        std::snprintf(buf, sizeof(buf), "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
+    return buf;
+}
 
 void RegisterProvider(Kind kind, TallyFn tally) { g_provider[static_cast<size_t>(kind)] = tally; }
 

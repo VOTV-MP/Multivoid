@@ -33,6 +33,9 @@ struct Entry {
     Tally tally;
 };
 
+// A byte count as the window and the HUD line show it: "640 KB", "8.4 MB". Pure.
+std::string BytesText(uint64_t bytes);
+
 // One provider per kind, at boot. Its tally is read at the moment the window is armed or merged, never on a paint.
 void RegisterProvider(Kind kind, TallyFn tally);
 

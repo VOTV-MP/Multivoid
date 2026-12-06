@@ -61,15 +61,6 @@ void Help(const char* text) {
     if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", text);
 }
 
-std::string SizeText(uint64_t bytes) {
-    char buf[32];
-    if (bytes < 1024ull * 1024ull)
-        std::snprintf(buf, sizeof(buf), "%llu KB", static_cast<unsigned long long>((bytes + 1023) / 1024));
-    else
-        std::snprintf(buf, sizeof(buf), "%.1f MB", static_cast<double>(bytes) / (1024.0 * 1024.0));
-    return buf;
-}
-
 void Put(const Entry& e) {
     const size_t i = static_cast<size_t>(e.kind);
     g_shared.entry[i] = e;
@@ -167,7 +158,7 @@ void Render() {
         for (size_t i = 0; i < kKindCount; ++i) {
             if (!snap.present[i]) continue;
             char line[200];
-            const std::string size = SizeText(snap.entry[i].tally.bytes);
+            const std::string size = coop::content_policy::offer::BytesText(snap.entry[i].tally.bytes);
             l10n::Fmt(line, sizeof(line),
                       l10n::Tn("%1$s -- %2$llu file, %3$s", "%1$s -- %2$llu files, %3$s", snap.entry[i].tally.count),
                       KindLabel(snap.entry[i].kind), static_cast<unsigned long long>(snap.entry[i].tally.count),

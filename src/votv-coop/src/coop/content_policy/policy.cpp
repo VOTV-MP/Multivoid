@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/content_policy/offer.h"
 #include "coop/content_policy/server_memory.h"
+#include "coop/content_policy/transfer_hud.h"
 #include "coop/net/peer_admission.h"
 #include "ue_wrap/core/log.h"
 
@@ -18,10 +19,6 @@ namespace coop::content_policy {
 namespace {
 
 using server_memory::Answer;
-
-// content.custom as the policy reads it. Closed is a value the row refused or an ini it could not read: nothing is
-// fetched and nothing shown, which is what a fail-closed row governs.
-enum class Mode : uint8_t { Ask, All, Cached, Off, Closed };
 
 struct Gates {
     bool fetch = false;
@@ -79,9 +76,10 @@ uint32_t Store(std::atomic<uint8_t>* cells, const Gates* next) {
     return changed;
 }
 
-// Game thread only from here down.
-Mode                              g_mode = Mode::Closed;
-bool                              g_client = false;
+// Written on the game thread only; the mode and the role are atomics because the settings pane reads them on the render
+// thread (CurrentMode, Asking).
+std::atomic<Mode>                 g_mode{Mode::Closed};
+std::atomic<bool>                 g_client{false};
 std::string                       g_hostKey;  // the proved host's, "" while not a client
 Answer                            g_session[kKindCount] = {};
 std::vector<void (*)(Kind)>       g_listeners;
@@ -119,6 +117,7 @@ void OnChange(void (*onChange)(Kind)) { g_listeners.push_back(onChange); }
 void Init() {
     RunSelftest();  // each logs its own verdict, and each runs once
     offer::RunSelftest();
+    transfer_hud::RunSelftest();
     server_memory::Load();
     config::Subscribe(config_registry::rows::content_custom, &OnRowChanged);
     OnRowChanged();
@@ -132,7 +131,14 @@ void OnClientConnected() {
     Publish();
 }
 
+Mode CurrentMode() { return g_mode; }
+
 bool Asking() { return g_client && g_mode == Mode::Ask; }
+
+void ForgetRemembered() {
+    if (!server_memory::ForgetAll()) UE_LOGW("content_policy: the remembered servers are forgotten for this run only");
+    Publish();
+}
 
 std::string HostKey() { return g_hostKey; }
 

@@ -37,6 +37,14 @@ msgstr ""
 "Can wreck a save: Ctrl+click to trigger.]]"
 
 #, c-format
+msgid "%1$s %2$llu/%3$llu (%4$s of %5$s)"
+msgstr "[[%1$s %2$llu/%3$llu (%4$s of %5$s)]]"
+
+#, c-format
+msgid "%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed"
+msgstr "[[%1$s %2$llu/%3$llu (%4$s of %5$s), %6$llu failed]]"
+
+#, c-format
 msgid "%1$s (%2$d hidden)"
 msgstr "[[%1$s (%2$d hidden)]]"
 
@@ -446,8 +454,14 @@ msgstr "[[Ariral]]"
 msgid "As a client you see only what the host allows you."
 msgstr "[[As a client you see only what the host allows you.]]"
 
+msgid "Ask me when I join a server"
+msgstr "[[Ask me when I join a server]]"
+
 msgid "Asked the host..."
 msgstr "[[Asked the host...]]"
+
+msgid "Available while you are in someone else's game and the setting is \"Ask me\"."
+msgstr "[[Available while you are in someone else's game and the setting is \"Ask me\".]]"
 
 msgid "BLACK fog + eyer_C ghosts (mainGamemode)"
 msgstr "[[BLACK fog + eyer_C ghosts (mainGamemode)]]"
@@ -556,6 +570,9 @@ msgstr "[[Console]]"
 msgid "Contact (optional, e.g. a Discord name)"
 msgstr "[[Contact (optional, e.g. a Discord name)]]"
 
+msgid "Content"
+msgstr "[[Content]]"
+
 msgid "Continue anyway"
 msgstr "[[Continue anyway]]"
 
@@ -622,6 +639,9 @@ msgstr "[[Custom amount]]"
 msgid "Custom content"
 msgstr "[[Custom content]]"
 
+msgid "Custom content from this server..."
+msgstr "[[Custom content from this server...]]"
+
 msgid "Custom nickname color"
 msgstr "[[Custom nickname color]]"
 
@@ -653,6 +673,9 @@ msgstr "[[Direct connect]]"
 msgid "Disconnected now and refused whenever they rejoin."
 msgstr "[[Disconnected now and refused whenever they rejoin.]]"
 
+msgid "Don't show custom content"
+msgstr "[[Don't show custom content]]"
+
 msgid "Done."
 msgstr "[[Done.]]"
 
@@ -664,6 +687,12 @@ msgstr[1] "[[Down:  %1$s now,  %2$s total,  %3$llu packets]]"
 
 msgid "Download"
 msgstr "[[Download]]"
+
+msgid "Download and show"
+msgstr "[[Download and show]]"
+
+msgid "Downloading custom content:"
+msgstr "[[Downloading custom content:]]"
 
 msgid "Downloading the host's world"
 msgstr "[[Downloading the host's world]]"
@@ -739,6 +768,12 @@ msgstr "[[Finding a route to %s]]"
 msgid "Finish saving your other board first."
 msgstr "[[Finish saving your other board first.]]"
 
+msgid "Forget every server you answered for? You will be asked again on each."
+msgstr "[[Forget every server you answered for? You will be asked again on each.]]"
+
+msgid "Forget remembered servers"
+msgstr "[[Forget remembered servers]]"
+
 msgid "Free camera"
 msgstr "[[Free camera]]"
 
@@ -802,6 +837,9 @@ msgstr "[[Joining %s]]"
 #, c-format
 msgid "Keep line %1$d: %2$s"
 msgstr "[[Keep line %1$d: %2$s]]"
+
+msgid "Keep them"
+msgstr "[[Keep them]]"
 
 msgid "Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content."
 msgstr "[[Kept in content_servers.txt in the game folder, under this server's key. Change it any time in Settings > Custom content.]]"
@@ -1118,6 +1156,17 @@ msgstr "[[Pick an item from the list.]]"
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 
+msgid ""
+"Pictures and printed models a server's host made. Ask: a window on joining lists\n"
+"what the server offers, by kind; nothing downloads before you choose.\n"
+"Saved to multivoid.ini (content.custom). The host sees its own content\n"
+"whatever this says."
+msgstr ""
+"[[Pictures and printed models a server's host made. Ask: a window on joining lists\n"
+"what the server offers, by kind; nothing downloads before you choose.\n"
+"Saved to multivoid.ini (content.custom). The host sees its own content\n"
+"whatever this says.]]"
+
 msgid "Ping"
 msgstr "[[Ping]]"
 
@@ -1400,6 +1449,9 @@ msgstr "[[Show my nameplate to other players]]"
 
 msgid "Show network stats overlay"
 msgstr "[[Show network stats overlay]]"
+
+msgid "Show only what I already have"
+msgstr "[[Show only what I already have]]"
 
 #, c-format
 msgid "Showing the %s server list."
@@ -1785,6 +1837,9 @@ msgstr "[[The remover cannot remove that in multiplayer]]"
 msgid "The report could not be made."
 msgstr "[[The report could not be made.]]"
 
+msgid "The saved value cannot be read -- pick one"
+msgstr "[[The saved value cannot be read -- pick one]]"
+
 msgid "The server is full."
 msgstr "[[The server is full.]]"
 
@@ -2105,6 +2160,9 @@ msgstr "[[World: %s]]"
 
 msgid "Wrong password."
 msgstr "[[Wrong password.]]"
+
+msgid "Yes, forget them"
+msgstr "[[Yes, forget them]]"
 
 msgid "You are banned from this server."
 msgstr "[[You are banned from this server.]]"
@@ -2489,6 +2547,9 @@ msgstr "[[per-player vent scare]]"
 
 msgid "picnic signal (forceObjects)"
 msgstr "[[picnic signal (forceObjects)]]"
+
+msgid "pictures"
+msgstr "[[pictures]]"
 
 msgid "piramid signal (forceObjects)"
 msgstr "[[piramid signal (forceObjects)]]"

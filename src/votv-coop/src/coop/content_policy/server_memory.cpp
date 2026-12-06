@@ -300,6 +300,11 @@ bool Remember(const std::string& hostKey, const std::string& nick, const Answer 
     return WriteFile();
 }
 
+bool ForgetAll() {
+    g_rows.clear();
+    return WriteFile();
+}
+
 size_t Count() { return g_rows.size(); }
 
 // ---- the boot selftest ----

@@ -44,6 +44,9 @@ Answer Remembered(const std::string& hostKey, Kind kind);
 // written) or the file could not be written (the table in memory holds the answer for this run).
 bool Remember(const std::string& hostKey, const std::string& nick, const Answer (&answers)[kKindCount]);
 
+// Drops every remembered server and rewrites the file empty. False when the file could not be written.
+bool ForgetAll();
+
 size_t Count();
 
 // The un-gated boot selftest of the pure parts (grammar, caps, merge, nick filter), over crafted lines. Once per

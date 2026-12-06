@@ -13,6 +13,9 @@
 #include "coop/player/nameplate.h"
 #include "coop/player/nick_color.h"
 #include "coop/config/config.h"
+#include "coop/content_policy/offer.h"
+#include "coop/content_policy/policy.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ui/fonts.h"
 #include "ui/overlay_backend.h"  // Kind() -- the "Graphics API" line
 #include "coop/player/roster.h"  // LocalIsHost -- the Administration role gate
@@ -224,6 +227,61 @@ void RenderFontPref() {
     ImGui::TextDisabled("%s", l10n::T("Everything scales with the screen automatically; this is your extra zoom."));
 }
 
+// F1 > Custom content: this client's own say over the custom content a host offers (content.custom, live), the way back
+// to the window about the server it is in, and the remembered servers. A local preference: the host serves its own
+// content whatever it says.
+void RenderContentPref() {
+    namespace CP = coop::content_policy;
+    struct Choice { const char* token; const char* label; const char* id; };
+    // In Mode order: Ask, All, Cached, Off.
+    static const Choice kChoices[] = {
+        {"ask", L10N_MARK("Ask me when I join a server"), "content_mode_ask"},
+        {"all", L10N_MARK("Download and show"), "content_mode_all"},
+        {"cached", L10N_MARK("Show only what I already have"), "content_mode_cached"},
+        {"off", L10N_MARK("Don't show custom content"), "content_mode_off"},
+    };
+    const CP::Mode mode = CP::CurrentMode();
+    const char* shown = mode == CP::Mode::Closed ? l10n::T("The saved value cannot be read -- pick one")
+                                                 : l10n::T(kChoices[static_cast<size_t>(mode)].label);
+    if (ImGui::BeginCombo(l10n::Label(l10n::T("Custom content"), "custom_content_mode"), shown)) {
+        for (size_t i = 0; i < sizeof(kChoices) / sizeof(kChoices[0]); ++i)
+            if (ImGui::Selectable(l10n::Label(l10n::T(kChoices[i].label), kChoices[i].id),
+                                  mode != CP::Mode::Closed && i == static_cast<size_t>(mode)))
+                coop::config::SetValue(::coop::config_registry::rows::content_custom, kChoices[i].token);
+        ImGui::EndCombo();
+    }
+    ImGui::SameLine();
+    ImGui::TextDisabled("(?)");
+    if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("%s", l10n::T("Pictures and printed models a server's host made. Ask: a window on joining lists\n"
+                                        "what the server offers, by kind; nothing downloads before you choose.\n"
+                                        "Saved to multivoid.ini (content.custom). The host sees its own content\n"
+                                        "whatever this says."));
+    ImGui::Spacing();
+
+    const bool asking = CP::Asking();
+    ImGui::BeginDisabled(!asking);
+    if (ImGui::Button(l10n::Label(l10n::T("Custom content from this server..."), "custom_content_reopen")))
+        ue_wrap::game_thread::Post([] { CP::offer::Reopen(); });
+    ImGui::EndDisabled();
+    if (!asking)
+        ImGui::TextDisabled("%s", l10n::T("Available while you are in someone else's game and the setting is \"Ask me\"."));
+    ImGui::Spacing();
+
+    static bool confirming = false;
+    if (!confirming) {
+        if (ImGui::Button(l10n::Label(l10n::T("Forget remembered servers"), "custom_content_forget"))) confirming = true;
+    } else {
+        ImGui::TextUnformatted(l10n::T("Forget every server you answered for? You will be asked again on each."));
+        if (ImGui::Button(l10n::Label(l10n::T("Yes, forget them"), "custom_content_forget_yes"))) {
+            ue_wrap::game_thread::Post([] { CP::ForgetRemembered(); });
+            confirming = false;
+        }
+        ImGui::SameLine();
+        if (ImGui::Button(l10n::Label(l10n::T("Keep them"), "custom_content_forget_no"))) confirming = false;
+    }
+}
+
 // F1 > Administration > Players (host-role-gated; ui/admin_panel owns the pane).
 void RenderAdminPlayers() { ui::admin_panel::Render(); }
 
@@ -287,6 +345,9 @@ const std::vector<Cat>& Tree() {
             { L10N_MARK("Nameplate"), { { &RenderNameplatePref, false } }, false },
             { L10N_MARK("Chat"),      { { &RenderChatPref, false } }, false },
             { L10N_MARK("Interface"), { { &RenderFontPref, false } }, false },
+        }, false },
+        { L10N_MARK("Custom content"), {
+            { L10N_MARK("Content"), { { &RenderContentPref, false } }, false },
         }, false },
         { L10N_MARK("Report a bug"), {
             { L10N_MARK("Report"), { { &ui::bug_report_pane::Render, false } }, false },

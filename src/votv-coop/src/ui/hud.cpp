@@ -4,6 +4,7 @@
 
 #include "coop/comms/chat_feed.h"
 #include "coop/content_policy/offer.h"
+#include "coop/content_policy/transfer_hud.h"
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
 #include "coop/player/nameplate.h"
@@ -293,7 +294,7 @@ bool IsActive() {
            coop::chat_feed::RevealActive() ||
            coop::dev::object_overlay::IsEnabled() ||
            coop::dev::ragdoll_bone_overlay::IsEnabled() ||
-           coop::content_policy::offer::MoreOffered() ||
+           coop::content_policy::offer::MoreOffered() || coop::content_policy::transfer_hud::Active() ||
            coop::voice_chat::Enabled() ||  // the local mic indicator works before a join too
            coop::vidcam_hint::Current() != ue_wrap::video_camera::View::None;
 }
@@ -327,16 +328,25 @@ void DrawVidcamHint() {
 
 // The custom-content line: a kind the host offered after this session's answer. Passive, never a second window; it
 // names the way back (coop/content_policy/offer.h).
+// And, while any kind has Wants in flight, the one transfer line (coop/content_policy/transfer_hud.h).
 void DrawContentLines() {
-    if (!coop::content_policy::offer::MoreOffered()) return;
-    const char* line = l10n::T("More custom content is offered -- Settings > Custom content");
     ImDrawList* dl = ImGui::GetBackgroundDrawList();
     ImFont* font = ImGui::GetFont();
     const ImGuiIO& io = ImGui::GetIO();
     const float px = S(15.f);
-    const ImVec2 sz = font->CalcTextSizeA(px, FLT_MAX, 0.f, line);
-    TextOutlined(dl, font, px, ImVec2((io.DisplaySize.x - sz.x) * 0.5f, io.DisplaySize.y * 0.12f),
-                 IM_COL32(255, 255, 255, 235), IM_COL32(0, 0, 0, 210), line);
+    float y = io.DisplaySize.y * 0.12f;
+    char transfer[256];
+    const char* lines[2] = {nullptr, nullptr};
+    if (coop::content_policy::offer::MoreOffered())
+        lines[0] = l10n::T("More custom content is offered -- Settings > Custom content");
+    if (coop::content_policy::transfer_hud::Line(transfer, sizeof(transfer)) > 0) lines[1] = transfer;
+    for (const char* line : lines) {
+        if (!line) continue;
+        const ImVec2 sz = font->CalcTextSizeA(px, FLT_MAX, 0.f, line);
+        TextOutlined(dl, font, px, ImVec2((io.DisplaySize.x - sz.x) * 0.5f, y), IM_COL32(255, 255, 255, 235),
+                     IM_COL32(0, 0, 0, 210), line);
+        y += px + S(4.f);
+    }
 }
 
 // The local voice indicator: a compact bottom-left icon (talking, whispering, muted,
