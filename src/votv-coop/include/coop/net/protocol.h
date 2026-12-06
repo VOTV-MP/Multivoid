@@ -3720,7 +3720,9 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      SafeLock = 32,
                                      // or pull, a sky piece's capture, a water toy's start, a ritual knife's blood, which the
                                      // host runs on its own copy, coop/props/prop_act_curio) takes no argument.
-                                     Curio = 201 };
+                                     Curio = 201,
+                                     // Critter (a duck's quack, an argm's take, coop/props/prop_act_critter) takes no argument.
+                                     Critter = 202 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
