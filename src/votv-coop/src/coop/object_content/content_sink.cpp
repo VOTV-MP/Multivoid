@@ -107,6 +107,7 @@ struct Rec {
     BoardKey    board;
     uint32_t    rev = 0;
     ObjectFacts facts;
+    Expected    expected;
 };
 std::mutex                          g_recMu;
 std::unordered_map<uint64_t, Rec>   g_recs;  // by (connection, id): one per admitted stream, gone at its Apply or Aborted
@@ -153,6 +154,7 @@ bool TakeBuckets(int slot, uint32_t gen, uint32_t bytes) {
 
 struct Validated {
     B::BytesPtr bytes;
+    DecodedPtr  decoded;
 };
 
 // What a refused or failed picture of a client's is answered with: the host's own picture of the object, in the sender's
@@ -224,14 +226,18 @@ public:
         return B::kAdmitted;
     }
 
-    // Worker thread, no game state: the kind's walk of the bytes, before anything decodes them.
+    // Worker thread, no game state: the kind's walk of the bytes, before anything decodes them (a kind that decodes off the
+    // game thread does it here, and its picture rides to the apply).
     B::Result Validate(const B::StreamRef& ref, const B::Bytes& raw) override {
         Rec rec;
         if (!TakeRec(ref, rec, false)) return {};
         const Adapter* const a = Find(rec.board.kind);
         if (!a) return {};
         // The drill's red (never set in play): the walk passes every picture.
-        const FormatResult fr = dev::Red().structureOff ? FormatResult::Ok : a->format(raw.data(), raw.size(), rec.facts);
+        DecodedPtr decoded;
+        const FormatResult fr = dev::Red().structureOff
+                                    ? FormatResult::Ok
+                                    : a->format(rec.board.key, raw.data(), raw.size(), rec.facts, rec.expected, decoded);
         if (fr != FormatResult::Ok) {
             // On a client the walk is a crash guard on the host's own bytes, never a policy bound.
             if (IsHost()) PushStrike(ref.slot, rec.gen, StrikeOf(fr));
@@ -241,6 +247,7 @@ public:
         }
         auto v = std::make_shared<Validated>();
         v->bytes = std::make_shared<const B::Bytes>(raw);
+        v->decoded = std::move(decoded);
         return B::Result{true, std::move(v)};
     }
 
@@ -254,6 +261,8 @@ public:
         c.board = rec.board;
         c.rev = IsHost() ? 0 : rec.rev;
         c.bytes = v->bytes;
+        c.decoded = v->decoded;
+        c.expected = rec.expected;
         c.src = IsHost() ? ref.slot : -1;
         c.gen = rec.gen;
         c.admitted = rec.facts;
@@ -350,7 +359,12 @@ Applied ApplyCopy(const Copy& c) {
     }
     // An Apply never opens a canvas while a local one is open on the object: it waits, and lands when that one closes.
     if (a->canvasOpen && a->canvasOpen(obj)) return Applied::WaitCanvas;
-    switch (a->apply(obj, c.bytes->data(), c.bytes->size())) {
+    Landing landing;
+    landing.bytes = c.bytes->data();
+    landing.len = c.bytes->size();
+    landing.decoded = c.decoded.get();
+    landing.expected = &c.expected;
+    switch (a->apply(obj, landing)) {
     case ApplyOutcome::Applied: {
         uint32_t rev = c.rev;
         if (c.src >= 0) {

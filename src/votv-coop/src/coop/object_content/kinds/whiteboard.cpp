@@ -82,10 +82,15 @@ bool Capture(void* obj, coop::net::bulk::Bytes& out) {
     return true;
 }
 
-ApplyOutcome Apply(void* obj, const uint8_t* bytes, size_t len) {
+// A board's picture is walked as it is and decoded at the apply: it has no content name and nothing is decoded here.
+FormatResult Format(Key, const uint8_t* bytes, size_t len, const ObjectFacts& facts, const Expected&, DecodedPtr&) {
+    return formats::WalkPng(bytes, len, facts);
+}
+
+ApplyOutcome Apply(void* obj, const Landing& in) {
     int32_t w = 0, h = 0;
     if (!WB::ResolutionOf(obj, w, h) || w <= 0 || h <= 0) return ApplyOutcome::Refused;
-    switch (WB::DrawImage(obj, bytes, len, w, h)) {
+    switch (WB::DrawImage(obj, in.bytes, in.len, w, h)) {
     case WB::DrawResult::Drawn:       return ApplyOutcome::Applied;
     case WB::DrawResult::Unavailable:
     case WB::DrawResult::NoCanvas:    return ApplyOutcome::Refused;
@@ -104,7 +109,7 @@ void Install() {
     a.directions = coop::net::bulk::kHostToClient | coop::net::bulk::kClientToHost;
     a.facts = &Facts;
     a.reaches = &Reaches;
-    a.format = &formats::WalkPng;
+    a.format = &Format;
     a.resolve = &Resolve;
     a.mayWrite = &MayWrite;
     a.judge = &Judge;

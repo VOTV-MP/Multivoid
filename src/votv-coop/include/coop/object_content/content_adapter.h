@@ -13,6 +13,8 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <memory>
+#include <vector>
 
 namespace coop::object_content {
 
@@ -44,6 +46,34 @@ enum class FormatResult : uint8_t { Ok, Grammar, AllowList, Dimensions };
 // and the object is untouched. DecodeFailed: the engine's decoder rejected bytes the walk passed.
 enum class ApplyOutcome : uint8_t { Applied, Refused, DecodeFailed };
 
+// The width of a content id: the SHA-256 of a picture's bytes.
+inline constexpr size_t kIdBytes = 32;
+
+// What a kind that names its pictures by their content expects of a stream: the id the stream's bytes must hash to. Attached
+// to the stream when it is admitted and handed to the kind's format and apply; `set` is false for a kind with no such name.
+struct Expected {
+    bool    set = false;
+    uint8_t id[kIdBytes] = {};
+};
+
+// A picture a kind's format decoded on the worker, so that the game thread only makes the object of it: `pixels` is
+// width * height * 4 bytes, rows top to bottom, in the byte order the kind's own format wrote and its own apply reads.
+struct Decoded {
+    int32_t              width = 0;
+    int32_t              height = 0;
+    std::vector<uint8_t> pixels;
+};
+using DecodedPtr = std::shared_ptr<const Decoded>;
+
+// What a kind's apply is handed: the wire bytes, and what the format made of them (a null `decoded` for a kind that decodes
+// at the apply, and an unset `expected` for a kind with no content name).
+struct Landing {
+    const uint8_t*  bytes = nullptr;
+    size_t          len = 0;
+    const Decoded*  decoded = nullptr;
+    const Expected* expected = nullptr;
+};
+
 // A kind's own words to its game-side state, all optional.
 struct Hooks {
     // Game thread: the picture this peer sent for `key` reached its end. `applied` is the host's verdict (the host's own
@@ -61,8 +91,10 @@ struct Adapter {
     bool (*facts)(Key key, ObjectFacts& out) = nullptr;
     // Whether `slot` could have reached the object, by the host's published view of that player; null = always.
     bool (*reaches)(int slot, Key key) = nullptr;
-    // The structure walk of a picture's bytes (the worker, on every role; on a client a crash guard).
-    FormatResult (*format)(const uint8_t* bytes, size_t len, const ObjectFacts& facts) = nullptr;
+    // The structure walk of a picture's bytes (the worker, on every role; on a client a crash guard). `key` and `expected` are
+    // what the stream was admitted for; a kind that decodes off the game thread returns the picture in `decoded`.
+    FormatResult (*format)(Key key, const uint8_t* bytes, size_t len, const ObjectFacts& facts, const Expected& expected,
+                           DecodedPtr& decoded) = nullptr;
 
     // ---- game thread ----
     // The live object, or null.
@@ -78,8 +110,8 @@ struct Adapter {
     bool (*canvasOpen)(void* obj) = nullptr;
     // The object's picture as the game's own encoder writes it (the LowEntry encode of its render target); false: none.
     bool (*capture)(void* obj, coop::net::bulk::Bytes& out) = nullptr;
-    // Decodes the bytes and draws them into the object, inside the ProcessEvent firewall.
-    ApplyOutcome (*apply)(void* obj, const uint8_t* bytes, size_t len) = nullptr;
+    // Decodes the bytes (or takes what the format decoded) and draws them into the object, inside the ProcessEvent firewall.
+    ApplyOutcome (*apply)(void* obj, const Landing& in) = nullptr;
     // The claims base's key string of the object, and back: the lane asks the claim table, and announces to joiners,
     // by that string. parseClaimKey false for a key that is not this kind's. Both or neither: a kind with no claim key
     // (a photo, a window) is streamed with no announce and applied on receipt.
