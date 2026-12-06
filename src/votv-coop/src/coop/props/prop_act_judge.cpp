@@ -5,12 +5,14 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
+#include "coop/element/player.h"
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_hold.h"
+#include "coop/player/remote_player.h"
 
 namespace coop::prop_act_judge {
 namespace {
@@ -32,6 +34,17 @@ bool GrantTwice() {
     return s;
 }
 
+// The live actor an element id names for a family's target type. A player's element holds no actor of its own (players::Registry
+// binds its puppet): a Player target is its puppet's body, which a family whose verb is the asker's own (coop/props/prop_act_self)
+// names.
+void* TargetActor(uint32_t eid, EL::ElementType type) {
+    if (type != EL::ElementType::Player) return EL::LiveActorOfType(eid, type);
+    EL::Element* const e = EL::Registry::Get().Get(static_cast<EL::ElementId>(eid));
+    if (!e || e->GetType() != EL::ElementType::Player) return nullptr;
+    coop::RemotePlayer* const rp = static_cast<EL::Player*>(e)->Puppet();
+    return rp && rp->valid() ? rp->GetActor() : nullptr;
+}
+
 }  // namespace
 
 bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::PropActRequestPayload& req,
@@ -40,7 +53,7 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
     const auto tok = EL::IntentTarget::ForClientIntent(session, slot, fam && fam->reachUU > 0.0f ? fam->reachUU : kActReachUU);
     in.hasBody = tok.HasBody();
     if (!in.hasBody) return false;
-    actor = fam ? EL::LiveActorOfType(req.eid, fam->target) : EL::LivePropActor(req.eid);
+    actor = fam ? TargetActor(req.eid, fam->target) : EL::LivePropActor(req.eid);
     in.live = actor != nullptr;
     if (!in.live) return false;
     in.classOk = !fam || PF::InStateClasses(*fam, actor);

@@ -90,6 +90,9 @@ it), the reply's count for the drill, and the six-byte state.
 - **Touch** (`prop_act_touch`, 206, HostRun): a spatula's flip, a Tio's hit, a spooky pumpkin's take, a food's slice, a
   safe's opening; and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
   an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops, the time clock's speed).
+- **Self** (`prop_act_self`, 208, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
+  as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
+  the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check.
 
 ## Who owns what
 
@@ -134,5 +137,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch`, `prop_act_self` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |

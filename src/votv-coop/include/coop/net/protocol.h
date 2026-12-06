@@ -3709,7 +3709,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // state it wants after its op.
                                      Gadget = 204,
                                      // Touch (a press on a prop of no state family, coop/props/prop_act_touch) takes no argument.
-                                     Touch = 206 };
+                                     Touch = 206,
+                                     // Self (a verb on the asker's own player: its keys, its eat's leftover,
+                                     // coop/props/prop_act_self) names that player.
+                                     Self = 208 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
