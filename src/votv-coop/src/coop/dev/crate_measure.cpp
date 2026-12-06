@@ -2,7 +2,8 @@
 //
 // One crate, one run. The host spawns it and names its element id; the first client binds its copy and says so. In `host` the host then
 // calls the ubergraph at the alarm entry and measures; in `client` the client is walked to its copy and presses the game's own verb,
-// and measures. Both run the same measure: the entries the crate's ubergraph runs (a script-gate watch), the `alarm` field at each,
+// and measures; in `userleg` the client's press is cancelled at the gate at the verb's entry and the presser's leg is then called alone.
+// All run the same measure: the entries the crate's ubergraph runs (a script-gate watch), the `alarm` field at each,
 // the actors born in the first seconds (the object index's births), the alarm cue and the local control rotation.
 
 #include "coop/dev/crate_measure.h"
@@ -19,6 +20,7 @@
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
@@ -52,12 +54,12 @@ namespace sg = ue_wrap::script_gate;
 // The crate's own graph: every entry its Blueprint reaches is a call of this function (the verb's, a Delay's resume).
 UE_FACT_FN(kRowCrateGraph, "dev.crate_measure", L"prop_arirContainer_v2_C", L"ExecuteUbergraph_prop_arirContainer_v2", Declared);
 
-enum class Mode : uint8_t { Off, Host, Client };
+enum class Mode : uint8_t { Off, Host, Client, UserLeg };
 
 Mode CurrentMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::crate_measure);
-        return v == "host" ? Mode::Host : v == "client" ? Mode::Client : Mode::Off;
+        return v == "host" ? Mode::Host : v == "client" ? Mode::Client : v == "userleg" ? Mode::UserLeg : Mode::Off;
     }();
     return m;
 }
@@ -65,6 +67,8 @@ Mode CurrentMode() {
 constexpr const wchar_t* kCratePath = L"/Game/objects/prop_arirContainer_v2.prop_arirContainer_v2_C";
 constexpr const wchar_t* kUbergraph = L"ExecuteUbergraph_prop_arirContainer_v2";
 constexpr int32_t kAlarmEntry = 1955;   // the alarm leg: `alarm = true`, the slapper, Delay(0.1)
+constexpr int32_t kVerbEntry = 2269;    // the verb's entry: actionOptionIndex fills the frame, then calls the graph here
+constexpr int32_t kUserLegEntry = 2216; // the presser's leg: sparks, the camera's jerk, dropGrabObject, punch
 constexpr int32_t kAlarmOffEntry = 15;  // the resume of Delay(10): the alarm off
 constexpr uint8_t kPressAction = 4;     // the action the verb drill's open presses; the crate's graph does not read it
 constexpr int kTagGraph = 0x4352544D;   // 'CRTM'
@@ -90,7 +94,7 @@ bool g_started = false;
 uint32_t g_markBase = 0, g_read = 0;
 
 bool IsHost() { return g_session && g_session->role() == coop::net::Role::Host; }
-const char* WhoName() { return IsHost() ? "host" : "client"; }
+const char* WhoName() { return IsHost() ? "host" : CurrentMode() == Mode::UserLeg ? "userleg" : "client"; }
 
 void Say(const char* fmt, ...) {
     char buf[600];
@@ -122,6 +126,8 @@ bool g_off = false;             // the alarm-off entry was reached
 uint64_t g_offAt = 0;
 int g_lastAlarm = -1;
 bool g_watching = false;
+bool g_armed = false;       // userleg: the next call at the verb's entry on this crate is cancelled
+bool g_cancelled = false;   // userleg: it was
 
 bool ReadAlarm(void* crate, int& out) {
     static R::BoolOffset s_alarm(L"alarm");
@@ -146,6 +152,12 @@ sg::Verdict OnGraphPre(const sg::Call& c) {
     int alarm = -1;
     ReadAlarm(c.object, alarm);
     Say("entry %d begins, alarm=%d (%s)", entry, alarm, c.fromOurCode ? "our call" : "the game's own");
+    if (g_armed && entry == kVerbEntry) {
+        g_armed = false;
+        g_cancelled = true;
+        Say("%d cancelled", entry);
+        return sg::Verdict::Cancel;
+    }
     return sg::Verdict::Run;
 }
 
@@ -257,6 +269,7 @@ bool Moved(const ue_wrap::FRotator& a, const ue_wrap::FRotator& b) {
 
 // ---- the run: the same measure after the host's call and after the client's press ----
 
+float g_healthBefore = -1.f, g_healthAfter = -1.f;
 bool g_cueEarly = false, g_viewDone = false, g_birthsDone = false, g_cueLate = false, g_jerk = false;
 uint64_t g_t0 = 0;
 ue_wrap::FRotator g_viewBefore{};
@@ -269,6 +282,7 @@ bool BeginRun(void* crate) {
     ReadAlarm(crate, alarm);
     g_lastAlarm = alarm;
     Say("before: alarm=%d, control rotation %.2f,%.2f,%.2f", alarm, g_viewBefore.Pitch, g_viewBefore.Yaw, g_viewBefore.Roll);
+    if (!ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &g_healthBefore)) g_healthBefore = -1.f;
     OpenWindow();
     return true;
 }
@@ -302,12 +316,16 @@ bool RunTick() {
         const bool read = ReadView(after);
         g_jerk = read && Moved(g_viewBefore, after);
         Say("control rotation 0.5 s after: %.2f,%.2f,%.2f read=%d jerk=%d", after.Pitch, after.Yaw, after.Roll, read ? 1 : 0, g_jerk ? 1 : 0);
+        if (!ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &g_healthAfter)) g_healthAfter = -1.f;
+        Say("the player's health %.1f before, %.1f after (-1 = not read)", g_healthBefore, g_healthAfter);
     }
     if (!g_birthsDone && t >= kBirthsMs) {
         g_birthsDone = true;
         g_bornCount = CloseWindow();
         Say("actors born in the first 2 s: %zu", g_bornCount);
     }
+    // The presser's leg alone starts no alarm and no cue to wait on: it ends with the births window.
+    if (CurrentMode() == Mode::UserLeg) return g_birthsDone;
     if (!g_cueLate && t >= kCueLateMs) {
         g_cueLate = true;
         Cue(crate, "after 11 s");
@@ -395,7 +413,7 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         D::SendWord(s, kEid | eid);
-        Say("the crate's eid %u is named, mode=%s", eid, CurrentMode() == Mode::Host ? "host" : "client");
+        Say("the crate's eid %u is named, mode=%s", eid, CurrentMode() == Mode::Host ? "host" : CurrentMode() == Mode::Client ? "client" : "userleg");
         Go(St::WaitBound);
         return;
     }
@@ -463,7 +481,7 @@ void ClientTick(coop::net::Session& s) {
         if (!copy || !WatchLive()) return;
         g_crate.Set(copy);
         D::SendWord(s, kBound | Slot());
-        Say("the copy of eid %u is bound, mode=%s", g_eidWord, CurrentMode() == Mode::Host ? "host" : "client");
+        Say("the copy of eid %u is bound, mode=%s", g_eidWord, CurrentMode() == Mode::Host ? "host" : CurrentMode() == Mode::Client ? "client" : "userleg");
         if (CurrentMode() == Mode::Host) {
             g_cs = Cs::Done;
             return;
@@ -484,9 +502,17 @@ void ClientTick(coop::net::Session& s) {
         ue_wrap::FVector at{};
         if (!copy || !me || !E::TryGetActorLocation(copy, at) || !BeginRun(copy))
             return ClientStop("the copy, the player or the control rotation does not read");
-        const bool ran = ue_wrap::prop_use::CallActionOptionIndex(copy, me, nullptr, at, kPressAction, nullptr);
+        g_armed = CurrentMode() == Mode::UserLeg;
+        bool ran = ue_wrap::prop_use::CallActionOptionIndex(copy, me, nullptr, at, kPressAction, nullptr);
+        g_armed = false;
+        if (CurrentMode() == Mode::UserLeg) {
+            // The press returned, so its cancelled call is over and the frame it filled stays on the copy: the presser's leg is called
+            // here, outside the gate's callback, on the same tick.
+            if (ran && !g_cancelled) return ClientStop("the press never reached the verb's entry");
+            ran = ran && CallGraph(copy, kUserLegEntry);
+        }
         StartClock(copy, ran);
-        if (!ran) return ClientStop("the press could not be made on the copy");
+        if (!ran) return ClientStop("the press could not be made on the copy, or the presser's leg could not be called");
         g_cs = Cs::Run;
         return;
     }
@@ -496,7 +522,13 @@ void ClientTick(coop::net::Session& s) {
         Summary(out);
         Say("at the end: %s", out);
         const std::string entries = EntryList();
-        Say("MEASURED entries=%s jerk=%d born=%zu", entries.c_str(), g_jerk ? 1 : 0, g_bornCount);
+        if (CurrentMode() == Mode::UserLeg) {
+            int alarm = -1;
+            ReadAlarm(g_crate.Get(), alarm);
+            Say("MEASURED entries=%s alarm=%d jerk=%d born=%zu", entries.c_str(), alarm, g_jerk ? 1 : 0, g_bornCount);
+        } else {
+            Say("MEASURED entries=%s jerk=%d born=%zu", entries.c_str(), g_jerk ? 1 : 0, g_bornCount);
+        }
         D::SendWord(s, kClientDone | Slot());
         g_cs = Cs::Done;
         return;
@@ -542,6 +574,7 @@ void OnDisconnect() {
     g_entryCount = 0;
     g_off = false;
     g_lastAlarm = -1;
+    g_armed = g_cancelled = false;
     g_cueEarly = g_viewDone = g_birthsDone = g_cueLate = g_jerk = false;
     g_bornCount = 0;
     g_st = St::WaitPeers;
