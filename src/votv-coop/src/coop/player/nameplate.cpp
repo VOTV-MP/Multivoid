@@ -158,8 +158,9 @@ void Update() {
         pl.ping = link.pingMs;
         pl.linkKind = link.kind;
         pl.voiceIcon = static_cast<uint8_t>(coop::voice_chat::IconForSlot(slot));  // badge
+        pl.slot = slot;
         pl.colorRGB = coop::nick_color::PackedForSlot(slot);  // custom nick color
-        pl.bubbleAlpha = coop::chat_bubbles::BubbleForSlot(slot, pl.bubble);  // 12g overhead bubble
+        pl.bubbleAlpha = coop::chat_bubbles::BubbleForSlot(slot, pl.bubble, &pl.bubbleAgeSec);
         coop::text::CopyUtf8ToBuffer(pl.nick, p->GetNickname());
 
         ++snap.count;

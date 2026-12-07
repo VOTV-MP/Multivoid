@@ -43,7 +43,9 @@ struct Plate {
     coop::net::LinkKind linkKind = coop::net::LinkKind::Unknown;
     uint8_t voiceIcon = 0;   // coop::voice_chat::VoiceIcon badge right of the plate (0 = none)
     uint32_t colorRGB = 0;   // packed custom nick color (coop::nick_color; 0 = white)
+    int   slot = -1;         // peer slot index (0..kMaxPeers-1)
     float bubbleAlpha = 0.f; // overhead chat bubble fade (0 = none; rides the plate anchor)
+    float bubbleAgeSec = 0.f;// seconds since the current bubble arrived (appear animation)
     char  bubble[208] = {};  // the peer's last chat message, UTF-8 (chat_bubbles)
     char  nick[coop::text::kNickBufBytes] = {};
 };

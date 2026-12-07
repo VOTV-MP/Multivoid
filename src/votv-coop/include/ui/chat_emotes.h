@@ -5,6 +5,7 @@
 #include "coop/comms/chat_rich.h"
 #include "imgui.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -22,6 +23,21 @@ struct DrawFrame {
     void*  texHandle = nullptr;
     ImVec2 uv0{0.f, 0.f};
     ImVec2 uv1{1.f, 1.f};
+};
+
+struct RichPiece {
+    bool isEmote = false;
+    bool isNick  = false;
+    bool shake   = false;
+    bool rainbow = false;
+    coop::chat_rich::EmoteEffect emoteEffect = coop::chat_rich::EmoteEffect::None;
+    std::string text;
+    float widthPx = 0.f;  // measured width at the wrap px
+};
+
+struct RichRow {
+    float widthPx = 0.f;
+    std::vector<RichPiece> pieces;
 };
 
 // Ensure VotV's built-in emoji atlas and any custom GIF/PNG files under Mods/Multivoid/emotes/
@@ -50,5 +66,36 @@ void Draw(ImDrawList* dl,
           float alpha,
           coop::chat_rich::EmoteEffect effect,
           double timeSec);
+
+// Wrap a UTF-8 chat/bubble line into styled rows (text + emotes) up to `maxRows`.
+void WrapRichText(std::string_view line,
+                  size_t nickBegin,
+                  size_t nickLen,
+                  ImFont* font,
+                  float px,
+                  float wrapW,
+                  float emoteAdvancePx,
+                  int maxRows,
+                  std::vector<RichRow>& outRows);
+
+// Draw one wrapped row at `pos`. `scaleMul` scales text, emotes, and horizontal advances
+// uniformly without re-wrapping (used for distance + pop-in scaling on overhead bubbles).
+void DrawRichRow(ImDrawList* dl,
+                 const RichRow& row,
+                 ImFont* font,
+                 float px,
+                 float rowH,
+                 float emoteSizePx,
+                 float emoteAdvancePx,
+                 ImVec2 pos,
+                 ImU32 bodyCol,
+                 ImU32 nickCol,
+                 ImU32 outlineCol,
+                 float outlinePx,
+                 float alpha,
+                 double timeSec,
+                 float shakeAmpPx,
+                 int& animCharIdx,
+                 float scaleMul = 1.f);
 
 }  // namespace ui::chat_emotes

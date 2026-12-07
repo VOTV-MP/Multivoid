@@ -32,7 +32,7 @@ void OnChatLine(int slot, const char* utf8Text) {
     b.bornMs = ::GetTickCount64();
 }
 
-float BubbleForSlot(int slot, char* out) {
+float BubbleForSlot(int slot, char* out, float* outAgeSec) {
     if (slot < 0 || slot >= static_cast<int>(coop::players::kMaxPeers)) return 0.f;
     std::lock_guard<std::mutex> lk(g_mu);
     Bubble& b = g_bySlot[slot];
@@ -43,6 +43,7 @@ float BubbleForSlot(int slot, char* out) {
         return 0.f;
     }
     std::memcpy(out, b.text, sizeof(b.text));
+    if (outAgeSec) *outAgeSec = static_cast<float>(age) / 1000.f;
     const uint64_t fadeStart = kHoldMs - kFadeMs;
     if (age <= fadeStart) return 1.f;
     return 1.f - static_cast<float>(age - fadeStart) / static_cast<float>(kFadeMs);
