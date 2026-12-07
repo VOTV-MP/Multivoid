@@ -16,7 +16,7 @@
 namespace coop::dev::prop_act_drill {
 
 enum class CStep : uint8_t { Arm, AwaitReady, Resolve, Fill, Walk, AwaitGather, ClearHand, Grab, AwaitDriven,
-                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitDrop, AwaitBlast, HoldTilt, Say,
+                             AwaitReply, AwaitContents, AwaitPoison, AwaitCopy, AwaitUpright, AwaitDrop, AwaitBlast, AwaitMint, HoldTilt, Say,
                              Finale, Done };
 
 constexpr uint64_t kCopyBoundMs = 30000;   // a snack arm: the act's end to this client's copies showing the host's state
@@ -53,6 +53,10 @@ void StepAwaitDrop(const detail::Row& row, void* player, uint64_t now);
 // waits for the host's explosion to be applied here (a refused one is a FAIL) and this client's copy of the box to be gone.
 void BlastBaseline();
 void StepAwaitBlast(const detail::Row& row, void* player, uint64_t now);
+// A Minted row: MintBaseline takes this client's live snowmen just before the use's call; the step waits for one more,
+// the host's mirrored here, and this client's copy of the snowball to be gone.
+void MintBaseline();
+void StepAwaitMint(const detail::Row& row, void* player, uint64_t now);
 // After a step's verdict went out and another row follows: waits for mainPlayer.isRagdoll to clear, then says the line the host
 // waits on before it places the next row, and moves to it.
 void StepAwaitUpright(const detail::Row& row, void* player);

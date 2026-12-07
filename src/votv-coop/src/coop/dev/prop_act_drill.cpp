@@ -190,6 +190,7 @@ Baseline TakeBaseline(const Row& row, EL::ElementId eid, EL::ElementId eid2) {
     b.snackEnded = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackEnded);
     b.conversions = PAH::ConversionsRun();
     b.explosionsCaptured = coop::explosion_sync::GetCounters().captured;
+    b.snowmen = LiveSnowmen();
     return b;
 }
 
@@ -443,6 +444,12 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         }
         if (row.ends == Ends::Exploded) {
             if (const char* why = ExplodedHostWatch(row, g_eid, g_base)) {
+                HostFail(&row, why);
+                return;
+            }
+        }
+        if (row.ends == Ends::Minted) {
+            if (const char* why = MintedHostWatch(row, g_eid, g_base)) {
                 HostFail(&row, why);
                 return;
             }
