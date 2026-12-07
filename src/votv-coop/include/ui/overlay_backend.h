@@ -69,26 +69,25 @@ void OnResizeRecreate(const FrameTarget& t);
 // handle and MUST return it through DestroyTexture when done (a dropped handle leaks the texture).
 void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH);
 
-// The ImGui texture reference to draw a handle from CreateTextureFromImageFile with, asked again on
-// every frame it is drawn: a backend that rebuilds its device objects (the Vulkan re-init) gives the
-// texture a new device id behind the same handle, and the reference follows it. A handle this backend
-// does not hold yields an empty reference. Render thread only.
+// Upload a raw 32bpp BGRA pixel buffer into a device texture. Render thread only.
+// Release through DestroyTexture.
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h);
+
+// The ImGui texture reference to draw a handle from CreateTextureFromImageFile /
+// CreateTextureFromBgra with, asked again on every frame it is drawn: a backend that rebuilds its
+// device objects (the Vulkan re-init) gives the texture a new device id behind the same handle, and
+// the reference follows it. A handle this backend does not hold yields an empty reference. Render
+// thread only.
 ImTextureRef TextureRef(void* handle);
 
-// Release a texture returned by CreateTextureFromImageFile. Render thread
-// only. DX11: releases the SRV (the texture rides its refcount). null is a
-// no-op.
+// Release a texture returned by CreateTextureFromImageFile / CreateTextureFromBgra. Render thread
+// only. null is a no-op.
 void DestroyTexture(void* handle);
 
-// Install the swapchain-creation timing probe (the DX12 stage-1 measurement:
-// does our boot precede the game's swapchain creation, and what queue arrives
-// as CreateSwapChain*'s pDevice). Called once from imgui_overlay::Init;
-// log-only, no behavior change on any RHI.
+// Install the swapchain-creation timing probe.
 void InstallCreationProbe();
 
-// Shutdown: put back the engine's own loader slots the Vulkan backend swapped (a no-op when it swapped
-// none). Any thread; in-flight replacements pass through from here on.
+// Shutdown: put back the engine's own loader slots the Vulkan backend swapped.
 void RestoreEngineSlots();
-
 
 }  // namespace ui::overlay_backend

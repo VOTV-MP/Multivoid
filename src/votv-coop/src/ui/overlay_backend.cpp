@@ -24,10 +24,10 @@ namespace {
 
 const BackendOps* OpsFor(Rhi rhi) {
     switch (rhi) {
-        case Rhi::Dx11: return &dx11::Ops();
-        case Rhi::Dx12: return &dx12::Ops();
+        case Rhi::Dx11:   return &dx11::Ops();
+        case Rhi::Dx12:   return &dx12::Ops();
         case Rhi::Vulkan: return &vk::Ops();
-        default:        return nullptr;
+        default:          return nullptr;
     }
 }
 
@@ -39,8 +39,6 @@ bool g_brought = false;             // an InitRenderer succeeded: the RHI is lat
 bool SelectRhi(Rhi rhi) {
     const BackendOps* want = OpsFor(rhi);
     if (g_brought && want != g_ops) {
-        // A backend that was never captured or initialised must not run a frame, so the seam of
-        // the other RHI is refused; a second viewport is the only way one could fire.
         static bool warned = false;
         if (!warned) {
             warned = true;
@@ -57,7 +55,7 @@ bool SelectRhi(Rhi rhi) {
 const char* Kind() { return g_ops ? g_ops->name : nullptr; }
 
 bool CaptureDevice(const FrameTarget& t) {
-    return g_ops && g_ops->capture(t);  // true only once the presenting queue is CONFIRMED
+    return g_ops && g_ops->capture(t);
 }
 
 void AbandonCapture() {
@@ -86,8 +84,6 @@ void RenderDrawData(const FrameTarget& t) {
     if (g_ops) g_ops->render(t);
 }
 
-// The resize pair is the DX resize bracket's mechanism: a half without one leaves it null. The
-// backend is the one of the seam that fired, not the last selected one.
 void OnResizeRelease(Rhi rhi) {
     const BackendOps* ops = OpsFor(rhi);
     if (ops && ops->resizeRelease) ops->resizeRelease();
@@ -100,6 +96,10 @@ void OnResizeRecreate(const FrameTarget& t) {
 
 void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     return g_ops ? g_ops->textureFromFile(path, outW, outH) : nullptr;
+}
+
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+    return (g_ops && g_ops->textureFromBgra) ? g_ops->textureFromBgra(bgra, w, h) : nullptr;
 }
 
 ImTextureRef TextureRef(void* handle) {
@@ -115,11 +115,6 @@ void InstallCreationProbe() { dx12_capture::InstallCreationProbe(); }
 
 void RestoreEngineSlots() { vk::RestoreSlots(); }
 
-// RULE 2: there is deliberately no Shutdown() here, and nothing needs one. InitRenderer's
-// failure paths call ReleaseRendererState(); at process exit the OS reclaims what that released;
-// and the one thing a dying process actually needs -- stopping new detour entries -- is
-// hook::Shutdown's blanket disable.
-
 namespace detail {
 
 bool DecodeImageFileBgra(const wchar_t* path, std::vector<uint8_t>& outBgra,
@@ -128,8 +123,6 @@ bool DecodeImageFileBgra(const wchar_t* path, std::vector<uint8_t>& outBgra,
     static bool s_comTried = false;
     if (!s_comTried) {
         s_comTried = true;
-        // S_FALSE (already init) and RPC_E_CHANGED_MODE (STA already active on
-        // this thread) both leave COM usable for CoCreateInstance below.
         ::CoInitializeEx(nullptr, COINIT_MULTITHREADED);
     }
     IWICImagingFactory* fac = nullptr;

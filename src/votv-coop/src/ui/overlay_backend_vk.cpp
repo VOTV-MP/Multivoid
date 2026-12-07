@@ -2,12 +2,6 @@
 // verification of what the engine seam read, the ImGui Vulkan backend and our render pass, the skin-preview
 // textures, the draw selftest, and the ops table. The swapped present and destroy, the per-swapchain
 // framebuffers and the ring live in overlay_backend_vk_frame.cpp.
-//
-// The game owns the Vulkan device, so everything here runs on its render thread inside the engine's own
-// Present call (ImGui is driven from there for DX alike). Every engine read and every Vulkan call of the
-// bring-up sits under SEH: a wrong handle faults inside the loader. A failing call of ours or of the ImGui
-// backend raises one SEH exception (Check); a function that holds a destructor-bearing local never holds a
-// __try, so each guarded step is its own small function.
 
 #include "overlay_backend_vk.h"
 
@@ -28,19 +22,17 @@
 #include <vector>
 
 #include "imgui.h"
-#include "imgui_internal.h"  // RegisterUserTexture
+#include "imgui_internal.h"
 #include "backends/imgui_impl_vulkan.h"
 
 namespace ui::overlay_backend::vk {
 namespace {
 
-constexpr DWORD    kVkFailure     = 0xE0564B01u;  // the SEH code Check raises
-constexpr uint32_t kMaxImages     = 16;           // the engine reader refuses more
-constexpr uint32_t kSelfTestSide  = 64;           // the selftest image is kSelfTestSide x kSelfTestSide
+constexpr DWORD    kVkFailure     = 0xE0564B01u;
+constexpr uint32_t kMaxImages     = 16;
+constexpr uint32_t kSelfTestSide  = 64;
 constexpr uint64_t kSelfTestWaitNs = 2000000000ull;
-constexpr size_t   kMaxTextures   = 64;           // skin previews held at once
-// Combined-image-sampler descriptors of the backend's own pool: every preview, plus the font atlas (twice while
-// it is rebuilt) and spare, so a preview can never be what exhausts the pool.
+constexpr size_t   kMaxTextures   = 64;
 constexpr uint32_t kPoolHeadroom  = 8;
 constexpr uint32_t kPoolSize      = static_cast<uint32_t>(kMaxTextures) + kPoolHeadroom;
 
@@ -48,20 +40,14 @@ Context            g_ctx{};
 std::atomic<bool>  g_down{false};
 std::atomic<int>   g_lastResult{0};
 uint32_t           g_ring = 0;
-uint32_t           g_uploads = 0;  // render thread only
+uint32_t           g_uploads = 0;
 
-// ---- checks -----------------------------------------------------------------------------------
-
-// A refused bring-up: the one line, the overlay down for the run, nothing swapped.
 void Refuse(const char* why) {
     if (g_down.exchange(true)) return;
     UE_LOGE("[VK-OVERLAY] bring-up refused: %s -- overlay down for this run, presents untouched", why);
     ue_wrap::log::Flush();
 }
 
-// ---- verification: every read of the engine checked through the API ---------------------------------
-
-// All of it may fault. Plain values only, no object with a destructor.
 bool VerifyUnguarded(const FrameTarget& t, Context& c, char* why, size_t cap) {
     rhi::ViewportState& st = c.st;
     if (!t.vk || !rhi::ReadViewport(t.vk->viewport, st)) {
@@ -155,9 +141,6 @@ bool VerifyGuarded(const FrameTarget& t, Context& c, char* why, size_t cap) {
     }
 }
 
-// ---- the draw selftest ------------------------------------------------------------------------------
-
-// What the selftest created, so one teardown frees whatever exists after a failure part-way.
 struct SelfTestObjs {
     VkImage        image;
     VkDeviceMemory imageMem;
@@ -170,12 +153,10 @@ struct SelfTestObjs {
     VkFence        fence;
 };
 
-// The pixel an opaque pure red (255, 0, 0, 255) leaves in the first four bytes of a texel of `format`, read
-// as one little-endian dword; false for a format the selftest has no layout for.
 bool ExpectedPixel(VkFormat format, uint32_t& pixel) {
     switch (format) {
-        case VK_FORMAT_R8G8B8A8_UNORM:          pixel = 0xFF0000FFu; return true;
-        case VK_FORMAT_B8G8R8A8_UNORM:          pixel = 0xFFFF0000u; return true;
+        case VK_FORMAT_R8G8B8A8_UNORM:           pixel = 0xFF0000FFu; return true;
+        case VK_FORMAT_B8G8R8A8_UNORM:           pixel = 0xFFFF0000u; return true;
         case VK_FORMAT_A2B10G10R10_UNORM_PACK32: pixel = 0xC00003FFu; return true;
         default: return false;
     }
@@ -187,8 +168,6 @@ uint32_t PickMemoryType(const VkPhysicalDeviceMemoryProperties& mem, uint32_t ty
     return 0xFFFFFFFFu;
 }
 
-// Builds the offscreen target, renders one real ImGui frame (a solid red rectangle) through the same backend
-// into it, and reads the middle pixel back. Raises on any Vulkan error; the caller frees `o`. Returns the pixel.
 uint32_t SelfTestRender(SelfTestObjs& o, Context& c, bool drawIt) {
     const rhi::DeviceFns& f = c.fns;
     const VkDevice dev = As<VkDevice>(c.st.vkDevice);
@@ -227,8 +206,6 @@ uint32_t SelfTestRender(SelfTestObjs& o, Context& c, bool drawIt) {
     vci.subresourceRange = {VK_IMAGE_ASPECT_COLOR_BIT, 0, 1, 0, 1};
     Check(f.vkCreateImageView(dev, &vci, nullptr, &o.view));
 
-    // Its own pass (clear, end in TRANSFER_SRC): a pipeline built against our PRESENT_SRC pass is usable in any
-    // compatible pass, and the target is not a presentable image.
     VkAttachmentDescription att{};
     att.format = format;
     att.samples = VK_SAMPLE_COUNT_1_BIT;
@@ -292,11 +269,10 @@ uint32_t SelfTestRender(SelfTestObjs& o, Context& c, bool drawIt) {
     VkFenceCreateInfo fi{VK_STRUCTURE_TYPE_FENCE_CREATE_INFO};
     Check(f.vkCreateFence(dev, &fi, nullptr, &o.fence));
 
-    // One real ImGui frame: a solid foreground rectangle over the whole target.
     ImGuiIO& io = ImGui::GetIO();
     io.DisplaySize = ImVec2(static_cast<float>(kSelfTestSide), static_cast<float>(kSelfTestSide));
     io.DeltaTime = 1.0f / 60.0f;
-    if (io.Fonts->Fonts.Size == 0) io.Fonts->AddFontDefaultBitmap();  // the host's fonts load after the backend
+    if (io.Fonts->Fonts.Size == 0) io.Fonts->AddFontDefaultBitmap();
     ImGui_ImplVulkan_NewFrame();
     ImGui::NewFrame();
     ImGui::GetForegroundDrawList()->AddRectFilled(ImVec2(0, 0), io.DisplaySize, IM_COL32(255, 0, 0, 255));
@@ -315,7 +291,7 @@ uint32_t SelfTestRender(SelfTestObjs& o, Context& c, bool drawIt) {
     f.vkCmdBeginRenderPass(cmd, &rbi, VK_SUBPASS_CONTENTS_INLINE);
     if (drawIt) {
         ImGui_ImplVulkan_RenderDrawData(ImGui::GetDrawData(), cmd);
-        RingAdvance();  // the backend's own buffer ring stepped on that call
+        RingAdvance();
     }
     f.vkCmdEndRenderPass(cmd);
     VkBufferImageCopy region{};
@@ -355,7 +331,6 @@ void SelfTestFree(SelfTestObjs& o, Context& c) {
     std::memset(&o, 0, sizeof o);
 }
 
-// The guarded run: the pixel through `pixel`, false when a Vulkan call raised.
 bool SelfTestGuarded(SelfTestObjs& o, Context& c, bool drawIt, uint32_t& pixel) {
     __try {
         pixel = SelfTestRender(o, c, drawIt);
@@ -365,7 +340,6 @@ bool SelfTestGuarded(SelfTestObjs& o, Context& c, bool drawIt, uint32_t& pixel) 
     }
 }
 
-// The verdict line is the proof that the ImGui Vulkan backend drew on this GPU; true only on PASS.
 bool SelfTest() {
     Context& c = g_ctx;
     uint32_t expected = 0;
@@ -392,8 +366,6 @@ bool SelfTest() {
     return pass;
 }
 
-// ---- the ImGui backend and our render pass -------------------------------------------------------------
-
 struct LoaderState {
     rhi::Handle instance;
     const char* missing;
@@ -406,7 +378,6 @@ PFN_vkVoidFunction LoaderFn(const char* name, void* user) {
     return fn;
 }
 
-// A step that holds the ImGui init info (it owns a vector) and so no __try.
 bool BuildBackend() {
     Context& c = g_ctx;
     const VkDevice dev = As<VkDevice>(c.st.vkDevice);
@@ -425,8 +396,6 @@ bool BuildBackend() {
     sub.pipelineBindPoint = VK_PIPELINE_BIND_POINT_GRAPHICS;
     sub.colorAttachmentCount = 1;
     sub.pColorAttachments = &ref;
-    // The load waits for the semaphore the present would have waited on: the external dependency's source
-    // stage is the stage our submit's wait semaphore blocks.
     VkSubpassDependency dep{};
     dep.srcSubpass = VK_SUBPASS_EXTERNAL;
     dep.dstSubpass = 0;
@@ -451,13 +420,13 @@ bool BuildBackend() {
         return false;
     }
     ImGui_ImplVulkan_InitInfo info = {};
-    info.ApiVersion = VK_API_VERSION_1_1;  // the RHI creates its instance at 1.1
+    info.ApiVersion = VK_API_VERSION_1_1;
     info.Instance = As<VkInstance>(c.st.vkInstance);
     info.PhysicalDevice = As<VkPhysicalDevice>(c.st.vkPhysicalDevice);
     info.Device = dev;
     info.QueueFamily = c.st.queueFamily;
     info.Queue = As<VkQueue>(c.st.vkQueue);
-    info.DescriptorPoolSize = kPoolSize;  // the backend owns a pool of the right types
+    info.DescriptorPoolSize = kPoolSize;
     info.MinImageCount = 2;
     info.ImageCount = c.st.imageCount;
     info.PipelineInfoMain.RenderPass = c.renderPass;
@@ -470,8 +439,6 @@ bool BuildBackend() {
     return true;
 }
 
-// ---- skin-preview textures ---------------------------------------------------------------------------
-
 struct UserTexture {
     ImTextureData* tex;
     bool           retiring;
@@ -481,7 +448,7 @@ UserTexture g_textures[kMaxTextures];
 bool UploadGuarded(ImTextureData* tex) {
     __try {
         NoteUploads(1);
-        ImGui_ImplVulkan_UpdateTexture(tex);  // creates the image, uploads, sets TexID; waits on the queue once
+        ImGui_ImplVulkan_UpdateTexture(tex);
         return tex->TexID != ImTextureID_Invalid;
     } __except (EXCEPTION_EXECUTE_HANDLER) {
         MarkDown("a skin preview texture could not be uploaded");
@@ -489,9 +456,6 @@ bool UploadGuarded(ImTextureData* tex) {
     }
 }
 
-// ---- the ops --------------------------------------------------------------------------------------
-
-// The dev red arm (vk_overlay_red), read once at the bring-up.
 Red ReadRedArm() {
     const std::string arm = coop::config::ResolveEnum(::coop::config_registry::rows::vk_overlay_red);
     if (arm == "selftest") return Red::SelfTest;
@@ -530,8 +494,6 @@ bool InitGuarded() {
     }
 }
 
-// The init op is the backend, then the draw selftest: a failure of either unwinds the bring-up and leaves the
-// overlay down for the run.
 bool InitRenderer(const FrameTarget&) {
     RingReset();
     bool ok = InitGuarded();
@@ -548,7 +510,6 @@ bool InitRenderer(const FrameTarget&) {
 }
 
 void NewFrame() {
-    // Reap the previews the panels released: a texture ImGui has finished destroying is unregistered and freed.
     for (UserTexture& u : g_textures) {
         if (!u.tex || !u.retiring || u.tex->Status != ImTextureStatus_Destroyed) continue;
         ImGui::UnregisterUserTexture(u.tex);
@@ -558,27 +519,25 @@ void NewFrame() {
     ImGui_ImplVulkan_NewFrame();
 }
 
-// The ImGui backend rebuilds the atlas texture itself (RendererHasTextures): nothing to drop here.
 void InvalidateDeviceObjects() {}
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    if (!path || g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext()) return nullptr;
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+    if (!bgra || w == 0 || h == 0 || w > 4096 || h > 4096 ||
+        g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext())
+        return nullptr;
     UserTexture* slot = nullptr;
     for (UserTexture& u : g_textures)
         if (!u.tex) { slot = &u; break; }
     if (!slot) {
-        static bool s_said = false;  // the render thread only
+        static bool s_said = false;
         if (!s_said) {
             s_said = true;
-            UE_LOGW("[VK-OVERLAY] a skin preview was refused: all %zu texture slots are in use (the overlay keeps "
+            UE_LOGW("[VK-OVERLAY] a texture was refused: all %zu texture slots are in use (the overlay keeps "
                     "running without it)",
                     kMaxTextures);
         }
         return nullptr;
     }
-    std::vector<uint8_t> bgra;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, bgra, w, h)) return nullptr;
     ImTextureData* tex = IM_NEW(ImTextureData)();
     tex->Create(ImTextureFormat_RGBA32, static_cast<int>(w), static_cast<int>(h));
     for (size_t i = 0; i < static_cast<size_t>(w) * h; ++i) {
@@ -589,18 +548,26 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     }
     tex->UseColors = true;
     ImGui::RegisterUserTexture(tex);
-    // Uploaded now rather than at the next draw: the caller draws it with the id this returns, this frame.
     if (!UploadGuarded(tex)) {
         ImGui::UnregisterUserTexture(tex);
         IM_DELETE(tex);
         return nullptr;
     }
     *slot = {tex, false};
-    if (outW) *outW = static_cast<int>(w);
-    if (outH) *outH = static_cast<int>(h);
-    // The handle is the ImTextureData itself: its device id changes when a re-init rebuilds the backend, so
-    // callers draw through TextureRef and never keep the id.
     return tex;
+}
+
+void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
+    if (!path || g_down.load(std::memory_order_relaxed) || !ImGui::GetCurrentContext()) return nullptr;
+    std::vector<uint8_t> bgra;
+    unsigned w = 0, h = 0;
+    if (!detail::DecodeImageFileBgra(path, bgra, w, h)) return nullptr;
+    void* handle = CreateTextureFromBgra(bgra.data(), w, h);
+    if (handle) {
+        if (outW) *outW = static_cast<int>(w);
+        if (outH) *outH = static_cast<int>(h);
+    }
+    return handle;
 }
 
 ImTextureRef TextureRef(void* handle) {
@@ -613,7 +580,7 @@ void DestroyTexture(void* handle) {
     if (!handle) return;
     for (UserTexture& u : g_textures) {
         if (!u.tex || u.retiring || u.tex != handle) continue;
-        u.tex->WantDestroyNextFrame = true;  // ImGui destroys it once no frame in flight uses it
+        u.tex->WantDestroyNextFrame = true;
         u.retiring = true;
         return;
     }
@@ -624,7 +591,7 @@ void DestroyTexture(void* handle) {
 Context& Ctx() { return g_ctx; }
 
 void Check(VkResult result) {
-    if (result >= 0) return;  // VK_SUCCESS, VK_NOT_READY, VK_INCOMPLETE, VK_SUBOPTIMAL_KHR are not errors
+    if (result >= 0) return;
     g_lastResult.store(static_cast<int>(result), std::memory_order_relaxed);
     ::RaiseException(kVkFailure, EXCEPTION_NONCONTINUABLE, 0, nullptr);
 }
@@ -643,7 +610,6 @@ bool IsDown() { return g_down.load(std::memory_order_relaxed); }
 bool InitBackend() { return BuildBackend(); }
 
 void ShutdownBackend() {
-    // Best effort and guarded: it also unwinds a half-built backend, whose state may be partial.
     __try {
         if (ImGui::GetCurrentContext() && ImGui::GetIO().BackendRendererUserData) ImGui_ImplVulkan_Shutdown();
         if (g_ctx.renderPass) {
@@ -665,7 +631,8 @@ uint32_t Uploads() { return g_uploads; }
 const BackendOps& Ops() {
     static const BackendOps ops = {
         &Capture, &Abandon, &InitRenderer, &NewFrame, &EnsureTarget, &Render, &InvalidateDeviceObjects,
-        nullptr, nullptr, &CreateTextureFromImageFile, &DestroyTexture, "Vulkan", &TextureRef};
+        nullptr, nullptr, &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture,
+        "Vulkan", &TextureRef};
     return ops;
 }
 

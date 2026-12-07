@@ -45,9 +45,6 @@ void ReleaseRTV() {
 
 bool CaptureDevice(const FrameTarget& t) {
     IDXGISwapChain* sc = t.dxgi;
-    // The D3D11 present seam fired, so a swapchain without an ID3D11Device means the seam's AOB
-    // landed on the wrong function. Nothing else decides the RHI now, so say so once: the
-    // bring-up retries on every frame and would otherwise fail without a line.
     ID3D11Device* dev = nullptr;
     const HRESULT hr = sc->GetDevice(IID_PPV_ARGS(&dev));
     if (FAILED(hr) || !dev) {
@@ -71,10 +68,6 @@ bool CaptureDevice(const FrameTarget& t) {
 }
 
 void AbandonCapture() {
-    // Total, not partial: this is the unwind arm for a capture that CaptureDevice committed, so it
-    // must leave the backend as if the capture never happened. Today its two callers both run
-    // before InitRenderer commits, but a render target left pointing at a released device -- or
-    // a stale device pointer -- would be a use-after-free the moment one did not.
     ReleaseRTV();
     if (g_context) { g_context->Release(); g_context = nullptr; }
     if (g_device)  { g_device->Release();  g_device = nullptr; }
@@ -85,14 +78,6 @@ bool InitRenderer(const FrameTarget& t) {
         UE_LOGE("imgui_overlay: ImGui_ImplDX11_Init failed");
         return false;
     }
-    // THE FLAG STAYS ON, for both RHIs. Clearing ImGuiBackendFlags_RendererHasTextures here would
-    // let DX11's dynamic atlas and DX12's legacy-stripped one ship TWO drawable repertoires from
-    // ONE binary, chosen by the player's GPU API. DX12 runs on ImGui_ImplDX12_InitInfo with our own
-    // descriptor allocator, so both RHIs service textures: one regime, one repertoire, whatever the
-    // RHI.
-    //
-    // ONE AXIS, deliberately -- a per-RHI flip would re-create the exact defect this rule prevents,
-    // and a DX12-only risk is answered by the atlas-regime census in CI, not by splitting the flag.
     CreateRTV(t.dxgi);
     return true;
 }
@@ -102,7 +87,7 @@ void NewFrame() { ImGui_ImplDX11_NewFrame(); }
 void InvalidateDeviceObjects() { ImGui_ImplDX11_InvalidateDeviceObjects(); }
 
 void EnsureTarget(const FrameTarget& t) {
-    if (!g_rtv) CreateRTV(t.dxgi);  // recreate after a resize
+    if (!g_rtv) CreateRTV(t.dxgi);
 }
 
 void RenderDrawData(const FrameTarget&) {
@@ -116,16 +101,8 @@ void OnResizeRelease() { ReleaseRTV(); }
 
 void OnResizeRecreate(const FrameTarget& t) { CreateRTV(t.dxgi); }
 
-void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
-    // RENDER THREAD ONLY (call from a surface's Render() -- the Present detour
-    // thread that owns g_device). The WIC decode is the RHI-agnostic shared
-    // helper (overlay_backend.cpp); this half is the D3D11 upload: an
-    // immutable texture + SRV. The returned SRV is the ImTextureID; the caller
-    // caches it and returns it via DestroyTexture.
-    if (!g_device || !path) return nullptr;
-    std::vector<uint8_t> px;
-    unsigned w = 0, h = 0;
-    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
+void* CreateTextureFromBgra(const uint8_t* bgra, unsigned w, unsigned h) {
+    if (!g_device || !bgra || w == 0 || h == 0 || w > 4096 || h > 4096) return nullptr;
     ID3D11Texture2D* tex = nullptr;
     ID3D11ShaderResourceView* srv = nullptr;
     D3D11_TEXTURE2D_DESC td{};
@@ -134,10 +111,19 @@ void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
     td.SampleDesc.Count = 1;
     td.Usage = D3D11_USAGE_IMMUTABLE;
     td.BindFlags = D3D11_BIND_SHADER_RESOURCE;
-    D3D11_SUBRESOURCE_DATA sd{px.data(), w * 4u, 0};
+    D3D11_SUBRESOURCE_DATA sd{bgra, w * 4u, 0};
     if (FAILED(g_device->CreateTexture2D(&td, &sd, &tex)) || !tex) return nullptr;
     g_device->CreateShaderResourceView(tex, nullptr, &srv);
-    tex->Release();  // the SRV holds its own reference
+    tex->Release();
+    return srv;
+}
+
+void* CreateTextureFromImageFile(const wchar_t* path, int* outW, int* outH) {
+    if (!g_device || !path) return nullptr;
+    std::vector<uint8_t> px;
+    unsigned w = 0, h = 0;
+    if (!detail::DecodeImageFileBgra(path, px, w, h)) return nullptr;
+    void* srv = CreateTextureFromBgra(px.data(), w, h);
     if (srv) {
         if (outW) *outW = static_cast<int>(w);
         if (outH) *outH = static_cast<int>(h);
@@ -155,7 +141,7 @@ const BackendOps& Ops() {
     static const BackendOps ops = {
         &CaptureDevice, &AbandonCapture, &InitRenderer, &NewFrame, &EnsureTarget, &RenderDrawData,
         &InvalidateDeviceObjects, &OnResizeRelease, &OnResizeRecreate,
-        &CreateTextureFromImageFile, &DestroyTexture, "DX11"};
+        &CreateTextureFromImageFile, &CreateTextureFromBgra, &DestroyTexture, "DX11"};
     return ops;
 }
 
