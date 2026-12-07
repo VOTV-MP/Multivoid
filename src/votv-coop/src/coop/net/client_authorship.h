@@ -46,6 +46,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CraftAsk:
     case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on
+    case ReliableKind::FlameState:  // a client's own flame; the host's passes them on
+    case ReliableKind::CrankCue:    // a client's own crank; the host's passes them on
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::PrintAsk:

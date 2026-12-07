@@ -220,6 +220,20 @@ The coin is judged at the level of a prop in a player's hand (its holder's own, 
 no hand record, so the host cannot know which coin a client holds, and a client that states a false hand can have a coin counted.
 This family is not money-safe; exact coin authority is the money-authority work's. `[?]` until the vending drill has run on the rig.
 
+## A flamethrower
+
+A flamethrower (`prop_flamethrower_C`) held with the left button down shows its flame and sound and ticks `fireRay`, a
+sphere cast along the flame that ignites what is near its hit. Its flame and sound showed on the holder's machine alone.
+Now (`coop/props/flame_sync`) the holder's start and end go out (`FlameState`; a client's through the host), and every
+other peer shows the flame and its sound on its copy of the holder's hand item, a joiner the flames lit now. The fires
+are the fire lane's: the holder's own `fireRay` runs, and a client's ignites are asked of the host
+(`coop/props/prop_act_fire_ask`). A copy shown on another peer refuses its own `fireRay`, so the host's copy of a client's
+flamethrower lights nothing beside the client's asks.
+
+A crank flashlight's crank (`crank`, each step of its held right use) goes out the same way (`CrankCue`), and every
+other peer cranks its copy of the holder's hand, whose lamp lights a moment. `[V]` (on the fork's build, `groupd`,
+three peers): slot 1's four cranks showed on both others.
+
 ## A dropped item
 
 A bucket, bag or trowel a client drops reaches the host in the drop's save record. A class gate refuses a record the sender's own

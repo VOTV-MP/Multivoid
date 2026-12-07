@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 351;
+inline constexpr uint16_t kProtocolVersion = 353;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1554,6 +1554,13 @@ enum class ReliableKind : uint16_t {
     // can the pour filled travels as its own record (prop_save_data), not here. Never relayed; not pre-world.
     // CrematorFuelPayload.
     CrematorFuel = 349,
+    // CLIENT->HOST its flamethrower's flame on or off, HOST->ALL a player's (coop/props/flame_sync): every other peer
+    // shows it on its copy of that player's hand item; the fires are prop_act_fire_ask's. Not pre-world. FlameStatePayload.
+    FlameState = 360,
+    // CLIENT->HOST its crank flashlight's crank, HOST->ALL a player's (coop/props/flame_sync): every other peer runs the
+    // crank on its copy of that player's hand item, which lights its lamp a moment. Not pre-world; late join: none, a
+    // crank is a moment. CrankCuePayload.
+    CrankCue = 381,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -2724,6 +2731,22 @@ struct CrematorFuelPayload {
 };
 static_assert(sizeof(CrematorFuelPayload) == 40, "CrematorFuelPayload must be 40 bytes");
 static_assert(sizeof(CrematorFuelPayload) <= 256 - 20 - 8, "CrematorFuelPayload must fit in one reliable datagram");
+
+// A flamethrower's flame (FlameState): the slot of the player holding it (the host's word; a client's own is its
+// sender's) and whether it is on.
+struct FlameStatePayload {
+    uint8_t slot;
+    uint8_t on;
+    uint8_t _pad[2];
+};
+static_assert(sizeof(FlameStatePayload) == 4, "FlameStatePayload must be 4 bytes");
+
+// A crank flashlight's crank (CrankCue): the slot of the player holding it (the host's word; a client's own is its sender's).
+struct CrankCuePayload {
+    uint8_t slot;
+    uint8_t _pad[3];
+};
+static_assert(sizeof(CrankCuePayload) == 4, "CrankCuePayload must be 4 bytes");
 
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
