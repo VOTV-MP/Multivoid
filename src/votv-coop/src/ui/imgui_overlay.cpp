@@ -14,6 +14,7 @@
 #include "overlay_seams.h"
 #include "overlay_backend_internal.h"  // FrameTarget, Rhi
 
+#include "ui/cheat_panes.h"
 #include "ui/dev_menu.h"
 #include "ui/scoreboard.h"
 #include "ui/server_browser.h"
@@ -265,6 +266,7 @@ void RenderFrameGuarded(const overlay_backend::FrameTarget& t) {
         UE_LOGE("imgui_overlay: SEH in render frame -- hiding surfaces to protect the render thread");
         g_lastFrameHeldInput = false;  // the handler below publishes the release itself
         g_visible.store(false, std::memory_order_relaxed);
+        ui::cheat_panes::CancelEventBindCapture();
         g_scoreboard.store(false, std::memory_order_relaxed);
         ui::voice_panel::Close();  // re-fault guard, same as the picker/loading below
         ui::server_browser::Close();
@@ -368,12 +370,23 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     const bool imguiUp = g_imguiReady.load(std::memory_order_acquire);
     // Losing focus drops the scoreboard: a background window never receives the tilde WM_KEYUP, so
     // a hold-to-peek would stick open. Falls through to the game.
-    if (msg == WM_KILLFOCUS) g_scoreboard.store(false, std::memory_order_relaxed);
+    if (msg == WM_KILLFOCUS) {
+        g_scoreboard.store(false, std::memory_order_relaxed);
+        ui::cheat_panes::CancelEventBindCapture();
+    }
+    if (!MenuOpen()) ui::cheat_panes::CancelEventBindCapture();
+    if (imguiUp && MenuOpen() &&
+        ui::cheat_panes::HandleEventBindCapture(msg, wParam, lParam)) {
+        result = 0;
+        return true;
+    }
     // F1 toggles the menu; the key is consumed. State, not the ShowCursor counter, drives the
     // cursor: VOTV shows the OS cursor during play, and the SetCursorPos no-op lets it track.
     if (msg == WM_KEYDOWN && wParam == VK_F1 && imguiUp &&
         (MenuOpen() || coop::input::input_owner::MayTakeKey(VK_F1))) {
-        g_visible.store(!g_visible.load(std::memory_order_relaxed), std::memory_order_relaxed);
+        const bool next = !g_visible.load(std::memory_order_relaxed);
+        g_visible.store(next, std::memory_order_relaxed);
+        if (!next) ui::cheat_panes::CancelEventBindCapture();
         result = 0;
         return true;
     }
@@ -395,6 +408,15 @@ bool HandleWindowMessage(void* hwndRaw, unsigned msg, uintptr_t wParam, intptr_t
     if (msg == WM_KEYUP && wParam == VK_OEM_3 && imguiUp &&
         (ScoreOpen() || coop::input::input_owner::MayTakeKey(VK_OEM_3))) {
         if (!ui::scoreboard::LocalIsHost()) g_scoreboard.store(false, std::memory_order_relaxed);
+        result = 0;
+        return true;
+    }
+    // User-bound event hotkeys run when no overlay surface captures input and the game does not
+    // own text input.
+    if ((msg == WM_KEYDOWN || msg == WM_SYSKEYDOWN) && imguiUp && !CaptureActive() &&
+        !PauseMenuOpen() && (lParam & (1 << 30)) == 0 &&
+        coop::input::input_owner::MayTakeKey(static_cast<unsigned>(wParam)) &&
+        ui::cheat_panes::TryTriggerEventBind(static_cast<uint16_t>(wParam))) {
         result = 0;
         return true;
     }
@@ -525,7 +547,10 @@ void OnMilestone(const char* milestone) {
         ui::overlay_seams::NoteWorldUp();
 }
 
-void SetVisible(bool visible) { g_visible.store(visible, std::memory_order_relaxed); }
+void SetVisible(bool visible) {
+    g_visible.store(visible, std::memory_order_relaxed);
+    if (!visible) ui::cheat_panes::CancelEventBindCapture();
+}
 // Forced, not g_scoreboard, so it survives the host losing focus to the launching client window
 // (WM_KILLFOCUS clears only the real key).
 void ForceScoreboardOpen() { g_scoreboardForced.store(true, std::memory_order_relaxed); }

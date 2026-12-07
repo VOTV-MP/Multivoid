@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace ui::cheat_panes {
 
 // What the menu read once this frame of the cheat settings, for the panes that show them: the host's master switch, and on a
@@ -27,6 +29,11 @@ void RenderEconomy();
 
 // Events: every game event, triggered from here.
 void RenderEvents();
+
+// Event keybinds (driven from ui/imgui_overlay.cpp's WndProc handler).
+bool HandleEventBindCapture(unsigned msg, uintptr_t wParam, intptr_t lParam);
+void CancelEventBindCapture();
+bool TryTriggerEventBind(uint16_t vk);
 
 // Entities: the creatures the host can spawn (host only).
 void RenderEntities();
