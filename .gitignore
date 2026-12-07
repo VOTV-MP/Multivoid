@@ -267,6 +267,7 @@ docs/**
 !docs/devices.md
 !docs/base-computer.md
 !docs/deployables.md
+!docs/fuel-machines.md
 !docs/events-and-weather.md
 !docs/join.md
 !docs/master-server.md
@@ -274,6 +275,9 @@ docs/**
 !docs/piles.md
 !docs/players.md
 !docs/props.md
+!docs/prop-coasting.md
+!docs/props-buckets.md
+!docs/radio-and-tv.md
 !docs/send-path.md
 !docs/signals.md
 !docs/testing.md

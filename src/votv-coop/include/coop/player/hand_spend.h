@@ -15,6 +15,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::hand_spend {
 
@@ -25,5 +26,14 @@ namespace coop::hand_spend {
 // its hand and announces a hold again starts a new one. The item is spent on its copy by then, so a use is counted
 // whatever the verdict after it.
 bool Spend(uint8_t slot, const wchar_t* cls, uint32_t uses);
+
+// The uses a held class gives its item, by the class's name; false when they do not read.
+using UsesOf = bool (*)(const std::wstring& cls, uint32_t& uses);
+
+// Spend for the class named `base` or any class descending from it (hand_item::ClassNameIsA): the duct tape is a
+// toolbox. The uses are the last held class's own (`usesOf`): the toolbox's ten, the duct tape's one. `unread` is true
+// when the class matched and its uses did not read: the request is refused and the caller counts that reason. Game
+// thread, host.
+bool SpendA(uint8_t slot, const wchar_t* base, UsesOf usesOf, bool& unread);
 
 }  // namespace coop::hand_spend

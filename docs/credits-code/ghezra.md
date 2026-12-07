@@ -293,3 +293,120 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   up for players still awake. Now the host chooses: only when everyone sleeps (the default), whenever the host sleeps, or
   never. Kept as written: the rule that no awake player is sped up. On top: the three-way host setting, its speed declared
   on every sleep, wake, join, leave and setting change rather than read each tick, and a drill with a red for each mode.
+
+- **The crowbar a pry hands back** ([#161](https://github.com/VOTV-MP/Multivoid/pull/161)): a client's pry destroyed the
+  crowbar in its hand and spawned a new one on its own game only, so the crowbar was gone for every other player. Now that
+  birth is a player's own and crosses to the host like a drop. Kept as written; on top, the pry and the toolgun are asked
+  by name again after a world reload, and the probe became a drill with a red (an open pry, a pry given up, a rejoin and a
+  host reload). The plank a pry frees and a pry's host grant are packages of their own.
+- **A prop a player walks into** ([#99](https://github.com/VOTV-MP/Multivoid/pull/99)): a prop a player walked into moved on that player's screen only, and
+  the two copies came to rest apart. Now the player who bumps a resting prop syncs it, as a request the host checks,
+  and every other copy follows that player's stream to the same rest. Kept as written: the claim of a body push and its
+  watch around a player. On top: the host's own push flown by the host, a push's end left asleep at its pose only once
+  the body sleeps, the watch reading only the player's own body, and a drill with a red for each mechanism.
+
+- **The desk's back plates and a station's door** ([#135](https://github.com/VOTV-MP/Multivoid/pull/135)): a back plate's
+  unbolt, take-off, put-back and bolt on the signal desk, and a transformer station's door, happened for one player only.
+  Now the host judges each and every peer sees the result. Kept as written: the asks, the host's judge, the plates and
+  doors sent on change and to a joiner. On top: an unbolt asks for the state it wants, every ask is answered with its
+  reason and a refused one shows the game's hint, a put-back is judged on the sender's reach and hold, a client's desk
+  never eats a plate the host handed back, the plates and doors are sent on the game's own updates instead of a poll,
+  and a drill with a red for each judge. Handing the taken-off plate into the asker's hand is a package of its own.
+
+- **An extinguisher's foam on every peer** ([#134](https://github.com/VOTV-MP/Multivoid/pull/134)): a spray from the hand and a runaway's
+  thrust showed only on the machine that ran them. Now every peer shows each player's spray on its copy of that hand and the
+  thrust on its copy of the extinguisher, a joiner is told both, and the charge is the host's count. Kept as written: the spray
+  told to the host and every peer, the host's count of the charge. On top: every peer casts the game's ray from its copy of the
+  sprayer's hand, so each player's own fire still goes out; a client's damage to its copy asks the host, which judges it and
+  sets its own copy off; a hand change ends a spray at once; and drills with a red for each half.
+- **The sky after a backrooms visit** ([#171](https://github.com/VOTV-MP/Multivoid/pull/171)): a visit hid every sun, sky light and
+  fog and showed them all at its end, the night's sun included. Kept as written: only what was shown is hidden. On top: during a
+  visit the day cycle's own sky writes are held and applied at its end (the once-a-second re-hide went), and a drill with a red.
+- **The desk's cursor beep** ([#182](https://github.com/VOTV-MP/Multivoid/pull/182)): the coordinate cursor's loop had no falloff, so
+  every peer heard it at full volume map-wide. Kept as written: the loop takes the desk's own attenuation. On top: it is marked
+  done only once the attenuation took, and the probe says PASS or FAIL with a red.
+- **A crouched player's steps** ([#168](https://github.com/VOTV-MP/Multivoid/pull/168), [#169](https://github.com/VOTV-MP/Multivoid/pull/169)):
+  a crawling player stepped at the standing stride on every other screen. Kept as written: the pose carries a crouch bit and both
+  strides follow it; the ground read on each step. On top: the ground line is a dev read, and the crawl is a drill with a red.
+
+- **A GPU mining rig** ([#133](https://github.com/VOTV-MP/Multivoid/pull/133)): a rig's slots, GPUs, coolers, mined points and its claim ran on one machine each.
+  Now the host's rig is the one rig: a client's use of an item on it and its claim are asked of the host, and every peer shows the
+  host's counts, points, heat and power, a joiner included. Kept as written: the two kinds, the host running its own rig, the client
+  refusing its own tick and fire debris. On top: the host checks the client's hand before a use and gives back an item it refused,
+  budgets uses, claims and refunds, refuses a rig record a client did not just drop, sends state on the rig's own events instead of a
+  scan, and drills with a red for each judge.
+
+- **A held prop that stays in the hand** ([#174](https://github.com/VOTV-MP/Multivoid/pull/174)): the item a player held, shown on the other screens, sank through the
+  floor or hung in the air once its record was written into it, because the prop's own load turns its physics back on. Kept as
+  written: the display made again after the record's write. On top: one definition of a display the hand's spawn and the kerfur's
+  disc carry use too, and a drill arm with a red.
+- **The base's grime across a rehost** ([#179](https://github.com/VOTV-MP/Multivoid/pull/179)): a save replay that ran while a session
+  was live read the map's own decal deletes as wipes and lowered the save's grime (935 decals on the rig). Kept as written: the
+  replay is watched and the lane forgets as it begins. On top: a drill that judges only a cycle whose replay the session saw, with a red.
+- **Fallen leaves and a cleaned stain** ([#188](https://github.com/VOTV-MP/Multivoid/pull/188)): autumn leaves grew on each machine apart,
+  and a stain cleaned away stood on the others. Kept as written: the host's leaves go out as spills, a decal's end as its own mark.
+  On top: a peer's grime value is bounded, leaves have their own join record and are indexed as they spawn, a joiner holds the
+  host's leaves, and drills with a red for each.
+- **The MX robot cleaner** ([#196](https://github.com/VOTV-MP/Multivoid/pull/196)): the cleaner lane matched the plain cleaner's class
+  exactly, so the MX one was never synced. Kept as written: a cleaner is any descendant of the plain one. On top: the drill runs the
+  MX cleaner with a red for the exact match, and the base class is looked up once.
+- **A drive box across a pocket** ([#198](https://github.com/VOTV-MP/Multivoid/pull/198)): a client's pocketed box came back empty on the
+  host. Kept as written: the host remembers a gone box's rows by its key and writes them back. On top: only a box a client placed
+  gets them (a new box reusing the key keeps its own), the tables end with their world, the record holds 16 rows, and drills with reds.
+
+- **A dingus found by anyone is quiet for everyone** ([#181](https://github.com/VOTV-MP/Multivoid/pull/181)): a dingus found by one player kept playing its music on the
+  other screens, and a found one carried and dropped played again. Kept as written: his two commits, renumbered to this tree's
+  build. On top: the find is caught as the game makes it instead of scanned twice a second; a client's report is judged by the host
+  (its reach, a budget, a live dingus) and told to everyone; a copy born later, or loaded found from a save, is marked as it appears;
+  drills with reds, and a hostile arm that forges reports.
+- **Every gas can pours** ([#195](https://github.com/VOTV-MP/Multivoid/pull/195)): the host took a client's
+  pour only from the plain can in the hand. Kept as written: a subclass in the hand, or a can carried by the grab, pours, into the
+  woodchipper, the ATV and the generator (the generator's carried-can leg is in his probe). On top:
+  the three judges ask one check for a can in the hand or carried, by a cached pointer, a carried can bounded by the host's own
+  copy of it, and drills pour from a mini can and a carried big can, each with a red.
+- **A portable generator's fuel and switch are the host's** ([#141](https://github.com/VOTV-MP/Multivoid/pull/141)): a client's pour into a
+  portable generator, or press of its start, ran on its own copy, so the host's generator stayed empty and off while the client's ran.
+  Kept as written: his probe, and the rule that a client's pour and press go to the host, which checks reach and the can, runs them,
+  and sends the generator's state to everyone and every generator to a joiner; renumbered from build 295 to this tree's build, and its
+  dispatch case moved to the devices family. On top: the generator takes the woodchipper's shape (the engine access in its own file,
+  the state announced at the game's own `activateOutlets` and `fuelup`, a state held for a copy not bound yet, a refusal answered
+  with the host's state), the host's sleep announces its time-step edges so a burning copy realigns, and a verdict drill replaces
+  his probe, with a red at each leg: a plain can poured, the switch pressed and refused at the gate, a carried can the host had
+  drained, a carried big can, and a joiner reading a state changed after its world was cut. Its page is [fuel-machines](../fuel-machines.md).
+
+- **A prop on its side stops streaming** ([#186](https://github.com/VOTV-MP/Multivoid/pull/186), its turn-measure commit): a still prop lying at pitch -90 reads back a new
+  yaw and roll of the same sum on every read, so the per-axis check never saw it stop and its stream ran for minutes. Kept as
+  written: a turn is the angle between the two quaternions, in the drive's send check and the body push. On top: a boot selftest
+  of the measure, and the rest compare's own copy of the angle folded into it. The rest of #186 waits for its own proof.
+
+- **An Omega's outfit and its pat** ([#167](https://github.com/VOTV-MP/Multivoid/pull/167)): an Omega's outfit and a pat showed only on the copy of the player who gave them.
+  Kept as written: his two commits, renumbered to this tree's build. On top: the outfit is the host's, sent when it changes and to a
+  joiner instead of read twice a second; a client's put-on and take-off are asked of the host through the prop actions' request,
+  judged by the game's own rules and the item really in the hand, and the put-on runs on the client only once granted, so nothing is
+  lost or made twice; the pat is shown on every copy; drills with reds, and a hostile arm that forges the asks.
+
+- **A bucket's water and concrete** ([#187](https://github.com/VOTV-MP/Multivoid/pull/187), [#194](https://github.com/VOTV-MP/Multivoid/pull/194)): a bucket's water, soap and alcohol and a concrete bucket's
+  concrete ran only on the peer that changed them, and the base's mop bucket matched none of the bucket rules.
+  Kept as written: his three commits, renumbered to this tree's build. On top: the host's rows carry a numbered row to every
+  copy and all of them to a joiner, and each copy is held to the host's row as it ticks; a client's soap, dip, mix, trowel and bag
+  transfer are asked of the host through the prop actions' request and judged by the game's own rules, the held bag counted by
+  the host; a dropped bucket's record is checked against the class's bounds; drills with reds, and a hostile arm that forges the asks.
+
+- **A held item's subclass counts as the item** ([#202](https://github.com/VOTV-MP/Multivoid/pull/202)): the host judged a client's held item by its exact class name, so the rapid RPG
+  (an RPG with nothing of its own) had its shot refused as "no launcher", and duct tape (a toolbox with nothing of its own) was refused at the
+  ATV repair. Kept as written: the held class's parent chain is walked by the judges, the grenades and the other spends staying exact.
+  On top: drills fire the rapid RPG and repair the ATV with duct tape, each with a red. The same refusal was found in the grime judge's
+  wall fixer by request #201, and that fix is `9482fd13b`.
+- **Duct tape mends a burst pipe** ([#205](https://github.com/VOTV-MP/Multivoid/pull/205)): the host's judge of a client's pipe repair compared the held class exactly and refused duct tape
+  as "no toolbox in the hand". Kept as written: the duct tape's class is taken beside the toolbox's. On top: the flood drill mends the pipe
+  with duct tape, with a red.
+- **A raw patty, sausage or dough converts on the host** ([#209](https://github.com/VOTV-MP/Multivoid/pull/209)): these foods act through their own action 4, which makes another food and
+  destroys the one pressed, so the prop act lane never saw it and a client converted its own copy. Kept as written: each has its own
+  row, the client asks and removes its copy only on the grant, and the host runs the conversion, so the new food is the host's spawn on every
+  peer; renumbered from kConvert 8 to 9 to this tree's kFamily. On top: a conversion that did not end the host's copy is counted, the
+  convertible classes are counted once, the lane's pure decisions have their own file, a joiner is sent the converted food and never the
+  raw one, and a drill converts each raw food with reds, one of them for the joiner.
+- **The lantern prank's notepad runs on the host** ([#233](https://github.com/VOTV-MP/Multivoid/pull/233)): a client's use of the notepad ran on its copy, so the notepad went for everyone
+  and the door-bashing Ariral stood on that client alone. Kept as written: the use is asked of the host and run there as a raw patty's
+  conversion is, and the Ariral the notepad mints is caught at its spawn and mirrored like any follower. On top: the drill reads the
+  Ariral on the host and its mirror on the client, with a red that leaves the notepad out of the spawn catch.

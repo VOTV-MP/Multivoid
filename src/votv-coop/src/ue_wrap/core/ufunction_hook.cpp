@@ -62,7 +62,7 @@ struct Slot {
 // role can be full on the other, and a hook that cannot install makes a fix work on one peer
 // and not the other. The count here covers the standing installs, a dev build's probes (the driver
 // natives and QuitGame among them) and the dev selftest's hooks, with headroom.
-constexpr int kMaxNativeHooks = 56;
+constexpr int kMaxNativeHooks = 128;
 Slot g_slots[kMaxNativeHooks];
 int  g_slotCount = 0;
 // The VM's exec-handler table, taken from script_gate by the first pre hook's install.

@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 #include "coop/net/protocol.h"
@@ -52,6 +54,22 @@ void NoteClientKeyedDestroy(const std::wstring& key);
 void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& p,
                       uint8_t senderSlot);
 
+// A consumer of the births the host accepted. Called on the game thread, after the host spawned the prop of an accepted
+// intent (the sender's bounds passed, no copy of the key stood live, the spawn returned an actor), with that slot, where the
+// birth came from, its key and class, and the live actor, which has no element id yet (the spawn watcher binds it a tick
+// later), so a subscriber keys by `key`. DropIntent covers every PropDropIntent the host takes: a held item let go, a
+// player-spawn (the spawn menu, the tool gun, a pry) and a notebook sheet; the wire carries nothing that tells them apart, so a
+// consumer filters by the keys it owns. ReelEject is a ReelEjectIntent's birth (a reel, a module, a drive, a disc or a server
+// upgrade). A refusal and a spawn that returned no actor announce nothing. The table is fixed (kMaxBirthSubscribers) and
+// called in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
+// function is a no-op. A subscriber only reads: it must not subscribe or unsubscribe inside a call, and must not destroy the
+// actor or call back into this lane. False when the table is full.
+enum class BirthSource : uint8_t { DropIntent, ReelEject };
+using BirthAcceptedFn = void (*)(uint8_t slot, BirthSource source, const std::wstring& key, const std::wstring& cls,
+                                 void* actor);
+constexpr size_t kMaxBirthSubscribers = 4;
+bool SubscribeBirthAccepted(BirthAcceptedFn fn);
+
 // HOST handler for ReliableKind::ReelEjectIntent -- a CLIENT's device eject birthed a prop that a
 // client Aprop_C spawn never broadcasts, so the host authors it through the SAME HostSpawnPlacedProp
 // path. CLASS-WHITELISTED to FOUR lineages, not a general client-spawn door: the reel (caddy and
@@ -77,6 +95,10 @@ void* LastClientPlaceSpawn();
 // latest gave its copy (0 when it wrote none). A throw arm takes the count at its arm line and reads the speed after it.
 uint32_t LaunchesApplied();
 float LastAppliedLaunch();
+// CLIENT: the PropDropIntent messages the session accepted for sending (not the reel eject's; a refused send is not
+// counted). A drill that acts through the game's own drop waits on it rising before it says its done line, which then
+// rides the lane behind the intent.
+uint32_t IntentsSent();
 }  // namespace dev
 
 }  // namespace coop::prop_drop_intent

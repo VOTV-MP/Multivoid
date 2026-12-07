@@ -1,5 +1,6 @@
 // coop/dev/tower_drill.cpp -- see coop/dev/tower_drill.h. The dispatcher and what the arms share; the coordinate arms
-// are in tower_drill_coord.cpp and the radio arms in tower_drill_radio.cpp.
+// are in tower_drill_coord.cpp, the radio arms in tower_drill_radio.cpp and the stolen tower's in
+// tower_drill_radio_stolen.cpp.
 
 #include "coop/dev/tower_drill.h"
 
@@ -35,6 +36,8 @@ Arm ArmOf() {
         if (v == "radiofusered") return Arm::RadioFuseRed;
         if (v == "radiofuseforge") return Arm::RadioFuseForge;
         if (v == "radiofusesametick") return Arm::RadioFuseSameTick;
+        if (v == "radiostolen") return Arm::RadioStolen;
+        if (v == "radiostolenjoin") return Arm::RadioStolenJoin;
         return Arm::Off;
     }();
     return a;
@@ -67,9 +70,14 @@ void Tick(coop::net::Session* session) {
     const detail::Arm arm = detail::ArmOf();
     if (arm == detail::Arm::Off || !session) return;
     const bool host = session->role() == coop::net::Role::Host;
-    // The join arms' host breaks its tower at its own world-ready, before any peer has joined: its leg runs with no
-    // peer connected. Every other leg waits for the link.
-    if (!session->connected() && !(host && detail::IsRadioJoin(arm))) return;
+    // The join arms' host breaks its tower (or fires the stolen tower's event) at its own world-ready, before any peer
+    // has joined: its leg runs with no peer connected. Every other leg waits for the link.
+    if (!session->connected() && !(host && (detail::IsRadioJoin(arm) || arm == detail::Arm::RadioStolenJoin))) return;
+    if (detail::IsRadioStolen(arm)) {
+        if (host) detail::StolenHostTick(*session);
+        else detail::StolenClientTick();
+        return;
+    }
     if (detail::IsRadio(arm)) {
         if (host) detail::RadioHostTick(*session);
         else detail::RadioClientTick();
@@ -82,6 +90,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     detail::CoordReset();
     detail::RadioReset();
+    detail::StolenReset();
 }
 
 }  // namespace coop::dev::tower_drill

@@ -46,6 +46,7 @@ using coop::dev::atv_drive::WalkToAtv;                            // the directo
 // ---- the acts ----
 bool PourCan(const std::wstring& key, std::string& why);          // a gas can in the hand, the fire key held on the ATV
 bool UseToolbox(const std::wstring& key, std::string& why);       // a toolbox in the hand, the fire key held on the ATV
+bool UseDuctTape(const std::wstring& key, std::string& why);      // a roll of duct tape (a toolbox subclass) in the hand, the same
 bool FitModule(const std::wstring& key, std::string& why);        // a module in the hand, the fire key on the ATV
 bool TakeModuleOff(const std::wstring& key, std::string& why);    // the upgrades screen and a click on a module's button
 bool ModuleToHand(const std::wstring& key, std::string& why);     // the module in the hand, no act
@@ -176,5 +177,22 @@ void RunRejoinedClient();          // CLIENT, second life
 // The steps before the client leaves (atv_gate_drill_steps.cpp).
 extern const Step kSteps[];
 extern const int kStepCount;
+
+// The carried-can arm (atv_gate_drill=carried_can, atv_gate_drill_can.cpp): one step, 1c, run alone with no rejoin. A client pours
+// a big full gas can it carries by the grab, which no hotbar hand holds, and the host's judge must take it.
+bool CanArm();                                   // the arm is the row's value on this peer
+bool PreludeCarriedCan(Ctx& c, std::string& why);   // HOST: the ATV seeded, a big full can spawned beside the host and at rest; its key and place a fact
+bool SetupCarriedCan(Ctx& c, std::string& why);     // CLIENT: the can taken by the director's walk and the game's grab; HOST: its copy driven by that hold
+bool ActPourCarried(Ctx& c, std::string& why);      // CLIENT: the ATV's gascanFuel called with the carried can
+extern const Step kCanSteps[];
+extern const int kCanStepCount;
+
+// The tape arm (atv_gate_drill=tape_repair, atv_gate_drill_tape.cpp): steps 2t and 2f, run alone with no rejoin. A client repairs the
+// ATV with a roll of duct tape, a prop_toolbox_C subclass, and the host's judge must take it as a toolbox with the tape's one use (2f: a
+// second repair on that roll is refused).
+bool TapeArm();                                  // the arm is the row's value on this peer
+bool ActTape(Ctx& c, std::string& why);          // CLIENT: the repair with the duct tape in the hand
+extern const Step kTapeSteps[];
+extern const int kTapeStepCount;
 
 }  // namespace coop::dev::atv_gate_drill::detail

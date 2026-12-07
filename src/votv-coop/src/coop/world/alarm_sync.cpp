@@ -157,6 +157,7 @@ bool ReadActive(void* trig, bool& out) {
 // recurring "op applied before the state it reads is ready" class; Tick drains it.
 int g_pendingApply = -1;  // -1 = none; 0/1 = desired state awaiting a ready trigger
 bool g_pendingSuppress = false;
+bool g_notTakenSaid = false;  // the "replay did not take" warning, said once a session
 
 // Reflected runTrigger(nullptr, active) on the local trigger -- the ONE call that replays the
 // whole native fanout (lamps, klaxon, grate, ceiling flicker, setEvent). `suppressDetection`:
@@ -182,8 +183,18 @@ void Apply(bool active, bool suppressDetection) {
     g_pendingApply = -1;
     UE_LOGI("alarm_sync: applied active=%d (native runTrigger replay)", active ? 1 : 0);
     if (suppressDetection) {
+        // The baseline is the field as read back (ProcessEvent is synchronous), not the state asked for: a replay the
+        // game did not take would read as this player's own change on the next poll and go to the host, which would
+        // turn its alarm back and broadcast it, a round each poll.
+        bool now = active;
+        const bool read = ReadActive(trig, now);
         g_polledTrigger = trig;
-        g_lastPolled = active ? 1 : 0;  // ProcessEvent is synchronous -- the field already flipped
+        g_lastPolled = now ? 1 : 0;
+        if (read && now != active && !g_notTakenSaid) {
+            g_notTakenSaid = true;  // once a session
+            UE_LOGW("alarm_sync: the host's active=%d did not take here -- this copy stays at %d, and nothing is sent",
+                    active ? 1 : 0, now ? 1 : 0);
+        }
     }
 }
 
@@ -367,6 +378,7 @@ void OnDisconnect() {
     g_lastPollMs = 0;
     g_pendingApply = -1;
     g_pendingSuppress = false;
+    g_notTakenSaid = false;
     g_session.store(nullptr, std::memory_order_release);
 }
 

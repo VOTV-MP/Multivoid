@@ -29,6 +29,7 @@
 #include <string>
 #include <chrono>
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <vector>
 #include <wchar.h>
@@ -54,15 +55,18 @@ constexpr int kTag = 0x48524355;  // 'HRCU'
 constexpr N::IntentBudget kBudget{4.0f, 2.0f};
 
 // A held item's record is its leaf state. Every honest held-can record measured 232-234 B on the rig (the can, hand,
-// joiner and forge arms), so the lane's own ceiling is 4 KB, a wide margin for an item that carries a list (an order box
-// names its items' classes), and a record past it is refused whole before anything of it is decoded or relayed.
-constexpr size_t kMaxRecordBytes = 4096;
+// joiner and forge arms); a record past the ceiling is refused whole before anything of it is decoded or relayed. A drive
+// box holds 16 signal rows, and a row's bytes are signal_wire's 48 of head, 2 per char of its four texts (capped at 96,
+// 48, 64 and 64 chars: 544 B) and a 4-byte length: 596 B at the caps, 9536 B for 16 rows, which a 4 KB ceiling refused
+// (the sender cleared the hand and the box was lost). 12 KB holds the 16 capped rows and leaves 2.7 KB for the rest of
+// a box's record, which carries no list.
+constexpr size_t kMaxRecordBytes = 12288;
 // The bounds on what a decoded record may carry, set from that measured shape plus margin (the stored line prints every
 // group's count so the next run can tighten them): a held item writes a handful of short groups.
 constexpr size_t kMaxGroups = 16;      // groups of one kind
 constexpr size_t kMaxPerGroup = 64;    // elements of one group
 constexpr size_t kMaxChars = 96;       // a name, a string, a class leaf
-constexpr size_t kMaxSignals = 8;      // signal rows (a disc carrier's)
+constexpr size_t kMaxSignals = 16;     // signal rows (a disc carrier's; a drive box holds 16, VOTV-MP/Multivoid#192)
 constexpr size_t kMaxClassNames = 64;  // every class leaf of a record, all groups: each is a probe of the class index
 // How long a class the sender held counts as held: the host applies a client's hand states at a pace (kHandBudget), so
 // a record can arrive behind the hand it was read from. Covers that pace with margin.
@@ -130,12 +134,13 @@ coop::roster_ledger::PerSlotState<uint32_t> g_written;    // records written int
 coop::roster_ledger::PerSlotState<uint32_t> g_cleared;    // this slot's record cleared (the host) or taken as cleared (a peer)
 uint32_t g_indicesNeutered = 0;                           // a container record that carried a GObjStack index
 
-void Refuse(uint8_t sender, Refusal why, const wchar_t* cls) {
+// `detail`, when given, says which bound; it is logged with the refusal, which a power-of-two count throttles.
+void Refuse(uint8_t sender, Refusal why, const wchar_t* cls, const char* detail = "") {
     const uint32_t n = ++g_refused[sender][static_cast<int>(why)];
     // %.64ls: the class name is the sender's, up to the wire's 256 K chars.
     if ((n & (n - 1)) == 0)
-        UE_LOGW("hand_record: refused (%s) slot=%u class='%.64ls' (#%u from this sender)",
-                kRefusalName[static_cast<int>(why)], static_cast<unsigned>(sender), cls ? cls : L"", n);
+        UE_LOGW("hand_record: refused (%s) slot=%u class='%.64ls' (#%u from this sender) %s",
+                kRefusalName[static_cast<int>(why)], static_cast<unsigned>(sender), cls ? cls : L"", n, detail);
 }
 
 // Every number a record carries, finite: a non-finite one is refused whole, never clamped (hook_anchor's shape).
@@ -150,34 +155,64 @@ bool RecordFinite(const SR::SaveRecord& r) {
     return true;
 }
 
+// Which of a record's counts or lengths is past the lane's bound, as text for the refusal's line; empty when all are
+// within: a client's refused hand has its reason said, not only its class.
 template <class G>
-bool GroupsWithin(const G& groups) {
-    if (groups.size() > kMaxGroups) return false;
-    for (const auto& grp : groups) if (grp.size() > kMaxPerGroup) return false;
-    return true;
+std::string GroupsFault(const G& groups, const char* kind) {
+    char b[96];
+    if (groups.size() > kMaxGroups) {
+        std::snprintf(b, sizeof(b), "%zu %s groups (bound %zu)", groups.size(), kind, kMaxGroups);
+        return b;
+    }
+    for (const auto& grp : groups)
+        if (grp.size() > kMaxPerGroup) {
+            std::snprintf(b, sizeof(b), "a %s group of %zu (bound %zu)", kind, grp.size(), kMaxPerGroup);
+            return b;
+        }
+    return {};
 }
 
-bool TextsWithin(const std::vector<std::vector<std::wstring>>& groups) {
-    if (!GroupsWithin(groups)) return false;
-    for (const auto& grp : groups) for (const auto& s : grp) if (s.size() > kMaxChars) return false;
-    return true;
+std::string TextsFault(const std::vector<std::vector<std::wstring>>& groups, const char* kind) {
+    std::string f = GroupsFault(groups, kind);
+    if (!f.empty()) return f;
+    for (const auto& grp : groups)
+        for (const auto& s : grp)
+            if (s.size() > kMaxChars) {
+                char b[96];
+                std::snprintf(b, sizeof(b), "a %s of %zu chars (bound %zu)", kind, s.size(), kMaxChars);
+                return b;
+            }
+    return {};
 }
 
-// The counts and lengths a record's groups may carry, before anything of it is stored or relayed.
-bool RecordWithinBounds(const SR::SaveRecord& r) {
-    if (r.className.size() > kMaxChars || r.key.size() > kMaxChars) return false;
-    if (!GroupsWithin(r.bools) || !GroupsWithin(r.floats) || !GroupsWithin(r.ints) || !GroupsWithin(r.vectors) ||
-        !GroupsWithin(r.rotators) || !GroupsWithin(r.transforms) || !GroupsWithin(r.bytes))
-        return false;
-    if (!TextsWithin(r.strings) || !TextsWithin(r.classes) || !TextsWithin(r.names)) return false;
+}  // namespace
+
+std::string BoundsFault(const SR::SaveRecord& r) {
+    if (r.className.size() > kMaxChars || r.key.size() > kMaxChars) return "a class or key past its length";
+    for (const std::string& f : {GroupsFault(r.bools, "bool"), GroupsFault(r.floats, "float"), GroupsFault(r.ints, "int"),
+                                 GroupsFault(r.vectors, "vector"), GroupsFault(r.rotators, "rotator"),
+                                 GroupsFault(r.transforms, "transform"), GroupsFault(r.bytes, "byte"),
+                                 TextsFault(r.strings, "string"), TextsFault(r.classes, "class"),
+                                 TextsFault(r.names, "name")})
+        if (!f.empty()) return f;
     size_t classNames = 0;
     for (const auto& grp : r.classes) classNames += grp.size();
-    if (classNames > kMaxClassNames || r.signals.size() > kMaxSignals) return false;
+    char b[96];
+    if (classNames > kMaxClassNames) {
+        std::snprintf(b, sizeof(b), "%zu class names (bound %zu)", classNames, kMaxClassNames);
+        return b;
+    }
+    if (r.signals.size() > kMaxSignals) {
+        std::snprintf(b, sizeof(b), "%zu signals (bound %zu)", r.signals.size(), kMaxSignals);
+        return b;
+    }
     for (const auto& s : r.signals)
         if (s.name.size() > kMaxChars || s.id.size() > kMaxChars || s.object.size() > kMaxChars || s.signal.size() > kMaxChars)
-            return false;
-    return true;
+            return "a signal's text past its length";
+    return {};
 }
+
+namespace {
 
 bool Decode(const std::vector<uint8_t>& blob, uint8_t& slot, SR::SaveRecord& rec) {
     size_t o = 0;
@@ -280,7 +315,10 @@ bool DecodeAndCheck(uint8_t sender, Parked& p) {
     // A held item is a keyed prop: a record without its key is a can mid-construction or a forgery.
     if (p.rec.key.empty() || p.rec.key == L"None") { Refuse(sender, Refusal::Keyless, cls); return false; }
     if (!RecordFinite(p.rec)) { Refuse(sender, Refusal::NonFinite, cls); return false; }
-    if (!RecordWithinBounds(p.rec)) { Refuse(sender, Refusal::Bounds, cls); return false; }
+    if (const std::string why = BoundsFault(p.rec); !why.empty()) {
+        Refuse(sender, Refusal::Bounds, cls, why.c_str());
+        return false;
+    }
     return true;
 }
 
@@ -459,6 +497,10 @@ void TickMirrors() {
         }
         const SR::ClassLoad load = host ? SR::ClassLoad::LookupOnly : SR::ClassLoad::Immediate;
         const bool ok = SR::ApplyRecord(mirror, h.rec, load);
+        // A prop's loadData runs its init, which turns its physics back on: the mirror falls out of the hand between the
+        // view's placings and hangs in the air when it is put back. The write leaves it a display again.
+        static const bool redoOff = coop::config::ResolveFlag(::coop::config_registry::rows::hand_display_redo_off);  // [dev] red arm
+        if (!redoOff) coop::hand_item::MakeDisplay(mirror);
         h.appliedTo.Set(mirror);
         h.dirty = false;
         ++g_written[s];
@@ -478,6 +520,14 @@ void SendSnapshot(int slot, uint16_t sources) {
 }
 
 }  // namespace
+
+size_t EncodedBytes(const SR::SaveRecord& r) {
+    SR::SaveRecord copy = r;
+    copy.xform = {};   // as the sender sends it: where the hand holds it is no part of the record
+    return Encode(0, copy).size();
+}
+
+size_t RecordCeilingBytes() { return kMaxRecordBytes; }
 
 void Install(coop::net::Session* session) {
     g_session = session;

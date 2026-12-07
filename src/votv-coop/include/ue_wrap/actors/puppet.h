@@ -115,6 +115,10 @@ void DriveSprintWalkSpeed(void* puppetActor, bool sprinting);
 // null or dead actor or CMC.
 bool ReadCharacterIsFalling(void* actor);
 
+// True iff `actor` is an ACharacter whose bIsCrouched is set (the crouch its own Crouch made). False on a null or dead
+// actor, or a class without the bit.
+bool ReadCharacterIsCrouched(void* actor);
+
 // Whether `actor`'s CMC reports MOVE_Walking (not falling, swimming, flying or none): the state the game's
 // save test names "not in mid air". False, `walking` untouched, on a null or dead actor or CMC.
 bool ReadCharacterIsWalking(void* actor, bool& walking);
@@ -122,6 +126,10 @@ bool ReadCharacterIsWalking(void* actor, bool& walking);
 // `actor`'s CharacterMovement as it stands: MovementMode (MOVE_None 0, Walking 1, NavWalking 2, Falling 3, ...) and
 // Velocity (world, cm/s). False, outs untouched, on a null or dead actor or CMC.
 bool ReadCharacterMovement(void* actor, uint8_t& mode, FVector& velocity);
+
+// `actor`'s CharacterMovement MaxStepHeight (cm): the tallest ledge the character walks up without a jump, read from
+// the live property. False, `out` untouched, on a null or dead actor or CMC, or a CMC that declares none. Game thread.
+bool ReadCharacterMaxStepHeight(void* actor, float& out);
 
 // ---- kerfur head-look ----
 // The kerfur AnimBP (shared by the NPCs and the player puppets) aims the head and neck at its

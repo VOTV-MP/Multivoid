@@ -17,6 +17,7 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/player/slot_mask.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/props/prop_save_data.h"
 #include "coop/requester_feedback/requester_feedback.h"
 
 #include "ue_wrap/actors/woodchipper.h"
@@ -62,8 +63,8 @@ constexpr float kReachUU = 400.0f;
 constexpr N::IntentBudget kBudget{4.0f, 4.0f};
 constexpr size_t kMaxPending = 8;
 constexpr uint64_t kRefusalSayMs = 10000;
+constexpr float kGainSlack = 0.05f;   // a gain the client's copy took, against the can's amount, in float arithmetic
 constexpr auto kBurnPeriod = std::chrono::seconds(1);
-constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 
 std::atomic<N::Session*> g_session{nullptr};
 
@@ -202,12 +203,13 @@ void Flush(N::Session& s, Clock::time_point now) {
 // ---- the host's judge of a client's intent ----
 
 enum Reason : uint8_t {
-    kNotWorldReady, kNoChipper, kWrongClass, kSenderDead, kOutOfReach, kNoCan, kTankFull, kAlready, kNotRun,
+    kNotWorldReady, kNoChipper, kWrongClass, kSenderDead, kOutOfReach, kNoCan, kEmptyCan, kTankFull, kAlready, kNotRun,
     kQueueFull, kReasonCount
 };
 const char* const kReasonName[kReasonCount] = {
     "the sender's world is not ready", "no prop holds the key", "the key names no woodchipper",
     "the sender's player is not alive", "the sender is not within reach", "the sender's hand holds no gas can",
+    "the sender's can has nothing left",
     "the tank has no room", "the chipper is already in the state the press wanted", "the host's copy did not take the call",
     "the sender's queue is full",
 };
@@ -224,7 +226,8 @@ void Refuse(Reason why, uint8_t slot, const std::wstring& key, const char* more)
     ++g_refused[why];
     switch (why) {
     case kOutOfReach: ++g_view.refusedReach; break;
-    case kNoCan: ++g_view.refusedCan; break;
+    case kNoCan:
+    case kEmptyCan: ++g_view.refusedCan; break;
     case kTankFull: ++g_view.refusedFull; break;
     case kAlready: ++g_view.refusedAlready; break;
     default: ++g_view.refusedOther; break;
@@ -252,7 +255,7 @@ struct Slot {
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-bool Pour(const Payload& p, uint8_t slot, void* chipper, const std::wstring& key) {
+bool Pour(N::Session& s, const Payload& p, uint8_t slot, void* chipper, const std::wstring& key) {
     float fuel = 0.f;
     bool active = false;
     if (!W::Read(chipper, fuel, active)) {
@@ -261,14 +264,31 @@ bool Pour(const Payload& p, uint8_t slot, void* chipper, const std::wstring& key
     }
     float add = p.fuel;
     if (!PourCheckOff()) {
-        if (!coop::hand_item::HeldClassIs(slot, kCanClass)) {
+        // The sender's hand state may still be owed (a hotbar scroll and a pour inside the pacing window): it is the hold
+        // the client announced ahead of this request on the one ordered lane, so it is applied first.
+        if (coop::hand_item::HandStateOwed(slot)) coop::hand_item::ApplyOwedNow(s, slot);
+        if (!coop::hand_item::SenderHasGasCan(slot)) {
             Refuse(kNoCan, slot, key, nullptr);
             Answer(chipper, slot);
             return true;
         }
-        // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave; the host's
-        // copy of that can is the hand mirror, which carries no amount, so the bound is the tank's room. MTA trusts a
-        // client's reported ammo the same way (CPlayerPuresyncPacket.cpp:273), bounded by validity alone.
+        // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave. A carried can is the
+        // host's own copy of a prop, and bounds it; a can in the hand is the holder's own and is bounded by the tank's room
+        // alone (hand_item::CarriedGasCanContent says why).
+        float content = 0.f;
+        if (coop::hand_item::CarriedGasCanContent(slot, content)) {
+            if (!(content > 0.f)) {
+                Refuse(kEmptyCan, slot, key, nullptr);
+                Answer(chipper, slot);
+                return true;
+            }
+            if (add > content + kGainSlack) {
+                ++g_view.clamped;
+                UE_LOGI("woodchipper: slot %u poured %.1f into '%ls' from a carried can of %.1f -- %.1f of it is not taken",
+                        static_cast<unsigned>(slot), add, key.c_str(), content, add - content);
+                add = content;
+            }
+        }
         const float room = W::kMaxFuel - fuel;
         if (!(room > 0.f)) {
             Refuse(kTankFull, slot, key, nullptr);
@@ -373,7 +393,7 @@ bool Execute(N::Session& s, const Payload& p, uint8_t slot) {
         Answer(chipper, slot);
         return true;
     }
-    return p.op == N::kWoodchipperOpPour ? Pour(p, slot, chipper, key) : SetActive(p, slot, chipper, key);
+    return p.op == N::kWoodchipperOpPour ? Pour(s, p, slot, chipper, key) : SetActive(p, slot, chipper, key);
 }
 
 void Serve(N::Session& s) {
@@ -398,7 +418,6 @@ void Serve(N::Session& s) {
 
 struct Held {
     float fuel = 0.f;
-    bool hasFuel = false;
     bool active = false;
 };
 std::unordered_map<std::wstring, Held> g_held;
@@ -422,7 +441,7 @@ bool TryApply(const std::wstring& key, const Held& h) {
     // after the fields are written and only when the on/off changed (its spin-up restarts the loop sound otherwise): the
     // copy's motor, particles and sounds start as in single player. Its intake box toggle re-fires overlaps, which the
     // gate refuses on a client (coop/interactables/woodchipper_gate), and the watch on it announces only on the host.
-    if (h.hasFuel) W::WriteFuel(c, h.fuel);
+    W::WriteFuel(c, h.fuel);
     W::WriteActive(c, h.active);
     if (was != h.active && !W::CallCheckActive(c))
         UE_LOGW("woodchipper: the copy of '%ls' did not run checkActive -- its machine does not show %s", key.c_str(),
@@ -430,7 +449,7 @@ bool TryApply(const std::wstring& key, const Held& h) {
     ++g_view.applied;
     if (was != h.active)
         UE_LOGI("woodchipper: the host's '%ls' is %s here (%.1f fuel)", key.c_str(), h.active ? "on" : "off",
-                h.hasFuel ? h.fuel : fuel);
+                h.fuel);
     return true;
 }
 
@@ -490,25 +509,31 @@ struct ReplayCtx {
     int slot;
 };
 
-// Divergence from MTA, whose entity-add packet carries a vehicle's whole state in one write (CPacketHandler.cpp:3472-3474):
-// a chipper's fuel belongs to the prop record lane (the spawn's record), so this lane sends `active` alone after it.
+// As MTA's entity-add packet carries a vehicle's whole state in one write (CPacketHandler.cpp:3472-3474): every chipper
+// is sent whole, fuel and switch, whatever it holds or does. The class's own record is not carried by the generic prop record
+// (prop_save_data::DeclareClassOwnedElsewhere, at Install), so this send is where the joiner's fuel comes from, beside the
+// game's own save the capture carries.
 void EachForReplay(void* ctx, void* chipper) {
     ReplayCtx& c = *static_cast<ReplayCtx*>(ctx);
     float fuel = 0.f;
     bool active = false;
-    if (!W::Read(chipper, fuel, active) || !active) return;
+    if (!W::Read(chipper, fuel, active)) return;
     Tracked* t = Track(chipper);
     if (!t) return;
-    // `active` alone: a chipper's fuel at the join is the prop record lane's, which this send follows.
-    const Payload p = MakeState(t->key, 0.f, true, N::kWoodchipperOpActiveOnly);
+    const Payload p = MakeState(t->key, fuel, active, N::kWoodchipperOpState);
     c.s->SendReliableToSlot(c.slot, N::ReliableKind::WoodchipperState, &p, sizeof(p));
     ++g_view.replayed;
-    UE_LOGI("woodchipper: '%ls' is on -- sent to the joiner in slot %d", t->key.c_str(), c.slot);
+    UE_LOGI("woodchipper: '%ls' is %s with %.1f fuel -- sent to the joiner in slot %d", t->key.c_str(), active ? "on" : "off",
+            static_cast<double>(fuel), c.slot);
 }
 
 }  // namespace
 
 void Install(N::Session* session) {
+    // This lane owns the chipper's fuel and switch. The class's getData and loadData carry `fuel`, so the generic prop record
+    // would cover it: a client's record intent would write the fuel on the host past this lane's judge, and loadData runs
+    // neither watched body. The announced changes and the join's state carry what the record did.
+    coop::prop_save_data::DeclareClassOwnedElsewhere(L"woodchipper_C");
     g_session.store(session, std::memory_order_release);
     coop::requester_feedback::Install(session);
     RegisterOnce();
@@ -527,17 +552,11 @@ void Tick() {
 }
 
 void OnState(const Payload& p) {
-    if ((p.op != N::kWoodchipperOpState && p.op != N::kWoodchipperOpActiveOnly) || p.active > 1) return;
-    if (p.op == N::kWoodchipperOpState && !ValidFuel(p.fuel)) return;
+    if (p.op != N::kWoodchipperOpState || p.active > 1 || !ValidFuel(p.fuel)) return;
     const std::wstring key = N::StringFromWireKey(p.key);
     if (key.empty()) return;
-    // The newest state per key: an op 0 carries both fields, an op 3 only `active`, which leaves a fuel already held.
-    Held h = g_held.count(key) ? g_held[key] : Held{};
-    if (p.op == N::kWoodchipperOpState) {
-        h.fuel = p.fuel;
-        h.hasFuel = true;
-    }
-    h.active = p.active != 0;
+    // The newest state per key.
+    const Held h{p.fuel, p.active != 0};
     if (TryApply(key, h)) {
         g_held.erase(key);
     } else {

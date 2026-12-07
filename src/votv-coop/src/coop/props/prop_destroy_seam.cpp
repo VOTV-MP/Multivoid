@@ -12,12 +12,14 @@
 
 #include "coop/creatures/kerfur_convert.h"  // TryCaptureKerfurPropDestroy, the conversion's hold on a kerfur prop death
 #include "coop/dev/dronesack_drill.h"        // NoteDestroy, NoteBroadcast (the drone sack drill's record)
+#include "coop/world/cover_sync.h"        // NoteBroadcastDestroy: the cover drill counts a client's plate-prop destroy
 #include "coop/dev/prop_birth_key_probe.h"   // NoteDestroy (who destroyed a prop it saw born)
 #include "coop/dev/spawn_match_probe.h"      // NoteDestroy (the fuzzy-adoption watch)
 #include "coop/element/prop.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/interactables/woodchipper_sync.h"  // NoteDestroyed
+#include "coop/interactables/generator_sync.h"  // NoteDestroyed
 #include "coop/interactables/garbage_bin_sync.h"  // NoteDestroyed
 #include "coop/props/glowstick_sync.h"  // NoteDestroyed
 #include "coop/player/hand_item.h"  // IsLocalHandViewActor
@@ -123,6 +125,7 @@ void DestroySeamBody(void* self, HandView handView) {
     PT::UnmarkProcessedInit(self);
     PT::UnmarkKnownKeyedProp(self);
     coop::woodchipper_sync::NoteDestroyed(self);   // the host's chipper table loses a chipper that left the world
+    coop::generator_sync::NoteDestroyed(self);     // and its generator table a generator
     coop::garbage_bin_sync::NoteDestroyed(self);   // the host's container whose listed prop died is sent again
     coop::glowstick_sync::NoteDestroyed(self);     // the host's glowsticks hung from this prop send their records
     if (!s->connected()) return;
@@ -247,6 +250,7 @@ void DestroySeamBody(void* self, HandView handView) {
     if (!actLatched) {
         s->SendPropDestroy(dp);  // channel queues internally; always accepted
         coop::dev::dronesack_drill::NoteBroadcast(self);
+        coop::cover_sync::NoteBroadcastDestroy(self);
     }
     // A client that just destroyed a keyed prop may be about to re-place the same prop (a
     // pickup, then a place). The key is parked so the place authors a host-authoritative drop

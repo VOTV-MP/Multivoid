@@ -38,7 +38,14 @@ in place (`coop/player/puppet_body_yaw`): standing, the body yaw holds and the h
 and the body turns only once the camera leads beyond the head's reach; moving, the body
 rate-follows the streamed yaw. Footsteps (`coop/player/puppet_footsteps`): the puppet's own tick
 is off, so the mod reproduces the game's stride accumulator and dispatches the game's own step
-function, which does the ground trace, the per-material cue and the world reactions.
+function, which does the ground trace, the per-material cue and the world reactions. The pose's
+crouch bit (`kStateBitCrouched`) doubles the stride as the game's own does for a crouch, so a player
+crawling a vent steps every 75 cm on every peer; the body itself stays standing, since the game has
+no crouched pose for it.
+`[?]` (the drill `coop/dev/vent_probe`, row `vent_crawl_drill`: the client counts the host puppet's steps over the
+distance a crouched host walks and says `rig: VERDICT vent-crawl`; its red is `crouch_bit_off`. The earlier probe
+measured 26 steps in 17 s on the client for a crouched host crawling the vent knocker's duct; the row `step_ground_log`
+makes the puppet say whether each step found ground.)
 
 A relayed packet names its sender's occupancy of the slot: the host numbers each occupancy and
 stamps the number into everything it relays, and a client refuses an older occupancy's packets and
@@ -52,6 +59,19 @@ because the game itself teleports the player from ten measured sites, every one 
 own process where the host cannot see the trigger; a validator that refused a discontinuity would
 refuse a legitimate game event. A discontinuity costs trust in the movement ledger
 (`coop/player/movement_ledger`), never display, and any bound is client-scoped.
+
+### Riding a mover
+A pose also names what its player stands on when that is a registered mover (`coop/player/pose_bases`; today the cargo lift's
+platform): a base id (FNV-1a 32 of the lift's interactable key) and the offset from the platform, beside the absolute position
+every other reader still reads (`PoseSnapshot`, 52 bytes). The sender asks its own engine
+(`BasedMovement.MovementBase`, `ue_wrap/actors/character_base`); any other base goes as none. A receiver that resolves the id
+attaches the puppet's root to the platform, as a seated body is to its ATV, so the engine carries it, and interpolates the offset
+(`remote_player_based`). Before, a puppet placed at the rider's last absolute pose lagged the rising platform and its capsule made
+the lift's own block test reverse it (once in each of 2 measured runs). `[?]` The base is a claim, checked with no tolerance tied
+to the link: XY gap within 30 cm, absolute Z within the lift's stops (minus 50, plus 250 cm), offset Z 0..250 cm; else the absolute
+pose places the puppet, counted. A ragdolled or seated body never rides; a joiner needs no state (the pose is a stream). MTA's
+contact entity is the precedent (`CNetAPI.cpp:1117-1168`, `:859-991`): world-axis offsets, so a rotating mover needs its own row.
+Drill `coop/dev/basedmove_drill`; red `basedmove_base_off`. `[?]`
 
 ### Ragdoll and faint
 
@@ -99,8 +119,44 @@ to it); the host clears a
 record when the hand empties or changes class and sends an empty one, so the next item is not shown it. Each peer
 writes it into its mirror through the item's own `loadData`, the leaf state only (a client waits for a class the
 record names to load, inside the per-tick budget), and again when the mirror is made anew (`coop/player/hand_record_sync`) `[?]` (a state changed in the hand of another class, an
-extinguisher's charge, is not announced and shows the record of the hold). The two-peer drill is
-`coop/dev/hand_record_drill` (`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box`, the host's one verdict, three red arms).
+extinguisher's charge, is not announced and shows the record of the hold). A prop's own `loadData` turns its physics back on, so
+each write leaves the mirror a display again (`hand_item::MakeDisplay`, the one definition the mirror's spawn uses too) `[V]`.
+The two-peer drill is `coop/dev/hand_record_drill`
+(`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box|display`, the host's one verdict, four
+red arms: `display`'s is `hand_display_redo_off`).
+
+A fire extinguisher (`prop_fireExt_C`) sprays from the hand: its `fire`, the hand's LMB press and
+release, turns its spray effect and sound on, and its tick aims the spray along that machine's camera,
+drains the charge and casts the game's `extinguishRay`, which puts out what it touches. Hit hard or
+burnt in the world, its `shoot` sends it thrusting with its own foam and rays until the charge is
+gone. Each ran on the one machine, so the other players saw no foam. Every peer now shows it: a
+player's spray goes to the host (`FireExtIntent`), which spends one of the sender's spray tokens,
+checks the sender's hand holds an extinguisher, shows the spray on its mirror of that hand and tells
+every peer (`FireExtState`), each showing it on its mirror of that hand. Every peer casts the game's
+extinguishing ray from its mirror of the sprayer's hand, from the puppet's synced eye along its
+synced aim, each frame the spray is on, and the sprayer's own tick casts its own, so the fire in a
+peer's own world goes out when that peer's ray reaches it. Each peer rolls its own scatter and aims
+along the puppet's interpolated aim, a frame or more behind the sprayer's camera, so a fire at the
+edge of the reach can go out on one machine and burn on another. That is transitional: fire runs on
+every peer separately until fire itself is synced, and a peer's own ray is the only way its fire goes
+out; once fire is the host's, the host's ray becomes the only one. A hand's let-go and this player's own hold change end the spray
+as events, and the host's count of a client's charge starts afresh with each new hold.
+The runaway thrust is the host's: a client's copy never runs its `shoot` (a client's own held
+extinguisher is refused too, and its damage reaches nobody), and a client's damage to a world copy
+asks the host (`FireExtIntent` op 3), which judges the sender's ask budget, its reach and the copy
+and runs the game's own verb on its copy. The host says each thrust and its charge to every peer
+(`FireExtState` op 0), when it begins, twice a second while it runs and when it ends, and a client's
+copy shows the thrust's foam and sound (`coop/props/fireext_sync`, `coop/props/fireext_thrust_sync`)
+`[V]` (`coop/dev/fireext_drill`'s spray, spray_join and runaway arms each PASS on the rig and each
+red arm FAILs). A joiner is told, at its ready edge, every spray under way (the host's own, read off
+its hand, and each client's) and every extinguisher that thrusts or has lost charge; a client's ask in
+flight is a one-shot and is not replayed. A thrust is shown, not re-cast: a client's copy casts none
+of the thrust's rays, and a thrust of an extinguisher in the host's own hand is shown to nobody, until
+fire itself is synced and a held prop's thrust has a lane. The charge in a client's hand is the host's count: the spray's
+start and end carry the hand's charge, the host drains its own count at the game's rate while it runs,
+never above the hand's word, and sends it twice a second and at the end, so the hand, every mirror of
+it and a drop carry it `[V]` (`VOTVCOOP_ITEM_TRIP_ITEM=ext` of the item trip probe: six seconds' spray
+read 0.900 in the hand, on the host and on both copies after the drop, either player spraying).
 
 ### Name, colour and nameplate
 
@@ -294,7 +350,14 @@ of it. The map's placed player takes the machine's controller as its level begin
 controller goes back to the visitor, and the placed player and the black screen it puts up are
 removed. The world's sky reaches that far down without bound: its height fog covered the map in its
 colour, and its sun, sky light and post process lit a maze the game leaves dark but for the
-lantern. All of it is hidden on the visitor's machine while it is there. The visitor's own clip check sees the view jump into the map and back
+lantern. The visit hides what of it is shown on the visitor's machine and holds every part of it against the
+day-night cycle's own writes (a pre hook on `SetVisibility`, armed only during the visit): a write the cycle makes
+on a held part is refused and its value kept, and at the visit's end each part takes the value the cycle last asked
+for, or the one it had before the visit. So the sun the cycle keeps off at night stays off, a moon light it turns on
+at dusk does not light the maze, and the world comes back as the cycle would have it (Ghezra/Multivoid#39) `[?]`
+(a daytime visit hid 6 of the 8 suns and sky lights, the 2 the cycle had off staying off; the new hold is not yet
+run on the rig). The level-visit drill reads each held part back once the visitor is home and says `level-visit: ARM
+sky`; its red is `visit_sky_all` `[?]`. The visitor's own clip check sees the view jump into the map and back
 out: the game's check (`mainGamemode_C::canBackrooms`, which the player's tick asks before every
 clip) is answered no for the visit and five seconds after it, and a trip asked while seated or
 driving is refused, as the game's own check refuses it. What a map's script
@@ -436,6 +499,27 @@ at once. When a server setting such as the voice range changes, every player's c
 friend given `multivoid.set` in the permission files can change them too: their line runs on the
 host. A setting that holds a password is never set or shown by command.
 
+### Cheats
+
+The host's F1 **Host tools** (Items, Economy, Events, Entities, World; see [ui.md](ui.md)) are the host's alone. The
+server setting "Let players use cheats", `net.allow_player_cheats`, is off by default; changed with `/set` or by the
+checkbox in Host tools > Player cheats, it persists with the host's other settings and tells every player when it
+changes. The host can also withhold the right from one player: the permission node `multivoid.dev.local.cheats` is
+granted by default and projected to each client like the other local grants (Source's `sv_cheats` is the master switch,
+MTA's per-right check the per-player layer). While the setting is on and the right is held, a client's menu offers
+Player tools > Items, Economy and Events (and Teleport to the host, a client-local move), and each use is a
+`CheatRequest`: a prop name, a count and where (in front of the sender, or at a player), a signed amount of points, or an
+event name. The host judges everything and runs the cheat itself; the client writes nothing. It refuses with the
+setting off or the right withheld (an id that is not proved holds none), a name
+that is not text, a count over 10 or an amount over 100000, an item the game's own list lacks or whose class does not
+load, an unknown event, an event that is not Safe or is a story event, a prop that explodes, and a sender past its budget
+(a bucket of ten tokens refilled three a second, a request costing one token and a spawn one per prop; a client keeps the
+same bucket and offers nothing past it, and a request from a
+world not yet announced is dropped unanswered, which the menu never sends). A removal of points stops at zero, and one that would change nothing fails. Each request is
+logged on the host with the player's name and what came of it, and the host's chat says what each player did;
+the player is told the result (`CheatResult`). A spawned prop is an ordinary host spawn, expressed to every client by the prop lane; a credit
+is mirrored by the balance lane; an event is broadcast by the event watch.
+
 ## Who owns what
 
 | State | Owner | Shape |
@@ -455,16 +539,19 @@ host. A setting that holds a password is never set or shown by command.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `PoseSnapshot` (stream) | each peer | position, yaw, pitch, head delta, speed, state bits, three vitals |
+| `PoseSnapshot` (stream) | each peer | position, yaw, pitch, head delta, speed, state bits, three vitals, and the mover the player stands on (a base id and the offset from it; the host checks the claim) |
 | `RagdollPose` (stream) | each peer, while ragdolled | pelvis transform and velocity |
 | `Join`, `RosterRow` | each peer; the host | identity, nickname, skin, preferences; who occupies each slot |
 | `SkinChange`, `NameplateChange`, `NickColorChange` | each peer, relayed | the three preferences |
 | `HandRecord` | each peer to the host; the host to all | a held item's own save record, chunked, for its hand mirrors |
 | `HandItem`, `ItemActivate` | each peer, relayed | the held item's class, its actor's name and its hold slot's item name (the key of the game's item tables); the flashlight state |
+| `FireExtState`, `FireExtIntent` | the host to all; a client to the host | a world extinguisher's thrust and charge, a player's spray; a client's spray on or off, and its damage to a copy asked of the host |
 | `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage or punch) to run on its own player |
 | `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming); the host's sleeping flag; one peer's rest state relayed |
 | `PlayerInventoryBlob` | both | the per-player profile (items, vitals, standing spot), pre-world |
 | `TeleportClient` | host to one peer | a placement; the administration action, not the join |
+| `CheatRequest`, `CheatResult` | a client to the host; the host to that client | one cheat a player asks for (spawn props, change the points, fire an event) and what the host did with it |
+| `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare, which the host judges and runs on its copy ([vehicles.md](vehicles.md)) |
 
 ## Late join
 
@@ -500,6 +587,7 @@ dead peer through the ragdoll bit of its next pose.
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skins_panel`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors | `coop/player/hand_record_sync` |
+| an extinguisher's foam | `coop/props/fireext_sync`, `coop/props/fireext_thrust_sync`, `coop/props/fireext_runaway_ask` |
 | damage and death | `coop/player/player_damage`, `coop/player/death_revive`, `coop/player/run_end_travel`, `coop/player/ragdoll_gate` |
 | leaving during an event | `coop/player/leave_in_event` |
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |

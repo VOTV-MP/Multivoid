@@ -73,7 +73,7 @@ void ReadGroups(const void* save, int32_t off, int32_t elemSize, std::vector<V>&
     }
 }
 
-// Resolve `leaf` through class_resolve under `load` and `family` (the record's own class is a prop; a `classes` leaf is a
+// Resolve `leaf` through class_resolve under `load` and `family` (the record's own class is the caller's family; a `classes` leaf is a
 // class the record merely refers to, bounded by the load root alone) and write the UClass (or null) at `dst`.
 // Returns false ONLY when a non-empty name did not resolve, so WriteSaveRecord can count the misses
 // and say them once per record rather than once per leaf: a crafted record's `classes` group is
@@ -205,12 +205,12 @@ void ReadSaveRecord(const void* base, SaveRecord& rec, bool withImage) {
     }
 }
 
-bool ClassesReady(const SaveRecord& r, ClassLoad load) {
+bool ClassesReady(const SaveRecord& r, ClassLoad load, const ue_wrap::class_resolve::Family& ownClass) {
     namespace CR = ue_wrap::class_resolve;
     auto pending = [&](const std::wstring& leaf, const CR::Family& family) {
         return !leaf.empty() && CR::ResolveClass(leaf.c_str(), family, load).state == CR::ClassState::Pending;
     };
-    if (pending(r.className, ue_wrap::prop::PropFamily())) return false;
+    if (pending(r.className, ownClass)) return false;
     for (const auto& group : r.classes)
         for (const auto& leaf : group)
             if (pending(leaf, CR::AnyFamily())) return false;
@@ -221,28 +221,28 @@ bool ClassesReady(const SaveRecord& r, ClassLoad load) {
 }
 
 namespace {
-void WriteFlat(uint8_t* base, const SaveRecord& r, ClassLoad load);
+void WriteFlat(uint8_t* base, const SaveRecord& r, ClassLoad load, const ue_wrap::class_resolve::Family& ownClass);
 }  // namespace
 
-void WriteSaveRecord(uint8_t* base, const SaveRecord& r, ClassLoad load) {
+void WriteSaveRecord(uint8_t* base, const SaveRecord& r, ClassLoad load, const ue_wrap::class_resolve::Family& ownClass) {
     if (!r.nestedCarried) {
-        WriteFlat(base, r, load);
+        WriteFlat(base, r, load, ownClass);
         return;
     }
     // The contents first, into a slot of this machine's array, so the record names it; one that cannot be placed is
     // written with its index as it came (-1): the container is born empty, as before contents travelled.
     SaveRecord placed = r;
     container_inventory::PlaceNested(placed, load);
-    WriteFlat(base, placed, load);
+    WriteFlat(base, placed, load, ownClass);
 }
 
 namespace {
 
-void WriteFlat(uint8_t* base, const SaveRecord& r, ClassLoad load) {
+void WriteFlat(uint8_t* base, const SaveRecord& r, ClassLoad load, const ue_wrap::class_resolve::Family& ownClass) {
     int classMiss = 0;          // non-empty class leaves that did not resolve, said once below
     std::wstring firstMiss;     // the first one's name, so an honest single miss is still debuggable
     auto noteMiss = [&](const std::wstring& leaf) { if (firstMiss.empty()) firstMiss = leaf; ++classMiss; };
-    if (!WriteClassField(base + kSave_class, r.className, load, ue_wrap::prop::PropFamily())) noteMiss(r.className);
+    if (!WriteClassField(base + kSave_class, r.className, load, ownClass)) noteMiss(r.className);
     ue_wrap::FTransform t;  // identity defaults; we set all 10 packed floats
     t.RotX = r.xform[0]; t.RotY = r.xform[1]; t.RotZ = r.xform[2]; t.RotW = r.xform[3];
     t.TX = r.xform[4]; t.TY = r.xform[5]; t.TZ = r.xform[6];
@@ -554,7 +554,8 @@ bool CaptureRecordVia(void* actor, void* recordFn, SaveRecord& out) {
     return CallForRecord(actor, recordFn, out);
 }
 
-bool ApplyRecordVia(void* actor, void* loadFn, const SaveRecord& r, ClassLoad load) {
+bool ApplyRecordVia(void* actor, void* loadFn, const SaveRecord& r, ClassLoad load,
+                    const ue_wrap::class_resolve::Family& ownClass) {
     if (!actor || !loadFn) return false;
     ParamFrame f(loadFn);
     const int32_t off = f.ParamOffset(L"data");
@@ -562,7 +563,7 @@ bool ApplyRecordVia(void* actor, void* loadFn, const SaveRecord& r, ClassLoad lo
     // The slot must be zeroed before WriteSaveRecord: it constructs engine-owned TArrays in place
     // and reads nothing, so a dirty slot would leave the engine dereferencing whatever was there.
     std::memset(static_cast<uint8_t*>(f.data()) + off, 0, static_cast<size_t>(kSaveRecordBytes));
-    WriteSaveRecord(static_cast<uint8_t*>(f.data()) + off, r, load);
+    WriteSaveRecord(static_cast<uint8_t*>(f.data()) + off, r, load, ownClass);
     return Call(actor, f);
 }
 

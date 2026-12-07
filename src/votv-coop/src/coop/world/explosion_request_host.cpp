@@ -188,7 +188,15 @@ Served JudgeShot(uint8_t slot, Slot& s, const FiredItem& it) {
             return Served::Done;
         }
     } else {
-        if (!coop::hand_history::HeldWithin(slot, RC::LauncherClassName(p.launcher), kLauncherWindowMs, it.recvMs)) {
+        // A launcher's subclass is the launcher (the rapid RPG); the drill's red (held_class_exact) asks the exact class.
+        // Item classes are hard imports of the game's list_props datatable (no soft paths), loaded
+        // at boot on every peer, so the host lists a held launcher kind.
+        const wchar_t* const want = RC::LauncherClassName(p.launcher);
+        const bool held = coop::hand_item::HeldClassExactForDrill()
+                              ? coop::hand_history::HeldWithin(slot, want, kLauncherWindowMs, it.recvMs)
+                              : coop::hand_history::HeldWithinMatching(slot, &coop::hand_item::ClassNameIsA, want,
+                                                                       kLauncherWindowMs, it.recvMs);
+        if (!held) {
             if (coop::hand_item::HandStateOwed(slot)) return Wait();
             static bool s_said = false;   // the first refusal names what the host knew of the hand
             if (!s_said) {

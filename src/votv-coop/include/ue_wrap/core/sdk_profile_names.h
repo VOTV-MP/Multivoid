@@ -57,7 +57,9 @@ inline constexpr const wchar_t* NpcClass_KerfurOmega  = L"kerfurOmega_C";
 inline constexpr const wchar_t* NpcClass_Krampus      = L"npc_krampus_C";
 inline constexpr const wchar_t* NpcClass_Funguy       = L"npc_funguy_C";
 inline constexpr const wchar_t* NpcClass_GoreSlither  = L"npc_goreSlither_C";
-inline constexpr const wchar_t* NpcClass_Insomniac    = L"insomniac_C";
+// insomniac_C (and its rare insomniac_Child_C): a sleepless player's own hallucination. The gamemode's
+// trySpawnInsomniac rolls it from that player's sleep beside that player's camera, and it walks at that player's pawn,
+// so every peer spawns its own and it is NOT on kNpcAllowlist: never broadcast, never suppressed, never mirrored.
 inline constexpr const wchar_t* NpcClass_Fossilhound  = L"fossilhound_C";
 inline constexpr const wchar_t* NpcClass_Antibreather = L"antibreather_C";
 inline constexpr const wchar_t* NpcClass_Orborb       = L"npc_orborb_C";
@@ -112,7 +114,6 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_Krampus,
     NpcClass_Funguy,
     NpcClass_GoreSlither,
-    NpcClass_Insomniac,
     NpcClass_Fossilhound,
     NpcClass_Antibreather,
     NpcClass_Orborb,
@@ -212,6 +213,7 @@ inline constexpr const wchar_t* GetActorVelocityFn = L"GetVelocity";  // AActor:
 inline constexpr const wchar_t* GetActorScale3DFn = L"GetActorScale3D";  // AActor -> FVector
 inline constexpr const wchar_t* CollectGarbageFn = L"CollectGarbage";  // KismetSystemLibrary static; schedules a full GC purge end-of-frame (post-sweep plateau collapse). Class constant @ the existing KismetSystemLibraryClass above.
 inline constexpr const wchar_t* PropInventoryContainerPlayerClass = L"prop_inventoryContainer_player_C";  // PER-PLAYER inventory container -- never snapshot-expressed/broadcast/swept (prop_lifecycle::IsPerPlayerPropClass)
+inline constexpr const wchar_t* PropBurgerHallucinateClass = L"prop_burgerHallucinate_C";  // a starving player's own food hallucination (mainGamemode_C::addHallFood) -- per-player like the container above
 inline constexpr const wchar_t* GetActorForwardVectorFn = L"GetActorForwardVector";
 inline constexpr const wchar_t* GetActorUpVectorFn = L"GetActorUpVector";
 inline constexpr const wchar_t* SetActorRotationFn = L"K2_SetActorRotation";
@@ -264,6 +266,11 @@ inline constexpr const wchar_t* FireExtMountHeldProp = L"fireExt";
 inline constexpr const wchar_t* FireExtChargeProp = L"life";
 inline constexpr const wchar_t* FireExtSprayingProp = L"firing";
 inline constexpr const wchar_t* FireExtThrustingProp = L"active";
+// Its member components, by property name (FX::Member): the spray effect, the thrust effect and sound, the thruster.
+inline constexpr const wchar_t* FireExtSprayEffectProp = L"eff_ext";
+inline constexpr const wchar_t* FireExtThrustEffectProp = L"eff_fireExtThr";
+inline constexpr const wchar_t* FireExtThrustSoundProp = L"fireExtThrust";
+inline constexpr const wchar_t* FireExtThrusterProp = L"PhysicsThruster";
 
 // The held item's right mouse button, int_objects_C's playerHandUse_RMB / playerHandRelease_RMB:
 // the player's input reaches the item in its hand through these, with itself as the argument.
@@ -563,6 +570,10 @@ inline constexpr const wchar_t* SetPhysicsLinearVelocityFn           = L"SetPhys
 inline constexpr const wchar_t* SetPhysicsAngularVelocityInDegreesFn = L"SetPhysicsAngularVelocityInDegrees";
 // GetCenterOfMass: a body's centre of mass in world space, a welded body's the whole weld's.
 inline constexpr const wchar_t* GetCenterOfMassFn                    = L"GetCenterOfMass";
+// GetClosestPointOnCollision: the distance from a world point to the component's collision (0 inside it, -1 with none).
+inline constexpr const wchar_t* GetClosestPointOnCollisionFn          = L"GetClosestPointOnCollision";
+// PutRigidBodyToSleep: UPrimitiveComponent's own call, the one the game's Blueprints make to rest a body.
+inline constexpr const wchar_t* PutRigidBodyToSleepFn                = L"PutRigidBodyToSleep";
 
 // AdaynightCycle_C: the singleton weather authority (the scheduler timers, the state fields, the
 // mutator UFunctions), resolved through R::FindObjectByClass.

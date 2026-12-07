@@ -63,6 +63,27 @@ void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int sender
 // (the serverbox connect-replay shape).
 void QueueConnectBroadcastForSlot(int slot);
 
+// [dev], for the roach drill alone (game thread). CLIENT: what this peer has done with the host's snapshots and the look
+// of its roaches. `applied` snapshots applied, `rebuilds` of them that deleted and re-added the population, `local` the
+// roaches in the master's array, `tracked` the live ones this lane tracks, `burgers` of those whose mesh is the burger
+// (read off the component), `rollSaw` the tracked roaches the last look roll passed over (0 before any roll).
+struct DevReading {
+    uint32_t applied = 0;
+    uint32_t rebuilds = 0;
+    int local = 0;
+    int tracked = 0;
+    int burgers = 0;
+    int rollSaw = 0;
+};
+DevReading DevRead();
+
+// [dev], CLIENT: this peer's own roach cap (the master's maxAmount, which its addRoach checks). False when unresolved.
+bool DevSetMaxAmount(int value);
+
+// [dev], HOST: the game's own addRoach at a point, with the distance check bypassed (the floor trace stays). True when the
+// master's array gained a roach.
+bool DevAddRoach(float x, float y, float z);
+
 // Session teardown: clear assembly buffers, baselines, and the tracked set.
 void OnDisconnect();
 

@@ -78,7 +78,11 @@ wire half is `[V]` (the lane's drill: a spawn, a refused client spawn, the end, 
 stale copy, each with its red), the day cycle's midnight route `[V]`, and the cheat menu's `[RD]` (its
 handler needs a Sandbox or flying world). The black fog and the rolling fog the clock rolls
 funnel through the engine's finish-spawning call, where a client-side catch destroys any birth
-the host did not command (`coop/world/weather_event_births`).
+the host did not command (`coop/world/weather_event_births`). The black fog's whole show plays round the local
+camera and runs on its own clock for about three minutes, so the host's weather state carries whether one lives: a
+client spawns its own copy at the host's start, or at a join while it runs, and destroys it at the host's end; the
+eyes its timer spawns stay the host's, a client's copy refused them (`coop/world/weather_fog`) `[V]` (`coop/dev/blackfog_probe`:
+the client's fog began and ended in the same second as the host's).
 
 Fireflies are the one peer-symmetric weather: the spawner rolls a ring around the local camera,
 so every peer keeps its own and shares each spawn, and the union is fireflies near everyone
@@ -177,6 +181,23 @@ timeline, and the swing through the engine's own transform math, so the vent sto
 starts the crawl with its own player; its door closes and loses its power, 23 sounds and the burst play, and the
 doors, keypads and vent end as the host's).
 
+The lantern prank (day 15, `arirBuster`) leaves two crates and a notepad (`prop_notebook_busterSpawner_C`) at the
+buildings by the Hole; they are props, and cross as any prop. Any use of the notepad swaps it for a plain notebook and
+sends an Ariral at the door (`arirSlapper_C`, a follower child). A client's use ran on its own copy: the notepad went
+for everyone through the destroy seam, and the Ariral stood on that client alone. A client's use is now asked of the
+host, which runs it on its own copy as it converts a raw patty (`coop/props/prop_act_host`), and the Ariral the host's
+notepad mints is caught at its spawn and mirrored (`coop/creatures/npc_world_enum`). `[V]` on the fork's build of the
+same change: slot 1's use was granted and converted on the host, and the Ariral stood on all three peers; before, on
+slot 1 alone, with the notepad gone everywhere.
+The picnic's two Ariral warp arrows (day 8, `arirShipVanishing_C`) are not world actors either: the picnic is a
+`trigger_spawnProp_C`, which spawns its prop row's class, and an arrow is a saved actor that stands where it is put and
+fades for whoever comes near. It ran on the host alone, so a client saw only arrows its save already held, and kept them
+after the host's picnic was cleared. An arrow now crosses by its place on the fixture lane, as a dirt hole does, and its
+end crosses with it: a client binds a loaded arrow that stands where the host's does, spawns a copy only when none is, and
+the joiner's census-end ends the loaded arrows nothing named (`coop/world/ambient_fixture_sync`). Each copy fades for its
+own player. `[V]` on the fork's build of the same change: the host's picnic took every peer from 0 arrows to 2, a joiner
+after it had the same 2, and the clearing took all three to 0; before, a client saw none of the picnic's.
+
 ### The ambient UFOs
 
 The gamemode arms five timers at begin play, each rolling and re-arming itself: the ball (high over player 0's
@@ -195,6 +216,22 @@ its own. A copy the host ends first gives back the event entry its script would 
 (`coop/world/ufo_sync`) `[?]` (`harness/autotest/autotest_ufo.cpp`, `ufo_drill`: the host's ball path reaches a client's copy, and a
 joiner's at its ready edge; the boo's path sync is `[?]`, the gamemode's boo needing day 21 and a night hour, which the drill cannot set; first rig run pending).
 
+### The stolen radio tower
+
+Every hour the gamemode's `ticker_radiotowerPoof` may (chance 0.005) spawn a `radiotowerPoof_C`. After a delay it checks
+each second whether its peer's view has rendered the radio tower lately; once it has not, it hides the tower through
+the tower's own `setHidden` and takes the collision of the tower, its ladder and its two segments away, and later, again
+unseen, gives them back and goes. It ran on the one machine, so one player saw the tower gone with only its repair box
+in the air, and the other saw it stand (VOTV-MP/Multivoid issue 63). The stolen tower is the host's: a client refuses its
+own ticker at the script-body gate, the host's radio tower row on the fuse tower lane carries the hidden state
+(`kFuseTowerStolen`), and a client whose tower differs makes the event's own calls (`coop/world/fuse_tower_stolen`,
+`coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`). A joiner gets the host's rows at its ready edge `[?]` (the
+tower drill's `radiostolen` arm: the host fires the event through the game's own spawn and says in the lobby chat when
+its tower reads hidden, and at that line the client's tower must read hidden from the row's bit; `radiostolenjoin`: the
+host fires it before the client joins, and the joiner's first row must carry the bit; the red of both is
+`dev.tower_stolen_send_off` on the host; first rig run pending). The change's first measurement, with a probe since
+removed, had the host's tower go for 40 s and the client's stand before it, and the client's go and come back in the
+same second as the host's after.
 ### The base alarm
 
 One trigger actor is the base alarm: the siren, every red beacon, the ceiling flicker, the
@@ -205,6 +242,55 @@ the host broadcasts a transition, and a client that transitions first (its own s
 its player pressed stop) sends its transition for the host to canonicalise
 (`coop/world/alarm_sync`). The radar terminal's own beeps are per-viewer by design and have no
 lane.
+
+### The basement flood
+
+A burst pipe (`burstWaterPipe_C`, placed in the basement) keeps one bit, `damaged`: its `State` turns its spray, sound and
+tick on, its tick raises the basement's flood volume (`waterVolume_basementFlooder_C`, whose height between its two ends
+is the level its `getLevel`/`setLevel` read and write), and a toolbox's `toolboxFix` mends it. Each copy ran it alone, so
+a flood never reached a client and a client's repair never reached the host (Ghezra/Multivoid#40). The host owns both: the
+host sends a pipe whose bit changed from the pipe's own `State` call and the level from the volume's own `addWater` and
+`setLevel` once it has moved a whole unit. A client refuses three calls outside the lane's own apply: a pipe's `addDamage`
+(a client's hit on a pipe is dropped, not forwarded: a burst is the host's) and the volume's `addWater` and `setLevel`
+(so its level is only the host's). What still runs there is a burst pipe's `State`, spray, sound and tick (the tick's one
+act is the refused `addWater`), the drain's tick and the volume's `updateWaterData`. The client applies the host's pipe
+through `State` and the host's level through `setLevel` and `updateWaterData`, and refuses a level outside the volume's
+range, 0 to its `height` (`coop/world/flood_sync`).
+
+A client's repair runs on its copy and is asked of the host (`FloodIntent`), which trusts nothing in the ask but the
+pipe's name: it mends its pipe only for a sender that is alive, within 400 units of the pipe by the host's own copy of
+the sender, holds a toolbox by the hand the sender announced, and finds the pipe burst. An ask so judged and refused is
+answered with the pipe's state, and a refusal at the target check leaves the pipe burst; an ask from a slot that is not
+world-ready, past four a second per sender, or naming no pipe or another op is dropped with no answer.
+The flood drill (`coop/dev/flood_drill`: `rig: VERDICT flood-burst`, `-mend`, `-far`, `-join`, `-mendold`) reads each of
+these on the peers' own copies, and its red arms withhold the send, the judge and the joiner's replay `[?]`.
+
+### Sounds played at a place
+
+`PlaySoundAtLocation` is a local one-shot, so a sound a Blueprint plays at a place on one machine is heard there alone:
+a player's melee hit (`mainPlayer_C::attack`, the struck material's impact sound) and the vent knocker's knocks
+(`kocker_C::knock`, an event actor on the host alone) reached no other player (Ghezra/Multivoid#41, #39). A pre hook on
+that call sends the sound when the calling function is on the lane's list: a player's own, from the machine whose
+player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
+builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
+the knocker's knock and the church's bell, sorted by path (`coop/world/sound_catalog`), read through a verified walk of
+the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
+volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
+range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
+read yet is tried again at the next need, and until it builds a peer sends nothing and drops what it receives.
+
+A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
+entry must be a player's melee sound (a knock or a bell is refused whatever the client names), the sender needs a body
+on the host within a melee swing's reach of the place named (500 cm and the authority's allowance for the puppet's
+lag), and each client holds a budget of eight asks refilled at four a second. Each refusal is counted by reason. The
+host then plays the sound and sends it to every client but the asker; its own sounds go to every client. A client's own
+copy of the knocker or the church plays nothing, so the host's sound is the only one it hears, and its relayed play has no
+Blueprint caller, so nothing echoes `[?]`. The wandering church (`church_C`) is on the list as the host's world: its tick
+moves it, unseen, to a random place on the navigation mesh and rings its bell there. Whether a client's puppet in the
+vent trips the host's knocker is not measured `[?]`. A sound is a one-shot, so a joining peer has nothing to be given: a
+sound it missed is gone, as it is for a player who was not near. The drill is `coop/dev/sound_drill` (`sound_drill`: a
+crowbar hit, the knock, and a far, a church-bell and a past-the-table sound the host must refuse); its rig proof is owed
+`[?]`.
 
 ### Emails and the daily task
 
@@ -247,9 +333,12 @@ harvest leaves the host's plant empty and the item with the harvester. Tests: `h
 | a scheduled or story event | the host | observed at its verb; replayed on the client per row |
 | the in-flight registry | the game, on each peer | mirrored to a joiner as a snapshot |
 | an event's actors | the host | the world-actor mirror |
+| the picnic's warp arrows | the host | each by its place and its end, on the fixture lane; a loaded one bound by place |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
+| the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | timers cancelled on the mirror; the gather relayed |
 | the base alarm | whoever transitions | polled; the host canonicalises |
+| the basement's pipes and flood | the host | a client's `addDamage`, `addWater` and `setLevel` refused outside the lane's apply; the bit and the level sent as they change; a client's repair asked |
 | emails, the daily task | the host | one reflected append; a change-hash poll |
 
 ## Wire messages
@@ -265,6 +354,8 @@ harvest leaves the host's plant empty and the item with the harvester. Tests: `h
 | `UfoEvent` | the host to all; the host to one joiner | a UFO's rolled path (a ball's turn and ends, a boo's flight spline), or the Midas take-off |
 | `AlarmState` | either role | the alarm's active flag |
 | `EmailAppend`, `EmailDelete`, `TaskNewState` | the host to all; either role; the host to all | an email; a deletion; the task |
+| `FloodState`, `FloodIntent` | the host to all; a client to the host | a pipe's `damaged` or the flood's level; a client's repair |
+| `SoundAt` | either role; the host judges a client's and sends it to the other clients | a sound's index in the sound table, place, volume and pitch, and the sender's table digest |
 
 ## Late join
 
@@ -278,7 +369,9 @@ run is re-sent while it flies; the pyramid's gather in flight
 is re-sent after its mirrors exist; the alarm's current flag is sent unconditionally, and the
 joiner runs the native trigger, which is idempotent against a save that already carried it.
 Emails are seeded as a delta against the blob instant; the task state is sent at the ready
-edge. A one-shot cue a joiner was not present for is missed, by definition.
+edge. A one-shot cue a joiner was not present for is missed, by definition. The basement's flood is not one: every pipe's
+bit and the flood's level are sent to the joiner at its ready edge, and the host's changes follow `[?]`
+(`coop/dev/flood_drill`, arm `join`: a client that leaves a rising flood and comes back reads the host's pipes and level).
 
 ## Known limits
 
@@ -287,7 +380,8 @@ edge. A one-shot cue a joiner was not present for is missed, by definition.
 | The sky's earth teleport plays its two sounds on every client (`coop/world/world_sound_sync`, EventCue ids from 100, found by the sound the host's `PlaySound2D` is given); its black hole and its light ride SkyState | `[?]` `harness/autotest/autotest_world_sound.cpp`: the cue received and the play call made on the client (the rewritten drill has not run yet); `[RD]` for the rest |
 | The alien sounds are each player's own: the event is replayed, and each peer's three noisers walk around its own player, sound and leave when that player sees one. A player does not hear the noisers around another. A joiner whose world is up while the host's noisers are out is sent the event once at its ready edge (the join snapshot, one row for the three noisers) and gets noisers of its own | `[?]` `harness/autotest/autotest_world_sound.cpp`: three noisers on each peer, and on a rejoined client (the rewritten drill has not run yet) |
 | A harvest's sound is the harvester's alone: no other peer plays it | `[RD]` the harvest half of #104 waits for the host to perform every harvest (#115): the host's own `growingPlant_C::harvestSound` call then sends an EventCue id 102 at the plant |
-| A black fog the host rolls has no wire lane yet; the client's own rolls are suppressed | `[V]` `coop/world/weather_event_births` |
+| A joiner who arrives during a black fog gets a whole one, from its fade-in | `[?]` `coop/world/weather_fog` |
+| The eyes a black fog spawns on the host are not mirrored to clients | `[V]` `coop/dev/blackfog_probe` (host 4, client 0) |
 | The flesh rain is rolled by every peer's own hour pulse and is not mirrored (the sky eye and the jellyfish are not: `SkyState` carries the eye, the world-actor lane the host's fish, and a client's own `setEye` and path spawn are refused) | `[RD]` the clock's hour roll; the jellyfish is on the world-actor mirror's list, but its spawn happens inside a Blueprint where the mirror's catch does not see it |
 | A decorated Christmas tree spawns its gifts on each peer whose player sleeps through midnight, and a client's gifts are its own | `[RD]` the tree's own check of the local player's sleep at hour 0 |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the underground loot mounds, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them; `coop/interactables/garbage_sync` names the mounds |
@@ -310,5 +404,8 @@ edge. A one-shot cue a joiner was not present for is missed, by definition.
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
 | event actors and the pyramid | `coop/world/world_actor_sync`, `coop/world/world_actor_mirror`, `coop/creatures/piramid_sync` |
 | the ambient UFOs | `coop/world/ufo_sync`, `coop/world/spawn_authority` (the gamemode's five timers); `harness/autotest/autotest_ufo.cpp` (`ufo_drill`) |
+| the stolen radio tower | `coop/world/fuse_tower_stolen` (the ticker's refusal), `coop/world/fuse_tower_kind`, `ue_wrap/devices/radio_tower`; `coop/dev/tower_drill_radio_stolen` |
 | the alarm, emails, the task | `coop/world/alarm_sync`, `coop/world/email_sync`, `coop/world/daily_task_sync`, `ue_wrap/world/email` |
+| the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
+| sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_piramidforce.cpp`, `autotest_vent_crawler.cpp`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill` |

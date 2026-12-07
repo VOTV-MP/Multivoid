@@ -258,8 +258,7 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
         NoteSpawnFailed(slot, want, puppetActor);
         return;
     }
-    E::SetActorSimulatePhysics(actor, false);
-    E::SetActorEnableCollision(actor, false);
+    MakeDisplay(actor);
     Mirror& m = g_mirrors[slot];
     m = Mirror{};
     m.actor = actor;
@@ -273,6 +272,11 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
 }
 
 }  // namespace
+
+void MakeDisplay(void* mirror) {
+    E::SetActorSimulatePhysics(mirror, false);
+    E::SetActorEnableCollision(mirror, false);
+}
 
 // The owner's announce as one tick makes it: a change of the hand, sent on the edge. `look` says the call is the owner tick
 // that read the hand (OwnHandLookSeq counts it); AnnounceHeldNow reads nothing new and counts none.
@@ -651,6 +655,8 @@ void Reset() {
 bool OwnAnnounced(const wchar_t* cls) {
     return cls && g_ownHas && ::_wcsicmp(g_ownCls.c_str(), cls) == 0;
 }
+
+bool OwnAnnouncedA(const wchar_t* base) { return base && g_ownHas && ClassNameIsA(g_ownCls, base); }
 
 uint32_t OwnHandLookSeq() { return g_ownLookSeq; }
 

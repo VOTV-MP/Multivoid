@@ -56,6 +56,11 @@ void AnnounceHeldNow(coop::net::Session& session, void* local, void* holdingProp
 // not tick on a puppet, so the look has to be reproduced rather than inherited.
 void TickMirrors();
 
+// The one definition of a display mirror: physics simulation off and collision off, so the mirror never falls nor
+// collides. The mirror's spawn calls it, and any write into a mirror that can turn physics back on (a record's loadData,
+// which runs the item's init) calls it after the write. Game thread only.
+void MakeDisplay(void* mirror);
+
 // event_feed router entry. Parses (each string within the cap the sender writes to, with no control
 // character), forgery-guards, and on the host applies a changed state (kept and re-sent) at the lane's
 // pace, the newest kept past it (PayOwed); an unchanged state costs the parse and a compare. A hand
@@ -103,11 +108,40 @@ void* MirrorActorForSlot(uint8_t slot);
 // only.
 bool HeldClassIs(uint8_t slot, const wchar_t* cls);
 
+// Whether `slot`'s hand holds an item of the class named `base` or of a class that descends from it: a gas can's big,
+// mini and funny cans are prop_gascan_C to the game's own fuelling casts, and to a host that judges a pour by them. The
+// held class is found loaded by its name and its parent chain walked. A host never loads a class a client names (the hand
+// class resolves LookupOnly), so a held class this peer has not loaded -- one no world it holds ever had -- is only its own
+// name, and is not a subclass of `base` here. Game thread only.
+bool HeldClassIsA(uint8_t slot, const wchar_t* base);
+
+// Whether the class named `name` is `base` or descends from it, by the same walk as HeldClassIsA: a class not loaded
+// here is only its own name. Case-insensitive. Game thread only.
+bool ClassNameIsA(const std::wstring& name, const wchar_t* base);
+// Whether `slot` has a gas can (prop_gascan_C or a subclass) in its hand or carried by its grab, as a big can is: the one
+// check of the host's judges of a client's pour (the woodchipper's, the ATV's, the portable generator's). The dev row
+// gascan_exact_class asks the plain can in the hand alone, as the judges did before the subclasses and the carried can were
+// taken. HeldClassIsA's limit holds: a hand's class this host never loaded is only its own name. Game thread only.
+bool SenderHasGasCan(uint8_t slot);
+
+// What the host holds of the gas can `slot` pours from, for the judges that share SenderHasGasCan. A can CARRIED by the grab is a
+// prop the host has its own live copy of, so its `amount` is the host's fact and bounds a pour (true, `content` the amount;
+// the copy trails a drain or a refill the client's own game made, until the prop lane's record follows). A can in the HAND is
+// the holder's own: the hand lane carries its class and, once, the client's announced record, and the host holds no number of
+// its own to bound a pour by (the held-item problem), so a held can's pour is bounded by the tank's room
+// alone and this answers false. MTA takes a client's reported ammo as sent after a weapon-type match
+// (CPlayerPuresyncPacket.cpp:268-276), as the held can's pour is taken here. Game thread only.
+bool CarriedGasCanContent(uint8_t slot, float& content);
+
 // Whether this peer's own announce of a hand item of the class named `cls` has been queued, and the
 // hand has not emptied or changed class since: true from the TickOwner statement that announces it. A
 // client's launcher shot waits for it, so the host has the hand first on the one ordered lane. Game
 // thread only.
 bool OwnAnnounced(const wchar_t* cls);
+
+// OwnAnnounced for the class named `base` or any class descending from it (ClassNameIsA): the rapid RPG fires through
+// the plain RPG's body. Game thread only.
+bool OwnAnnouncedA(const wchar_t* base);
 
 // How many owner ticks have read this peer's hand: after each, OwnAnnounced says what the hand held at it. A held
 // launcher shot that sees this move without its launcher announced will never see it. Game thread only.
@@ -118,6 +152,16 @@ uint32_t OwnHandLookSeq();
 // starts: a crowbar's pry, whose prying crowbar destroys the held one when it goes into the door, so
 // the pry ends with an empty hand. Game thread only.
 bool LastHeldClassIs(uint8_t slot, const wchar_t* cls);
+
+// LastHeldClassIs for the class named `base` or any class descending from it (ClassNameIsA). Game thread only.
+bool LastHeldClassIsA(uint8_t slot, const wchar_t* base);
+
+// The class `slot`'s hand held last (LastHeldClassIs's), or empty when it never held one. Game thread only.
+std::wstring LastHeldClass(uint8_t slot);
+
+// The dev red of the held-subclass arms (config row held_class_exact, never set in play): the host's judges of the rocket
+// shot, the pipe repair and the ATV repair ask the hand for the exact class, as before a subclass counted. Read once.
+bool HeldClassExactForDrill();
 
 // Host: how many hold announces (a state with an item in the hand) have been applied for `slot`'s occupant, and the holds
 // an owed empty merged away (the same item taken up again); it moves on every identity change the owner announces, never
@@ -137,6 +181,10 @@ bool SubscribeHandApplied(HandAppliedFn fn);
 // the key the player's updateHold looks the game's item tables up by, or empty when it holds
 // nothing. Game thread only.
 std::wstring HeldItem(uint8_t slot);
+
+// The class of the item `slot`'s hand holds, as its owner last announced (the class hand_spend::Spend is asked for), or
+// empty when it holds nothing. Game thread only.
+std::wstring HeldClass(uint8_t slot);
 
 // Host, each tick after the roster reconcile and before the drain (event_feed::Update): a client's newest hand state
 // that arrived past its budget is applied once the budget allows it. Game thread only.

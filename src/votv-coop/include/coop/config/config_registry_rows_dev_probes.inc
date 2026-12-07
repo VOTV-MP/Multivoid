@@ -96,3 +96,65 @@ CFG_INT(pause_menu_probe, "pause_menu_probe", "dev", 0, 0, 4, "VOTVCOOP_PAUSE_ME
     "pressed the way the engine broadcasts them, and how enterPause and resume are reached from the Escape event. "
     "4 (host only): watches the client's pause window and logs its own counters. "
     "Prints pmprobe lines, then pmprobe DONE or pmprobe FAIL.")
+CFG_ENUM(build_probe, "build_probe", "dev", "off", "off|on", "VOTVCOOP_BUILD_PROBE",
+    "Probe (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute): the nail, the wall and the poster "
+    "measured where the Blueprint dumps stop. The host, walked by the director to the level's wall, throws a brick, "
+    "swings an axe and detonates an explosion at it, and logs the damage routes that fired with their callers and the "
+    "wall's health; then both peers spawn an unfinished wall at one place and the client throws a brick into its own, "
+    "each logging whether the overlap delegate fired on its copy. Observe only: it cancels nothing. Lines tagged "
+    "build-probe; ends on build-probe: DONE.")
+CFG_FLAG(build_state_probe, "build_state_probe", "dev", false, "VOTVCOOP_BUILD_STATE_PROBE",
+    "Probe (BOTH peers, the peers' folder VOTVCOOP_CAN_DIR absolute; a fresh host): how a nail, a wall and a poster are "
+    "born, changed and found. Once the join is over the host puts in nails by the projectile and the held verbs, breaks "
+    "them three ways, applies a record to a live nail, makes an unfinished and a finished wall the wallbuilder's way, reads "
+    "the level's wall and poster, and applies a record to a damaged wall; the client asks the game's key registry for a "
+    "mirrored prop and a save-loaded one. Observe only: it cancels nothing. Lines tagged build-probe, ordered by a "
+    "sequence number; ends on build-probe: DONE.")
+CFG_ENUM(build_identity_drill, "build_identity_drill", "dev", "off", "off|green|key_read_off|settle_count_off",
+    "VOTVCOOP_BUILD_IDENTITY_DRILL",
+    "Drill (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run with --rejoin and "
+    "--rejoin-env VOTVCOOP_BUILD_IDENTITY_REJOIN=1 on a New Game): the nail, wall and poster pieces carry keys the prop "
+    "lane reads. At each peer's world-ready edge every live piece reads a key (i1); the level wall's and the five "
+    "posters' keys are the same on both peers (i2) and on the rejoined client (i3); the client's load episode ends "
+    "with no piece unsettled (i4). green: judge it. key_read_off: a piece reads keyless again, i1 FAILs. "
+    "settle_count_off: the settle count ignores the key read, i4 FAILs. Lines tagged build-identity; the host ends on "
+    "rig: VERDICT build-identity PASS.")
+CFG_ENUM(building_join_drill, "building_join_drill", "dev", "off", "off|green|enrol_off|adopt_off|gone_off|nail_drop_off",
+    "VOTVCOOP_BUILDING_JOIN_DRILL",
+    "Drill (BOTH peers, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host world with "
+    "--rejoin and --rejoin-env VOTVCOOP_BUILDING_JOIN_REJOIN=1): the host's existing walls and posters are bound on a "
+    "joiner, and a piece the host loses after the joiner's world is cut is deleted by name. At the end op of the host's "
+    "piece replay the first join's level wall and five posters are each bound to a host row (j1); in the rejoin the host "
+    "destroys one poster and one nail (put between two props before the cut) right after the capture, which the rejoined "
+    "client must no longer hold (j2, j2b), and its destroy of the nail must spawn no nailDrop (j2b), the wall and the "
+    "four other posters standing and bound (j3). green: judge it. enrol_off: the host makes no rows, j1 FAILs. adopt_off: "
+    "the joiner binds nothing, j1 FAILs. gone_off: the host names nothing gone, j2 FAILs. nail_drop_off: the joiner "
+    "destroys the nail without suppressing its drop, j2b FAILs. Lines tagged building-join; the "
+    "host ends on rig: VERDICT building-join PASS.")
+CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
+    "off|green|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
+    "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
+    "nail_pin_break|nail_hold_off|nail_replay_state_off",
+    "VOTVCOOP_BUILDING_STATE_DRILL",
+    "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
+    "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
+    "removed on every client, and a client cannot change one. Each host act is followed by a mark the first client judges "
+    "at: a wall and an unfinished wall built as the wallbuilder builds them (h1), a damage (h2), a poster (h3), a client's "
+    "own damage call that must change nothing (h4), the wall destroyed (h5), a wall built from an unfinished wall the "
+    "clients hold (h7); then the second client rejoins and, inside its join window, the host builds a wall and damages it, "
+    "and every piece standing is counted once (h6). green: judge it. birth_off: the host sends no birth, h1 FAILs. "
+    "xform_off: the client spawns at the origin, h1 FAILs. record_off: the host sends no state, h2 FAILs. crack_off: the "
+    "client writes no crack, h2 FAILs. inert_off: a client's damage runs, h4 FAILs. destroy_off: the host sends no destroy, "
+    "h5 FAILs. swap_destroy_off: the host sends no destroy for the replaced unfinished wall, h7 FAILs. replay_state_off: "
+    "the join replay sends no state, h6 FAILs. dupe_on_rejoin: the rejoined client binds no piece of the replay, so a "
+    "state spawns a second copy, h6 FAILs. After h7 the first client calls each build tool of a client by reflection (h8: the wallbuilder press and addWall, a poster put, a held nail press, tryGetNail, a cheat wallfixer loop) and every one must cancel and ask for the hint. client_build_off: those rows run, h8 FAILs listing them. build_hint_off: no hint is asked for, h8 FAILs on the requests. The nail steps run in place of the wall's under nail (the green) and the nail_ "
+    "reds, with VOTVCOOP_BODY_PUSH_OFF=1 on all three peers: the first client judges a pair nailed and linked to its two "
+    "mirrors (n1), the host's carry (n2) and the client's carry (n3) with the pair following, the broken body (n4), the "
+    "client's own addDamage and d2 (n5), an end destroyed (n6), a single nail carried and then paired (n7), a box pinned to "
+    "the Landscape (n8); the second client rejoins into 40 boxes and a pair nailed in its join window (n9). nail_birth_off: "
+    "no birth for a nail, n1 FAILs. nail_unconstrain_off: the copy keeps its constraint, n1 FAILs. nail_attach_off: the copy "
+    "is not attached as the host's, n1 FAILs. nail_state_off: no state for a nail, n4 FAILs. nail_inert_off: a client's "
+    "nail bodies run, n5 FAILs. nail_dcancel_off: d1 and d2 run on a client, n6 FAILs. nail_destroy_off: no destroy for a "
+    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
+    "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
+    "state, n9 FAILs. Lines tagged building-state; the host ends on rig: VERDICT building-state PASS.")

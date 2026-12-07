@@ -20,6 +20,10 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::tower_drill {
 
+// The stolen radio tower's arms, radiostolen and radiostolenjoin (no walk, no climb): the host fires the event and, when its
+// own tower reads hidden, says so in the lobby chat; at that line the client's copy must read hidden, and the joiner's
+// have read it from its first row. The red is the host row tower_stolen_send_off. tower_drill_radio_stolen.cpp.
+
 // Game thread, once per pump tick; a latched read when off.
 void Tick(coop::net::Session* session);
 

@@ -24,10 +24,11 @@ namespace coop::dev::explosion_drill::detail {
 using Clock = std::chrono::steady_clock;
 using Vec = ue_wrap::FVector;
 
-constexpr auto kBound = std::chrono::seconds(60);  // a failure bound, never a wait
-// The request arms' verdict, each half: the client's legs come first, and request_expiry's host half waits the shot
-// table's life of a shot (30 s) and its slack (2 s) on top of them. One bound for both halves.
-constexpr auto kVerdictBound = std::chrono::seconds(120);
+constexpr auto kBound = std::chrono::seconds(60);  // a step's bound, never a wait; what it says is each arm's own (the request arms: INVALID)
+// The request arms' judging window, each half: the client's legs come first, and request_expiry's host half waits the shot
+// table's life of a shot (30 s) and its slack (2 s) on top of them. One bound for both halves. A count still short at it
+// says INVALID (a count past its want is the FAIL, at once), the witch arm's two halves included.
+constexpr auto kJudgeBound = std::chrono::seconds(120);
 constexpr float kFlyDistance = 100.f;
 // One of the four papers can barely move, and its host copy barely moves too, so the stream is not the cause; the cause
 // is not yet named (the host's fixture and papers lines log the spots). The coast is therefore shown by at least this
@@ -38,7 +39,7 @@ constexpr int   kPapers = 4;
 enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient,
                            RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
-                           RequestExpiry, RequestRocketEarly, RequestWitch };
+                           RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid };
 inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient; }
 inline bool IsRequest(Arm a) { return a >= Arm::RequestRocket; }
 
@@ -101,7 +102,7 @@ void SourceReset();
 // A client's own explosion becomes the host's once, end to end. The client acts with the source verbs and judges its
 // counters, the host judges its own, each as deltas against a baseline it took before the first send. A half prints
 // its PASS only once its counters equal their wants and the arm's own rockets and sticky bombs are gone, so a second
-// blast after the first is read; a counter past its want fails at once.
+// blast after the first is read; a counter past its want fails at once, one short of it at the bound says INVALID.
 
 // What an arm's half must count. Client: shots and requests SENT, blasts APPLIED, own births dissolved (-1 = not
 // asserted). Host: shots and requests ACCEPTED, blasts CAPTURED, shots expired unrequested, and the least ticks a
@@ -120,7 +121,7 @@ const RequestWant& RequestWantOf(Arm a);
 bool        RequestArmFromName(const std::string& value, Arm& out);
 const char* RequestArmName(Arm a);
 
-// One counted reading against its want: past it fails at once, short of it is only not yet. `first` keeps the
+// One counted reading against its want: past it fails at once, short of it is only not yet, and INVALID at the bound. `first` keeps the
 // worst reading seen (an overshoot over a shortfall, the first of each).
 struct Miss {
     const char* name = nullptr;

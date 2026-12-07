@@ -39,11 +39,16 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodBite:
     case ReliableKind::FoodRelease:
     case ReliableKind::FoodHand:
+    case ReliableKind::MediaDeviceState:
     case ReliableKind::PlantEdit:
     case ReliableKind::HandRecord:
     case ReliableKind::RoombaIntent:
+    case ReliableKind::CoverIntent:
+    case ReliableKind::FireExtIntent:
     case ReliableKind::DeskShortRequest:
     case ReliableKind::ContainerBreakRequest:
+    case ReliableKind::MinerIntent:
+    case ReliableKind::DingusReport:
     case ReliableKind::PropSpawn:
     case ReliableKind::PropDestroy:
     case ReliableKind::LightState:
@@ -121,6 +126,10 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PackTrashIntent:
     case ReliableKind::DroneFlyIntent:
     case ReliableKind::WoodchipperIntent:
+    case ReliableKind::FloodIntent:
+    case ReliableKind::KerfurDressIntent:
+    case ReliableKind::SoundAt:
+    case ReliableKind::GeneratorIntent:
     case ReliableKind::AtvRequest:
     case ReliableKind::UpgradeIntent:
     case ReliableKind::WindowStroke:
@@ -169,6 +178,10 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::DevContainerParity:
     case ReliableKind::PropPropsIntent:
     case ReliableKind::WalkerSeen:
+    case ReliableKind::CheatRequest:
+    case ReliableKind::AtvPartIntent:
+    case ReliableKind::PryAsk:
+    case ReliableKind::OvenProgressState:
         return ClientAuthorship::Client;
     // The Host row matches MTA's protected element data, which a client may not write: opt-in there
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2743-2755), the only mode here.
@@ -197,6 +210,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SaveTransferChunk:
     case ReliableKind::TurbineState:
     case ReliableKind::WoodchipperState:
+    case ReliableKind::FloodState:
+    case ReliableKind::KerfurDressState:
+    case ReliableKind::GeneratorState:
     case ReliableKind::AtvHostState:
     case ReliableKind::SkySignalState:
     case ReliableKind::EmailAppend:
@@ -257,8 +273,11 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::FoodState:
     case ReliableKind::PlantState:
     case ReliableKind::RoombaState:
+    case ReliableKind::CoverState:
+    case ReliableKind::FireExtState:
     case ReliableKind::DeskShortState:
     case ReliableKind::GarbageBinState:
+    case ReliableKind::MinerState:
     case ReliableKind::SwingerRestPose:
     case ReliableKind::GeomOctaEvent:
     case ReliableKind::DevLoadFiller:
@@ -275,6 +294,12 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::WalkerState:
     case ReliableKind::OrbEvent:
     case ReliableKind::UfoEvent:
+    case ReliableKind::CheatResult:
+    case ReliableKind::PryState:
+    case ReliableKind::DingusFound:
+    case ReliableKind::BucketState:
+    case ReliableKind::BuildingSnapshot:
+    case ReliableKind::BuildingState:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

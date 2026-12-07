@@ -21,6 +21,7 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -65,11 +66,9 @@ constexpr float kReachCm = 800.f;  // a sender's puppet from its ATV, when it is
 constexpr N::IntentBudget kBudget{4.0f, 4.0f};
 constexpr size_t kMaxPending = 8;
 constexpr int kMaxModules = 16;
-constexpr const wchar_t* kCanClass = L"prop_gascan_C";
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
 constexpr const wchar_t* kBatteryClass = L"prop_atvcarbattery_C";
 constexpr const wchar_t* kUpgradeClass = L"prop_atvUpgrade_C";
-constexpr uint32_t kToolboxUses = 10;   // prop_toolbox_C's `fixes` default; its hold record carries none, so the class's bound
 constexpr uint32_t kModuleUses = 1;     // a module is consumed by its fit
 
 struct Slot {
@@ -90,7 +89,7 @@ constexpr uint8_t kReasons = 11;   // atv_host_reason::kOk .. kFull
 struct Counts {
     uint32_t accepted[8] = {};   // by request op
     uint32_t refused[kReasons] = {};   // by atv_host_reason
-    uint32_t parked = 0, noKey = 0, refunded = 0;
+    uint32_t parked = 0, noKey = 0, refunded = 0, unreadUses = 0;
 };
 Counts g_n;
 
@@ -251,24 +250,55 @@ void Applied(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& 
 
 // Fuelling: fuelUp's own body is fuel += the gain, and the empty mark cleared when the tank rose.
 uint8_t Refuel(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& key, void* atv, const H::Vitals& v) {
-    if (!JudgeOff() && !coop::hand_item::HeldClassIs(slot, kCanClass)) return why::kNoItem;
-    // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave; the host's copy
-    // of that can is the hand mirror, which carries no amount, so the bound is the tank's room, as the chipper's.
+    if (!JudgeOff() && !coop::hand_item::SenderHasGasCan(slot)) return why::kNoItem;
+    // The client's copy ran the pour as the game wrote it, so the amount is the fuel its own can gave. A carried can is the
+    // host's own copy of a prop, and bounds it; a can in the hand is the holder's own and is bounded by the tank's room alone
+    // (hand_item::CarriedGasCanContent says why). The judge's red arm (atv_judge_off) skips the can's checks as it skips the can.
+    float add = p.amount;
+    float content = 0.f;
+    if (!JudgeOff() && coop::hand_item::CarriedGasCanContent(slot, content)) {
+        if (!(content > 0.f)) return why::kNoItem;
+        add = std::fmin(add, content);
+    }
     const float room = kMax - v.fuel;
     if (!(room > 0.f)) return why::kFull;
+    const float taken = std::fmin(add, room);
     {
         H::ApplyScope applying;
-        A::SetFuel(atv, v.fuel + std::fmin(p.amount, room));
+        A::SetFuel(atv, v.fuel + taken);
         A::SetEmpty(atv, false);
     }
     Applied(s, slot, p, key, atv, v, "refuelled");
     return why::kOk;
 }
 
+// The uses a repair item's class gives: its `fixes` default (prop_toolbox_C's, or a subclass's own).
+bool FixesOf(const std::wstring& cls, uint32_t& uses) {
+    int32_t fixes = 0;
+    if (!ue_wrap::prop_use::ReadClassFixes(cls.c_str(), fixes) || fixes <= 0) return false;
+    uses = static_cast<uint32_t>(fixes);
+    return true;
+}
+
 // Repairing: toolboxFix's own body is health := 100 and the broken mark cleared, then the game's updHealth.
 uint8_t Repair(N::Session& s, uint8_t slot, const Payload& p, const std::wstring& key, void* atv, const H::Vitals& v) {
-    // The toolbox spends itself in the verb, so the hand may be empty again by now: the last class held counts, once.
-    if (!JudgeOff() && !coop::hand_spend::Spend(slot, kToolboxClass, kToolboxUses)) return why::kNoItem;
+    // The toolbox spends itself in the verb, so the hand may be empty again by now: the last class held counts, by the
+    // uses its own class gives (the toolbox's ten, the duct tape's one: prop_ducttape_C is a toolbox with its own `fixes`).
+    // The drill's red (held_class_exact) spends the plain toolbox alone. Item classes are hard imports of the game's list_props
+    // datatable (SoftObjectPathsCount 0, each item class and its default object imported), loaded at boot on every peer, so the
+    // host lists a held toolbox kind.
+    if (!JudgeOff()) {
+        bool unread = false;
+        uint32_t toolboxUses = 0;
+        const bool spent = coop::hand_item::HeldClassExactForDrill()
+                               ? FixesOf(kToolboxClass, toolboxUses) && coop::hand_spend::Spend(slot, kToolboxClass, toolboxUses)
+                               : coop::hand_spend::SpendA(slot, kToolboxClass, &FixesOf, unread);
+        if (unread) {
+            ++g_n.unreadUses;
+            g_refusals.Note(slot, "a repair whose held class's uses do not read", Clock::now());
+        }
+        if (!spent) return why::kNoItem;
+    }
     if (!(std::floor(v.health) < kMax)) return why::kFull;
     {
         H::ApplyScope applying;
@@ -495,11 +525,11 @@ void OnDisconnect() {
     uint32_t accepted = 0, refused = 0;
     for (uint32_t n : g_n.accepted) accepted += n;
     for (uint32_t n : g_n.refused) refused += n;
-    if (accepted || refused || g_n.parked || g_n.noKey)
+    if (accepted || refused || g_n.parked || g_n.noKey || g_n.unreadUses)
         UE_LOGI("atv_host: session end -- host requests accepted=%u (refuel %u repair %u fit %u takeoff %u battery in %u "
-                "battery out %u) refused=%u parked=%u refunded=%u; no key=%u", accepted, g_n.accepted[op::kRefuel],
+                "battery out %u) refused=%u parked=%u refunded=%u; no key=%u; unread uses=%u", accepted, g_n.accepted[op::kRefuel],
                 g_n.accepted[op::kRepair], g_n.accepted[op::kFit], g_n.accepted[op::kTakeoff],
-                g_n.accepted[op::kBatteryIn], g_n.accepted[op::kBatteryOut], refused, g_n.parked, g_n.refunded, g_n.noKey);
+                g_n.accepted[op::kBatteryIn], g_n.accepted[op::kBatteryOut], refused, g_n.parked, g_n.refunded, g_n.noKey, g_n.unreadUses);
     g_n = Counts{};
     g_refusals.Clear();
     g_holdKey.clear();

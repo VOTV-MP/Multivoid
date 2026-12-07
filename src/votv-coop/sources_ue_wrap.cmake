@@ -14,10 +14,12 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/reflection_call.cpp
     src/ue_wrap/core/uobject_listeners.cpp
     src/ue_wrap/core/object_index.cpp
+    src/ue_wrap/core/class_cache.cpp
     src/ue_wrap/core/class_reask.cpp
     src/ue_wrap/core/reflection_dispatch.cpp
     src/ue_wrap/core/reflection_props.cpp
     src/ue_wrap/core/asset_load.cpp
+    src/ue_wrap/core/object_path.cpp
     src/ue_wrap/core/class_resolve.cpp
     src/ue_wrap/core/engine_heap.cpp
     src/ue_wrap/core/hook.cpp
@@ -89,6 +91,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/lightswitch.cpp
     src/ue_wrap/devices/garage.cpp
     src/ue_wrap/devices/appliance.cpp
+    src/ue_wrap/devices/oven_screen.cpp
     src/ue_wrap/devices/coffee.cpp
     src/ue_wrap/devices/cremator.cpp
     src/ue_wrap/devices/power_control.cpp
@@ -97,6 +100,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/atv.cpp
     src/ue_wrap/devices/cargo_lift.cpp
     src/ue_wrap/devices/atv_condition.cpp
+    src/ue_wrap/devices/atv_parts.cpp
     src/ue_wrap/devices/drone.cpp
     src/ue_wrap/devices/drone_console.cpp
     src/ue_wrap/devices/windturbine.cpp
@@ -105,6 +109,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/radio_tower.cpp
     src/ue_wrap/desk/device_screen.cpp
     src/ue_wrap/desk/space_renderer.cpp
+    src/ue_wrap/desk/analog_desk.cpp
     src/ue_wrap/desk/console_desk.cpp
     src/ue_wrap/desk/desk_short.cpp
     src/ue_wrap/desk/comp_pane.cpp
@@ -136,7 +141,13 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/swinger.cpp
     src/ue_wrap/actors/broom.cpp
     src/ue_wrap/actors/fire_extinguisher.cpp
+    src/ue_wrap/actors/miner.cpp
+    src/ue_wrap/actors/bucket.cpp
+    src/ue_wrap/actors/dingus.cpp
+    src/ue_wrap/actors/item_spawn.cpp
     src/ue_wrap/actors/woodchipper.cpp
+    src/ue_wrap/actors/generator_portable.cpp
+    src/ue_wrap/actors/gas_can.cpp
     src/ue_wrap/actors/chip_pile.cpp
     src/ue_wrap/engine/engine_pawn.cpp
     src/ue_wrap/engine/engine_physics.cpp
@@ -156,11 +167,15 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/desk/meadow_store.cpp
     src/ue_wrap/desk/saved_signals.cpp
     src/ue_wrap/actors/puppet.cpp
+    src/ue_wrap/actors/character_base.cpp
     src/ue_wrap/actors/character_floor.cpp
     src/ue_wrap/actors/puppet_spawn.cpp
     src/ue_wrap/actors/kerfur.cpp
+    src/ue_wrap/actors/kerfur_dress.cpp
     src/ue_wrap/actors/kerfus.cpp
     src/ue_wrap/actors/zombie.cpp
+    src/ue_wrap/actors/custom_wall.cpp
+    src/ue_wrap/actors/nail.cpp
     src/ue_wrap/actors/fossilhound.cpp
     src/ue_wrap/actors/geom_octa.cpp
     src/ue_wrap/actors/int_objects.cpp
@@ -171,6 +186,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/world/order_economy.cpp
     src/ue_wrap/world/store_catalog.cpp
     src/ue_wrap/world/weapon_catalog.cpp
+    src/ue_wrap/world/physsound_table.cpp
     src/ue_wrap/actors/prop.cpp
     src/ue_wrap/actors/ambient_creature.cpp
     src/ue_wrap/actors/prop_keys.cpp
@@ -178,6 +194,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/prop_gather.cpp
     src/ue_wrap/actors/spawner_stamp.cpp
     src/ue_wrap/actors/prop_events.cpp
+    src/ue_wrap/actors/prop_pry.cpp
     src/ue_wrap/actors/prop_use.cpp
     src/ue_wrap/actors/snack.cpp
     src/ue_wrap/actors/prop_fire.cpp

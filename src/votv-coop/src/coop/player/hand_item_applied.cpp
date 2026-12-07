@@ -6,10 +6,16 @@
 
 #include "coop/player/hand_item.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/player/hand_history.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/remote_prop.h"
+#include "ue_wrap/actors/gas_can.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
 
 #include <cstring>
 #include <cwchar>
@@ -125,10 +131,53 @@ bool HeldClassIs(uint8_t slot, const wchar_t* cls) {
     return h.has && ::_wcsicmp(h.cls.c_str(), cls) == 0;
 }
 
+bool ClassNameIsA(const std::wstring& name, const wchar_t* base) {
+    if (!base || name.empty()) return false;
+    if (::_wcsicmp(name.c_str(), base) == 0) return true;
+    void* cls = ue_wrap::object_index::ClassByName(name.c_str());
+    for (int hops = 0; cls && hops < 16; ++hops, cls = ue_wrap::reflection::SuperStructOf(cls))
+        if (ue_wrap::reflection::NameEquals(ue_wrap::reflection::NameOf(cls), base)) return true;
+    return false;
+}
+
+bool HeldClassIsA(uint8_t slot, const wchar_t* base) {
+    if (slot >= coop::players::kMaxPeers || !base) return false;
+    const SlotHand& h = g_hands[slot];
+    return h.has && ClassNameIsA(h.cls, base);
+}
+
+bool SenderHasGasCan(uint8_t slot) {
+    static const bool exact = coop::config::ResolveFlag(::coop::config_registry::rows::gascan_exact_class);
+    constexpr const wchar_t* kCanClass = L"prop_gascan_C";
+    if (exact) return HeldClassIs(slot, kCanClass);
+    return HeldClassIsA(slot, kCanClass) || coop::remote_prop::CarriesClassA(slot, kCanClass);
+}
+
+bool CarriedGasCanContent(uint8_t slot, float& content) {
+    constexpr const wchar_t* kCanClass = L"prop_gascan_C";
+    if (HeldClassIsA(slot, kCanClass)) return false;   // a held can's content is the holder's own: see the header
+    void* const carried = coop::remote_prop::CarriedActorOfClassA(slot, kCanClass);
+    return carried && ue_wrap::gas_can::ReadAmount(carried, content);
+}
+
 bool LastHeldClassIs(uint8_t slot, const wchar_t* cls) {
     if (slot >= coop::players::kMaxPeers || !cls) return false;
     const SlotHand& h = g_hands[slot];
     return !h.lastCls.empty() && ::_wcsicmp(h.lastCls.c_str(), cls) == 0;
+}
+
+bool LastHeldClassIsA(uint8_t slot, const wchar_t* base) {
+    if (slot >= coop::players::kMaxPeers || !base) return false;
+    return ClassNameIsA(g_hands[slot].lastCls, base);
+}
+
+std::wstring LastHeldClass(uint8_t slot) {
+    return slot < coop::players::kMaxPeers ? g_hands[slot].lastCls : std::wstring();
+}
+
+bool HeldClassExactForDrill() {
+    static const bool exact = coop::config::ResolveFlag(coop::config_registry::rows::held_class_exact);
+    return exact;
 }
 
 void PayOwed(coop::net::Session& session) {
@@ -173,6 +222,12 @@ std::wstring HeldItem(uint8_t slot) {
     if (slot >= coop::players::kMaxPeers) return {};
     const SlotHand& h = g_hands[slot];
     return h.has ? h.item : std::wstring();
+}
+
+std::wstring HeldClass(uint8_t slot) {
+    if (slot >= coop::players::kMaxPeers) return {};
+    const SlotHand& h = g_hands[slot];
+    return h.has ? h.cls : std::wstring();
 }
 
 }  // namespace coop::hand_item

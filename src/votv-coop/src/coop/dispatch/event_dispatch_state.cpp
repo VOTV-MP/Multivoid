@@ -14,8 +14,10 @@
 #include "coop/items/player_inventory_sync.h"  // the inventory blob receiver
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
+#include "coop/interactables/grime_judge.h"  // CLIENT->HOST a grime fall ask, judged before the lane
 #include "coop/interactables/grime_sync.h"
 #include "coop/interactables/interactable_sync.h"
+#include "coop/interactables/oven_repair_judge.h"  // CLIENT->HOST an oven repair ask, judged before the channel
 #include "coop/interactables/cord_sync.h"
 #include "coop/interactables/swinger_join_pose.h"  // HOST->CLIENT an open lid's rest place
 #include "coop/creatures/kerfur_convert_client.h"
@@ -48,7 +50,7 @@ bool HandleStateEvent(net::Session& session,
     case net::ReliableKind::ContainerState:
     case net::ReliableKind::GarageDoorState:
     case net::ReliableKind::ApplianceState:
-    case net::ReliableKind::OvenRepairState:    // the oven's repair, one way
+    case net::ReliableKind::OvenRepairState:    // the oven's repair: the host's state to the clients, a client's ask to the host
     case net::ReliableKind::LightGroupState:    // the light group's active flag, host-authored
     case net::ReliableKind::CameraActiveState:  // a security camera's active bit, host-authored
     case net::ReliableKind::CameraLightState:   // a security camera's spotlight bit, host-authored
@@ -59,9 +61,9 @@ bool HandleStateEvent(net::Session& session,
         // cameras, the pollution host authority prevents. The host's receive edge refuses a client's
         // copy (client_authorship.h), and the host relays none of them, so here they come from the host.
         // A peer toggled a keyed interactable (a light switch, a container lid, a garage, an
-        // appliance, a locker) or repaired an oven, or the host moved a door or a light group. On a symmetric kind any
+        // appliance, a locker), or the host moved a door or a light group or repaired an oven. On a symmetric kind any
         // peer can send, and the host relays a client-originated edge to the other clients before
-        // this drain runs. interactable_sync
+        // this drain runs; an oven is not relayed: a client's repair is an ask the host judges and sends itself. interactable_sync
         // routes by kind to the right channel, resolves the instance by key and applies
         // idempotently on the game thread, echo-suppressed. The keypad is not here; it carries a
         // richer payload.
@@ -83,6 +85,12 @@ bool HandleStateEvent(net::Session& session,
             (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
+        // A client's OvenRepairState is an ask: the host's judge takes it before the oven channel, whose receive would
+        // park an unresolved key and apply it unjudged.
+        if (msg.kind == net::ReliableKind::OvenRepairState && session.role() == net::Role::Host) {
+            coop::oven_repair_judge::OnAsk(session, p, senderSlot);
+            break;
+        }
         coop::interactable_sync::OnReliable(static_cast<uint16_t>(msg.kind), p, senderSlot);
         break;
     }
@@ -294,10 +302,11 @@ bool HandleStateEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::GrimeState: {
-        // The surface grime scalar. Symmetric cooperative cleaning keyed by a quantised world
-        // position (a grime decal is static); the host relays a client edge. The receiver applies
-        // the minimum and repaints. A decal wiped out of existence arrives on this same kind as a
-        // zero, which the minimum makes invisible; there is no separate destroy.
+        // The surface grime scalar, keyed by a quantised world position (a grime decal is static). A
+        // client's message is an ask the host's judge weighs and answers (it is not relayed); every
+        // message a client receives is the host's, which the lane applies as the minimum and
+        // repaints. A decal wiped out of existence arrives on this same kind as kGrimeGone, below
+        // every dirt, and the receiver destroys its own.
         if (msg.payloadLen < sizeof(net::KeyedScalarPayload)) {
             UE_LOGW("event_feed: GrimeState payload too short (%zu < %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::KeyedScalarPayload));
@@ -305,21 +314,23 @@ bool HandleStateEvent(net::Session& session,
         }
         net::KeyedScalarPayload gp{};
         std::memcpy(&gp, msg.payload, sizeof(gp));
-        // The value drives the material's shader parameter; guard NaN and negatives like the
-        // window.
-        if (!std::isfinite(gp.value) || gp.value < 0.0f) {
-            UE_LOGW("event_feed: GrimeState value=%.3f invalid -- dropping", gp.value);
-            break;
-        }
+        const uint8_t senderSlot =
+            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
+                ? static_cast<uint8_t>(msg.senderPeerSlot)
+                : static_cast<uint8_t>(0xFF);
+        // The value drives the material's shader parameter, and the host relays a client's byte for byte, so every
+        // receiver bounds it: the ended mark, or a dirt the game can hold (grime_sync::AdmitValue counts a refusal).
+        if (!coop::grime_sync::AdmitValue(gp.value, senderSlot)) break;
         if (gp.adopt != 0 && gp.adopt != 1) {  // consistency with WindowCleanState's guard
             UE_LOGW("event_feed: GrimeState adopt=%u out of range -- dropping",
                     static_cast<unsigned>(gp.adopt));
             break;
         }
-        const uint8_t senderSlot =
-            (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
-                ? static_cast<uint8_t>(msg.senderPeerSlot)
-                : static_cast<uint8_t>(0xFF);
+        // A client's GrimeState is an ask: the host's judge takes it before the lane, whose receive would apply it unjudged.
+        if (session.role() == net::Role::Host) {
+            coop::grime_judge::OnAsk(session, gp, senderSlot);
+            break;
+        }
         coop::grime_sync::OnReliable(gp, senderSlot);
         break;
     }
@@ -614,7 +625,7 @@ bool HandleStateEvent(net::Session& session,
         coop::server_settings_sync::HandleServerSetting(msg);
         break;
     case net::ReliableKind::PermissionGrants:
-        // This machine's own local dev grants, from the host; the module checks length and count,
+        // This machine's own projected grants, from the host; the module checks length and count,
         // and a client's copy is refused at the host's receive edge. coop::session::grants_sync.
         coop::session::grants_sync::HandleGrants(session, msg);
         break;

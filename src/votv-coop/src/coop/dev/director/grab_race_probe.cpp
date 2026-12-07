@@ -100,6 +100,7 @@ void* PickTarget(void* player, std::wstring& outKey) {
     float bestD = 1e30f;
     for (const auto& e : all) {
         void* a = e.actor;
+        if (e.lane != coop::prop_key_index::Lane::Prop) continue;  // the prop reads below are for a prop
         if (!a || !R::IsLive(a) || !coop::prop_hold_claim::IsArbitrated(a)) continue;
         if (ue_wrap::prop::IsFrozen(a) || ue_wrap::prop::IsStatic(a) || ue_wrap::prop::IsHeavy(a)) continue;
         ue_wrap::prop_gather::HoldFacts hf{};

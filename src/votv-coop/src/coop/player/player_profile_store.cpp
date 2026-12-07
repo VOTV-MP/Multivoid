@@ -3,12 +3,15 @@
 #include "coop/player/player_profile_store.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/config/config.h"   // the seams drill's red arm
+#include "coop/config/config_registry.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/net/blob_chunks.h"  // Fnv64, the file's integrity hash
 #include "coop/save/save_transfer.h"  // HostSlot, the world the profiles belong to
 #include "coop/session/player_handshake.h"  // IsValidGuid
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/paths.h"
 
 #include <algorithm>
@@ -49,9 +52,14 @@ std::wstring g_setSlot;
 // that world is as old as its save, so the profiles to go with it are the files', not the ones
 // held from the world before.
 uint32_t g_heldForSerial = 0;
+
+// The consumers of a new world (SubscribeWorldChanged); added once at install, game thread.
+WorldChangedFn g_worldSubs[kMaxWorldSubscribers];
+
 void DropHeldOfAnotherWorld() {
     const uint32_t serial = coop::save_transfer::HostSlotSerial();
     if (serial == g_heldForSerial) return;
+    UE_ASSERT_GAME_THREAD("player_profile::DropHeldOfAnotherWorld");
     if (!g_held.empty())
         UE_LOGI("player_profile: another world was loaded to host -- %zu held profile(s) of the "
                 "previous one dropped", g_held.size());
@@ -59,6 +67,11 @@ void DropHeldOfAnotherWorld() {
     g_quarantined.clear();
     g_setSlot = coop::save_transfer::HostSlot();
     g_heldForSerial = serial;
+    // The seams drill's red arm (never set): the new world is not announced.
+    static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "world";
+    if (redSkips) return;
+    for (const WorldChangedFn fn : g_worldSubs)
+        if (fn) fn(serial);
 }
 
 // <mod data dir>/coop_players/<slot>, empty if a piece is missing. The slot name is the game's and
@@ -339,18 +352,29 @@ std::string NickForJson(const std::wstring& nick) {
     return s;
 }
 
-bool Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson) {
-    if (!coop::player_handshake::IsValidGuid(guid)) return false;
+bool SubscribeWorldChanged(WorldChangedFn fn) {
+    UE_ASSERT_GAME_THREAD("player_profile::SubscribeWorldChanged");
+    if (!fn) return false;
+    for (WorldChangedFn& s : g_worldSubs) {
+        if (s == fn) return true;
+        if (!s) { s = fn; return true; }
+    }
+    UE_LOGW("player_profile: the world-changed table is full (%zu) -- the subscriber is refused", kMaxWorldSubscribers);
+    return false;
+}
+
+PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson) {
+    if (!coop::player_handshake::IsValidGuid(guid)) return PutOutcome::InvalidGuid;
     DropHeldOfAnotherWorld();
-    if (g_quarantined.count(guid)) return false;
+    if (g_quarantined.count(guid)) return PutOutcome::Quarantined;
     const uint64_t hash = coop::blob_chunks::Fnv64(blob);
     Held& h = g_held[guid];
-    if (h.hash == hash && h.blob == blob) return false;
+    if (h.hash == hash && h.blob == blob) return PutOutcome::Same;
     h.blob = std::move(blob);
     h.nick = nickJson;
     h.hash = hash;
     h.changed = true;
-    return true;
+    return PutOutcome::Stored;
 }
 
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {

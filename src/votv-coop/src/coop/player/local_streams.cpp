@@ -11,15 +11,18 @@
 #include "coop/element/registry.h"          // EidForActor: the keyed eid of the released prop
 #include "coop/interactables/interactable_sync.h"  // ContainerKey: a dragged swinger's portable key
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/kerfur_entity.h"  // GetKerfurMirrorEidForActor, the held kerfur prop's eid
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"     // the hotbar hand-item axis
 #include "coop/player/players_registry.h"
+#include "coop/player/pose_bases.h"     // the base a pose names
 #include "coop/player/skin_effects.h"  // own-body step FX at the wire-pose stride
 #include "coop/props/trash_channel.h"   // CtxForEid, the trash sync-time context
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_drive_host.h"    // Coast: the host's own throw streams to rest
+#include "coop/props/prop_drive_join.h"    // Owe: what a constraint ties to a prop the host takes joins its drive
 #include "coop/props/prop_hold_claim.h"    // AdmitLocalGrab, IsOwnHoldRefused: one hold per keyed prop
 #include "coop/props/prop_syncer.h"        // Claim: a dragged swinger's parent prop
 #include "coop/props/prop_throw.h"        // ThrowSeqFor: a release of a prop the game's throw launched
@@ -116,6 +119,10 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     if (ue_wrap::puppet::ReadCharacterIsFalling(local)) {
         out.stateBits |= coop::net::kStateBitInAir;
     }
+    // The crouch bit: a crouched player's own steps come at twice the rate (its graph's x2.0), so a puppet's do too.
+    // [dev red] crouch_bit_off: the bit is never set, so the puppet steps at the standing stride.
+    static const bool crouchBitOff = coop::config::ResolveFlag(coop::config_registry::rows::crouch_bit_off);
+    if (!crouchBitOff && ue_wrap::puppet::ReadCharacterIsCrouched(local)) out.stateBits |= coop::net::kStateBitCrouched;
     // The ragdoll bit: isRagdoll is the AnimBP gate every ragdoll cause flips (the C key, an
     // exhaustion faint, a KO), synced as a display flag so the puppet flops on the other screens; a
     // death is excluded by `dead`. One wrapper read.
@@ -164,6 +171,8 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
                     out.healthFrac, out.foodFrac, out.sleepFrac);
         }
     }
+    // What the player stands on, when it is a registered mover: the offset a receiver rides its puppet by. Also zeroes the pad.
+    coop::pose_bases::FillBase(local, out);
     return true;
 }
 
@@ -366,16 +375,21 @@ void SendHeldRelease(coop::net::Session& session) {
                 coop::element::quiescence_drain::SupersedePosCorrection(heldEid, "own release");
         }
     }
-    // The host's own throw of a prop it held: its copy flies on, and the driven-prop stream follows it to rest so every
-    // mirror lands where the host does. Opened after the hold state clears (a prop in a hand opens no row); a client's
-    // throw is the thrower's to stream, elected by the host.
-    void* const thrown = (throwSeq != 0 && g_lastHeldProp.Alive()) ? g_lastHeldProp.Raw() : nullptr;
+    // The host's own release of a prop it held, thrown or let go: its copy flies or falls on, and the driven-prop
+    // stream follows it to rest so every mirror lands where the host does. Opened after the hold state clears (a prop
+    // in a hand opens no row); a client's throw is the thrower's to stream, elected by the host.
+    // A let-go trash piece or swinger is left to its own lane.
+    void* const released = g_lastHeldProp.Alive() ? g_lastHeldProp.Raw() : nullptr;
+    const bool plainLetGo = throwSeq == 0 && !isTrashEid && !g_heldSwinger;
     g_lastHeldProp.Reset();
     g_lastHeldKey = {};
     g_heldSwinger = false;
     g_coasting = false;
     g_lastHeldEid = coop::element::kInvalidId;  // the cached held eid goes with the release
-    if (thrown && session.role() == coop::net::Role::Host) coop::prop_drive_host::Coast(thrown, "throw");
+    if (released && session.role() == coop::net::Role::Host) {
+        if (throwSeq != 0) coop::prop_drive_host::Coast(released, "throw");
+        else if (plainLetGo) coop::prop_drive_host::CoastLetGo(released, "release");
+    }
 }
 
 }  // namespace
@@ -433,7 +447,8 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
           // sample it just read.
           coop::skin_effects::TickStride(
               local, ue_wrap::FVector{mine.x, mine.y, mine.z}, mine.speed,
-              (mine.stateBits & coop::net::kStateBitInAir) == 0);
+              (mine.stateBits & coop::net::kStateBitInAir) == 0,
+              (mine.stateBits & coop::net::kStateBitCrouched) != 0);
       }
     }
 
@@ -520,6 +535,8 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
         // the same pipeline identified by eid (key None), renders as the bare dirtball, floats in
         // front of the puppet through this stream and gets physics on release.
         if (heldActor != g_lastHeldProp.Raw()) {
+            static const bool s_handOff = coop::config::ResolveEnum(coop::config_registry::rows::constraint_join_off) == "hand";
+            if (!s_handOff) coop::prop_drive_join::Owe(heldActor, "host hand");  // host only; once per take; red arm: constraint_join_off
             // A swinger let go and still coasting (or held) when another item is taken: its release goes
             // out now, with its own hold's generation, key and eid, before this edge replaces them.
             if (g_heldSwinger && g_lastHeldProp.Raw()) SendHeldRelease(session);

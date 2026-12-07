@@ -385,8 +385,16 @@ Judged JudgeSnack(const Row& row, EL::ElementId eid, const Baseline& base, std::
 }  // namespace
 
 const Phase& Snack() {
-    static const Phase p{"snack", kRows, sizeof(kRows) / sizeof(kRows[0]), &JudgeSnack};
+    static const Phase p{.name = "snack", .rows = kRows, .count = sizeof(kRows) / sizeof(kRows[0]), .judge = &JudgeSnack};
     return p;
+}
+
+// A row by its name, for a phase that runs the same act. A name this table does not hold answers null: the caller's phase
+// says INVALID naming it, and no other row stands in.
+const Row* SnackRow(const char* name) {
+    for (const Row& r : kRows)
+        if (std::strcmp(r.name, name) == 0) return &r;
+    return nullptr;
 }
 
 std::string SnackCopyNow(void* mirror) {

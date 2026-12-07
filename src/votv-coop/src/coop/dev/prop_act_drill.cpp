@@ -9,6 +9,7 @@
 #include "coop/creatures/kerfur_entity.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_props.h"
+#include "coop/dev/seams_drill.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -41,14 +42,19 @@
 namespace coop::dev::prop_act_drill {
 using namespace detail;
 
+namespace {
+// The phase this session runs, resolved by Install once the config is loaded and cleared by OnDisconnect. Empty before
+// Install: every reader says "not armed" until then.
+std::string g_phase;
+// True once Install found a phase with steps: Tick's whole off path is this one load.
+bool g_armed = false;
+}  // namespace
+
 namespace detail {
 
 uint64_t NowMs() { return ::GetTickCount64(); }
 
-const std::string& PhaseName() {
-    static const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::prop_act_drill);
-    return v;
-}
+const std::string& PhaseName() { return g_phase; }
 
 // The lines the two peers say to each other in the lobby chat.
 std::string ReadyHead(const Row& r) { return std::string(kTag) + " host " + r.name + " ready eid="; }
@@ -71,6 +77,11 @@ std::string EndedHead() { return std::string(kTag) + " host " + PhaseName() + " 
 void HostEnds(End e, const std::string& why) {
     RigSay(e, why);
     if (e != End::Pass) Say(EndedHead());
+}
+
+void HostVerdict(End e, const std::string& who, const std::string& prefix, const std::string& why) {
+    UE_LOGW("%s host %s %s -- %s%s", kTag, who.c_str(), e == End::Fail ? "FAIL" : "INVALID", prefix.c_str(), why.c_str());
+    HostEnds(e, prefix + why);
 }
 
 bool HostEnded() { return HostSaidLive(EndedHead(), nullptr); }
@@ -104,27 +115,20 @@ constexpr float kMinColumnCm = 20.f;     // a column whose floor is nearer than 
 constexpr float kNpcLiftCm = 60.f;       // a kerfur NPC is placed above the floor so its capsule clears it
 
 const Phase* ActivePhase() {
-    static const Phase* const p = PhaseName() == "honest" ? &Honest() : PhaseName() == "snack" ? &Snack() : nullptr;
-    return p;
+    return g_phase == "honest" ? &Honest() : g_phase == "snack" ? &Snack() : g_phase == "seams" ? &Seams()
+         : g_phase == "convert" ? &Convert() : nullptr;
 }
 
 // The race, depart and edge phases have no row table for the core: each runs its peers by itself.
-bool RaceArmed() {
-    static const bool v = PhaseName() == "race";
-    return v;
-}
-bool DepartArmed() {
-    static const bool v = PhaseName() == "depart";
-    return v;
-}
-bool EdgeArmed() {
-    static const bool v = PhaseName() == "edge";
-    return v;
-}
+bool RaceArmed() { return g_phase == "race"; }
+bool DepartArmed() { return g_phase == "depart"; }
+bool EdgeArmed() { return g_phase == "edge"; }
+// The seams drill's rejoined client (the rig's second life) runs its one line by itself.
+bool SeamsRejoined() { return g_phase == "seams" && coop::dev::seams_drill::SecondLife(); }
 
 // ---- host (judge) ------------------------------------------------------------------------------------------------
 
-enum class HStep : uint8_t { Arm, Spawn, Announce, Prep, AwaitGrab, AwaitDrive, AwaitDone, Judge, Done };
+enum class HStep : uint8_t { Arm, Spawn, Announce, Prep, AwaitGrab, AwaitDrive, AwaitDone, Judge, Finale, Done };
 HStep g_hstep = HStep::Arm;
 uint64_t g_hStepMs = 0, g_hNextMs = 0;
 uint64_t g_prepMs = 0;   // the row's hostPrep: when its first call ran, 0 before it
@@ -143,8 +147,7 @@ void HEnter(HStep s) {
 bool HExpired(uint64_t bound) { return NowMs() - g_hStepMs > bound; }
 
 void HostFail(const Row* row, const std::string& why) {
-    UE_LOGW("%s host %s FAIL -- %s%s%s", kTag, PhaseName().c_str(), row ? row->name : "", row ? ": " : "", why.c_str());
-    HostEnds(End::Fail, std::string(row ? row->name : "") + ": " + why);
+    HostVerdict(End::Fail, PhaseName(), row ? std::string(row->name) + ": " : std::string(), why);
     g_hstep = HStep::Done;
     SnackRestoreTilt();   // a beer tilted for the spill arm is put back as it was
 }
@@ -152,8 +155,7 @@ void HostFail(const Row* row, const std::string& why) {
 // A bound ran out with no event to decide on: the run measured nothing, so it is INVALID, never a verdict on the lane. The
 // phase stops as it does on a FAIL.
 void HostInvalid(const Row* row, const std::string& why) {
-    UE_LOGW("%s host %s INVALID -- %s%s%s", kTag, PhaseName().c_str(), row ? row->name : "", row ? ": " : "", why.c_str());
-    HostEnds(End::Invalid, std::string(row ? row->name : "") + ": " + why);
+    HostVerdict(End::Invalid, PhaseName(), row ? std::string(row->name) + ": " : std::string(), why);
     g_hstep = HStep::Done;
     SnackRestoreTilt();
 }
@@ -179,6 +181,7 @@ Baseline TakeBaseline(const Row& row, EL::ElementId eid, EL::ElementId eid2) {
     b.kerfurBound = eid != EL::kInvalidId && KE::GetKerfurIdForEid(eid) != EL::kInvalidId;
     b.snackApplied = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackApplied);
     b.snackEnded = PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::SnackEnded);
+    b.conversions = PAH::ConversionsRun();
     return b;
 }
 
@@ -235,7 +238,7 @@ void SayReady(const Row& row) {
     std::string line = ReadyHead(row) + std::to_string(Wire(g_eid));
     if (g_eid2 != EL::kInvalidId) line += " eid2=" + std::to_string(Wire(g_eid2));
     if (row.snack) line += SnackReadyTail(g_target.Get());
-    if (row.ends == Ends::Unpacked) UnpackHostReady();
+    if (SaysContents(row.ends)) UnpackHostReady();
     Say(line);
     UE_LOGI("%s host %s said ready: eid %u", kTag, row.name, Wire(g_eid));
     HEnter(row.grab ? HStep::AwaitGrab : HStep::AwaitDone);
@@ -295,12 +298,18 @@ void ResetStep() {
     SnackStepReset();
 }
 
+// The host's session, kept from its ticks: a phase that waits for a rejoin keeps its state through the last client's
+// departure (the session-wide reset runs then while the session lives on); only a stopped session ends it.
+const coop::net::Session* g_hostSession = nullptr;
+
 void HostTick(coop::net::Session* s, const Phase& ph) {
+    g_hostSession = s;
     if (g_hstep == HStep::Done) return;
     const uint64_t now = NowMs();
     if (now < g_hNextMs) return;
     g_hNextMs = now + kPollEveryMs;
-    if (g_hstep != HStep::Arm && !s->HasPeerConn(kClientSlot)) {
+    // A phase's finale may have the client leave and a new one be admitted (the seams and convert phases rejoin it).
+    if (g_hstep != HStep::Arm && g_hstep != HStep::Finale && !s->HasPeerConn(kClientSlot)) {
         HostFail(nullptr, "the client left before the verdict");
         return;
     }
@@ -325,6 +334,17 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         if (row.target == Target::Client) {
             // The client makes this step's target; the counters are taken now and the client acts on the line.
             SayReady(row);
+            return;
+        }
+        if (row.target == Target::Dropped) {
+            // The copy a client's drop put into the world is this step's target: the host spawns nothing.
+            void* const born = SeamsDroppedActor();
+            if (!born) {
+                HostFail(&row, "no copy born by the client's drop stood on the host");
+                return;
+            }
+            g_target.Set(born);
+            HEnter(HStep::Announce);
             return;
         }
         void* actor = nullptr;
@@ -407,7 +427,7 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         // The host's own events first: a snack's `settled` and an unpack's contents line, which the client decides on, and
         // the unpack's commit processed with no unpack, which ends the phase here.
         if (row.snack) SnackHostMarker(row, g_eid, g_base);
-        if (row.ends == Ends::Unpacked) {
+        if (SaysContents(row.ends)) {
             if (const char* why = UnpackHostWatch(row, g_eid, g_base)) {
                 HostFail(&row, why);
                 return;
@@ -441,6 +461,10 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
                 HEnter(HStep::Spawn);
                 return;
             }
+            if (ph.finale) {
+                HEnter(HStep::Finale);   // the phase says its own end
+                return;
+            }
             HostEnds(End::Pass, "all steps held");
             UE_LOGI("%s host %s PASS -- all %u steps held", kTag, ph.name, static_cast<unsigned>(ph.count));
             g_hstep = HStep::Done;
@@ -448,6 +472,9 @@ void HostTick(coop::net::Session* s, const Phase& ph) {
         }
         return;
     }
+    case HStep::Finale:
+        if (ph.finale(s, true)) g_hstep = HStep::Done;
+        return;
     case HStep::Done:
         return;
     }
@@ -552,19 +579,42 @@ const char* SpawnTarget(const Row& row, float extraCm, void** out) {
 }  // namespace detail
 
 void Install(coop::net::Session* s) {
-    if (!s || g_installed || PhaseName() == "off") return;
+    if (!s || g_installed) return;
+    // The session start calls this every pump tick, so the answer is latched whatever it is, off included (a resolve
+    // reads the environment and scans the ini): the config is read once per session, OnDisconnect clears the latch.
+    g_installed = true;
+    // The seams drill's own switch names its phase; the act drill's row names every other. Read here, after the config
+    // is loaded, and nowhere earlier.
+    const bool seamsSwitch = coop::config::ResolveFlag(::coop::config_registry::rows::seams_drill);
+    const std::string actRow = coop::config::ResolveEnum(::coop::config_registry::rows::prop_act_drill);
+    g_phase = seamsSwitch ? std::string("seams") : actRow;
+    if (g_phase == "off") return;
+    if (g_phase == "seams") {
+        if (const char* missing = SeamsMissingRow()) {
+            UE_LOGW("%s phase seams borrows the row '%s' and its table has none -- nothing will run", kTag, missing);
+            RigSay(End::Invalid, std::string("the seams phase borrows the row '") + missing + "' and its table has none");
+            return;
+        }
+    }
     if (!ActivePhase() && !RaceArmed() && !DepartArmed() && !EdgeArmed()) {
-        g_installed = true;
-        UE_LOGW("%s phase %s has no steps in this build -- nothing will run", kTag, PhaseName().c_str());
+        UE_LOGW("%s phase '%s' has no steps in this build -- nothing will run", kTag, g_phase.c_str());
+        RigSay(End::Invalid, "phase '" + g_phase + "' has no steps in this build (resolved from seams_drill=" +
+                                 (seamsSwitch ? "1" : "0") + ", prop_act_drill='" + actRow + "')");
         return;
     }
-    g_installed = true;
+    g_armed = true;
     UE_LOGI("%s armed: phase %s on the %s", kTag, PhaseName().c_str(),
             s->role() == coop::net::Role::Host ? "host" : "client");
     if (EdgeArmed()) EdgeInstall(s);
 }
 
 void Tick(coop::net::Session* s) {
+    if (!g_armed) return;   // off, unresolved or a phase with no steps: the one check of the off path
+    // The host's machine runs on across the rejoin; only the rejoined client's life is routed away.
+    if (SeamsRejoined()) {
+        if (s && s->role() != coop::net::Role::Host && s->connected()) SeamsRejoinedTick(s);
+        return;
+    }
     if (RaceArmed()) {
         if (!s) return;
         if (s->role() == coop::net::Role::Host) RaceHostTick(s);
@@ -590,16 +640,24 @@ void Tick(coop::net::Session* s) {
 }
 
 void OnDisconnect() {
+    // The host's last client leaving runs this reset while the session lives on: a phase whose finale has the client leave (the
+    // seams and convert phases) keeps its host machine, which outlives that departure. Only a session that has stopped ends it.
+    if (g_hstep == HStep::Finale && g_hostSession && g_hostSession->running()) return;
+    g_hostSession = nullptr;
     g_installed = false;
+    g_armed = false;
+    g_phase.clear();
     g_hstep = HStep::Arm;
     g_hStepMs = g_hNextMs = 0;
     g_hrow = 0;
     ResetStep();
     g_base = Baseline{};
     ClientReset();
+    SeamsFinaleReset();
     RaceReset();
     DepartReset();
     EdgeReset();
+    ConvertReset();
 }
 
 }  // namespace coop::dev::prop_act_drill

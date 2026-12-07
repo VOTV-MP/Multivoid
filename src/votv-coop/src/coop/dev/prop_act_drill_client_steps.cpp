@@ -8,6 +8,7 @@
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
+#include "coop/props/prop_drop_intent.h"
 
 #include "ue_wrap/actors/effects.h"
 #include "ue_wrap/core/log.h"
@@ -41,7 +42,8 @@ void StepAwaitContents(const Row& row, void* player, uint64_t now) {
         const size_t hostPoisoned = static_cast<size_t>(std::strtoul(said.c_str() + (said.find("poisoned=") == std::string::npos ? 0 : said.find("poisoned=") + 9), nullptr, 10));
         if (sentN == 0) {
             // The roll is over (its births are fixed when its spawn returned): nothing will arrive, so this is no pass.
-            ClientInvalid(row, row.foodContents ? "the MRE rolled no food contents"
+            ClientInvalid(row, row.ends == Ends::Converted ? "the conversion made no prop here: nothing was born on the host"
+                               : row.foodContents ? "the MRE rolled no food contents"
                                                 : "the first aid kit rolled nothing: its drop list is empty here");
             return;
         }
@@ -68,6 +70,31 @@ void StepAwaitContents(const Row& row, void* player, uint64_t now) {
             if (CExpired(kContentsBoundMs))
                 ClientInvalid(row, std::to_string(missing) + " of the host's " + std::to_string(sentN) +
                                        " contents stayed on a deferred bind that never ended");
+            return;
+        }
+        // The NPC lane's mirror of what the conversion minted (the notepad's Ariral): its EntitySpawn went out before the line,
+        // on the same Default lane, so a mirror missing with no bind waiting is lost.
+        const size_t npcAt = said.find("npcs=");
+        size_t npcListed = 0, npcMissing = 0, npcParked = 0;
+        for (const char* p = npcAt == std::string::npos ? "" : said.c_str() + npcAt + 5; *p;) {
+            char* end = nullptr;
+            const EL::ElementId id = static_cast<EL::ElementId>(std::strtoul(p, &end, 10));
+            if (end == p) break;
+            ++npcListed;
+            if (!EL::LiveActorOfType(id, EL::ElementType::Npc)) {
+                ++npcMissing;
+                if (coop::element::bind_wait::IsDeferred(id)) ++npcParked;
+            }
+            p = *end == ',' ? end + 1 : end;
+        }
+        if (npcMissing != npcParked) {
+            ClientFail(row, std::to_string(npcMissing - npcParked) + " of the host's " + std::to_string(npcListed) +
+                                " minted NPCs have no mirror here and no bind is waiting to make one");
+            return;
+        }
+        if (npcMissing != 0) {
+            if (CExpired(kContentsBoundMs))
+                ClientInvalid(row, std::to_string(npcMissing) + " minted NPCs stayed on a deferred bind that never ended");
             return;
         }
         if (!row.foodContents) {
@@ -143,6 +170,22 @@ void StepAwaitCopy(const Row& row, void* /*player*/, uint64_t now) {
             return;
         }
         return;
+}
+
+uint32_t g_intentsBefore = 0;
+
+void StepAwaitDrop(const Row& row, void* player, uint64_t now) {
+    if (now < g_cNextMs) return;
+    g_cNextMs = now + kPollEveryMs;
+    ue_wrap::engine::MainPlayerGrabState hand{};
+    const bool held = ue_wrap::engine::ReadMainPlayerGrabState(player, hand) && hand.holdingActor;
+    const bool sent = coop::prop_drop_intent::dev::IntentsSent() > g_intentsBefore;
+    if (held || !sent) {
+        if (CExpired(kDropBoundMs))
+            ClientInvalid(row, held ? "the hand never emptied after the drop" : "the drop's intent was never sent");
+        return;
+    }
+    ClientPass(row, "the game's drop ran, the hand is empty and the drop's intent is on the wire");
 }
 
 void StepAwaitUpright(const Row& row, void* player, uint64_t now) {

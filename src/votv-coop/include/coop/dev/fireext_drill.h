@@ -1,17 +1,16 @@
-// coop/dev/fireext_drill.h -- drill: a fire extinguisher taken off its wall mount (ini
-// fireext_drill=off|carry|short|client|join / env VOTVCOOP_FIREEXT_DRILL; BOTH peers).
+// coop/dev/fireext_drill.h -- drill: a fire extinguisher taken off its wall mount, and its foam (ini
+// fireext_drill=off|carry|short|client|join|runaway|spray|spray_join / env VOTVCOOP_FIREEXT_DRILL; BOTH peers).
 //
-// One peer acts, both watch. The actor walks to the nearest mounted extinguisher by the bot
-// director, turns the camera until the game's own trace takes it, and grabs it through the chain
-// the use key's release runs (playerGrabbed_pre, useAction, playerGrabbed). carry: the host, after
-// a client's join and join window, carries it some metres and lets go; the client runs the laptop
-// exit's setPropProps once on its carried copy, which the drive must re-latch. short: the host
-// lets go the moment it holds it, then re-sends the closed hold's pose for a moment, which every
-// receiver must drop. client: the client carries, the host watches. join: the host
-// takes it off while a joiner's captured world still loads. Each step waits on a state the actor
-// reads; the last prints `ACTOR DONE`, a refused one `INVALID` with its reason. The evidence is the
-// watch: each peer prints every extinguisher it has, then each move or change of its frozen,
-// mounted, thrusting or spraying bit, so the two logs name one key.
+// One peer acts, both watch. The actor walks to the nearest mounted extinguisher by the bot director and grabs it through the
+// use key's chain. carry: the host carries it and lets go; the client's setPropProps must not unseat the drive. short: the host
+// lets go at once and re-sends the closed hold's pose, which receivers drop. client: the client carries. join: the host takes
+// it off while a joiner loads. runaway: the host's damaged extinguisher runs away and the client's copy shows it and never
+// runs it; a fresh one over the client takes the client's damage, which asks the host: rig: VERDICT fireext-runaway (reds
+// fireext_claim_off, fireext_cancel_off, fireext_ask_off, fireext_thrust_say_off). spray and spray_join take no extinguisher
+// off a mount (fireext_drill_foam.cpp): a peer's spray puts out the other peer's copy of a fire (rig: VERDICT fireext-spray,
+// red fireext_mirror_ray_off), and a joiner is told a spray and a runaway that began before it joined, the client launched
+// by mp.py's --client-after (rig: VERDICT fireext-spray-join, red fireext_snapshot_off). Each step waits on a state the actor
+// reads; the last prints `ACTOR DONE`, a refused one `INVALID`. The watch prints every extinguisher and each change.
 
 #pragma once
 

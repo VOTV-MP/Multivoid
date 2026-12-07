@@ -15,7 +15,7 @@
 #include "coop/props/join_membership_sweep.h"// RecordSelfAuthored (a player's own prop is never divergence)
 #include "coop/props/prop_lifecycle.h"      // IsPerPlayerPropClass / IsWireSuppressedPropClass (the host gate)
 #include "coop/props/prop_save_data.h"
-#include "coop/props/prop_spawn_authoring.h" // BirthIsPlayerAuthored (the spawn menu / the toolgun)
+#include "coop/props/prop_spawn_authoring.h" // BirthIsPlayerAuthored (the spawn menu, the toolgun, the hacksaw, the pry)
 #include "coop/props/prop_drive_rules.h"    // kRestVelCmS: the floor under which a spawn is written no velocity
 #include "coop/props/prop_throw.h"          // ThrowSeqFor: the throw that launched a drained place
 #include "coop/props/prop_wire_parity.h"    // PhysFlagsOf, the one builder of a live prop's flags
@@ -44,6 +44,7 @@
 #include "coop/interactables/physmods_sync.h"   // the denied-birth reap
 #include "coop/interactables/server_upgrade_sync.h"  // the refused take-out's reap
 #include "coop/interactables/drive_payload_sync.h"  // NoteOwnDrive, NoteClientBrought: a drive a player brings into the world
+#include "coop/interactables/drive_rack_sync.h"  // NoteClientPlaced: a drive box a client placed
 #include "ue_wrap/desk/drive_chain.h"           // IsDriveClass whitelist
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"         // InstallPostHook (chains after host_spawn_watcher's)
@@ -69,6 +70,11 @@ namespace PT = coop::prop_element_tracker;
 // The throw arms' read of what the host gave a thrown copy at its spawn (|v| cm/s of the latest, 0 when none was written).
 uint32_t g_launches = 0;
 float    g_lastLaunch = 0.f;
+// CLIENT: the place and drop intents sent so far (the seams drill waits on it rising after a drop).
+uint32_t g_intentsSent = 0;
+
+// The consumers of the accepted births (SubscribeBirthAccepted); added once at install, game thread.
+BirthAcceptedFn g_birthSubs[kMaxBirthSubscribers];
 
 UE_FACT_FN(kRowFinishSpawningActor, "prop_drop_intent", L"GameplayStatics", L"FinishSpawningActor", Declared);
 
@@ -88,7 +94,7 @@ struct PendingPlace {
     // drop intent, since the client-extracted item's world actor is invisible to the host
     // otherwise (the fresh-birth whitelist covers only reel, module and drive births).
     bool    containerExtract = false;
-    // True when a PLAYER's own spawn verb -- the sandbox spawn menu or the toolgun -- was on the
+    // True when a PLAYER's own spawn verb -- the spawn menu, the toolgun, the hacksaw or a pry -- was on the
     // stack at the finish (coop/props/prop_spawn_authoring). Admitted at drain as an ordinary drop
     // intent: the class is whatever the catalog offered, so no whitelist can name it, and the
     // authorship is what makes it shared-world state rather than the per-peer churn every other
@@ -226,7 +232,7 @@ void OnClientFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
         // adopting the host's world.
         coop::join_membership_sweep::RecordSelfAuthored(actor);
         UE_LOGI("[PROP-DROP] CLIENT enqueued PLAYER-AUTHORED birth actor=%p cls='%ls' "
-                "(spawn menu, toolgun or hacksaw; admitted at drain, spared by the join sweep)",
+                "(spawn menu, toolgun, hacksaw or a pry; admitted at drain, spared by the join sweep)",
                 actor, R::ClassNameOf(actor).c_str());
     }
 }
@@ -360,9 +366,10 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
     // actor is indexed, which is what makes the store keyed by identity rather than by actor.
     // Until then this key is AWAITED: the host has just spawned a class-default copy, and
     // publishing that as canonical would overwrite the author's real state on the author's own
-    // machine.
-    if (!coop::prop_save_data::ApplyParked(actor, key))
-        coop::prop_save_data::ExpectRecordFor(actor, key, authorSlot);
+    // machine. The wait is set before a parked record applies, so a class gate asked from the park
+    // finds the author's wait, and the record's land clears it and publishes what the host then holds.
+    coop::prop_save_data::ExpectRecordFor(actor, key, authorSlot);
+    coop::prop_save_data::ApplyParked(actor, key);
     // A container's contents are not in its record: they come as the author's birth slice.
     coop::props::container_birth::ExpectBirthSlice(actor, authorSlot);
     return actor;
@@ -481,7 +488,7 @@ void Tick(coop::net::Session* session) {
         // and drive only) drops it at drain and the item never reaches the host's world. The host's
         // duplicate guard keeps the intent safe.
         //
-        // And a PLAYER-AUTHORED birth, the spawn menu and the toolgun. It cannot be a class row:
+        // And a PLAYER-AUTHORED birth, the spawn menu, the toolgun, the hacksaw and the pry. It cannot be a class row:
         // the menu is the whole catalog, and every class on it is also what the world's own
         // spawners, morphs and impacts make for themselves. What admits it is the authorship the
         // seam read off the VM's calling frame, which the world's own births do not carry. It is
@@ -558,9 +565,10 @@ void Tick(coop::net::Session* session) {
         p.rotYaw   = ue_wrap::NormalizeAxis(rot.Yaw);
         p.rotRoll  = ue_wrap::NormalizeAxis(rot.Roll);
         p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
-        session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
-                                         : coop::net::ReliableKind::PropDropIntent,
-                              &p, sizeof(p));
+        const bool sent = session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
+                                                           : coop::net::ReliableKind::PropDropIntent,
+                                                &p, sizeof(p));
+        if (sent && !freshBirth) ++g_intentsSent;   // only an intent the session took: a refused send is no announce to wait for
         // The prop's own save record behind the intent, same lane, same FIFO: the host respawns
         // this prop from the intent and would otherwise author a class-default copy -- a blank
         // tape, an empty disc -- and broadcast that as truth.
@@ -605,9 +613,25 @@ void NoteClientKeyedDestroy(const std::wstring& key) {
     }
 }
 
-void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& sent,
-                      uint8_t senderSlot) {
-    UE_ASSERT_GAME_THREAD("prop_drop_intent::OnPropDropIntent");
+bool SubscribeBirthAccepted(BirthAcceptedFn fn) {
+    UE_ASSERT_GAME_THREAD("prop_drop_intent::SubscribeBirthAccepted");
+    if (!fn) return false;
+    for (BirthAcceptedFn& s : g_birthSubs) {
+        if (s == fn) return true;
+        if (!s) { s = fn; return true; }
+    }
+    UE_LOGW("[PROP-DROP] the birth-accepted table is full (%zu) -- the subscriber is refused", kMaxBirthSubscribers);
+    return false;
+}
+
+namespace {
+
+// The host's apply of one intent: the bounds, the dup guard, the spawn, and the announce of an accepted birth. `source` says
+// which handler took the message; the apply is the same author for both.
+void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& sent, uint8_t senderSlot,
+                 BirthSource source) {
+    UE_ASSERT_GAME_THREAD(source == BirthSource::ReelEject ? "prop_drop_intent::OnReelEjectIntent"
+                                                           : "prop_drop_intent::OnPropDropIntent");
     if (session.role() != coop::net::Role::Host) return;   // host-authoritative (router also gates)
     // The velocity meets the throw bounds before the spawn is written it: clamped, or the intent refused when a float is not finite.
     coop::net::PropDropIntentPayload p = sent;
@@ -628,6 +652,8 @@ void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropInte
     void* actor = HostSpawnPlacedProp(p, cls, key, senderSlot);
     // A data drive the client brought in: its row, which only that client has, is the one the host takes for it.
     if (actor) coop::drive_payload_sync::NoteClientBrought(actor, senderSlot);
+    // A drive box the client placed (taken out of its inventory, its key parked at the pocket): the rack lane's restore.
+    if (actor) coop::drive_rack_sync::NoteClientPlaced(actor, key);
     if (actor) {
         UE_LOGI("[PROP-DROP] HOST spawned client-placed prop key='%ls' cls='%ls' slot=%u at (%.1f,%.1f,%.1f) throw seq %u "
                 "-- FinishSpawn watcher broadcasts it this tick",
@@ -636,7 +662,18 @@ void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropInte
         // element id (coop/props/prop_throw.h).
         const float at[3] = {p.locX, p.locY, p.locZ};
         if (p.throwSeq != 0) coop::prop_throw::NoteMark(key, senderSlot, p.throwSeq, at);
+        // The seams drill's red arm (never set): the birth is not announced.
+        static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "drop";
+        if (redSkips) return;
+        for (const BirthAcceptedFn fn : g_birthSubs)
+            if (fn) fn(senderSlot, source, key, cls, actor);
     }
+}
+
+}  // namespace
+
+void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& sent, uint8_t senderSlot) {
+    ApplyIntent(session, sent, senderSlot, BirthSource::DropIntent);
 }
 
 void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& p,
@@ -678,7 +715,7 @@ void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropInt
     for (float& v : birth.linVel) v = 0.f;
     for (float& v : birth.angVel) v = 0.f;
     birth.throwSeq = 0;
-    OnPropDropIntent(session, birth, senderSlot);  // same author: dup-guard + HostSpawnPlacedProp
+    ApplyIntent(session, birth, senderSlot, BirthSource::ReelEject);  // same author: dup-guard + HostSpawnPlacedProp
 }
 
 void Reset() {
@@ -697,6 +734,7 @@ void Reset() {
 namespace dev {
 void* LastClientPlaceSpawn() { return g_lastPlace.Get(); }
 uint32_t LaunchesApplied() { return g_launches; }
+uint32_t IntentsSent() { return g_intentsSent; }
 float LastAppliedLaunch() { return g_lastLaunch; }
 }  // namespace dev
 

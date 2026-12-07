@@ -5,10 +5,15 @@
 
 #include "coop/dev/hostile_drill_act.h"  // the take-or-use request arms
 #include "coop/dev/hostile_drill_atv.h"  // the ATV lanes' refusal arms
+#include "coop/dev/hostile_drill_bucket.h"  // the bucket verbs' ask arm
 #include "coop/dev/hostile_drill_chat.h"  // the chat arms
 #include "coop/dev/hostile_drill_coffee.h"  // the coffee lane's refusal arms
 #include "coop/dev/hostile_drill_cord.h"  // the cord link lane's refusal arms
+#include "coop/dev/hostile_drill_destroy.h"  // the destroy-by-eid arm
+#include "coop/dev/hostile_drill_dingus.h"  // the dingus found-report arm
+#include "coop/dev/hostile_drill_kdress.h"  // the Omega outfit ask and pat arm
 #include "coop/dev/hostile_drill_explosion.h"  // the explosion request lane's refusal arms
+#include "coop/dev/hostile_drill_grime.h"  // the grime judge's refusal, grant and hold arms
 #include "coop/dev/hostile_drill_hand.h"  // the hand-item class arm
 #include "coop/dev/hostile_drill_ignite.h"  // the salt rocket ignite lane's refusal arms
 #include "coop/dev/hostile_drill_latest.h"  // the keep-the-latest arm
@@ -57,11 +62,16 @@ Arm ArmOf() {
              : v == "act_notyet"          ? Arm::ActNotYet
              : v == "act_flood"           ? Arm::ActFlood
              : v == "act_flood_early"     ? Arm::ActFloodEarly
+             : v == "bad_destroy_eid" || v == "eid_type_off" ? Arm::BadDestroyEid
              : v.rfind("explosion_", 0) == 0 ? Arm::Explosion
              : v.rfind("ignite_", 0) == 0    ? Arm::Ignite
              : v.rfind("atv_", 0) == 0       ? Arm::Atv
              : v.rfind("cord_", 0) == 0      ? Arm::Cord
              : v.rfind("coffee_", 0) == 0    ? Arm::Coffee
+             : v.rfind("grime_", 0) == 0     ? Arm::Grime
+             : v == "dingus_report"          ? Arm::Dingus
+             : v == "kdress_ask"             ? Arm::Kdress
+             : v == "bucket_ask"             ? Arm::Bucket
                                           : Arm::Off;
     }();
     return a;
@@ -98,6 +108,38 @@ coffee::Arm CoffeeArmOf() {
     static const coffee::Arm a = ArmOf() == Arm::Coffee
         ? coffee::ArmOf(coop::config::ResolveEnum(::coop::config_registry::rows::hostile_drill))
         : coffee::Arm::None;
+    return a;
+}
+
+// The grime family's sub-arm, the same way.
+grime::Arm GrimeArmOf() {
+    static const grime::Arm a = ArmOf() == Arm::Grime
+        ? grime::ArmOf(coop::config::ResolveEnum(::coop::config_registry::rows::hostile_drill))
+        : grime::Arm::None;
+    return a;
+}
+
+// The dingus report arm, the same way.
+dingus::Arm DingusArmOf() {
+    static const dingus::Arm a = ArmOf() == Arm::Dingus
+        ? dingus::ArmOf(coop::config::ResolveEnum(::coop::config_registry::rows::hostile_drill))
+        : dingus::Arm::None;
+    return a;
+}
+
+// The Omega outfit arm, the same way.
+kdress::Arm KdressArmOf() {
+    static const kdress::Arm a = ArmOf() == Arm::Kdress
+        ? kdress::ArmOf(coop::config::ResolveEnum(::coop::config_registry::rows::hostile_drill))
+        : kdress::Arm::None;
+    return a;
+}
+
+// The bucket verbs' ask arm, the same way.
+bucket::Arm BucketArmOf() {
+    static const bucket::Arm a = ArmOf() == Arm::Bucket
+        ? bucket::ArmOf(coop::config::ResolveEnum(::coop::config_registry::rows::hostile_drill))
+        : bucket::Arm::None;
     return a;
 }
 
@@ -141,11 +183,16 @@ const char* ArmName() {
     case Arm::ActNotYet:         return "act_notyet";
     case Arm::ActFlood:          return "act_flood";
     case Arm::ActFloodEarly:     return "act_flood_early";
+    case Arm::BadDestroyEid:     return destroy::ArmName(destroy::Arm::BadDestroyEid);
     case Arm::Explosion:         return explosion::ArmName(ExplosionArmOf());
     case Arm::Ignite:            return ignite::ArmName(IgniteArmOf());
     case Arm::Atv:               return atv::ArmName(AtvArmOf());
     case Arm::Cord:              return cord::ArmName(CordArmOf());
     case Arm::Coffee:            return coffee::ArmName(CoffeeArmOf());
+    case Arm::Grime:             return grime::ArmName(GrimeArmOf());
+    case Arm::Dingus:            return dingus::ArmName(DingusArmOf());
+    case Arm::Kdress:            return kdress::ArmName(KdressArmOf());
+    case Arm::Bucket:            return bucket::ArmName(BucketArmOf());
     default:                     return "off";
     }
 }
@@ -209,11 +256,16 @@ bool TickFamilyHost(coop::net::Session* s) {
                                   : ArmOf() == Arm::RemoverFlood    ? remover::Arm::RemoverFlood
                                                                     : remover::Arm::None;
     const act::Arm actArm = ActArmOf();
+    const destroy::Arm destroyArm = ArmOf() == Arm::BadDestroyEid ? destroy::Arm::BadDestroyEid : destroy::Arm::None;
     const explosion::Arm explosionArm = ExplosionArmOf();
     const ignite::Arm igniteArm = IgniteArmOf();
     const atv::Arm atvArm = AtvArmOf();
     const cord::Arm cordArm = CordArmOf();
     const coffee::Arm coffeeArm = CoffeeArmOf();
+    const grime::Arm grimeArm = GrimeArmOf();
+    const dingus::Arm dingusArm = DingusArmOf();
+    const kdress::Arm kdressArm = KdressArmOf();
+    const bucket::Arm bucketArm = BucketArmOf();
     const chat::Arm chatArm = ArmOf() == Arm::ChatIllFormed ? chat::Arm::ChatIllFormed
                             : ArmOf() == Arm::ChatFlood     ? chat::Arm::ChatFlood
                                                             : chat::Arm::None;
@@ -222,12 +274,17 @@ bool TickFamilyHost(coop::net::Session* s) {
     else if (atvArm != atv::Arm::None)       atv::TickHostJudge(s, atvArm);
     else if (cordArm != cord::Arm::None)     cord::TickHostJudge(s, cordArm);
     else if (coffeeArm != coffee::Arm::None) coffee::TickHostJudge(s, coffeeArm);
+    else if (grimeArm != grime::Arm::None)   grime::TickHostJudge(s, grimeArm);
+    else if (dingusArm != dingus::Arm::None) dingus::TickHostJudge(s, dingusArm);
+    else if (kdressArm != kdress::Arm::None) kdress::TickHostJudge(s, kdressArm);
+    else if (bucketArm != bucket::Arm::None) bucket::TickHostJudge(s, bucketArm);
     else if (IsWalkArm())                    walk::TickHostJudge(s, WalkArmOf());  // host counts its own walks
     else if (handArm != hand::Arm::None)     hand::TickHostJudge(s, handArm);
     else if (latestArm != latest::Arm::None) latest::TickHostJudge(s, latestArm);
     else if (worldArm != world::Arm::None)   world::TickHostJudge(s, worldArm);
     else if (kerfurArm != kerfur::Arm::None) kerfur::TickHostJudge(s, kerfurArm);
     else if (removerArm != remover::Arm::None) remover::TickHostJudge(s, removerArm);
+    else if (destroyArm != destroy::Arm::None) destroy::TickHostJudge(s, destroyArm);
     else if (actArm != act::Arm::None)       act::TickHostJudge(s, actArm);
     else if (chatArm != chat::Arm::None)     chat::TickHostJudge(s, chatArm);
     else return false;
@@ -248,11 +305,16 @@ bool TickFamilyClient(coop::net::Session* s) {
                                   : ArmOf() == Arm::RemoverFlood    ? remover::Arm::RemoverFlood
                                                                     : remover::Arm::None;
     const act::Arm actArm = ActArmOf();
+    const destroy::Arm destroyArm = ArmOf() == Arm::BadDestroyEid ? destroy::Arm::BadDestroyEid : destroy::Arm::None;
     const explosion::Arm explosionArm = ExplosionArmOf();
     const ignite::Arm igniteArm = IgniteArmOf();
     const atv::Arm atvArm = AtvArmOf();
     const cord::Arm cordArm = CordArmOf();
     const coffee::Arm coffeeArm = CoffeeArmOf();
+    const grime::Arm grimeArm = GrimeArmOf();
+    const dingus::Arm dingusArm = DingusArmOf();
+    const kdress::Arm kdressArm = KdressArmOf();
+    const bucket::Arm bucketArm = BucketArmOf();
     const chat::Arm chatArm = ArmOf() == Arm::ChatIllFormed ? chat::Arm::ChatIllFormed
                             : ArmOf() == Arm::ChatFlood     ? chat::Arm::ChatFlood
                                                             : chat::Arm::None;
@@ -261,12 +323,17 @@ bool TickFamilyClient(coop::net::Session* s) {
     else if (atvArm != atv::Arm::None)       atv::TickClient(s, atvArm);
     else if (cordArm != cord::Arm::None)     cord::TickClient(s, cordArm);
     else if (coffeeArm != coffee::Arm::None) coffee::TickClient(s, coffeeArm);
+    else if (grimeArm != grime::Arm::None)   grime::TickClient(s, grimeArm);
+    else if (dingusArm != dingus::Arm::None) dingus::TickClient(s, dingusArm);
+    else if (kdressArm != kdress::Arm::None) kdress::TickClient(s, kdressArm);
+    else if (bucketArm != bucket::Arm::None) bucket::TickClient(s, bucketArm);
     else if (IsWalkArm())                    walk::TickClient(s, WalkArmOf());
     else if (handArm != hand::Arm::None)     hand::TickClient(s, handArm);
     else if (latestArm != latest::Arm::None) latest::TickClient(s, latestArm);
     else if (worldArm != world::Arm::None)   world::TickClient(s, worldArm);
     else if (kerfurArm != kerfur::Arm::None) kerfur::TickClient(s, kerfurArm);
     else if (removerArm != remover::Arm::None) remover::TickClient(s, removerArm);
+    else if (destroyArm != destroy::Arm::None) destroy::TickClient(s, destroyArm);
     else if (actArm != act::Arm::None)       act::TickClient(s, actArm);
     else if (chatArm != chat::Arm::None)     chat::TickClient(s, chatArm);
     else return false;
@@ -280,12 +347,17 @@ void OnDisconnectFamilies() {
     world::OnDisconnect();
     kerfur::OnDisconnect();
     remover::OnDisconnect();
+    destroy::OnDisconnect();
     act::OnDisconnect();
     explosion::OnDisconnect();
     ignite::OnDisconnect();
     atv::OnDisconnect();
     cord::OnDisconnect();
     coffee::OnDisconnect();
+    grime::OnDisconnect();
+    dingus::OnDisconnect();
+    kdress::OnDisconnect();
+    bucket::OnDisconnect();
     chat::OnDisconnect();
 }
 

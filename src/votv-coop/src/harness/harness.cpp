@@ -21,6 +21,7 @@
 #include "coop/dev/log_drill.h"  // [dev] the two-process log drill
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/props/constraint_ties.h"  // Install, posted at boot
 #include "coop/props/prop_key_index.h"  // Install, posted at boot
 #include "coop/dev/object_overlay.h"
 #include "coop/dev/ragdoll_bone_overlay.h"
@@ -28,6 +29,9 @@
 #include "coop/save/save_transfer.h"
 #include "coop/dev/spawn_menu_unlock.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
+#include "coop/dev/building_join_drill.h"  // the building join drill's signal clock, started at boot
+#include "coop/dev/building_state_drill.h"  // the building state drill's signal clock and mark op
+#include "coop/dev/seams_drill.h"  // the seams drill's subscribers, taken at boot
 #include "coop/dev/spawn_npc.h"
 #include "coop/dev/world_first_check.h"
 #include "coop/session/teleport_client.h"
@@ -433,7 +437,9 @@ DWORD WINAPI TimelineThread(LPVOID param) {
             UE_LOGI("show: drive WALK in place (speed=200) to test AnimBP locomotion");
             // The same location and yaw with the speed bumped: the first SetTargetPose since spawn
             // snaps, then Tick applies.
-            coop::net::PoseSnapshot s{at.X, at.Y, at.Z, /*yaw*/0.f, /*pitch*/0.f, /*speed*/200.f};
+            coop::net::PoseSnapshot s{};
+            s.x = at.X; s.y = at.Y; s.z = at.Z; s.speed = 200.f;
+            s.healthFrac = s.foodFrac = s.sleepFrac = 255;   // a full bar, as a real pose carries until the save resolves
             coop::puppet_drive::Puppet(1).SetTargetPose(s);
             coop::puppet_drive::Puppet(1).Tick();
         });
@@ -441,7 +447,9 @@ DWORD WINAPI TimelineThread(LPVOID param) {
         Post([] {
             ue_wrap::FVector at{};
             if (!coop::puppet_drive::Puppet(1).TryGetLocation(at)) return;
-            coop::net::PoseSnapshot s{at.X, at.Y, at.Z, /*yaw*/0.f, /*pitch*/0.f, /*speed*/0.f};
+            coop::net::PoseSnapshot s{};
+            s.x = at.X; s.y = at.Y; s.z = at.Z;
+            s.healthFrac = s.foodFrac = s.sleepFrac = 255;
             coop::puppet_drive::Puppet(1).SetTargetPose(s);
             coop::puppet_drive::Puppet(1).Tick();
             UE_LOGI("show: back to idle (speed=0)");
@@ -515,6 +523,14 @@ void Start() {
     // The pile orphan drill's peer-signal clock, at boot: the host writes its staging signal when the joiner's
     // world is cut, before the joiner has a pawn, and the helper takes only a signal written after its Begin.
     coop::dev::pile_orphan_drill::Init();
+    // The seams drill's five subscribers, on the first game-thread task and before any world loads, so the profile store's first
+    // call in the host's world is counted (a no-op unless seams_drill is set).
+    GT::Post([] { coop::dev::seams_drill::Subscribe(); });
+
+    // The building join drill's peer-signal clock, at boot, for the same reason: the host leaves its signal when the
+    // rejoiner's world is cut.
+    coop::dev::building_join_drill::Init();
+    coop::dev::building_state_drill::Init();  // the same, and the wire kind's mark op
 
     // The other dev features (snow, restore vitals, teleport clients, the position and camera
     // overlay, spawn NPC) are driven from the F1 menu; their SetSession calls ran above.
@@ -542,6 +558,9 @@ void Start() {
     // were taken is known before any session can start (coop::session_manager::SubstrateRefusal reads it);
     // the frame tail drives their names on after.
     GT::Post([] { coop::prop_key_index::Install(); });
+    // The constraint ties' two native patches, on before any world loads (a host loads its save before its session
+    // starts, and the saved nails' ties are built by that load); the frame tail drives them on until both are live.
+    GT::Post([] { coop::constraint_ties::Install(); });
     // A config change's subscribers run on the game thread.
     cfg::SetNotifier([](std::function<void()> task) { GT::Post(std::move(task)); });
     // The persisted nameplate pref (absent = visible), read by the Join's prefs byte.

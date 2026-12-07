@@ -35,5 +35,17 @@ bool ReadFoodUse(void* prop, int32_t& uses, bool& notEdible);
 bool ReadSoapAmount(void* soap, int32_t& amount);
 // prop_sponge_C's `soapAmount` (a float on the sponge, prop_sponge.cpp:22). Game thread.
 bool ReadSpongeSoap(void* sponge, float& amount);
+// The `strength` a sponge class's default object holds (prop_sponge_C 1.5, prop_sponge.cpp:9; prop_sponge_mega_C 100,
+// prop_sponge_mega.cpp:6; prop_sponge_solto_C 3, prop_sponge_solto.cpp:6): what getStrength returns for an instance of the
+// class, doubled by soap. No Blueprint writes it on an instance, so the default is the class's value. `spongeClass` is a class
+// object (a UClass) that is loaded, prop_sponge_C or one that descends from it, never an instance (an instance would be kept
+// under its own name and read again each call). Kept per class name, a failed read too: a loaded class's default does not
+// change. False when the class has no float `strength`, its default object is not found, or the value is negative or not
+// finite; `strength` is then untouched. Game thread.
+bool ReadSpongeClassStrength(void* spongeClass, float& strength);
+
+// The `fixes` (int32) the Blueprint class named `className` gives a new instance, read from its default object and kept
+// per class, a miss too: a toolbox's 10, a duct tape's 1. False when the class has no default object or no int `fixes`. Game thread.
+bool ReadClassFixes(const wchar_t* className, int32_t& fixes);
 
 }  // namespace ue_wrap::prop_use

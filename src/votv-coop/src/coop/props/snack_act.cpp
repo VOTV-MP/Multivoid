@@ -200,7 +200,7 @@ void EndOnEveryPeer(coop::net::Session* s, void* actor, const coop::net::PropAct
     before.Set(actor);
     coop::net::PropDestroyPayload dp{};
     dp.elementId = p.eid;
-    coop::remote_prop::DestroyJudged(dp, senderSlot);
+    coop::remote_prop::DestroyJudged(dp, senderSlot, coop::net::PropActFamily::Use);
     if (before.Is(actor)) {
         UE_LOGE("snack_act: the host could not destroy eid %u for slot %u -- the snack stands", static_cast<unsigned>(p.eid),
                 static_cast<unsigned>(senderSlot));

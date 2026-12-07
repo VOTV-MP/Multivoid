@@ -444,6 +444,29 @@ uint32_t ReplayedCount()   { UE_ASSERT_GAME_THREAD("bind_wait::ReplayedCount"); 
 uint32_t GivenUpCount()    { UE_ASSERT_GAME_THREAD("bind_wait::GivenUpCount");    return g_givenUpN; }
 uint32_t RefusedCount()    { UE_ASSERT_GAME_THREAD("bind_wait::RefusedCount");    return g_refusedN; }
 
+Counters SaveCounters(uint16_t kind) {
+    UE_ASSERT_GAME_THREAD("bind_wait::SaveCounters");
+    Counters c;
+    c.deferred = g_deferredN; c.held = g_heldN; c.replayed = g_replayedN; c.givenUp = g_givenUpN; c.neverBound = g_neverBoundN;
+    c.refused = g_refusedN; c.drops = g_dropN; c.replayEvents = g_replayEvents; c.emptyGiveUps = g_emptyGiveUpN;
+    const auto it = g_kinds.find(kind);
+    if (it != g_kinds.end()) {
+        const Tally& t = it->second;
+        c.kindHeld = t.held; c.kindCoalesced = t.coalesced; c.kindReplayed = t.replayed; c.kindDropped = t.dropped;
+        c.kindGivenUp = t.givenUp; c.kindNeverBound = t.neverBound;
+    }
+    return c;
+}
+
+void RestoreCounters(uint16_t kind, const Counters& c) {
+    UE_ASSERT_GAME_THREAD("bind_wait::RestoreCounters");
+    g_deferredN = c.deferred; g_heldN = c.held; g_replayedN = c.replayed; g_givenUpN = c.givenUp; g_neverBoundN = c.neverBound;
+    g_refusedN = c.refused; g_dropN = c.drops; g_replayEvents = c.replayEvents; g_emptyGiveUpN = c.emptyGiveUps;
+    Tally& t = g_kinds[kind];
+    t.held = c.kindHeld; t.coalesced = c.kindCoalesced; t.replayed = c.kindReplayed; t.dropped = c.kindDropped;
+    t.givenUp = c.kindGivenUp; t.neverBound = c.kindNeverBound;
+}
+
 uint32_t HeldOf(uint16_t kind)       { UE_ASSERT_GAME_THREAD("bind_wait::HeldOf");       return TallyOf(kind, &Tally::held); }
 uint32_t CoalescedOf(uint16_t kind)  { UE_ASSERT_GAME_THREAD("bind_wait::CoalescedOf");  return TallyOf(kind, &Tally::coalesced); }
 uint32_t ReplayedOf(uint16_t kind)   { UE_ASSERT_GAME_THREAD("bind_wait::ReplayedOf");   return TallyOf(kind, &Tally::replayed); }

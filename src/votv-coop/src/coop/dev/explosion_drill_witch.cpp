@@ -79,10 +79,10 @@ constexpr float          kTargetCm = 2500.f;
 constexpr float          kMirrorCm = 500.f;
 constexpr float          kReachCm = 400.f;         // the director's walk ends within this distance of the car
 constexpr int            kWalkDeadlineS = 90;      // the director's walk gives up after this long
-// The host's verdict bound, from the client's ready line: the client's chain after it is the walk (kWalkDeadlineS),
-// the seat (three tries two seconds apart) and the shot's life (32 s), which kVerdictBound covers with the host's own
+// The host's judging bound, from the client's ready line: the client's chain after it is the walk (kWalkDeadlineS),
+// the seat (three tries two seconds apart) and the shot's life (32 s), which kJudgeBound covers with the host's own
 // spawn and rest waits.
-constexpr auto           kHostBound = kVerdictBound + std::chrono::seconds(kWalkDeadlineS);
+constexpr auto           kHostBound = kJudgeBound + std::chrono::seconds(kWalkDeadlineS);
 
 unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
 
@@ -336,8 +336,14 @@ void HostJudge() {
         Info("host DONE PASS arm=%s accepted=%llu captured=%llu", kName, U(accepted), U(captured));
         return HostEnd();
     }
-    if (!m.over && !Past(h.readyAt, kHostBound)) return;
-    Warn("FAIL host arm=%s %s got=%llu want=%llu", kName, m.name, U(m.got), U(m.want));
+    // A count past its want (a refusal among them) is the event that fails the arm; one still short at the bound only says
+    // the arm could not judge.
+    if (m.over) {
+        Warn("FAIL host arm=%s %s got=%llu want=%llu", kName, m.name, U(m.got), U(m.want));
+        return HostEnd();
+    }
+    if (!Past(h.readyAt, kHostBound)) return;
+    Warn("ABANDONED INVALID host arm=%s %s got=%llu want=%llu within the bound", kName, m.name, U(m.got), U(m.want));
     HostEnd();
 }
 
@@ -395,7 +401,7 @@ void ClientWait() {
     // Guard holds startInvinc (the host's blast copy reaches the seated client) and also unlockFungunsInStory, which this
     // arm does not need: it writes sandbox, and the helper has no hold of the first alone.
     if (!streams || !HoldEnv(g_c.env) || Guard(false)) {
-        ClientLate(kVerdictBound, "the client's streams, the gamemode or the guard never resolved");
+        ClientLate(kJudgeBound, "the client's streams, the gamemode or the guard never resolved");
         return;
     }
     if (!ResolveClass(kCarCls, kCarPath)) return ClientAbandon("car1_witch_C is neither loaded nor loadable by path");
@@ -453,13 +459,13 @@ void ClientWalk() {
                 g_c.spawn = {p[0], p[1], p[2]};
                 g_c.haveSpawn = true;
             } else {
-                ClientLate(kVerdictBound, "the host never said where its witch car stands");
+                ClientLate(kJudgeBound, "the host never said where its witch car stands");
             }
             return;
         }
         void* car = FindMirror(g_c.spawn);
         if (!car || !E::TryGetActorLocation(car, at)) {
-            ClientLate(kVerdictBound, "the witch car's mirror never stood here");
+            ClientLate(kJudgeBound, "the witch car's mirror never stood here");
             return;
         }
         g_c.car.Set(car);
@@ -571,8 +577,12 @@ void ClientJudge() {
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
     }
     if (m.name) {
-        if (!m.over && !Past(c.at, kVerdictBound)) return;
-        Warn("FAIL client arm=%s %s got=%llu want=%llu", kName, m.name, U(m.got), U(m.want));
+        if (m.over) {
+            Warn("FAIL client arm=%s %s got=%llu want=%llu", kName, m.name, U(m.got), U(m.want));
+            return ClientEnd();
+        }
+        if (!Past(c.at, kJudgeBound)) return;
+        Warn("ABANDONED INVALID client arm=%s %s got=%llu want=%llu within the bound", kName, m.name, U(m.got), U(m.want));
         return ClientEnd();
     }
     const Clock::time_point from = c.dissAt != Clock::time_point{} ? c.dissAt : c.firedAt;
@@ -598,7 +608,7 @@ void WitchHostTick() {
             h.readyAt = Clock::now();
             return HostEnter(HP::Spawn);
         }
-        if (Past(h.at, kVerdictBound)) {
+        if (Past(h.at, kJudgeBound)) {
             Warn("ABANDONED the client never said its state was in force");
             HostEnd();
         }

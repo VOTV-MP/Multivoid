@@ -26,7 +26,7 @@ live writer of a door's open state goes through `doorOpen` or `doorClose`, and o
 `isActive` through its `runTrigger`, both sent by the host (`coop/interactables/door_state_verbs`,
 `coop/interactables/lightgroup_verbs`); a symmetric device is sent by the peer whose verb ran
 (`coop/interactables/toggle_verbs`, below), and the host relays a client's edge to the other
-clients. After the body the lane sends the state the call left; a send no peer can take (none is
+clients (an oven's repair and steps are not relayed: the host judges them, below). After the body the lane sends the state the call left; a send no peer can take (none is
 world-ready) counts as made, since each joiner's snapshot at its ready edge carries the state. A
 receiver resolves the instance by key and applies it, moving its lane's baseline so nothing
 echoes. A write no verb makes, a save's load, reaches a joiner in the connect snapshot; a send refused
@@ -57,8 +57,8 @@ writer of Open past the load, and the appliance lane an appliance's bool at its 
 Omega's call), the box lane a locker's `opened` at its `open` (its toggle's, a murder kerfur's) and the drone
 console's at its `actionOptionIndex`, and the container lane a lid's `opened` at its `open` or `close`
 (which its setup, grab, damage, padlock and resting swing, and a cremator's door, call), and the oven
-lane an oven's `fixed` at its `fix()`, the repair widget's last step, which goes one way: a receiver
-writes it and repaints on 1, `fix()`'s work without its screen, and refuses 0.
+lane an oven's `fixed` at its `fix()`, the repair widget's last step, which goes one way: the host's `fix()` sends it, and a receiver
+writes it and repaints on 1, `fix()`'s work without its screen, and refuses 0. A client's `fix()` is held at its source, a script-gate PRE on `fix` that cancels it in an announced world and asks the host (`OvenRepairState`, action 1, after the client sends its steps again); the host's judge (`coop/interactables/oven_repair_judge`) runs the host's own `fix()` on a grant, and its edge sends the state to every peer, the asker included. The repair's first steps live on the repair screen each peer's oven owns: four bools for the screws a screwdriver took out and one for the lid, never set back and never saved. A peer sends a screen's mask when it gained a bit; a client's mask and its repair ask enter one ordered queue per sender on the host, which checks that the oven is one it indexes, that the sender's body is within reach of the oven's `switch_oven` box (400 cm and the authority's pose allowance; a sender with no pose yet waits for it, then is refused) and the game's order (a screw at any time, the lid with all four screws in the host's own record, the repair with the lid in it); steps on an oven already fixed are refused and counted, and a second repair ask is answered to the asker alone as already fixed. A granted step goes into the host's record, then its screen if one is open, and to every client but the asker; a receiver raises the bits its own screen lacks, and the connect replay sends a joiner the record of every unrepaired oven that holds a step (`OvenProgressState`, `coop/interactables/oven_progress_sync`); the wiring under the lid is random per screen and stays each peer's own `[RD]`. Trust line `[?]`: a client within reach may send all five bits and the repair at once and so skip the wiring minigame; the host passes none of it from farther, out of order or without the lid, and applies no pace check. A refused repair ask still awards that client's screen its `ovenfix` achievement, and a refused bit stays on a cheating client's own screen. `[V]` `coop/dev/oven_progress_drill` (`VOTVCOOP_OVEN_PROGRESS_DRILL=host|client|join`, both peers): each of three steps set on one screen stood on the other, and a joiner's screen held all five from the connect replay. `[?]` The arms `repair`, `reach`, `order` and `fixearly` (`coop/dev/oven_judge_drill`) judge the host's grant and its refusals, each at the event that settles it (a refusal counter, or the refused bit reaching the record) -- also `again` (a second ask is answered as already fixed) and `burst` (a full queue); the host's open-screen `quit()` and the no-pose wait have no arm; the reds are `oven_judge_off` (host) and `oven_repair_hold_off` (client).
 A lid a player drags with the mouse (`mouseAssign`, bound to the player's `input_mouseXY` while the grab
 lasts) is not a verb of this lane: the game leaves the lid in the dragger's `grabbing_actor`, so the
 held-item stream carries its pose and the host relays it to the other clients. The game's own `Key` of a
@@ -106,7 +106,7 @@ ever reaches `doorOpen`. The host's door then closes by its own
 autoclose, at the first of its five-second checks that finds its sensor list empty, and a client's
 puppet counts in that list exactly when the client's own player counts in the client's own copy of
 it. A device with no auto-revert (the garage, an appliance, an oven's repair, a locker, a lid) is
-symmetric: any peer's edge is the state. The cargo lift is host-authoritative, because it has a writer of its own: its Blueprint reverses `dir` when its platform lags its attach point (a blocked platform), with no press. Its direction (`dir`) is the host's: a client's own press is refused and sent as the direction it wants, the host presses its own lift when that lift is not moving, the sender is alive and within reach, and the host sends the direction after a press and after its own reversal. A client presses a still copy to the host's direction and turns a moving one by writing `dir`, as the Blueprint does itself; its own copy never reverses itself (the gate refuses `ignore` there and undoes the flip), so an obstructed copy waits for the lag to clear or for the host's state. Each copy runs its own travel from the direction it is told, so a client's starts at its receive time and a joiner whose snapshot arrives mid-move runs the whole travel; the copies meet at the stops (`[V]` `harness/autotest/autotest_cargo_lift.cpp`: a host's press and a client's both move the lift on both peers, each peer's copy ending at the same direction and platform height; the red, cargo_lift_client_runs, says FAIL at the client's press; the reversal is `[?]`, no drill holds a platform back).
+symmetric: any peer's edge is the state. The cargo lift is host-authoritative, because it has a writer of its own: its Blueprint reverses `dir` when its platform lags its attach point (a blocked platform), with no press. Its direction (`dir`) is the host's: a client's own press is refused and sent as the direction it wants, the host presses its own lift when that lift is not moving, the sender is alive and within reach, and the host sends the direction after a press and after its own reversal. A client presses a still copy to the host's direction and turns a moving one by writing `dir`, as the Blueprint does itself; its own copy never reverses itself (the gate refuses `ignore` there and undoes the flip), so an obstructed copy waits for the lag to clear or for the host's state. Each copy runs its own travel from the direction it is told, so a client's starts at its receive time and a joiner whose snapshot arrives mid-move runs the whole travel; the copies meet at the stops (`[V]` `harness/autotest/autotest_cargo_lift.cpp`: a host's press and a client's both move the lift on both peers, each peer's copy ending at the same direction and platform height; the red, cargo_lift_client_runs, says FAIL at the client's press; the reversal is `[?]`, no drill holds a platform back). A rider on the platform stood on a puppet that lagged it, whose capsule pressed the slab and made the lift's own block test reverse it; a pose now names the lift it stands on and the receiver rides the puppet attached to the platform (`docs/players.md`, `coop/player/pose_bases`; drill `basedmove_drill`: `ride` PASSes at the lift's stop and FAILs at a reversal, red `basedmove_base_off`) `[?]`.
 
 ### The cremator's lever run
 
@@ -270,45 +270,47 @@ An accept unlocks a door; opening it is an ordinary press of the door.
 
 ### Power, turbine, windows, grime
 
-The power panel's five latched breakers have one author, the host (`coop/world/power_panel`). A
-press on any peer, a lever or the laptop's breaker page, runs as its prediction, and a client's
-reaches the host as the breakers it flipped, caught where the panel's own apply runs. The host takes
-presses in arrival order, a few a second, from a presser within reach of the lever or of the
-terminal it worked the page through (the laptop, or a portable PC); it runs a lever press as the
-game's own press by the presser's puppet, tutorial gate and click included, and applies a page
-press's flip, whose wait the presser already served. It sends every peer the breakers and the
-panel's lockout with the last press it took from each, and a refused press to its author alone. A
-client puts its own untaken presses on top and runs the panel's apply only when that differs from
-what its panel shows, so each machine's own setPower drives its base: the desk's units, the laptop,
-the lights, the servers and the sockets follow the grid everywhere. The desk virus's 60 s lockout
-runs on the host alone: a client refuses its own, switches its servers off as the host's lockout
-starts, and as it ends switches them on with the calc breaker and plays the turn-on cue. The
-generators behind the panel wear on a 30 s decay tick that rolls its own dice; the host runs it,
-and a client refuses its own tick, break, wear and fullFix at the body. The host sends every
-generator's row after the outermost of its generator verbs and its Activate presses, so a break's
-rows follow the blackout canonical it produced; a client runs the same edges from the rows and then
-puts its breakers back to the canonical, since a break's own blackout rewrote them
-(`coop/world/power_grid`). A client's player acts on a generator as ops: its Activate press and its
-upgrade install run on the client first and are reconciled like the panel's presses, and its hit is
-the host's to run, with a held item that swings. The host takes an op from a player within reach, in
-the player's order, and judges an Activate press on its own copy of the repair puzzle, branching as
-the button does: a broken generator is mended, a whole one serviced. An install rests on the upgrade
-its insert spent: a world upgrade the host saw that player destroy beside the generator, or, for one taken out of the inventory (the hold slot's own actor, whose destroy reaches no one), the upgrade the hand lane says that player's hand last held, one use a hold (`coop/player/hand_spend`), the world one recorded by
-`coop/world/power_upgrade`: an install without one is refused, and one refused after it, the second
-of two players at a generator's last free place, gets its upgrade back where the player stands. An upgrade from the hold slot is announced to the host as the generator's insert begins, before it spends the upgrade; a request the hand lane never counted is the client's loss, as for the fuse towers below. A repair, the host's of a client's press and a client's of the host's rows alike, runs as
-the game's repair with the puzzle solved followed by the Activate route's turn-on at the generator
-and its completion trigger. The puzzle crosses in the rows (`coop/world/power_puzzle`): its targets
-are the host's rolls, which a client never makes, and its values belong to the one player inside the
-panel (the device lock). That player's knob, switch and rotator inputs run on its client first and
-reach the host as values, taken in its order, so a press follows the inputs it rests on; every peer
-draws the host's puzzle with the panel's own setters and moves, and a joiner gets it with the rows.
-The wind turbine's heading integrator is not saved and chases the synced wind at a degree per
-second, so the host mirrors six driver floats about once a second and the turbine's own tick
-interpolates (`coop/interactables/turbine_sync`). The base window's dirt and the wall grime are
-monotone: a wipe only lowers them, so each peer broadcasts a decrease and the receiver keeps the
-minimum, and two peers wiping at once converge with no oscillation; the grime decals are keyed by
-their quantised world position, since both peers place them from the same save
-(`coop/interactables/window_sync`, `coop/interactables/grime_sync`).
+The power panel's five latched breakers have one author, the host (`coop/world/power_panel`). A press on any peer, a
+lever or the laptop's breaker page, runs as its prediction, and a client's reaches the host as the breakers it flipped,
+caught where the panel's own apply runs. The host takes presses in arrival order, a few a second, from a presser within
+reach of the lever or of the terminal it worked the page through (the laptop, or a portable PC); it runs a lever press
+as the game's own press by the presser's puppet, tutorial gate and click included, and applies a page press's flip,
+whose wait the presser already served. It sends every peer the breakers and the panel's lockout with the last press it
+took from each, and a refused press to its author alone. A client puts its own untaken presses on top and runs the
+panel's apply only when that differs from what its panel shows, so each machine's own setPower drives its base: the
+desk's units, the laptop, the lights, the servers and the sockets follow the grid everywhere. The desk virus's 60 s
+lockout runs on the host alone: a client refuses its own, switches its servers off as the host's lockout starts, and as
+it ends switches them on with the calc breaker and plays the turn-on cue. The generators behind the panel wear on a 30 s
+decay tick that rolls its own dice; the host runs it, and a client refuses its own tick, break, wear and fullFix at the
+body. The host sends every generator's row after the outermost of its generator verbs and its Activate presses, so a
+break's rows follow the blackout canonical it produced; a client runs the same edges from the rows and then puts its
+breakers back to the canonical, since a break's own blackout rewrote them (`coop/world/power_grid`). A client's player
+acts on a generator as ops: its Activate press and its upgrade install run on the client first and are reconciled like
+the panel's presses, and its hit is the host's to run, with a held item that swings. The host takes an op from a player
+within reach, in the player's order, and judges an Activate press on its own copy of the repair puzzle, branching as the
+button does: a broken generator is mended, a whole one serviced. An install rests on the upgrade its insert spent: a
+world upgrade the host saw that player destroy beside the generator, or, for one taken out of the inventory (the hold
+slot's own actor, whose destroy reaches no one), the upgrade the hand lane says that player's hand last held, one use a
+hold (`coop/player/hand_spend`), the world one recorded by `coop/world/power_upgrade`: an install without one is
+refused, and one refused after it, the second of two players at a generator's last free place, gets its upgrade back
+where the player stands. An upgrade from the hold slot is announced to the host as the generator's insert begins, before
+it spends the upgrade; a request the hand lane never counted is the client's loss, as for the fuse towers below. A
+repair, the host's of a client's press and a client's of the host's rows alike, runs as the game's repair with the
+puzzle solved followed by the Activate route's turn-on at the generator and its completion trigger. The puzzle crosses
+in the rows (`coop/world/power_puzzle`): its targets are the host's rolls, which a client never makes, and its values
+belong to the one player inside the panel (the device lock). That player's knob, switch and rotator inputs run on its
+client first and reach the host as values, taken in its order, so a press follows the inputs it rests on; every peer
+draws the host's puzzle with the panel's own setters and moves, and a joiner gets it with the rows. The wind turbine's
+heading integrator is not saved and chases the synced wind at a degree per second, so the host mirrors six driver floats
+about once a second and the turbine's own tick interpolates (`coop/interactables/turbine_sync`). The base window's dirt
+and the wall grime are monotone: a wipe only lowers them, so each peer broadcasts a decrease and the receiver keeps the
+minimum, and two peers wiping at once converge with no oscillation; the grime decals are keyed by their quantised world
+position, since both peers place them from the same save (`coop/interactables/window_sync`,
+`coop/interactables/grime_sync`). A decal that ends on the host (cleaned or repaired past zero, or a gasoline decal burnt out) goes out as `kGrimeGone`,
+below every dirt, and every peer destroys its own, as the game's clean does below zero; a zero had left it standing,
+unseen, on the others `[V]` (`coop/dev/clean_drill`'s `clean` arm, build 4be79d00: every decal a client cleaned away
+ended on the host and the other client and none stood on one peer alone; sent as a zero, they stood). A decal has no syncer, so a client's grime fall is an ask the host judges (`coop/interactables/grime_judge`) and the host does not relay it: the client's own verb runs at once on its copy and the lane asks; the host grants it when the sender's hand holds a sponge of any kind on a decal, metered at its class's own strength, or a wall fixer or its cheat variant on a crack, flat `10`, within the tool's trace, its overlap and the decal's box (the authority's pose allowance included), or when the host is itself raining on a decal the rain washes (not `resistRain`, no roof over it, within the rain's radius of the sender, once per the rain's own 2 s period per decal), cuts a grant to one call of the game's own fall (a soaped sponge's `strength * 2 * 4 * 1.2` times the decal's `cleanStrength`, the `strength` read from the held class's default object: `1.5` for the base sponge and `prop_egnops_C`, so `14.4`; `2` for `prop_poo_C` and its child; `3` for `prop_sponge_solto_C`; `6` for `prop_sponge_bucketPour_C`; `100` for `prop_sponge_mega_C`, so `960`; the rain's `2.4` times it; the fixer's flat `10`), lowers its own copy and floor only after the grant, and sends the fall to every other client; a cut or refused ask on a known decal is answered to the asker with the host's value, one naming no decal gets no answer, and a client's ended mark or snapshot is refused. A client holds every destroy of a grime decal: a pre hook on the native `K2_DestroyActor`, armed for a client in a session, refuses it unless it is the lane's own apply of the host's end or the spill lane's own removal of a client's spill. What destroys one is `clean` below zero (a sponge's stroke, the rain's call), `wallFixer_fix` below zero and a burning gasoline decal's fuel running out; no other Blueprint does. A destroy inside the first two is a fall the host judges, so the lane writes the held decal to zero and asks zero, the host destroys at a granted zero and its end of play sends the end to everyone; the burning one is no ask, the host's own fire decides, and a queue the rain pass overflows is answered with the host's value, key by key. Trust line: a client with a sponge within reach may lower a decal a sponge can, a step per ask, as fast as its queue (64 keys, a refill of 16 a second) lets it; the step is the held kind's own, set by the class the client's hand record names, so one ask ends a decal when that kind's step covers the decal's dirt (the mega sponge's `960` times the decal's `cleanStrength` does, every other kind's step is `strength * 9.6` times it); it cannot clean from beyond reach or with an empty hand (unless it rains on the host), or end or keep a decal for others by its own destroy. The destroy hold fires inside `clean`'s own call and inside `wallFixer_fix`. The arms `grime_last`, `grime_far`, `grime_notool`, `grime_gone`, `grime_fast`, `grime_rain`, `grime_dry`, `grime_joinleak`, `grime_mega` (a mega sponge's one stroke is granted to the decal's end) and `grime_measure` (`coop/dev/hostile_drill_grime`) judge it, with the reds `grime_judge_off`, `grime_hold_off`, `grime_rain_open` and `grime_sponge_base` (the mega stroke metered at the base sponge's step, cut). The save replay's deletes are no wipe of the grime lane's
+(`docs/join.md`, world load).
 
 A spilled liquid is the host's (`coop/world/spill_sync`). A coffee cup tipped or flung fast, beer, wine and a gas
 bottle spill through a `grimeProjectile_C` that flies and leaves its grime decal (`grime_coffee_C` and the rest)
@@ -318,7 +320,7 @@ transform, so the grime lane's position key names it on both and a partial wipe 
 removes a decal its own projectile leaves; when the liquid was in its player's hand it sends the decal first
 (`SpillIntent`), and the host checks its class and that it lies within 15 m of the sender, makes it and sends it back.
 A spill wiped away is said by whoever wiped it, the host's to everyone and a client's to the host, which wipes its own
-within reach. A spill that just landed carries its splash: every peer whose own flight did not land it plays the
+within reach. Fallen leaves ride the same lane: the wind's timer has every `autumnLeafSpawner_C` trace a random spot and spawn a `grime_fallenLeaves_C` there on each machine, so each peer grew its own; the host's go out as its spills, without a splash, and a client's own are removed `[V]` (`coop/dev/clean_drill`'s `leaves` arm, build 4be79d00, three peers: the host's 3 leaves stood on every client at the host's places and none of a client's own; with the leaf lane off all 3 of a client's own stood on it alone). The leaves have a pending list and a record for a joiner's replay of their own, so a wind burst neither goes untaken nor pushes a spill out of it, and a leaf's end is the grime lane's alone `[?]` (the `leaves_join` arm, a client rejoining after they fell, is built and not yet run). A spill that just landed carries its splash: every peer whose own flight did not land it plays the
 game's `water_splash_Cue` there, as the projectile does at its hit, and a replay plays none. A copy lies at the host's
 own floats, so a peer keeps one spill per message and checks only a replay against a decal already there; a bottle's
 pours land a millimetre apart and stack. A world cup or bottle does not spill on a client, whose copy of a food is
@@ -335,17 +337,15 @@ on the client at its place and none of its own; a cup in the client's hand spill
 there and back on the client once; the host's 16 bottle pours all heard on the client and a pour of a beer in the
 client's hand heard on the host; the client killed and rejoined, all 40 and 41 live spills there, none twice).
 
-The base's bay window is not one of those: its dirt is a 1645x512 render target that a sponge
-wipes one dab at a time, so there is no scalar to compare. A stroke reaches the window's own
-`cleanPhys` through a script call no hook here carries arguments for, so the dab is observed at
-its native draw instead -- a `UCanvas::K2_DrawMaterial` whose calling frame is the window with its
-canvas session open, which the window's periodic dirt splotch cannot be, since that refuses to run
-while the session is open. The stroking peer sends the dab's pixel, its edge and the brush's
-opacity and colour; every other peer draws the same dab through the window's own `Canvas` event
-with a brush material the mod owns, and the host relays a client's dab, so the host's save carries
-every peer's wipes. Never `setDraw`, `endDraw` or `dirty` from outside: the session belongs to the
-window, and an outside `endDraw` deletes the world canvas the game's own next dab draws into
-(`coop/interactables/window_stroke_sync`, `ue_wrap/devices/window_canvas`).
+The base's bay window is not one of those: its dirt is a 1645x512 render target that a sponge wipes one dab at a time,
+so there is no scalar to compare. A stroke reaches the window's own `cleanPhys` through a script call no hook here
+carries arguments for, so the dab is observed at its native draw instead -- a `UCanvas::K2_DrawMaterial` whose calling
+frame is the window with its canvas session open, which the window's periodic dirt splotch cannot be, since that
+refuses to run while the session is open. The stroking peer sends the dab's pixel, its edge and the brush's opacity
+and colour; every other peer draws the same dab through the window's own `Canvas` event with a brush material the mod
+owns, and the host relays a client's dab, so the host's save carries every peer's wipes. Never `setDraw`, `endDraw` or
+`dirty` from outside: the session belongs to the window, and an outside `endDraw` deletes the world canvas the game's
+own next dab draws into (`coop/interactables/window_stroke_sync`, `ue_wrap/devices/window_canvas`).
 
 ### The fuse towers
 
@@ -469,8 +469,8 @@ now the machine (`coop/interactables/woodchipper_sync`, `coop/interactables/wood
   and runs `checkActive`, or runs the game's own press with the sender's puppet as the player, inside the requester
   feedback scope, and answers a refused intent with the state, to the sender alone, whenever it can name the chipper (a
   key that names none has no state to send). A client can refill a chipper to full on demand, at the intent budget of
-  four a second; it cannot overfill it, and no gas can drains but the one in the client's own hand `[?]`.
-- At a joiner's ready edge the host sends which chippers are on; their fuel comes with the prop records, and the prop a
+  four a second; it cannot overfill it, and no gas can drains but the one in the client's own hand `[?]`. A can carried by the grab bounds a pour by the host's own copy of it, and a can in the hand by the tank's room alone, since the host holds no number of a held item's own (`hand_item::CarriedGasCanContent`). A gas can is any class of the plain can's line (big, full, mini, funny), in the hand or carried by the grab; a can whose class the host has never loaded (one in no world it holds) is refused, since a host never loads a class a client names `[?]`.
+- At a joiner's ready edge the host sends every chipper, its fuel and switch (the class is not carried by the generic prop record), and the prop a
   chipper took or left is the ordinary prop state, no flip pending. A mid-chip chipper shows no chip animation or sound `[?]`.
 
 `[?]` until the drills run (`autotest_woodchipper.cpp`, the `woodchipper_drill` row; `autotest_chipper_feed.cpp`, the flip).
@@ -529,11 +529,11 @@ removed from its author's hand -- and a joiner gets every box's count at its wor
 | a keypad | the host | its verbs replayed on every client and its settled state after each chain; a client's own entries are an intent the host runs |
 | the fuse towers (the three coordinate towers and the radio tower) | the host | a row per tower whenever one changes; a client's presses are intents the host runs, its fuse pulls and inserts claims the host takes or refuses |
 | the turbine | the host | six floats a second |
-| a window, the grime | any peer, minimum wins | monotone decreases |
+| a window; the grime | a window: any peer, minimum wins; the grime: a client asks, the host judges and sends | monotone decreases, a grime grant one step |
 | a spilled liquid's decal | the host | a client's spill from its hand and its wipe are requests |
 | the drone | the host | a timed transform stream; the client's tick and physics off |
 | a woodchipper's fuel and on/off | the host | a client's pour and press are intents the host judges; the host's state when it changes and every second while its fuel moves |
-| the robot cleaner (`prop_roomba_C`) | the host | it drives by physics, so a client refuses its tick and pickup at the script gate; the host watches `use` (the switch's press and the save's load both end in it), sends each change of `active` as `RoombaState` and claims the drive while it runs, so copies follow the pose stream; a client's press is a `RoombaIntent` the host judges by reach; a state that outruns its copy is held until the bind, and a joiner gets every cleaner's state at its ready edge (`coop/props/roomba_sync`) `[?]` (`harness/autotest/autotest_roomba.cpp`, `roomba_drill`) |
+| the robot cleaner (`prop_roomba_C`, and the MX cleaner `prop_roomba_mx_C`, which runs its graph) | the host | it drives by physics, so a client refuses its tick and pickup at the script gate; the host watches `use` (the switch's press and the save's load both end in it), sends each change of `active` as `RoombaState` and claims the drive while it runs, so copies follow the pose stream; a client's press is a `RoombaIntent` the host judges by reach; a state that outruns its copy is held until the bind, and a joiner gets every cleaner's state at its ready edge (`coop/props/roomba_sync`) `[?]` (`harness/autotest/autotest_roomba.cpp`, `roomba_drill`) |
 
 ## Wire messages
 
@@ -552,12 +552,12 @@ removed from its author's hand -- and a joiner gets every box's count at its wor
 | `PowerControlState` | a client to the host; the host to all | the breakers a press flipped; the breakers, the lockout, a lever's click and each slot's last press taken |
 | `PowerGridState` | the host to all; a client to the host | every generator's row and each slot's last op taken; a repair, a service, an upgrade install or a hit |
 | `FuseTowerState` | the host to all; a client to the host | every tower's row (kind, broken, fuses, puzzle, panel, levers), each slot's last op taken and last claim refused; a press of a puzzle button, a lever or the retract, a fuse pulled or inserted |
-| `TurbineState`, `WindowCleanState`, `GrimeState` | each peer or the host | the driver floats; a decrease |
+| `TurbineState`, `WindowCleanState`, `GrimeState` | each peer or the host; `GrimeState`: a client asks, the host answers and sends | the driver floats; a decrease (a decal's dirt or its end; the host's answer to a cut or refused ask, adopted as is) |
 | `SpillState`, `SpillIntent` | the host to all; a client to the host | a spill's class, transform, decal turn and dirt, or that it was wiped away; a client's spill from its hand, or its wipe |
 | `SpillPour`, `SpillPourIntent` | the host to all; a client to the host | where a bottle poured and who poured it; a pour of a bottle in a client's hand |
 | `DroneState` | the host to all | the drone's transform and flags, among them its leave timer |
 | `DroneFlyIntent` | a client to the host | the face pressed, the keyboard or the leave timer; the host finds the console by the sender's reach |
-| `WoodchipperState`, `WoodchipperIntent` | the host to all; a client to the host | a chipper's key, its fuel and on/off, or to a joiner which are on; a client's pour (the fuel its copy gained) or press (the state it wanted) |
+| `WoodchipperState`, `WoodchipperIntent` | the host to all; a client to the host | a chipper's key, its fuel and on/off, and to a joiner every chipper's; a client's pour (the fuel its copy gained) or press (the state it wanted) |
 
 ## Late join
 
@@ -565,7 +565,7 @@ Every channel snapshots the full state of every indexed instance to a joiner at 
 open and closed alike, because the save the joiner loaded, the host's captured at its join, holds
 neither a state the game does not save (a server box's `active`, a sink's tap) nor one changed while
 the joiner loaded; an oven's repair is in that save, and the snapshot says it again; the keypads, the power masks, the turbine, the windows, the grime and the
-drone's pose are sent the same way, and so is which woodchippers are on. Every live spill goes again at the
+drone's pose are sent the same way, and so is every woodchipper's fuel and on/off. Every live spill goes again at the
 ready edge, and a joiner keeps one it already has from the save at that place.
 
 The coordinate towers go to a joiner at the same edge, every tower's row. Its own world's load

@@ -1,5 +1,5 @@
 // coop/dev/prop_act_drill.h -- [dev] the act drill: a client's take or use of a shared prop asks the host first
-// (ini prop_act_drill=honest|race|depart|edge|snack, env VOTVCOOP_PROP_ACT_DRILL; BOTH peers, the same value).
+// (ini prop_act_drill=honest|race|depart|edge|snack|convert, env VOTVCOOP_PROP_ACT_DRILL; BOTH peers, the same value).
 //
 //   HOST   -- spawns each step's target in front of the client's puppet, waits until it is announced, preps it, checks
 //             the judge's census of it against the row (logged), says a ready line (step, eid) in the lobby chat, and
@@ -10,7 +10,8 @@
 // honest: one client takes and uses each family of shared prop. race: two clients and the host contend for one prop
 // (with --observer; prop_act_drill_race.cpp, prop_act_drill_race_client.cpp). depart: a client leaves holding a
 // reservation and a newcomer takes its slot (with --rejoin; prop_act_drill_depart.cpp). edge: the windows of the ask
-// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). A FAIL is the lane failing; every wait on the other peer
+// (prop_act_drill_edge.cpp, prop_act_drill_edge_client.cpp). convert: a client's use of each raw food and of the lantern
+// prank's notepad is run on the host, and a rejoined client sees what it made (prop_act_drill_convert.cpp). A FAIL is the lane failing; every wait on the other peer
 // ends on a chat line or a counter, and a bound that runs out first only says INVALID (a verdict is decided by an event, never by a clock).
 
 #pragma once
@@ -32,10 +33,12 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::prop_act_drill {
 
-// Session start, game thread: says which phase is armed (a phase this build has no steps for is said too).
+// Game thread, called every pump tick: the first call of a session resolves the phase from the loaded config (off included,
+// latched, since a resolve scans the ini) and says it is armed (a phase this build has no
+// steps for ends the run INVALID).
 void Install(coop::net::Session* s);
 
-// Advances this peer's steps; a latched read when off. Game thread.
+// Advances this peer's steps; one bool read when off. Game thread.
 void Tick(coop::net::Session* s);
 
 // The session ended: the drill starts over.
@@ -59,6 +62,7 @@ inline constexpr uint64_t kReadyBoundMs = 120000;   // CLIENT: a step's start to
 inline constexpr uint64_t kMirrorBoundMs = 60000;   // CLIENT: the ready line to the mirror being here
 inline constexpr uint64_t kReplyBoundMs = 30000;    // CLIENT: the call to no request pending
 inline constexpr uint64_t kGatherBoundMs = 10000;   // CLIENT: the walk's arrival to the mirror being gatherable
+inline constexpr uint64_t kDriveEndBoundMs = 30000; // CLIENT: the walk's arrival to a dropped copy's drive having ended here
 inline constexpr uint64_t kHandClearBoundMs = 10000; // CLIENT: the hand's clear before a grab to both slots reading empty
 inline constexpr uint64_t kGrabBoundMs = 45000;    // CLIENT: a grab row's grab step, a wall-clock backstop; the grab ends itself
 inline constexpr uint64_t kDrivenBoundMs = 20000;   // CLIENT: its grabbed line to the host's driven line
@@ -72,7 +76,9 @@ inline constexpr uint64_t kJudgeBoundMs = 30000;    // HOST: the done line to th
 inline constexpr const wchar_t* kCrowbar = L"/Game/objects/prop_crowbar.prop_crowbar_C";
 inline constexpr const wchar_t* kFood    = L"/Game/objects/prop_food.prop_food_C";
 
-enum class Verb : uint8_t { Pocket, Hold, Use, Soap };   // putObjectInventory2, Hold Object, actionOptionIndex 4, playerUsedOn
+// putObjectInventory2, Hold Object, actionOptionIndex 4, playerUsedOn, simulateDrop (the game's own drop of the hand's item,
+// as the drop key calls it: a native call that opens no request).
+enum class Verb : uint8_t { Pocket, Hold, Use, Soap, Drop };
 
 // Where a consumed target ends, on the client's own copies: the inventory gains one of its class, the hand holds one
 // of its class, or nowhere (an eaten or used-up prop). Stays: the take bails (a full inventory) and the mirror and the
@@ -86,8 +92,13 @@ enum class Verb : uint8_t { Pocket, Hold, Use, Soap };   // putObjectInventory2,
 // Snack arms (prop_act_drill_snack.cpp): Applied is the use that leaves the snack on both copies with the host's count;
 // Ended the last use (the snack is gone here and one wrapper, the host's, stands); Respawn the client's copy ending
 // while the host's lives, whose birth the host sends again.
+// Dropped (Verb::Drop): the hand is empty and the drop's intent went to the host. Converted (prop_act_drill_convert.cpp):
+// Unpacked's end for a raw food or the notepad, whose conversion the host runs: its contents line, mirrors and count.
 enum class Ends : uint8_t { Inventory, Hand, Gone, Stays, Unchecked, NativeGone, Refused, Taken, Unpacked, Applied, Ended,
-                            Respawn };
+                            Respawn, Converted, Dropped };
+
+// The ends whose step waits for the host's contents line (the births the host's own run of the act made).
+inline bool SaysContents(Ends e) { return e == Ends::Unpacked || e == Ends::Converted; }
 
 // One snack arm's facts, read by the row's host prep, its client setup and the judges.
 struct SnackArm {
@@ -102,8 +113,9 @@ struct SnackArm {
 };
 
 // Who makes a step's target: the host, on the floor in front of the client's puppet (HostTwo: a second one beside it;
-// HostKerfur: a kerfur NPC the host turns off into its prop), or the client itself (the host spawns nothing).
-enum class Target : uint8_t { Host, HostTwo, HostKerfur, Client };
+// HostKerfur: a kerfur NPC the host turns off into its prop), or the client itself (the host spawns nothing), or the copy a
+// client's drop put into the world (Dropped: the host spawns nothing and takes the born copy, SeamsDroppedActor).
+enum class Target : uint8_t { Host, HostTwo, HostKerfur, Client, Dropped };
 
 struct Row {
     const char* name;           // the step's name in every line
@@ -147,6 +159,7 @@ struct Baseline {
     uint32_t unpacksRolled = 0; // UnpacksRolled()
     uint32_t snackApplied = 0;  // CommitsOf(slot, SnackApplied)
     uint32_t snackEnded = 0;    // CommitsOf(slot, SnackEnded)
+    uint32_t conversions = 0;   // ConversionsRun()
 };
 
 enum class Judged : uint8_t { Wait, Pass, Fail };
@@ -155,23 +168,63 @@ enum class Judged : uint8_t { Wait, Pass, Fail };
 // Pass what held. Wait is called again each check until the step's bound.
 using JudgeFn = Judged (*)(const Row& row, coop::element::ElementId eid, const Baseline& base, std::string* why);
 
+// A phase's last leg, past its last row's judge, and the one way a phase ends across a client's leave and rejoin: called each
+// poll until it returns true, on the host (`host`) from its last row's pass, the host's end of the phase said by it, and on the
+// client from its last row's line. The peer's slot may leave in it. A client's finale is polled from its first step too, so a
+// life admitted after the rows (a rejoined one, whose feed holds the host's lines as history) can take over: it then enters
+// CStep::Finale itself (prop_act_drill_client_steps.h), which ends the first step's own reads. It reads that step to bound
+// itself only from there (convert's does), and answers true only once it has ended.
+using FinaleFn = bool (*)(coop::net::Session* s, bool host);
+
 struct Phase {
     const char* name;
     const Row* rows;
     size_t count;
     JudgeFn judge;
+    FinaleFn finale = nullptr;
 };
 
 const Phase& Honest();   // prop_act_drill_honest.cpp
 const Phase& Snack();    // prop_act_drill_snack.cpp
+const Phase& Convert();  // prop_act_drill_convert.cpp
+// The phase of the seams drill, named by ini seams_drill=1 and not by this drill's row (coop/dev/seams_drill.h): one client's
+// take, drop, retake, pocket, soap and snack, with the host judging the held-item lane's five announces at each done line.
+const Phase& Seams();    // seams_drill.cpp
 
-// An Unpacked step's host events (prop_act_drill_honest.cpp). UnpackHostReady is called when the step is said ready;
-// UnpackHostWatch each poll while the host waits for the client: a FAIL text when the host processed the commit with no
-// unpack, else null, and once the contents are on the wire it says ContentsHead + "n=<contents> poisoned=<poisoned>
-// eids=<a,b,..>" (n=0 when the roll made none).
+// A row of the honest or snack table by its name, for a phase that runs the same act (prop_act_drill_honest.cpp,
+// prop_act_drill_snack.cpp); null when the table has no such row.
+const Row* HonestRow(const char* name);
+const Row* SnackRow(const char* name);
+// The name of the row the seams phase borrowed and its table lacks, or null when it holds every one (seams_drill.cpp).
+const char* SeamsMissingRow();
+
+// The seams phase (coop/dev/seams_drill.h): the copy a client's drop put into the world (seams_drill.cpp); its finale
+// (seams_drill_finale.cpp); the rejoined client's life, which runs by itself as the depart phase's does; the finale's state
+// back to the start.
+void* SeamsDroppedActor();
+bool SeamsFinale(coop::net::Session* s, bool host);
+void SeamsRejoinedTick(coop::net::Session* s);
+void SeamsFinaleReset();
+
+// An Unpacked or Converted step's host events (prop_act_drill_honest.cpp). UnpackHostReady is called when the step is said
+// ready; UnpackHostWatch each poll while the host waits for the client: a FAIL text when the host processed the commit with
+// no unpack (a conversion: no conversion), else null, and once the contents are on the wire it says ContentsHead +
+// "n=<contents> poisoned=<poisoned> eids=<a,b,..>" (n=0 when the roll made none); LastContentsEids is that list.
 std::string ContentsHead(const Row& r);
 void UnpackHostReady();
 const char* UnpackHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
+const std::string& LastContentsEids();
+
+// The convert phase's finale (prop_act_drill_convert.cpp). HOST: it says RowsDoneHead once the last row passed, waits for the
+// first life to leave and a new client to be admitted to its slot with its snapshot sent, and says JoinedHead + "eids=<made
+// props> raw=<consumed eids>" as the host holds them then; it has no verdict of its own. CLIENT: the first life prints
+// ConvertLifeOneMarker when the rows-done line arrives live (the rig's --rejoin-marker); a rejoined client finds that line as
+// history and judges the joined line once its own snapshot has been applied.
+std::string RowsDoneHead();
+std::string JoinedHead();
+std::string ConvertLifeOneMarker();
+bool ConvertFinale(coop::net::Session* s, bool host);
+void ConvertReset();
 
 // The snack arms' shared reads (prop_act_drill_snack.cpp). HOST: SnackReadyTail is " uses=<n> open=<0|1>" of the copy, kept
 // as what the step was said ready on. CLIENT: SnackClientCopy judges this client's copies against that line (`was` is
@@ -225,6 +278,10 @@ void Say(const std::string& line);
 enum class End : uint8_t { Pass, Fail, Invalid };
 void RigSay(End e, const std::string& why);
 void HostEnds(End e, const std::string& why);
+// A host's FAIL or INVALID (`e`, never Pass), the one pair every phase file calls: logs "[ACT-DRILL] host <who> FAIL|INVALID --
+// <prefix><why>" and ends with the verdict "<prefix><why>". `who` is the name the log carries (the phase, or its row), `prefix`
+// the text the phase puts before the reason (a row's "<name>: ", the finale's "finale: ", or none). The caller then stops its machine.
+void HostVerdict(End e, const std::string& who, const std::string& prefix, const std::string& why);
 std::string EndedHead();
 bool HostEnded();
 

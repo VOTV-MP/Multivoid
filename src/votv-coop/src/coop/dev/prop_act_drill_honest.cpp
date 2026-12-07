@@ -5,6 +5,8 @@
 #include "coop/dev/prop_act_drill.h"
 
 #include "coop/creatures/kerfur_entity.h"
+#include "coop/creatures/npc_sync.h"
+#include "coop/creatures/npc_world_enum.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_act_host.h"
@@ -518,11 +520,14 @@ void* FindKerfurProp(EL::ElementId kerfurId) {
     return ctx.found;
 }
 
-// ---- the unpack steps' host events (an MRE, a first aid kit) -------------------------------------------------------
+// ---- the unpack and convert steps' host events (an MRE, a first aid kit, a raw food, the notepad) ----------------------
 
 namespace {
 bool g_contentsSaid = false;
+std::string g_lastEids;   // the eids of the contents line last said
 }
+
+const std::string& LastContentsEids() { return g_lastEids; }
 
 std::string ContentsHead(const Row& r) { return std::string(kTag) + " host " + r.name + " contents "; }
 
@@ -544,16 +549,38 @@ void UnpackHostReady() {
 const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& base) {
     if (Since(PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::Destroy), base.destroys) == 0 || EL::LivePropActor(eid))
         return nullptr;
-    if (Since(PAH::UnpacksRolled(), base.unpacksRolled) == 0)
-        return "the host processed the commit with no unpack: 0 unpacks on the host, 1 expected";
+    if (row.ends == Ends::Converted ? Since(PAH::ConversionsRun(), base.conversions) == 0
+                                    : Since(PAH::UnpacksRolled(), base.unpacksRolled) == 0)
+        return row.ends == Ends::Converted
+                   ? "the host processed the commit with no conversion: 0 conversions on the host, 1 expected"
+                   : "the host processed the commit with no unpack: 0 unpacks on the host, 1 expected";
     if (g_contentsSaid) return nullptr;
     size_t fresh = 0, poisoned = 0;
-    std::string eids;
+    std::string eids, npcs;
     bool ready = true;
     for (const ue_wrap::CachedObjRef& born : coop::host_spawn_watcher::dev::CapturedBirths()) {
         void* const actor = born.Get();
         if (!actor) continue;
         const bool food = ue_wrap::food::IsFood(actor);
+        // A conversion's NPC births (the notepad's Ariral) are no prop content: each must stand as an Npc element the NPC lane
+        // mirrors. The spawn catch enrolls at its drain, so an NPC with no element waits while the queue holds entries and was
+        // never caught once it reads empty (the host's own read; the client's mirror is judged on the eid said below).
+        if (row.ends == Ends::Converted && coop::npc_sync::IsAllowlistedClass(R::ClassOf(actor))) {
+            const EL::ElementId npc = coop::npc_sync::GetNpcIdForActor(actor);
+            if (npc == EL::kInvalidId) {
+                if (coop::npc_world_enum::PendingExSpawnCount() != 0) {
+                    ready = false;
+                    continue;
+                }
+                static std::string noNpc;
+                const std::wstring cls = R::ClassNameOf(actor);
+                noNpc = "the NPC " + std::string(cls.begin(), cls.end()) +
+                        " the conversion minted has no element after the spawn catch drained: it is not mirrored";
+                return noNpc.c_str();
+            }
+            npcs += (npcs.empty() ? "" : ",") + std::to_string(static_cast<unsigned>(npc));
+            continue;
+        }
         if (row.foodContents ? !food : !ue_wrap::prop::IsDescendantOfProp(actor)) continue;
         // A kerfur's prop has the KerfurConvert as its wire signal and no PropSpawn (prop_lifecycle.cpp, the conversion
         // successor): it is no content a client should expect a mirror of.
@@ -562,7 +589,7 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
         // The watcher's drain is what sends a birth's spawn (or the init seam did, inside the roll): a birth that has left
         // its pending queue holding an eid and no send will never be sent (the drain skips a tracked birth, and the census
         // expresses only a prop with no eid), so the verdict is known and said now.
-        const bool pending = coop::host_spawn_watcher::dev::StillPending(actor);
+        const bool pending = coop::host_spawn_watcher::IsPendingSpawn(actor);
         const EL::ElementId id = EL::Registry::Get().EidForActor(actor);
         if (id == EL::kInvalidId) {
             ready = false;   // a straggler with no eid yet may still be minted and sent by the periodic census
@@ -596,15 +623,24 @@ const char* UnpackHostWatch(const Row& row, EL::ElementId eid, const Baseline& b
     }
     if (!ready) return nullptr;
     g_contentsSaid = true;
+    g_lastEids = eids;
     coop::host_spawn_watcher::dev::ArmSpawnRecord(false);
     UE_LOGI("%s host %s: contents counted, n=%zu eids %s", kTag, row.name, fresh, eids.empty() ? "none" : eids.c_str());
-    Say(ContentsHead(row) + "n=" + std::to_string(fresh) + " poisoned=" + std::to_string(poisoned) + " eids=" + eids);
+    Say(ContentsHead(row) + "n=" + std::to_string(fresh) + " poisoned=" + std::to_string(poisoned) + " eids=" + eids + (npcs.empty() ? "" : " npcs=" + npcs));
     return nullptr;
 }
 
 const Phase& Honest() {
-    static const Phase p{"honest", kRows, sizeof(kRows) / sizeof(kRows[0]), &Judge};
+    static const Phase p{.name = "honest", .rows = kRows, .count = sizeof(kRows) / sizeof(kRows[0]), .judge = &Judge};
     return p;
+}
+
+// A row by its name, for a phase that runs the same act. A name this table does not hold answers null: the caller's phase
+// says INVALID naming it, and no other row stands in.
+const Row* HonestRow(const char* name) {
+    for (const Row& r : kRows)
+        if (std::strcmp(r.name, name) == 0) return &r;
+    return nullptr;
 }
 
 }  // namespace coop::dev::prop_act_drill::detail

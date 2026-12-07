@@ -2,9 +2,7 @@
 
 #include "coop/props/food_tick_gate.h"
 
-#include "coop/player/hand_item.h"
-#include "coop/player/players_registry.h"
-#include "coop/world/spawn_authority.h"
+#include "coop/props/mirror_gate.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -20,13 +18,15 @@ namespace {
 namespace SG = ue_wrap::script_gate;
 
 // Every prop_food_C class that declares its own ReceiveTick, from the Blueprint dumps: the base, the cooking food
-// (the egg under it declares none), the fish under it, the dingus and the coffee cup. The other subclasses declare
-// none and run the base's body, which the first row covers.
+// (the egg under it declares none), the fish under it, the dingus, the coffee cup and the blue brain cheese (whose tick
+// rolls a gore slither's spawn by the player). The other subclasses declare none and run the base's body, which the
+// first row covers.
 UE_FACT_FN(kRowFoodTick, "food_tick_gate", L"prop_food_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowCookingFoodTick, "food_tick_gate", L"prop_cookingFood_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowFishTick, "food_tick_gate", L"prop_fish_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowDingusTick, "food_tick_gate", L"prop_dingus_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowCoffeeCupTick, "food_tick_gate", L"prop_food_coffeeCup_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowBrainCheeseTick, "food_tick_gate", L"prop_food_blueBrainCheese_C", L"ReceiveTick", Declared);
 
 struct RowDef {
     const ue_wrap::facts::Function* row;
@@ -38,6 +38,7 @@ constexpr RowDef kRows[] = {
     {&kRowFishTick,       "fish.ReceiveTick"},
     {&kRowDingusTick,     "dingus.ReceiveTick"},
     {&kRowCoffeeCupTick,  "coffeeCup.ReceiveTick"},
+    {&kRowBrainCheeseTick, "blueBrainCheese.ReceiveTick"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x46540000;   // 'FT', then the row
@@ -47,19 +48,9 @@ constexpr int kTagBase = 0x46540000;   // 'FT', then the row
 std::uint64_t g_refused[kRowCount] = {};
 std::uint64_t g_ran = 0;
 
-// The copy shown in another slot's hand: hand_item spawns it and nothing else owns its numbers.
-bool IsRemoteHandMirror(void* food) {
-    for (std::uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot)
-        if (coop::hand_item::MirrorActorForSlot(slot) == food) return true;
-    return false;
-}
-
-// The rule. A client's own held food keeps its tick (FoodHand: the holder's food is its own); the other peers' hand
-// copies never run theirs.
-bool Refuses(void* food) {
-    if (coop::spawn_authority::IsActiveClientSession()) return !coop::hand_item::IsLocalHandViewActor(food);
-    return IsRemoteHandMirror(food);
-}
+// The rule (coop/props/mirror_gate): a client's own held food keeps its tick (FoodHand: the holder's food is its own); the
+// other peers' copies never run theirs.
+bool Refuses(void* food) { return coop::mirror_gate::IsPeerCopy(food); }
 
 SG::Verdict OnRowPre(const SG::Call& call) {
     if (!Refuses(call.object)) return SG::Verdict::Run;

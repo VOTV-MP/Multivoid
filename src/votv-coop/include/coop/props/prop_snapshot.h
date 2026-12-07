@@ -10,6 +10,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace coop::net { class Session; }
@@ -102,5 +103,11 @@ bool IsBracketClosed(int peerSlot);
 // retry? The slot's join gate lives exactly this long: the game thread closes a gate that no
 // snapshot owns (a trigger that started nothing). Game thread.
 bool HasSnapshotFor(int peerSlot);
+
+namespace dev {   // called only from src/coop/dev/ (the act drill's join red); compiled always, inert unless set
+// HOST: a join snapshot leaves out the row of every eid `skip` names (null by default). The drill's red for a joiner that
+// must find the converted props missing.
+void SetSkipJoinEid(bool (*skip)(uint32_t eid));
+}  // namespace dev
 
 }  // namespace coop::prop_snapshot

@@ -1,6 +1,6 @@
 // coop/dispatch/event_dispatch.h -- INTERNAL per-domain reliable-message handlers for
 // coop::event_feed::Update's dispatch switch. event_feed.cpp handles the session and handshake
-// kinds inline and chains these nine families from its default case; each family's own switch is
+// kinds inline and chains the families declared below from its default case; each family's own switch is
 // where its kinds are declared.
 //
 // Sibling-internal header, the coop/net/session_lanes.h shape: not part of the public coop/ include
@@ -84,6 +84,17 @@ bool HandleCargoLiftEvent(net::Session& session,
 bool HandleRequesterFeedbackEvent(net::Session& session,
                                   const net::Session::ReliableMessage& msg);
 
+// Cheat family: a player's cheat request and the host's answer. CheatRequest checks role()==Host and a client sender
+// slot here and hands the request to the host's judge (coop/cheats/cheat_request); CheatResult is the HOST->CLIENT
+// answer, dropped on the host and from any sender but slot 0.
+bool HandleCheatEvent(net::Session& session,
+                      const net::Session::ReliableMessage& msg);
+
+// ATV part family: a client's work on an ATV's wheels or spare. AtvPartIntent checks role()==Host and a
+// client sender slot here and hands the request to the host's judge (coop/interactables/atv_part_intent).
+bool HandleAtvPartEvent(net::Session& session,
+                        const net::Session::ReliableMessage& msg);
+
 // Kerfur-command family: a client's radial command for a kerfur and the host's answer to it. KerfurCommand checks
 // role()==Host and the sender slot here and hands the request to the host's lane (its short payload is counted in
 // that lane's tally); KerfurCommandAnswer is the HOST->CLIENT answer, dropped on the host and from any sender but
@@ -107,14 +118,23 @@ bool HandleEconomyEvent(net::Session& session,
 // sender slot; PropSyncAnswer is the HOST->CLIENT verdict, refused from a client at the host's edge, and
 // PropHoldRefused the host's refusal of a second hold, to every client; FoodState a world food's condition,
 // host to all, FoodBite a client's bite and FoodRelease the food it let go, client to host, FoodHand the
-// food in a hand, holder to all; AmbientTreeState a walking tree's size and landing and AmbientFixtureState a
-// dirt hole's or beehive branch's place, host to all; SusHoleIntent a client's sus hole for the host to make,
+// food in a hand, holder to all; AmbientTreeState a walking tree's size and landing and AmbientFixtureState a dirt hole's or
+// beehive branch's place, host to all; SusHoleIntent a client's sus hole for the host to make,
 // dropped on a client; WalkerSeen whether the player a walker hunts has it on screen, client to host, and WalkerState the
 // host's walker's pose and the player it hunts, host to all. DevLoadFiller
 // is the developer filler of the syncer drill's load arm, host to client; DevParityReport is the pile deferral
 // drill's report, client to host; DevContainerParity is the container join drill's.
 bool HandlePropDriveEvent(net::Session& session,
                           const net::Session::ReliableMessage& msg);
+
+// Device family: the machines a player runs, each a host state to all and a client's ask to the host. The
+// extinguisher (FireExtState, FireExtIntent), the mining rig (MinerState, MinerIntent), the robot cleaner
+// (RoombaState, RoombaIntent), the woodchipper (WoodchipperState, WoodchipperIntent) and the portable generator
+// (GeneratorState, GeneratorIntent) each check the direction against role() and the length here, then hand the payload to
+// the device's own module. A placed radio or TV (MediaDeviceState) is one kind both ways, so the module reads the role and
+// this checks the slot and the fields.
+bool HandlePropDeviceEvent(net::Session& session,
+                           const net::Session::ReliableMessage& msg);
 
 // Ambient and world-event family: fireflies, scheduled events with their cues and snapshots,
 // alarms, the server box, roaches, inventory pickups, chat, the host's world save, and the time, sky and

@@ -5,6 +5,8 @@
 #include "coop/session/net_pump.h"
 #include "net_pump_world_ready_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"       // the seams drill's red arm
+#include "coop/config/config_registry.h"
 #include "coop/comms/chat_feed.h"    // Reset() on the leave-world flee (session UI dies with the session)
 #include "coop/comms/chat_bubbles.h" // ResetSlots() on flee -- overhead bubbles are session UI too
 #include "coop/comms/chat_sync.h"   // Reset() -- the lobby's chat record dies with the session too
@@ -92,9 +94,14 @@ std::array<bool, coop::players::kMaxPeers> g_wasConnectedBySlot{};
 constexpr uint8_t kPuppetGone = 1, kSubsystemsGone = 2;
 std::array<uint8_t, coop::players::kMaxPeers> g_departed{};
 
+// The consumers of a slot's departure (SubscribeSlotDeparted); added once at install, game thread.
+SlotDepartedFn g_departedSubs[kMaxSlotSubscribers];
+
 // A slot's occupant leaves, in the order of every ordinary departure: its puppet (with the line that says so), then the
-// per-slot subsystem fan-out; each piece is skipped when `done` says it ran, and is recorded in it as it runs.
-void DepartSlot_(coop::net::Session& s, int slot, uint16_t playerNo, uint8_t& done) {
+// per-slot subsystem fan-out; each piece is skipped when `done` says it ran, and is recorded in it as it runs. `guid` is the
+// leaver's, as the caller holds it (the ledger's row of the slot may already be its successor's): the departure is announced
+// with it right after the fan-out, under the same latch, so it is said once per occupant; no GUID, nothing said.
+void DepartSlot_(coop::net::Session& s, int slot, uint16_t playerNo, const std::string& guid, uint8_t& done) {
     if (!(done & kPuppetGone)) {
         if (coop::puppet_drive::DestroySlot(slot))
             UE_LOGI("net: peer slot %d (#%u) left -- puppet destroyed", slot, static_cast<unsigned>(playerNo));
@@ -103,6 +110,12 @@ void DepartSlot_(coop::net::Session& s, int slot, uint16_t playerNo, uint8_t& do
     if (!(done & kSubsystemsGone)) {
         coop::subsystems::DisconnectSlot(s, slot);
         done |= kSubsystemsGone;
+        // The seams drill's red arm (never set): the departure is not announced.
+        static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "slotend";
+        if (!guid.empty() && !redSkips) {
+            for (const SlotDepartedFn fn : g_departedSubs)
+                if (fn) fn(slot, guid);
+        }
     }
 }
 
@@ -215,7 +228,18 @@ void OnSlotReplaced_TearDownWorld(int slot, const coop::roster_ledger::Row& outg
     s->OnRosterOrigin(slot, outgoing.occupied(), outgoing.originContext, incoming.occupied(),
                       incoming.originContext);
     if (!outgoing.occupied()) return;
-    DepartSlot_(*s, slot, outgoing.playerNo, done);
+    DepartSlot_(*s, slot, outgoing.playerNo, outgoing.guid, done);
+}
+
+bool SubscribeSlotDeparted(SlotDepartedFn fn) {
+    UE_ASSERT_GAME_THREAD("net_pump::SubscribeSlotDeparted");
+    if (!fn) return false;
+    for (SlotDepartedFn& s : g_departedSubs) {
+        if (s == fn) return true;
+        if (!s) { s = fn; return true; }
+    }
+    UE_LOGW("net_pump: the slot-departed table is full (%zu) -- the subscriber is refused", kMaxSlotSubscribers);
+    return false;
 }
 
 void OnSessionStart() {
@@ -491,8 +515,10 @@ void Tick(coop::net::Session& session) {
             // state those handlers read is still whole; the ledger's callback later runs the rest of its pieces and
             // skips these (g_departed).
             for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
-                if (coop::roster_ledger::Occupied(slot))
-                    DepartSlot_(session, slot, coop::roster_ledger::Get(slot).playerNo, g_departed[slot]);
+                if (coop::roster_ledger::Occupied(slot)) {
+                    const coop::roster_ledger::Row& leaver = coop::roster_ledger::Get(slot);
+                    DepartSlot_(session, slot, leaver.playerNo, leaver.guid, g_departed[slot]);
+                }
             }
             const auto stats = coop::subsystems::DisconnectAll();
             UE_LOGI("net: all peers gone -- cleared %zu un-enumerated snapshot candidate(s) + %zu Init-processed entries",

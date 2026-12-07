@@ -98,6 +98,15 @@ uint32_t ReplayedCount();
 uint32_t GivenUpCount();
 uint32_t RefusedCount();   // holds refused at a bound (Hold returned true, the message was not kept)
 
+// For a boot selftest that must leave no trace: the process totals and one kind's tallies as they stand, and the same put
+// back, so a drill that reads them later sees only real holds. Counters only; the marks and holds are the selftest's to end.
+struct Counters {
+    uint32_t deferred = 0, held = 0, replayed = 0, givenUp = 0, neverBound = 0, refused = 0, drops = 0, replayEvents = 0, emptyGiveUps = 0;
+    uint32_t kindHeld = 0, kindCoalesced = 0, kindReplayed = 0, kindDropped = 0, kindGivenUp = 0, kindNeverBound = 0;
+};
+Counters SaveCounters(uint16_t kind);
+void RestoreCounters(uint16_t kind, const Counters& saved);
+
 // Per kind, for a drill's verdict on one module. HeldOf counts distinct holds (a coalesced overwrite counts
 // into CoalescedOf); a correct run keeps HeldOf == ReplayedOf + DroppedOf + GivenUpOf. GivenUpOf counts the
 // holds of the kind dropped by GiveUp, OnSlotLeft and Clear (those a running Pump skips included). A module's

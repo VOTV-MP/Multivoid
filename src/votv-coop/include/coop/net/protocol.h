@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 301;
+inline constexpr uint16_t kProtocolVersion = 322;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -254,9 +254,15 @@ enum class ReliableKind : uint16_t {
     // the host's value as is. KeyedScalarPayload.
     WindowCleanState = 30,
 
-    // Any peer, relayed by the host: a grime decal's process scalar decreased, keyed by the decal's
-    // quantized world position (a static decal's position is its identity). Minimum wins, like the
-    // window. A decal wiped out of existence rides the same kind, as a zero. KeyedScalarPayload.
+    // A grime decal's process scalar decreased, keyed by the decal's quantized world position (a static
+    // decal's position is its identity). Minimum wins, like the window. Client to host: an ask, a live fall
+    // alone; the host's judge (coop/interactables/grime_judge) grants it, cut to one call of the game's own
+    // fall, when the sender holds the verb's tool within its reach or the host is itself raining on a decal
+    // the rain washes within the sender's radius, and sends the fall on to every other client; a refused or
+    // cut ask, and one a full queue could not take, is answered to the asker alone with the host's value, adopted as is; a
+    // dead sender and a key naming no decal get no answer. A client's ended mark or
+    // snapshot is refused. Never relayed. Host to clients: a live fall, the connect snapshot (adopt 1), and a
+    // decal that ended (kGrimeGone), which every peer destroys its own by. KeyedScalarPayload.
     GrimeState = 31,
 
     // Any peer, relayed by the host: the garage door's open state, keyed by the garage's
@@ -699,12 +705,39 @@ enum class ReliableKind : uint16_t {
     // stood at its cut, and its connect replay sends it, alone, an op 2 for each prop whose tag this session published,
     // ahead of the snapshot's props: a copy the save loaded takes it, a prop the snapshot births waits for it by key.
     PropNametag = 261,
+    // HOST->ALL: a cover's state (coop/world/cover_sync), when it changes and to a joiner at its ready edge. The signal
+    // desk's four back plates: which are on and which are unbolted, written into the desk and shown through its own
+    // updPanels. A transformer station's (generator_C) maintenance door: open or shut, shown through its own openDoor.
+    // Op 5, HOST->that client: its ask was answered, with a CoverReason (a granted take-off carries the prop's element
+    // id). Never relayed; not pre-world. CoverPayload.
+    CoverState = 266,
+    // CLIENT->HOST: this client's player unbolted or bolted a back plate (op 1, the state it wants), took one off (op 2),
+    // set one back (op 3, the plate prop's element id), or pressed a transformer station's door (op 4, the state it
+    // wants). The host judges the sender's reach and its own desk's or station's state, runs the change on its copy, and
+    // CoverState answers.
+    // Never relayed. CoverPayload.
+    CoverIntent = 267,
     // A player's held item's own save record (coop/player/hand_record_sync), chunked (BlobChunkPayload) as
     // [u8 slot][the record]: its owner's, when the item or its record changes, a client's to the host, which decodes it,
     // checks the sender's applied hand holds that class, stores its own copy and sends that on to every peer but the
     // sender, the host's own to everyone, and every hand's to a joiner at its ready edge. Each peer writes it into its
     // mirror of that hand through the item's own loadData.
     HandRecord = 268,
+    // HOST->ALL: a fire extinguisher's foam (coop/props/fireext_sync). Op 0, sent by the thrust lane
+    // (coop/props/fireext_thrust_sync): a world extinguisher's runaway thrust (its `active` with charge left) and its charge,
+    // when it begins, twice a second while it runs, when it ends, and to a joiner at its ready edge; a client's copy shows
+    // the thrust's foam and sound and never runs the thrust itself. Op 1: a player's spray from the extinguisher in its
+    // hand, on or off, with the host's count of its charge, sent twice a second while it runs: the sprayer's hand and every
+    // mirror of it take it. Never relayed; not pre-world. FireExtPayload.
+    FireExtState = 264,
+    // CLIENT->HOST: this client's player started or stopped spraying the extinguisher in its hand (op 2), with the hand's
+    // charge. The host judges the sender's spray budget and its hand, shows the spray on its mirror, drains its own count
+    // of the charge, never above the hand's word, and sends op 1 to every peer; every peer casts the game's own
+    // extinguishing ray from its mirror of that hand. Op 3: this client's copy of an extinguisher took damage that would
+    // start its runaway (`eid` names the copy): the host judges the sender's ask budget, its reach and the copy, and
+    // answers with the game's own verb on its copy, so the thrust reaches every peer as op 0; a refusal sends nothing.
+    // Never relayed. FireExtPayload.
+    FireExtIntent = 265,
 
     // A disc-holding device's slot, addressed by the device's index in its own kind's list. Host
     // to all with the canonical set; a peer to the host with the outcome of a slot its own game
@@ -890,11 +923,14 @@ enum class ReliableKind : uint16_t {
     // relayed. Late join: nothing to replay, as for DoorVerbIntent. KeypadIntentPayload.
     KeypadIntent = 150,
 
-    // Any peer, relayed by the host: the kitchen oven's repair, keyed as ApplianceState keys the
-    // oven. Its `fixed` goes false to true once, in its fix() (the repair widget's last step; loadData
-    // calls it for a saved repair), and nothing sets it back, so a receiver writes it and repaints on
-    // 1 and refuses 0. Late join: the transferred save carries `fixed`, and the connect snapshot says
-    // it again. KeyedTogglePayload.
+    // The kitchen oven's repair, keyed as ApplianceState keys the oven. Its `fixed` goes false to true
+    // once, in its fix() (the repair widget's last step; loadData calls it for a saved repair), and
+    // nothing sets it back. Host to all, and to an asker alone for an oven already fixed: the state,
+    // which a receiver writes and repaints on 1 and refuses 0. Client to host: an ask, action 1 alone,
+    // sent where the client's own fix() was cancelled; the host judges the oven, the sender's reach of
+    // its switch box and the lid in its record of the steps, runs its own fix() on a grant, and the
+    // state then reaches every peer. Never relayed. Late join: the transferred save carries `fixed`,
+    // and the connect snapshot says it again. KeyedTogglePayload.
     OvenRepairState = 151,
 
     // Host to all: the delivery order queue (saveSlot.orders), which a client mirrors and never
@@ -968,7 +1004,8 @@ enum class ReliableKind : uint16_t {
     // it refused, to its presser alone. Never relayed. EraserPressIntentPayload.
     EraserPressIntent = 161,
     // The fuse towers, of two kinds: the three coordinate towers (by their id) and the radio tower (one, id 0).
-    // Host to all: every tower's row (broken, fuses, puzzle, the panel and the levers) whenever one changes, and at a
+    // Host to all: every tower's row (broken, fuses, puzzle, the panel and the levers, and the radio tower's stolen-tower
+    // hiding) whenever one changes, and at a
     // joiner's world-ready; a client never rolls a tower and shows the rows through the tower's own painters and
     // verbs. Client to host: my player's press of a puzzle button, a lever or the panel's retract, which the host
     // runs, and a fuse my player pulled or inserted, which the host takes or refuses. Never relayed.
@@ -1012,8 +1049,8 @@ enum class ReliableKind : uint16_t {
     // from any other slot is dropped. CommandReplyPayload.
     CommandReply = 167,
 
-    // host -> one client, not relayed, the host trusted: this machine's local dev grants
-    // (coop/session/grants_sync); a late joiner gets them at its proof
+    // host -> one client, not relayed, the host trusted: this machine's projected grants, the rights the host
+    // projects to it (coop/session/grants_sync); a late joiner gets them at its proof
     PermissionGrants = 168,
 
     // Host to one client: set one row of that player's stat table, add a status effect or remove one. The owner
@@ -1062,9 +1099,10 @@ enum class ReliableKind : uint16_t {
     // absolute. BadSunPayload.
     BadSun = 176,
 
-    // CLIENT->HOST: a client asks to take or use a shared prop before its verb runs (coop::prop_act_host).
-    // Never relayed. Late join: not pre-world; a request before the sender's world is ready waits in the host's queue.
-    // Trust: the host judges the prop, its family, who holds or reserves it, and the reach.
+    // CLIENT->HOST: a client asks to take or use a shared prop before its verb runs (coop::prop_act_host), or to put an
+    // outfit item on an Omega or take one off. Never relayed. Late join: not pre-world; a request before the sender's world
+    // is ready waits in the host's queue. Trust: the host judges the prop, its family, who holds or reserves it, and the
+    // reach; an Omega's outfit row is judged against the game's own rules and the hand lane's record (coop::prop_act_omega).
     PropActRequest = 178,
 
     // HOST->CLIENT: the host's answer to one PropActRequest: granted (the prop is reserved for the sender) or refused
@@ -1296,8 +1334,8 @@ enum class ReliableKind : uint16_t {
     GeomOctaEvent = 200,
 
     // HOST->ALL: a woodchipper of the host's, its fuel and whether it is on (op 0), when either changes and every second
-    // while its fuel falls; to a joiner at its ready edge, which of them are on (op 3, `active` alone, since the prop
-    // record lane carries the fuel). A client's copy takes it without running the chipper. Reliable, not relayed, not
+    // while its fuel falls; to a joiner at its ready edge, every one (op 0, since the prop record lane
+    // does not carry the class). A client's copy takes it without running the chipper. Reliable, not relayed, not
     // pre-world. WoodchipperPayload.
     WoodchipperState = 232,
     // CLIENT->HOST: this client's player poured a gas can into a woodchipper (op 1, the fuel its own copy gained) or
@@ -1315,6 +1353,11 @@ enum class ReliableKind : uint16_t {
     // for it (op 6, with a request id). Never relayed, never relayable; the host judges it on the game thread, writes its
     // own copy and answers every request. AtvHostPayload. The syncer's horn is no message: it rides AtvState's stateBits.
     AtvRequest = 239,
+    // HOST->ALL: a placed radio's or TV's track, time, play state and mode, and a TV's channel and picture, on a change and
+    // every few seconds while it plays. A track is a hash a peer looks up in its own catalog. CLIENT->HOST: what this
+    // client's player changed through its interface; never relayed, the host's next state answers. Not pre-world. Late
+    // join: every device again at the ready edge. MediaDeviceStatePayload.
+    MediaDeviceState = 304,
 
     // CLIENT->HOST: this client pressed a coffee vending machine or a coffee maker (action 4), which its own copy
     // refused to run. The host resolves the device by its key, judges the sender's reach and that the key is
@@ -1477,6 +1520,120 @@ enum class ReliableKind : uint16_t {
     // op 4: the granted cut ended without its destroy, and the host ends its record. Never relayed. Late join: none, a break
     // is an act. ContainerBreakPayload.
     ContainerBreakRequest = 263,
+
+    // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
+    // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
+    // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own
+    // state) and runs the change on its copy, so the part's birth and the presence in AtvState cross as the host's. A
+    // refused fit or stow is refunded as a prop beside the sender. Never relayed; not pre-world. Late join: none, a
+    // request is an act. AtvPartIntentPayload.
+    AtvPartIntent = 274,
+
+    // Host to the clients, and to a joiner at its connect replay: the steps of one kitchen oven's repair that come
+    // before its wiring, as a mask of the four screws out and the lid off. The bits are never cleared, so a receiver
+    // raises on its own repair screen every bit it lacks. Client to host: the steps the client's screen holds, an ask:
+    // the host judges the oven, the sender's reach of its switch box and the game's order (the lid needs four
+    // screws), records what it grants and sends the record to every client but the asker. Never relayed.
+    // OvenProgressStatePayload.
+    OvenProgressState = 275,
+
+    // Client to host: one cheat a player asks for -- spawn items, add or remove points, fire a game event -- which the
+    // host runs only while its setting net.allow_player_cheats is on and the sender holds the right
+    // multivoid.dev.local.cheats (the host may withhold it from a player). The host judges everything (the setting,
+    // the sender's right, the item, the target, what a player may fire or spawn, a rate) and the world is written by
+    // the host alone; a client never acts on its own request. Answered by CheatResult to that client alone. Never
+    // relayed. Late join: none (a request carries no state). Pre-world: not sent (the client's menu offers none before
+    // its world is announced); one that arrives is dropped by the host without work or answer. CheatRequestPayload.
+    CheatRequest = 276,
+
+    // Host to one client: what the host did with its CheatRequest (CheatReason). Never relayed. Late join: none. Trust:
+    // from the host alone. CheatResultPayload.
+    CheatResult = 277,
+
+    // Client to host: this client's crowbar pry of a plank, a radiator or a security TV, asked instead of run (its own
+    // crowbarOpen is cancelled). The host judges the sender (reach, a crowbar last held, the prop's class and whether it
+    // is still stuck), runs the pry on its copy and tells everyone with PryState; a refused ask is counted and said on
+    // the host and gets no answer, since the asker's copy never moved. Never relayed; not pre-world. Late join: none, a
+    // request carries no state. PryAskPayload.
+    PryAsk = 278,
+
+    // Host to all clients: a pried prop's state, the whole of it each time -- whether it is pried and which of a hanging
+    // prop's four joints the host has broken. A receiver applies the difference to its own copy. Never relayed; from
+    // the host alone. Late join: a joiner's prop row carries the same two values (PropSpawnPayload physFlags kPried
+    // and pryMask), and PryState follows for what breaks after. PryStatePayload.
+    PryState = 279,
+
+    // HOST->ALL: a GPU mining rig's (prop_miner_C) GPUs, slots, coolers, points, heat and whether it is powered
+    // (coop/props/miner_sync), when one changes (the points and heat alone at most once a second) and to a joiner at its
+    // ready edge; a client's copy writes them and repaints through the rig's own `upd` and `plugged`. Op 1, HOST->the
+    // asking client: the host's answer to its ask, with the reason in `pad` (kMinerReason*; an ask dropped for its budget
+    // gets none); a refused ask is followed by the host's op 0 for that rig, which overwrites what the client's copy did.
+    // Never relayed; not pre-world.
+    // MinerPayload.
+    MinerState = 247,
+    // CLIENT->HOST: this client's player used a GPU, a cooler or scrap metal on a rig (op 2, spent on the client's copy
+    // first) or claimed its points (op 3). The host judges the sender's hand, budget, body and reach and runs its own
+    // rig's `upgrade` or claim, whose hints go to the asker; a use it refuses gives the item back beside the sender. A
+    // rig's record from a client is judged by the record lane's own gate (miner_sync). Never relayed. MinerPayload.
+    MinerIntent = 248,
+
+    // HOST->ALL: a dingus is found (coop/props/dingus_sync): its save key, to every world-ready client, the finder
+    // included (the finder's own set is written only by this message), and to a joiner inside its snapshot. A receiver adds
+    // the key to its found set and marks its live copy under it found; a copy bound later is marked at its bind. Never
+    // relayed; not pre-world. Late join: the host sends every key of its set. DingusFoundPayload.
+    DingusFound = 280,
+
+    // CLIENT->HOST: a dingus this client found on its own copy (its `touch` ran), by save key. The host judges the
+    // sender (world-ready, alive, a budget, in reach of a live dingus copy under that key); an accepted report becomes
+    // the host's own DingusFound, a refused one is counted and said on the host and gets no answer. Never relayed; not
+    // pre-world. Late join: none, a report carries no state. DingusReportPayload.
+    DingusReport = 281,
+    // The basement flood (coop/world/flood_sync): a burst pipe's state and a flood volume's level, the host's, to every
+    // client when one changes and to a joiner (FloodState); a client's repair of a pipe, to the host, which judges it and
+    // mends its copy (FloodIntent). Not pre-world. FloodPayload.
+    FloodState = 285,
+    FloodIntent = 286,
+    // An Omega's outfit and its pat (coop/creatures/kerfur_dress_sync). HOST->ALL (272): an Omega's whole `drip` outfit, at
+    // each change of it and to a joiner for every Omega (none at a registration: no game route dresses an Omega before it
+    // registers), and a pat to show (flags bit 0, the outfit riding along). CLIENT->HOST (273): this client's player patted an Omega; a client's put-on and
+    // take-off of an outfit item ride PropActRequest. Not pre-world. KerfurDressPayload (272), KerfurDressPatPayload (273).
+    KerfurDressState = 272,
+    KerfurDressIntent = 273,
+    // A world bucket's water, a concrete bucket's concrete and a cement bag's units (coop/props/bucket_sync). HOST->ALL: rows of
+    // the host's water buckets (the mop bucket among them), concrete buckets and cement bags that changed, and every one to a
+    // joiner at its world-ready. A client's verbs on them ride PropActRequest (families 6..11). Not pre-world. BucketStatePayload.
+    BucketState = 283,
+    // A sound the game played at a place on one machine alone (coop/world/sound_relay), named by its index into the sound
+    // table (coop/world/sound_catalog): a melee hit's impact sound, the vent knocker's knock, the church's bell. BOTH
+    // WAYS, and not relayed: a client's is an ask to the host (a melee hit's impact sound from the sender's own player,
+    // where its body is), which judges it (coop/world/sound_judge) and, when it holds, plays it and sends it to every
+    // other client; the host's own goes to every client, which plays it as it stands. Not pre-world. Late join: none, a
+    // sound is a one-shot. SoundAtPayload.
+    SoundAt = 282,
+
+    // Host to one joining client, at its connect replay (coop/building/building_snapshot): the walls, nails and
+    // posters the host holds, each named by its save key, and the pieces its save held that the host has lost
+    // since. op 0 piece: one the host holds now, with its element id, the key it carries, the key it was found with
+    // (the same unless the host made it unique) and its class; the joiner binds its own copy of it to that id. op 1
+    // gone: the joiner's save held a piece under this key that the host no longer holds; the joiner destroys its
+    // copy. op 2 end: the last op of the replay for the slot. Every piece the host holds is sent at every replay.
+    // Never relayed; refused from a client; not pre-world. Late join: this is it. BuildingSnapshotPayload.
+    BuildingSnapshot = 300,
+
+    // Host to every ready client (and to a joiner behind its join gate), as chunked blobs (coop/net/blob_chunks), one
+    // op per blob (coop/building/building_state): a wall, poster or nail is born (op 1: its element id, key, class and
+    // record, the record carrying the transform), its record changes (op 2, the record again), or it is destroyed
+    // (op 3); a join sends op 2 after each piece of BuildingSnapshot, which carries the identity; ops 4 and 5 are dev
+    // marks the building state drill sends and a peer accepts only while that drill is on. A birth and a state carry
+    // whether the host's wall took damage since it loaded, which decides the crack a client shows, and a nail's the
+    // element ids of its two ends and its attachment, with its transform relative to it. Never relayed; refused
+    // from a client; not pre-world. Late join: the join's op 2 per piece, before BuildingSnapshot's end. kBuildingState*.
+    BuildingState = 301,
+    // A portable generator's fuel and on/off (coop/interactables/generator_sync): the host's, to every client when one
+    // changes (a pour, a switch, the burn's switch-off) and to a joiner (GeneratorState); a client's pour or start/stop
+    // press, to the host, which judges it and runs it on its copy (GeneratorIntent). Not pre-world. GeneratorPayload.
+    GeneratorState = 270,
+    GeneratorIntent = 271,
 };
 
 #pragma pack(push, 1)
@@ -1549,7 +1706,8 @@ inline uint32_t NowStateTimeMs24() {
 //   stateBits    -- bit 0 in air (the source's movement mode is falling; clears the puppet's foot
 //                   IK), bit 1 ragdolled and not dead (every ragdoll cause; the receiver toggles
 //                   ragdollMode and forceGetUp on the edges), bit 2 burning (the source's burningTime
-//                   runs; the receiver shows the flame and nothing else), bits 3..7 reserved.
+//                   runs; the receiver shows the flame and nothing else), bit 3 crouched (ACharacter::bIsCrouched; the
+//                   puppet's stride doubles), bits 4..7 reserved.
 struct PoseSnapshot {
     float   x, y, z;
     float   yaw;
@@ -1563,8 +1721,20 @@ struct PoseSnapshot {
     uint8_t healthFrac;  // health / maxHealth, quantized 0..255 (maxHealth is per-peer)
     uint8_t foodFrac;    // food  / kVitalScalarMax, quantized 0..255
     uint8_t sleepFrac;   // sleep / kVitalScalarMax, quantized 0..255
+    // The base the player stands on (coop/player/pose_bases): a registered mover, today the cargo lift's platform; any other
+    // base is sent as none. baseId is the FNV-1a 32 of the mover's portable interactable key, meaningful with kMover only;
+    // bx, by, bz the player's position minus the mover's reference location, world axes, no rotation (MTA's contact offset,
+    // CNetAPI.cpp:1160-1168) -- x, y, z stay the absolute position, so a reader that knows no base reads the pose as before.
+    // All zero with kNone; _pad is zero. A bad base field drops the claim, never the pose (BaseFieldsValid).
+    uint32_t baseId;
+    float   bx, by, bz;
+    uint8_t baseKind;
+    uint8_t _pad[3];
 };
-static_assert(sizeof(PoseSnapshot) == 32, "PoseSnapshot must be 32 bytes");
+static_assert(sizeof(PoseSnapshot) == 52, "PoseSnapshot must be 52 bytes");
+
+// PoseSnapshot.baseKind values.
+namespace pose_base_kind { constexpr uint8_t kNone = 0; constexpr uint8_t kMover = 1; }
 
 // PropSpawnPayload.hasMatchPos values.
 namespace match_form { constexpr uint8_t kNone = 0; constexpr uint8_t kPile = 1; constexpr uint8_t kClump = 2; }
@@ -1573,6 +1743,7 @@ namespace match_form { constexpr uint8_t kNone = 0; constexpr uint8_t kPile = 1;
 inline constexpr uint8_t kStateBitInAir   = 0x01;
 inline constexpr uint8_t kStateBitRagdoll = 0x02;  // the source is ragdolled (faint, manual, knock-out), not dead
 inline constexpr uint8_t kStateBitBurning = 0x04;  // the source's body is on fire (its burningTime runs), display only
+inline constexpr uint8_t kStateBitCrouched = 0x08; // the source is crouched (ACharacter::bIsCrouched): its steps come twice as often
 
 // The game's vital scalars (food, sleep, the default max health) top out at 100. health is
 // normalised by the peer's own max health before quantisation; food and sleep by this.
@@ -1596,7 +1767,7 @@ struct PosePacket {
     PacketHeader header;
     PoseSnapshot pose;
 };
-static_assert(sizeof(PosePacket) == 52, "PosePacket must be 52 bytes");
+static_assert(sizeof(PosePacket) == 72, "PosePacket must be 72 bytes");
 
 // A reliable message: the standard header (type Reliable) + ReliableHeader + the payload. `kind` took the first of
 // the three pad bytes that followed it when it was one byte; the builder zeroes the header, so a kind below 256 is
@@ -1875,6 +2046,30 @@ struct PropStickStatePayload {
 };
 static_assert(sizeof(PropStickStatePayload) == 88, "PropStickStatePayload must be 88 bytes");
 
+// A client's pry of a prop (PryAsk): the prop by key, and the prying crowbar's right vector as the client read it, which
+// a plank's pry turns into its angular kick (x150, the game's own formula). The host renormalises it: a client's kick
+// is a direction, never a magnitude.
+struct PryAskPayload {
+    WireKey key;                   // 32 -- the pried prop's key
+    float   kickX, kickY, kickZ;   // 12 -- the crowbar's right vector, finite
+};
+static_assert(sizeof(PryAskPayload) == 44, "PryAskPayload must be 44 bytes");
+static_assert(sizeof(PryAskPayload) <= 256 - 20 - 8, "PryAskPayload must fit in one reliable datagram");
+
+// A pried prop's state (PryState). `flags` bit 0 is pried; `brokenMask` bit N-1 is set once PhysicsConstraintN of a
+// radiator or a security TV is broken (a plank has none). A nonzero mask implies pried.
+namespace pry_flags {
+inline constexpr uint8_t kPried = 0x01;
+}  // namespace pry_flags
+struct PryStatePayload {
+    WireKey key;           // 32
+    uint8_t flags;         // 1  -- pry_flags
+    uint8_t brokenMask;    // 1  -- bits 0..3
+    uint8_t _pad[2];       // 2  -- zero
+};
+static_assert(sizeof(PryStatePayload) == 36, "PryStatePayload must be 36 bytes");
+static_assert(sizeof(PryStatePayload) <= 256 - 20 - 8, "PryStatePayload must fit in one reliable datagram");
+
 // A kerfur conversion request (KerfurConvertRequest): the element id of the form whose verb the
 // client's gate refused (a character when toProp is 1, a prop when 0). The host resolves it,
 // validates the actor and runs the Blueprint verb; a conversion rides KerfurConvert, and a refusal
@@ -2097,6 +2292,7 @@ static_assert(sizeof(PropDriveEndPayload) <= 256 - 20 - 8,
 enum class PropSyncReason : uint8_t {
     DevDrill = 1,
     SwingerParent = 2,   // unused until the swinger-parent feeder
+    BodyPush = 3,        // the client's own player walked into the prop and set it moving (coop/props/body_push)
 };
 
 // A client's request to be a prop's syncer (PropSyncClaim): the prop by its key when it has one and by its host eid,
@@ -2196,6 +2392,22 @@ struct FoodStatePayload {
 static_assert(sizeof(FoodStatePayload) == 52, "FoodStatePayload must be 52 bytes");
 static_assert(sizeof(FoodStatePayload) <= 256 - 20 - 8, "FoodStatePayload must fit in one reliable datagram");
 
+// A placed radio or TV (MediaDeviceState).
+struct MediaDeviceStatePayload {
+    WireKey  key;      // 32 -- the device's Key
+    uint64_t track;    // 8  -- ue_wrap::media_device::TrackId, 0 for none
+    int64_t  ticks;    // 8  -- the player's time, 100 ns
+    uint8_t  playing;  // 1
+    uint8_t  mode;     // 1  -- playmode, 0 to 3
+    uint8_t  _pad[2];  // 2  -- zero
+    int32_t  channel;     // 4  -- a TV's, -1 for none
+    float    volume;      // 4  -- a TV's
+    float    brightness;  // 4  -- a TV's
+    float    squeezeX;    // 4  -- a TV's
+    float    squeezeY;    // 4  -- a TV's
+};
+static_assert(sizeof(MediaDeviceStatePayload) == 72, "MediaDeviceStatePayload must be 72 bytes");
+
 // A client's bite of a world food (FoodBite).
 struct FoodBitePayload {
     WireKey key;  // 32 -- the food's Key
@@ -2250,15 +2462,18 @@ inline constexpr uint8_t kHole = 0;
 inline constexpr uint8_t kBranch = 1;
 // Not a fixture: the host has sent a joiner every one it holds, so a loaded branch nothing named is one the host lacks.
 inline constexpr uint8_t kCensusEnd = 2;
+// An Ariral warp arrow the picnic leaves (arirShipVanishing_C), a saved actor that stands where it was put.
+inline constexpr uint8_t kShip = 3;
 }  // namespace ambient_fixture
 
-// A dirt hole or a beehive branch (AmbientFixtureState), or the end of a joiner's census (family kCensusEnd, the rest zero).
+// A dirt hole, a beehive branch or a picnic warp arrow (AmbientFixtureState), or the end of a joiner's census (family
+// kCensusEnd, the rest zero).
 struct AmbientFixtureStatePayload {
     uint32_t id;                // 4 -- the host's number for it
     float    x, y, z;           // 12
     float    pitch, yaw, roll;  // 12
     uint8_t  family;            // 1 -- ambient_fixture
-    uint8_t  alive;             // 1 -- 0: the branch ended (a hole's end never crosses)
+    uint8_t  alive;             // 1 -- 0: the branch or the warp arrow ended (a hole's end never crosses)
     uint8_t  _pad[2];           // 2 -- zero
     WireKey  birthKey;          // 32 -- a branch: the key its nest had when the host first read it; a hole: len 0
     uint8_t  hasNest;           // 1 -- a branch: the host's branch holds its nest now (read at every send)
@@ -2283,6 +2498,71 @@ struct RoombaPayload {
     uint8_t  pad[3];  // zero
 };
 static_assert(sizeof(RoombaPayload) == 8, "RoombaPayload must be 8 bytes");
+
+// FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
+// the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
+// a client's repair of a pipe.
+inline constexpr uint8_t kFloodOpPipe = 0, kFloodOpLevel = 1, kFloodOpFix = 2;
+struct FloodPayload {
+    WireKey name;      // 32 -- the actor's object name
+    float   level;     // 4 -- a volume's level
+    uint8_t damaged;   // 1 -- a pipe burst
+    uint8_t op;        // 1 -- kFloodOp*
+    uint8_t _pad[2];   // 2 -- zero
+};
+static_assert(sizeof(FloodPayload) == 40, "FloodPayload must be 40 bytes");
+// KerfurDressState (272): an Omega's outfit, by its NPC element id. `names` holds `count` rows of list_kerfurDrip, each
+// 1..kKerfurDressMaxRowChars printable ASCII characters followed by one NUL, back to back from names[0]; every byte past
+// the last NUL is zero. `flags` bit 0 says a pat plays on the Omega; the other bits and `pad` are zero. A pat carries the
+// Omega's current rows too, so a receiver never strips what the Omega wears. The word is 224 bytes, inside one reliable
+// datagram; the host refuses to send an outfit that does not pack (a longer row, more rows) and never cuts it short.
+inline constexpr uint8_t kKerfurDressMaxRows = 8;
+inline constexpr uint8_t kKerfurDressMaxRowChars = 26;
+inline constexpr uint8_t kKerfurDressFlagPat = 1;
+inline constexpr size_t  kKerfurDressNamesBytes = 216;   // eight rows of 26 characters and a NUL
+struct KerfurDressPayload {
+    uint32_t elementId;   // 4 -- the Omega's NPC element id (the host's)
+    uint8_t  count;       // 1 -- 0..kKerfurDressMaxRows
+    uint8_t  flags;       // 1 -- bit 0 a pat to play
+    uint8_t  pad[2];      // 2 -- zero
+    char     names[kKerfurDressNamesBytes];   // 216 -- the rows, NUL-terminated, back to back
+};
+static_assert(sizeof(KerfurDressPayload) == 224, "KerfurDressPayload must be 224 bytes");
+static_assert(sizeof(KerfurDressPayload) <= 256 - 20 - 8,
+              "KerfurDressPayload must fit in one reliable datagram (kMaxReliablePayload)");
+static_assert(kKerfurDressMaxRows * (kKerfurDressMaxRowChars + 1) <= kKerfurDressNamesBytes,
+              "eight full rows must fit the names field");
+
+// KerfurDressIntent (273): this client's player patted the Omega.
+struct KerfurDressPatPayload {
+    uint32_t elementId;   // 4 -- the Omega's NPC element id
+};
+static_assert(sizeof(KerfurDressPatPayload) == 4, "KerfurDressPatPayload must be 4 bytes");
+
+// SoundAt. The sound as its 1-based index into the table every peer builds the same way (coop/world/sound_catalog; 0 is
+// none), the place, the volume and the pitch as the original call passed them, and the digest of the sender's table: a
+// receiver whose own differs drops the sound. The attenuation and the callers that may play the sound are the table
+// entry's, never the sender's.
+struct SoundAtPayload {
+    uint16_t sound;       // 2
+    uint16_t pad;         // 2, zero
+    float    loc[3];      // 12
+    float    volume;      // 4
+    float    pitch;       // 4
+    uint32_t catalogue;   // 4
+};
+static_assert(sizeof(SoundAtPayload) == 28, "SoundAtPayload must be 28 bytes");
+// GeneratorState / GeneratorIntent. A portable generator (prop_generatorP_C) is named by its save key. op 0 a state (fuel
+// and active), op 1 a client's pour (`fuel` the gain its copy took), op 2 its press (`active` the state it wanted).
+inline constexpr uint8_t kGeneratorOpState = 0, kGeneratorOpPour = 1, kGeneratorOpPress = 2;
+struct GeneratorPayload {
+    WireKey key;       // 32 -- the generator's save key
+    float   fuel;      // 4 -- a state's fuel (0..100); a pour's gain; unread in a press
+    uint8_t active;    // 1 -- running; the state a press wanted
+    uint8_t op;        // 1 -- kGeneratorOp*
+    uint8_t _pad[2];   // 2 -- zero
+};
+static_assert(sizeof(GeneratorPayload) == 40, "GeneratorPayload must be 40 bytes");
 
 // A client's press of the toolgun's prop-properties tool (PropPropsIntent): the element it hit, the camera point it
 // looked from and the point its shot struck in world centimetres, and the tool's own four values as the spawn menu set
@@ -2443,7 +2723,8 @@ struct PropSpawnPayload {
     uint8_t       chipType;         // 1  -- the trash variant (enum_chipPileType); 0 for other props
     uint8_t       hasMatchPos;      // 1  -- match_form: matchX/Y/Z carry this trash entity's save-time position,
                                     //       and the value is the FORM the joiner loaded there
-    uint8_t       _pad;             // 1
+    uint8_t       pryMask;          // 1  -- a pried radiator's or security TV's broken joints (bit N-1 for
+                                    //       PhysicsConstraintN); valid with propspawn_flags::kPried, else 0
     float         initLinVelX, initLinVelY, initLinVelZ;  // 12 -- initial velocity (cm/s), usually zero
     float         initAngVelX, initAngVelY, initAngVelZ;  // 12
     // The prop's element id in the sender's range (host range from the host, peer range from a
@@ -2478,6 +2759,9 @@ inline constexpr uint8_t kRemoveWOrespawn = 0x20;  // Aprop_C.removeWOrespawn
 // the sender's live Aprop_C instead (PhysFlagsOf), and only then does a receiver make an existing
 // copy's frozen and sleep match them (the join-window correction also makes static match).
 inline constexpr uint8_t kLiveState       = 0x40;
+// The host has this prop pried (coop/props/prop_pry_sync): the row's pryMask says which joints it has broken. A joiner
+// records it and breaks them, as PryState would have told it. Read from the host's own rows only.
+inline constexpr uint8_t kPried           = 0x80;
 }  // namespace propspawn_flags
 
 // A prop death (PropDestroy): the key, and the sender's element id for the mirror binding. The
@@ -2565,6 +2849,32 @@ struct KeyedTogglePayload {
 static_assert(sizeof(KeyedTogglePayload) == 40, "KeyedTogglePayload must be 40 bytes");
 static_assert(sizeof(KeyedTogglePayload) <= 256 - 20 - 8,
               "KeyedTogglePayload must fit in one reliable datagram");
+
+// A GPU mining rig (MinerState, MinerIntent).
+inline constexpr uint8_t kMinerOpState = 0, kMinerOpAnswer = 1, kMinerOpAdd = 2, kMinerOpClaim = 3;
+inline constexpr uint8_t kMinerItemSlot = 0, kMinerItemGpu = 1, kMinerItemFan = 2;  // scrap_metal, miner_gpu, miner_fan
+inline constexpr uint8_t kMinerItemClaim = 3;  // op 1 only: the answer is to a claim
+// Op 1's reason, in `pad`: why the host did or did not run an ask. 0 is granted; 3 is no rig (no row, a stale or dead
+// element, not a prop_miner_C); 6 is the game's own refusal (`upgrade` said no, or the claim paid nothing: the rig is
+// unpowered or holds no points). 7 is the host's own count of a budget drop, which is never sent: a 7 on the wire is
+// malformed.
+inline constexpr uint8_t kMinerReasonGranted = 0, kMinerReasonNoHold = 1, kMinerReasonNotReady = 2, kMinerReasonNoRig = 3,
+                         kMinerReasonNoBody = 4, kMinerReasonOutOfReach = 5, kMinerReasonGameRefused = 6,
+                         kMinerReasonBudget = 7;
+inline constexpr uint8_t kMinerReasons = 8;
+struct MinerPayload {
+    uint32_t eid;       // the rig's prop element id
+    uint8_t  op;        // kMinerOp*
+    uint8_t  item;      // ops 1, 2: kMinerItem* (op 1 answers a claim with kMinerItemClaim)
+    uint8_t  granted;   // op 1: 1 the host's rig took it (equal to pad == 0); zero otherwise
+    uint8_t  pad;       // op 0: the rig is powered (0 or 1). Op 1: the reason, kMinerReason*. Zero in an intent
+    int32_t  gpus;      // op 0: upg_gpu
+    int32_t  slots;     // op 0: upg_slots
+    int32_t  fans;      // op 0: upg_fans
+    int32_t  points;    // op 0: accumulatedPoints
+    float    overheat;  // op 0
+};
+static_assert(sizeof(MinerPayload) == 28, "MinerPayload must be 28 bytes");
 
 // Where an open swinger lid rests (SwingerRestPose): the container lane's key for the lid, as
 // KeyedTogglePayload carries it, and the lid actor's world location (cm) and rotation (deg).
@@ -2877,22 +3187,124 @@ struct RemoverResultPayload {
 };
 static_assert(sizeof(RemoverResultPayload) == 8, "RemoverResultPayload must be 8 bytes");
 
-// A client's ask to pocket, hold or use a world prop (PropActRequest), the host's answer (PropActReply) and the client's
-// closing word (PropActCommit). `id` is the client's own, nonzero, and pairs the three; `eid` is the prop's element
-// id on the sender.
+// What a player's cheat request asks for (CheatRequest). Append-only.
+enum class CheatOp : uint8_t {
+    SpawnItem = 1,  // `count` props named `name`, in front of the sender (`target` 0xFF) or at the player in slot `target`
+    Points    = 2,  // `amount` credits added (or removed, when negative) on the host's balance
+    Event     = 3,  // the game event named `name`
+};
+
+// Why the host did what it did with a CheatRequest (CheatResult). Ok and the notices the player sees are told to the
+// player; the rest are the host's own count.
+enum class CheatReason : uint8_t {
+    Ok          = 0,  // the host did it
+    Off         = 1,  // the host's setting net.allow_player_cheats is off, or the host withheld the sender's right
+    NotReady    = 2,  // the host cannot do it yet: no balance to read, no place for the asker or the target yet
+    Rate        = 3,  // too many requests in a moment
+    BadRequest  = 4,  // a shape the host refuses: an unknown op, a count or amount out of bounds, a name that is not text
+    UnknownItem = 5,  // the host's game lists no such prop, or its class does not load
+    UnknownEvent = 6, // the host's game has no such event
+    Refused     = 7,  // an event or item the host does not offer a player: an event that is not Safe or is a story
+                      // event, or a prop that explodes
+    NoTarget    = 8,  // the named target is not a player in the session
+    Failed      = 9,  // the host ran it and the game refused or nothing came of it
+    Count       = 10,
+};
+
+inline constexpr size_t kCheatNameMax = 64;
+inline constexpr int    kCheatMaxCount = 10;           // items one request may spawn
+inline constexpr int    kCheatMaxPoints = 100000;      // credits one request may add or remove (absolute)
+inline constexpr uint8_t kCheatInFront = 0xFF;         // `target`: in front of the sender
+
+// A client's cheat request (CheatRequest). `id` is the client's own and pairs the answer; `name` is ASCII, NUL-padded:
+// a prop name from the host's own list, or an event name from its table.
+struct CheatRequestPayload {
+    uint32_t id;                  // 4  -- the client's request number, echoed in the answer
+    int32_t  amount;              // 4  -- Points: the credits, signed
+    uint8_t  op;                  // 1  -- CheatOp
+    uint8_t  count;               // 1  -- SpawnItem: how many (1..kCheatMaxCount)
+    uint8_t  target;              // 1  -- SpawnItem: kCheatInFront, or the slot of the player to spawn at
+    uint8_t  _pad;                // 1  -- zeroed
+    char     name[kCheatNameMax]; // 64 -- NUL-padded ASCII
+};
+static_assert(sizeof(CheatRequestPayload) == 76, "CheatRequestPayload must be 76 bytes");
+static_assert(sizeof(CheatRequestPayload) <= 256 - 20 - 8, "CheatRequestPayload must fit one reliable datagram");
+
+// The host's answer to a CheatRequest, to the sender alone.
+struct CheatResultPayload {
+    uint32_t id;      // 4 -- the request's id
+    uint8_t  op;      // 1 -- the request's CheatOp
+    uint8_t  reason;  // 1 -- CheatReason
+    uint16_t done;    // 2 -- SpawnItem: how many were spawned; otherwise 0
+};
+static_assert(sizeof(CheatResultPayload) == 8, "CheatResultPayload must be 8 bytes");
+
+// DingusFound and DingusReport. A dingus is named by its save key, which it keeps through the inventory. A key on the wire is
+// 1..31 printable ASCII characters (0x21..0x7E); a receiver refuses any other.
+struct DingusFoundPayload {
+    WireKey key;     // 32 -- the found dingus's save key
+};
+static_assert(sizeof(DingusFoundPayload) == 32, "DingusFoundPayload must be 32 bytes");
+
+struct DingusReportPayload {
+    WireKey key;     // 32 -- the save key of the dingus this client's touch found
+};
+static_assert(sizeof(DingusReportPayload) == 32, "DingusReportPayload must be 32 bytes");
+// BucketState. A bucket or bag by host element id. A water bucket (kBucketPlain: prop_bucket_C and the mop bucket under it):
+// `level` its height, `count` its soap, `progress` its alcoholP, kBucketAlcohol and kBucketAlcReady its alcohol and alcReady.
+// A concrete bucket (prop_concreteBucket_C): `count` its units, `progress` its dryTimer, kBucketDry its dry. A cement bag
+// (prop_cementBag_C): `count` its units. `seq` numbers the element's rows, rising by one per row the host sends for it.
+inline constexpr uint8_t kBucketPlain = 0, kBucketConcrete = 1, kBucketBag = 2;
+inline constexpr uint8_t kBucketAlcohol = 1, kBucketAlcReady = 2, kBucketDry = 4;
+struct BucketRow {
+    uint32_t eid;       // 4
+    uint8_t  type;      // 1 -- kBucketPlain, kBucketConcrete, kBucketBag
+    uint8_t  flags;     // 1 -- kBucketAlcohol | kBucketAlcReady | kBucketDry
+    int16_t  count;     // 2
+    float    level;     // 4
+    float    progress;  // 4
+    uint32_t seq;       // 4 -- the element's row number
+};
+static_assert(sizeof(BucketRow) == 20, "BucketRow must be 20 bytes");
+inline constexpr int kBucketRowsMax = 10;
+struct BucketStatePayload {
+    uint8_t   count;                  // 1 -- 1..kBucketRowsMax
+    uint8_t   _pad[3];                // 3 -- zero
+    BucketRow rows[kBucketRowsMax];   // 200
+};
+static_assert(sizeof(BucketStatePayload) == 204, "BucketStatePayload must be 204 bytes");
+static_assert(sizeof(BucketStatePayload) <= 256 - 20 - 8,
+              "BucketStatePayload must fit in one reliable datagram (kMaxReliablePayload)");
+
+// A client's ask to pocket, hold or use a world prop, to put on or take off an Omega's outfit item, or to use a held item on a
+// bucket or a cement bag (PropActRequest),
+// the host's answer (PropActReply) and the client's closing word (PropActCommit). `id` is the client's own, nonzero, and
+// pairs the three; `eid` is the prop's element id on the sender.
 // The family byte names the verb, and the host judges each verb by its own conditions (the game's pocket test, its
-// hold test, its use test); any other byte fits nothing.
-enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3 };
+// hold test, its use test; an Omega family's by the game's equip rules and the hand lane); any other byte fits nothing.
+// The Omega families (an Omega's put-on of the held outfit item, and its take-off of a worn one) name an Omega by its NPC
+// element id and a list_kerfurDrip row in `verb`, the family-neutral argument every family beyond the three prop verbs
+// carries in its own way (coop/props/prop_act_families).
+// The bucket families name a world bucket or cement bag by its prop element id and carry the verb's word in `verb` (the first
+// bytes, little-endian, the rest zero): BucketSoap (a held soap into a water bucket) the soap's amount, an int32 0..10;
+// BucketJar (a held clean jar filled from a brewed bucket) nothing; BucketDip (a held sponge dipped in a water bucket) one byte,
+// 1 when the client's copy has soap in it; BucketMix (a held cement bag onto a water bucket) the units the mix takes, an int32
+// 1..20; BucketTrowel (a held trowel into a concrete bucket) nothing; BagTransfer (a held cement bag against a world bag) one
+// byte, 0 a unit from the held bag to the world bag, 1 a unit from the world bag to the held bag.
+inline constexpr uint8_t kPropActVerbBytes = 28;
+enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn = 4, OmegaTakeOff = 5, BucketSoap = 6, BucketJar = 7,
+                                     BucketDip = 8, BucketMix = 9, BucketTrowel = 10, BagTransfer = 11 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5 };
 inline constexpr uint8_t kPropActReasons = 6;   // Granted..QueueFull: the per-reason counter width
 
 struct PropActRequestPayload {
     uint16_t id;      // 2 -- the sender's request id
     uint8_t  family;  // 1 -- PropActFamily
-    uint8_t  pad;     // 1 -- zeroed
+    uint8_t  pad;     // 1 -- zeroed; the host refuses a request that sets it
     uint32_t eid;     // 4 -- the prop's Element id
+    char     verb[kPropActVerbBytes];   // 28 -- the family's argument, NUL-padded (an Omega's list_kerfurDrip row); zero for the prop verbs
 };
-static_assert(sizeof(PropActRequestPayload) == 8, "PropActRequestPayload must be 8 bytes");
+static_assert(sizeof(PropActRequestPayload) == 36, "PropActRequestPayload must be 36 bytes");
 
 struct PropActReplyPayload {
     uint16_t id;       // 2 -- the request's id
@@ -2905,6 +3317,8 @@ static_assert(sizeof(PropActReplyPayload) == 4, "PropActReplyPayload must be 4 b
 // eater ran and the client's copy lives. `flags` is a snack's report of what the replay changed on its copy: bit 0 a use
 // was spent, bit 1 a bottle was opened; a snack's commit of 1 carries exactly bit 0, of 2 any of the two, and every
 // other prop's commit carries none (a snack's commit outside this, or a 2 on another prop, is malformed and kept as one).
+// An Omega put-on's commit of 1 says the replay left the row worn on the client's copy and its hand without that hold,
+// and carries no flags; the Omega is never destroyed. An Omega take-off has no commit: the host applies it at the grant.
 struct PropActCommitPayload {
     uint16_t id;         // 2 -- the granted request's id
     uint8_t  committed;  // 1 -- 0 aborted, 1 the prop is gone on the client, 2 a snack's copy lives
@@ -3063,6 +3477,30 @@ struct HookRetrievePayload {
 };
 static_assert(sizeof(HookRetrievePayload) == 36, "HookRetrievePayload must be 36 bytes");
 
+// BuildingSnapshot. A piece is named by its save key; the host's element id binds the joiner's copy.
+inline constexpr uint8_t kBuildingSnapshotPiece = 0;  // a piece the host holds
+inline constexpr uint8_t kBuildingSnapshotGone  = 1;  // a piece the joiner's save held that the host has lost
+inline constexpr uint8_t kBuildingSnapshotEnd   = 2;  // the replay's last op for the slot
+struct BuildingSnapshotPayload {
+    uint8_t       op;       // 1 -- kBuildingSnapshot*
+    uint8_t       pad[3];   // 3 -- zero
+    uint32_t      eid;      // 4 -- piece: the host's element id; else 0
+    float         locX, locY, locZ;  // 12 -- world cm: piece: where it stands; gone: where the lost copy stood at the cut; end: 0
+    WireKey       key;      // 32 -- piece: the key it carries now; gone: the key the joiner's copy holds; end: empty
+    WireKey       origKey;  // 32 -- piece: the key it was found with, equal to `key` unless the host re-keyed it; else empty
+    WireClassName cls;      // 64 -- piece: its class; else empty
+};
+static_assert(sizeof(BuildingSnapshotPayload) == 148, "BuildingSnapshotPayload must be 148 bytes");
+static_assert(sizeof(BuildingSnapshotPayload) <= 256 - 20 - 8,
+              "BuildingSnapshotPayload must fit in one reliable datagram");
+
+// BuildingState: the op byte at the head of each blob (the layout of every op is in coop/building/building_state.h).
+inline constexpr uint8_t kBuildingStateBirth    = 1;  // a wall, poster or nail is born: identity and record
+inline constexpr uint8_t kBuildingStateState    = 2;  // its record changed, or the join's copy of it
+inline constexpr uint8_t kBuildingStateDestroy  = 3;  // it ended
+inline constexpr uint8_t kBuildingStateMark     = 4;  // [dev] the building state drill's expected state
+inline constexpr uint8_t kBuildingStateNailMark = 5;  // [dev] the same for a nail: its ends, attachment, flags and poses
+
 // One chunk of a serialized blob, shared by every chunked kind; the assembly key is (sender slot,
 // kind, blobSeq); chunks arrive in order; coop/blob_chunks owns send and reassembly. The email
 // blob is { u8 version; u8 username; u16 topicChars; u16 textChars; u16 pfpChars; topic UTF-16LE;
@@ -3170,12 +3608,19 @@ static_assert(sizeof(ServerSettingPayload) == 227 && sizeof(ServerSettingPayload
 // 0 only) writes the value as is.
 struct KeyedScalarPayload {
     WireKey  key;        // 32 -- instance identity string (FName for windows; quantized position for grime)
-    float    value;      // 4  -- the dirt scalar (>= 0; 0 = fully clean)
+    float    value;      // 4  -- the dirt scalar (>= 0; 0 = fully clean); for grime, kGrimeGone: the decal ended
     uint8_t  adopt;      // 1  -- 1 = connect-snapshot, adopt the host's value as is;
                          // 0 = live wipe, apply the minimum
     uint8_t  _pad[3];    // 3  -- 8-byte alignment / reserved
 };
 static_assert(sizeof(KeyedScalarPayload) == 40, "KeyedScalarPayload must be 40 bytes");
+// GrimeState's value for a decal that ended on the HOST (cleaned or repaired past zero, or a gasoline decal burnt out): every
+// client destroys its own, as the game's clean does at a process below zero, where a 0 would leave it standing at no dirt. A
+// client's own destroy of a grime decal is held and sends none: its last stroke asks the host for zero.
+inline constexpr float kGrimeGone = -1.f;
+// The most dirt a grime decal holds: the largest `process` any grime class declares (the oil and the blood-test decals
+// start at 300; the base decal at 100). A GrimeState value above it is no state the game can have, and a receiver drops it.
+inline constexpr float kGrimeDirtMax = 300.f;
 static_assert(sizeof(KeyedScalarPayload) <= 256 - 20 - 8,
               "KeyedScalarPayload must fit in one reliable datagram");
 
@@ -3357,6 +3802,7 @@ inline constexpr uint8_t kFuseTowerAnim = 0x04;         // the panel moves; its 
 inline constexpr uint8_t kFuseTowerLeverMoving = 0x08;  // the confirm lever's timeline runs
 inline constexpr uint8_t kFuseTowerLeverUp = 0x10;      // the lever stands up or heads up (the radio's: plays forward)
 inline constexpr uint8_t kFuseTowerResetMoving = 0x20;  // the radio tower's reset lever runs; it plays one way
+inline constexpr uint8_t kFuseTowerStolen = 0x40;       // the radio tower is hidden by its stolen-tower event
 inline constexpr uint8_t kFuseTowerAnimating = 0x80;    // the radio tower's own `animation`: every use is ignored
 struct FuseTowerRow {
     int32_t  id;          // 4
@@ -3537,6 +3983,28 @@ struct AtvAnswerPayload {
 };
 static_assert(sizeof(AtvAnswerPayload) == 40, "AtvAnswerPayload must be 40 bytes");
 static_assert(sizeof(AtvAnswerPayload) <= 256 - 20 - 8, "AtvAnswerPayload must fit in one reliable datagram");
+
+// A client's work on an ATV's wheels or spare (AtvPartIntent). The scalars are the wheel the sender's hand held, read
+// on its machine as it sent: a fitted or stowed wheel's three. The host clamps them to the game's domains. The
+// battery is not here: its fit and unscrew are AtvRequest's (atv_host_op::kBatteryIn, kBatteryOut).
+namespace atv_part {
+constexpr uint8_t kRemoveWheel = 0;    // the wrench's last step on a fitted wheel: `index`
+constexpr uint8_t kFitWheel = 1;       // the held wheel into the empty socket `index`
+constexpr uint8_t kStowSpare = 2;      // the held wheel into the spare box
+constexpr uint8_t kTakeSpare = 3;      // the spare out of its box
+constexpr uint8_t kOpCount = 4;
+}  // namespace atv_part
+struct AtvPartIntentPayload {
+    WireKey key;         // 32 -- the ATV's Key
+    uint8_t op;          // 1  -- an atv_part op; anything else is malformed
+    uint8_t index;       // 1  -- kRemoveWheel, kFitWheel: the wheel, 0..3; else 0
+    int8_t  fixes;       // 1  -- kFitWheel, kStowSpare: the wheel's repair countdown; else 0
+    uint8_t pad;         // 1  -- zero
+    float   durability;  // 4  -- kFitWheel, kStowSpare: the wheel's durability; else 0
+    float   dirt;        // 4  -- kFitWheel, kStowSpare: the wheel's dirt; else 0
+};
+static_assert(sizeof(AtvPartIntentPayload) == 44, "AtvPartIntentPayload must be 44 bytes");
+static_assert(sizeof(AtvPartIntentPayload) <= 256 - 20 - 8, "AtvPartIntentPayload must fit in one reliable datagram");
 
 // The drone's state (DroneState): transform, activity, effect bits and the dust anchor.
 struct DroneStatePayload {
@@ -3993,7 +4461,7 @@ static_assert(sizeof(CommandReplyPayload) == 204, "CommandReplyPayload must be 2
 static_assert(sizeof(CommandReplyPayload) <= 256 - 20 - 8,
               "CommandReplyPayload must fit in one reliable datagram");
 
-// PermissionGrantsPayload -- the receiving machine's own local dev grants (PermissionGrants). Host to one
+// PermissionGrantsPayload -- the receiving machine's own projected grants (PermissionGrants). Host to one
 // client. `count` is the number of projected nodes the host's table holds, `bits` one bit per node in table
 // order (coop/permissions/grants_core.h); a client whose own table has another count refuses the message.
 struct PermissionGrantsPayload {
@@ -4052,13 +4520,12 @@ struct TurbineStatePayload {
 };
 static_assert(sizeof(TurbineStatePayload) == 56, "TurbineStatePayload must be 56 bytes");
 
-// A woodchipper's state (WoodchipperState: op 0 fuel and active, op 3 active alone), or a client's pour (op 1) or
+// A woodchipper's state (WoodchipperState: op 0 fuel and active), or a client's pour (op 1) or
 // press (op 2) (WoodchipperIntent).
-inline constexpr uint8_t kWoodchipperOpState = 0, kWoodchipperOpPour = 1, kWoodchipperOpSetActive = 2,
-                         kWoodchipperOpActiveOnly = 3;
+inline constexpr uint8_t kWoodchipperOpState = 0, kWoodchipperOpPour = 1, kWoodchipperOpSetActive = 2;
 struct WoodchipperPayload {
     WireKey key;       // 32 -- the chipper's key
-    float   fuel;      // 4 -- its fuel (0..100); a pour's gain; unread by op 3
+    float   fuel;      // 4 -- its fuel (0..100); a pour's gain
     uint8_t active;    // 1 -- on; the state a press wanted
     uint8_t op;        // 1 -- kWoodchipperOp*
     uint8_t _pad[2];   // 2 -- zero
@@ -4331,7 +4798,13 @@ enum class DeskInputField : uint8_t {
     RemapMin = 14,       // float   remapValue.X, the signal view's lower bound (+ updRemap)
     RemapMax = 15,       // float   remapValue.Y, its upper bound (+ updRemap)
     VisualizerMode = 16, // bool    visualizerMode, graph or spectrogram (+ setCanvas, endCanvas)
-    Count = 17,
+    FrFilterOffset = 17, // float   DL_FrFilterOffset, where a peer's own turn of the frequency dial stopped
+                         //         (desk_input_sync's dial handoff); the host clamps it to 0..1000 and its sim
+                         //         stream carries it on
+    PoFilterOffset = 18, // float   DL_poFilterOffset, the same for the polarity dial (wrapped into 0..360)
+    DialHolder = 19,     // HOST->ALL: intVal = the dial (0 frequency, 1 polarity) | the holder's slot << 8, boolVal = held;
+                         //         one player turns a dial at a time, and a client takes this from the host alone
+    Count = 20,
 };
 
 struct DeskInputPayload {
@@ -4406,6 +4879,15 @@ struct PhysModsStatePayload {
     uint8_t bytes[12];  // 12 -- op 2: the canonical array; else zero
 };
 static_assert(sizeof(PhysModsStatePayload) == 16, "PhysModsStatePayload must be 16 bytes");
+
+// The steps of an oven's repair before its wiring (OvenProgressState): the oven by key, and a mask with
+// bits 0..3 for the top-left, top-right, bottom-left and bottom-right screws out and bit 4 for the lid off.
+struct OvenProgressStatePayload {
+    WireKey key;      // 32 -- the oven's key
+    uint8_t mask;     // 1  -- the steps done
+    uint8_t _pad[3];  // 3  -- zero
+};
+static_assert(sizeof(OvenProgressStatePayload) == 36, "OvenProgressStatePayload must be 36 bytes");
 
 // One drive-slot state line (DriveSlotState). role: 0 the desk play slot, 1 the desk comp slot,
 // 2 the eraser slot. occupied 1 names the slotted drive; 0 means empty, with driveEid the last
@@ -4597,6 +5079,7 @@ inline constexpr uint8_t kFogActive      = 0x01;  // host has a live rolling-fog
 inline constexpr uint8_t kSuperFogActive = 0x02;  // host has a live AsuperFog_C
 inline constexpr uint8_t kPermanentFog   = 0x04;  // host's permanentFog gamerule (re-arms the scheduler)
 inline constexpr uint8_t kWindValid      = 0x08;  // the wind fields were read from a live host wind actor; the client applies wind only when set
+inline constexpr uint8_t kBlackFogActive = 0x10;  // host has a live AblackFog_C (the black fog event)
 }  // namespace fog_flags2
 
 // The red sky (RedSky): the receiver runs the same gamemode toggle (spawnRedSky) when its sky differs.
@@ -4920,6 +5403,43 @@ static_assert(sizeof(VentCrawlStatePayload) == 32, "VentCrawlStatePayload must b
 static_assert(sizeof(VentCrawlStatePayload) <= 256 - 20 - 8,
               "VentCrawlStatePayload must fit in one reliable datagram");
 
+// A cover (CoverState, CoverIntent).
+inline constexpr uint8_t kCoverOpState = 0, kCoverOpUnscrew = 1, kCoverOpTakeOff = 2, kCoverOpPutBack = 3,
+                         kCoverOpDoor = 4, kCoverOpAnswer = 5;
+inline constexpr uint8_t kCoverDesk = 0, kCoverStation = 1;
+inline constexpr uint8_t kCoverDeskPanels = 4;  // the desk's back plates: top left, bottom left, top right, bottom right
+// Op 5's answer to an ask, the host's verdict in `bits`.
+enum class CoverReason : uint8_t {
+    Ok = 0,          // the ask was taken
+    OutOfReach = 1,  // the sender's body is not near enough, or not here
+    Busy = 2,        // the desk or station is mid-move, or refuses the change
+    Already = 3,     // the plate or door is already in the wanted state
+    NotHeld = 4,     // a put-back of a plate prop the sender does not hold
+    NoStation = 5,   // the desk or the station named is not here
+    Rate = 6,        // the sender asked faster than the host answers
+};
+struct CoverPayload {
+    uint8_t  op;     // kCoverOp*
+    uint8_t  what;   // kCoverDesk, kCoverStation
+    uint8_t  index;  // ops 1-3, 5: the plate; a station: its place in the gamemode's list
+    uint8_t  bits;   // op 0 desk: plates on in bits 0-3, unbolted in bits 4-7; op 0 station and op 4: bit 0 open;
+                     // op 1: bit 0 the plate unbolted, as the sender wants it; op 5: a CoverReason
+    uint32_t eid;    // op 3: the plate prop's element id; op 5: the plate the host spawned, 0 when refused
+};
+static_assert(sizeof(CoverPayload) == 8, "CoverPayload must be 8 bytes");
+// A fire extinguisher's foam (FireExtState, FireExtIntent).
+inline constexpr uint8_t kFireExtOpThrust = 0, kFireExtOpSpray = 1, kFireExtOpSprayAsk = 2, kFireExtOpRunawayAsk = 3;
+struct FireExtPayload {
+    uint32_t eid;   // ops 0, 3: the extinguisher's prop element id; ops 1, 2: zero
+    uint8_t  op;    // kFireExtOp*
+    uint8_t  slot;  // op 1: the sprayer's slot; op 3: zero
+    uint8_t  on;    // 1 the thrust or the spray runs; op 3: zero
+    uint8_t  charged;  // ops 1, 2: 1 when `life` is the hand's charge (op 1: the host's count of it); op 0: 1 when `life` is the
+                       // charge, 0 only for the end of a thrust whose extinguisher is gone; op 3: zero
+    float    life;  // op 0: the charge, 0..1; ops 1, 2: the hand's charge; op 3: zero
+};
+static_assert(sizeof(FireExtPayload) == 12, "FireExtPayload must be 12 bytes");
+
 #pragma pack(pop)
 
 // Largest datagram we ever send/receive. Recv buffers size to this.
@@ -4934,6 +5454,8 @@ inline constexpr int kMaxReliablePayload = kMaxPacketBytes - 20 - 8;
 // is a few km; +/-1e6 cm (10 km) is generous headroom.
 inline constexpr float kMaxCoord = 1.0e6f;
 inline constexpr float kMaxSpeed = 1.0e5f;  // cm/s (well above any real walk/sprint)
+// The farthest a pose's base offset may name (cm, per axis): a player stands on a mover's slab, within its own bounds and a body's height.
+inline constexpr float kMaxBaseOffsetCm = 1000.f;
 
 // Fill a header in place. senderEpoch is the sender's per-process epoch; senderSlot the logical
 // origin (direct sends pass their own slot, the relay passes the true origin).
@@ -4991,9 +5513,26 @@ inline bool ValidatePose(const PoseSnapshot& p) {
     // The engine's control rotation is unnormalised (looking down reads 350), so the range is the
     // full axis, not a small pitch band.
     if (p.yaw          < -180.f || p.yaw          > 180.f) return false;
-    if (p.pitch        < -180.f || p.pitch        > 180.f) return false;
     if (p.headYawDelta < -180.f || p.headYawDelta > 180.f) return false;
+    if (p.pitch        < -180.f || p.pitch        > 180.f) return false;
     return true;
+}
+
+// The base claim of a pose ValidatePose passed: a known kind, a finite offset no farther than a player can stand from its mover,
+// zero pad. A pose that fails keeps its place and loses only the claim (DropBase), as every receiver does to its own copy.
+inline bool BaseFieldsValid(const PoseSnapshot& p) {
+    if (p.baseKind > pose_base_kind::kMover) return false;
+    const float offs[3] = {p.bx, p.by, p.bz};
+    for (float v : offs)
+        if (!std::isfinite(v) || std::fabs(v) > kMaxBaseOffsetCm) return false;
+    return p._pad[0] == 0 && p._pad[1] == 0 && p._pad[2] == 0;
+}
+
+inline void DropBase(PoseSnapshot& p) {
+    p.baseKind = pose_base_kind::kNone;
+    p.baseId = 0;
+    p.bx = p.by = p.bz = 0.f;
+    p._pad[0] = p._pad[1] = p._pad[2] = 0;
 }
 
 // The world bounds of a held or driven prop's pose, for a pose already known finite: |xyz| within kMaxCoord and

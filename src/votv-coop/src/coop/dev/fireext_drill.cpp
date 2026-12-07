@@ -2,21 +2,29 @@
 
 #include "coop/dev/fireext_drill.h"
 
+#include "fireext_drill_detail.h"   // co-located private header (src tree, not include/)
+
 #include "coop/config/config.h"
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
+#include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_ground.h"
+#include "coop/dev/rest_compare.h"
 #include "coop/net/session.h"
 #include "coop/player/local_streams.h"  // CurrentHoldGen: the hold the stale tail names
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
+#include "coop/props/fireext_thrust_sync.h"  // HasTicked: who resolves the extinguisher's names
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/remote_prop.h"  // IsActorUnderAnyDrive: the re-latch probe
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/fire_extinguisher.h"
+#include "ue_wrap/actors/int_objects.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -37,6 +45,14 @@
 #include <vector>
 
 namespace coop::dev::fireext_drill {
+
+namespace detail {
+std::vector<Watched> g_watched;
+Step g_step = Step::WaitJoin;
+ue_wrap::CachedObjRef g_target;
+std::wstring g_targetKey;
+}  // namespace detail
+
 namespace {
 
 namespace R  = ue_wrap::reflection;
@@ -45,15 +61,17 @@ namespace FX = ue_wrap::fire_extinguisher;
 namespace PR = ue_wrap::prop;
 
 // carry: the host takes it off and carries it off. short: the host lets go the moment it holds it.
-// client: the client carries, the host watches. join: the host takes it off while a joiner loads.
-enum class Arm { Off, Carry, Short, Client, Join };
-enum class Step { WaitJoin, WalkTo, Grab, WalkAway, Rest, Done, Invalid };
+// client: the client carries, the host watches. join: the host takes it off while a joiner loads. runaway: the host lets go
+// and damages it, which starts its runaway thrust. spray and spray_join: the foam on both peers, no extinguisher taken off a
+// mount (fireext_drill_foam.cpp).
+enum class Arm { Off, Carry, Short, Client, Join, Runaway, Spray, SprayJoin };
 
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::fireext_drill);
         return v == "carry" ? Arm::Carry : v == "short" ? Arm::Short : v == "client" ? Arm::Client
-             : v == "join" ? Arm::Join : Arm::Off;
+             : v == "join" ? Arm::Join : v == "runaway" ? Arm::Runaway : v == "spray" ? Arm::Spray
+             : v == "spray_join" ? Arm::SprayJoin : Arm::Off;
     }();
     return a;
 }
@@ -82,15 +100,8 @@ float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 
 // ---- The watch: both peers, every extinguisher --------------------------------------------------
 
-struct Watched {
-    ue_wrap::CachedObjRef ref;
-    std::wstring key;
-    ue_wrap::FVector start{}, printed{};
-    bool frozen = false, mounted = false, gone = false;
-    bool unread = false;              // its location could not be read: said once, and no reader reads it again
-    int thrusting = 0, spraying = 0;  // a drop hard enough starts the runaway thrust; -1 = unread
-};
-std::vector<Watched> g_watched;
+using detail::Watched;
+using detail::g_watched;
 std::vector<ue_wrap::CachedObjRef> g_mounts;
 bool g_watchArmed = false;
 int  g_watchTick = 0;
@@ -288,9 +299,13 @@ void TickReleaseReadout() {
 
 // ---- The acting peer's steps -------------------------------------------------------------------
 
-Step g_step = Step::WaitJoin;
-ue_wrap::CachedObjRef g_target;
-std::wstring g_targetKey;
+using detail::Step;
+using detail::g_step;
+using detail::g_target;
+using detail::g_targetKey;
+using detail::Invalid;
+using detail::Go;
+using detail::LogTarget;
 ue_wrap::FVector g_mountPos{};
 int g_stepTicks = 0;
 std::unique_ptr<coop::director::AimedGrab> g_grab;  // the grab of the extinguisher, from its aim to the hand
@@ -364,17 +379,31 @@ void StartWalk(const ue_wrap::FVector& to, float reachCm, bool carry) {
 // 0 walking, 1 reached, 2 failed.
 int WalkState() { return g_walk ? g_walk->state.load() : 2; }
 
+}  // namespace
+
+namespace detail {
+
 // The run's dead marker: a run passes --dead-marker "[FIREEXT-DRILL] INVALID", which ends it
 // INCONCLUSIVE, so a drill that measured nothing never ends on the done marker a measurement prints.
 void Invalid(const char* why) {
     UE_LOGW("[FIREEXT-DRILL] INVALID %s", why);
+    if (const char* tag = VerdictTag()) coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Invalid, "%s", why);
     g_step = Step::Invalid;
+}
+
+const char* VerdictTag() {
+    return ArmOf() == Arm::Runaway ? "fireext-runaway" : ArmOf() == Arm::Spray ? "fireext-spray"
+         : ArmOf() == Arm::SprayJoin ? "fireext-spray-join" : nullptr;
 }
 
 void Go(Step s) {
     g_step = s;
     g_stepTicks = 0;
 }
+
+}  // namespace detail
+
+namespace {
 
 // The mounted extinguisher at the end of the shortest NavMesh route from the player, from the
 // watch's own lists: a route must exist and end within reach of the wall, as the director's pile
@@ -428,6 +457,10 @@ bool PickCarryEnd(void* player, ue_wrap::FVector& out, const char*& why) {
     return false;
 }
 
+}  // namespace
+
+namespace detail {
+
 void LogTarget(const char* what) {
     ReadMounts();
     void* t = g_target.Get();
@@ -442,6 +475,10 @@ void LogTarget(const char* what) {
         UE_LOGI("[FIREEXT-DRILL] [%c] %s key='%ls' at (unread) frozen=%d mounted=%d", Who(), what,
                 g_targetKey.c_str(), PR::IsFrozen(t) ? 1 : 0, IsMounted(t) ? 1 : 0);
 }
+
+}  // namespace detail
+
+namespace {
 
 // When the acting peer may start. carry and short: a client's join and its join window are over,
 // since while the host's late flush is armed a move reaches the joiner as the join's position
@@ -497,11 +534,11 @@ void ActStep(coop::net::Session& s, void* player) {
         }
         {
             LogTarget("GRABBED");
-            if (ArmOf() == Arm::Short || ArmOf() == Arm::Join) {
+            if (ArmOf() == Arm::Short || ArmOf() == Arm::Join || ArmOf() == Arm::Runaway) {
                 // Let go at once: the stream carries a pose or two, then the release.
                 coop::director::CallOnPlayer(player, L"dropGrabObject");
                 LogTarget("DROPPED");
-                Go(Step::Rest);
+                Go(ArmOf() == Arm::Runaway ? Step::Damage : Step::Rest);
                 return;
             }
             ue_wrap::FVector end{};
@@ -536,6 +573,13 @@ void ActStep(coop::net::Session& s, void* player) {
         Go(Step::Done);
         return;
     }
+    case Step::Damage:
+    case Step::RunRest:
+    case Step::WaitClient:
+    case Step::Leg2Spawn:
+    case Step::Leg2Wait:
+        detail::RunawayHostStep(player);
+        return;
     case Step::Done:
         UE_LOGI("[FIREEXT-DRILL] ACTOR DONE");
         g_step = Step::Invalid;  // terminal: nothing further runs, and nothing is printed twice
@@ -547,13 +591,32 @@ void ActStep(coop::net::Session& s, void* player) {
     }
 }
 
+bool g_namesFailSaid = false;  // the names' FAIL is said once a session
+
 }  // namespace
 
 bool IsEnabled() { return ArmOf() != Arm::Off; }
 
 void Tick(coop::net::Session* session) {
-    if (!IsEnabled() || !session || !session->connected()) return;
-    if (!FX::ResolveNames()) return;
+    // The spray_join host acts before any client has connected, so its session is running and not yet connected.
+    const bool soloHost = ArmOf() == Arm::SprayJoin && session && session->running() && session->role() == coop::net::Role::Host;
+    if (!IsEnabled() || !session || !(session->connected() || soloHost)) return;
+    // The names are the thrust lane's to resolve (coop/props/fireext_thrust_sync), never the drill's: the drill shares the
+    // process with the lane, so a resolve of its own would stand in for the lane's. Once the lane has ticked they are there.
+    if (!FX::NamesResolved()) {
+        if (coop::fireext_thrust_sync::HasTicked() && !g_namesFailSaid) {
+            g_namesFailSaid = true;
+            UE_LOGW("[FIREEXT-DRILL] [%c] FAIL the thrust lane ticked and the extinguisher's class names are still unresolved", Who());
+            if (const char* tag = detail::VerdictTag(); tag && coop::roster::LocalIsHost())
+                coop::rig_verdict::Say(tag, coop::rig_verdict::Outcome::Fail,
+                                       "the thrust lane ticked and the extinguisher's class names are still unresolved");
+        }
+        return;
+    }
+    if (ArmOf() == Arm::Spray || ArmOf() == Arm::SprayJoin) {
+        detail::FoamTick(*session, ArmOf() == Arm::SprayJoin);
+        return;
+    }
     if (LocalActs()) {
         if (g_step != Step::Invalid) {
             void* player = coop::players::Registry::Get().Local();
@@ -579,9 +642,11 @@ void Tick(coop::net::Session* session) {
         TickRelatchProbe();
         TickReleaseReadout();
     }
+    if (ArmOf() == Arm::Runaway && !coop::roster::LocalIsHost()) detail::RunawayClientTick();
 }
 
 void OnDisconnect() {
+    g_namesFailSaid = false;
     g_tailSet = false;  // the session drops its own local pose at the end
     g_watched.clear();
     g_mounts.clear();
@@ -598,6 +663,8 @@ void OnDisconnect() {
     g_afterTicks = -1;
     g_tailEnded = false;
     g_walk.reset();
+    detail::RunawayReset();
+    detail::FoamReset();
 }
 
 }  // namespace coop::dev::fireext_drill

@@ -14,6 +14,8 @@
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 
+#include <cstddef>
+#include <cstdint>
 #include <string>
 
 namespace coop::net { class Session; }
@@ -40,6 +42,12 @@ void Tick(coop::net::Session& session);
 // inaccuracy for the natural effects. `replayed` is a release the bracket kept for a waiting spawn: it was counted
 // when it arrived.
 void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, void* localPlayer, bool replayed = false);
+
+// [dev] A function told, on the host, when a client's release has been matched to its prop and before the host's copy is
+// written: the prop's element id and the sender's slot. A drill judges in it where it polled a hand. One pointer, null by
+// default; a null clears it. Game thread.
+using ReleaseListener = void (*)(uint32_t eid, uint8_t slot);
+void SetReleaseListener(ReleaseListener fn);
 
 // Close hold `holdGen` of the peer in `slot` (PropPoseSnapshot::holdGen): a pose of it that
 // arrives later is the tail of an ended stream and starts no drive. The release closes its own
@@ -82,6 +90,15 @@ int DrivingSlotOf(void* actor, int except = -1);
 // Whether the drive of `slot` itself moves `actor` (the question DrivingSlotOf cannot answer when two slots drive one).
 // Game thread.
 bool IsDrivenBy(void* actor, int slot);
+
+// Whether `slot` carries, by its grab's drive here, a prop of the class named `base` or of one that descends from it: a
+// heavy prop (a big gas can) goes no hotbar hand and is carried by the grab alone, so a host judging what a client pours
+// with asks this beside hand_item::HeldClassIsA. Game thread only.
+bool CarriesClassA(int slot, const wchar_t* base);
+
+// The prop `slot` carries, when it is of the class named `base` or below (CarriesClassA's question), else null: the host
+// reads what the carried can can hold from it. Game thread only.
+void* CarriedActorOfClassA(int slot, const wchar_t* base);
 
 // The host refused hold `holdGen` of the peer in `slot` (coop/props/prop_hold_claim): the hold
 // closes, its release moves nothing, and its drive ends if one started. A copy that no other drive
@@ -129,7 +146,7 @@ std::wstring KeyToWString(const coop::net::WireKey& k);
 // A Prop element id to its live actor, or null: the registry's O(1) row, liveness by the cached
 // object-array index. The clump is identified this way, its key never sticks; the driven-prop
 // receiver resolves by it first, since a joiner's keyed copy adopts the host's eid at the bind.
-// Game thread.
+// An eid of another element type resolves to null. Game thread.
 void* ResolveLiveActorByEid(uint32_t eid);
 
 // Force-release: called at disconnect or a level unload to put any cached prop back into its
@@ -168,11 +185,26 @@ void AddDestroyListener(DestroyHeardFn fn);
 enum class DestroyApply : uint8_t { Applied, NotFound, NotYet };
 DestroyApply TryApplyDestroy(const coop::net::PropDestroyPayload& payload);
 
-// The host's destroy of a prop it judged for `senderSlot` (a granted take or use): no defer, the sender's slot to the
-// destroy listeners. Applied when the eid resolved and the destroy was dispatched; it does not prove the actor died
+// The host's destroy of a prop it judged for `senderSlot` (a granted take or use of `family`): no defer, the sender's slot to
+// the destroy listeners. Applied when the eid resolved and the destroy was dispatched; it does not prove the actor died
 // (a failed K2_DestroyActor still answers Applied), so the caller holds a CachedObjRef taken before and tests it
-// after, as the remover's judge does. Game thread.
-DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot);
+// after, as the remover's judge does. Every judged destroy whose eid names a live actor announces itself to the
+// subscribers below, in a pair. Game thread.
+DestroyApply DestroyJudged(const coop::net::PropDestroyPayload& payload, int senderSlot, coop::net::PropActFamily family);
+
+// A consumer of the host's judged destroys. Called on the game thread, twice for one destroy: Before, with the actor live and
+// `key` its key string (empty when the actor has none); After, with `actor` null, the same `key`, and `destroyed` whether the
+// actor died (false: the actor stands after the call, whether the destroy was dispatched and failed or was not dispatched
+// at all, which only DestroyJudged's own answer tells apart). A destroy whose eid names no live actor announces
+// nothing. The announce carries what is true at that point and no policy. The table is fixed
+// (kMaxJudgedDestroySubscribers) and called in registration order; a subscriber is added once at install and never
+// removed, and a second Subscribe of the same function is a no-op. A subscriber only reads: it must not subscribe or
+// unsubscribe inside a call, and must not destroy, spawn or call DestroyJudged. False when the table is full (said in the log).
+enum class JudgedPhase : uint8_t { Before, After };
+using JudgedDestroyFn = void (*)(int slot, coop::net::PropActFamily family, coop::element::ElementId eid, void* actor,
+                                 const std::wstring& key, bool destroyed, JudgedPhase phase);
+constexpr size_t kMaxJudgedDestroySubscribers = 4;
+bool SubscribeJudgedDestroy(JudgedDestroyFn fn);
 
 // Clear every slot's kinematic-drive cache entry for `actor`, so nothing drives a destroyed
 // actor next tick. The adoption sweep destroys actors through the same teardown contract, one

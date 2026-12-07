@@ -56,8 +56,17 @@ CFG_STRING(tower_drill, "tower_drill", "dev", "", "VOTVCOOP_TOWER_DRILL", false,
     "the host hands none and the client takes a good fuse into its own hold slot, as a player takes one out of the "
     "inventory, and inserts that; radiofusered -- radiofuse with the gates open, which fails "
     "naming the host's slot left unchanged; radiofusesametick -- the client pulls the blown fuse, takes a good one into its hand and inserts it in the same tick, which the host must take (the client row hand_announce_off turns the announce off and the arm must FAIL); radiofuseforge -- the client pulls the blown fuse, then sends an insert of that slot with no fuse ever held (a forged request), which the host must refuse (the host row hand_spend_drill turns its judge off and the arm must FAIL). The repair arms want the game rule enableLightsOut on, or the tower "
-    "has no puzzle to press (radio then prints lightsout=0). Lines tagged [TOWER-DRILL]; the client's DONE line "
-    "ends it.")
+    "has no puzzle to press (radio then prints lightsout=0). radiostolen -- the stolen radio tower: once the client "
+    "stands in the host's world the host fires the event through the game's own spawn (radiotowerPoof_C) and, when "
+    "its own tower reads hidden, says so in the lobby chat; at that line the client's tower must read hidden too, "
+    "from the host's row bit; radiostolenjoin -- the host fires the event at its own world-ready, before the "
+    "client joins, and the joiner's first row for the tower must already carry the bit and its tower read hidden "
+    "(the two arms need no climb and no walk). The red of both is the host row tower_stolen_send_off. Lines "
+    "tagged [TOWER-DRILL]; the client's DONE line ends it.")
+CFG_FLAG(tower_stolen_send_off, "tower_stolen_send_off", "dev", false, "VOTVCOOP_TOWER_STOLEN_SEND_OFF",
+    "Developer red arm of the tower drill's stolen-tower arms (radiostolen, radiostolenjoin): never set, and on the "
+    "HOST only. The radio tower's row does not carry the host's hidden state (kFuseTowerStolen), as before the lane, "
+    "so a client's tower stands while the host's is hidden and the arm must FAIL.")
 CFG_STRING(desk_ping_drill, "desk_ping_drill", "dev", "", "VOTVCOOP_DESK_PING_DRILL", false,
     "Drill (BOTH peers): a client's ping is rolled on the host. run: the client walks to the main desk, enters the "
     "coordinates screen, commits a triangle and presses its coord_ping key on the game window; legs: miss (a clear "
@@ -156,6 +165,23 @@ CFG_ENUM(desk_short_drill, "desk_short_drill", "dev", "off", "off|client|host|jo
     "VERDICT desk-short-join PASS|FAIL|INVALID' and 'desk-short: JOIN DONE on host'. Red arms: desk_short_off on the "
     "acting peer (client, host), desk_short_replay_off on the host (join). It MUTATES the world (the base goes on "
     "solar power). Run it on a fresh host world.")
+CFG_ENUM(desk_dial_drill, "desk_dial_drill", "dev", "off", "off|turn|same", "VOTVCOOP_DESK_DIAL_DRILL",
+    "Drill, the signal desk's polarity dial turned by the clients; set on EVERY peer. turn -- one client turns the "
+    "dial by wheel notches (six up, a hold, six back to rest) three times, saying in the lobby chat where its own "
+    "dial stopped; at each line the host's dial must be at rest and read that offset: 'rig: VERDICT desk-dial-turn "
+    "PASS|FAIL|INVALID' and 'desk-dial: DONE on host'. same -- two clients (--clients 2): the first turns up and "
+    "holds, the second turns down against it, and only the holder's turn may apply (the host's dial and the second's "
+    "keep the holder's speed); then the first turns back to rest and the host and the second must both read rest, "
+    "the host at the offset the first stopped at: 'rig: VERDICT desk-dial-same PASS|FAIL|INVALID'. Red arms: "
+    "dial_handoff_off (turn), dial_holder_off (same). Lines tagged [DESK-DIAL].")
+CFG_FLAG(dial_handoff_off, "dial_handoff_off", "dev", false, "VOTVCOOP_DIAL_HANDOFF_OFF",
+    "Developer red arm of the dial drill's turn arm (EVERY peer): never set. A turning peer's stop sends no offset "
+    "and lets its own go at once, as before the handoff, so the host's dial stops where its own integration of the "
+    "speeds stopped and not where the turner's did, and the arm must FAIL.")
+CFG_FLAG(dial_holder_off, "dial_holder_off", "dev", false, "VOTVCOOP_DIAL_HOLDER_OFF",
+    "Developer red arm of the dial drill's same arm (EVERY peer): never set. The host holds no dial for anyone, as "
+    "before the one-holder rule, so a second client's turn of the dial applies beside the first's and the arm must "
+    "FAIL.")
 CFG_FLAG(cap_label_repaint_off, "cap_label_repaint_off", "dev", false, "VOTVCOOP_CAP_LABEL_REPAINT_OFF",
     "Developer (BOTH peers; the cap-label drill's red): no refiner cap label repaint runs, whether from the wire, a "
     "join adopt or a module plug or unplug, as before the lane, so the drill must FAIL.")
@@ -172,3 +198,13 @@ CFG_ENUM(cap_label_drill, "cap_label_drill", "dev", "off", "off|fresh|saved", "V
     "host's label must be its loaded desk's level and module's, and the client's the same after the join; a save "
     "whose desk holds no Auto Processing module is INVALID. Red arms: cap_label_repaint_off (every repaint, both "
     "peers), cap_label_install_repaint_off (the host, saved arm).")
+CFG_FLAG(deskaudio_att_off, "deskaudio_att_off", "dev", false, "VOTVCOOP_DESKAUDIO_ATT_OFF",
+    "Developer red arm of the desk audio probe (row deskaudio_probe): never set. The desk_snd lane does not give "
+    "the cursor loop (corrds_loop) the ping loop's attenuation settings, as before the lane did, so the loop holds none "
+    "and the probe must say FAIL.")
+CFG_FLAG(deskaudio_probe, "deskaudio_probe", "dev", false, "VOTVCOOP_DESKAUDIO_PROBE",
+    "Probe (either peer, one is enough): once the signal desk stands and the desk_snd lane has tried its cursor loop's "
+    "falloff, logs each desk sound component's spatialization and attenuation ([DESKAUDIO]) and says 'rig: VERDICT "
+    "deskaudio PASS|FAIL|INVALID': PASS when the cursor loop (corrds_loop) holds the ping loop's attenuation settings, "
+    "FAIL when it holds none or others, INVALID when the ping loop has none or the desk never came. Red arm: "
+    "deskaudio_att_off.")

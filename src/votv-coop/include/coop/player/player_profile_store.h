@@ -27,12 +27,30 @@ namespace coop::player_profile_store {
 // metacharacters dropped.
 std::string NickForJson(const std::wstring& nick);
 
-// Keep `blob` as the newest profile of `guid`. False when it is byte-identical to the one held,
-// which costs nothing at the next cut. Held for as long as the hosted world lives -- past the
-// player's disconnect and past the last player's, so a rejoin gets what they left with and a save
-// made after they left still cuts their last state. Loading another world to host
-// (save_transfer::SetHostSlot) drops what is held: that world is as old as its save.
-bool Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson);
+// What a Put did with a blob. Stored: `blob` is now the newest profile of the GUID. Same: it was byte-identical to the one held,
+// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read, so nothing of theirs is held.
+// InvalidGuid: the GUID is not 32 hex characters.
+enum class PutOutcome : uint8_t { Stored, Same, Quarantined, InvalidGuid };
+
+// Keep `blob` as the newest profile of `guid` (taken by value: the caller moves its bytes in, or copies them first when a
+// later reader of them needs them). Held for as long as the
+// hosted world lives -- past the player's disconnect and past the last player's, so a rejoin gets what they left with and a
+// save made after they left still cuts their last state. Loading another world to host (save_transfer::SetHostSlot) drops
+// what is held: that world is as old as its save.
+PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson);
+
+// A consumer of the store's world. Called on the game thread, once per host-slot serial the store first sees (a process names
+// the slot once per world it loads to host, save_transfer::SetHostSlot), with that serial, from inside the store call that
+// first reads it (Put, Get, Quarantine, AnythingPending, MarkWorldGathered or CutToDisk), after the profiles and quarantines
+// of the world before are dropped and the store counts the serial as its own. Two serials between two store calls announce
+// once, with the newest; a world no store call follows announces nothing, and a late subscriber is told nothing of a world
+// before it (it reads save_transfer::HostSlotSerial() at its install). The table is fixed (kMaxWorldSubscribers) and called
+// in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
+// function is a no-op. A subscriber only reads: it must not subscribe or unsubscribe inside a call, and must not call this
+// store back. False when the table is full.
+using WorldChangedFn = void (*)(uint32_t serial);
+constexpr size_t kMaxWorldSubscribers = 4;
+bool SubscribeWorldChanged(WorldChangedFn fn);
 
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
 // to the .bak of the last good file). A corrupt file never yields unverified bytes, and it is NOT

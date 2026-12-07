@@ -6,7 +6,8 @@
 //     "sit") and the click on a module's button, the function the engine calls when the button's OnClicked fires;
 //   - the seat is atv_seat's, the game's own seat verb; the lights, brake, turbo, horn and dismount keys are the ATV's own
 //     input-action events, called as the engine calls them when the possessed ATV's input fires.
-// No act calls gascanFuel, toolboxFix, playerUsedOn or upgradeTake itself.
+// No act here calls gascanFuel, toolboxFix, playerUsedOn or upgradeTake itself; the carried-can arm's pour, a can no hand holds,
+// calls the ATV's gascanFuel (atv_gate_drill_can.cpp).
 
 #include "atv_gate_drill_detail.h"
 
@@ -28,6 +29,7 @@
 #include "coop/props/prop_syncer.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -63,7 +65,6 @@ constexpr int   kSlotS = 15;           // the upgrades screen's module slot exis
 constexpr int   kAnswerS = 6;          // the game answers a fire press within this, or it did not
 constexpr float kCanFuel = 100.f;      // a gas can's hold record loads empty without it
 constexpr const wchar_t* kCanClass = L"prop_gascan_C";
-constexpr int   kToolboxFixes = 10;    // the toolbox class default; its hold record carries none
 constexpr const wchar_t* kToolboxClass = L"prop_toolbox_C";
 constexpr const wchar_t* kModuleRow = L"atvup_lights";
 constexpr const wchar_t* kModuleClass = L"prop_atvUpgrade_bigLights_C";
@@ -241,20 +242,30 @@ bool PourCan(const std::wstring& key, std::string& why) {
     return true;
 }
 
-bool UseToolbox(const std::wstring& key, std::string& why) {
-    if (!TakeHand(L"toolbox", kToolboxClass)) {
-        why = "the toolbox did not reach the hand";
+// The repair item in the hand (a toolbox, or a subclass of it: the duct tape), the fire key held on the ATV until the game
+// runs the ATV's toolboxFix.
+bool UseRepairItem(const std::wstring& key, const wchar_t* row, const wchar_t* cls, std::string& why) {
+    if (!TakeHand(row, cls)) {
+        why = "the repair item did not reach the hand";
         return false;
     }
     bool fixes = false;
-    OnGt([&] { fixes = WriteInt(coop::hand_item::LocalHandActor(), L"fixes", kToolboxFixes); });
+    // The class's own default (the hold record carries none): the toolbox's ten, the duct tape's one.
+    OnGt([&] {
+        int32_t own = 0;
+        fixes = ue_wrap::prop_use::ReadClassFixes(cls, own) && WriteInt(coop::hand_item::LocalHandActor(), L"fixes", own);
+    });
     if (!fixes) {
-        why = "the toolbox's fixes could not be set";
+        why = "the repair item's fixes could not be set";
         return false;
     }
     if (!AimAtAtv(key, why)) return false;
     return HoldFire(AG::kToolbox, kToolboxHoldS, why);
 }
+
+bool UseToolbox(const std::wstring& key, std::string& why) { return UseRepairItem(key, L"toolbox", kToolboxClass, why); }
+
+bool UseDuctTape(const std::wstring& key, std::string& why) { return UseRepairItem(key, coop::dev::drill_hand::kTapeRow, coop::dev::drill_hand::kTapeCls, why); }
 
 // A module in the hand, the fire key held on the ATV until the game answers: the player's own fit.
 bool FitModule(const std::wstring& key, std::string& why) {

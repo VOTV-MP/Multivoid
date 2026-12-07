@@ -1,6 +1,6 @@
 // coop/config/config_registry_rows_dev_atv.inc -- the [dev] rows of the ATV lane: its rig probe, the corrector's
 // control arm, the spawn drill and its park, the health drill and its red arm, the eject drill and its red arm, the gate
-// probe and its drill.
+// probe and its drill, the riders drill and the part drill.
 // Included by config_registry_rows_dev.inc after the fire rows, before the PI and NB rows, which stay the last ones,
 // so each row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 // The drill's arms: sit, grab, occupied, synced, silent, gate, owner, trap; the red arm's values: back, occupied,
@@ -74,7 +74,7 @@ CFG_FLAG(atv_eject_red, "atv_eject_red", "dev", false, "VOTVCOOP_ATV_EJECT_RED",
 CFG_ENUM(atv_gate_drill, "atv_gate_drill", "dev", "off",
     "off|green|atv_gate_off|atv_ack_off|atv_judge_off|atv_dup_module|atv_refund_off|atv_publish_off|atv_joiner_rows_off|"
     "atv_bits_off|atv_gate_hold_off|atv_park_off|battery_refund_off|battery_spawn_off|local_destroy_off|battery_in_off|"
-    "battery_out_off|battery_publish_off|battery_judge_off|battery_join_off",
+    "battery_out_off|battery_publish_off|battery_judge_off|battery_join_off|carried_can|tape_repair",
     "VOTVCOOP_ATV_GATE_DRILL",
     "Drill (BOTH peers, plus a third client as observer): the client, the host and the observer do each act a player does "
     "at an ATV -- a refuel, a repair, a module fitted and taken off, the seat, lights, brake, turbo and horn, a drive -- and "
@@ -94,7 +94,14 @@ CFG_ENUM(atv_gate_drill, "atv_gate_drill", "dev", "off",
     "answer carry no battery; the live publish keeps it). "
     "The battery steps: b1 a fit, b2 an unscrew (the host spawns the one battery every peer holds), b3 a fit back, b0 a fit "
     "the host refuses as full and refunds, b4 an unscrew it refuses as not held, b6 a forged fit with an empty hand, b5 the "
-    "rejoined copy's battery. MUTATES the ATV.")
+    "rejoined copy's battery. carried_can is one step alone (the three peers, no rejoin): the host spawns a big full gas can "
+    "beside itself, the client's director walks to it and takes it with the game's grab (no hotbar hand), and pours it into "
+    "the ATV through the ATV's gascanFuel; the host's fuel must rise, and the verdict is 'rig: VERDICT atv' on step 1c. Its "
+    "red is the host's gascan_exact_class: FAIL, the host refused the request. tape_repair is two steps alone (the three "
+    "peers, no rejoin): 2t, the host seeds the ATV damaged and says 'held-class: <cls> listed on the host: yes|no' (nothing is staged for it), and the client "
+    "repairs it with a roll of duct tape in its hand, as step 2 does with a toolbox; 2f, the ATV damaged again, a second "
+    "forged repair on that roll must be refused as no_item (the tape has one use, the class's own `fixes`). Its red is the "
+    "host's held_class_exact: FAIL at 2t, the host refused the request as no_item. MUTATES the ATV.")
 CFG_ENUM(atv_riders_drill, "atv_riders_drill", "dev", "off",
     "off|on|drive_control|seat_announce_off|body_attach_off|invite_off|rider_stamp_off|mirror_ride_off|mirror_invite_off|"
     "resend_rider_off|birth_seat_off|bind_ride_off|reveal_ride_off|release_seat_off|release_ride_off|getoff_cancel_off|"
@@ -120,3 +127,20 @@ CFG_ENUM(atv_riders_drill, "atv_riders_drill", "dev", "off",
     "unseat_latch_off (an unseated mirror keeps its row's latch, so its pose stays frozen, 6), "
     "ragdoll_restore_off (a ragdoll's stop restores no seat, 8), exit_seat_off (an ATV's end announces no change, 9). "
     "MUTATES the ATV.")
+CFG_ENUM(atv_part_drill, "atv_part_drill", "dev", "off", "off|wheel",
+    "VOTVCOOP_ATV_PART_DRILL",
+    "Drill, a client's work on an ATV's wheel; set on BOTH peers and run with join_at_host=1. The host spawns an ATV "
+    "beside the players and names it. wheel: five legs, each decided by an event (the host's hand and counter lines, "
+    "the peers' said states), never a clock: an unbolt with an empty hand (the host must refuse, the wheel stays), an "
+    "unbolt of two wheels with a wrench and the fit of a held wheel (the host must run each, both peers must show the "
+    "same tyre mask and wheel props), and a second fit forged on the same hold (the host must refuse it and give "
+    "nothing back). Either peer's FAIL or INVALID is told to the other; each peer ends on one `rig: VERDICT atv-part "
+    "PASS|FAIL|INVALID` line, the host's PASS after its own counters (ran 3, refused 2, refunded 0). A time bound "
+    "says INVALID only. Reds: atv_part_red=cancel_off (CLIENT) and atv_part_red=tool_judge_off (HOST), and "
+    "hand_spend_drill=hand_spend_no_latch (HOST), each of which must FAIL at its own leg.")
+CFG_ENUM(atv_part_red, "atv_part_red", "dev", "off", "off|cancel_off|tool_judge_off",
+    "VOTVCOOP_ATV_PART_RED",
+    "Developer red arm: never set. cancel_off (CLIENT): the four ATV_C watches ask nothing and cancel nothing, so a "
+    "wrench's last step runs on the client's own copy and the part drill's first leg must FAIL (no ask was made). "
+    "tool_judge_off (HOST): an unbolt is not judged against the tool the sender's hand holds, so the drill's "
+    "empty-hand unbolt must FAIL (the host ran it).")

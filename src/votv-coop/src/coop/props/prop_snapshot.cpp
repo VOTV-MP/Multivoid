@@ -18,6 +18,7 @@
 #include "coop/config/config_registry.h"  // [dev] hold_snapshot_sec, the held-bracket drill
 #include "coop/session/join_beacon.h"  // a deferred or draining bracket says so, once a second
 #include "coop/props/prop_wire_parity.h"  // PhysFlagsOf
+#include "coop/props/prop_pry_sync.h"  // StampRow: a pried prop's row carries its joints
 #include "coop/props/prop_lifecycle.h"
 #include "coop/props/remote_prop.h"
 #include "coop/save/join_window_baseline.h"  // TryGetPileXform / ClumpXform, the join snapshot's match key
@@ -63,6 +64,7 @@ std::vector<coop::element::ElementId> g_snapshotCandidates;
 size_t g_snapshotCandidateIdx = 0;
 // PropSpawns actually sent this drain (skips excluded); reported in SnapshotComplete.
 uint32_t g_snapshotSentTotal = 0;
+bool (*g_skipJoinEid)(uint32_t eid) = nullptr;   // dev seam, null by default
 // Why a candidate that resolved to a live actor still sent no row; each is counted per drain and
 // named in the completion line.
 enum class Skip : uint8_t { kNone, kChildActor, kDevSkipChipPile, kNotLive, kWireSuppressed,
@@ -381,9 +383,11 @@ bool BuildPropSpawnPayload_(void* obj, coop::element::ElementId eid, int32_t int
     // and removeWOrespawn bits and the list_props Name go too, so the receiver's init builds the
     // real prop (mesh, mass, collision), not the CDO cube.
     p.physFlags = 0;
+    p.pryMask = 0;
     p.propName.len = 0;
     if (ue_wrap::prop::IsDescendantOfProp(obj)) {
         p.physFlags = coop::prop_wire_parity::PhysFlagsOf(obj);
+        coop::prop_pry_sync::StampRow(obj, p.physFlags, p.pryMask);  // a prop the host has pried: its joints so far
         const std::wstring nm = ue_wrap::prop::GetPropNameString(obj);
         for (size_t j = 0; j < nm.size() && j < 31; ++j) {
             p.propName.data[p.propName.len++] = static_cast<char>(nm[j]);
@@ -591,6 +595,8 @@ void DrainChunk() {
                         g_snapshotDropped);
             continue;
         }
+        // [dev] the act drill's join red names rows to leave out; one null test per candidate of a join drain.
+        if (g_skipJoinEid && g_skipJoinEid(eid)) continue;
         // The target slot makes this the join drain; a row left out is counted and named there.
         if (!SendPropBirthToSlot(obj, g_currentTargetSlot)) continue;
         ++sent;
@@ -743,5 +749,9 @@ bool HasSnapshotFor(int peerSlot) {
     return peerSlot >= 1 && peerSlot < coop::players::kMaxPeers &&
            (g_currentTargetSlot == peerSlot || QueuedBehind_(peerSlot));
 }
+
+namespace dev {
+void SetSkipJoinEid(bool (*skip)(uint32_t eid)) { g_skipJoinEid = skip; }
+}  // namespace dev
 
 }  // namespace coop::prop_snapshot

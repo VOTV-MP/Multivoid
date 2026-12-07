@@ -84,6 +84,7 @@
 #include "coop/world/explosion_recipe.h"
 #include "coop/props/food_tick_gate.h"
 #include "coop/world/plant_gate.h"
+#include "coop/props/fireext_thrust_sync.h"
 #include "coop/interactables/woodchipper_gate.h"
 #include "coop/world/spawn_authority.h"
 #include "ui/server_browser.h"
@@ -309,7 +310,7 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     coop::ban_list::RunSelftest();
     // And the one file writer: a write that is not whole is a lost ini, ban or key.
     coop::atomic_file::RunSelftest();
-    // And the four the session once ran (join beacon, nickname arbiter and trims, novelty cap).
+    // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
     // Reset net_pump's edge detectors, so a Stop/Start on one process carries no stale "was
     // connected" or "was holding" entries into the new session.
@@ -348,6 +349,7 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
     coop::food_tick_gate::Install();
     // A client's plants are refused the same way, on the session spawn_authority holds: they tick from the world's first frame.
     coop::plant_gate::Install();
+    coop::fireext_thrust_sync::Install(&g_session);
     // And a client's woodchippers: their tick and intake are refused from the world's first frame, and a player's pour
     // and press at one is asked of the host (the session it sends on is this one).
     coop::woodchipper_gate::Install(&g_session);

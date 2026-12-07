@@ -31,14 +31,31 @@ Spent& Current(uint8_t slot) {
     return sp;
 }
 
-}  // namespace
-
-bool Spend(uint8_t slot, const wchar_t* cls, uint32_t uses) {
-    if (!Unchecked() && !coop::hand_item::LastHeldClassIs(slot, cls)) return false;
+bool Count(uint8_t slot, uint32_t uses) {
     Spent& sp = Current(slot);
     if (!NoLatch() && sp.uses >= uses) return false;
     ++sp.uses;
     return true;
+}
+
+}  // namespace
+
+bool Spend(uint8_t slot, const wchar_t* cls, uint32_t uses) {
+    if (!Unchecked() && !coop::hand_item::LastHeldClassIs(slot, cls)) return false;
+    return Count(slot, uses);
+}
+
+bool SpendA(uint8_t slot, const wchar_t* base, UsesOf usesOf, bool& unread) {
+    unread = false;
+    if (!Unchecked() && !coop::hand_item::LastHeldClassIsA(slot, base)) return false;
+    // The unchecked red may spend an empty hand: its uses are then the base class's.
+    const std::wstring held = coop::hand_item::LastHeldClass(slot);
+    uint32_t uses = 0;
+    if (!usesOf(held.empty() ? std::wstring(base) : held, uses)) {
+        unread = true;
+        return false;
+    }
+    return Count(slot, uses);
 }
 
 }  // namespace coop::hand_spend

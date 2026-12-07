@@ -5,10 +5,12 @@
 // unscrew it refuses as not held, b6 a forged battery fit, 5 the seated controls, 6 the horn tapped (6h held, 6r its release), 7a
 // the host's refuel with the client not driving, 7 with the seated client streaming, 8 the client's burn, 5b the dismount with
 // the brake, 9 the host's burn, 11 a forged refuel, 12 a forged duplicate fit, 15 a host state crossing a client's open refuel,
-// then 10 (atv_gate_drill_joiner.cpp) a joiner's mirror adopted after the host's state for it.
+// then 10 (atv_gate_drill_joiner.cpp) a joiner's mirror adopted after the host's state for it. The carried-can arm's 1c, a refuel
+// from a big can carried by the grab, runs alone (atv_gate_drill_can.cpp).
 
 #include "atv_gate_drill_detail.h"
 
+#include "coop/dev/drill_hand.h"
 #include "coop/interactables/atv_drill_events.h"
 #include "coop/interactables/atv_gate.h"
 #include "coop/interactables/atv_host_judge.h"
@@ -94,6 +96,8 @@ bool Forge(Ctx& c, uint8_t opcode, float amount, uint8_t module, std::string& wh
     return true;
 }
 bool ActForgeRefuel(Ctx& c, std::string& why) { return EmptyHand(c.key, why) && Forge(c, op::kRefuel, 10.f, 0, why); }
+// The tape arm's second repair on the tape its first one spent: the ATV damaged again, the request made with nothing held.
+bool ActForgeRepair(Ctx& c, std::string& why) { return Forge(c, op::kRepair, 0.f, 0, why); }
 bool ActForgeFit(Ctx& c, std::string& why) {
     const int m = FirstModule(c.key);
     if (m < 0) {
@@ -410,6 +414,11 @@ Result Db6(Ctx& c) {
 }
 
 Result D2(Ctx& c) { return DecideRequest(c, op::kRepair); }
+// 2t is step 2 with a roll of duct tape; the host first says whether it lists the tape's class (nothing is staged for it).
+Result D2t(Ctx& c) {
+    if (c.me == kHost) OnGt([] { coop::dev::drill_hand::SayListedOnHost(coop::dev::drill_hand::kTapeCls); });
+    return D2(c);
+}
 Result D3(Ctx& c) { return DecideRequest(c, op::kFit); }
 Result D4(Ctx& c) { return DecideRequest(c, op::kTakeoff); }
 
@@ -549,6 +558,21 @@ Result D11(Ctx& c) {
     return Pass("refused: no_item, the host's fuel unchanged");
 }
 
+// 2f: a second repair on the one roll of duct tape (one use) is refused as no_item and mends nothing, where a toolbox's
+// ten uses would have granted it: the host's health stays where this copy had it at the barrier.
+Result D2f(Ctx& c) {
+    if (c.me != kClient) return Pass("nothing to decide here");
+    DE::Rec r;
+    const uint32_t id = c.reqId;
+    if (WaitRec(c, DE::kAnswer, [&](const DE::Rec& a) { return static_cast<uint32_t>(a.i0) == id; }, r) != 1) return Stopped();
+    if (r.i1 != reason::kNoItem)
+        return Fail(r.i1 == reason::kOk ? "the host granted a second repair on one roll of duct tape"
+                                        : "refused for reason " + std::to_string(r.i1) + ", not no_item");
+    if (std::fabs(r.f1 - c.health0) > 0.5f)
+        return Fail("the refused repair moved the host's health from " + std::to_string(c.health0) + " to " + std::to_string(r.f1));
+    return Pass("refused: no_item, the host's health unchanged");
+}
+
 // 12: a forged duplicate fit is refused as a duplicate; the host refunds the module.
 Result D12(Ctx& c) {
     DE::Rec r;
@@ -635,5 +659,18 @@ const Step kSteps[] = {
     {"10", kHost, "a joiner's mirror adopted after the host's state for it", &SpawnSecondAtv, nullptr, &ActNone, &D10, nullptr},
 };
 const int kStepCount = static_cast<int>(sizeof(kSteps) / sizeof(kSteps[0]));
+
+// The carried-can arm's one step: step 1's refuel, from a can the client carries by the grab (atv_gate_drill_can.cpp).
+const Step kCanSteps[] = {
+    {"1c", kClient, "a client's refuel from a big can it carries", &PreludeCarriedCan, &SetupCarriedCan, &ActPourCarried, &D1, nullptr},
+};
+const int kCanStepCount = static_cast<int>(sizeof(kCanSteps) / sizeof(kCanSteps[0]));
+
+// The tape arm's one step: step 2's repair, with a roll of duct tape in the hand (atv_gate_drill_tape.cpp).
+const Step kTapeSteps[] = {
+    {"2t", kClient, "a client's repair with duct tape", &Seed20, nullptr, &ActTape, &D2t, nullptr},
+    {"2f", kClient, "a second repair on the same roll of duct tape", &Seed20, nullptr, &ActForgeRepair, &D2f, nullptr},
+};
+const int kTapeStepCount = static_cast<int>(sizeof(kTapeSteps) / sizeof(kTapeSteps[0]));
 
 }  // namespace coop::dev::atv_gate_drill::detail

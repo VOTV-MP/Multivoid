@@ -128,7 +128,8 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     case ReliableKind::ContainerState:
     case ReliableKind::GarageDoorState:   // symmetric
     case ReliableKind::ApplianceState:    // symmetric
-    case ReliableKind::OvenRepairState:   // symmetric, one way
+    // OvenRepairState and OvenProgressState are not relayable: a client's repair and its steps are asks the host judges
+    // (oven_repair_judge), and the host sends the state itself.
     case ReliableKind::LockerDoorState:   // symmetric
     // DeskState is not relayable: adopt-only, host to joiner; live desk input rides DeskInput.
     case ReliableKind::DeskInput:         // presser-authored deltas
@@ -141,7 +142,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // to it alone) and DriveSlotState (the host relays only the slot lines it accepted).
     case ReliableKind::WindowCleanState:  // symmetric
     case ReliableKind::WindowStroke:      // presser-authored
-    case ReliableKind::GrimeState:        // symmetric
+    // GrimeState is not relayable: a client's fall is an ask the host judges (grime_judge), and the host sends it on itself.
     case ReliableKind::TrashPileState:    // symmetric
     case ReliableKind::FireflySpawn:      // each peer spawns near its own camera and shares
     case ReliableKind::OwnerEntitySpawn:  // each peer owns its stalker; every peer must see it
@@ -166,7 +167,9 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     case ReliableKind::SavedSignalAppend: // producer-symmetric
     case ReliableKind::SavedSignalDelete: // player-symmetric
     case ReliableKind::VoiceState:        // player-symmetric
-    case ReliableKind::DeskLogLine:       // producer-symmetric
+    // SoundAt is not relayable: a client's sound is an ask the host judges (sound_judge), and the host sends the sound
+    // itself to every client but the asker.
+    case ReliableKind::DeskLogLine:      // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric
     case ReliableKind::MeadowDelete:      // player-symmetric
@@ -216,7 +219,7 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     // ready, and the receiver only fills the config layer's session values and, for an announced
     // row, prints one chat line, touching no world.
     case ReliableKind::ServerSetting:
-    // The machine's own local dev grants: the receiver fills one atomic word, touching no world.
+    // The machine's own projected grants: the receiver fills one atomic word, touching no world.
     case ReliableKind::PermissionGrants:
     // A command's answer is a private text line; the receiver touches no world.
     case ReliableKind::CommandReply:

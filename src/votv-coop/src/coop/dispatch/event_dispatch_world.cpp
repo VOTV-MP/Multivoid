@@ -1,12 +1,14 @@
 // coop/dispatch/event_dispatch_world.cpp -- the ambient and world-event reliable-kind case
 // bodies (the firefly, the event cue, fire and snapshot, the alarm, the server box, the
-// roaches, the inventory pickup, chat, the host's world save, the sky, the red sky, lightning, weather)
-// and the shared sender-eid range check; see coop/dispatch/event_dispatch.h.
+// roaches, the inventory pickup, chat, the host's world save, the sky, the red sky, lightning, weather,
+// the host's building pieces for a joiner) and the shared sender-eid range check; see coop/dispatch/event_dispatch.h.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/registry.h"
 
+#include "coop/building/building_snapshot.h"  // the host's building pieces, to a joiner
+#include "coop/building/building_state.h"     // the host's walls and posters, born, changed and ended
 #include "coop/comms/chat_sync.h"
 #include "coop/commands/command_sync.h"
 #include "coop/world/alarm_sync.h"
@@ -538,6 +540,38 @@ bool HandleWorldEvent(const net::Session::ReliableMessage& msg) {
         ue_wrap::game_thread::Post([pCopy] {
             ::coop::weather_sync::ApplyFromHost(pCopy);
         });
+        break;
+    }
+    case net::ReliableKind::BuildingSnapshot: {
+        // The host's walls, nails and posters, to a joining client at its connect replay. Exact length and op here;
+        // the sender, the ranges and the class are judged on the game thread (coop/building/building_snapshot).
+        net::BuildingSnapshotPayload p{};
+        if (msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: BuildingSnapshot payload is %zu bytes, not %zu -- dropping",
+                    static_cast<size_t>(msg.payloadLen), sizeof(p));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.op > net::kBuildingSnapshotEnd) {
+            UE_LOGW("event_feed: BuildingSnapshot op %u is not one -- dropping", static_cast<unsigned>(p.op));
+            break;
+        }
+        const int slot = msg.senderPeerSlot;
+        ue_wrap::game_thread::Post([p, slot] { ::coop::building_snapshot::OnMsg(p, slot); });
+        break;
+    }
+    case net::ReliableKind::BuildingState: {
+        // One op of the host's wall and poster births, changes and ends, a chunked blob. The chunk is assembled, the sender
+        // and every field judged on the game thread (coop/building/building_state).
+        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) {
+            UE_LOGW("event_feed: BuildingState payload too short (%zu < %zu)", static_cast<size_t>(msg.payloadLen),
+                    sizeof(net::BlobChunkPayload));
+            break;
+        }
+        net::BlobChunkPayload chunk{};
+        std::memcpy(&chunk, msg.payload, sizeof(chunk));
+        const int slot = msg.senderPeerSlot;
+        ue_wrap::game_thread::Post([chunk, slot] { ::coop::building_state::OnChunk(chunk, slot); });
         break;
     }
     default:

@@ -213,9 +213,14 @@ DWORD WINAPI PlantStateThread(LPVOID arg);
 // class_resolve_drill, both peers -- harness/autotest/autotest_class_resolve.cpp
 DWORD WINAPI ClassResolveDrillThread(LPVOID arg);
 
+// item_spawn_drill, the host -- harness/autotest/autotest_item_spawn.cpp
+DWORD WINAPI ItemSpawnDrillThread(LPVOID arg);
+
 // VOTVCOOP_RUN_CARGO_LIFT, both peers -- harness/autotest/autotest_cargo_lift.cpp
 // cargo_lift_drill (VOTVCOOP_RUN_CARGO_LIFT), both peers -- harness/autotest/autotest_cargo_lift.cpp
 DWORD WINAPI CargoLiftThread(LPVOID arg);
+// cover_drill (VOTVCOOP_COVER_DRILL), both peers -- harness/autotest/autotest_cover.cpp
+DWORD WINAPI CoverThread(LPVOID arg);
 // woodchipper_drill, both peers -- harness/autotest/autotest_woodchipper.cpp
 DWORD WINAPI WoodchipperThread(LPVOID arg);
 // VOTVCOOP_RUN_SV_REQUEST, both peers -- harness/autotest/autotest_sv_request.cpp
@@ -256,4 +261,8 @@ DWORD WINAPI HacksawThread(LPVOID arg);
 
 // The row glowstick_drill, both peers -- harness/autotest/autotest_glowstick.cpp
 DWORD WINAPI GlowstickThread(LPVOID arg);
+
+// media_device_drill, both peers -- harness/autotest/autotest_media.cpp
+DWORD WINAPI MediaDeviceDrillThread(LPVOID arg);
+
 }  // namespace harness::autotest

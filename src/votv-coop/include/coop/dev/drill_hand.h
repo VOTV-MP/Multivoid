@@ -12,4 +12,18 @@ namespace coop::dev::drill_hand {
 // `fuel`, when given, is the amount a gas can in the hand loads with (ue_wrap/actors/inventory::WriteHeldItem).
 bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel = nullptr);
 
+// The held-subclass arms' items (explosion_drill=request_rocket_rapid, flood_drill=mend_tape, atv_gate_drill=tape_repair): each
+// has nothing of its own beside its parent, so the constants are the hand-write row and the class, and for the rapid launcher
+// the asset path its leg resolves by. The rapid launcher is a prop_funGun_rpg_C, the duct tape a prop_toolbox_C.
+inline constexpr const wchar_t* kRapidRow = L"fungun_rpg_rapid";
+inline constexpr const wchar_t* kRapidCls = L"prop_funGun_rpg_rapid_C";
+inline constexpr const wchar_t* kRapidPath = L"/Game/objects/prop_funGun_rpg_rapid.prop_funGun_rpg_rapid_C";
+inline constexpr const wchar_t* kTapeRow = L"ducttape";
+inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
+
+// The host says whether its object index lists the class named `cls`: one line, `held-class: <cls> listed on the host:
+// yes|no`. The arms put a subclass in a client's hand and stage nothing for the host (item classes are hard imports of
+// the game's list_props, loaded at boot on every peer); a "no" here is the finding. Game thread only.
+void SayListedOnHost(const wchar_t* cls);
+
 }  // namespace coop::dev::drill_hand

@@ -15,6 +15,8 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/host_spawn_watcher.h"
+#include "coop/props/prop_act_families.h"
+#include "coop/props/prop_act_request.h"
 #include "coop/props/prop_hold.h"
 #include "coop/props/prop_sound.h"
 #include "coop/props/remote_prop.h"
@@ -38,6 +40,7 @@
 #include <iterator>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <unordered_set>
 #include <utility>
 
@@ -54,16 +57,13 @@ using coop::net::ReliableKind;
 // the request is only counted: nothing is sent to a link that cannot take it.
 constexpr size_t kCap = 2;
 constexpr coop::net::IntentBudget kBudget{4.0f, 2.0f};
-// The reach a take or use is allowed beyond the target's bounds and the pose-staleness ball. A lenient bound on the
-// sender's last-synced place, not its exact range: the shape of MTA's server cutoff (CGame.cpp:3113).
-constexpr float kActReachUU = 200.0f;
 
 struct Queued {
     coop::net::PropActRequestPayload req;
 };
 
 constexpr int kWaitCauses = static_cast<int>(WaitCause::kCount);
-constexpr int kCommitSteps = 6;
+constexpr int kCommitSteps = 7;
 
 struct Slot {
     coop::net::IntentQueue<Queued> queue;
@@ -162,6 +162,56 @@ bool RollUnpack(void* actor, uint8_t slot, uint32_t eid) {
     return true;
 }
 
+// The cooking foods whose own actionOptionIndex turns them into another food on action 4 (a raw patty into a raw
+// sausage and back, the burger and hotdog dough into buns) and destroys them, never reaching the food's eat: on a
+// client's granted use the host runs that conversion on its copy, so what it makes is host-born and reaches every peer,
+// and the client only removes its copy (prop_act_request's kConvert).
+// The lantern prank's notepad converts the same way, whatever the action: a plain notebook and the door-bashing Ariral
+// (arirSlapper_C, a follower the npc lane mirrors through its spawn source) are the host's.
+constexpr const wchar_t* kConverts[] = {L"prop_cookingFood_rawPatty_C", L"prop_cookingFood_rawSausage_C",
+                                        L"prop_cookingFood_doughBurger_C", L"prop_cookingFood_doughHotdog_C",
+                                        L"prop_notebook_busterSpawner_C"};
+static_assert(std::size(kConverts) == coop::prop_act_request::kConvertCount, "one watch row per convertible class");
+// The order is the one of prop_act_request's PreConvert<I> rows (patty, sausage, burger dough, hotdog dough, notepad), and the
+// notepad, whose row converts on any action, is the last: a reorder of either table fails the build here.
+constexpr bool ConvertIs(size_t i, std::wstring_view name) { return std::wstring_view(kConverts[i]) == name; }
+static_assert(ConvertIs(0, L"prop_cookingFood_rawPatty_C") && ConvertIs(1, L"prop_cookingFood_rawSausage_C") &&
+                  ConvertIs(2, L"prop_cookingFood_doughBurger_C") && ConvertIs(3, L"prop_cookingFood_doughHotdog_C") &&
+                  ConvertIs(coop::prop_act_request::kBusterNoteIndex, L"prop_notebook_busterSpawner_C"),
+              "kConverts is in the order of prop_act_request's conversion rows");
+ue_wrap::CachedObjRef g_convertCls[std::size(kConverts)];
+uint32_t g_conversionsRun = 0;
+
+bool IsConvertible(void* actor) {
+    void* const cls = actor ? R::ClassOf(actor) : nullptr;
+    for (size_t i = 0; i < std::size(kConverts); ++i) {
+        void* const c = ResolveClass(g_convertCls[i], kConverts[i]);
+        if (c && ue_wrap::prop::WalksToBase(cls, c)) return true;
+    }
+    return false;
+}
+
+// The conversion, on the host's copy, for `slot`'s granted use. True when the copy ended in it.
+bool Convert(void* actor, uint8_t slot, uint32_t eid) {
+    ue_wrap::CachedObjRef before;
+    before.Set(actor);
+    constexpr uint8_t kConvertAction = 4;   // the action the four bodies switch on; it reads no player
+    // The births of this call are named exactly: the act drill's convert steps say what the host made from them.
+    coop::host_spawn_watcher::dev::CaptureBirths(true);
+    const bool ran = ue_wrap::prop_use::CallActionOptionIndex(actor, coop::players::Registry::Get().Local(), nullptr, {},
+                                                             kConvertAction, nullptr);
+    coop::host_spawn_watcher::dev::CaptureBirths(false);
+    if (!before.Is(actor)) {
+        ++g_conversionsRun;
+        return true;
+    }
+    ++g_tally[static_cast<int>(Tally::ConvertFailed)];
+    UE_LOGW("prop_act: the %ls eid %u converted for slot %u did not end its copy (ran %d) -- destroyed instead",
+            R::ToString(R::NameOf(R::ClassOf(actor))).c_str(), static_cast<unsigned>(eid), static_cast<unsigned>(slot),
+            ran ? 1 : 0);
+    return false;
+}
+
 // Food-body classes that are not offered the use: the plush offers no option (its getActionOptions is empty), and
 // the others own their action 4, whose destroy is carried by another request.
 constexpr const wchar_t* kUseDenied[] = {L"prop_eriePlush_C", L"prop_food_shrimp_C", L"prop_dingus_C",
@@ -215,6 +265,13 @@ std::optional<Tally> UseTraits(void* actor, internal::ActTraits& t) {
         void* const c = ResolveClass(g_useDenied[i], kUseDenied[i]);
         if (c && ue_wrap::prop::WalksToBase(cls, c)) return Tally::FitDenied;
     }
+    // A conversion is offered whatever the food's own edibility: its body never reaches the eat.
+    if (IsConvertible(actor)) {
+        t.offered = true;
+        t.foodBody = false;
+        t.read = true;
+        return std::nullopt;
+    }
     const UseClass* row = nullptr;
     for (UseClass& u : g_useClasses) {
         void* const c = ResolveClass(u.cls, u.name);
@@ -239,7 +296,7 @@ std::optional<Tally> UseTraits(void* actor, internal::ActTraits& t) {
 // named.
 bool FitCensus(void* actor, uint8_t family, std::optional<Tally>& why) {
     why.reset();
-    if (!internal::KnownFamily(family)) {
+    if (!internal::IsPropFamily(family)) {   // a registered family judges itself (prop_act_families)
         why = Tally::FitBadFamily;
         return false;
     }
@@ -279,6 +336,17 @@ bool FamilyFits(void* actor, uint8_t family) {
     return false;
 }
 
+// A family's budget refused the request just judged: its reply says so (QueueFull's line) instead of a wrong item.
+bool g_fitBudget = false;
+
+// A registered family's own conditions, judged after the live, hold and reach steps; the term that refused it is tallied.
+bool RegisteredFits(const coop::prop_act_families::Family& fam, uint8_t slot, const Queued& q, void* actor) {
+    const std::optional<Tally> why = fam.judge(*g_session, slot, q.req, actor);
+    if (why) ++g_tally[static_cast<int>(*why)];
+    g_fitBudget = why && *why == Tally::FitFamilyBudget;
+    return !why;
+}
+
 // The reply goes to the sender alone: MTA broadcasts its entry confirm because every peer animates the entry
 // (CGame.cpp:3196-3197), while here nobody else shows anything before the destroy.
 bool Answer(uint8_t slot, const coop::net::PropActReplyPayload& reply) {
@@ -290,6 +358,7 @@ bool Answer(uint8_t slot, const coop::net::PropActReplyPayload& reply) {
 // Reads Decide's inputs in Decide's order and stops at the first that decides, so a request that must wait reads only
 // what the wait needs.
 void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& actor, float& dist, float& allowed) {
+    g_fitBudget = false;
     in.worldReady = g_session->IsSlotWorldReady(slot);
     if (!in.worldReady) return;
     in.holdsReservation = coop::prop_hold::HoldsReservation(slot);
@@ -297,7 +366,8 @@ void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& a
     const auto tok = EL::IntentTarget::ForClientIntent(*g_session, slot, kActReachUU);
     in.hasBody = tok.HasBody();
     if (!in.hasBody) return;
-    actor = coop::element::LivePropActor(q.req.eid);
+    const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(q.req.family);
+    actor = fam ? coop::element::LiveActorOfType(q.req.eid, fam->target) : coop::element::LivePropActor(q.req.eid);
     in.live = actor != nullptr;
     if (!in.live) return;
     in.heldByOther = coop::prop_hold::HeldByOther(actor, slot);
@@ -309,7 +379,7 @@ void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& a
     if (in.reach != EL::IntentOutcome::Ok) return;
     // The act's facts are the dear reads, so they come last; MTA's entry tests its cheap conditions first too
     // (trailer, action, occupant, then distance: CGame.cpp:3105-3113).
-    in.familyFits = FamilyFits(actor, q.req.family);
+    in.familyFits = fam ? RegisteredFits(*fam, slot, q, actor) : FamilyFits(actor, q.req.family);
 }
 
 // The slot's reservation and the verb it was granted for move together: prop_hold keeps at most one reservation per
@@ -329,6 +399,7 @@ bool ReserveFor(uint8_t slot, const coop::net::PropActRequestPayload& req, void*
 void ReleaseFor(int slot) {
     coop::prop_hold::Release(slot);
     g_slots[slot].grantedFamily = 0;
+    coop::prop_act_families::OnRelease(static_cast<uint8_t>(slot));
 }
 
 // One queued request, judged.
@@ -338,7 +409,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     float dist = -1.f, allowed = -1.f;
     ReadInputs(slot, q, in, actor, dist, allowed);
 
-    const internal::ActVerdict v = internal::Decide(in);
+    internal::ActVerdict v = internal::Decide(in);
     if (v == internal::ActVerdict::Wait) {
         // A request waits where MTA answers or drops at once (a sender not joined, CGame.cpp:3025; one with an action in
         // flight, FAIL_ACTION at :3350): a peer joining mid-activity is never refused for it.
@@ -348,16 +419,30 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         return coop::net::Served::Wait;
     }
     if (v == internal::ActVerdict::Grant) ReserveFor(slot, q.req, actor);
-    const bool sent = Answer(slot, *internal::ReplyFor(v, q.req.id));
+    // A family with no replay and no commit applies BEFORE its grant is answered, as MTA changes a vehicle's exit state
+    // first and answers the failure to the requester (CGame.cpp:3475-3508): a write that fails is a refusal, never a
+    // grant that did nothing.
+    const auto* const fam = v == internal::ActVerdict::Grant ? coop::prop_act_families::Find(q.req.family) : nullptr;
+    const bool atGrant = fam && fam->apply == coop::prop_act_families::Apply::AtGrant;
+    if (atGrant && !fam->applyAtGrant(slot, actor)) {
+        ReleaseFor(slot);
+        ++g_tally[static_cast<int>(Tally::FitFamilyUnread)];
+        v = internal::ActVerdict::WrongFamily;
+    }
+    const bool budget = v == internal::ActVerdict::WrongFamily && g_fitBudget;
+    const bool sent = Answer(slot, budget ? coop::net::PropActReplyPayload{q.req.id, 0, static_cast<uint8_t>(PropActReason::QueueFull)}
+                                          : *internal::ReplyFor(v, q.req.id));
     if (v == internal::ActVerdict::Grant) {
         if (!sent) {
             ReleaseFor(slot);
             ++g_tally[static_cast<int>(Tally::GrantUnsent)];
             UE_LOGW("prop_act: the grant for slot %u id %u was not sent -- released", static_cast<unsigned>(slot),
                     static_cast<unsigned>(q.req.id));
+        } else if (atGrant) {
+            ReleaseFor(slot);
         }
     } else {
-        g_refusals.Note(slot, internal::VerdictName(v), Now());
+        g_refusals.Note(slot, budget ? "over the family's budget" : internal::VerdictName(v), Now());
     }
     UE_LOGI("prop_act: slot %u family %u eid %u -> %s (dist %.0f of %.0f uu)", static_cast<unsigned>(slot),
             static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid),
@@ -372,119 +457,6 @@ void LogCommit(uint8_t slot, const coop::net::PropActCommitPayload& p, const cha
 }
 
 }  // namespace
-
-namespace internal {
-
-ActVerdict Decide(const ActInputs& in) {
-    if (!in.worldReady) return ActVerdict::Wait;
-    if (in.holdsReservation) return ActVerdict::Wait;
-    if (!in.hasBody) return ActVerdict::Wait;
-    if (!in.live) return ActVerdict::Gone;
-    if (in.heldByOther) return ActVerdict::Held;
-    // Authorize answers NoBody for the state HasBody reads, so this is the defence for a body lost between the two.
-    if (in.reach == coop::element::IntentOutcome::NoBody) return ActVerdict::Wait;
-    if (in.reach != coop::element::IntentOutcome::Ok) return ActVerdict::Reach;
-    if (!in.familyFits) return ActVerdict::WrongFamily;
-    return ActVerdict::Grant;
-}
-
-bool KnownFamily(uint8_t family) {
-    return family >= static_cast<uint8_t>(PropActFamily::Pocket) && family <= static_cast<uint8_t>(PropActFamily::Hold);
-}
-
-bool PocketFits(const ActTraits& t) {
-    return t.read && !t.collectRefused && !t.child && (t.frozen || t.simulating || t.driven) && t.canCollect &&
-           !t.heavy && t.meshRoot && t.volumeFits && t.saveClass;
-}
-
-bool HoldFits(const ActTraits& t) {
-    return t.read && !t.pickupRefused &&
-           (t.frozen || ((t.simulating || t.driven) && !t.child && !t.heavy && t.canHold)) && !t.ignoreSave &&
-           t.saveClass && t.equipRow;
-}
-
-bool UseFits(const ActTraits& t) { return t.read && t.offered && !(t.foodBody && t.notEdible); }
-
-std::optional<Tally> FirstRefusal(uint8_t family, const ActTraits& t) {
-    if (!KnownFamily(family)) return Tally::FitBadFamily;
-    if (!t.read) return Tally::FitUnread;
-    if (family == static_cast<uint8_t>(PropActFamily::Pocket)) {
-        if (t.collectRefused) return Tally::FitCollectRefused;
-        if (t.child) return Tally::FitChild;
-        if (!(t.frozen || t.simulating || t.driven)) return Tally::FitPhysics;
-        if (!t.canCollect) return Tally::FitCanCollect;
-        if (t.heavy) return Tally::FitHeavy;
-        if (!t.meshRoot) return Tally::FitMeshRoot;
-        if (!t.volumeFits) return Tally::FitVolume;
-        if (!t.saveClass) return Tally::FitSaveClass;
-    } else if (family == static_cast<uint8_t>(PropActFamily::Hold)) {
-        if (t.pickupRefused) return Tally::FitPickupRefused;
-        if (!t.frozen) {
-            if (!(t.simulating || t.driven)) return Tally::FitPhysics;
-            if (t.child) return Tally::FitChild;
-            if (t.heavy) return Tally::FitHeavy;
-            if (!t.canHold) return Tally::FitCanHold;
-        }
-        if (t.ignoreSave) return Tally::FitIgnoreSave;
-        if (!t.saveClass) return Tally::FitSaveClass;
-        if (!t.equipRow) return Tally::FitEquipRow;
-    } else {
-        if (!t.offered) return Tally::FitNoUseRow;
-        if (t.foodBody && t.notEdible) return Tally::FitNotEdible;
-    }
-    return std::nullopt;
-}
-
-std::optional<coop::net::PropActReplyPayload> ReplyFor(ActVerdict v, uint16_t id) {
-    switch (v) {
-    case ActVerdict::Grant:       return coop::net::PropActReplyPayload{id, 1, 0};
-    case ActVerdict::Gone:        return coop::net::PropActReplyPayload{id, 0, 1};
-    case ActVerdict::WrongFamily: return coop::net::PropActReplyPayload{id, 0, 2};
-    case ActVerdict::Held:        return coop::net::PropActReplyPayload{id, 0, 3};
-    case ActVerdict::Reach:       return coop::net::PropActReplyPayload{id, 0, 4};
-    case ActVerdict::Wait:        break;
-    }
-    return std::nullopt;
-}
-
-CommitStep DecideCommit(bool matched, uint8_t committed, bool liveAndSame, bool snack, uint8_t flags) {
-    if (!matched) return CommitStep::BadCommit;
-    if (committed == 0) return CommitStep::Abort;
-    if (committed != 1 && committed != coop::snack_act::kCommitApplied) return CommitStep::BadCommit;
-    if (!liveAndSame) return CommitStep::TargetGone;
-    // The flags are a snack's: a commit of the prop's other families carries none and never a 2.
-    if (!snack) return committed == 1 && flags == 0 ? CommitStep::Destroy : CommitStep::BadCommit;
-    if (!coop::snack_act::internal::WellFormedSnackCommit(committed, flags)) return CommitStep::BadCommit;
-    return committed == 1 ? CommitStep::SnackEnded : CommitStep::SnackApplied;
-}
-
-AfterStep AfterDestroy(bool destroyed) { return destroyed ? AfterStep::FanOut : AfterStep::DestroyFailed; }
-
-const char* VerdictName(ActVerdict v) {
-    switch (v) {
-    case ActVerdict::Wait:        return "wait";
-    case ActVerdict::Gone:        return "gone";
-    case ActVerdict::WrongFamily: return "wrong-family";
-    case ActVerdict::Held:        return "held";
-    case ActVerdict::Reach:       return "reach";
-    case ActVerdict::Grant:       return "grant";
-    }
-    return "";
-}
-
-const char* CommitName(CommitStep s) {
-    switch (s) {
-    case CommitStep::BadCommit:  return "bad";
-    case CommitStep::Abort:      return "abort";
-    case CommitStep::TargetGone: return "target-gone";
-    case CommitStep::Destroy:    return "destroy";
-    case CommitStep::SnackEnded:   return "snack-ended";
-    case CommitStep::SnackApplied: return "snack-applied";
-    }
-    return "";
-}
-
-}  // namespace internal
 
 void Install(coop::net::Session* session) {
     g_session = session;
@@ -510,7 +482,10 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     // The verb byte is judged before any world read. MTA ends the sender on an unknown action (CGame.cpp:3798-3802);
     // here the byte is refused with a reply, counted and never queued, and only the edge's budget ends a peer. As on
     // a full queue, a sender whose world is not ready is counted and not answered.
-    if (!internal::KnownFamily(p.family)) {
+    // The bytes an honest client writes zero are refused the same way: `pad`, and the argument of the three prop verbs.
+    const bool strayBytes = p.pad != 0 || (internal::IsPropFamily(p.family) &&
+                                           std::any_of(std::begin(p.verb), std::end(p.verb), [](char c) { return c != 0; }));
+    if (!internal::KnownFamily(p.family) || strayBytes) {
         ++g_tally[static_cast<int>(Tally::FitBadFamily)];
         if (g_session->IsSlotWorldReady(senderSlot)) {
             Answer(senderSlot, *internal::ReplyFor(internal::ActVerdict::WrongFamily, p.id));
@@ -541,11 +516,16 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     // No act re-judge here: MTA's NOTIFY_IN re-tests only that the reservation stands (CGame.cpp:3376-3383).
     void* actor = nullptr;
     const bool matched = coop::prop_hold::Match(senderSlot, p.id, p.eid, &actor);
-    const bool liveAndSame = actor && actor == coop::element::LivePropActor(p.eid);
+    // A registered family is granted on the element type it names; the commit is routed by the grant's family, never to the
+    // destroy.
+    const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(g_slots[senderSlot].grantedFamily);
+    const bool familyApply = fam && fam->apply == coop::prop_act_families::Apply::AtCommit;
+    const bool liveAndSame = actor && actor == (fam ? coop::element::LiveActorOfType(p.eid, fam->target)
+                                                     : coop::element::LivePropActor(p.eid));
     // A snack's own commit words are for a USE grant alone: the pocket and the hold of a snack keep the destroy path.
     const bool snackUse = liveAndSame && g_slots[senderSlot].grantedFamily == static_cast<uint8_t>(PropActFamily::Use) &&
                           ue_wrap::snack::IsSnack(actor);
-    const internal::CommitStep step = internal::DecideCommit(matched, p.committed, liveAndSame, snackUse, p.flags);
+    const internal::CommitStep step = internal::DecideCommit(matched, p.committed, liveAndSame, snackUse, p.flags, familyApply);
     ++g_slots[senderSlot].commits[static_cast<int>(step)];
     if (step == internal::CommitStep::BadCommit) {
         // An unmatched commit owns nothing; a matched one with a bad byte keeps its reservation for the real commit.
@@ -560,6 +540,8 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
         // A snack's use that aborted may have run the eater on the client's copy (an unreadable copy aborts): the host's
         // state is published so that copy is put back.
         if (snackUse) coop::snack_act::NoteAborted(actor);
+        // A registered family's commit that aborted may have left the client's copy ahead of the host's: it is put back.
+        if (familyApply && actor) fam->aborted(senderSlot, actor);
         ReleaseFor(senderSlot);
         LogCommit(senderSlot, p, internal::CommitName(step));
         return;
@@ -575,8 +557,29 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
         ReleaseFor(senderSlot);
         LogCommit(senderSlot, p, internal::CommitName(step));
         return;
+    case internal::CommitStep::FamilyApply: {
+        // The apply reads the family's record of the judge, which the release then drops.
+        const auto refused = fam->applyAtCommit(senderSlot, actor);
+        if (refused) ++g_tally[static_cast<int>(*refused)];
+        ReleaseFor(senderSlot);
+        LogCommit(senderSlot, p, refused ? "family-refused" : internal::CommitName(step));
+        return;
+    }
     case internal::CommitStep::Destroy:
         break;
+    }
+    // A conversion ends the host's copy itself, and the destroy seam sends that end to every peer; one that did not end
+    // it is destroyed below, as the client's copy already is. The reservation goes first: the host's own watch on the
+    // four bodies refuses a call on a prop another slot holds.
+    // The act drill's red arm: the conversion is skipped, so the drill's convert steps must fail.
+    static const bool convertOff = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_convert_off);
+    if (!convertOff && g_slots[senderSlot].grantedFamily == static_cast<uint8_t>(PropActFamily::Use) &&
+        IsConvertible(actor)) {
+        ReleaseFor(senderSlot);
+        if (Convert(actor, senderSlot, p.eid)) {
+            LogCommit(senderSlot, p, "converted");
+            return;
+        }
     }
     // The act drill's red arm: the open is skipped, so the drill's unpack steps must fail.
     static const bool unpackOff = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_mre_open_off);
@@ -590,7 +593,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     before.Set(actor);
     coop::net::PropDestroyPayload dp{};
     dp.elementId = p.eid;
-    coop::remote_prop::DestroyJudged(dp, senderSlot);
+    coop::remote_prop::DestroyJudged(dp, senderSlot, static_cast<PropActFamily>(g_slots[senderSlot].grantedFamily));
     const bool destroyed = !before.Is(actor);
     if (internal::AfterDestroy(destroyed) == internal::AfterStep::FanOut) {
         coop::kerfur_entity::ReleaseKerfurForEid(p.eid);
@@ -609,6 +612,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
 // destructor here.
 void OnPeerGone(uint8_t slot) {
     if (!IsHostRole() || !InRoster(slot)) return;
+    coop::prop_act_families::OnPeerGone(slot);
     if (!coop::prop_hold::ReservationCount(slot)) return;
     const uint32_t eid = coop::prop_hold::ReservedEid(slot);
     ++g_tally[static_cast<int>(Tally::HeldAtDisconnect)];
@@ -621,10 +625,11 @@ void OnPeerGone(uint8_t slot) {
 const char* TallyName(Tally t) {
     static const char* const kNames[] = {
         "target_gone", "bad_commit", "held_at_disconnect", "destroy_failed", "queue_full_unready", "bad_sender",
-        "grant_unsent", "unpack_roll_failed", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
+        "grant_unsent", "unpack_roll_failed", "convert_failed", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
         "fit_collect_refused", "fit_pickup_refused", "fit_ignore_save", "fit_child", "fit_physics",
         "fit_can_collect", "fit_can_hold", "fit_heavy", "fit_mesh_root", "fit_volume", "fit_save_class",
-        "fit_equip_row", "fit_not_edible"};
+        "fit_equip_row", "fit_not_edible", "fit_family_arg", "fit_family_rule", "fit_family_hand",
+        "fit_family_budget", "fit_family_unread"};
     static_assert(std::size(kNames) == static_cast<size_t>(Tally::kCount), "a name for every tally");
     return t < Tally::kCount ? kNames[static_cast<int>(t)] : "";
 }
@@ -639,16 +644,24 @@ void OnDisconnect() {
         fits += std::to_string(g_tally[i]);
     }
     if (!fits.empty()) UE_LOGI("prop_act: fit refusals this session:%s", fits.c_str());
+    std::string ranShort;   // the acts the host could not run for a client, said once at the session's end
+    for (const Tally t : {Tally::UnpackRollFailed, Tally::ConvertFailed}) {
+        if (!g_tally[static_cast<int>(t)]) continue;
+        ranShort += std::string(" ") + TallyName(t) + "=" + std::to_string(g_tally[static_cast<int>(t)]);
+    }
+    if (!ranShort.empty()) UE_LOGW("prop_act: acts that did not run this session:%s", ranShort.c_str());
     std::fill(std::begin(g_tally), std::end(g_tally), 0u);
     g_unpacksRolled = 0;
+    g_conversionsRun = 0;
     g_unreadSaid.clear();
     g_refusals.Clear();
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) ReleaseFor(slot);
+    coop::prop_act_families::OnDisconnect();
 }
 
 void NoteBadSender() { ++g_tally[static_cast<int>(Tally::BadSender)]; }
 
-void NoteShortPayload(uint8_t senderSlot) { g_refusals.Note(senderSlot, "payload too short", Now()); }
+void NoteShortPayload(uint8_t senderSlot) { g_refusals.Note(senderSlot, "payload not the exact length", Now()); }
 
 uint32_t AnsweredFor(int slot, PropActReason reason) {
     const size_t i = static_cast<size_t>(reason);
@@ -658,6 +671,8 @@ uint32_t AnsweredFor(int slot, PropActReason reason) {
 uint32_t TallyOf(Tally t) { return t < Tally::kCount ? g_tally[static_cast<int>(t)] : 0; }
 
 uint32_t UnpacksRolled() { return g_unpacksRolled; }
+
+uint32_t ConversionsRun() { return g_conversionsRun; }
 
 namespace dev {
 

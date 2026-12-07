@@ -1,0 +1,126 @@
+// coop/dev/building_state_drill_detail.h -- the building state drill's private seams between its files (src tree, not
+// include/); see coop/dev/building_state_drill.h.
+
+#pragma once
+
+#include "coop/building/building_state.h"
+#include "coop/session/rig_verdict.h"
+#include "ue_wrap/core/types.h"
+
+#include <cstdint>
+#include <string>
+
+namespace coop::net { class Session; }
+
+namespace coop::dev::building_state_drill::detail {
+
+constexpr const char* kTag = "building-state";
+
+// What each mark judges (the `step` of a building_state::Mark).
+constexpr uint8_t kStepUnfinished = 1;  // h1: the unfinished wall stands with the host's key and transform
+constexpr uint8_t kStepWall = 2;        // h1: the wall (built from the other unfinished wall) stands, health included
+constexpr uint8_t kStepDamaged = 3;     // h2: the wall's health and crack are the host's after a damage
+constexpr uint8_t kStepPoster = 4;      // h3: the poster stands with the host's transform
+constexpr uint8_t kStepGone = 5;        // h5: the destroyed wall is gone
+constexpr uint8_t kStepJoinWall = 6;    // h6: the wall built and damaged inside the join window stands once
+constexpr uint8_t kStepSwapUnfinished = 7;  // h7: the unfinished wall the host will build from stands: it is synced
+constexpr uint8_t kStepSwapWall = 8;        // h7: the wall it became stands once, and the unfinished copy is gone
+constexpr uint8_t kStepJoinUnfinished = 9;  // h6: the first life's unfinished wall stands once in the rejoined world
+constexpr uint8_t kStepJoinPoster = 10;     // h6: the first life's poster stands once in the rejoined world
+constexpr uint8_t kStepJoinSwapWall = 11;   // h6: the wall h7 built stands once in the rejoined world
+constexpr uint8_t kStepLife1Done = 12;      // h8 judged: every client's first life is over, the host lets the rejoin go
+
+// The location, yaw and scale of an actor, as a mark carries them.
+struct Pose {
+    ue_wrap::FVector loc;
+    float            yaw = 0.f;
+    ue_wrap::FVector scale;
+};
+
+// ---- building_state_drill.cpp: shared state and reads ----
+
+// A verdict said, and the drill over: a FAIL runs no later leg.
+bool Done();
+void Finish();
+template <class... Args>
+void End(coop::rig_verdict::Outcome o, const char* fmt, Args... args) {
+    coop::rig_verdict::Say(kTag, o, fmt, args...);
+    Finish();
+}
+
+// The drill is the green (a refused send is a bound: INVALID) and not a red that skips a send on purpose.
+bool IsGreenArm();
+// The host element id of a piece or prop actor, 0 when it has none.
+uint32_t EidOf(void* actor);
+// HOST: what the lane's send point (building_birth::dev::SentHook) said since the last ForgetSends, in order. HasSent says
+// whether `op` for `eid` reached it (in a red arm: was skipped there). A send the transport refused while green leaves no
+// client told, which is a bound: INVALID.
+void WatchSends();
+void ForgetSends();
+bool HasSent(uint8_t op, uint32_t eid);
+
+// The angle between two headings in degrees, 0..180.
+float AngleDiff(float a, float b);
+// How many live pieces carry `key`; -1 when the world could not be walked.
+int CountOf(const std::wstring& key);
+// Where this client's signals are named: `base` and its own slot.
+std::string Named(const char* base);
+
+std::string Narrow(const std::wstring& w);
+// 1 for the rejoined client's second life (the rig sets the variable for that process alone), else 0.
+bool IsRejoined();
+bool ReadPose(void* actor, Pose& out);
+// Empty when `have` is the mark's pose (location 1 cm, yaw 0.5 degree, scale exact), else what differs.
+std::string PoseDiff(const Pose& have, const coop::building_state::Mark& want);
+
+// ---- building_state_drill_host.cpp ----
+
+// A customWall_C built as h1 builds one (an unfinished wall at `at`, turned `yaw` degrees, then its buildWall); null when it
+// did not stand. The nail steps' wall (n8) is made with it.
+void* MakeWallAt(const ue_wrap::FVector& at, float yaw);
+
+void HostTick(coop::net::Session& session);
+// The slot's world was captured just now: the rejoin's capture is the one the host stages the join-window wall after.
+void HostNoteCaptured(int slot);
+
+// ---- building_state_drill_h8.cpp: the first client's h8, begun after its h7 ok, ticked until it says its verdict ----
+
+void H8Begin();
+void H8Tick();
+
+// ---- building_state_drill_client.cpp ----
+
+void ClientTick(coop::net::Session& session);
+// A mark came off the wire (building_state::SetMarkReceiver), judged here, at the mark.
+void ClientOnMark(const coop::building_state::Decoded& op);
+
+// ---- building_state_drill_nail_host.cpp and _client.cpp: the nail steps (n1..n9) run in place of the wall's ----
+
+namespace nail {
+// What each nail mark (op 5) judges (the `step` of a building_state::NailMark). The first client judges steps 1..11, the
+// rejoined client 14 and 15; steps 3 and 6 are a go and a setup, not judgements, and step 13 tells both clients that the
+// first life is done.
+constexpr uint8_t kStepPair = 1;        // n1: the pair's copy links to its two mirrors, attached as the host's, no tie
+constexpr uint8_t kStepHostCarry = 2;   // n2: the host carried box A and let go: the pair follows
+constexpr uint8_t kStepClientGo = 3;    // the first client takes box A and carries it (n3's act)
+constexpr uint8_t kStepClientCarry = 4; // n3: the client's carry ended: the pair follows
+constexpr uint8_t kStepBroken = 5;      // n4: the host ran the broken body: the copy is broken and attached as the host's
+constexpr uint8_t kStepPair2 = 6;       // n6's pair stands and its copy links (no judgement)
+constexpr uint8_t kStepEndGone = 7;     // n6: the pair's B was destroyed: the nail is gone, one drop stands
+constexpr uint8_t kStepSingle = 8;      // n7: a single nail carried with its box: the copy rode the box's mirror
+constexpr uint8_t kStepHammer = 9;      // n7: addDamage paired it: the copy's ends are both mirrors, no tie
+constexpr uint8_t kStepPinned = 10;     // n8: a box nailed into the Landscape holds still under a push
+constexpr uint8_t kStepPinnedWall = 11; // n8: a box nailed to a wall the host built holds still under a push
+constexpr uint8_t kStepLife1Done = 13;  // the host staged the join; every client's first life is over
+constexpr uint8_t kStepJoinFirst = 14;  // n9: the first pair, broken, stands once in the rejoined world
+constexpr uint8_t kStepJoinNew = 15;    // n9: the pair nailed in the join window stands once
+
+void HostTick(coop::net::Session& session);
+// The slot's world was captured just now: the rejoin's capture is the one the host nails the join-window pair after.
+void HostNoteCaptured(int slot);
+// A nail mark came off the wire: queued for the judge, which waits on the named product events.
+void ClientOnMark(const coop::building_state::Decoded& op);
+void ClientTick();
+}  // namespace nail
+
+}  // namespace coop::dev::building_state_drill::detail

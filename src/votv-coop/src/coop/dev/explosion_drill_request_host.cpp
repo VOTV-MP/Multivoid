@@ -3,13 +3,16 @@
 // The request arms' host half. The host does not walk: it holds the gamemode's fungun rule from its session start
 // (a client's launcher in hand runs on the host's world rule) and judges its own request-lane and capture counters,
 // as deltas against the baseline it took before the client could send. Past a reading's want is a failure at once;
-// short of it is only not yet, until the failure bound. Every refusal reason, the shots the cap evicted and the
+// short of it is only not yet, until the bound, which says INVALID. Every refusal reason, the shots the cap evicted and the
 // ones that aged out unrequested stay at 0 but where the arm names them. The client's half is
 // explosion_drill_request.cpp.
 
 #include "coop/dev/explosion_drill_internal.h"
 
 #include "explosion_drill_source.h"  // Guard, g_src (co-located private header)
+
+#include "coop/dev/drill_hand.h"
+#include "coop/player/hand_item.h"
 
 #include <chrono>
 #include <cstdint>
@@ -25,7 +28,7 @@ constexpr const char* kAcceptedNames[3] = {"requestsAccepted[projectile]", "requ
                                            "requestsAccepted[self]"};
 
 struct Host {
-    bool              began = false, guarded = false;
+    bool              began = false, guarded = false, said = false;
     ES::Counters      sync0{};
     ER::Counters      req0{};
     Clock::time_point at{};
@@ -44,9 +47,10 @@ bool RequestHostBegin() {
         h.req0 = ER::GetCounters();
         SnapshotPre();  // the projectiles the arm's PASS waits out are the ones born after this
     }
-    if (h.guarded) return true;
-    g_src.host = true;
-    h.guarded = Guard(true) == nullptr;  // a member that did not resolve is said once
+    if (!h.guarded) {
+        g_src.host = true;
+        h.guarded = Guard(true) == nullptr;  // a member that did not resolve is said once
+    }
     return h.guarded;
 }
 
@@ -56,6 +60,11 @@ bool RequestHostTick(Arm arm) {
     const ES::Counters s = ES::GetCounters();
     const ER::Counters c = ER::GetCounters();
     if (h.at == Clock::time_point{}) h.at = Clock::now();
+    // The client's hand names the rapid launcher: the host says whether it lists that class (nothing is staged for it).
+    if (arm == Arm::RequestRocketRapid && !h.said && coop::hand_item::HeldClassIs(1, coop::dev::drill_hand::kRapidCls)) {
+        h.said = true;
+        coop::dev::drill_hand::SayListedOnHost(coop::dev::drill_hand::kRapidCls);
+    }
     uint64_t accepted = 0;
     Miss     m;
     Compare(m, "shotsAccepted", c.shotsAccepted - h.req0.shotsAccepted, w.shots);
@@ -77,8 +86,15 @@ bool RequestHostTick(Arm arm) {
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
     }
     const char* name = RequestArmName(arm);
-    if (m.over || (m.name && Past(h.at, kVerdictBound))) {
+    // A counter past its want is the event that fails the arm; a counter still short when the bound ends only says the
+    // arm could not judge.
+    if (m.over) {
         Warn("FAIL host arm=%s %s got=%llu want=%llu", name, m.name, U(m.got), U(m.want));
+        Unguard();
+        return true;
+    }
+    if (m.name && Past(h.at, kJudgeBound)) {
+        Warn("ABANDONED INVALID host arm=%s %s got=%llu want=%llu within the bound", name, m.name, U(m.got), U(m.want));
         Unguard();
         return true;
     }

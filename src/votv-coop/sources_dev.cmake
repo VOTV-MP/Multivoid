@@ -10,14 +10,47 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/store_table_probe.cpp
     src/coop/dev/order_selftest.cpp
     src/coop/dev/bind_wait_selftest.cpp
+    src/coop/dev/building_nail_selftest.cpp
     src/coop/dev/prop_tool_park_selftest.cpp
     src/coop/dev/meadow_selftest.cpp
     src/coop/dev/meadow_selftest_rows.cpp
     src/coop/dev/order_probe.cpp
-    src/coop/dev/add_points.cpp
     src/coop/dev/spawn_order_probe.cpp
     src/coop/dev/prop_birth_key_probe.cpp
     src/coop/dev/impact_damage_probe.cpp
+    src/coop/dev/build_probe.cpp
+    src/coop/dev/build_probe_aim.cpp
+    src/coop/dev/build_probe_brick.cpp
+    src/coop/dev/build_probe_damage.cpp
+    src/coop/dev/build_probe_place.cpp
+    src/coop/dev/build_probe_watch.cpp
+    src/coop/dev/nail_act.cpp
+    src/coop/dev/build_state_probe.cpp
+    src/coop/dev/build_state_probe_carry.cpp
+    src/coop/dev/build_state_probe_constraints.cpp
+    src/coop/dev/build_state_probe_keys.cpp
+    src/coop/dev/build_state_probe_log.cpp
+    src/coop/dev/build_state_probe_nailb.cpp
+    src/coop/dev/build_state_probe_naild.cpp
+    src/coop/dev/build_state_probe_naile.cpp
+    src/coop/dev/build_state_probe_nailc.cpp
+    src/coop/dev/build_state_probe_p3a.cpp
+    src/coop/dev/build_state_probe_p3a_fix.cpp
+    src/coop/dev/build_state_probe_take.cpp
+    src/coop/dev/build_state_probe_nail.cpp
+    src/coop/dev/build_state_probe_place.cpp
+    src/coop/dev/build_state_probe_wall.cpp
+    src/coop/dev/build_state_probe_watch.cpp
+    src/coop/dev/build_identity_census.cpp
+    src/coop/dev/build_identity_drill.cpp
+    src/coop/dev/building_join_drill.cpp
+    src/coop/dev/building_state_drill.cpp
+    src/coop/dev/building_state_drill_host.cpp
+    src/coop/dev/building_state_drill_client.cpp
+    src/coop/dev/building_state_drill_h8.cpp
+    src/coop/dev/building_state_drill_nail_acts.cpp
+    src/coop/dev/building_state_drill_nail_client.cpp
+    src/coop/dev/building_state_drill_nail_host.cpp
     src/coop/dev/feedback_probe.cpp
     src/coop/dev/kerfur_seat_probe.cpp
     src/coop/dev/requester_feedback_exercise.cpp
@@ -64,9 +97,20 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hostile_drill_coffee.cpp
     src/coop/dev/hostile_drill_coffee_client.cpp
     src/coop/dev/hostile_drill_coffee_host.cpp
+    src/coop/dev/hostile_drill_grime.cpp
+    src/coop/dev/hostile_drill_grime_client.cpp
+    src/coop/dev/hostile_drill_grime_host.cpp
+    src/coop/dev/hostile_drill_dingus.cpp
+    src/coop/dev/hostile_drill_dingus_client.cpp
+    src/coop/dev/hostile_drill_dingus_host.cpp
+    src/coop/dev/hostile_drill_kdress.cpp
+    src/coop/dev/hostile_drill_kdress_client.cpp
+    src/coop/dev/hostile_drill_kdress_host.cpp
+    src/coop/dev/hostile_drill_bucket.cpp
     src/coop/dev/hostile_drill_atv.cpp
     src/coop/dev/hostile_drill_atv_client.cpp
     src/coop/dev/hostile_drill_atv_host.cpp
+    src/coop/dev/hostile_drill_destroy.cpp
     src/coop/dev/hostile_drill_kerfur.cpp
     src/coop/dev/hostile_drill_remover.cpp
     src/coop/dev/hostile_drill_latest.cpp
@@ -78,6 +122,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/kerfus_drill.cpp
     src/coop/dev/kerfus_throw_drill.cpp
     src/coop/dev/desk_crossing_drill.cpp
+    src/coop/dev/desk_dial_drill.cpp
     src/coop/dev/desk_ping_drill.cpp
     src/coop/dev/desk_ping_drill_observer.cpp
     src/coop/dev/command_drill.cpp
@@ -86,6 +131,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/stat_order_drill.cpp
     src/coop/dev/chat_drill.cpp
     src/coop/dev/l10n_drill.cpp
+    src/coop/dev/cheat_drill.cpp
+    src/coop/dev/cheat_drill_arms.cpp
+    src/coop/dev/cheat_drill_raw.cpp
     src/coop/dev/ban_drill.cpp
     src/coop/dev/bug_report_drill.cpp
     src/coop/dev/grants_drill.cpp
@@ -185,6 +233,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_drill.cpp
     src/coop/dev/prop_act_drill_client.cpp
     src/coop/dev/prop_act_drill_client_steps.cpp
+    src/coop/dev/prop_act_drill_convert.cpp
     src/coop/dev/prop_act_drill_depart.cpp
     src/coop/dev/prop_act_drill_edge.cpp
     src/coop/dev/prop_act_drill_edge_client.cpp
@@ -193,6 +242,9 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_drill_race.cpp
     src/coop/dev/prop_act_drill_race_client.cpp
     src/coop/dev/prop_act_drill_snack.cpp
+    src/coop/dev/seams_drill.cpp
+    src/coop/dev/seams_drill_counts.cpp
+    src/coop/dev/seams_drill_finale.cpp
     src/coop/dev/prop_syncer_drill.cpp
     src/coop/dev/prop_syncer_drill_host.cpp
     src/coop/dev/prop_syncer_drill_observer.cpp
@@ -262,12 +314,12 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/tower_drill_coord.cpp
     src/coop/dev/tower_drill_radio.cpp
     src/coop/dev/tower_drill_radio_arms.cpp
+    src/coop/dev/tower_drill_radio_stolen.cpp
     src/coop/dev/dependency_dump.cpp
     src/coop/dev/rig_verdict_selftest.cpp
     src/coop/dev/end_play_probe.cpp
     src/coop/dev/death_seam_census.cpp
     src/coop/dev/damage_probe.cpp
-    src/coop/dev/grime_drill.cpp
     src/coop/dev/class_lifetime_probe.cpp
     src/coop/dev/init_seam_probe.cpp
     src/coop/dev/key_parity_probe.cpp
@@ -299,6 +351,27 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/keypad_drill.cpp
     src/coop/dev/lookat_aim_drill.cpp
     src/coop/dev/fireext_drill.cpp
+    src/coop/dev/fireext_drill_runaway.cpp
+    src/coop/dev/fireext_drill_foam.cpp
+    src/coop/dev/level_ground.cpp
+    src/coop/dev/body_push_drill.cpp
+    src/coop/dev/body_push_drill_client.cpp
+    src/coop/dev/body_push_drill_host.cpp
+    src/coop/dev/body_push_drill_hits.cpp
+    src/coop/dev/collision_probe.cpp
+    src/coop/dev/end_trace.cpp
+    src/coop/dev/coast_drill.cpp
+    src/coop/dev/letgo_release_delay.cpp
+    src/coop/dev/constraint_join_drill.cpp
+    src/coop/dev/constraint_join_drill_carry.cpp
+    src/coop/dev/constraint_join_drill_client.cpp
+    src/coop/dev/constraint_join_drill_host.cpp
+    src/coop/dev/rest_compare.cpp
+    src/coop/dev/drill_ground.cpp
+    src/coop/dev/oven_progress_drill.cpp
+    src/coop/dev/oven_judge_drill.cpp
+    src/coop/dev/pried_drill.cpp
+    src/coop/dev/pried_drill_fixture.cpp
     src/coop/dev/pry_drill.cpp
     src/coop/dev/recycled_slot_drill.cpp
     src/coop/dev/rehost_rejoin.cpp
@@ -329,6 +402,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_gate_drill_joiner.cpp
     src/coop/dev/atv_drive.cpp
     src/coop/dev/atv_gate_drill_acts.cpp
+    src/coop/dev/atv_gate_drill_can.cpp
+    src/coop/dev/atv_gate_drill_tape.cpp
     src/coop/dev/atv_gate_drill_steps.cpp
     src/coop/dev/atv_riders_drill.cpp
     src/coop/dev/atv_riders_drill_steps.cpp
@@ -336,6 +411,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_riders_drill_drive.cpp
     src/coop/dev/atv_riders_drill_seat_offset.cpp
     src/coop/dev/atv_riders_join_hold.cpp
+    src/coop/dev/atv_part_drill.cpp
     src/coop/dev/atv_probe.cpp
     src/coop/dev/atv_seat.cpp
     src/coop/dev/atv_tire_probe.cpp
@@ -388,11 +464,60 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/pi3_arms.cpp
     src/coop/dev/pi3_drill.cpp
     src/coop/dev/native_spawn_probe.cpp
+    src/coop/dev/deskaudio_probe.cpp
+    src/coop/dev/drive_box_drill.cpp
+    src/coop/dev/drive_deny_drill.cpp
+    src/coop/dev/roach_drill.cpp
+    src/coop/dev/dingus_drill.cpp
+    src/coop/dev/dingus_drill_host.cpp
+    src/coop/dev/dingus_drill_client.cpp
     src/coop/dev/hand_record_drill.cpp
     src/coop/dev/hand_record_drill_can.cpp
+    src/coop/dev/hand_record_drill_display.cpp
     src/coop/dev/hand_record_drill_wire.cpp
     src/coop/dev/sleep_speedup_drill.cpp
     src/coop/dev/droneunhook_probe.cpp
+    src/coop/dev/crowbarpry_drill.cpp
+    src/coop/dev/miner_drill.cpp
+    src/coop/dev/miner_drill_rig.cpp
+    src/coop/dev/miner_drill_use.cpp
+    src/coop/dev/miner_drill_claim.cpp
+    src/coop/dev/miner_drill_record.cpp
+    src/coop/dev/miner_drill_join.cpp
+    src/coop/dev/cleanup_trace.cpp
+    src/coop/dev/vent_probe.cpp
+    src/coop/dev/clean_drill.cpp
+    src/coop/dev/clean_drill_common.cpp
+    src/coop/dev/clean_drill_leaves.cpp
+    src/coop/dev/flood_drill.cpp
+    src/coop/dev/flood_drill_host.cpp
+    src/coop/dev/flood_drill_client.cpp
+    src/coop/dev/basedmove_drill.cpp
+    src/coop/dev/basedmove_drill_host.cpp
+    src/coop/dev/basedmove_drill_client.cpp
+    src/coop/dev/basedmove_drill_sides.cpp
+    src/coop/dev/basedmove_drill_rider.cpp
+    src/coop/dev/basedmove_drill_watch.cpp
+    src/coop/dev/kdress_drill.cpp
+    src/coop/dev/kdress_drill_host.cpp
+    src/coop/dev/kdress_drill_host_arms.cpp
+    src/coop/dev/kdress_drill_client.cpp
+    src/coop/dev/kdress_drill_client_arms.cpp
+    src/coop/dev/bucket_drill.cpp
+    src/coop/dev/bucket_drill_stage.cpp
+    src/coop/dev/bucket_drill_spots.cpp
+    src/coop/dev/bucket_drill_walk.cpp
+    src/coop/dev/bucket_drill_verbs.cpp
+    src/coop/dev/bucket_drill_concrete.cpp
+    src/coop/dev/bucket_drill_tick.cpp
+    src/coop/dev/bucket_drill_drop.cpp
+    src/coop/dev/bucket_drill_join.cpp
+    src/coop/dev/bucket_drill_alc.cpp
+    src/coop/dev/bucket_drill_watch.cpp
+    src/coop/dev/sound_drill.cpp
+    src/coop/dev/generator_drill.cpp
+    src/coop/dev/blood_probe.cpp
+    src/coop/dev/blackfog_probe.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.

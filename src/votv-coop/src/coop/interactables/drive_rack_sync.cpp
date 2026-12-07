@@ -6,24 +6,29 @@
 
 #include "coop/interactables/drive_rack_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/desk_snd_fx.h"   // ScopedWireApply (the shared desk wire guard)
+#include "coop/interactables/drive_payload_sync.h"  // ReapTakenRow: a denied take's drive whose row came first
 #include "coop/interactables/signal_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
-#include "coop/props/prop_lifecycle.h"        // DestroyLocalProp (deny-ghost teardown)
 #include "coop/props/prop_save_data.h"        // DeclareClassOwnedElsewhere (the rack's rows are this lane's)
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/desk/drive_chain.h"
 #include "ue_wrap/engine/engine.h"            // SpawnActor + TryGetActorLocation (set-deny refund)
+#include "ue_wrap/engine/world_identity.h"   // the world-change listener: what belongs to one world is forgotten
 
 #include <atomic>
 #include <chrono>
 #include <cstring>
+#include <iterator>
 #include <map>
 #include <set>
 #include <vector>
@@ -50,6 +55,65 @@ std::map<uint32_t, std::vector<uint8_t>> g_rackShadow;  // rack eid -> last cano
 // MTA keeps an element's state on the element (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientObject.cpp);
 // ours is the engine's actor, so the lane tags each shadow with the actor it was read from.
 std::map<uint32_t, ue_wrap::CachedObjRef> g_rackActor;  // rack eid -> the actor its shadow was taken from
+
+// HOST: a box that goes holding drives, by its save key, and the drives it held. A player's pocket destroys the box and
+// its take back out spawns a new one under the same key, born empty here: the drives are in no record this lane takes
+// (the class is this lane's, and a client's record of it is not trusted), so the host's empty rows went out as the
+// canonical and the box came back empty on every peer (VOTV-MP/Multivoid#192). The host keeps the rows it last held
+// and puts them back on the first sight of an empty box of that key that a client PLACED (the host spawned it from the
+// client's drop intent: a client's take out of its inventory, which parked the key at the pocket). A box that reuses the
+// key and no client placed is a new box and keeps its own rows. Never a client's rows: the host's own last copy.
+// Each table has its end: a gone box's rows by its key's return, the 64-key cap and the world (its box is in an
+// inventory that belongs to one world), a placed key by its box's first sight, 30 s and the world. A box seen at no
+// sweep before its pocket has no shadow and kept nothing, but then no peer ever read its rows either; one seen at any
+// sweep is kept from its last read, and the sweep that finds the pocket notes it before it takes a placed key of the
+// same sweep, so a pocket and a take-out inside one sweep keep the rows.
+std::map<uint32_t, std::wstring> g_rackKey;  // rack eid -> its save key, read at its sight
+struct GoneRack {
+    std::vector<uint8_t> blob;   // its last canonical blob
+    Clock::time_point at;
+};
+std::map<std::wstring, GoneRack> g_goneRacks;
+constexpr size_t kMaxGoneRacks = 64;
+// The keys of boxes the host spawned from a client's drop intent, until the box's first sight here (NoteClientPlaced).
+std::map<std::wstring, Clock::time_point> g_clientPlaced;
+constexpr size_t kMaxClientPlaced = 64;
+constexpr auto kPlacedTtl = std::chrono::seconds(30);   // a placed box meets the lane at the next sweep, a second away
+// CLIENT: canonicals applied since the session began, by rack eid (a drill waits on the one box's).
+std::map<uint32_t, uint64_t> g_appliedByEid;
+
+// The tables above that belong to one world and one session: forgotten at a world change, at the connect edge's prime and
+// at the session's end.
+void ForgetPocketed() {
+    g_rackKey.clear();
+    g_goneRacks.clear();
+    g_clientPlaced.clear();
+    g_appliedByEid.clear();
+}
+
+void OnWorldChange() noexcept { ForgetPocketed(); }
+
+// A placed key whose box never reached a sweep (it was destroyed first, or its key did not read) goes with its time.
+void PrunePlaced() {
+    const auto now = Clock::now();
+    for (auto it = g_clientPlaced.begin(); it != g_clientPlaced.end();)
+        it = now - it->second > kPlacedTtl ? g_clientPlaced.erase(it) : std::next(it);
+}
+
+// drive_box_placed_gate_off (the drive box drill's key-reuse red): a box is given a gone box's rows at its first sight
+// whether or not a client placed it, as the lane did before the placement was the event.
+bool PlacedGateOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::drive_box_placed_gate_off);
+    return off;
+}
+
+// True, once, for a key a client placed since the last first sight of a box of it.
+bool TakeClientPlaced(const std::wstring& key) {
+    const auto it = g_clientPlaced.find(key);
+    if (it == g_clientPlaced.end()) return false;
+    g_clientPlaced.erase(it);
+    return true;
+}
 std::set<uint32_t> g_wrongClassSaid;  // eids a canonical named that are no rack here (said once a session)
 
 bool g_primed = false;
@@ -187,10 +251,73 @@ void ClientSendRackOp(uint32_t rackEid, uint8_t op, uint8_t idx, const SD::Row* 
 }
 
 // Derive index ops from the shadow (client) or broadcast canonical (host).
+// HOST: the boxes seen before that are gone now, those holding a drive kept by key (the oldest goes past the cap).
+void NoteGoneRacks(const std::vector<std::pair<uint32_t, void*>>& live) {
+    std::set<uint32_t> here;
+    for (const auto& r : live) here.insert(r.first);
+    for (auto it = g_rackActor.begin(); it != g_rackActor.end();) {
+        if (here.count(it->first) || it->second.Get()) { ++it; continue; }
+        const uint32_t eid = it->first;
+        const auto key = g_rackKey.find(eid);
+        const auto sh = g_rackShadow.find(eid);
+        DC::RackRow rows[DC::kRackSlots];
+        int held = 0;
+        if (sh != g_rackShadow.end() && ParseRackCanonical(sh->second, rows))
+            for (const DC::RackRow& r : rows) held += r.has ? 1 : 0;
+        if (held && key != g_rackKey.end() && !key->second.empty()) {
+            if (g_goneRacks.size() >= kMaxGoneRacks && !g_goneRacks.count(key->second)) {
+                auto oldest = g_goneRacks.begin();
+                for (auto g = g_goneRacks.begin(); g != g_goneRacks.end(); ++g)
+                    if (g->second.at < oldest->second.at) oldest = g;
+                g_goneRacks.erase(oldest);
+            }
+            g_goneRacks[key->second] = GoneRack{sh->second, Clock::now()};
+            UE_LOGI("drive_rack: host rack eid=%u key '%ls' went holding %d drive(s) -- its rows are kept for its return",
+                    eid, key->second.c_str(), held);
+        }
+        g_rackBase.erase(eid);
+        g_rackShadow.erase(eid);
+        if (key != g_rackKey.end()) g_rackKey.erase(key);
+        it = g_rackActor.erase(it);
+    }
+}
+
+// HOST: a box first seen here empty whose key went holding drives gets those rows back, through the rack's own rows and
+// gen(), before its canonical goes out. True when it put them back.
+bool RestoreReturnedRack(uint32_t eid, void* rack, const std::wstring& key, DC::RackRow rows[DC::kRackSlots]) {
+    // drive_box_restore_off: the box comes back as the host spawned it, the drive box drill's red arm.
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::drive_box_restore_off);
+    const auto g = g_goneRacks.find(key);
+    if (off || key.empty() || g == g_goneRacks.end()) return false;
+    for (int i = 0; i < DC::kRackSlots; ++i)
+        if (rows[i].has) return false;   // it came back holding drives of its own: those stand
+    DC::RackRow kept[DC::kRackSlots];
+    if (!ParseRackCanonical(g->second.blob, kept)) return false;
+    int n = 0;
+    {
+        coop::desk_snd_fx::ScopedWireApply guard;
+        for (int i = 0; i < DC::kRackSlots; ++i) {
+            DC::WriteRackRow(rack, i, kept[i]);
+            n += kept[i].has ? 1 : 0;
+        }
+        DC::CallRackGen(rack);
+    }
+    g_goneRacks.erase(g);
+    int read = 0;
+    DC::ReadRack(rack, rows, read);
+    UE_LOGI("drive_rack: host rack eid=%u key '%ls' came back empty -- the %d drive(s) it went with are put back", eid,
+            key.c_str(), n);
+    return true;
+}
+
 void SweepRacks(bool announce) {
     std::vector<std::pair<uint32_t, void*>> racks;
     SnapshotRacks(racks);
     const bool host = IsHost();
+    if (host) {
+        PrunePlaced();
+        NoteGoneRacks(racks);   // before the first sights below: a pocket and a take-out in this sweep keep the rows
+    }
     for (const auto& [eid, rack] : racks) {
         DC::RackRow rows[DC::kRackSlots];
         int n = 0;
@@ -202,6 +329,20 @@ void SweepRacks(bool announce) {
         const bool sameActor = act != g_rackActor.end() && act->second.Is(rack);
         if (it != g_rackBase.end() && sameActor && it->second == h) continue;
         if (!announce || it == g_rackBase.end() || !sameActor) {  // first sight of this actor
+            if (host) {
+                const std::wstring key = ue_wrap::prop::GetInteractableKeyString(rack);
+                g_rackKey[eid] = key;
+                // The place is consumed at the box's first sight whether or not a gone box waits for its key.
+                const bool placed = announce && (TakeClientPlaced(key) || PlacedGateOff());
+                if (placed && RestoreReturnedRack(eid, rack, key, rows)) {
+                    blob = RackCanonicalBlob(eid, rows);
+                    g_rackBase[eid] = coop::blob_chunks::Fnv64(blob);
+                    g_rackShadow[eid] = std::move(blob);
+                    g_rackActor[eid].Set(rack);
+                    HostBroadcastRackCanonical(eid, rack, -1);
+                    continue;
+                }
+            }
             g_rackBase[eid] = h;
             g_rackShadow[eid] = std::move(blob);
             if (announce && host) {
@@ -339,9 +480,13 @@ void HostApplyRackOp(const coop::net::RackStateHead& h, const std::vector<uint8_
                     now - t.when < kDenyTtl) { rowHash = t.rowHash; break; }
             }
             RecordDeny(senderSlot, rowHash);
+            // The loser's drive sends its row as it is born, before its rack sweep sends this take, so its row is
+            // usually here already: the drive is destroyed now. One whose row comes later meets the armed record.
+            const bool reaped = rowHash && coop::drive_payload_sync::ReapTakenRow(senderSlot, rowHash) &&
+                                TryConsumeDenyReap(senderSlot, rowHash);
             UE_LOGW("drive_rack: rack eid=%u take idx=%u from slot %u RACED -- denied%s",
                     h.rackEid, h.idx, senderSlot,
-                    rowHash ? " + content-reap armed" : " (no row hash -- no reap)");
+                    reaped ? " + its drive reaped" : rowHash ? " + content-reap armed" : " (no row hash -- no reap)");
             return;
         }
         // Record the removed row's hash BEFORE clearing (the deny correlation).
@@ -365,36 +510,13 @@ void HostApplyRackOp(const coop::net::RackStateHead& h, const std::vector<uint8_
 void ReplayRack(const uint8_t* bytes, size_t n, int senderSlot);
 
 void ClientApplyRackBlob(const coop::net::RackStateHead& h, const std::vector<uint8_t>& blob, uint8_t senderSlot) {
-    if (h.op == 2) {  // deny: destroy OUR ghost from that exact take (content-matched)
-        // Never sweep all untracked drives -- a legitimate fresh birth would die too. The denied
-        // take's ghost carries the row that sat at (rackEid, idx) in OUR shadow, so match by
-        // content hash.
-        uint64_t wantHash = 0;
-        {
-            const auto now = Clock::now();
-            for (const auto& t : g_takenRing) {
-                if (t.rackEid == h.rackEid && t.idx == h.idx &&
-                    now - t.when < kDenyTtl) { wantHash = t.rowHash; break; }
-            }
-        }
-        int destroyed = 0;
-        if (wantHash) {
-            for (void* obj : R::FindObjectsByClass(L"prop_drive_C")) {
-                if (!obj || !R::IsLive(obj)) continue;
-                if (coop::element::Registry::Get().EidForActor(obj) !=
-                    coop::element::kInvalidId) continue;
-                SD::Row grow;
-                if (!DC::ReadDriveRow(obj, grow)) continue;
-                if (coop::blob_chunks::Fnv64(coop::signal_wire::Serialize(grow)) != wantHash)
-                    continue;
-                coop::prop_lifecycle::DestroyLocalProp(obj, /*deferred*/true);
-                ++destroyed;
-                break;
-            }
-        }
-        UE_LOGW("drive_rack: rack op=%u idx=%u DENIED by host -- %d content-matched ghost(s) "
-                "destroyed%s", h._pad0, h.idx, destroyed,
-                wantHash ? "" : " (no shadow row -- nothing destroyed; host reaps by payload)");
+    if (h.op == 2) {  // deny: the host's word that this client's take lost a race
+        // The drive the take spawned here is not destroyed here. It went to the host as this client's fresh birth and
+        // its row follows: the host reaps it by that row (drive_payload_sync's ReapTakenRow or its armed record),
+        // through its own destroy, which removes every copy. A local destroy here, before the row was sent, left the
+        // host's copy standing on every peer with no row to match.
+        UE_LOGW("drive_rack: rack op=%u idx=%u DENIED by host -- its drive is the host's to reap by its row", h._pad0,
+                h.idx);
         return;
     }
     if (h.op != 3) return;  // clients only ever apply canonical (+deny)
@@ -437,6 +559,7 @@ void ClientApplyRackBlob(const coop::net::RackStateHead& h, const std::vector<ui
         g_rackActor[h.rackEid].Set(rack);
     }
     ++g_cCanonApplied;
+    ++g_appliedByEid[h.rackEid];
     UE_LOGI("drive_rack: rack canonical adopted eid=%u", h.rackEid);
 }
 
@@ -448,6 +571,7 @@ void ReplayRack(const uint8_t* bytes, size_t n, int senderSlot) {
 }
 
 void PrimeRacks() {
+    ForgetPocketed();
     g_rackBase.clear();
     g_rackShadow.clear();
     g_rackActor.clear();
@@ -464,6 +588,12 @@ void Install(coop::net::Session* session) {
     // drive). Idempotent -- only a NEW claim does any work -- so a per-tick call is safe.
     coop::prop_save_data::DeclareClassOwnedElsewhere(L"prop_driveRack_C");
     g_session.store(session, std::memory_order_release);
+    static bool s_listening = false;
+    if (!s_listening) {
+        s_listening = true;
+        if (!ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange))
+            UE_LOGE("drive_rack: the world-change list is full -- the pocketed boxes' tables are forgotten at the session's end only");
+    }
     // Verb matchers live in drive_sync (one-callback-per-verb-name; putDriveIn
     // is shared slot/rack ctx) -- it forwards rack marks via MarkDirtyFromVerb.
 }
@@ -554,7 +684,32 @@ uint64_t HostCanonicalsSent() {
     return g_cRackCanon;
 }
 
+uint64_t HostDeniesRun() {
+    return g_cDenies;
+}
+
+uint64_t CanonicalsAppliedFor(uint32_t rackEid) {
+    const auto it = g_appliedByEid.find(rackEid);
+    return it == g_appliedByEid.end() ? 0 : it->second;
+}
+
+bool HostKeepsRowsOf(const std::wstring& key) {
+    return g_goneRacks.count(key) != 0;
+}
+
+void NoteClientPlaced(void* actor, const std::wstring& key) {
+    if (!IsHost() || !actor || key.empty() || !DC::EnsureResolved() || !DC::IsRackClass(R::ClassOf(actor))) return;
+    if (g_clientPlaced.size() >= kMaxClientPlaced && !g_clientPlaced.count(key)) {
+        auto oldest = g_clientPlaced.begin();
+        for (auto p = g_clientPlaced.begin(); p != g_clientPlaced.end(); ++p)
+            if (p->second < oldest->second) oldest = p;
+        g_clientPlaced.erase(oldest);
+    }
+    g_clientPlaced[key] = Clock::now();
+}
+
 void OnDisconnect() {
+    ForgetPocketed();
     g_wrongClassSaid.clear();
     g_rackDirty.store(false, std::memory_order_relaxed);
     g_rackBase.clear();

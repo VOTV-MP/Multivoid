@@ -9,7 +9,12 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/hit_result.h"
 
+#include <cmath>
 #include <cstring>
+#include <cwctype>
+#include <string>
+#include <unordered_map>
+#include <utility>
 
 namespace ue_wrap::prop_use {
 namespace {
@@ -45,6 +50,43 @@ bool ReadAt(R::InstanceOffset& off, void* obj, T& out) {
     if (o < 0) return false;
     std::memcpy(&out, reinterpret_cast<const uint8_t*>(obj) + o, sizeof(T));
     return true;
+}
+
+// The value of the field `field` (an FField class `type`: "FloatProperty", "IntProperty") on the default object of the
+// Blueprint class named `className`, as the bytes of a T. The default object is found once, by walking the object array;
+// the answer is kept per class and field, a failed read too: a loaded class's default object does not change, and the
+// callers pass a class they found loaded. False when the class has no default object, or no such field of that type.
+bool ReadClassDefaultRaw(const wchar_t* className, const wchar_t* field, const wchar_t* type, void* out, size_t size) {
+    struct Known {
+        bool          ok;
+        unsigned char bytes[8];
+    };
+    static std::unordered_map<std::wstring, Known> sKnown;
+    if (!className || !*className || size > sizeof(Known::bytes)) return false;
+    std::wstring key = className;
+    for (wchar_t& c : key) c = static_cast<wchar_t>(std::towlower(c));
+    key += L'|';
+    key += field;
+    if (const auto it = sKnown.find(key); it != sKnown.end()) {
+        if (it->second.ok) std::memcpy(out, it->second.bytes, size);
+        return it->second.ok;
+    }
+    Known k{};
+    void* const cdo = R::FindClassDefaultObject(className);
+    int32_t off = -1;
+    std::wstring found;
+    if (cdo && R::PropertyOffsetAndClass(R::ClassOf(cdo), field, off, found) && off >= 0 && found == type) {
+        k.ok = true;
+        std::memcpy(k.bytes, static_cast<const uint8_t*>(cdo) + off, size);
+    }
+    sKnown.emplace(std::move(key), k);
+    if (k.ok) std::memcpy(out, k.bytes, size);
+    return k.ok;
+}
+
+template <class T>
+bool ReadClassDefault(const wchar_t* className, const wchar_t* field, const wchar_t* type, T& out) {
+    return ReadClassDefaultRaw(className, field, type, &out, sizeof(T));
 }
 
 }  // namespace
@@ -107,6 +149,20 @@ bool ReadSoapAmount(void* soap, int32_t& amount) {
 bool ReadSpongeSoap(void* sponge, float& amount) {
     static R::InstanceOffset sAmount{L"soapAmount"};
     return sponge && R::IsLive(sponge) && ReadAt(sAmount, sponge, amount);
+}
+
+bool ReadSpongeClassStrength(void* spongeClass, float& strength) {
+    if (!spongeClass) return false;
+    float v = 0.f;
+    if (!ReadClassDefault(R::ToString(R::NameOf(spongeClass)).c_str(), L"strength", L"FloatProperty", v) || !std::isfinite(v) ||
+        v < 0.f)
+        return false;
+    strength = v;
+    return true;
+}
+
+bool ReadClassFixes(const wchar_t* className, int32_t& fixes) {
+    return ReadClassDefault(className, L"fixes", L"IntProperty", fixes);
 }
 
 }  // namespace ue_wrap::prop_use

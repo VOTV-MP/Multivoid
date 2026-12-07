@@ -1,0 +1,84 @@
+// coop/config/config_registry_rows_dev_siblings.inc -- the [dev] section's trailing run of sibling row files, one include each,
+// moved out of config_registry_rows_dev.inc so that file stays under the size cap. Included once, at the end of that
+// file, so every row keeps its place in every expansion of the list. New sibling files are added at the end of this one.
+
+// The prop key index's probes: their own file, one concept, included as _dev_probes.inc is above.
+#include "coop/config/config_registry_rows_dev_key_index.inc"
+// The permissions and action-log selftests' red arms: their own file, one concept, included as
+// _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_selftest.inc"
+// The explosion lane's drill, birth line and selftest red arms: their own file, as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_explosion.inc"
+// The Geom Octa lane's drill and red arm: their own file, one concept, included as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_octa.inc"
+// The fire lane's drill: its own file, one concept, included as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_fire.inc"
+// The cord lane's drill: its own file, one concept, included as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_cord.inc"
+// The coffee lane's drill and red arm: their own file, one concept, included as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_coffee.inc"
+// The pile deferral drill's row: its own file, one concept, included as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_pile.inc"
+// The ATV lane's rows (its probe, corrector arm, spawn drill, health drill): their own file, as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_atv.inc"
+// The server boxes' drills (the repair and its pay, the upgrade install): their own file, one concept, included
+// as _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_server.inc"
+// The puppet-identity arc's selftests and drill (PI-1, PI-2, PI-3): their own file, one concept, included as
+// _dev_port.inc is above.
+#include "coop/config/config_registry_rows_dev_pi.inc"
+// The NPC-spawner arc's native-spawn probe (NB): the same shape, the last rows of the list.
+#include "coop/config/config_registry_rows_dev_nb.inc"
+// The Vulkan overlay arc's probes and the ambient drills' red arms: a file each, one concept each, as _dev_nb.inc is above.
+#include "coop/config/config_registry_rows_dev_vulkan.inc"
+#include "coop/config/config_registry_rows_dev_ambient.inc"
+
+// The cremator probe's and lever lane's rows: their own file, one concept, included as _dev_vulkan.inc is above.
+#include "coop/config/config_registry_rows_dev_cremator.inc"
+
+// The woodchipper lane's drill and red arms: their own file, one concept, included as _dev_cremator.inc is above.
+#include "coop/config/config_registry_rows_dev_woodchipper.inc"
+// The world-sound lane's drill and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_world_sound.inc"
+// The sound relay's red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_sound_relay.inc"
+// The prop-properties tool's red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_prop_props.inc"
+// The held item's record drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_hand_record.inc"
+// The held-subclass arms' red: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_held_class.inc"
+// The disc drills' rows: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_disc.inc"
+// The equipment drill's rows: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_equip.inc"
+// The drone hover drill's bump arm and red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_drone.inc"
+// The video camera hint drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_vidcam.inc"
+// The nightmare lane's drill, staging and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_nightmare.inc"
+// The level-visit lane's drill and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_level_visit.inc"
+// The cover drill's rows: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_cover.inc"
+// The cargo lift drill's rows: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_cargo_lift.inc"
+// The ambient UFOs' drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_ufo.inc"
+// The black orb's drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_orb.inc"
+// The earth teleport's sky drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_sky_tp.inc"
+// The robot cleaner's drill and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_roomba.inc"
+// The drive box drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_drive_box.inc"
+// The remote player's footsteps: the ground line, the crouch drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_footsteps.inc"
+#include "coop/config/config_registry_rows_dev_flood.inc"  // the basement flood's drill and red arms: their own file
+#include "coop/config/config_registry_rows_dev_basedmove.inc"
+#include "coop/config/config_registry_rows_dev_drive_deny.inc"  // the drive deny drill and its red arm: their own file
+#include "coop/config/config_registry_rows_dev_roach.inc"  // the roach drill and its red arms: their own file
+// The placed radio and TV drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_media.inc"

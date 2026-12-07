@@ -7,6 +7,8 @@
 #include "remote_prop_internal.h"  // impl-private (src-local), NOT under include/
 #include "remote_prop_drive.h"     // g_drives, g_holds, the hold gate, ResolveAndStartDrive
 
+#include "coop/config/config.h"           // ResolveEnum, for the hostile drill's red
+#include "coop/config/config_registry.h"  // the hostile drill row
 #include "coop/dev/swinger_drill.h"     // NotePropPose, NotePropUnresolved
 #include "coop/interactables/atv_drill_events.h"    // NoteMirrorBound: the ATV drill's arrival event
 #include "coop/interactables/swinger_join_pose.h"   // Forget: a release supersedes a parked connect pose
@@ -26,6 +28,9 @@
 #include "coop/props/pile_look.h"
 #include "coop/creatures/walker_state_client.h"  // OnBound: a walker copy bound after the host sent its state takes the state here
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
+#include "coop/props/miner_sync.h"  // OnBound: a mining rig copy bound after the host sent its state takes the state here
+#include "coop/props/bucket_sync.h"  // OnBound: a bucket or bag copy bound after the host sent its row takes the row here
+#include "coop/props/dingus_sync.h"  // OnBound: a dingus copy bound under a found key is marked found
 #include "coop/props/prop_drive_host.h"    // OverrideClientSyncer: a release that writes the copy ends a client's row on it
 #include "coop/props/prop_drive_stream.h"  // IsParked: the host's channel owns a parked copy
 #include "coop/props/prop_syncer_host.h"   // ElectSyncer: a thrown prop is its thrower's to sync
@@ -69,6 +74,7 @@ namespace R = ue_wrap::reflection;
 uint32_t g_throwReleases = 0, g_whooshes = 0;
 uint32_t g_releaseLaunches = 0;   // throw releases whose velocity was applied to a simulating copy
 float    g_lastReleaseLaunch = 0.f;
+ReleaseListener g_releaseListener = nullptr;   // [dev] a drill's, told at a client's release on the host
 namespace E = ue_wrap::engine;
 
 // ActiveDrive, BeginLerpToPose, AdvanceLerp, ResetDriveState, LerpAngle, NowMs and the lerp
@@ -130,12 +136,13 @@ void Tick(coop::net::Session& session) {
                     UE_LOGI("remote_prop: slot %d hold %u takes the prop of hold %u before that hold's release",
                             slot, static_cast<unsigned>(pose.holdGen), static_cast<unsigned>(hold.driveGen));
                 }
-                if (drive.actor) ResetDriveState(drive);
+                // A switch to another prop is the hand letting this one go; a new hold of the same prop is not.
+                if (drive.actor) EndSlotDrive(slot, /*released=*/!sameProp);
                 ResolveAndStartDrive(slot, pose);
             }
             if (drive.actor && LocalDragsDoor(drive.LiveActor(), slot, pose.holdGen)) {   // a drag began mid-stream
                 coop::prop_park::Unpark(drive.LiveActor(), drive.mesh, /*rootSimulates=*/true);
-                ResetDriveState(drive);
+                EndSlotDrive(slot, /*released=*/false);   // the local drag took it; the hand has not let go
             }
             if (drive.LiveActor()) {
                 // The pose is the new lerp target; AdvanceLerp moves the actor toward it each tick.
@@ -155,7 +162,7 @@ void Tick(coop::net::Session& session) {
             } else if (drive.actor) {
                 // The cached actor died (a level unload or GC).
                 UE_LOGW("remote_prop: slot %d cached actor no longer live -- dropping drive", slot);
-                ResetDriveState(drive);
+                EndSlotDrive(slot, /*released=*/false);
             }
         }
         // The interpolation advances every tick, pose or no pose: a smooth follow between sends,
@@ -169,7 +176,7 @@ void Tick(coop::net::Session& session) {
                     slot, static_cast<unsigned long long>(nowMs - drive.lastApplyMs));
             void* liveA = drive.LiveActor();
             coop::prop_park::Unpark(liveA, drive.mesh, !StickHoldsPhysicsOff(liveA));
-            ResetDriveState(drive);
+            EndSlotDrive(slot, /*released=*/true);
         }
         // The physics receiver's re-latch (docs/coop-sync-doctrine.md, parking): a driven copy stays
         // kinematic when the game here turns its simulation back on. A flag verb's init() recomputes
@@ -191,6 +198,11 @@ void Tick(coop::net::Session& session) {
             }
         }
     }
+}
+
+void SetReleaseListener(ReleaseListener fn) {
+    UE_ASSERT_GAME_THREAD("remote_prop::SetReleaseListener");
+    g_releaseListener = fn;
 }
 
 void CloseHold(int slot, uint16_t holdGen) {
@@ -287,6 +299,13 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
     // started on THIS prop. The hold gate outlives the drive's reset and records the prop beside the generation, so a
     // hold of one prop does not vouch for a release of another. A release with no pose at all passes neither test.
     const bool lastHolder = releasedSlot >= 0 || HoldDroveProp(senderSlot, payload.holdGen, payload.key, payload.elementId);
+    // [dev] A drill's witness of a client's release reaching the host, before the copy is written (and before the let-go's
+    // own coast opens a row).
+    if (g_releaseListener && propActor && senderSlot >= 1 && coop::prop_element_tracker::SessionIsHost()) {
+        const coop::element::ElementId heldEid = coop::element::Registry::Get().EidForActor(propActor);
+        if (heldEid != coop::element::kInvalidId && heldEid != 0u)
+            g_releaseListener(static_cast<uint32_t>(heldEid), static_cast<uint8_t>(senderSlot));
+    }
     void* thrownActor = nullptr;   // set where the release simulates the copy: the one branch an election follows
     // Someone else moves the prop -- this peer's own player, another slot's drive, the host's
     // driven-prop channel parking it: that owner has its physics and its flags, and this release
@@ -303,7 +322,7 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
             if (localGrab && !otherOwner)
                 coop::prop_park::Unpark(propActor, meshToActOn,
                                         !StickHoldsPhysicsOff(propActor) && !HostAuthorsTrashBody(propActor));
-            ResetDriveState(g_drives[releasedSlot]);
+            EndSlotDrive(releasedSlot, /*released=*/true);   // this hold's hand let go, whoever has the copy now
         }
         return;
     }
@@ -324,6 +343,8 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
     // where the holder's slot or mount put it -- all but a copy its stick placed. The host authors a
     // trash body's place.
     if (propActor && payload.hasPose && !HostAuthorsTrashBody(propActor) && !stuckOnWall) {
+        coop::prop_wire_parity::NoteCorrection(propActor, ue_wrap::FVector{payload.locX, payload.locY, payload.locZ},
+                                               "release-pose");
         ue_wrap::engine::SetActorLocation(propActor, ue_wrap::FVector{payload.locX, payload.locY, payload.locZ});
         ue_wrap::engine::SetActorRotation(propActor,
                                           ue_wrap::FRotator{payload.rotPitch, payload.rotYaw, payload.rotRoll});
@@ -408,12 +429,11 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
         }
     }
     // Only the released slot clears.
-    if (releasedSlot >= 0) {
-        ResetDriveState(g_drives[releasedSlot]);
-    }
+    if (releasedSlot >= 0) EndSlotDrive(releasedSlot, /*released=*/true);   // a drive row's yield waits on this edge
     // The election, after the drive is cleared (a prop under a slot's drive opens no row) and only where the release
     // simulated the copy here: the thrower is the prop's syncer from now, and the host's copy follows its rows. Only the
     // prop's last holder is elected; any other slot's release has applied as it always did and elects nothing.
+    bool elected = false;
     if (thrownActor && payload.throwSeq != 0 && senderSlot >= 1 && coop::prop_element_tracker::SessionIsHost()) {
         ue_wrap::FVector at{payload.locX, payload.locY, payload.locZ};
         if (!lastHolder) {
@@ -421,10 +441,15 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
                     senderSlot, static_cast<unsigned>(payload.throwSeq));
         } else if (payload.hasPose || E::TryGetActorLocation(thrownActor, at)) {
             const float start[3] = {at.X, at.Y, at.Z};
-            coop::prop_syncer_host::ElectSyncer(thrownActor, static_cast<uint8_t>(senderSlot), payload.throwSeq, start,
-                                                NowMs(), /*reachJudged=*/false);
+            elected = coop::prop_syncer_host::ElectSyncer(thrownActor, static_cast<uint8_t>(senderSlot), payload.throwSeq,
+                                                          start, NowMs(), /*reachJudged=*/false);
         }
     }
+    // A release no client was elected to fly (a drop, a set-down, a throw whose election was refused): the host's copy
+    // flies it and its stream carries every other copy to the host's rest, where each peer's own fall would have landed
+    // it somewhere of its own. The releasing client's copy, which flew on from the release, is parked on the first row.
+    if (thrownActor && !elected && senderSlot >= 1 && coop::prop_element_tracker::SessionIsHost())
+        coop::prop_drive_host::CoastLetGo(thrownActor, payload.throwSeq != 0 ? "client throw (not elected)" : "client release");
 }
 
 namespace {
@@ -457,6 +482,9 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy joins the brush list and takes its held state
+        coop::miner_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a mining rig copy takes the state the host sent before it was here
+        coop::bucket_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a bucket or bag copy takes the row the host sent before it was here
+        coop::dingus_sync::OnBound(actor, key);  // a dingus copy under a found key goes quiet at its bind, on every role
         coop::element::bind_wait::OnBound(static_cast<uint32_t>(eid));  // messages held for this eid replay at the next Pump
         coop::props::container_act_host::overlap::OnBound(actor);  // an overlap put that waited for this prop's id is judged at the next tick
         coop::atv_drill_events::NoteMirrorBound(cls, actor);  // [dev] the ATV drill's arrival of a host-spawned battery; one compare with the row off
@@ -499,10 +527,21 @@ size_t DrainWirePropMirrors() {
 }  // namespace
 
 
+namespace {
+// The hostile drill's red `eid_type_off`: an eid resolves to its actor whatever the element's
+// type, the read this function had before it named the Prop type. Off in every other run.
+bool EidTypeCheckOff_() {
+    static const bool s = coop::config::ResolveEnum(coop::config_registry::rows::hostile_drill) == "eid_type_off";
+    return s;
+}
+}  // namespace
+
 // A Prop element id to its live actor, or null; the clump is identified this way, its key never
-// sticks. Shared with the destroy TU.
+// sticks. An eid of any other element type (an NPC, a player) names no prop and resolves to null.
+// Shared with the destroy TU.
 void* ResolveLiveActorByEid(uint32_t eid) {
     if (eid == 0 || eid == coop::element::kInvalidId) return nullptr;
+    if (!EidTypeCheckOff_()) return coop::element::LivePropActor(eid);
     coop::element::Element* e = coop::element::Registry::Get().Get(eid);
     if (!e) return nullptr;
     void* actor = e->GetActor();
@@ -515,12 +554,11 @@ void EndAnyHoldOn(void* actor) {
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::EndAnyHoldOn)");
     if (!actor) return;
     for (int s = 0; s < static_cast<int>(coop::players::kMaxPeers); ++s) {
-        ActiveDrive& d = g_drives[s];
-        if (d.actor != actor) continue;
+        if (g_drives[s].actor != actor) continue;
         CloseHold(s, g_holds[s].driveGen);
         UE_LOGI("remote_prop: slot %d hold %u ends where the prop was taken from the hand (%p)", s,
                 static_cast<unsigned>(g_holds[s].driveGen), actor);
-        ResetDriveState(d);
+        EndSlotDrive(s, /*released=*/false);
     }
 }
 
@@ -536,7 +574,7 @@ void EndDriveForPut(int slot) {
     if (!d.actor) return;
     if (void* const live = d.LiveActor())
         coop::prop_park::Unpark(live, d.mesh, !StickHoldsPhysicsOff(live));
-    ResetDriveState(d);
+    EndSlotDrive(slot, /*released=*/false);
 }
 
 void ClearAnyDriveFor(void* actor) {
@@ -544,11 +582,10 @@ void ClearAnyDriveFor(void* actor) {
     // adoption sweep destroys through the same contract.
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::ClearAnyDriveFor)");
     if (!actor) return;
-    for (auto& d : g_drives) {
-        if (d.actor == actor) {
-            UE_LOGI("remote_prop: actor %p was under active kinematic drive (slot %td) -- clearing drive cache",
-                    actor, std::distance(&g_drives[0], &d));
-            ResetDriveState(d);
+    for (int s = 0; s < static_cast<int>(coop::players::kMaxPeers); ++s) {
+        if (g_drives[s].actor == actor) {
+            UE_LOGI("remote_prop: actor %p was under active kinematic drive (slot %d) -- clearing drive cache", actor, s);
+            EndSlotDrive(s, /*released=*/false);
         }
     }
 }
@@ -561,7 +598,8 @@ void ForceRelease() {
     g_holds.fill({});
     ResetWireDestroys();
     int released = 0;
-    for (auto& d : g_drives) {
+    for (int s = 0; s < static_cast<int>(coop::players::kMaxPeers); ++s) {
+        ActiveDrive& d = g_drives[s];
         if (!d.actor) continue;
         // A trash mirror retires whole (drives evicted, destroyed if we made it, unbound, the pin
         // released after the destroy), never through ConsumeLocalActor, which would leave a rooted
@@ -578,7 +616,7 @@ void ForceRelease() {
             if (d.mesh) coop::prop_park::Unpark(d.actor, d.mesh, /*rootSimulates=*/true);
             else        ConsumeLocalActor(d.actor);
         }
-        ResetDriveState(d);
+        EndSlotDrive(s, /*released=*/true);
         ++released;
     }
     if (released > 0) {
@@ -592,28 +630,9 @@ void ForceRelease() {
     }
 }
 
-void OnDisconnectForSlot(int peerSlot) {
-    // Clears one slot's drive, from net_pump::Tick's per-slot disconnect edge.
-    UE_ASSERT_GAME_THREAD("g_drives (remote_prop::OnDisconnectForSlot)");
-    if (peerSlot < 0 || peerSlot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    // The leaver's generations must not gate the slot's next occupant, whose counter need not start
-    // above them.
-    g_holds[peerSlot] = {};
-    coop::prop_hold_claim::OnSlotLeft(peerSlot);
-    // Ledger rows are keyed by slot and slots recycle lowest-free, so the leaver's counts must not
-    // reach the next occupant; cleared before the early return, since a slot can have rows without
-    // a drive.
-    if (const size_t droppedRows = coop::unresolved_pose_ledger::ResetSlot(peerSlot)) {
-        UE_LOGI("remote_prop: peer slot %d disconnect -- dropped %zu unresolved-pose row(s)",
-                peerSlot, droppedRows);
-    }
-    // This peer's wire mirrors drain now rather than at full teardown (a rejoin or a recycled eid
-    // would collide); mirror-only and owner-slot filtered, before the early return.
-    const size_t drainedMirrors = PropMirrors().DrainMirrorsForSlot(peerSlot);
-    if (drainedMirrors > 0) {
-        UE_LOGI("remote_prop: peer slot %d disconnect -- drained %zu wire prop mirror(s)",
-                peerSlot, drainedMirrors);
-    }
+namespace {
+// The leaver's drive ends here, never released: a leaver's hand lets go of nothing a drive row's yield waits on.
+void EndLeaversDrive(int peerSlot) {
     ActiveDrive& d = g_drives[peerSlot];
     if (!d.actor) return;
     // A held trash mirror retires whole, as in ForceRelease. Normally
@@ -640,7 +659,33 @@ void OnDisconnectForSlot(int peerSlot) {
         UE_LOGI("remote_prop: peer slot %d disconnected mid-carry -- destroyed held clump mirror %p (no leak)",
                 peerSlot, d.actor);
     }
-    ResetDriveState(d);
+    EndSlotDrive(peerSlot, /*released=*/false);
+}
+}  // namespace
+
+void OnDisconnectForSlot(int peerSlot) {
+    // Clears one slot's drive, from net_pump::Tick's per-slot disconnect edge.
+    UE_ASSERT_GAME_THREAD("g_drives (remote_prop::OnDisconnectForSlot)");
+    if (peerSlot < 0 || peerSlot >= static_cast<int>(coop::players::kMaxPeers)) return;
+    coop::prop_hold_claim::OnSlotLeft(peerSlot);
+    // Ledger rows are keyed by slot and slots recycle lowest-free, so the leaver's counts must not
+    // reach the next occupant; cleared before the early return, since a slot can have rows without
+    // a drive.
+    if (const size_t droppedRows = coop::unresolved_pose_ledger::ResetSlot(peerSlot)) {
+        UE_LOGI("remote_prop: peer slot %d disconnect -- dropped %zu unresolved-pose row(s)",
+                peerSlot, droppedRows);
+    }
+    // This peer's wire mirrors drain now rather than at full teardown (a rejoin or a recycled eid
+    // would collide); mirror-only and owner-slot filtered, before the early return.
+    const size_t drainedMirrors = PropMirrors().DrainMirrorsForSlot(peerSlot);
+    if (drainedMirrors > 0) {
+        UE_LOGI("remote_prop: peer slot %d disconnect -- drained %zu wire prop mirror(s)",
+                peerSlot, drainedMirrors);
+    }
+    EndLeaversDrive(peerSlot);
+    // The leaver's generations must not gate the slot's next occupant, whose counter need not start
+    // above them; cleared after the drive ends, which names its hold by them.
+    g_holds[peerSlot] = {};
 }
 
 namespace dev {

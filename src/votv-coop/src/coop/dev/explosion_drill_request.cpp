@@ -4,7 +4,7 @@
 // (the source arms' verbs, explosion_drill_source_verbs.cpp) and judges its own counters, as deltas against the
 // world-ready edge: the shots and requests it sent, its own births dissolved, the host's blasts applied -- once
 // each, never twice -- and every counter the arm does not use at 0. Past a reading's want is a failure at once; short
-// of it is only not yet, until the failure bound. The host's half is explosion_drill_request_host.cpp. The table
+// of it is only not yet, until the bound, which says INVALID. The host's half is explosion_drill_request_host.cpp. The table
 // below is the arms and what each half must count.
 
 #include "coop/props/join_membership_sweep.h"
@@ -71,6 +71,8 @@ constexpr Spec kSpecs[] = {
     {"request_expiry", Arm::RequestExpiry, Flow::Expiry, {1, {0, 0, 0}, 0, 0, 1, 0}},
     // Fired before the client's streams start: the shot waits in the outbox for the hand announce, so no timing bound.
     {"request_rocket_early", Arm::RequestRocketEarly, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}, true},
+    // The rapid launcher is a subclass of the plain one: the host's judge must take its shot as the plain one's.
+    {"request_rocket_rapid", Arm::RequestRocketRapid, Flow::Rocket, {1, {1, 0, 0}, 1, 1, 0, 0}},
 };
 
 const Spec* SpecOf(Arm arm) {
@@ -94,6 +96,13 @@ LegDef LegFor(Arm arm) {
     case Arm::RequestDetonateSwitch: return *LegOf(Kind::Sticky);
     case Arm::RequestPipe: return *LegOf(Kind::Pipebomb);
     case Arm::RequestSelf: return *LegOf(Kind::SelfPill);
+    case Arm::RequestRocketRapid:
+        d = *LegOf(Kind::Rocket);
+        d.name = "rocket_rapid";
+        d.row = coop::dev::drill_hand::kRapidRow;
+        d.cls = coop::dev::drill_hand::kRapidCls;
+        d.path = coop::dev::drill_hand::kRapidPath;
+        return d;
     case Arm::RequestHandPoop:
         d = *LegOf(Kind::Grenade);
         d.name = "grenade_poop";
@@ -360,7 +369,15 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0) {
         const int standing = Count(kRocketCls, true) + Count(kBombCls, true);
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
     }
-    if (m.name) return Past(q.startAt, kVerdictBound) ? Fail(sp, m) : false;
+    if (m.name) {
+        if (!Past(q.startAt, kJudgeBound)) return false;
+        // Short of its want at the bound: the arm could not judge (a count past its want failed above, at once).
+        static char said[160];
+        std::snprintf(said, sizeof(said), "INVALID: %s got=%llu want=%llu within the bound", m.name,
+                      static_cast<unsigned long long>(m.got), static_cast<unsigned long long>(m.want));
+        Abandon(said);
+        return true;
+    }
     const Clock::time_point from = q.dissAt != Clock::time_point{} ? q.dissAt : q.actAt;
     const Clock::time_point to = q.appliedAt != Clock::time_point{} ? q.appliedAt : now;
     const long long ms = (std::max)(0LL, static_cast<long long>(
@@ -385,7 +402,7 @@ bool RequestClientTick(Arm arm, const ES::Counters& sync0, const ER::Counters& r
     // world does; the early arm acts at the world-ready edge on purpose.
     if (q.phase != RP::Leg && !sp->early &&
         !(coop::net_pump::IsWorldSettled() && coop::join_membership_sweep::HasLoadTailQuiesced())) {
-        if (!Past(q.startAt, kVerdictBound)) return false;
+        if (!Past(q.startAt, kJudgeBound)) return false;
         Abandon("the client's own streams never started (the load tail did not settle)");
         return true;
     }

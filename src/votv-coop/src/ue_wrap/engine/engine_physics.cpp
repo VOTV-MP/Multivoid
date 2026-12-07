@@ -5,10 +5,12 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <cstring>
 #include <deque>
 #include <string>
 #include <vector>
@@ -41,6 +43,8 @@ Thunk g_setLinVel{P::name::SetPhysicsLinearVelocityFn, L"NewVel", L"BoneName"};
 Thunk g_setAngVel{P::name::SetPhysicsAngularVelocityInDegreesFn, L"NewAngVel", L"BoneName"};
 Thunk g_isSimulating{P::name::IsSimulatingPhysicsFn, L"BoneName", L"ReturnValue"};
 Thunk g_getCenterOfMass{P::name::GetCenterOfMassFn, L"BoneName", L"ReturnValue"};
+Thunk g_putToSleep{P::name::PutRigidBodyToSleepFn, L"BoneName", nullptr};
+Thunk g_closestPoint{P::name::GetClosestPointOnCollisionFn, L"Point", L"ReturnValue"};
 
 // The class they are found on. A native class outlives every world, but the references are checked:
 // a freed one is found again, and each thunk, holding the class it resolved on by slot and serial,
@@ -130,6 +134,32 @@ bool SetComponentAngularVelocity(void* component, float wx, float wy, float wz) 
     return SetVelocity(g_setAngVel, component, wx, wy, wz);
 }
 
+bool AddComponentAngularVelocity(void* component, float wx, float wy, float wz) {
+    if (!IsPrimitiveComponent(component) || !Resolve(g_setAngVel)) return false;
+    const int32_t addOff = R::FindParamOffset(g_setAngVel.fn, L"bAddToCurrent");
+    if (addOff < 0) return false;
+    unsigned char frame[kFrameBytes] = {};
+    *reinterpret_cast<FVector*>(frame + g_setAngVel.off0) = FVector{wx, wy, wz};
+    *reinterpret_cast<bool*>(frame + addOff) = true;
+    *reinterpret_cast<R::FName*>(frame + g_setAngVel.off1) = R::FName{0, 0};  // None: the whole body
+    return R::CallFunction(component, g_setAngVel.fn, frame);
+}
+
+bool PutComponentToSleep(void* component) {
+    if (!IsPrimitiveComponent(component) || !Resolve(g_putToSleep)) return false;
+    unsigned char frame[kFrameBytes] = {};
+    *reinterpret_cast<R::FName*>(frame + g_putToSleep.off0) = R::FName{0, 0};  // None: the whole body
+    return R::CallFunction(component, g_putToSleep.fn, frame);
+}
+
+float GetComponentDistanceToCollision(void* component, const FVector& point) {
+    if (!IsPrimitiveComponent(component) || !Resolve(g_closestPoint)) return -1.f;
+    unsigned char frame[kFrameBytes] = {};   // OutPointOnBody and BoneName (None) stay zero
+    *reinterpret_cast<FVector*>(frame + g_closestPoint.off0) = point;
+    if (!R::CallFunction(component, g_closestPoint.fn, frame)) return -1.f;
+    return *reinterpret_cast<float*>(frame + g_closestPoint.off1);
+}
+
 bool IsComponentSimulatingPhysics(void* component) {
     if (!IsPrimitiveComponent(component) || !Resolve(g_isSimulating)) return false;
     unsigned char frame[kFrameBytes] = {};
@@ -144,6 +174,38 @@ bool GetComponentCenterOfMass(void* component, FVector& out) {
     *reinterpret_cast<R::FName*>(frame + g_getCenterOfMass.off0) = R::FName{0, 0};  // None: the whole body
     R::CallFunction(component, g_getCenterOfMass.fn, frame);
     out = *reinterpret_cast<FVector*>(frame + g_getCenterOfMass.off1);
+    return true;
+}
+
+bool ConstraintActorsOf(void* constraint, void*& a1, void*& a2) {
+    a1 = a2 = nullptr;
+    // The fields of a native class, resolved once: the actor and the component name of each end.
+    static int32_t sActor1 = -1, sActor2 = -1, sName1 = -1, sName2 = -1;
+    static bool sResolved = false;
+    if (!constraint || !R::IsLive(constraint)) return false;
+    if (!sResolved) {
+        void* cls = R::FindClass(L"PhysicsConstraintComponent");
+        if (!cls) return false;   // the class is not found: the caller counts it unreadable (the seed latches once per world)
+        sActor1 = R::FindPropertyOffset(cls, L"ConstraintActor1");
+        sActor2 = R::FindPropertyOffset(cls, L"ConstraintActor2");
+        sName1  = R::FindPropertyOffset(cls, L"ComponentName1");
+        sName2  = R::FindPropertyOffset(cls, L"ComponentName2");
+        sResolved = true;
+        if (sActor1 < 0 || sActor2 < 0 || sName1 < 0 || sName2 < 0)
+            UE_LOGW("engine_physics: a constraint's actors cannot be read (offsets %d/%d, names %d/%d)", sActor1, sActor2,
+                    sName1, sName2);
+    }
+    if (sActor1 < 0 || sActor2 < 0 || sName1 < 0 || sName2 < 0) return false;
+    const auto* base = static_cast<const uint8_t*>(constraint);
+    std::memcpy(&a1, base + sActor1, sizeof(a1));
+    std::memcpy(&a2, base + sActor2, sizeof(a2));
+    // A blank actor field with a component name set means the constraint's own owner (UE4's documented convention for a
+    // level-placed constraint; the engine source is not in this tree, so this is unconfirmed here).
+    R::FName n1{}, n2{};
+    std::memcpy(&n1, base + sName1, sizeof(n1));
+    std::memcpy(&n2, base + sName2, sizeof(n2));
+    if (!a1 && (n1.ComparisonIndex != 0 || n1.Number != 0)) a1 = R::OuterOf(constraint);
+    if (!a2 && (n2.ComparisonIndex != 0 || n2.Number != 0)) a2 = R::OuterOf(constraint);
     return true;
 }
 

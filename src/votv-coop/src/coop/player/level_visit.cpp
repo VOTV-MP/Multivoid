@@ -142,7 +142,7 @@ int32_t GiOffset(const wchar_t* name) {
 }
 
 void Teleport(void* player, const ue_wrap::FVector& at) {
-    void* f = player ? R::FindFunction(R::ClassOf(player), L"teleportWObackrooms") : nullptr;
+    void* f = player ? R::FindDispatchFunction(R::ClassOf(player), L"teleportWObackrooms", nullptr) : nullptr;
     ue_wrap::ParamFrame pf(f);
     ue_wrap::FTransform t{};
     t.TX = at.X; t.TY = at.Y; t.TZ = at.Z;
@@ -719,7 +719,6 @@ void Tick() {
                 start.X, start.Y, start.Z);
         return;
     }
-    coop::level_visit_sky::Hold();
     ue_wrap::FVector at{};
     if (me && E::TryGetActorLocation(me, at) && at.Z > kVisitFloorZ) {
         const float dx = at.X - kOrigin.X, dy = at.Y - kOrigin.Y, dz = at.Z - kOrigin.Z;

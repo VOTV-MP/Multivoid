@@ -16,6 +16,8 @@
 
 #pragma once
 
+#include <cstddef>
+
 namespace coop::npc_world_enum {
 
 // HOST-only PRE-EXISTING world-NPC enumeration: a kerfur already in the loaded save was never
@@ -57,5 +59,9 @@ void DrainPendingExSpawns();
 // Drop any queued-but-undrained EX-spawn entries. Disconnect edge (npc_sync::OnDisconnect):
 // a stale queued address must never survive into the next session. Any thread.
 void ClearPendingExSpawns();
+
+// The queued-but-undrained EX-spawn entries, for the act drill: a caught spawn is enrolled by the drain that empties this, so a
+// born NPC with no element once it reads 0 was never caught. Any thread.
+size_t PendingExSpawnCount();
 
 }  // namespace coop::npc_world_enum

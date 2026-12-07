@@ -122,15 +122,16 @@ bool IsKillerWisp(void* obj) {
         // production caller (host attack Tick, client tear mirror, grab hold) gates on IsKillerWisp
         // BEFORE any member accessor that runs EnsureResolved, so without a self-resolve the
         // wrapper only ever resolved when the dev probe's unguarded ReadState ran, leaving the
-        // whole killerwisp lane probe-armed-only. While unresolved this pays one NameEquals per
-        // candidate; a session that never spawns a killerwisp keeps paying that (an FName compare
-        // per tracked NPC per tick), everyone else latches on the first real killerwisp. Exact-name
-        // only: a hypothetical subclass resolves through EnsureResolved instead, and killerwisp_C
-        // has no subclasses in VOTV.
-        void* candCls = R::ClassOf(obj);
-        if (!candCls || !R::NameEquals(R::NameOf(candCls), P::name::NpcClass_KillerWisp))
-            return false;
-        if (!ResolveFromClass(candCls)) return false;
+        // whole killerwisp lane probe-armed-only. While unresolved this walks the candidate's parent
+        // chain to killerwisp_C, one NameEquals per hop and at most 16 hops (as IsParkedClass bounds its
+        // walk); a session that never spawns a killerwisp keeps paying that per tracked NPC per tick,
+        // everyone else latches on the first real killerwisp. killerlamb_C is a subclass, and a lamb met
+        // before any wisp resolves the lane from its parent.
+        void* wispCls = nullptr;
+        int   hops = 0;
+        for (void* c = R::ClassOf(obj); c && !wispCls && hops < 16; c = R::SuperStructOf(c), ++hops)
+            if (R::NameEquals(R::NameOf(c), P::name::NpcClass_KillerWisp)) wispCls = c;
+        if (!wispCls || !ResolveFromClass(wispCls)) return false;
     }
     if (!g_wispCls) return false;
     void* cls = R::ClassOf(obj);
@@ -231,7 +232,7 @@ bool EnsureGrabStateResolved(void* localPlayer) {
     if (lagOff >= 0 && (!lagComp || !R::IsLive(lagComp))) return false;
     int32_t heldByte = -1, ctrlYawByte = -1, pawnCtrlByte = -1;
     uint8_t heldMask = 0, ctrlYawMask = 0, pawnCtrlMask = 0;
-    void* setMoveMode = R::FindFunction(R::ClassOf(cmc), L"SetMovementMode");
+    void* setMoveMode = R::FindDispatchFunction(R::ClassOf(cmc), L"SetMovementMode", nullptr);
     if (lagOff < 0 ||
         !R::FindBoolProperty(cls, L"held", heldByte, heldMask) ||
         !R::FindBoolProperty(cls, L"bUseControllerRotationYaw", ctrlYawByte, ctrlYawMask) ||

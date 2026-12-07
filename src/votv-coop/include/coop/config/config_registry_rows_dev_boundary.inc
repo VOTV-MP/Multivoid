@@ -28,6 +28,7 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "repeat_save_request|record_bad_classes|bad_alarm|bad_prop_key|bad_prop_spawn|bad_hand_class|"
     "bad_hand_family|keep_latest|chat_flood|world_latest|kerfur_flood|kerfur_forged|remover_far|remover_hidden|remover_flood|"
     "act_far|act_gone|act_wrongfamily|act_bad_commit|act_notyet|act_flood|act_flood_early|"
+    "bad_destroy_eid|eid_type_off|"
     "explosion_malformed|explosion_duplicate|explosion_unknown_shot|explosion_consumed|explosion_no_launcher|"
     "explosion_origin|explosion_reach|explosion_not_seated|explosion_no_explosive|explosion_hand_bound|"
     "explosion_story|explosion_wait_behind_shot|explosion_not_ready|explosion_evicted|explosion_flood|"
@@ -36,7 +37,9 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "ignite_not_ready|ignite_flood|"
     "atv_state_forge|atv_seat_forge|atv_takeover_forge|atv_explode_forge|"
     "cord_malformed|cord_bad_op|cord_reach|cord_flood|cord_dead_sender|"
-    "coffee_malformed|coffee_wrong_class|coffee_reach|coffee_flood|coffee_forged_record|coffee_dead_sender",
+    "coffee_malformed|coffee_wrong_class|coffee_reach|coffee_flood|coffee_forged_record|coffee_dead_sender|"
+    "grime_measure|grime_last|grime_far|grime_notool|grime_gone|grime_fast|grime_rain|grime_dry|grime_joinleak|grime_mega|"
+    "dingus_report|kdress_ask|bucket_ask",
     "VOTVCOOP_HOSTILE_DRILL",
     "Receive-boundary drill (BOTH peers). signal_park: a client floods refused saved-signal rows "
     "(size 0, so the game's own gate rejects each) and the host must keep them from filling the apply "
@@ -85,7 +88,11 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "OutOfSight and nothing else. remover_hidden: a joined client asks for a host prop its camera cannot see, from its "
     "real camera; the host must answer OutOfSight. remover_flood: a joined client sends, in one tick, 121 remover "
     "requests each naming an unused host-range id; the host must serve them at the lane's pace and no more than its "
-    "cap, judged by its own per-sender counts. act_*: A3-D2a's take-or-use requests forged against the host. "
+    "cap, judged by its own per-sender counts. bad_destroy_eid: the host binds a bare actor as a world-actor element and "
+    "a joined client sends one PropDestroy naming that element; the host must leave the actor alive, judged at the "
+    "message. eid_type_off: the red of bad_destroy_eid, an eid resolves to its actor whatever its element type, so the "
+    "actor dies and the arm FAILs. "
+    "act_*: A3-D2a's take-or-use requests forged against the host. "
     "explosion_*: a joined client forges shots and explosion requests against the host, one refusal reason per arm "
     "(or the shot table, the queue, the eviction, the not-ready and the rejoin mechanisms); the host judges by "
     "accounting, every message one accept or one refusal, against its counters since its session start. "
@@ -107,21 +114,58 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "coffee_forged_record (the client's record of the host's maker with hasCup set: refused, nothing published) and "
     "coffee_dead_sender (a well-formed press sent while the client's own player is dead: refused as dead); the "
     "host judges by the coffee lane's counters, every message one outcome. "
+    "grime_*: the host's judge of a client's grime fall (coop/interactables/grime_judge), each arm one message on a decal the host picks "
+    "from the client's puppet: grime_far (a fall from a decal 3000 cm away, a sponge in hand), grime_notool (an empty hand), "
+    "grime_gone (an ended mark, which only the host sends), grime_fast (a fall to zero from a full decal: granted cut to one "
+    "step, the asker told the host's value), grime_rain (the host raining, an empty hand: the rain route grants one rain step), "
+    "grime_dry (the host dry, an empty hand, a decal in the rain's radius) and grime_joinleak (grime_far, then the client leaves and rejoins: "
+    "mp.py --rejoin --rejoin-marker \"[HOSTILE-DRILL] grime_joinleak CLIENT LIFE DONE\" --rejoin-env VOTVCOOP_GRIME_DRILL_REJOIN=1; its decal at world-ready must read the host's unchanged value); grime_last (the client's real stroke to the end of a decal: held at zero until the host's "
+    "word, the host destroys it, the end reaches the client) and grime_measure (real strokes with a sponge, then a wall fixer "
+    "use: logs, and says whether the destroy hold fired) and grime_mega (the client holds a prop_sponge_mega_C and its one real "
+    "stroke takes a fresh decal past its end: the host grants it to the end at the mega's own strength, counted ended with no cut). The client walks to a decal it needs near (the bot director) and "
+    "holds a sponge it spawns; the host judges by the judge's counters and the value it holds. Reds: grime_judge_off, "
+    "grime_hold_off, grime_rain_open, grime_sponge_base (grime_mega). Set VOTVCOOP_GRIME_LOG=1 on both for the measure, and VOTVCOOP_GRIME_TROWEL_CHILD=1 on both "
+    "to repair the crack with the cheat variant of the wall fixer (prop_wallfixer_Child_C). "
+    "dingus_report: the host's judge of a client's found report refuses a key that is empty or longer than the wire, a "
+    "payload of the wrong length, a plain prop's key and a dingus out of reach, counts each under its own reason and "
+    "keeps the found set as it was; a client sends all of them in one tick, 13 messages, and the host judges by the "
+    "dingus lane's counters, every message one outcome. "
+    "kdress_ask: a client forges the Omega outfit asks (prop_act families 4 and 5: a row no table has, a row the hand never "
+    "held, an Omega out of reach, the same hold put on twice, a take-off flood past its drop budget) and 273 pats (a short "
+    "payload, an eid with no Omega, an Omega out of reach, a flood past the pat budget), one at a time for the asks and in one "
+    "tick for the pats; the host judges by the prop_act and pat counters' exact deltas per reason. "
+    "bucket_ask: a client forges the bucket verbs' asks (prop_act families 6..11: a soap amount of 99, a mix need the host's copy does "
+    "not give, a transfer direction 2, a family aimed at a prop of another kind, a dip branch the host's soap contradicts, an ask on a "
+    "target another ask reserved), one at a time, each after the host's reply to the one before; the host judges by the prop_act "
+    "counters' exact deltas per reason, and the red judge (bucket_red) makes the first forged ask be granted. "
     "Drill only.")
 
 // The act drill: an honest client takes and uses shared props through the real verbs, and the host judges what it
 // answered and committed. Set on BOTH peers (the host spawns and judges, the client acts); it arms the sending side
 // only, like the rows above.
-CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart|edge|snack", "VOTVCOOP_PROP_ACT_DRILL",
+CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart|edge|snack|convert", "VOTVCOOP_PROP_ACT_DRILL",
     "Drill (host and clients): A3-D2a -- a client's take or use of a shared prop asks the host first. honest: one client "
     "takes and uses each family; race: two clients and the host contend for one prop (with --observer); depart: a "
     "client leaves holding a reservation and a newcomer takes its slot (with --rejoin); edge: the windows; snack: a "
     "client's use of world snacks (a sip, a full eater, a beer's open and sip, the host's own use cancelled for a "
     "reservation, a client copy that ends while the host's lives, the last use of a chips, a beer and a wine, the hold "
-    "of a spilled beer). Lines tagged [ACT-DRILL]; the host's PASS line ends a phase.")
+    "of a spilled beer); convert: a client's use of each raw food and of the lantern prank's notepad is run on the host, and "
+    "with --rejoin a joiner then sees what the host made (its verdict is the joiner's). Lines tagged [ACT-DRILL]; the "
+    "host's PASS line ends the other phases.")
 CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OFF",
     "Developer red arm of the act drill's snack phase: never set. The snack family is routed native: a client's action "
     "4 on a world snack is not asked of the host, so the copies' uses diverge and the phase must FAIL.")
+CFG_FLAG(prop_act_convert_off, "prop_act_convert_off", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_OFF",
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 makes the host skip running the conversion of "
+    "a raw food or the notepad a client uses, so the phase must FAIL at its first step with \"the host processed the "
+    "commit with no conversion: 0 conversions on the host, 1 expected\".")
+CFG_FLAG(prop_act_ariral_off, "prop_act_ariral_off", "dev", false, "VOTVCOOP_PROP_ACT_ARIRAL_OFF",
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the lantern prank's notepad out of the "
+    "NPC spawn catch, so the Ariral its use mints is never mirrored and the notepad step must FAIL with \"has no "
+    "element after the spawn catch drained\".")
+CFG_FLAG(prop_act_convert_join_red, "prop_act_convert_join_red", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_JOIN_RED",
+    "Developer red arm of the act drill's convert phase: never set (HOST). 1 leaves the props the conversions made out of the "
+    "rejoiner's join snapshot, so the rejoined client must FAIL with \"no mirror of converted eid N after the snapshot\".")
 CFG_FLAG(snack_resend_off, "snack_resend_off", "dev", false, "VOTVCOOP_SNACK_RESEND_OFF",
     "Developer red arm of the act drill's snack phase: never set. The host does not send a requester whose snack copy "
     "ended (while the host's lives) the snack's birth again, so the copy stays gone there and the respawn arm must FAIL.")

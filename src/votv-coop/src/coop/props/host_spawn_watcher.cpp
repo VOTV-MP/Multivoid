@@ -244,6 +244,14 @@ size_t g_capDrops = 0;  // births the cap refused, for the settle drill
 bool g_captureBirths = false;
 std::vector<ue_wrap::CachedObjRef> g_capturedBirths;
 
+// The one registered family (RegisterFamily): the classes it owns, its birth callback and its drain.
+struct Family {
+    FamilyIsClassFn isClass = nullptr;
+    FamilyBirthFn   onBirth = nullptr;
+    FamilyDrainFn   onDrain = nullptr;
+};
+Family g_family;
+
 void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
     if (!GT::IsGameThread()) return;
     auto* s = LoadSession();
@@ -258,6 +266,11 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
     // Wire and display mirror spawns are marked before the finish and never enqueued, since
     // expressing a mirror as a fresh world prop is the dupe.
     if (coop::prop_echo_suppress::IsMirrorSpawn(actor)) return;
+    // A registered family takes its births before the prop filter drops them: its classes are not Aprop_C.
+    if (g_family.isClass && g_family.isClass(R::ClassOf(actor))) {
+        g_family.onBirth(actor);
+        return;
+    }
     if (!ue_wrap::prop::IsDescendantOfProp(actor)) return;  // KEYED Aprop_C lineage only
     if (coop::level_visit::InVisitedMap(actor)) return;    // a visited map's own prop
     // An actor the init seam already tracked has its row out; only a fall and a container's contents
@@ -283,6 +296,12 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
 
 void SetSession(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+}
+
+void RegisterFamily(FamilyIsClassFn isClass, FamilyBirthFn onBirth, FamilyDrainFn onDrain) {
+    UE_ASSERT_GAME_THREAD("host_spawn_watcher::RegisterFamily");
+    if (!isClass || !onBirth || !onDrain) return;
+    g_family = Family{isClass, onBirth, onDrain};
 }
 
 void Install(coop::net::Session* session) {
@@ -398,22 +417,12 @@ void TickWatchedProps(coop::net::Session* s) {
 // final pose. A birth that is not simulating and awake does not move and is left alone, and past the cap
 // a burst of births -- a spawn-menu pile, an event's debris -- falls locally as it always did, so
 // the stream's per-tick reads stay bounded.
-constexpr size_t kMaxCoastingBirths = 32;
 namespace {
 void CoastIfFalling(void* actor) {
     namespace pf = coop::net::propspawn_flags;
     // A prop a client threw is its thrower's to sync: its drop intent left a mark, and the election opens the row (the
     // grant goes out behind the spawn just expressed) in place of the host's coast. A refused election falls to the coast.
     if (coop::prop_syncer_host::ElectFromMark(actor)) return;
-    if (coop::prop_drive_host::CoastingCount() >= kMaxCoastingBirths) {
-        static bool sSaid = false;
-        if (!sSaid) {
-            sSaid = true;
-            UE_LOGW("host_spawn_watcher: %zu births already coasting -- a further birth falls locally "
-                    "(said once)", kMaxCoastingBirths);
-        }
-        return;
-    }
     if (PT::GetPropElementIdForActor(actor) == coop::element::kInvalidId) return;
     // The fall drill's red: a falling birth is not streamed, so no copy gets the host's final pose.
     static const bool s_noCoast = coop::config::ResolveFlag(coop::config_registry::rows::prop_fall_no_coast);
@@ -421,12 +430,14 @@ void CoastIfFalling(void* actor) {
     // Simulating and awake, which also means neither frozen, static nor asleep: a body born resting,
     // or one that has landed by the drain, opens no row.
     if (!(coop::prop_wire_parity::PhysFlagsOf(actor) & pf::kSimulatePhysics)) return;
+    // Asked last, so a prop that would not coast anyway is never counted as refused; a birth stops short of the cap by the
+    // rows a let-go and a body's push keep.
+    if (coop::prop_drive_host::CoastCapReached(actor, "host birth", /*birth=*/true)) return;
     coop::prop_drive_host::Coast(actor, "host birth");
 }
-}  // namespace
 
-void DrainPendingSpawns(coop::net::Session* s) {
-    UE_ASSERT_GAME_THREAD("host_spawn_watcher::DrainPendingSpawns");
+// The tick's share of the prop births queued at their finish.
+void DrainPropQueue(coop::net::Session* s) {
     if (g_pendingFinished.empty()) return;
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) {
         g_pendingFinished.clear();
@@ -478,7 +489,24 @@ void DrainPendingSpawns(coop::net::Session* s) {
     g_pendingFinished.erase(g_pendingFinished.begin(), g_pendingFinished.begin() + static_cast<std::ptrdiff_t>(take));
 }
 
+}  // namespace
+
+void DrainPendingSpawns(coop::net::Session* s) {
+    UE_ASSERT_GAME_THREAD("host_spawn_watcher::DrainPendingSpawns");
+    DrainPropQueue(s);
+    // The family's drain runs after the tick's prop births, whether or not there were any: a prop first expressed in this
+    // tick has its element id when the family reads it (a nail's end), and a family's change is sent in a tick that
+    // had no prop birth, the usual one. Host only; the prop queue's own role guard ran above.
+    if (g_family.onDrain && s && s->connected() && s->role() == coop::net::Role::Host) g_family.onDrain(s);
+}
+
 size_t PendingCapDrops() { return g_capDrops; }
+
+bool IsPendingSpawn(void* actor) {
+    for (const PendingFinishedSpawn& e : g_pendingFinished)
+        if (e.actor == actor) return true;
+    return false;
+}
 
 namespace dev {
 void CaptureBirths(bool on) {
@@ -501,12 +529,6 @@ void ArmSpawnRecord(bool on) {
     g_spawnSent.clear();
     g_spawnRefused.clear();
     coop::net::prop_spawn_hook::PropSpawnSentHook() = on ? &OnPropSpawnSent : nullptr;
-}
-
-bool StillPending(void* actor) {
-    for (const PendingFinishedSpawn& e : g_pendingFinished)
-        if (e.actor == actor) return true;
-    return false;
 }
 
 bool SpawnSent(uint32_t eid) { return g_spawnSent.count(eid) != 0; }

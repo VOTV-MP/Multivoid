@@ -168,11 +168,12 @@ const Adapter g_applianceAdapter = {
     nullptr,
     &ue_wrap::appliance::ResolvedClassCount,
 };
-// The kitchen oven's repair (kitchen_C's `fixed`), symmetric and one way: fix() sets it and nothing
-// sets it back, so the peer that repaired sends it; a receiver writes it and repaints on 1, fix()'s
-// work without its screen (appliance::WriteOvenFixed), and refuses 0 (the channel reads the device
-// after an apply, so a refusal is said and is no delta). Keyed as the appliance family keys the
-// oven, by Aactor_save_C::Key.
+// The kitchen oven's repair (kitchen_C's `fixed`), one way: fix() sets it and nothing sets it back. The host's
+// fix() sends it, and a client's fix() is held and asked of the host (coop/interactables/oven_repair_judge), so
+// the host's dispatcher hands a client's message to that judge and never to this channel. A receiver writes it
+// and repaints on 1, fix()'s work without its screen (appliance::WriteOvenFixed), and refuses 0 (the channel
+// reads the device after an apply, so a refusal is said and is no delta). Keyed as the appliance family keys
+// the oven, by Aactor_save_C::Key.
 const Adapter g_ovenAdapter = {
     "oven", coop::net::ReliableKind::OvenRepairState,
     &ue_wrap::appliance::EnsureResolved,
@@ -371,6 +372,10 @@ void* ResolveCargoLift(const std::wstring& key) {
     return g_cargoLift.ActorForKey(key);
 }
 
+void LiveCargoLifts(std::vector<std::pair<std::wstring, void*>>& out) { g_cargoLift.LiveIndexed(out); }
+
+uint64_t CargoLiftIndexPasses() { return g_cargoLift.Passes(); }
+
 void OnCargoLiftVerb(void* lift) { g_cargoLift.OnLocalEdge(lift); }
 
 void ResendCargoLiftsTo(uint8_t slot) { g_cargoLift.QueueConnectBroadcastForSlot(slot); }
@@ -398,6 +403,14 @@ bool ContainerWaitSettled(uint64_t queuedAtPass) { return g_container.WaitSettle
 std::chrono::steady_clock::duration ContainerWaitBackstop() { return kPendingTTL; }
 
 std::wstring OvenKey(void* oven) { return g_oven.KeyForActor(oven); }
+
+void* OvenActor(const std::wstring& key) {
+    return key.empty() || !ue_wrap::appliance::EnsureResolved() ? nullptr : g_oven.ActorForKey(key);
+}
+void LiveOvens(std::vector<std::pair<std::wstring, void*>>& out) {
+    if (ue_wrap::appliance::EnsureResolved()) g_oven.LiveIndexed(out);
+}
+void SetOvenIndexedListener(void (*fn)()) { g_oven.SetOnIndexed(fn); }
 
 std::wstring LightSwitchKey(void* sw) { return g_light.KeyForActor(sw); }
 
