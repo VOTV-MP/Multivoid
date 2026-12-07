@@ -232,6 +232,8 @@ CFG_FLAG(multiplayer_menu_off, "multiplayer_menu_off", "ui", false, nullptr,
 CFG_STRING(game_build_ack, "game_build_ack", "ui", "", nullptr, false,
     "The game build the version popup was last answered for, written by its 'Continue anyway': the popup "
     "is asked once per game build, not per launch. Empty: never answered.")
+CFG_STRING(ui_event_binds, "ui.event_binds", "ui", "", nullptr, false,
+    "Keybinds for triggering events from the Events cheat pane (name=mods:vk,...).")
 // The composed font family, per-role enum rows. The default family per role: the menus, chat
 // and the toast use fixedsys, the net overlay and the nameplates use roboto; the family index
 // order is the font family token list.
