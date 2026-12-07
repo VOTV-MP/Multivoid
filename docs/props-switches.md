@@ -50,6 +50,12 @@ own level; the family declares that bit as its own on every peer, so a record ne
 the desk lamp's neck aim and the tripod's angle, is the record lane's). The hot plate's record carries no switch. The
 shape is MTA's: the server judges a client's change to a synced element and sends the authoritative value back.
 
+The oil lamp (`prop_lamp_C`) is one of the family's switches: its action 4 flips `active` and runs `upd` while its `fuel`
+lasts, and the host refuses an ask to light a dry lamp. A sender holding a TV remote (the hand lane's word of its hand) is
+judged without the reach: the remote's right use runs its linked prop's own action from anywhere, and the press that action
+makes is asked from wherever its holder stands (`Family::remoteReach`, in `prop_act_judge`). The switch drill's `oillamp`
+and `remote` arms prove each; their reds are `prop_switch_oil_lamp_off` and `prop_act_remote_reach_off`.
+
 A client refuses the smoke detector's own `check`, since the fires are the host's (each refusal is counted, the first is
 said), and may only ask it silenced: a press asks it off whatever the copy reads, and an ask to sound it is refused.
 

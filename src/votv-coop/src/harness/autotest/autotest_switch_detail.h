@@ -21,6 +21,9 @@ inline constexpr const char* kTagSmoke = "switch-smoke";
 inline constexpr const char* kTagToggle = "switch-toggle";
 inline constexpr const char* kTagLevel = "switch-level";
 inline constexpr const char* kTagBind = "switch-bindquiet";
+inline constexpr const char* kTagOilLamp = "switch-oillamp";
+inline constexpr const char* kTagRemote = "switch-remote";
+inline constexpr const wchar_t* kRemoteClass = L"prop_tvremote_C";   // the remote arm's item
 inline constexpr int kStepSec = 120;
 inline constexpr int kWalkSec = 300;       // the director's own deadline bounds a walk; the wait for its end is longer
 inline constexpr float kReachCm = 150.f;   // the client's walk ends this near a prop
@@ -124,8 +127,8 @@ bool CopiesUp(const uint32_t (&eids)[kCastCount]);
 
 void RunHost();          // press
 void RunClient();
-void RunRefuseHost();    // refuse
-void RunRefuseClient();
+void RunRefuseHost(bool remote = false);    // refuse, and remote: the same walk with a TV remote in the hand
+void RunRefuseClient(bool remote = false);
 void RunRecordHost();    // record
 void RunRecordClient();
 void RunJoinHost();      // join
@@ -139,5 +142,7 @@ void RunLevelHost();
 void RunLevelClient();
 void RunBindHost();
 void RunBindClient();
+void RunOilLampHost();   // oillamp: autotest_switch_oillamp.cpp
+void RunOilLampClient();
 
 }  // namespace harness::autotest::switch_drill

@@ -2,12 +2,14 @@
 //   refuse  The host drops a lamp beside itself and the client walks away from it with the director, past what the judge
 //         allows; there it forges a PropActRequest of the Switch family asking the lamp on: the host must refuse it once (out of
 //         reach), grant none, keep its lamp off, and the client must be told the refusal's reason. Red: prop_act_reach_off.
+//   remote  The same walk with a TV remote in the client's hand: the ask must be granted and the host's lamp lit. Red:
+//         prop_act_remote_reach_off.
 //   record  A client writes its lamp's switch on and publishes the copy's save record: at the record's land the host's lamp
 //         must still be off and no state told, the bit being the state kind's. Red: fieldmask_off, the record lane's keep.
 //   join    With the rig's --rejoin. The host cuts the returning client a world and only then switches the cast on, so the
 //         snapshot alone carries it; FAIL at the ready edge where it sent fewer states than the cast, else each copy must
 //         read the host's (VOTVCOOP_SWITCH_DRILL_REJOIN=1 for the second life). Red: prop_act_snapshot_off.
-//   Verdicts: `rig: VERDICT switch-refuse|switch-record|switch-join PASS|FAIL|INVALID`.
+//   Verdicts: `rig: VERDICT switch-refuse|switch-remote|switch-record|switch-join PASS|FAIL|INVALID`.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"      // co-located private headers (src tree, not include/)
@@ -18,7 +20,10 @@
 #include "harness/autotest/peer_signal.h"
 #include "harness/session_runtime.h"
 
+#include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_props.h"
 #include "coop/net/protocol.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_save_data.h"
@@ -59,7 +64,8 @@ float Dist3(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 
 }  // namespace
 
-void RunRefuseHost() {
+void RunRefuseHost(bool remote) {
+    const char* const tag = remote ? kTagRemote : kTagRefuse;
     if (!disc_drill::HostWorldUp()) return;
     if (!PS::Await("client_ready", 480)) return;
     if (!WaitGT("the client's slot world-ready", 120, [] { return harness::session_runtime::Session().IsSlotWorldReady(1); })) return;
@@ -67,7 +73,7 @@ void RunRefuseHost() {
     // The lamp stands on the floor the host stands on; the client walks away from it, not the lamp from the client.
     uint32_t eid = 0;
     if (!DropAt(0, kAheadCm, 0.f, eid)) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the desk lamp could not be dropped on the floor");
+        Decide(tag, RV::Outcome::Invalid, "the desk lamp could not be dropped on the floor");
         return;
     }
     ue_wrap::FVector lamp{};
@@ -79,13 +85,13 @@ void RunRefuseHost() {
         h0 = ReadHost();
     });
     if (!placed) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the dropped lamp could not be placed");
+        Decide(tag, RV::Outcome::Invalid, "the dropped lamp could not be placed");
         return;
     }
     UE_LOGI("switch-drill: HOST dropped the lamp eid %u beside itself", eid);
     PS::Mark("placed", std::to_string(eid));
     std::string walked;
-    if (!Await(kTagRefuse, "away", kWalkSec, walked)) return;
+    if (!Await(tag, "away", kWalkSec, walked)) return;
     // The judge measures from the client's puppet here: the ask is forged once that body stands past what it allows.
     float puppetCm = 0.f;
     if (!WaitGT("the client's puppet far from the lamp", kStepSec, [&] {
@@ -99,9 +105,15 @@ void RunRefuseHost() {
         return;
     }
     UE_LOGI("switch-drill: HOST sees the client's puppet %.0f cm from the lamp (client measured %s cm)", puppetCm, walked.c_str());
+    // remote: the judge reads the sender's hand as the hand lane told the host; the ask waits until it holds the remote.
+    if (remote && !WaitGT("the client's TV remote in its hand on the host", kStepSec,
+                          [] { return coop::hand_item::HeldClassIs(1, kRemoteClass); })) {
+        PS::Mark("end", "I the host never saw the client's TV remote in its hand");
+        return;
+    }
     PS::Mark("far");
     std::string said;
-    if (!Await(kTagRefuse, "answered", kStepSec, said)) return;
+    if (!Await(tag, "answered", kStepSec, said)) return;
     // The client's word: its copy's state, then the reply it took to the forged ask (granted, PropActReason).
     Sw host, client;
     int granted = -1, reason = -1;
@@ -111,35 +123,47 @@ void RunRefuseHost() {
         h1 = ReadHost();
     });
     if (!host.ok || !ParseSw(said, client) || sscanf_s(said.c_str(), "%*d %*d %d %d", &granted, &reason) != 2) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the lamp's switch could not be read on the host or from the client's word '%s'", said.c_str());
+        Decide(tag, RV::Outcome::Invalid, "the lamp's switch could not be read on the host or from the client's word '%s'", said.c_str());
+        return;
+    }
+    if (remote) {
+        if (host.on && h1.granted - h0.granted == 1 && granted == 1)
+            Decide(tag, RV::Outcome::Pass,
+                   "the ask from %.0f cm away with a TV remote in the client's hand was granted once and lit the host's lamp", puppetCm);
+        else
+            Decide(tag, RV::Outcome::Fail,
+                   "the ask from %.0f cm away with a TV remote in the client's hand left the host's lamp %s (asks granted=%u refused=%u, "
+                   "the client was told granted=%d reason=%d)", puppetCm, host.on ? "on" : "off", h1.granted - h0.granted,
+                   h1.refused - h0.refused, granted, reason);
         return;
     }
     if (host.on) {
-        Decide(kTagRefuse, RV::Outcome::Fail,
+        Decide(tag, RV::Outcome::Fail,
                "the forged ask from %.0f cm away switched the host's lamp on (asks granted=%u)", puppetCm, h1.granted - h0.granted);
         return;
     }
     if (h1.refused - h0.refused != 1 || h1.granted != h0.granted) {
-        Decide(kTagRefuse, RV::Outcome::Fail, "the forged ask was refused %u times and granted %u times (wanted once and never)",
+        Decide(tag, RV::Outcome::Fail, "the forged ask was refused %u times and granted %u times (wanted once and never)",
                h1.refused - h0.refused, h1.granted - h0.granted);
         return;
     }
     if (granted != 0 || reason != static_cast<int>(coop::net::PropActReason::Reach)) {
-        Decide(kTagRefuse, RV::Outcome::Fail, "the host refused the forged ask and the client was told granted=%d reason=%d (wanted 0 and reach)",
+        Decide(tag, RV::Outcome::Fail, "the host refused the forged ask and the client was told granted=%d reason=%d (wanted 0 and reach)",
                granted, reason);
         return;
     }
-    Decide(kTagRefuse, RV::Outcome::Pass,
+    Decide(tag, RV::Outcome::Pass,
            "the forged ask from %.0f cm away was refused once as out of reach, the client was told so, and the host's lamp stayed off",
            puppetCm);
     UE_LOGI("switch-drill: REFUSE DONE on host");
 }
 
-void RunRefuseClient() {
+void RunRefuseClient(bool remote) {
+    const char* const tag = remote ? kTagRemote : kTagRefuse;
     if (!disc_drill::HostPuppetUp() || !disc_drill::ClientJoined()) return;
     PS::Mark("client_ready");
     std::string text;
-    if (!Await(kTagRefuse, "placed", kStepSec, text)) return;
+    if (!Await(tag, "placed", kStepSec, text)) return;
     const uint32_t eid = static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 10));
     if (!WaitGT("the copy of the lamp", 60, [&] { return SwitchedOf(eid, 0) != nullptr; })) {
         PS::Mark("end", "I the copy of the lamp did not come");
@@ -167,15 +191,15 @@ void RunRefuseClient() {
         }
     });
     if (!read) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the lamp's copy could not be placed for the walk away");
+        Decide(tag, RV::Outcome::Invalid, "the lamp's copy could not be placed for the walk away");
         return;
     }
     if (!found) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "no navmesh point at least %.0f cm from the lamp to walk this client to",
+        Decide(tag, RV::Outcome::Invalid, "no navmesh point at least %.0f cm from the lamp to walk this client to",
                kMinAwayCm + kStopSlackCm);
         return;
     }
-    const bool arrived = meet::WalkToPoint(kTagRefuse, goal, kReachCm, "away from the lamp");
+    const bool arrived = meet::WalkToPoint(tag, goal, kReachCm, "away from the lamp");
     float awayCm = 0.f;
     OnGameThread([&] {
         ue_wrap::FVector at{};
@@ -183,24 +207,36 @@ void RunRefuseClient() {
         if (me && E::TryGetActorLocation(me, at)) awayCm = Dist3(at, lamp);
     });
     if (!arrived) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the walk away from the lamp did not arrive: it stopped %.0f cm from the lamp", awayCm);
+        Decide(tag, RV::Outcome::Invalid, "the walk away from the lamp did not arrive: it stopped %.0f cm from the lamp", awayCm);
         return;
     }
     if (awayCm < kMinAwayCm) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the walk ended %.0f cm from the lamp, short of the %.0f cm that is past the judge's reach",
+        Decide(tag, RV::Outcome::Invalid, "the walk ended %.0f cm from the lamp, short of the %.0f cm that is past the judge's reach",
                awayCm, kMinAwayCm);
         return;
+    }
+    // remote: a TV remote into this client's hand once the walk is over (the director clears the hand to walk), its list_props row read off a throwaway of its class.
+    if (remote) {
+        bool held = false;
+        OnGameThread([&] {
+            const std::wstring row = coop::dev::drill_props::RowOfClass(kRemoteClass);
+            held = !row.empty() && coop::dev::drill_hand::TakeIntoHandNow(row.c_str(), kRemoteClass);
+        });
+        if (!held) {
+            Decide(tag, RV::Outcome::Invalid, "the TV remote could not be put in the client's hand");
+            return;
+        }
     }
     char away[32];
     std::snprintf(away, sizeof(away), "%.0f", awayCm);
     UE_LOGI("switch-drill: CLIENT stands %s cm from the lamp", away);
     PS::Mark("away", away);
-    if (!Await(kTagRefuse, "far", kStepSec, text)) return;
+    if (!Await(tag, "far", kStepSec, text)) return;
     // The ask no press made, forged as a raw request: its reply matches no pending ask, so the stale-reply seam holds it.
     uint32_t stale0 = 0;
     OnGameThread([&] { stale0 = RQ::dev::LastStaleReply().count; });
     if (!ForgeAsk(eid, true, kForgedId)) {
-        Decide(kTagRefuse, RV::Outcome::Invalid, "the forged PropActRequest could not be sent");
+        Decide(tag, RV::Outcome::Invalid, "the forged PropActRequest could not be sent");
         return;
     }
     UE_LOGI("switch-drill: CLIENT forged a PropActRequest on for eid %u", eid);

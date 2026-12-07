@@ -9,6 +9,7 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_hold.h"
 
@@ -25,6 +26,11 @@ coop::net::IntentBucket g_buckets[PF::kMaxFamilies][coop::net::kMaxPeers];
 // reservation check skipped, so a second ask of a reserved target is granted too.
 bool ReachOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_reach_off);
+    return s;
+}
+// The TV remote's red (config_registry_rows_dev_switch.inc): a held remote is judged with the reach, as any press.
+bool RemoteReachOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_remote_reach_off);
     return s;
 }
 bool GrantTwice() {
@@ -59,6 +65,10 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
     dist = sub.distUU;
     allowed = sub.reachUU;
     if (in.reach == EL::IntentOutcome::OutOfReach && ReachOff()) in.reach = EL::IntentOutcome::Ok;
+    // A remote's press reaches its prop from anywhere: the sender's hand, as the hand lane last told the host, holds one.
+    if (in.reach == EL::IntentOutcome::OutOfReach && fam && fam->remoteReach && !RemoteReachOff() &&
+        coop::hand_item::HeldClassIs(slot, L"prop_tvremote_C"))
+        in.reach = EL::IntentOutcome::Ok;
     return in.reach == EL::IntentOutcome::Ok;
 }
 
