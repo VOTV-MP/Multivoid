@@ -260,6 +260,12 @@ void OnWord(coop::net::Session& s, uint32_t w) {
         SendWordTo(s, kWitnessSlot, kSettled);
         break;
     case kReady:
+        if (CurrentArm() == Arm::HiveOwn) {   // the witness's copies are bound: the host fills its hive and takes a jar
+            SeedState(hive, kHiveBees | kHiveFull, 100);
+            SendWord(s, StateWord(hive, kHiveState));
+            if (!LocalTakeIntoHand("cleanjar")) return Finish(RV::Outcome::Invalid, "the host's hand did not take the jar");
+            g_phase = 10;
+        }
         if (CurrentArm() == Arm::Census) {
             SeedState(chest, kChestKey, 0);
             SeedState(hive, kHiveBees | kHiveFull, 77);
@@ -303,7 +309,19 @@ void RunPolls(coop::net::Session& s) {
             g_phase = 2;
         } else if (g_phase == 3 && commits >= 2) {
             SendWord(s, StateWord(hive, kHiveState));
+            Fact("the honey's commit is taken: %d wasp swarms live on the host", LiveSwarms());
             g_phase = 4;
+        }
+    } else if (arm == Arm::HiveOwn) {   // the host's own honey take: the game's own body, its swarm caught at its spawn
+        uint8_t flags = 0;
+        int32_t value = 0;
+        if (g_phase == 10 && LocalHandReady()) {
+            if (!LocalPressUse(hive)) return Finish(RV::Outcome::Invalid, "the host's jar could not be used on its hive");
+            g_phase = 11;
+        } else if (g_phase == 11 && ReadState(hive, flags, value) && !(flags & kHiveFull)) {
+            SendWord(s, StateWord(hive, kHiveState));
+            Fact("the host took its own honey: %d wasp swarms live on the host", LiveSwarms());
+            g_phase = 12;
         }
     } else if (arm == Arm::Chest) {
         uint8_t flags = 0;

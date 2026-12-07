@@ -13,7 +13,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::prop_act_verb_drill::detail {
 
-enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join, Nest, Dodec, Rune, Crate };
+enum class Arm : uint8_t { Off, Chest, Hive, Race, Far, Census, Join, Nest, Dodec, Rune, Crate, HiveOwn };
 enum class Who : uint8_t { Host, Asker, Witness };
 
 inline constexpr uint8_t kAskerSlot = 1, kWitnessSlot = 2;
@@ -96,6 +96,16 @@ uint32_t EidOf(void* prop);
 void Decode(const uint8_t* bytes, uint8_t len, uint8_t& flags, int32_t& value);
 // A state family's prop's state as the family reads it: false for a prop of none.
 bool ReadState(void* prop, uint8_t& flags, int32_t& value);
+// The live wasp swarms (waspSwarm_C) on this peer: a honey take sends one, the host's, mirrored on every peer.
+int LiveSwarms();
+// SwarmsBaseline marks every live swarm as seen; SwarmsBornAt counts each swarm seen since then whose first sight is within
+// 5 m of `prop` (a nest's swarms elsewhere come and go), dead or alive now. Polled each tick, so a swarm is seen where it is born.
+void SwarmsBaseline();
+int SwarmsBornAt(void* prop);
+// The local player's hand takes list_props' row `row`; its item is shown; it is used on `prop` (the game's playerUsedOn).
+bool LocalTakeIntoHand(const char* row);
+bool LocalHandReady();
+bool LocalPressUse(void* prop);
 // HOST: the prop's family writes the pair as its bytes onto the host's copy and tells every client; false when it did not.
 bool SeedState(void* prop, uint8_t flags, int32_t value);
 // The nest arm's evidence line: what the copy's cloud and cue read through the engine's IsActive, and the cloud's bWasDeactivated,

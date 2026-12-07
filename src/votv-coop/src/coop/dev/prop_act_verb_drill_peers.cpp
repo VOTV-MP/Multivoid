@@ -51,6 +51,8 @@ bool g_filled = false, g_release = false, g_goAsk = false;   // the host's contr
 int g_data = 0;                                              // the data words read, for the witness; the joiner's two
 uint32_t g_expect[kPropCount] = {};                          // the join arm: the host's state of each prop, in PropsOf's order
 bool g_judge = false;                                        // the join arm: the host's judge word came
+uint64_t g_swarmAt = 0;                                      // the witness: when its hive converged, then when the swarm came
+bool g_swarmSeen = false;
 struct Wrote {
     bool seen = false;
     uint8_t flags = 0;
@@ -301,7 +303,7 @@ Told g_told[kWroteKinds];   // the host's latest word of each state kind
 bool g_final = false;       // the final word of the leg is told, and kTook is sent
 bool g_settled = false;     // the host's kSettled came
 
-bool IsConvergeArm(Arm a) { return a == Arm::Chest || a == Arm::Hive || a == Arm::Census; }
+bool IsConvergeArm(Arm a) { return a == Arm::Chest || a == Arm::Hive || a == Arm::Census || a == Arm::HiveOwn; }
 
 void* WitnessCopyOf(uint8_t kind) { return kind == kChestState ? Chest() : Hive(); }
 
@@ -343,7 +345,7 @@ void WitnessData(coop::net::Session& s, uint32_t w) {
         if (idx == 0 && (hf & (kChestOpen | kChestGold)) != (kChestOpen | kChestGold))
             return Finish(RV::Outcome::Fail, "the host's chest was not open with its gold at its word (flags %u)", static_cast<unsigned>(hf));
         if (idx == 1 && (hf & kChestGold)) return Finish(RV::Outcome::Fail, "the host's chest still has its gold after the host's gold");
-    } else if (arm == Arm::Hive) {
+    } else if (arm == Arm::Hive || arm == Arm::HiveOwn) {
         if (idx == 0 && !(hf & kHiveBees)) return Finish(RV::Outcome::Fail, "the host's commit did not give the hive its bees");
         if (idx == 1 && ((hf & kHiveFull) || hv != 0))
             return Finish(RV::Outcome::Fail, "the host's honey commit left the hive full %d honey %d", (hf & kHiveFull) ? 1 : 0, hv);
@@ -359,6 +361,31 @@ void WitnessData(coop::net::Session& s, uint32_t w) {
     }
 }
 
+// The hive arm, once the witness's copy converged: the honey's swarm is the host's, one mirrored here. True when it has stood for
+// kSwarmHoldMs (a client's own swarm, born at its replay before the host's commit, would have shown by then on the asker, which
+// says FAIL); FAIL when two come here, or none within kSwarmBoundMs.
+constexpr uint64_t kSwarmHoldMs = 3000, kSwarmBoundMs = 20000;
+bool SwarmJudged() {
+    const int n = SwarmsBornAt(Hive());
+    if (!g_swarmAt) g_swarmAt = Now();
+    if (n > 1) {
+        Finish(RV::Outcome::Fail, "%d wasp swarms came to the witness after the honey, not the host's one", n);
+        return false;
+    }
+    if (n < 1) {
+        if (Now() - g_swarmAt > kSwarmBoundMs)
+            Finish(RV::Outcome::Fail, "the host's swarm never reached the witness: no wasp swarm came here in %llu ms after the honey",
+                   static_cast<unsigned long long>(kSwarmBoundMs));
+        return false;
+    }
+    if (!g_swarmSeen) {
+        g_swarmSeen = true;
+        g_swarmAt = Now();
+        Fact("the host's wasp swarm is mirrored here");
+    }
+    return Now() - g_swarmAt >= kSwarmHoldMs;
+}
+
 // Each tick once the final word is told: PASS at convergence; FAIL at the host's answer when the copy has not converged.
 void WitnessJudge() {
     if (!g_final) return;
@@ -370,10 +397,14 @@ void WitnessJudge() {
         if (all) std::memcpy(first, why, sizeof(first));
         all = false;
     }
+    if (all && (CurrentArm() == Arm::Hive || CurrentArm() == Arm::HiveOwn) && !SwarmJudged()) return;
     if (all) {
         const Arm arm = CurrentArm();
         return Finish(RV::Outcome::Pass, "%s", arm == Arm::Chest   ? "the witness's chest equals the host's after the open and the gold"
-                                               : arm == Arm::Hive  ? "the witness's hive equals the host's after the bees and the honey"
+                                               : arm == Arm::Hive  ? "the witness's hive equals the host's after the bees and the honey, and the "
+                                                                     "host's one wasp swarm is mirrored here"
+                                               : arm == Arm::HiveOwn ? "the witness's hive equals the host's after its own honey take, "
+                                                                       "and the host's one wasp swarm is mirrored here"
                                                                    : "every state family's copy equals the host's, live, with no join between");
     }
     if (g_settled) return Finish(RV::Outcome::Fail, "the witness's copy did not take the host's state: %s", first);
@@ -528,9 +559,15 @@ void AskerStep(coop::net::Session& s) {
         return;
     case 7:
         if (!HandReady()) return void(Late("the hand never showed the jar"));
+        SwarmsBaseline();
         if (!PressUse(hive)) return Finish(RV::Outcome::Invalid, "the jar could not be used on the hive's copy");
         SendWord(s, kAskedHoney);
-        Go(9);
+        Go(10);
+        return;
+    case 10:   // the honey asked: the host's swarm is mirrored here, and this client makes none of its own beside it
+        if (SwarmsBornAt(hive) > 1)
+            return Finish(RV::Outcome::Fail, "%d wasp swarms came here after the honey: this client made its own beside the host's",
+                          SwarmsBornAt(hive));
         return;
     default:
         return;
@@ -544,11 +581,12 @@ void WitnessStep(coop::net::Session& s) {
     switch (g_step) {
     case 0:
         if (!Chest() || !hive) return void(Late("the props' copies never appeared"));
+        SwarmsBaseline();
         if (arm == Arm::Race) {
             if (!Walk(hive)) return Finish(RV::Outcome::Invalid, "the walk did not start");
             Go(1);
         } else {
-            if (arm == Arm::Census) SendWord(s, kReady);
+            if (arm == Arm::Census || arm == Arm::HiveOwn) SendWord(s, kReady);
             Go(9);
         }
         return;
@@ -570,6 +608,10 @@ void WitnessStep(coop::net::Session& s) {
 }
 
 }  // namespace
+
+bool LocalTakeIntoHand(const char* row) { return TakeIntoHand(row); }
+bool LocalHandReady() { return HandReady(); }
+bool LocalPressUse(void* prop) { return PressUse(prop); }
 
 void LogNestCloud(void* nest, const char* when) {
     void* const cloud = ComponentOf(nest, L"ParticleSystem");
@@ -602,7 +644,7 @@ void PeerTick(coop::net::Session& s, Who who) {
     }
     if (who == Who::Asker) {
         if (IsSingleArm(CurrentArm())) SingleStep(s);
-        else if (CurrentArm() != Arm::Census) AskerStep(s);   // the census arm judges the witness's copies alone
+        else if (CurrentArm() != Arm::Census && CurrentArm() != Arm::HiveOwn) AskerStep(s);   // these judge the witness's copies alone
     }
     else {
         WitnessStep(s);
@@ -619,6 +661,8 @@ void PeerReset() {
     g_single = 0;
     g_step = 0;
     g_filled = g_release = g_goAsk = g_judge = false;
+    g_swarmAt = 0;
+    g_swarmSeen = false;
     g_final = g_settled = false;
     for (Told& t : g_told) t = Told{};
     g_data = 0;

@@ -19,6 +19,8 @@
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
 
 #include <windows.h>
 
@@ -26,6 +28,8 @@
 #include <cstdio>
 #include <cstring>
 #include <string>
+#include <utility>
+#include <vector>
 
 namespace coop::dev::prop_act_verb_drill::detail {
 
@@ -59,6 +63,7 @@ const char* TagOf(Arm arm) {
     case Arm::Dodec:  return "actverb-dodec";
     case Arm::Rune:   return "actverb-rune";
     case Arm::Crate:  return "actverb-crate";
+    case Arm::HiveOwn: return "actverb-hiveown";
     default:          return "actverb";
     }
 }
@@ -70,7 +75,7 @@ Arm CurrentArm() {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::prop_act_verb_drill);
         return v == "chest" ? Arm::Chest : v == "hive" ? Arm::Hive : v == "race" ? Arm::Race : v == "far" ? Arm::Far
              : v == "census" ? Arm::Census : v == "join" ? Arm::Join : v == "nest" ? Arm::Nest : v == "dodec" ? Arm::Dodec
-             : v == "rune" ? Arm::Rune : v == "crate" ? Arm::Crate : Arm::Off;
+             : v == "rune" ? Arm::Rune : v == "crate" ? Arm::Crate : v == "hiveown" ? Arm::HiveOwn : Arm::Off;
     }();
     return arm;
 }
@@ -166,6 +171,45 @@ void Decode(const uint8_t* bytes, uint8_t len, uint8_t& flags, int32_t& value) {
     flags = len >= 1 ? bytes[0] : 0;
     value = 0;
     if (len >= 1 + sizeof(value)) std::memcpy(&value, bytes + 1, sizeof(value));
+}
+
+std::vector<std::pair<void*, int32_t>> g_swarmsSeen;   // each swarm by its address and object index
+int g_swarmsNear = 0;
+
+bool SwarmSeen(void* w) {
+    const std::pair<void*, int32_t> key{w, ue_wrap::reflection::InternalIndexOf(w)};
+    for (const auto& k : g_swarmsSeen)
+        if (k == key) return true;
+    g_swarmsSeen.push_back(key);
+    return false;
+}
+
+std::vector<void*> SwarmsLive() {
+    std::vector<void*> out;
+    for (void* w : ue_wrap::reflection::FindObjectsByClass(L"waspSwarm_C"))
+        if (w && ue_wrap::reflection::IsLive(w) && !ue_wrap::reflection::NameStartsWith(ue_wrap::reflection::NameOf(w), L"Default__"))
+            out.push_back(w);
+    return out;
+}
+
+int LiveSwarms() { return static_cast<int>(SwarmsLive().size()); }
+
+void SwarmsBaseline() {
+    g_swarmsSeen.clear();
+    g_swarmsNear = 0;
+    for (void* w : SwarmsLive()) SwarmSeen(w);
+}
+
+int SwarmsBornAt(void* prop) {
+    constexpr float kNearCm = 500.f;
+    ue_wrap::FVector at{}, p{};
+    if (!prop || !ue_wrap::engine::TryGetActorLocation(prop, at)) return g_swarmsNear;
+    for (void* w : SwarmsLive()) {
+        if (SwarmSeen(w) || !ue_wrap::engine::TryGetActorLocation(w, p)) continue;
+        const float dx = p.X - at.X, dy = p.Y - at.Y, dz = p.Z - at.Z;
+        if (dx * dx + dy * dy + dz * dz <= kNearCm * kNearCm) ++g_swarmsNear;
+    }
+    return g_swarmsNear;
 }
 
 bool ReadState(void* prop, uint8_t& flags, int32_t& value) {
