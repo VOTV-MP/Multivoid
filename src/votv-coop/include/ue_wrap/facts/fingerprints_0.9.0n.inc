@@ -26,6 +26,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"mmann_rigg_skeleton_animblueprint_c", L"blueprintupdateanimation", L"mmann_rigg_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xe4ee9b42fe7fe767ull},
     {L"piramid_sk_prot_skeleton_animblueprint_c", L"blueprintupdateanimation", L"piramid_sk_prot_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x967dd224b19e6260ull},
     {L"prop_arirgameryogur_c", L"actionoptionindex", L"prop_arirgameryogur_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x4801c3a4292eb005ull},
+    {L"prop_bandagebag_c", L"actionoptionindex", L"prop_bandagebag_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x715f30ec4e6ecbf5ull},
     {L"prop_compostbucket_c", L"freezed", L"prop_compostbucket_c.freezed", 0x6a2d5d90ab51fa2dull, 0xf9c0864deb75a1e7ull},
     {L"prop_compostbucket_c", L"playerusedon", L"prop_compostbucket_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x76ddd13a5b0432adull},
     {L"prop_container_brickstack_c", L"actionoptionindex", L"prop_container_brickstack_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x7f958bb6276ea965ull},
