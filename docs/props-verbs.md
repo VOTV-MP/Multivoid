@@ -59,6 +59,17 @@ it), the reply's count for the drill, and the six-byte state.
 - **Stock** (`prop_act_stock`, 203, HostRun): a scuba mask's tank, a brick stack's bricks, a toilet roll's sheets, a compost
   bucket's level (eaten on the host alone), a copper wire's uses, a Firetank gas tank's fuel, a disc box's list, a pumpkin
   pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light and a pizza's lid and slices.
+- **UsedOn** (`prop_act_usedon`, 210, AtCommit): a held item used on a prop that turns it into another. Cookie dough on a
+  baking tray, a dough ball on a bread mold, fries on a meatball, scrap paper on a full compost bucket (its fertilizer at the
+  asker), flour on a water bucket of 30 or more (a dough ball), a scuba tank on a mask with none, a torch in a holder and a
+  camcorder on its tripod. The asker's replay ends its own held item; at the commit the host spends the hold and makes the
+  result, so the result and the old prop's end reach every player. Its op is the kind (1..8); a tank's fuel follows it.
+- **TorchTake** (`prop_act_torch`, 212, AtCommit): a client's take of the torch a holder holds, asked naming the mounted
+  torch. A client's copy of a holder never learns the host's torch, so it is found standing at the copy's `hold`; the replay
+  re-keys that copy first, since the game's take spawns the hand's torch from its save data, key and all, and that torch's end
+  in the hand would otherwise end the host's mounted torch by key ahead of the commit. A holder's own begin play mounts a torch;
+  a client's copy is refused its own. A holder spawned in play shows the host's begin-play torch on no client (it is not
+  sent), so only a torch a player put in is taken by a client `[?]`.
 
 ## Who owns what
 
@@ -103,5 +114,5 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
-| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock` |
+| Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_usedon`, `prop_act_torch` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |

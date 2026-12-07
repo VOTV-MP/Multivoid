@@ -621,6 +621,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_port_drill_host.cpp
     src/coop/dev/prop_act_port_drill_peers.cpp
     src/coop/dev/prop_act_port_drill_stock.cpp
+    src/coop/dev/prop_act_port_drill_usedon.cpp
     src/coop/dev/pd_measure.cpp
 )
 # Per-developer local sources: a gitignored file on this box may append its own entries to
