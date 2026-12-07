@@ -234,6 +234,26 @@ void StepAwaitBlast(const Row& row, void* /*player*/, uint64_t now) {
         ClientInvalid(row, gone ? "the host's explosion never applied here" : "the box's mirror stayed after the host's answer");
 }
 
+int g_snowmenBefore = 0;
+void MintBaseline() { g_snowmenBefore = LiveSnowmen(); }
+
+void StepAwaitMint(const Row& row, void* /*player*/, uint64_t now) {
+    // The host's snowman reaches this client as a world actor's mirror, after the ball's own end.
+    if (now < g_cNextMs) return;
+    g_cNextMs = now + kPollEveryMs;
+    const bool gone = !g_mirror.Alive() && !(g_ceid != coop::element::kInvalidId && coop::element::LivePropActor(g_ceid));
+    if (gone && LiveSnowmen() == g_snowmenBefore + 1) {
+        ClientPass(row, "asked, granted; the host's snowman is mirrored here and the snowball is gone");
+        return;
+    }
+    if (LiveSnowmen() > g_snowmenBefore + 1) {
+        ClientFail(row, "more than one snowman stands here: this client made its own beside the host's");
+        return;
+    }
+    if (CExpired(kContentsBoundMs))
+        ClientInvalid(row, gone ? "the host's snowman never reached this client" : "the snowball's mirror stayed after the host's answer");
+}
+
 void StepAwaitDrop(const Row& row, void* player, uint64_t now) {
     if (now < g_cNextMs) return;
     g_cNextMs = now + kPollEveryMs;

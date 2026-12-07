@@ -97,7 +97,7 @@ enum class Verb : uint8_t { Pocket, Hold, Use, Soap, Drop };
 // Unpacked's end for a raw food or the notepad, whose conversion the host runs: its contents line, mirrors and count.
 // Exploded (the bomb box): the host runs the use, its explosion reaches this client and the prop is destroyed; nothing is made.
 enum class Ends : uint8_t { Inventory, Hand, Gone, Stays, Unchecked, NativeGone, Refused, Taken, Unpacked, Applied, Ended,
-                            Respawn, Converted, Dropped, Exploded, Unspilled };
+                            Respawn, Converted, Dropped, Exploded, Unspilled, Minted };  // Minted: a world actor made (snowball)
 
 // The ends whose step waits for the host's contents line (the births the host's own run of the act made).
 inline bool SaysContents(Ends e) { return e == Ends::Unpacked || e == Ends::Converted; }
@@ -164,6 +164,7 @@ struct Baseline {
     uint32_t snackEnded = 0;    // CommitsOf(slot, SnackEnded)
     uint32_t conversions = 0;   // ConversionsRun()
     uint32_t explosionsCaptured = 0;   // explosion_sync::GetCounters().captured
+    int snowmen = 0;            // the live snowmen (snowman_C) here
 };
 
 enum class Judged : uint8_t { Wait, Pass, Fail };
@@ -233,6 +234,11 @@ const std::string& ConvertRowsInvalid();
 // HOST, each poll of an Exploded row's AwaitDone: once the client's destroy commit is processed and the eid is dead, the FAIL
 // text when the host ran no conversion or captured no explosion since the baseline; null before that and when both happened.
 const char* ExplodedHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
+// HOST, each poll of a Minted row's AwaitDone: once the commit is processed and the eid is dead, the FAIL text when the host ran
+// no conversion or no snowman stands beyond the baseline's; null before that and when both happened.
+const char* MintedHostWatch(const Row& row, coop::element::ElementId eid, const Baseline& base);
+// The live snowmen (snowman_C) on this peer.
+int LiveSnowmen();
 bool ConvertFinale(coop::net::Session* s, bool host);
 void ConvertReset();
 

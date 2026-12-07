@@ -59,9 +59,9 @@ ue_wrap::script_gate::Verdict HostPre(void* target);
 enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSoap, kSnack, kFamily, kConvert };
 
 // The convertible classes, in the order of prop_act_host's kConverts and of the watch rows built from them: the four foods,
-// the bomb box, then the notepad, last. prop_act_host static_asserts its table against the count.
-inline constexpr size_t kConvertCount = 6;
-inline constexpr size_t kBusterNoteIndex = kConvertCount - 1;
+// the bomb box, the notepad, then the rolling snowball. prop_act_host static_asserts its table against the count.
+inline constexpr size_t kConvertCount = 7;
+inline constexpr size_t kBusterNoteIndex = 5;
 
 // The pending record: the target's element id and the call's arguments, as the replay needs them.
 struct Pending {

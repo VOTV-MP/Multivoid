@@ -179,6 +179,8 @@ constexpr const wchar_t* kDodecOutputs[] = {L"doohickeyLazer_C", nullptr};
 // client copy is refused that body (coop/world/spawn_authority).
 constexpr const wchar_t* kWendSkullOutputs[] = {L"wendigoDreamer_C", L"wendussy_C", nullptr};
 constexpr const wchar_t* kPuffballOutputs[] = {L"puffballExplosion_C", nullptr};
+// A rolling snowball's action 4 mints its snowman (a client's is asked of the host, coop/props/prop_act_ask).
+constexpr const wchar_t* kSnowballOutputs[] = {L"snowman_C", nullptr};
 constexpr const wchar_t* kPuffBurstOutputs[] = {L"mushroomSpore_C", nullptr};
 // A bomb bottle's break mints two ground fires; a lit cigarette left burning in a bed mints one. A client's bottle copy is refused that
 // body (coop/world/spawn_authority); a client's own cigarette keeps its own fire, as an owner with no element does.
@@ -190,6 +192,7 @@ constexpr ExSpawnSource kExSpawnSources[] = {
     {L"prop_dodec_C",            kDodecOutputs},      // a woken dodecahedron's lasers
     {L"prop_wendSkull_C",        kWendSkullOutputs},  // the wend skull's wendigo
     {L"prop_puffballMature_C",   kPuffballOutputs},   // a mature puffball's burst
+    {L"prop_snowballRoll_C",     kSnowballOutputs},   // a rolling snowball's snowman
     {L"puffballExplosion_C",     kPuffBurstOutputs},  // the burst's spores
     {L"trigger_wispSwarm_C",     nullptr},          // the wisps event swarm
     {L"piramidSpawner_C",        nullptr},          // the piramid event chain

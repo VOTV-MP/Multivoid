@@ -1,5 +1,5 @@
-// coop/dev/prop_act_drill_convert.cpp -- the act drill's phase `convert`: a client's use of the Arirals' bomb box, a raw
-// patty, a raw sausage, a burger dough, a hotdog dough and the lantern prank's notepad is run on the host's copy
+// coop/dev/prop_act_drill_convert.cpp -- the act drill's phase `convert`: a client's use of a rolling snowball, the Arirals'
+// bomb box, a raw patty, a raw sausage, a burger dough, a hotdog dough and the lantern prank's notepad is run on the host's copy
 // (prop_act_host's Convert), and a client that joins afterwards sees what the host made. See coop/dev/prop_act_drill.h.
 //
 //   rows   -- the core's step machine over the table below: the client does the game's own action 4 (the notepad's use
@@ -51,11 +51,14 @@ constexpr const wchar_t* kSausage = L"/Game/objects/prop_cookingFood_rawSausage.
 constexpr const wchar_t* kBurger  = L"/Game/objects/prop_cookingFood_doughBurger.prop_cookingFood_doughBurger_C";
 constexpr const wchar_t* kHotdog  = L"/Game/objects/prop_cookingFood_doughHotdog.prop_cookingFood_doughHotdog_C";
 constexpr const wchar_t* kNotepad = L"/Game/objects/prop_notebook_busterSpawner.prop_notebook_busterSpawner_C";
+constexpr const wchar_t* kSnowball = L"/Game/objects/prop_snowballRoll.prop_snowballRoll_C";
 
 // The notepad row leaves a plain notebook, which the prop contents count, and sends an Ariral at the door, an NPC: the
 // host reads its element through the spawn catch (UnpackHostWatch) and this client its NPC mirror (StepAwaitContents).
-// The bomb box is first: its blast (radius 500) happens before the other rows' props stand near the spot.
+// The snowball is first, done before any blast: a rolling ball a blast moves rolls off down the slope. The bomb box is next:
+// its blast (radius 500) happens before the other rows' props stand near the spot.
 constexpr Row kRows[] = {
+    {"snowball",    kSnowball, L"prop_snowballRoll_C",              Verb::Use, Ends::Minted,    nullptr},
     {"bomb box",    kBombBox, L"prop_bombbox_C",                    Verb::Use, Ends::Exploded,  nullptr},
     {"raw patty",   kPatty,   L"prop_cookingFood_rawPatty_C",       Verb::Use, Ends::Converted, nullptr},
     {"raw sausage", kSausage, L"prop_cookingFood_rawSausage_C",     Verb::Use, Ends::Converted, nullptr},
@@ -177,9 +180,10 @@ bool HostInvalid(const std::string& why) {
 }
 
 // HOST, a row passed: the props it made and the raw eid it consumed are kept for the joined line. A row that makes
-// nothing (Ends::Exploded) adds no made prop: the contents line it would read is an earlier row's.
+// nothing (Ends::Exploded) or only a world actor (Ends::Minted) adds no made prop: the contents line it would read is an
+// earlier row's.
 void RowPassed(const Row& row, EL::ElementId rawEid) {
-    if (row.ends != Ends::Exploded) {
+    if (row.ends != Ends::Exploded && row.ends != Ends::Minted) {
         Append(g_made, LastContentsEids());
         for (const EL::ElementId id : ListAfter("x=" + LastContentsEids(), "x=")) g_madeIds.push_back(id);
     }
@@ -380,6 +384,24 @@ const char* ExplodedHostWatch(const Row&, EL::ElementId eid, const Baseline& bas
         return "the host processed the commit with no conversion: 0 conversions on the host, 1 expected";
     if (Since(coop::explosion_sync::GetCounters().captured, base.explosionsCaptured) == 0)
         return "the host's use made no explosion: 0 captured, 1 expected";
+    return nullptr;
+}
+
+int LiveSnowmen() {
+    int n = 0;
+    for (void* o : ue_wrap::reflection::FindObjectsByClass(L"snowman_C"))
+        if (o && ue_wrap::reflection::IsLive(o)) ++n;
+    return n;
+}
+
+// The snowball's use is the host's conversion (the ball's own action 4, run once), which spawns the snowman on the host's
+// world: once the commit is processed and the eid dead, both are settled.
+const char* MintedHostWatch(const Row&, EL::ElementId eid, const Baseline& base) {
+    if (Since(PAH::CommitsOf(kClientSlot, PAH::internal::CommitStep::Destroy), base.destroys) == 0 || EL::LivePropActor(eid))
+        return nullptr;
+    if (Since(PAH::ConversionsRun(), base.conversions) == 0)
+        return "the host processed the commit with no conversion: 0 conversions on the host, 1 expected";
+    if (LiveSnowmen() <= base.snowmen) return "the host's use made no snowman";
     return nullptr;
 }
 

@@ -149,8 +149,8 @@ CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart
     "client leaves holding a reservation and a newcomer takes its slot (with --rejoin); edge: the windows; snack: a "
     "client's use of world snacks (a sip, a full eater, a beer's open and sip, the host's own use cancelled for a "
     "reservation, a client copy that ends while the host's lives, the last use of a chips, a beer and a wine, the hold "
-    "of a spilled beer, a mirrored beer hung upside down that must not spill); convert: a client's use of the Arirals' "
-    "bomb box, each raw food and the lantern prank's notepad is run on the host, and "
+    "of a spilled beer, a mirrored beer hung upside down that must not spill); convert: a client's use of a rolling "
+    "snowball, the Arirals' bomb box, each raw food and the lantern prank's notepad is run on the host, and "
     "with --rejoin a joiner then sees what the host made (its verdict is the joiner's). Lines tagged [ACT-DRILL]; the "
     "host's PASS line ends the other phases.")
 CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OFF",
@@ -162,11 +162,12 @@ CFG_FLAG(beer_tick_gate_off, "beer_tick_gate_off", "dev", false, "VOTVCOOP_BEER_
     "must FAIL at the first tick of its hold that ran.")
 CFG_FLAG(prop_act_convert_off, "prop_act_convert_off", "dev", false, "VOTVCOOP_PROP_ACT_CONVERT_OFF",
     "Developer red arm of the act drill's convert phase: never set (HOST). 1 makes the host skip running the conversion of "
-    "the bomb box, a raw food or the notepad a client uses, so the phase must FAIL at its first step, the bomb box, with "
+    "the snowball, the bomb box, a raw food or the notepad a client uses, so the phase must FAIL at its first step, the "
+    "snowball, with "
     "\"bomb box: the host processed the commit with no conversion: 0 conversions on the host, 1 expected\".")
 CFG_STRING(prop_act_convert_rows, "prop_act_convert_rows", "dev", "", "VOTVCOOP_PROP_ACT_CONVERT_ROWS", false,
     "Developer (host and clients, the same value on every peer): the act drill's convert phase runs only the rows named, "
-    "comma-separated (bomb box, raw patty, raw sausage, burger dough, hotdog dough, notepad); empty runs every row. A "
+    "comma-separated (snowball, bomb box, raw patty, raw sausage, burger dough, hotdog dough, notepad); empty runs every row. A "
     "filtered run has no joiner finale: the host's PASS ends it. A name that is no row makes the phase INVALID. With "
     "prop_act_convert_off=1 and bomb box alone, the phase must FAIL at the bomb box's row.")
 CFG_FLAG(prop_act_ariral_off, "prop_act_ariral_off", "dev", false, "VOTVCOOP_PROP_ACT_ARIRAL_OFF",
