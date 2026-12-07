@@ -30,6 +30,7 @@
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -66,13 +67,13 @@ namespace PFA = coop::prop_act_fire_ask;
 namespace WAF = coop::world_actor_fire;
 namespace XD  = coop::dev::explosion_drill::detail;
 
-enum class Arm : uint8_t { Off, Fire, FireC, FirePlayer, FireAsk, FireJoin };
+enum class Arm : uint8_t { Off, Fire, FireC, FirePlayer, FireAsk, FireJoin, FireHit };
 
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::prop_act_fire_drill);
         return v == "fire" ? Arm::Fire : v == "firec" ? Arm::FireC : v == "fireplayer" ? Arm::FirePlayer
-             : v == "fireask" ? Arm::FireAsk : v == "firejoin" ? Arm::FireJoin : Arm::Off;
+             : v == "fireask" ? Arm::FireAsk : v == "firejoin" ? Arm::FireJoin : v == "firehit" ? Arm::FireHit : Arm::Off;
     }();
     return arm;
 }
@@ -84,6 +85,7 @@ const char* TagOf(Arm a) {
     case Arm::FirePlayer: return "actfire-fireplayer";
     case Arm::FireAsk:    return "actfire-fireask";
     case Arm::FireJoin:   return "actfire-firejoin";
+    case Arm::FireHit:    return "actfire-firehit";
     default:              return "actfire";
     }
 }
@@ -96,6 +98,9 @@ constexpr const wchar_t* kPaperPath = L"/Game/objects/prop_paper.prop_paper_C";
 constexpr float kPaperHealth = 100000.f;
 constexpr const wchar_t* kBottlePath = L"/Game/objects/prop_bombBottle.prop_bombBottle_C";
 constexpr const wchar_t* kFirePath = L"/Game/objects/fire.fire_C";
+// The firehit arm's prop: a party demon, whose own hit (its addDamage) lights it.
+constexpr const wchar_t* kDemonCls = L"prop_partydemon_C";
+constexpr float kHitDamage = 10.f;
 constexpr const wchar_t* kLighterCls = L"prop_lighter_C";
 constexpr const wchar_t* kLighterPath = L"/Game/objects/prop_lighter.prop_lighter_C";
 constexpr float kLightFuel = 60.f;
@@ -274,7 +279,7 @@ void HGo(HSt s) {
 
 void* HostAnchor() {
     const Arm a = CurrentArm();
-    if (a == Arm::FireAsk || a == Arm::FirePlayer) {
+    if (a == Arm::FireAsk || a == Arm::FirePlayer || a == Arm::FireHit) {
         coop::RemotePlayer& rp = coop::puppet_drive::Puppet(kClientSlot);
         return rp.valid() ? rp.GetActor() : nullptr;
     }
@@ -290,10 +295,20 @@ const wchar_t* HostPath() {
     }
 }
 
+// The demon has no fixed asset path here: its class is resolved by name, loaded at once.
+void* SpawnDemon(void* anchor) {
+    namespace CR = ue_wrap::class_resolve;
+    const CR::Resolved r = CR::ResolveClass(kDemonCls, CR::AnyFamily(), CR::Load::Immediate);
+    ue_wrap::FVector at{};
+    if (r.state != CR::ClassState::Found || !r.cls || !E::TryGetActorLocation(anchor, at)) return nullptr;
+    const ue_wrap::FVector fwd = E::GetActorForwardVector(anchor);
+    return E::SpawnActor(r.cls, {at.X + fwd.X * kAheadCm, at.Y + fwd.Y * kAheadCm, at.Z + 30.f});
+}
+
 void HostSpawn() {
     void* const anchor = HostAnchor();
     if (!anchor) return void(Late(g_hAt, "the anchor body never appeared"));
-    void* const prop = SpawnAt(HostPath(), anchor, kAheadCm);
+    void* const prop = CurrentArm() == Arm::FireHit ? SpawnDemon(anchor) : SpawnAt(HostPath(), anchor, kAheadCm);
     if (!prop) return Finish(RV::Outcome::Invalid, "the arm's prop could not be spawned");
     if (CurrentArm() == Arm::FireAsk && !F::WriteImpactHealth(prop, kPaperHealth))
         return Finish(RV::Outcome::Invalid, "the paper's physicsImpact health could not be raised");
@@ -320,7 +335,7 @@ void HostNamed() {
     if (!prop) return Finish(RV::Outcome::Invalid, "the host's prop is gone before it was named");
     if (EidOf(prop) == 0) return void(Late(g_hAt, "the spawned prop never took an element id"));
     const PFA::Counters c = PFA::GetCounters();
-    g_performedBase = c.performed[1];
+    g_performedBase = c.performed[CurrentArm() == Arm::FireHit ? 2 : 1];
     g_refusedBase = RefusedTotal(c);
     g_ignitesBase = coop::player_damage::RefusedIgnites();
     g_firehitsBase = coop::player_damage::FireHitsDelivered();
@@ -400,13 +415,15 @@ void HostRunPolls() {
         else if (!reached) Late(g_hAt, "the host's fire never reached the client's puppet");
         break;
     }
-    case Arm::FireAsk: {
+    case Arm::FireAsk:
+    case Arm::FireHit: {
         const PFA::Counters c = PFA::GetCounters();
+        const int verb = CurrentArm() == Arm::FireHit ? 2 : 1;
         if (RefusedTotal(c) > g_refusedBase) return Finish(RV::Outcome::Fail, "the host refused the client's light");
-        if (g_phase == 0 && c.performed[1] > g_performedBase) {
-            if (!F::PropBurning(prop)) return Finish(RV::Outcome::Fail, "the host ran the client's light and its paper does not burn");
+        if (g_phase == 0 && c.performed[verb] > g_performedBase) {
+            if (!F::PropBurning(prop)) return Finish(RV::Outcome::Fail, "the host ran the client's light and its prop does not burn");
             HoldFire(prop);
-            Fact("the host ran the client's light: its paper burns");
+            Fact("the host ran the client's light (verb %d): its prop burns", verb);
             g_phase = 1;
         } else if (g_phase == 0) {
             Late(g_hAt, "the client's light never reached the host");
@@ -620,6 +637,33 @@ void ClientAsk() {
     }
 }
 
+// The client's hit on the host's party demon, as a swing ends: the copy's own addDamage (the demon's takes no damager). Its ignite
+// must be taken as the player's light and asked; the host's fire then reaches the copy.
+bool g_hit = false;
+void ClientHit() {
+    void* const copy = Copy();
+    void* const player = coop::players::Registry::Get().Local();
+    if (!copy || !player) return void(Late(g_cAt, "the host's party demon never had a copy here"));
+    if (!g_hit) {
+        if (!coop::net_pump::HasAnnouncedWorldReady()) return;
+        const PFA::Counters before = PFA::GetCounters();
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(copy), L"addDamage"));
+        if (!f.valid() || !f.Set<float>(L"damage", kHitDamage)) return Finish(RV::Outcome::Invalid, "the demon's addDamage could not be framed");
+        if (!ue_wrap::Call(copy, f)) return Finish(RV::Outcome::Invalid, "the client's hit on the demon's copy did not run");
+        g_hit = true;
+        g_cAt = Now();
+        Fact("the client hit the demon's copy");
+        if (PFA::GetCounters().hitAsked <= before.hitAsked)
+            return Finish(RV::Outcome::Fail, "the demon's hit on the copy was not taken as the player's light");
+        return;
+    }
+    if (g_litWritten) {
+        if (!F::PropBurning(copy)) return Finish(RV::Outcome::Fail, "the host's fire was written onto the copy and the copy does not burn");
+        return Finish(RV::Outcome::Pass, "the client's hit on the demon was asked of the host, its demon burns there, and the copy shows it");
+    }
+    Late(g_cAt, "the host's fire never reached the copy after the client's hit");
+}
+
 // The joiner: the copy took the host's fire in the snapshot, and shows it.
 void ClientJoin() {
     if (!g_judge) return;
@@ -677,6 +721,7 @@ void ClientTick() {
     case Arm::FirePlayer: return ClientFirePlayer();
     case Arm::FireAsk:    return ClientAsk();
     case Arm::FireJoin:   return ClientJoin();
+    case Arm::FireHit:    return ClientHit();
     default:              return;
     }
 }
@@ -704,7 +749,7 @@ void OnDisconnect() {
     g_read = 0;
     g_eid = 0;
     g_births = 0;
-    g_clockSet = g_up = g_seenSent = g_judge = g_litWritten = g_outWritten = g_ready1 = false;
+    g_clockSet = g_up = g_seenSent = g_judge = g_litWritten = g_outWritten = g_ready1 = g_hit = false;
     g_early.clear();
     g_ask = AskSt::Find;
     g_fan = coop::director::AimFan();

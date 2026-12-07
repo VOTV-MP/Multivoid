@@ -60,6 +60,19 @@ inline constexpr Tool kTools[] = {
 };
 inline constexpr size_t kToolCount = sizeof(kTools) / sizeof(kTools[0]);
 
+// The verb of a light a prop's own hit made: its hit's body calls ignite on itself, so the player's light has no tool.
+inline constexpr uint8_t kVerbHit = 2;
+
+// The props whose own hit lights them, with the fuel that body passes its ignite (the party demon's addDamage: 5, read off the
+// call on a client's hit on build 414's rig).
+struct HitLight {
+    const wchar_t* cls;
+    float          fuel;
+};
+inline constexpr HitLight kHitLights[] = {
+    {L"prop_partydemon_C", 5.0f},
+};
+
 struct Item {
     coop::net::PropIgniteIntentPayload p;
     uint64_t                           recvMs;

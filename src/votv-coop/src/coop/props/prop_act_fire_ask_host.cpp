@@ -20,6 +20,7 @@
 
 #include "ue_wrap/actors/prop_fire.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 
 #include <cstdint>
 #include <cstring>
@@ -29,6 +30,7 @@ namespace coop::prop_act_fire_ask {
 namespace {
 
 namespace EL = coop::element;
+namespace R  = ue_wrap::reflection;
 
 coop::roster_ledger::PerSlotState<detail::Slot> g_slots;
 
@@ -42,7 +44,7 @@ bool SenderWorldReady(uint8_t slot) {
 // The form of the message: a known verb, the pad zero, a key that fits, and for a keyless target the host's eid (a
 // client only ever names a host prop).
 bool WellFormed(const coop::net::PropIgniteIntentPayload& p) {
-    if (p.verb > 1) return false;
+    if (p.verb > detail::kVerbHit) return false;
     if (p.pad[0] != 0 || p.pad[1] != 0 || p.pad[2] != 0) return false;
     if (p.key.len > sizeof(p.key.data)) return false;
     if (p.key.len == 0 && !EL::Registry::IsAllowedHostAllocatedEid(p.elementId)) return false;
@@ -58,6 +60,33 @@ void* ResolveTarget(const coop::net::PropIgniteIntentPayload& p) {
 
 coop::net::Served Refused(uint8_t slot, Refusal r) {
     detail::Refuse(slot, r);
+    return coop::net::Served::Done;
+}
+
+// The row of a prop whose own hit lights it; none for any other class.
+const detail::HitLight* HitLightOf(void* target) {
+    void* const cls = target ? R::ClassOf(target) : nullptr;
+    if (!cls) return nullptr;
+    for (const detail::HitLight& h : detail::kHitLights)
+        if (R::NameEquals(R::NameOf(cls), h.cls)) return &h;
+    return nullptr;
+}
+
+// A hit's light: a class whose own hit lights it and the sender's hand reach; then ignite with that class's own fuel. No tool
+// is asked of the hand: the hit is the light. A hit on the prop is the sender's to make within this reach, so a forged one
+// lights no prop it could not light by hitting it.
+coop::net::Served JudgeHit(coop::net::Session& s, uint8_t slot, void* target) {
+    const detail::HitLight* const h = HitLightOf(target);
+    if (!h) return Refused(slot, Refusal::NotHitLit);
+    if (!EL::IntentTarget::ForClientIntent(s, slot, detail::kReachUU).Authorize(target)) return Refused(slot, Refusal::Reach);
+    if (!ue_wrap::prop::CallIgnite(target, h->fuel)) {
+        if (!detail::NotRunSaid()) {
+            detail::NotRunSaid() = true;
+            UE_LOGW("[SALT] the host could not run a hit's ignite on a prop for slot %u -- the light is dropped", static_cast<unsigned>(slot));
+        }
+        return coop::net::Served::Done;
+    }
+    ++detail::MutCounters().performed[detail::kVerbHit];
     return coop::net::Served::Done;
 }
 
@@ -84,6 +113,7 @@ coop::net::Served Judge(coop::net::Session& s, uint8_t slot, const detail::Item&
     // sender that is not spawned (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3096-3100).
     if (coop::players::Registry::Get().LifeOf(slot) != coop::players::PuppetLife::Alive)
         return Refused(slot, Refusal::SenderDead);
+    if (p.verb == detail::kVerbHit) return JudgeHit(s, slot, target);
     // A puppet that exists but has no pose yet (NoBody) is a Reach refusal: its place cannot be measured. The reach is the held
     // tool's: a ray tool reaches further than a hand.
     const int tool = HeldTool(slot, p.verb, it.recvMs);
