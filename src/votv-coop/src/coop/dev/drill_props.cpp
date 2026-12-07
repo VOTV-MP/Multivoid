@@ -6,9 +6,11 @@
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"
 
+#include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -77,6 +79,16 @@ int PropsNearPlayer() {
 bool HasKey(void* actor) {
     const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
     return !key.empty() && key != L"None";
+}
+
+std::wstring RowOfClass(const wchar_t* className) {
+    void* const cls = ue_wrap::item_spawn::LoadedClass(className);
+    void* const a = cls ? E::SpawnActor(cls, ue_wrap::FVector{0.f, 0.f, -100000.f}) : nullptr;
+    static R::InstanceOffset s_name(L"name");
+    const int32_t off = a ? s_name.Of(a) : -1;
+    const std::wstring row = off >= 0 ? R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(a) + off)) : L"";
+    if (a) E::DestroyActor(a);
+    return row;
 }
 
 }  // namespace coop::dev::drill_props

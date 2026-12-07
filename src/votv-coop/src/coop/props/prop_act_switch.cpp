@@ -1,12 +1,13 @@
 // coop/props/prop_act_switch.cpp -- the switches (family 14 of prop_act's registry): the host runs the press, every peer's copy
 // takes the result.
-//
+
 // 0.9.0n. The desk lamp, floor lamp, wall lights and hot plate flip `active` in their actionOptionIndex (the lamps also in
 // playerHandUse_RMB, the wall light in wirePass) and run `upd`; the hot plate's action 8 is its switch and its action 5 steps
 // its `power` (0..4). The spotlight head flips `active` in toggleLight, which its action, its right click and its tripod's
 // "use" end in; the tripod (prop_spotlight_C) holds the head as its child actor `lighhead`. The beacon sets `isActive` in
-// `open`; the arir lamp's action 4 flips `opened`, its `open` plays the timeline and its `inst` snaps it. prop_smokeDetec_C sets
-// `isActive` from `alarm`'s `activate`: its once-a-second timer runs `check`, which sounds it
+// `open`; the arir lamp's action 4 flips `opened`, its `open` plays the timeline and its `inst` snaps it. The oil lamp flips
+// `active` in its action 4 while its `fuel` lasts and runs `upd`. prop_smokeDetec_C sets `isActive` from `alarm`'s `activate`:
+// its once-a-second timer runs `check`, which sounds it
 // when `checkFire` finds a fire in its sphere, and its action 5 silences it; a client's own `check` is cancelled, since the
 // host's fires are the shared ones. A client's press is cancelled where it enters and asked of the host as the state it wants
 // (Family::wanted: a second press before the answer asks for the state past the first), as MTA's server judges a client's change
@@ -63,6 +64,7 @@ UE_FACT_FN(kRowSpot, "prop_act_switch", L"prop_spotlightHead_C", L"upd", Declare
 UE_FACT_FN(kRowPad, "prop_act_switch", L"prop_cookingPad_C", L"upd", Declared);
 UE_FACT_FN(kRowBeacon, "prop_act_switch", L"prop_beacon_C", L"Open", Declared);
 UE_FACT_FN(kRowSmoke, "prop_act_switch", L"prop_smokeDetec_C", L"alarm", Declared);
+UE_FACT_FN(kRowOilLamp, "prop_act_switch", L"prop_lamp_C", L"upd", Declared);
 UE_FACT_FN(kRowSmokeCheck, "prop_act_switch", L"prop_smokeDetec_C", L"check", Declared);
 UE_FACT_FN(kRowLamp, "prop_act_switch", L"prop_arirLamp_C", L"open", Declared);
 // The tripod's head is made in initSpotlight: until it is, a state for the tripod has no head to land on.
@@ -91,6 +93,7 @@ struct Kind {
     // snapshot, which plays no transition. The lamp's `open` plays its timeline toward `opened` and its `inst` snaps it there.
     const wchar_t* applyFn = L"upd";
     const wchar_t* joinFn = L"upd";
+    const wchar_t* fuel = nullptr;   // a float the switch needs above zero to go on (the oil lamp's `fuel`); null: none
 };
 const Kind kKinds[] = {
     {L"prop_deskLamp_C", L"active", nullptr, nullptr, false, false, 5, 0, false, false},
@@ -101,9 +104,10 @@ const Kind kKinds[] = {
     {L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false, false},
     {L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true, false},
     {L"prop_arirLamp_C", L"opened", nullptr, nullptr, false, false, 4, 0, false, false, L"open", L"inst"},
+    {L"prop_lamp_C", L"active", nullptr, nullptr, false, false, 4, 0, false, false, L"upd", L"upd", L"fuel"},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
-constexpr int kSpotKind = 3, kBeaconKind = 5;
+constexpr int kSpotKind = 3, kBeaconKind = 5, kOilLampKind = 8;
 constexpr const wchar_t* kTripodClass = L"prop_spotlight_C";
 
 // The classes of the state (their descendants follow): every switched class and the spotlight's tripod, whose head is the
@@ -111,7 +115,7 @@ constexpr const wchar_t* kTripodClass = L"prop_spotlight_C";
 // the tripod's (its head's `active`).
 constexpr const wchar_t* kClasses[] = {L"prop_deskLamp_C", L"prop_floorlamp_C", L"prop_lightIntWall1_C", L"prop_spotlightHead_C",
                                        L"prop_spotlight_C", L"prop_cookingPad_C", L"prop_beacon_C", L"prop_smokeDetec_C", L"prop_arirLamp_C",
-                                       nullptr};
+                                       L"prop_lamp_C", nullptr};
 constexpr const wchar_t* kRecordCarriers[] = {L"prop_deskLamp_C", L"prop_floorlamp_C", L"prop_lightIntWall1_C",
                                               L"prop_spotlightHead_C", L"prop_spotlight_C", L"prop_beacon_C", L"prop_arirLamp_C"};
 
@@ -168,6 +172,12 @@ bool LevelNoClamp() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_level_noclamp);
     return s;
 }
+// The oil lamp's red (config_registry_rows_dev_switch.inc), on a client: the lamp is no switch of the family, so its press runs
+// on the copy alone, unasked.
+bool OilLampOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_oil_lamp_off);
+    return s;
+}
 bool ClickInJoin() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_switch_click_in_join);
     return s;
@@ -193,8 +203,16 @@ int KindOf(void* obj) {
     RefreshBases();
     void* const cls = R::ClassOf(obj);
     for (size_t i = 0; i < kKindCount; ++i)
-        if (g_bases[i] && R::IsDescendantOfAny(cls, &g_bases[i], 1)) return static_cast<int>(i);
+        if (g_bases[i] && R::IsDescendantOfAny(cls, &g_bases[i], 1))
+            return static_cast<int>(i) == kOilLampKind && OilLampOff() ? -1 : static_cast<int>(i);
     return -1;
+}
+
+// Whether the kind's fuel lets it go on: true for a kind with none; false for one whose fuel reads zero or does not read.
+bool Fueled(void* obj, int kind) {
+    if (!kKinds[kind].fuel) return true;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), kKinds[kind].fuel);
+    return off >= 0 && *reinterpret_cast<const float*>(static_cast<const char*>(obj) + off) > 0.f;
 }
 
 bool IsTripod(void* obj) {
@@ -533,6 +551,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload&
     if (!ReadState(obj, kind, cur)) return Tally::FitFamilyUnread;
     const State want = WantedOf(req.verb, kind);
     if (kKinds[kind].offOnly && want.on && !cur.on && !OffOnlyOff()) return Tally::FitFamilyRule;   // the host's fires sound it
+    if (want.on && !cur.on && !Fueled(obj, kind)) return Tally::FitFamilyRule;   // the oil lamp's own action lights none dry
     return std::nullopt;
 }
 
@@ -594,6 +613,7 @@ const PF::WatchDef kWatches[] = {
     {kRowBeacon, kTagBase + 5, &PreBeacon, "beacon", kBeaconDead, &PostBeacon},
     {kRowSmoke, kTagBase + 6, nullptr, "smoke alarm", kBodyDead, &PostBody},
     {kRowLamp, kTagBase + 7, nullptr, "arir lamp", kBodyDead, &PostBody},
+    {kRowOilLamp, kTagBase + 8, nullptr, "oil lamp", kBodyDead, &PostBody},
     {kRowSmokeCheck, kTagSmokeCheck, &PreSmokeCheck, "smoke check", kSmokeCheckDead, nullptr},
     {kRowInit, kTagInit, nullptr, "spotlight head's making", kInitDead, &PostInit},
     {kRowAction, kTagPress, &PrePress, "action press", kPressDead, nullptr},
@@ -614,6 +634,7 @@ const PF::Family kFamily = {
     .serveBudget = {4.0f, 4.0f},   // a press is a click: an honest sender's rate is a few a second at the most
     .queueDepth = 8,
     .applyHostRun = &ApplyHostRun,
+    .remoteReach = true,   // a TV remote's right use presses its linked light from anywhere
     .wanted = true,
     .ignoresReservation = true,   // a toggle holds nothing of the slot's and moves nothing of another's
     .ignoresHold = true,          // and does not move its prop, which the host may carry or a hook may pull

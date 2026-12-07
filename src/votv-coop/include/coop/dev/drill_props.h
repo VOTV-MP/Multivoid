@@ -4,6 +4,8 @@
 
 #pragma once
 
+#include <string>
+
 #include <cstdint>
 
 namespace coop::dev::drill_props {
@@ -36,5 +38,9 @@ int PropsNearPlayer();
 
 // Does this prop carry a minted key (neither empty nor "None")?
 bool HasKey(void* actor);
+
+// The list_props row name of an item class (its `name`), read off a throwaway of the class spawned far below the world;
+// empty when the class does not load. For a drill that puts an item of that class in a hand. Game thread.
+std::wstring RowOfClass(const wchar_t* className);
 
 }  // namespace coop::dev::drill_props

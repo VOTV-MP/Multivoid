@@ -97,6 +97,9 @@ struct Family {
                          void* target) = nullptr;
     // HOST: the reach this family's target allows beyond its bounds, in uu; 0 is prop_act_judge::kActReachUU.
     float reachUU = 0.0f;
+    // HOST: a sender holding a TV remote (prop_tvremote_C, in the host's record of its hand) is judged without the reach: the
+    // remote's right use runs its linked prop's own action from anywhere, so the press it makes asks from wherever its holder is.
+    bool remoteReach = false;
     // The classes (exact names, null-terminated) the target of a family with no state must be one of, which the shared judge checks;
     // null passes any target of the element type. A state family's `stateClasses` do this and more.
     const wchar_t* const* targetClasses = nullptr;
