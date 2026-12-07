@@ -39,7 +39,15 @@ void* g_raw[kMaxSteps] = {};          // the props as spawned, compared by addre
 uint8_t g_flags0[kMaxSteps] = {};     // each state step's state before the asker's press
 int32_t g_value0[kMaxSteps] = {};
 bool g_ran[kMaxSteps] = {}, g_took[kMaxSteps] = {}, g_answered[kMaxSteps] = {};
-uint32_t g_commitBase = 0, g_committed = 0, g_wrongBase = 0;
+uint32_t g_commitBase = 0, g_committed = 0, g_wrongBase = 0, g_refusedBase = 0;
+
+// A family's refusals of a fit or an apply, summed: a commit counts as taken before its family's apply runs, so a step whose apply
+// made nothing is told by these rising.
+uint32_t FamilyRefusals() {
+    using T = PAH::Tally;
+    return PAH::TallyOf(T::FitFamilyArg) + PAH::TallyOf(T::FitFamilyRule) + PAH::TallyOf(T::FitFamilyHand) +
+           PAH::TallyOf(T::FitFamilyUnread);
+}
 bool g_witnessReady = false, g_judgeSent = false, g_pressed = false;
 
 void Go(St s) {
@@ -127,6 +135,7 @@ void Setup(coop::net::Session& s) {
     if (Ended()) return;
     PAH::dev::SetOnHostRun(&OnRan);
     g_commitBase = PAH::CommitsOf(kAskerSlot, PAH::internal::CommitStep::FamilyApply);
+    g_refusedBase = FamilyRefusals();
     g_wrongBase = PAH::AnsweredFor(kAskerSlot, PropActReason::WrongFamily);
     size_t n = 0;
     Steps(n);
@@ -214,6 +223,9 @@ void RunPolls() {
         ++g_committed;
         for (size_t i = 0; i < n; ++i)
             if (steps[i].commit && !g_ran[i]) {
+                if (FamilyRefusals() != g_refusedBase)
+                    return Finish(RV::Outcome::Fail, "step %zu (%s): its commit came and its family refused the apply", i,
+                                  steps[i].what);
                 StepRan(i, g_props[i].Get());
                 break;
             }
@@ -290,7 +302,7 @@ void HostArmReset() {
         g_value0[i] = 0;
         g_ran[i] = g_took[i] = g_answered[i] = false;
     }
-    g_commitBase = g_committed = g_wrongBase = 0;
+    g_commitBase = g_committed = g_wrongBase = g_refusedBase = 0;
     g_witnessReady = g_judgeSent = g_pressed = false;
 }
 
