@@ -33,6 +33,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_bbq_c", L"upd", L"prop_bbq_c.upd", 0x6a2d5d90ab51fa2dull, 0xdecf426cf907bb98ull},
     {L"prop_bakingtray_c", L"playerusedon", L"prop_bakingtray_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x3625bb910dc9152eull},
     {L"prop_breadmold_c", L"playerusedon", L"prop_breadmold_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x397f07f463d47053ull},
+    {L"prop_bandagebag_c", L"actionoptionindex", L"prop_bandagebag_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x715f30ec4e6ecbf5ull},
     {L"prop_compostbucket_c", L"freezed", L"prop_compostbucket_c.freezed", 0x6a2d5d90ab51fa2dull, 0xf9c0864deb75a1e7ull},
     {L"prop_compostbucket_c", L"playerusedon", L"prop_compostbucket_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x76ddd13a5b0432adull},
     {L"prop_container_brickstack_c", L"actionoptionindex", L"prop_container_brickstack_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x7f958bb6276ea965ull},

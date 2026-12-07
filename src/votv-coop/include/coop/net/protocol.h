@@ -3698,7 +3698,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // UsedOn (a held item used on a world prop that turns it into another,
                                      // coop/props/prop_act_usedon) carries its kind in verb[0], 1..8; TorchTake (a client's take
                                      // of a holder's torch, coop/props/prop_act_torch) nothing. Neither keeps a state kind.
-                                     UsedOn = 210, TorchTake = 212 };
+                                     UsedOn = 210, TorchTake = 212,
+                                     // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack,
+                                     // coop/props/prop_act_hostact) carries its kind in verb[0], 1..4, and no state kind.
+                                     HostAction = 211 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
