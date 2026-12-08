@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 351;
+inline constexpr uint16_t kProtocolVersion = 352;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -1554,6 +1554,9 @@ enum class ReliableKind : uint16_t {
     // can the pour filled travels as its own record (prop_save_data), not here. Never relayed; not pre-world.
     // CrematorFuelPayload.
     CrematorFuel = 349,
+    // CLIENT->HOST a clump its player's garbage gun fired (coop/props/garbage_gun_sync): its start and speed. The host makes
+    // the clump, which crosses as its own birth. Never relayed; not pre-world. GarbageShotPayload.
+    GarbageShot = 367,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -5643,6 +5646,13 @@ struct ExplosionSpawnPayload {
     uint32_t ignoreId;                   // per ignoreKind; 0 when none
 };
 static_assert(sizeof(ExplosionSpawnPayload) == 72, "ExplosionSpawnPayload must be 72 bytes");
+// A clump a client's garbage gun fired (GarbageShot): where it started and its speed.
+struct GarbageShotPayload {
+    float locX, locY, locZ;   // world cm
+    float velX, velY, velZ;   // cm/s
+};
+static_assert(sizeof(GarbageShotPayload) == 24, "GarbageShotPayload must be 24 bytes");
+
 static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
               "ExplosionSpawnPayload must fit in one reliable datagram");
 
