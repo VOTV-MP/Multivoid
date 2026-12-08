@@ -246,6 +246,7 @@
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
 #include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
 #include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle are the host's
+#include "coop/props/garbage_gun_sync.h"
 
 namespace coop::subsystems {
 
@@ -426,6 +427,7 @@ void Install(coop::net::Session& session) {
     coop::craft_sync::Install(&session);  // a workbench's crafting is the host's
     coop::detector_sync::Install(&session);  // a metal detector's beep and pulse, every player's
     coop::cremator_fuel::Install(&session);  // the cremator's fuel follows its own functions
+    coop::garbage_gun_sync::Install(&session);  // a client's garbage gun clump is made by the host
     // The shutdown install and the window title are called from the boot timeline directly, not
     // here: they must work before the local player is possessed, since a player may close the
     // window on the splash.
