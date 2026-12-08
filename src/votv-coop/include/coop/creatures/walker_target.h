@@ -8,8 +8,8 @@
 // rests, and the copy stops dead.
 
 // THE QUEUE. MarkPropElement can run off the game thread, so the subscriber does the one thing safe there: it rejects an
-// actor whose class is not the walker's by a pointer compare, then pushes (actor, eid) into a fixed queue under a leaf mutex
-// (no allocation; an overflow is said once). The game-thread tick drains it and claims. A queued actor that died or lost its
+// actor whose class is not the walker's by a pointer compare, then pushes (actor, eid) into a queue under a leaf mutex.
+// The game-thread tick swaps in a reusable buffer and claims. A queued actor that died or lost its
 // eid before the drain is skipped by the registry's reverse.
 // THE CLASS. While null, asked again on a class-set move and then each tick for the load window (class_reask::Latch), dropped
 // when its listing changes; the walkers alive at the resolve are claimed in one sweep, so none minted before it is missed.
@@ -60,6 +60,10 @@ uint8_t TargetOf(void* walker);
 // line is one; false for a null `fn` or one already subscribed. Game thread, in the order of the changes.
 using TargetChangedFn = void (*)(void* walker, uint8_t slot);
 bool SubscribeTargetChanged(TargetChangedFn fn);
+
+// A walker enters or leaves the held set. On removal the actor may be ending. Game thread.
+using HeldChangedFn = void (*)(void* walker, bool held);
+bool SubscribeHeldChanged(HeldChangedFn fn);
 
 // Told with the walker's pinned event graph while at least one walker is held, and with null when that stops (no walker held,
 // the graph unpinned or the session ended): a consumer's own hook on a native the walker's graph calls is armed exactly then,

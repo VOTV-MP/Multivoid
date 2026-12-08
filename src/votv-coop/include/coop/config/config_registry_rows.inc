@@ -346,6 +346,13 @@ CFG_FLAG(world_ragdoll_plush, "world.ragdoll_plush", "world", false, "VOTVCOOP_W
     "the next fall."))
 CFG_ROWFLAGS(world_ragdoll_plush, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_ragdoll_plush, L10N_MARK("Fallen players fall as the plush Kel"))
+// Read by the host alone, at each of the walker's gaze reads (coop/creatures/walker_gaze_host); replicated only so that a
+// change is announced to every player.
+CFG_FLAG(world_walker_any_gaze, "world.walker_any_gaze", "world", true, "VOTVCOOP_WORLD_WALKER_ANY_GAZE",
+    L10N_MARK("On: a walking mannequin stops while any player is looking at it. Off: only the player it is hunting can "
+    "stop it, as in single player. Applies at once."))
+CFG_ROWFLAGS(world_walker_any_gaze, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(world_walker_any_gaze, L10N_MARK("Any player's gaze stops a walking mannequin"))
 CFG_FLAG(net_allow_player_cheats, "net.allow_player_cheats", "net", false, "VOTVCOOP_NET_ALLOW_PLAYER_CHEATS",
     L10N_MARK("Let the players in this game use the host's cheat tools: spawn items, add or remove points and trigger "
     "events. Their requests are sent to the host, which checks and runs each one; the host's own tools are always its "

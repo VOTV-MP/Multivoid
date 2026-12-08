@@ -18,15 +18,15 @@ void Install(coop::net::Session& session) {
     coop::walker_brain::Install(session);  // a client's walker copy never thinks: the graph watch and its nav pawn made inert, from the load window on
     coop::walker_target::Install(session);  // the host: the subscription to the prop lane's eid mints, so a walker is claimed into the drive stream
     coop::walker_state_host::Install(session);  // the host: the walker's pose edge and its hunt go to the clients (the damping seam arms with the first held walker)
-    coop::walker_gaze_host::Install(session);  // the host: the walker's gaze reads answered with its client target's level (the gaze seams arm with the first client target)
-    coop::walker_gaze::Install(session);  // a client: its gaze on the walker that hunts it, sent as WalkerSeen
+    coop::walker_gaze_host::Install(session);  // the host: combine client viewer levels with its own view
+    coop::walker_gaze::Install(session);  // a client: report gaze changes for its bound copies
 }
 
 void Tick(coop::net::Session& session, bool isHost) {
     namespace PP = coop::dev::perf_probe;
     if (isHost) { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:walker_target"}; coop::walker_target::Tick(session); }  // HOST: the walkers born since the last tick are claimed into the drive stream (before the drive pump; an empty queue costs one atomic read)
     if (session.role() == coop::net::Role::Client) coop::walker_state_client::Tick();  // CLIENT: the walker copy's end of play is heard once the class resolves (one comparison after)
-    if (session.role() == coop::net::Role::Client) { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:walker_gaze"}; coop::walker_gaze::Tick(); }  // CLIENT: the gaze on each copy that hunts this player, judged each frame, sent on a change (one comparison while none does)
+    if (session.role() == coop::net::Role::Client) { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:walker_gaze"}; coop::walker_gaze::Tick(); }  // CLIENT: the gaze on each bound copy, sent on a change
 }
 
 void OnPeerWorldReady(int slot) {
@@ -44,7 +44,7 @@ void OnDisconnect() {
     coop::walker_state_host::OnDisconnect();  // the session the walker states went through, and the damping seam disarmed
     coop::walker_state_client::OnDisconnect();  // the walker states held for copies
     coop::walker_gaze_host::OnDisconnect();  // the levels clients sent, the refusals counted, and the gaze seams disarmed
-    coop::walker_gaze::OnDisconnect();  // the copies that hunted this player
+    coop::walker_gaze::OnDisconnect();  // the copies tracked for this player's gaze
 }
 
 }  // namespace coop::walker_lanes

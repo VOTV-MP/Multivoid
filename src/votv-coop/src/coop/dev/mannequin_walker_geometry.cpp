@@ -211,7 +211,8 @@ bool EnterRange(void* walker, const char* who, bool (*hunted)(void* walker)) {
     char what[96];
     std::snprintf(what, sizeof(what), "%s toward the walker", who);
     std::shared_ptr<DIR::BackgroundWalk> walk;
-    OnGameThread([&] { walk = DIR::StartBackgroundWalk(at, kStepReachCm, kWalkDeadlineS); });
+    // From here, never staged: a stand placed near the walker would skip the crossing of its range this walk is for.
+    OnGameThread([&] { walk = DIR::StartBackgroundWalk(at, kStepReachCm, kWalkDeadlineS, false, nullptr, false, true); });
     bool hunting = false;
     PS::WaitFor(what, kWalkWaitS, [&] {
         OnGameThread([&] { hunting = hunted(walker) && PlayerTo(walker) <= kInRangeCm; });
@@ -317,7 +318,7 @@ bool CloseUntilSeen(const std::function<void*()>& copyOf, bool (*seen)(void* cop
         // mesh's draw distance has frustum=1 and rendered=0 whatever the aim (an inference from two runs: not drawn at 116 m,
         // drawn at 69 m), so it shows only once the walk has closed in, and the walk is continuous for that.
         std::shared_ptr<DIR::BackgroundWalk> walk;
-        OnGameThread([&] { walk = DIR::StartBackgroundWalk(to, kCloseReachCm, kWalkDeadlineS); });
+        OnGameThread([&] { walk = DIR::StartBackgroundWalk(to, kCloseReachCm, kWalkDeadlineS, false, nullptr, false, true); });
         using Clock = std::chrono::steady_clock;
         const Clock::time_point legEnd = Clock::now() + std::chrono::seconds(kCloseLegS);
         bool                    sawIt = false, closeEnough = false, atShoulder = false;

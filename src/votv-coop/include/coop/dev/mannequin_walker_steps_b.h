@@ -19,6 +19,16 @@
 
 namespace coop::dev::mannequin_walker_drill::steps_b {
 
+inline constexpr unsigned kObserverSlot = 2;
+
+// The three-peer gaze check on walker B, while slot 1 is its target.
+bool StageGaze(void* walker, const std::string& key);
+bool HostGaze(void* walker);
+void RunObserver();
+
+// Evaluate the drill's pending world-state condition on the game thread.
+void TickGazeWait();
+
 // Steps 6, 5 and 7, the host's half, after step 4: `b` is walker B, whose target is the client. `clientFails` receives the failure
 // count the rejoined client reports.
 bool HostB(void* b, const std::string& keyB, int& clientFails);

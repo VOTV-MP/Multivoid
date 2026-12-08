@@ -135,6 +135,10 @@ void OnTargetChanged(void* walker, uint8_t slot) {
     SendState(walker, slot, -1, "target edge");
 }
 
+void OnHeldChanged(void* walker, bool held) {
+    if (held) SendState(walker, WT::TargetOf(walker), -1, "claim");
+}
+
 struct JoinCtx {
     int slot;
 };
@@ -152,6 +156,7 @@ void Install(coop::net::Session& session) {
     if (g_subscribed) return;
     g_subscribed = true;
     WT::SubscribeTargetChanged(&OnTargetChanged);
+    WT::SubscribeHeldChanged(&OnHeldChanged);
     WT::SubscribeGraph(&OnGraph);
 }
 

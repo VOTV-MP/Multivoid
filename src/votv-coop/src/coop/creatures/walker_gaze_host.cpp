@@ -4,12 +4,16 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/walker_gaze.h"
 #include "coop/creatures/walker_graph.h"
 #include "coop/creatures/walker_target.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/puppet_events.h"
+#include "coop/player/roster_ledger.h"
 #include "coop/player/slot_mask.h"
 
 #include "ue_wrap/actors/prop.h"
@@ -23,16 +27,17 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
-#include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace coop::walker_gaze_host {
 namespace {
 
 namespace E = ue_wrap::engine;
 namespace GT = ue_wrap::game_thread;
+namespace PL = coop::players;
 namespace R = ue_wrap::reflection;
 namespace UH = ue_wrap::ufunction_hook;
 namespace WG = coop::walker_graph;
@@ -43,22 +48,20 @@ namespace WT = coop::walker_target;
 UE_FACT_FN(kRowFrustum, "walker_gaze_host", L"bpCodeLib", L"isBoxInFrustum", Declared);
 UE_FACT_FN(kRowRendered, "walker_gaze_host", L"SkeletalMeshComponent", L"WasRecentlyRendered", Dispatch);
 
-// The host holds up to five walkers.
-constexpr size_t kMaxWalkers = 8;
-
-// One walker hunted by a client: its key (a message names it so), its target, and the level each slot last sent.
-// Only the target's slot is ever set, and a change of target clears them all.
+// A held walker and its client viewers. `claimed`: the slot's latest word is "seen". `seen`: a claim the host has admitted
+// (the sender alive, its puppet within reach). A claim not admitted yet is tried again at each of the sender's poses, because
+// a client sends a word only when its level changes: a claim refused once would otherwise never come back.
 struct Entry {
     void*              actor;
     int32_t            index;
     int32_t            serial;
     coop::net::WireKey key;
-    uint8_t            target;
-    coop::players::SlotMask seen;
+    PL::SlotMask       seen;
+    PL::SlotMask       claimed;
+    uint32_t           gazeReads;
 };
-Entry  g_entries[kMaxWalkers];
-size_t g_count = 0;
-bool   g_fullSaid = false;
+std::vector<Entry> g_entries;
+coop::net::Session* g_session = nullptr;
 
 // The hooks: installed once for the process, armed while an entry exists and the graph is pinned. `g_graph` is what each hook's
 // one pointer compare reads.
@@ -73,14 +76,10 @@ bool               g_hooked = false;
 bool               g_armed = false;
 bool               g_subscribed = false;
 
-// The gaze reads answered with a target's level, for the session: [dev], read by the walker drill (AnsweredReads).
-std::atomic<uint32_t> g_answered{0};
-
 // Why a word is refused: counted for the session and said once each.
-enum Reason : int { kNotTarget, kUnknownKey, kTooFar, kBadFlag, kReasons };
-const char* const kReasonText[kReasons] = {"the sender is not the walker's target", "no walker of that key is hunted by a client",
-                                           "the sender's puppet is out of reach of the walker or cannot be placed",
-                                           "the flag is not 0 or 1"};
+enum Reason : int { kInactiveSender, kUnknownKey, kTooFar, kBadPayload, kReasons };
+const char* const kReasonText[kReasons] = {"the sender is not a live, ready client", "no active walker has that key",
+                                          "the sender's puppet is out of reach or cannot be placed", "invalid key or flag"};
 uint32_t g_refused[kReasons];
 bool     g_said[kReasons];
 
@@ -96,7 +95,7 @@ constexpr uint64_t kLevelLogEveryMs = 1000;
 LevelLog g_levelLog[coop::players::kMaxPeers];
 
 // The changes held back for `slot`, written now with the level the slot's last change left. Called where the changes stop
-// coming (a target change, a leaver, the session's end), so a burst never ends with its last level unsaid.
+// coming, so a burst ends with its last level logged.
 void FlushLevel(uint8_t slot) {
     LevelLog& log = g_levelLog[slot];
     if (log.held == 0) return;
@@ -126,20 +125,28 @@ bool Alive(const Entry& e) {
 }
 
 Entry* Find(void* walker) {
-    for (size_t i = 0; i < g_count; ++i)
-        if (g_entries[i].actor == walker) return &g_entries[i];
+    for (Entry& e : g_entries)
+        if (e.actor == walker) return &e;
     return nullptr;
 }
 
 void Rearm();
 
 void Remove(Entry* e) {
-    *e = g_entries[--g_count];
+    *e = g_entries.back();
+    g_entries.pop_back();
     Rearm();
 }
 
-// Answer a gaze read of the walker `walker` with its target's level, if a client hunts it; any other read is left as the game
-// made it. `result` is the native's return slot, a one-byte bool.
+// The host's world.walker_any_gaze, followed through its subscription (the hooks read it on every gaze read).
+std::atomic<bool> g_anyGaze{true};
+void ResolveAnyGaze() {
+    g_anyGaze.store(coop::config::ResolveFlag(::coop::config_registry::rows::world_walker_any_gaze), std::memory_order_relaxed);
+}
+
+// Any gaze (the default): a client viewer makes both native reads true, and with none the game's read of the host's camera
+// stands. Hunted gaze only: while a client is the walker's target its level answers both reads, the host's camera included;
+// a host target, or none, leaves the game's own read.
 void Answer(void* walker) {
     Entry* e = Find(walker);
     void*  result = UH::CurrentResult();
@@ -148,13 +155,18 @@ void Answer(void* walker) {
         Remove(e);  // an entry that outlived its actor
         return;
     }
-    *static_cast<uint8_t*>(result) = e->seen.Has(e->target) ? 1 : 0;
-    g_answered.fetch_add(1, std::memory_order_relaxed);
+    if (g_anyGaze.load(std::memory_order_relaxed)) {
+        if (e->seen.Any()) *static_cast<uint8_t*>(result) = 1;
+    } else {
+        const uint8_t target = WT::TargetOf(walker);
+        if (target != PL::kPeerIdHost && target < PL::kMaxPeers) *static_cast<uint8_t*>(result) = e->seen.Has(target) ? 1 : 0;
+    }
+    ++e->gazeReads;
 }
 
 // The post hooks, game thread inside the engine's own calls. The first thing each does is one compare of the calling frame's
 // function with the walker's graph, which every other caller of the native fails: per call of any other caller that is the
-// frame read and the compare, and with no client hunting a walker the hooks are disarmed and the forwarder pays one load and a
+// frame read and the compare, and with no held walker the hooks are disarmed and the forwarder pays one load and a
 // branch.
 void OnFrustumPost(void* /*context*/, void* source, void* /*result*/) {
     const UH::CallerFrame frame = UH::CurrentCallerFrame();
@@ -180,12 +192,12 @@ void Disarm() {
     g_armed = false;
 }
 
-// Armed while a client hunts a held walker and the graph is pinned.
+// Armed while a walker is held and the graph is pinned.
 void Rearm() {
-    // The mannequin drill's red: the host never answers the walker's gaze reads with its target's, so they stay the host's own
+    // The mannequin drill's red: client levels do not reach the walker's gaze reads,
     // and the drill's stop step must FAIL.
     static const bool s_redNoRoute = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_gaze_route";
-    if (s_redNoRoute || g_count == 0 || !g_heldGraph || g_heldGraph != g_pinnedGraph || !g_hooked) {
+    if (s_redNoRoute || g_entries.empty() || !g_heldGraph || g_heldGraph != g_pinnedGraph || !g_hooked) {
         Disarm();
         return;
     }
@@ -235,54 +247,26 @@ void OnGraph(void* graph) {
     Rearm();
 }
 
-Entry* Make(void* walker) {
-    for (size_t i = 0; i < g_count;) {
-        if (Alive(g_entries[i])) ++i;
-        else g_entries[i] = g_entries[--g_count];
-    }
-    if (g_count >= kMaxWalkers) {
-        if (!g_fullSaid) {
-            g_fullSaid = true;
-            UE_LOGW("walker_gaze_host: %zu walkers are hunted by clients -- another is judged by the host's camera (said once)",
-                    kMaxWalkers);
-        }
-        return nullptr;
-    }
+void Add(void* walker) {
     const std::wstring key = ue_wrap::prop::GetKeyString(walker);
     if (key.empty()) {
         UE_LOGW("walker_gaze_host: walker %p has no key -- a client's gaze cannot be named for it", walker);
-        return nullptr;
-    }
-    Entry& e = g_entries[g_count++];
-    e = Entry{walker, R::InternalIndexOf(walker), 0, {}, WT::kNoTarget, {}};
-    e.serial = R::SlotSerial(e.index);
-    coop::net::WireKeyFromString(key, e.key);
-    return &e;
-}
-
-// The hunt changed or ended. A client's target makes (or keeps) the walker's entry with every level cleared; any other target,
-// the host's or none, and a walker that ended, drop it. `walker` may be dying: it is compared and never read through here.
-void OnTargetChanged(void* walker, uint8_t slot) {
-    FlushAllLevels();
-    Entry* e = Find(walker);
-    // An entry is the walker of its index and serial, not of its address: one whose actor ended and whose address a new walker
-    // took is dropped, so the new walker is made afresh with its own key, index and serial.
-    if (e && !Alive(*e)) {
-        Remove(e);
-        e = nullptr;
-    }
-    const bool client = slot != WT::kNoTarget && slot != 0 && slot < coop::players::kMaxPeers;
-    if (!client) {
-        if (e) Remove(e);
         return;
     }
-    if (!e) e = Make(walker);
-    if (!e) return;
-    e->target = slot;
-    e->seen.ClearAll();
-    UE_LOGI("walker_gaze_host: walker %p is hunted by client slot %d -- its gaze reads answer with that slot's level", walker,
-            static_cast<int>(slot));
+    Entry& e = g_entries.emplace_back();
+    e.actor = walker;
+    e.index = R::InternalIndexOf(walker);
+    e.serial = R::SlotSerial(e.index);
+    coop::net::WireKeyFromString(key, e.key);
     Rearm();
+}
+
+void OnHeldChanged(void* walker, bool held) {
+    if (held) {
+        Add(walker);
+    } else if (Entry* e = Find(walker)) {
+        Remove(e);
+    }
 }
 
 // An actor's place from its root in memory where the root is unattached, through the engine otherwise (as explosion_parking
@@ -291,7 +275,7 @@ bool Locate(void* actor, ue_wrap::FVector& out) {
     return E::TryGetRootLocationRaw(actor, out) || E::TryGetActorLocation(actor, out);
 }
 
-// A change of a slot's level, logged at most once a second per slot with the changes held back since (a target that toggles as
+// A change of a slot's level, logged at most once a second per slot with the changes held back since (a viewer that toggles as
 // fast as the lane carries costs the host one counter bump per word, not one log write).
 void LogLevel(uint8_t slot, bool seen, const coop::net::WireKey& key) {
     LevelLog&      log = g_levelLog[slot];
@@ -318,58 +302,123 @@ void Refuse(Reason why, uint8_t slot) {
     ++g_refused[why];
     if (g_said[why]) return;
     g_said[why] = true;
-    // A target's last word can cross the host's change of target on the wire: that is ordinary, so it is counted and said once
-    // as information, where every other reason is a warning.
-    if (why == kNotTarget) {
-        UE_LOGI("walker_gaze_host: a WalkerSeen from slot %d is refused: %s (counted, said once; a former target's word in "
-                "flight is ordinary)", static_cast<int>(slot), kReasonText[why]);
-        return;
-    }
     UE_LOGW("walker_gaze_host: a WalkerSeen from slot %d is refused: %s (counted, said once)", static_cast<int>(slot),
             kReasonText[why]);
+}
+
+bool ReadyClient(uint8_t slot) {
+    if (!g_session || slot == PL::kPeerIdHost || slot >= PL::kMaxPeers ||
+        !g_session->IsSlotConnected(slot) || !g_session->IsSlotWorldReady(slot)) return false;
+    const auto& row = coop::roster_ledger::Get(slot);
+    return row.occupied() && row.bornGeneration == g_session->peerGenerationForSlot(slot);
+}
+
+// Admit `slot`'s claim on `e` when its puppet is within reach. `say`: a refusal is counted (a word's first judgement); a retry
+// at a pose is quiet.
+void Admit(Entry& e, uint8_t slot, bool say) {
+    ue_wrap::FVector from{}, to{};
+    void* const body = WT::ClientBody(slot);
+    const float reach = coop::walker_gaze::kWalkerGazeReachCm;
+    bool near = body && Locate(body, from) && Locate(e.actor, to);
+    if (near) {
+        const float dx = from.X - to.X, dy = from.Y - to.Y, dz = from.Z - to.Z;
+        near = dx * dx + dy * dy + dz * dz <= reach * reach;
+    }
+    if (!near) {
+        if (say) Refuse(kTooFar, slot);
+        return;
+    }
+    e.seen.Set(slot);
+    LogLevel(slot, true, e.key);
+}
+
+// A death drops the slot's admitted levels and keeps its claims: the claims are admitted again at its first live pose.
+void OnLife(uint8_t slot, bool alive) {
+    if (alive || slot >= PL::kMaxPeers) return;
+    FlushLevel(slot);
+    for (Entry& e : g_entries) e.seen.Clear(slot);
+}
+
+// The sender's pose: each claim of it not admitted yet is tried again, from a live pose only.
+void OnPose(uint8_t slot, const coop::net::PoseSnapshot& pose) {
+    if (g_entries.empty() || slot >= PL::kMaxPeers || pose.healthFrac <= 0) return;
+    bool ready = false, asked = false;
+    for (Entry& e : g_entries) {
+        if (!e.claimed.Has(slot) || e.seen.Has(slot)) continue;
+        if (!asked) {
+            asked = true;
+            ready = ReadyClient(slot);
+        }
+        if (!ready) return;
+        if (Alive(e)) Admit(e, slot, false);
+    }
 }
 
 }  // namespace
 
 void Install(coop::net::Session& session) {
     UE_ASSERT_GAME_THREAD("walker_gaze_host::Install");
-    if (session.role() != coop::net::Role::Host || g_subscribed) return;
+    if (session.role() != coop::net::Role::Host) return;
+    g_session = &session;
+    if (g_subscribed) return;
     g_subscribed = true;
-    WT::SubscribeTargetChanged(&OnTargetChanged);
+    coop::config::Subscribe(::coop::config_registry::rows::world_walker_any_gaze, &ResolveAnyGaze);
+    ResolveAnyGaze();
+    WT::SubscribeHeldChanged(&OnHeldChanged);
     WT::SubscribeGraph(&OnGraph);
+    coop::puppet_events::AddLifeListener(&OnLife);
+    coop::puppet_events::AddPoseListener(&OnPose);
 }
 
 void OnSeen(const coop::net::WalkerSeenPayload& p, uint8_t senderSlot) {
-    if (p.seen > 1) return Refuse(kBadFlag, senderSlot);
+    if (p.seen > 1 || p.key.len == 0 || p.key.len > sizeof(p.key.data) || p._pad[0] || p._pad[1] || p._pad[2])
+        return Refuse(kBadPayload, senderSlot);
+    if (!ReadyClient(senderSlot)) return Refuse(kInactiveSender, senderSlot);
     Entry* e = nullptr;
-    for (size_t i = 0; i < g_count; ++i)
-        if (SameKey(g_entries[i].key, p.key)) {
-            e = &g_entries[i];
+    for (Entry& entry : g_entries)
+        if (SameKey(entry.key, p.key) && Alive(entry)) {
+            e = &entry;
             break;
         }
-    if (!e || !Alive(*e)) return Refuse(kUnknownKey, senderSlot);
-    if (e->target != senderSlot) return Refuse(kNotTarget, senderSlot);
-    // The walker was found by its key in this module's own table (fed by the target module's changes), so no lookup is reflected.
-    // A word that repeats the level held costs this one compare: the reach is read, from the sender's body and the walker, only
-    // for a word that changes the level, one read of the sender's distance each.
-    const bool     was = e->seen.Has(senderSlot);
-    if (was == (p.seen != 0)) return;
-    ue_wrap::FVector from{}, to{};
-    void* const      body = WT::ClientBody(senderSlot);
-    if (!body || !Locate(body, from) || !Locate(e->actor, to)) return Refuse(kTooFar, senderSlot);
-    const float dx = from.X - to.X, dy = from.Y - to.Y, dz = from.Z - to.Z;
-    if (std::sqrt(dx * dx + dy * dy + dz * dz) > kWalkerGazeReachCm) return Refuse(kTooFar, senderSlot);
-    if (p.seen) e->seen.Set(senderSlot);
-    else e->seen.Clear(senderSlot);
-    LogLevel(senderSlot, p.seen != 0, p.key);
+    if (!e) {
+        if (p.seen) Refuse(kUnknownKey, senderSlot);
+        return;
+    }
+    if (!p.seen) {
+        e->claimed.Clear(senderSlot);
+        if (!e->seen.Has(senderSlot)) return;
+        e->seen.Clear(senderSlot);
+        LogLevel(senderSlot, false, p.key);
+        return;
+    }
+    if (e->seen.Has(senderSlot)) return;
+    // The drill's red suppresses a non-target client's report so step 9 must fail.
+    static const bool s_redTargetOnly =
+        coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "no_other_viewer";
+    if (s_redTargetOnly && WT::TargetOf(e->actor) != senderSlot) return;
+    e->claimed.Set(senderSlot);
+    // A puppet not yet born, or dead on the host's copy, holds the claim for its first live pose (OnPose).
+    if (PL::Registry::Get().LifeOf(senderSlot) != PL::PuppetLife::Alive) return;
+    Admit(*e, senderSlot, true);
 }
 
-uint32_t AnsweredReads() { return g_answered.load(std::memory_order_relaxed); }
+bool SeenBy(void* walker, uint8_t slot) {
+    const Entry* e = Find(walker);
+    return e && slot < PL::kMaxPeers && e->seen.Has(slot);
+}
+
+uint32_t GazeReads(void* walker) {
+    const Entry* e = Find(walker);
+    return e ? e->gazeReads : 0;
+}
 
 void OnPeerLeft(uint8_t slot) {
     if (slot >= coop::players::kMaxPeers) return;
     FlushLevel(slot);
-    for (size_t i = 0; i < g_count; ++i) g_entries[i].seen.Clear(slot);
+    for (Entry& e : g_entries) {
+        e.seen.Clear(slot);
+        e.claimed.Clear(slot);
+    }
 }
 
 void OnDisconnect() {
@@ -381,9 +430,8 @@ void OnDisconnect() {
     }
     FlushAllLevels();
     for (LevelLog& l : g_levelLog) l = LevelLog{};
-    g_answered.store(0, std::memory_order_relaxed);
-    g_count = 0;
-    g_fullSaid = false;
+    g_session = nullptr;
+    g_entries.clear();
     g_heldGraph = nullptr;
     Disarm();
 }

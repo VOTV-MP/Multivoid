@@ -492,6 +492,9 @@ msgstr "[[An event with a level volume only arms it: walk in, or press Complete 
 msgid "Another player is using that item."
 msgstr "[[Another player is using that item.]]"
 
+msgid "Any player's gaze stops a walking mannequin"
+msgstr "[[Any player's gaze stops a walking mannequin]]"
+
 msgid "Appearance"
 msgstr "[[Appearance]]"
 
@@ -1277,6 +1280,9 @@ msgstr "[[Off: a fallen player falls in their own body. On: as the plush Kel, th
 
 msgid "Offline (seen before)"
 msgstr "[[Offline (seen before)]]"
+
+msgid "On: a walking mannequin stops while any player is looking at it. Off: only the player it is hunting can stop it, as in single player. Applies at once."
+msgstr "[[On: a walking mannequin stops while any player is looking at it. Off: only the player it is hunting can stop it, as in single player. Applies at once.]]"
 
 msgid "Online"
 msgstr "[[Online]]"

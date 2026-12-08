@@ -615,6 +615,10 @@ msgstr ""
 msgid "Another player is using that item."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Any player's gaze stops a walking mannequin"
+msgstr ""
+
 #: src/ui/dev_menu.cpp
 msgid "Appearance"
 msgstr ""
@@ -1635,6 +1639,10 @@ msgstr ""
 
 #: src/ui/admin_panel.cpp
 msgid "Offline (seen before)"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: a walking mannequin stops while any player is looking at it. Off: only the player it is hunting can stop it, as in single player. Applies at once."
 msgstr ""
 
 #: src/ui/admin_panel.cpp
