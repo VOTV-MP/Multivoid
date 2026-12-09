@@ -61,4 +61,18 @@ bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found);
 // The seconds between the detector's own beeps: `maxt`.
 float BeepIntervalSeconds(float powr, bool found);
 
+// Where the detector aims from and along: getLocation and getVector, its `vectorComponent`'s world place and forward when it
+// has one, else its own `location` and `vector`. False when neither reads. Game thread.
+bool ReadAim(void* comp, FVector& at, FVector& dir);
+
+// The game's own check run on `comp` from another aim: its `vectorComponent` cleared and its `location` and `vector` set, so
+// getLocation and getVector answer the aim given, and `active` set for the call; every field put back after. Its pulse,
+// beep and light are this machine's view of that detector. `out` is what the check wrote. Game thread.
+bool RunCheckAt(void* comp, const FVector& at, const FVector& dir, Check& out);
+
+// A check another machine ran, written into `comp` as the game's check writes its own: `powr`, `maxt`, `hitLoc` and
+// `hitNormal`; the beep's pitch, restarted when found; the light's glow by strength (blue with nothing found); the pulse at
+// the hit when found. The detector's own tick then beeps on `maxt` as after its own check. Game thread.
+bool ApplyCheck(void* comp, const Check& check);
+
 }  // namespace ue_wrap::metal_detector
