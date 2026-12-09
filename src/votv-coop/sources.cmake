@@ -347,6 +347,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/cremator_client_guard.cpp
     src/coop/interactables/laptop_sync.cpp
     src/coop/interactables/laptop_tab.cpp
+    src/coop/interactables/laptop_parts.cpp
     src/coop/interactables/portable_pc_lid.cpp
     src/coop/interactables/swinger_join_pose.cpp
     src/coop/interactables/laptop_buffer_sync.cpp

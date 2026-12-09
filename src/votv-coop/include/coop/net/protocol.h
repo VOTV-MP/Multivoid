@@ -1552,6 +1552,16 @@ enum class ReliableKind : uint16_t {
     // CrematorFuelPayload.
     CrematorFuel = 349,
 
+    // HOST->ALL the base PC's five cabled parts in one sample (coop/interactables/laptop_parts): each part's pose and
+    // its holder; to a joiner at its connect replay. Never relayed; not pre-world. LaptopEquipmentStatePayload.
+    LaptopEquipmentState = 540,
+    // CLIENT->HOST this client's grab, release or throw of one of the base PC's parts (coop/interactables/laptop_parts).
+    // Never relayed; not pre-world. LaptopEquipmentIntentPayload.
+    LaptopEquipmentIntent = 541,
+    // HOST->the asker: the answer to its latest part request, the part it now holds or none. Never relayed.
+    // LaptopEquipmentAnswerPayload.
+    LaptopEquipmentAnswer = 542,
+
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
     // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own
@@ -3288,6 +3298,29 @@ struct SwingerRestPosePayload {
     float   locX, locY, locZ;             // 12
     float   rotPitch, rotYaw, rotRoll;    // 12
 };
+
+inline constexpr uint8_t kLaptopEquipmentCount = 5;
+inline constexpr uint8_t kLaptopEquipmentFree = 0xff;
+struct LaptopEquipmentPose {
+    float x, y, z, pitch, yaw, roll;
+    uint8_t holder;
+};
+struct LaptopEquipmentStatePayload {
+    LaptopEquipmentPose parts[kLaptopEquipmentCount];
+};
+enum class LaptopEquipmentAction : uint8_t { Grab, Release, Throw };
+struct LaptopEquipmentIntentPayload {
+    uint16_t request;
+    uint8_t part;
+    LaptopEquipmentAction action;
+};
+struct LaptopEquipmentAnswerPayload {
+    uint16_t request;
+    uint8_t held;
+};
+static_assert(sizeof(LaptopEquipmentStatePayload) == 125);
+static_assert(sizeof(LaptopEquipmentIntentPayload) == 4);
+static_assert(sizeof(LaptopEquipmentAnswerPayload) == 3);
 static_assert(sizeof(SwingerRestPosePayload) == 56, "SwingerRestPosePayload must be 56 bytes");
 static_assert(sizeof(SwingerRestPosePayload) <= 256 - 20 - 8,
               "SwingerRestPosePayload must fit in one reliable datagram");

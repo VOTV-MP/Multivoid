@@ -36,6 +36,17 @@ balance and levels. The rows have no identity of their own to name, so holding t
 the sender's reach. The host asks exactly what the button asks, including the game's own
 asymmetry: the balance is tested against the row's unaccumulated price and charged the accumulated one.
 
+### The wired equipment
+
+The host simulates the case, keyboard, mouse, ZIP slot and speaker together. Their cables bind to
+the child actors' rigid roots and keep the game's joint frames and limits. The case connects to
+the stationary monitor mesh and the other four parts connect to the case. The host's own grab
+uses the native handle. A client asks the host to grab on its puppet's handle, release or throw
+the part. After checking the grab's reach and that the part is free, the host uses the puppet's
+synced view to drive the handle. Both players' handle targets keep the held part's cable socket
+within the joint's authored reach, while physics resolves the cables and collisions. Clients apply
+the group's poses together with physics disabled on the copies. `[RD]`
+
 ### The laptop's tab
 
 The base laptop and every portable PC show one widget whose tabs are a switcher. The peer holding the
@@ -229,6 +240,7 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | the balance | the host | one-way, absolute, on change |
 | a GPU mining rig's slots, GPUs, coolers, powered flag, points and heat | the host | on change, the points and heat alone at most once a second; a client's use of an item and its claim are intents the host judges |
 | the upgrade levels | the host | the struct whole, on change; a purchase is an intent |
+| the five wired equipment parts | the host | one snapshot on change with the poses and holders; client grabs, drops and throws are intents |
 | an order | the client names the row; the host performs and prices | an intent |
 | a coin gun sale | the client names the prop; the host prices, mints and destroys | an intent ahead of the destroy |
 | a device's floppy slot | the host | a 1 Hz digest-gated poll; a peer claims the outcome of its own insert or eject, and the host's canonical is the answer |
@@ -238,6 +250,8 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | Kind | Direction | Carries |
 |---|---|---|
 | `LaptopTabReport`, `LaptopTabState` | the claim holder to the host; the host to the other clients | the switcher's index |
+| `LaptopEquipmentState` | the host to world-ready clients | the pose and holder of all five parts |
+| `LaptopEquipmentIntent`, `LaptopEquipmentAnswer` | a client to the host; the host to the requester | a grab, release or throw by component index; the request's hold status |
 | `BalanceSync` | the host to all | the absolute balance |
 | `MinerState`, `MinerIntent` | the host to all, an answer to its asker alone; a client to the host | a rig's GPUs, slots, coolers, powered flag, points and heat, or the host's answer to an ask; a client's use of an item or its claim |
 | `UpgradeLevels` | the host to all | the eighteen levels, whole |
@@ -248,6 +262,9 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 | `FloppySlotState` | a peer to the host with a claim; the host to all with the canonical | one device's slot, or a set of them -- the server boxes' and the laptop's: the type, the writes, the rows and the save JSON, and the laptop's generation |
 
 ## Late join
+
+The host sends all five equipment poses and their holders when a joiner's world is ready. The
+joiner applies the latest snapshot once the laptop's child actors exist, including during a grab.
 
 The balance is sent to a joiner at connect. The delivery queue goes to a
 joiner as a reset and then every queued order, and the joiner ignores the queue's changes until that
@@ -284,6 +301,7 @@ an error line.
 | Concept | Files |
 |---|---|
 | the laptop's tab | `coop/interactables/laptop_tab` |
+| the laptop's loose equipment | `coop/interactables/laptop_parts`, `ue_wrap/devices/laptop_equipment` |
 | the GPU mining rig | `coop/props/miner_sync`, `ue_wrap/actors/miner`; `coop/dev/miner_drill` |
 | the floppy slot | `coop/interactables/floppy_slot_sync`, `coop/interactables/floppy_slot_eject_back`, `coop/interactables/floppy_slot_wire`, `coop/interactables/laptop_buffer_sync`, `ue_wrap/devices/floppy_slot`, `ue_wrap/devices/serverbox`, `ue_wrap/devices/laptop` |
 | the inbox | `coop/world/email_sync`, `ue_wrap/world/email`, `coop/session/join_seed` |

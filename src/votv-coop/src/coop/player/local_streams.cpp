@@ -32,6 +32,7 @@
 #include "coop/props/trash_collect_sync.h"
 
 #include "ue_wrap/devices/atv.h"
+#include "ue_wrap/devices/laptop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"   // IsActorRootBodyAtRest: a released swinger stops coasting
@@ -523,6 +524,8 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
         }
     }
     // A grab of a prop another peer's hold drives here is not this player's: it is let go, and nothing streams.
+    // The laptop lane publishes host physics for all five connected parts together.
+    if (ue_wrap::laptop::OwnsEquipmentActor(heldActor)) heldActor = nullptr;
     if (heldActor && heldActor == gs.grabbingActor && heldActor != g_lastHeldProp.Raw() &&
         !coop::prop_hold_claim::AdmitLocalGrab(local, heldActor))
         heldActor = nullptr;

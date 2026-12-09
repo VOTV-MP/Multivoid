@@ -25,6 +25,7 @@
 #include "coop/creatures/kerfus_state.h"  // HOST->CLIENT a Kerfus's on, charging and energy
 #include "coop/interactables/keypad_sync.h"
 #include "coop/interactables/laptop_tab.h"  // HOST->CLIENT the PC user's tab
+#include "coop/interactables/laptop_parts.h"
 #include "coop/world/power_panel.h"
 #include "coop/session/grants_sync.h"  // this machine's local dev grants, from the host
 #include "coop/player/stat_orders.h"  // an admin's orders to a player's stats and effects, and their answers
@@ -461,6 +462,30 @@ bool HandleStateEvent(net::Session& session,
                                   ? static_cast<uint8_t>(msg.senderPeerSlot)
                                   : static_cast<uint8_t>(0xFF);
         coop::laptop_tab::OnState(session, p, tslot);
+        break;
+    }
+    case net::ReliableKind::LaptopEquipmentState: {
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 ||
+            msg.payloadLen != sizeof(net::LaptopEquipmentStatePayload)) break;
+        net::LaptopEquipmentStatePayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::laptop_parts::OnState(p);
+        break;
+    }
+    case net::ReliableKind::LaptopEquipmentIntent: {
+        if (session.role() != net::Role::Host || msg.senderPeerSlot <= 0 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::LaptopEquipmentIntentPayload)) break;
+        net::LaptopEquipmentIntentPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::laptop_parts::OnIntent(session, static_cast<uint8_t>(msg.senderPeerSlot), p);
+        break;
+    }
+    case net::ReliableKind::LaptopEquipmentAnswer: {
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 ||
+            msg.payloadLen != sizeof(net::LaptopEquipmentAnswerPayload)) break;
+        net::LaptopEquipmentAnswerPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::laptop_parts::OnAnswer(p);
         break;
     }
     case net::ReliableKind::SwingerRestPose: {

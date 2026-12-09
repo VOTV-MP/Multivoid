@@ -50,6 +50,9 @@ bool GetComponentCenterOfMass(void* component, FVector& out);
 // one or the fields cannot be read (said once). Plain field reads, no UFunction: safe inside a native patch. Game thread.
 bool ConstraintActorsOf(void* constraint, void*& a1, void*& a2);
 
+// Bind an existing joint to two rigid bodies while keeping its authored local frames and profile.
+bool BindConstraintBodies(void* constraint, void* first, void* second);
+
 // Every primitive component the actor's Blueprint chain declares as a member (a component variable) that
 // simulates is stopped; returns how many were. For an actor driven from elsewhere, which must not also
 // simulate. The members are found once per class name, a Blueprint's layout being the same in every world.

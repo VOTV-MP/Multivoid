@@ -11,6 +11,8 @@
 #include <vector>
 #include <cstdint>
 
+namespace ue_wrap { class ParamFrame; }
+
 namespace ue_wrap::engine {
 
 bool ReleaseMainPlayerGrabIfHolding(void* localPlayer, void* actor);
@@ -46,6 +48,9 @@ bool ReadMainPlayerCameraLocation(void* mainPlayer, FVector& out);
 // held item's own from its list_weapons row (a mop, a lamp, a breather reach further). False on a dead
 // pawn or an unresolved field. Game thread.
 bool ReadMainPlayerArmLength(void* mainPlayer, float& out);
+
+// Run pickupObject with its checked use trace on a puppet whose look-at tick is disabled.
+bool CallMainPlayerPickupFromUseTrace(void* puppet, ParamFrame& pickup);
 
 // The AmainPlayer_C grab-state properties, read in one dispatch: grabbingActor and holdingActor
 // cover the two carry paths (the physics handle vs the chipPile/clump carry). False on a null or

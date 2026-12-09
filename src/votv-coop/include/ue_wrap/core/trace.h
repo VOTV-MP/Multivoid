@@ -14,6 +14,8 @@
 
 #include <cstdint>
 
+namespace ue_wrap { class ParamFrame; }
+
 namespace ue_wrap::trace {
 
 // Line trace start->end against the {WorldStatic, WorldDynamic} object set (the
@@ -39,6 +41,11 @@ struct Hit {
     FVector point{};
     FVector normal{};
 };
+
+// The player's useArm shape: a one-centimetre sphere on its interaction channel.
+// Copy the complete blocking hit into a Blueprint's hit-result parameter after checking the actor.
+bool WriteUseArmHit(void* player, const FVector& start, const FVector& end, void* actor,
+                    ParamFrame& frame, const wchar_t* param);
 
 // The same trace as LineBlockedStatDyn, over the object types `objectTypes[0..nTypes)` (EObjectTypeQuery
 // values, one byte each: 0 WorldStatic, 1 WorldDynamic, 2 Pawn, 3 PhysicsBody) and ignoring the actors

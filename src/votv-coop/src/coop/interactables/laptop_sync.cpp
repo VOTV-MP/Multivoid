@@ -1,6 +1,8 @@
 // coop/interactables/laptop_sync.cpp -- see coop/interactables/laptop_sync.h.
 
 #include "coop/interactables/laptop_sync.h"
+#include "coop/dev/laptop_part_drill.h"
+#include "coop/interactables/laptop_parts.h"
 
 #include "coop/interactables/portable_pc_lid.h"  // op 6 goes to the portable PC's lid lane
 #include "coop/net/latest_wins.h"
@@ -155,6 +157,8 @@ void Install(coop::net::Session* session) {
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
+    coop::laptop_parts::Tick(*s);
+    coop::dev::laptop_part_drill::Tick(*s);
     const uint64_t now = NowMs();
     if (now < g_nextPoll) return;
     g_nextPoll = now + kPollMs;
@@ -250,6 +254,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return;
     if (!L::EnsureResolved() || !L::Instance()) return;
+    coop::laptop_parts::SendJoinState(*s, peerSlot);
     // The target, not the laptop's state: while a replay runs, isOpened still holds the value it leaves. MTA sends a
     // joiner a moving object's animation with its progress
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CEntityAddPacket.cpp:255-260), which the joiner
@@ -299,6 +304,8 @@ bool Settled(bool& opened) {
 }
 
 void OnDisconnect() {
+    coop::laptop_parts::OnDisconnect();
+    coop::dev::laptop_part_drill::OnDisconnect();
     g_havePrev = false;
     g_prevOpened = false;
     g_nextPoll = 0;

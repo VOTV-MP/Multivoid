@@ -27,6 +27,15 @@ bool EnsureResolved();
 // The single placed stationary laptop (cached ptr + IsLiveByIndex re-check).
 void* Instance();
 
+// The loose props whose transforms laptop_C owns in getPCPartsData.
+enum class EquipmentPart : uint8_t { Case, Keyboard, Mouse, ZipSlot, Speaker, Count };
+void* EquipmentActor(EquipmentPart part);
+bool OwnsEquipmentActor(void* actor);
+
+// Connect the cable joints to the rigid bodies and constrain their host-side grab targets.
+bool BindEquipmentCables();
+void EndEquipmentCableDrive();
+
 // The actor the laptop's interface is shown on: the laptop itself, or a portable PC a player works it through as
 // its remote terminal (the interface widget's nearestActor, which each writes as a player enters it); null before
 // any has. Game thread.
