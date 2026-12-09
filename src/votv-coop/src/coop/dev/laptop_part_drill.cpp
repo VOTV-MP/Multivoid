@@ -4,6 +4,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/director/input_stub.h"
 #include "coop/dev/director/routes.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -28,7 +29,7 @@
 #include <cmath>
 #include <memory>
 #include <optional>
-#include <sstream>
+#include <string_view>
 
 namespace coop::dev::laptop_part_drill {
 namespace {
@@ -44,22 +45,36 @@ constexpr int kParts = static_cast<int>(EquipmentPart::Count);
 constexpr float kMovedCm = 15.f;
 constexpr float kCableToleranceCm = 25.f;
 constexpr float kLayoutToleranceCm = 25.f;
+constexpr float kClientGrabReachCm = 150.f;
+constexpr float kPullRunoutCm = 100.f;
+constexpr float kThrowSpeedCmS = 150.f;
+D::InputStub g_firePress{L"InpActEvt_fire_K2Node_InputActionEvent_58"};
 
-enum class Phase { Idle, WaitWorld, WaitObserver, Walking, Aiming, WaitGrab, Moving, WaitRelease, WaitResult, Observe, Finished };
+enum class Phase {
+    Idle, WaitWorld, WaitObserver, Walking, Aiming, WaitGrab, WaitDrive, Moving, Throwing, WaitRelease, WaitResult,
+    Observe, Finished
+};
 struct Run {
     Phase phase = Phase::Idle;
     int leg = 0;
     bool hostHolds = false;
+    bool throwHeld = false;
     std::optional<EquipmentPart> cable;
+    std::optional<EquipmentPart> movePart;
     int observerSender = -1;
     Clock::time_point deadline{};
     Clock::time_point pullDeadline{};
     std::shared_ptr<D::BackgroundWalk> walk;
     std::optional<D::AimedGrab> grab;
+    ue_wrap::FVector grabOrigin{};
     ue_wrap::FVector heldAt{};
     ue_wrap::FVector observedAt{};
     bool sawMovement = false;
     bool sawDrive = false;
+    bool aimAnnounced = false;
+    bool aimAcknowledged = false;
+    bool mirrorSawHold = false;
+    bool checkedReleaseLayout = false;
     float greatestCableCm = 0.f;
 };
 Run g_run;
@@ -78,7 +93,7 @@ const uint8_t* ProbeStruct(void* cls, const uint8_t* data, const wchar_t* name, 
     return type ? data + offset : nullptr;
 }
 
-int LegCount() { return g_run.cable ? 1 : kParts; }
+int LegCount() { return g_run.cable || g_run.throwHeld || g_run.movePart ? 1 : kParts; }
 
 ue_wrap::FVector WorldPoint(const ue_wrap::FTransform& transform, const ue_wrap::FVector& point) {
     const ue_wrap::FVector p{point.X * transform.SX, point.Y * transform.SY, point.Z * transform.SZ};
@@ -144,8 +159,13 @@ void Finish(Outcome outcome, const char* reason) {
     rig_verdict::Say(kTag, outcome, "leg %d -- %s", g_run.leg, reason);
 }
 
+EquipmentPart PartIndex() {
+    if (g_run.throwHeld) return EquipmentPart::Mouse;
+    return g_run.cable.value_or(g_run.movePart.value_or(static_cast<EquipmentPart>(g_run.leg)));
+}
+
 void* Part() {
-    return ue_wrap::laptop::EquipmentActor(g_run.cable.value_or(static_cast<EquipmentPart>(g_run.leg)));
+    return ue_wrap::laptop::EquipmentActor(PartIndex());
 }
 
 float DistanceSquared(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
@@ -155,35 +175,26 @@ float DistanceSquared(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return dx * dx + dy * dy + dz * dz;
 }
 
-bool MarkHolderEquipment() {
-    std::ostringstream sample;
-    for (int i = 0; i < kParts; ++i) {
-        const auto part = static_cast<EquipmentPart>(i);
-        ue_wrap::FVector at{};
-        CableMeasure cable;
-        if (!E::TryGetActorLocation(ue_wrap::laptop::EquipmentActor(part), at) || !MeasureCable(part, cable))
-            return false;
-        sample << at.X << ' ' << at.Y << ' ' << at.Z << ' ' << cable.length << ' ';
-    }
-    P::Mark(Signal("equipment").c_str(), sample.str());
+bool SawThrow(void* part) {
+    ue_wrap::FVector linear{}, angular{};
+    if (!E::GetActorRootPhysicsVelocity(part, linear, angular)) return false;
+    const float speed = std::hypot(linear.X, linear.Y);
+    if (speed < kThrowSpeedCmS) return false;
+    UE_LOGI("laptop_part_drill: fire input released the mouse at %.1f cm/s horizontally", speed);
     return true;
 }
 
-Outcome CheckEquipmentParity() {
-    std::string sample;
-    if (!P::Peek(Signal("equipment").c_str(), sample)) return Outcome::Invalid;
-    std::istringstream values(sample);
+Outcome CheckEquipmentParity(const net::LaptopEquipmentStatePayload& state) {
     for (int i = 0; i < kParts; ++i) {
         const auto part = static_cast<EquipmentPart>(i);
-        ue_wrap::FVector holder{}, observer{};
-        float holderCable{};
+        const auto& pose = state.parts[i];
+        ue_wrap::FVector observer{};
         CableMeasure cable;
-        if (!(values >> holder.X >> holder.Y >> holder.Z >> holderCable) ||
-            !E::TryGetActorLocation(ue_wrap::laptop::EquipmentActor(part), observer) || !MeasureCable(part, cable))
+        if (!E::TryGetActorLocation(ue_wrap::laptop::EquipmentActor(part), observer) || !MeasureCable(part, cable))
             return Outcome::Invalid;
-        const float error = std::sqrt(DistanceSquared(holder, observer));
-        UE_LOGI("[PC-CABLE-DRILL] leg %d part %d position error %.1f cm, cable length held %.1f observed %.1f limit %.1f cm",
-                g_run.leg, i, error, holderCable, cable.length, cable.limit);
+        const float error = std::sqrt(DistanceSquared({pose.x, pose.y, pose.z}, observer));
+        UE_LOGI("[PC-CABLE-DRILL] leg %d part %d release snapshot position error %.1f cm, cable %.1f cm, limit %.1f cm",
+                g_run.leg, i, error, cable.length, cable.limit);
         if (error > kLayoutToleranceCm || cable.length > cable.limit + kCableToleranceCm)
             return Outcome::Fail;
     }
@@ -193,16 +204,14 @@ Outcome CheckEquipmentParity() {
 void BeginLeg(bool host) {
     if (g_run.leg == LegCount()) return;
     g_run.sawDrive = false;
+    g_run.aimAnnounced = false;
+    g_run.aimAcknowledged = false;
     g_run.greatestCableCm = 0.f;
     g_run.pullDeadline = {};
     const bool holder = host == g_run.hostHolds;
     if (holder) {
         Step(Phase::WaitObserver);
     } else {
-        if (!E::TryGetActorLocation(Part(), g_run.observedAt)) {
-            Finish(Outcome::Invalid, "the observer could not read the part before the grab");
-            return;
-        }
         g_run.sawMovement = false;
         g_run.observerSender = host ? 1 : 0;
         Step(Phase::Observe);
@@ -215,14 +224,43 @@ bool WalkWithPart(void* player, void* part) {
     if (!E::TryGetActorLocation(player, playerAt) || !E::TryGetActorLocation(part, g_run.heldAt)) return false;
     CableMeasure cable;
     if (g_run.cable && !MeasurePull(cable)) return false;
+    const auto eye = E::GetCameraLocation();
+    const float ring = cable.limit + kClientGrabReachCm + kPullRunoutCm;
     const auto stands = g_run.cable
-        ? D::ReachableStandpoints(player, cable.mount, cable.limit + 240.f, 12, 35.f)
-        : D::ReachableStandpoints(player, playerAt, 160.f, 8, 35.f);
+        ? D::ReachableStandpoints(player, cable.mount, ring, 24, 25.f)
+        : D::ReachableStandpoints(player, playerAt, 160.f, 24, 28.f);
     const auto goal = std::find_if(stands.begin(), stands.end(), [&](const auto& at) {
-        return g_run.cable || ue_wrap::trace::LineBlockedStatDyn(player, playerAt, at) == 0;
+        if (!g_run.cable) {
+            const float x = at.X - playerAt.X;
+            const float y = at.Y - playerAt.Y;
+            const float outward = x * (playerAt.X - g_run.grabOrigin.X) + y * (playerAt.Y - g_run.grabOrigin.Y);
+            if (outward <= 0.f || ue_wrap::trace::LineBlockedStatDyn(player, playerAt, at) != 0) return false;
+
+            // The other peer can stand next to the grabber. Check for pawns on the exit path
+            // past the starting capsule, where they can block the director's destination.
+            const float step = 45.f / std::hypot(x, y);
+            const ue_wrap::FVector start{playerAt.X + x*step, playerAt.Y + y*step, playerAt.Z};
+            const uint8_t objects[] = {2};
+            void* ignore[] = {player};
+            ue_wrap::trace::Hit hit{};
+            return ue_wrap::trace::LineHitForObjects(player, start, at, objects, 1, ignore, 1, &hit) && !hit.blocked;
+        }
+
+        // Stay on the grabber's side of the desk and leave room for the body to follow the cable.
+        const float x = at.X - cable.mount.X;
+        const float y = at.Y - cable.mount.Y;
+        if (x * (eye.X - cable.mount.X) + y * (eye.Y - cable.mount.Y) <= 0.f) return false;
+        const float fraction = (cable.limit + kCableToleranceCm) / std::hypot(x, y);
+        const ue_wrap::FVector end{cable.mount.X + x*fraction, cable.mount.Y + y*fraction, g_run.heldAt.Z + 25.f};
+        const uint8_t objects[] = {0, 1};
+        void* ignore[] = {part};
+        ue_wrap::trace::Hit hit{};
+        return ue_wrap::trace::LineHitForObjects(player, g_run.heldAt, end, objects, 2, ignore, 1, &hit) && !hit.blocked;
     });
     if (goal == stands.end()) return false;
-    g_run.walk = D::StartBackgroundWalk(*goal, 35.f, 30, true, part);
+    if (g_run.cable)
+        UE_LOGI("[PC-CABLE-DRILL] walking to (%.0f,%.0f,%.0f) on the %.0f cm pull ring", goal->X, goal->Y, goal->Z, ring);
+    g_run.walk = D::StartBackgroundWalk(*goal, g_run.cable ? 25.f : 28.f, 30, true, part);
     return true;
 }
 
@@ -266,16 +304,25 @@ void Tick(net::Session& session) {
             return;
         }
         g_run.hostHolds = Mode().starts_with("host");
+        g_run.throwHeld = Mode() == "host-throw" || Mode() == "client-throw";
         if (Mode().ends_with("-case")) g_run.cable = EquipmentPart::Case;
         if (Mode().ends_with("-zip")) g_run.cable = EquipmentPart::ZipSlot;
+        constexpr std::string_view kPartsByName[] = {"case-carry", "keyboard", "mouse", "zip-carry", "speaker"};
+        static_assert(std::size(kPartsByName) == kParts);
+        for (int i = 0; i < kParts; ++i) {
+            if (Mode() == std::string(g_run.hostHolds ? "host-" : "client-") + std::string(kPartsByName[i]))
+                g_run.movePart = static_cast<EquipmentPart>(i);
+        }
         if (Mode() != "host" && Mode() != "client" &&
-            Mode() != "host-case" && Mode() != "client-case" && Mode() != "host-zip" && Mode() != "client-zip") {
+            Mode() != "host-case" && Mode() != "client-case" && Mode() != "host-zip" && Mode() != "client-zip" &&
+            !g_run.throwHeld && !g_run.movePart) {
             Finish(Outcome::Invalid, "unknown equipment drill mode");
             return;
         }
-        Step(Phase::WaitWorld);
+        g_run.phase = Phase::WaitWorld;
     }
-    if (g_run.phase == Phase::WaitWorld && player && session.connected() && Ready(session, host) && Part()) {
+    if (g_run.phase == Phase::WaitWorld) {
+        if (!player || !session.connected() || !Ready(session, host) || !Part()) return;
         BeginLeg(host);
     }
 
@@ -286,8 +333,10 @@ void Tick(net::Session& session) {
         return;
     }
     if (g_run.leg == LegCount()) {
-        if (host) Finish(Outcome::Pass, g_run.cable ? "both peers saw the cable hold and the part release"
-                                                    : "both peers saw every part move and release");
+        if (host) Finish(Outcome::Pass, g_run.throwHeld ? "fire input launched the mouse and both peers saw it release" :
+                         g_run.cable ? "both peers saw the cable hold and the part release" :
+                         g_run.movePart ? "both peers saw the selected part move and release" :
+                                          "both peers saw every part move and release");
         else g_run.phase = Phase::Finished;
         return;
     }
@@ -314,6 +363,10 @@ void Tick(net::Session& session) {
             break;
         }
         g_run.walk.reset();
+        if (!E::TryGetActorLocation(part, g_run.grabOrigin)) {
+            Finish(Outcome::Invalid, "the part's position could not be read before the grab");
+            break;
+        }
         g_run.grab.emplace(player, part);
         if (!host) g_run.grab->HoldAtAim();
         Step(Phase::Aiming);
@@ -321,6 +374,15 @@ void Tick(net::Session& session) {
     case Phase::Aiming: {
         const D::GrabState state = g_run.grab->Tick();
         if (!host && g_run.grab->Aimed()) {
+            if (!g_run.aimAnnounced) {
+                P::Mark(Signal("aimed").c_str());
+                g_run.aimAnnounced = true;
+            }
+            if (!P::Peek(Signal("aim-ready").c_str(), mark)) break;
+            if (E::ReadMainPlayerHitActor(player) != part) {
+                Finish(Outcome::Invalid, "the client's aim no longer reaches the equipment");
+                break;
+            }
             if (!D::CallOnPlayer(player, L"InpActEvt_use_K2Node_InputActionEvent_41") ||
                 !D::CallOnPlayer(player, L"InpActEvt_use_K2Node_InputActionEvent_42")) {
                 Finish(Outcome::Invalid, "could not fire the client's use input");
@@ -346,6 +408,14 @@ void Tick(net::Session& session) {
                 Finish(Outcome::Fail, "the host did not accept the client's native grab input");
             break;
         }
+        if (g_run.throwHeld) {
+            Step(Phase::Throwing);
+            break;
+        }
+        Step(Phase::WaitDrive);
+        [[fallthrough]];
+    case Phase::WaitDrive:
+        if (!g_run.cable && !P::Peek(Signal("held").c_str(), mark)) break;
         if (!WalkWithPart(player, part)) {
             Finish(Outcome::Invalid, "could not find a route away from the desk while holding the part");
             break;
@@ -373,18 +443,19 @@ void Tick(net::Session& session) {
                 break;
             }
             if (walkState == 1) {
-                // Walking can finish while the grab still points back at the desk. Pull away
-                // from the mount at the destination before checking the physical limit.
+                // Face the desk from beyond the cable plus grab reach. The player's target
+                // stays on this side of the desk while the cable holds the part back.
                 const auto eye = E::GetCameraLocation();
                 const float eyeDistance = std::sqrt(DistanceSquared(eye, cable.mount));
                 if (g_run.pullDeadline == Clock::time_point{}) {
-                    E::SetControlRotation(E::GetController(player), D::LookAt(cable.mount, eye));
+                    const ue_wrap::FVector aim{cable.mount.X, cable.mount.Y, eye.Z};
+                    E::SetControlRotation(E::GetController(player), D::LookAt(eye, aim));
                     g_run.pullDeadline = Clock::now() + std::chrono::seconds(3);
                     break;
                 }
                 E::MainPlayerGrabState grab{};
                 const bool gotReach = !host || E::ReadMainPlayerGrabState(player, grab);
-                const float reach = host ? grab.grabLen : 150.f;
+                const float reach = host ? grab.grabLen : kClientGrabReachCm;
                 if (!gotReach || eyeDistance - reach <= cable.limit + kCableToleranceCm ||
                     cable.length < cable.limit - kCableToleranceCm) {
                     if (Clock::now() < g_run.pullDeadline) break;
@@ -396,10 +467,12 @@ void Tick(net::Session& session) {
             }
         }
         if (walkState == 0) break;
-        if (walkState != 1 || (!g_run.cable && DistanceSquared(at, g_run.heldAt) < kMovedCm * kMovedCm)) {
-            Finish(Outcome::Invalid, "the carry walk did not move the held part to its destination");
+        if (walkState != 1) {
+            Finish(Outcome::Invalid, "the carry walk did not reach its destination");
             break;
         }
+        if (!g_run.cable && (DistanceSquared(at, g_run.heldAt) < kMovedCm * kMovedCm ||
+                            !P::Peek(Signal("moved").c_str(), mark))) break;
         // Let the held body's momentum settle before the drop so it stays reachable for the next player.
         ue_wrap::FVector linear{}, angular{};
         if (host && !E::GetActorRootPhysicsVelocity(part, linear, angular)) {
@@ -409,7 +482,7 @@ void Tick(net::Session& session) {
         if (DistanceSquared(linear, {}) > 35.f * 35.f) break;
         if (g_run.cable) {
             CableMeasure cable;
-            if (!MeasurePull(cable) || !MarkHolderEquipment()) {
+            if (!MeasurePull(cable)) {
                 Finish(Outcome::Invalid, "could not sample the equipment at the end of the walk");
                 break;
             }
@@ -427,8 +500,30 @@ void Tick(net::Session& session) {
         Step(Phase::WaitRelease);
         break;
     }
+    case Phase::Throwing: {
+        if (!P::Peek(Signal("held").c_str(), mark)) break;
+        if (host) {
+            ue_wrap::FVector linear{}, angular{};
+            if (!E::GetActorRootPhysicsVelocity(part, linear, angular)) {
+                Finish(Outcome::Invalid, "could not read the mouse velocity before firing");
+                break;
+            }
+            if (DistanceSquared(linear, {}) > 35.f * 35.f) break;
+        }
+        if (!D::PressInputEvent(player, g_firePress)) {
+            Finish(Outcome::Invalid, "could not press the native fire input");
+            break;
+        }
+        Step(Phase::WaitRelease);
+        break;
+    }
     case Phase::WaitRelease:
         if (host ? D::Grabbing(player) == part : laptop_parts::HolderOf(part) == 1) break;
+        if (!host && g_run.cable && !g_run.checkedReleaseLayout) break;
+        if (host && g_run.throwHeld && !SawThrow(part)) {
+            Finish(Outcome::Fail, "the host's fire input released the mouse without launching it");
+            break;
+        }
         P::Mark(Signal("released").c_str());
         Step(Phase::WaitResult);
         break;
@@ -439,9 +534,24 @@ void Tick(net::Session& session) {
         break;
     case Phase::Observe: {
         ue_wrap::FVector at{};
+        // The pose and use input travel on separate streams. Hold the bot's aim until the
+        // host has a trace to the same part, then let the client press its normal use key.
+        if (host && !g_run.aimAcknowledged && P::Peek(Signal("aimed").c_str(), mark) &&
+            laptop_parts::ClientUseTraceHitsPart(1, static_cast<uint8_t>(PartIndex()))) {
+            P::Mark(Signal("aim-ready").c_str());
+            g_run.aimAcknowledged = true;
+        }
         const bool held = laptop_parts::HolderOf(part) == g_run.observerSender;
-        if (held && !g_run.sawDrive)
+        if (held && !g_run.sawDrive) {
             UE_LOGI("laptop_part_drill: leg %d saw the part held by slot %d", g_run.leg, g_run.observerSender);
+            if (!g_run.cable) {
+                if (!E::TryGetActorLocation(part, g_run.observedAt)) {
+                    Finish(Outcome::Invalid, "the observer could not sample the held part");
+                    break;
+                }
+                P::Mark(Signal("held").c_str());
+            }
+        }
         g_run.sawDrive |= held;
         if (g_run.cable && held) {
             CableMeasure cable;
@@ -456,21 +566,23 @@ void Tick(net::Session& session) {
                 break;
             }
         }
-        if (!g_run.sawMovement && held && E::TryGetActorLocation(part, at))
+        if (!g_run.cable && !g_run.throwHeld && !g_run.sawMovement && held && E::TryGetActorLocation(part, at)) {
             g_run.sawMovement = DistanceSquared(at, g_run.observedAt) >= kMovedCm * kMovedCm;
-        if (!P::Peek(Signal("released").c_str(), mark) || held) break;
-        if (!g_run.sawDrive || (!g_run.cable && !g_run.sawMovement)) {
-            Finish(Outcome::Fail, "the observer did not see the part held and moved");
-            break;
+            if (g_run.sawMovement) P::Mark(Signal("moved").c_str());
         }
-        if (g_run.cable) {
-            const Outcome parity = CheckEquipmentParity();
-            if (parity != Outcome::Pass) {
-                Finish(parity, parity == Outcome::Fail ? "the equipment layouts disagreed after the pull"
-                                                      : "could not compare the equipment layouts");
+        if (host && g_run.throwHeld && g_run.sawDrive && !held && !g_run.sawMovement) {
+            g_run.sawMovement = SawThrow(part);
+            if (!g_run.sawMovement) {
+                Finish(Outcome::Fail, "the client's fire input released the mouse without launching it");
                 break;
             }
         }
+        if (!P::Peek(Signal("released").c_str(), mark) || held) break;
+        if (!g_run.sawDrive || (!g_run.cable && !g_run.throwHeld && !g_run.sawMovement)) {
+            Finish(Outcome::Fail, "the observer did not see the part held and moved");
+            break;
+        }
+        if (!host && g_run.cable && !g_run.checkedReleaseLayout) break;
         P::Mark(Signal("seen").c_str());
         UE_LOGI("laptop_part_drill: leg %d saw the part held and released by slot %d",
                 g_run.leg, g_run.observerSender);
@@ -481,6 +593,23 @@ void Tick(net::Session& session) {
     default:
         break;
     }
+}
+
+void OnLayoutApplied(const net::LaptopEquipmentStatePayload& state) {
+    if (!g_run.cable || g_run.phase == Phase::WaitWorld || g_run.phase == Phase::Finished || g_run.checkedReleaseLayout)
+        return;
+    const auto& held = state.parts[static_cast<int>(*g_run.cable)];
+    if (held.holder == (g_run.hostHolds ? 0 : 1)) g_run.mirrorSawHold = true;
+    if (!g_run.mirrorSawHold || held.holder != net::kLaptopEquipmentFree) return;
+
+    // Compare the host's release snapshot with the transforms it just set on the client.
+    const Outcome parity = CheckEquipmentParity(state);
+    if (parity != Outcome::Pass) {
+        Finish(parity, parity == Outcome::Fail ? "the client differed from the host's release snapshot"
+                                               : "could not compare the applied release snapshot");
+        return;
+    }
+    g_run.checkedReleaseLayout = true;
 }
 
 void OnDisconnect() {

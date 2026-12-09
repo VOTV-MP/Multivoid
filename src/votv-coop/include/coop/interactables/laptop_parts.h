@@ -25,5 +25,6 @@ bool ClientThrow(net::Session& session);
 bool ClientHasRequestedHold();
 bool ClientHasLayout();
 int HolderOf(void* actor);
+bool ClientUseTraceHitsPart(uint8_t slot, uint8_t part);
 
 }  // namespace coop::laptop_parts

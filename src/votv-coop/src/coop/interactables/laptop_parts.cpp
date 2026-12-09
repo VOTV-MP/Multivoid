@@ -1,4 +1,5 @@
 #include "coop/interactables/laptop_parts.h"
+#include "coop/dev/laptop_part_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -218,6 +219,12 @@ void Answer(net::Session& s, uint8_t slot, uint16_t request, bool held) {
     s.SendReliableToSlot(slot, net::ReliableKind::LaptopEquipmentAnswer, &answer, sizeof(answer));
 }
 
+bool WritePickupHit(RemotePlayer& remote, const FVector& eye, void* actor, ue_wrap::ParamFrame& params) {
+    const FVector aim = remote.GetLatestAimDirection();
+    const FVector end{eye.X + aim.X*kBaseArmCm, eye.Y + aim.Y*kBaseArmCm, eye.Z + aim.Z*kBaseArmCm};
+    return ue_wrap::trace::WriteUseArmHit(remote.GetActor(), eye, end, actor, params, L"hitResult");
+}
+
 const char* RefusalToStartHold(net::Session& s, uint8_t slot, Hold& hold, uint8_t part) {
     auto* const remote = LivePuppet(s, slot);
     void* const actor = Part(part);
@@ -236,12 +243,9 @@ const char* RefusalToStartHold(net::Session& s, uint8_t slot, Hold& hold, uint8_
         E::ReadPhysicsHandleGrabbedComponent(handle) || !E::ReadMainPlayerCameraLocation(pawn, eye) ||
         !E::TryGetActorRotation(actor, rot)) return "the puppet's grab setup is unavailable";
 
-    const FVector aim = remote->GetLatestAimDirection();
-    const FVector end{eye.X + aim.X*kBaseArmCm, eye.Y + aim.Y*kBaseArmCm, eye.Z + aim.Z*kBaseArmCm};
-
     const auto pickup = ue_wrap::facts::Resolve(kPickup);
     ue_wrap::ParamFrame params(pickup.Fn());
-    if (!ue_wrap::trace::WriteUseArmHit(pawn, eye, end, actor, params, L"hitResult"))
+    if (!WritePickupHit(*remote, eye, actor, params))
         return "the part is outside the host's use trace";
     if (!E::CallMainPlayerPickupFromUseTrace(pawn, params) ||
         E::ReadPhysicsHandleGrabbedComponent(handle) != body) {
@@ -355,6 +359,7 @@ void Tick(net::Session& s) {
                 UE_LOGI("laptop_parts: applied initial equipment layout %016llx", LayoutDigest(g_pendingState));
             g_appliedState = true;
             g_haveState = false;
+            coop::dev::laptop_part_drill::OnLayoutApplied(g_pendingState);
         }
         return;
     }
@@ -447,6 +452,17 @@ bool ClientThrow(net::Session& s) {
 bool ClientHasRequestedHold() { return g_pending || g_confirmed != kFree; }
 
 bool ClientHasLayout() { return g_appliedState; }
+
+bool ClientUseTraceHitsPart(uint8_t slot, uint8_t part) {
+    auto* remote = players::Registry::Get().Puppet(slot);
+    void* actor = Part(part);
+    FVector eye{};
+    if (!remote || !remote->valid() || !remote->HasPose() || !actor ||
+        !E::ReadMainPlayerCameraLocation(remote->GetActor(), eye)) return false;
+    const auto pickup = ue_wrap::facts::Resolve(kPickup);
+    ue_wrap::ParamFrame params(pickup.Fn());
+    return WritePickupHit(*remote, eye, actor, params);
+}
 
 int HolderOf(void* actor) {
     const uint8_t part = PartOf(actor);
