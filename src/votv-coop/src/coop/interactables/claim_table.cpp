@@ -49,6 +49,7 @@ struct Row {
     uint32_t peerGen = 0;
     Clock::time_point grantedAt{};
     bool hasClass = false;
+    bool fsmHold = false;
     CC::Rule cls;
     bool endPending = false;
     Clock::time_point endPendingSince{};
@@ -296,7 +297,11 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
             }
             // A second claim of the key by its holder (a retried send, a double edge) is no new grant: the row keeps
             // its generation, which names a grant, and its age, which the age cap counts. Only a new row, which
-            // follows an End, takes the next generation.
+            // follows an End, takes the next generation. A physical claim still supersedes an FSM hold.
+            if (cause == GrantCause::Claim && it->second.fsmHold) {
+                it->second.fsmHold = false;
+                it->second.grantedAt = Clock::now();
+            }
             gen = it->second.gen;
         } else {
             // A new row: the refusals, in this order -- a key of no class or one its class's validator refuses, the
@@ -340,6 +345,7 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
             row.peerGen = peerGen;
             row.grantedAt = now;
             row.hasClass = true;
+            row.fsmHold = (cause == GrantCause::FsmHold);
             row.cls = cls;
             gen = row.gen;
             g_rows.emplace(key, row);
@@ -396,9 +402,39 @@ bool End(coop::net::Session* s, const std::wstring& key, EndWhy why) {
         Note(dev::Seen::EndedByBound, key, row.slot, row.gen, 0);
         return true;
     }
+    if (why == EndWhy::KnockedDown) {
+        UE_LOGI("claims: ended '%ls' gen %u for slot %u -- holder knocked down", key.c_str(),
+                static_cast<unsigned>(row.gen), static_cast<unsigned>(row.slot));
+        if (s && s->connected()) {
+            SendClaim(s, key, row.slot, coop::net::claim_op::kEnded, row.gen, rev);
+            NoteHostVerdict(key, row.slot, coop::net::claim_op::kEnded, 0);
+        }
+        Note(dev::Seen::Freed, key, row.slot, row.gen, 0);
+        return true;
+    }
     if (s && s->connected()) SendClaim(s, key, row.slot, coop::net::claim_op::kRelease, 0, rev);
     Note(dev::Seen::Freed, key, row.slot, row.gen, 0);
     return true;
+}
+
+void EndKnockedDown(coop::net::Session* s, const Clock::time_point* downSince) {
+    if (!s || s->role() != coop::net::Role::Host || !downSince) return;
+    std::vector<std::wstring> drop;
+    const auto now = Clock::now();
+    {
+        std::lock_guard<std::mutex> lk(g_mutex);
+        if (g_rows.empty()) return;
+        for (const auto& kv : g_rows) {
+            const Row& row = kv.second;
+            if (row.fsmHold || row.slot >= coop::net::kMaxPeers) continue;
+            const Clock::time_point since = downSince[row.slot];
+            if (since == Clock::time_point{}) continue;
+            // End only a claim that pre-dated the knock-down or outlived the pose-vs-claim ordering window.
+            if (row.grantedAt <= since || now - row.grantedAt >= std::chrono::milliseconds(500))
+                drop.push_back(kv.first);
+        }
+    }
+    for (const std::wstring& key : drop) End(s, key, EndWhy::KnockedDown);
 }
 
 bool TakeCooldownNotice(coop::net::Session* s, const std::wstring& key, uint8_t slot) {

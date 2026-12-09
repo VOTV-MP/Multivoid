@@ -34,6 +34,7 @@ namespace {
 bool g_deskFsmHold = false;
 uint8_t g_pingerDownSlot = 0xFF;  // the pinger latched down for the current ping run; cleared when no ping runs or another slot pings
 std::chrono::steady_clock::time_point g_nextFsmHoldPoll{};
+std::chrono::steady_clock::time_point g_downSince[coop::net::kMaxPeers] = {};
 uint32_t g_reconcilePasses = 0;  // passes the host's reconcile has run (a drill's no-change point)
 // The refusal of the hold the log has been told of in this ping run (cooldown has its marker's own notice): said once,
 // not at every 250 ms pass. Cleared when no ping holds the desk.
@@ -79,6 +80,14 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
     if (now < g_nextFsmHoldPoll) return;
     g_nextFsmHoldPoll = now + std::chrono::milliseconds(250);
     ++g_reconcilePasses;
+
+    for (uint8_t slot = 0; slot < coop::net::kMaxPeers; ++slot) {
+        if (PlayerDown(slot)) {
+            if (g_downSince[slot] == std::chrono::steady_clock::time_point{}) g_downSince[slot] = now;
+        } else {
+            g_downSince[slot] = std::chrono::steady_clock::time_point{};
+        }
+    }
 
     // The drill's red: a knocked-down pinger keeps the desk, as before the lane.
     static const bool s_pingerDownOff =
@@ -127,6 +136,10 @@ void ReconcileDeskFsmHold(coop::net::Session* s) {
                     static_cast<unsigned>(held));
         }
     }
+
+    // Physical claims whose holder is knocked down or dead must not stay locked even if the client
+    // failed to clear activeInterface or send a release.
+    claim_table::EndKnockedDown(s, g_downSince);
 }
 
 bool Active() { return g_deskFsmHold; }
@@ -135,16 +148,19 @@ void Clear() { g_deskFsmHold = false; }
 
 void ForgetSlot(int slot) {
     if (slot >= 0 && slot < coop::players::kMaxPeers) g_deadSlot[slot] = false;
+    if (slot >= 0 && slot < coop::net::kMaxPeers) g_downSince[slot] = {};
 }
 
 void ForgetAllDead() {
     for (bool& dead : g_deadSlot) dead = false;
+    for (auto& t : g_downSince) t = {};
 }
 
 void ResetOnDisconnect() {
     g_deskFsmHold = false;
     g_saidRefusalSlot = 0xFF;
     g_nextFsmHoldPoll = {};
+    for (auto& t : g_downSince) t = {};
 }
 
 void InstallLifeListener() {

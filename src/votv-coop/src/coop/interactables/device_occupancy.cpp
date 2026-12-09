@@ -17,6 +17,7 @@
 #include "ue_wrap/desk/device_screen.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -69,9 +70,10 @@ struct Record {
 };
 std::vector<Record> g_records;
 
-// The claim the interface driver holds, and the widget the edge poll saw last (the edge detector).
+// The claim the interface driver holds, the widget the edge poll saw last, and whether the local player is knocked down.
 std::wstring g_ifaceKey;
 void* g_localWidget = nullptr;
+bool g_localDown = false;
 
 constexpr uint16_t Mask(Driver d) { return static_cast<uint16_t>(1u << d.bit); }
 constexpr bool IsLane(Driver d) { return d.bit >= 1 && d.bit <= kMaxLanes; }
@@ -464,8 +466,30 @@ void Tick() {
         CloseAll(s, true);
         g_localWidget = nullptr;
         g_laterExit = LaterExit{};
+        g_localDown = false;
         return;
     }
+
+    // A ragdolled or dead player cannot stay seated in a device even if the game's ragdoll path left
+    // activeInterface set: drop the interface claim and force-exit once on entry, and suppress any
+    // rising-edge claim while down.
+    bool isRagdoll = false, dead = false;
+    const bool down =
+        ue_wrap::engine::ReadMainPlayerRagdollState(local, isRagdoll, dead) && (isRagdoll || dead);
+    if (down) {
+        if (!g_ifaceKey.empty()) DropDriver(std::wstring(g_ifaceKey), kInterface, false);
+        if (!g_localDown) {
+            if (void* const widget = DS::ReadActiveInterface(local)) {
+                if (N::IsEditorWidget(widget)) N::CallQuit(widget, false);
+                DS::ForceExitInterface(local);
+            }
+        }
+        g_laterExit = LaterExit{};
+        g_localWidget = DS::ReadActiveInterface(local);
+        g_localDown = true;
+        return;
+    }
+    g_localDown = false;
 
     const uint8_t mySlot = LocalSlot();
 
@@ -602,6 +626,7 @@ void OnDisconnect() {
     CloseAll(nullptr, false);
     g_localWidget = nullptr;
     g_laterExit = LaterExit{};
+    g_localDown = false;
     for (Lane& lane : g_lanes) lane.stats = LaneStats{};
     claim_deny_gate::ResetOnDisconnect();
     desk_fsm_hold::ResetOnDisconnect();
