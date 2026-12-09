@@ -8,6 +8,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/protocol.h"
 
+#include <chrono>
 #include <cstdint>
 #include <string>
 
@@ -55,7 +56,7 @@ void Refused(const std::wstring& key, uint8_t reason);
 // The claim table (claim_table.cpp): the host's arbitration table and the client's mirror of it.
 namespace claim_table {
 enum class GrantCause : uint8_t { Claim, FsmHold };
-enum class EndWhy : uint8_t { Release, Leaver, WorldDown, FsmEnd, Bound };
+enum class EndWhy : uint8_t { Release, Leaver, WorldDown, FsmEnd, Bound, KnockedDown };
 struct GrantResult {
     bool granted = false;
     uint8_t holder = 0xFF;   // the other slot that holds the key when not granted
@@ -70,6 +71,8 @@ GrantResult Grant(coop::net::Session* s, const std::wstring& key, uint8_t slot, 
 // free carries the revision of the key's class provider. A cooldown marker for the class follows an end the host asked
 // for: the bound's end, and the holder's release after the end request. False: no row.
 bool End(coop::net::Session* s, const std::wstring& key, EndWhy why);
+// HOST: end every physical claim (not an FSM-hold) whose holder has been knocked down or dead since `downSince[slot]`.
+void EndKnockedDown(coop::net::Session* s, const std::chrono::steady_clock::time_point* downSince);
 // HOST: ask the holder of `key` to end its claim (op 2 for the row's generation); the host's own claim ends on the spot.
 void RequestEnd(coop::net::Session* s, const std::wstring& key);
 // HOST, each tick: ask the holder of a row older than its class's age cap to end it; end a client's row whose end
