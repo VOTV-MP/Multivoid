@@ -115,7 +115,8 @@ bool IsBarred(const std::wstring& key) { return std::find(g_barred.begin(), g_ba
 
 // A picture that could not be made: forgotten, so a later paint of it tries again. A reason that cannot change (`final`: the name
 // rules refuse the name, no encode fits) is said once and remembered, so no paint reads it again until the next importAssets.
-void Drop(const Job& job, const char* why, bool final = false) {
+// `gone`: its list no longer holds it (the host removed the file and imported), the host's own act, so said at INFO.
+void Drop(const Job& job, const char* why, bool final = false, bool gone = false) {
     const std::wstring key = KeyOf(job.list, job.name);
     Unlearn(key);
     if (final && g_barred.size() < kBarredMax) {
@@ -123,8 +124,8 @@ void Drop(const Job& job, const char* why, bool final = false) {
         UE_LOGW("custom_picture: the host's picture '%ls' (list %u) is not announced and is not read again until its next importAssets -- %s",
                 job.name.c_str(), static_cast<unsigned>(job.list), why);
     } else if (++g_dropped <= kDropSaid) {
-        UE_LOGW("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(),
-                static_cast<unsigned>(job.list), why);
+        if (gone) UE_LOGI("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
+        else UE_LOGW("custom_picture: the host's picture '%ls' (list %u) was not announced -- %s", job.name.c_str(), static_cast<unsigned>(job.list), why);
     }
     DrainWaiting();
 }
@@ -401,7 +402,8 @@ void StartNext() {
     g_queue.pop_front();
     void* const texture = MGP::TextureOf(job.list, job.fname);
     int32_t sw = 0, sh = 0, w = 0, h = 0;
-    if (!texture || !WB::TextureSize(texture, sw, sh)) return Drop(job, "the list holds no texture of it, or its size did not read");
+    if (!texture) return Drop(job, "its list no longer holds it", false, true);
+    if (!WB::TextureSize(texture, sw, sh)) return Drop(job, "its texture's size did not read");
     TargetSize(sw, sh, w, h);
     void* const rt = WB::CreateTarget(world, w, h);
     if (!rt) return Drop(job, "its render target was not made");
