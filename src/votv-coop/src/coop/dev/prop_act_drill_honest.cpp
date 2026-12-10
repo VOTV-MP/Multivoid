@@ -58,7 +58,7 @@ constexpr const wchar_t* kPills   = L"/Game/objects/prop_sleeppills.prop_sleeppi
 constexpr const wchar_t* kSoap    = L"/Game/objects/prop_food_soap.prop_food_soap_C";
 constexpr const wchar_t* kPlush   = L"/Game/objects/prop_eriePlush.prop_eriePlush_C";
 constexpr const wchar_t* kSponge  = L"/Game/objects/prop_sponge.prop_sponge_C";
-constexpr const wchar_t* kShrimp  = L"/Game/objects/prop_food_shrimp.prop_food_shrimp_C";
+constexpr const wchar_t* kDingus  = L"/Game/objects/prop_dingus.prop_dingus_C";
 constexpr const wchar_t* kMreAB   = L"/Game/objects/prop_food_mre_AB.prop_food_mre_AB_C";
 constexpr const wchar_t* kBin     = L"/Game/objects/prop_openContainer_wastebasket.prop_openContainer_wastebasket_C";
 constexpr const wchar_t* kHeater  = L"/Game/objects/prop_heater.prop_heater_C";
@@ -153,15 +153,6 @@ const char* FillStep(void* player, bool* full) {
     if (!own || !E::CallPutObjectInventory2(player, own, true, taken)) return "an own spawn could not be spawned or pocketed";
     *full = !taken;
     return nullptr;
-}
-
-// The shrimp eats by its own counter: its eat takes one `shrimps` and destroys the actor at 0, and never touches
-// `uses`. One `shrimps` makes the first eat consume the copy; `uses` is set as well, so the food predicate asks of the
-// red arm's AnyClass food row.
-const char* SetShrimpLastEat(void* player, void* mirror) {
-    static R::InstanceOffset sShrimps{L"shrimps"};
-    if (!WriteField<int32_t>(sShrimps, mirror, 1)) return "the shrimp copy's shrimps could not be written";
-    return SetLastUse(player, mirror);
 }
 
 // LoadBin's progress, cleared by its first call (the row's step runs one bin at a time).
@@ -314,7 +305,9 @@ constexpr Row kRows[] = {
     // hold is taken), a use that also destroys a second prop inside the latch, and the full inventory, which stays
     // full for whatever would follow it.
     {"own spawn",       kCrowbar,  L"prop_crowbar_C",     Verb::Pocket, Ends::Inventory, nullptr, Target::Client, false, false, &MakeOwnCrowbar},
-    {"native subclass", kShrimp,   L"prop_food_shrimp_C", Verb::Use,    Ends::NativeGone, &SetShrimpLastEat, Target::Host, false},
+    // A food subclass whose action 4 is its own and no family claims (the dingus's touch; the Consume family owns the shrimp now):
+    // the call runs natively and opens no request, and the prop stays.
+    {"native subclass", kDingus,   L"prop_dingus_C",      Verb::Use,    Ends::Unchecked, nullptr, Target::Host, false, true},
     {"non-last use",    kFood,     L"prop_food_C",        Verb::Use,    Ends::Unchecked, &SetTwoUses, Target::Host, false, true},
     {"trash native",    kChipPile, L"actorChipPile_C",    Verb::Hold,   Ends::Unchecked, nullptr, Target::Host, false},
     {"kerfur pocket",   nullptr,   L"prop_kerfurOmega_C", Verb::Pocket, Ends::Stays,     nullptr, Target::HostKerfur},

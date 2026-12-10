@@ -152,21 +152,24 @@ bool HolderShowsTorch(void* copy, uint32_t /*hostWord*/) {
     const float d = NearestTorchCm(copy, at);
     return d >= 0.f && d <= kMountedCm;
 }
-// HOST: the holder's own begin play mounted a torch at its hold (no player's put did). The mounted torch is an actor of its own
-// that does not follow a holder that falls, so the holder is pinned with its hold back at the torch: what a joiner's copy is
-// judged against is a holder that shows the torch.
+// HOST: a holder spawned in play mounts nothing (its `spawnTorch` is a begin-play thing), so a torch is mounted as a player's put
+// mounts one: a prop_torch_C spawned at the holder's `hold` and handed to the holder's own putTorch. The mounted torch is an actor
+// of its own that does not follow a holder that falls, so the holder is first held where it stands. The step counts as seeded
+// only when the holder's `torch` is set and shows at its hold.
 void HolderHasTorch(void* p) {
-    void* const torch = OwnTorch(p);
-    ue_wrap::FVector holderAt{}, holdAt{}, torchAt{};
+    ue_wrap::FVector holdAt{};
     const int32_t ho = R::FindPropertyOffset(R::ClassOf(p), L"hold");
     void* const hold = ho >= 0 ? *reinterpret_cast<void**>(static_cast<char*>(p) + ho) : nullptr;
-    if (!torch || !hold || !E::TryGetActorLocation(p, holderAt) || !E::TryGetComponentLocation(hold, holdAt) ||
-        !E::TryGetActorLocation(torch, torchAt))
-        return Finish(coop::rig_verdict::Outcome::Invalid, "the host's torch holder holds no torch to carry to a joiner");
+    void* const cls = ue_wrap::object_index::ClassByName(L"prop_torch_C");
+    if (!hold || !cls || !E::TryGetComponentLocation(hold, holdAt))
+        return Finish(coop::rig_verdict::Outcome::Invalid, "the host's torch holder has no hold, or prop_torch_C is not loaded");
     E::SetActorSimulatePhysics(p, false);
-    E::SetActorLocation(p, ue_wrap::FVector{holderAt.X + torchAt.X - holdAt.X, holderAt.Y + torchAt.Y - holdAt.Y,
-                                            holderAt.Z + torchAt.Z - holdAt.Z});
-    if (!HolderShowsTorch(p, 0)) Finish(coop::rig_verdict::Outcome::Invalid, "the host's own torch holder shows no torch at its hold");
+    void* const item = E::SpawnActor(cls, holdAt);
+    ue_wrap::ParamFrame f(item ? R::FindDispatchFunctionCached(R::ClassOf(p), L"putTorch") : nullptr);
+    if (!f.valid() || !f.Set<void*>(L"InputPin", item) || !ue_wrap::Call(p, f))
+        return Finish(coop::rig_verdict::Outcome::Invalid, "the host's putTorch did not run on the holder");
+    if (!OwnTorch(p)) return Finish(coop::rig_verdict::Outcome::Invalid, "the holder's torch is not set after its putTorch");
+    if (!HolderShowsTorch(p, 0)) Finish(coop::rig_verdict::Outcome::Invalid, "the holder's torch stands away from its hold");
 }
 
 const Step kHeld[] = {
