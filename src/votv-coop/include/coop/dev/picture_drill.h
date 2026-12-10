@@ -1,14 +1,15 @@
 // coop/dev/picture_drill.h -- [dev] a custom picture is the host's, by its file name and by its bytes (`[dev] picture_drill=<arm>` on
 // both peers; VOTVCOOP_PICTURE_DRILL; the arms and their reds are the row's text). Each arm says `rig: VERDICT picture-<arm> ...`
 // where the answer is applied or judged, never on a clock, and a bound only says INVALID. The host writes three pictures per list
-// the arm needs into its own Assets folder (mvdrill_<pid>_<n>.png), has the game import them and paints its pieces with them; the
-// files are removed at its end, on every verdict.
+// the arm needs into the rig's asset folder (rig_asset_folder; INVALID where it is not set; mvdrill_<pid>_<n>.png), has the game import
+// them and paints its pieces with them; the files and the folders it made are removed at its end, on every verdict.
 //   frame, poster, rug, flag -- the client walks to its copy, and once two pictures are held picks the second's `mv_` entry.
 //   ownpick   -- the client picks a picture of its own folder: refused here, nothing asked.
-//   cross     -- a frame of each size, a held poster, a held rug and a flag each show the texture the store holds for their row.
+//   cross     -- a frame of each size, a held poster, a held rug, a flag, a wall poster and a wall rug each show the texture the store holds
+//                for their row, judged at the POST of each copy's paint.
 //   join      -- three pieces painted before the client joins each show their held texture on the joiner.
 //   deny      -- content.custom ask, unanswered: a picture the host stops keeping is denied; every ask ends once the client answers.
-//   policyoff -- content.custom off: no Want is sent and the copy shows its class's default texture.
+//   policyoff -- content.custom off: no Want is sent and the copy shows its class's default texture, not the client's own file of that name.
 //   forged, record -- a client's forged ask for a frame 25 m away, and its own record of a renamed frame, change nothing.
 
 #pragma once

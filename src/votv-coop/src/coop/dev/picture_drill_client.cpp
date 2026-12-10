@@ -1,7 +1,8 @@
 // coop/dev/picture_drill_client.cpp -- the client's steps of the picture drill: the director walk to its copy and the pick as the
 // picker makes it (of a picture it holds, listed as `mv_<16 hex>`), a pick of its own file that is refused here, the cross and join
-// arms' judgement of its copies (picture_drill_shown.cpp), the deny arm's answer to the content prompt and the policy-off arm's
-// check that nothing was asked and that the copy shows the class default, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is
+// arms' judgement of its copies (picture_drill_shown.cpp, at the POST of each copy's paint), the deny arm's answer to the content
+// prompt and the policy-off arm's check that nothing was asked and that the copy shows the class default, not its own file of the
+// painted name, and the forged arm's ask sent by hand past the gate. Each verdict is said where the host's word is
 // applied. See coop/dev/picture_drill.h.
 
 #include "picture_drill_detail.h"
@@ -15,8 +16,6 @@
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/player/players_registry.h"
-#include "coop/session/join_progress.h"
-#include "coop/session/net_pump.h"
 
 #include "ue_wrap/actors/picture_pieces.h"
 #include "ue_wrap/actors/prop.h"
@@ -24,6 +23,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <cstdio>
 #include <memory>
 #include <string>
 
@@ -40,7 +40,7 @@ namespace PP  = ue_wrap::picture_pieces;
 
 namespace {
 
-enum class CSt { WaitStart, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffJudge, Finished };
+enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffJudge, Finished };
 CSt g_c = CSt::WaitStart;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_eid = 0;
@@ -58,10 +58,6 @@ bool Late(const char* why, uint64_t boundMs) {
     if (Now() - g_stepAt <= boundMs) return false;
     Invalid("%s", why);
     return true;
-}
-
-bool MayStart() {
-    return coop::net_pump::HasAnnouncedWorldReady() && coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
 }
 
 const PieceKind& Kind() {
@@ -146,10 +142,16 @@ void ClientTick(N::Session& s) {
     if (coop::players::Registry::Get().LocalPeerId() != 1) return;  // slot 1 is the drill's client; a second one only watches
     switch (g_c) {
     case CSt::WaitStart:
-        if (!MayStart()) return;
         if (!RuleOn()) return;
         if (const char* const want = PolicyWanted(CPO::CurrentMode()))
             return Invalid("the client's content.custom is not %s (run with --client-config content.custom=%s)", want, want);
+        if (CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross) ArmPaintWatch();   // live before the host is told to paint
+        return Go(CSt::WaitWatch);
+    case CSt::WaitWatch:
+        if ((CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross) && !PaintWatchReady()) {
+            Late("the watch on the pieces' paint never settled", kBoundMs);
+            return;
+        }
         DM::Send(s, DM::Tag::kPicture, kReady);
         Fact("joined -- told the host");
         return Go(CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross ? CSt::WaitAll : CSt::WaitPiece);
@@ -158,9 +160,10 @@ void ClientTick(N::Session& s) {
             Late("the host never named its pieces", kBoundMs);
             return;
         }
+        JudgeBegin();
         return Go(CSt::Judge);
     case CSt::Judge:
-        return JudgePieces(DataCount());   // every piece, each tick, until a verdict: it is decided where a picture lands
+        return JudgeTick();   // each piece is judged at the POST of its copy's paint: only the bound runs here
     case CSt::WaitPiece: {
         if (DataCount() < 1) {
             Late("the host never named its piece", kBoundMs);
@@ -293,27 +296,36 @@ void ClientTick(N::Session& s) {
         // the copy shows the class's default texture, as the gate's own hide reads it (picture_pieces' DefaultTexture).
         void* const c = Copy();
         CPD::Row r0;
+        if (!c || !FixtureRow(static_cast<uint8_t>(ListOfArm(CurrentArm())), 0, r0)) {
+            Late("the host's row never came", kBoundMs);
+            return;
+        }
+        uint8_t list = 0;
+        if (!ListOfCopy(c, list)) return Invalid("the copy's list does not read");
+        // The hide is only tested against a file this client really holds: its own list must hold a texture of the painted name
+        // (the rig's one asset folder gives every peer the host's file), else a gate that hid nothing would show the same default.
+        void* const own = MGP::TextureOf(static_cast<MGP::List>(list), ue_wrap::fname_utils::StringToFName(r0.name));
+        if (!own) return Invalid("the client holds no file of that name: the hide is not tested");
         std::wstring gated;
-        if (!c || !FixtureRow(static_cast<uint8_t>(ListOfArm(CurrentArm())), 0, r0) || !CPD::Gated(c, gated) || gated != r0.name) {
-            Late("the host's row, or the copy's paint under the host's name, never came", kBoundMs);
+        if (!CPD::Gated(c, gated) || gated != r0.name) {
+            Late("the copy's paint under the host's name never came", kBoundMs);
             return;
         }
         void* tex = nullptr;
         void* def = nullptr;
-        uint8_t list = 0;
         if (!PP::ReadTexture(c, tex)) return Invalid("the copy's material does not read");
         // A default the gate cannot read is written as null (fail closed): the same null is the default here.
         const bool defRead = PP::DefaultTexture(c, def);
-        if (!ListOfCopy(c, list)) return Invalid("the copy's list does not read");
-        // The client's own list holds a texture of the host's name when host and client share one folder: read only, to tell it
-        // from the default.
-        void* const own = MGP::TextureOf(static_cast<MGP::List>(list), ue_wrap::fname_utils::StringToFName(gated));
         Fact("the row is here (%zu waiting), the paint passed the gate: %u Want(s) sent", CPD::Waiting(), CPD::WantsSent());
         Fact("piece eid %u '%ls': the copy's texture %p, the class default %p (read: %s), the client's own list holds %p, the gate's last decision: %s",
              g_eid, gated.c_str(), tex, def, defRead ? "yes" : "no", own, CPD::LastGateDecision(c));
         if (CPD::WantsSent() != 0) return Fail("a Want left the client under content.custom=off");
         if (tex != def) return Fail("the copy shows a texture under content.custom=off (%p), not the class default (%p)", tex, def);
-        return Pass("no Want was sent and the copy shows the class default texture the gate writes for a hidden piece");
+        char said[200];
+        std::snprintf(said, sizeof(said),
+                      "no Want was sent and the copy shows the class default texture the gate writes for a hidden piece (%p), not the client's own texture (%p)",
+                      tex, own);
+        return Pass(said);
     }
     case CSt::WaitAnswer:
         if (DataCount() < 2) {

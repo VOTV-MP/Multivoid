@@ -1,14 +1,13 @@
 // coop/dev/picture_drill_fixtures.cpp -- the host's picture files for the picture drill: three PNGs (256 x 256 RGBA, a pattern of
-// their own) written into the host's own Assets folder for each list an arm needs, named mvdrill_<process id>_<n>.png, which the
-// game's importAssets lists. The files are removed at the drill's end, only those names in the folders this run named, and the game
+// their own) written into the rig's asset folder (the row rig_asset_folder, never the player's own) for each list an arm needs,
+// named mvdrill_<process id>_<n>.png, which the game's importAssets lists. The arm's start sweeps the `mvdrill_*.png` a killed run
+// left in that folder; the drill's end removes the files this run wrote and the folders it made when they are empty, and the game
 // imports once more so its lists forget them. See coop/dev/picture_drill.h.
 //
 // The import is the game's own call; its end is the POST of a script_gate watch on it, counted here (the call is synchronous, so a
 // count read on the tick after the call has the POST in it).
 
 #include "picture_drill_detail.h"
-
-#include "coop/props/printer_models.h"
 
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 #include "ue_wrap/core/call.h"
@@ -40,6 +39,7 @@ constexpr int32_t kSide = 256;
 bool g_armed = false;
 uint32_t g_posts = 0;
 std::vector<fs::path> g_written;   // the files this run wrote, to remove
+std::vector<fs::path> g_made;      // the folders this run made, outermost first
 bool g_ended = false;
 
 void OnImportPost(const SG::Call&) { ++g_posts; }
@@ -71,6 +71,44 @@ std::vector<uint8_t> Pixels(MGP::List list, int n) {
         }
     }
     return px;
+}
+
+// The name a fixture has: mvdrill_<digits>_<digits>.png, whoever's process id it carries.
+bool IsFixtureName(const std::wstring& name) {
+    const std::wstring head = L"mvdrill_", tail = L".png";
+    if (name.size() <= head.size() + tail.size() || name.compare(0, head.size(), head) != 0 ||
+        name.compare(name.size() - tail.size(), tail.size(), tail) != 0)
+        return false;
+    int underscores = 0;
+    for (size_t i = head.size(); i + tail.size() < name.size(); ++i) {
+        if (name[i] == L'_') ++underscores;
+        else if (name[i] < L'0' || name[i] > L'9') return false;
+    }
+    return underscores == 1;
+}
+
+// A killed run's fixtures: every file of that name shape in `dir`, nothing else.
+size_t SweepOrphans(const fs::path& dir) {
+    size_t gone = 0;
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
+        if (!it->is_regular_file(ec) || !IsFixtureName(it->path().filename().wstring())) continue;
+        if (fs::remove(it->path(), ec)) ++gone;
+    }
+    return gone;
+}
+
+// `dir` made, the folders it needed that were missing remembered (outermost first) so End removes them again.
+bool MakeFolder(const fs::path& root, const fs::path& dir) {
+    std::error_code ec;
+    fs::path at = root;
+    for (const fs::path& part : fs::path(dir).lexically_relative(root)) {
+        at /= part;
+        if (fs::exists(at, ec)) continue;
+        if (!fs::create_directory(at, ec) || ec) return false;
+        g_made.push_back(at);
+    }
+    return true;
 }
 
 bool WritePng(const fs::path& path, MGP::List list, int n) {
@@ -111,18 +149,21 @@ bool WatchReady() {
 
 uint32_t Posts() { return g_posts; }
 
-bool Write(const std::vector<MGP::List>& lists) {
-    const std::wstring root = coop::printer_models::AssetFolderPath();
-    if (root.empty()) {
-        Fact("the host's asset folder was not found");
+bool Write(const std::wstring& root, const std::vector<MGP::List>& lists) {
+    std::error_code rootEc;
+    if (root.empty() || !fs::is_directory(root, rootEc)) {
+        Fact("the rig's asset folder '%ls' is not a folder", root.c_str());
         return false;
     }
+    size_t swept = 0;
+    for (const MGP::List list : {MGP::List::Posters, MGP::List::Rugs, MGP::List::Flags, MGP::List::PicsH, MGP::List::PicsS,
+                                 MGP::List::PicsV, MGP::List::PicsT})
+        swept += SweepOrphans(fs::path(root) / FolderOf(list));
+    if (swept) Fact("swept %zu fixture file(s) a killed run left in '%ls'", swept, root.c_str());
     for (const MGP::List list : lists) {
         const fs::path dir = fs::path(root) / FolderOf(list);
-        std::error_code ec;
-        fs::create_directories(dir, ec);
-        if (ec) {
-            Fact("the folder '%ls' could not be made (%d)", dir.c_str(), ec.value());
+        if (!MakeFolder(fs::path(root), dir)) {
+            Fact("the folder '%ls' could not be made", dir.c_str());
             return false;
         }
         for (int n = 0; n < kPerList; ++n) {
@@ -152,7 +193,7 @@ bool Listed(MGP::List list, int n) {
 void End() {
     if (g_ended) return;
     g_ended = true;
-    if (g_written.empty()) return;
+    if (g_written.empty() && g_made.empty()) return;
     size_t gone = 0;
     for (const fs::path& file : g_written) {
         std::error_code ec;
@@ -160,8 +201,15 @@ void End() {
     }
     const size_t wrote = g_written.size();
     g_written.clear();
+    size_t dirs = 0;
+    for (auto it = g_made.rbegin(); it != g_made.rend(); ++it) {   // innermost first: only a folder that is empty goes
+        std::error_code ec;
+        if (fs::is_empty(*it, ec) && !ec && fs::remove(*it, ec)) ++dirs;
+    }
+    g_made.clear();
     const bool imported = Import();
-    Fact("removed %zu of %zu picture file(s); the game imported again: %s", gone, wrote, imported ? "yes" : "no");
+    Fact("removed %zu of %zu picture file(s) and %zu empty folder(s); the game imported again: %s", gone, wrote, dirs,
+         imported ? "yes" : "no");
 }
 
 }  // namespace coop::dev::picture_drill::detail::fixture

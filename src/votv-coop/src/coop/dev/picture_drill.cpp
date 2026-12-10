@@ -13,10 +13,14 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/rig_asset_folder.h"
+#include "coop/session/host_world_settle.h"
+#include "coop/session/join_progress.h"
+#include "coop/session/net_pump.h"
 #include "coop/object_content/kinds/custom_picture_dev.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/session/rig_verdict.h"
 
@@ -88,6 +92,8 @@ const PieceKind kFrameT{L"prop_picture_t_C", L"mvdrill_host_frame"};
 const PieceKind kPoster{L"prop_poster_C_C", L"mvdrill_host_poster"};
 const PieceKind kRug{L"prop_rug_c_C", L"mvdrill_host_rug"};
 const PieceKind kFlag{L"prop_flag_C", L"mvdrill_host_flag"};
+const PieceKind kWallPoster{L"poster_c_C", L"mvdrill_host_wallposter"};   // the class prop_poster_c_C's put() places
+const PieceKind kWallRug{L"rug_c_C", L"mvdrill_host_wallrug"};            // the class prop_rug_c_C's placeOnGround() places
 
 }  // namespace
 
@@ -99,6 +105,8 @@ const PieceKind& KindOf(Arm arm) {
     default: return kFrame;
     }
 }
+
+const PieceKind& WallKind(Arm arm) { return arm == Arm::Rug ? kWallRug : kWallPoster; }
 
 const PieceKind& FrameKind(int dim) {
     switch (dim) {
@@ -175,6 +183,11 @@ void Pass(const char* why) { End(RV::Outcome::Pass, why); }
 bool Ended() { return g_ended; }
 
 bool RuleOn() {
+    // The rule is read once this peer's world has settled; a read before that is not taken.
+    const bool settled = g_isHost ? coop::players::Registry::Get().Local() && coop::host_world_settle::Settled()
+                                  : coop::net_pump::HasAnnouncedWorldReady() &&
+                                        coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
+    if (!settled) return false;
     const int rule = coop::dev::rig_asset_folder::CustomContentRule();
     if (rule == 1) return true;
     if (rule < 0) Invalid("the world's custom content rule could not be read");
@@ -252,7 +265,8 @@ bool ReadName(void* piece, std::wstring& out) {
 }
 
 void* PieceOf(uint32_t eid) {
-    return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+    void* const prop = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+    return prop ? prop : EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Building);
 }
 
 uint32_t EidOf(void* piece) {

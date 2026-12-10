@@ -1,7 +1,8 @@
 // coop/dev/picture_drill_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the picture drill's files share.
 // picture_drill.cpp holds the arm, the verdict, the words, the piece reads and the tick; picture_drill_host.cpp the host's
 // states and judgements; picture_drill_client.cpp the client's walk, pick and judgements; picture_drill_shown.cpp the client's
-// reading of what its copies show; picture_drill_fixtures.cpp the host's picture files. Game thread only.
+// reading of what its copies show, decided at the POST of each copy's paint; picture_drill_fixtures.cpp the host's picture files.
+// Game thread only.
 
 #pragma once
 
@@ -48,6 +49,8 @@ struct PieceKind {
 const PieceKind& KindOf(Arm arm);
 // The frame class of size `dim` (0 h, 1 s, 2 v, 3 t): a frame's size is its class, never a value written on an instance.
 const PieceKind& FrameKind(int dim);
+// The class the game's own placement of a poster (poster_c_C) or a rug (rug_c_C) makes: the wall pieces the cross arm paints.
+const PieceKind& WallKind(Arm arm);
 
 // The list a pick arm's pieces read (a frame spawned with dim 0 reads the H list).
 ue_wrap::main_gamemode_pictures::List ListOfArm(Arm arm);
@@ -64,8 +67,10 @@ void Invalid(const char* fmt, ...);
 void Fail(const char* fmt, ...);
 void Pass(const char* why);
 bool Ended();
-// The arm's first check on either peer: the world's custom content rule is on (a flag's and a frame's own paint refuse to run
-// without it). False after it said INVALID (off, or unread), true when the arm may go on.
+// The arm's first check on either peer, once this peer's world has settled (the host's, or the client's join over): the world's
+// custom content rule is on (a flag's and a frame's own paint refuse to run without it). A read before the world settled is not
+// taken: false with no verdict, asked again next tick. False after it said INVALID (off, or unread once settled), true when the
+// arm may go on.
 bool RuleOn();
 void MarkBase();
 uint32_t MarkersSince();
@@ -87,7 +92,7 @@ uint32_t HashOfWord(uint32_t word);
 
 // The piece's `filename` as this peer holds it ("" for None). False when it does not read.
 bool ReadName(void* piece, std::wstring& out);
-// The live piece of prop element id `eid` here.
+// The live piece of element id `eid` here: a prop, or a building piece (a placed poster).
 void* PieceOf(uint32_t eid);
 uint32_t EidOf(void* piece);
 // The piece's picker apply, called as the picker calls it with `name` picked.
@@ -103,15 +108,18 @@ void ClientOnDisconnect();
 
 // ---- the client's reading of what its copies show (picture_drill_shown.cpp) ----
 
-// Whether a copy shows the texture the store holds for a row: Wait until the picture is held and the gate's repaint of it has run,
-// then Yes, or No with `why` said.
-enum class Shows : uint8_t { Wait, Yes, No };
 // The list the copy's kind reads (a frame's by its own size). False when it does not read.
 bool ListOfCopy(void* copy, uint8_t& list);
-// `id` is the host's id for the name the copy holds, as this client's table has it.
-Shows ShowsHeld(void* copy, const std::array<uint8_t, 32>& id, char (&why)[160]);
-// The cross and join arms' verdict over the `count` pieces the host named, decided where a picture lands: each tick until it says.
-void JudgePieces(uint32_t count);
+// The cross and join arms' judgement is the event of a copy's paint: a script-gate POST watch on the six paint rows. ArmPaintWatch
+// registers it (once); PaintWatchReady says it is live. Both before the client tells the host it is ready.
+void ArmPaintWatch();
+bool PaintWatchReady();
+// The host's words are all here (kAllSent): the pieces it named are judged once for what they show now (a copy already painted
+// with its picture held says Yes, never a FAIL), and each later paint of one is judged at its POST: FAIL there, and only there, for
+// a held picture's piece painted with another texture. PASS at the POST that shows the last piece's.
+void JudgeBegin();
+// The bound: INVALID when a picture never landed on its copy. Never a verdict of PASS or FAIL.
+void JudgeTick();
 
 // ---- the host's picture files (picture_drill_fixtures.cpp) ----
 namespace fixture {
@@ -127,16 +135,17 @@ void ArmWatch();
 bool WatchReady();
 uint32_t Posts();
 
-// Writes picture 0..2 into the folder of each list (256 x 256 RGBA, a pattern of its own, made with miniz). False, said, when a
-// folder or a file could not be made; what was written is removed by End.
-bool Write(const std::vector<ue_wrap::main_gamemode_pictures::List>& lists);
+// Writes picture 0..2 into the folder of each list under `root`, the rig's asset folder (256 x 256 RGBA, a pattern of its own, made
+// with miniz); first it removes the `mvdrill_*.png` a killed run left in every list's folder there. False, said, when a folder or a
+// file could not be made; what was written is removed by End.
+bool Write(const std::wstring& root, const std::vector<ue_wrap::main_gamemode_pictures::List>& lists);
 // The game's importAssets, called on the host's gamemode. False when it did not run.
 bool Import();
 // Whether the game's list holds picture `n` after an import.
 bool Listed(ue_wrap::main_gamemode_pictures::List list, int n);
 
-// Removes the files this run wrote (those names, in those folders) and has the game import once more. Idempotent: called by
-// HostEnd only, after the pieces are destroyed.
+// Removes the files this run wrote (those names, in those folders) and the folders it made when they are empty, and has the game
+// import once more. Idempotent: called by HostEnd only, after the pieces are destroyed.
 void End();
 
 }  // namespace fixture

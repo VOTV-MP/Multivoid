@@ -5,15 +5,17 @@
 #include "picture_drill_detail.h"
 
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/rig_asset_folder.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/object_content/kinds/custom_picture_dev.h"
 #include "coop/object_content/kinds/custom_picture_names.h"
 #include "coop/props/prop_save_data.h"
-#include "coop/session/host_world_settle.h"
+#include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -44,17 +46,21 @@ CP::Counts g_base;
 uint32_t g_republishBase = 0;  // the record arm: the host's re-publishes of a kept record before the forged one
 uint32_t g_importBase = 0;     // an import: the POSTs before the call
 uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
+std::wstring g_root;           // the rig's asset folder: the only place the fixtures are written
 
-// One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class) and the list its kind reads.
+// One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class), the list its kind reads and,
+// for a poster or a rug, whether it is the WALL piece (poster_c_C, rug_c_C) placed the way the game's own placement makes it.
 struct Spec {
     Arm kind;
     int dim;
     MGP::List list;
+    bool wall = false;
 };
 
 struct Piece {
     const PieceKind* kind = nullptr;
     MGP::List list = MGP::List::PicsH;
+    bool wall = false;   // placed already named: its own begin play painted it
     ue_wrap::CachedObjRef ref;
     uint32_t eid = 0;
 };
@@ -76,7 +82,8 @@ std::vector<Spec> SpecsOf(Arm cur) {
     switch (cur) {
     case Arm::Cross:
         return {{Arm::Frame, 0, L::PicsH}, {Arm::Frame, 1, L::PicsS}, {Arm::Frame, 2, L::PicsV}, {Arm::Frame, 3, L::PicsT},
-                {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}, {Arm::Flag, -1, L::Flags}};
+                {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}, {Arm::Flag, -1, L::Flags},
+                {Arm::Poster, -1, L::Posters, true}, {Arm::Rug, -1, L::Rugs, true}};
     case Arm::Join: return {{Arm::Frame, 0, L::PicsH}, {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}};
     case Arm::Frame: return {{cur, 0, L::PicsH}, {cur, 0, L::PicsH}};
     case Arm::Poster: return {{cur, -1, L::Posters}, {cur, -1, L::Posters}};
@@ -104,6 +111,28 @@ void* Spawn(const PieceKind& k, const ue_wrap::FVector& at) {
     return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, nullptr) : nullptr;
 }
 
+// A wall poster or rug as the game's own placement makes it: the deferred spawn of the placed class with its picture's name (and the
+// poster's custom flag) written before it finishes, so its own begin play paints it. prop_poster_C::put() does exactly this for a
+// poster (BeginDeferredActorSpawnFromClass of its posterClass, `filename` and `Custom` set, FinishSpawningActor) and
+// prop_rug_C::placeOnGround() for a rug (rugClass, `name`, `filename`); both read the player's aim or a ground trace first, which a
+// drill cannot hold still, so the spawn they make is made here.
+void* PlaceWall(const PieceKind& k, const ue_wrap::FVector& at, const std::wstring& picture) {
+    const CR::Resolved rc = CR::ResolveClass(k.cls, CR::AnyFamily(), CR::Load::Immediate);
+    if (!rc.cls) return nullptr;
+    const ue_wrap::FVector scale{1.f, 1.f, 1.f};
+    const ue_wrap::FRotator rot{0.f, 0.f, 0.f};
+    void* const p = E::BeginDeferredSpawn(rc.cls, at, rot, 1, &scale);
+    if (!p) return nullptr;
+    const int32_t nameOff = R::FindPropertyOffset(R::ClassOf(p), L"filename");
+    if (nameOff < 0) return nullptr;
+    *reinterpret_cast<R::FName*>(static_cast<uint8_t*>(p) + nameOff) = ue_wrap::fname_utils::StringToFName(picture);
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if ((R::FindBoolProperty(R::ClassOf(p), L"Custom", off, mask) || R::FindBoolProperty(R::ClassOf(p), L"custom", off, mask)) && off >= 0)
+        *(static_cast<uint8_t*>(p) + off) |= mask;
+    return E::FinishDeferredSpawn(p, at, rot, &scale) ? p : nullptr;
+}
+
 // The pieces of the arm, `dist` cm along the host player's facing, side by side.
 bool SpawnPieces(float dist) {
     void* const me = coop::players::Registry::Get().Local();
@@ -115,12 +144,13 @@ bool SpawnPieces(float dist) {
     for (const Spec& spec : specs) {
         const ue_wrap::FVector to{at.X + fwd.X * dist - fwd.Y * side, at.Y + fwd.Y * dist + fwd.X * side, at.Z};
         side += 120.f;
-        const PieceKind& kind = spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
-        void* const p = Spawn(kind, to);
+        const PieceKind& kind = spec.wall ? WallKind(spec.kind) : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
+        void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : Spawn(kind, to);
         if (!p) return false;
         Piece pc;
         pc.kind = &kind;
         pc.list = spec.list;
+        pc.wall = spec.wall;
         pc.ref.Set(p);
         g_pieces.push_back(std::move(pc));
         Fact("spawned %ls at (%.0f, %.0f, %.0f), list %u", kind.cls, to.X, to.Y, to.Z, static_cast<unsigned>(spec.list));
@@ -176,10 +206,12 @@ bool AllAnnounced() {
 void HostTick(coop::net::Session& s) {
     switch (g_h) {
     case HSt::Begin: {
-        // The host's world is up and settled before the rule is read and its gamemode is asked to import.
-        if (!coop::players::Registry::Get().Local() || !coop::host_world_settle::Settled()) return;
+        // RuleOn reads the rule once the host's world has settled; its gamemode is asked to import after.
         if (!RuleOn()) return;
         if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
+        std::string dir, why;
+        if (!coop::dev::rig_asset_folder::Check(&dir, &why)) return Invalid("fixtures need rig_asset_folder: %s", why.c_str());
+        g_root = coop::text::FromUtf8Lossy(dir.data(), dir.size());
         fixture::ArmWatch();
         return Go(HSt::FixtureWatch);
     }
@@ -191,7 +223,7 @@ void HostTick(coop::net::Session& s) {
         std::vector<MGP::List> lists;
         for (const Spec& spec : SpecsOf(CurrentArm()))
             if (std::find(lists.begin(), lists.end(), spec.list) == lists.end()) lists.push_back(spec.list);
-        if (!fixture::Write(lists)) return Invalid("the picture files could not be written");
+        if (!fixture::Write(g_root, lists)) return Invalid("the picture files could not be written");
         g_importBase = fixture::Posts();
         if (!fixture::Import()) return Invalid("the game's importAssets did not run");
         return Go(HSt::FixtureImport);
@@ -219,8 +251,9 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         if (PaintsFixtures(CurrentArm())) {
-            for (size_t i = 0; i < g_pieces.size(); ++i)
-                if (!CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i)))) return Invalid("the host's own pick did not run");
+            for (size_t i = 0; i < g_pieces.size(); ++i)   // a wall piece was placed with its name
+                if (!g_pieces[i].wall && !CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i))))
+                    return Invalid("the host's own pick did not run");
             return Go(HSt::Painted);
         }
         if (CurrentArm() == Arm::Ownpick) {

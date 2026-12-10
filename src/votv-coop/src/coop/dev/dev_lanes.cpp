@@ -378,7 +378,7 @@ void EndSession() {
     coop::dev::craft_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that made the craft keeps it for the joiner
     coop::dev::vending_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner
     coop::dev::cremator_fuel_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner
-    coop::dev::picture_drill::OnDisconnect();  // [dev] the client's walk is cancelled
+    coop::dev::picture_drill::OnDisconnect();  // [dev] the client's walk is cancelled; the host's end and an INVALID (the client left mid-arm) run here too
     coop::dev::claims_drill::OnDisconnect();  // [dev] the client's walk is cancelled and the drill starts afresh
     coop::dev::content_proof::OnDisconnect();  // [dev] the content drill starts afresh for the next session
     coop::dev::holiday_drill::OnDisconnect();  // [dev] the drill starts afresh for the next session
