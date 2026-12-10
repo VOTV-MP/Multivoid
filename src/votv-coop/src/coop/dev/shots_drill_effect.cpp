@@ -4,7 +4,9 @@
 
 #include "shots_drill_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/dev/drill_chat.h"
 #include "coop/element/mirror_managers.h"
+#include "coop/element/registry.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_rows.h"
 
@@ -14,7 +16,10 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <cstdint>
+#include <cmath>
 #include <cstdio>
+#include <cstdlib>
+#include <string>
 #include <vector>
 
 namespace coop::dev::shots_drill::detail {
@@ -77,7 +82,8 @@ LookState EffectLookCheck(const Spec& sp, const SH::LaneCounters& c, const SH::L
         return LookState::Ok;
     const uint64_t shots = static_cast<uint64_t>(sp.shots);
     if (c.effectLookDropped > b.effectLookDropped) {
-        std::snprintf(text, n, "%llu look(s) were dropped here (%s)", U(c.effectLookDropped - b.effectLookDropped), RisenReason(c, b));
+        std::snprintf(text, n, "%llu look(s) were dropped here (%s)", U(c.effectLookDropped - b.effectLookDropped),
+                      c.effectLookDropWhy ? c.effectLookDropWhy : "?");
         return LookState::Fail;
     }
     if (c.effectLookTaken - b.effectLookTaken < shots) return LookState::Wait;
@@ -88,6 +94,64 @@ LookState EffectLookCheck(const Spec& sp, const SH::LaneCounters& c, const SH::L
         return LookState::Fail;
     }
     return LookState::Ok;
+}
+
+Track EffectPoseCheck(const Spec& sp, PoseTrack& t, char* text, size_t n) {
+    if (sp.arm != Arm::HostedZerog) return Track::Ok;
+    while (t.seen < kPoseSamples) {
+        std::string rest;
+        if (!coop::dev::drill_chat::SeenRestOf(HostPosePrefix(sp, t.seen), &rest)) return Track::Wait;
+        float       at3[3] = {};
+        const char* cursor = rest.c_str();
+        bool        readable = true;
+        for (float& v : at3) {
+            char* end = nullptr;
+            v = std::strtof(cursor, &end);
+            if (end == cursor) readable = false;
+            cursor = end;
+        }
+        if (!readable) {
+            std::snprintf(text, n, "the host's place line '%s' is unreadable", rest.c_str());
+            return Track::Fail;
+        }
+        const Vec host{at3[0], at3[1], at3[2]};
+        void* mirror = PropMirrorOf(sp);
+        Vec   at{};
+        if (!mirror || !E::TryGetActorLocation(mirror, at)) return Track::Wait;
+        const float dx = at.X - host.X, dy = at.Y - host.Y, dz = at.Z - host.Z;
+        const float apart = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (apart > kTrackBoundCm) {
+            std::snprintf(text, n, "the mirror stands %.0f cm from the host's target at sample %d (bound %.0f)", apart, t.seen,
+                          kTrackBoundCm);
+            return Track::Fail;
+        }
+        if (t.seen == 0) {
+            t.host0[0] = host.X, t.host0[1] = host.Y, t.host0[2] = host.Z;
+            t.mirror0[0] = at.X, t.mirror0[1] = at.Y, t.mirror0[2] = at.Z;
+        } else {
+            // What the target moved between the two samples, host against mirror: a copy that does not follow the stream stays.
+            const float mx = (at.X - t.mirror0[0]) - (host.X - t.host0[0]);
+            const float my = (at.Y - t.mirror0[1]) - (host.Y - t.host0[1]);
+            const float mz = (at.Z - t.mirror0[2]) - (host.Z - t.host0[2]);
+            const float off = std::sqrt(mx * mx + my * my + mz * mz);
+            if (off > kTrackBoundCm) {
+                std::snprintf(text, n, "the mirror moved %.0f cm differently from the host's target between the samples (bound %.0f)",
+                              off, kTrackBoundCm);
+                return Track::Fail;
+            }
+        }
+        ++t.seen;
+    }
+    return Track::Ok;
+}
+
+Track EffectCookedCheck(const Spec& sp, uint32_t cookedEid, char* text, size_t n) {
+    if (sp.arm != Arm::HostedCook) return Track::Ok;
+    if (!cookedEid) {
+        std::snprintf(text, n, "the host's DONE names no cooked prop");
+        return Track::Fail;
+    }
+    return coop::element::LivePropActor(static_cast<coop::element::ElementId>(cookedEid)) ? Track::Ok : Track::Wait;
 }
 
 }  // namespace coop::dev::shots_drill::detail

@@ -26,6 +26,8 @@ constexpr uint8_t kWatcherSlot = 2;
 // A step's bound, never a wait: what a bound passing says is INVALID.
 constexpr auto kBound = std::chrono::seconds(120);
 constexpr auto kStepBound = std::chrono::seconds(10);
+// hosted_zerog: the interval its target's place is sampled over, a measurement and no wait for a verdict.
+constexpr auto kPoseGap = std::chrono::seconds(2);
 // The join arm's second life waits on a relaunched client's boot, its load and its join: still a bound, never a wait.
 constexpr auto kRejoinBound = std::chrono::seconds(300);
 
@@ -141,6 +143,32 @@ const char* EffectShooterFault(const Spec& sp, const coop::shots::LaneCounters& 
 enum class LookState : uint8_t { Ok, Wait, Fail };
 LookState EffectLookCheck(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base, char* text,
                           size_t n);
+
+// WATCHER, hosted_zerog: the mirror's pose against the host's stream. The host says its target's place twice (HostPosePrefix, k = 0 at
+// the effect, k = 1 two seconds on); the watcher reads its own mirror's place when each line is first seen, and the arm holds when
+// each reading is within kTrackBoundCm of the host's and the two readings moved alike within the same bound. Wait is a line not seen
+// yet or a mirror not bound; Fail names the reading in `text`.
+constexpr float kTrackBoundCm = 100.f;
+constexpr int   kPoseSamples = 2;
+struct PoseTrack {
+    int  seen = 0;
+    bool haveFirst = false;
+    float host0[3] = {}, mirror0[3] = {};
+};
+enum class Track : uint8_t { Ok, Wait, Fail };
+Track EffectPoseCheck(const Spec& sp, PoseTrack& t, char* text, size_t n);
+std::string HostPosePrefix(const Spec& sp, int k);
+
+// WATCHER, hosted_cook: the cooked prop the host's DONE line names (`cooked=<element id>`, 0 when it names none) must be a prop mirror
+// here. Wait is the mirror not bound yet; Fail is a DONE that names none.
+Track EffectCookedCheck(const Spec& sp, uint32_t cookedEid, char* text, size_t n);
+
+// HOST, hosted_cook: the prop element born since the target was staged, within kCookedNearCm of where the raw food stood, of
+// another class than the raw food's: the cook's product. True with its element id once enrolled.
+bool CookedProp(const Spec& sp, uint32_t& eid);
+
+// HOST, hosted_zerog: the staged target's present place; false once it is gone.
+bool TargetPose(ue_wrap::FVector& at);
 
 // HOST: what the host made of the hosted shots it judged since `base`, as the FAIL's text, or null when it made each one
 // (the sonic arm: and its blast pushed a prop).

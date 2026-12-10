@@ -250,7 +250,7 @@ struct Look {
 };
 constexpr size_t kMaxLooks = 16;
 Look             g_looks[kMaxLooks];
-uint32_t         g_lookSaid = 0;
+uint32_t         g_lookSaid = 0, g_lookDropSaid = 0;
 
 // The emitter template of each look row, loaded once when the hooks settle (Install) and kept by identity: a look does not load an
 // asset. One that was freed since is loaded again.
@@ -461,7 +461,7 @@ void OnDisconnect() {
     DeactivateLooks(/*all=*/true);
     for (void*& c : g_rowClass) c = nullptr;
     for (bool& s : g_unknownSaid) s = false;
-    g_refusedSaid = g_appliedSaid = g_lookSaid = g_unresolvedSaid = g_classSaid = g_unheldSaid = g_overflowSaid = 0;
+    g_refusedSaid = g_appliedSaid = g_lookSaid = g_lookDropSaid = g_unresolvedSaid = g_classSaid = g_unheldSaid = g_overflowSaid = 0;
 }
 
 const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3], bool& made) {
@@ -520,42 +520,41 @@ const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const
     return nullptr;
 }
 
+
 const char* OnLook(const coop::net::ShotEffectPayload& p) {
     const Row* row = FindRow(p.row);
     if (!row || !row->effect || !row->effect->lookEmitter) return "ShotEffect row has no look";
     LaneCounters& lane = Counters();
-    void* const actor = coop::element::LivePropActor(static_cast<coop::element::ElementId>(p.targetEid));
-    if (!actor) {
+    // A look the receiver's own tests drop is its own counted outcome (the target's birth may not be here yet; the state arrives by
+    // its own lanes), never a refusal of the message.
+    const auto dropped = [&](const char* why) -> const char* {
         ++lane.effectLookDropped;
-        return "ShotEffect target is not here";
-    }
+        lane.effectLookDropWhy = why;
+        if (g_lookDropSaid < kSaidCap) {
+            ++g_lookDropSaid;
+            UE_LOGI("shots: effect look dropped row=%u target=%u: %s", static_cast<unsigned>(p.row), static_cast<unsigned>(p.targetEid), why);
+        }
+        return nullptr;
+    };
+    void* const actor = coop::element::LivePropActor(static_cast<coop::element::ElementId>(p.targetEid));
+    if (!actor) return dropped("ShotEffect target is not here");
     // The copy's own gate: it simulates (a prop's mirror does) and holds none of the row's component yet. A copy that does not
     // pass is no place for the look.
     const GateResult gate = Gate(*row->effect, actor, E::RootComponentOf(actor));
     if (gate == GateResult::Unknown) {
         NoteUnknown(*row);
-        ++lane.effectLookDropped;
-        return "ShotEffect target's component presence could not be told";
+        return dropped("ShotEffect target's component presence could not be told");
     }
-    if (gate == GateResult::Fail) {
-        ++lane.effectLookDropped;
-        return "ShotEffect target does not take the look";
-    }
+    if (gate == GateResult::Fail) return dropped("ShotEffect target does not take the look");
     Look* place = nullptr;
     for (Look& l : g_looks)
         if (!l.emitter.Get()) {
             place = &l;
             break;
         }
-    if (!place) {
-        ++lane.effectLookDropped;
-        return "ShotEffect looks at their cap";
-    }
+    if (!place) return dropped("ShotEffect looks at their cap");
     void* const emitter = ue_wrap::emitter::SpawnAttachedAtBoundsCentre(actor, LookTemplate(*row));
-    if (!emitter) {
-        ++lane.effectLookDropped;
-        return "ShotEffect look did not spawn";
-    }
+    if (!emitter) return dropped("ShotEffect look did not spawn");
     place->emitter.Set(emitter);
     place->endMs = coop::net::NowMs() + row->effect->lookMs;
     ++lane.effectLookTaken;

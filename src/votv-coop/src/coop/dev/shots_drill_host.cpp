@@ -74,6 +74,9 @@ struct Host {
     bool                     subscribed = false;  // the flare arm's birth subscriber is in
     int                      life = 1;       // the join arm's second life is the second watcher's
     std::vector<std::string> sawTails;       // the watcher ready lines' tails the stage has taken (the join arm)
+    uint32_t                 cookedEid = 0;  // hosted_cook: the element id of the prop the cook made
+    int                      poseSent = 0;   // hosted_zerog: the target's places said so far
+    Clock::time_point        poseAt{};
 };
 Host g_h;
 
@@ -451,6 +454,28 @@ void Judge(const Spec& sp) {
             return HostFail(sp, "%s", hostedFault);
         // An effect arm: what the effect did to the staged target (its component stands, or the raw food is cooked).
         if (const char* worldFault = EffectWorldFault(sp, text, sizeof(text))) return HostFail(sp, "%s", worldFault);
+        // The cook's product: the raw food is gone (above) and a prop was born where it stood. Its element id is what the watcher
+        // looks for; it is told with the DONE line. Its enrolment follows the cook by a tick or more: the bound only says INVALID.
+        if (sp.arm == Arm::HostedCook && !h.cookedEid && !CookedProp(sp, h.cookedEid)) {
+            if (Past(h.judgeAt, kBound)) {
+                Invalid("host", sp, "no prop was born where the raw food stood within the bound");
+                Finish();
+            }
+            return;
+        }
+        // The zero-g target's place, said twice (at the effect, and kPoseGap on): the watcher's mirror must follow it. The gap is the
+        // interval the motion is measured over, not a wait for a verdict.
+        if (sp.arm == Arm::HostedZerog && h.poseSent < kPoseSamples) {
+            if (h.poseSent > 0 && !Past(h.poseAt, kPoseGap)) return;
+            ue_wrap::FVector at{};
+            if (!TargetPose(at)) return HostFail(sp, "the zero-g target is gone before its place was sampled (%d of %d)", h.poseSent, kPoseSamples);
+            char line[96];
+            std::snprintf(line, sizeof(line), "%.0f %.0f %.0f", at.X, at.Y, at.Z);
+            DC::Say(HostPosePrefix(sp, h.poseSent) + line);
+            h.poseAt = Clock::now();
+            ++h.poseSent;
+            return;
+        }
     }
     // A shot actor that blasts by itself (the fireball): its native explosion is the event, captured here before the verdict.
     if (sp.landsBlast && coop::explosion_sync::GetCounters().captured <= h.captured0) {
@@ -476,6 +501,7 @@ void Judge(const Spec& sp) {
         }
         hit = coop::player_damage::DeliveredCount() > h.hitsDelivered0 ? " hit=delivered" : " hit=refused";
     }
+    if (sp.arm == Arm::HostedCook) hit += " cooked=" + std::to_string(h.cookedEid);
     Info("host DONE PASS arm=%s judged=%llu cue=%s cues=%llu accepted=%llu spent=%llu host_rockets=%d life=%d", sp.name,
          U(judged), knob ? "off" : "on", U(cues), U(sp.blast ? accepted : 0), U(spent), rockets, h.life);
     DC::Say(HostDonePrefix(sp) + HostDoneHead(sp, h.life) + (knob ? "cue=off" : "cue=on") + " judged=" + std::to_string(judged) + hit);

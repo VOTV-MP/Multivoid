@@ -127,11 +127,13 @@ struct LaneCounters {
     uint64_t    effectUnknown = 0;
     // The look of an effect (ShotEffect). HOST: looks sent (one per peer told), and effects made on a prop that has no element id
     // to name or whose own shot's origin was not read. CLIENT: looks taken (added to the copy), and looks dropped for a reason the
-    // receiver counts (a target not here, one that does not pass the row's gate).
+    // receiver counts (a target not here, one that does not pass the row's gate): a drop is no refusal of the message and is not
+    // counted in `refused`.
     uint64_t    effectLookSent = 0;
     uint64_t    effectLookNoTarget = 0;
     uint64_t    effectLookTaken = 0;
     uint64_t    effectLookDropped = 0;
+    const char* effectLookDropWhy = nullptr;   // the latest drop's reason (a static string), for a drill to read; null before the first
     // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
     // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
     // drill to read.

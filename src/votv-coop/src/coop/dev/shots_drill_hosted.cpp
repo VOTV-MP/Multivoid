@@ -28,6 +28,7 @@
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/hit_result.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -54,6 +55,11 @@ constexpr const wchar_t* kBoxPath = L"/Game/objects/prop_box.prop_box_C";
 
 // The target the host staged for the arm (an effect arm's box or raw food, the sonic arm's box), by its slot's serial.
 ue_wrap::CachedObjRef g_target;
+
+// Where the target was staged, and the prop elements that stood then: a cook's product is a prop born near that place.
+Vec                                  g_stagedAt{};
+std::vector<coop::element::ElementId> g_propsBefore;
+constexpr float kCookedNearCm = 150.f;
 
 }  // namespace
 
@@ -173,6 +179,12 @@ bool StageTarget(const Spec& sp) {
         return false;
     }
     g_target.Set(made);
+    g_stagedAt = at;
+    // A cook's product is told from what stood before it: the prop elements of the host now.
+    g_propsBefore.clear();
+    static std::vector<coop::element::Registry::ActorIdPair> props;
+    coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, props);
+    for (const auto& p : props) g_propsBefore.push_back(p.id);
     Info("host staged the arm's target at (%.0f,%.0f,%.0f)", at.X, at.Y, at.Z);
     return true;
 }
@@ -197,24 +209,50 @@ const char* EffectWorldFault(const Spec& sp, char* text, size_t n) {
     return nullptr;
 }
 
+bool CookedProp(const Spec& sp, uint32_t& eid) {
+    static std::vector<coop::element::Registry::ActorIdPair> props;
+    coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, props);
+    for (const auto& p : props) {
+        Vec at{};
+        if (p.mirror || !p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
+        if (std::find(g_propsBefore.begin(), g_propsBefore.end(), p.id) != g_propsBefore.end()) continue;
+        if (R::ClassNameOf(p.actor) == sp.targetClass || !E::TryGetActorLocation(p.actor, at)) continue;
+        const float dx = at.X - g_stagedAt.X, dy = at.Y - g_stagedAt.Y, dz = at.Z - g_stagedAt.Z;
+        const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+        if (dist > kCookedNearCm) continue;
+        eid = static_cast<uint32_t>(p.id);
+        Info("host: the cook's product %ls eid=%u stands %.0f cm from where the raw food stood", R::ClassNameOf(p.actor).c_str(),
+             static_cast<unsigned>(eid), dist);
+        return true;
+    }
+    return false;
+}
+
+bool TargetPose(Vec& at) {
+    void* const target = g_target.Get();
+    return target && E::TryGetActorLocation(target, at);
+}
+
 const char* HostedHostFault(const Spec& sp, const coop::shots::LaneCounters& now, const coop::shots::LaneCounters& base,
                             uint64_t judged, char* text, size_t n) {
     const uint64_t made = now.hostedMade - base.hostedMade;
+    // An effect row: each judged shot found a target the row's gate took and the effect was made, counted under the row. The red that
+    // makes none leaves the count short, and what the shot did instead is counted apart so the text names which. Read first, since
+    // the generic count below would say only that nothing was made.
+    const coop::shots::Row* effectRow = coop::shots::FindRow(sp.rowId);
+    if (effectRow && effectRow->hosted == coop::shots::HostedMode::Effect && !sp.refuses && sp.rowId < coop::shots::kRowIdSpace) {
+        const uint64_t applied = now.effectAppliedBy[sp.rowId] - base.effectAppliedBy[sp.rowId];
+        if (applied != judged) {
+            std::snprintf(text, n,
+                          "judged %llu effect shot(s) and made %llu (hit nothing %llu, gate refused %llu, gate unanswered %llu, apply off %llu)",
+                          U(judged), U(applied), U(now.effectNoTarget - base.effectNoTarget), U(now.effectGated - base.effectGated),
+                          U(now.effectUnknown - base.effectUnknown), U(now.effectApplyOff - base.effectApplyOff));
+            return text;
+        }
+    }
     if (made != judged) {
         std::snprintf(text, n, "judged %llu hosted shot(s) and made %llu", U(judged), U(made));
         return text;
-    }
-    // An effect row: each judged shot found a target the row's gate took and the effect was made (the red that makes none leaves the
-    // count short, and a shot that struck nothing is counted apart so the text names which).
-    const coop::shots::Row* effectRow = coop::shots::FindRow(sp.rowId);
-    if (effectRow && effectRow->hosted == coop::shots::HostedMode::Effect && !sp.refuses) {
-        const uint64_t applied = now.effectApplied - base.effectApplied;
-        if (applied != judged) {
-            std::snprintf(text, n, "judged %llu effect shot(s) and made %llu (hit nothing %llu, gate refused %llu, apply off %llu)", U(judged),
-                          U(applied), U(now.effectNoTarget - base.effectNoTarget), U(now.effectGated - base.effectGated),
-                          U(now.effectApplyOff - base.effectApplyOff));
-            return text;
-        }
     }
     // A shot that leaves a world actor: the world-actor lane holds each one the host made, or no mirror reaches a watcher.
     const uint64_t enrolled = now.hostedEnrolled - base.hostedEnrolled;

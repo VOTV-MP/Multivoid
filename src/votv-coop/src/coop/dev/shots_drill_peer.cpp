@@ -496,6 +496,8 @@ struct Watcher {
     int               madeSeen = 0;     // a made arm: the most of them seen standing here since
     bool              classChecked = false, hostSeen = false;
     bool              pending = false;  // the show's verdict is PASS and waits for the host's DONE
+    PoseTrack         track{};          // hosted_zerog: the host's places read against this mirror
+    uint32_t          cooked = 0;       // hosted_cook: the cooked prop's element id from the host's DONE line
     char              passText[160] = "";
     std::string       hostReady, hostDone;
 };
@@ -615,6 +617,10 @@ void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff
         }
         if (cosm > shots) return WatcherFail(sp, "%llu cues were played for %llu shots", U(cosm), U(shots));
         if (made > sp.shots) return WatcherFail(sp, "%d %ls stand here for %d shot(s)", made, sp.copyClass, sp.shots);
+        // hosted_zerog: each place the host says is read against this peer's mirror as it arrives, before the DONE.
+        char        trackText[200];
+        const Track track = EffectPoseCheck(sp, w.track, trackText, sizeof(trackText));
+        if (track == Track::Fail) return WatcherFail(sp, "%s", trackText);
         if (!hostDone) return;
         if (cueOff) return WatcherFail(sp, cosm ? "the cue was shown although the host says cue=off"
                                                 : "cue NOT played: the host says cue=off (no ShotCue was sent), nothing was shown");
@@ -626,6 +632,10 @@ void Judge(const Spec& sp, const SH::LaneCounters& c, bool hostDone, bool cueOff
             const LookState look = EffectLookCheck(sp, c, b, lookText, sizeof(lookText));
             if (look == LookState::Fail) return WatcherFail(sp, "%s", lookText);
             if (look == LookState::Wait) return;
+            if (track == Track::Wait) return;
+            const Track cooked = EffectCookedCheck(sp, w.cooked, lookText, sizeof(lookText));
+            if (cooked == Track::Fail) return WatcherFail(sp, "%s", lookText);
+            if (cooked == Track::Wait) return;
             return Pending("cosmetic=%llu muzzle=%llu%s", U(cosm), U(c.showMuzzle - b.showMuzzle),
                            sp.victim ? " victim_hit_once=1" : "");
         }
@@ -747,6 +757,10 @@ void WatcherTick(const Spec& sp) {
     std::string rest;
     const bool  hostDone = DC::SeenRestOf(w.hostDone, &rest);
     const bool  cueOff = hostDone && rest.find("cue=off") != std::string::npos;
+    if (hostDone) {
+        const size_t at = rest.find("cooked=");
+        w.cooked = at == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(rest.c_str() + at + 7, nullptr, 10));
+    }
     Judge(sp, c, hostDone, cueOff, rest.find("hit=refused") != std::string::npos);
     if (w.phase == WP::Done) return;
     if (w.pending) {
