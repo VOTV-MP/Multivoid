@@ -32,6 +32,10 @@ bool g_armed = false;
 uint32_t g_count = 0;   // the pieces the host named; 0 until the judgement began
 uint32_t g_shown = 0;   // bit i: piece i shows the texture its store holds
 uint64_t g_since = 0;   // when the judgement began: a picture that has not landed a bound later is INVALID
+// The refresh arms' second look: the one piece, against the piece word and the id word the host sent after its refresh.
+bool g_first = false;    // the first look is done: the piece showed the texture its store held
+bool g_second = false;
+uint32_t g_word2 = 0, g_idw2 = 0;
 
 uint32_t Popcount(uint32_t v) {
     uint32_t n = 0;
@@ -40,21 +44,28 @@ uint32_t Popcount(uint32_t v) {
 }
 
 void Settle() {
-    if (!Ended() && g_count && Popcount(g_shown) == g_count)
-        Pass("every piece the host painted shows the texture its store holds for the id the host announced");
+    if (Ended() || !g_count || Popcount(g_shown) != g_count) return;
+    if (IsRefreshArm() && !g_second) {
+        g_first = true;   // the first look of a refresh arm is no verdict: the client's tick goes on to the refresh
+        return;
+    }
+    Pass(g_second ? "the piece shows the texture its store holds for the id the host announced after its refresh"
+                  : "every piece the host painted shows the texture its store holds for the id the host announced");
 }
 
 // Judges piece `i`, whose copy is `copy`. `atPaint`: this is the POST of the copy's paint, so another texture is a FAIL; else (the
 // judgement's start) a piece that shows its picture is counted and any other waits for its next paint.
 void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
     if (Ended()) return;
-    const uint32_t word = DataWordAt(i);
+    const uint32_t word = g_second ? g_word2 : DataWordAt(i);
+    const uint32_t idWord = g_second ? g_idw2 : IdWordAt(i);
     std::wstring name;
     uint8_t list = 0;
     CPD::Row row;
     if (!CPD::Gated(copy, name) || NameHash(name) != HashOfWord(word) || !ListOfCopy(copy, list) || !CPD::RowOf(list, name, row))
         return;   // not through the gate under the host's name, or its row not here yet
-    if (!IdMatches(IdWordAt(i), row.id))
+    if (g_second && IdMatches(IdWordAt(i), row.id) && !IdMatches(idWord, row.id)) return;   // the row the refresh replaces: not replaced yet
+    if (!IdMatches(idWord, row.id))
         return Fail("piece %u (eid %u, '%ls'): the row's id is not the one the host announced", i, EidOfWord(word), name.c_str());
     void* const held = CPD::HeldTexture(row.id);
     void* tex = nullptr;
@@ -121,6 +132,19 @@ void JudgeBegin() {
 void JudgeTick() {
     if (!Ended() && g_count && Now() - g_since > kBoundMs)
         Invalid("a picture never landed on its copy (%u of %u pieces show theirs)", Popcount(g_shown), g_count);
+}
+
+bool FirstLookDone() { return g_first; }
+
+void JudgeSecond() {
+    g_word2 = DataWordAt(g_count);
+    g_idw2 = IdWordAt(g_count);
+    g_second = true;
+    g_shown = 0;
+    g_since = Now();   // the second look has its own bound
+    for (uint32_t i = 0; i < g_count; ++i)
+        if (void* const copy = PieceOf(EidOfWord(g_word2))) JudgeCopy(i, copy, false);
+    Settle();
 }
 
 }  // namespace coop::dev::picture_drill::detail

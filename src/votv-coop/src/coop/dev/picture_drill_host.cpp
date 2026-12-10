@@ -38,7 +38,7 @@ namespace {
 
 enum class HSt {
     Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe,
-    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, Finished
+    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, Finished
 };
 HSt g_h = HSt::Begin;
 uint64_t g_stepAt = 0;
@@ -47,6 +47,7 @@ uint32_t g_republishBase = 0;  // the record arm: the host's re-publishes of a k
 uint32_t g_importBase = 0;     // an import: the POSTs before the call
 uint32_t g_owedBase = 0;       // the deny arm: the denials the host owed before the client's answer
 std::wstring g_root;           // the rig's asset folder: the only place the fixtures are written
+CPD::Id g_oldId{};             // the refresh arms: the id the host announced for the piece before its refresh
 
 // One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class), the list its kind reads and,
 // for a poster or a rug, whether it is the WALL piece (poster_c_C, rug_c_C) placed the way the game's own placement makes it.
@@ -91,6 +92,14 @@ std::vector<Spec> SpecsOf(Arm cur) {
     case Arm::Flag: return {{cur, -1, L::Flags}, {cur, -1, L::Flags}};
     default: return {{Arm::Frame, 0, L::PicsH}};   // ownpick, deny, policyoff, forged, record: one frame
     }
+}
+
+// The lists the arm's pieces read, each once.
+std::vector<MGP::List> ListsOfArm() {
+    std::vector<MGP::List> lists;
+    for (const Spec& spec : SpecsOf(CurrentArm()))
+        if (std::find(lists.begin(), lists.end(), spec.list) == lists.end()) lists.push_back(spec.list);
+    return lists;
 }
 
 // The arms whose pieces the host paints with its own pictures.
@@ -220,10 +229,7 @@ void HostTick(coop::net::Session& s) {
             Late("the watch on importAssets never settled", kBoundMs);
             return;
         }
-        std::vector<MGP::List> lists;
-        for (const Spec& spec : SpecsOf(CurrentArm()))
-            if (std::find(lists.begin(), lists.end(), spec.list) == lists.end()) lists.push_back(spec.list);
-        if (!fixture::Write(g_root, lists)) return Invalid("the picture files could not be written");
+        if (!fixture::Write(g_root, ListsOfArm())) return Invalid("the picture files could not be written");
         g_importBase = fixture::Posts();
         if (!fixture::Import()) return Invalid("the game's importAssets did not run");
         return Go(HSt::FixtureImport);
@@ -278,6 +284,8 @@ void HostTick(coop::net::Session& s) {
             // The pieces stand painted and announced: the rig launches the joiner on this line.
             Fact("join: every piece is painted and announced -- the joiner may come");
             return Go(HSt::JoinWait);
+        case Arm::Hostrefresh:
+        case Arm::Clientrefresh: SendBatch(s); return Go(HSt::RefreshWait);   // the first look: the piece and the id it shows
         case Arm::Deny: SendWords(s, 1); return Go(HSt::DenyRow);
         case Arm::Policyoff: SendWords(s, 1); return Go(HSt::Finished);
         default:
@@ -349,6 +357,47 @@ void HostTick(coop::net::Session& s) {
         Fact("the host decided %u denial(s) of picture 0's Want", CPD::DenialsOwed() - g_owedBase);
         DM::Send(s, DM::Tag::kPicture, kServed);
         return Go(HSt::Finished);
+    case HSt::RefreshWait: {
+        // The client's first look is done. hostrefresh: the host rewrites picture 0's file under the same name and has the game import
+        // (its importAssets POST re-reads every announced picture in use). clientrefresh: the host repaints the piece with picture 1.
+        if (!PeerSaid(CurrentArm() == Arm::Hostrefresh ? kShown : kImported)) {
+            Late("the client never finished its first look", kBoundMs);
+            return;
+        }
+        const uint8_t list = static_cast<uint8_t>(g_pieces[0].list);
+        if (!CPD::AnnouncedId(list, fixture::Name(0), g_oldId)) return Invalid("the host has no announced id for picture 0");
+        if (CurrentArm() == Arm::Clientrefresh) {
+            if (!CallPick(g_pieces[0].ref.Get(), fixture::Name(1))) return Invalid("the host's repaint with picture 1 did not run");
+            return Go(HSt::RefreshAnnounce);
+        }
+        if (!fixture::Rewrite(g_root, ListsOfArm(), 0)) return Invalid("picture 0's file could not be written again");
+        g_importBase = fixture::Posts();
+        if (!fixture::Import()) return Invalid("the game's importAssets did not run");
+        return Go(HSt::RefreshImport);
+    }
+    case HSt::RefreshImport:
+        if (fixture::Posts() == g_importBase) {
+            Late("the host's importAssets never posted", kBoundMs);
+            return;
+        }
+        return Go(HSt::RefreshAnnounce);
+    case HSt::RefreshAnnounce: {
+        // The picture the piece shows now is announced (hostrefresh: picture 0 under a new id; clientrefresh: picture 1): the client's
+        // second look is told the piece and the id.
+        const bool same = CurrentArm() == Arm::Hostrefresh;
+        CPD::Id id{};
+        if (!CPD::AnnouncedId(static_cast<uint8_t>(g_pieces[0].list), fixture::Name(same ? 0 : 1), id) || (same && id == g_oldId)) {
+            Late("the host never announced the refreshed picture", kBoundMs);
+            return;
+        }
+        std::wstring name;
+        ReadName(g_pieces[0].ref.Get(), name);
+        DM::Send(s, DM::Tag::kPicture, PieceWord(g_pieces[0].eid, name));
+        DM::Send(s, DM::Tag::kPicture, kIdWord | IdBitsOf(id));
+        DM::Send(s, DM::Tag::kPicture, kRefreshed);
+        Fact("the piece holds '%ls' and the host announced its refreshed id -- told the client", name.c_str());
+        return Go(HSt::Finished);
+    }
     case HSt::WaitForge:
         if (!PeerSaid(kForged)) {
             Late("the client's forged word never came", kBoundMs);

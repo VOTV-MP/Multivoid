@@ -71,6 +71,8 @@ std::string TagOf() {
     case Arm::Policyoff: return "picture-policyoff";
     case Arm::Forged: return "picture-forged";
     case Arm::Record: return "picture-record";
+    case Arm::Hostrefresh: return "picture-hostrefresh";
+    case Arm::Clientrefresh: return "picture-clientrefresh";
     case Arm::Off: break;
     }
     return "picture";
@@ -141,6 +143,8 @@ Arm CurrentArm() {
                : v == "policyoff" ? Arm::Policyoff
                : v == "forged" ? Arm::Forged
                : v == "record" ? Arm::Record
+               : v == "hostrefresh" ? Arm::Hostrefresh
+               : v == "clientrefresh" ? Arm::Clientrefresh
                                : Arm::Off;
     }();
     return arm;
@@ -150,6 +154,8 @@ bool IsPickArm() {
     const Arm a = CurrentArm();
     return a == Arm::Frame || a == Arm::Poster || a == Arm::Rug || a == Arm::Flag;
 }
+
+bool IsRefreshArm() { return CurrentArm() == Arm::Hostrefresh || CurrentArm() == Arm::Clientrefresh; }
 
 bool On() { return CurrentArm() != Arm::Off; }
 bool IsHostRole() { return g_isHost; }

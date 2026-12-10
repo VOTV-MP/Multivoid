@@ -4,13 +4,12 @@
 // the arm needs into the rig's asset folder (rig_asset_folder; INVALID where it is not set; mvdrill_<pid>_<n>.png), has the game import
 // them and paints its pieces with them; the files and the folders it made are removed at its end, on every verdict.
 //   frame, poster, rug, flag -- the client walks to its copy, and once two pictures are held picks the second's `mv_` entry.
-//   ownpick   -- the client picks a picture of its own folder: refused here, nothing asked.
-//   cross     -- a frame of each size, a held poster, a held rug, a flag, a wall poster and a wall rug each show the texture the store holds
-//                for their row, judged at the POST of each copy's paint.
-//   join      -- three pieces painted before the client joins each show their held texture on the joiner.
-//   deny      -- content.custom ask, unanswered: a picture the host stops keeping is denied; every ask ends once the client answers.
-//   policyoff -- content.custom off: no Want is sent and the copy shows its class's default texture, not the client's own file of that name.
-//   forged, record -- a client's forged ask for a frame 25 m away, and its own record of a renamed frame, change nothing.
+//   ownpick -- the client picks a picture of its own folder: refused here, nothing asked.
+//   cross, join -- every copy of the host's pieces shows the texture the store holds for its row, judged at the POST of its paint.
+//   deny, policyoff -- an unanswered prompt ends every ask; content.custom off sends no Want and shows the class default.
+//   hostrefresh -- the host writes picture 0's file again and imports: the copy shows the texture of the new id.
+//   clientrefresh -- the client's own importAssets lists the held picture again; a host repaint still shows a held texture.
+//   forged, record -- a client's forged ask and its own forged record change nothing on the host.
 
 #pragma once
 

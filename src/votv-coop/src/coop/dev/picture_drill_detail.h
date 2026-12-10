@@ -17,7 +17,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::picture_drill::detail {
 
-enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record };
+enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh };
 
 // The words of the DevDrillMarker lane (tag kPicture). Control words are below kControlMax; a data word has the high bit set
 // and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none). An id word has
@@ -30,6 +30,9 @@ inline constexpr uint32_t kAllSent = 5;  // host to client: the pieces are all n
 inline constexpr uint32_t kRowSeen = 6;  // client to host (deny): picture 0's row is in the table and its Want is parked
 inline constexpr uint32_t kRetired = 7;  // host to client (deny): picture 1 is shown, picture 0 is no longer kept
 inline constexpr uint32_t kServed = 8;   // host to client (deny): the host decided its answer to picture 0's Want
+inline constexpr uint32_t kShown = 9;      // client to host (hostrefresh): the copy shows the held texture of picture 0
+inline constexpr uint32_t kImported = 10;  // client to host (clientrefresh): its own importAssets ran and the held picture is listed again
+inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kIdWord = 0x40000000u;
@@ -59,6 +62,8 @@ Arm CurrentArm();
 // The pick arms (frame, poster, rug, flag): the host paints the piece the client picks on with picture 0 and a second piece of the
 // kind with picture 1, so the client's pick of picture 1 is a picture the host shows.
 bool IsPickArm();
+// The refresh pair: hostrefresh (the host rewrites picture 0's file and imports) and clientrefresh (the client imports).
+bool IsRefreshArm();
 bool On();
 bool IsHostRole();
 void Fact(const char* fmt, ...);
@@ -110,7 +115,7 @@ void ClientOnDisconnect();
 
 // The list the copy's kind reads (a frame's by its own size). False when it does not read.
 bool ListOfCopy(void* copy, uint8_t& list);
-// The cross and join arms' judgement is the event of a copy's paint: a script-gate POST watch on the six paint rows. ArmPaintWatch
+// The cross, join and refresh arms' judgement is the event of a copy's paint: a script-gate POST watch on the six paint rows. ArmPaintWatch
 // registers it (once); PaintWatchReady says it is live. Both before the client tells the host it is ready.
 void ArmPaintWatch();
 bool PaintWatchReady();
@@ -120,6 +125,12 @@ bool PaintWatchReady();
 void JudgeBegin();
 // The bound: INVALID when a picture never landed on its copy. Never a verdict of PASS or FAIL.
 void JudgeTick();
+// The refresh arms judge twice. The first look is done when the one piece shows the texture its store holds (no verdict is said then).
+// The second look (JudgeSecond, once the host's kRefreshed has come) judges the piece against the piece word and the id word the host
+// sent after its refresh: PASS at the POST that shows the texture the store holds for that id, FAIL at one that shows another after
+// the id landed.
+bool FirstLookDone();
+void JudgeSecond();
 
 // ---- the host's picture files (picture_drill_fixtures.cpp) ----
 namespace fixture {
@@ -139,7 +150,10 @@ uint32_t Posts();
 // with miniz); first it removes the `mvdrill_*.png` a killed run left in every list's folder there. False, said, when a folder or a
 // file could not be made; what was written is removed by End.
 bool Write(const std::wstring& root, const std::vector<ue_wrap::main_gamemode_pictures::List>& lists);
-// The game's importAssets, called on the host's gamemode. False when it did not run.
+// Writes picture `n` again into each list's folder under `root`, with another pattern (the same name, other bytes): the files Write
+// made, removed by End. False, said, when a file could not be written.
+bool Rewrite(const std::wstring& root, const std::vector<ue_wrap::main_gamemode_pictures::List>& lists, int n);
+// The game's importAssets, called on this peer's gamemode. False when it did not run.
 bool Import();
 // Whether the game's list holds picture `n` after an import.
 bool Listed(ue_wrap::main_gamemode_pictures::List list, int n);

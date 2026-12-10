@@ -127,10 +127,76 @@ bool SendForged(N::Session& s) {
     return s.SendReliable(N::ReliableKind::PictureAsk, &p, sizeof(p));
 }
 
+// The arms whose copies are judged at the POST of their paint (picture_drill_shown.cpp).
+bool JudgesAtPaint() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross || IsRefreshArm(); }
+
+// The refresh arms after their first look (the piece shows the texture its store holds): hostrefresh tells the host, which rewrites
+// its file and imports; clientrefresh imports on this client (its own lists reload) and checks that the importAssets POST listed the held
+// picture again, then tells the host, which repaints the piece. The second look runs when the host's refreshed words have come.
+int g_refresh = 0;   // 0 first look, 1 imported (clientrefresh), 2 told the host, 3 second look
+uint32_t g_importBase = 0;
+
+// Whether the game's list the copy reads holds the held picture of the copy's row under its `mv_` name; `listed` says it. False when
+// the copy, its row or its `mv_` name does not read.
+bool ListedMv(bool& listed) {
+    void* const c = Copy();
+    std::wstring name, mv;
+    uint8_t list = 0;
+    CPD::Row row;
+    if (!c || !ReadName(c, name) || !ListOfCopy(c, list) || !CPD::RowOf(list, name, row) || !CPD::MvName(row.id, mv)) return false;
+    listed = MGP::FindName(static_cast<MGP::List>(list), ue_wrap::fname_utils::StringToFName(mv)) >= 0;
+    return true;
+}
+
+void RefreshTick(N::Session& s) {
+    switch (g_refresh) {
+    case 0: {
+        if (!FirstLookDone()) return JudgeTick();   // the first look is judged at the POST of the copy's paint
+        if (CurrentArm() == Arm::Hostrefresh) {
+            DM::Send(s, DM::Tag::kPicture, kShown);
+            Fact("the copy shows its held texture -- told the host, which rewrites picture 0's file and imports");
+            g_refresh = 2;
+            return Go(CSt::Judge);
+        }
+        bool listed = false;
+        if (!ListedMv(listed)) return Invalid("the held copy's picture is not listed under an mv_ name");
+        if (!listed) return Invalid("the held picture is not listed under its mv_ name before the import: the re-append is not tested");
+        g_importBase = fixture::Posts();
+        if (!fixture::Import()) return Invalid("this client's importAssets did not run");
+        g_refresh = 1;
+        return Go(CSt::Judge);
+    }
+    case 1: {
+        // The call is synchronous: its POST (which re-lists what the store holds) is in the count by this tick.
+        if (fixture::Posts() == g_importBase) {
+            Late("this client's importAssets never posted", kBoundMs);
+            return;
+        }
+        bool listed = false;
+        if (!ListedMv(listed)) return Invalid("the held copy's picture is not listed under an mv_ name");
+        if (!listed) return Fail("importAssets cleared this client's lists and its POST did not list the held picture again");
+        DM::Send(s, DM::Tag::kPicture, kImported);
+        Fact("importAssets posted and the held picture is listed again -- told the host, which repaints the piece");
+        g_refresh = 2;
+        return Go(CSt::Judge);
+    }
+    case 2:
+        if (!PeerSaid(kRefreshed)) {
+            Late("the host never sent the refreshed picture's words", kBoundMs);
+            return;
+        }
+        g_refresh = 3;
+        JudgeSecond();
+        return Go(CSt::Judge);
+    default:
+        return JudgeTick();   // the second look is judged at the POST of the copy's paint: only its bound runs here
+    }
+}
+
 // What each arm needs of this client's content.custom (the rig sets it with --client-config), said INVALID when it is another.
 const char* PolicyWanted(CPO::Mode mode) {
     const Arm a = CurrentArm();
-    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join) && mode != CPO::Mode::All) return "all";
+    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join || IsRefreshArm()) && mode != CPO::Mode::All) return "all";
     if (a == Arm::Deny && mode != CPO::Mode::Ask) return "ask";
     if (a == Arm::Policyoff && mode != CPO::Mode::Off) return "off";
     return nullptr;
@@ -145,16 +211,21 @@ void ClientTick(N::Session& s) {
         if (!RuleOn()) return;
         if (const char* const want = PolicyWanted(CPO::CurrentMode()))
             return Invalid("the client's content.custom is not %s (run with --client-config content.custom=%s)", want, want);
-        if (CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross) ArmPaintWatch();   // live before the host is told to paint
+        if (JudgesAtPaint()) ArmPaintWatch();   // live before the host is told to paint
+        if (CurrentArm() == Arm::Clientrefresh) fixture::ArmWatch();   // this client's own importAssets is counted
         return Go(CSt::WaitWatch);
     case CSt::WaitWatch:
-        if ((CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross) && !PaintWatchReady()) {
+        if (JudgesAtPaint() && !PaintWatchReady()) {
             Late("the watch on the pieces' paint never settled", kBoundMs);
+            return;
+        }
+        if (CurrentArm() == Arm::Clientrefresh && !fixture::WatchReady()) {
+            Late("the watch on importAssets never settled", kBoundMs);
             return;
         }
         DM::Send(s, DM::Tag::kPicture, kReady);
         Fact("joined -- told the host");
-        return Go(CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross ? CSt::WaitAll : CSt::WaitPiece);
+        return Go(JudgesAtPaint() ? CSt::WaitAll : CSt::WaitPiece);
     case CSt::WaitAll:
         if (!PeerSaid(kAllSent)) {
             Late("the host never named its pieces", kBoundMs);
@@ -163,6 +234,7 @@ void ClientTick(N::Session& s) {
         JudgeBegin();
         return Go(CSt::Judge);
     case CSt::Judge:
+        if (IsRefreshArm()) return RefreshTick(s);
         return JudgeTick();   // each piece is judged at the POST of its copy's paint: only the bound runs here
     case CSt::WaitPiece: {
         if (DataCount() < 1) {

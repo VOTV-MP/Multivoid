@@ -57,9 +57,10 @@ const wchar_t* FolderOf(MGP::List list) {
     return L"";
 }
 
-// A solid colour of its own per (list, n), with a stripe of the inverse across it, so no two pictures share a byte stream.
-std::vector<uint8_t> Pixels(MGP::List list, int n) {
-    const int k = static_cast<int>(list) * kPerList + n;
+// A solid colour of its own per (list, n, variant), with a stripe of the inverse across it, so no two pictures share a byte stream.
+// Variant 1 is the same picture's file written again with another pattern (the refresh arms).
+std::vector<uint8_t> Pixels(MGP::List list, int n, int variant) {
+    const int k = static_cast<int>(list) * kPerList + n + variant * 40;
     const uint8_t base[3] = {static_cast<uint8_t>(60 + k * 29), static_cast<uint8_t>(200 - k * 17), static_cast<uint8_t>(30 + k * 53)};
     std::vector<uint8_t> px(static_cast<size_t>(kSide) * kSide * 4);
     for (int y = 0; y < kSide; ++y) {
@@ -111,8 +112,8 @@ bool MakeFolder(const fs::path& root, const fs::path& dir) {
     return true;
 }
 
-bool WritePng(const fs::path& path, MGP::List list, int n) {
-    const std::vector<uint8_t> px = Pixels(list, n);
+bool WritePng(const fs::path& path, MGP::List list, int n, int variant) {
+    const std::vector<uint8_t> px = Pixels(list, n, variant);
     size_t len = 0;
     void* const png = tdefl_write_image_to_png_file_in_memory(px.data(), kSide, kSide, 4, &len);
     if (!png || len == 0) {
@@ -169,13 +170,25 @@ bool Write(const std::wstring& root, const std::vector<MGP::List>& lists) {
         for (int n = 0; n < kPerList; ++n) {
             const fs::path file = dir / Name(n);
             g_written.push_back(file);   // listed first: a file half written is still removed
-            if (!WritePng(file, list, n)) {
+            if (!WritePng(file, list, n, 0)) {
                 Fact("the picture '%ls' could not be written", file.c_str());
                 return false;
             }
         }
     }
     Fact("wrote %zu picture file(s) under '%ls'", g_written.size(), root.c_str());
+    return true;
+}
+
+bool Rewrite(const std::wstring& root, const std::vector<MGP::List>& lists, int n) {
+    for (const MGP::List list : lists) {
+        const fs::path file = fs::path(root) / FolderOf(list) / Name(n);
+        if (!WritePng(file, list, n, 1)) {
+            Fact("the picture '%ls' could not be written again", file.c_str());
+            return false;
+        }
+    }
+    Fact("wrote picture %d again with another pattern in %zu list(s)", n, lists.size());
     return true;
 }
 
