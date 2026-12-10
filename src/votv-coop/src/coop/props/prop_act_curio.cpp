@@ -2,7 +2,7 @@
 // host keeps, and the client verbs on them the host runs. See coop/props/prop_act_curio.h. Upstream's own are the wasp nest, the arir
 // crate's alarm and lamp, the rune and the dodecahedron (its WaspNest, Crate, Rune and Dodec families, the switch's lamp kind).
 //
-// 0.9.0n. An obelisk wakes for a body's step into its walk box, and a hook's pull past 350 frees it; a sky piece's action 4 captures,
+// 0.9.0n. An obelisk wakes for a body's step into its walk box; a sky piece's action 4 captures,
 // a water toy's starts its flight, a sauce upside down pours a drop at a time. A varg lit
 // turns to coal and back in water; a furfur altar takes its two pieces and wakes. Each ran on
 // the machine that touched it. Now a client's verb is cancelled and asked (Apply::HostRun): the host runs it on its copy for the
@@ -67,7 +67,6 @@ namespace RU = coop::prop_act_run;
 namespace CC = ue_wrap::component_calls;
 using coop::prop_act_host::Tally;
 
-UE_FACT_FN(kRowObeliskHook, "prop_act_curio", L"prop_obelisk_C", L"hookTension", Declared);
 // The waking's own body runs on in the obelisk's ubergraph: the walk box's overlap shuts the box and starts Delay(10), whose resume
 // (entry 15) turns the hum on, and nothing but this graph call says so.
 UE_FACT_FN(kRowObeliskGraph, "prop_act_curio", L"prop_obelisk_C", L"ExecuteUbergraph_prop_obelisk", Declared);
@@ -101,7 +100,6 @@ constexpr uint8_t kOn = 1;                            // the one flag of a toy, 
 constexpr uint8_t kAwake = 1, kLoose = 2;             // an obelisk
 constexpr int kMaxDepth = 16;                         // nesting depths a watch's PRE keeps something for its POST
 constexpr uint8_t kFurHas1 = 1, kFurHas2 = 2, kFurActive = 4;
-constexpr float kPullTension = 350.f;                 // a hook's pull past this frees an obelisk
 // The presses' reach, from the asker's body to the prop's bounds as every family's reachUU is read (the authority adds its pose slack):
 // the use trace's 400.
 constexpr float kPressReachUU = 400.f;
@@ -231,8 +229,8 @@ bool SetWalk(void* prop, uint8_t collision) {
     return ok;
 }
 
-// CLIENT: an obelisk freed by the host's pull, as its hookTension's body leaves it (the body itself needs a hook this copy has no
-// tension of): a loose prop, its hum and its glow put out, and the thud it plays (Label_523 of its graph; a joiner's snapshot plays none).
+// CLIENT: an obelisk the host holds loose (a hook's pull freed it there; the pull itself is not synced), as the game's free branch
+// leaves it: a loose prop, its hum and its glow put out, and the thud it plays (Label_523 of its graph; a joiner's snapshot plays none).
 void Loosen(void* o, bool play) {
     CC::CallParamlessNamed(o, L"setPropProps");
     CC::CallParamlessNamed(K::Comp(o, L"obelisk_loop"), L"Deactivate");
@@ -399,34 +397,12 @@ sg::Verdict PreUse(const sg::Call& c) {
 // tick therefore sees only ticks that run: the host's, and a client's copy that is no shared element (the sauce in its own hand).
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
-// An obelisk's pull is the host's own hook's: once both ends are tied the anchor handover builds the real hook on the host, whose tick
-// calls hookTension on its obelisk natively (past 350 it frees the prop). The host's call is told as its state (below); a client's copy
-// never runs it (the owner-phase window and a parked mirror's timer must not loosen a copy), and nothing is asked.
-float TensionOf(const sg::Call& c) {
-    void* const hook = K::ObjectParam(c, L"hook");
-    const float* const t = hook && R::IsLive(hook) ? K::FloatAt(hook, L"tensionLinear") : nullptr;
-    return t ? *t : 0.f;
-}
-// The tension the hook carried is kept at the call's PRE, by nesting depth, for its POST: the state is told only for a call that passed
-// the threshold (the branch that frees the prop); every other call of the hook's tick does nothing.
-bool g_overDepth[kMaxDepth] = {};
-sg::Verdict PreObeliskHook(const sg::Call& c) {
-    if (!K::IsHost()) return PreHostOnly(c);
-    if (c.depth >= 0 && c.depth < kMaxDepth) g_overDepth[c.depth] = TensionOf(c) > kPullTension;
-    return sg::Verdict::Run;
-}
-
 // ---- the host's watches: a body that moved the state tells it ----
 
 void Tell(void* prop) {
     if (K::IsHost() && prop && !TellOff()) coop::prop_act_state::Changed(prop);
 }
 void PostTell(const sg::Call& c) { Tell(c.object); }
-
-// HOST: a hookTension call that passed the threshold freed the obelisk: its state, now loose, is told.
-void PostObeliskHook(const sg::Call& c) {
-    if (c.depth >= 0 && c.depth < kMaxDepth && g_overDepth[c.depth]) Tell(c.object);
-}
 
 // HOST: the water toy's flight is told at its transitions. Its start is `activate` (the zero-g component added, the tick enabled); its
 // end is the tick's own branch where the component is gone (it deactivates the audio and disables the tick), so each tick's POST tells
@@ -511,7 +487,6 @@ void OnDisconnect() {
 // ---- the registry's entry ----
 
 const PF::WatchDef kWatches[] = {
-    {kRowObeliskHook, kTagBase + 8, &PreObeliskHook, "obelisk pull", kGateDead, &PostObeliskHook},
     {kRowSkyUse, kTagBase + 9, &PreUse, "sky piece capture", kDead, &PostTell},
     {kRowToyUse, kTagBase + 10, &PreUse, "water toy start", kDead, nullptr},
     {kRowToyStart, kTagBase + 11, nullptr, "water toy flight", kTellDead, &PostToyStart},
