@@ -88,7 +88,7 @@ it), the reply's count for the drill, and the six-byte state.
   it leaves) and a table clock's alarm (its menu's setting and its switch); and a Lambert's heal, kept to each machine's
   own player.
 - **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip, a Tio's hit, a spooky pumpkin's take, a food's slice, a
-  safe's opening; and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
+  safe's opening (judged on the host's copy being locked, as the game's own opening is); and the host's bodies a client's copy never runs (a dirty jar's wash, a soft physgun's tick and charge,
   an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops, the time clock's speed).
 - **Self** (`prop_act_self`, family 31, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
   as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,

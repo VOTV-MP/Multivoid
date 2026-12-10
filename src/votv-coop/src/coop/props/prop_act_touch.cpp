@@ -37,7 +37,6 @@
 #include "ue_wrap/facts/function_row.h"
 
 #include <optional>
-#include <unordered_set>
 
 namespace coop::prop_act_touch {
 namespace {
@@ -107,8 +106,6 @@ uint32_t EidOf(void* prop) {
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
-std::unordered_set<uint32_t> g_opened;   // HOST: the safes whose opening a client asked, so a second makes nothing twice
-
 // ---- the client's half ----
 
 // CLIENT: the press asked of the host and cancelled; a prop with no shared element id is this client's own and runs here.
@@ -169,7 +166,9 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
                     : op == kOpSlice     ? K::KindIndex(prop, kSliceable) >= 0
                                          : K::IsKind(prop, kSafe);
     if (!fits) return Tally::FitFamilyArg;
-    if (op == kOpSafe && g_opened.count(EidOf(prop))) return Tally::FitFamilyRule;   // opened already
+    // The safe's own opening, by its code or hacked, runs only on a safe still locked, and unlocks it as it opens: the host's copy
+    // says whether it is, however it was opened last (a client's ask, the host's own player).
+    if (op == kOpSafe && !(K::HasBool(prop, L"locked") && K::GetBool(prop, L"locked"))) return Tally::FitFamilyRule;
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Touch), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
 }
@@ -210,7 +209,6 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     case kOpSlice: CC::CallParamlessNamed(prop, L"slice"); ok = true; break;   // its pieces host-born, its end the host's destroy
     case kOpSafe:
         // Unlocked and opened once: the loot is the host's births.
-        g_opened.insert(EidOf(prop));
         K::SetBool(prop, L"locked", false);
         CC::CallParamlessNamed(prop, L"opened");
         CC::CallParamlessNamed(prop, L"updLock");
@@ -222,8 +220,6 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
             EidOf(prop), ok ? 1 : 0);
     return ok;
 }
-
-void OnDisconnect() { g_opened.clear(); }
 
 // ---- the registry's entry ----
 
@@ -259,7 +255,6 @@ const PF::Family kFamily = {
     .watches = kWatches,
     .watchCount = sizeof(kWatches) / sizeof(kWatches[0]),
     .judge = &Judge,
-    .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
     .applyHostRun = &ApplyHostRun,
     .reachUU = 400.0f,   // a held tool's or a knife's press lands at the use trace's length past a prop's bounds

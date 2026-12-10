@@ -64,6 +64,7 @@ constexpr const char* kOpName[] = {"", "tripod turn", "clock alarm"};
 constexpr uint8_t kActSwitch = 5;
 constexpr uint32_t kRinging = 1u << 12, kAlarmSet = 1u << 11;
 constexpr uint32_t kClockBits = 0x1FFFu;
+constexpr int32_t kMaxHour = 23, kMaxMinute = 59;
 constexpr float kHealCm = 290.f;   // the Lambert's 250, and a body's half
 constexpr const char* kDead = "a client's turn of a tripod or setting of a clock runs on its own copy alone, unasked";
 constexpr const char* kHealDead = "a Lambert heals this machine's player whenever any other player stands at it";
@@ -105,6 +106,19 @@ bool PackAngles(void* tripod, uint32_t& out) {
     out = static_cast<uint32_t>(*x + 45) | (static_cast<uint32_t>(*y + 90) << 7) | (static_cast<uint32_t>(*z) << 15);
     return true;
 }
+// The angles the tripod's own setAngle leaves from what an input step wrote, which it has not run on yet: x clamped to 45, y to 90,
+// z wrapped into 0..359. A step past an edge (z from 355 to 360, x from 45 to 50) is still a state to ask.
+bool WantedAngles(void* tripod, uint32_t& out) {
+    const int32_t* const x = K::IntAt(tripod, L"angle_x");
+    const int32_t* const y = K::IntAt(tripod, L"angle_y");
+    const int32_t* const z = K::IntAt(tripod, L"angle_z");
+    if (!x || !y || !z) return false;
+    const int32_t cx = *x < -45 ? -45 : (*x > 45 ? 45 : *x);
+    const int32_t cy = *y < -90 ? -90 : (*y > 90 ? 90 : *y);
+    const int32_t cz = ((*z % 360) + 360) % 360;
+    out = static_cast<uint32_t>(cx + 45) | (static_cast<uint32_t>(cy + 90) << 7) | (static_cast<uint32_t>(cz) << 15);
+    return true;
+}
 bool UnpackAngles(uint32_t v, int32_t& x, int32_t& y, int32_t& z) {
     x = static_cast<int32_t>(v & 0x7F) - 45;
     y = static_cast<int32_t>((v >> 7) & 0xFF) - 90;
@@ -133,6 +147,11 @@ uint32_t PackClock(void* o) {
     const int32_t* const m = K::IntAt(o, L"alarmMin");
     return static_cast<uint32_t>((h ? *h : 0) & 31) | (static_cast<uint32_t>((m ? *m : 0) & 63) << 5) |
            (K::GetBool(o, L"alarm") ? kAlarmSet : 0u) | (K::GetBool(o, L"ringing") ? kRinging : 0u);
+}
+// A wanted alarm the clock's own menu can leave: its dial makes the hour 0..23 and the minute 0..59 (the five and six bits carry
+// more).
+bool ClockAlarmInRange(uint32_t v) {
+    return v <= kClockBits && static_cast<int32_t>(v & 31) <= kMaxHour && static_cast<int32_t>((v >> 5) & 63) <= kMaxMinute;
 }
 // The alarm written and the clock's own setAlarmed and upd run (its alarmed flag and its look).
 void WriteClock(void* o, uint32_t v) {
@@ -196,10 +215,11 @@ sg::Verdict AskWanted(void* prop, uint8_t op, uint32_t want, size_t bytes) {
     return sg::Verdict::Cancel;
 }
 
-// A turn's input stepped the angles and runs setAngle: the angles it left are the state wanted.
+// A turn's input stepped the angles and runs setAngle: the angles it leaves are the state wanted. A copy that shows the state the
+// host told already runs its own, which only clamps what the step wrote to it.
 sg::Verdict PreTripod(const sg::Call& c) {
     uint32_t packed = 0;
-    if (!K::IsClient() || !c.object || c.object == g_applying || !PackAngles(c.object, packed)) return sg::Verdict::Run;
+    if (!K::IsClient() || !c.object || c.object == g_applying || !WantedAngles(c.object, packed)) return sg::Verdict::Run;
     return Known(c.object, packed) ? sg::Verdict::Run : AskWanted(c.object, kOpTurn, packed, 3);
 }
 
@@ -255,7 +275,7 @@ std::optional<Tally> Judge(N::Session&, uint8_t, const N::PropActRequestPayload&
     if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpTurn ? 4 : 3)) return Tally::FitFamilyArg;
     if (KindOf(prop) != (op == kOpTurn ? kTripod : kClock)) return Tally::FitFamilyArg;
     int32_t x = 0, y = 0, z = 0;
-    if (op == kOpTurn ? !UnpackAngles(WantOf(req, 3), x, y, z) : WantOf(req, 2) > kClockBits) return Tally::FitFamilyArg;
+    if (op == kOpTurn ? !UnpackAngles(WantOf(req, 3), x, y, z) : !ClockAlarmInRange(WantOf(req, 2))) return Tally::FitFamilyArg;
     return std::nullopt;
 }
 
