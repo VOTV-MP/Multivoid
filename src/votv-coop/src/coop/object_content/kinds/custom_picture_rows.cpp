@@ -313,6 +313,8 @@ void OnPictureId(const PictureIdPayload& p) {
     case names::Took::Full: NoteRefusal(0, "a picture table row past the most a client holds, every one referenced by a piece"); break;
     case names::Took::Collides: NoteRefusal(0, "a picture table row whose id shares its first 8 bytes with another row's"); break;
     }
+    static const char* const kTook[] = {"added", "replaced", "evicted", "same", "full", "collides"};
+    dev::Emit(dev::Event::Row, kTook[static_cast<size_t>(took)]);
 }
 
 }  // namespace coop::object_content::custom_picture

@@ -67,25 +67,31 @@ FormatResult Reject(FormatResult r, const char* rule) {
 }
 
 // The ids whose bytes the format rejected, written by the worker and read by the game thread when the stream's end comes: a
-// stream that ended with an id in here failed on its CONTENT, any other end is the transport's. Bounded, oldest dropped.
-std::mutex      g_rejectedMu;
-std::vector<Id> g_rejected;
+// stream that ended with an id in here failed on its CONTENT, any other end is the transport's. Bounded, oldest dropped. Each id
+// carries the rule it broke (a static string), which the drill's watcher is told.
+struct Rejection {
+    Id          id;
+    const char* rule;
+};
+std::mutex             g_rejectedMu;
+std::vector<Rejection> g_rejected;
 constexpr size_t kRejectedMax = 16;
 
-void NoteRejected(const Expected& e) {
+void NoteRejected(const Expected& e, const char* rule = "") {
     if (!e.set) return;
     const Id id = IdOf(e);
     std::lock_guard<std::mutex> lk(g_rejectedMu);
-    if (std::find(g_rejected.begin(), g_rejected.end(), id) != g_rejected.end()) return;
+    if (std::any_of(g_rejected.begin(), g_rejected.end(), [&id](const Rejection& r) { return r.id == id; })) return;
     if (g_rejected.size() >= kRejectedMax) g_rejected.erase(g_rejected.begin());
-    g_rejected.push_back(id);
+    g_rejected.push_back(Rejection{id, rule});
 }
 
-// True, and the id forgotten, when the format rejected its bytes.
-bool TakeRejected(const Id& id) {
+// True, and the id forgotten, when the format rejected its bytes; `rule` is the one it broke.
+bool TakeRejected(const Id& id, const char*& rule) {
     std::lock_guard<std::mutex> lk(g_rejectedMu);
-    const auto it = std::find(g_rejected.begin(), g_rejected.end(), id);
+    const auto it = std::find_if(g_rejected.begin(), g_rejected.end(), [&id](const Rejection& r) { return r.id == id; });
     if (it == g_rejected.end()) return false;
+    rule = it->rule;
     g_rejected.erase(it);
     return true;
 }
@@ -134,7 +140,7 @@ FormatResult Format(Key key, const uint8_t* bytes, size_t len, const ObjectFacts
     if (!expected.set || PrefixOf(IdOf(expected)) != key) return Reject(FormatResult::Grammar, "no ask of this peer's names the stream");
     // From here on the stream is an ask's, and a rejection is a verdict on its content: it is noted for the stream's end.
     const auto reject = [&expected](FormatResult r, const char* rule) {
-        NoteRejected(expected);
+        NoteRejected(expected, rule);
         return Reject(r, rule);
     };
     const FormatResult walk = formats::WalkPng(bytes, len, facts);
@@ -174,10 +180,15 @@ ApplyOutcome Land(const Id& id, const Decoded& d) {
     switch (store::Take(id, texture)) {
     case store::Took::Held:
         gate::OnLanded(id);   // every piece that names it shows it, a tick later through the gate
+        dev::Emit(dev::Event::Held, nullptr);
         return ApplyOutcome::Applied;
     case store::Took::Present: return ApplyOutcome::Applied;
     case store::Took::Full:
-    case store::Took::Failed:  return ApplyOutcome::Refused;
+        dev::Emit(dev::Event::Failed, "every picture held is shown by a piece: the new one is not held");
+        return ApplyOutcome::Refused;
+    case store::Took::Failed:
+        dev::Emit(dev::Event::Failed, "the picture could not be held (its name or its root)");
+        return ApplyOutcome::Refused;
     }
     return ApplyOutcome::Refused;
 }
@@ -209,17 +220,21 @@ ApplyOutcome Apply(void*, const Landing& in) {
 // and the third one of an id refuses it too.
 void OnStreamFailed(Key, const Expected& expected) {
     const Id id = IdOf(expected);
-    const bool content = TakeRejected(id);
+    const char* rule = "";
+    const bool content = TakeRejected(id, rule);
     if (!want::Current(expected.generation)) return;   // a world change ended it already
     want::End(id, expected.generation, false);
     if (content) {
         store::Refuse(id);
         UE_LOGW("custom_picture: a picture's bytes failed their checks -- its id is refused for the session");
+        dev::Emit(dev::Event::Failed, rule);
     } else if (CountFault(id)) {
         store::Refuse(id);
         UE_LOGW("custom_picture: %u transfers failed for one picture -- its id is refused for the session", static_cast<unsigned>(kTransferFaultsMax));
+        dev::Emit(dev::Event::Failed, "the third transfer of one picture ended before it landed");
     } else {
         UE_LOGW("custom_picture: a picture's stream ended before it landed -- its id stays named for its next paint");
+        dev::Emit(dev::Event::Failed, "a stream ended with no verdict of the format");
     }
 }
 
@@ -296,6 +311,7 @@ void Tick(uint64_t nowMs) {
     gate::Tick();
     if (detail::IsHost()) {
         host::Tick();
+        forge::Tick();
         want::ServeTick(nowMs);
     } else {
         want::Pump();
@@ -305,12 +321,18 @@ void Tick(uint64_t nowMs) {
     // the game thread a bounded loop, and the tally's window sums what it is told.
     const uint32_t refused = want::TakeRefused();
     g_owed = refused > UINT32_MAX - g_owed ? UINT32_MAX : g_owed + refused;
-    for (uint32_t n = std::min(g_owed, kNotesPerTick); n != 0; --n, --g_owed)
-        g_tally.Note(0, "a picture stream no ask of this peer's answers", now);
+    for (uint32_t n = std::min(g_owed, kNotesPerTick); n != 0; --n, --g_owed) {
+        static const char* const kNoAsk = "a picture stream no ask of this peer's answers";
+        g_tally.Note(0, kNoAsk, now);
+        dev::Emit(dev::Event::Tally, kNoAsk);
+    }
     g_tally.Flush(now);
 }
 
-void NoteRefusal(uint8_t slot, const char* why) { g_tally.Note(slot, why, coop::net::RefusalTally::Clock::now()); }
+void NoteRefusal(uint8_t slot, const char* why) {
+    g_tally.Note(slot, why, coop::net::RefusalTally::Clock::now());
+    dev::Emit(dev::Event::Tally, why);
+}
 
 void OnWorldChange() {
     g_faults.clear();
@@ -320,6 +342,7 @@ void OnWorldChange() {
     store::Clear();
     names::Clear();
     host::Clear();
+    forge::Clear();
     gate::OnWorldChange();
 }
 

@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/object_content/content_adapter.h"
 #include "coop/object_content/kinds/custom_picture.h"
+#include "coop/object_content/kinds/custom_picture_dev.h"
 #include "ue_wrap/actors/main_gamemode_pictures.h"
 
 #include <array>
@@ -41,6 +42,11 @@ using IdSet = std::unordered_set<Id, IdHash>;
 // Whether the [dev] picture drill is armed on this peer (custom_picture_dev Arm): the gate's last decision per piece and the counters
 // only the drill reads are kept while it is. One byte, read once per paint, per send and per pick. Game thread.
 inline bool g_drillArmed = false;
+
+// The lane's events for the drill's watcher (custom_picture_dev.h): one pointer test while the drill is not armed. Game thread.
+namespace dev {
+void Emit(Event event, const char* what);
+}
 
 // A refusal of what the host sent or what a peer asked, for the lane's tally (said once per window, summed). `why` is a static
 // string; `slot` is the sender (the host is slot 0). Game thread.
@@ -328,6 +334,26 @@ void Clear();
 void SelfTest(const std::function<void(bool, const char*)>& check);
 
 }  // namespace host
+
+// ---- custom_picture_forge: the [dev] picture_forge knob, a host that forges exactly one thing (default off; none on a client) ----
+namespace forge {
+
+using BytesPtr = coop::net::bulk::BytesPtr;
+
+enum class Mode : uint8_t { Off, Begin, Wrongid, Ihdr, Bomb, Filter, Rows, Ids };
+Mode ModeNow();   // the knob, read once
+
+// HOST, from SendRow: `out` is the row to send for `row` (forged once per id, the same when it repeats); false: send none. The forge
+// also queues what it announces beyond the row (rows, ids) for Tick, and streams a begin's picture.
+bool Row(const names::Row& row, int slot, names::Row& out);
+// HOST, from host::BytesOf: the forged bytes a Want for `id` is answered with; null for an id the forge does not answer.
+BytesPtr BytesOf(const Id& id);
+// HOST, each tick: the queued extra rows are sent, a few a tick.
+void Tick();
+// A world change.
+void Clear();
+
+}  // namespace forge
 
 // ---- custom_picture_uses: which pictures the host's live pieces name ----
 namespace uses {

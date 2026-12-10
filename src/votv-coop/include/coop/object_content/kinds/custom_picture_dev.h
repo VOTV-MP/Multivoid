@@ -27,6 +27,28 @@ struct Row {
 // denials taken and the client's own picks refused; the readers below say 0 or "none" otherwise. Game thread.
 void Arm(bool on);
 
+// ---- the lane's events, while armed (the hostile arm judges at them) ----
+
+// Tally: a refusal the lane tallies (`what` is its text). Row: one picture table row was taken or turned away (`what`: added, replaced,
+// evicted, same, full or collides). Failed: an ask's stream ended without landing, or its picture could not be held (`what` is the
+// rule or the reason). Held: a picture was made a texture and held. All on the game thread, after the lane's own handling.
+enum class Event : uint8_t { Tally, Row, Failed, Held };
+using EventFn = void (*)(Event event, const char* what);
+// The one watcher (null: none); Arm(false) clears it.
+void Watch(EventFn fn);
+
+// The bounds the hostile arm holds the lane to: the table's rows and the held pictures (the lane's own constants, asserted equal).
+inline constexpr size_t kRowBound = 256;
+inline constexpr size_t kHeldBound = 32;
+size_t RowCount();
+size_t HeldCount();
+
+// What the forging host (the picture_forge knob) announces beyond a real row: this many rows nothing names, or this many pictures
+// for pieces the drill places under ForgedName(k), k below kForgedIds.
+inline constexpr size_t kForgedRows = 300;
+inline constexpr size_t kForgedIds = 40;
+std::wstring ForgedName(size_t k);
+
 // ---- CLIENT ----
 
 // The row the host announced for (list, name); the name compares without regard to case. False when none.

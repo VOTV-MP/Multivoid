@@ -38,7 +38,7 @@ namespace {
 
 enum class HSt {
     Begin, FixtureWatch, FixtureImport, WaitReady, Spawned, Painted, JoinWait, WaitPick, WaitServe, WaitForge, WaitForgeServe,
-    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, Finished
+    WaitRecord, DenyRow, DenyRepainted, DenyGone, DenyServed, RefreshWait, RefreshImport, RefreshAnnounce, HostileIn, HostileTrigger, Finished
 };
 HSt g_h = HSt::Begin;
 uint64_t g_stepAt = 0;
@@ -86,6 +86,9 @@ std::vector<Spec> SpecsOf(Arm cur) {
                 {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}, {Arm::Flag, -1, L::Flags},
                 {Arm::Poster, -1, L::Posters, true}, {Arm::Rug, -1, L::Rugs, true}};
     case Arm::Join: return {{Arm::Frame, 0, L::PicsH}, {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}};
+    // hostile: one frame the host's own file paints; the ids forge adds the pieces the forged rows name, and a last one that paints
+    // with the file, which is the announce the forge rides on
+    case Arm::Hostile: return std::vector<Spec>(CurrentForge() == Forge::Ids ? CPD::kForgedIds + 1 : 1, Spec{Arm::Frame, 0, L::PicsH});
     case Arm::Frame: return {{cur, 0, L::PicsH}, {cur, 0, L::PicsH}};
     case Arm::Poster: return {{cur, -1, L::Posters}, {cur, -1, L::Posters}};
     case Arm::Rug: return {{cur, -1, L::Rugs}, {cur, -1, L::Rugs}};
@@ -149,10 +152,13 @@ bool SpawnPieces(float dist) {
     if (!me || !E::TryGetActorLocation(me, at)) return false;
     const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
     const std::vector<Spec> specs = SpecsOf(CurrentArm());
-    float side = -60.f * static_cast<float>(specs.size() - 1);
-    for (const Spec& spec : specs) {
-        const ue_wrap::FVector to{at.X + fwd.X * dist - fwd.Y * side, at.Y + fwd.Y * dist + fwd.X * side, at.Z};
-        side += 120.f;
+    constexpr size_t kPerRow = 10;   // more pieces than that stand in rows 80 cm apart
+    const float first = -60.f * static_cast<float>(std::min(specs.size(), kPerRow) - 1);
+    for (size_t n = 0; n < specs.size(); ++n) {
+        const Spec& spec = specs[n];
+        const float side = first + 120.f * static_cast<float>(n % kPerRow);
+        const float ahead = dist + 80.f * static_cast<float>(n / kPerRow);
+        const ue_wrap::FVector to{at.X + fwd.X * ahead - fwd.Y * side, at.Y + fwd.Y * ahead + fwd.X * side, at.Z};
         const PieceKind& kind = spec.wall ? WallKind(spec.kind) : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
         void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : Spawn(kind, to);
         if (!p) return false;
@@ -217,6 +223,8 @@ void HostTick(coop::net::Session& s) {
     case HSt::Begin: {
         // RuleOn reads the rule once the host's world has settled; its gamemode is asked to import after.
         if (!RuleOn()) return;
+        if (CurrentArm() == Arm::Hostile && CurrentForge() == Forge::Off)
+            return Invalid("the hostile arm needs picture_forge (begin, wrongid, ihdr, bomb, filter, rows or ids) on both peers");
         if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
         std::string dir, why;
         if (!coop::dev::rig_asset_folder::Check(&dir, &why)) return Invalid("fixtures need rig_asset_folder: %s", why.c_str());
@@ -257,6 +265,15 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         if (PaintsFixtures(CurrentArm())) {
+            if (CurrentArm() == Arm::Hostile && CurrentForge() == Forge::Ids) {
+                // The pieces the forged rows name are painted first (their names are no file of the host's); the last piece, which
+                // paints with picture 0, is left until the client's copies of those have been through its gate.
+                for (size_t i = 0; i < CPD::kForgedIds; ++i)
+                    if (!CallPick(g_pieces[i].ref.Get(), CPD::ForgedName(i))) return Invalid("the host's own pick did not run");
+                SendWords(s, CPD::kForgedIds);
+                DM::Send(s, DM::Tag::kPicture, kAllSent);
+                return Go(HSt::HostileIn);
+            }
             for (size_t i = 0; i < g_pieces.size(); ++i)   // a wall piece was placed with its name
                 if (!g_pieces[i].wall && !CallPick(g_pieces[i].ref.Get(), fixture::Name(PictureOf(i))))
                     return Invalid("the host's own pick did not run");
@@ -286,6 +303,7 @@ void HostTick(coop::net::Session& s) {
             return Go(HSt::JoinWait);
         case Arm::Hostrefresh:
         case Arm::Clientrefresh: SendBatch(s); return Go(HSt::RefreshWait);   // the first look: the piece and the id it shows
+        case Arm::Hostile: return Go(HSt::Finished);   // the announce is the forge's trigger: the client's watcher says the verdict
         case Arm::Deny: SendWords(s, 1); return Go(HSt::DenyRow);
         case Arm::Policyoff: SendWords(s, 1); return Go(HSt::Finished);
         default:
@@ -398,6 +416,20 @@ void HostTick(coop::net::Session& s) {
         Fact("the piece holds '%ls' and the host announced its refreshed id -- told the client", name.c_str());
         return Go(HSt::Finished);
     }
+    case HSt::HostileIn:
+        if (!PeerSaid(kPiecesIn)) {
+            Late("the client's copies of the forged-name pieces never all passed its gate", kBoundMs);
+            return;
+        }
+        if (!CallPick(g_pieces[CPD::kForgedIds].ref.Get(), fixture::Name(0))) return Invalid("the host's own pick did not run");
+        return Go(HSt::HostileTrigger);
+    case HSt::HostileTrigger:
+        // The announce of picture 0 is the forge's trigger: it queues the forged rows with it.
+        if (!CPD::Announced(static_cast<uint8_t>(g_pieces[CPD::kForgedIds].list), fixture::Name(0))) {
+            Late("picture 0 was never announced", kBoundMs);
+            return;
+        }
+        return Go(HSt::Finished);
     case HSt::WaitForge:
         if (!PeerSaid(kForged)) {
             Late("the client's forged word never came", kBoundMs);

@@ -17,7 +17,7 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::picture_drill::detail {
 
-enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh };
+enum class Arm : uint8_t { Off, Frame, Poster, Rug, Flag, Ownpick, Cross, Join, Deny, Policyoff, Forged, Record, Hostrefresh, Clientrefresh, Hostile };
 
 // The words of the DevDrillMarker lane (tag kPicture). Control words are below kControlMax; a data word has the high bit set
 // and carries a piece: its host element id (16 bits) and a 15-bit hash of the name its host holds (0 for none). An id word has
@@ -33,6 +33,7 @@ inline constexpr uint32_t kServed = 8;   // host to client (deny): the host deci
 inline constexpr uint32_t kShown = 9;      // client to host (hostrefresh): the copy shows the held texture of picture 0
 inline constexpr uint32_t kImported = 10;  // client to host (clientrefresh): its own importAssets ran and the held picture is listed again
 inline constexpr uint32_t kRefreshed = 11; // host to client (the refresh arms): the piece word and the id word of the refreshed picture are sent
+inline constexpr uint32_t kPiecesIn = 12;  // client to host (hostile, ids): every forged-name piece's copy has been through the gate
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;
 inline constexpr uint32_t kIdWord = 0x40000000u;
@@ -110,6 +111,17 @@ void HostOnDisconnect();
 void HostEnd();
 void ClientTick(coop::net::Session& s);
 void ClientOnDisconnect();
+
+// ---- the hostile arm (picture_drill_hostile.cpp): the host forges the one thing the picture_forge knob names ----
+
+enum class Forge : uint8_t { Off, Begin, Wrongid, Ihdr, Bomb, Filter, Rows, Ids };
+Forge CurrentForge();
+const char* ForgeName(Forge f);
+// The client's start: its watcher on the lane's events, live before it tells the host it is ready.
+void HostileArm();
+// The client's tick after that: the ids arm waits for its forged-name pieces and tells the host; every verdict is said at a lane
+// event (HostileArm's watcher), and only the bound (INVALID) runs here.
+void HostileTick(coop::net::Session& s);
 
 // ---- the client's reading of what its copies show (picture_drill_shown.cpp) ----
 

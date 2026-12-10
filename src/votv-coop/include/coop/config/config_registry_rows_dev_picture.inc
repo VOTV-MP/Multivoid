@@ -2,7 +2,7 @@
 // its arms and its reds. Included by config_registry_rows_dev_siblings.inc after the switch rows, so each row keeps its place in
 // every expansion of the list. The entry forms are config_registry_rows.inc's.
 
-CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|flag|ownpick|cross|join|deny|policyoff|forged|record|hostrefresh|clientrefresh",
+CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|flag|ownpick|cross|join|deny|policyoff|forged|record|hostrefresh|clientrefresh|hostile",
     "VOTVCOOP_PICTURE_DRILL",
     "Drill (BOTH peers, the same value; one client): a custom picture is the host's, by its file name and by its bytes. The host "
     "writes drill pictures into the rig's asset folder (rig_asset_folder, the same path on both peers: an arm says INVALID when it is "
@@ -32,7 +32,9 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "announces a new id for the same (list, name); PASS at the POST of the copy's paint that shows the texture the client's store holds "
     "for the new id, FAIL at one that shows another after the new id landed. clientrefresh (all): the client shows the host's "
     "picture, then calls its own importAssets; FAIL when that POST does not list the held picture under its mv_ name again, else the host "
-    "repaints the piece with picture 1 and the client says PASS when the copy shows picture 1's held texture. Every arm needs the world's custom content rule on (a flag's and a frame's own "
+    "repaints the piece with picture 1 and the client says PASS when the copy shows picture 1's held texture. hostile (all, both "
+    "peers with the same picture_forge): the host forges the one thing picture_forge names and the client says PASS at the refusal "
+    "the forged thing meets, FAIL at the event where it is applied (a texture made from it, a table or a store past its bound). Every arm needs the world's custom content rule on (a flag's and a frame's own "
     "paint refuse without it): both peers say INVALID at the start when it is off (start the host with "
     "new_game_rules=customContent=1). Each verdict is 'rig: VERDICT picture-<arm> PASS|FAIL|INVALID'; a bound "
     "passing says INVALID. Reds: picture_ask_off on the client (frame..flag), picture_publish_off (frame..flag), "
@@ -52,3 +54,9 @@ CFG_FLAG(picture_reach_off, "picture_reach_off", "dev", false, "VOTVCOOP_PICTURE
 CFG_FLAG(picture_drill_no_deny, "picture_drill_no_deny", "dev", false, "VOTVCOOP_PICTURE_DRILL_NO_DENY",
     "Developer red arm of the picture drill's deny arm (the HOST): never set. The host decides to deny a Want for a picture it no "
     "longer keeps and sends no denial, so the client's ask stays outstanding and the drill must say FAIL.")
+CFG_ENUM(picture_forge, "picture_forge", "dev", "off", "off|begin|wrongid|ihdr|bomb|filter|rows|ids", "VOTVCOOP_PICTURE_FORGE",
+    "Developer knob for the picture drill's hostile arm (the HOST; never set otherwise): the host forges exactly one thing of what it "
+    "announces or answers, from the bytes of its own encoded fixture. begin: the picture is streamed to the client with no row, so it "
+    "never asked. wrongid: another valid picture's bytes answer the row's id. ihdr: the row names a PNG whose IHDR says 2048 x 2048. "
+    "bomb: the row names a PNG whose IDAT inflates past what its IHDR announces. filter: the row names a PNG with a filter byte of 5 "
+    "on one row. rows: 300 more rows nothing names. ids: 40 rows, each with a picture, for 40 pieces placed under those names.")

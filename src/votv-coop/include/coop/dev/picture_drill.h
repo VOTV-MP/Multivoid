@@ -10,6 +10,7 @@
 //   hostrefresh -- the host writes picture 0's file again and imports: the copy shows the texture of the new id.
 //   clientrefresh -- the client's own importAssets lists the held picture again; a host repaint still shows a held texture.
 //   forged, record -- a client's forged ask and its own forged record change nothing on the host.
+//   hostile -- the host forges one thing (the picture_forge knob); the client says PASS at the refusal it meets, FAIL where it applies.
 
 #pragma once
 

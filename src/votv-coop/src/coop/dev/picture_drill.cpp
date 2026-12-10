@@ -73,6 +73,7 @@ std::string TagOf() {
     case Arm::Record: return "picture-record";
     case Arm::Hostrefresh: return "picture-hostrefresh";
     case Arm::Clientrefresh: return "picture-clientrefresh";
+    case Arm::Hostile: return "picture-hostile";
     case Arm::Off: break;
     }
     return "picture";
@@ -145,6 +146,7 @@ Arm CurrentArm() {
                : v == "record" ? Arm::Record
                : v == "hostrefresh" ? Arm::Hostrefresh
                : v == "clientrefresh" ? Arm::Clientrefresh
+               : v == "hostile" ? Arm::Hostile
                                : Arm::Off;
     }();
     return arm;

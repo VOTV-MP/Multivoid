@@ -379,9 +379,13 @@ bool ToPayload(const names::Row& row, coop::net::PictureIdPayload& p) {
 }
 
 // The row to every client, or to one slot (a joiner at its world-ready).
-void SendRow(const names::Row& row, int slot) {
+void SendRow(const names::Row& real, int slot) {
     coop::net::Session* const s = D::Sess();
     coop::net::PictureIdPayload p;
+    names::Row forged;
+    const bool forging = forge::ModeNow() != forge::Mode::Off;   // [dev] picture_forge: a hostile host forges one thing of what it sends
+    if (forging && !forge::Row(real, slot, forged)) return;
+    const names::Row& row = forging ? forged : real;
     if (!s || !s->connected() || !ToPayload(row, p)) return;
     if (slot < 0) s->SendReliable(coop::net::ReliableKind::PictureId, &p, sizeof(p));
     else s->SendReliableToSlot(static_cast<uint8_t>(slot), coop::net::ReliableKind::PictureId, &p, sizeof(p));

@@ -41,7 +41,27 @@ void Fill(const names::Row& r, Row& out) {
 
 }  // namespace
 
-void Arm(bool on) { g_drillArmed = on; }
+namespace {
+EventFn g_watcher = nullptr;
+}  // namespace
+
+static_assert(kRowBound == names::kMaxRows && kHeldBound == store::kMaxHeld, "the drill holds the lane to the lane's own bounds");
+
+void Arm(bool on) {
+    g_drillArmed = on;
+    if (!on) g_watcher = nullptr;
+}
+
+void Watch(EventFn fn) { g_watcher = fn; }
+
+void Emit(Event event, const char* what) {
+    if (g_drillArmed && g_watcher) g_watcher(event, what);
+}
+
+size_t RowCount() { return names::Count(); }
+size_t HeldCount() { return store::HeldCount(); }
+
+std::wstring ForgedName(size_t k) { return L"mvforge_" + std::to_wstring(k) + L".png"; }
 
 bool RowOf(uint8_t list, const std::wstring& name, Row& out) {
     names::List l = names::List::Posters;

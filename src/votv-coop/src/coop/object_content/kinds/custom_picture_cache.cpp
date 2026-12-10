@@ -107,6 +107,7 @@ void Offer(const Id& id, BytesPtr bytes) {
 }
 
 BytesPtr BytesOf(const Id& id) {
+    if (BytesPtr forged = forge::BytesOf(id)) return forged;   // [dev] picture_forge: the hostile host's answer, null when it is off
     for (const auto& e : g_cache)
         if (e.first == id) return e.second;
     return nullptr;

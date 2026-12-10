@@ -40,7 +40,7 @@ namespace PP  = ue_wrap::picture_pieces;
 
 namespace {
 
-enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffJudge, Finished };
+enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffJudge, Hostile, Finished };
 CSt g_c = CSt::WaitStart;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_eid = 0;
@@ -196,7 +196,7 @@ void RefreshTick(N::Session& s) {
 // What each arm needs of this client's content.custom (the rig sets it with --client-config), said INVALID when it is another.
 const char* PolicyWanted(CPO::Mode mode) {
     const Arm a = CurrentArm();
-    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join || IsRefreshArm()) && mode != CPO::Mode::All) return "all";
+    if ((IsPickArm() || a == Arm::Cross || a == Arm::Join || a == Arm::Hostile || IsRefreshArm()) && mode != CPO::Mode::All) return "all";
     if (a == Arm::Deny && mode != CPO::Mode::Ask) return "ask";
     if (a == Arm::Policyoff && mode != CPO::Mode::Off) return "off";
     return nullptr;
@@ -211,6 +211,11 @@ void ClientTick(N::Session& s) {
         if (!RuleOn()) return;
         if (const char* const want = PolicyWanted(CPO::CurrentMode()))
             return Invalid("the client's content.custom is not %s (run with --client-config content.custom=%s)", want, want);
+        if (CurrentArm() == Arm::Hostile) {
+            if (CurrentForge() == Forge::Off)
+                return Invalid("the hostile arm needs picture_forge (begin, wrongid, ihdr, bomb, filter, rows or ids) on both peers");
+            HostileArm();   // the watcher on the lane's events is live before the host is told to forge
+        }
         if (JudgesAtPaint()) ArmPaintWatch();   // live before the host is told to paint
         if (CurrentArm() == Arm::Clientrefresh) fixture::ArmWatch();   // this client's own importAssets is counted
         return Go(CSt::WaitWatch);
@@ -225,7 +230,7 @@ void ClientTick(N::Session& s) {
         }
         DM::Send(s, DM::Tag::kPicture, kReady);
         Fact("joined -- told the host");
-        return Go(JudgesAtPaint() ? CSt::WaitAll : CSt::WaitPiece);
+        return Go(CurrentArm() == Arm::Hostile ? CSt::Hostile : JudgesAtPaint() ? CSt::WaitAll : CSt::WaitPiece);
     case CSt::WaitAll:
         if (!PeerSaid(kAllSent)) {
             Late("the host never named its pieces", kBoundMs);
@@ -233,6 +238,8 @@ void ClientTick(N::Session& s) {
         }
         JudgeBegin();
         return Go(CSt::Judge);
+    case CSt::Hostile:
+        return HostileTick(s);   // every verdict is said at a lane event; only the bound runs here
     case CSt::Judge:
         if (IsRefreshArm()) return RefreshTick(s);
         return JudgeTick();   // each piece is judged at the POST of its copy's paint: only the bound runs here

@@ -1,0 +1,154 @@
+// coop/dev/picture_drill_hostile.cpp -- the picture drill's hostile arm, the client's half: the host forges the one thing the
+// picture_forge knob names (coop/object_content/kinds/custom_picture_forge.cpp) and this client says PASS at the refusal that forged
+// thing meets, FAIL at the event where it is applied. Every verdict is said inside the lane's own event (custom_picture_dev.h Watch),
+// never on a tick; the tick only runs the bound (INVALID) and, for the ids forge, tells the host that its pieces are in. See
+// coop/dev/picture_drill.h.
+//   begin   the host streams a picture this client never asked for: refused at admit, nothing decoded or made
+//   wrongid the bytes answering a row's id hash to another id: refused, the id tombstoned
+//   ihdr, bomb, filter  a PNG with a side of 2048, an inflate past its header, a filter byte of 5: refused at the walk or the decode
+//   rows    300 rows beyond the real one: the table never passes 256 (the rows past it replace an unreferenced one or are refused)
+//   ids     40 pictures for 40 pieces that name them: at most 32 held, the 33rd refused, never one more
+
+#include "picture_drill_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/net/session.h"
+#include "coop/object_content/kinds/custom_picture_dev.h"
+
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace coop::dev::picture_drill::detail {
+
+namespace CPD = coop::object_content::custom_picture::dev;
+namespace DM  = coop::dev::drill_marker;
+
+namespace {
+
+uint32_t g_rows = 0;      // the rows taken or turned away since the arm
+uint32_t g_evicted = 0;   // of them, those that took the place of an unreferenced row
+uint32_t g_refused = 0;   // and those turned away
+bool g_told = false;      // the ids forge: the host knows its pieces are in
+uint64_t g_since = 0;     // the bound's start
+
+// The text the refusal of each forged thing says (a fragment of the rule or tally line, which the lane's own events carry).
+const char* RefusalOf(Forge f) {
+    switch (f) {
+    case Forge::Begin: return "no ask of this peer's answers";
+    case Forge::Wrongid: return "hash to the id asked for";
+    case Forge::Ihdr: return "1 to 1024";
+    case Forge::Bomb: return "inflates to more than";
+    case Forge::Filter: return "filter byte is over 4";
+    default: return "";
+    }
+}
+
+bool Says(const char* what, const char* fragment) { return what && std::strstr(what, fragment) != nullptr; }
+
+void OnEvent(CPD::Event e, const char* what) {
+    if (Ended()) return;
+    const Forge f = CurrentForge();
+    const char* const w = what ? what : "";
+    if (e == CPD::Event::Held && f != Forge::Ids)
+        return Fail("the forged '%s' was applied: a texture was made from it", ForgeName(f));
+    switch (f) {
+    case Forge::Begin:
+        if (e == CPD::Event::Tally && Says(w, RefusalOf(f)))
+            return Pass("the picture streamed with no ask was refused at admit and nothing was decoded or made of it");
+        if (e == CPD::Event::Failed) return Fail("the picture streamed with no ask was admitted (it ended later: %s)", w);
+        return;
+    case Forge::Wrongid:
+    case Forge::Ihdr:
+    case Forge::Bomb:
+    case Forge::Filter:
+        if (e != CPD::Event::Failed) return;
+        if (!Says(w, RefusalOf(f))) return Fail("the forged '%s' was refused for another reason: '%s'", ForgeName(f), w);
+        return Pass("the forged picture was refused where its fault is (the rule said so) and no texture was made");
+    case Forge::Rows:
+        if (e != CPD::Event::Row) return;
+        ++g_rows;
+        if (std::strcmp(w, "evicted") == 0) ++g_evicted;
+        if (std::strcmp(w, "full") == 0 || std::strcmp(w, "collides") == 0) ++g_refused;
+        if (CPD::RowCount() > CPD::kRowBound)
+            return Fail("the table holds %zu rows, past its bound of %zu (after %u rows)", CPD::RowCount(), CPD::kRowBound, g_rows);
+        if (g_rows < CPD::kForgedRows + 1) return;
+        if (CPD::RowCount() != CPD::kRowBound) return Fail("after %u rows the table holds %zu, not %zu", g_rows, CPD::RowCount(), CPD::kRowBound);
+        {
+            char said[200];
+            std::snprintf(said, sizeof(said), "%u rows came: %u took the place of an unreferenced row, %u were turned away, the table holds %zu",
+                          g_rows, g_evicted, g_refused, CPD::RowCount());
+            return Pass(said);
+        }
+    case Forge::Ids:
+        if (e == CPD::Event::Held && CPD::HeldCount() > CPD::kHeldBound)
+            return Fail("the store holds %zu pictures, past its bound of %zu", CPD::HeldCount(), CPD::kHeldBound);
+        if (e == CPD::Event::Failed && Says(w, "shown by a piece")) {
+            if (CPD::HeldCount() != CPD::kHeldBound) return Fail("a picture was refused with %zu held, not %zu", CPD::HeldCount(), CPD::kHeldBound);
+            return Pass("the picture past the 32nd was refused because every held one is shown by a piece, and the store holds 32");
+        }
+        return;
+    case Forge::Off: return;
+    }
+}
+
+}  // namespace
+
+Forge CurrentForge() {
+    static const Forge forge = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::picture_forge);
+        return v == "begin"     ? Forge::Begin
+               : v == "wrongid" ? Forge::Wrongid
+               : v == "ihdr"    ? Forge::Ihdr
+               : v == "bomb"    ? Forge::Bomb
+               : v == "filter"  ? Forge::Filter
+               : v == "rows"    ? Forge::Rows
+               : v == "ids"     ? Forge::Ids
+                                : Forge::Off;
+    }();
+    return forge;
+}
+
+const char* ForgeName(Forge f) {
+    switch (f) {
+    case Forge::Begin: return "begin";
+    case Forge::Wrongid: return "wrongid";
+    case Forge::Ihdr: return "ihdr";
+    case Forge::Bomb: return "bomb";
+    case Forge::Filter: return "filter";
+    case Forge::Rows: return "rows";
+    case Forge::Ids: return "ids";
+    case Forge::Off: break;
+    }
+    return "off";
+}
+
+void HostileArm() {
+    g_since = Now();
+    CPD::Watch(&OnEvent);
+    Fact("hostile: the host forges '%s'; this client judges at the lane's refusal or apply event", ForgeName(CurrentForge()));
+}
+
+void HostileTick(coop::net::Session& s) {
+    if (Ended()) return;
+    if (CurrentForge() == Forge::Ids && !g_told) {
+        // The 40 pieces' copies are painted through the gate under their forged names before the host announces the rows: each is then
+        // referenced, so no held picture is evictable when the 33rd lands.
+        if (!PeerSaid(kAllSent) || DataCount() < CPD::kForgedIds) return;
+        for (size_t k = 0; k < CPD::kForgedIds; ++k) {
+            void* const copy = PieceOf(EidOfWord(DataWordAt(static_cast<uint32_t>(k))));
+            std::wstring name;
+            if (!copy || !CPD::Gated(copy, name) || name != CPD::ForgedName(k)) return;
+        }
+        DM::Send(s, DM::Tag::kPicture, kPiecesIn);
+        g_told = true;
+        g_since = Now();   // the bound of the wait for the verdict starts here
+        Fact("the %zu forged-name pieces are painted here -- told the host", CPD::kForgedIds);
+    }
+    if (Now() - g_since > kBoundMs)
+        Invalid("the forged '%s' met neither a refusal nor an apply (%u rows, %zu held)", ForgeName(CurrentForge()), g_rows, CPD::HeldCount());
+}
+
+}  // namespace coop::dev::picture_drill::detail
