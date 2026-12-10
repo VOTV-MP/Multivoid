@@ -110,7 +110,6 @@ constexpr uint64_t kPullRetryMs = 500;                // a refused pull is asked
 // pull's); the judge holds the presses to their own.
 constexpr float kPullReachUU = 500.f;
 constexpr float kPressReachUU = 400.f;
-constexpr uint8_t kCollisionDefault = 3;   // QueryAndPhysics: the walk sphere's body instance sets no other (prop_obelisk's template)
 constexpr int32_t kMaxDrops = 0xFFFF;                 // a sauce's drops (64 in a full one; a pour that hits nothing counts below 0), bounded for the receive check
 constexpr uint64_t kFlashMs = 2000;                   // a woken furfur altar's light shows this long
 constexpr const char* kDead = "a client's verb on a curio runs on its own copy alone, unasked, and the copies diverge";
@@ -159,7 +158,7 @@ std::unordered_map<uint32_t, uint8_t> g_captures;  // HOST: each sky piece's cap
 std::unordered_map<uint32_t, bool> g_toyTold;      // CLIENT: each water toy's flight as the host told it
 std::unordered_map<uint32_t, bool> g_toyFlying;    // HOST: each water toy's flight as its last told transition left it
 struct Rest {
-    uint8_t walk;      // the walk sphere's collision as the copy stood before a waking was written onto it
+    int walk;          // the walk sphere's collision as the copy stood before a waking was written onto it (-1: unread)
     bool billboard;    // and the billboard's visibility
 };
 std::unordered_map<uint32_t, Rest> g_rest;         // CLIENT: what a woken copy goes back to when the host's word is asleep
@@ -245,16 +244,25 @@ void Loosen(void* o, bool play) {
     if (play) K::PlayAt(o, L"dirt_impact_Cue");
 }
 
+// The walk sphere's collision as the class leaves a fresh copy: its default component's, read through reflection (-1 when it does not
+// read). The world obelisk's own spawner turns the sphere on after a copy is born (obelisk_C, SetCollisionEnabled(1) on the finished
+// prop), so a fresh prop's sphere is off and no number is assumed here.
+int ClassDefaultWalk() {
+    void* const cdo = R::FindClassDefaultObject(kClasses[kObelisk]);
+    void* const walk = cdo ? K::Comp(cdo, L"walk") : nullptr;
+    return walk ? E::GetComponentCollisionEnabled(walk) : -1;
+}
+
 // CLIENT: the obelisk's waking written both ways. Awake: the walk sphere shut, the hum on, the billboard shown, as the waking's body
-// leaves them. Asleep: what the copy stood at before it was woken (read once, when the first waking was written), as the host's word
-// is that it is not woken (the copy never runs the body itself).
+// leaves them. Asleep: what the copy stood at before it was woken (read once, when the first waking was written, else the class's
+// default), as the host's word is that it is not woken (the copy never runs the body itself).
 void WriteAwake(void* prop, bool awake) {
     const uint32_t eid = EidOf(prop);
     void* const walk = K::Comp(prop, L"walk");
     if (awake) {
         if (g_rest.find(eid) == g_rest.end()) {
             const int was = walk ? E::GetComponentCollisionEnabled(walk) : -1;
-            g_rest[eid] = Rest{was >= 0 ? static_cast<uint8_t>(was) : kCollisionDefault, K::CompVisible(prop, L"billboard")};
+            g_rest[eid] = Rest{was >= 0 ? was : ClassDefaultWalk(), K::CompVisible(prop, L"billboard")};
         }
         SetWalk(prop, 0);
         CC::Activate(K::Comp(prop, L"obelisk_loop"));
@@ -263,7 +271,8 @@ void WriteAwake(void* prop, bool awake) {
         return;
     }
     const auto it = g_rest.find(eid);
-    SetWalk(prop, it != g_rest.end() ? it->second.walk : kCollisionDefault);
+    const int restWalk = it != g_rest.end() ? it->second.walk : ClassDefaultWalk();
+    if (restWalk >= 0) SetWalk(prop, static_cast<uint8_t>(restWalk));   // unread: the sphere is left as it stands, no number is guessed
     CC::CallParamlessNamed(K::Comp(prop, L"obelisk_loop"), L"Deactivate");
     CC::CallParamlessNamed(K::Comp(prop, L"obelisk_on"), L"Deactivate");
     if (it != g_rest.end()) K::SetVisible(prop, L"billboard", it->second.billboard);
