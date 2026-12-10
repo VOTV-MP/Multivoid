@@ -15,6 +15,7 @@
 #include "coop/props/hit_target_prop.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
+#include "coop/shots/shot_effect.h"
 #include "coop/shots/shot_hosted.h"
 #include "coop/shots/shot_judge.h"
 #include "coop/shots/shot_outbox.h"
@@ -63,10 +64,15 @@ UE_FACT_FN(kRowFireDoohickey, "shots", L"prop_funGun_doohickey_C", L"fireBulletP
 UE_FACT_FN(kRowSonicUse,     "shots", L"prop_sonicGun_C",         L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowEvilHit,      "shots", L"prop_erieHold_evil_C",    L"playerHitWith", Declared);
 UE_FACT_FN(kRowPlungerThrow, "shots", L"prop_plunger_C",          L"playerHandUse_RMB", Declared);
+// The effect rows' bodies: the left use of the inator the cookinator inherits (prop_inator_C owns it), the zero-g gun and the
+// disintegrator. Each runs on a client as the game made it, and its effect is refused by what the call means (shot_effect.h).
+UE_FACT_FN(kRowCookUse,      "shots", L"prop_inator_C",           L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowZeroGravityUse, "shots", L"prop_zerogun_C",        L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowDisintegrateUse, "shots", L"prop_arirDisint_C",    L"playerHandUse_LMB", Declared);
 
 constexpr int kTagFire = 0x53484652;  // 'SHFR'
 
-constexpr int kBodies = 12;
+constexpr int kBodies = 15;
 
 // One watched body, every per-body fact in one place (kDefs, below): its function row, the class name the log says, the row
 // it fires for by id (0 where the gun's class names it: the base body is the pistol's, the shotgun's and the minigun's; a
@@ -325,7 +331,8 @@ void SendShot(Body& b, const FVector& end) {
 void CloseOrphan(Body& b) {
     b.open = false;
     ++coop::shots::detail::MutCounters().orphaned;
-    if (IsClient() && b.row) {
+    if (b.row && b.row->hosted == HostedMode::Effect && b.ask) effect::Close();   // its report went at its start
+    else if (IsClient() && b.row) {
         SettleOrigin(b);
         SendShot(b, b.viewRead ? EndOf(b) : FVector{});
         coop::shots::outbox::BodyClosed(b.seq);
@@ -401,6 +408,12 @@ SG::Verdict OnFirePre(const SG::Call& call) {
         if (!hosted::CancelOff()) return CancelHosted(b);
         ++coop::shots::detail::MutCounters().hostedOwnRan;   // the red: the body runs here
     }
+    // An effect row's body runs here as the game made it (its sound, its arm); the shot is reported now and its effect is refused
+    // by what the call means while the body runs (the window closes at the body's post).
+    if (b.ask && b.row->hosted == HostedMode::Effect) {
+        SendShot(b, EndOf(b));
+        effect::Open(*b.row, call.function);
+    }
     return SG::Verdict::Run;
 }
 
@@ -411,6 +424,11 @@ void OnFirePost(const SG::Call&) {
     if (!b.open) return;
     b.open = false;
     ++g_counters.bodies;
+    // An effect row's report went at the body's start: its window closes and nothing more is sent.
+    if (b.row->hosted == HostedMode::Effect && b.ask) {
+        effect::Close();
+        return;
+    }
     // A dissolve row's local actor is finished now: it is hidden and its tick off before the engine ticks it.
     if (IsClient() && b.row->hosted == HostedMode::Dissolve && b.nBorn > 0) hosted::PrepareHeld(b.seq);
     const bool say = g_bodiesSaid < kSaidCap;
@@ -538,6 +556,10 @@ constexpr BodyDef kDefs[] = {
     {&kRowSonicUse,     L"prop_sonicGun_C",             12, &OnFirePre<9>, &OnFirePost<9>},
     {&kRowEvilHit,      L"prop_erieHold_evil_C",        13, &OnFirePre<10>, &OnFirePost<10>},
     {&kRowPlungerThrow, L"prop_plunger_C",              15, &OnFirePre<11>, &OnFirePost<11>},
+    // The inator's body is every inator's: the row is the class's (the cookinator's), and another inator has none.
+    {&kRowCookUse,      L"prop_inator_C",                0, &OnFirePre<12>, &OnFirePost<12>},
+    {&kRowZeroGravityUse, L"prop_zerogun_C",            17, &OnFirePre<13>, &OnFirePost<13>},
+    {&kRowDisintegrateUse, L"prop_arirDisint_C",        18, &OnFirePre<14>, &OnFirePost<14>},
 };
 static_assert(sizeof(kDefs) / sizeof(kDefs[0]) == kBodies, "every watched body has one row of kDefs");
 
@@ -585,6 +607,7 @@ void Install(coop::net::Session* s) {
     cue::Install(s);
     outbox::Install(s);
     hosted::Install(s);
+    effect::Install(s);
     coop::hit_intent::SetShotRouter(&RouteShotCall);
     if (AllSettled()) return;
     const uint64_t now = coop::net::NowMs();
@@ -638,6 +661,7 @@ void Tick() {
     }
     SendRetired();
     hosted::TickHeld();
+    effect::Tick();
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
@@ -715,6 +739,7 @@ void OnWorldChange() {
     outbox::OnWorldChange();
     judge::OnWorldChange();
     cue::OnWorldChange();
+    effect::OnDisconnect();
     show::OnWorldChange();
 }
 
@@ -733,6 +758,7 @@ void OnDisconnect() {
     outbox::OnDisconnect();
     judge::OnDisconnect();
     cue::OnDisconnect();
+    effect::OnDisconnect();
     show::OnDisconnect();
     ResetWire();
     coop::shots::detail::ResetCounters();

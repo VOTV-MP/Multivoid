@@ -252,12 +252,9 @@ CFG_INT(probe_add_component, "probe_add_component", "dev", 0, 0, 3, "VOTVCOOP_PR
     "verdict logged, and once the host's world has settled the host holds the zero-g gun and the disintegrator in turn, aimed "
     "at a fresh box, and presses each one's own left use. `rig: VERDICT addcomp-probe` PASS when the hook fired from a frame of "
     "each gun's own class, FAIL when a gun's component stands on the box and the hook never fired, INVALID on a bound or when "
-    "the function is not native. 2 -- the same presses with the pre hook armed while a gun's own left use runs: it refuses an "
+    "the function is not native. 2 -- the same presses with the shot mechanism's pre hook armed while a gun's own left use runs (red: shots_effect_refuse_off): it refuses an "
     "add made from a frame of that gun's class whose template class is the gun's component (the zero-g gun's comp_zerog_C, the "
     "disintegrator's comp_disintegrate_C) and runs every other add. `rig: VERDICT addcomp-refuse` PASS when both guns were "
     "pressed, neither component stands on its box, and the box's own add was still seen by the post hook as the box was made; "
     "FAIL when a component stands or that control add was not seen; INVALID on a bound or an aim failure. 3 (every peer, the same value) -- two measures, no hook: the host adds each gun's component to a box through the gun class's default object as the template context (`rig: VERDICT addcomp-measure-host` PASS when both are born), and once a third box's mirror binds on the client it logs the mirror's physics state and place, adds comp_zerog_C to it and logs again (`rig: VERDICT addcomp-measure-client` PASS when measured). It MUTATES the "
     "world (a box, the host's hand).")
-CFG_FLAG(probe_add_component_refuse_off, "probe_add_component_refuse_off", "dev", false, "VOTVCOOP_PROBE_ADD_COMPONENT_REFUSE_OFF",
-    "Developer red arm of probe_add_component=2 (the HOST): never set. The pre hook decides to refuse as ever but lets the add "
-    "run, so the gun's component is born and the arm must say FAIL.")

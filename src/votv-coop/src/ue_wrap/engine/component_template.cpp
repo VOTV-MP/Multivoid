@@ -2,13 +2,21 @@
 
 #include "ue_wrap/engine/component_template.h"
 
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/types.h"
 
 #include <cstdint>
 
 namespace ue_wrap::component_template {
 
 namespace R = ue_wrap::reflection;
+using ue_wrap::FTransform;
+using ue_wrap::ParamFrame;
+using ue_wrap::Call;
+namespace fname_utils = ue_wrap::fname_utils;
 
 void* Find(void* contextObject, const R::FName& name) {
     static int32_t s_off = -1;
@@ -40,6 +48,42 @@ void* Find(void* contextObject, const R::FName& name) {
                 R::ClassNameOf(contextObject).c_str());
     }
     return nullptr;
+}
+
+void* DefaultObjectOf(const wchar_t* className) {
+    namespace CR = ue_wrap::class_resolve;
+    CR::ResolveClass(className, CR::AnyFamily(), CR::Load::Immediate);
+    return R::FindClassDefaultObject(className);
+}
+
+void* Add(void* actor, const wchar_t* templateName, void* contextObject, bool deferred, bool& ran) {
+    ran = false;
+    ParamFrame f(actor && R::IsLive(actor) ? R::FindDispatchFunctionCached(R::ClassOf(actor), L"AddComponent") : nullptr);
+    const R::FName name = fname_utils::StringToFName(templateName);
+    const FTransform identity;
+    if (!contextObject || !f.valid() || !f.SetRaw(L"TemplateName", &name, sizeof(name)) || !f.Set<bool>(L"bManualAttachment", false) ||
+        !f.SetRaw(L"RelativeTransform", &identity, sizeof(identity)) || !f.Set<void*>(L"ComponentTemplateContext", contextObject) ||
+        !f.Set<bool>(L"bDeferredFinish", deferred))
+        return nullptr;
+    ran = Call(actor, f);
+    return ran ? f.Get<void*>(L"ReturnValue") : nullptr;
+}
+
+bool Finish(void* actor, void* component) {
+    ParamFrame f(actor && R::IsLive(actor) ? R::FindDispatchFunctionCached(R::ClassOf(actor), L"FinishAddComponent") : nullptr);
+    const FTransform identity;
+    return component && f.valid() && f.Set<void*>(L"Component", component) && f.Set<bool>(L"bManualAttachment", false) &&
+           f.SetRaw(L"RelativeTransform", &identity, sizeof(identity)) && Call(actor, f);
+}
+
+Presence Has(void* actor, const wchar_t* componentClass) {
+    namespace CR = ue_wrap::class_resolve;
+    if (!actor || !R::IsLive(actor)) return Presence::Unknown;
+    const CR::Resolved c = CR::ResolveClass(componentClass, CR::AnyFamily(), CR::Load::Immediate);
+    if (c.state != CR::ClassState::Found || !c.cls) return Presence::Unknown;
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetComponentByClass"));
+    if (!f.valid() || !f.Set<void*>(L"ComponentClass", c.cls) || !Call(actor, f)) return Presence::Unknown;
+    return f.Get<void*>(L"ReturnValue") ? Presence::Present : Presence::Absent;
 }
 
 }  // namespace ue_wrap::component_template

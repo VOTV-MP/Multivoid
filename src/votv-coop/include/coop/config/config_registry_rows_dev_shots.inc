@@ -80,6 +80,14 @@ CFG_FLAG(shots_hosted_make_off, "shots_hosted_make_off", "dev", false, "VOTVCOOP
     "Developer red arm of the shots drill: set on the HOST, never in play. A judged hosted shot is cued and not made, so "
     "the drill's kavotia, igetis, doohickey, sonic and erie arms must say '[SHOTS-DRILL] FAIL host arm=<arm> judged 1 "
     "hosted shot(s) and made 0'.")
+CFG_FLAG(shots_effect_refuse_off, "shots_effect_refuse_off", "dev", false, "VOTVCOOP_SHOTS_EFFECT_REFUSE_OFF",
+    "Developer red arm of the effect rows (a CLIENT): never set. The refusal of an effect row item's own add of its component "
+    "(and of the cookinator's cook) lets it run, so the effect is made on the client's machine too and the drill's hosted_zerog, "
+    "hosted_disint and hosted_cook arms must say FAIL (the refusal counter stood still).")
+CFG_FLAG(shots_effect_apply_off, "shots_effect_apply_off", "dev", false, "VOTVCOOP_SHOTS_EFFECT_APPLY_OFF",
+    "Developer red arm of the effect rows (the HOST): never set. A judged effect report is cued and its effect is not made, so "
+    "the drill's hosted_zerog, hosted_disint and hosted_cook arms must say FAIL (the host's box carries no component, the food "
+    "is not cooked).")
 CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "off|pistol|crossbow|rpg|shotgun|sticky|not_holder|impact_over|join|forged_key|extra_hits|flare|fireball|kavotia|igetis|doohickey"
     "|sonic|erie|hosted_forged|plunger|hosted_rate|hosted_hit|hosted_dir|hosted_wall|hosted_noready",

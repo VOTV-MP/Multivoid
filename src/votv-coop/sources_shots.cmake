@@ -7,6 +7,7 @@ set(VOTVCOOP_SHOTS_SOURCES
     src/coop/shots/shot_classes.cpp
     src/coop/shots/shot_counters.cpp
     src/coop/shots/shot_cue.cpp
+    src/coop/shots/shot_effect.cpp
     src/coop/shots/shot_fire_body.cpp
     src/coop/shots/shot_hosted.cpp
     src/coop/shots/shot_judge.cpp

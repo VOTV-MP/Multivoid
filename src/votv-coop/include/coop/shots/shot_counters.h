@@ -11,7 +11,7 @@
 namespace coop::shots {
 
 // A row's wire id indexes judgedBy; the ids of the table stay below this.
-inline constexpr size_t kRowIdSpace = 16;
+inline constexpr size_t kRowIdSpace = 32;
 
 // The table's size: kReasonCap - 1 distinct refusal reasons, each in its slot for the session, and the last slot is "other",
 // where every reason past them is counted.
@@ -102,6 +102,20 @@ struct LaneCounters {
     uint64_t    hostedHeldTicked = 0;
     uint64_t    hostedHeldExpired = 0;
     uint64_t    hostedCapRefused = 0;   // a hosted shot refused for want of room in its slot's live actors
+    // EFFECT ROWS (shot_effect.h). HOST: effects made (in all, and by row), traces that hit nothing, hits the row's gate took
+    // (a cook of what is no food, a body that does not simulate, a component already there), and the red's skipped effects.
+    // CLIENT: effects refused by what the call meant (in all, and by row), template names that did not resolve, windows whose
+    // body ended without its post and were closed by the tick, and what the red let through (a refused effect that ran).
+    uint64_t    effectApplied = 0;
+    uint64_t    effectAppliedBy[kRowIdSpace] = {};
+    uint64_t    effectNoTarget = 0;
+    uint64_t    effectGated = 0;
+    uint64_t    effectApplyOff = 0;
+    uint64_t    effectRefused = 0;
+    uint64_t    effectRefusedBy[kRowIdSpace] = {};
+    uint64_t    effectUnresolved = 0;
+    uint64_t    effectScopeLeaked = 0;
+    uint64_t    effectRefuseRan = 0;
     // The same peers: hitscan cues played on a shooter's mirror and, of those, the ones whose muzzle flash played; and the
     // class of the latest show copy spawned and why the latest one ended (static strings, null before the first), for a
     // drill to read.

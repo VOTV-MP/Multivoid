@@ -20,8 +20,37 @@ enum class Kind : uint8_t { Hitscan, Spawn, Launcher, Hosted };
 // How a client's own hosted shot is kept from being made on its machine: cancel (its body is cancelled at the gate and
 // the report is sent from its PRE), dissolve (its body runs and the shot actor born in it is held hidden until the host's confirm; a
 // body that made none reports nothing), reach (its body runs with its world reach cut: the sonic gun's overlap finds
-// nothing, and the host runs the push). None for every other kind.
-enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach };
+// nothing, and the host runs the push), effect (its body runs as the game made it, its sound and its aim; the EFFECT it would have
+// on the world, a component added to what it hits or a cook, is refused on the client by what the call means and made by the
+// host from the report, coop/shots/shot_effect.h). None for every other kind.
+enum class HostedMode : uint8_t { None, Cancel, Dissolve, Reach, Effect };
+
+// What an effect row does to what its trace hits.
+enum class EffectKind : uint8_t { AddComponent, Cook };
+
+// An effect row's whole behaviour as data: the trace the gun's own body makes (the Blueprint's: an object-type line or sphere), the
+// gate the hit passes, and the effect, with the numbers the Blueprint's own nodes carry. One mechanism reads every row.
+struct EffectSpec {
+    bool           sphere;            // the trace: a sphere of radiusCm (SphereTraceSingleForObjects), else a line
+    float          radiusCm;
+    float          lengthCm;          // how far the trace reaches from the report's origin along its aim
+    uint8_t        objectTypes[4];    // the EObjectTypeQuery set the trace asks for (0 WorldStatic, 1 WorldDynamic, 2 Pawn, 3 PhysicsBody)
+    uint8_t        nObjectTypes;
+    EffectKind     kind;
+    // The gate. needsSimulating: the hit component simulates physics. rootTypes: a bitmask of the collision object types the hit
+    // actor's root may have (0 asks nothing). hitClass: the hit actor's class or one below it (null asks nothing).
+    bool           needsSimulating;
+    uint16_t       rootTypes;
+    const wchar_t* hitClass;
+    // AddComponent: the template the gun's node names and the gun class whose default object is its context (the engine finds the
+    // template in the context's Blueprint class), the class of the component it makes (what the gate and the client's refusal
+    // read), whether the node defers its finish, and whether the gun writes its `force` before the finish.
+    const wchar_t* templateName;
+    const wchar_t* contextClass;
+    const wchar_t* componentClass;
+    bool           deferred;
+    bool           writesForce;
+};
 
 // How the host bounds a blast's place by the shot: none (no blast), flight (the rocket's speed times its flight time),
 // fixed (a sticky bomb rides what it struck, so only the world bounds it).
@@ -59,11 +88,32 @@ struct Row {
     HostedMode     hosted;       // a hosted row's: how the client's own is kept from being made
     const wchar_t* hostFlag;     // a hosted shot actor's bool its item's own spawn sets true before the finish, or null
     const wchar_t* hostVelocity; // a hosted shot actor's velocity field its item's spawn writes (the aim times speedCmS)
+    const EffectSpec* effect = nullptr;   // an effect row's trace, gate and effect (HostedMode::Effect)
 
     // A bucket of `burst` shots refills 1.5 shots a reload: a gun fires 1 / reload shots a second, and the bucket
     // grants 1.5 times that, so a steady shooter never starves and an autoclicker still meets the class's pace.
     constexpr float RefillPerS() const { return 1.5f / bulletReload; }
 };
+
+// The effect rows' specs: each gun Blueprint's own trace (lib_obj's obj_statDynPhys is WorldStatic, WorldDynamic and PhysicsBody),
+// gate and effect. The cookinator's left use traces 5000 cm and its `fired` cooks a prop_cookingFood_C (prop_inator.cpp,
+// prop_cookinator.cpp); the zero-g gun traces 10000 cm and adds its component to a hit that simulates physics and holds none yet
+// (prop_zerogun.cpp); the disintegrator sweeps a sphere of 1 cm over 5000 and counts a hit only when the hit actor's root is of
+// collision object type 1 or 5, then adds its component deferred and finishes it (prop_arirDisint.cpp).
+inline constexpr EffectSpec kEffectCook = {
+    .sphere = false, .radiusCm = 0.f, .lengthCm = 5000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::Cook,
+    .needsSimulating = false, .rootTypes = 0, .hitClass = L"prop_cookingFood_C",
+    .templateName = nullptr, .contextClass = nullptr, .componentClass = nullptr, .deferred = false, .writesForce = false};
+inline constexpr EffectSpec kEffectZeroGravity = {
+    .sphere = false, .radiusCm = 0.f, .lengthCm = 10000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::AddComponent,
+    .needsSimulating = true, .rootTypes = 0, .hitClass = nullptr,
+    .templateName = L"NODE_AddzerogComponent-0", .contextClass = L"prop_zerogun_C", .componentClass = L"comp_zerog_C",
+    .deferred = false, .writesForce = false};
+inline constexpr EffectSpec kEffectDisintegrate = {
+    .sphere = true, .radiusCm = 1.f, .lengthCm = 5000.f, .objectTypes = {0, 1, 3}, .nObjectTypes = 3, .kind = EffectKind::AddComponent,
+    .needsSimulating = false, .rootTypes = (1u << 1) | (1u << 5), .hitClass = nullptr,
+    .templateName = L"NODE_Adddisintegrate-0", .contextClass = L"prop_arirDisint_C", .componentClass = L"comp_disintegrate_C",
+    .deferred = true, .writesForce = true};
 
 // Reload and burst are the class defaults: the pistol 0.05 s and a 16 round magazine, the shotgun 0.5 s and 2, the
 // minigun 0.0333 s and 400 rounds capped at 30. The plain rpg reloads in 1 s and the rapid one in 0.5 s: one row covers
@@ -182,6 +232,27 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 2500.f, .entryLifeMs = 500, .maxLifeMs = kHeldLifeMs, .maxFlightMs = 0,
      .shotClass = L"plungerProjectile_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Dissolve, .hostFlag = nullptr, .hostVelocity = L"vel"},
+    // The effect rows (HostedMode::Effect, coop/shots/shot_effect.h): three items whose left use's whole effect is a change of the
+    // world, which only the host makes. The item's own body runs on the client (its sound, its arm), and the effect it would have is
+    // refused there by what the call means; the host traces from the report's origin along its aim and does what the Blueprint does.
+    // None is a fun gun and none can hit a player: the traces exclude pawns and the disintegrator's root gate wants type 1 or 5.
+    // Bucket: a left use at the item's own press floor, as the sonic gun's. Join: a cook is an instant, the zero-g component's float
+    // lasts about 12 s and a disintegration about 2 s; a joiner takes the bodies' place, motion and existence from their own lanes.
+    {.id = 16, .heldClass = L"prop_cookinator_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Effect, .hostFlag = nullptr, .hostVelocity = nullptr, .effect = &kEffectCook},
+    {.id = 17, .heldClass = L"prop_zerogun_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Effect, .hostFlag = nullptr, .hostVelocity = nullptr, .effect = &kEffectZeroGravity},
+    {.id = 18, .heldClass = L"prop_arirDisint_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Effect, .hostFlag = nullptr, .hostVelocity = nullptr, .effect = &kEffectDisintegrate},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 

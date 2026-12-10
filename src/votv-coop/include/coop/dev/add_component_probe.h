@@ -25,7 +25,7 @@ namespace coop::dev::add_component_probe {
 // UBlueprintGeneratedClass::ComponentTemplates, by the template name. Every other add runs, and the caller of a cancelled call sees
 // null returned. `rig: VERDICT addcomp-refuse`: PASS when both guns were pressed, neither component stands on its box and the box's
 // own add (prop_box_C's preGen) was still seen by the post hook as the box was made; FAIL when a component stands or the control add
-// was not seen; INVALID on a bound. Red: `probe_add_component_refuse_off` lets the add run.
+// was not seen; INVALID on a bound. Red: `shots_effect_refuse_off` lets the add run.
 
 // Mode 3 (every peer, no hook) takes two measures. HOST: AddComponent called by reflection on two boxes with the gun class's default
 // object as the template context (the zero-g gun's template, then the disintegrator's, deferred and finished) -- `rig: VERDICT

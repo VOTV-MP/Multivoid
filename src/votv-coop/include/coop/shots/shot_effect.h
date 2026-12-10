@@ -1,0 +1,54 @@
+// coop/shots/shot_effect.h -- the effect rows (shot_rows.h, HostedMode::Effect): an item whose left use's whole effect is a change
+// of the world, which only the host makes. The cookinator cooks what it hits, the zero-g gun adds its floating component to a
+// body, the disintegrator adds its dissolving one. One mechanism reads every row's EffectSpec; a new item is a new row.
+//
+// CLIENT: the item's own body runs (its sound, its arm, its aim) and is reported at its start. The effect it would have is refused
+// by what the call MEANS, never undone after: while the body runs the native pre hook on Actor.AddComponent refuses an add made from
+// a frame of the row's item whose template class is the row's component (the template found as the engine finds it, by the call's
+// template name in its context's Blueprint class, ue_wrap/engine/component_template), and a script-gate watch on the cookinator's
+// `fired` cancels it. Every refusal is counted per row.
+// HOST: the judge (shot_judge.h) judges the report as it judges a cancel row; Make then traces from the report's origin along its
+// aim with the row's trace, ignoring the shooter, passes the hit through the row's gate and does what the Blueprint's nodes do. The
+// host's own item fires natively and no window is ever open there. Game thread.
+
+#pragma once
+
+#include <cstdint>
+
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
+namespace coop::shots {
+struct Row;
+}  // namespace coop::shots
+
+namespace coop::shots::effect {
+
+// Resolve Actor.AddComponent, install the native pre hook disarmed on it, and register the watch on the cookinator's `fired`.
+// Idempotent; every tick until settled, retried once a second, 30 tries at most. Both roles.
+void Install(coop::net::Session* s);
+
+// Whether the native pre hook and the `fired` watch are both in place.
+bool Ready();
+
+// A body of an effect row's item opens the window its effect is refused in: `bodyFunction` is the body's function, so a body that
+// ended without its post (an aborted one) is told from one still running. Close ends the window. Tick, every tick, closes a window
+// whose body is no longer running and counts it. Game thread.
+void Open(const Row& row, void* bodyFunction);
+void Close();
+void Tick();
+
+// HOST: make the effect of the judged report of `slot` (its puppet `puppet`) of `row`: trace from `origin` along the unit `dir`,
+// gate the hit, do the effect. Null when the effect was made OR the shot found nothing for its gate to take (counted in the lane's
+// counters, as the Blueprint's own body returns on a miss); else the refusal's reason, a static string. Game thread.
+const char* Make(uint8_t slot, void* puppet, const Row& row, const float origin[3], const float dir[3]);
+
+// The [dev] reds (config_registry_rows_dev_shots.inc): a client's refused effect runs, the host makes no effect.
+bool RefuseOff();
+bool ApplyOff();
+
+// A session's end: the window is closed.
+void OnDisconnect();
+
+}  // namespace coop::shots::effect

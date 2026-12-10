@@ -12,6 +12,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/shots/shot_counters.h"
+#include "coop/shots/shot_effect.h"
 #include "coop/shots/shot_fire_body.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/world/world_actor_sync.h"
@@ -474,10 +475,15 @@ const char* Make(uint8_t slot, const Row& row, const float origin[3], const floa
     if (MakeOff()) return nullptr;
     const char* why = nullptr;
     int         pushed = -1;
-    if (row.hosted == HostedMode::Reach)
+    if (row.hosted == HostedMode::Reach) {
         why = SonicBlast(slot, origin, dir, pushed);
-    else
+    } else if (row.hosted == HostedMode::Effect) {
+        // The third arm: no actor is made, the shot's effect is the world's (coop/shots/shot_effect.h).
+        void* const puppet = PuppetActor(slot);
+        why = puppet ? effect::Make(slot, puppet, row, origin, dir) : "no puppet";
+    } else {
         why = MakeActor(slot, row, origin, dir);
+    }
     if (why) return why;
     ++detail::MutCounters().hostedMade;
     if (pushed > 0) detail::MutCounters().hostedPushed += static_cast<uint64_t>(pushed);

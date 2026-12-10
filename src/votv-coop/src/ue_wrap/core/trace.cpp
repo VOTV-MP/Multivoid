@@ -18,6 +18,7 @@ namespace R = reflection;
 // objects -- never GC'd, latch-safe (same latch shape as kerfur.cpp's KSL latch).
 void* g_kslCdo  = nullptr;  // Default__KismetSystemLibrary (the static-call dispatch object)
 void* g_traceFn = nullptr;  // LineTraceSingleForObjects
+void* g_sphereFn = nullptr; // SphereTraceSingleForObjects
 
 // The set {WorldStatic, WorldDynamic} (EObjectTypeQuery1=0, 2=1; TEnumAsByte = 1 byte each).
 constexpr uint8_t kStatDyn[2] = {0, 1};
@@ -33,9 +34,11 @@ constexpr int32_t kHitBytes = 256;
 
 bool Resolved() {
     if (!g_kslCdo) g_kslCdo = R::FindClassDefaultObject(L"KismetSystemLibrary");
-    if (!g_traceFn) {
-        if (void* kc = R::FindClass(L"KismetSystemLibrary"))
-            g_traceFn = R::FindFunction(kc, L"LineTraceSingleForObjects");
+    if (!g_traceFn || !g_sphereFn) {
+        if (void* kc = R::FindClass(L"KismetSystemLibrary")) {
+            if (!g_traceFn) g_traceFn = R::FindFunction(kc, L"LineTraceSingleForObjects");
+            if (!g_sphereFn) g_sphereFn = R::FindFunction(kc, L"SphereTraceSingleForObjects");
+        }
     }
     return g_traceFn && g_kslCdo;
 }
@@ -65,13 +68,17 @@ bool Run(ParamFrame& f, void* worldCtx, const FVector& start, const FVector& end
 // not read). A non-null `out` is filled with the first blocking hit, and needs FHitResult's layout resolved
 // before the trace runs: a hit that cannot be read answers -1, never a clear line.
 int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* types, int32_t nTypes,
-         void* const* ignore, int32_t nIgnore, Hit* out) {
+         void* const* ignore, int32_t nIgnore, Hit* out, float radius = 0.f) {
     if (!worldCtx || !types || nTypes <= 0 || nIgnore < 0 || (nIgnore > 0 && !ignore) || !Resolved()) return -1;
+    // A sphere trace of `radius` over the same set (SphereTraceSingleForObjects); a radius of 0 is the line's.
+    void* const traceFn = radius > 0.f ? g_sphereFn : g_traceFn;
+    if (!traceFn) return -1;
     static int32_t s_outHit = 0;  // the OutHit parameter's size, read once
     if (out && s_outHit <= 0) s_outHit = R::FindParamSize(g_traceFn, L"OutHit");
     const int32_t size = s_outHit;
     if (out && (size <= 0 || size > kHitBytes || !hit_result::Readable())) return -1;
-    ParamFrame f(g_traceFn);
+    ParamFrame f(traceFn);
+    if (radius > 0.f) f.Set<float>(L"Radius", radius);
     if (!Run(f, worldCtx, start, end, types, nTypes, ignore, nIgnore)) return -1;
     const bool blocked = f.Get<bool>(L"ReturnValue");
     if (!out) return blocked ? 1 : 0;
@@ -104,6 +111,11 @@ int Cast(void* worldCtx, const FVector& start, const FVector& end, const uint8_t
 bool LineHitForObjects(void* worldCtx, const FVector& start, const FVector& end, const uint8_t* objectTypes,
                        int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out) {
     return out && Cast(worldCtx, start, end, objectTypes, nTypes, ignore, nIgnore, out) >= 0;
+}
+
+bool SphereHitForObjects(void* worldCtx, const FVector& start, const FVector& end, float radius, const uint8_t* objectTypes,
+                         int32_t nTypes, void* const* ignore, int32_t nIgnore, Hit* out) {
+    return out && radius > 0.f && Cast(worldCtx, start, end, objectTypes, nTypes, ignore, nIgnore, out, radius) >= 0;
 }
 
 int LineBlockedStatDyn(void* worldCtx, const FVector& start, const FVector& end) {
