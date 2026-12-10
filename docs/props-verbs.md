@@ -58,18 +58,20 @@ it), the reply's count for the drill, and the six-byte state.
 
 - **Stock** (`prop_act_stock`, family 23, state kind 12, HostRun): a scuba mask's tank, a brick stack's bricks, a toilet roll's sheets, a compost
   bucket's level (eaten on the host alone), a copper wire's uses, a Firetank gas tank's fuel, a disc box's list, a pumpkin
-  pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light and a pizza's lid and slices.
+  pie's and a shrimp bowl's counts, a gamer yogurt, a librarian candle's light, a pizza's lid and slices and a vaccine's `used`.
 - **Kitchen** (`prop_act_kitchen`, family 24, state kind 13, HostRun, a wanted state): a microwave's timer and start, a mini oven's dial and
   switch, a grill's fire put out and lit; the grill's lid and coals are the Consume family's.
 - **Consume** (`prop_act_consume`, family 25, AtCommit): a client's own use that feeds or hands it something and spends a count:
   a vaccine's shot, a pizza's bite, a pie's slice, a shrimp, a gamer yogurt, a disc box's take and put, a gas can's fill
   from a Firetank tank, a grill's lid and coals. The asker's copy replays the use and commits whether the count moved;
-  the host spends it.
+  the host spends it (a can's amount is read off the host's copy of the asker's hand). A commit the host refuses, or an abort,
+  sends the asker's copy the host's state.
 - **UsedOn** (`prop_act_usedon`, family 26, AtCommit): a held item used on a prop that turns it into another. Cookie dough on a
   baking tray, a dough ball on a bread mold, fries on a meatball, scrap paper on a full compost bucket (its fertilizer at the
   asker), flour on a water bucket of 30 or more (a dough ball), a scuba tank on a mask with none, a torch in a holder and a
   camcorder on its tripod. The asker's replay ends its own held item; at the commit the host spends the hold and makes the
-  result, so the result and the old prop's end reach every player. Its op is the kind (1..8); a tank's fuel follows it.
+  result, so the result and the old prop's end reach every player. Its op is the kind (1..8); a tank's fuel is the host's read of
+  its copy of the asker's tank.
 - **TorchTake** (`prop_act_torch`, family 28, AtCommit): a client's take of the torch a holder holds, asked naming the mounted
   torch. A client's copy of a holder never learns the host's torch, so it is found standing at the copy's `hold`; the replay
   re-keys that copy first, since the game's take spawns the hand's torch from its save data, key and all, and that torch's end

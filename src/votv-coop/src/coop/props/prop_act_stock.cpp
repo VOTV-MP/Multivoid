@@ -29,6 +29,7 @@
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -38,6 +39,7 @@
 #include <cstdint>
 #include <cstring>
 #include <optional>
+#include <vector>
 
 namespace coop::prop_act_stock {
 namespace {
@@ -69,6 +71,8 @@ UE_FACT_FN(kRowYogurtUse, "prop_act_stock", L"prop_arirGamerYogur_C", L"actionOp
 UE_FACT_FN(kRowLibrarianLight, "prop_act_stock", L"prop_librarian_C", L"attemptIgnite", Declared);
 UE_FACT_FN(kRowPizzaUse, "prop_act_stock", L"prop_pizza_C", L"actionOptionIndex", Declared);
 constexpr int kTagBase = 0x504D4F00;   // "PMO" + the watch's place
+constexpr uint8_t kStateKind = 12;     // the wire kind of the stock's state
+constexpr int32_t kMaxDiscKind = 2;    // a disc's kind, 0..2
 
 enum Kind : uint8_t { kScuba, kStack, kRoll, kCompost, kWire, kTank, kDiscs, kPie, kShrimp, kYogurt, kLibrarian, kPizza, kVaccine,
                       kKinds };
@@ -149,21 +153,11 @@ bool ReadDiscs(void* box, int32_t* kinds, int32_t& n) {
     return true;
 }
 
-// The list as `n` kinds, redrawn by its own gen. A list that outgrows its buffer takes a new one of 20 (the old is left, as a
-// rewrite of a save record leaves its buffers).
+// The list as `n` kinds, redrawn by its own gen. The array is rewritten as the engine's own: a new buffer, the replaced one freed.
 bool WriteDiscs(void* box, const int32_t* kinds, int32_t n) {
     const int32_t off = box && R::IsLive(box) ? R::FindPropertyOffset(R::ClassOf(box), L"discs") : -1;
-    if (off < 0 || n < 0 || n > kMaxDiscs) return false;
-    IntArr* const a = reinterpret_cast<IntArr*>(static_cast<char*>(box) + off);
-    if (n > a->max || !a->data) {
-        auto* const buf = static_cast<int32_t*>(R::EngineAlloc(sizeof(int32_t) * kMaxDiscs, alignof(int32_t)));
-        if (!buf) return false;
-        for (int32_t i = 0; i < a->num && i < kMaxDiscs; ++i) buf[i] = a->data[i];
-        a->data = buf;
-        a->max = kMaxDiscs;
-    }
-    for (int32_t i = 0; i < n; ++i) a->data[i] = kinds[i];
-    a->num = n;
+    if (off < 0 || n < 0 || n > kMaxDiscs || !ue_wrap::field_io::WriteInt32ArrayField(box, off, std::vector<int32_t>(kinds, kinds + n)))
+        return false;
     CC::CallParamlessNamed(box, L"gen");
     return true;
 }
@@ -397,7 +391,7 @@ sg::Verdict AskHost(void* prop, uint8_t op) {
 // A pizza box's lid (action 10 or 11); its bite is the Consume family's.
 sg::Verdict PrePizza(const sg::Call& c) {
     const uint8_t a = K::ActionOf(c);
-    return ClientOwn(c) && (a == kActLid || a == kActLid + 1) ? AskHost(c.object, kOpLid) : sg::Verdict::Run;
+    return (a == kActLid || a == kActLid + 1) && ClientOwn(c) ? AskHost(c.object, kOpLid) : sg::Verdict::Run;
 }
 sg::Verdict PreLight(const sg::Call& c) {
     return ClientOwn(c) && !K::GetBool(c.object, L"lig") ? AskHost(c.object, kOpLight) : sg::Verdict::Run;

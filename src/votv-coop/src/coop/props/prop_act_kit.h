@@ -1,9 +1,9 @@
 // coop/props/prop_act_kit.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the families ported from Ghezra/Multivoid's prop
 // verb lane share (prop_act_curio and its kin): a property by name as a pointer into a
-// prop, a component's visibility, a sound asset, a watched call's parameters, the session's role, a family's ask, and
-// the six bytes most of their states are (the prop's place in its family's class list, a byte of flags and an int32 value).
-// Each reads the class by name at the call; a family that reads the same field every frame keeps an offset of its own. Game
-// thread.
+// prop, a component, a watched call's action, the session's role, a family's ask, and the six bytes most of their states are (the
+// prop's place in its family's class list, a byte of flags and an int32 value). A property's offset and a prop's place in a class
+// list are asked of the class once and kept per class object (the names are string literals: a pointer stands for its text).
+// Game thread.
 
 #pragma once
 
@@ -30,7 +30,6 @@ int KindIndex(void* o, const wchar_t* const* classes);
 // A property of `o` by name, as a pointer into it; null when the class has none.
 int32_t* IntAt(void* o, const wchar_t* name);
 float* FloatAt(void* o, const wchar_t* name);
-uint8_t* ByteAt(void* o, const wchar_t* name);
 // A bool property by name, through its byte and mask (a Blueprint's bools may share a byte): read, and written; HasBool is
 // whether the class has it.
 bool GetBool(void* o, const wchar_t* name);
@@ -38,16 +37,10 @@ void SetBool(void* o, const wchar_t* name, bool v);
 bool HasBool(void* o, const wchar_t* name);
 // The prop's row name (prop_C::name) is `want`.
 bool PropNameIs(void* o, const wchar_t* want);
-// A component property of `o`, live, or null; whether it is visible; its visibility set.
+// A component property of `o`, live, or null.
 void* Comp(void* o, const wchar_t* name);
-bool CompVisible(void* o, const wchar_t* name);
-void SetVisible(void* o, const wchar_t* name, bool v);
-// A sound asset by name, played at `o`, or for this machine's own player alone (2D) at a volume and a pitch.
-void PlayAt(void* o, const wchar_t* sound);
-void Play2D(void* ctx, const wchar_t* sound, float volume, float pitch);
-// A watched call's parameter: its `action` byte (0 when it has none), an object parameter by name.
+// A watched call's `action` byte (0 when it has none).
 uint8_t ActionOf(const ue_wrap::script_gate::Call& c);
-void* ObjectParam(const ue_wrap::script_gate::Call& c, const wchar_t* name);
 // The gamemode's own spawn of a prop row at `at`, as the spawn menu makes one: the host's, so it reaches every player.
 void* SpawnRow(const wchar_t* row, const ue_wrap::FVector& at);
 
