@@ -515,11 +515,7 @@ void WaitShovel(void* me) {
     }
     // The swing's dig took no ground (the shovel holds no dirt once the dig notify ran): the game plays its miss section, no 'dirt' notify comes
     // and nothing is thrown. Known at the dig notify, so said now, never after the bound.
-    switch (BDT::DigResult()) {
-    case BDT::Dig::NoDirt: return Say(RV::Outcome::Invalid, "the swing's dig took no ground, so it threw nothing");
-    case BDT::Dig::Unread: return Say(RV::Outcome::Invalid, "the shovel's dirt did not read after the swing's dig notify");
-    default: break;
-    }
+    if (const char* const why = BDT::DigInvalidWhy()) return Say(RV::Outcome::Invalid, why);
     if (BDT::SwingEndedUnthrown()) return Say(RV::Outcome::Invalid, "the swing's montage ended and the game never threw the dirt on the shovel");
     if (BDT::ThrowSeen() && g_barrierId == 0) {
         ue_wrap::FVector mine{};

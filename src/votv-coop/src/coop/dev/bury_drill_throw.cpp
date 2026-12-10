@@ -355,6 +355,9 @@ void TickClient() {
         std::snprintf(why, sizeof(why), "the host refused the throw, request %u, reason %u", g_requestId, static_cast<unsigned>(g_refusedReason));
         return Say(RV::Outcome::Invalid, why);
     }
+    // The dig notify's body left no dirt on the shovel: the game plays its miss section, no 'dirt' or 'end' notify of the first montage comes and
+    // nothing is thrown. Known at the dig notify, so said now.
+    if (const char* const why = DigInvalidWhy()) return Say(RV::Outcome::Invalid, why);
     if (SwingEndedUnthrown()) return Say(RV::Outcome::Invalid, "the swing ended and the game never called throwShovelItem on a loaded shovel");
     if (g_throwSeen && g_requestId == 0) return Say(RV::Outcome::Invalid, "the throw was taken and not asked of the host (the red, or a read that failed)");
     std::string host;
@@ -369,7 +372,13 @@ bool ThrowSeen() { return g_throwSeen; }
 
 uint32_t ThrowRequestId() { return g_requestId; }
 
-Dig DigResult() { return g_dig; }
+const char* DigInvalidWhy() {
+    switch (g_dig) {
+    case Dig::NoDirt: return "the swing's dig took no ground, so it threw nothing";
+    case Dig::Unread: return "the shovel's dirt did not read after the swing's dig notify";
+    default:          return nullptr;
+    }
+}
 
 bool SwingEndedUnthrown() { return g_endSeen && !g_throwSeen; }
 

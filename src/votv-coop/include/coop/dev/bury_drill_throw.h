@@ -37,7 +37,10 @@ uint32_t ThrowRequestId();
 // none (the game then plays the miss section of the montage, which ends the swing's first montage with no 'dirt' notify and no throw). Pending
 // until that body has run; Unread when the shovel's component did not read.
 enum class Dig : uint8_t { Pending, Dirt, NoDirt, Unread };
-Dig DigResult();
+
+// The INVALID text of a dig that left no dirt to throw (it took no ground, or the shovel's dirt did not read), null while the dig is pending or took
+// dirt. The arms that swing to throw (this one and shovel_fill) say it at once, never after their bound.
+const char* DigInvalidWhy();
 
 // The swing's montage said 'end' and the game never called throwShovelItem on a loaded shovel: nothing is coming.
 bool SwingEndedUnthrown();
