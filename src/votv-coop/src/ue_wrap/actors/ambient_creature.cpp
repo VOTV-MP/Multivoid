@@ -283,7 +283,8 @@ void* WalkerClass() { return OI::ClassByName(L"prop_wMannequin_C"); }
 
 bool IsWalker(void* actor) {
     // The class is held with the listing it was found under (a class unloaded and loaded again, even at the same address, answers
-    // a new id), and asked for again by class_reask::Latch while it is null: a pointer compare per call, not a name hash.
+    // a new id), and asked for again by class_reask::Latch while it is null: per call one listing compare and a climb of at most 8
+    // SuperStruct hops, not a name hash.
     static void*       s_cls = nullptr;
     static uint64_t    s_listing = 0;
     static CR::Latch    s_asked;
