@@ -70,7 +70,11 @@ the whole latch, so it proves the combined route and not the client-death record
 host's 250 ms reconcile, which stays a poll because the ping attribution it runs on is itself polled off the desk
 machine's flag; the host's stand-up has no watchable announcement. A client's death rides the pose stream's life edge
 (`coop/player/puppet_events`), recorded by `device_occupancy` and read there `[?]`. A peer dead when its puppet appears
-raises that edge from its first pose once its world is ready; a pose before that is held as unknown. What such a pose
+raises that edge from its first pose once its world is ready; a pose before that is held as unknown. A fall also ends
+every physical claim the faller holds (a lane's too), on the fall's own edge and never on a timer: the rising edge of the
+pose stream's ragdoll bit, the death edge, or the host's own fall; a player's own tick also drops the claim of an
+interface a fall left open (issue #61) `[?]` (`dev.seat_ragdoll_stale` opens the device again in the step of the fall, and
+`dev.seat_ragdoll_reclaim` has the host enter the freed device; the red, `dev.occupancy_knockdown_off`, must fail them). What such a pose
 carries is logged once per slot and not yet read: the sender sends full health until its save resolves, and `[?]` that it
 never sends zero. The edge's truth table is a selftest on pinned poses.
 

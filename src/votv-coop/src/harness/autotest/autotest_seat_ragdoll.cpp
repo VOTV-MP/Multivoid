@@ -9,7 +9,9 @@
 // state once the reconcile has run twice after the host saw the knock-down (the exit arm: after the actor's signal), a
 // claim still held being a FAIL; the exit with a ping decides at the ping run's own end (the hold dropping before it
 // fails). A bound only says INVALID. PASS: the hold is free. The red: dev.occupancy_pinger_down_off on the host, with the
-// ping arm, must FAIL.
+// ping arm, must FAIL. dev.seat_ragdoll_stale opens the device again in the step of the fall, so the fall leaves
+// activeInterface set (issue #61), and dev.seat_ragdoll_reclaim (the client acting) has the host enter the freed device and
+// be granted it; the red of those is dev.occupancy_knockdown_off on both peers, which must FAIL.
 // Gated by VOTVCOOP_RUN_SEAT_RAGDOLL; the peers' folder is VOTVCOOP_CAN_DIR.
 
 #include "harness/autotest.h"
@@ -75,6 +77,11 @@ bool EnterDevice() {
     return ue_wrap::device_screen::EnterInterface(coop::players::Registry::Get().Local(), DeviceWidget());
 }
 
+// Opens the device again and reads, in the same step, that the interface stands: the tick cannot run between the two.
+bool Reopen(void* player) {
+    return EnterDevice() && ue_wrap::device_screen::ReadActiveInterface(player) != nullptr;
+}
+
 unsigned Holder() {
     unsigned h = 0xFF;
     OnGameThread([&] { h = coop::device_occupancy::HolderOf(Key().c_str()); });
@@ -109,6 +116,15 @@ bool ExitOnly() { return coop::config::ResolveFlag(coop::config_registry::rows::
 bool Kill() { return coop::config::ResolveFlag(coop::config_registry::rows::seat_ragdoll_kill); }
 
 const char* Outcome() { return Kill() ? "died of a lethal hit" : ExitOnly() ? "left by the game's exit" : "ragdolled as a faint"; }
+
+// dev.seat_ragdoll_stale: right after the fall the actor opens the device again in the same game-thread step, so the fall
+// leaves activeInterface set and the tick never sees a falling edge -- the stale interface of issue #61. The claim is then
+// freed only by the fall itself: the player's own tick (it is down) and the host's end of a fallen player's claims.
+bool Stale() { return coop::config::ResolveFlag(coop::config_registry::rows::seat_ragdoll_stale); }
+
+// dev.seat_ragdoll_reclaim (the client acting): once the host reads the claim free, the host enters the device itself, and
+// its claim must be granted.
+bool Reclaim() { return coop::config::ResolveFlag(coop::config_registry::rows::seat_ragdoll_reclaim); }
 
 bool HostActs() { return coop::config::ResolveEnum(coop::config_registry::rows::seat_ragdoll_who) == "host"; }
 
@@ -209,6 +225,7 @@ std::string Act(const char* me) {
         }))
         return "";
     bool rag = false;
+    bool reopened = false;
     OnGameThread([&] {
         void* p = coop::players::Registry::Get().Local();
         if (!p) return;
@@ -220,6 +237,7 @@ std::string Act(const char* me) {
         } else {
             rag = ExitOnly() ? ue_wrap::device_screen::ForceExitInterface(p)
                              : ue_wrap::engine::SetMainPlayerRagdollMode(p, true, true, false);
+            if (Stale() && !Kill()) reopened = Reopen(p);
         }
     });
     UE_LOGI("seat-ragdoll: %hs %hs (call=%d)", me, Outcome(), rag ? 1 : 0);
@@ -229,6 +247,17 @@ std::string Act(const char* me) {
             return s.dead;
         }))
         return "";
+    if (Stale() && Kill()) OnGameThread([&] {
+        void* p = coop::players::Registry::Get().Local();
+        reopened = p && Reopen(p);
+    });
+    // The arm measures a claim whose interface the fall left open: a device that could not be opened again measures nothing.
+    if (Stale() && !reopened) {
+        coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
+                               "the %s could not be opened again after the fall, so no stale interface was made",
+                               Device().c_str());
+        return "";
+    }
     PS::Mark("actor_ragdolled");
     if (!HostActs()) {
         PS::Await("observer_done", kStepSec);  // the actor stays down (or out) while the host measures
@@ -239,7 +268,22 @@ std::string Act(const char* me) {
     char freed = '0';
     const bool ok = MeasureHold(0, freed);
     LogState(me, 1);
-    return ok ? std::string(saw == "1" ? "1" : "0") + " " + freed : std::string();
+    return ok ? std::string(saw == "1" ? "1" : "0") + " " + freed + " -" : std::string();
+}
+
+// HOST, the client having left a device free: the host enters it, and its own claim must be granted. The events are the
+// grant (the host holds the key) and the refusal (the entry is forced out while another slot holds it); a bound says INVALID.
+bool HostReclaims(char& reclaimed) {
+    OnGameThread([] { EnterDevice(); });
+    bool granted = false;
+    const bool decided = PS::WaitFor("the host's own claim of the freed device", kBackstopSec, [&granted] {
+        const unsigned holder = Holder();
+        granted = holder == 0;
+        return granted || (holder != 0xFF && !InInterface());
+    });
+    UE_LOGI("seat-ragdoll: HOST entered the %hs the actor left: holder=%u", Device().c_str(), Holder());
+    reclaimed = granted ? '1' : '0';
+    return decided;
 }
 
 // The watcher's prelude: the actor's claim seen here, and the client's ping attributed when the host watches it. It says
@@ -263,7 +307,7 @@ bool WatchClaim(const char* me, unsigned actorSlot) {
 // poll that saw the ping run end, which cannot be decided).
 void Judge(const std::string& r) {
     // Empty: a wait that never saw its event said INVALID itself (peer_signal), so no second line.
-    if (r.size() != 3 || r[1] != ' ') return;
+    if (r.size() != 5 || r[1] != ' ' || r[3] != ' ') return;
     const int claimed = r[0] == '1';
     if (r[2] == '?') {
         coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid,
@@ -273,11 +317,12 @@ void Judge(const std::string& r) {
     }
     const int freed = r[2] == '1';
     // The exit arm mid-ping: the pinger's machine keeps the desk, so nothing frees it.
-    const bool pass = ExitOnly() && Ping() ? claimed && !freed : claimed && freed;
+    const bool pass = (ExitOnly() && Ping() ? claimed && !freed : claimed && freed) && (r[4] != '0');
     coop::rig_verdict::Say(kTag, pass ? coop::rig_verdict::Outcome::Pass : coop::rig_verdict::Outcome::Fail,
-                           "%s %s at the %s: the claim was seen=%d, the hold %s", HostActs() ? "the host" : "the client",
+                           "%s %s at the %s: the claim was seen=%d, the hold %s%s", HostActs() ? "the host" : "the client",
                            Kill() ? "died" : ExitOnly() ? "left" : "ragdolled", Device().c_str(), claimed,
-                           freed ? "is free" : "is still held");
+                           freed ? "is free" : "is still held",
+                           r[4] == '1' ? ", the host then claimed it" : r[4] == '0' ? ", the host was refused it" : "");
 }
 
 void RunClient() {
@@ -307,7 +352,11 @@ void RunHost() {
         r = Act("HOST");
     } else if (WatchClaim("HOST", 1) && PS::Await("actor_ragdolled", kStepSec)) {
         char freed = '0';
-        if (MeasureHold(1, freed)) r = std::string("1 ") + freed;
+        if (MeasureHold(1, freed)) {
+            // A claim still held is the verdict already (FAIL): the reclaim leg runs only on a device read free.
+            char reclaimed = '-';
+            if (!Reclaim() || freed != '1' || HostReclaims(reclaimed)) r = std::string("1 ") + freed + " " + reclaimed;
+        }
         PS::Mark("observer_done");
     }
     PS::Mark("host_done");
@@ -319,6 +368,14 @@ void RunHost() {
 
 DWORD WINAPI SeatRagdollThread(LPVOID /*arg*/) {
     if (!PS::Begin(kTag)) return 0;
+    // An arm that cannot measure what it names is no run: both peers stop, the host says why.
+    const char* const unfit = Reclaim() && HostActs() ? "seat_ragdoll_reclaim is the client-acting arm (the host claims it)"
+                              : Stale() && ExitOnly() ? "seat_ragdoll_stale follows a fall, not the game's exit"
+                                                      : nullptr;
+    if (unfit) {
+        if (!IsClientRole()) coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid, "%s", unfit);
+        return 0;
+    }
     if (!IsClientRole()) RunHost();
     else RunClient();
     return 0;
