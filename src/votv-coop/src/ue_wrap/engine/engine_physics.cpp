@@ -9,7 +9,6 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 
 #include <cstdint>
 #include <cstring>
@@ -177,23 +176,6 @@ bool GetComponentCenterOfMass(void* component, FVector& out) {
     R::CallFunction(component, g_getCenterOfMass.fn, frame);
     out = *reinterpret_cast<FVector*>(frame + g_getCenterOfMass.off1);
     return true;
-}
-
-bool CallMainPlayerPickupFromUseTrace(void* puppet, ParamFrame& pickup) {
-    if (!puppet || !R::IsLive(puppet) || !pickup.valid()) return false;
-    int32_t offset = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(puppet), L"isLookingAt", offset, mask)) return false;
-    // A puppet never ticks lookAtFunction. The checked host trace supplies that input to
-    // pickupObject, which still runs the hit actor's own lookAt and grab checks.
-    auto& field = static_cast<uint8_t*>(puppet)[offset];
-    const uint8_t wasLooking = field & mask;
-    field |= mask;
-    CachedObjRef live;
-    live.Set(puppet);
-    const bool called = Call(puppet, pickup);
-    if (live.Get()) field = (field & ~mask) | wasLooking;
-    return called;
 }
 
 bool BindConstraintBodies(void* constraint, void* first, void* second) {

@@ -10,6 +10,7 @@
 #include "ue_wrap/engine/engine_component.h"   // GetComponentLocation (the hold frame's camera)
 #include "ue_wrap/engine/hit_result.h"         // WriteField (the hitResult a drill aims)
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -234,6 +235,23 @@ bool CallPutObjectInventory2(void* mainPlayer, void* target, bool noNotify, bool
         return false;
     taken = f.Get<bool>(L"return");
     return true;
+}
+
+bool CallMainPlayerPickupFromUseTrace(void* puppet, ParamFrame& pickup) {
+    if (!puppet || !R::IsLive(puppet) || !pickup.valid()) return false;
+    int32_t offset = -1;
+    uint8_t mask = 0;
+    if (!R::FindBoolProperty(R::ClassOf(puppet), L"isLookingAt", offset, mask)) return false;
+    // A puppet never ticks lookAtFunction. The checked host trace supplies that input to
+    // pickupObject, which still runs the hit actor's own lookAt and grab checks.
+    auto& field = static_cast<uint8_t*>(puppet)[offset];
+    const uint8_t wasLooking = field & mask;
+    field |= mask;
+    CachedObjRef live;
+    live.Set(puppet);
+    const bool called = Call(puppet, pickup);
+    if (live.Get()) field = (field & ~mask) | wasLooking;
+    return called;
 }
 
 bool ReadInputRun(void* mainPlayer, bool& out) {

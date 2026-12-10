@@ -46,6 +46,9 @@ using ue_wrap::FVector;
 constexpr uint8_t kCount = static_cast<uint8_t>(L::EquipmentPart::Count);
 constexpr uint8_t kFree = net::kLaptopEquipmentFree;
 constexpr uint64_t kSampleMs = 50;
+constexpr uint64_t kWatchRetryMs = 5000;      // a refused pickupObject watch is asked again this often
+constexpr uint64_t kNotReadySayMs = 30000;    // a host not ready this long says why, once
+constexpr uint64_t kParkCheckMs = 250;        // a client's copies are checked for simulation this often
 constexpr float kBaseArmCm = 200.f;
 constexpr net::IntentBudget kGrabBudget{4.f, 4.f};
 static_assert(kCount == net::kLaptopEquipmentCount);
@@ -96,6 +99,12 @@ bool g_hostReady{};
 bool g_haveState{};
 bool g_appliedState{};
 net::LaptopEquipmentStatePayload g_pendingState{};
+
+uint64_t g_notReadySince{};
+bool g_notReadySaid{};
+net::LaptopEquipmentStatePayload g_lastApplied{};
+uint64_t g_nextParkCheck{};
+uint32_t g_reparked{};
 
 uint16_t g_request{};
 uint8_t g_wanted{kFree};
@@ -179,11 +188,10 @@ bool ApplyState(const net::LaptopEquipmentStatePayload& state) {
     for (uint8_t i = 0; i < kCount; ++i) {
         auto& mirror = g_mirrors[i];
         if (mirror.body.Get() != bodies[i]) {
-            const bool simulates = E::IsComponentSimulatingPhysics(bodies[i]);
-            if (!E::SetComponentSimulatePhysics(bodies[i], false)) return false;
             mirror.body.Set(bodies[i]);
-            mirror.simulated = simulates;
+            mirror.simulated = E::IsComponentSimulatingPhysics(bodies[i]);
         }
+        if (E::IsComponentSimulatingPhysics(bodies[i]) && !E::SetComponentSimulatePhysics(bodies[i], false)) return false;
         const auto& pose = state.parts[i];
         if (!MoveMirror(actors[i], pose)) return false;
         if (pose.holder != kFree && pose.holder != mirror.holder) {
@@ -193,6 +201,23 @@ bool ApplyState(const net::LaptopEquipmentStatePayload& state) {
         mirror.holder = pose.holder;
     }
     return true;
+}
+
+// CLIENT: a copy something here set simulating again (the host sends only on change, so it would stay wrong).
+bool AnyCopySimulating() {
+    for (const auto& mirror : g_mirrors)
+        if (void* body = mirror.body.Get(); body && E::IsComponentSimulatingPhysics(body)) return true;
+    return false;
+}
+
+// HOST: not ready yet; past kNotReadySayMs the reason is said once, since every client's grab is refused meanwhile.
+void NoteNotReady(const char* why) {
+    const uint64_t now = NowMs();
+    if (!g_notReadySince) g_notReadySince = now;
+    if (g_notReadySaid || now - g_notReadySince < kNotReadySayMs) return;
+    g_notReadySaid = true;
+    UE_LOGW("laptop_parts: the host's equipment lane is not ready after %llu s -- %s; clients use the parts natively "
+            "until it is", static_cast<unsigned long long>((now - g_notReadySince) / 1000u), why);
 }
 
 uint64_t LayoutDigest(const net::LaptopEquipmentStatePayload& state) {
@@ -359,7 +384,18 @@ void Tick(net::Session& s) {
                 UE_LOGI("laptop_parts: applied initial equipment layout %016llx", LayoutDigest(g_pendingState));
             g_appliedState = true;
             g_haveState = false;
+            g_lastApplied = g_pendingState;
             coop::dev::laptop_part_drill::OnLayoutApplied(g_pendingState);
+        } else if (g_appliedState && NowMs() >= g_nextParkCheck) {
+            g_nextParkCheck = NowMs() + kParkCheckMs;
+            if (AnyCopySimulating() && ApplyState(g_lastApplied) && ++g_reparked == 1)
+                UE_LOGW("laptop_parts: a copy of the equipment was simulating here -- parked at the host's last layout");
+        }
+        // A hold the client still has when it enters an interface is let go: its press went to the interface.
+        if (g_pending || g_confirmed != kFree) {
+            void* const me = players::Registry::Get().Local();
+            if (me && ue_wrap::device_screen::ReadActiveInterface(me))
+                SendClientAction(s, g_pending ? g_wanted : g_confirmed, Action::Release);
         }
         return;
     }
@@ -367,9 +403,15 @@ void Tick(net::Session& s) {
     g_refusals.Flush(net::RefusalTally::Clock::now());
     static const bool cableBindOff = config::ResolveFlag(config_registry::rows::laptop_cable_bind_off);
     if (!g_hostReady) {
-        static const bool watching = sg::WatchName(kPickup, 0x4c504301, &GuardHostPickup, nullptr);
-        if (!watching || !sg::NameWatchLive(kPickup, 0x4c504301)) return;
-        if (!cableBindOff && !L::BindEquipmentCables()) return;
+        static bool watching = false;
+        static uint64_t nextTry = 0;
+        if (!watching && NowMs() >= nextTry) {
+            nextTry = NowMs() + kWatchRetryMs;
+            watching = sg::WatchName(kPickup, 0x4c504301, &GuardHostPickup, nullptr);
+        }
+        if (!watching) return NoteNotReady("the pickupObject watch was refused");
+        if (!sg::NameWatchLive(kPickup, 0x4c504301)) return NoteNotReady("the pickupObject watch is not live");
+        if (!cableBindOff && !L::BindEquipmentCables()) return NoteNotReady("the equipment cables did not bind");
         g_hostReady = true;
     }
     UpdateHolds(s);
@@ -427,12 +469,12 @@ void OnAnswer(const net::LaptopEquipmentAnswerPayload& p) {
 }
 
 bool WantsClientUse(void* player) {
-    return !Disabled() && !ue_wrap::device_screen::ReadActiveInterface(player) &&
+    return !Disabled() && g_appliedState && !ue_wrap::device_screen::ReadActiveInterface(player) &&
            (g_confirmed != kFree || g_pending || AimedPart(player) != kFree);
 }
 
 bool ClientUse(net::Session& s, void* player) {
-    if (Disabled() || ue_wrap::device_screen::ReadActiveInterface(player)) return false;
+    if (Disabled() || !g_appliedState || ue_wrap::device_screen::ReadActiveInterface(player)) return false;
     if (g_pending || g_confirmed != kFree) {
         SendClientAction(s, g_pending ? g_wanted : g_confirmed, Action::Release);
         return true;
@@ -482,6 +524,11 @@ void OnDisconnect() {
     }
     g_published = {};
     g_hostReady = g_haveState = g_appliedState = g_pending = false;
+    g_notReadySince = 0;
+    g_notReadySaid = false;
+    g_lastApplied = {};
+    g_nextParkCheck = 0;
+    g_reparked = 0;
     g_confirmed = g_wanted = kFree;
     g_request = 0;
     g_nextSample = 0;
