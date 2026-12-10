@@ -559,6 +559,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_food_soap_c", L"playerusedon", L"prop_food_soap_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xec09bf425b06abd3ull},
     {L"prop_fungun_c", L"firebulletprimary", L"prop_fungun_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x8957b0da87603decull},
     {L"prop_fungun_crossbow_c", L"firebulletprimary", L"prop_fungun_crossbow_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0xd6cf430d3b72a7ccull},
+    {L"prop_fungun_fireballgun_c", L"firebulletprimary", L"prop_fungun_fireballgun_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x97aaa53bcec2e986ull},
     {L"prop_fungun_rpg_c", L"firebulletprimary", L"prop_fungun_rpg_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0xd95d89a7f1538497ull},
     {L"prop_fungun_stickylauncher_c", L"firebulletprimary", L"prop_fungun_stickylauncher_c.firebulletprimary", 0x6a2d5d90ab51fa2dull, 0x647d22c325732accull},
     {L"prop_garbageclump_c", L"bndevt__prop_garbageclump_staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", L"prop_garbageclump_c.bndevt__prop_garbageclump_staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0xf3b1d8d9d3e87885ull},

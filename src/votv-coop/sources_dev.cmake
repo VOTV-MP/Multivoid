@@ -297,6 +297,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/shots_drill.cpp
     src/coop/dev/shots_drill_host.cpp
     src/coop/dev/shots_drill_peer.cpp
+    src/coop/dev/shots_drill_flight.cpp
     src/coop/dev/shots_drill_reds.cpp
     src/coop/dev/fire_ignite_drill.cpp
     src/coop/dev/cord_drill.cpp

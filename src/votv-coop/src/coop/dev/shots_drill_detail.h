@@ -1,7 +1,7 @@
 // coop/dev/shots_drill_detail.h -- what the shots drill's files share: the arm table, the verdict lines and the lobby-chat
 // lines the three peers say to each other. Private to coop/dev: shots_drill.cpp (the table, the lines, the tick),
-// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's) and shots_drill_reds.cpp
-// (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
+// shots_drill_host.cpp (the host's half), shots_drill_peer.cpp (the shooter's and the watcher's), shots_drill_flight.cpp
+// (the fireball's flight, measured) and shots_drill_reds.cpp (the forged reports of the judge's reds). See coop/dev/shots_drill.h.
 
 #pragma once
 
@@ -129,6 +129,14 @@ void ShooterReset();
 
 void WatcherTick(const Spec& sp);
 void WatcherReset();
+
+// ---- the fireball arm's measure of its fireball's flight (shots_drill_flight.cpp) ----
+
+// SHOOTER, every tick of the fireball arm: once the press has fired (`fired`), find the shooter's own fireball_C, sample its
+// place until it is gone and say one summary line `flight fireball DONE ... straight=YES|NO`. It decides nothing about the
+// arm; a flight never seen, or one past its bound, says INVALID. FlightReset forgets it for the next life.
+void FlightTick(const Spec& sp, bool fired);
+void FlightReset();
 
 // ---- the forged arms (shots_drill_reds.cpp) ----
 

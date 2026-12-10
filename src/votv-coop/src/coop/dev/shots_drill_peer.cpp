@@ -293,6 +293,9 @@ void Forge(coop::net::Session& net, const Spec& sp, void* player) {
 
 void ShooterTick(coop::net::Session& net, const Spec& sp) {
     Shooter& s = g_s;
+    // The fireball's measure runs on after the arm's own end: the host's DONE comes after the blast, but the summary waits on
+    // the first tick the fireball is gone.
+    if (sp.arm == Arm::Fireball) FlightTick(sp, s.presses > 0);
     if (s.phase == SP::Done) return;
     Edge(s.startAt);
     if (s.hostReady.empty()) {
@@ -380,6 +383,7 @@ void ShooterTick(coop::net::Session& net, const Spec& sp) {
 }
 
 void ShooterReset() {
+    FlightReset();
     if (g_s.phase != SP::Done) XD::Unguard();
     g_s = Shooter{};
 }
