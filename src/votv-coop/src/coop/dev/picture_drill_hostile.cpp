@@ -25,6 +25,7 @@ namespace coop::dev::picture_drill::detail {
 
 namespace CPD = coop::object_content::custom_picture::dev;
 namespace DM  = coop::dev::drill_marker;
+namespace MGP = ue_wrap::main_gamemode_pictures;
 
 namespace {
 
@@ -52,8 +53,17 @@ void OnEvent(CPD::Event e, const char* what) {
     if (Ended()) return;
     const Forge f = CurrentForge();
     const char* const w = what ? what : "";
-    if (e == CPD::Event::Held && f != Forge::Ids)
+    if (e == CPD::Event::Held && f == Forge::Rows) {
+        // The real fixture's row is sent beside the forged ones and its picture is the arm's own: only a picture a forged row names
+        // (an mvforge name, whose bytes nothing backs) held here is an apply.
+        for (size_t k = 0; k < CPD::kForgedRows; ++k) {
+            CPD::Row row;
+            if (CPD::RowOf(static_cast<uint8_t>(MGP::List::Posters), CPD::ForgedName(k), row) && CPD::Held(row.id))
+                return Fail("the forged row '%ls' was applied: a texture was made from it", row.name.c_str());
+        }
+    } else if (e == CPD::Event::Held && f != Forge::Ids) {
         return Fail("the forged '%s' was applied: a texture was made from it", ForgeName(f));
+    }
     switch (f) {
     case Forge::Begin:
         if (e == CPD::Event::Tally && Says(w, RefusalOf(f)))
@@ -136,9 +146,13 @@ void HostileTick(coop::net::Session& s) {
     if (CurrentForge() == Forge::Ids && !g_told) {
         // The 40 pieces' copies are painted through the gate under their forged names before the host announces the rows: each is then
         // referenced, so no held picture is evictable when the 33rd lands.
-        if (!PeerSaid(kAllSent) || DataCount() < CPD::kForgedIds) return;
+        // The host's one data word is the range: the first piece's id, and the count in the hash field (the marker ring keeps 32
+        // tokens per tag, drill_marker.cpp:15, so a word per piece would not all be here). Piece k is element id first + k.
+        if (!PeerSaid(kAllSent) || DataCount() < 1) return;
+        const uint32_t range = DataWordAt(0);
+        if (HashOfWord(range) != CPD::kForgedIds) return Invalid("the host's range word names %u pieces, not %zu", HashOfWord(range), CPD::kForgedIds);
         for (size_t k = 0; k < CPD::kForgedIds; ++k) {
-            void* const copy = PieceOf(EidOfWord(DataWordAt(static_cast<uint32_t>(k))));
+            void* const copy = PieceOf(EidOfWord(range) + static_cast<uint32_t>(k));
             std::wstring name;
             if (!copy || !CPD::Gated(copy, name) || name != CPD::ForgedName(k)) return;
         }

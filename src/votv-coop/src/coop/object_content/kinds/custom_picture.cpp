@@ -327,6 +327,7 @@ void Tick(uint64_t nowMs) {
         static const char* const kNoAsk = "a picture stream no ask of this peer's answers";
         g_tally.Note(0, kNoAsk, now);
         dev::Emit(dev::Event::Tally, kNoAsk);
+        dev::Emit(dev::Event::Failed, want::LastRefusalRule());   // armed only: the rule the admit refused it on
     }
     g_tally.Flush(now);
 }

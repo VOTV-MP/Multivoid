@@ -40,6 +40,11 @@ namespace {
 namespace CP = coop::content_policy;
 namespace D = coop::object_content::detail;
 
+// The rule each refusal at admit says (to the drill's Failed event; the tally keeps its own label, custom_picture.cpp Tick).
+constexpr const char* kNoAskRule = "a picture stream no ask of this peer's answers";
+constexpr const char* kTooLongRule = "a picture stream longer than the size the host announced for its ask";
+constexpr const char* kConsumedRule = "a second picture stream for an ask whose stream was admitted already";
+
 struct Ask {
     uint32_t bytes = 0;         // the host's announced size: a stream may not be longer
     bool     streaming = false; // its stream was admitted: the ask is consumed
@@ -50,6 +55,7 @@ std::unordered_map<Id, Ask, IdHash>          g_asks;
 std::unordered_map<Key, Id>                  g_byPrefix;   // the stream's key to the id it asks for
 uint32_t                                     g_generation = 1;
 std::atomic<uint32_t>                        g_refused{0};
+std::atomic<const char*>                     g_lastRule{kNoAskRule};   // the rule of the last refusal at admit, for the drill's event
 Counts                                       g_counts;     // under g_mu
 
 struct Queued_ {
@@ -98,6 +104,7 @@ Added Add(const Id& id, uint32_t bytes) {
 bool Admit(Key key, uint32_t totalBytes, Expected& expected) {
     std::lock_guard<std::mutex> lk(g_mu);
     const auto byPrefix = g_byPrefix.find(key);
+    const char* rule = kNoAskRule;
     if (byPrefix != g_byPrefix.end()) {
         Ask& ask = g_asks[byPrefix->second];
         // A stream longer than announced is refused and leaves the ask to a stream that is not.
@@ -108,13 +115,15 @@ bool Admit(Key key, uint32_t totalBytes, Expected& expected) {
             for (size_t i = 0; i < kIdBytes; ++i) expected.id[i] = byPrefix->second[i];
             return true;
         }
+        rule = ask.streaming ? kConsumedRule : kTooLongRule;
     }
     if (red::WantcheckOff()) {   // picture_red_wantcheck_off, the red of the hostile=begin arm: a stream no ask names is admitted
         expected.set = true;
         expected.generation = g_generation;
         return true;
     }
-    g_refused.fetch_add(1, std::memory_order_relaxed);
+    g_lastRule.store(rule, std::memory_order_release);
+    g_refused.fetch_add(1, std::memory_order_release);
     return false;
 }
 
@@ -187,7 +196,9 @@ size_t Count() {
     return g_asks.size();
 }
 
-uint32_t TakeRefused() { return g_refused.exchange(0, std::memory_order_relaxed); }
+uint32_t TakeRefused() { return g_refused.exchange(0, std::memory_order_acquire); }
+
+const char* LastRefusalRule() { return g_lastRule.load(std::memory_order_acquire); }
 
 Counts CountsNow() {
     std::lock_guard<std::mutex> lk(g_mu);

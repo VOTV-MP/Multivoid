@@ -50,7 +50,7 @@ std::wstring g_root;           // the rig's asset folder: the only place the fix
 CPD::Id g_oldId{};             // the refresh arms: the id the host announced for the piece before its refresh
 
 // One piece the arm spawns: its kind, a frame's size (0..3, else -1; the size picks the frame's class), the list its kind reads and,
-// for a poster or a rug, whether it is the WALL piece (poster_c_C, rug_c_C) placed the way the game's own placement makes it.
+// for a poster, whether it is the WALL piece (poster_c_C) placed the way the game's own placement makes it.
 struct Spec {
     Arm kind;
     int dim;
@@ -84,7 +84,9 @@ std::vector<Spec> SpecsOf(Arm cur) {
     case Arm::Cross:
         return {{Arm::Frame, 0, L::PicsH}, {Arm::Frame, 1, L::PicsS}, {Arm::Frame, 2, L::PicsV}, {Arm::Frame, 3, L::PicsT},
                 {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}, {Arm::Flag, -1, L::Flags},
-                {Arm::Poster, -1, L::Posters, true}, {Arm::Rug, -1, L::Rugs, true}};
+                // The wall poster only: the wall rug (rug_c_C) is not in the building family (building_state.cpp:28-33), so a client may
+                // hold no copy of it at all; whether it should is a question for the lane, not for this arm.
+                {Arm::Poster, -1, L::Posters, true}};
     case Arm::Join: return {{Arm::Frame, 0, L::PicsH}, {Arm::Poster, -1, L::Posters}, {Arm::Rug, -1, L::Rugs}};
     // hostile: one frame the host's own file paints; the ids forge adds the pieces the forged rows name, and a last one that paints
     // with the file, which is the announce the forge rides on
@@ -123,11 +125,10 @@ void* Spawn(const PieceKind& k, const ue_wrap::FVector& at) {
     return rc.cls ? E::SpawnActor(rc.cls, at, false, &PreBegin, nullptr) : nullptr;
 }
 
-// A wall poster or rug as the game's own placement makes it: the deferred spawn of the placed class with its picture's name (and the
-// poster's custom flag) written before it finishes, so its own begin play paints it. prop_poster_C::put() does exactly this for a
-// poster (BeginDeferredActorSpawnFromClass of its posterClass, `filename` and `Custom` set, FinishSpawningActor) and
-// prop_rug_C::placeOnGround() for a rug (rugClass, `name`, `filename`); both read the player's aim or a ground trace first, which a
-// drill cannot hold still, so the spawn they make is made here.
+// A wall poster as the game's own placement makes it: the deferred spawn of the placed class with its picture's name (and the
+// custom flag) written before it finishes, so its own begin play paints it. prop_poster_C::put() does exactly this
+// (BeginDeferredActorSpawnFromClass of its posterClass, `filename` and `Custom` set, FinishSpawningActor); it reads the player's aim
+// first, which a drill cannot hold still, so the spawn it makes is made here.
 void* PlaceWall(const PieceKind& k, const ue_wrap::FVector& at, const std::wstring& picture) {
     const CR::Resolved rc = CR::ResolveClass(k.cls, CR::AnyFamily(), CR::Load::Immediate);
     if (!rc.cls) return nullptr;
@@ -159,7 +160,7 @@ bool SpawnPieces(float dist) {
         const float side = first + 120.f * static_cast<float>(n % kPerRow);
         const float ahead = dist + 80.f * static_cast<float>(n / kPerRow);
         const ue_wrap::FVector to{at.X + fwd.X * ahead - fwd.Y * side, at.Y + fwd.Y * ahead + fwd.X * side, at.Z};
-        const PieceKind& kind = spec.wall ? WallKind(spec.kind) : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
+        const PieceKind& kind = spec.wall ? WallKind() : spec.kind == Arm::Frame ? FrameKind(spec.dim) : KindOf(spec.kind);
         void* const p = spec.wall ? PlaceWall(kind, to, fixture::Name(PictureOf(g_pieces.size()))) : Spawn(kind, to);
         if (!p) return false;
         Piece pc;
@@ -173,13 +174,15 @@ bool SpawnPieces(float dist) {
     return true;
 }
 
-// Every piece has its element id. The host's own pick on each, in the arms that name them first.
-bool PiecesNamed() {
+// Every piece has its element id: a prop's, or for the wall poster the one the building lane's row of it holds (its key is the row's
+// name). The first piece without one is named in `unnamed`.
+bool PiecesNamed(const wchar_t*& unnamed) {
     for (Piece& p : g_pieces) {
         void* const a = p.ref.Get();
-        if (!a) return false;
-        if (!p.eid) p.eid = EidOf(a);
-        if (!p.eid) return false;
+        if (a && !p.eid) p.eid = EidOf(a);
+        if (a && p.eid) continue;
+        unnamed = p.kind->cls;
+        return false;
     }
     return true;
 }
@@ -259,9 +262,10 @@ void HostTick(coop::net::Session& s) {
         if (!SpawnPieces(CurrentArm() == Arm::Forged ? -kForgedAwayCm : kSpawnAheadCm)) return Invalid("the pieces did not spawn");
         Go(HSt::Spawned);
         return;
-    case HSt::Spawned:
-        if (!PiecesNamed()) {
-            Late("a spawned piece took no element id", kBoundMs);
+    case HSt::Spawned: {
+        const wchar_t* unnamed = L"";
+        if (!PiecesNamed(unnamed)) {
+            if (Now() - g_stepAt > kBoundMs) Invalid("a spawned %ls took no element id", unnamed);
             return;
         }
         if (PaintsFixtures(CurrentArm())) {
@@ -270,7 +274,15 @@ void HostTick(coop::net::Session& s) {
                 // paints with picture 0, is left until the client's copies of those have been through its gate.
                 for (size_t i = 0; i < CPD::kForgedIds; ++i)
                     if (!CallPick(g_pieces[i].ref.Get(), CPD::ForgedName(i))) return Invalid("the host's own pick did not run");
-                SendWords(s, CPD::kForgedIds);
+                // The marker ring keeps 32 tokens per tag (drill_marker.cpp:15): 40 words and kAllSent would push the first nine out
+                // before the client reads them. One word names the range (the first piece's id, the count); the copies' names are
+                // CPD::ForgedName(k) on both sides, so the range must be consecutive.
+                for (size_t i = 1; i < CPD::kForgedIds; ++i)
+                    if (g_pieces[i].eid != g_pieces[0].eid + i)
+                        return Invalid("the forged-name pieces' element ids are not consecutive (piece %zu holds %u after %u)", i,
+                                       g_pieces[i].eid, g_pieces[i - 1].eid);
+                DM::Send(s, DM::Tag::kPicture, kData | (static_cast<uint32_t>(CPD::kForgedIds) << 16) | (g_pieces[0].eid & 0xFFFFu));
+                Fact("the %zu forged-name pieces are eids %u.. -- told the client the range", CPD::kForgedIds, g_pieces[0].eid);
                 DM::Send(s, DM::Tag::kPicture, kAllSent);
                 return Go(HSt::HostileIn);
             }
@@ -289,6 +301,7 @@ void HostTick(coop::net::Session& s) {
         g_base = CP::Read();
         g_republishBase = coop::prop_save_data::dev::RepublishedOwn();
         return Go(CurrentArm() == Arm::Forged ? HSt::WaitForge : HSt::WaitRecord);
+    }
     case HSt::Painted:
         // Every picture is encoded and announced: the client's table can hold it before it is told what to judge.
         if (!AllAnnounced()) {

@@ -202,7 +202,11 @@ bool Row(const names::Row& row, int slot, names::Row& out) {
     case Mode::Wrongid:
         if (decoded) {
             img.rgba[0] ^= 0x55;   // another valid picture, held under the real id
-            Hold(row.id, MakePng(static_cast<uint32_t>(img.width), static_cast<uint32_t>(img.height), Raw(img, -1, 0)));
+            const BytesPtr forged = MakePng(static_cast<uint32_t>(img.width), static_cast<uint32_t>(img.height), Raw(img, -1, 0));
+            Hold(row.id, forged);
+            // The row announces the size of the bytes that answer it, so the stream passes the length check at admit and meets the
+            // hash check, which is what this forge tests (the re-encoded PNG is not the size the real one was).
+            if (forged) out.bytes = static_cast<uint32_t>(forged->size());
         }
         break;
     case Mode::Ihdr:

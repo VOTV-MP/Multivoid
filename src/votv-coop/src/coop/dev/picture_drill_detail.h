@@ -53,8 +53,8 @@ struct PieceKind {
 const PieceKind& KindOf(Arm arm);
 // The frame class of size `dim` (0 h, 1 s, 2 v, 3 t): a frame's size is its class, never a value written on an instance.
 const PieceKind& FrameKind(int dim);
-// The class the game's own placement of a poster (poster_c_C) or a rug (rug_c_C) makes: the wall pieces the cross arm paints.
-const PieceKind& WallKind(Arm arm);
+// The class the game's own placement of a poster makes (poster_c_C): the wall piece the cross arm paints.
+const PieceKind& WallKind();
 
 // The list a pick arm's pieces read (a frame spawned with dim 0 reads the H list).
 ue_wrap::main_gamemode_pictures::List ListOfArm(Arm arm);

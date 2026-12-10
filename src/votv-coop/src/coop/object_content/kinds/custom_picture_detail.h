@@ -184,6 +184,9 @@ uint32_t DenialsOwed();
 
 // The streams refused at Admit since the last call, for the lane's refusal tally (game thread). Any thread counts.
 uint32_t TakeRefused();
+// The rule the last of those refusals said (an unasked stream, one longer than announced, a second one for an ask), for the drill's
+// Failed event. Never null.
+const char* LastRefusalRule();
 
 // ---- the client's Wants: paced, parked while the policy does not let a fetch go ----
 

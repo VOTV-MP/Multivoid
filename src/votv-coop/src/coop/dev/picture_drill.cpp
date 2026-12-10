@@ -96,7 +96,6 @@ const PieceKind kPoster{L"prop_poster_C_C", L"mvdrill_host_poster"};
 const PieceKind kRug{L"prop_rug_c_C", L"mvdrill_host_rug"};
 const PieceKind kFlag{L"prop_flag_C", L"mvdrill_host_flag"};
 const PieceKind kWallPoster{L"poster_c_C", L"mvdrill_host_wallposter"};   // the class prop_poster_c_C's put() places
-const PieceKind kWallRug{L"rug_c_C", L"mvdrill_host_wallrug"};            // the class prop_rug_c_C's placeOnGround() places
 
 }  // namespace
 
@@ -109,7 +108,7 @@ const PieceKind& KindOf(Arm arm) {
     }
 }
 
-const PieceKind& WallKind(Arm arm) { return arm == Arm::Rug ? kWallRug : kWallPoster; }
+const PieceKind& WallKind() { return kWallPoster; }
 
 const PieceKind& FrameKind(int dim) {
     switch (dim) {

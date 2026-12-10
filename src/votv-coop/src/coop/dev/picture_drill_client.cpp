@@ -40,7 +40,7 @@ namespace PP  = ue_wrap::picture_pieces;
 
 namespace {
 
-enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffJudge, Hostile, Finished };
+enum class CSt { WaitStart, WaitWatch, WaitPiece, Walk, WaitHeld, Pick, OwnPick, WaitAnswer, WaitAll, Judge, DenyRow, DenyRetired, DenyJudge, OffImport, OffJudge, Hostile, Finished };
 CSt g_c = CSt::WaitStart;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 uint32_t g_eid = 0;
@@ -130,11 +130,16 @@ bool SendForged(N::Session& s) {
 // The arms whose copies are judged at the POST of their paint (picture_drill_shown.cpp).
 bool JudgesAtPaint() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Cross || IsRefreshArm(); }
 
+// The arms in which this client runs the game's importAssets itself, and so counts its POSTs: clientrefresh, and policyoff (whose
+// lists were loaded at boot, before the host wrote the fixture files: the import is how this client comes to hold the file).
+bool ImportsHere() { return CurrentArm() == Arm::Clientrefresh || CurrentArm() == Arm::Policyoff; }
+
 // The refresh arms after their first look (the piece shows the texture its store holds): hostrefresh tells the host, which rewrites
 // its file and imports; clientrefresh imports on this client (its own lists reload) and checks that the importAssets POST listed the held
 // picture again, then tells the host, which repaints the piece. The second look runs when the host's refreshed words have come.
 int g_refresh = 0;   // 0 first look, 1 imported (clientrefresh), 2 told the host, 3 second look
 uint32_t g_importBase = 0;
+bool g_offImported = false;   // policyoff: this client's importAssets ran after the host's row came
 
 // Whether the game's list the copy reads holds the held picture of the copy's row under its `mv_` name; `listed` says it. False when
 // the copy, its row or its `mv_` name does not read.
@@ -217,14 +222,14 @@ void ClientTick(N::Session& s) {
             HostileArm();   // the watcher on the lane's events is live before the host is told to forge
         }
         if (JudgesAtPaint()) ArmPaintWatch();   // live before the host is told to paint
-        if (CurrentArm() == Arm::Clientrefresh) fixture::ArmWatch();   // this client's own importAssets is counted
+        if (ImportsHere()) fixture::ArmWatch();   // this client's own importAssets is counted
         return Go(CSt::WaitWatch);
     case CSt::WaitWatch:
         if (JudgesAtPaint() && !PaintWatchReady()) {
             Late("the watch on the pieces' paint never settled", kBoundMs);
             return;
         }
-        if (CurrentArm() == Arm::Clientrefresh && !fixture::WatchReady()) {
+        if (ImportsHere() && !fixture::WatchReady()) {
             Late("the watch on importAssets never settled", kBoundMs);
             return;
         }
@@ -236,6 +241,7 @@ void ClientTick(N::Session& s) {
             Late("the host never named its pieces", kBoundMs);
             return;
         }
+        g_eid = EidOfWord(DataWordAt(0));   // the refresh arms read their one piece through Copy()
         JudgeBegin();
         return Go(CSt::Judge);
     case CSt::Hostile:
@@ -370,6 +376,13 @@ void ClientTick(N::Session& s) {
         return Pass(denied ? "the host's denial of picture 0's Want ended its ask, every ask has ended and the piece shows picture 1"
                            : "picture 0 was never asked for, every ask has ended and the piece shows picture 1");
     }
+    case CSt::OffImport:
+        // The call is synchronous: its POST is in the count by this tick.
+        if (fixture::Posts() == g_importBase) {
+            Late("this client's importAssets never posted", kBoundMs);
+            return;
+        }
+        return Go(CSt::OffJudge);
     case CSt::OffJudge: {
         // The policy is off: the host's row arrives and the copy's paint passes the gate under the host's name; nothing is asked and
         // the copy shows the class's default texture, as the gate's own hide reads it (picture_pieces' DefaultTexture).
@@ -379,10 +392,18 @@ void ClientTick(N::Session& s) {
             Late("the host's row never came", kBoundMs);
             return;
         }
+        if (!g_offImported) {
+            // This client's lists were loaded at boot, before the host wrote its files into the rig's one asset folder: the game's own
+            // importAssets reads them in, and its POST is the event that says the lists are filled.
+            g_importBase = fixture::Posts();
+            if (!fixture::Import()) return Invalid("this client's importAssets did not run");
+            g_offImported = true;
+            return Go(CSt::OffImport);
+        }
         uint8_t list = 0;
         if (!ListOfCopy(c, list)) return Invalid("the copy's list does not read");
         // The hide is only tested against a file this client really holds: its own list must hold a texture of the painted name
-        // (the rig's one asset folder gives every peer the host's file), else a gate that hid nothing would show the same default.
+        // (this client's import read the host's file from the rig's one asset folder), else a gate that hid nothing would show the same default.
         void* const own = MGP::TextureOf(static_cast<MGP::List>(list), ue_wrap::fname_utils::StringToFName(r0.name));
         if (!own) return Invalid("the client holds no file of that name: the hide is not tested");
         std::wstring gated;
