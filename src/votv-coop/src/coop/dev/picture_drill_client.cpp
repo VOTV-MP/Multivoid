@@ -147,6 +147,7 @@ void ClientTick(N::Session& s) {
     switch (g_c) {
     case CSt::WaitStart:
         if (!MayStart()) return;
+        if (!RuleOn()) return;
         if (const char* const want = PolicyWanted(CPO::CurrentMode()))
             return Invalid("the client's content.custom is not %s (run with --client-config content.custom=%s)", want, want);
         DM::Send(s, DM::Tag::kPicture, kReady);

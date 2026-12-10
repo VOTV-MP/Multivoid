@@ -176,9 +176,10 @@ bool AllAnnounced() {
 void HostTick(coop::net::Session& s) {
     switch (g_h) {
     case HSt::Begin: {
-        if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
-        // The host's world is up and settled before its gamemode is asked to import.
+        // The host's world is up and settled before the rule is read and its gamemode is asked to import.
         if (!coop::players::Registry::Get().Local() || !coop::host_world_settle::Settled()) return;
+        if (!RuleOn()) return;
+        if (!PaintsFixtures(CurrentArm())) return Go(HSt::WaitReady);
         fixture::ArmWatch();
         return Go(HSt::FixtureWatch);
     }
@@ -364,6 +365,14 @@ void HostEnd() {
     fixture::End();
 }
 
-void HostOnDisconnect() { HostEnd(); }
+// A peer's disconnect. After the client's kReady the arm ends INVALID (the client left mid-arm) and the drill end runs through
+// the verdict: the pieces destroyed, the files deleted, importAssets once more. Before it, the disconnect is a boot relaunch (the
+// client died before its world was ready): the host keeps its state, its pieces and its fixtures, and waits for the relaunched
+// client's kReady. A verdict already said (here, or by the client: its kEnded) leaves no second one, and the end runs.
+void HostOnDisconnect() {
+    if (Ended() || PeerSaid(kEnded)) return HostEnd();
+    if (!PeerSaid(kReady)) return;
+    Invalid("the client left mid-arm");
+}
 
 }  // namespace coop::dev::picture_drill::detail

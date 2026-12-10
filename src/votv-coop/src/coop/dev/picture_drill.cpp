@@ -12,6 +12,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/rig_asset_folder.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -170,6 +171,14 @@ void Fail(const char* fmt, ...) {
 void Pass(const char* why) { End(RV::Outcome::Pass, why); }
 
 bool Ended() { return g_ended; }
+
+bool RuleOn() {
+    const int rule = coop::dev::rig_asset_folder::CustomContentRule();
+    if (rule == 1) return true;
+    if (rule < 0) Invalid("the world's custom content rule could not be read");
+    else Invalid("the world's custom content rule is off (start the host with new_game_rules=customContent=1)");
+    return false;
+}
 
 void MarkBase() { g_markBase = DM::Count(DM::Tag::kPicture); }
 uint32_t MarkersSince() { return DM::Count(DM::Tag::kPicture) - g_markBase; }

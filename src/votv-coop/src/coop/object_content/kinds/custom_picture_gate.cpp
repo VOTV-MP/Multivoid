@@ -173,7 +173,10 @@ void WriteDefault(void* obj, PP::Piece piece) {
     void* const texture = d.have ? d.texture.Get() : nullptr;
     bool wrote = PP::WriteTexture(obj, texture);
     if (!wrote && texture) wrote = PP::WriteTexture(obj, nullptr);
-    if ((!d.have || !wrote) && !d.said) {
+    // A read that failed with tries left is silent (a later hide reads again, a piece's material is built at its begin play): the
+    // class says it once, when its last try failed, or when the default was read and the write did not take.
+    const bool readSpent = !d.have && d.tries >= kDefaultTries;
+    if ((readSpent || (d.have && !wrote)) && !d.said) {
         d.said = true;
         UE_LOGW("custom_picture: a hidden piece's default picture %s -- it shows a null texture (piece kind %d)",
                 d.have ? "could not be written" : "could not be read", static_cast<int>(piece));

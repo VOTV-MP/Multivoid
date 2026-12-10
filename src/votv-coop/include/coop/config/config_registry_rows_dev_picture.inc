@@ -24,7 +24,9 @@ CFG_ENUM(picture_drill, "picture_drill", "dev", "off", "off|frame|poster|rug|fla
     "it with another name, by hand past its gate; the host says FAIL when its frame took the name, and the client PASS when "
     "its copy still shows the host's name after the refusal. record: the host names a frame; the client writes another name on "
     "its copy and sends the copy's record as its own; the host says FAIL when its frame took the name, and the client PASS "
-    "when its copy shows the host's name again. Each verdict is 'rig: VERDICT picture-<arm> PASS|FAIL|INVALID'; a bound "
+    "when its copy shows the host's name again. Every arm needs the world's custom content rule on (a flag's and a frame's own "
+    "paint refuse without it): both peers say INVALID at the start when it is off (start the host with "
+    "new_game_rules=customContent=1). Each verdict is 'rig: VERDICT picture-<arm> PASS|FAIL|INVALID'; a bound "
     "passing says INVALID. Reds: picture_ask_off on the client (frame..flag), picture_publish_off (frame..flag), "
     "picture_reach_off (forged), picture_claim_off (record) and picture_drill_no_deny (deny) on the host.")
 CFG_FLAG(picture_ask_off, "picture_ask_off", "dev", false, "VOTVCOOP_PICTURE_ASK_OFF",

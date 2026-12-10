@@ -64,6 +64,9 @@ void Invalid(const char* fmt, ...);
 void Fail(const char* fmt, ...);
 void Pass(const char* why);
 bool Ended();
+// The arm's first check on either peer: the world's custom content rule is on (a flag's and a frame's own paint refuse to run
+// without it). False after it said INVALID (off, or unread), true when the arm may go on.
+bool RuleOn();
 void MarkBase();
 uint32_t MarkersSince();
 uint32_t MarkerToken(uint32_t k);

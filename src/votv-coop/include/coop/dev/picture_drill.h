@@ -20,7 +20,8 @@ namespace coop::dev::picture_drill {
 // Per frame. A latched read when the drill is off. Game thread.
 void Tick(coop::net::Session* session);
 
-// A session's end: the client's walk is cancelled, the host's picture files are removed.
+// A session's end: the client's walk is cancelled. The host's drill end (its pieces, its picture files) runs when its client left
+// after its kReady (the arm says INVALID); a client that left before it is a boot relaunch and the host waits for the next.
 void OnDisconnect();
 
 }  // namespace coop::dev::picture_drill

@@ -20,6 +20,12 @@ namespace coop::dev::rig_asset_folder {
 // that moment. Game thread.
 void Tick();
 
+// The game's Custom Content rule in force here (the process copy, ue_wrap/world/game_rules): print, a printed object's load,
+// a radio's openLink, a flag's and a frame's own paint refuse without it. It comes from the host's save, which every boot puts
+// in force on the host and on a joiner alike, each life again: a rig host starts its New Game with new_game_rules=customContent=1.
+// 1 on, 0 off, -1 when unread. Game thread.
+int CustomContentRule();
+
 // Checks that the game's Custom Content rule is on (the host's save carries it to every peer: new_game_rules=customContent=1
 // on a rig host) and that mainGamemode_C.assetFolder holds the row's folder, written as the game writes a path (back
 // slashes, none at the end). `folderOut` receives that folder on

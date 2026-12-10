@@ -46,17 +46,6 @@ std::string RowFolder() {
     return dir;
 }
 
-// The game's Custom Content rule in force here (the process copy, ue_wrap/world/game_rules): print, a printed object's load
-// and a radio's openLink refuse without it. It comes from the host's save, which every boot puts in force on the host and on
-// a joiner alike, each life again: a rig host starts its New Game with new_game_rules=customContent=1. -1 when unread.
-int CustomContentRule() {
-    ue_wrap::game_rules::Snapshot rules;
-    if (!ue_wrap::game_rules::ReadLocal(rules)) return -1;
-    for (const auto& f : rules.fields)
-        if (f.key == "customContent") return f.bval ? 1 : 0;
-    return -1;
-}
-
 // Writes the row's folder into the gamemode's assetFolder, as the game writes a path. One line per write, naming the gamemode:
 // a write happens once per gamemode, at its begin play or at arming. `when` names the route.
 bool g_wrote = false;
@@ -97,6 +86,14 @@ void OnSetSettingsPost(const sg::Call& call) {
 }
 
 }  // namespace
+
+int CustomContentRule() {
+    ue_wrap::game_rules::Snapshot rules;
+    if (!ue_wrap::game_rules::ReadLocal(rules)) return -1;
+    for (const auto& f : rules.fields)
+        if (f.key == "customContent") return f.bval ? 1 : 0;
+    return -1;
+}
 
 void Tick() {
     static const bool s_on = !RowFolder().empty();
