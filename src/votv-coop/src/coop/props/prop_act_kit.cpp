@@ -144,6 +144,10 @@ std::wstring StringAt(void* o, const wchar_t* name) {
     const int32_t off = OffsetOf(o, name);
     return off >= 0 ? ue_wrap::field_io::ReadFStringAt(o, off) : std::wstring();
 }
+bool SetString(void* o, const wchar_t* name, const std::wstring& s) {
+    const int32_t off = OffsetOf(o, name);
+    return off >= 0 && ue_wrap::field_io::WriteFStringField(o, off, s);
+}
 bool HasBool(void* o, const wchar_t* name) {
     int32_t off = -1;
     uint8_t mask = 0;

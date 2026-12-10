@@ -15,6 +15,10 @@ CFG_FLAG(prop_act_port_gate_off, "prop_act_port_gate_off", "dev", false, "VOTVCO
     "Developer red arm of the ported families' drill's gate arms (the CLIENT): never set. A body that is the host's alone (a "
     "varg's water entry) runs on a client's copy too, so its copy moves on its own and the drill must say FAIL (the client's "
     "copy moved without the host).")
+CFG_FLAG(prop_act_touch_proof_off, "prop_act_touch_proof_off", "dev", false, "VOTVCOOP_PROP_ACT_TOUCH_PROOF_OFF",
+    "Developer red arm of the touch arm's wrong-code step (the HOST): never set. The host's judge of a safe's opening skips the "
+    "proof the game's own body takes (the typed code, or the hacksaw in hand), so an ask with a wrong code opens the safe and the "
+    "drill must say FAIL (a refused-by-proof step ran on the host).")
 CFG_FLAG(prop_act_self_any, "prop_act_self_any", "dev", false, "VOTVCOOP_PROP_ACT_SELF_ANY",
     "Developer red arm of the ported families' drill's forged arm (the HOST): never set. A Self ask (a verb on the asker's own "
     "player) is judged without the check that the player it names is the sender's own, so a forged ask naming another player "
@@ -30,4 +34,4 @@ CFG_STRING(prop_act_port_drill, "prop_act_port_drill", "dev", "off", "VOTVCOOP_P
     "body on its copy and its copy does not move. join: the host seeds every family's join props before the joiner's cut and "
     "its snapshot takes them. Reds: prop_act_port_ask_off (a family's arm), prop_act_port_tell_off (tell), "
     "prop_act_port_gate_off (gate), prop_act_snapshot_off (join), prop_act_self_any (forged: the asker's Self ask names the "
-    "witness's player and must be refused).")
+    "witness's player and must be refused), prop_act_touch_proof_off (touch: a safe's wrong code must be refused).")

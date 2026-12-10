@@ -39,6 +39,8 @@ void SetBool(void* o, const wchar_t* name, bool v);
 bool HasBool(void* o, const wchar_t* name);
 // A string property by name, or empty.
 std::wstring StringAt(void* o, const wchar_t* name);
+// A string property by name written (the engine-owned buffer is minted, the replaced one freed); false when the class has none.
+bool SetString(void* o, const wchar_t* name, const std::wstring& s);
 // Whether a sphere of radius `reach` at `point` overlaps the character `body`'s capsule, which the game's own overlap test
 // (SphereOverlapActors) asks of a pawn: the capsule's axis widened by its radius. False for a body with no capsule read.
 bool CapsuleNear(void* body, const ue_wrap::FVector& point, float reach);

@@ -27,6 +27,7 @@
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_run.h"
+#include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/call.h"
@@ -103,6 +104,10 @@ bool AskOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_port_ask_off);
     return s;
 }
+bool ProofOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_touch_proof_off);
+    return s;
+}
 bool GateOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_port_gate_off);
     return s;
@@ -111,6 +116,56 @@ bool GateOff() {
 uint32_t EidOf(void* prop) {
     const EL::ElementId eid = EL::Registry::Get().EidForActor(prop);
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+}
+
+// ---- a safe's lock and code: the state every copy takes ----
+
+// A safe's `locked` and `password` are the host's: a copy's own door unlocks it on the code typed there, and its password is a
+// random one each copy rolls at its birth. The six bytes: the kind 0 (one class), flags bit 0 `locked` and bits 1..4 the password's
+// digit count (0..8), the int32 the digits (zero-padded back to that count on a copy).
+constexpr int kMaxDigits = 8;
+constexpr uint8_t kLockedBit = 1, kDigitsShift = 1, kDigitsMask = 0xF;
+constexpr int32_t kPow10[kMaxDigits + 1] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000};
+constexpr const wchar_t* kSafeClasses[] = {kSafe, nullptr};
+
+bool ReadSafe(void* safe, uint8_t* buf, uint8_t& len) {
+    const std::wstring pass = K::StringAt(safe, L"password");
+    if (!K::HasBool(safe, L"locked") || pass.size() > static_cast<size_t>(kMaxDigits)) return false;
+    int32_t value = 0;
+    for (const wchar_t ch : pass) {
+        if (ch < L'0' || ch > L'9') return false;   // a code of other characters is no state to carry
+        value = value * 10 + (ch - L'0');
+    }
+    K::Kv kv{0, static_cast<uint8_t>((K::GetBool(safe, L"locked") ? kLockedBit : 0) | (pass.size() << kDigitsShift)), value};
+    K::Pack(kv, buf, len);
+    return true;
+}
+
+bool ValidSafe(const uint8_t* buf, uint8_t len) {
+    K::Kv kv;
+    if (!K::Unpack(buf, len, kv) || kv.kind != 0 || (kv.flags >> 5) != 0) return false;
+    const int digits = (kv.flags >> kDigitsShift) & kDigitsMask;
+    return digits <= kMaxDigits && kv.value >= 0 && kv.value < kPow10[digits];
+}
+
+bool WriteSafe(void* safe, const uint8_t* buf, uint8_t len, bool /*join: a lock and a code are the same either way*/) {
+    K::Kv kv;
+    if (!K::Unpack(buf, len, kv)) return false;
+    const int digits = (kv.flags >> kDigitsShift) & kDigitsMask;
+    std::wstring pass = digits ? std::to_wstring(kv.value) : std::wstring();
+    if (pass.size() < static_cast<size_t>(digits)) pass.insert(0, static_cast<size_t>(digits) - pass.size(), L'0');
+    if (K::StringAt(safe, L"password") != pass) K::SetString(safe, L"password", pass);
+    const bool locked = (kv.flags & kLockedBit) != 0;
+    if (K::HasBool(safe, L"locked") && K::GetBool(safe, L"locked") != locked) {
+        K::SetBool(safe, L"locked", locked);
+        CC::CallParamlessNamed(safe, L"updLock");   // its door takes the lock as the game's own entry gives it
+    }
+    return true;
+}
+
+// HOST: a safe's `opened` ran (its lock was just released, by the typed code or the hack): the state is told when it moved.
+void PostSafe(const sg::Call& c) {
+    if (K::IsHost() && c.object) coop::prop_act_state::Changed(c.object);
 }
 
 // ---- the client's half ----
@@ -155,6 +210,7 @@ sg::Verdict PreSlice(const sg::Call& c) { return AskHost(c.object, kOpSlice); }
 // A safe's `opened` has two callers: its door's code entry (checkPass), whose typed code the door holds in `pass`, and its hack
 // (hacked), which types none. The ask's byte 1 is the code's length (0 for the hack), the code's characters follow.
 sg::Verdict PreSafe(const sg::Call& c) {
+    if (!K::IsClient()) return sg::Verdict::Run;
     uint8_t arg[1 + kMaxCode] = {};
     size_t len = 1;
     bool send = true;
@@ -189,6 +245,7 @@ sg::Verdict PreSoftPhysgun(const sg::Call& c) {
 // with the safe's `password`; the hack is the hacksaw's sawing, which types nothing. A wrong code costs a budget token as a right
 // one does.
 std::optional<Tally> SafeProof(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* safe, size_t code) {
+    if (ProofOff()) return std::nullopt;   // the red: the proof is not asked
     if (code == 0) {
         coop::hand_item::ApplyOwedNow(session, slot);
         return coop::hand_item::HeldClassIsA(slot, kHacksaw) ? std::nullopt : std::optional<Tally>(Tally::FitFamilyHand);
@@ -200,7 +257,7 @@ std::optional<Tally> SafeProof(N::Session& session, uint8_t slot, const N::PropA
     return std::nullopt;
 }
 
-std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
+std::optional<Tally> JudgeAsk(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == 0 || op >= kOpEnd) return Tally::FitFamilyArg;
     const size_t code = op == kOpSafe ? static_cast<uint8_t>(req.verb[1]) : 0;
@@ -221,6 +278,13 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     }
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Touch), slot)) return Tally::FitFamilyBudget;
     return op == kOpSafe ? SafeProof(session, slot, req, prop, code) : std::nullopt;
+}
+
+// A safe's op refused sends the asker the host's state of it: its copy unlocked itself at its own door and relocks.
+std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
+    const std::optional<Tally> refused = JudgeAsk(session, slot, req, prop);
+    if (refused && static_cast<uint8_t>(req.verb[0]) == kOpSafe && prop) coop::prop_act_state::SendStateTo(slot, prop);
+    return refused;
 }
 
 // The spatula's own flip on the host's copy, about the asker's facing: the host's drive carries the flight to every player.
@@ -285,7 +349,7 @@ const PF::WatchDef kWatches[] = {
     {kRowSlicePotato, kTagBase + 8, &PreSlice, "potato slice", kDead},
     {kRowSlicePotatoH, kTagBase + 9, &PreSlice, "potato slice", kDead},
     {kRowSliceGib, kTagBase + 10, &PreSlice, "blood gib slice", kDead},
-    {kRowSafeOpened, kTagBase + 11, &PreSafe, "safe opening", kDead},
+    {kRowSafeOpened, kTagBase + 11, &PreSafe, "safe opening", kDead, &PostSafe},
     {kRowJarWater, kTagBase + 12, &PreHostOnly, "dirty jar wash", kGateDead},
     {kRowSoftTick, kTagBase + 13, &PreSoftPhysgun, "soft physgun tick", kGateDead},
     {kRowSoftCharge, kTagBase + 14, &PreSoftPhysgun, "soft physgun charge", kGateDead},
@@ -311,6 +375,21 @@ const PF::Family kFamily = {
     .onReply = &K::OnReply,
 };
 const PF::Registrar kRegister(kFamily);
+
+// The safe's lock and code, state only (no verb names it: the safe's opening is Touch's), as the wasp nest's and the
+// dodecahedron's are.
+const PF::Family kSafeFamily = {
+    .id = static_cast<uint8_t>(N::PropActFamily::SafeLock),
+    .name = "safe lock",
+    .target = EL::ElementType::Prop,
+    .apply = PF::Apply::None,
+    .stateKind = 15,
+    .stateClasses = kSafeClasses,
+    .read = &ReadSafe,
+    .write = &WriteSafe,
+    .valid = &ValidSafe,
+};
+const PF::Registrar kRegisterSafe(kSafeFamily);
 
 }  // namespace
 }  // namespace coop::prop_act_touch
