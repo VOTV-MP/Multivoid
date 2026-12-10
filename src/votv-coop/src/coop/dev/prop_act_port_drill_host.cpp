@@ -42,6 +42,8 @@ bool g_ran[kMaxSteps] = {}, g_took[kMaxSteps] = {}, g_answered[kMaxSteps] = {};
 uint32_t g_commitBase = 0, g_committed = 0, g_wrongBase = 0, g_refusedBase = 0;
 uint32_t g_refusedTaken = 0;   // the refusals the arm's steps expected and the family's judge made
 int32_t g_leftBase[kMaxSteps] = {};   // each leftCount step's count before the press
+bool g_leftWait[kMaxSteps] = {};      // a leftCount step ran and its count has not risen yet
+uint64_t g_leftAt[kMaxSteps] = {};    // when it ran
 
 // A family's refusals of a fit or an apply, summed: a commit counts as taken before its family's apply runs, so a step whose apply
 // made nothing is told by these rising.
@@ -103,11 +105,10 @@ void StepRan(size_t i, void* prop) {
     if (st.holds && !st.holds(prop))
         return Finish(RV::Outcome::Fail, "step %zu (%s) ran on the host and its prop does not hold what the step should leave", i, st.what);
     if (st.leftCount) {
-        const int32_t now = st.leftCount();
-        if (now <= g_leftBase[i])
-            return Finish(RV::Outcome::Fail, "step %zu (%s) ran on the host and left nothing: the count stayed %d", i, st.what, now);
-        Fact("step %zu (%s) ran on the host: it left %d -> %d", i, st.what, g_leftBase[i], now);
-        SendWord(*g_s, Data(static_cast<uint32_t>(i), kBornFlag, now));
+        // A birth may land at the next task, not as the apply returns: the count is judged by RunPolls when it rises.
+        g_leftWait[i] = true;
+        g_leftAt[i] = Now();
+        Fact("step %zu (%s) ran on the host: its leftover is awaited (count %d)", i, st.what, g_leftBase[i]);
         return;
     }
     if (!st.state) {
@@ -257,6 +258,19 @@ void OnWord(uint32_t w) {
 void RunPolls() {
     size_t n = 0;
     const Step* const steps = Steps(n);
+    // A leftCount step that ran: its count has risen over the one before the press, or the bound says INVALID (never a FAIL: a
+    // birth's landing is not an event this poll can pin to the apply).
+    for (size_t i = 0; i < n; ++i) {
+        if (!g_leftWait[i]) continue;
+        const int32_t now = steps[i].leftCount();
+        if (now > g_leftBase[i]) {
+            g_leftWait[i] = false;
+            Fact("step %zu (%s): it left %d -> %d", i, steps[i].what, g_leftBase[i], now);
+            SendWord(*g_s, Data(static_cast<uint32_t>(i), kBornFlag, now));
+        } else if (Now() - g_leftAt[i] > kBoundMs) {
+            return Finish(RV::Outcome::Invalid, "step %zu (%s) ran on the host and its leftover never counted", i, steps[i].what);
+        }
+    }
     // A commit taken: the step it answers is the first client-use step not run yet (the asker asks one at a time).
     const uint32_t commits = PAH::CommitsOf(kAskerSlot, PAH::internal::CommitStep::FamilyApply) - g_commitBase;
     while (g_committed < commits) {
@@ -341,6 +355,7 @@ void HostArmReset() {
         g_flags0[i] = 0;
         g_value0[i] = 0;
         g_leftBase[i] = 0;
+        g_leftWait[i] = false;
         g_ran[i] = g_took[i] = g_answered[i] = false;
     }
     g_commitBase = g_committed = g_wrongBase = g_refusedBase = g_refusedTaken = 0;

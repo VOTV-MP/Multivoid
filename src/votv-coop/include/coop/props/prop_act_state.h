@@ -36,7 +36,8 @@ void Tick();
 void Changed(void* prop, uint8_t kind = 0);
 
 // HOST: the prop's state to one slot, as a repeat of what the host holds: an aborted commit's copy is put back, and the asker of a
-// refused ask is answered with it (prop_act_host sends it for every state family), so a copy that was wrong is put right.
+// refused ask is answered with it (prop_act_host sends it for any refused ask whose target a state family covers), so a copy that
+// was wrong is put right.
 bool SendStateTo(uint8_t slot, void* prop);
 
 // HOST, at a joiner's world-ready edge: every live prop of every state family, to that slot, as a snapshot.

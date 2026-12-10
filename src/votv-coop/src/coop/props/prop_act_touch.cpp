@@ -41,6 +41,7 @@
 
 #include <optional>
 #include <string>
+#include <unordered_set>
 
 namespace coop::prop_act_touch {
 namespace {
@@ -124,12 +125,23 @@ constexpr uint8_t kLockedBit = 1, kDigitsShift = 1, kDigitsMask = 0xF;
 constexpr int32_t kPow10[kMaxDigits + 1] = {1, 10, 100, 1000, 10000, 100000, 1000000, 10000000, 100000000};
 constexpr const wchar_t* kSafeClasses[] = {kSafe, nullptr};
 
+std::unordered_set<void*> g_passSaid;   // the safe classes whose odd code was said this session
+
+// A code of other characters, or past eight digits, is no state to carry: the safe keeps its own on every copy. Said once per class.
+bool UnsendableCode(void* safe, const std::wstring& pass) {
+    if (g_passSaid.insert(R::ClassOf(safe)).second)
+        UE_LOGW("prop_act_touch: a %ls's password is not 1..%d digits (%zu characters) -- its lock and code are not carried to the other peers",
+                R::ClassNameOf(safe).c_str(), kMaxDigits, pass.size());
+    return false;
+}
+
 bool ReadSafe(void* safe, uint8_t* buf, uint8_t& len) {
     const std::wstring pass = K::StringAt(safe, L"password");
-    if (!K::HasBool(safe, L"locked") || pass.size() > static_cast<size_t>(kMaxDigits)) return false;
+    if (!K::HasBool(safe, L"locked")) return false;
+    if (pass.size() > static_cast<size_t>(kMaxDigits)) return UnsendableCode(safe, pass);
     int32_t value = 0;
     for (const wchar_t ch : pass) {
-        if (ch < L'0' || ch > L'9') return false;   // a code of other characters is no state to carry
+        if (ch < L'0' || ch > L'9') return UnsendableCode(safe, pass);
         value = value * 10 + (ch - L'0');
     }
     K::Kv kv{0, static_cast<uint8_t>((K::GetBool(safe, L"locked") ? kLockedBit : 0) | (pass.size() << kDigitsShift)), value};
@@ -238,7 +250,7 @@ std::optional<Tally> SafeProof(N::Session& session, uint8_t slot, const N::PropA
     return std::nullopt;
 }
 
-std::optional<Tally> JudgeAsk(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
+std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
     if (op == 0 || op >= kOpEnd) return Tally::FitFamilyArg;
     const size_t code = op == kOpSafe ? static_cast<uint8_t>(req.verb[1]) : 0;
@@ -258,13 +270,6 @@ std::optional<Tally> JudgeAsk(N::Session& session, uint8_t slot, const N::PropAc
     }
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Touch), slot)) return Tally::FitFamilyBudget;
     return op == kOpSafe ? SafeProof(session, slot, req, prop, code) : std::nullopt;
-}
-
-// A safe's op refused sends the asker the host's state of it: its copy unlocked itself at its own door and relocks.
-std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
-    const std::optional<Tally> refused = JudgeAsk(session, slot, req, prop);
-    if (refused && static_cast<uint8_t>(req.verb[0]) == kOpSafe && prop) coop::prop_act_state::SendStateTo(slot, prop);
-    return refused;
 }
 
 // The spatula's own flip on the host's copy, about the asker's facing: the host's drive carries the flight to every player.
@@ -309,6 +314,8 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     return ok;
 }
 
+void OnDisconnect() { g_passSaid.clear(); }
+
 // ---- the registry's entry ----
 
 const PF::WatchDef kWatches[] = {
@@ -341,6 +348,7 @@ const PF::Family kFamily = {
     .watches = kWatches,
     .watchCount = sizeof(kWatches) / sizeof(kWatches[0]),
     .judge = &Judge,
+    .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
     .applyHostRun = &ApplyHostRun,
     .reachUU = 400.0f,   // a held tool's or a knife's press lands at the use trace's length past a prop's bounds

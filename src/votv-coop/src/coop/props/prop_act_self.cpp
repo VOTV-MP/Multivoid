@@ -392,6 +392,11 @@ bool ApplyHostRun(N::Session& s, uint8_t slot, const N::PropActRequestPayload& r
     return ok;
 }
 
+// A slot that left takes its hold with it: its next occupant's first leftover is its own.
+void OnPeerGone(uint8_t slot) {
+    if (slot < N::kMaxPeers) g_handLeft[slot] = 0;
+}
+
 void OnDisconnect() {
     g_spawnedAt = 0;
     g_leftFor.clear();
@@ -418,6 +423,7 @@ const PF::Family kFamily = {
     .watches = kWatches,
     .watchCount = sizeof(kWatches) / sizeof(kWatches[0]),
     .judge = &Judge,
+    .onPeerGone = &OnPeerGone,
     .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 2.0f},
     .applyHostRun = &ApplyHostRun,

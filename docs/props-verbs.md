@@ -96,8 +96,9 @@ it), the reply's count for the drill, and the six-byte state.
   the hit lane's (`coop/player/hit_intent`).
 - **SafeLock** (`prop_act_touch`, family 32, state kind 15, state only): a safe's `locked` and `password`, which the host holds
   and every copy takes (a copy's own door otherwise unlocks it on a code typed there, and each copy rolls its own password). The
-  flags are `locked` and the password's digit count, the int32 its digits. A refused safe opening sends the asker this state, so
-  its copy relocks.
+  flags are `locked` and the password's digit count, the int32 its digits. Any refused ask of a prop sends the asker the
+  state the host holds of that prop, whichever family was asked and wherever the refusal came from (the host's own checks, the
+  family's judge, a run that did not land), so a safe's copy relocks.
 - **Self** (`prop_act_self`, family 31, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
   as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
   the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check (the knife's own 20 cm test around

@@ -496,10 +496,10 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
                : *internal::ReplyFor(v, q.req.id);
     if (!reply.granted) {
         coop::prop_act_lines::HostRefuse(*g_session, slot, q.req.id, reply.reason);   // the hint and cue, ahead of the reply
-        // A refused ask of a state family is answered with the state the host holds, so a copy that was wrong is put right (MTA's
-        // server sends the value back to the source when it refuses a change, CGame.cpp:2745-2752); no state for a target not found.
-        const auto* const asked = coop::prop_act_families::Find(q.req.family);
-        if (asked && asked->stateKind != 0 && actor) coop::prop_act_state::SendStateTo(slot, actor);
+        // A refused ask is answered with the state the host holds of its target, whichever family was asked and wherever the refusal
+        // came from, so a copy that was wrong is put right (MTA's server sends the value back to the source when it refuses a
+        // change, CGame.cpp:2745-2752); a target no state family covers, or not found, has none to send.
+        if (actor && R::IsLive(actor)) coop::prop_act_state::SendStateTo(slot, actor);
     }
     const bool sent = Answer(slot, reply);
     if (v == internal::ActVerdict::Grant) {
