@@ -47,12 +47,16 @@ struct Step {
     // (a candle's seconds) is judged by the bits that tick leaves alone.
     uint8_t judgeFlags = 0xFF;
     bool judgeValue = true;
-    // JOINER (the join arm): the step's own test of the joiner's copy, for a prop whose look no state carries. The arm says PASS
-    // once it holds, and FAIL when it does not once the joiner's snapshot is applied. Null: the copy's state is judged.
-    bool (*joinHas)(void* copy) = nullptr;
+    // JOINER (the join arm): the step's own test of the joiner's copy and the host's word for the step (its flags and its value, see
+    // joinValue), for a prop whose look no state carries. The arm says PASS once it holds, and FAIL when it does not once the
+    // joiner's snapshot is applied. Null: the copy's state is judged.
+    bool (*joinHas)(void* copy, uint32_t hostWord) = nullptr;
     // ASKER: how many times its press is made in a row before the first answer; the count the copy holds must then move only by
     // the host's state, one spend per ask the host granted.
     uint8_t presses = 1;
+    // HOST (the join arm): the value of the step's word at the judge, read off the host's prop then (16 bits), in place of its
+    // state's value. Null: the state's value.
+    int32_t (*joinValue)(void* prop) = nullptr;
 };
 
 // An arm: its name in the drill's row (its verdict is rig: VERDICT actport-<name>), its kind and its steps, in the order the asker

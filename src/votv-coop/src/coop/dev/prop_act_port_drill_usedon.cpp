@@ -146,7 +146,7 @@ void* OwnTorch(void* holder) {
     return torch && R::IsLive(torch) && R::NameEquals(R::NameOf(R::ClassOf(torch)), L"prop_torch_C") ? torch : nullptr;
 }
 // A copy of a holder shows a torch: its own `torch`, or a prop_torch_C standing at its hold.
-bool HolderShowsTorch(void* copy) {
+bool HolderShowsTorch(void* copy, uint32_t /*hostWord*/) {
     if (OwnTorch(copy)) return true;
     ue_wrap::FVector at{};
     const float d = NearestTorchCm(copy, at);
@@ -166,7 +166,7 @@ void HolderHasTorch(void* p) {
     E::SetActorSimulatePhysics(p, false);
     E::SetActorLocation(p, ue_wrap::FVector{holderAt.X + torchAt.X - holdAt.X, holderAt.Y + torchAt.Y - holdAt.Y,
                                             holderAt.Z + torchAt.Z - holdAt.Z});
-    if (!HolderShowsTorch(p)) Finish(coop::rig_verdict::Outcome::Invalid, "the host's own torch holder shows no torch at its hold");
+    if (!HolderShowsTorch(p, 0)) Finish(coop::rig_verdict::Outcome::Invalid, "the host's own torch holder shows no torch at its hold");
 }
 
 const Step kHeld[] = {

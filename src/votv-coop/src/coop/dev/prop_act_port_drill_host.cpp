@@ -169,10 +169,12 @@ void JoinLife(coop::net::Session& s) {
     Steps(n);
     for (size_t i = 0; i < n; ++i) SendEid(s, kWitnessSlot, i, EidOf(g_props[i].Get()));
     SendWordTo(s, kWitnessSlot, kJudge);
+    const Step* const steps = Steps(n);
     for (size_t i = 0; i < n; ++i) {
         uint8_t f = 0;
         int32_t v = 0;
         ReadState(g_props[i].Get(), f, v);
+        if (steps[i].joinValue) v = steps[i].joinValue(g_props[i].Get());   // read now, as the word is sent
         SendWordTo(s, kWitnessSlot, Data(static_cast<uint32_t>(i), f, v));
     }
     g_judgeSent = true;

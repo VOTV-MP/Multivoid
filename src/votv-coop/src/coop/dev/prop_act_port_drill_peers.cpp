@@ -235,7 +235,7 @@ void JoinerJudge() {
     for (size_t i = 0; i < n; ++i) {
         void* const copy = Copy(i);
         if (steps[i].joinHas) {
-            if (copy && steps[i].joinHas(copy)) continue;
+            if (copy && steps[i].joinHas(copy, g_expect[i])) continue;
             // The sweep that follows the snapshot's end has run: every spawn the snapshot carried is applied.
             if (copy && coop::join_membership_sweep::HasLoadTailQuiesced())
                 return Finish(RV::Outcome::Fail, "the joiner's copy of step %zu (%s) shows nothing of the host's once its snapshot is applied", i,
