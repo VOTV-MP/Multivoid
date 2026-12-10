@@ -4,6 +4,7 @@
 
 #include "coop/props/prop_fresh_spawn.h"
 
+#include "coop/dev/clump_probe.h"             // [dev] the clump mirror's first and second reading
 #include "coop/dev/cord_pos_drill.h"           // [dev] the late-mirror drill's bind hook
 #include "coop/element/mirror_defer.h"        // instant-world: hide the fresh mirror until reveal
 #include "coop/props/join_membership_sweep.h" // RecordClaimIfTracking (claim BEFORE any failure return)
@@ -296,6 +297,8 @@ void* Materialize(const coop::net::PropSpawnPayload& payload, int senderSlot,
     // cheap and idempotent, and the restore call is kept symmetric across all three spawn
     // convergence paths so an init-body change cannot regress only one.
     coop::prop_wire_parity::RestoreCollisionIfNeeded(L"fresh-spawn", classW, spawned);
+    if (ue_wrap::prop::IsGarbageClump(spawned))
+        coop::dev::clump_probe::OnMirrorApplied(spawned, payload.elementId);  // [dev] a latched read when off
     // A convert re-skins an eid in place and the rebind path is local-versus-mirror specific, so
     // the convert receiver binds explicitly: the caller passes skipBind and binds the returned
     // actor itself.

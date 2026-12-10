@@ -217,3 +217,11 @@ CFG_FLAG(content_prewarm, "content_prewarm", "dev", false, "VOTVCOOP_CONTENT_PRE
     "Drill arm (content_drill=firstdraw, the client): before the first draws, one segment is drawn with each pen material onto "
     "a 16x16 render target made by CreateRenderTarget2D and never shown, to see whether a material's first draw on a board then "
     "inks. Off, the first draws are the process's first use of each material.")
+
+CFG_FLAG(clump_probe, "clump_probe", "dev", false, "VOTVCOOP_CLUMP_PROBE",
+    "Diagnostic probe (both roles; no behaviour change): a garbage clump's birth and launch. The host reads each clump at "
+    "its FinishSpawningActor post (class, element id, place, root velocity) and one tick later (place, velocity, the root's "
+    "class and whether it simulates), logs a census line each second while any is probed (births, alive, in flight, the "
+    "oldest in flight, the probe's own cost) and each clump's end (converted to a pile, or destroyed). A client logs each "
+    "PropSpawn'd clump it applies (root class, simulates, held by the load catch, place) and its displacement a second "
+    "later. At most 512 clumps are probed on the host.")
