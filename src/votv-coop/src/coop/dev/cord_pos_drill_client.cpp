@@ -33,7 +33,6 @@ namespace R = ue_wrap::reflection;
 enum class St : uint8_t { Hidden, Reveal2s, AtRest, Finished };
 enum class Verdict : uint8_t { Pass, Fail, Inconclusive };
 
-constexpr int kMaxBindComps = 16;   // as mirror_defer's bound
 struct BindComp {
     ue_wrap::CachedObjRef ref;
     int coll;
@@ -294,9 +293,9 @@ void ClientOnBound(uint32_t eid, void* actor) {
     t.actor.Set(actor);
     t.eid = eid;
     t.key = KeyOf(actor);
-    void* comps[kMaxBindComps];
+    std::vector<void*> comps;
     E::OwnWalkStop walk;
-    const int n = E::OwnPrimitiveComponents(actor, comps, kMaxBindComps, walk);
+    const int n = E::OwnPrimitiveComponents(actor, comps, walk);
     for (int i = 0; i < n; ++i) {
         BindComp b;
         b.ref.Set(comps[i]);

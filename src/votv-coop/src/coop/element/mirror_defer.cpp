@@ -35,9 +35,6 @@ struct HiddenRec {
     const char* fallbackWhy; bool hold;
 };
 
-// The most primitives a PhysicsOnly hide takes; an actor with more falls back to Off.
-constexpr int kMaxHiddenComps = 16;
-
 // eid -> hidden record. This IS the authoritative hidden set: a mirror is hidden ONLY via
 // OnMirrorSpawned, which records here, so walking this map at quiescence reveals everything we
 // hid and nothing can be left stuck hidden -- by construction, not by a sweep that looks for
@@ -85,7 +82,7 @@ void RevealRec(const HiddenRec& r) {
 }
 
 // PhysicsOnly for all of an actor's own primitives, or nothing: every primitive is read first, and the hide
-// changes none unless all read, the root has the physics facet and they fit the bound. A component with the
+// changes none unless all read, the root has the physics facet and the walk was whole. A component with the
 // physics bit (2, 3) becomes 2, a query-only one (1) becomes 0, one with none stays. `why` names the refusal
 // (null on success); a write that fails is undone.
 // The refusal for a root with no physics facet; the fallback line tells a root that does not simulate (expected)
@@ -95,12 +92,11 @@ constexpr const char kWhyNoPhysicsFacet[] = "the root has no physics facet";
 // `walk` says which bound a refused walk reached (WalkBound::None for any other refusal).
 bool HidePhysicsOnly(void* actor, std::vector<CompRec>& changed, int& primitives, const char*& why,
                      ue_wrap::engine::OwnWalkStop& walk) {
-    void* comps[kMaxHiddenComps];
-    const int n = ue_wrap::engine::OwnPrimitiveComponents(actor, comps, kMaxHiddenComps, walk);
+    std::vector<void*> comps;
+    const int n = ue_wrap::engine::OwnPrimitiveComponents(actor, comps, walk);
     primitives = n > 0 ? n : 0;
     if (n < 0) {
         switch (walk.bound) {
-        case ue_wrap::engine::WalkBound::PrimitiveCap:           why = "more primitives than the cap"; break;
         case ue_wrap::engine::WalkBound::ComponentsVisited:      why = "the walk's bound of components visited"; break;
         case ue_wrap::engine::WalkBound::ChildrenPerComponent:   why = "the walk's bound of children per component"; break;
         case ue_wrap::engine::WalkBound::PendingStack:           why = "the walk's bound of pending components"; break;
@@ -109,7 +105,7 @@ bool HidePhysicsOnly(void* actor, std::vector<CompRec>& changed, int& primitives
         return false;
     }
     if (n == 0) { why = "the root is not a primitive"; return false; }
-    int prev[kMaxHiddenComps];
+    std::vector<int> prev(static_cast<size_t>(n));
     for (int i = 0; i < n; ++i) {
         prev[i] = ue_wrap::engine::GetComponentCollisionEnabled(comps[i]);
         if (prev[i] < 0) { why = "a primitive's collision did not read"; return false; }
